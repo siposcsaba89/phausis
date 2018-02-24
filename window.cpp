@@ -1,0 +1,107 @@
+#include "window.h"
+#ifdef WIN32
+#define GLFW_EXPOSE_NATIVE_WIN32
+#define GLFW_EXPOSE_NATIVE_WGL
+#else
+#define GLFW_EXPOSE_NATIVE_X11
+#define GLFW_EXPOSE_NATIVE_GLX
+#endif
+#include <GLFW/glfw3.h>
+#include <GLFW/glfw3native.h>
+#include <napalm/napalm.h>
+#include <imgui.h>
+#include <imgui_impl_glfw_gl3.h>
+
+namespace pl
+{
+    Window::Window(int width, int height):
+        m_width(width), m_height(height)
+    {
+        if (glfwInit() != GLFW_TRUE)
+        {
+            std::runtime_error("Cannot init glfw!");
+        }
+#ifdef HAVE_GLES2
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+#else
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
+        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+#endif
+
+        glfwWindowHint(GLFW_VISIBLE, GLFW_TRUE);
+        glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+        glfwWindowHint(GLFW_MAXIMIZED, GLFW_TRUE);
+
+#if __APPLE__
+        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+#endif
+        m_window = glfwCreateWindow(width, height, "PixelLight", 0, 0);
+        glfwMakeContextCurrent(m_window);
+        glfwSwapInterval(1); // Enable vsync
+
+#if HAVE_GLEW
+        if (glewInit() != GL_TRUE)
+            std::runtime_error("glew init failed");
+#endif
+        glClearColor(0, 0, 0, 1);
+        // Setup ImGui binding
+        ImGui::CreateContext();
+        ImGuiIO& io = ImGui::GetIO(); (void)io;
+        ImGui_ImplGlfwGL3_Init(m_window, true);
+        //io.NavFlags |= ImGuiNavFlags_EnableKeyboard;  // Enable Keyboard Controls
+        //io.NavFlags |= ImGuiNavFlags_EnableGamepad;   // Enable Gamepad Controls
+
+        // Setup style
+        ImGui::StyleColorsDark();
+
+        printf("OpenGL vendor string: %s \n", glGetString(GL_VENDOR));
+        printf("OpenGL device string: %s \n", glGetString(GL_RENDERER));
+        printf("OpenGL version string: %s \n", glGetString(GL_VERSION));
+        printf("OpenGL shading version string: %s \n", glGetString(GL_SHADING_LANGUAGE_VERSION));
+        
+        while (glGetError() != 0)
+            glGetError();
+    }
+    void Window::swapBuffers()
+    {
+        glfwSwapBuffers(m_window);
+    }
+    bool Window::beginRender()
+    {
+        if (glfwWindowShouldClose(m_window))
+            return false;
+        glfwPollEvents();
+        ImGui_ImplGlfwGL3_NewFrame();
+
+        return true;
+    }
+    void Window::render()
+    {
+        // Rendering
+        glfwGetFramebufferSize(m_window, &m_width, &m_height);
+        glViewport(0, 0, m_width, m_height);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        ImGui::Render();
+        ImGui_ImplGlfwGL3_RenderDrawData(ImGui::GetDrawData());
+        glfwSwapBuffers(m_window);
+    }
+    void Window::getWindowData(napalm::GLSharedInfo & window_data)
+    {
+#ifdef WIN32
+        window_data.gl_context = glfwGetWGLContext(m_window);
+        window_data.native_window = GetDC(glfwGetWin32Window(m_window));
+#else
+        window_data.gl_context = glfwGetGLXContext(m_window);
+        window_data.native_window = GetDC(glfwGetX11Display(m_window));
+#endif
+    }
+    Window::~Window()
+    {
+        glfwDestroyWindow(m_window);
+        glfwTerminate();
+    }
+}
