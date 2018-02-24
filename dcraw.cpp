@@ -9846,9 +9846,8 @@ void CLASS write_ppm_tiff()
   free (ppm);
 }
 
-int CLASS main (int argc, const char **argv)
+int CLASS main2 (int argc, const char **argv)
 {
-    alma();
   int arg, status=0, quality, i, c;
   int timestamp_only=0, thumbnail_only=0, identify_only=0;
   int user_qual=-1, user_black=-1, user_sat=-1, user_flip=-1;

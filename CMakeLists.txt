@@ -22,10 +22,12 @@ endif()
 
 set(HDRS
     pixel_light.h
+    window.h
 )
 set(SRCS
     pixel_light.cpp
     dcraw.cpp
+    window.cpp
 )
 
 add_executable(${PROJECT_NAME} ${HDRS} ${SRCS})
