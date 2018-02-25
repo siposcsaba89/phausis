@@ -9,6 +9,8 @@ if (BUILD_WITH_SUBMODULES)
     add_subdirectory(submodules/CVLight)
 endif()
 
+add_subdirectory(RawLight)
+
 find_package(glew REQUIRED)
 find_package(glfw3 REQUIRED)
 find_package(imgui REQUIRED)
@@ -26,14 +28,12 @@ set(HDRS
 )
 set(SRCS
     pixel_light.cpp
-    dcraw.cpp
     window.cpp
 )
 
 add_executable(${PROJECT_NAME} ${HDRS} ${SRCS})
 
-target_link_libraries(${PROJECT_NAME} PRIVATE ::imgui ::napalm)
-target_compile_definitions(${PROJECT_NAME} PRIVATE -DNO_JASPER=1 -DNO_JPEG=1 -DNO_LCMS=1)
+target_link_libraries(${PROJECT_NAME} PRIVATE ::imgui ::napalm ::RawLight)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
 set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER application)
