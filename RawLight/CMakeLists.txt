@@ -15,8 +15,22 @@ set(SRCS
     src/dcraw.cpp
 )
 
+find_package(dng_sdk REQUIRED)
+find_package(OpenCV REQUIRED)
+if (NOT TARGET ::CVLight)
+    find_package(CVLight REQUIRED)
+endif()
+
+
 add_library(${PROJECT_NAME} ${PUBLIC_HDRS} ${SRCS})
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
+target_link_libraries(${PROJECT_NAME} 
+    PUBLIC 
+        ::dng_sdk 
+        ${OpenCV_LIBRARIES}
+        ::CVLight
+)
+
 if (BUILD_SHARED_LIBS)
     set_target_properties(${PROJECT_NAME} PROPERTIES CXX_VISIBILITY_PRESET hidden)
     set_target_properties(${PROJECT_NAME} PROPERTIES VISIBILITY_INLINES_HIDDEN 1)

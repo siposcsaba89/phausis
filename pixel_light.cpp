@@ -14,6 +14,7 @@ namespace pl
         
         m_ctx = napalm::createContext("OpenCL", 1, 0, 5, &window_data);
 
+        m_fie_loader.reset(new rl::RawFileLoader(argv[1]));
     }
 
     PixelLight::~PixelLight()
@@ -23,32 +24,96 @@ namespace pl
     }
     void PixelLight::run()
     {
+        const auto & raw_img = m_fie_loader->getRawImage();
+        napalm::Img * d_raw_img;
+        napalm::Img * d_rgba_img;
+
+        switch (raw_img.mosaic_info.data_format)
+        {
+        case cvl::MosaicInfo::DATA_FORMAT_UINT16:
+            d_raw_img = m_ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+                napalm::DATA_TYPE_UNORM_INT16),
+                napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h), 
+                napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
+            d_rgba_img = m_ctx->createImg(
+                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
+                    napalm::DATA_TYPE_UNORM_INT16),
+                napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
+                napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
+            break;
+        case cvl::MosaicInfo::DATA_FORMAT_UINT8:
+            d_raw_img = m_ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+                napalm::DATA_TYPE_UNORM_INT8),
+                napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
+                napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
+            d_rgba_img = m_ctx->createImg(
+                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
+                    napalm::DATA_TYPE_UNORM_INT8),
+                napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
+                napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
+            break;
+        default:
+            break;
+        }
+        d_raw_img->mapGLImage();
+        d_raw_img->write(raw_img.img_data, false);
+        d_raw_img->unmapGLImage();
+        
+        d_rgba_img->mapGLImage();
+        cvl::demosaic(m_ctx, d_raw_img, d_rgba_img, raw_img.mosaic_info);
+        d_rgba_img->unmapGLImage();
+
+        glBindTexture(GL_TEXTURE_2D, d_raw_img->getGLTextureID());
+        GLint swizzleMask[] = { GL_RED, GL_RED, GL_RED, GL_ALPHA };
+        glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzleMask);
+        glBindTexture(GL_TEXTURE_2D, 0);
+
         bool se = false;
-        auto  img = m_ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_INTENSITY,
-            napalm::DATA_TYPE_UNORM_INT8),
-            napalm::ImgRegion(600, 400), napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
-        std::vector<uint8_t> data(600 * 400 * 1, 24);
-        img->mapGLImage(0);
-        img->write(data.data());
-        img->unmapGLImage();
         while (m_window->beginRender() && !se)
         {
 
             ImGui::Begin("stat");
             ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
             ImGui::End();
-            ImGui::Begin("test_img");
-            auto tex_id = img->getGLTextureID();
-            ImGui::Image((ImTextureID)(uint64_t)tex_id, ImVec2(600, 400));
-            ImGui::End();
+            
+            {
+                const float win_rat = d_raw_img->img_size.y / float(d_raw_img->img_size.x);
+                ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, FLT_MAX), [](ImGuiSizeCallbackData * data) {
+                    data->DesiredSize = ImVec2(data->DesiredSize.x, data->DesiredSize.x * *(float*)data->UserData);
+                }, (void*)&win_rat);
 
+                ImGui::Begin("Bayer");// , nullptr, ImVec2(400, 400 * win_rat));
+                auto w_s = ImGui::GetContentRegionAvail();
+                auto tex_id = d_raw_img->getGLTextureID();
+                ImGui::Image(reinterpret_cast<ImTextureID>(size_t(tex_id)), w_s);
+
+
+                ImGui::End();
+            }
+            {
+                const float win_rat = d_rgba_img->img_size.y / float(d_rgba_img->img_size.x);
+                ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, FLT_MAX), [](ImGuiSizeCallbackData * data) {
+                    data->DesiredSize = ImVec2(data->DesiredSize.x, data->DesiredSize.x * *(float*)data->UserData);
+                }, (void*)&win_rat);
+                
+                ImGui::Begin("Demosaiced");// , nullptr, ImVec2(400, 400 * win_rat));
+                auto w_s = ImGui::GetContentRegionAvail();
+                auto tex_id = d_rgba_img->getGLTextureID();
+                ImGui::Image(reinterpret_cast<ImTextureID>(size_t(tex_id)), w_s);
+                
+                
+                ImGui::End();
+            }
+
+            
             m_window->render();
             if (ImGui::IsKeyPressed(GLFW_KEY_ESCAPE))
                 se = true;
 
             //std::this_thread::sleep_for(std::chrono::milliseconds(30));
         }
-        delete img;
+        delete d_raw_img;
+        delete d_rgba_img;
     }
 }
 
