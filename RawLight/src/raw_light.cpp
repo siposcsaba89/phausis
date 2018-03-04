@@ -132,11 +132,11 @@ void RawFileLoader::open(const std::string & raw_file)
 
         //Build the stage 2 (linearized and range mapped) image.
         //black level substraction
-        {
-            dng_timer timer("Linearization time");
-            m_dng_negative->BuildStage2Image(host);
-        }
-        const dng_image * raw_img = m_dng_negative->Stage2Image();
+        //{
+        //    dng_timer timer("Linearization time");
+        //    m_dng_negative->BuildStage2Image(host);
+        //}
+        const dng_image * raw_img = m_dng_negative->Stage1Image();
 #if 0
         dng_timer timer("Interpolate time");
         
@@ -228,6 +228,23 @@ void RawFileLoader::open(const std::string & raw_file)
         {
             assert(false && "unknown bayer pattern!");
         }
+        const auto * li = m_dng_negative->GetLinearizationInfo();
+        if (li->fBlackDeltaH.Get())
+            m_raw_image.linearization_info.black_delta_h = 
+            float(li->fBlackDeltaH.Get()->Buffer_real64()[0]);
+        if (li->fBlackDeltaV.Get())
+            m_raw_image.linearization_info.black_delta_v =
+            float(li->fBlackDeltaV.Get()->Buffer_real64()[0]);
+
+        m_raw_image.linearization_info.black_level =
+            float(li->fBlackLevel[0][0][0]);
+        m_raw_image.linearization_info.white_level =
+            float(li->fWhiteLevel[0]);
+        m_raw_image.linearization_info.active_area = cvl::Rect2i(
+            li->fActiveArea.l,
+            li->fActiveArea.t,
+            li->fActiveArea.r - li->fActiveArea.l,
+            li->fActiveArea.b - li->fActiveArea.t);
 
         m_raw_image.exif_info.camera_name = m_dng_negative->GetExif()->fModel.Get();
         m_raw_image.exif_info.lens_name = m_dng_negative->GetExif()->fLensName.Get();

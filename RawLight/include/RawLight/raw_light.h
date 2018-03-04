@@ -36,6 +36,7 @@ namespace rl
         const uint8_t * img_data = nullptr;
         cvl::Rect2i bounds;
         std::vector<Eigen::Matrix3f> color_matrices;
+        cvl::LinearizationInfo linearization_info;
     };
 
     class RawFileLoader

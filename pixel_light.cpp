@@ -4,6 +4,8 @@
 #include <imgui_impl_glfw_gl3.h>
 #include <GLFW/glfw3.h>
 #include <vector>
+#include <opencv2/opencv.hpp>
+
 namespace pl
 {
     PixelLight::PixelLight(int argc, const char * argv[])
@@ -26,44 +28,68 @@ namespace pl
     {
         const auto & raw_img = m_fie_loader->getRawImage();
         napalm::Img * d_raw_img;
+        napalm::Img * d_raw_img_linearized;
         napalm::Img * d_rgba_img;
 
         switch (raw_img.mosaic_info.data_format)
         {
         case cvl::MosaicInfo::DATA_FORMAT_UINT16:
-            d_raw_img = m_ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+            d_raw_img = m_ctx->createImg(
+                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
                 napalm::DATA_TYPE_UNORM_INT16),
                 napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h), 
+                napalm::MEM_FLAG_READ_WRITE);
+
+            d_raw_img_linearized = m_ctx->createImg(
+                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+                    napalm::DATA_TYPE_UNORM_INT16),
+                napalm::ImgRegion(raw_img.linearization_info.active_area.w, 
+                    raw_img.linearization_info.active_area.h),
                 napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
+
             d_rgba_img = m_ctx->createImg(
                 napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
                     napalm::DATA_TYPE_UNORM_INT16),
-                napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
+                napalm::ImgRegion(raw_img.linearization_info.active_area.w,
+                    raw_img.linearization_info.active_area.h),
                 napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
             break;
         case cvl::MosaicInfo::DATA_FORMAT_UINT8:
-            d_raw_img = m_ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+            d_raw_img = m_ctx->createImg(
+                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
                 napalm::DATA_TYPE_UNORM_INT8),
                 napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
+                napalm::MEM_FLAG_READ_WRITE);
+            d_raw_img_linearized = m_ctx->createImg(
+                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+                    napalm::DATA_TYPE_UNORM_INT8),
+                napalm::ImgRegion(raw_img.linearization_info.active_area.w,
+                    raw_img.linearization_info.active_area.h),
                 napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
             d_rgba_img = m_ctx->createImg(
                 napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
                     napalm::DATA_TYPE_UNORM_INT8),
-                napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
+                napalm::ImgRegion(raw_img.linearization_info.active_area.w,
+                    raw_img.linearization_info.active_area.h),
                 napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
             break;
         default:
             break;
         }
-        d_raw_img->mapGLImage();
+        //upload
         d_raw_img->write(raw_img.img_data, false);
-        d_raw_img->unmapGLImage();
-        
+        //linearization (black level and intensity normalization)
+        //mapping gl shared objects
+        d_raw_img_linearized->mapGLImage();
         d_rgba_img->mapGLImage();
-        cvl::demosaic(m_ctx, d_raw_img, d_rgba_img, raw_img.mosaic_info);
+        cvl::linerize(m_ctx, d_raw_img, d_raw_img_linearized, raw_img.linearization_info);
+        //demosaic kernel
+        cvl::demosaic(m_ctx, d_raw_img_linearized, d_rgba_img, raw_img.mosaic_info);
+        //unmapping gl shared resources
+        d_raw_img_linearized->unmapGLImage();
         d_rgba_img->unmapGLImage();
-
-        glBindTexture(GL_TEXTURE_2D, d_raw_img->getGLTextureID());
+        
+        glBindTexture(GL_TEXTURE_2D, d_raw_img_linearized->getGLTextureID());
         GLint swizzleMask[] = { GL_RED, GL_RED, GL_RED, GL_ALPHA };
         glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzleMask);
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -77,14 +103,14 @@ namespace pl
             ImGui::End();
             
             {
-                const float win_rat = d_raw_img->img_size.y / float(d_raw_img->img_size.x);
+                const float win_rat = d_raw_img_linearized->img_size.y / float(d_raw_img_linearized->img_size.x);
                 ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, FLT_MAX), [](ImGuiSizeCallbackData * data) {
                     data->DesiredSize = ImVec2(data->DesiredSize.x, data->DesiredSize.x * *(float*)data->UserData);
                 }, (void*)&win_rat);
 
                 ImGui::Begin("Bayer");// , nullptr, ImVec2(400, 400 * win_rat));
                 auto w_s = ImGui::GetContentRegionAvail();
-                auto tex_id = d_raw_img->getGLTextureID();
+                auto tex_id = d_raw_img_linearized->getGLTextureID();
                 ImGui::Image(reinterpret_cast<ImTextureID>(size_t(tex_id)), w_s);
 
 
@@ -112,7 +138,14 @@ namespace pl
 
             //std::this_thread::sleep_for(std::chrono::milliseconds(30));
         }
+
+        //cv::Mat rgb_mat(d_rgba_img->img_size.y, d_rgba_img->img_size.x,
+        //    CV_16UC4);
+        //d_rgba_img->read(rgb_mat.data);
+        //cv::cvtColor(rgb_mat, rgb_mat, CV_RGBA2BGR);
+        //cv::imwrite("d:/dfpd_demosai.png", rgb_mat);
         delete d_raw_img;
+        delete d_raw_img_linearized;
         delete d_rgba_img;
     }
 }
