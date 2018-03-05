@@ -129,19 +129,18 @@ void RawFileLoader::open(const std::string & raw_file)
 
         // Metadata.
         m_dng_negative->SynchronizeMetadata();
+        const dng_image * raw_img = m_dng_negative->Stage1Image();
 
+        
+#if 0
         //Build the stage 2 (linearized and range mapped) image.
         //black level substraction
-        //{
-        //    dng_timer timer("Linearization time");
-        //    m_dng_negative->BuildStage2Image(host);
-        //}
-        const dng_image * raw_img = m_dng_negative->Stage1Image();
-#if 0
-        dng_timer timer("Interpolate time");
-        
-        negative->BuildStage3Image(host, -1);
-        const dng_image * raw_img_rgb = negative->Stage3Image();
+        {
+            dng_timer timer("Linearization time");
+            m_dng_negative->BuildStage2Image(host);
+        }
+        m_dng_negative->BuildStage3Image(host, -1);
+        const dng_image * raw_img_rgb = m_dng_negative->Stage3Image();
         
         dng_const_tile_buffer dng_buffer_rgb(*raw_img_rgb, raw_img_rgb->Bounds());
         
@@ -158,9 +157,88 @@ void RawFileLoader::open(const std::string & raw_file)
                 color[0] = *dng_buffer_rgb.ConstPixel_uint16(j, i, 2);
             }
         }
-        imwrite("d:/test_dng_interpolate.png", img_rgb);
-#else
+        imwrite("d:/test_dng_interpolate_fuji.png", img_rgb);
+#elif 0
+        {
+            dng_timer timer("Linearization time");
+            m_dng_negative->BuildStage2Image(host);
+        }
+        dng_const_tile_buffer dng_buffer_lin(*m_dng_negative->Stage2Image(), m_dng_negative->Stage2Image()->Bounds());
+        
+        cv::Mat img(dng_buffer_lin.Area().b, dng_buffer_lin.Area().r, CV_16UC1, 
+            (char*)dng_buffer_lin.ConstPixel_uint16(0, 0, 0)),img_rgb;
+        cv::cvtColor(img, img_rgb, CV_BayerBG2BGR);
+        imwrite("d:/test_cv_demosaic_nikon.png", img_rgb);
+#if APPLY_CC
+        cv::Mat color_mat_cv(3, 3, CV_64FC1);
+        color_mat_cv.at<double>(0) = color_mat[0][0];
+        color_mat_cv.at<double>(1) = color_mat[0][1];
+        color_mat_cv.at<double>(2) = color_mat[0][2];
+        color_mat_cv.at<double>(3) = color_mat[1][0];
+        color_mat_cv.at<double>(4) = color_mat[1][1];
+        color_mat_cv.at<double>(5) = color_mat[1][2];
+        color_mat_cv.at<double>(6) = color_mat[2][0];
+        color_mat_cv.at<double>(7) = color_mat[2][1];
+        color_mat_cv.at<double>(8) = color_mat[2][2];
 
+        cv::Mat color_rgb_xyz(3, 3, CV_64FC1);
+
+        color_rgb_xyz.at<double>(0) = 2.0413690;
+        color_rgb_xyz.at<double>(1) = -0.5649464;
+        color_rgb_xyz.at<double>(2) = -0.3446944;
+        color_rgb_xyz.at<double>(3) = -0.9692660;
+        color_rgb_xyz.at<double>(4) = 1.8760108;
+        color_rgb_xyz.at<double>(5) = 0.0415560;
+        color_rgb_xyz.at<double>(6) = 0.0134474;
+        color_rgb_xyz.at<double>(7) = -0.1183897;
+        color_rgb_xyz.at<double>(8) = 1.0154096;
+
+        //color_mat_cv = color_mat_cv.inv();
+        color_mat_cv = color_rgb_xyz * color_mat_cv.inv();
+        //std::cout << color_mat_cv << std::endl;
+        double scale = 2.4f;
+
+        //color_mat_cv = color_rgb_xyz * cv::Mat::eye(3, 3, CV_64FC1);
+        cv::imwrite("d:/raw_rgb.png", img_rgb);
+        for (size_t j = 0; j < img_rgb.rows; ++j)
+        {
+            for (size_t i = 0; i < img_rgb.cols; ++i)
+            {
+                auto color = img_rgb.at<cv::Vec3w>(j, i);
+
+                float r = color[2];
+                float g = color[1];
+                float b = color[0];
+
+
+
+                double r2 = scale * (color_mat_cv.at<double>(0) * r + color_mat_cv.at<double>(1) * g + color_mat_cv.at<double>(2) * b);
+                double g2 = scale * (color_mat_cv.at<double>(3) * r + color_mat_cv.at<double>(4) * g + color_mat_cv.at<double>(5) * b);
+                double b2 = scale * (color_mat_cv.at<double>(6) * r + color_mat_cv.at<double>(7) * g + color_mat_cv.at<double>(8) * b);
+
+                r2 = GammaCompress_sRGB(r2 / 65535.0) * 65535.0;
+                g2 = GammaCompress_sRGB(g2 / 65535.0) * 65535.0;
+                b2 = GammaCompress_sRGB(b2 / 65535.0) * 65535.0;
+
+                img_rgb.at<cv::Vec3w>(j, i) = cv::Vec3w(
+                    ushort(std::min(std::max(b2, 0.0), 65535.0)),
+                    ushort(std::min(std::max(g2, 0.0), 65535.0)),
+                    ushort(std::min(std::max(r2, 0.0), 65535.0))
+                );
+
+            }
+        }
+        cv::imwrite("d:/raw_rgb_cc.png", img_rgb);
+        cv::Mat img2;
+        cv::resize(img_rgb, img2, cv::Size(img_rgb.cols / 4, img_rgb.rows / 4));
+
+        //img.convertTo(img2, CV_8UC1, 1.0f / 65536.0f);
+        cv::imshow("alma", img2);
+        cv::waitKey(0);
+        int k = 0;
+#endif
+
+#endif
         auto * mi = m_dng_negative->GetMosaicInfo();
         dng_const_tile_buffer dng_buffer(*raw_img, raw_img->Bounds());
         if (dng_buffer.fPixelType == ttShort)
@@ -201,33 +279,56 @@ void RawFileLoader::open(const std::string & raw_file)
             }
         }
 
-        assert(mi->fCFAPatternSize.v == 2 && mi->fCFAPatternSize.h == 2 &&
-            "Bayer pattern size not equal 2");
 
-        if (mi->fCFAPattern[0][0] == 0 && mi->fCFAPattern[0][1] == 1 &&
-            mi->fCFAPattern[1][0] == 1 && mi->fCFAPattern[1][1] == 2)
+
+        auto & mmi = m_raw_image.mosaic_info;
+        if (mi->fCFAPatternSize.v > 2 || mi->fCFAPatternSize.h > 2)
         {
-            m_raw_image.mosaic_info.pattern = cvl::MosaicInfo::PATTERN_RGGB;
+            mmi.pattern_size_x = mi->fCFAPatternSize.h;
+            mmi.pattern_size_y = mi->fCFAPatternSize.v;
+            mmi.color_table.resize(mmi.pattern_size_x * mmi.pattern_size_y);
+
+            for (int32_t j = 0; j < mmi.pattern_size_y; ++j)
+            { 
+                for (int32_t i = 0; i < mmi.pattern_size_x; ++i)
+                {
+                    mmi.color_table[j * mmi.pattern_size_x + i] = mi->fCFAPattern[j][i];
+                }
+            }
+            mmi.pattern = cvl::MosaicInfo::PATTERN_RGGB;
         }
-        else if (mi->fCFAPattern[0][0] == 2 && mi->fCFAPattern[0][1] == 1 &&
-            mi->fCFAPattern[1][0] == 1 && mi->fCFAPattern[1][1] == 0)
+        else if (mi->fCFAPatternSize.v == 2 || mi->fCFAPatternSize.h == 2)
         {
-            m_raw_image.mosaic_info.pattern = cvl::MosaicInfo::PATTERN_BGGR;
-        }
-        else if (mi->fCFAPattern[0][0] == 1 && mi->fCFAPattern[0][1] == 0 &&
-            mi->fCFAPattern[1][0] == 2 && mi->fCFAPattern[1][1] == 1)
-        {
-            m_raw_image.mosaic_info.pattern = cvl::MosaicInfo::PATTERN_GRBG;
-        }
-        else if (mi->fCFAPattern[0][0] == 1 && mi->fCFAPattern[0][1] == 2 &&
-            mi->fCFAPattern[1][0] == 0 && mi->fCFAPattern[1][1] == 1)
-        {
-            m_raw_image.mosaic_info.pattern = cvl::MosaicInfo::PATTERN_GBRG;
+            if (mi->fCFAPattern[0][0] == 0 && mi->fCFAPattern[0][1] == 1 &&
+                mi->fCFAPattern[1][0] == 1 && mi->fCFAPattern[1][1] == 2)
+            {
+                m_raw_image.mosaic_info.pattern = cvl::MosaicInfo::PATTERN_RGGB;
+            }
+            else if (mi->fCFAPattern[0][0] == 2 && mi->fCFAPattern[0][1] == 1 &&
+                mi->fCFAPattern[1][0] == 1 && mi->fCFAPattern[1][1] == 0)
+            {
+                m_raw_image.mosaic_info.pattern = cvl::MosaicInfo::PATTERN_BGGR;
+            }
+            else if (mi->fCFAPattern[0][0] == 1 && mi->fCFAPattern[0][1] == 0 &&
+                mi->fCFAPattern[1][0] == 2 && mi->fCFAPattern[1][1] == 1)
+            {
+                m_raw_image.mosaic_info.pattern = cvl::MosaicInfo::PATTERN_GRBG;
+            }
+            else if (mi->fCFAPattern[0][0] == 1 && mi->fCFAPattern[0][1] == 2 &&
+                mi->fCFAPattern[1][0] == 0 && mi->fCFAPattern[1][1] == 1)
+            {
+                m_raw_image.mosaic_info.pattern = cvl::MosaicInfo::PATTERN_GBRG;
+            }
+            else
+            {
+                assert(false && "unknown bayer pattern!");
+            }
         }
         else
         {
-            assert(false && "unknown bayer pattern!");
+            assert(false && "Wrong bayer pattern size!");
         }
+
         const auto * li = m_dng_negative->GetLinearizationInfo();
         if (li->fBlackDeltaH.Get())
             m_raw_image.linearization_info.black_delta_h = 
@@ -246,83 +347,16 @@ void RawFileLoader::open(const std::string & raw_file)
             li->fActiveArea.r - li->fActiveArea.l,
             li->fActiveArea.b - li->fActiveArea.t);
 
+        auto & lt = m_raw_image.linearization_info.linearization_table;
+        if (li->fLinearizationTable.Get())
+        {
+            lt.resize(li->fLinearizationTable.Get()->LogicalSize() / 2);
+            memcpy(lt.data(), li->fLinearizationTable.Get()->Buffer_uint16(), lt.size() * 2);
+        }
+
         m_raw_image.exif_info.camera_name = m_dng_negative->GetExif()->fModel.Get();
         m_raw_image.exif_info.lens_name = m_dng_negative->GetExif()->fLensName.Get();
         //m_dng_negative->GetExif()->fFocalLength
-#endif
-
-#if 0
-        cv::Mat img(dng_buffer.Area().b, dng_buffer.Area().r, CV_16UC1, (char*)first_pix), img_rgb;
-        cv::cvtColor(img, img_rgb, CV_BayerBG2BGR);
-        imwrite("d:/test_cv_demosaic.png", img_rgb);
-
-        cv::Mat color_mat_cv(3, 3, CV_64FC1);
-        color_mat_cv.at<double>(0) = color_mat[0][0];
-        color_mat_cv.at<double>(1) = color_mat[0][1];
-        color_mat_cv.at<double>(2) = color_mat[0][2];
-        color_mat_cv.at<double>(3) = color_mat[1][0];
-        color_mat_cv.at<double>(4) = color_mat[1][1];
-        color_mat_cv.at<double>(5) = color_mat[1][2];
-        color_mat_cv.at<double>(6) = color_mat[2][0];
-        color_mat_cv.at<double>(7) = color_mat[2][1];
-        color_mat_cv.at<double>(8) = color_mat[2][2];
-
-        cv::Mat color_rgb_xyz(3, 3, CV_64FC1);
-
-        color_rgb_xyz.at<double>(0) = 2.0413690;
-        color_rgb_xyz.at<double>(1) = -0.5649464; 
-        color_rgb_xyz.at<double>(2) = -0.3446944;
-        color_rgb_xyz.at<double>(3) = -0.9692660;
-        color_rgb_xyz.at<double>(4) = 1.8760108; 
-        color_rgb_xyz.at<double>(5) = 0.0415560;
-        color_rgb_xyz.at<double>(6) = 0.0134474;
-        color_rgb_xyz.at<double>(7) = -0.1183897;
-        color_rgb_xyz.at<double>(8) = 1.0154096;
-
-        //color_mat_cv = color_mat_cv.inv();
-        color_mat_cv = color_rgb_xyz * color_mat_cv.inv();
-        //std::cout << color_mat_cv << std::endl;
-        double scale = 2.4f;
-
-        //color_mat_cv = color_rgb_xyz * cv::Mat::eye(3, 3, CV_64FC1);
-        cv::imwrite("d:/raw_rgb.png", img_rgb);
-        for (size_t j = 0; j < img_rgb.rows; ++j)
-        {
-            for (size_t i = 0; i < img_rgb.cols; ++i)
-            {
-                auto color = img_rgb.at<cv::Vec3w>(j, i);
-        
-                float r = color[2];
-                float g = color[1];
-                float b = color[0];
-        
-                
-        
-                double r2 = scale * (color_mat_cv.at<double>(0) * r + color_mat_cv.at<double>(1) * g + color_mat_cv.at<double>(2) * b);
-                double g2 = scale * (color_mat_cv.at<double>(3) * r + color_mat_cv.at<double>(4) * g + color_mat_cv.at<double>(5) * b);
-                double b2 = scale * (color_mat_cv.at<double>(6) * r + color_mat_cv.at<double>(7) * g + color_mat_cv.at<double>(8) * b);
-        
-                r2 = GammaCompress_sRGB(r2 / 65535.0) * 65535.0;
-                g2 = GammaCompress_sRGB(g2 / 65535.0) * 65535.0;
-                b2 = GammaCompress_sRGB(b2 / 65535.0) * 65535.0;
-
-                img_rgb.at<cv::Vec3w>(j, i) = cv::Vec3w(
-                    ushort(std::min(std::max(b2, 0.0), 65535.0)),
-                    ushort(std::min(std::max(g2, 0.0), 65535.0)),
-                    ushort(std::min(std::max(r2, 0.0), 65535.0))
-                );
-        
-            }
-        }
-        cv::imwrite("d:/raw_rgb_cc.png", img_rgb);
-        cv::Mat img2;
-        cv::resize(img_rgb, img2, cv::Size(img_rgb.cols / 4, img_rgb.rows / 4));
-
-        //img.convertTo(img2, CV_8UC1, 1.0f / 65536.0f);
-        cv::imshow("alma", img2);
-        cv::waitKey(0);
-        int k = 0;
-#endif
     }
 
     dng_xmp_sdk::TerminateSDK();

@@ -14,7 +14,21 @@ namespace pl
         napalm::GLSharedInfo window_data;
         m_window->getWindowData(window_data);
         
-        m_ctx = napalm::createContext("OpenCL", 1, 0, 5, &window_data);
+        auto * platforms_and_devices = napalm::getPlatformAndDeviceInfo("OpenCL");
+        {
+            napalm::PlatformAndDeviceInfo &other = *platforms_and_devices;
+            for (int32_t i = 0; i < other.num_platforms; ++i)
+            {
+                std::cout << other.platforms[i] << std::endl;
+                for (int32_t j = 0; j < other.num_devices[i]; ++j)
+                {
+                    std::cout << "\t" << other.device_names[i][j] << std::endl;
+                }
+            }
+            delete platforms_and_devices;
+        }
+
+        m_ctx = napalm::createContext("OpenCL", 2, 0, 5, &window_data);
 
         m_fie_loader.reset(new rl::RawFileLoader(argv[1]));
     }
@@ -27,9 +41,17 @@ namespace pl
     void PixelLight::run()
     {
         const auto & raw_img = m_fie_loader->getRawImage();
-        napalm::Img * d_raw_img;
-        napalm::Img * d_raw_img_linearized;
-        napalm::Img * d_rgba_img;
+        napalm::Img * d_raw_img = nullptr;
+        napalm::Buffer * d_lut = nullptr;
+        napalm::Buffer * d_bayer_pattern_matrix = nullptr;
+
+
+        napalm::Img * d_raw_img_linearized = nullptr;
+        napalm::Img * d_rgba_img = nullptr;
+        if (!raw_img.linearization_info.linearization_table.empty())
+            d_lut = m_ctx->createBuffer(raw_img.linearization_info.linearization_table.size() * 2,
+                napalm::MEM_FLAG_READ_ONLY | napalm::MEM_FLAG_USE_HOST_PTR,
+                (void*)raw_img.linearization_info.linearization_table.data());
 
         switch (raw_img.mosaic_info.data_format)
         {
@@ -78,11 +100,29 @@ namespace pl
         }
         //upload
         d_raw_img->write(raw_img.img_data, false);
+
+        if (!raw_img.mosaic_info.color_table.empty())
+        {
+            d_bayer_pattern_matrix = m_ctx->createBuffer(raw_img.mosaic_info.color_table.size(),
+                napalm::MEM_FLAG_READ_ONLY | napalm::MEM_FLAG_USE_HOST_PTR,
+                (void*)raw_img.mosaic_info.color_table.data());
+
+        }
+
         //linearization (black level and intensity normalization)
         //mapping gl shared objects
         d_raw_img_linearized->mapGLImage();
         d_rgba_img->mapGLImage();
-        cvl::linerize(m_ctx, d_raw_img, d_raw_img_linearized, raw_img.linearization_info);
+        if (!d_lut)
+        {
+            cvl::linerize(m_ctx, d_raw_img, d_raw_img_linearized, raw_img.linearization_info, d_bayer_pattern_matrix,
+                raw_img.mosaic_info.pattern_size_x, raw_img.mosaic_info.pattern_size_y);
+        }
+        else
+        {
+            cvl::linerize(m_ctx, d_raw_img, d_raw_img_linearized, d_lut,
+                int32_t(raw_img.linearization_info.linearization_table.size()),raw_img.linearization_info);
+        }
         //demosaic kernel
         cvl::demosaic(m_ctx, d_raw_img_linearized, d_rgba_img, raw_img.mosaic_info);
         //unmapping gl shared resources
@@ -145,6 +185,8 @@ namespace pl
         //cv::cvtColor(rgb_mat, rgb_mat, CV_RGBA2BGR);
         //cv::imwrite("d:/dfpd_demosai.png", rgb_mat);
         delete d_raw_img;
+        delete d_lut;
+        delete d_bayer_pattern_matrix;
         delete d_raw_img_linearized;
         delete d_rgba_img;
     }
