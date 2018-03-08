@@ -113,18 +113,17 @@ namespace pl
         //mapping gl shared objects
         d_raw_img_linearized->mapGLImage();
         d_rgba_img->mapGLImage();
-        if (!d_lut)
-        {
-            cvl::linerize(m_ctx, d_raw_img, d_raw_img_linearized, raw_img.linearization_info, d_bayer_pattern_matrix,
-                raw_img.mosaic_info.pattern_size_x, raw_img.mosaic_info.pattern_size_y);
-        }
-        else
-        {
-            cvl::linerize(m_ctx, d_raw_img, d_raw_img_linearized, d_lut,
-                int32_t(raw_img.linearization_info.linearization_table.size()),raw_img.linearization_info);
-        }
+        cvl::linerize(m_ctx, 
+            d_raw_img, 
+            d_raw_img_linearized, 
+            raw_img.linearization_info, 
+            d_lut);
         //demosaic kernel
-        cvl::demosaic(m_ctx, d_raw_img_linearized, d_rgba_img, raw_img.mosaic_info);
+        cvl::demosaic(m_ctx, 
+            d_raw_img_linearized,
+            d_rgba_img, 
+            raw_img.mosaic_info,
+            d_bayer_pattern_matrix);
         //unmapping gl shared resources
         d_raw_img_linearized->unmapGLImage();
         d_rgba_img->unmapGLImage();
