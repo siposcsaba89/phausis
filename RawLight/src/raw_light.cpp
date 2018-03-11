@@ -255,28 +255,107 @@ void RawFileLoader::open(const std::string & raw_file)
             dng_buffer.Area().r, dng_buffer.Area().b);
         for (uint32_t i = 0; i < m_dng_negative->ProfileCount(); ++i)
         {
+            auto & dng_prof = m_dng_negative->ProfileByIndex(i);
+            CameraProfile prof;
             for (int cm = 0; cm < 2; ++cm)
             {
-                bool has_mat = (cm == 0 ? m_dng_negative->ProfileByIndex(i).HasColorMatrix1() :
-                    m_dng_negative->ProfileByIndex(i).HasColorMatrix2());
+                bool has_mat = (cm == 0 ? dng_prof.HasColorMatrix1() :
+                    dng_prof.HasColorMatrix2());
                 if (has_mat)
                 {
-                    dng_matrix color_mat = 
-                        ( cm == 0 ? m_dng_negative->ProfileByIndex(i).ColorMatrix1():
-                            m_dng_negative->ProfileByIndex(i).ColorMatrix2());
-                    m_dng_negative->ProfileByIndex(0).NormalizeColorMatrix(color_mat);
-
-                    Eigen::Matrix3f color_matrix;
-                    for (int j = 0; j < 3; ++j)
+                    //reading color matrices
                     {
-                        for (int k = 0; k < 3; ++k)
+                        dng_matrix color_mat =
+                            (cm == 0 ? dng_prof.ColorMatrix1() :
+                                dng_prof.ColorMatrix2());
+                        
+                        if (!color_mat.IsEmpty())
                         {
-                            color_matrix(j, k) = float(color_mat[j][k]);
+                            dng_prof.NormalizeColorMatrix(color_mat);
+
+                            Eigen::Matrix3f color_matrix;
+                            for (int j = 0; j < 3; ++j)
+                            {
+                                for (int k = 0; k < 3; ++k)
+                                {
+                                    color_matrix(j, k) = float(color_mat[j][k]);
+                                }
+                            }
+                            prof.T_CM.emplace_back(color_matrix);
                         }
                     }
-                    m_raw_image.color_matrices.emplace_back(color_matrix);
+                    //reading Reduction matrices
+                    {
+                        dng_matrix red_mat =
+                            (cm == 0 ? dng_prof.ReductionMatrix1() :
+                                dng_prof.ReductionMatrix2());
+                        if (!red_mat.IsEmpty())
+                        {
+                            Eigen::Matrix3f matrix;
+                            for (int j = 0; j < 3; ++j)
+                            {
+                                for (int k = 0; k < 3; ++k)
+                                {
+                                    matrix(j, k) = float(red_mat[j][k]);
+                                }
+                            }
+                            prof.T_RM.emplace_back(matrix);
+                        }
+                    }
+                    //reading forward matrices
+                    {
+                        dng_matrix dng_mat =
+                            (cm == 0 ? dng_prof.ForwardMatrix1() :
+                                dng_prof.ForwardMatrix2());
+                        if (!dng_mat.IsEmpty())
+                        {
+                            dng_prof.NormalizeForwardMatrix(dng_mat);
+                            Eigen::Matrix3f matrix;
+                            for (int j = 0; j < 3; ++j)
+                            {
+                                for (int k = 0; k < 3; ++k)
+                                {
+                                    matrix(j, k) = float(dng_mat[j][k]);
+                                }
+                            }
+                            prof.T_FM.emplace_back(matrix);
+                        }
+                    }
+                    //reading calibration matrices matrices
+                    {
+                        Eigen::Matrix3f matrix = Eigen::Matrix3f::Identity();
+                        if (m_dng_negative->CameraCalibrationSignature() ==
+                            dng_prof.ProfileCalibrationSignature())
+                        {
+                            dng_matrix dng_mat =
+                                (cm == 0 ? m_dng_negative->CameraCalibration1() :
+                                    m_dng_negative->CameraCalibration2());
+                            if (!dng_mat.IsEmpty())
+                            {
+                                for (int j = 0; j < 3; ++j)
+                                {
+                                    for (int k = 0; k < 3; ++k)
+                                    {
+                                        matrix(j, k) = float(dng_mat[j][k]);
+                                    }
+                                }
+                                prof.T_CC.emplace_back(matrix);
+                            }
+                        }
+                    }
                 }
+                dng_prof.CalibrationTemperature1();
+                if (cm == 0)
+                    prof.calibration_illuminant.push_back(dng_prof.CalibrationIlluminant1());
+                else
+                    prof.calibration_illuminant.push_back(dng_prof.CalibrationIlluminant2());
+
             }
+            prof.T_AB = Eigen::Vector3f(
+                (float)m_dng_negative->AnalogBalance(0),
+                (float)m_dng_negative->AnalogBalance(1),
+                (float)m_dng_negative->AnalogBalance(2)).asDiagonal();
+            m_raw_image.camera_profiles.emplace_back(prof);
         }
 
 
@@ -408,4 +487,84 @@ RawFileLoader::~RawFileLoader()
     m_dng_negative.reset();
     m_raw_image.img_data = nullptr;
 }
+
+
+float illuminantToTemperature(uint32_t illuminant)
+{
+    switch (illuminant)
+    {
+
+    case LIGHT_SOURCE_StandardLightA:
+    case LIGHT_SOURCE_Tungsten:
+    {
+        return 2850.0;
+    }
+
+    case LIGHT_SOURCE_ISOStudioTungsten:
+    {
+        return 3200.0;
+    }
+
+    case LIGHT_SOURCE_D50:
+    {
+        return 5000.0;
+    }
+
+    case LIGHT_SOURCE_D55:
+    case LIGHT_SOURCE_Daylight:
+    case LIGHT_SOURCE_FineWeather:
+    case LIGHT_SOURCE_Flash:
+    case LIGHT_SOURCE_StandardLightB:
+    {
+        return 5500.0;
+    }
+
+    case LIGHT_SOURCE_D65:
+    case LIGHT_SOURCE_StandardLightC:
+    case LIGHT_SOURCE_CloudyWeather:
+    {
+        return 6500.0;
+    }
+
+    case LIGHT_SOURCE_D75:
+    case LIGHT_SOURCE_Shade:
+    {
+        return 7500.0;
+    }
+
+    case LIGHT_SOURCE_DaylightFluorescent:
+    {
+        return (5700.0 + 7100.0) * 0.5;
+    }
+
+    case LIGHT_SOURCE_DayWhiteFluorescent:
+    {
+        return (4600.0 + 5500.0) * 0.5;
+    }
+
+    case LIGHT_SOURCE_CoolWhiteFluorescent:
+    case LIGHT_SOURCE_Fluorescent:
+    {
+        return (3800.0 + 4500.0) * 0.5;
+    }
+
+    case LIGHT_SOURCE_WhiteFluorescent:
+    {
+        return (3250.0 + 3800.0) * 0.5;
+    }
+
+    case LIGHT_SOURCE_WarmWhiteFluorescent:
+    {
+        return (2600.0 + 3250.0) * 0.5;
+    }
+
+    default:
+    {
+        return 0.0;
+    }
+
+    }
+
+}
+
 }
