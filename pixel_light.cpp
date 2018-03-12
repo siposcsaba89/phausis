@@ -40,6 +40,7 @@ namespace pl
     }
     void PixelLight::run()
     {
+        m_window->beginRender();
         const auto & raw_img = m_fie_loader->getRawImage();
         napalm::Img * d_raw_img = nullptr;
         napalm::Buffer * d_lut = nullptr;
