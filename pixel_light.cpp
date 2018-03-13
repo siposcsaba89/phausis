@@ -40,7 +40,8 @@ namespace pl
     }
     void PixelLight::run()
     {
-        m_window->beginRender();
+        //m_window->beginRender();
+        
         const auto & raw_img = m_fie_loader->getRawImage();
         napalm::Img * d_raw_img = nullptr;
         napalm::Buffer * d_lut = nullptr;
@@ -111,15 +112,59 @@ namespace pl
                 (void*)raw_img.mosaic_info.color_table.data());
 
         }
+        auto cam_prof = raw_img.camera_profiles[0];
+        static float color_temp = 5000;
+        static float prev_temp = 5000;
+        const Eigen::Matrix3f * fm_data = cam_prof.T_FM.data();
+        //fm_data = nullptr;
+        Eigen::Matrix3f T_XYZ_D50_Cam = cvl::T_XYZ_D50_Cam(
+            fm_data,
+            //nullptr,
+            cam_prof.T_AB,
+            cam_prof.T_CC.data(),
+            cam_prof.T_CM.data(),
+            rl::illuminantToTemperature(cam_prof.calibration_illuminant[0]),
+            rl::illuminantToTemperature(cam_prof.calibration_illuminant[1]),
+            color_temp);
 
-        
+        Eigen::Matrix3f T_sRGB_XYZ_D50;
+        T_sRGB_XYZ_D50 <<
+            3.1338561f, -1.6168667f, -0.4906146f,
+            -0.9787684f, 1.9161415f, 0.0334540f,
+            0.0719453f, -0.2289914f, 1.4052427f;
+
+        Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
+
+        d_sRGB_cam->write(T_sRGB_cam.data());
+        std::cout << T_sRGB_cam << std::endl;
+
+
+
+        //linearization (black level and intensity normalization)
+        //mapping gl shared objects
+        d_raw_img_linearized->mapGLImage();
+        d_rgba_img->mapGLImage();
+        cvl::linerize(m_ctx,
+            d_raw_img,
+            d_raw_img_linearized,
+            raw_img.linearization_info,
+            d_lut);
+        //demosaic kernel
+        cvl::demosaic(m_ctx,
+            d_raw_img_linearized,
+            d_rgba_img,
+            raw_img.mosaic_info,
+            d_bayer_pattern_matrix,
+            d_sRGB_cam);
+        //unmapping gl shared resources
+        d_raw_img_linearized->unmapGLImage();
+        d_rgba_img->unmapGLImage();
         
         glBindTexture(GL_TEXTURE_2D, d_raw_img_linearized->getGLTextureID());
         GLint swizzleMask[] = { GL_RED, GL_RED, GL_RED, GL_ALPHA };
         glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzleMask);
         glBindTexture(GL_TEXTURE_2D, 0);
 
-        auto cam_prof = raw_img.camera_profiles[0]; 
         bool se = false;
         while (m_window->beginRender() && !se)
         {
@@ -157,8 +202,7 @@ namespace pl
                 ImGui::End();
             }
 
-            static float color_temp = 5000;
-            static float prev_temp = 5000;
+
             {
                 ImGui::Begin("White Balance");
                 ImGui::SliderFloat("Color Temperature", &color_temp, 2000.0f, 7500.0f);
@@ -169,7 +213,7 @@ namespace pl
             {
                 Eigen::Matrix3f T_XYZ_D50_Cam = cvl::T_XYZ_D50_Cam(
                     //cam_prof.T_FM.data(),
-                    nullptr,
+                    fm_data,
                     cam_prof.T_AB,
                     cam_prof.T_CC.data(),
                     cam_prof.T_CM.data(),
