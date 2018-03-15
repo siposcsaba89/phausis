@@ -27,9 +27,8 @@ extern int main2(int argc, const char **argv);
 
 namespace rl
 {
-RawFileLoader::RawFileLoader(const std::string & raw_file)
+RawFileLoader::RawFileLoader()
 {
-    open(raw_file);
 
     //std::vector<const char *> args
     //{
@@ -51,7 +50,7 @@ double GammaCompress_sRGB(double linear)
         : (1.055 * pow(linear, 1.0 / 1.7) - 0.055);
 }
 
-void RawFileLoader::open(const std::string & raw_file)
+void RawFileLoader::open(const std::string & raw_file, napalm::Context * ctx)
 {
 
     dng_xmp_sdk::InitializeSDK();
@@ -272,7 +271,7 @@ void RawFileLoader::open(const std::string & raw_file)
                         if (!color_mat.IsEmpty())
                         {
                             dng_prof.NormalizeColorMatrix(color_mat);
-
+            
                             Eigen::Matrix3f color_matrix;
                             for (int j = 0; j < 3; ++j)
                             {
@@ -346,18 +345,389 @@ void RawFileLoader::open(const std::string & raw_file)
                 }
                 dng_prof.CalibrationTemperature1();
                 if (cm == 0)
-                    prof.calibration_illuminant.push_back(dng_prof.CalibrationIlluminant1());
+                    prof.calibration_temperatures.push_back(
+                        illuminantToTemperature(dng_prof.CalibrationIlluminant1()));
                 else
-                    prof.calibration_illuminant.push_back(dng_prof.CalibrationIlluminant2());
-
+                    prof.calibration_temperatures.push_back(
+                        illuminantToTemperature(dng_prof.CalibrationIlluminant2()));
+            
             }
             prof.T_AB = Eigen::Vector3f(
                 (float)m_dng_negative->AnalogBalance(0),
                 (float)m_dng_negative->AnalogBalance(1),
                 (float)m_dng_negative->AnalogBalance(2)).asDiagonal();
+            
+            prof.T_CM[0] = prof.T_AB * prof.T_CC[0] * prof.T_CM[0];
+            
+            if (prof.T_CM.size() == 1 || prof.calibration_temperatures[0] <= 0.0f)
+            {
+                prof.calibration_temperatures.resize(2, 5000.0f);
+                prof.calibration_temperatures[0] = 5000.0f;
+                prof.calibration_temperatures[1] = 5000.0f;
+                prof.T_CM.resize(2);
+                prof.T_CM[1] = prof.T_CM[0]; // color matrix
+                if (!prof.T_FM.empty())
+                {
+                    prof.T_FM.resize(2);
+                    prof.T_FM[1] = prof.T_FM[0]; // forward matrix
+                }
+                prof.T_RM.resize(2);
+                prof.T_RM[1] = prof.T_RM[0]; // reduction matrix
+                prof.T_CC.resize(2);
+                prof.T_CC[1] = prof.T_CC[0]; // calibration matrix
+            }
+            else
+            {
+                prof.T_CM[1] = prof.T_AB * prof.T_CC[1] * prof.T_CM[1];
+            
+                if (prof.calibration_temperatures[0] > prof.calibration_temperatures[1])
+                {
+                    std::swap(prof.calibration_temperatures[0], prof.calibration_temperatures[1]);
+                    std::swap(prof.T_CM[0], prof.T_CM[1]);
+                    if (!prof.T_FM.empty())
+                        std::swap(prof.T_FM[0], prof.T_FM[1]);
+                    std::swap(prof.T_RM[0], prof.T_RM[1]);
+                    std::swap(prof.T_CC[0], prof.T_CC[1]);
+                }
+            
+            }
+            
+            
+            if (m_dng_negative->HasCameraNeutral())
+            {
+                auto dng_cam_n = m_dng_negative->CameraNeutral();
+                Eigen::Vector3f cam_neutral(
+                    (float)dng_cam_n[0],
+                    (float)dng_cam_n[1],
+                    (float)dng_cam_n[2]
+                );
+            
+                prof.default_xy_white_point = cvl::CameraNeutralToCIExyWB(cam_neutral,
+                    prof.T_CM[0], prof.T_CM[1], 
+                    prof.calibration_temperatures[0],
+                    prof.calibration_temperatures[1]);
+            
+            }
+            else
+            {
+                prof.default_xy_white_point = Eigen::Vector2f(0.33242f, 0.34743f);
+            }
+            
+            
+            float color_temp = cvl::CIExyToCCT(prof.default_xy_white_point);
+            float alpha;
+            cvl::findInterpolationCoefficients(prof.calibration_temperatures[0], 
+                prof.calibration_temperatures[1], color_temp, alpha);
+            
+            prof.T_CM_I = alpha * prof.T_CM[0] + (1 - alpha)* prof.T_CM[1];
+            if (!prof.T_FM.empty())
+                prof.T_FM_I = alpha * prof.T_FM[0] + (1 - alpha)* prof.T_FM[1];
+            if (!prof.T_RM.empty())
+                prof.T_RM_I = alpha * prof.T_RM[0] + (1 - alpha)* prof.T_RM[1];
+            prof.T_CC_I = alpha * prof.T_CC[0] + (1 - alpha)* prof.T_CC[1];
+            
+            prof.cameraWhite = prof.T_CM_I * cvl::xy2XYZ(prof.default_xy_white_point);
+            
+            float white_scale = 1.0f / prof.cameraWhite.maxCoeff();
+            prof.cameraWhite(0) = cvl::clamp(white_scale * prof.cameraWhite(0), 0.0001f, 1.0f);
+            prof.cameraWhite(1) = cvl::clamp(white_scale * prof.cameraWhite(1), 0.0001f, 1.0f);
+            prof.cameraWhite(2) = cvl::clamp(white_scale * prof.cameraWhite(2), 0.0001f, 1.0f);
+            //0.3457, 0.3585 D50 coord
+            Eigen::Matrix3f T_D50_PCS = cvl::BradfordCromaticAdaptationMatrix(
+                cvl::xy2XYZ(cvl::D50_white_xy),
+                cvl::xy2XYZ(prof.default_xy_white_point)
+            );
+            prof.T_Cam_PCS = prof.T_CM_I * T_D50_PCS;
+            
+            float s = 1.0f / (prof.T_Cam_PCS * cvl::xy2XYZ(cvl::D50_white_xy)).maxCoeff();
+            prof.T_Cam_PCS = s * prof.T_Cam_PCS;
+            
+            if (!prof.T_FM.empty())
+            {
+                Eigen::Matrix3f individual_ref = (prof.T_AB * prof.T_CC_I).inverse();
+                Eigen::Vector3f ref_cam_white = individual_ref * prof.cameraWhite;
+                prof.T_PCS_Cam = prof.T_FM_I * ref_cam_white.asDiagonal().inverse() * individual_ref;
+            }
+            else
+            {
+                prof.T_PCS_Cam = prof.T_Cam_PCS.inverse();
+            }
+            
+            
+            ///pro photo pcs matrix
+            Eigen::Matrix3f pcs;
+            pcs <<
+                0.7977f, 0.1352f, 0.0313f,
+                0.2880f, 0.7119f, 0.0001f,
+                0.0000f, 0.0000f, 0.8249f;
+            Eigen::Matrix3f  T_matrix_formPCS =  cvl::createPCSMatrix(pcs);
+            prof.T_RGB_Cam = T_matrix_formPCS * prof.T_PCS_Cam;
+            
+            
+            CameraProfile::HueSatMap & hsm = prof.hue_sat_map_I;
+            auto map1 = dng_prof.HueSatDeltas1();
+            auto map2 = dng_prof.HueSatDeltas2();
+            
+            // Must have the same dimensions.
+            uint32_t map1_HueDivisions;
+            uint32_t map1_SatDivisions;
+            uint32_t map1_ValDivisions;
+            uint32_t map2_HueDivisions;
+            uint32_t map2_SatDivisions;
+            uint32_t map2_ValDivisions;
+            
+            
+            if (alpha >= 1.0)
+            {
+                if (!map1.IsValid())
+                {
+                    assert("map1 is not valid");
+                    std::runtime_error("map1 is not valid");
+                }
+                map1.GetDivisions(map1_HueDivisions, map1_SatDivisions,
+                    map1_ValDivisions);
+                hsm.hue_divisions = map1_HueDivisions;
+                hsm.sat_divisions = map1_SatDivisions;
+                hsm.val_divisions = map1_ValDivisions;
+                hsm.hue_step = map1_SatDivisions;
+                hsm.val_step = hsm.hue_step * hsm.hue_divisions;
+                uint32_t size = hsm.val_divisions * hsm.hue_divisions * hsm.sat_divisions;
+                hsm.deltas.resize(size);
+            
+                const dng_hue_sat_map::HSBModify *data1 = map1.GetConstDeltas();
+            
+                uint32 count = map1.DeltasCount();
+            
+                for (uint32 index = 0; index < count; index++)
+                {
+            
+                    hsm.deltas[index].hue_shift = data1->fHueShift;
+            
+                    hsm.deltas[index].sat_scale = data1->fSatScale;
+            
+                    hsm.deltas[index].val_scale = data1->fValScale;
+            
+                    data1++;
+                }
+            
+            }
+            
+            else if (alpha <= 0.0)
+            {
+                if (!map2.IsValid())
+                {
+                    assert("map2 is not valid");
+                    std::runtime_error("map2 is not valid");
+                }
+                map2.GetDivisions(map2_HueDivisions, map2_SatDivisions,
+                    map2_ValDivisions);
+            
+                hsm.hue_divisions = map1_HueDivisions;
+                hsm.sat_divisions = map1_SatDivisions;
+                hsm.val_divisions = map1_ValDivisions;
+                hsm.hue_step = map1_SatDivisions;
+                hsm.val_step = hsm.hue_step * hsm.hue_divisions;
+                uint32_t size = hsm.val_divisions * hsm.hue_divisions * hsm.sat_divisions;
+                hsm.deltas.resize(size);
+                const dng_hue_sat_map::HSBModify *data1 = map2.GetConstDeltas();
+            
+                uint32 count = map2.DeltasCount();
+            
+                for (uint32 index = 0; index < count; index++)
+                {
+            
+                    hsm.deltas[index].hue_shift = data1->fHueShift;
+            
+                    hsm.deltas[index].sat_scale = data1->fSatScale;
+            
+                    hsm.deltas[index].val_scale = data1->fValScale;
+            
+                    data1++;
+                }
+            
+            }
+            
+            else // Both maps must be valid if we are using both.
+            {
+                if(!map1.IsValid() || !map2.IsValid())
+                {
+                    assert("map1 or map2 is not valid");
+                    std::runtime_error("map1 or map2 is not valid");
+                }
+                map1.GetDivisions(map1_HueDivisions, map1_SatDivisions,
+                    map1_ValDivisions);
+                map2.GetDivisions(map2_HueDivisions, map2_SatDivisions,
+                    map2_ValDivisions);
+            
+                if (map1_HueDivisions != map2_HueDivisions ||
+                    map1_SatDivisions != map2_SatDivisions ||
+                    map1_ValDivisions != map2_ValDivisions)
+                {
+            
+                    assert("map1 and map2 have different sizes");
+                    std::runtime_error("map1 and map2 have different sizes");
+            
+                }
+            
+                // Make table to hold interpolated results.
+            
+                //AutoPtr<dng_hue_sat_map> result(new dng_hue_sat_map);
+            
+                
+                hsm.hue_divisions = map1_HueDivisions;
+                hsm.sat_divisions = map1_SatDivisions;
+                hsm.val_divisions = map1_ValDivisions;
+                hsm.hue_step = map1_SatDivisions;
+                hsm.val_step = hsm.hue_step * hsm.hue_divisions;
+                uint32_t size = hsm.val_divisions * hsm.hue_divisions * hsm.sat_divisions;
+                hsm.deltas.resize(size);
+                // Interpolate between the tables.
+            
+                float w1 = (float)alpha;
+                float w2 = 1.0f - w1;
+            
+                const dng_hue_sat_map::HSBModify *data1 = map1.GetConstDeltas();
+                const dng_hue_sat_map::HSBModify *data2 = map2.GetConstDeltas();
+            
+                //sHSBModify *data3 = result->SafeGetDeltas();
+            
+                uint32 count = map1.DeltasCount();
+            
+                for (uint32 index = 0; index < count; index++)
+                {
+            
+                    hsm.deltas[index].hue_shift = w1 * data1->fHueShift +
+                        w2 * data2->fHueShift;
+            
+                    hsm.deltas[index].sat_scale = w1 * data1->fSatScale +
+                        w2 * data2->fSatScale;
+            
+                    hsm.deltas[index].val_scale = w1 * data1->fValScale +
+                        w2 * data2->fValScale;
+            
+                    data1++;
+                    data2++;
+                }
+
+                
+                prof.d_hue_sat_map_correction = ctx->createImg(
+                    napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT),
+                    napalm::ImgRegion(hsm.sat_divisions, hsm.hue_divisions, hsm.val_divisions));
+                prof.d_hue_sat_map_correction->write(hsm.deltas.data());
+            
+            }
+            
+            auto & lt = prof.look_table;
+            if (dng_prof.HasLookTable())
+            {
+                lt.reset(new CameraProfile::HueSatMap());
+            
+                if (!dng_prof.LookTable().IsValid())
+                { 
+                    assert("map1 is not valid");
+                    std::runtime_error("map1 is not valid");
+                }
+                dng_prof.LookTable().GetDivisions(map1_HueDivisions, map1_SatDivisions,
+                    map1_ValDivisions);
+                lt->hue_divisions = map1_HueDivisions;
+                lt->sat_divisions = map1_SatDivisions;
+                lt->val_divisions = map1_ValDivisions;
+                lt->hue_step = map1_SatDivisions;
+                lt->val_step = lt->hue_step * lt->hue_divisions;
+                uint32_t size = lt->val_divisions * lt->hue_divisions * lt->sat_divisions;
+                lt->deltas.resize(size);
+            
+                const dng_hue_sat_map::HSBModify *data1 = dng_prof.LookTable().GetConstDeltas();
+            
+                uint32 count = dng_prof.LookTable().DeltasCount();
+            
+                for (uint32 index = 0; index < count; index++)
+                {
+            
+                    lt->deltas[index].hue_shift = data1->fHueShift;
+            
+                    lt->deltas[index].sat_scale = data1->fSatScale;
+            
+                    lt->deltas[index].val_scale = data1->fValScale;
+            
+                    data1++;
+                }
+
+                prof.d_look_table = ctx->createImg(
+                    napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT),
+                    napalm::ImgRegion(lt->sat_divisions, lt->hue_divisions, lt->val_divisions));
+                prof.d_look_table->write(lt->deltas.data());
+
+            }
+            
+            if (dng_prof.HueSatMapEncoding() != encoding_Linear)
+            {
+                assert("linearize needed!");
+                std::runtime_error("linearute HSV table");
+                //TODO
+            }
+            if (dng_prof.LookTableEncoding() != encoding_Linear)
+            {
+                assert("linearize needed!");
+                std::runtime_error("linearize lokk table");
+                //TODO
+            }
+            
+            
+            ///exposure curv
+            prof.exposure = 0.0f;
+            prof.total_baseline_exposure = m_dng_negative->TotalBaselineExposure(
+                dng_prof.ProfileID()
+            );
+            prof.stage3_gain = m_dng_negative->Stage3Gain();
+            prof.shadows = 5.0f; // default value
+            prof.shadow_scale = m_dng_negative->ShadowScale();
+
+            prof.calc_exposure = prof.exposure + prof.total_baseline_exposure -
+                (std::log(prof.stage3_gain) / std::log(2.0f));
+            prof.white = 1.0f / std::pow(2.0f, std::max(0.0f, prof.calc_exposure));
+
+            prof.black = prof.shadows * prof.shadow_scale * prof.stage3_gain * 0.001f;
+            prof.black = std::min(prof.black, 0.99f * prof.white);
+
+            //tonecurv
+            prof.tone_mapping_table_size = int(sizeof(cvl::default_tone_curv_table) / sizeof(float));
+            prof.d_tone_mapping_table = ctx->createImg(
+                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_INTENSITY, napalm::DATA_TYPE_FLOAT),
+                napalm::ImgRegion(prof.tone_mapping_table_size));
+
+            std::vector<float> tmp(prof.tone_mapping_table_size);
+            memcpy(tmp.data(), cvl::default_tone_curv_table, prof.tone_mapping_table_size * sizeof(float));
+            prof.d_tone_mapping_table->write(tmp.data());
+
+            //final srgb machint
+            Eigen::Matrix3f T_sRGB_PCS;
+            T_sRGB_PCS <<
+                0.4361f, 0.3851f, 0.1431f, // srgb matrix
+                0.2225f, 0.7169f, 0.0606f,
+                0.0139f, 0.0971f, 0.7141f;
+            T_sRGB_PCS = cvl::createPCSMatrix(T_sRGB_PCS);
+            prof.T_Final_RGB = T_sRGB_PCS * T_matrix_formPCS.inverse();
+
+            ///GAMMA
+            //if (x <= 0.0031308)
+            //    return x * 12.92;
+            //
+            //else
+            //    return 1.055 * pow(x, 1.0 / 2.4) - 0.055;
+
+            ///INVERSE
+            //if (y <= 0.0031308 * 12.92)
+            //    return y * (1.0 / 12.92);
+            //
+            //else
+            //    return pow((y + 0.055) * (1.0 / 1.055), 2.4);
             m_raw_image.camera_profiles.emplace_back(prof);
+
         }
 
+      
+       
 
 
         auto & mmi = m_raw_image.mosaic_info;

@@ -63,12 +63,69 @@ namespace rl
 
     struct CameraProfile
     {
+        //~CameraProfile() {};
+        CameraProfile() {};
         std::vector<Eigen::Matrix3f> T_CM; /// color matrices
         std::vector<Eigen::Matrix3f> T_CC; /// calibration matrices
         std::vector<Eigen::Matrix3f> T_RM; /// reduction matrices
         std::vector<Eigen::Matrix3f> T_FM; /// forward matrices
         Eigen::Matrix3f T_AB; /// diag(Analog Balance)
-        std::vector<uint32_t> calibration_illuminant;
+        std::vector<float> calibration_temperatures;
+        Eigen::Vector2f default_xy_white_point;
+
+
+        ///calculated values
+        Eigen::Matrix3f T_CM_I; /// interpolated color matrix
+        Eigen::Matrix3f T_CC_I; /// interpolated camera calib matrix
+        Eigen::Matrix3f T_RM_I; /// interpolated reduction matrix
+        Eigen::Matrix3f T_FM_I; /// interpolated forward matrix
+        Eigen::Vector3f cameraWhite;
+        Eigen::Matrix3f T_Cam_PCS;
+        Eigen::Matrix3f T_PCS_Cam;
+
+        Eigen::Matrix3f T_RGB_Cam;
+        Eigen::Matrix3f T_Final_RGB;
+        struct HueSatMap
+        {
+#pragma pack(push, 4)
+            struct HSBModify
+            {
+                float hue_shift = 0.0f;
+                float sat_scale = 0.0f;
+                float val_scale = 0.0f;
+                float tmp_val;
+            };
+#pragma pack(pop)
+            uint32_t hue_divisions;
+            uint32_t sat_divisions;
+            uint32_t val_divisions;
+
+            uint32_t hue_step;
+            uint32_t val_step;
+
+            std::vector<HSBModify> deltas;
+            //~HueSatMap() {}
+
+        }; // interpolated hue, saturation, value map
+        napalm::Img * d_hue_sat_map_correction = nullptr;
+        napalm::Img * d_look_table = nullptr;
+        std::shared_ptr<HueSatMap> look_table;
+        HueSatMap hue_sat_map_I;
+
+        float exposure; /// param
+        float calc_exposure; /// param
+        float shadows; /// params
+        float stage3_gain;
+        float shadow_scale;
+        float total_baseline_exposure;
+        float white;
+        float black;
+
+
+        //tone curv
+        napalm::Img * d_tone_mapping_table = nullptr;
+        int32_t tone_mapping_table_size;
+
     };
 
     struct RawImage
@@ -87,8 +144,8 @@ namespace rl
     class RawFileLoader
     {
     public:
-        RawFileLoader(const std::string & raw_file = "");
-        void open(const std::string & raw_file);
+        RawFileLoader();
+        void open(const std::string & raw_file, napalm::Context * ctx);
         void close();
         void readExif(ExifInfo & exif_info);
         void readRaw(char * data); /// memory must be allocated, data size can be found in ExifInfo
