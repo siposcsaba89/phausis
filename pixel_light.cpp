@@ -137,8 +137,8 @@ namespace pl
         //Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
         Eigen::Matrix3f T_RGB_cam = (user_cam_prof.T_RGB_Cam).transpose();
         Eigen::Matrix3f T_FINAL_RGB = (user_cam_prof.T_Final_RGB).transpose();
-        d_RGB_cam->write(T_RGB_cam.data());
-        d_Final_RGB->write(T_FINAL_RGB.data());
+        d_RGB_cam->write(T_RGB_cam.data(), false);
+        d_Final_RGB->write(T_FINAL_RGB.data(), false);
         std::cout << T_RGB_cam << std::endl;
 
 
@@ -260,7 +260,7 @@ namespace pl
                 Eigen::Matrix3f T_FINAL_RGB = (user_cam_prof.T_Final_RGB).transpose();
                 d_RGB_cam->write(T_RGB_cam.data(), false);
                 d_Final_RGB->write(T_FINAL_RGB.data(), false);
-                std::cout << T_RGB_cam << std::endl;
+                //std::cout << T_RGB_cam << std::endl;
 
                 //linearization (black level and intensity normalization)
                 //mapping gl shared objects
