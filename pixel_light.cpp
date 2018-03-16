@@ -163,7 +163,6 @@ namespace pl
             cvl::DEMOSAIC_METHOD_DFPD,
             d_bayer_pattern_matrix.get(),
             0);
-
         hsv_correction(d_rgba_img[0].get(),
             d_rgba_img[1].get(),
             d_RGB_cam.get(),
@@ -173,7 +172,6 @@ namespace pl
             user_cam_prof.black,
             user_cam_prof.d_look_table.get(),
             0);
-        
         tone_mapping(
             d_rgba_img[1].get(),
             d_rgba_img[2].get(),
