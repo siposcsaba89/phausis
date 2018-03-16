@@ -44,6 +44,35 @@ namespace pl
         //m_window->beginRender();
         
         const auto & raw_img = m_fie_loader->getRawImage();
+        auto & prof = raw_img.camera_profiles[0];
+        cvl::UserCameraProfile user_cam_prof;
+
+
+        if (raw_img.has_cam_neutral)
+        {
+            user_cam_prof.xy_white = cvl::cameraNeutralToXy(raw_img.camera_neutral,
+                prof.T_ColorMatrices[0],
+                prof.T_ColorMatrices[1],
+                prof.calibration_temperatures[0],
+                prof.calibration_temperatures[1]);
+
+        }
+        else
+        {
+            user_cam_prof.xy_white = Eigen::Vector2f(0.33242f, 0.34743f);
+        }
+        float exposure = 0.0f;
+        float prev_exposure = exposure;
+        float shadows = 5.0f;
+        float prev_shadows = shadows;
+        auto t = std::chrono::steady_clock::now();
+        user_cam_prof.updateCameraProfile(prof, *m_ctx, raw_img.stage3_gain,
+            raw_img.shadow_scale, user_cam_prof.xy_white,
+            exposure, shadows);
+        auto t2 = std::chrono::duration<double> (std::chrono::steady_clock::now() - t);
+        printf("Update cam profile time %f \n", t2.count());
+
+
         napalm::Img * d_raw_img = nullptr;
         napalm::Buffer * d_lut = nullptr;
         napalm::Buffer * d_bayer_pattern_matrix = nullptr;
@@ -60,64 +89,42 @@ namespace pl
                 napalm::MEM_FLAG_READ_ONLY | napalm::MEM_FLAG_USE_HOST_PTR,
                 (void*)raw_img.linearization_info.linearization_table.data());
 
-        switch (raw_img.mosaic_info.data_format)
-        {
-        case cvl::MosaicInfo::DATA_FORMAT_UINT16:
-            d_raw_img = m_ctx->createImg(
-                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-                napalm::DATA_TYPE_UNORM_INT16),
-                napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h), 
-                napalm::MEM_FLAG_READ_WRITE);
+        d_raw_img = m_ctx->createImg(
+            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+                raw_img.mosaic_info.data_format),
+            napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h), 
+            napalm::MEM_FLAG_READ_WRITE);
 
-            d_raw_img_linearized = m_ctx->createImg(
-                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-                    napalm::DATA_TYPE_UNORM_INT16),
-                napalm::ImgRegion(raw_img.linearization_info.active_area.w, 
-                    raw_img.linearization_info.active_area.h),
-                napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
+        d_raw_img_linearized = m_ctx->createImg(
+            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+                raw_img.mosaic_info.data_format),
+            napalm::ImgRegion(raw_img.linearization_info.active_area.w, 
+                raw_img.linearization_info.active_area.h),
+            napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
 
-            d_rgba_img = m_ctx->createImg(
-                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
-                    napalm::DATA_TYPE_UNORM_INT16),
-                napalm::ImgRegion(raw_img.linearization_info.active_area.w,
-                    raw_img.linearization_info.active_area.h),
-                napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
-            break;
-        case cvl::MosaicInfo::DATA_FORMAT_UINT8:
-            d_raw_img = m_ctx->createImg(
-                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-                napalm::DATA_TYPE_UNORM_INT8),
-                napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
-                napalm::MEM_FLAG_READ_WRITE);
-            d_raw_img_linearized = m_ctx->createImg(
-                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-                    napalm::DATA_TYPE_UNORM_INT8),
-                napalm::ImgRegion(raw_img.linearization_info.active_area.w,
-                    raw_img.linearization_info.active_area.h),
-                napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
-            d_rgba_img = m_ctx->createImg(
-                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
-                    napalm::DATA_TYPE_UNORM_INT8),
-                napalm::ImgRegion(raw_img.linearization_info.active_area.w,
-                    raw_img.linearization_info.active_area.h),
-                napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
-            break;
-        default:
-            break;
-        }
+        d_rgba_img = m_ctx->createImg(
+            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
+                raw_img.mosaic_info.data_format),
+            napalm::ImgRegion(raw_img.linearization_info.active_area.w,
+                raw_img.linearization_info.active_area.h),
+            napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED);
+
+
         //upload
         d_raw_img->write(raw_img.img_data, false);
 
         if (!raw_img.mosaic_info.color_table.empty())
         {
-            d_bayer_pattern_matrix = m_ctx->createBuffer(raw_img.mosaic_info.color_table.size(),
+            d_bayer_pattern_matrix = m_ctx->createBuffer(
+                raw_img.mosaic_info.color_table.table_data.size(),
                 napalm::MEM_FLAG_READ_ONLY | napalm::MEM_FLAG_USE_HOST_PTR,
                 (void*)raw_img.mosaic_info.color_table.data());
 
         }
-        auto & cam_prof = raw_img.camera_profiles[0]; 
-        static float color_temp = 5000;
-        static float prev_temp = 5000;
+        static float color_temp = user_cam_prof.color_temprature.temperature();
+        static float color_tint = user_cam_prof.color_temprature.tint();
+        static float prev_temp = color_temp;
+        static float prev_color_tint = color_tint;
         //const Eigen::Matrix3f * fm_data = cam_prof.T_FM.data();
         ////fm_data = nullptr;
         //Eigen::Matrix3f T_XYZ_D50_Cam = cvl::T_XYZ_D50_Cam(
@@ -137,8 +144,8 @@ namespace pl
         //    0.0719453f, -0.2289914f, 1.4052427f;
 
         //Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
-        Eigen::Matrix3f T_RGB_cam = (cam_prof.T_RGB_Cam).transpose();
-        Eigen::Matrix3f T_FINAL_RGB = (cam_prof.T_Final_RGB).transpose();
+        Eigen::Matrix3f T_RGB_cam = (user_cam_prof.T_RGB_Cam).transpose();
+        Eigen::Matrix3f T_FINAL_RGB = (user_cam_prof.T_Final_RGB).transpose();
         d_RGB_cam->write(T_RGB_cam.data());
         d_Final_RGB->write(T_FINAL_RGB.data());
         std::cout << T_RGB_cam << std::endl;
@@ -161,20 +168,20 @@ namespace pl
             raw_img.mosaic_info,
             d_bayer_pattern_matrix,
             d_RGB_cam,
-            raw_img.camera_profiles[0].d_hue_sat_map_correction,
-            (int32_t)raw_img.camera_profiles[0].hue_sat_map_I.hue_divisions,
-            (int32_t)raw_img.camera_profiles[0].hue_sat_map_I.sat_divisions,
-            (int32_t)raw_img.camera_profiles[0].hue_sat_map_I.val_divisions,
-            cam_prof.white,
-            cam_prof.black,
-            cam_prof.black,
-            raw_img.camera_profiles[0].d_look_table,
+            user_cam_prof.d_hue_sat_map_correction.get(),
+            (int32_t)user_cam_prof.hue_sat_map_I.hue_divisions,
+            (int32_t)user_cam_prof.hue_sat_map_I.sat_divisions,
+            (int32_t)user_cam_prof.hue_sat_map_I.val_divisions,
+            user_cam_prof.white,
+            user_cam_prof.black,
+            user_cam_prof.black,
+            user_cam_prof.d_look_table.get(),
             (int32_t)raw_img.camera_profiles[0].look_table->hue_divisions,
             (int32_t)raw_img.camera_profiles[0].look_table->sat_divisions,
             (int32_t)raw_img.camera_profiles[0].look_table->val_divisions,
-            raw_img.camera_profiles[0].calc_exposure,
-            raw_img.camera_profiles[0].d_tone_mapping_table,
-            raw_img.camera_profiles[0].tone_mapping_table_size,
+            user_cam_prof.calc_exposure,
+            user_cam_prof.d_tone_mapping_table.get(),
+            user_cam_prof.d_tone_mapping_table->img_size.x,
             d_Final_RGB
             );
         //unmapping gl shared resources
@@ -187,6 +194,7 @@ namespace pl
         glBindTexture(GL_TEXTURE_2D, 0);
 
         bool se = false;
+        bool save_image = false;
         while (m_window->beginRender() && !se)
         {
 
@@ -227,44 +235,41 @@ namespace pl
             {
                 ImGui::Begin("White Balance");
                 ImGui::SliderFloat("Color Temperature", &color_temp, 2000.0f, 7500.0f);
+                ImGui::SliderFloat("Color tint", &color_tint, -100.0f, 100.0f);
+                ImGui::SliderFloat("Exposure", &exposure, -10.0f, 10.0f);
+                ImGui::SliderFloat("Shadows", &shadows, -100.0f, 100.0f);
                 ImGui::End();
             }
 
-            if (color_temp != prev_temp && false)
+            if (color_temp != prev_temp || color_tint != prev_color_tint ||
+                prev_exposure != exposure ||
+                prev_shadows != shadows)
             {
-                //Eigen::Matrix3f T_XYZ_D50_Cam = cvl::T_XYZ_D50_Cam(
-                //    //cam_prof.T_FM.data(),
-                //    fm_data,
-                //    cam_prof.T_AB,
-                //    cam_prof.T_CC.data(),
-                //    cam_prof.T_CM.data(),
-                //    rl::illuminantToTemperature(cam_prof.calibration_illuminant[0]),
-                //    rl::illuminantToTemperature(cam_prof.calibration_illuminant[1]),
-                //    color_temp);
-                //
-                //Eigen::Matrix3f T_sRGB_XYZ_D50;
-                //T_sRGB_XYZ_D50 <<
-                //    3.1338561f, -1.6168667f, -0.4906146f,
-                //    -0.9787684f, 1.9161415f, 0.0334540f,
-                //    0.0719453f, -0.2289914f, 1.4052427f;
-                //
+                auto t = std::chrono::steady_clock::now();
+                user_cam_prof.updateCameraProfile(prof, *m_ctx, raw_img.stage3_gain,
+                    raw_img.shadow_scale, cvl::ColorTemperature(color_temp, color_tint),
+                    exposure, shadows);
+                auto t2 = std::chrono::duration<double>(std::chrono::steady_clock::now() - t);
+                printf("Update cam profile time %f \n", t2.count());
+                //color_tint = user_cam_prof.color_temprature.tint();
                 //Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
-                //Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
-
-                //d_sRGB_cam->write(T_sRGB_cam.data());
-                //std::cout << T_sRGB_cam << std::endl;
-
+                Eigen::Matrix3f T_RGB_cam = (user_cam_prof.T_RGB_Cam).transpose();
+                Eigen::Matrix3f T_FINAL_RGB = (user_cam_prof.T_Final_RGB).transpose();
+                d_RGB_cam->write(T_RGB_cam.data(), false);
+                d_Final_RGB->write(T_FINAL_RGB.data(), false);
+                std::cout << T_RGB_cam << std::endl;
+                
 
 
                 //linearization (black level and intensity normalization)
                 //mapping gl shared objects
                 d_raw_img_linearized->mapGLImage();
                 d_rgba_img->mapGLImage();
-                cvl::linerize(m_ctx,
-                    d_raw_img,
-                    d_raw_img_linearized,
-                    raw_img.linearization_info,
-                    d_lut);
+                //cvl::linerize(m_ctx,
+                //    d_raw_img,
+                //    d_raw_img_linearized,
+                //    raw_img.linearization_info,
+                //    d_lut);
                 //demosaic kernel
                 cvl::demosaic(m_ctx,
                     d_raw_img_linearized,
@@ -272,30 +277,52 @@ namespace pl
                     raw_img.mosaic_info,
                     d_bayer_pattern_matrix,
                     d_RGB_cam,
-                    raw_img.camera_profiles[0].d_hue_sat_map_correction,
-                    (int32_t)raw_img.camera_profiles[0].hue_sat_map_I.hue_divisions,
-                    (int32_t)raw_img.camera_profiles[0].hue_sat_map_I.sat_divisions,
-                    (int32_t)raw_img.camera_profiles[0].hue_sat_map_I.val_divisions,
-                    cam_prof.white,
-                    cam_prof.black,
-                    cam_prof.black,
-                    raw_img.camera_profiles[0].d_look_table,
+                    user_cam_prof.d_hue_sat_map_correction.get(),
+                    (int32_t)user_cam_prof.hue_sat_map_I.hue_divisions,
+                    (int32_t)user_cam_prof.hue_sat_map_I.sat_divisions,
+                    (int32_t)user_cam_prof.hue_sat_map_I.val_divisions,
+                    user_cam_prof.white,
+                    user_cam_prof.black,
+                    user_cam_prof.black,
+                    user_cam_prof.d_look_table.get(),
                     (int32_t)raw_img.camera_profiles[0].look_table->hue_divisions,
                     (int32_t)raw_img.camera_profiles[0].look_table->sat_divisions,
                     (int32_t)raw_img.camera_profiles[0].look_table->val_divisions,
-                    raw_img.camera_profiles[0].calc_exposure,
-                    raw_img.camera_profiles[0].d_tone_mapping_table,
-                    raw_img.camera_profiles[0].tone_mapping_table_size,
+                    user_cam_prof.calc_exposure,
+                    user_cam_prof.d_tone_mapping_table.get(),
+                    user_cam_prof.d_tone_mapping_table->img_size.x,
                     d_Final_RGB
                 );
                 //unmapping gl shared resources
                 d_raw_img_linearized->unmapGLImage();
                 d_rgba_img->unmapGLImage();
+                prev_temp = color_temp;
+                prev_color_tint = color_tint;
+                prev_shadows = shadows;
+                prev_exposure = exposure;
             }
-            prev_temp = color_temp;
+            
             m_window->render();
             if (ImGui::IsKeyPressed(GLFW_KEY_ESCAPE))
                 se = true;
+            if (ImGui::IsKeyPressed(GLFW_KEY_S))
+            {
+                {
+                    d_rgba_img->mapGLImage();
+                    cv::Mat img(d_rgba_img->img_size.y, d_rgba_img->img_size.x, CV_16UC4);
+                    d_rgba_img->read(img.data);
+                    cv::Mat img2;
+                    img.convertTo(img2, CV_8UC4, 255.0 / 65535.0);
+                    cv::cvtColor(img2, img2, CV_RGBA2BGRA);
+                    cv::imwrite(raw_img.fname + "processed.png", img2);
+                    d_rgba_img->unmapGLImage();
+                }
+
+            }
+            else
+            {
+                save_image = false;
+            }
 
             //std::this_thread::sleep_for(std::chrono::milliseconds(30));
         }
@@ -307,7 +334,6 @@ namespace pl
         //cv::imwrite("d:/dfpd_demosai.png", rgb_mat);
         delete d_RGB_cam;
         delete d_Final_RGB;
-        delete raw_img.camera_profiles[0].d_hue_sat_map_correction;
         delete d_raw_img;
         delete d_lut;
         delete d_bayer_pattern_matrix;
