@@ -30,8 +30,15 @@ set(SRCS
     pixel_light.cpp
     window.cpp
 )
+set (GUI_SRCS
+    gui/tone_curve.h
+    gui/tone_curve.cpp
+    gui/gui_utils.h
+)
 
-add_executable(${PROJECT_NAME} ${HDRS} ${SRCS})
+add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS})
+
+source_group(gui FILES ${GUI_SRCS})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE ::imgui ::napalm ::RawLight)
 

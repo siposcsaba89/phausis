@@ -9,25 +9,6 @@
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/tone_mapping.h>
 
-// NB: You can use math functions/operators on ImVec2 if you #define IMGUI_DEFINE_MATH_OPERATORS and #include "imgui_internal.h"
-// Here we only declare simple +/- operators so others don't leak into the demo code.
-static inline ImVec2 operator+(const ImVec2& lhs, const ImVec2& rhs) { return ImVec2(lhs.x + rhs.x, lhs.y + rhs.y); }
-static inline ImVec2 operator-(const ImVec2& lhs, const ImVec2& rhs) { return ImVec2(lhs.x - rhs.x, lhs.y - rhs.y); }
-
-
-
-
-Eigen::Vector2f imvec2eigen(const ImVec2 & v)
-{
-    return Eigen::Vector2f(v.x, v.y);
-}
-
-ImVec2 eigen2imvec(const Eigen::Vector2f & v)
-{
-    return ImVec2(v.x(), v.y());
-}
-
-
 std::vector<float> fit_poly(const std::vector<Eigen::Vector2f> & data)
 {
     Eigen::MatrixXf A = Eigen::MatrixXf::Random(data.size(), data.size());
@@ -48,178 +29,10 @@ std::vector<float> fit_poly(const std::vector<Eigen::Vector2f> & data)
     return ret;
 }
 
-std::vector<float> split_spline(const std::vector<Eigen::Vector2f> & data)
-{
-    // This code computes the unique curve such that:
-    //		It is C0, C1, and C2 continuous
-    //		The second derivative is zero at the end points
-
-    int count = (int)data.size();
-
-    assert(count >= 2, "Too few points");
-
-    int start = 0;
-    int end = count;
-
-    float A = data[start + 1].x() - data[start].x();
-    float B = (data[start + 1].y() - data[start].y()) / A;
-
-    std::vector<float> S;
-    S.resize(count);
-
-    S[start] = B;
-
-    int j;
-
-    // Slopes here are a weighted average of the slopes
-    // to each of the adjcent control points.
-
-    for (j = start + 2; j < end; ++j)
-    {
-
-        float C = data[j].x() - data[j - 1].x();
-        float D = (data[j].y() - data[j - 1].y()) / C;
-
-        S[j - 1] = (B * C + D * A) / (A + C);
-
-        A = C;
-        B = D;
-
-    }
-
-    S[end - 1] = 2.0 * B - S[end - 2];
-    S[start] = 2.0 * S[start] - S[start + 1];
-
-    if ((end - start) > 2)
-    {
-
-        std::vector<float> E;
-        std::vector<float> F;
-        std::vector<float> G;
-
-        E.resize(count);
-        F.resize(count);
-        G.resize(count);
-
-        F[start] = 0.5;
-        E[end - 1] = 0.5;
-        G[start] = 0.75 * (S[start] + S[start + 1]);
-        G[end - 1] = 0.75 * (S[end - 2] + S[end - 1]);
-
-        for (j = start + 1; j < end - 1; ++j)
-        {
-
-            A = (data[j + 1].x() - data[j - 1].x()) * 2.0;
-
-            E[j] = (data[j + 1].x() - data[j].x()) / A;
-            F[j] = (data[j].x() - data[j - 1].x()) / A;
-            G[j] = 1.5f * S[j];
-
-        }
-
-        for (j = start + 1; j < end; ++j)
-        {
-
-            A = 1.0 - F[j - 1] * E[j];
-
-            if (j != end - 1) F[j] /= A;
-
-            G[j] = (G[j] - G[j - 1] * E[j]) / A;
-
-        }
-
-        for (j = end - 2; j >= start; --j)
-            G[j] = G[j] - F[j] * G[j + 1];
-
-        for (j = start; j < end; ++j)
-            S[j] = G[j];
-
-    }
-    return S;
-}
-
-inline float EvaluateSplineSegment(
-    float x,
-    float x0,
-    float y0,
-    float s0,
-    float x1,
-    float y1,
-    float s1)
-{
-
-    float A = x1 - x0;
-
-    float B = (x - x0) / A;
-
-    float C = (x1 - x) / A;
-
-    float D = ((y0 * (2.0 - C + B) + (s0 * A * B)) * (C * C)) +
-        ((y1 * (2.0 - B + C) - (s1 * A * C)) * (B * B));
-
-    return D;
-
-}
 
 
-float eval_spline_segment(const std::vector<float> & S, 
-    const std::vector<Eigen::Vector2f> & data,
-    float x)
-{
-    int count = (int)S.size();
 
-    // Check for off each end of point list.
 
-    if (x <= data[0].x())
-        return data[0].y();
-
-    if (x >= data[count - 1].x())
-        return data[count - 1].y();
-
-    // Binary search for the index.
-
-    int lower = 1;
-    int upper = count - 1;
-
-    while (upper > lower)
-    {
-
-        int mid = (lower + upper) >> 1;
-
-        if (x == data[mid].x())
-        {
-            return data[mid].y();
-        }
-
-        if (x > data[mid].x())
-            lower = mid + 1;
-        else
-            upper = mid;
-
-    }
-
-    assert(upper == lower, "Binary search error in point list");
-
-    int j = lower;
-
-    // X [j - 1] < x <= X [j]
-    // A is the distance between the X [j] and X [j - 1]
-    // B and C describe the fractional distance to either side. B + C = 1.
-
-    // We compute a cubic spline between the two points with slopes
-    // S[j-1] and S[j] at either end. Specifically, we compute the 1-D Bezier
-    // with control values:
-    //
-    //		Y[j-1], Y[j-1] + S[j-1]*A, Y[j]-S[j]*A, Y[j]
-
-    return EvaluateSplineSegment(x,
-        data[j - 1].x(),
-        data[j - 1].y(),
-        S[j - 1],
-        data[j].x(),
-        data[j].y(),
-        S[j]);
-}
 
 
 
@@ -416,15 +229,19 @@ namespace pl
       
         napalm::Img * latest = d_rgba_img[2].get();
 
+#if 0
         glBindTexture(GL_TEXTURE_2D, d_raw_img_linearized->getGLTextureID());
         GLint swizzleMask[] = { GL_RED, GL_RED, GL_RED, GL_ALPHA };
         glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzleMask);
         glBindTexture(GL_TEXTURE_2D, 0);
+#endif
+
+        cvl::gui::ToneSettingsData tone_params;
+        tone_params.tone_table = user_cam_prof.tone_table;
 
         bool se = false;
         bool save_image = false;
         bool tone_changed = false;
-        bool ff = true;
         while (m_window->beginRender() && !se)
         {
 
@@ -433,20 +250,6 @@ namespace pl
                 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
             ImGui::End();
             
-            {
-                const float win_rat = d_raw_img_linearized->img_size.y / float(d_raw_img_linearized->img_size.x);
-                ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, FLT_MAX), [](ImGuiSizeCallbackData * data) {
-                    data->DesiredSize = ImVec2(data->DesiredSize.x, data->DesiredSize.x * *(float*)data->UserData);
-                }, (void*)&win_rat);
-
-                ImGui::Begin("Bayer");// , nullptr, ImVec2(400, 400 * win_rat));
-                auto w_s = ImGui::GetContentRegionAvail();
-                auto tex_id = d_raw_img_linearized->getGLTextureID();
-                ImGui::Image(reinterpret_cast<ImTextureID>(size_t(tex_id)), w_s);
-
-
-                ImGui::End();
-            }
             {
                 const float win_rat = latest->img_size.y / float(latest->img_size.x);
                 ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, FLT_MAX), [](ImGuiSizeCallbackData * data) {
@@ -525,150 +328,12 @@ namespace pl
             
             static std::vector<Eigen::Vector2f> ps = { { 0,0 },{ 1, 1 } };
 
+           
             tone_changed = false;
             {
-                ImGui::Begin("Tone");
-                ImVec2 minr = ImGui::GetWindowContentRegionMin();
-
-                {
-                    ImVec2 maxr = ImGui::GetWindowContentRegionMax();
-                    ImGui::BeginChild("Curv", ImVec2(maxr.x - minr.x, maxr.x - minr.x), true,
-                        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize
-                    );
-                    Eigen::Vector2f win_pos = imvec2eigen(ImGui::GetWindowPos());
-                    
-                    Eigen::Vector2f win_size = imvec2eigen(ImGui::GetWindowSize());
-                    
-                    static int selected_point_idx = -1;
-                    //static bool moving_point_active = false;
-                    if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseClicked(0))
-                    {
-                        auto mp = ImGui::GetMousePos();
-                        auto pos = imvec2eigen(ImVec2((mp.x - win_pos.x()) / win_size.x(), 1.0f - ((mp.y - win_pos.y()) / win_size.y())));
-
-                        int i = 0;
-                        for (auto p : ps)
-                        {
-                            if ((p - pos).norm() < 0.05)
-                            {
-                                selected_point_idx = i;
-                                break;
-                            }
-                            ++i;
-                        }
-                        if (selected_point_idx < 0)
-                        {
-                            ps.push_back(pos);
-                            selected_point_idx = int(ps.size() - 1);
-                            tone_changed = true;
-                        }
-                    }
-                    if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseDown(0) && selected_point_idx > 0)
-                    {
-                        
-                        Eigen::Vector2f delta = imvec2eigen(ImGui::GetIO().MouseDelta).cwiseProduct(win_size.cwiseInverse());
-                        delta.y() *= -1;
-                        ps[selected_point_idx] +=  delta;
-                        tone_changed = true;
-                    }
-                    if (!ImGui::IsMouseDown(0))
-                    {
-                        
-                        auto mp = ImGui::GetMousePos();
-                        if (selected_point_idx > 0 && 
-                            (mp.x > win_pos.x() + win_size.x() ||
-                            mp.y > win_pos.y() + win_size.y() ||
-                            mp.x < win_pos.x() || mp.y < win_pos.y()))
-                        {
-                            //remove selected
-                            std::vector<Eigen::Vector2f> tmp(ps.size() - 1);
-                            int j = 0;
-                            for (int i = 0; i < int(ps.size()); ++i)
-                            {
-                                if (i != selected_point_idx)
-                                {
-                                    tmp[j] = ps[i];
-                                    ++j;
-                                }
-                                tone_changed = true;
-                            }
-                            ps = tmp;
-                        }
-                        selected_point_idx = -1;
-                    }
-                    if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseClicked(1))
-                    {
-                        auto mp = ImGui::GetMousePos();
-                        auto pos = imvec2eigen(ImVec2((mp.x - win_pos.x()) / win_size.x(), 1.0f - ((mp.y - win_pos.y()) / win_size.y())));
-
-                        int i = 0;
-                        for (auto p : ps)
-                        {
-                            if ((p - pos).norm() < 0.05)
-                            {
-                                //remove selected
-                                std::vector<Eigen::Vector2f> tmp(ps.size() - 1);
-                                int j = 0;
-                                for (int k = 0; k < int(ps.size()); ++k)
-                                {
-                                    if (k != i)
-                                    {
-                                        tmp[j] = ps[k];
-                                        ++j;
-                                    }
-                                    tone_changed = true;
-                                }
-                                ps = tmp;
-                                break;
-                            }
-                            ++i;
-                        }
-                    }
-
-                    
-                    auto dl = ImGui::GetWindowDrawList();
-                    for (auto & p : ps)
-                    {
-                        //std::cout << "pos : " << p.x() << "  " << p.y() << std::endl;
-                        dl->AddCircleFilled(eigen2imvec(
-                            (Eigen::Vector2f(p.x(), 1- p.y())).cwiseProduct(win_size) + win_pos
-                        ), 5, ImColor(255, 255, 255));
-                    }
- 
-                    {
-                        static std::vector<ImVec2> im_line(1025);
-
-                        static cvl::TableF tone_table = user_cam_prof.tone_table;
-                        if (tone_changed)
-                        {
-                            auto tmp = ps;
-                            std::sort(tmp.begin(), tmp.end(), [](const Eigen::Vector2f & v1, const Eigen::Vector2f & v2) {return v1.x() < v2.x(); });
-                            std::vector<float> poly = split_spline(tmp);
-
-                            
-                            tone_table.height = 1;
-                            tone_table.width = 1025;
-                            tone_table.table_data.resize(tone_table.width);
-                            for (size_t i = 0; i < 1025; ++i)
-                            {
-                                float v = i / 1024.0f;
-                                tone_table.table_data[i] = eval_spline_segment(poly, tmp, v);
-
-                            }
-                            user_cam_prof.updateToneTable(*m_ctx, tone_table);
-                        }
-                        for (size_t i = 0; i < 1025; ++i)
-                        {
-                            float v = i / 1025.0f;
-                            im_line[i] = eigen2imvec((Eigen::Vector2f(v, 1 - tone_table.table_data[i])).cwiseProduct(win_size) + win_pos);
-                        }
-                        dl->AddPolyline(im_line.data(), im_line.size(), IM_COL32(255, 0, 0, 255), false, 1);
-
-                    }
-                    ImGui::EndChild();
-                }
-                //ImGui::Text("ASDLMASDASDASDASDAS DAS");
-                ImGui::End();
+                tone_changed = m_tone_settings.update(tone_params);
+                if (tone_changed)
+                    user_cam_prof.updateToneTable(*m_ctx, tone_params.tone_table);
             }
 
 
@@ -697,7 +362,6 @@ namespace pl
             {
                 save_image = false;
             }
-            ff = false;
         }
     }
 }
