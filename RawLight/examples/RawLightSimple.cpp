@@ -6,7 +6,8 @@ int main(int argc, const char * argv[])
 {
 
     rl::RawFileLoader raw_data;
-    raw_data.open(argv[1], nullptr);
+    raw_data.parse(argv[1]);
+    raw_data.open(nullptr);
 
     return 0;
 }

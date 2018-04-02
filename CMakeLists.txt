@@ -34,6 +34,8 @@ set (GUI_SRCS
     gui/tone_curve.h
     gui/tone_curve.cpp
     gui/gui_utils.h
+    gui/file_browser.h
+    gui/file_browser.cpp
 )
 
 add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS})

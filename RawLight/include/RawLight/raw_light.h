@@ -4,7 +4,11 @@
 #include <fstream>
 #include <memory>
 #include <CVLight/cv_light.h>
+#include <opencv2/opencv.hpp>
 class dng_negative;
+class dng_file_stream;
+class dng_host;
+class dng_info;
 
 namespace rl
 {
@@ -47,7 +51,10 @@ namespace rl
     {
     public:
         RawFileLoader();
-        void open(const std::string & raw_file, napalm::Context * ctx);
+        void parse(const std::string & raw_file);
+        void readPreview(cv::Mat & preview_image, int preferred_width);
+        void getPreviewSize(int & w, int & h, int preferred_width);
+        const RawImage & open(napalm::Context * ctx);
         void close();
         void readExif(cvl::ExifInfo & exif_info);
         void readRaw(char * data); /// memory must be allocated, data size can be found in ExifInfo
@@ -59,6 +66,9 @@ namespace rl
     private:
         RawFileLoaderStatus m_status = STATUS_OK;
         std::unique_ptr<dng_negative> m_dng_negative;
+        std::unique_ptr<dng_file_stream> m_dng_stream;
+        std::unique_ptr<dng_host> m_dng_host;
+        std::unique_ptr<dng_info> m_dng_info;
         RawImage m_raw_image;
     };
 }

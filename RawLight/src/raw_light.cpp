@@ -1,4 +1,4 @@
-#include "..\include\RawLight\raw_light.h"
+#include "RawLight/raw_light.h"
 #include "dng_color_space.h"
 #include "dng_date_time.h"
 #include "dng_exceptions.h"
@@ -20,8 +20,9 @@
 #include "dng_xmp.h"
 #include "dng_xmp_sdk.h"
 #include "dng_camera_profile.h"
-
-#include <opencv2/opencv.hpp>
+#include "dng_read_image.h"
+#include "dng_jpeg_image.h"
+#include "dng_simple_image.h"
 
 extern int main2(int argc, const char **argv);
 
@@ -41,6 +42,148 @@ RawFileLoader::RawFileLoader()
     //main2(int(args.size()), args.data());
 }
 
+void RawFileLoader::parse(const std::string & raw_file)
+{
+    m_raw_image.fname = raw_file;
+
+    dng_xmp_sdk::InitializeSDK();
+
+    m_dng_stream.reset(new dng_file_stream(raw_file.c_str()));
+
+    m_dng_host.reset(new  dng_host());
+
+    uint32 gPreferredSize = 0;
+    uint32 gMinimumSize = 0;
+    uint32 gMaximumSize = 0;
+
+    m_dng_host->SetPreferredSize(gPreferredSize);
+    m_dng_host->SetMinimumSize(gMinimumSize);
+    m_dng_host->SetMaximumSize(gMaximumSize);
+
+
+    m_dng_host->ValidateSizes();
+
+    dng_string gDumpStage1;
+    dng_string gDumpStage2;
+    dng_string gDumpStage3;
+    dng_string gDumpTIF;
+    dng_string gDumpDNG;
+
+    if (m_dng_host->MinimumSize())
+    {
+
+        m_dng_host->SetForPreview(true);
+
+        gDumpDNG.Clear();
+
+    }
+
+    if (gDumpDNG.NotEmpty())
+    {
+
+        m_dng_host->SetSaveDNGVersion(dngVersion_SaveDefault);
+
+        m_dng_host->SetSaveLinearDNG(false);
+
+        m_dng_host->SetKeepOriginalFile(false);
+
+    }
+    {
+
+        m_dng_info.reset(new dng_info());
+
+        m_dng_info->Parse(*m_dng_host, *m_dng_stream);
+
+        m_dng_info->PostParse(*m_dng_host);
+
+        if (!m_dng_info->IsValidDNG())
+        {
+            m_status = STATUS_BAD_FORMAT;
+            return;
+        }
+
+
+        dng_read_image read_dng_image;
+
+        auto xmp = m_dng_host->Make_dng_xmp();
+
+        m_dng_negative.reset(m_dng_host->Make_dng_negative());
+
+        //parse dng raw file
+        m_dng_negative->Parse(*m_dng_host, *m_dng_stream, *m_dng_info);
+        m_dng_negative->PostParse(*m_dng_host, *m_dng_stream, *m_dng_info);
+
+
+    }
+}
+
+void RawFileLoader::readPreview(cv::Mat & preview_image, int preferred_width)
+{
+    int32_t best_preview_idx = -1; 
+    int32_t min_preview_size = std::numeric_limits<int32_t>::max();
+    for (size_t i = 0; i < m_dng_info->IFDCount(); ++i)
+    {
+        if (m_dng_info->fIFD[i]->fPreviewInfo.fIsPrimary)
+        {
+            if (m_dng_info->fIFD[i]->Bounds().r > preferred_width)
+            {
+                if (min_preview_size > m_dng_info->fIFD[i]->Bounds().r)
+                {
+                    min_preview_size = m_dng_info->fIFD[i]->Bounds().r;
+                    best_preview_idx = int(i);
+                }
+            }
+        }
+    }
+
+    auto ifd = m_dng_info->fIFD[best_preview_idx];
+
+    dng_image * image = m_dng_host->Make_dng_image(
+        ifd->Bounds(),
+        ifd->fSamplesPerPixel, ifd->PixelType());
+
+    ifd->ReadImage(*m_dng_host, *m_dng_stream, *image);
+
+    dng_const_tile_buffer dng_buffer_rgb(*image, image->Bounds());
+
+    preview_image = cv::Mat(dng_buffer_rgb.Area().b, dng_buffer_rgb.Area().r, CV_8UC3);
+
+    for (int j = 0; j < preview_image.rows; ++j)
+    {
+        for (int i = 0; i < preview_image.cols; ++i)
+        {
+            auto & color = preview_image.at<cv::Vec3b>(j, i);
+            color[0] = *dng_buffer_rgb.ConstPixel_uint8(j, i, 0);
+            color[1] = *dng_buffer_rgb.ConstPixel_uint8(j, i, 1);
+            color[2] = *dng_buffer_rgb.ConstPixel_uint8(j, i, 2);
+        }
+    }
+}
+
+void RawFileLoader::getPreviewSize(int & w, int & h, int preferred_width)
+{
+    int32_t best_preview_idx = -1;
+    int32_t min_preview_size = std::numeric_limits<int32_t>::max();
+    for (size_t i = 0; i < m_dng_info->IFDCount(); ++i)
+    {
+        if (m_dng_info->fIFD[i]->fPreviewInfo.fIsPrimary)
+        {
+            if (m_dng_info->fIFD[i]->Bounds().r > preferred_width)
+            {
+                if (min_preview_size > m_dng_info->fIFD[i]->Bounds().r)
+                {
+                    min_preview_size = m_dng_info->fIFD[i]->Bounds().r;
+                    best_preview_idx = int(i);
+                }
+            }
+        }
+    }
+
+    auto ifd = m_dng_info->fIFD[best_preview_idx];
+    w = ifd->Bounds().r;
+    h = ifd->Bounds().b;
+}
+
 
 
 double GammaCompress_sRGB(double linear)
@@ -50,71 +193,11 @@ double GammaCompress_sRGB(double linear)
         : (1.055 * pow(linear, 1.0 / 1.7) - 0.055);
 }
 
-void RawFileLoader::open(const std::string & raw_file, napalm::Context * ctx)
+const RawImage & RawFileLoader::open(napalm::Context * ctx)
 {
-
-    m_raw_image.fname = raw_file;
-
-    dng_xmp_sdk::InitializeSDK();
-
-    dng_file_stream stream(raw_file.c_str());
-
-    dng_host host;
-
-    uint32 gPreferredSize = 0;
-    uint32 gMinimumSize = 0;
-    uint32 gMaximumSize = 0;
-
-    host.SetPreferredSize(gPreferredSize);
-    host.SetMinimumSize(gMinimumSize);
-    host.SetMaximumSize(gMaximumSize);
-
-
-    host.ValidateSizes();
-
-    dng_string gDumpStage1;
-    dng_string gDumpStage2;
-    dng_string gDumpStage3;
-    dng_string gDumpTIF;
-    dng_string gDumpDNG;
-
-    if (host.MinimumSize())
-    {
-
-        host.SetForPreview(true);
-
-        gDumpDNG.Clear();
-
-    }
-
-    if (gDumpDNG.NotEmpty())
-    {
-
-        host.SetSaveDNGVersion(dngVersion_SaveDefault);
-
-        host.SetSaveLinearDNG(false);
-
-        host.SetKeepOriginalFile(false);
-
-    }
-    {
-
-        dng_info info;
-
-        info.Parse(host, stream);
-
-        info.PostParse(host);
-
-        if (!info.IsValidDNG())
-        {
-            m_status = STATUS_BAD_FORMAT;
-        }
-
-        m_dng_negative.reset(host.Make_dng_negative());
-
-        //parse dng raw file
-        m_dng_negative->Parse(host, stream, info);
-        m_dng_negative->PostParse(host, stream, info);
+    dng_host & host = *m_dng_host;
+    dng_stream & stream = *m_dng_stream;
+    dng_info & info = *m_dng_info;
 
         {
             dng_timer timer("Raw image read time");
@@ -611,12 +694,6 @@ void RawFileLoader::open(const std::string & raw_file, napalm::Context * ctx)
         m_raw_image.exif_info.camera_name = m_dng_negative->GetExif()->fModel.Get();
         m_raw_image.exif_info.lens_name = m_dng_negative->GetExif()->fLensName.Get();
         //m_dng_negative->GetExif()->fFocalLength
-    }
-
-    dng_xmp_sdk::TerminateSDK();
-
-
-
     //m_raw_file.open(raw_file, std::ios::binary);
     //
     //if (!m_raw_file.is_open())
@@ -633,8 +710,9 @@ void RawFileLoader::open(const std::string & raw_file, napalm::Context * ctx)
     //int32_t hlen;
     //m_raw_file.read((char*)&hlen, sizeof(hlen));
     //hlen = _byteswap_ulong(hlen);
-
+        return m_raw_image;
 }
+
 void RawFileLoader::close()
 {
 }
@@ -661,6 +739,7 @@ RawFileLoader::~RawFileLoader()
 {
     m_dng_negative.reset();
     m_raw_image.img_data = nullptr;
+    dng_xmp_sdk::TerminateSDK();
 }
 void RawImage::setCameraNeutral(const Eigen::Vector3f & cam_neutral)
 {
