@@ -136,7 +136,7 @@ void FileBrowser::updateCurrentLists()
 {
     m_current_dirs = m_current_path.getChildDirs("*");
     auto dngs = m_current_path.getChildFiles("*.dng");
-
+    m_current_files.clear();
     m_current_files.resize((dngs.size() + m_img_per_row - 1) / m_img_per_row);
     for (size_t i = 0; i < dngs.size(); ++i)
     {
