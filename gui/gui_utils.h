@@ -1,6 +1,6 @@
 #pragma once
 
-namespace cvl
+namespace pl
 {
 namespace gui
 {

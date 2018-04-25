@@ -31,11 +31,13 @@ set(SRCS
     window.cpp
 )
 set (GUI_SRCS
-    gui/tone_curve.h
-    gui/tone_curve.cpp
+    gui/color_settings.h
+    gui/color_settings.cpp
     gui/gui_utils.h
     gui/file_browser.h
     gui/file_browser.cpp
+    gui/preview_window.h
+    gui/preview_window.cpp
 )
 
 add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS})

@@ -102,7 +102,7 @@ std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
                 //ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.0f);
                 if (f.visible)
                 {
-                    if (ImGui::ImageButton((ImTextureID)f.tex_id,
+                    if (ImGui::ImageButton(reinterpret_cast<ImTextureID>(size_t(f.tex_id)),
                         ImVec2(f.size_x, f.size_y),
                         ImVec2(0, 0),
                         ImVec2(1, 1)))
@@ -158,7 +158,7 @@ void FileBrowser::updatePreviewImages(float scroll_pos_y, float region_width, fl
 
         for (auto & img : fp.prev_imgs)
         {
-            size_x = (int(size_x) / 4) * 4;
+            size_x = float((int(size_x) / 4) * 4);
             if (img.size_x != size_x)
             {
 
@@ -176,8 +176,8 @@ void FileBrowser::updatePreviewImages(float scroll_pos_y, float region_width, fl
                 //std::cout << elapsed.count() << std::endl;
                 img.size_y = img.size_x * h / (float)w;
 
-                img.size_x = (int(img.size_x) / 4) * 4;
-                img.size_y = (int(img.size_y) / 4) * 4;
+                img.size_x = float((int(img.size_x) / 4) * 4);
+                img.size_y = float((int(img.size_y) / 4) * 4);
                 if (max_size_y < img.size_y)
                     max_size_y = img.size_y;
                 img.pos_x = x;

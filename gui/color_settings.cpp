@@ -1,0 +1,157 @@
+#include "color_settings.h"
+#include "gui_utils.h"
+
+namespace pl
+{
+namespace gui
+{
+
+ColorSettings::ColorSettings()
+{
+}
+
+bool ColorSettings::update(ColorParameters & data, const cvl::TableF & tone_curve)
+{
+    m_had_action = false;
+    ImGui::Begin("Tone");
+    ImVec2 minr = ImGui::GetWindowContentRegionMin();
+
+    //Tone Curve
+    {
+        ImVec2 maxr = ImGui::GetWindowContentRegionMax();
+        {
+            ImGui::BeginChild("Curv", ImVec2(maxr.x - minr.x, maxr.x - minr.x), true,
+                ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize
+            );
+            Eigen::Vector2f win_pos = imvec2eigen(ImGui::GetWindowPos());
+
+            Eigen::Vector2f win_size = imvec2eigen(ImGui::GetWindowSize());
+
+
+            //static bool moving_point_active = false;
+            if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseClicked(0))
+            {
+                auto mp = ImGui::GetMousePos();
+                auto pos = imvec2eigen(ImVec2((mp.x - win_pos.x()) / win_size.x(), 1.0f - ((mp.y - win_pos.y()) / win_size.y())));
+
+                for (size_t i = 0; i < m_control_points.size(); ++i)
+                {
+                    if ((m_control_points[i] - pos).norm() < 0.05)
+                    {
+                        m_current_selected = int(i);
+                        break;
+                    }
+                }
+                if (m_current_selected < 0)
+                {
+                    m_control_points.push_back(pos);
+                    m_current_selected = int(m_control_points.size() - 1);
+                    m_had_action = true;
+                }
+            }
+            if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseDown(0) &&
+                m_current_selected > 0)
+            {
+
+                Eigen::Vector2f delta = imvec2eigen(ImGui::GetIO().MouseDelta).cwiseProduct(win_size.cwiseInverse());
+                delta.y() *= -1;
+                m_control_points[m_current_selected] += delta;
+                m_had_action = true;
+            }
+            if (!ImGui::IsMouseDown(0))
+            {
+                auto mp = ImGui::GetMousePos();
+                if (m_current_selected > 0 &&
+                    (mp.x > win_pos.x() + win_size.x() ||
+                        mp.y > win_pos.y() + win_size.y() ||
+                        mp.x < win_pos.x() || mp.y < win_pos.y()))
+                {
+                    std::vector<Eigen::Vector2f> tmp(m_control_points.size() - 1);
+                    for (int j = 0, i = 0; j < int(m_control_points.size()); ++j)
+                    {
+                        if (j != m_current_selected)
+                        {
+                            tmp[i] = m_control_points[j];
+                            ++i;
+                        }
+                    }
+                    std::swap(tmp, m_control_points);
+                    m_had_action = true;
+                }
+                m_current_selected = -1;
+            }
+            if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseClicked(1))
+            {
+                auto mp = ImGui::GetMousePos();
+                auto pos = imvec2eigen(ImVec2((mp.x - win_pos.x()) / win_size.x(), 1.0f - ((mp.y - win_pos.y()) / win_size.y())));
+
+                for (auto it = m_control_points.begin(); it != m_control_points.end(); ++it)
+                {
+                    if ((*it - pos).norm() < 0.05)
+                    {
+                        m_had_action = true;
+                        m_control_points.erase(it);
+                        break;
+                    }
+                }
+            }
+
+
+            auto dl = ImGui::GetWindowDrawList();
+            for (auto & p : m_control_points)
+            {
+                //std::cout << "pos : " << p.x() << "  " << p.y() << std::endl;
+                dl->AddCircleFilled(eigen2imvec(
+                    (Eigen::Vector2f(p.x(), 1 - p.y())).cwiseProduct(win_size) + win_pos
+                ), 5, ImColor(255, 255, 255));
+            }
+            data.tone_control_points = m_control_points;
+            {
+
+                m_im_line.resize(tone_curve.width);
+                for (size_t i = 0; i < 1025; ++i)
+                {
+                    float v = i / 1025.0f;
+                    m_im_line[i] = eigen2imvec((Eigen::Vector2f(v, 1 - tone_curve.table_data[i])).cwiseProduct(win_size) + win_pos);
+                }
+                dl->AddPolyline(m_im_line.data(), int(m_im_line.size()), IM_COL32(255, 0, 0, 255), false, 1);
+
+            }
+            ImGui::EndChild();
+        }
+    }
+    /// color stuff
+    {
+        ImGui::BeginChild("Color", ImVec2(0, 0), true,
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
+        ImGui::PushItemWidth(-1);
+        bool ctc = ImGui::SliderFloat("##ctemp", &data.color_temperature, 1000.0f, 10500.0f,
+            "Temperature %.3f");
+        ImGui::PopItemWidth();
+        ImGui::PushItemWidth(-1);
+        bool cttc = ImGui::SliderFloat("##cting", &data.color_tint, -100.0f, 100.0f,
+            "Tint %.3f");
+        ImGui::PopItemWidth();
+        ImGui::PushItemWidth(-1);
+        bool ec = ImGui::SliderFloat("##cexposure", &data.exposure, -10.0f, 10.0f,
+            "Exposure %.3f");
+        ImGui::PopItemWidth();
+        ImGui::PushItemWidth(-1);
+        bool sc = ImGui::SliderFloat("##cshadows", &data.shadows, -100.0f, 100.0f,
+            "Shadows %.3f");
+        ImGui::PopItemWidth();
+        m_had_action = m_had_action || ctc || cttc || ec || sc;
+
+        ImGui::EndChild();
+    }
+    ImGui::End();
+    return m_had_action;
+}
+
+ColorSettings::~ColorSettings()
+{
+}
+
+
+}
+}
