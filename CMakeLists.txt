@@ -52,3 +52,10 @@ if (MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE "/MP")
 endif()
 install(TARGETS ${PROJECT_NAME} DESTINATION bin)
+
+find_package(Qt5Widgets QUIET)
+
+if (Qt5Widgets_FOUND)
+    message(STATUS "Found QT adding RawPurify!")
+    add_subdirectory(RawPurify)
+endif()

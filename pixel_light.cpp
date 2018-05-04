@@ -28,12 +28,6 @@ std::vector<float> fit_poly(const std::vector<Eigen::Vector2f> & data)
 }
 
 
-
-
-
-
-
-
 float eval_poly(float x, const std::vector<float> & poly)
 {
     float ret = 0;

@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.0)
+
+project(RawPurify)
+
+# Find includes in corresponding build directories
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
+# Instruct CMake to run moc automatically when needed.
+set(CMAKE_AUTOMOC ON)
+SET(CMAKE_AUTOUIC OFF) 
+# Find the QtWidgets library
+find_package(Qt5Widgets)
+
+
+if (NOT TARGET ::napalm)
+    find_package(napalm REQUIRED)
+endif()
+if (NOT TARGET ::CVLight)
+    find_package(CVLight REQUIRED)
+endif()
+
+set(HDRS
+    
+)
+set(SRCS
+    main.cpp
+    mainwindow.cpp
+    mainwindow.h
+    mainwindow.qrc
+)
+
+set(WIDGETS_SRCS 
+    widgets/color_params_widget.cpp
+    widgets/color_params_widget.h
+    widgets/dockable_widget.cpp
+    widgets/dockable_widget.h
+    widgets/toolbar.cpp
+    widgets/toolbar.h
+    widgets/glwidget.h
+    widgets/glwidget.cpp
+    widgets/logo.h
+    widgets/logo.cpp
+    
+)
+
+qt5_wrap_ui(UI_FILES widgets/ui/coloreditor_widget.ui)
+message(STATUS "UI generated: ${UI_FILES}")
+add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${UI_FILES} ${WIDGETS_SRCS})
+source_group("widgets" FILES ${WIDGETS_SRCS})
+source_group("main" FILES ${SRCS})
+
+target_link_libraries(${PROJECT_NAME} PRIVATE ::napalm ::RawLight  Qt5::Widgets)
+
+set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
+set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER application)
+if (MSVC)
+    target_compile_options(${PROJECT_NAME} PRIVATE "/MP")
+endif()
+install(TARGETS ${PROJECT_NAME} DESTINATION bin)

@@ -44,6 +44,11 @@ Eigen::Vector2i PreviewWindow::getPreviewSize() const
 void PreviewWindow::updateUI(int32_t tex_id)
 {
     {
+        const float win_rat = m_img_size.y() /
+            float(m_img_size.x());
+        ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, FLT_MAX), [](ImGuiSizeCallbackData * data) {
+            data->DesiredSize = ImVec2(data->DesiredSize.x, data->DesiredSize.x * *(float*)data->UserData);
+        }, (void*)&win_rat);
         ImGui::Begin("Demosaiced");// , nullptr, ImVec2(400, 400 * win_rat));
         auto w_s = ImGui::GetContentRegionAvail();
         ImGui::Image(reinterpret_cast<ImTextureID>(size_t(tex_id)), w_s);
