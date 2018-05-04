@@ -81,7 +81,7 @@ namespace pl
     void PixelLight::run()
     {
 
-        pl::gui::ColorParameters color_params;
+        cvl::ColorParameters color_params;
         color_params.exposure = m_processing_data.exposure;
         color_params.shadows = m_processing_data.shadows;
         color_params.color_temperature = m_processing_data.user_cam_prof.color_temprature.temperature();

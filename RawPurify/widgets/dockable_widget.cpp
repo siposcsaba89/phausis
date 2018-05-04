@@ -404,6 +404,8 @@ DockableWidget::DockableWidget(
     //    rightAction->setShortcut(Qt::CTRL | Qt::Key_E);
     //    toggleViewAction()->setShortcut(Qt::CTRL | Qt::Key_R);
     //}
+
+    setContextMenuPolicy(Qt::DefaultContextMenu);
 }
 
 void DockableWidget::updateContextMenu()

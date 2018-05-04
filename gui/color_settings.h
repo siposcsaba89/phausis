@@ -11,22 +11,11 @@ namespace pl
 namespace gui
 {
 
-struct ColorParameters
-{
-    std::vector<Eigen::Vector2f> tone_control_points;
-    float color_temperature = 5500.0f;
-    float color_tint = 2.7f;
-    float exposure = 0.0f;
-    float shadows = 5.0f;
-    cvl::LUTCurveType lut_curve_type = cvl::LUT_CURVE_TYPE_SPLINE;
-};
-
-
 class ColorSettings
 {
 public:
     ColorSettings();
-    bool update(ColorParameters & data,
+    bool update(cvl::ColorParameters & data,
         const cvl::TableF & tone_curve);
     ~ColorSettings();
 private:

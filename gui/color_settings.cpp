@@ -10,7 +10,7 @@ ColorSettings::ColorSettings()
 {
 }
 
-bool ColorSettings::update(ColorParameters & data, const cvl::TableF & tone_curve)
+bool ColorSettings::update(cvl::ColorParameters & data, const cvl::TableF & tone_curve)
 {
     m_had_action = false;
     ImGui::Begin("Tone");

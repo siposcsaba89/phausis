@@ -29,6 +29,8 @@ set(SRCS
 )
 
 set(WIDGETS_SRCS 
+    widgets/control_points_scene.h
+    widgets/control_points_scene.cpp
     widgets/color_params_widget.cpp
     widgets/color_params_widget.h
     widgets/dockable_widget.cpp
