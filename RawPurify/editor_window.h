@@ -58,26 +58,23 @@
 class ToolBar;
 QT_FORWARD_DECLARE_CLASS(QMenu)
 
-class MainWindow : public QMainWindow
+class EditorWindow : public QMainWindow
 {
     Q_OBJECT
 
 public:
     typedef QMap<QString, QSize> CustomSizeHintMap;
 
-    explicit MainWindow(const CustomSizeHintMap &customSizeHints,
+    explicit EditorWindow(const CustomSizeHintMap &customSizeHints,
                         QWidget *parent = Q_NULLPTR,
                         Qt::WindowFlags flags = 0);
 
-public slots:
+public:
     void actionTriggered(QAction *action);
     void saveLayout();
     void loadLayout();
     void switchLayoutDirection();
     void setDockOptions();
-
-    //void createDockWidget();
-    //void destroyDockWidget(QAction *action);
 
 private:
     void setupToolBar();
@@ -88,8 +85,6 @@ private:
     QMenu *dockWidgetMenu;
     QMenu *mainWindowMenu;
     std::unique_ptr<ColorParametersWidget> m_color_params_widget;
-    //QList<QDockWidget *> extraDockWidgets;
-    //QMenu *destroyDockWidgetMenu;
 };
 
 #endif // MAINWINDOW_H

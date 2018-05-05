@@ -48,7 +48,7 @@
 **
 ****************************************************************************/
 
-#include "mainwindow.h"
+#include "editor_window.h"
 #include "widgets/dockable_widget.h"
 #include "ui_coloreditor_widget.h"
 
@@ -97,7 +97,7 @@ static const char message[] =
 
 Q_DECLARE_METATYPE(QDockWidget::DockWidgetFeatures)
 
-MainWindow::MainWindow(const CustomSizeHintMap &customSizeHints,
+EditorWindow::EditorWindow(const CustomSizeHintMap &customSizeHints,
                        QWidget *parent, Qt::WindowFlags flags)
     : QMainWindow(parent, flags)
 {
@@ -127,12 +127,12 @@ MainWindow::MainWindow(const CustomSizeHintMap &customSizeHints,
     statusBar()->showMessage(tr("Status Bar"));
 }
 
-void MainWindow::actionTriggered(QAction *action)
+void EditorWindow::actionTriggered(QAction *action)
 {
     qDebug("action '%s' triggered", action->text().toLocal8Bit().data());
 }
 
-void MainWindow::setupToolBar()
+void EditorWindow::setupToolBar()
 {
 #ifdef Q_OS_OSX
     setUnifiedTitleAndToolBarOnMac(true);
@@ -145,13 +145,13 @@ void MainWindow::setupToolBar()
     }
 }
 
-void MainWindow::setupMenuBar()
+void EditorWindow::setupMenuBar()
 {
     QMenu *menu = menuBar()->addMenu(tr("&File"));
 
-    menu->addAction(tr("Save layout..."), this, &MainWindow::saveLayout);
-    menu->addAction(tr("Load layout..."), this, &MainWindow::loadLayout);
-    menu->addAction(tr("Switch layout direction"),this, &MainWindow::switchLayoutDirection);
+    menu->addAction(tr("Save layout..."), this, &EditorWindow::saveLayout);
+    menu->addAction(tr("Load layout..."), this, &EditorWindow::loadLayout);
+    menu->addAction(tr("Switch layout direction"),this, &EditorWindow::switchLayoutDirection);
 
     menu->addSeparator();
     menu->addAction(tr("&Quit"), this, &QWidget::close);
@@ -161,32 +161,32 @@ void MainWindow::setupMenuBar()
     QAction *action = mainWindowMenu->addAction(tr("Animated docks"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & AnimatedDocks);
-    connect(action, &QAction::toggled, this, &MainWindow::setDockOptions);
+    connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
     action = mainWindowMenu->addAction(tr("Allow nested docks"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & AllowNestedDocks);
-    connect(action, &QAction::toggled, this, &MainWindow::setDockOptions);
+    connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
     action = mainWindowMenu->addAction(tr("Allow tabbed docks"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & AllowTabbedDocks);
-    connect(action, &QAction::toggled, this, &MainWindow::setDockOptions);
+    connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
     action = mainWindowMenu->addAction(tr("Force tabbed docks"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & ForceTabbedDocks);
-    connect(action, &QAction::toggled, this, &MainWindow::setDockOptions);
+    connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
     action = mainWindowMenu->addAction(tr("Vertical tabs"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & VerticalTabs);
-    connect(action, &QAction::toggled, this, &MainWindow::setDockOptions);
+    connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
     action = mainWindowMenu->addAction(tr("Grouped dragging"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & GroupedDragging);
-    connect(action, &QAction::toggled, this, &MainWindow::setDockOptions);
+    connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
     QMenu *toolBarMenu = menuBar()->addMenu(tr("Tool bars"));
     for (int i = 0; i < toolBars.count(); ++i)
@@ -204,7 +204,7 @@ void MainWindow::setupMenuBar()
     dockWidgetMenu = menuBar()->addMenu(tr("&Dock Widgets"));
 }
 
-void MainWindow::setDockOptions()
+void EditorWindow::setDockOptions()
 {
     DockOptions opts;
     QList<QAction*> actions = mainWindowMenu->actions();
@@ -225,7 +225,7 @@ void MainWindow::setDockOptions()
     QMainWindow::setDockOptions(opts);
 }
 
-void MainWindow::saveLayout()
+void EditorWindow::saveLayout()
 {
     QString fileName
         = QFileDialog::getSaveFileName(this, tr("Save layout"));
@@ -256,7 +256,7 @@ void MainWindow::saveLayout()
     }
 }
 
-void MainWindow::loadLayout()
+void EditorWindow::loadLayout()
 {
     QString fileName
         = QFileDialog::getOpenFileName(this, tr("Load layout"));
@@ -305,7 +305,7 @@ static QAction *addCornerAction(const QString &text, QMainWindow *mw, QMenu *men
     return result;
 }
 
-void MainWindow::setupDockWidgets(const CustomSizeHintMap &customSizeHints)
+void EditorWindow::setupDockWidgets(const CustomSizeHintMap &customSizeHints)
 {
     qRegisterMetaType<QDockWidget::DockWidgetFeatures>();
 
@@ -339,175 +339,16 @@ void MainWindow::setupDockWidgets(const CustomSizeHintMap &customSizeHints)
 
     dockWidgetMenu->addSeparator();
 
-//    static const struct Set {
-//        const char * name;
-//        uint flags;
-//        Qt::DockWidgetArea area;
-//    } sets [] = {
-//#ifndef Q_OS_MAC
-//        { "Black", 0, Qt::LeftDockWidgetArea },
-//#else
-//        { "Black", Qt::Drawer, Qt::LeftDockWidgetArea },
-//#endif
-//        { "White", 0, Qt::RightDockWidgetArea },
-//        { "Red", 0, Qt::LeftDockWidgetArea },
-//        { "Green", 0, Qt::RightDockWidgetArea },
-//        //{ "Blue", 0, Qt::BottomDockWidgetArea },
-//        //{ "Yellow", 0, Qt::BottomDockWidgetArea }
-//    };
-//    const int setCount = sizeof(sets) / sizeof(Set);
-
-
-
-
-//    std::vector<DockableWidget *> swatch(setCount);
-//    std::vector<QWidget *> swatch_widgets(setCount);
-
-//    const QIcon qtIcon(QPixmap(":/res/qt.png"));
-//    for (int i = 0; i < setCount; ++i) {
-//        Ui::ColorEditorWidget *color_editor = new Ui::ColorEditorWidget();
-//        swatch_widgets[i] = new QWidget();
-//        color_editor->setupUi(swatch_widgets[i]);
-//        swatch[i] = new DockableWidget(swatch_widgets[i],
-//            tr(sets[i].name), this, Qt::WindowFlags(sets[i].flags));
-//        //if (i % 2)
-//            //swatch[i]->setWindowIcon(qtIcon);
-//        /*if (qstrcmp(sets[i].name, "Blue") == 0) {
-//            BlueTitleBar *titlebar = new BlueTitleBar(swatch[i]);
-//            swatch[i]->setTitleBarWidget(titlebar);
-//            connect(swatch[i], &QDockWidget::topLevelChanged, titlebar, &BlueTitleBar::updateMask);
-//            connect(swatch[i], &QDockWidget::featuresChanged, titlebar, &BlueTitleBar::updateMask, Qt::QueuedConnection);
-//        }*/
-//
-//        QString name = QString::fromLatin1(sets[i].name);
-//        if (customSizeHints.contains(name))
-//            swatch[i]->setCustomSizeHint(customSizeHints.value(name));
-//
-//        addDockWidget(sets[i].area, swatch[i]);
-//        dockWidgetMenu->addMenu(swatch[i]->colorSwatchMenu());
-//    }
-//    tabifyDockWidget(swatch[0], swatch[2]);
-//    tabifyDockWidget(swatch[1], swatch[3]);
-
     m_color_params_widget.reset(new
         ColorParametersWidget(this,
             Qt::WindowFlags(0)));
     addDockWidget(Qt::RightDockWidgetArea, &m_color_params_widget->getDockable());
-
-    //destroyDockWidgetMenu = new QMenu(tr("Destroy dock widget"), this);
-    //destroyDockWidgetMenu->setEnabled(false);
-    //connect(destroyDockWidgetMenu, &QMenu::triggered, this, &MainWindow::destroyDockWidget);
-
-    //dockWidgetMenu->addSeparator();
-    //dockWidgetMenu->addAction(tr("Add dock widget..."), this, &MainWindow::createDockWidget);
-    //dockWidgetMenu->addMenu(destroyDockWidgetMenu);
 }
 
-void MainWindow::switchLayoutDirection()
+void EditorWindow::switchLayoutDirection()
 {
     if (layoutDirection() == Qt::LeftToRight)
         QApplication::setLayoutDirection(Qt::RightToLeft);
     else
         QApplication::setLayoutDirection(Qt::LeftToRight);
 }
-
-/*
-class CreateDockWidgetDialog : public QDialog
-{
-public:
-    explicit CreateDockWidgetDialog(QWidget *parent = Q_NULLPTR);
-
-    QString enteredObjectName() const { return m_objectName->text(); }
-    Qt::DockWidgetArea location() const;
-
-private:
-    QLineEdit *m_objectName;
-    QComboBox *m_location;
-};
-
-CreateDockWidgetDialog::CreateDockWidgetDialog(QWidget *parent)
-    : QDialog(parent)
-    , m_objectName(new QLineEdit(this))
-    , m_location(new QComboBox(this))
-{
-    setWindowTitle(tr("Add Dock Widget"));
-    setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
-    QGridLayout *layout = new QGridLayout(this);
-
-    layout->addWidget(new QLabel(tr("Object name:")), 0, 0);
-    layout->addWidget(m_objectName, 0, 1);
-
-    layout->addWidget(new QLabel(tr("Location:")), 1, 0);
-    m_location->setEditable(false);
-    m_location->addItem(tr("Top"));
-    m_location->addItem(tr("Left"));
-    m_location->addItem(tr("Right"));
-    m_location->addItem(tr("Bottom"));
-    m_location->addItem(tr("Restore"));
-    layout->addWidget(m_location, 1, 1);
-
-    QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    connect(buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    layout->addWidget(buttonBox, 2, 0, 1, 2);
-}
-
-Qt::DockWidgetArea CreateDockWidgetDialog::location() const
-{
-    switch (m_location->currentIndex()) {
-        case 0: return Qt::TopDockWidgetArea;
-        case 1: return Qt::LeftDockWidgetArea;
-        case 2: return Qt::RightDockWidgetArea;
-        case 3: return Qt::BottomDockWidgetArea;
-        default:
-            break;
-    }
-    return Qt::NoDockWidgetArea;
-}
-
-void MainWindow::createDockWidget()
-{
-    CreateDockWidgetDialog dialog(this);
-    if (dialog.exec() == QDialog::Rejected)
-        return;
-
-    QDockWidget *dw = new QDockWidget;
-    const QString name = dialog.enteredObjectName();
-    dw->setObjectName(name);
-    dw->setWindowTitle(name);
-    dw->setWidget(new QTextEdit);
-
-    Qt::DockWidgetArea area = dialog.location();
-    switch (area) {
-        case Qt::LeftDockWidgetArea:
-        case Qt::RightDockWidgetArea:
-        case Qt::TopDockWidgetArea:
-        case Qt::BottomDockWidgetArea:
-            addDockWidget(area, dw);
-            break;
-        default:
-            if (!restoreDockWidget(dw)) {
-                QMessageBox::warning(this, QString(), tr("Failed to restore dock widget"));
-                delete dw;
-                return;
-            }
-            break;
-    }
-
-    extraDockWidgets.append(dw);
-    destroyDockWidgetMenu->setEnabled(true);
-    destroyDockWidgetMenu->addAction(new QAction(name, this));
-}
-
-void MainWindow::destroyDockWidget(QAction *action)
-{
-    int index = destroyDockWidgetMenu->actions().indexOf(action);
-    delete extraDockWidgets.takeAt(index);
-    destroyDockWidgetMenu->removeAction(action);
-    action->deleteLater();
-
-    if (destroyDockWidgetMenu->isEmpty())
-        destroyDockWidgetMenu->setEnabled(false);
-}
-
-*/

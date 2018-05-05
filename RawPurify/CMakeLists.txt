@@ -23,8 +23,12 @@ set(HDRS
 )
 set(SRCS
     main.cpp
-    mainwindow.cpp
-    mainwindow.h
+    editor_window.cpp
+    editor_window.h
+    main_window.cpp
+    main_window.h
+    browser_window.cpp
+    browser_window.h
     mainwindow.qrc
 )
 

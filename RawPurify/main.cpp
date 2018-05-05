@@ -48,7 +48,7 @@
 **
 ****************************************************************************/
 
-#include "mainwindow.h"
+#include "main_window.h"
 
 #include <QApplication>
 #include <QPainterPath>
@@ -139,7 +139,7 @@ enum ParseCommandLineArgumentsResult {
 };
 
 static ParseCommandLineArgumentsResult
-    parseCustomSizeHints(const QStringList &arguments, MainWindow::CustomSizeHintMap *result)
+    parseCustomSizeHints(const QStringList &arguments, EditorWindow::CustomSizeHintMap *result)
 {
     result->clear();
     const int argumentCount = arguments.size();
@@ -176,7 +176,7 @@ static ParseCommandLineArgumentsResult
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
-    MainWindow::CustomSizeHintMap customSizeHints;
+    EditorWindow::CustomSizeHintMap customSizeHints;
     switch (parseCustomSizeHints(QCoreApplication::arguments(), &customSizeHints)) {
     case CommandLineArgumentsOk:
         break;
@@ -187,7 +187,7 @@ int main(int argc, char **argv)
         usage();
         return 0;
     }
-    MainWindow mainWin(customSizeHints);
-    mainWin.showMaximized();
+    MainWindow window;
+    window.showMaximized();
     return app.exec();
 }
