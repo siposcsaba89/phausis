@@ -1,5 +1,6 @@
 #include "main_window.h"
 
+
 MainWindow::MainWindow()
 {
     m_editor_window = new EditorWindow(EditorWindow::CustomSizeHintMap());
@@ -8,6 +9,7 @@ MainWindow::MainWindow()
     m_tab_widget->addTab(m_browser_window, "Browse");
     m_tab_widget->addTab(m_editor_window, "Edit");
     setCentralWidget(m_tab_widget);
+    setBaseSize(QSize(1280, 720));
 }
 
 MainWindow::~MainWindow()

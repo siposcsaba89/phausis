@@ -109,8 +109,8 @@ EditorWindow::EditorWindow(const CustomSizeHintMap &customSizeHints,
     QSurfaceFormat::setDefaultFormat(fmt);
 
 
-    setObjectName("MainWindow");
-    setWindowTitle("PixelLight");
+    setObjectName("EditorWindow");
+    setWindowTitle("PixelLight - Edit");
 
     GLWidget* widget = new GLWidget;
     //QOpenGLContext* mainGLContext = new QOpenGLContext(widget);
