@@ -8,6 +8,9 @@
 #include <memory>
 #include "widgets/dockable_widget.h"
 #include <QListView>
+#include <QDebug>
+#include <QStandardItemModel>
+#include <RawLight/raw_light.h>
 
 class DirectoryChooser : public QWidget
 {
@@ -27,6 +30,17 @@ private:
 };
 
 
+class ImageThumbnail : public QStandardItem
+{
+public:
+    ImageThumbnail(const QString & file_path);
+    QString getName() const;
+    virtual ~ImageThumbnail();
+private:
+    QFileInfo m_info;
+    std::unique_ptr<rl::RawFileLoader> m_raw_file_loader;
+};
+
 class ImageListView : public QListView
 {
     Q_OBJECT
@@ -34,21 +48,59 @@ public:
     ImageListView(QMainWindow * parent);
     virtual ~ImageListView();
     DockableWidget & getDockable();
+    void updateDirectory(const QString & directory);
+
 public:
     void test1()
     {
-        
-        //QModelIndex firstIndex = indexAt(QPoint(0, 0));
-        //if (firstIndex.isValid()) {
-        //    myList << firstIndex;
-        //} while (viewport()->rect().contains(QPoint(0, visualRect(firstIndex).y() + visualRect(firstIndex).height() + 1))) {
-        //    firstIndex = indexAt(QPoint(0, visualRect(firstIndex).y() + visualRect(firstIndex).height() + 1));
+        QModelIndex firstIndex = indexAt(QPoint(0, 0));
+        //if (firstIndex.isValid()) 
+        //{
         //    myList << firstIndex;
         //}
-        //qDebug() << myList.count() << "are visible";
+        //foreach(a, this->model()->c)
+        //{
+        //
+        //}
+        QStandardItemModel * model2 = dynamic_cast<QStandardItemModel*>(this->model());
+        for (int j = 0; j < model2->rowCount(); ++j)
+        {
+            for (int i = 0; i < model2->columnCount(); ++i)
+            {
+                QModelIndex firstIndex = model2->item(j, i)->index();
+                if (firstIndex.isValid())
+                {
+                    qDebug() << visualRect(firstIndex);
+                    qDebug() << viewport()->rect();
+                    qDebug() << QPoint(visualRect(firstIndex).x(), visualRect(firstIndex).y() + visualRect(firstIndex).height() + 1);
+                    bool v = viewport()->rect().contains(QPoint(visualRect(firstIndex).x(), visualRect(firstIndex).y())) ||
+                        viewport()->rect().contains(QPoint(visualRect(firstIndex).x() + visualRect(firstIndex).width() + 1,
+                            visualRect(firstIndex).y() + visualRect(firstIndex).height() + 1));
+                    if (v)
+                        myList << firstIndex;
+                    
+                }
+            }
+        }
+
+        //while (viewport()->rect().contains(QPoint(0, visualRect(firstIndex).y() + visualRect(firstIndex).height() + 1))) 
+        //{
+        //    while (viewport()->rect().contains(QPoint(visualRect(firstIndex).x(), visualRect(firstIndex).y() + visualRect(firstIndex).height() + 1)))
+        //    {
+        //        firstIndex = indexAt(QPoint(visualRect(firstIndex).x() + visualRect(firstIndex).width() + 1, 
+        //            visualRect(firstIndex).y()));
+        //        myList << firstIndex;
+        //    }
+        //    firstIndex = indexAt(QPoint(0, 
+        //        visualRect(firstIndex).y() + visualRect(firstIndex).height() + 1));
+        //
+        //}
+        qDebug() << myList.count() << "are visible";
     }
 private:
     DockableWidget * m_dockable = nullptr;
+    QList <QModelIndex>myList;
+    QStandardItemModel * m_model = nullptr;
 };
 
 

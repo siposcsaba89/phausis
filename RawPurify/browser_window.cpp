@@ -4,6 +4,7 @@
 #include <QHeaderView>
 #include <QStringListModel>
 #include <QStandardItemModel>
+#include <QTimer>
 
 BrowserWindow::BrowserWindow()
 {
@@ -34,6 +35,7 @@ BrowserWindow::~BrowserWindow()
 void BrowserWindow::directorySelectionChanged(const QString & directory)
 {
     qDebug() << "Item selection changed " << directory;
+    m_image_list_view->updateDirectory(directory);
 }
 
 
@@ -96,36 +98,37 @@ void DirectoryChooser::selectionChanged(const QItemSelection & prev, const QItem
     emit directorySelectionChanged(model.filePath(prev.indexes().first()));
 }
 
+
 ImageListView::ImageListView(QMainWindow * parent) : QListView(parent)
 {
-    this->setLayoutMode(QListView::LayoutMode::SinglePass);
+    this->setLayoutMode(QListView::LayoutMode::Batched);
     this->setViewMode(QListView::IconMode);
-    
-    setFlow(QListView::LeftToRight);
-    //QGridLayout *gridLayout = new QGridLayout(this);
-    //gridLayout->setSpacing(0);
-    //gridLayout->setObjectName(QStringLiteral("gridLayout"));
-    //gridLayout->setContentsMargins(3, 3, 3, 3);
-    //setLayout(gridLayout);
+    this->setResizeMode(QListView::Adjust);
 
+    setFlow(QListView::LeftToRight);
     m_dockable = new DockableWidget("Images", parent, Qt::WindowFlags(0));
     m_dockable->setWidget(this);
-    QStandardItemModel *model = new QStandardItemModel(this);
 
-    QImage image("g:/Pictures/2017.10.29_Margitsziget/IMG_0610.JPG");
-    QImage scaled = image.scaled(QSize(300, 300), Qt::KeepAspectRatio);
-    QStandardItem *item = new QStandardItem();
-    item->setData(QVariant(QPixmap::fromImage(scaled)), Qt::DecorationRole);
+    m_model = new QStandardItemModel(this);
 
-    for (int k = 0; k < 1000; ++k)
-    {
-        model->setItem(k, item->clone());
-    }
-    model->setColumnCount(10);
-
-    setModel(model);
-    //QTimer::singleShot(3000, this, SLOT(test1()));
+    //QImage image("g:/Pictures/2017.10.29_Margitsziget/IMG_0610.JPG");
+    //QImage scaled = image.scaled(QSize(300, 300), Qt::KeepAspectRatio);
+    //for (int k = 0; k < 1000; ++k)
+    //{
+    //    QStandardItem *item = new QStandardItem("alma");
+    //    qDebug() << item->sizeHint();
+    //    item->setSizeHint(QSize(-1, -1));
+    //
+    //    if (k % 2)
+    //    {
+    //        item->setToolTip("alma");
+    //        item->setData(QVariant(QPixmap::fromImage(scaled)), Qt::DecorationRole);
+    //    }
+    //    model->setItem(k, item);
+    //}
+    setModel(m_model);
     setContextMenuPolicy(Qt::PreventContextMenu);
+    QTimer::singleShot(4000, this, &ImageListView::test1);
 }
 
 ImageListView::~ImageListView()
@@ -135,4 +138,51 @@ ImageListView::~ImageListView()
 DockableWidget & ImageListView::getDockable()
 {
     return *m_dockable;
+}
+
+void ImageListView::updateDirectory(const QString & directory)
+{
+
+    m_model->clear();
+    QDirIterator it(directory, QStringList() << "*.dng", QDir::Files);
+    int k = 0;
+    while (it.hasNext())
+    {
+        ImageThumbnail *item = new ImageThumbnail(it.next());
+        m_model->setItem(k++, item);
+    }
+
+}
+
+ImageThumbnail::ImageThumbnail(const QString & path):
+    m_info(path)
+{
+    this->setText(m_info.fileName());
+
+    m_raw_file_loader.reset(new rl::RawFileLoader());
+    m_raw_file_loader->parse(path.toStdString());
+    int w, h;
+    m_raw_file_loader->getPreviewSize(w, h, 300);
+    //cv::Mat img;
+    //m_raw_file_loader->readPreview(img, 300);
+
+    QSize s(w,h);
+    auto ss = s.scaled(QSize(300, 300), Qt::KeepAspectRatio);
+
+    //QImage image = QImage((uchar*)img.data, img.cols, img.rows, (int)img.step, QImage::Format_RGB888);
+    //QImage scaled = image.scaled(QSize(300, 300), Qt::KeepAspectRatio);
+
+    setToolTip("alma"); // raw info
+                        //setData(QVariant(QPixmap::fromImage(scaled)), Qt::DecorationRole);
+    setData(QVariant(QPixmap(ss)), Qt::DecorationRole);
+
+}
+
+QString ImageThumbnail::getName() const
+{
+    return m_info.fileName();
+}
+
+ImageThumbnail::~ImageThumbnail()
+{
 }
