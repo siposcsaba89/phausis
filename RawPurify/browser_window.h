@@ -11,6 +11,7 @@
 #include <QDebug>
 #include <QStandardItemModel>
 #include <RawLight/raw_light.h>
+#include "widgets/image_preview_form.h"
 
 class DirectoryChooser : public QWidget
 {
@@ -49,6 +50,19 @@ public:
     virtual ~ImageListView();
     DockableWidget & getDockable();
     void updateDirectory(const QString & directory);
+
+    void handleSelectionChanged(const QItemSelection& selection, const QItemSelection& selection_prev)
+    {
+        ImageThumbnail * sel_item = 
+            dynamic_cast<ImageThumbnail*>(m_model->itemFromIndex(selection.indexes().first()));
+        qDebug() << sel_item->getName();
+        if (selection.indexes().isEmpty()) {
+            //clearMyView();
+        }
+        else {
+            //displayModelIndexInMyView(selection.indexes().first());
+        }
+    }
 
 public:
     void test1()
@@ -117,6 +131,7 @@ private:
 private:
     std::unique_ptr<DirectoryChooser> m_chooser;
     std::unique_ptr<ImageListView> m_image_list_view;
+    ImagePreviewForm * m_preview_form = nullptr;
 };
 
 

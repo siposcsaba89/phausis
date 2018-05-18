@@ -16,13 +16,9 @@ BrowserWindow::BrowserWindow()
 
 
 
-    GLWidget* widget = new GLWidget;
-    //QOpenGLContext* mainGLContext = new QOpenGLContext(widget);
-    QOpenGLContext* mainGLContext = widget->context();
-
-    widget->setMinimumSize(400, 205);
-    setCentralWidget(widget);
-    widget->setAutoFillBackground(false);
+    m_preview_form = new ImagePreviewForm(this);
+    //QOpenGLContext* mainGLContext = new QOpenGLContext(widget);    
+    setCentralWidget(m_preview_form);
 
     connect(m_chooser.get(), &DirectoryChooser::directorySelectionChanged,
         this, &BrowserWindow::directorySelectionChanged);
@@ -129,6 +125,13 @@ ImageListView::ImageListView(QMainWindow * parent) : QListView(parent)
     setModel(m_model);
     setContextMenuPolicy(Qt::PreventContextMenu);
     QTimer::singleShot(4000, this, &ImageListView::test1);
+
+
+    connect(selectionModel(),
+        &QItemSelectionModel::selectionChanged,
+        this, &ImageListView::handleSelectionChanged);
+
+
 }
 
 ImageListView::~ImageListView()

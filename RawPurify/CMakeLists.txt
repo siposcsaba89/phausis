@@ -45,10 +45,11 @@ set(WIDGETS_SRCS
     widgets/glwidget.cpp
     widgets/logo.h
     widgets/logo.cpp
-    
+    widgets/image_preview_form.h
+    widgets/image_preview_form.cpp
 )
 
-qt5_wrap_ui(UI_FILES widgets/ui/coloreditor_widget.ui)
+qt5_wrap_ui(UI_FILES widgets/ui/coloreditor_widget.ui widgets/ui/image_preview_form.ui)
 message(STATUS "UI generated: ${UI_FILES}")
 add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${UI_FILES} ${WIDGETS_SRCS})
 source_group("widgets" FILES ${WIDGETS_SRCS})
