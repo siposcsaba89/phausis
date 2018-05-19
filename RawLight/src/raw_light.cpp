@@ -168,7 +168,7 @@ void RawFileLoader::getPreviewSize(int & w, int & h, int preferred_width)
     {
         if (m_dng_info->fIFD[i]->fPreviewInfo.fIsPrimary)
         {
-            if (m_dng_info->fIFD[i]->Bounds().r > preferred_width)
+            //if (m_dng_info->fIFD[i]->Bounds().r > preferred_width)
             {
                 if (min_preview_size > m_dng_info->fIFD[i]->Bounds().r)
                 {

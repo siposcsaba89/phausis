@@ -37,6 +37,7 @@ public:
     ImageThumbnail(const QString & file_path);
     QString getName() const;
     virtual ~ImageThumbnail();
+    rl::RawFileLoader * getLoader();
 private:
     QFileInfo m_info;
     std::unique_ptr<rl::RawFileLoader> m_raw_file_loader;
@@ -45,6 +46,8 @@ private:
 class ImageListView : public QListView
 {
     Q_OBJECT
+signals:
+    void rawFileSelected(rl::RawFileLoader * raw_loader);
 public:
     ImageListView(QMainWindow * parent);
     virtual ~ImageListView();
@@ -53,14 +56,11 @@ public:
 
     void handleSelectionChanged(const QItemSelection& selection, const QItemSelection& selection_prev)
     {
-        ImageThumbnail * sel_item = 
-            dynamic_cast<ImageThumbnail*>(m_model->itemFromIndex(selection.indexes().first()));
-        qDebug() << sel_item->getName();
-        if (selection.indexes().isEmpty()) {
-            //clearMyView();
-        }
-        else {
-            //displayModelIndexInMyView(selection.indexes().first());
+        if (!selection.indexes().isEmpty())
+        {
+            ImageThumbnail * sel_item =
+                dynamic_cast<ImageThumbnail*>(m_model->itemFromIndex(selection.indexes().first()));
+            emit rawFileSelected(sel_item->getLoader());
         }
     }
 

@@ -8,20 +8,26 @@
 
 BrowserWindow::BrowserWindow()
 {
-    m_chooser.reset(new DirectoryChooser(this, Qt::WindowFlags(0)));
-    addDockWidget(Qt::RightDockWidgetArea, &m_chooser->getDockable());
-
-    m_image_list_view.reset(new ImageListView(this));
-    addDockWidget(Qt::BottomDockWidgetArea, &m_image_list_view->getDockable());
-
-
-
     m_preview_form = new ImagePreviewForm(this);
     //QOpenGLContext* mainGLContext = new QOpenGLContext(widget);    
     setCentralWidget(m_preview_form);
 
+
+    m_chooser.reset(new DirectoryChooser(this, Qt::WindowFlags(0)));
+    addDockWidget(Qt::RightDockWidgetArea, &m_chooser->getDockable());
+
+    m_image_list_view.reset(new ImageListView(this));
+    //m_image_list_view->setSizeHint(QSize(200, 300));
+    addDockWidget(Qt::BottomDockWidgetArea, &m_image_list_view->getDockable());
+
+
+
+
     connect(m_chooser.get(), &DirectoryChooser::directorySelectionChanged,
         this, &BrowserWindow::directorySelectionChanged);
+    connect(m_image_list_view.get(), &ImageListView::rawFileSelected,
+        m_preview_form, &ImagePreviewForm::setImage);
+
 }
 
 BrowserWindow::~BrowserWindow()
@@ -101,7 +107,8 @@ ImageListView::ImageListView(QMainWindow * parent) : QListView(parent)
     this->setViewMode(QListView::IconMode);
     this->setResizeMode(QListView::Adjust);
 
-    setFlow(QListView::LeftToRight);
+    setFlow(QListView::TopToBottom);
+
     m_dockable = new DockableWidget("Images", parent, Qt::WindowFlags(0));
     m_dockable->setWidget(this);
 
@@ -160,17 +167,19 @@ void ImageListView::updateDirectory(const QString & directory)
 ImageThumbnail::ImageThumbnail(const QString & path):
     m_info(path)
 {
+    const int icon_size = 200;
+
     this->setText(m_info.fileName());
 
     m_raw_file_loader.reset(new rl::RawFileLoader());
     m_raw_file_loader->parse(path.toStdString());
     int w, h;
-    m_raw_file_loader->getPreviewSize(w, h, 300);
+    m_raw_file_loader->getPreviewSize(w, h, icon_size);
     //cv::Mat img;
     //m_raw_file_loader->readPreview(img, 300);
 
     QSize s(w,h);
-    auto ss = s.scaled(QSize(300, 300), Qt::KeepAspectRatio);
+    auto ss = s.scaled(QSize(icon_size, icon_size), Qt::KeepAspectRatio);
 
     //QImage image = QImage((uchar*)img.data, img.cols, img.rows, (int)img.step, QImage::Format_RGB888);
     //QImage scaled = image.scaled(QSize(300, 300), Qt::KeepAspectRatio);
@@ -188,4 +197,9 @@ QString ImageThumbnail::getName() const
 
 ImageThumbnail::~ImageThumbnail()
 {
+}
+
+rl::RawFileLoader * ImageThumbnail::getLoader()
+{
+    return m_raw_file_loader.get();
 }

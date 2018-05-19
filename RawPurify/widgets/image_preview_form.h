@@ -2,6 +2,7 @@
 #define IMAGE_PREVIEW_FORM_H
 
 #include <QWidget>
+#include <RawLight/raw_light.h>
 
 namespace Ui {
 class Form;
@@ -10,11 +11,10 @@ class Form;
 class ImagePreviewForm : public QWidget
 {
     Q_OBJECT
-
 public:
     explicit ImagePreviewForm(QWidget *parent = 0);
     ~ImagePreviewForm();
-
+    void setImage(rl::RawFileLoader * loader);
 private:
     Ui::Form *ui;
 };
