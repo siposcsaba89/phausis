@@ -95,6 +95,13 @@ static const char message[] =
 #endif
     ;
 
+
+#if WIN32
+#include <QtPlatformHeaders/QWGLNativeContext>
+#else
+#include <QtPlatformHeaders/QGLXNativeContext>
+#endif
+
 Q_DECLARE_METATYPE(QDockWidget::DockWidgetFeatures)
 
 EditorWindow::EditorWindow(const CustomSizeHintMap &customSizeHints,
@@ -112,19 +119,21 @@ EditorWindow::EditorWindow(const CustomSizeHintMap &customSizeHints,
     setObjectName("EditorWindow");
     setWindowTitle("PixelLight - Edit");
 
-    GLWidget* widget = new GLWidget;
+
+
+    m_image_preview = new GLWidget();
+    m_image_preview->setMinimumSize(400, 205);
+    setCentralWidget(m_image_preview);
+    m_image_preview->setAutoFillBackground(false);
     //QOpenGLContext* mainGLContext = new QOpenGLContext(widget);
-    QOpenGLContext* mainGLContext = widget->context();
-
-    widget->setMinimumSize(400, 205);
-    setCentralWidget(widget);
-    widget->setAutoFillBackground(false);
-
     setupToolBar();
     setupMenuBar();
     setupDockWidgets(customSizeHints);
 
     statusBar()->showMessage(tr("Status Bar"));
+
+    connect(m_image_preview, &GLWidget::glInitialized, this, &EditorWindow::initializeCompute);
+
 }
 
 void EditorWindow::actionTriggered(QAction *action)
@@ -138,11 +147,11 @@ void EditorWindow::setupToolBar()
     setUnifiedTitleAndToolBarOnMac(true);
 #endif
 
-    for (int i = 0; i < 1; ++i) {
-        ToolBar *tb = new ToolBar(QString::fromLatin1("Tool Bar %1").arg(i + 1), this);
-        toolBars.append(tb);
-        addToolBar(tb);
-    }
+    //for (int i = 0; i < 1; ++i) {
+    //    ToolBar *tb = new ToolBar(QString::fromLatin1("Tool Bar %1").arg(i + 1), this);
+    //    toolBars.append(tb);
+    //    addToolBar(tb);
+    //}
 }
 
 void EditorWindow::setupMenuBar()
@@ -156,41 +165,41 @@ void EditorWindow::setupMenuBar()
     menu->addSeparator();
     menu->addAction(tr("&Quit"), this, &QWidget::close);
 
-    mainWindowMenu = menuBar()->addMenu(tr("Main window"));
+    m_main_window_menu = menuBar()->addMenu(tr("Main window"));
 
-    QAction *action = mainWindowMenu->addAction(tr("Animated docks"));
+    QAction *action = m_main_window_menu->addAction(tr("Animated docks"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & AnimatedDocks);
     connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
-    action = mainWindowMenu->addAction(tr("Allow nested docks"));
+    action = m_main_window_menu->addAction(tr("Allow nested docks"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & AllowNestedDocks);
     connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
-    action = mainWindowMenu->addAction(tr("Allow tabbed docks"));
+    action = m_main_window_menu->addAction(tr("Allow tabbed docks"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & AllowTabbedDocks);
     connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
-    action = mainWindowMenu->addAction(tr("Force tabbed docks"));
+    action = m_main_window_menu->addAction(tr("Force tabbed docks"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & ForceTabbedDocks);
     connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
-    action = mainWindowMenu->addAction(tr("Vertical tabs"));
+    action = m_main_window_menu->addAction(tr("Vertical tabs"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & VerticalTabs);
     connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
-    action = mainWindowMenu->addAction(tr("Grouped dragging"));
+    action = m_main_window_menu->addAction(tr("Grouped dragging"));
     action->setCheckable(true);
     action->setChecked(dockOptions() & GroupedDragging);
     connect(action, &QAction::toggled, this, &EditorWindow::setDockOptions);
 
-    QMenu *toolBarMenu = menuBar()->addMenu(tr("Tool bars"));
-    for (int i = 0; i < toolBars.count(); ++i)
-        toolBarMenu->addMenu(toolBars.at(i)->toolbarMenu());
+    //QMenu *toolBarMenu = menuBar()->addMenu(tr("Tool bars"));
+    //for (int i = 0; i < toolBars.count(); ++i)
+    //    toolBarMenu->addMenu(toolBars.at(i)->toolbarMenu());
 
 #ifdef Q_OS_OSX
     toolBarMenu->addSeparator();
@@ -201,13 +210,13 @@ void EditorWindow::setupMenuBar()
     connect(action, &QAction::toggled, this, &QMainWindow::setUnifiedTitleAndToolBarOnMac);
 #endif
 
-    dockWidgetMenu = menuBar()->addMenu(tr("&Dock Widgets"));
+    m_dock_widget_menu = menuBar()->addMenu(tr("&Dock Widgets"));
 }
 
 void EditorWindow::setDockOptions()
 {
     DockOptions opts;
-    QList<QAction*> actions = mainWindowMenu->actions();
+    QList<QAction*> actions = m_main_window_menu->actions();
 
     if (actions.at(0)->isChecked())
         opts |= AnimatedDocks;
@@ -309,40 +318,82 @@ void EditorWindow::setupDockWidgets(const CustomSizeHintMap &customSizeHints)
 {
     qRegisterMetaType<QDockWidget::DockWidgetFeatures>();
 
-    QMenu *cornerMenu = dockWidgetMenu->addMenu(tr("Top left corner"));
+    QMenu *cornerMenu = m_dock_widget_menu->addMenu(tr("Top left corner"));
     QActionGroup *group = new QActionGroup(this);
     group->setExclusive(true);
     QAction *cornerAction = addCornerAction(tr("Top dock area"), this, cornerMenu, group, Qt::TopLeftCorner, Qt::TopDockWidgetArea);
     cornerAction->setChecked(true);
     addCornerAction(tr("Left dock area"), this, cornerMenu, group, Qt::TopLeftCorner, Qt::LeftDockWidgetArea);
 
-    cornerMenu = dockWidgetMenu->addMenu(tr("Top right corner"));
+    cornerMenu = m_dock_widget_menu->addMenu(tr("Top right corner"));
     group = new QActionGroup(this);
     group->setExclusive(true);
     cornerAction = addCornerAction(tr("Top dock area"), this, cornerMenu, group, Qt::TopRightCorner, Qt::TopDockWidgetArea);
     cornerAction->setChecked(true);
     addCornerAction(tr("Right dock area"), this, cornerMenu, group, Qt::TopRightCorner, Qt::RightDockWidgetArea);
 
-    cornerMenu = dockWidgetMenu->addMenu(tr("Bottom left corner"));
+    cornerMenu = m_dock_widget_menu->addMenu(tr("Bottom left corner"));
     group = new QActionGroup(this);
     group->setExclusive(true);
     cornerAction = addCornerAction(tr("Bottom dock area"), this, cornerMenu, group, Qt::BottomLeftCorner, Qt::BottomDockWidgetArea);
     cornerAction->setChecked(true);
     addCornerAction(tr("Left dock area"), this, cornerMenu, group, Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
 
-    cornerMenu = dockWidgetMenu->addMenu(tr("Bottom right corner"));
+    cornerMenu = m_dock_widget_menu->addMenu(tr("Bottom right corner"));
     group = new QActionGroup(this);
     group->setExclusive(true);
     cornerAction = addCornerAction(tr("Bottom dock area"), this, cornerMenu, group, Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
     cornerAction->setChecked(true);
     addCornerAction(tr("Right dock area"), this, cornerMenu, group, Qt::BottomRightCorner, Qt::RightDockWidgetArea);
 
-    dockWidgetMenu->addSeparator();
+    m_dock_widget_menu->addSeparator();
 
     m_color_params_widget.reset(new
         ColorParametersWidget(this,
             Qt::WindowFlags(0)));
     addDockWidget(Qt::RightDockWidgetArea, &m_color_params_widget->getDockable());
+}
+
+void EditorWindow::initializeCompute()
+{
+    m_image_preview->makeCurrent();
+
+    QOpenGLContext * mainGLContext = m_image_preview->context();
+    
+    napalm::GLSharedInfo window_data;
+    QVariant nativeHandle = mainGLContext->nativeHandle();
+#ifdef WIN32
+    if (!nativeHandle.isNull() && nativeHandle.canConvert<QWGLNativeContext>())
+    {
+        QWGLNativeContext nativeContext = nativeHandle.value<QWGLNativeContext>();
+        window_data.gl_context = (HGLRC)nativeContext.context();
+        window_data.native_window = GetDC(nativeContext.window());
+    }
+#else
+    if (!nativeHandle.isNull() && nativeHandle.canConvert<QGLXNativeContext>())
+    {
+        QGLXNativeContext nativeContext = nativeHandle.value<QGLXNativeContext>();
+        window_data.gl_context = nativeContext.context();
+        window_data.native_window = nativeContext.window();
+    }
+#endif
+
+
+    auto * platforms_and_devices = napalm::getPlatformAndDeviceInfo("OpenCL");
+    {
+        napalm::PlatformAndDeviceInfo &other = *platforms_and_devices;
+        for (int32_t i = 0; i < other.num_platforms; ++i)
+        {
+            std::cout << other.platforms[i] << std::endl;
+            for (int32_t j = 0; j < other.num_devices[i]; ++j)
+            {
+                std::cout << "\t" << other.device_names[i][j] << std::endl;
+            }
+        }
+        delete platforms_and_devices;
+    }
+    m_ctx = napalm::createContext("OpenCL", 2, 0, 5, &window_data);
+
 }
 
 void EditorWindow::switchLayoutDirection()

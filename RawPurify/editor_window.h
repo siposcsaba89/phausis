@@ -54,7 +54,13 @@
 #include <QMainWindow>
 #include "widgets/color_params_widget.h"
 #include <memory>
+#include "compute_state.h"
+#include <CVLight/rgb_linearize.h>
+#include <CVLight/hue_sat_map_correction.h>
+#include <CVLight/tone_mapping.h>
 
+
+class GLWidget;
 class ToolBar;
 QT_FORWARD_DECLARE_CLASS(QMenu)
 
@@ -80,11 +86,21 @@ private:
     void setupToolBar();
     void setupMenuBar();
     void setupDockWidgets(const CustomSizeHintMap &customSizeHints);
-
-    QList<ToolBar*> toolBars;
-    QMenu *dockWidgetMenu;
-    QMenu *mainWindowMenu;
+    void initializeCompute();
+    //QList<ToolBar*> toolBars;
+    GLWidget* m_image_preview = nullptr;
+    QMenu *m_dock_widget_menu = nullptr;
+    QMenu *m_main_window_menu = nullptr;
     std::unique_ptr<ColorParametersWidget> m_color_params_widget;
+
+
+    ProcessingData m_processing_data;
+
+    //compute context stuff
+    napalm::Context * m_ctx = nullptr;
+    std::unique_ptr<cvl::RGBLinearize> m_linearize;
+    std::unique_ptr<cvl::HSVCorrection> m_hsv_correction;
+    std::unique_ptr<cvl::ToneMapping> m_tone_mapping;
 };
 
 #endif // MAINWINDOW_H
