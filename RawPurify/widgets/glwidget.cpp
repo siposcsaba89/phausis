@@ -63,22 +63,16 @@ GLWidget::GLWidget(QWidget *parent)
       m_zRot(0),
       m_program(0)
 {
-    //QSurfaceFormat fmt = format();
-    //fmt.setVersion(3, 3);
-    //fmt.setAlphaBufferSize(8);
-    //fmt.setProfile(QSurfaceFormat::CoreProfile);
-    //setFormat(fmt);
-    //QSurfaceFormat::setDefaultFormat(fmt);
-
-    //m_core = QSurfaceFormat::defaultFormat().profile() == QSurfaceFormat::CoreProfile;
+    m_core = QSurfaceFormat::defaultFormat().profile() == QSurfaceFormat::CoreProfile;
     // --transparent causes the clear color to be transparent. Therefore, on systems that
     // support it, the widget will become transparent apart from the logo.
-    //if (m_transparent) {
-    //    QSurfaceFormat fmt = format();
-    //    fmt.setAlphaBufferSize(8);
-    //    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    //    setFormat(fmt);
-    //}
+    if (m_transparent) 
+    {
+        QSurfaceFormat fmt = format();
+        fmt.setAlphaBufferSize(24);
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        setFormat(fmt);
+    }
 }
 
 GLWidget::~GLWidget()
@@ -210,7 +204,7 @@ void GLWidget::initializeGL()
     // the signal will be followed by an invocation of initializeGL() where we
     // can recreate all resources.
     connect(context(), &QOpenGLContext::aboutToBeDestroyed, this, &GLWidget::cleanup);
-
+    makeCurrent();
     initializeOpenGLFunctions();
 
     printf("OpenGL vendor string: %s \n", glGetString(GL_VENDOR));
@@ -257,7 +251,7 @@ void GLWidget::initializeGL()
 
     m_program->release();
 
-    emit glInitialized();
+    //emit glInitialized();
 }
 
 void GLWidget::setupVertexAttribs()

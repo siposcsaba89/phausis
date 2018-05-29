@@ -68,9 +68,6 @@ public:
     GLWidget(QWidget *parent = 0);
     ~GLWidget();
 
-    static bool isTransparent() { return m_transparent; }
-    static void setTransparent(bool t) { m_transparent = t; }
-
     QSize minimumSizeHint() const override;
     QSize sizeHint() const override;
 
@@ -84,7 +81,7 @@ signals:
     void xRotationChanged(int angle);
     void yRotationChanged(int angle);
     void zRotationChanged(int angle);
-    void glInitialized();
+    //void glInitialized();
 protected:
     void initializeGL() override;
     void paintGL() override;

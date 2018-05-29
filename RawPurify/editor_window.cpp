@@ -132,7 +132,7 @@ EditorWindow::EditorWindow(const CustomSizeHintMap &customSizeHints,
 
     statusBar()->showMessage(tr("Status Bar"));
 
-    connect(m_image_preview, &GLWidget::glInitialized, this, &EditorWindow::initializeCompute);
+    //connect(m_image_preview, &GLWidget::glInitialized, this, &EditorWindow::initializeCompute);
 
 }
 
@@ -353,7 +353,7 @@ void EditorWindow::setupDockWidgets(const CustomSizeHintMap &customSizeHints)
             Qt::WindowFlags(0)));
     addDockWidget(Qt::RightDockWidgetArea, &m_color_params_widget->getDockable());
 }
-
+/*
 void EditorWindow::initializeCompute()
 {
     m_image_preview->makeCurrent();
@@ -367,7 +367,7 @@ void EditorWindow::initializeCompute()
     {
         QWGLNativeContext nativeContext = nativeHandle.value<QWGLNativeContext>();
         window_data.gl_context = (HGLRC)nativeContext.context();
-        window_data.native_window = GetDC(nativeContext.window());
+        window_data.native_window = wglGetCurrentDC();
     }
 #else
     if (!nativeHandle.isNull() && nativeHandle.canConvert<QGLXNativeContext>())
@@ -394,7 +394,10 @@ void EditorWindow::initializeCompute()
     }
     m_ctx = napalm::createContext("OpenCL", 2, 0, 5, &window_data);
 
-}
+    m_processing_data.d_rgba_img[0].reset(m_ctx->createImg(napalm::ImgFormat(),
+        napalm::ImgRegion(100, 100), napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));
+
+}*/
 
 void EditorWindow::switchLayoutDirection()
 {

@@ -86,7 +86,7 @@ private:
     void setupToolBar();
     void setupMenuBar();
     void setupDockWidgets(const CustomSizeHintMap &customSizeHints);
-    void initializeCompute();
+    //void initializeCompute();
     //QList<ToolBar*> toolBars;
     GLWidget* m_image_preview = nullptr;
     QMenu *m_dock_widget_menu = nullptr;
