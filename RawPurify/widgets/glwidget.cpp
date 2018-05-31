@@ -251,7 +251,7 @@ void GLWidget::initializeGL()
 
     m_program->release();
 
-    //emit glInitialized();
+    emit glInitialized();
 }
 
 void GLWidget::setupVertexAttribs()
