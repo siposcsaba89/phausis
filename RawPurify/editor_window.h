@@ -58,7 +58,7 @@
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/tone_mapping.h>
-
+#include <RawLight/raw_light.h>
 
 class GLWidget;
 class ToolBar;
@@ -81,7 +81,7 @@ public:
     void loadLayout();
     void switchLayoutDirection();
     void setDockOptions();
-
+    void openForProcessing(rl::RawFileLoader * raw_loader);
 private:
     void setupToolBar();
     void setupMenuBar();

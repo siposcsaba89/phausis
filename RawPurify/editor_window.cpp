@@ -234,6 +234,11 @@ void EditorWindow::setDockOptions()
     QMainWindow::setDockOptions(opts);
 }
 
+void EditorWindow::openForProcessing(rl::RawFileLoader * raw_loader)
+{
+    printf("Open for processing");
+}
+
 void EditorWindow::saveLayout()
 {
     QString fileName

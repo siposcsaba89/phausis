@@ -46,13 +46,17 @@ private:
 class ImageListView : public QListView
 {
     Q_OBJECT
-signals:
+public:
+Q_SIGNALS:
     void rawFileSelected(rl::RawFileLoader * raw_loader);
+    void rawFileSelectedForProcessing(rl::RawFileLoader * raw_loader);
 public:
     ImageListView(QMainWindow * parent);
     virtual ~ImageListView();
     DockableWidget & getDockable();
     void updateDirectory(const QString & directory);
+    void handleSelectionForProcessing(const QModelIndex  & idx);
+
 
     void handleSelectionChanged(const QItemSelection& selection, const QItemSelection& selection_prev)
     {
@@ -126,6 +130,7 @@ class BrowserWindow : public QMainWindow
 public:
     explicit BrowserWindow();
     virtual ~BrowserWindow();
+    ImageListView * getImageListView();
 private:
     void directorySelectionChanged(const QString & directory);
 private:

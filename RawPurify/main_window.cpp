@@ -10,8 +10,19 @@ MainWindow::MainWindow()
     m_tab_widget->addTab(m_editor_window, "Edit");
     setCentralWidget(m_tab_widget);
     setBaseSize(QSize(1280, 720));
+
+    connect(m_browser_window->getImageListView(), &ImageListView::rawFileSelectedForProcessing,
+        this, &MainWindow::openForProcessing);
+
 }
 
 MainWindow::~MainWindow()
 {
+}
+
+void MainWindow::openForProcessing(rl::RawFileLoader * raw_loader)
+{
+    if (m_tab_widget->currentIndex() == 0)
+        m_tab_widget->setCurrentIndex(1);
+    m_editor_window->openForProcessing(raw_loader);
 }

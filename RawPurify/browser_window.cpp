@@ -34,6 +34,11 @@ BrowserWindow::~BrowserWindow()
 {
 }
 
+ImageListView * BrowserWindow::getImageListView()
+{
+    return m_image_list_view.get();
+}
+
 void BrowserWindow::directorySelectionChanged(const QString & directory)
 {
     qDebug() << "Item selection changed " << directory;
@@ -134,10 +139,13 @@ ImageListView::ImageListView(QMainWindow * parent) : QListView(parent)
     QTimer::singleShot(4000, this, &ImageListView::test1);
 
 
-    connect(selectionModel(),
-        &QItemSelectionModel::selectionChanged,
+    connect(
+        selectionModel(), &QItemSelectionModel::selectionChanged,
         this, &ImageListView::handleSelectionChanged);
 
+    connect(
+        this,&ImageListView::doubleClicked,
+        this, &ImageListView::handleSelectionForProcessing);
 
 }
 
@@ -164,13 +172,21 @@ void ImageListView::updateDirectory(const QString & directory)
 
 }
 
+void ImageListView::handleSelectionForProcessing(const QModelIndex & idx)
+{
+    ImageThumbnail * sel_item =
+        dynamic_cast<ImageThumbnail*>(m_model->itemFromIndex(idx));
+    emit rawFileSelectedForProcessing(sel_item->getLoader());
+}
+
+
 ImageThumbnail::ImageThumbnail(const QString & path):
     m_info(path)
 {
     const int icon_size = 200;
 
     this->setText(m_info.fileName());
-
+    this->setEditable(false);
     m_raw_file_loader.reset(new rl::RawFileLoader());
     m_raw_file_loader->parse(path.toStdString());
     int w, h;
