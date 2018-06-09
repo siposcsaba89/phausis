@@ -42,8 +42,8 @@ set(WIDGETS_SRCS
     widgets/dockable_widget.h
     widgets/toolbar.cpp
     widgets/toolbar.h
-    widgets/glwidget.h
-    widgets/glwidget.cpp
+    widgets/preview_widget.h
+    widgets/preview_widget.cpp
     widgets/image_preview_form.h
     widgets/image_preview_form.cpp
 )

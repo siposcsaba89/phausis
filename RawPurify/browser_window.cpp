@@ -1,5 +1,4 @@
 #include "browser_window.h"
-#include "widgets/glwidget.h"
 #include <QGridLayout>
 #include <QHeaderView>
 #include <QStringListModel>

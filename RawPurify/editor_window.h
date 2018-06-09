@@ -60,7 +60,7 @@
 #include <CVLight/tone_mapping.h>
 #include <RawLight/raw_light.h>
 
-class GLWidget;
+class PreviewWidget;
 class ToolBar;
 QT_FORWARD_DECLARE_CLASS(QMenu)
 
@@ -94,7 +94,7 @@ private:
     void setupDockWidgets(const CustomSizeHintMap &customSizeHints);
     void initializeCompute();
     //QList<ToolBar*> toolBars;
-    GLWidget* m_image_preview = nullptr;
+    PreviewWidget* m_image_preview = nullptr;
     QMenu *m_dock_widget_menu = nullptr;
     QMenu *m_main_window_menu = nullptr;
     std::unique_ptr<ColorParametersWidget> m_color_params_widget;

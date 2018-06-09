@@ -53,7 +53,7 @@
 #include "ui_coloreditor_widget.h"
 
 #include "widgets/toolbar.h"
-#include "widgets/glwidget.h"
+#include "widgets/preview_widget.h"
 #include <iostream>
 
 #include <QAction>
@@ -121,7 +121,7 @@ EditorWindow::EditorWindow(const CustomSizeHintMap &customSizeHints,
 
 
 
-    m_image_preview = new GLWidget();
+    m_image_preview = new PreviewWidget();
     m_image_preview->setMinimumSize(400, 205);
     setCentralWidget(m_image_preview);
     m_image_preview->setAutoFillBackground(false);
@@ -132,7 +132,7 @@ EditorWindow::EditorWindow(const CustomSizeHintMap &customSizeHints,
 
     statusBar()->showMessage(tr("Status Bar"));
 
-    connect(m_image_preview, &GLWidget::glInitialized, this, &EditorWindow::initializeCompute);
+    connect(m_image_preview, &PreviewWidget::glInitialized, this, &EditorWindow::initializeCompute);
     connect(m_color_params_widget.get(), &ColorParametersWidget::parameterChanged,
         this, &EditorWindow::parameterChanged);
 }
