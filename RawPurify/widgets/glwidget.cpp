@@ -90,6 +90,27 @@ QSize GLWidget::sizeHint() const
     return QSize(400, 400);
 }
 
+void GLWidget::setTextureToDraw(GLuint texture_to_draw)
+{
+    m_texture_to_draw = texture_to_draw;
+}
+
+const Eigen::Matrix3f GLWidget::T_Sensor_Preview(const Eigen::Vector2i & sensor_size) const
+{
+    QSize s = size();
+
+    Eigen::Vector2i ss = Eigen::Vector2i(
+        (int(s.width()) / 4) * 4,
+        (int(s.height()) / 4) * 4
+    );
+    //TODO: correct matrice
+    Eigen::Matrix3f ret = Eigen::Matrix3f::Identity();
+    ret(0) = ss.x() / float(sensor_size.x());
+    ret(4) = ss.y() / float(sensor_size.y());
+
+    return ret;
+}
+
 static void qNormalizeAngle(int &angle)
 {
     while (angle < 0)
@@ -133,7 +154,8 @@ void GLWidget::cleanup()
     if (m_program == nullptr)
         return;
     makeCurrent();
-    m_logoVbo.destroy();
+    m_quad_vertices.destroy();
+    m_quad_texture_idxs.destroy();
     delete m_program;
     m_program = 0;
     doneCurrent();
@@ -141,58 +163,64 @@ void GLWidget::cleanup()
 
 static const char *vertexShaderSourceCore =
     "#version 150\n"
-    "in vec4 vertex;\n"
-    "in vec3 normal;\n"
-    "out vec3 vert;\n"
-    "out vec3 vertNormal;\n"
-    "uniform mat4 projMatrix;\n"
-    "uniform mat4 mvMatrix;\n"
-    "uniform mat3 normalMatrix;\n"
+    "in vec3 vertex;\n"
+    "in vec2 uv;\n"
+    "out vec2 uv_frag;\n"
+    //"out vec3 vertNormal;\n"
+    //"uniform mat4 projMatrix;\n"
+    //"uniform mat4 mvMatrix;\n"
+    //"uniform mat3 normalMatrix;\n"
     "void main() {\n"
-    "   vert = vertex.xyz;\n"
-    "   vertNormal = normalMatrix * normal;\n"
-    "   gl_Position = projMatrix * mvMatrix * vertex;\n"
+    "   uv_frag = uv;\n"
+    //"   vert = vertex.xyz;\n"
+    //"   vertNormal = normalMatrix * normal;\n"
+    //"   gl_Position = projMatrix * mvMatrix * vertex;\n"
+    "   gl_Position = vec4(vertex, 1.0);\n"
     "}\n";
 
 static const char *fragmentShaderSourceCore =
     "#version 150\n"
-    "in highp vec3 vert;\n"
-    "in highp vec3 vertNormal;\n"
-    "out highp vec4 fragColor;\n"
-    "uniform highp vec3 lightPos;\n"
+    //"in highp vec3 vert;\n"
+    "in highp vec2 uv_frag;\n"
+    //"in highp vec3 vertNormal;\n"
+    "out highp vec4 frag_color;\n"
+    //"uniform highp vec3 lightPos;\n"
+    "uniform sampler2D tex;\n"
     "void main() {\n"
-    "   highp vec3 L = normalize(lightPos - vert);\n"
-    "   highp float NL = max(dot(normalize(vertNormal), L), 0.0);\n"
-    "   highp vec3 color = vec3(0.39, 1.0, 0.0);\n"
-    "   highp vec3 col = clamp(color * 0.2 + color * 0.8 * NL, 0.0, 1.0);\n"
-    "   fragColor = vec4(col, 1.0);\n"
+    //"   highp vec3 L = normalize(lightPos - vert);\n"
+    //"   highp float NL = max(dot(normalize(vertNormal), L), 0.0);\n"
+    //"   highp vec3 color = vec3(0.39, 1.0, 0.0);\n"
+    //"   highp vec3 col = clamp(color * 0.2 + color * 0.8 * NL, 0.0, 1.0);\n"
+    //"   fragColor = vec4(col, 1.0);\n"
+    "   frag_color = texture(tex, uv_frag);\n"
+    //"   frag_color = vec4(uv_frag, 0, 1.0);\n"
     "}\n";
 
-static const char *vertexShaderSource =
-    "attribute vec4 vertex;\n"
-    "attribute vec3 normal;\n"
-    "varying vec3 vert;\n"
-    "varying vec3 vertNormal;\n"
-    "uniform mat4 projMatrix;\n"
-    "uniform mat4 mvMatrix;\n"
-    "uniform mat3 normalMatrix;\n"
-    "void main() {\n"
-    "   vert = vertex.xyz;\n"
-    "   vertNormal = normalMatrix * normal;\n"
-    "   gl_Position = projMatrix * mvMatrix * vertex;\n"
-    "}\n";
-
-static const char *fragmentShaderSource =
-    "varying highp vec3 vert;\n"
-    "varying highp vec3 vertNormal;\n"
-    "uniform highp vec3 lightPos;\n"
-    "void main() {\n"
-    "   highp vec3 L = normalize(lightPos - vert);\n"
-    "   highp float NL = max(dot(normalize(vertNormal), L), 0.0);\n"
-    "   highp vec3 color = vec3(0.39, 1.0, 0.0);\n"
-    "   highp vec3 col = clamp(color * 0.2 + color * 0.8 * NL, 0.0, 1.0);\n"
-    "   gl_FragColor = vec4(col, 1.0);\n"
-    "}\n";
+//static const char *vertexShaderSource =
+//    "attribute vec4 vertex;\n"
+//    "attribute vec3 normal;\n"
+//    "varying vec3 vert;\n"
+//    "varying vec3 vertNormal;\n"
+//    "uniform mat4 projMatrix;\n"
+//    "uniform mat4 mvMatrix;\n"
+//    "uniform mat3 normalMatrix;\n"
+//    "void main() {\n"
+//    "   vert = vertex.xyz;\n"
+//    "   vertNormal = normalMatrix * normal;\n"
+//    "   gl_Position = projMatrix * mvMatrix * vertex;\n"
+//    "}\n";
+//
+//static const char *fragmentShaderSource =
+//    "varying highp vec3 vert;\n"
+//    "varying highp vec3 vertNormal;\n"
+//    "uniform highp vec3 lightPos;\n"
+//    "void main() {\n"
+//    "   highp vec3 L = normalize(lightPos - vert);\n"
+//    "   highp float NL = max(dot(normalize(vertNormal), L), 0.0);\n"
+//    "   highp vec3 color = vec3(0.39, 1.0, 0.0);\n"
+//    "   highp vec3 col = clamp(color * 0.2 + color * 0.8 * NL, 0.0, 1.0);\n"
+//    "   gl_FragColor = vec4(col, 1.0);\n"
+//    "}\n";
 
 void GLWidget::initializeGL()
 {
@@ -215,75 +243,113 @@ void GLWidget::initializeGL()
     glClearColor(0, 0, 0, m_transparent ? 0 : 1);
 
     m_program = new QOpenGLShaderProgram;
-    m_program->addShaderFromSourceCode(QOpenGLShader::Vertex, m_core ? vertexShaderSourceCore : vertexShaderSource);
-    m_program->addShaderFromSourceCode(QOpenGLShader::Fragment, m_core ? fragmentShaderSourceCore : fragmentShaderSource);
+//    m_program->addShaderFromSourceCode(QOpenGLShader::Vertex, m_core ? vertexShaderSourceCore : vertexShaderSource);
+//    m_program->addShaderFromSourceCode(QOpenGLShader::Fragment, m_core ? fragmentShaderSourceCore : fragmentShaderSource);
+    m_program->addShaderFromSourceCode(QOpenGLShader::Vertex, vertexShaderSourceCore);
+    m_program->addShaderFromSourceCode(QOpenGLShader::Fragment, fragmentShaderSourceCore);
     m_program->bindAttributeLocation("vertex", 0);
-    m_program->bindAttributeLocation("normal", 1);
+    m_program->bindAttributeLocation("uv", 1);
     m_program->link();
 
     m_program->bind();
-    m_projMatrixLoc = m_program->uniformLocation("projMatrix");
-    m_mvMatrixLoc = m_program->uniformLocation("mvMatrix");
-    m_normalMatrixLoc = m_program->uniformLocation("normalMatrix");
-    m_lightPosLoc = m_program->uniformLocation("lightPos");
+    //m_projMatrixLoc = m_program->uniformLocation("projMatrix");
+    //m_mvMatrixLoc = m_program->uniformLocation("mvMatrix");
+    //m_normalMatrixLoc = m_program->uniformLocation("normalMatrix");
+    m_texture_loc = m_program->uniformLocation("tex");
 
     // Create a vertex array object. In OpenGL ES 2.0 and OpenGL 2.x
     // implementations this is optional and support may not be present
     // at all. Nonetheless the below code works in all cases and makes
     // sure there is a VAO when one is needed.
+    
     m_vao.create();
     QOpenGLVertexArrayObject::Binder vaoBinder(&m_vao);
 
     // Setup our vertex buffer object.
-    m_logoVbo.create();
-    m_logoVbo.bind();
-    m_logoVbo.allocate(m_logo.constData(), m_logo.count() * sizeof(GLfloat));
+    m_quad_vertices.create();
+    m_quad_vertices.bind();
+
+    GLfloat vertices[] = 
+    {
+        // format = x, y, z, u, v
+        -1.0f, -1.0f, 0.0f,     1.0f, -1.0f, 0.0f,
+        1.0f,  1.0f, 0.0f,    -1.0f,  1.0f, 0.0f
+    };
+    m_quad_vertices.allocate(vertices, sizeof(vertices));
+
+    // Setup our vertex buffer object.
+    m_quad_texture_idxs.create();
+    m_quad_texture_idxs.bind();
+
+    GLfloat texIdx[] =
+    {
+        0.0f, 1.0f,     1.0f, 1.0f,
+        1.0f, 0.0f,     0.0f, 0.0f
+    };
+
+    m_quad_texture_idxs.allocate(texIdx, sizeof(texIdx));
+
+
 
     // Store the vertex attribute bindings for the program.
     setupVertexAttribs();
 
     // Our camera never changes in this example.
-    m_camera.setToIdentity();
-    m_camera.translate(0, 0, -1);
+    //m_camera.setToIdentity();
+    //m_camera.translate(0, 0, -1);
 
     // Light position is fixed.
-    m_program->setUniformValue(m_lightPosLoc, QVector3D(0, 0, 70));
+    //m_program->setUniformValue(m_lightPosLoc, QVector3D(0, 0, 70));
 
     m_program->release();
+
 
     emit glInitialized();
 }
 
 void GLWidget::setupVertexAttribs()
 {
-    m_logoVbo.bind();
     QOpenGLFunctions *f = QOpenGLContext::currentContext()->functions();
+    m_quad_vertices.bind();
     f->glEnableVertexAttribArray(0);
+    f->glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(GLfloat), 0);
+    //f->glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(GLfloat), reinterpret_cast<void *>(3 * sizeof(GLfloat)));
+    m_quad_vertices.release();
+
+    m_quad_texture_idxs.bind();
     f->glEnableVertexAttribArray(1);
-    f->glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(GLfloat), 0);
-    f->glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(GLfloat), reinterpret_cast<void *>(3 * sizeof(GLfloat)));
-    m_logoVbo.release();
+    f->glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 2 * sizeof(GLfloat), 0);
+    m_quad_texture_idxs.release();
+
 }
 
 void GLWidget::paintGL()
 {
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_DEPTH_TEST);
-    glEnable(GL_CULL_FACE);
 
-    m_world.setToIdentity();
-    m_world.rotate(180.0f - (m_xRot / 16.0f), 1, 0, 0);
-    m_world.rotate(m_yRot / 16.0f, 0, 1, 0);
-    m_world.rotate(m_zRot / 16.0f, 0, 0, 1);
+    QOpenGLFunctions *f = QOpenGLContext::currentContext()->functions();
+    m_program->bind();
+    f->glUniform1i(m_texture_loc, 0);
+
+
+    f->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    //glEnable(GL_DEPTH_TEST);
+    //glEnable(GL_CULL_FACE);
+
+
+    //m_world.setToIdentity();
+    //m_world.rotate(180.0f - (m_xRot / 16.0f), 1, 0, 0);
+    //m_world.rotate(m_yRot / 16.0f, 0, 1, 0);
+    //m_world.rotate(m_zRot / 16.0f, 0, 0, 1);
 
     QOpenGLVertexArrayObject::Binder vaoBinder(&m_vao);
-    m_program->bind();
-    m_program->setUniformValue(m_projMatrixLoc, m_proj);
-    m_program->setUniformValue(m_mvMatrixLoc, m_camera * m_world);
-    QMatrix3x3 normalMatrix = m_world.normalMatrix();
-    m_program->setUniformValue(m_normalMatrixLoc, normalMatrix);
+    f->glActiveTexture(GL_TEXTURE0);
+    f->glBindTexture(GL_TEXTURE_2D, m_texture_to_draw);
+    //m_program->setUniformValue(m_projMatrixLoc, m_proj);
+    //m_program->setUniformValue(m_mvMatrixLoc, m_camera * m_world);
+    //QMatrix3x3 normalMatrix = m_world.normalMatrix();
+    //m_program->setUniformValue(m_normalMatrixLoc, normalMatrix);
 
-    glDrawArrays(GL_TRIANGLES, 0, m_logo.vertexCount());
+    f->glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
 
     m_program->release();
     printf("repaint \n");

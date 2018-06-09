@@ -6,11 +6,15 @@
 
 class ColorParametersWidget : public QObject
 {
+    Q_OBJECT
+Q_SIGNALS:
+    void parameterChanged(const cvl::ColorParameters & p);
 public:
     ColorParametersWidget(QMainWindow *parent = Q_NULLPTR,
         Qt::WindowFlags flags = 0);
     ~ColorParametersWidget();
     DockableWidget & getDockable();
+    void setParameters(const cvl::ColorParameters & p);
 private:
     void valueChangedExposure(int value);
     void valueChangedShadows(int value);

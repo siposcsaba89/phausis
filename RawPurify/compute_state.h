@@ -7,10 +7,6 @@ struct ProcessingData
 {
     cvl::LinearizationInfo linearization_info;
     cvl::MosaicInfo mosaic_info;
-    float exposure = 0.0f;
-    float shadows = 5.0f;
-    float gain;
-    float shadow_scale;
     cvl::CameraProfile cam_prof;
 
 

@@ -51,6 +51,11 @@ DockableWidget & ColorParametersWidget::getDockable()
     return m_dockable;
 }
 
+void ColorParametersWidget::setParameters(const cvl::ColorParameters & p)
+{
+    m_current_parameters = p;
+}
+
 void ColorParametersWidget::valueChangedExposure(int value)
 {
     float scale = 10.0f;
@@ -58,6 +63,7 @@ void ColorParametersWidget::valueChangedExposure(int value)
         float(value) / m_ui_color_editor.colortint_slider->maximum();
     m_current_parameters.exposure = scale * (2 * (norm_val - 0.5f));
     printf("exposure changed %f \n", m_current_parameters.exposure);
+    emit parameterChanged(m_current_parameters);
 }
 
 void ColorParametersWidget::valueChangedShadows(int value)
@@ -67,12 +73,14 @@ void ColorParametersWidget::valueChangedShadows(int value)
         float(value) / m_ui_color_editor.colortint_slider->maximum();
     m_current_parameters.shadows = scale * (2 * (norm_val - 0.5f));
     printf("shadows changed %f \n", m_current_parameters.shadows);
+    emit parameterChanged(m_current_parameters);
 }
 
 void ColorParametersWidget::valueChangedColorTemperature(int value)
 {
     m_current_parameters.color_temperature = float(value);
     printf("temp changed %f \n", m_current_parameters.color_temperature);
+    emit parameterChanged(m_current_parameters);
 }
 
 void ColorParametersWidget::valueChangedColorTint(int value)
@@ -85,13 +93,13 @@ void ColorParametersWidget::valueChangedColorTint(int value)
         ("Color tint (" + to_string_p(m_current_parameters.color_tint, 5) + "):").c_str());
 
     printf("tint changed %f \n", m_current_parameters.color_tint);
-
+    emit parameterChanged(m_current_parameters);
 }
 void ColorParametersWidget::valueChangedToneCurve(const ToneCurveParams & p)
 {
     printf("tone curve changed %zd \n", p.control_points[0].size());
 
-
+    emit parameterChanged(m_current_parameters);
 }
 void ColorParametersWidget::curveTypeChanged(const QString & text)
 {
@@ -108,5 +116,6 @@ void ColorParametersWidget::curveTypeChanged(const QString & text)
     {
 
     }
+    emit parameterChanged(m_current_parameters);
 }
 //#include "color_params_widget.moc"

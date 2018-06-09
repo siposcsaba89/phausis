@@ -56,7 +56,7 @@
 #include <QOpenGLVertexArrayObject>
 #include <QOpenGLBuffer>
 #include <QMatrix4x4>
-#include "logo.h"
+#include <Eigen/Dense>
 
 QT_FORWARD_DECLARE_CLASS(QOpenGLShaderProgram)
 
@@ -70,6 +70,9 @@ public:
 
     QSize minimumSizeHint() const override;
     QSize sizeHint() const override;
+    void setTextureToDraw(GLuint texture_to_draw);
+    ///helper functions
+    const Eigen::Matrix3f T_Sensor_Preview(const Eigen::Vector2i & sensor_size) const;
 
 public slots:
     void setXRotation(int angle);
@@ -97,18 +100,21 @@ private:
     int m_yRot;
     int m_zRot;
     QPoint m_lastPos;
-    Logo m_logo;
     QOpenGLVertexArrayObject m_vao;
-    QOpenGLBuffer m_logoVbo;
+    QOpenGLBuffer m_quad_vertices;
+    QOpenGLBuffer m_quad_texture_idxs;
     QOpenGLShaderProgram *m_program;
-    int m_projMatrixLoc;
-    int m_mvMatrixLoc;
-    int m_normalMatrixLoc;
-    int m_lightPosLoc;
+    //int m_projMatrixLoc;
+    //int m_mvMatrixLoc;
+    //int m_normalMatrixLoc;
+    //int m_lightPosLoc;
+    int m_texture_loc;
     QMatrix4x4 m_proj;
     QMatrix4x4 m_camera;
     QMatrix4x4 m_world;
     static bool m_transparent;
+
+    GLuint m_texture_to_draw;
 };
 
 #endif

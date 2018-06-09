@@ -82,6 +82,12 @@ public:
     void switchLayoutDirection();
     void setDockOptions();
     void openForProcessing(rl::RawFileLoader * raw_loader);
+    ///processing related
+    void initProcess(rl::RawFileLoader * loader);
+    void initAlgorithms();
+    void process(const cvl::ColorParameters & params,
+        const cvl::CameraProfile & cam_prof);
+    void parameterChanged(const cvl::ColorParameters & p);
 private:
     void setupToolBar();
     void setupMenuBar();
@@ -93,7 +99,7 @@ private:
     QMenu *m_main_window_menu = nullptr;
     std::unique_ptr<ColorParametersWidget> m_color_params_widget;
 
-
+    const rl::RawImage * m_raw_img = nullptr;
     ProcessingData m_processing_data;
 
     //compute context stuff
@@ -101,6 +107,11 @@ private:
     std::unique_ptr<cvl::RGBLinearize> m_linearize;
     std::unique_ptr<cvl::HSVCorrection> m_hsv_correction;
     std::unique_ptr<cvl::ToneMapping> m_tone_mapping;
+
+    //data for processing
+    cvl::TableF m_tone_table;
+    cvl::ColorParameters m_color_params;
+
 };
 
 #endif // MAINWINDOW_H
