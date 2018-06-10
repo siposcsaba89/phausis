@@ -19,7 +19,7 @@ public:
     ///helper functions
     const Eigen::Matrix3f T_Sensor_Preview(const Eigen::Vector2i & sensor_size) const;
     void cleanup();
-
+    Eigen::Vector2i getPreviewSize(const Eigen::Vector2i & sensor_size);
 signals:
     void glInitialized();
 
@@ -41,4 +41,6 @@ private:
     int m_texture_loc;
 
     GLuint m_texture_to_draw;
+    Eigen::Vector2i m_prev_img_size_rounded = Eigen::Vector2i(0, 0);
+
 };

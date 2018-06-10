@@ -329,9 +329,9 @@ void EditorWindow::initProcess(rl::RawFileLoader * loader)
 
     Eigen::Vector2i sensor_size(raw_img.linearization_info.active_area.w,
         raw_img.linearization_info.active_area.h);
-    QSize prev_window_size = m_image_preview->size();
+    
 
-    Eigen::Vector2i prev_size(prev_window_size.width(), prev_window_size.height());
+    Eigen::Vector2i prev_size = m_image_preview->getPreviewSize(sensor_size);
     
     m_processing_data.d_T_Sensor_Preview.reset(
         m_ctx->createBuffer(3 * 3 * sizeof(float),

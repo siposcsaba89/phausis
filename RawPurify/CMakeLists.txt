@@ -31,6 +31,7 @@ set(SRCS
     browser_window.h
     mainwindow.qrc
     compute_state.h
+    rp_utils.h
 )
 
 set(WIDGETS_SRCS 

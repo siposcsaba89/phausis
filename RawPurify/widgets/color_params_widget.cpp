@@ -1,5 +1,5 @@
 #include "color_params_widget.h"
-
+#include "rp_utils.h"
 #include <cassert>
 
 
@@ -59,9 +59,11 @@ void ColorParametersWidget::setParameters(const cvl::ColorParameters & p)
 void ColorParametersWidget::valueChangedExposure(int value)
 {
     float scale = 10.0f;
-    float norm_val =
-        float(value) / m_ui_color_editor.colortint_slider->maximum();
-    m_current_parameters.exposure = scale * (2 * (norm_val - 0.5f));
+    m_current_parameters.exposure = rp::convertToInterval(
+        m_ui_color_editor.colortint_slider->minimum(),
+        m_ui_color_editor.colortint_slider->maximum(), 
+        value, 
+        -10.0f, 10.0f);
     printf("exposure changed %f \n", m_current_parameters.exposure);
     emit parameterChanged(m_current_parameters);
 }

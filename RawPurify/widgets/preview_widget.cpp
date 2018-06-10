@@ -34,11 +34,13 @@ void PreviewWidget::setTextureToDraw(GLuint texture_to_draw)
 
 const Eigen::Matrix3f PreviewWidget::T_Sensor_Preview(const Eigen::Vector2i & sensor_size) const
 {
-    QSize s = size();
-
+    //Eigen::Vector2i ss = Eigen::Vector2i(
+    //    (int(m_prev_img_size_rounded.x()) / 4) * 4,
+    //    (int(m_prev_img_size_rounded.y()) / 4) * 4
+    //);
     Eigen::Vector2i ss = Eigen::Vector2i(
-        (int(s.width()) / 4) * 4,
-        (int(s.height()) / 4) * 4
+        int(m_prev_img_size_rounded.x()),
+        int(m_prev_img_size_rounded.y())
     );
     //TODO: correct matrice
     Eigen::Matrix3f ret = Eigen::Matrix3f::Identity();
@@ -58,6 +60,49 @@ void PreviewWidget::cleanup()
     delete m_program;
     m_program = 0;
     doneCurrent();
+}
+
+Eigen::Vector2i PreviewWidget::getPreviewSize(const Eigen::Vector2i & sensor_size)
+{
+    Eigen::Vector2i & ret = m_prev_img_size_rounded;
+    const float s_rat = sensor_size.y() / float(sensor_size.x());
+    QSize max_prev_size = size();
+    const float win_rat = max_prev_size.height() / float(max_prev_size.width());
+
+    //width needs refinemant
+    if (win_rat < s_rat)
+    {
+        ret.x() = max_prev_size.height() / s_rat;
+        ret.y() = max_prev_size.height();
+    }
+    else if (win_rat == s_rat)
+    {
+        ret.x() = max_prev_size.width();
+        ret.y() = max_prev_size.height();
+    }
+    else
+    {
+        ret.x() = max_prev_size.width();
+        ret.y() = max_prev_size.width() * s_rat;
+    }
+
+    ///calculate vertex indices
+    float diff_x_2 = float(std::abs(ret.x() - max_prev_size.width())) / max_prev_size.width();
+    float diff_y_2 = float(std::abs(ret.y() - max_prev_size.height())) / max_prev_size.height();
+
+
+    m_quad_vertices.bind();
+
+    GLfloat vertices[] =
+    {
+        // format = x, y, z, u, v
+        -1.0f + diff_x_2, -1.0f + diff_y_2, 0.0f,     1.0f - diff_x_2, -1.0f + diff_y_2, 0.0f,
+        1.0f - diff_x_2,  1.0f - diff_y_2, 0.0f,    -1.0f + diff_x_2,  1.0f - diff_y_2, 0.0f
+    };
+    m_quad_vertices.allocate(vertices, sizeof(vertices));
+
+
+    return ret;
 }
 
 static const char *vertexShaderSourceCore =
