@@ -12,12 +12,26 @@ namespace gui
 
 FileBrowser::FileBrowser()
 {
-    m_current_path = cvl::getHome();
-    updateCurrentLists();
 }
 
 FileBrowser::~FileBrowser()
 {
+}
+
+void FileBrowser::setCurrentDirectory(const std::string & path)
+{
+    m_current_path = path;
+    updateCurrentLists();
+}
+
+std::string FileBrowser::getCurrentDirectory() const
+{
+    return m_current_path.getDirPath();
+}
+
+std::string FileBrowser::getSelectedFilePath() const
+{
+    return m_selected_file_name;
 }
 
 std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
@@ -31,7 +45,7 @@ std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
     ImGui::BeginChild("Dirs", ImVec2(200,0), true, 
         ImGuiWindowFlags_HorizontalScrollbar);
 
-    auto letters = cvl::getRootFolders();
+    auto letters = plu::getRootFolders();
 
     if (letters.size() > 0)
     {
@@ -108,6 +122,7 @@ std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
                         ImVec2(1, 1)))
                     {
                         ret = f.loader;
+                        m_selected_file_name = f.path.getPath();
                     }
                 }
                 else

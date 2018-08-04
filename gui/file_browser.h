@@ -1,5 +1,5 @@
 #pragma once
-#include <CVLight/file_utils.h>
+#include <plutils/file_utils.h>
 #include <RawLight/raw_light.h>
 #include <memory>
 
@@ -14,6 +14,9 @@ public:
     FileBrowser(const FileBrowser &) = delete;
     FileBrowser & operator = (const FileBrowser &) = delete;
     ~FileBrowser();
+    void setCurrentDirectory(const std::string & path);
+    std::string getCurrentDirectory() const;
+    std::string getSelectedFilePath() const;
     std::shared_ptr<rl::RawFileLoader> update();
 private:
     void updateCurrentLists();
@@ -22,8 +25,9 @@ private:
         float region_height,
         int img_per_row);
 private:
-    cvl::FilePath m_current_path;
-    std::vector<cvl::FilePath> m_current_dirs;
+    plu::FilePath m_current_path;
+    std::string m_selected_file_name;
+    std::vector<plu::FilePath> m_current_dirs;
     
     struct PrevImg
     {
@@ -32,7 +36,7 @@ private:
         float pos_x = 0.0f;
         float pos_y = 0.0f;
         int tex_id = -1;
-        cvl::FilePath path;
+        plu::FilePath path;
         bool visible = false;
         std::shared_ptr<rl::RawFileLoader> loader;
         ~PrevImg();

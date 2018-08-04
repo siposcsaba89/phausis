@@ -10,6 +10,7 @@
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/tone_mapping.h>
+#include <app_utils/app_utils.h>
 
 namespace pl
 {
@@ -70,5 +71,7 @@ namespace pl
         } m_ui;
 
 
+        au::ApplicationConfig m_app_cfg;
+        au::AppCfgData m_app_cfg_data;
     };
 }

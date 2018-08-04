@@ -45,10 +45,11 @@ namespace pl
 {
     PixelLight::PixelLight(int argc, const char * argv[])
     {
+        m_app_cfg_data = m_app_cfg.getCfg();
+
         m_window.reset(new Window(1600, 900));
         napalm::GLSharedInfo window_data;
         m_window->getWindowData(window_data);
-        
         auto * platforms_and_devices = napalm::getPlatformAndDeviceInfo("OpenCL");
         {
             napalm::PlatformAndDeviceInfo &other = *platforms_and_devices;
@@ -71,10 +72,20 @@ namespace pl
         m_linearize.reset(new cvl::RGBLinearize(*m_ctx));
         m_hsv_correction.reset(new cvl::HSVCorrection(*m_ctx));
         m_tone_mapping.reset(new cvl::ToneMapping(*m_ctx));
+
+        ///set latest dir
+        m_ui.file_browser.setCurrentDirectory(
+            m_app_cfg_data.user_directories.open_directory
+        );
     }
 
     PixelLight::~PixelLight()
     {
+        /// get latest dir and save to config file
+        m_app_cfg_data.user_directories.open_directory =
+            m_ui.file_browser.getCurrentDirectory();
+        m_app_cfg.setCfg(m_app_cfg_data);
+        ///end config stuff
         napalm::destroyContext(m_ctx);
         m_window.reset();
     }
@@ -125,6 +136,9 @@ namespace pl
                         m_processing_data.user_cam_prof.updateToneTable(*m_ctx,
                             tone_table);
                         m_processing_data.need_processing = true;
+                        /// update app config data
+                        m_app_cfg_data.user_directories.opened_files.push_back(
+                            m_ui.file_browser.getSelectedFilePath());
                     }
                     
                 }
@@ -255,9 +269,6 @@ namespace pl
                     prev_size.y()),
                 napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));
         }
-
-
-
 
 
         if (!raw_img.mosaic_info.color_table.empty())

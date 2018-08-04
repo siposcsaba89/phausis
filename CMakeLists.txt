@@ -4,10 +4,16 @@ project(PixelLight)
 
 option(BUILD_WITH_SUBMODULES "Build napalm and CVLight in the same project" OFF)
 
+add_subdirectory(submodules/plutils)
+add_subdirectory(submodules/app_utils)
+
+
 if (BUILD_WITH_SUBMODULES)
     add_subdirectory(submodules/napalm)
     add_subdirectory(submodules/CVLight)
 endif()
+
+
 
 add_subdirectory(RawLight)
 
@@ -20,6 +26,9 @@ if (NOT TARGET ::napalm)
 endif()
 if (NOT TARGET ::CVLight)
     find_package(CVLight REQUIRED)
+endif()
+if (NOT TARGET ::app_utils)
+    find_package(app_utils REQUIRED)
 endif()
 
 set(HDRS
@@ -44,7 +53,8 @@ add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS})
 
 source_group(gui FILES ${GUI_SRCS})
 
-target_link_libraries(${PROJECT_NAME} PRIVATE ::imgui ::napalm ::RawLight)
+target_link_libraries(${PROJECT_NAME} PRIVATE 
+    ::imgui ::napalm ::RawLight ::app_utils)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
 set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER application)
@@ -53,9 +63,16 @@ if (MSVC)
 endif()
 install(TARGETS ${PROJECT_NAME} DESTINATION bin)
 
-find_package(Qt5Widgets QUIET)
+option (BUILD_PIXEL_LIGHT_QT "Build qt UI application" 0)
 
-if (Qt5Widgets_FOUND)
-    message(STATUS "Found QT adding RawPurify!")
-    add_subdirectory(RawPurify)
+if (BUILD_PIXEL_LIGHT_QT)
+
+    message(STATUS "Trying to find QT libraries and build RawPurify!")
+    find_package(Qt5Widgets QUIET)
+    
+    if (Qt5Widgets_FOUND)
+        message(STATUS "Found QT adding RawPurify!")
+        add_subdirectory(RawPurify)
+    endif()
+
 endif()
