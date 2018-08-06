@@ -11,16 +11,16 @@ namespace pt = boost::property_tree;
 
 ApplicationConfig::ApplicationConfig()
 {
-    const std::string app_cfg = plu::appdataPath();
-    readCfgFromFile(app_cfg + "/application_config.json");
+    const std::string app_cfg_path = plu::appdataPath();
+    readCfgFromFile(app_cfg_path + "/application_config.json");
 }
 
 ApplicationConfig::~ApplicationConfig()
 {
-    const std::string app_cfg = plu::appdataPath();
-    if (!boost::filesystem::exists(app_cfg))
-        boost::filesystem::create_directories(app_cfg);
-    writeCfgToFile(app_cfg + "/application_config.json");
+    const std::string app_cfg_path = plu::appdataPath();
+    if (!boost::filesystem::exists(app_cfg_path))
+        boost::filesystem::create_directories(app_cfg_path);
+    writeCfgToFile(app_cfg_path + "/application_config.json");
 }
 
 const AppCfgData & ApplicationConfig::getCfg() const

@@ -18,6 +18,8 @@ endif()
 
 set(PUBLIC_HDRS
     include/${PROJECT_NAME}/app_utils.h
+    include/${PROJECT_NAME}/command_queue.hpp
+    include/${PROJECT_NAME}/command.hpp
 )
 
 set(SRCS 
