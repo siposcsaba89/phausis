@@ -52,6 +52,12 @@ set (GUI_SRCS
 set (CMDS_SRCS
     commands/debayer.h
     commands/debayer.cpp
+    commands/hsv_correction.h
+    commands/hsv_correction.cpp
+    commands/tone_mapping.h
+    commands/tone_mapping.cpp
+
+    commands/operands.h
 )
 
 add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS} ${CMDS_SRCS})

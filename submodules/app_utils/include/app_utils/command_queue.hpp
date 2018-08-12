@@ -1,7 +1,7 @@
 #pragma once
 #include <app_utils/command.hpp>
 #include <queue>
-
+#include <list>
 namespace au
 {
 
@@ -13,13 +13,10 @@ namespace au
 class CommandPipe
 {
 public:
-    static CommandPipe * createDefaultPipe();
-    static void destroyPipe();
-private:
     CommandPipe();
     ~CommandPipe();
 public:
-
+    std::list<Command*> m_command_pipe;
 };
 
 /**
