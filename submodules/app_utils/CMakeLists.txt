@@ -24,6 +24,8 @@ set(PUBLIC_HDRS
 
 set(SRCS 
     src/app_utils.cpp
+    src/command.cpp
+    src/command_queue.cpp
 )
 
 add_library(${PROJECT_NAME} ${PUBLIC_HDRS} ${SRCS})

@@ -4,6 +4,27 @@
 
 namespace au
 {
+
+/**
+ * describes the pipe raw image go through,
+ * every command has a well defined dependencie in the
+ * pipe.
+ */
+class CommandPipe
+{
+public:
+    static CommandPipe * createDefaultPipe();
+    static void destroyPipe();
+private:
+    CommandPipe();
+    ~CommandPipe();
+public:
+
+};
+
+/**
+ * Stores the command history
+*/
 class CommandQueue
 {
 public:

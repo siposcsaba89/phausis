@@ -49,9 +49,16 @@ set (GUI_SRCS
     gui/preview_window.cpp
 )
 
-add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS})
+set (CMDS_SRCS
+    commands/debayer.h
+    commands/debayer.cpp
+)
+
+add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS} ${CMDS_SRCS})
 
 source_group(gui FILES ${GUI_SRCS})
+source_group(commands FILES ${CMDS_SRCS})
+source_group(app FILES ${HDRS} ${SRCS})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE 
     ::imgui ::napalm ::RawLight ::app_utils)
