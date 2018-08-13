@@ -9,12 +9,15 @@ void ToneMapping::Params::reset()
     d_tone_mapping_table.reset();
 }
 
-ToneMapping::ToneMapping(Params && p) : m_params(std::move(p))
+ToneMapping::ToneMapping(Params && p, napalm::Context & ctx) : 
+    m_params(std::move(p))
 {
+    m_tone_mapping.reset(new cvl::ToneMapping(ctx));
 }
 
-ToneMapping::ToneMapping()
+ToneMapping::ToneMapping(napalm::Context & ctx)
 {
+    m_tone_mapping.reset(new cvl::ToneMapping(ctx));
 }
 
 ToneMapping::~ToneMapping()
@@ -33,8 +36,8 @@ void ToneMapping::execute()
     ImgOperand * output = dynamic_cast<ImgOperand*>(m_output);
 
     (*m_tone_mapping)(
-        input->d_img,
-        output->d_img,
+        input->d_img.get(),
+        output->d_img.get(),
         m_params.tone_exposure,
         m_params.d_tone_mapping_table.get(),
         m_params.d_Final_RGB.get()

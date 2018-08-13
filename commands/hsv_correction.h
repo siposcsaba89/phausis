@@ -23,10 +23,10 @@ public:
         void reset();
     };
 public:
-    HSVCorrection(Params && p);
+    HSVCorrection(Params && p, napalm::Context & ctx);
     HSVCorrection(const HSVCorrection & o) = delete;
     HSVCorrection & operator =(const HSVCorrection & o) = delete;
-    HSVCorrection();
+    HSVCorrection(napalm::Context & ctx);
     virtual ~HSVCorrection();
     
     Params & getParams();

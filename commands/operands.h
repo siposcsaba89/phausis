@@ -9,7 +9,7 @@ namespace cmd
 
 struct ImgOperand : public au::Operand
 {
-    napalm::Img * d_img = nullptr;
+    std::unique_ptr<napalm::Img> d_img = nullptr;
 };
 
 }

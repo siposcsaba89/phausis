@@ -9,6 +9,7 @@
 #include "gui/preview_window.h"
 #include <app_utils/app_utils.h>
 #include <app_utils/command_queue.hpp>
+#include "commands/operands.h"
 
 #include <commands/debayer.h>
 #include <commands/hsv_correction.h>
@@ -34,33 +35,33 @@ namespace pl
         void createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader> & loader);
 
     private:
-        //struct ProcessingData
-        //{
+        struct ProcessingData
+        {
         //    cvl::LinearizationInfo linearization_info;
         //    cvl::MosaicInfo mosaic_info;
         //    float exposure = 0.0f;
         //    float shadows = 5.0f;
         //    float gain;
         //    float shadow_scale;
-        //    cvl::CameraProfile cam_prof;
+            cvl::CameraProfile cam_prof;
         //
         //
-        //    bool need_processing = true;
-        //    napalm::Img * latest = nullptr;
+            bool need_processing = true;
+            napalm::Img * latest = nullptr;
         //    cvl::UserCameraProfile user_cam_prof;
         //
-        //    std::unique_ptr<napalm::Img> d_raw_img;
+            cmd::ImgOperand raw_img;
         //    std::unique_ptr<napalm::Buffer> d_lut;
         //    std::unique_ptr<napalm::Buffer> d_bayer_pattern_matrix;
         //    std::unique_ptr<napalm::Buffer> d_RGB_cam;
         //    std::unique_ptr<napalm::Buffer> d_Final_RGB;
         //    std::unique_ptr<napalm::Buffer> d_T_Sensor_Preview;
         //
-        //    std::unique_ptr<napalm::Img> d_raw_img_linearized;
-        //    std::unique_ptr<napalm::Img> d_rgba_img_demosaiced;
+            std::unique_ptr<napalm::Img> d_raw_img_linearized;
+            cmd::ImgOperand rgba_img_demosaiced;
         //
-        //    std::unique_ptr<napalm::Img> d_rgba_img[3];
-        //} m_processing_data;
+            cmd::ImgOperand rgba_img[2];
+        } m_processing_data;
         std::unique_ptr<Window> m_window;
         napalm::Context * m_ctx = nullptr;
         /// UI stuff
@@ -79,8 +80,11 @@ namespace pl
         std::unique_ptr<au::CommandPipe> m_command_pipe;
 
         /// commands
-        cmd::Debayer m_debayer;
-        cmd::HSVCorrection m_hsv_correction;
-        cmd::ToneMapping m_tone_mapping;
+        std::unique_ptr<cmd::Debayer> m_debayer;
+        std::unique_ptr<cmd::HSVCorrection> m_hsv_correction;
+        std::unique_ptr<cmd::ToneMapping> m_tone_mapping;
+
+        ///camera profile user settings
+        cvl::UserCameraProfile m_user_cam_prof;
     };
 }

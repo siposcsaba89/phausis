@@ -13,12 +13,14 @@ void HSVCorrection::Params::reset()
     d_look_table2.reset();
 }
 
-HSVCorrection::HSVCorrection(Params && p) : m_params(std::move(p))
+HSVCorrection::HSVCorrection(Params && p, napalm::Context & ctx) : m_params(std::move(p))
 {
+    m_hsv_correction.reset(new cvl::HSVCorrection(ctx));
 }
 
-HSVCorrection::HSVCorrection()
+HSVCorrection::HSVCorrection(napalm::Context & ctx)
 {
+    m_hsv_correction.reset(new cvl::HSVCorrection(ctx));
 }
 
 HSVCorrection::~HSVCorrection()
@@ -38,8 +40,8 @@ void HSVCorrection::execute()
     ImgOperand * output = dynamic_cast<ImgOperand*>(m_output);
 
     (*m_hsv_correction)(
-        input->d_img,
-        output->d_img,
+        input->d_img.get(),
+        output->d_img.get(),
         m_params.d_RGB_cam.get(),
         m_params.d_T_Sensor_Preview.get(),
         m_params.d_hue_sat_map_corr.get(),

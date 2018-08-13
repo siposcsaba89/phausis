@@ -70,10 +70,15 @@ namespace pl
         //m_fie_loader->open(argv[1], m_ctx);
 
         /// command pipe initialization
-        m_command_pipe.reset(new au::CommandPipe());
-        m_command_pipe->m_command_pipe.push_back(&m_debayer);
-        m_command_pipe->m_command_pipe.push_back(&m_hsv_correction);
-        m_command_pipe->m_command_pipe.push_back(&m_tone_mapping);
+        {
+            m_debayer.reset(new cmd::Debayer(*m_ctx));
+            m_hsv_correction.reset(new cmd::HSVCorrection(*m_ctx));
+            m_tone_mapping.reset(new cmd::ToneMapping(*m_ctx));
+            m_command_pipe.reset(new au::CommandPipe());
+            m_command_pipe->m_command_pipe.push_back(m_debayer.get());
+            m_command_pipe->m_command_pipe.push_back(m_hsv_correction.get());
+            m_command_pipe->m_command_pipe.push_back(m_tone_mapping.get());
+        }
 
 
         ///set latest dir
@@ -89,6 +94,14 @@ namespace pl
             m_ui.file_browser.getCurrentDirectory();
         m_app_cfg.setCfg(m_app_cfg_data);
         ///end config stuff
+
+        ///destroy commands
+        {
+            m_debayer.reset();
+            m_hsv_correction.reset();
+            m_tone_mapping.reset();
+        }
+
         napalm::destroyContext(m_ctx);
         m_window.reset();
     }
@@ -96,10 +109,10 @@ namespace pl
     {
 
         cvl::ColorParameters color_params;
-        color_params.exposure = m_processing_data.exposure;
-        color_params.shadows = m_processing_data.shadows;
-        color_params.color_temperature = m_processing_data.user_cam_prof.color_temprature.temperature();
-        color_params.color_tint = m_processing_data.user_cam_prof.color_temprature.tint();
+        color_params.exposure = m_user_cam_prof.exposure;
+        color_params.shadows = m_user_cam_prof.shadows;
+        color_params.color_temperature = m_user_cam_prof.color_temprature.temperature();
+        color_params.color_tint = m_user_cam_prof.color_temprature.tint();
 
 #if 0
         glBindTexture(GL_TEXTURE_2D, d_raw_img_linearized->getGLTextureID());
@@ -134,14 +147,14 @@ namespace pl
                         /// create memory for current img pipeline
                         createUpdateCommandPipe(selected_file);
 
-                        tone_table = m_processing_data.user_cam_prof.tone_table;
-                        color_params.exposure = m_processing_data.exposure;
-                        color_params.shadows = m_processing_data.shadows;
+                        tone_table = m_user_cam_prof.tone_table;
+                        color_params.exposure = m_user_cam_prof.exposure;
+                        color_params.shadows = m_user_cam_prof.shadows;
                         color_params.color_temperature = 
-                            m_processing_data.user_cam_prof.color_temprature.temperature();
+                            m_user_cam_prof.color_temprature.temperature();
                         color_params.color_tint = 
-                            m_processing_data.user_cam_prof.color_temprature.tint();
-                        m_processing_data.user_cam_prof.updateToneTable(*m_ctx,
+                            m_user_cam_prof.color_temprature.tint();
+                        m_user_cam_prof.updateToneTable(*m_ctx,
                             tone_table);
                         m_processing_data.need_processing = true;
                         /// update app config data
@@ -156,8 +169,8 @@ namespace pl
                         color_params.color_tint, 
                         color_params.exposure, 
                         color_params.shadows, 
-                        m_processing_data.shadow_scale,
-                        m_processing_data.gain, 
+                        m_user_cam_prof.shadow_scale,
+                        m_user_cam_prof.gain,
                         m_processing_data.cam_prof);
 
                     m_processing_data.need_processing = false;
@@ -175,11 +188,11 @@ namespace pl
                         {
                             cvl::calculateLookUpTable(color_params.tone_control_points,
                                 tone_table);
-                            m_processing_data.user_cam_prof.updateToneTable(*m_ctx,
+                            m_user_cam_prof.updateToneTable(*m_ctx,
                                 tone_table);
                             m_processing_data.need_processing = true;
-                            m_processing_data.exposure = color_params.exposure;
-                            m_processing_data.shadows = color_params.shadows;
+                            m_user_cam_prof.exposure = color_params.exposure;
+                            m_user_cam_prof.shadows = color_params.shadows;
                         }
                     }
                 }
@@ -198,34 +211,32 @@ namespace pl
 
         if (m_processing_data.need_processing)
         {
-            m_processing_data.user_cam_prof.updateCameraProfile(cam_prof, 
+            m_user_cam_prof.updateCameraProfile(cam_prof, 
                 *m_ctx, gain,
                 shadow_scale, cvl::ColorTemperature(color_temp, color_tint),
                 exposure, shadows);
             //color_tint = user_cam_prof.color_temprature.tint();
             //Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
-            Eigen::Matrix3f T_RGB_cam = (m_processing_data.user_cam_prof.T_RGB_Cam).transpose();
-            Eigen::Matrix3f T_FINAL_RGB = (m_processing_data.user_cam_prof.T_Final_RGB).transpose();
-            m_processing_data.d_RGB_cam->write(T_RGB_cam.data(), napalm::SYNC_MODE_ASYNC);
-            m_processing_data.d_Final_RGB->write(T_FINAL_RGB.data(), napalm::SYNC_MODE_ASYNC);
+            Eigen::Matrix3f T_RGB_cam = (m_user_cam_prof.T_RGB_Cam).transpose();
+            Eigen::Matrix3f T_FINAL_RGB = (m_user_cam_prof.T_Final_RGB).transpose();
+            m_hsv_correction->getParams().d_RGB_cam->write(T_RGB_cam.data(), napalm::SYNC_MODE_ASYNC);
+            m_tone_mapping->getParams().d_Final_RGB->write(T_FINAL_RGB.data(), napalm::SYNC_MODE_ASYNC);
             //std::cout << T_RGB_cam << std::endl;
             m_ctx->finish(0);
             //linearization (black level and intensity normalization)
             //mapping gl shared objects
             //m_processing_data.d_raw_img_linearized->mapGLImage();
-            for (int i = 0; i < 3; ++i)
-                m_processing_data.d_rgba_img[i]->mapGLImage();
+            for (int i = 0; i < 2; ++i)
+                m_processing_data.rgba_img[i].d_img->mapGLImage();
 
-
-            
-       
-
+            m_hsv_correction->execute();
+            m_tone_mapping->execute();
             //unmapping gl shared resources
             //m_processing_data.d_raw_img_linearized->unmapGLImage();
-            for (int i = 0; i < 3; ++i)
-                m_processing_data.d_rgba_img[i]->unmapGLImage();
+            for (int i = 0; i < 2; ++i)
+                m_processing_data.rgba_img[i].d_img->unmapGLImage();
 
-            m_processing_data.latest = m_processing_data.d_rgba_img[2].get();
+            m_processing_data.latest = m_processing_data.rgba_img[1].d_img.get();
             
         }
     }
@@ -234,48 +245,119 @@ namespace pl
         loader->open(m_ctx);
         const auto & raw_img = loader->getRawImage();
         auto & prof = raw_img.camera_profiles[0];
-
+        m_processing_data.cam_prof = prof;
         if (raw_img.has_cam_neutral)
         {
-            m_processing_data.user_cam_prof.xy_white = cvl::cameraNeutralToXy(raw_img.camera_neutral,
-                                                                              prof.T_ColorMatrices[0],
-                                                                              prof.T_ColorMatrices[1],
-                                                                              prof.calibration_temperatures[0],
-                                                                              prof.calibration_temperatures[1]);
+            m_user_cam_prof.xy_white = cvl::cameraNeutralToXy(raw_img.camera_neutral,
+                                                              prof.T_ColorMatrices[0],
+                                                              prof.T_ColorMatrices[1],
+                                                              prof.calibration_temperatures[0],
+                                                              prof.calibration_temperatures[1]);
         }
         else
         {
-            m_processing_data.user_cam_prof.xy_white = Eigen::Vector2f(0.33242f, 0.34743f);
+            m_user_cam_prof.xy_white = Eigen::Vector2f(0.33242f, 0.34743f);
         }
 
-        m_processing_data.user_cam_prof.updateCameraProfile(prof, *m_ctx, raw_img.stage3_gain,
-                                                            raw_img.shadow_scale, m_processing_data.user_cam_prof.xy_white,
-                                                            m_processing_data.exposure, m_processing_data.shadows);
+        m_user_cam_prof.updateCameraProfile(prof, *m_ctx, raw_img.stage3_gain,
+                                            raw_img.shadow_scale, m_user_cam_prof.xy_white,
+                                            m_user_cam_prof.exposure, m_user_cam_prof.shadows);
 
-
-        m_processing_data.d_RGB_cam.reset(
-            m_ctx->createBuffer(3 * 3 * sizeof(float),
-                                napalm::MEM_FLAG_READ_ONLY));
-        m_processing_data.d_Final_RGB.reset(
-            m_ctx->createBuffer(3 * 3 * sizeof(float),
-                                napalm::MEM_FLAG_READ_ONLY));
-
-        if (!raw_img.linearization_info.linearization_table.empty())
-            m_processing_data.d_lut.reset(
-                m_ctx->createBuffer(
-                    raw_img.linearization_info.linearization_table.size() * 2,
-                    napalm::MEM_FLAG_READ_ONLY,
-                    (void*)raw_img.linearization_info.linearization_table.data())
+        {
+            ///hsv parameters
+            cmd::HSVCorrection::Params & hsv_params = m_hsv_correction->getParams();
+            m_ui.preview_window.updateImage(
+                Eigen::Vector2i(raw_img.linearization_info.active_area.w,
+                                raw_img.linearization_info.active_area.h)
             );
 
-        m_processing_data.d_raw_img.reset(m_ctx->createImg(
+
+            if (!hsv_params.d_T_Sensor_Preview)
+                hsv_params.d_T_Sensor_Preview.reset(
+                    m_ctx->createBuffer(3 * 3 * sizeof(float),
+                                        napalm::MEM_FLAG_READ_ONLY));
+            Eigen::Matrix3f T_Sensor_Preview = m_ui.preview_window.T_Sensor_Preview().transpose(); /// because column order
+            hsv_params.d_T_Sensor_Preview->write(
+                T_Sensor_Preview.data(), napalm::SYNC_MODE_ASYNC);
+
+            hsv_params.d_RGB_cam.reset(
+                m_ctx->createBuffer(3 * 3 * sizeof(float),
+                                    napalm::MEM_FLAG_READ_ONLY));
+
+            Eigen::Matrix3f T_RGB_cam = m_user_cam_prof.T_RGB_Cam.transpose();
+            hsv_params.d_RGB_cam->write(T_RGB_cam.data(), napalm::SYNC_MODE_ASYNC);
+
+            
+            if (prof.look_table && prof.id != m_user_cam_prof.user_prof_id)
+            {
+                auto & lt = prof.look_table;
+                if (!hsv_params.d_look_table2 ||
+                    hsv_params.d_look_table2->img_size.x != lt->sat_divisions ||
+                    hsv_params.d_look_table2->img_size.y != lt->hue_divisions ||
+                    hsv_params.d_look_table2->img_size.z != lt->val_divisions)
+                {
+                    hsv_params.d_look_table2.reset(m_ctx->createImg(
+                        napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE3D),
+                        napalm::ImgRegion(lt->sat_divisions, lt->hue_divisions, lt->val_divisions)));
+                }
+                hsv_params.d_look_table2->write(lt->deltas.data());
+            }
+
+        }
+        ///tone mapping setting
+        {
+            auto & tone_params = m_tone_mapping->getParams();
+            tone_params.d_Final_RGB.reset(
+                m_ctx->createBuffer(3 * 3 * sizeof(float),
+                                    napalm::MEM_FLAG_READ_ONLY));
+            Eigen::Matrix3f T_FINAL_RGB = m_user_cam_prof.T_Final_RGB.transpose();
+            tone_params.d_Final_RGB->write(T_FINAL_RGB.data(), napalm::SYNC_MODE_ASYNC);
+        }
+        
+        /// debayer parameters
+        {
+            auto & debayer_params = m_debayer->getParams();
+
+            if (!raw_img.linearization_info.linearization_table.empty())
+                debayer_params.d_lut.reset(
+                    m_ctx->createBuffer(
+                        raw_img.linearization_info.linearization_table.size() * 2,
+                        napalm::MEM_FLAG_READ_ONLY,
+                        (void*)raw_img.linearization_info.linearization_table.data())
+                );
+
+            if (!raw_img.mosaic_info.color_table.empty())
+            {
+                debayer_params.d_bayer_pattern_matrix.reset(m_ctx->createBuffer(
+                    raw_img.mosaic_info.color_table.table_data.size(),
+                    napalm::MEM_FLAG_READ_ONLY | napalm::MEM_FLAG_USE_HOST_PTR,
+                    (void*)raw_img.mosaic_info.color_table.data()));
+            }
+
+            //Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
+            debayer_params.linearize_info = raw_img.linearization_info;
+            debayer_params.mosaic_info = raw_img.mosaic_info;
+        } /// end debayer parameters
+
+        /// memory allocation for the pipeline
+        m_processing_data.raw_img.d_img.reset(m_ctx->createImg(
             napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
                               raw_img.mosaic_info.data_format),
             napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
             napalm::MEM_FLAG_READ_WRITE));
-
-        //upload
-        m_processing_data.d_raw_img->write(raw_img.img_data, napalm::SYNC_MODE_ASYNC);
+        
+        /// setting input and output for every module
+        {
+            m_debayer->setInOut(&m_processing_data.raw_img,
+                               &m_processing_data.rgba_img_demosaiced);
+            m_hsv_correction->setInOut(&m_processing_data.rgba_img_demosaiced,
+                                      &m_processing_data.rgba_img[0]);
+            m_tone_mapping->setInOut(&m_processing_data.rgba_img[0],
+                                    &m_processing_data.rgba_img[1]);
+        }
+        
+        ///upload rdata
+        m_processing_data.raw_img.d_img->write(raw_img.img_data, napalm::SYNC_MODE_ASYNC);
 
 
         m_processing_data.d_raw_img_linearized.reset(m_ctx->createImg(
@@ -284,32 +366,20 @@ namespace pl
             napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                               raw_img.linearization_info.active_area.h),
             napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));
+        m_debayer->setLinearizedImage(m_processing_data.d_raw_img_linearized.get());
 
-
-        m_processing_data.d_rgba_img_demosaiced.reset(m_ctx->createImg(
+        m_processing_data.rgba_img_demosaiced.d_img.reset(m_ctx->createImg(
             napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
                               raw_img.mosaic_info.data_format),
             napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                               raw_img.linearization_info.active_area.h),
             napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));
 
-        m_ui.preview_window.updateImage(
-            Eigen::Vector2i(raw_img.linearization_info.active_area.w,
-                            raw_img.linearization_info.active_area.h)
-        );
-
+        /// preview size
         Eigen::Vector2i prev_size = m_ui.preview_window.getPreviewSize();
-
-        m_processing_data.d_T_Sensor_Preview.reset(
-            m_ctx->createBuffer(3 * 3 * sizeof(float),
-                                napalm::MEM_FLAG_READ_ONLY));
-        Eigen::Matrix3f T_Sensor_Preview = m_ui.preview_window.T_Sensor_Preview().transpose(); /// because column order
-        m_processing_data.d_T_Sensor_Preview->write(
-            T_Sensor_Preview.data(), napalm::SYNC_MODE_ASYNC);
-
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 2; ++i)
         {
-            m_processing_data.d_rgba_img[i].reset(m_ctx->createImg(
+            m_processing_data.rgba_img[i].d_img.reset(m_ctx->createImg(
                 napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
                                   raw_img.mosaic_info.data_format),
                 napalm::ImgRegion(prev_size.x(),
@@ -318,43 +388,21 @@ namespace pl
         }
 
 
-        if (!raw_img.mosaic_info.color_table.empty())
-        {
-            m_processing_data.d_bayer_pattern_matrix.reset(m_ctx->createBuffer(
-                raw_img.mosaic_info.color_table.table_data.size(),
-                napalm::MEM_FLAG_READ_ONLY | napalm::MEM_FLAG_USE_HOST_PTR,
-                (void*)raw_img.mosaic_info.color_table.data()));
-
-        }
-
-        //Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
-        Eigen::Matrix3f T_RGB_cam = (m_processing_data.user_cam_prof.T_RGB_Cam).transpose();
-        Eigen::Matrix3f T_FINAL_RGB = (m_processing_data.user_cam_prof.T_Final_RGB).transpose();
-        m_processing_data.d_RGB_cam->write(T_RGB_cam.data(), napalm::SYNC_MODE_ASYNC);
-        m_processing_data.d_Final_RGB->write(T_FINAL_RGB.data(), napalm::SYNC_MODE_ASYNC);
-        m_processing_data.linearization_info = raw_img.linearization_info;
-        m_processing_data.mosaic_info = raw_img.mosaic_info;
-        m_processing_data.gain = raw_img.stage3_gain;
-        m_processing_data.shadow_scale = raw_img.shadow_scale;
-        m_processing_data.cam_prof = raw_img.camera_profiles[0];
+        m_user_cam_prof.gain = raw_img.stage3_gain;
+        m_user_cam_prof.shadow_scale = raw_img.shadow_scale;
+       
 
         /// finish operations
         m_ctx->finish(0);
 
-        //m_processing_data.d_raw_img_linearized->mapGLImage();
-        //m_processing_data.d_rgba_img_demosaiced->mapGLImage();
-        //(*m_linearize)(
-        //    m_processing_data.d_raw_img.get(),
-        //    m_processing_data.d_raw_img_linearized.get(),
-        //    m_processing_data.linearization_info,
-        //    m_processing_data.d_lut.get(),
-        //    m_processing_data.d_rgba_img_demosaiced.get(),
-        //    m_processing_data.mosaic_info,
-        //    cvl::DEMOSAIC_METHOD_DFPD,
-        //    m_processing_data.d_bayer_pattern_matrix.get(),
-        //    0);
-        //m_processing_data.d_raw_img_linearized->unmapGLImage();
-        //m_processing_data.d_rgba_img_demosaiced->unmapGLImage();
+
+        /// running debayer algorithm
+        m_processing_data.d_raw_img_linearized->mapGLImage();
+        ///not needed to be gl shared image, fix it later
+        m_processing_data.rgba_img_demosaiced.d_img->mapGLImage();
+        m_debayer->execute();
+        m_processing_data.d_raw_img_linearized->unmapGLImage();
+        m_processing_data.rgba_img_demosaiced.d_img->unmapGLImage();
     }
 }
 

@@ -21,12 +21,12 @@ public:
         void reset();
     };
 public:
-    Debayer(DebayerParams && p);
+    Debayer(DebayerParams && p, napalm::Context & ctx);
     Debayer(const Debayer & o) = delete;
     Debayer & operator =(const Debayer & o) = delete;
-    Debayer();
+    Debayer(napalm::Context & ctx);
     virtual ~Debayer();
-    
+    void setLinearizedImage(napalm::Img * linearized_img);
     DebayerParams & getParams();
     virtual void execute();
     virtual void undo();

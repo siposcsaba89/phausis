@@ -6,8 +6,9 @@ namespace pl
 namespace cmd
 {
 
-Debayer::Debayer()
+Debayer::Debayer(napalm::Context & ctx)
 {
+    m_linearize.reset(new cvl::RGBLinearize(ctx));
 }
 
 Debayer::~Debayer()
@@ -15,9 +16,15 @@ Debayer::~Debayer()
     m_params.reset();
 }
 
-Debayer::Debayer(DebayerParams && p):
+void Debayer::setLinearizedImage(napalm::Img * linearized_img)
+{
+    m_linearized_img = linearized_img;
+}
+
+Debayer::Debayer(DebayerParams && p, napalm::Context & ctx):
     m_params(std::move(p))
 {
+    m_linearize.reset(new cvl::RGBLinearize(ctx));
 }
 
 Debayer::DebayerParams & Debayer::getParams()
@@ -31,15 +38,15 @@ void Debayer::execute()
     ImgOperand * output = dynamic_cast<ImgOperand*>(m_output);
     //m_processing_data.d_raw_img_linearized->mapGLImage();
     //m_processing_data.d_rgba_img_demosaiced->mapGLImage();
-    assert(input->d_img != nullptr && output->d_img != nullptr &&
+    assert(input->d_img && output->d_img && m_linearized_img != nullptr &&
         "Input and output cannot be nullptr!");
 
     (*m_linearize)(
-        input->d_img,
+        input->d_img.get(),
         m_linearized_img,
         m_params.linearize_info,
         m_params.d_lut.get(),
-        output->d_img,
+        output->d_img.get(),
         m_params.mosaic_info,
         m_params.demosaic_method,
         m_params.d_bayer_pattern_matrix.get(),

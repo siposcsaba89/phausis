@@ -18,10 +18,10 @@ public:
         void reset();
     };
 public:
-    ToneMapping(Params && p);
+    ToneMapping(Params && p, napalm::Context & ctx);
     ToneMapping(const ToneMapping & o) = delete;
     ToneMapping & operator =(const ToneMapping & o) = delete;
-    ToneMapping();
+    ToneMapping(napalm::Context & ctx);
     virtual ~ToneMapping();
     
     Params & getParams();
