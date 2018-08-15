@@ -121,7 +121,7 @@ namespace pl
         glBindTexture(GL_TEXTURE_2D, 0);
 #endif
 
-        cvl::TableF tone_table;
+        //cvl::TableF tone_table;
         bool se = false;
         bool save_image = false;
 
@@ -147,15 +147,12 @@ namespace pl
                         /// create memory for current img pipeline
                         createUpdateCommandPipe(selected_file);
 
-                        tone_table = m_user_cam_prof.tone_table;
                         color_params.exposure = m_user_cam_prof.exposure;
                         color_params.shadows = m_user_cam_prof.shadows;
                         color_params.color_temperature = 
                             m_user_cam_prof.color_temprature.temperature();
                         color_params.color_tint = 
                             m_user_cam_prof.color_temprature.tint();
-                        m_user_cam_prof.updateToneTable(*m_ctx,
-                            tone_table);
                         m_processing_data.need_processing = true;
                         /// update app config data
                         m_app_cfg_data.user_directories.opened_files.push_back(
@@ -183,13 +180,26 @@ namespace pl
                     }
                     bool color_params_changed = false;
                     {
-                        color_params_changed = m_ui.color_settings.update(color_params, tone_table);
+                        color_params_changed = m_ui.color_settings.update(color_params, m_user_cam_prof.tone_table);
                         if (color_params_changed)
                         {
                             cvl::calculateLookUpTable(color_params.tone_control_points,
-                                tone_table);
-                            m_user_cam_prof.updateToneTable(*m_ctx,
-                                tone_table);
+                                m_user_cam_prof.tone_table);
+
+                            //update tone table
+                            {
+                                auto & d_tone_mapping_table = m_tone_mapping->getParams().d_tone_mapping_table;
+                                if (!d_tone_mapping_table ||
+                                    d_tone_mapping_table->img_size.x != m_user_cam_prof.tone_table.width)
+                                {
+                                    m_tone_mapping->getParams().d_tone_mapping_table.reset(
+                                        m_ctx->createImg(
+                                            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_INTENSITY, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE1D),
+                                            napalm::ImgRegion(m_user_cam_prof.tone_table.width)));
+                                }
+                                d_tone_mapping_table->write(
+                                    m_user_cam_prof.tone_table.data(), napalm::SYNC_MODE_ASYNC);
+                            }
                             m_processing_data.need_processing = true;
                             m_user_cam_prof.exposure = color_params.exposure;
                             m_user_cam_prof.shadows = color_params.shadows;
@@ -215,6 +225,38 @@ namespace pl
                 *m_ctx, gain,
                 shadow_scale, cvl::ColorTemperature(color_temp, color_tint),
                 exposure, shadows);
+            {
+
+                //hue sat map update
+                auto & hsv_params = m_hsv_correction->getParams();
+                auto & d_hue_sat_map_correction = hsv_params.d_hue_sat_map_corr;
+                if (!cam_prof.hue_sat_map.empty())
+                {
+                    if (!m_hsv_correction->getParams().d_hue_sat_map_corr ||
+                        d_hue_sat_map_correction->img_size.x != m_user_cam_prof.hue_sat_map_I.sat_divisions ||
+                        d_hue_sat_map_correction->img_size.y != m_user_cam_prof.hue_sat_map_I.hue_divisions ||
+                        d_hue_sat_map_correction->img_size.z != m_user_cam_prof.hue_sat_map_I.val_divisions)
+                    {
+                        d_hue_sat_map_correction.reset(m_ctx->createImg(
+                            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE3D),
+                            napalm::ImgRegion(m_user_cam_prof.hue_sat_map_I.sat_divisions,
+                                              m_user_cam_prof.hue_sat_map_I.hue_divisions,
+                                              m_user_cam_prof.hue_sat_map_I.val_divisions)));
+                    }
+                    d_hue_sat_map_correction->write(
+                        m_user_cam_prof.hue_sat_map_I.deltas.data(), napalm::SYNC_MODE_ASYNC);
+                }
+                hsv_params.black = m_user_cam_prof.black;
+                hsv_params.min_black = m_user_cam_prof.black;
+                hsv_params.white = m_user_cam_prof.white;
+            }
+
+            ///tone mapping
+            {
+                auto & tone_params = m_tone_mapping->getParams();
+                tone_params.tone_exposure = m_user_cam_prof.calc_exposure;
+            }
+
             //color_tint = user_cam_prof.color_temprature.tint();
             //Eigen::Matrix3f T_sRGB_cam = (T_sRGB_XYZ_D50 * T_XYZ_D50_Cam).transpose();
             Eigen::Matrix3f T_RGB_cam = (m_user_cam_prof.T_RGB_Cam).transpose();
@@ -259,9 +301,49 @@ namespace pl
             m_user_cam_prof.xy_white = Eigen::Vector2f(0.33242f, 0.34743f);
         }
 
-        m_user_cam_prof.updateCameraProfile(prof, *m_ctx, raw_img.stage3_gain,
-                                            raw_img.shadow_scale, m_user_cam_prof.xy_white,
-                                            m_user_cam_prof.exposure, m_user_cam_prof.shadows);
+        {
+            m_user_cam_prof.updateCameraProfile(prof, *m_ctx, raw_img.stage3_gain,
+                                                raw_img.shadow_scale, m_user_cam_prof.xy_white,
+                                                m_user_cam_prof.exposure, m_user_cam_prof.shadows);
+            //hue sat map update
+            auto & d_hue_sat_map_correction = m_hsv_correction->getParams().d_hue_sat_map_corr;
+            if (!prof.hue_sat_map.empty())
+            {
+                if (!m_hsv_correction->getParams().d_hue_sat_map_corr ||
+                    d_hue_sat_map_correction->img_size.x != m_user_cam_prof.hue_sat_map_I.sat_divisions ||
+                    d_hue_sat_map_correction->img_size.y != m_user_cam_prof.hue_sat_map_I.hue_divisions ||
+                    d_hue_sat_map_correction->img_size.z != m_user_cam_prof.hue_sat_map_I.val_divisions)
+                {
+                    d_hue_sat_map_correction.reset(m_ctx->createImg(
+                        napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE3D),
+                        napalm::ImgRegion(m_user_cam_prof.hue_sat_map_I.sat_divisions,
+                                          m_user_cam_prof.hue_sat_map_I.hue_divisions,
+                                          m_user_cam_prof.hue_sat_map_I.val_divisions)));
+                }
+                d_hue_sat_map_correction->write(
+                    m_user_cam_prof.hue_sat_map_I.deltas.data(), napalm::SYNC_MODE_ASYNC);
+            }
+            //tonecurv
+            //if (!m_tone_mapping->getParams().d_tone_mapping_table)
+            {
+                m_user_cam_prof.tone_table.width = int(cvl::getDefaultToneTableSize() / sizeof(float));
+                m_user_cam_prof.tone_table.table_data.resize(m_user_cam_prof.tone_table.width);
+                m_user_cam_prof.tone_table.height = 1;
+                memcpy(m_user_cam_prof.tone_table.data(), 
+                       cvl::getDefaultToneTableData(), m_user_cam_prof.tone_table.width * sizeof(float));
+                auto & d_tone_mapping_table = m_tone_mapping->getParams().d_tone_mapping_table;
+                if (!d_tone_mapping_table || 
+                    d_tone_mapping_table->img_size.x != m_user_cam_prof.tone_table.width)
+                {
+                    m_tone_mapping->getParams().d_tone_mapping_table.reset(
+                        m_ctx->createImg(
+                            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_INTENSITY, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE1D),
+                            napalm::ImgRegion(m_user_cam_prof.tone_table.width)));
+                }
+                d_tone_mapping_table->write(
+                    m_user_cam_prof.tone_table.data(), napalm::SYNC_MODE_ASYNC);
+            }
+        }
 
         {
             ///hsv parameters
@@ -302,8 +384,10 @@ namespace pl
                 }
                 hsv_params.d_look_table2->write(lt->deltas.data());
             }
-
-        }
+            hsv_params.black = m_user_cam_prof.black;
+            hsv_params.min_black = m_user_cam_prof.white;
+            hsv_params.white = m_user_cam_prof.black;
+}
         ///tone mapping setting
         {
             auto & tone_params = m_tone_mapping->getParams();
@@ -312,6 +396,7 @@ namespace pl
                                     napalm::MEM_FLAG_READ_ONLY));
             Eigen::Matrix3f T_FINAL_RGB = m_user_cam_prof.T_Final_RGB.transpose();
             tone_params.d_Final_RGB->write(T_FINAL_RGB.data(), napalm::SYNC_MODE_ASYNC);
+            tone_params.tone_exposure = m_user_cam_prof.calc_exposure;
         }
         
         /// debayer parameters
@@ -401,8 +486,8 @@ namespace pl
         ///not needed to be gl shared image, fix it later
         m_processing_data.rgba_img_demosaiced.d_img->mapGLImage();
         m_debayer->execute();
-        m_processing_data.d_raw_img_linearized->unmapGLImage();
-        m_processing_data.rgba_img_demosaiced.d_img->unmapGLImage();
+        //m_processing_data.d_raw_img_linearized->unmapGLImage();
+        //m_processing_data.rgba_img_demosaiced.d_img->unmapGLImage();
     }
 }
 
