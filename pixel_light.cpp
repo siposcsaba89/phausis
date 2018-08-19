@@ -266,15 +266,12 @@ namespace pl
             //std::cout << T_RGB_cam << std::endl;
             m_ctx->finish(0);
             //linearization (black level and intensity normalization)
-            //mapping gl shared objects
-            //m_processing_data.d_raw_img_linearized->mapGLImage();
             for (int i = 0; i < 2; ++i)
                 m_processing_data.rgba_img[i].d_img->mapGLImage();
 
             m_hsv_correction->execute();
             m_tone_mapping->execute();
             //unmapping gl shared resources
-            //m_processing_data.d_raw_img_linearized->unmapGLImage();
             for (int i = 0; i < 2; ++i)
                 m_processing_data.rgba_img[i].d_img->unmapGLImage();
 
@@ -450,7 +447,7 @@ namespace pl
                               raw_img.mosaic_info.data_format),
             napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                               raw_img.linearization_info.active_area.h),
-            napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));
+            napalm::MEM_FLAG_READ_WRITE));
         m_debayer->setLinearizedImage(m_processing_data.d_raw_img_linearized.get());
 
         m_processing_data.rgba_img_demosaiced.d_img.reset(m_ctx->createImg(
@@ -458,7 +455,7 @@ namespace pl
                               raw_img.mosaic_info.data_format),
             napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                               raw_img.linearization_info.active_area.h),
-            napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));
+            napalm::MEM_FLAG_READ_WRITE));
 
         /// preview size
         Eigen::Vector2i prev_size = m_ui.preview_window.getPreviewSize();
@@ -484,10 +481,7 @@ namespace pl
         /// running debayer algorithm
         m_processing_data.d_raw_img_linearized->mapGLImage();
         ///not needed to be gl shared image, fix it later
-        m_processing_data.rgba_img_demosaiced.d_img->mapGLImage();
         m_debayer->execute();
-        //m_processing_data.d_raw_img_linearized->unmapGLImage();
-        //m_processing_data.rgba_img_demosaiced.d_img->unmapGLImage();
     }
 }
 
