@@ -59,6 +59,29 @@ void Debayer::undo()
 {
 }
 
+void Debayer::DebayerParams::init(napalm::Context & ctx,
+                                  const cvl::LinearizationInfo & lin_info,
+                                  const cvl::MosaicInfo & mos_info)
+{
+    if (!lin_info.linearization_table.empty())
+        d_lut.reset(
+            ctx.createBuffer(
+                lin_info.linearization_table.size() * 2,
+                napalm::MEM_FLAG_READ_ONLY,
+                (void*)lin_info.linearization_table.data())
+        );
+
+    if (!mos_info.color_table.empty())
+    {
+        d_bayer_pattern_matrix.reset(ctx.createBuffer(
+            mos_info.color_table.table_data.size(),
+            napalm::MEM_FLAG_READ_ONLY | napalm::MEM_FLAG_USE_HOST_PTR,
+            (void*)mos_info.color_table.data()));
+    }
+    linearize_info = lin_info;
+    mosaic_info = mos_info;
+}
+
 void Debayer::DebayerParams::reset()
 {
     d_lut.reset();

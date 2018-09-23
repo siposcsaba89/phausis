@@ -10,7 +10,8 @@
 #include <GLFW/glfw3native.h>
 #include <napalm/napalm.h>
 #include <imgui.h>
-#include <imgui_impl_glfw_gl3.h>
+#include <imgui_impl_glfw.h>
+#include <imgui_impl_opengl3.h>
 
 namespace pl
 {
@@ -26,7 +27,9 @@ namespace pl
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 #else
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
+        // GL 3.0 + GLSL 130
+        const char* glsl_version = "#version 130";
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
         //glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
         //glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
@@ -49,9 +52,14 @@ namespace pl
 #endif
         glClearColor(0, 0, 0, 1);
         // Setup ImGui binding
+           // Setup Dear ImGui binding
+        IMGUI_CHECKVERSION();
         ImGui::CreateContext();
         ImGuiIO& io = ImGui::GetIO(); (void)io;
-        ImGui_ImplGlfwGL3_Init(m_window, true);
+        //io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;  // Enable Keyboard Controls
+        //io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;   // Enable Gamepad Controls
+        ImGui_ImplGlfw_InitForOpenGL(m_window, true);
+        ImGui_ImplOpenGL3_Init(glsl_version);
         //io.NavFlags |= ImGuiNavFlags_EnableKeyboard;  // Enable Keyboard Controls
         //io.NavFlags |= ImGuiNavFlags_EnableGamepad;   // Enable Gamepad Controls
 
@@ -75,8 +83,9 @@ namespace pl
         if (glfwWindowShouldClose(m_window))
             return false;
         glfwPollEvents();
-        ImGui_ImplGlfwGL3_NewFrame();
-
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplGlfw_NewFrame();
+        ImGui::NewFrame();
         return true;
     }
     void Window::render()
@@ -86,7 +95,7 @@ namespace pl
         glViewport(0, 0, m_width, m_height);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         ImGui::Render();
-        ImGui_ImplGlfwGL3_RenderDrawData(ImGui::GetDrawData());
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         glfwSwapBuffers(m_window);
     }
     void Window::getWindowData(napalm::GLSharedInfo & window_data)

@@ -19,8 +19,15 @@ public:
         float black; /// black parm
         float min_black; /// min black
         std::unique_ptr<napalm::Img> d_look_table2; /// look table2
-        
+        Eigen::Matrix3f T_RGB_cam;
         void reset();
+        void update(
+            napalm::Context & ctx, 
+            const cvl::CameraProfile & cam_prof,
+            const cvl::UserCameraProfile & usr_cam_profile);
+        void initRawMatrices(napalm::Context & ctx,
+                             const Eigen::Matrix3f & T_Sensor_Preview,
+                             const cvl::CameraProfile & cam_prof);
     };
 public:
     HSVCorrection(Params && p, napalm::Context & ctx);

@@ -18,6 +18,10 @@ public:
         cvl::DemosaicMethod demosaic_method = cvl::DEMOSAIC_METHOD_DFPD;
         std::unique_ptr<napalm::Buffer> d_bayer_pattern_matrix;
 
+        void init(napalm::Context & ctx,
+                  const cvl::LinearizationInfo & lin_info,
+                  const cvl::MosaicInfo & mos_info);
+
         void reset();
     };
 public:

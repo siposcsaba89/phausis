@@ -14,8 +14,16 @@ public:
     {
         float tone_exposure;
         std::unique_ptr<napalm::Img> d_tone_mapping_table;
+        cvl::TableF tone_table;
+        Eigen::Matrix3f T_final_RGB;
         std::unique_ptr<napalm::Buffer> d_Final_RGB; /// from adobe RGB to final RGB color transformation
+        void init(const napalm::Context & ctx);
         void reset();
+        void update(const napalm::Context & ctx,
+                    const cvl::UserCameraProfile & usr_cam_prof);
+        void updateToneMapping(
+            const std::vector<Eigen::Vector2f> & curve_control_points,
+            napalm::Context & ctx);
     };
 public:
     ToneMapping(Params && p, napalm::Context & ctx);

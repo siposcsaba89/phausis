@@ -125,11 +125,11 @@ bool ColorSettings::update(cvl::ColorParameters & data, const cvl::TableF & tone
         ImGui::BeginChild("Color", ImVec2(0, 0), true,
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
         ImGui::PushItemWidth(-1);
-        bool ctc = ImGui::SliderFloat("##ctemp", &data.color_temperature, 1000.0f, 10500.0f,
+        bool ctc = ImGui::SliderFloat("##ctemp", &data.color_temprature.temperature(), 1000.0f, 10500.0f,
             "Temperature %.3f");
         ImGui::PopItemWidth();
         ImGui::PushItemWidth(-1);
-        bool cttc = ImGui::SliderFloat("##cting", &data.color_tint, -100.0f, 100.0f,
+        bool cttc = ImGui::SliderFloat("##cting", &data.color_temprature.tint(), -100.0f, 100.0f,
             "Tint %.3f");
         ImGui::PopItemWidth();
         ImGui::PushItemWidth(-1);
