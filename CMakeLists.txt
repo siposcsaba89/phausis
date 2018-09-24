@@ -47,6 +47,7 @@ set (GUI_SRCS
     gui/file_browser.cpp
     gui/preview_window.h
     gui/preview_window.cpp
+    gui/events.h
 )
 
 set (CMDS_SRCS

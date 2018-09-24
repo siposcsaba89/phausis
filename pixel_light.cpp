@@ -77,7 +77,10 @@ void PixelLight::run()
     bool se = false;
     std::shared_ptr<rl::RawFileLoader> selected_file;
 
-    while (m_window->beginRender() && !se)
+    std::map<EventId, bool> enabled_events; // possible events on global menu / settings
+    std::vector<Event> events; // events from the global menu and settings
+
+    while (m_window->beginRender(enabled_events, events) && !se)
     {
 
         ImGui::Begin("stat");
@@ -121,13 +124,51 @@ void PixelLight::run()
 
                     m_ui.preview_window.updateUI(tex_id);
                 }
+                if (!events.empty())
                 {
-                    bool color_params_changed = false;
-                    auto & tone_params = m_tone_mapping->getParams();
-                    color_params_changed = m_ui.color_settings.update(m_user_cam_prof.color_params, tone_params.tone_table);
-                    if (color_params_changed)
+                    for (auto & e : events)
                     {
-                        m_processing_data.need_processing = true;
+                        switch (e.event_id)
+                        {
+                        case EVENT_ID_UNDO:
+                            if (m_event_idx > 0)
+                            {
+                                --m_event_idx;
+                                m_user_cam_prof.color_params = m_event_queue[m_event_idx].second;
+                                m_processing_data.need_processing = true;
+                            }
+                            break;
+                        case EVENT_ID_REDO:
+                            if (m_event_queue.size() > 0 && m_event_idx < m_event_queue.size() - 1)
+                            {
+                                ++m_event_idx;
+                                m_user_cam_prof.color_params = m_event_queue[m_event_idx].second;
+                                m_processing_data.need_processing = true;
+                            }
+                        default:
+                            break;
+                        }
+                    }
+                }
+                //else
+                {
+                    std::vector<Event> event_list;
+                    {
+                        bool color_params_changed = false;
+                        auto & tone_params = m_tone_mapping->getParams();
+                        color_params_changed = m_ui.color_settings.update(m_user_cam_prof.color_params, tone_params.tone_table, event_list);
+                        if (color_params_changed)
+                        {
+                            m_processing_data.need_processing = true;
+                        }
+                        for (auto & e : event_list)
+                        {
+                            if (m_event_queue.size() > 0)
+                                m_event_queue.resize(m_event_idx + 1);
+                            m_event_queue.push_back({ e, m_user_cam_prof.color_params });
+                            m_event_idx = m_event_queue.size() - 1;
+                        }
+
                     }
                 }
             }
@@ -136,6 +177,18 @@ void PixelLight::run()
         m_window->render();
         if (ImGui::IsKeyPressed(GLFW_KEY_ESCAPE))
             se = true;
+        
+        if (m_event_queue.size() > 0 && m_event_idx > 0)
+            enabled_events[EVENT_ID_UNDO] = true;
+        if (m_event_queue.size() == 0 || m_event_idx == 0)
+            enabled_events[EVENT_ID_UNDO] = false;
+        if (m_event_queue.size() > 0 && m_event_idx < m_event_queue.size() - 1)
+            enabled_events[EVENT_ID_REDO] = true;
+        if (m_event_queue.size() == 0 || m_event_idx == m_event_queue.size() - 1)
+            enabled_events[EVENT_ID_REDO] = false;
+
+        //events from global ui
+        events.clear();
     }
 }
 

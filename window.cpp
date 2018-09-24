@@ -12,6 +12,7 @@
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
+#include <vector>
 
 namespace pl
 {
@@ -79,7 +80,8 @@ namespace pl
     {
         glfwSwapBuffers(m_window);
     }
-    bool Window::beginRender()
+    bool Window::beginRender(const std::map<EventId, bool> & enabled_events,
+                             std::vector<Event> & events)
     {
         if (glfwWindowShouldClose(m_window))
             return false;
@@ -99,20 +101,38 @@ namespace pl
             }
             if (ImGui::BeginMenu("Edit"))
             {
-                if (ImGui::MenuItem("Undo", "CTRL+Z")) {}
-                if (ImGui::MenuItem("Redo", "CTRL+Y", false, false)) {}  // Disabled item
+                auto it = enabled_events.find(EVENT_ID_UNDO);
+                if (ImGui::MenuItem("Undo", "CTRL+Z", false, it != enabled_events.end() && it->second)) 
+                { 
+                    events.push_back(Event(EVENT_ID_UNDO)); 
+                }
+
+                it = enabled_events.find(EVENT_ID_REDO);
+                if (ImGui::MenuItem("Redo", "CTRL+Y", false, it != enabled_events.end() && it->second))
+                { 
+                    events.push_back(Event(EVENT_ID_REDO)); 
+                }
                 ImGui::Separator();
-                if (ImGui::MenuItem("Cut", "CTRL+X")) {}
+                if (ImGui::MenuItem("Cut", "CTRL+X", false, false)) {} // Disabled item
                 if (ImGui::MenuItem("Copy", "CTRL+C")) {}
                 if (ImGui::MenuItem("Paste", "CTRL+V")) {}
                 ImGui::EndMenu();
             }
             ImGui::EndMainMenuBar();
         }
-
-        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed(GLFW_KEY_O))
+        const char * name = glfwGetKeyName(GLFW_KEY_Z, 0);
+        auto it = enabled_events.find(EVENT_ID_UNDO);
+        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed(name[0]) &&
+            it != enabled_events.end() && it->second) //  UNDO
         {
-            printf("alma.txt \n");
+            events.push_back(Event(EVENT_ID_UNDO));
+        }
+        name = glfwGetKeyName(GLFW_KEY_Y, 0);
+        it = enabled_events.find(EVENT_ID_REDO);
+        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed(name[0]) &&
+            it != enabled_events.end() && it->second) //  UNDO
+        {
+            events.push_back(Event(EVENT_ID_REDO));
         }
         //ImGui::IsKeyPressed
 

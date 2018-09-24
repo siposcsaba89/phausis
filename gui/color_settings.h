@@ -5,6 +5,7 @@
 #include <set>
 #include "CVLight/raw.h"
 #include <CVLight/cv_light.h>
+#include <gui/events.h>
 
 namespace pl
 {
@@ -16,7 +17,8 @@ class ColorSettings
 public:
     ColorSettings();
     bool update(cvl::ColorParameters & data,
-        const cvl::TableF & tone_curve);
+        const cvl::TableF & tone_curve,
+                std::vector<Event> & events);
     ~ColorSettings();
 private:
     ColorSettings(const ColorSettings & o) = delete;

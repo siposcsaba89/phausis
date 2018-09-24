@@ -10,8 +10,14 @@ ColorSettings::ColorSettings()
 {
 }
 
-bool ColorSettings::update(cvl::ColorParameters & data, const cvl::TableF & tone_curve)
+bool ColorSettings::update(cvl::ColorParameters & data, 
+                           const cvl::TableF & tone_curve,
+                           std::vector<Event> & events)
 {
+    events.clear();
+    if (data.tone_control_points.size() > 0)
+        m_control_points = data.tone_control_points;
+
     m_had_action = false;
     ImGui::Begin("Tone");
     ImVec2 minr = ImGui::GetWindowContentRegionMin();
@@ -105,7 +111,8 @@ bool ColorSettings::update(cvl::ColorParameters & data, const cvl::TableF & tone
                     (Eigen::Vector2f(p.x(), 1 - p.y())).cwiseProduct(win_size) + win_pos
                 ), 5, ImColor(255, 255, 255));
             }
-            data.tone_control_points = m_control_points;
+            if (m_had_action)
+                data.tone_control_points = m_control_points;
             {
 
                 m_im_line.resize(tone_curve.width);
@@ -145,6 +152,17 @@ bool ColorSettings::update(cvl::ColorParameters & data, const cvl::TableF & tone
         ImGui::EndChild();
     }
     ImGui::End();
+
+    static bool m_had_action_prev = false;
+
+    if (m_had_action_prev && ImGui::IsMouseReleased(0)) // left mouse released and had action previously
+    {
+        events.push_back(Event(EVENT_ID_COLOR_PARAMETERS_CHANGED));
+        m_had_action_prev = false;
+    }
+    
+    if (m_had_action)
+        m_had_action_prev = true;
     return m_had_action;
 }
 

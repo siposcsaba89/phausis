@@ -64,5 +64,10 @@ private:
 
     //camera profile user settings
     cvl::UserCameraProfile m_user_cam_prof;
+
+
+    //undo redo functionality
+    std::vector<std::pair<Event, cvl::ColorParameters>> m_event_queue;
+    size_t m_event_idx = 0;
 };
 }
