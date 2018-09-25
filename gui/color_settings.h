@@ -18,7 +18,8 @@ public:
     ColorSettings();
     bool update(cvl::ColorParameters & data,
         const cvl::TableF & tone_curve,
-                std::vector<Event> & events);
+                std::vector<Event> & events,
+                uint32_t * hist);
     ~ColorSettings();
 private:
     ColorSettings(const ColorSettings & o) = delete;

@@ -57,7 +57,8 @@ set (CMDS_SRCS
     commands/hsv_correction.cpp
     commands/tone_mapping.h
     commands/tone_mapping.cpp
-
+    commands/cmd_histogram.h
+    commands/cmd_histogram.cpp
     commands/operands.h
 )
 

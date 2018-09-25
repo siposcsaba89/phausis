@@ -13,6 +13,7 @@
 #include <commands/debayer.h>
 #include <commands/hsv_correction.h>
 #include <commands/tone_mapping.h>
+#include <commands/cmd_histogram.h>
 
 namespace pl
 {
@@ -61,6 +62,7 @@ private:
     std::unique_ptr<cmd::Debayer> m_debayer;
     std::unique_ptr<cmd::HSVCorrection> m_hsv_correction;
     std::unique_ptr<cmd::ToneMapping> m_tone_mapping;
+    std::unique_ptr<cmd::Histogram> m_histogram;
 
     //camera profile user settings
     cvl::UserCameraProfile m_user_cam_prof;

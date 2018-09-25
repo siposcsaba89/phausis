@@ -12,7 +12,8 @@ ColorSettings::ColorSettings()
 
 bool ColorSettings::update(cvl::ColorParameters & data, 
                            const cvl::TableF & tone_curve,
-                           std::vector<Event> & events)
+                           std::vector<Event> & events,
+                            uint32_t * hist)
 {
     events.clear();
     if (data.tone_control_points.size() > 0)
@@ -121,8 +122,30 @@ bool ColorSettings::update(cvl::ColorParameters & data,
                     float v = i / 1025.0f;
                     m_im_line[i] = eigen2imvec((Eigen::Vector2f(v, 1 - tone_curve.table_data[i])).cwiseProduct(win_size) + win_pos);
                 }
-                dl->AddPolyline(m_im_line.data(), int(m_im_line.size()), IM_COL32(255, 0, 0, 255), false, 1);
+                dl->AddPolyline(m_im_line.data(), int(m_im_line.size()), IM_COL32(255, 255, 255, 255), false, 1);
 
+                float hist_max = 0;
+
+                for (int i = 0; i < 3 * 256; ++i)
+                {
+                    if (hist[i] > hist_max)
+                        hist_max = hist[i];
+                }
+
+
+                std::vector<ImVec2> hist_red(256), hist_blue(256), hist_green(256);
+                
+                for (int i = 0; i < 256; ++i)
+                {
+                    float v =  (i + 5) / 265.0f;
+                    hist_red[i] = eigen2imvec((Eigen::Vector2f(v, 1 - hist[i] / hist_max)).cwiseProduct(win_size) + win_pos);
+                    hist_green[i] = eigen2imvec((Eigen::Vector2f(v, 1 - hist[i + 256] / hist_max)).cwiseProduct(win_size) + win_pos);
+                    hist_blue[i] = eigen2imvec((Eigen::Vector2f(v, 1 - hist[i + 2 * 256] / hist_max)).cwiseProduct(win_size) + win_pos);
+                }
+                dl->AddPolyline(hist_red.data(), int(hist_red.size()), IM_COL32(255, 0, 0, 255), false, 1);
+                dl->AddPolyline(hist_green.data(), int(hist_green.size()), IM_COL32(0, 255, 0, 255), false, 1);
+                dl->AddPolyline(hist_blue.data(), int(hist_blue.size()), IM_COL32(0, 0, 255, 255), false, 1);
+                
             }
             ImGui::EndChild();
         }

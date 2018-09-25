@@ -12,5 +12,11 @@ struct ImgOperand : public au::Operand
     std::unique_ptr<napalm::Img> d_img = nullptr;
 };
 
+struct BufferOperand : public au::Operand
+{
+    std::unique_ptr<napalm::Buffer> d_buff = nullptr;
+};
+
+
 }
 }

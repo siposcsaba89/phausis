@@ -35,10 +35,12 @@ PixelLight::PixelLight(int argc, const char * argv[])
         m_debayer.reset(new cmd::Debayer(*m_ctx));
         m_hsv_correction.reset(new cmd::HSVCorrection(*m_ctx));
         m_tone_mapping.reset(new cmd::ToneMapping(*m_ctx));
+        m_histogram.reset(new cmd::Histogram(*m_ctx));
         m_command_pipe.reset(new au::CommandPipe());
         m_command_pipe->m_command_pipe.push_back(m_debayer.get());
         m_command_pipe->m_command_pipe.push_back(m_hsv_correction.get());
         m_command_pipe->m_command_pipe.push_back(m_tone_mapping.get());
+        m_command_pipe->m_command_pipe.push_back(m_histogram.get());
     }
 
     //set latest dir
@@ -59,7 +61,7 @@ PixelLight::~PixelLight()
     m_debayer.reset();
     m_hsv_correction.reset();
     m_tone_mapping.reset();
-
+    m_histogram.reset();
     //destroy context
     napalm::destroyContext(m_ctx);
     //destroy window
@@ -108,11 +110,10 @@ void PixelLight::run()
             {
                 if (m_processing_data.need_processing)
                 {
-                    m_ctx->finish(0);
                     m_user_cam_prof.updateCameraProfile(m_processing_data.cam_prof,
                                                         *m_ctx);
 
-                    process(m_user_cam_prof, m_processing_data.cam_prof);
+                    process(m_user_cam_prof, m_processing_data.cam_prof);    
                     m_ctx->finish(0);
                 }
 
@@ -156,7 +157,14 @@ void PixelLight::run()
                     {
                         bool color_params_changed = false;
                         auto & tone_params = m_tone_mapping->getParams();
-                        color_params_changed = m_ui.color_settings.update(m_user_cam_prof.color_params, tone_params.tone_table, event_list);
+                        auto d_his = m_histogram->getHistogram();
+                        uint32_t * his = (uint32_t*)d_his->map();
+
+                        color_params_changed = m_ui.color_settings.update(m_user_cam_prof.color_params,
+                                tone_params.tone_table,
+                                event_list,
+                                his);
+                        d_his->unmap();
                         if (color_params_changed)
                         {
                             m_processing_data.need_processing = true;
@@ -203,10 +211,15 @@ void PixelLight::process(const cvl::UserCameraProfile & usr_cam_prof,
     // processing command queue
     for (int i = 0; i < 2; ++i)
         m_processing_data.rgba_img[i].d_img->mapGLImage();
-
     m_ctx->finish(0);
+
     m_hsv_correction->execute();
-    m_tone_mapping->execute(); 
+    m_ctx->finish(0);
+    m_tone_mapping->execute();
+    m_ctx->finish(0);
+    m_histogram->execute();
+    m_ctx->finish(0);
+
     //unmapping gl shared resources
     for (int i = 0; i < 2; ++i)
         m_processing_data.rgba_img[i].d_img->unmapGLImage();
@@ -269,6 +282,7 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
                                    &m_processing_data.rgba_img[0]);
         m_tone_mapping->setInOut(&m_processing_data.rgba_img[0],
                                  &m_processing_data.rgba_img[1]);
+        m_histogram->setInOut(&m_processing_data.rgba_img[1], nullptr);
     }
 
     m_processing_data.d_raw_img_linearized.reset(m_ctx->createImg(
