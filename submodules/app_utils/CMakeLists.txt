@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.0)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+cmake_policy(SET CMP0074 NEW)
 project(app_utils)
 
 set(CMAKE_CXX_STANDARD 11)
