@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.0)
 
-cmake_policy(SET CMP0074 NEW)
+if (CMAKE_VERSION VERSION_GREATER 3.12.0)
+  cmake_policy(SET CMP0074 NEW)
+endif()
 project(PixelLight)
 
 option(BUILD_WITH_SUBMODULES "Build napalm and CVLight in the same project" OFF)

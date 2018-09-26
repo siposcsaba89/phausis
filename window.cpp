@@ -94,7 +94,7 @@ namespace pl
             if (ImGui::BeginMenu("File"))
             {
                 if (ImGui::MenuItem("New", "CTRL+N")) {}
-                if (ImGui::MenuItem("Open..", "CTRL+O")) { printf("alma.txt \n"); }
+                if (ImGui::MenuItem("Open..", "CTRL+O")) {}
                 if (ImGui::MenuItem("Save", "CTRL+S")) {}
                 if (ImGui::MenuItem("Save As..")) {}
                 ImGui::EndMenu();
