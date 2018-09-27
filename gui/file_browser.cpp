@@ -2,7 +2,6 @@
 #include <imgui/imgui.h>
 #include <iostream>
 #include <GL/glew.h>
-#include <RawLight/raw_light.h>
 #include <chrono>
 
 namespace pl 

@@ -129,7 +129,7 @@ bool ColorSettings::update(cvl::ColorParameters & data,
                 for (int i = 0; i < 3 * 256; ++i)
                 {
                     if (hist[i] > hist_max)
-                        hist_max = hist[i];
+                        hist_max = float(hist[i]);
                 }
 
 

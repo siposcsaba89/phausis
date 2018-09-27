@@ -2,7 +2,7 @@
 #include "window.h"
 #include <memory>
 #include <napalm/napalm.h>
-#include <RawLight/raw_light.h>
+#include <raw_light/raw_light.h>
 #include <memory>
 #include "gui/color_settings.h"
 #include "gui/file_browser.h"

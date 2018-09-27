@@ -18,9 +18,8 @@ endif()
 
 
 
-add_subdirectory(RawLight)
+#add_subdirectory(RawLight)
 
-find_package(glew REQUIRED)
 find_package(glfw3 REQUIRED)
 find_package(imgui REQUIRED)
 
@@ -72,7 +71,7 @@ source_group(commands FILES ${CMDS_SRCS})
 source_group(app FILES ${HDRS} ${SRCS})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE 
-    ::imgui ::napalm ::RawLight ::app_utils)
+    ::imgui ::napalm ::app_utils ::CVLight)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
 set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER application)
