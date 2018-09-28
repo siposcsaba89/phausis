@@ -11,7 +11,7 @@
 #include <boost/regex.hpp>
 
 std::string escapeRegex(const std::string &str) {
-    boost::regex esc("([\\^\\.\\$\\|\\(\\)\\[\\]\\*\\+\\?\\/\\\\])");
+    boost::regex esc("([\\^\\.\\$\\[\\]\\*\\+\\?\\/\\\\])");
     std::string rep("\\\\\\1");
     return regex_replace(str, esc, rep, boost::match_default | boost::format_sed);
 }
@@ -220,7 +220,7 @@ std::vector<FilePath> FilePath::getChildFiles(const std::string & pattern)
     assert(fs::is_directory(m_path_str) && "file must be a directory");
     std::vector<FilePath> ret;
     boost::filesystem::path path(m_path_str);
-
+    std::string tmp = wildcardToRegex(pattern);
     const boost::regex my_filter(wildcardToRegex(pattern));
 
     if (!path.empty())

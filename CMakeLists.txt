@@ -50,6 +50,8 @@ set (GUI_SRCS
     gui/preview_window.h
     gui/preview_window.cpp
     gui/events.h
+    gui/save_file_dialog.h
+    gui/save_file_dialog.cpp
 )
 
 set (CMDS_SRCS

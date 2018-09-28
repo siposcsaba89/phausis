@@ -4,6 +4,8 @@
 #include <GLFW/glfw3.h>
 #include <vector>
 #include <opencv2/opencv.hpp>
+#include <gui/save_file_dialog.h>
+#include <CVLight/img_io.h>
 
 namespace pl
 {
@@ -82,6 +84,13 @@ void PixelLight::run()
     std::map<EventId, bool> enabled_events; // possible events on global menu / settings
     std::vector<Event> events; // events from the global menu and settings
 
+    pl::SaveFileDialog save_file_dialog;
+    save_file_dialog.setCurrentDirectory(
+        m_app_cfg_data.user_directories.save_directory
+    );
+
+    std::unique_ptr<cvl::ImgWriter> img_writer_jpg = cvl::ImgWriter::create();
+
     while (m_window->beginRender(enabled_events, events) && !se)
     {
 
@@ -146,6 +155,12 @@ void PixelLight::run()
                                 m_user_cam_prof.color_params = m_event_queue[m_event_idx].second;
                                 m_processing_data.need_processing = true;
                             }
+                            break;
+                        case EVENT_ID_SAVE_PREVIEW_IMG:
+                        {
+                            save_file_dialog.show("Save preview image", "*.(jpg|jpeg|JPG)");
+                            break;
+                        }
                         default:
                             break;
                         }
@@ -182,6 +197,10 @@ void PixelLight::run()
             }
         }
         m_ctx->finish(0);
+        if (save_file_dialog.update())
+        {
+            img_writer_jpg->write(save_file_dialog.getFileNameSaveTo(), *m_processing_data.latest);
+        }
         m_window->render();
         if (ImGui::IsKeyPressed(GLFW_KEY_ESCAPE))
             se = true;
@@ -198,6 +217,10 @@ void PixelLight::run()
         //events from global ui
         events.clear();
     }
+
+    m_app_cfg_data.user_directories.save_directory =
+       save_file_dialog.getCurrentDirectory();
+
 }
 
 void PixelLight::process(const cvl::UserCameraProfile & usr_cam_prof,
