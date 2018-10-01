@@ -88,6 +88,10 @@ void PixelLight::run()
     save_file_dialog.setCurrentDirectory(
         m_app_cfg_data.user_directories.save_directory
     );
+    pl::SaveFileDialog save_file_dialog_preview;
+    save_file_dialog_preview.setCurrentDirectory(
+        m_app_cfg_data.user_directories.save_directory
+    );
 
     std::unique_ptr<cvl::ImgWriter> img_writer_jpg = cvl::ImgWriter::create();
 
@@ -108,7 +112,7 @@ void PixelLight::run()
                     // create memory for current img pipeline
                     createUpdateCommandPipe(selected_file);
 
-                    m_processing_data.need_processing = true;
+                    m_preview_data.need_processing = true;
                     // update app config data
                     m_app_cfg_data.user_directories.opened_files.push_back(
                         m_ui.file_browser.getSelectedFilePath());
@@ -117,20 +121,20 @@ void PixelLight::run()
             }
             else
             {
-                if (m_processing_data.need_processing)
+                if (m_preview_data.need_processing)
                 {
-                    m_user_cam_prof.updateCameraProfile(m_processing_data.cam_prof,
+                    m_user_cam_prof.updateCameraProfile(m_d_raw_camera_data.cam_prof,
                                                         *m_ctx);
 
-                    process(m_user_cam_prof, m_processing_data.cam_prof);    
+                    process(m_user_cam_prof, m_d_raw_camera_data.cam_prof);
                     m_ctx->finish(0);
                 }
 
-                m_processing_data.need_processing = false;
+                m_preview_data.need_processing = false;
 
                 {
-                    auto tex_id = m_processing_data.latest->getGLTextureID();
-                    //auto tex_id = m_processing_data.d_rgba_img_demosaiced->getGLTextureID();
+                    auto tex_id = m_preview_data.latest->getGLTextureID();
+                    //auto tex_id = m_preview_data.d_rgba_img_demosaiced->getGLTextureID();
 
                     m_ui.preview_window.updateUI(tex_id);
                 }
@@ -145,7 +149,7 @@ void PixelLight::run()
                             {
                                 --m_event_idx;
                                 m_user_cam_prof.color_params = m_event_queue[m_event_idx].second;
-                                m_processing_data.need_processing = true;
+                                m_preview_data.need_processing = true;
                             }
                             break;
                         case EVENT_ID_REDO:
@@ -153,12 +157,17 @@ void PixelLight::run()
                             {
                                 ++m_event_idx;
                                 m_user_cam_prof.color_params = m_event_queue[m_event_idx].second;
-                                m_processing_data.need_processing = true;
+                                m_preview_data.need_processing = true;
                             }
                             break;
                         case EVENT_ID_SAVE_PREVIEW_IMG:
                         {
-                            save_file_dialog.show("Save preview image", "*.(jpg|jpeg|JPG)");
+                            save_file_dialog_preview.show("Save preview image", "*.(jpg|jpeg|JPG)");
+                            break;
+                        }
+                        case EVENT_ID_SAVE_IMG:
+                        {
+                            save_file_dialog.show("Save image", "*.(jpg|jpeg|JPG)");
                             break;
                         }
                         default:
@@ -182,7 +191,7 @@ void PixelLight::run()
                         d_his->unmap();
                         if (color_params_changed)
                         {
-                            m_processing_data.need_processing = true;
+                            m_preview_data.need_processing = true;
                         }
                         for (auto & e : event_list)
                         {
@@ -191,16 +200,68 @@ void PixelLight::run()
                             m_event_queue.push_back({ e, m_user_cam_prof.color_params });
                             m_event_idx = m_event_queue.size() - 1;
                         }
-
                     }
                 }
             }
         }
         m_ctx->finish(0);
+        if (save_file_dialog_preview.update())
+        {
+            img_writer_jpg->write(save_file_dialog_preview.getFileNameSaveTo(), *m_preview_data.latest);
+        }
         if (save_file_dialog.update())
         {
-            img_writer_jpg->write(save_file_dialog.getFileNameSaveTo(), *m_processing_data.latest);
+            ///allocate memory
+            auto & img = m_d_raw_camera_data.rgba_img_demosaiced.d_img;
+            //todo : do it with the size given by the user
+            napalm::ImgRegion img_size = img->img_size;
+            napalm::ImgFormat img_format = img->format;
+
+            m_processing_data.allocate(*m_ctx, img_size, img_format);
+
+            Eigen::Matrix3f T_Orig_ImgDest = Eigen::Matrix3f::Identity();
+
+            //update image space transformation matrices
+            T_Orig_ImgDest(0) = img->img_size.x / (float)img_size.x;
+            T_Orig_ImgDest(4) = img->img_size.y / (float)img_size.y;
+            T_Orig_ImgDest = T_Orig_ImgDest.transpose().eval(); // column wise
+            m_hsv_correction->getParams().initRawMatrices(*m_ctx, T_Orig_ImgDest,
+                m_d_raw_camera_data.cam_prof);
+
+            // update input output
+            {
+                m_hsv_correction->setInOut(&m_d_raw_camera_data.rgba_img_demosaiced,
+                    &m_processing_data.rgba_img[0]);
+                m_tone_mapping->setInOut(&m_processing_data.rgba_img[0],
+                    &m_processing_data.rgba_img[1]);
+            }
+            //execute 
+            m_hsv_correction->execute();
+            m_tone_mapping->execute();
+            img_writer_jpg->write(save_file_dialog.getFileNameSaveTo(), 
+                *m_processing_data.rgba_img[1].d_img);
+            
+            // update input output
+            //reset input output data
+            {
+
+                //hsv parameters       
+                Eigen::Matrix3f T_Sensor_Preview = 
+                    m_ui.preview_window.T_Sensor_Preview().transpose(); /// because column order
+                m_hsv_correction->getParams().initRawMatrices(
+                    *m_ctx, T_Sensor_Preview,
+                    m_d_raw_camera_data.cam_prof);
+
+                m_hsv_correction->setInOut(&m_d_raw_camera_data.rgba_img_demosaiced,
+                    &m_preview_data.rgba_img[0]);
+                m_tone_mapping->setInOut(&m_preview_data.rgba_img[0],
+                    &m_preview_data.rgba_img[1]);
+
+
+            }
+
         }
+
         m_window->render();
         if (ImGui::IsKeyPressed(GLFW_KEY_ESCAPE))
             se = true;
@@ -233,7 +294,7 @@ void PixelLight::process(const cvl::UserCameraProfile & usr_cam_prof,
 
     // processing command queue
     for (int i = 0; i < 2; ++i)
-        m_processing_data.rgba_img[i].d_img->mapGLImage();
+        m_preview_data.rgba_img[i].d_img->mapGLImage();
     m_ctx->finish(0);
 
     m_hsv_correction->execute();
@@ -245,8 +306,8 @@ void PixelLight::process(const cvl::UserCameraProfile & usr_cam_prof,
 
     //unmapping gl shared resources
     for (int i = 0; i < 2; ++i)
-        m_processing_data.rgba_img[i].d_img->unmapGLImage();
-    m_processing_data.latest = m_processing_data.rgba_img[1].d_img.get();
+        m_preview_data.rgba_img[i].d_img->unmapGLImage();
+    m_preview_data.latest = m_preview_data.rgba_img[1].d_img.get();
 }
 
 void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loader)
@@ -262,7 +323,7 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
 
     // get camera profiles, todo: make it selectable by the user
     auto & prof = raw_img.camera_profiles[0];
-    m_processing_data.cam_prof = prof;
+    m_d_raw_camera_data.cam_prof = prof;
     if (raw_img.has_cam_neutral)
     {
         m_user_cam_prof.color_params.color_temprature = cvl::cameraNeutralToXy(raw_img.camera_neutral,
@@ -276,13 +337,13 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
         m_user_cam_prof.color_params.shadow_scale = raw_img.shadow_scale;
 
         /// memory allocation for the pipeline
-        m_processing_data.raw_img.d_img.reset(m_ctx->createImg(
+        m_d_raw_camera_data.raw_img.d_img.reset(m_ctx->createImg(
             napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
                               raw_img.mosaic_info.data_format),
             napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
             napalm::MEM_FLAG_READ_WRITE));
         ///upload rdata
-        m_processing_data.raw_img.d_img->write(raw_img.img_data, napalm::SYNC_MODE_ASYNC);
+        m_d_raw_camera_data.raw_img.d_img->write(raw_img.img_data, napalm::SYNC_MODE_ASYNC);
     }
 
     {
@@ -299,24 +360,24 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
 
     /// setting input and output for every module
     {
-        m_debayer->setInOut(&m_processing_data.raw_img,
-                            &m_processing_data.rgba_img_demosaiced);
-        m_hsv_correction->setInOut(&m_processing_data.rgba_img_demosaiced,
-                                   &m_processing_data.rgba_img[0]);
-        m_tone_mapping->setInOut(&m_processing_data.rgba_img[0],
-                                 &m_processing_data.rgba_img[1]);
-        m_histogram->setInOut(&m_processing_data.rgba_img[1], nullptr);
+        m_debayer->setInOut(&m_d_raw_camera_data.raw_img,
+                            &m_d_raw_camera_data.rgba_img_demosaiced);
+        m_hsv_correction->setInOut(&m_d_raw_camera_data.rgba_img_demosaiced,
+                                   &m_preview_data.rgba_img[0]);
+        m_tone_mapping->setInOut(&m_preview_data.rgba_img[0],
+                                 &m_preview_data.rgba_img[1]);
+        m_histogram->setInOut(&m_preview_data.rgba_img[1], nullptr);
     }
 
-    m_processing_data.d_raw_img_linearized.reset(m_ctx->createImg(
+    m_d_raw_camera_data.d_raw_img_linearized.reset(m_ctx->createImg(
         napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
                           raw_img.mosaic_info.data_format),
         napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                           raw_img.linearization_info.active_area.h),
         napalm::MEM_FLAG_READ_WRITE));
-    m_debayer->setLinearizedImage(m_processing_data.d_raw_img_linearized.get());
+    m_debayer->setLinearizedImage(m_d_raw_camera_data.d_raw_img_linearized.get());
 
-    m_processing_data.rgba_img_demosaiced.d_img.reset(m_ctx->createImg(
+    m_d_raw_camera_data.rgba_img_demosaiced.d_img.reset(m_ctx->createImg(
         napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
                           raw_img.mosaic_info.data_format),
         napalm::ImgRegion(raw_img.linearization_info.active_area.w,
@@ -327,7 +388,7 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
     Eigen::Vector2i prev_size = m_ui.preview_window.getPreviewSize();
     for (int i = 0; i < 2; ++i)
     {
-        m_processing_data.rgba_img[i].d_img.reset(m_ctx->createImg(
+        m_preview_data.rgba_img[i].d_img.reset(m_ctx->createImg(
             napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
                               raw_img.mosaic_info.data_format),
             napalm::ImgRegion(prev_size.x(),
@@ -338,8 +399,6 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
     /// finish operations
     m_ctx->finish(0);
 
-    /// running debayer algorithm
-    m_processing_data.d_raw_img_linearized->mapGLImage();
     ///not needed to be gl shared image, fix it later
     m_debayer->execute();
 }

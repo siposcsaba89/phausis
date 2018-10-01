@@ -94,7 +94,7 @@ namespace pl
             {
                 if (ImGui::MenuItem("New", "CTRL+N")) {}
                 if (ImGui::MenuItem("Open..", "CTRL+O")) {}
-                if (ImGui::MenuItem("Save", "CTRL+S")) {}
+                if (ImGui::MenuItem("Save", "CTRL+S")) { events.push_back(Event(EVENT_ID_SAVE_IMG)); }
                 if (ImGui::MenuItem("Save Preview image")) { events.push_back(Event(EVENT_ID_SAVE_PREVIEW_IMG)); }
                 if (ImGui::MenuItem("Save As..")) {}
                 ImGui::EndMenu();
@@ -134,7 +134,10 @@ namespace pl
         {
             events.push_back(Event(EVENT_ID_REDO));
         }
-        //ImGui::IsKeyPressed
+        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed('S')) //save image
+        {
+            events.push_back(Event(EVENT_ID_SAVE_IMG));
+        }
 
         return true;
     }

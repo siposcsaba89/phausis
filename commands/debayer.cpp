@@ -36,8 +36,8 @@ void Debayer::execute()
 {
     const ImgOperand * input = dynamic_cast<const ImgOperand*>(m_input);
     ImgOperand * output = dynamic_cast<ImgOperand*>(m_output);
-    //m_processing_data.d_raw_img_linearized->mapGLImage();
-    //m_processing_data.d_rgba_img_demosaiced->mapGLImage();
+    //m_preview_data.d_raw_img_linearized->mapGLImage();
+    //m_preview_data.d_rgba_img_demosaiced->mapGLImage();
     assert(input->d_img && output->d_img && m_linearized_img != nullptr &&
         "Input and output cannot be nullptr!");
 
@@ -51,8 +51,8 @@ void Debayer::execute()
         m_params.demosaic_method,
         m_params.d_bayer_pattern_matrix.get(),
         0);
-    //m_processing_data.d_raw_img_linearized->unmapGLImage();
-    //m_processing_data.d_rgba_img_demosaiced->unmapGLImage();
+    //m_preview_data.d_raw_img_linearized->unmapGLImage();
+    //m_preview_data.d_rgba_img_demosaiced->unmapGLImage();
 }
 
 void Debayer::undo()

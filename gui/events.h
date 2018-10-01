@@ -14,7 +14,8 @@ enum EventId : int32_t
 
     EVENT_ID_UNDO = 1000,
     EVENT_ID_REDO = 1001,
-    EVENT_ID_SAVE_PREVIEW_IMG = 1002
+    EVENT_ID_SAVE_PREVIEW_IMG = 1002,
+    EVENT_ID_SAVE_IMG = 1003
 };
 
 static const std::map<EventId, std::string> s_events_map =

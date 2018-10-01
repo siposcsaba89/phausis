@@ -30,16 +30,42 @@ private:
     void createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader> & loader);
 
 private:
-    struct ProcessingData
+
+    struct RawCameraData
     {
         cvl::CameraProfile cam_prof;
-        bool need_processing = true;
-        napalm::Img * latest = nullptr;
         cmd::ImgOperand raw_img;
         std::unique_ptr<napalm::Img> d_raw_img_linearized;
         cmd::ImgOperand rgba_img_demosaiced;
+    } m_d_raw_camera_data;
+
+    struct PrewiewData
+    {
+        bool need_processing = true;
+        napalm::Img * latest = nullptr;
+        cmd::ImgOperand rgba_img[2];
+    } m_preview_data;
+
+    //
+    struct ProcessingData
+    {
+        void allocate(napalm::Context & ctx, const napalm::ImgRegion & img_size,
+            const napalm::ImgFormat & format)
+        {
+            //todo  - only if the memory is greather than the current allocated size
+            if (!rgba_img[0].d_img || rgba_img[0].d_img->img_size < img_size || rgba_img[0].d_img->format != format)
+            {
+                rgba_img[0].d_img.reset(ctx.createImg(format, img_size,
+                    napalm::MEM_FLAG_READ_WRITE |
+                    napalm::MEM_FLAG_ALLOC_HOST_PTR));
+                rgba_img[1].d_img.reset(ctx.createImg(format, img_size,
+                    napalm::MEM_FLAG_READ_WRITE |
+                    napalm::MEM_FLAG_ALLOC_HOST_PTR));
+            }
+        }
         cmd::ImgOperand rgba_img[2];
     } m_processing_data;
+
     std::unique_ptr<Window> m_window;
     napalm::Context * m_ctx = nullptr;
 
