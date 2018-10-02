@@ -1,5 +1,6 @@
 #include "save_file_dialog.h"
 #include <imgui.h>
+#include <algorithm>
 
 namespace pl
 {
@@ -80,7 +81,7 @@ bool SaveFileDialog::update()
         ImGui::SameLine();
         ImGui::BeginChild("Files", ImVec2(0, 500), true,
                           ImGuiWindowFlags_HorizontalScrollbar);
-        static std::vector<char> text(100, 0);
+        static std::vector<char> text(1024, 0);
 
         if (m_current_files.size() > 0)
         {
@@ -89,7 +90,9 @@ bool SaveFileDialog::update()
             {
                 if (ImGui::Button(fp.getName().c_str()))
                 {
-                    memcpy(text.data(), fp.getName().c_str(), fp.getName().size());
+                    memset(text.data(), 0, text.size());
+                    memcpy(text.data(), fp.getName().c_str(), 
+                           std::max(fp.getName().size(), text.size()));
                 }
             }
         }

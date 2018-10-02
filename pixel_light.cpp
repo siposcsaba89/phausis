@@ -82,6 +82,7 @@ void PixelLight::run()
     std::shared_ptr<rl::RawFileLoader> selected_file;
 
     std::map<EventId, bool> enabled_events; // possible events on global menu / settings
+    enabled_events[EVENT_ID_OPEN_IMG] = true;
     std::vector<Event> events; // events from the global menu and settings
 
     pl::SaveFileDialog save_file_dialog;
@@ -94,7 +95,7 @@ void PixelLight::run()
     );
 
     std::unique_ptr<cvl::ImgWriter> img_writer_jpg = cvl::ImgWriter::create();
-
+    bool open_mode = false;
     while (m_window->beginRender(enabled_events, events) && !se)
     {
 
@@ -104,11 +105,12 @@ void PixelLight::run()
         ImGui::End();
 
         {
-            if (!selected_file)
+            if (!selected_file || open_mode)
             {
-                selected_file = m_ui.file_browser.update();
-                if (selected_file)
+                auto selected_file_tmp = m_ui.file_browser.update();
+                if (selected_file_tmp)
                 {
+                    selected_file = selected_file_tmp;
                     // create memory for current img pipeline
                     createUpdateCommandPipe(selected_file);
 
@@ -116,6 +118,7 @@ void PixelLight::run()
                     // update app config data
                     m_app_cfg_data.user_directories.opened_files.push_back(
                         m_ui.file_browser.getSelectedFilePath());
+                    open_mode = false;
                 }
 
             }
@@ -168,6 +171,11 @@ void PixelLight::run()
                         case EVENT_ID_SAVE_IMG:
                         {
                             save_file_dialog.show("Save image", "*.(jpg|jpeg|JPG)");
+                            break;
+                        }
+                        case EVENT_ID_OPEN_IMG:
+                        {
+                            open_mode = true;
                             break;
                         }
                         default:

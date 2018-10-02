@@ -93,7 +93,11 @@ namespace pl
             if (ImGui::BeginMenu("File"))
             {
                 if (ImGui::MenuItem("New", "CTRL+N")) {}
-                if (ImGui::MenuItem("Open..", "CTRL+O")) {}
+                auto it = enabled_events.find(EVENT_ID_OPEN_IMG);
+                if (ImGui::MenuItem("Open..", "CTRL+O", false, it != enabled_events.end() && it->second))
+                { 
+                    events.push_back(Event(EVENT_ID_OPEN_IMG)); 
+                }
                 if (ImGui::MenuItem("Save", "CTRL+S")) { events.push_back(Event(EVENT_ID_SAVE_IMG)); }
                 if (ImGui::MenuItem("Save Preview image")) { events.push_back(Event(EVENT_ID_SAVE_PREVIEW_IMG)); }
                 if (ImGui::MenuItem("Save As..")) {}
@@ -133,6 +137,12 @@ namespace pl
             it != enabled_events.end() && it->second) //  UNDO
         {
             events.push_back(Event(EVENT_ID_REDO));
+        }
+        it = enabled_events.find(EVENT_ID_OPEN_IMG);
+        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed('O') &&
+            it != enabled_events.end() && it->second) //  UNDO
+        {
+            events.push_back(Event(EVENT_ID_OPEN_IMG));
         }
         if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed('S')) //save image
         {
