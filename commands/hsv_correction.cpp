@@ -42,20 +42,20 @@ void HSVCorrection::Params::update(
 }
 
 void HSVCorrection::Params::initRawMatrices(napalm::Context & ctx,
-                                            const Eigen::Matrix3f & T_Sensor_Preview,
-                                            const cvl::CameraProfile & cam_prof)
+    const Eigen::Matrix3f & T_Sensor_Preview,
+    const cvl::CameraProfile & cam_prof)
 {
     if (!d_T_Sensor_Preview)
         d_T_Sensor_Preview.reset(
             ctx.createBuffer(3 * 3 * sizeof(float),
-                                napalm::MEM_FLAG_READ_ONLY));
+                napalm::MEM_FLAG_READ_ONLY));
     d_T_Sensor_Preview->write(
         T_Sensor_Preview.data(), napalm::SYNC_MODE_ASYNC);
 
     if (!d_RGB_cam)
-       d_RGB_cam.reset(
-           ctx.createBuffer(3 * 3 * sizeof(float),
-                               napalm::MEM_FLAG_READ_ONLY));
+        d_RGB_cam.reset(
+            ctx.createBuffer(3 * 3 * sizeof(float),
+                napalm::MEM_FLAG_READ_ONLY));
 
     if (cam_prof.look_table)
     {
@@ -70,6 +70,10 @@ void HSVCorrection::Params::initRawMatrices(napalm::Context & ctx,
                 napalm::ImgRegion(lt->sat_divisions, lt->hue_divisions, lt->val_divisions)));
         }
         d_look_table2->write(lt->deltas.data(), napalm::SYNC_MODE_ASYNC);
+    }
+    else
+    {
+        d_look_table2.reset();
     }
 }
 

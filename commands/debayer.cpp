@@ -64,12 +64,18 @@ void Debayer::DebayerParams::init(napalm::Context & ctx,
                                   const cvl::MosaicInfo & mos_info)
 {
     if (!lin_info.linearization_table.empty())
+    {
         d_lut.reset(
             ctx.createBuffer(
                 lin_info.linearization_table.size() * 2,
                 napalm::MEM_FLAG_READ_ONLY,
                 (void*)lin_info.linearization_table.data())
         );
+    }
+    else
+    {
+        d_lut.reset();
+    }
 
     if (!mos_info.color_table.empty())
     {
@@ -77,6 +83,10 @@ void Debayer::DebayerParams::init(napalm::Context & ctx,
             mos_info.color_table.table_data.size(),
             napalm::MEM_FLAG_READ_ONLY | napalm::MEM_FLAG_USE_HOST_PTR,
             (void*)mos_info.color_table.data()));
+    }
+    else
+    {
+        d_bayer_pattern_matrix.reset();
     }
     linearize_info = lin_info;
     mosaic_info = mos_info;

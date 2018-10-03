@@ -94,7 +94,8 @@ void PixelLight::run()
         m_app_cfg_data.user_directories.save_directory
     );
 
-    std::unique_ptr<cvl::ImgWriter> img_writer_jpg = cvl::ImgWriter::create();
+    std::unique_ptr<cvl::ImgWriter> img_writer_jpg = 
+        cvl::ImgWriter::create(*m_ctx);
     bool open_mode = false;
     while (m_window->beginRender(enabled_events, events) && !se)
     {
@@ -345,11 +346,19 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
         m_user_cam_prof.color_params.shadow_scale = raw_img.shadow_scale;
 
         /// memory allocation for the pipeline
-        m_d_raw_camera_data.raw_img.d_img.reset(m_ctx->createImg(
-            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-                              raw_img.mosaic_info.data_format),
-            napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h),
-            napalm::MEM_FLAG_READ_WRITE));
+        auto &d_raw_img = m_d_raw_camera_data.raw_img.d_img;
+        auto new_img_size = napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h);
+        auto new_img_format = napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
+            raw_img.mosaic_info.data_format);
+        if (!d_raw_img || d_raw_img->img_size != new_img_size || 
+            d_raw_img->format != new_img_format)
+        {
+            m_d_raw_camera_data.raw_img.d_img.reset(m_ctx->createImg(
+                new_img_format,
+                new_img_size,
+                napalm::MEM_FLAG_READ_WRITE));
+
+        }
         ///upload rdata
         m_d_raw_camera_data.raw_img.d_img->write(raw_img.img_data, napalm::SYNC_MODE_ASYNC);
     }
