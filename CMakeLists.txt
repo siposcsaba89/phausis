@@ -95,3 +95,8 @@ if (BUILD_PIXEL_LIGHT_QT)
     endif()
 
 endif()
+
+add_subdirectory(mosaic_train_data_gen)
+
+
+

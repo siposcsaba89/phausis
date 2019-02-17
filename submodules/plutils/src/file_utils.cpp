@@ -118,6 +118,11 @@ std::string FilePath::getName() const
     return fs::path(m_path_str).filename().string();
 }
 
+std::string FilePath::getNameOnly() const
+{
+    return fs::path(m_path_str).stem().string();
+}
+
 std::string FilePath::getDirPath() const
 {
     if (fs::is_directory(m_path_str))
@@ -153,7 +158,7 @@ bool FilePath::isDirectory() const
     return fs::is_directory(m_path_str);
 }
 
-std::vector<FilePath> FilePath::getChilds(const std::string & pattern)
+std::vector<FilePath> FilePath::getChilds(const std::string & pattern) const
 {
     assert(fs::is_directory(m_path_str) && "file must be a directory");
     std::vector<FilePath> ret;
@@ -185,7 +190,7 @@ std::vector<FilePath> FilePath::getChilds(const std::string & pattern)
     return ret;
 }
 
-std::vector<FilePath> FilePath::getChildDirs(const std::string & pattern)
+std::vector<FilePath> FilePath::getChildDirs(const std::string & pattern) const
 {
     assert(fs::is_directory(m_path_str) && "file must be a directory");
     std::vector<FilePath> ret;
@@ -215,7 +220,7 @@ std::vector<FilePath> FilePath::getChildDirs(const std::string & pattern)
     return ret;
 }
 
-std::vector<FilePath> FilePath::getChildFiles(const std::string & pattern)
+std::vector<FilePath> FilePath::getChildFiles(const std::string & pattern) const
 {
     assert(fs::is_directory(m_path_str) && "file must be a directory");
     std::vector<FilePath> ret;
