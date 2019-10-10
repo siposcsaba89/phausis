@@ -84,7 +84,7 @@ void ApplicationConfig::readCfgFromFile(const std::string & fname)
         // Parse the XML into the property tree.
         pt::read_json(fname, tree);
     }
-    catch (boost::exception & e)
+    catch (boost::exception&)
     {
         return;
     }
