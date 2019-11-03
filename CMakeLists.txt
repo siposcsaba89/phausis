@@ -87,7 +87,7 @@ option (BUILD_PIXEL_LIGHT_QT "Build qt UI application" 0)
 if (BUILD_PIXEL_LIGHT_QT)
 
     message(STATUS "Trying to find QT libraries and build RawPurify!")
-    find_package(Qt5Widgets QUIET)
+    find_package(Qt5Widgets REQUIRED)
     
     if (Qt5Widgets_FOUND)
         message(STATUS "Found QT adding RawPurify!")

@@ -80,8 +80,8 @@ void ColorParametersWidget::valueChangedShadows(int value)
 
 void ColorParametersWidget::valueChangedColorTemperature(int value)
 {
-    m_current_parameters.color_temperature = float(value);
-    printf("temp changed %f \n", m_current_parameters.color_temperature);
+    m_current_parameters.color_temprature.setTemperature(value);
+    printf("temp changed %f \n", m_current_parameters.color_temprature.temperature());
     emit parameterChanged(m_current_parameters);
 }
 
@@ -90,11 +90,11 @@ void ColorParametersWidget::valueChangedColorTint(int value)
     float scale = 100.0f;
     float norm_val = 
         float(value) / m_ui_color_editor.colortint_slider->maximum();
-    m_current_parameters.color_tint = scale * (2 * (norm_val - 0.5f));
+    m_current_parameters.color_temprature.setTint(scale * (2 * (norm_val - 0.5f)));
     m_ui_color_editor.colortint_label->setText(
-        ("Color tint (" + to_string_p(m_current_parameters.color_tint, 5) + "):").c_str());
+        ("Color tint (" + to_string_p(m_current_parameters.color_temprature.tint(), 5) + "):").c_str());
 
-    printf("tint changed %f \n", m_current_parameters.color_tint);
+    printf("tint changed %f \n", m_current_parameters.color_temprature.tint());
     emit parameterChanged(m_current_parameters);
 }
 void ColorParametersWidget::valueChangedToneCurve(const ToneCurveParams & p)

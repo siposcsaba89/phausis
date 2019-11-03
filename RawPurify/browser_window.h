@@ -10,7 +10,7 @@
 #include <QListView>
 #include <QDebug>
 #include <QStandardItemModel>
-#include <RawLight/raw_light.h>
+#include <raw_light/raw_light.h>
 #include "widgets/image_preview_form.h"
 
 class DirectoryChooser : public QWidget

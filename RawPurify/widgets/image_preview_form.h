@@ -2,7 +2,7 @@
 #define IMAGE_PREVIEW_FORM_H
 
 #include <QWidget>
-#include <RawLight/raw_light.h>
+#include <raw_light/raw_light.h>
 
 namespace Ui {
 class Form;

@@ -95,7 +95,7 @@ private:
     QSpinBox *spinbox;
     QAction *spinboxAction;
 
-    QMenu *menu;
+    //QMenu *menu;
     QAction *orderAction;
     QAction *randomizeAction;
     QAction *addSpinBoxAction;

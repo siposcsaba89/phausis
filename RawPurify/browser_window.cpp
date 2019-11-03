@@ -190,18 +190,18 @@ ImageThumbnail::ImageThumbnail(const QString & path):
     m_raw_file_loader->parse(path.toStdString());
     int w, h;
     m_raw_file_loader->getPreviewSize(w, h, icon_size);
-    //cv::Mat img;
-    //m_raw_file_loader->readPreview(img, 300);
+    cv::Mat img;
+    m_raw_file_loader->readPreview(img, icon_size);
 
-    QSize s(w,h);
-    auto ss = s.scaled(QSize(icon_size, icon_size), Qt::KeepAspectRatio);
+    //QSize s(w,h);
+    //auto ss = s.scaled(QSize(icon_size, icon_size), Qt::KeepAspectRatio);
 
-    //QImage image = QImage((uchar*)img.data, img.cols, img.rows, (int)img.step, QImage::Format_RGB888);
-    //QImage scaled = image.scaled(QSize(300, 300), Qt::KeepAspectRatio);
+    QImage image = QImage((uchar*)img.data, img.cols, img.rows, (int)img.step, QImage::Format_RGB888);
+    QImage scaled = image.scaled(QSize(icon_size, icon_size), Qt::KeepAspectRatio);
 
     setToolTip("alma"); // raw info
                         //setData(QVariant(QPixmap::fromImage(scaled)), Qt::DecorationRole);
-    setData(QVariant(QPixmap(ss)), Qt::DecorationRole);
+    setData(QVariant(QPixmap::fromImage(scaled)), Qt::DecorationRole);
 
 }
 
