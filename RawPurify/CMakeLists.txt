@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.10)
 
 project(RawPurify)
 
@@ -6,8 +6,9 @@ project(RawPurify)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 # Instruct CMake to run moc automatically when needed.
 set(CMAKE_AUTOMOC ON)
-SET(CMAKE_AUTOUIC OFF)
+set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC_SEARCH_PATHS widgets/ui/)
 # Find the QtWidgets library
 find_package(Qt5Widgets)
 
@@ -30,7 +31,6 @@ set(SRCS
     main_window.h
     browser_window.cpp
     browser_window.h
-    #mainwindow.qrc
     compute_state.h
     rp_utils.h
 )
@@ -50,13 +50,17 @@ set(WIDGETS_SRCS
     widgets/image_preview_form.cpp
 )
 
-qt5_wrap_ui(UI_FILES widgets/ui/coloreditor_widget.ui widgets/ui/image_preview_form.ui)
-message(STATUS "UI generated: ${UI_FILES}")
-add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${UI_FILES} ${WIDGETS_SRCS}
-    qdarkstyle/style.qrc
-    #widgets/ui/coloreditor_widget.ui
-    #widgets/ui/image_preview_form.ui
+set(UI_FILES
+    widgets/ui/coloreditor_widget.ui
+    widgets/ui/image_preview_form.ui
 )
+
+set(QRC_FILES
+    qdarkstyle/style.qrc
+    #mainwindow.qrc
+)
+
+add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${WIDGETS_SRCS} ${UI_FILES} ${QRC_FILES})
 source_group("widgets" FILES ${WIDGETS_SRCS})
 source_group("main" FILES ${SRCS})
 
