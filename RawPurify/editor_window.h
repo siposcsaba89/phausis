@@ -54,11 +54,47 @@
 #include <QMainWindow>
 #include "widgets/color_params_widget.h"
 #include <memory>
-#include "compute_state.h"
-#include <CVLight/rgb_linearize.h>
-#include <CVLight/hue_sat_map_correction.h>
-#include <CVLight/tone_mapping.h>
 #include <raw_light/raw_light.h>
+#include <commands/operands.h>
+#include <commands/debayer.h>
+#include <commands/hsv_correction.h>
+#include <commands/tone_mapping.h>
+#include <commands/cmd_histogram.h>
+#include <app_utils/app_utils.h>
+#include <app_utils/command_queue.hpp>
+
+
+namespace pl
+{
+
+enum EventId : int32_t
+{
+    EVENT_ID_INVALID = -1,
+    EVENT_ID_COLOR_PARAMETERS_CHANGED = 0,
+    EVENT_ID_TONE_CURVE_CHANGED = 1,
+
+    EVENT_ID_UNDO = 1000,
+    EVENT_ID_REDO = 1001,
+    EVENT_ID_SAVE_PREVIEW_IMG = 1002,
+    EVENT_ID_SAVE_IMG = 1003,
+    EVENT_ID_OPEN_IMG = 1004
+};
+
+static const std::map<EventId, std::string> s_events_map =
+{
+    { EVENT_ID_INVALID , "Invalid Event"},
+    { EVENT_ID_COLOR_PARAMETERS_CHANGED, "Color parameter chaged"},
+    { EVENT_ID_TONE_CURVE_CHANGED, "Tone curve changed"},
+};
+
+struct Event
+{
+    Event(EventId id = EVENT_ID_INVALID) : event_id(id) {}
+    EventId event_id = EVENT_ID_INVALID;
+};
+
+}
+
 
 class PreviewWidget;
 class ToolBar;
@@ -99,18 +135,68 @@ private:
     QMenu *m_main_window_menu = nullptr;
     std::unique_ptr<ColorParametersWidget> m_color_params_widget;
 
-    const rl::RawImage * m_raw_img = nullptr;
-    ProcessingData m_processing_data;
+    struct RawCameraData
+    {
+        cvl::CameraProfile cam_prof;
+        pl::cmd::ImgOperand raw_img;
+        std::unique_ptr<napalm::Img> d_raw_img_linearized;
+        pl::cmd::ImgOperand rgba_img_demosaiced;
+    } m_d_raw_camera_data;
+
+    struct PrewiewData
+    {
+        bool need_processing = true;
+        napalm::Img* latest = nullptr;
+        pl::cmd::ImgOperand rgba_img[2];
+    } m_preview_data;
+
+    //
+    struct ProcessingData
+    {
+        void allocate(napalm::Context& ctx, const napalm::ImgRegion& img_size,
+            const napalm::ImgFormat& format)
+        {
+            //todo  - only if the memory is greather than the current allocated size
+            if (!rgba_img[0].d_img || rgba_img[0].d_img->img_size < img_size || rgba_img[0].d_img->format != format)
+            {
+                rgba_img[0].d_img.reset(ctx.createImg(format, img_size,
+                    napalm::MEM_FLAG_READ_WRITE |
+                    napalm::MEM_FLAG_ALLOC_HOST_PTR));
+                rgba_img[1].d_img.reset(ctx.createImg(format, img_size,
+                    napalm::MEM_FLAG_READ_WRITE |
+                    napalm::MEM_FLAG_ALLOC_HOST_PTR));
+            }
+        }
+        pl::cmd::ImgOperand rgba_img[2];
+    } m_processing_data;
 
     //compute context stuff
     napalm::Context * m_ctx = nullptr;
-    std::unique_ptr<cvl::RGBLinearize> m_linearize;
-    std::unique_ptr<cvl::HSVCorrection> m_hsv_correction;
-    std::unique_ptr<cvl::ToneMapping> m_tone_mapping;
+
+    /// Application config type
+    au::ApplicationConfig m_app_cfg;
+    au::AppCfgData m_app_cfg_data;
 
     //data for processing
     cvl::TableF m_tone_table;
     cvl::ColorParameters m_color_params;
+
+
+    /// Command pipeline
+    std::unique_ptr<au::CommandPipe> m_command_pipe;
+
+    /// commands
+    std::unique_ptr<pl::cmd::Debayer> m_debayer;
+    std::unique_ptr<pl::cmd::HSVCorrection> m_hsv_correction;
+    std::unique_ptr<pl::cmd::ToneMapping> m_tone_mapping;
+    std::unique_ptr<pl::cmd::Histogram> m_histogram;
+
+    //camera profile user settings
+    cvl::UserCameraProfile m_user_cam_prof;
+
+    //undo redo functionality
+    std::vector<std::pair<pl::Event, cvl::ColorParameters>> m_event_queue;
+    size_t m_event_idx = 0;
 
 };
 

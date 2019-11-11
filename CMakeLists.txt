@@ -5,7 +5,7 @@ if (CMAKE_VERSION VERSION_GREATER 3.12.0)
 endif()
 project(PixelLight)
 
-option(BUILD_WITH_SUBMODULES "Build napalm and CVLight in the same project" OFF)
+option(BUILD_WITH_SUBMODULES "Build napalm and CVLight in the same project" ON)
 
 add_subdirectory(submodules/plutils)
 add_subdirectory(submodules/app_utils)
@@ -82,7 +82,7 @@ if (MSVC)
 endif()
 install(TARGETS ${PROJECT_NAME} DESTINATION bin)
 
-option (BUILD_PIXEL_LIGHT_QT "Build qt UI application" 0)
+option (BUILD_PIXEL_LIGHT_QT "Build qt UI application" 1)
 
 if (BUILD_PIXEL_LIGHT_QT)
 

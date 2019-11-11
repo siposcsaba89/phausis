@@ -1,4 +1,5 @@
 #include "cmd_histogram.h"
+
 namespace pl
 {
 namespace cmd

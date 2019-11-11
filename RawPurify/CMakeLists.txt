@@ -20,6 +20,11 @@ if (NOT TARGET ::CVLight)
     find_package(CVLight REQUIRED)
 endif()
 
+if (NOT TARGET ::app_utils)
+    find_package(app_utils REQUIRED)
+endif()
+
+
 set(HDRS
     
 )
@@ -33,6 +38,18 @@ set(SRCS
     browser_window.h
     compute_state.h
     rp_utils.h
+)
+
+set (CMDS_SRCS
+    ../commands/debayer.h
+    ../commands/debayer.cpp
+    ../commands/hsv_correction.h
+    ../commands/hsv_correction.cpp
+    ../commands/tone_mapping.h
+    ../commands/tone_mapping.cpp
+    ../commands/cmd_histogram.h
+    ../commands/cmd_histogram.cpp
+    ../commands/operands.h
 )
 
 set(WIDGETS_SRCS 
@@ -60,11 +77,23 @@ set(QRC_FILES
     #mainwindow.qrc
 )
 
-add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${WIDGETS_SRCS} ${UI_FILES} ${QRC_FILES})
+add_executable(${PROJECT_NAME}
+    ${HDRS}
+    ${SRCS}
+    ${CMDS_SRCS}
+    ${WIDGETS_SRCS}
+    ${UI_FILES}
+    ${QRC_FILES})
 source_group("widgets" FILES ${WIDGETS_SRCS})
 source_group("main" FILES ${SRCS})
 
-target_link_libraries(${PROJECT_NAME} PRIVATE ::CVLight  Qt5::Widgets)
+target_link_libraries(${PROJECT_NAME} PRIVATE
+    ::CVLight
+    Qt5::Widgets
+    ::app_utils
+)
+
+target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
 set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER application)
