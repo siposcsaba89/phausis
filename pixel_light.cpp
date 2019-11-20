@@ -197,6 +197,7 @@ void PixelLight::run()
                                 tone_params.tone_table,
                                 event_list,
                                 his);
+
                         d_his->unmap();
                         if (color_params_changed)
                         {

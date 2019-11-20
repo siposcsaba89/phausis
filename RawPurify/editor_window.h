@@ -120,9 +120,9 @@ public:
     void openForProcessing(rl::RawFileLoader * raw_loader);
     ///processing related
     void initProcess(rl::RawFileLoader * loader);
-    void initAlgorithms();
-    void process(const cvl::ColorParameters & params,
-        const cvl::CameraProfile & cam_prof);
+    void initCommands();
+    void process(const cvl::UserCameraProfile& usr_cam_prof,
+        const cvl::CameraProfile& cam_prof);
     void parameterChanged(const cvl::ColorParameters & p);
 private:
     void setupToolBar();
@@ -177,11 +177,6 @@ private:
     au::ApplicationConfig m_app_cfg;
     au::AppCfgData m_app_cfg_data;
 
-    //data for processing
-    cvl::TableF m_tone_table;
-    cvl::ColorParameters m_color_params;
-
-
     /// Command pipeline
     std::unique_ptr<au::CommandPipe> m_command_pipe;
 
@@ -197,6 +192,9 @@ private:
     //undo redo functionality
     std::vector<std::pair<pl::Event, cvl::ColorParameters>> m_event_queue;
     size_t m_event_idx = 0;
+
+    //tmp - further fixing needed
+    rl::RawFileLoader* m_raw_loader = nullptr;
 
 };
 
