@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(RawPurify)
+project(PixelLight)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 
 # Find includes in corresponding build directories
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
@@ -13,17 +16,9 @@ set(CMAKE_AUTOUIC_SEARCH_PATHS widgets/ui/)
 find_package(Qt5Widgets)
 
 
-if (NOT TARGET ::napalm)
-    find_package(napalm REQUIRED)
+if (NOT TARGET ::plengine)
+    find_package(plengine REQUIRED)
 endif()
-if (NOT TARGET ::CVLight)
-    find_package(CVLight REQUIRED)
-endif()
-
-if (NOT TARGET ::app_utils)
-    find_package(app_utils REQUIRED)
-endif()
-
 
 set(HDRS
     
@@ -38,18 +33,6 @@ set(SRCS
     browser_window.h
     compute_state.h
     rp_utils.h
-)
-
-set (CMDS_SRCS
-    ../commands/debayer.h
-    ../commands/debayer.cpp
-    ../commands/hsv_correction.h
-    ../commands/hsv_correction.cpp
-    ../commands/tone_mapping.h
-    ../commands/tone_mapping.cpp
-    ../commands/cmd_histogram.h
-    ../commands/cmd_histogram.cpp
-    ../commands/operands.h
 )
 
 set(WIDGETS_SRCS 
@@ -88,14 +71,12 @@ source_group("widgets" FILES ${WIDGETS_SRCS})
 source_group("main" FILES ${SRCS})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
-    ::CVLight
     Qt5::Widgets
-    ::app_utils
+    ::plengine
 )
 
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../)
-
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
+set_target_properties(${PROJECT_NAME} PROPERTIES RELWITHDEBINFO_POSTFIX _rd)
 set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER application)
 if (MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE "/MP")

@@ -1,4 +1,5 @@
-#include "tone_mapping.h"
+#include <plengine/tone_mapping.h>
+
 namespace pl
 {
 namespace cmd

@@ -13,5 +13,7 @@ target_link_libraries(mosaic_train_data_gen
     ::plutils
 )
 
+set_target_properties(mosaic_train_data_gen PROPERTIES DEBUG_POSTFIX _d)
+set_target_properties(mosaic_train_data_gen PROPERTIES RELWITHDEBINFO_POSTFIX _rd)
 
 install(TARGETS mosaic_train_data_gen DESTINATION bin)

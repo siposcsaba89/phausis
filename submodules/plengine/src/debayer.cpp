@@ -1,5 +1,5 @@
-#include "debayer.h"
-#include "operands.h"
+#include <plengine/debayer.h>
+#include <plengine/operands.h>
 
 namespace pl
 {

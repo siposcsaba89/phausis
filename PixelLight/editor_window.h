@@ -4,11 +4,11 @@
 #include "widgets/color_params_widget.h"
 #include <memory>
 #include <raw_light/raw_light.h>
-#include <commands/operands.h>
-#include <commands/debayer.h>
-#include <commands/hsv_correction.h>
-#include <commands/tone_mapping.h>
-#include <commands/cmd_histogram.h>
+#include <plengine/operands.h>
+#include <plengine/debayer.h>
+#include <plengine/hsv_correction.h>
+#include <plengine/tone_mapping.h>
+#include <plengine/cmd_histogram.h>
 #include <app_utils/app_utils.h>
 #include <app_utils/command_queue.hpp>
 

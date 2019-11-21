@@ -1,4 +1,4 @@
-#include "cmd_histogram.h"
+#include <plengine/cmd_histogram.h>
 
 namespace pl
 {
