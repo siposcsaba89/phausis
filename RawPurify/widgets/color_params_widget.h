@@ -9,6 +9,7 @@ class ColorParametersWidget : public QObject
     Q_OBJECT
 Q_SIGNALS:
     void parameterChanged(const cvl::ColorParameters & p);
+    void colorParamsWidgetReleased();
 public:
     ColorParametersWidget(QMainWindow *parent = Q_NULLPTR,
         Qt::WindowFlags flags = 0);
@@ -29,5 +30,8 @@ private:
     DockableWidget m_dockable;
     QWidget * m_widget;
     cvl::ColorParameters m_current_parameters;
+    ToneCurveViewWidget* m_my_tone_view = nullptr;// new QGraphicsView(m_ui_color_editor.scrollAreaWidgetContents);
+
+
 
 };

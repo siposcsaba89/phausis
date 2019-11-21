@@ -128,8 +128,7 @@ void PixelLight::run()
                 if (m_preview_data.need_processing)
                 {
                     m_user_cam_prof.updateCameraProfile(m_d_raw_camera_data.cam_prof,
-                                                        *m_ctx);
-
+                        *m_ctx);
                     process(m_user_cam_prof, m_d_raw_camera_data.cam_prof);
                     m_ctx->finish(0);
                 }

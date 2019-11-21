@@ -20,12 +20,14 @@ void ToneScene::reDraw(const QSize & size)
 
 void ToneScene::setControlPointsUniform(const std::vector<QPointF>& vec)
 {
+    clear();
     for (auto & p : vec)
     {
         QPointF transformed(p.x(), 1.0f - p.y());
         createCotrolPoint(transformed, QPointF(sceneRect().size().width(),
             sceneRect().size().height()));
     }
+    changed();
 }
 
 QGraphicsEllipseItem * ToneScene::createCotrolPoint(const QPointF & p, const QPointF & scale)
@@ -97,6 +99,7 @@ void ToneScene::mouseReleaseEvent(QGraphicsSceneMouseEvent * e)
                 changed();
             }
         }
+        emit toneSceneReleased();
         QGraphicsScene::mouseReleaseEvent(e);
     }
 
@@ -121,14 +124,11 @@ void ToneScene::changed()
     std::sort(ctrp_pts.begin(), ctrp_pts.end(), [](const QPointF & v1,
         const QPointF & v2) -> bool {return v1.x() < v2.x(); });
 
-
     QPainterPath curve;
-
     float scalex = sceneRect().width();
     float scaley = sceneRect().height();
 
     curve.moveTo(QPointF(0.0f, scaley));
-
     for (int i = 0; i < int(ctrp_pts.size()); ++i)
     {
         curve.lineTo(QPointF(scalex * ctrp_pts[i].x(), scaley * (1 - ctrp_pts[i].y())));
@@ -150,6 +150,7 @@ void ToneScene::changed()
     }
     curve_item = new QGraphicsPathItem(curve);
     curve_item->setZValue(-10);
+    curve_item->setPen(QPen(Qt::yellow));
     addItem(curve_item);
     emit valueChanged(params);
 }

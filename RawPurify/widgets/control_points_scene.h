@@ -32,6 +32,7 @@ class ToneScene : public QGraphicsScene
 public:
     signals:
     void valueChanged(const ToneCurveParams & p);
+    void toneSceneReleased();
 public:
     ToneScene(int x, int y, int w, int h, QWidget * parent = nullptr);
     

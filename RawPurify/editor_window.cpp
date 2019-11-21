@@ -2,10 +2,13 @@
 #include "editor_window.h"
 #include "widgets/dockable_widget.h"
 #include "ui_coloreditor_widget.h"
+#include <CVLight/img_io.h>
 
 //#include "widgets/toolbar.h"
 #include "widgets/preview_widget.h"
 #include <iostream>
+
+
 
 #include <QAction>
 #include <QLayout>
@@ -86,6 +89,8 @@ EditorWindow::EditorWindow(const CustomSizeHintMap &customSizeHints,
     connect(m_image_preview, &PreviewWidget::glInitialized, this, &EditorWindow::initializeCompute);
     connect(m_color_params_widget.get(), &ColorParametersWidget::parameterChanged,
         this, &EditorWindow::parameterChanged);
+    connect(m_color_params_widget.get(), &ColorParametersWidget::colorParamsWidgetReleased,
+        this, &EditorWindow::colorParametersReleased);
 
 
 
@@ -118,12 +123,27 @@ void EditorWindow::setupMenuBar()
 {
     QMenu *menu = menuBar()->addMenu(tr("&File"));
 
+
+    menu->addAction(tr("Save as jpg"), this, &EditorWindow::saveJPG, Qt::CTRL + Qt::Key_S);
+    menu->addAction(tr("Save preview as jpg"), this, &EditorWindow::savePreviewAsJPG);
+    menu->addSeparator();
     menu->addAction(tr("Save layout..."), this, &EditorWindow::saveLayout);
     menu->addAction(tr("Load layout..."), this, &EditorWindow::loadLayout);
     menu->addAction(tr("Switch layout direction"),this, &EditorWindow::switchLayoutDirection);
 
     menu->addSeparator();
     menu->addAction(tr("&Quit"), this, &QWidget::close);
+
+
+    {
+        QMenu* menu = menuBar()->addMenu(tr("&Edit"));
+
+        menu->addAction(tr("Undo..."), this, &EditorWindow::undo, Qt::CTRL + Qt::Key_Z);
+        menu->addAction(tr("Redo..."), this, &EditorWindow::redo, Qt::CTRL + Qt::Key_Y);
+    }
+    
+
+
 
     m_main_window_menu = menuBar()->addMenu(tr("Main window"));
 
@@ -196,13 +216,6 @@ void EditorWindow::setDockOptions()
 
 void EditorWindow::openForProcessing(rl::RawFileLoader * raw_loader)
 {
-    //get data
-    //init gpu memory memory
-    //initMemory();
-    /// create processing piplline
-
-
-
     m_raw_loader = raw_loader;
     // create memory for current img pipeline
     initProcess(raw_loader);
@@ -363,10 +376,23 @@ void EditorWindow::parameterChanged(const cvl::ColorParameters & p)
 {
     if (m_raw_loader)
     {
-        //m_user_cam_prof.color_params = p;
+        m_user_cam_prof.color_params.shadows = p.shadows;
+        m_user_cam_prof.color_params.exposure = p.exposure;
+        m_user_cam_prof.color_params.tone_control_points = p.tone_control_points;
+        m_user_cam_prof.color_params.color_temprature = p.color_temprature;
+        //m_user_cam_prof.color_params.lut_curve_type = p.lut_curve_type;
+        //m_user_cam_prof.color_params.gain = p.gain;
+
         std::cout << m_user_cam_prof.color_params.exposure << std::endl;
         std::cout << m_user_cam_prof.color_params.shadows << std::endl;
         std::cout << m_user_cam_prof.color_params.tone_control_points.size() << std::endl;
+        
+        for (auto& cp : m_user_cam_prof.color_params.tone_control_points)
+        {
+            std::cout << cp.transpose() << std::endl;
+        }
+
+
         m_user_cam_prof.updateCameraProfile(m_d_raw_camera_data.cam_prof,
             *m_ctx);
         process(m_user_cam_prof, m_d_raw_camera_data.cam_prof);
@@ -380,6 +406,112 @@ void EditorWindow::parameterChanged(const cvl::ColorParameters & p)
             m_image_preview->repaint();
         }
     }
+}
+
+void EditorWindow::colorParametersReleased()
+{
+    // drop edits until the last one
+    if (m_event_queue.size() > 0)
+        m_event_queue.resize(m_event_idx + 1);
+    m_event_queue.push_back(
+        {
+            pl::Event(pl::EVENT_ID_COLOR_PARAMETERS_CHANGED),
+            m_user_cam_prof.color_params
+        });
+    m_event_idx = m_event_queue.size() - 1;
+}
+
+void EditorWindow::undo()
+{
+    if (m_event_idx > 0)
+    {
+        --m_event_idx;
+        m_preview_data.need_processing = true;
+        m_color_params_widget->setParameters(m_event_queue[m_event_idx].second);
+        parameterChanged(m_event_queue[m_event_idx].second);
+    }
+}
+
+void EditorWindow::redo()
+{
+    if (m_event_queue.size() > 0 && m_event_idx < m_event_queue.size() - 1)
+    {
+        ++m_event_idx;
+        m_preview_data.need_processing = true;
+        m_color_params_widget->setParameters(m_event_queue[m_event_idx].second);
+        parameterChanged(m_event_queue[m_event_idx].second);
+    }
+}
+
+void EditorWindow::saveJPG()
+{
+    QString file_name = QFileDialog::getSaveFileName(this,
+        tr("Save preview"), QString(), tr("Image Files (*.jpg)"));
+    if (file_name.isEmpty())
+        return;
+    std::string path = file_name.toStdString();
+    
+    std::unique_ptr<cvl::ImgWriter> img_writer_jpg = cvl::ImgWriter::create(*m_ctx);
+    ///allocate memory
+    auto& img = m_d_raw_camera_data.rgba_img_demosaiced.d_img;
+    //todo : do it with the size given by the user
+    napalm::ImgRegion img_size = img->img_size;
+    napalm::ImgFormat img_format = img->format;
+
+    m_processing_data.allocate(*m_ctx, img_size, img_format);
+
+    Eigen::Matrix3f T_Orig_ImgDest = Eigen::Matrix3f::Identity();
+
+    //update image space transformation matrices
+    T_Orig_ImgDest(0) = img->img_size.x / (float)img_size.x;
+    T_Orig_ImgDest(4) = img->img_size.y / (float)img_size.y;
+    T_Orig_ImgDest = T_Orig_ImgDest.transpose().eval(); // column wise
+    m_hsv_correction->getParams().initRawMatrices(*m_ctx, T_Orig_ImgDest.inverse(),
+        m_d_raw_camera_data.cam_prof);
+
+    // update input output
+    {
+        m_hsv_correction->setInOut(&m_d_raw_camera_data.rgba_img_demosaiced,
+            &m_processing_data.rgba_img[0]);
+        m_tone_mapping->setInOut(&m_processing_data.rgba_img[0],
+            &m_processing_data.rgba_img[1]);
+    }
+    //execute 
+    m_hsv_correction->execute();
+    m_tone_mapping->execute();
+    img_writer_jpg->write(path,
+        *m_processing_data.rgba_img[1].d_img);
+
+    // update input output
+    //reset input output data
+    {
+        const auto& raw_img = m_raw_loader->getRawImage();
+
+        //hsv parameters       
+        Eigen::Matrix3f T_Sensor_Preview =
+            m_image_preview->T_Sensor_Preview(
+                Eigen::Vector2i(raw_img.linearization_info.active_area.w,
+                    raw_img.linearization_info.active_area.h)).transpose(); /// because column order
+        m_hsv_correction->getParams().initRawMatrices(
+            *m_ctx, T_Sensor_Preview.inverse(),
+            m_d_raw_camera_data.cam_prof);
+
+        m_hsv_correction->setInOut(&m_d_raw_camera_data.rgba_img_demosaiced,
+            &m_preview_data.rgba_img[0]);
+        m_tone_mapping->setInOut(&m_preview_data.rgba_img[0],
+            &m_preview_data.rgba_img[1]);
+    }
+}
+
+void EditorWindow::savePreviewAsJPG()
+{
+    QString file_name = QFileDialog::getSaveFileName(this,
+        tr("Save preview"), QString(), tr("Image Files (*.jpg)"));
+    if (file_name.isEmpty())
+        return;
+    std::string path = file_name.toStdString();
+    std::unique_ptr<cvl::ImgWriter> img_writer_jpg = cvl::ImgWriter::create(*m_ctx);
+    img_writer_jpg->write(path, *m_preview_data.latest);
 }
 
 void EditorWindow::saveLayout()
