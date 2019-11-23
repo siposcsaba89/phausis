@@ -74,7 +74,8 @@ std::vector<std::string> getRootFolders()
     }
 
 #else
-#error "Missing implementation"
+//#error "Missing implementation"
+    ret.push_back("/");
 #endif
     return ret;
 }

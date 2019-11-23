@@ -316,7 +316,7 @@ void EditorWindow::initProcess(rl::RawFileLoader * loader)
     {
         m_preview_data.rgba_img[i].d_img.reset(m_ctx->createImg(
             napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
-                raw_img.mosaic_info.data_format),
+                napalm::DATA_TYPE_FLOAT),
             napalm::ImgRegion(prev_size.x(),
                 prev_size.y()),
             napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));
@@ -654,7 +654,7 @@ void EditorWindow::initializeCompute()
     {
         QGLXNativeContext nativeContext = nativeHandle.value<QGLXNativeContext>();
         window_data.gl_context = nativeContext.context();
-        window_data.native_window = nativeContext.window();
+        window_data.native_window = glXGetCurrentDisplay();
     }
 #endif
 
@@ -672,7 +672,7 @@ void EditorWindow::initializeCompute()
         }
         delete platforms_and_devices;
     }
-    m_ctx = napalm::createContext("OpenCL", 2, 0, 5, &window_data);
+    m_ctx = napalm::createContext("OpenCL", 0, 0, 5, &window_data);
 
     initCommands();
 }

@@ -22,17 +22,17 @@ namespace pl
         {
             std::runtime_error("Cannot init glfw!");
         }
-#ifdef HAVE_GLES2
-        glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
-#else
+        const char* glsl_version = "#version 100";
+#if HAVE_GLEW
         // GL 3.0 + GLSL 130
-        const char* glsl_version = "#version 130";
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
         //glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
         //glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+#else
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 #endif
 
         glfwWindowHint(GLFW_VISIBLE, GLFW_TRUE);
@@ -168,7 +168,7 @@ namespace pl
         window_data.native_window = GetDC(glfwGetWin32Window(m_window));
 #else
         window_data.gl_context = glfwGetGLXContext(m_window);
-        window_data.native_window = GetDC(glfwGetX11Display(m_window));
+        window_data.native_window = glfwGetX11Display();
 #endif
     }
     Window::~Window()

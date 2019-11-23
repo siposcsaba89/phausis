@@ -407,7 +407,7 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
     {
         m_preview_data.rgba_img[i].d_img.reset(m_ctx->createImg(
             napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
-                              raw_img.mosaic_info.data_format),
+                              napalm::DATA_TYPE_FLOAT),
             napalm::ImgRegion(prev_size.x(),
                               prev_size.y()),
             napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));

@@ -75,6 +75,10 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     ::plengine
 )
 
+if(UNIX)
+    target_link_libraries(${PROJECT_NAME} PRIVATE GL)
+endif()
+
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
 set_target_properties(${PROJECT_NAME} PROPERTIES RELWITHDEBINFO_POSTFIX _rd)
 set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER application)

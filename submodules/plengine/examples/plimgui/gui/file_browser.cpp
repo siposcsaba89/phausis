@@ -1,7 +1,11 @@
 #include "file_browser.h"
 #include <imgui/imgui.h>
 #include <iostream>
+#if HAVE_GLEW
 #include <GL/glew.h>
+#else
+#include <GLES3/gl3.h>
+#endif
 #include <chrono>
 
 namespace pl 

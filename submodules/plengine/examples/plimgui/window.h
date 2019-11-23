@@ -2,13 +2,12 @@
 #if HAVE_GLEW
 #include <GL/glew.h>
 #else
-#include <GLES2/gl2.h>
+#include <GLES3/gl3.h>
 #endif
 #include <napalm/napalm.h>
 #include <vector>
 #include <gui/events.h>
 #include <map>
-
 
 struct GLFWwindow;
 namespace pl

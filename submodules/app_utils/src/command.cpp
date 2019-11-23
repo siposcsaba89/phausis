@@ -1,9 +1,3 @@
-#include "..\include\app_utils\command.hpp"
-#include "..\include\app_utils\command.hpp"
-#include "..\include\app_utils\command.hpp"
-#include "..\include\app_utils\command.hpp"
-#include "..\include\app_utils\command.hpp"
-#include "..\include\app_utils\command.hpp"
 #include <app_utils/command.hpp>
 
 namespace au
