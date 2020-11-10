@@ -30,13 +30,17 @@ bool ColorSettings::update(cvl::ColorParameters & data,
             ImGui::BeginChild("Curv", ImVec2(maxr.x - minr.x, maxr.x - minr.x), true,
                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize
             );
-            Eigen::Vector2f win_pos = imvec2eigen(ImGui::GetWindowPos());
+            auto i_win_pos = ImGui::GetWindowPos();
+            auto i_win_size = ImGui::GetWindowSize();
 
-            Eigen::Vector2f win_size = imvec2eigen(ImGui::GetWindowSize());
+            Eigen::Vector2f win_pos = imvec2eigen(i_win_pos);
+
+            Eigen::Vector2f win_size = imvec2eigen(i_win_size);
 
 
             //static bool moving_point_active = false;
-            if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseClicked(0))
+
+            if (ImGui::IsMouseHoveringRect(i_win_pos, i_win_pos + i_win_size) && ImGui::IsMouseClicked(0))
             {
                 auto mp = ImGui::GetMousePos();
                 auto pos = imvec2eigen(ImVec2((mp.x - win_pos.x()) / win_size.x(), 1.0f - ((mp.y - win_pos.y()) / win_size.y())));
@@ -56,7 +60,7 @@ bool ColorSettings::update(cvl::ColorParameters & data,
                     m_had_action = true;
                 }
             }
-            if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseDown(0) &&
+            if (ImGui::IsMouseHoveringRect(i_win_pos, i_win_pos + i_win_size) && ImGui::IsMouseDown(0) &&
                 m_current_selected > 0)
             {
 
@@ -87,7 +91,7 @@ bool ColorSettings::update(cvl::ColorParameters & data,
                 }
                 m_current_selected = -1;
             }
-            if (ImGui::IsMouseHoveringWindow() && ImGui::IsMouseClicked(1))
+            if (ImGui::IsMouseHoveringRect(i_win_pos, i_win_pos + i_win_size) && ImGui::IsMouseClicked(1))
             {
                 auto mp = ImGui::GetMousePos();
                 auto pos = imvec2eigen(ImVec2((mp.x - win_pos.x()) / win_size.x(), 1.0f - ((mp.y - win_pos.y()) / win_size.y())));

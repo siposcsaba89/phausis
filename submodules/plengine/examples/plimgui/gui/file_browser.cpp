@@ -1,5 +1,5 @@
 #include "file_browser.h"
-#include <imgui/imgui.h>
+#include <imgui.h>
 #include <iostream>
 #if HAVE_GLEW
 #include <GL/glew.h>

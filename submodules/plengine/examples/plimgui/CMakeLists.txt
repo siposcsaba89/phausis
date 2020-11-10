@@ -36,13 +36,24 @@ set (GUI_SRCS
     gui/save_file_dialog.cpp
 )
 
-add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS})
+set(IMGUI_SRCS
+    imgui/imgui_impl_glfw.h
+    imgui/imgui_impl_glfw.cpp
+    imgui/imgui_impl_opengl3.h
+    imgui/imgui_impl_opengl3.cpp
+)
+
+add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS} ${IMGUI_SRCS})
 
 source_group(gui FILES ${GUI_SRCS})
 source_group(app FILES ${HDRS} ${SRCS})
+source_group(imgui FILES ${IMGUI_SRCS})
+
 target_link_libraries(${PROJECT_NAME} PRIVATE 
-    ::imgui
-    ::plengine)
+    imgui::imgui
+    ::plengine
+    glfw
+    )
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
