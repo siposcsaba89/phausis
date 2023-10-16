@@ -54,7 +54,7 @@ std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
     {
         static std::string current_item = m_current_path.getRootDir();
         std::string prev_item = current_item;
-        if (ImGui::BeginCombo("", current_item.c_str()))
+        if (ImGui::BeginCombo("##", current_item.c_str()))
         {
             for (int n = 0; n < int(letters.size()); n++)
             {

@@ -126,25 +126,25 @@ namespace pl
         }
         const char * name = glfwGetKeyName(GLFW_KEY_Z, 0);
         auto it = enabled_events.find(EVENT_ID_UNDO);
-        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed(name[0]) &&
+        if (ImGui::IsKeyDown((ImGuiKey)GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed((ImGuiKey)name[0]) &&
             it != enabled_events.end() && it->second) //  UNDO
         {
             events.push_back(Event(EVENT_ID_UNDO));
         }
         name = glfwGetKeyName(GLFW_KEY_Y, 0);
         it = enabled_events.find(EVENT_ID_REDO);
-        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed(name[0]) &&
+        if (ImGui::IsKeyDown((ImGuiKey)GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed((ImGuiKey)name[0]) &&
             it != enabled_events.end() && it->second) //  UNDO
         {
             events.push_back(Event(EVENT_ID_REDO));
         }
         it = enabled_events.find(EVENT_ID_OPEN_IMG);
-        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed('O') &&
+        if (ImGui::IsKeyDown((ImGuiKey)GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed((ImGuiKey)'O') &&
             it != enabled_events.end() && it->second) //  UNDO
         {
             events.push_back(Event(EVENT_ID_OPEN_IMG));
         }
-        if (ImGui::IsKeyDown(GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed('S')) //save image
+        if (ImGui::IsKeyDown((ImGuiKey)GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed((ImGuiKey)'S')) //save image
         {
             events.push_back(Event(EVENT_ID_SAVE_IMG));
         }

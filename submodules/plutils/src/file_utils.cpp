@@ -193,7 +193,11 @@ std::vector<FilePath> FilePath::getChilds(const std::string & pattern) const
 
 std::vector<FilePath> FilePath::getChildDirs(const std::string & pattern) const
 {
-    assert(fs::is_directory(m_path_str) && "file must be a directory");
+    //assert(fs::is_directory(m_path_str) && "file must be a directory");
+    if (!fs::is_directory(m_path_str))
+    {
+        return std::vector<FilePath>();
+    }
     std::vector<FilePath> ret;
     boost::filesystem::path path(m_path_str);
 
@@ -223,7 +227,11 @@ std::vector<FilePath> FilePath::getChildDirs(const std::string & pattern) const
 
 std::vector<FilePath> FilePath::getChildFiles(const std::string & pattern) const
 {
-    assert(fs::is_directory(m_path_str) && "file must be a directory");
+    //assert(fs::is_directory(m_path_str) && "file must be a directory");
+    if (!fs::is_directory(m_path_str))
+    {
+        return std::vector<FilePath>();
+    }
     std::vector<FilePath> ret;
     boost::filesystem::path path(m_path_str);
     std::string tmp = wildcardToRegex(pattern);

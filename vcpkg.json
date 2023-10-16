@@ -1,0 +1,33 @@
+{
+    "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+    "dependencies": [
+        "eigen3",
+        "boost-program-options",
+        "boost-filesystem",
+        "boost-property-tree",
+        "boost-foreach",
+        "glew",        
+        "glfw3",
+        {
+            "name" : "imgui",
+            "features" : [
+                "glfw-binding",
+                "opengl3-binding",
+                "dx11-binding",
+                "dx12-binding",
+                "vulkan-binding",
+                "docking-experimental",
+                "freetype"
+            ]
+        },
+        "opencl",
+        "dng-sdk",
+        {
+            "name" : "opencv4",
+            "features": [
+                "default-features",
+                "contrib"
+            ]
+        }
+    ]
+}

@@ -272,7 +272,7 @@ void PixelLight::run()
         }
 
         m_window->render();
-        if (ImGui::IsKeyPressed(GLFW_KEY_ESCAPE))
+        if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_ESCAPE))
             se = true;
         
         if (m_event_queue.size() > 0 && m_event_idx > 0)
