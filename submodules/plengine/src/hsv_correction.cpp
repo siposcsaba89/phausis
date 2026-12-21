@@ -32,13 +32,19 @@ void HSVCorrection::Params::update(
                                   usr_cam_prof.hue_sat_map_I.val_divisions)));
         }
         d_hue_sat_map_corr->write(
-            usr_cam_prof.hue_sat_map_I.deltas.data(), napalm::SYNC_MODE_ASYNC);
+            usr_cam_prof.hue_sat_map_I.deltas.data(), napalm::SYNC_MODE_BLOCKING);
+    }
+    else
+    {
+        // new profile has no hue/sat map: do not reuse the previous camera's map
+        d_hue_sat_map_corr.reset();
     }
     black = usr_cam_prof.black();
     min_black = usr_cam_prof.black();
     white = usr_cam_prof.white();
     T_RGB_cam = (usr_cam_prof.T_RGB_Cam).transpose();
-    d_RGB_cam->write(T_RGB_cam.data(), napalm::SYNC_MODE_ASYNC);
+    if (d_RGB_cam)
+        d_RGB_cam->write(T_RGB_cam.data(), napalm::SYNC_MODE_BLOCKING);
 }
 
 void HSVCorrection::Params::initRawMatrices(napalm::Context & ctx,
@@ -50,7 +56,7 @@ void HSVCorrection::Params::initRawMatrices(napalm::Context & ctx,
             ctx.createBuffer(3 * 3 * sizeof(float),
                 napalm::MEM_FLAG_READ_ONLY));
     d_T_Sensor_Preview->write(
-        T_Sensor_Preview.data(), napalm::SYNC_MODE_ASYNC);
+        T_Sensor_Preview.data(), napalm::SYNC_MODE_BLOCKING); // caller's matrix is a temporary
 
     if (!d_RGB_cam)
         d_RGB_cam.reset(
@@ -69,7 +75,7 @@ void HSVCorrection::Params::initRawMatrices(napalm::Context & ctx,
                 napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE3D),
                 napalm::ImgRegion(lt->sat_divisions, lt->hue_divisions, lt->val_divisions)));
         }
-        d_look_table2->write(lt->deltas.data(), napalm::SYNC_MODE_ASYNC);
+        d_look_table2->write(lt->deltas.data(), napalm::SYNC_MODE_BLOCKING);
     }
     else
     {

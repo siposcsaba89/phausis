@@ -1,8 +1,5 @@
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.20)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
-if (CMAKE_VERSION VERSION_GREATER 3.12.0)
-  cmake_policy(SET CMP0074 NEW)
-endif()
 
 project(plengine)
 
@@ -45,9 +42,9 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     ::CVLight
 )
 
-if (BUILD_SHARED_LIBS)
-    set_target_properties(${PROJECT_NAME} PROPERTIES CXX_VISIBILITY_PRESET hidden)
-    set_target_properties(${PROJECT_NAME} PROPERTIES VISIBILITY_INLINES_HIDDEN 1)
+# No export macros on the public classes: do not hide symbols, export everything from the DLL on Windows.
+if (BUILD_SHARED_LIBS AND WIN32)
+    set_target_properties(${PROJECT_NAME} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d)
 set_target_properties(${PROJECT_NAME} PROPERTIES RELWITHDEBINFO_POSTFIX _rd)

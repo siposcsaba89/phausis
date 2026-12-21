@@ -10,9 +10,11 @@
 #include <GLFW/glfw3native.h>
 #include <napalm/napalm.h>
 #include <imgui.h>
-#include <imgui/imgui_impl_glfw.h>
-#include <imgui/imgui_impl_opengl3.h>
+// backends come from the vcpkg imgui port (glfw-binding, opengl3-binding features)
+#include <imgui_impl_glfw.h>
+#include <imgui_impl_opengl3.h>
 #include <vector>
+#include <stdexcept>
 namespace pl
 {
     Window::Window(int width, int height):
@@ -20,7 +22,7 @@ namespace pl
     {
         if (glfwInit() != GLFW_TRUE)
         {
-            std::runtime_error("Cannot init glfw!");
+            throw std::runtime_error("Cannot init glfw!");
         }
         const char* glsl_version = "#version 100";
 #if HAVE_GLEW
@@ -43,12 +45,23 @@ namespace pl
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
         m_window = glfwCreateWindow(width, height, "PixelLight", 0, 0);
+        if (!m_window)
+        {
+            glfwTerminate();
+            throw std::runtime_error("Cannot create glfw window!");
+        }
         glfwMakeContextCurrent(m_window);
         glfwSwapInterval(1); // Enable vsync
 
 #if HAVE_GLEW
-        if (glewInit() != GL_TRUE)
-            std::runtime_error("glew init failed");
+        // glewInit returns GLEW_OK (0) on success, not GL_TRUE
+        if (glewInit() != GLEW_OK)
+        {
+            glfwDestroyWindow(m_window);
+            m_window = nullptr;
+            glfwTerminate();
+            throw std::runtime_error("glew init failed");
+        }
 #endif
         glClearColor(0, 0, 0, 1);
         // Setup ImGui binding
@@ -124,27 +137,28 @@ namespace pl
             }
             ImGui::EndMainMenuBar();
         }
-        const char * name = glfwGetKeyName(GLFW_KEY_Z, 0);
+        // the glfw backend feeds keys to ImGui; use ImGuiKey_* names (not raw GLFW codes)
+        const bool ctrl = ImGui::GetIO().KeyCtrl;
+        const bool text_input = ImGui::GetIO().WantTextInput;
         auto it = enabled_events.find(EVENT_ID_UNDO);
-        if (ImGui::IsKeyDown((ImGuiKey)GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed((ImGuiKey)name[0]) &&
+        if (ctrl && !text_input && ImGui::IsKeyPressed(ImGuiKey_Z) &&
             it != enabled_events.end() && it->second) //  UNDO
         {
             events.push_back(Event(EVENT_ID_UNDO));
         }
-        name = glfwGetKeyName(GLFW_KEY_Y, 0);
         it = enabled_events.find(EVENT_ID_REDO);
-        if (ImGui::IsKeyDown((ImGuiKey)GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed((ImGuiKey)name[0]) &&
-            it != enabled_events.end() && it->second) //  UNDO
+        if (ctrl && !text_input && ImGui::IsKeyPressed(ImGuiKey_Y) &&
+            it != enabled_events.end() && it->second) //  REDO
         {
             events.push_back(Event(EVENT_ID_REDO));
         }
         it = enabled_events.find(EVENT_ID_OPEN_IMG);
-        if (ImGui::IsKeyDown((ImGuiKey)GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed((ImGuiKey)'O') &&
-            it != enabled_events.end() && it->second) //  UNDO
+        if (ctrl && ImGui::IsKeyPressed(ImGuiKey_O) &&
+            it != enabled_events.end() && it->second) //  OPEN
         {
             events.push_back(Event(EVENT_ID_OPEN_IMG));
         }
-        if (ImGui::IsKeyDown((ImGuiKey)GLFW_KEY_LEFT_CONTROL) && ImGui::IsKeyPressed((ImGuiKey)'S')) //save image
+        if (ctrl && ImGui::IsKeyPressed(ImGuiKey_S)) //save image
         {
             events.push_back(Event(EVENT_ID_SAVE_IMG));
         }
@@ -173,7 +187,14 @@ namespace pl
     }
     Window::~Window()
     {
-        glfwDestroyWindow(m_window);
+        if (m_window)
+        {
+            ImGui_ImplOpenGL3_Shutdown();
+            ImGui_ImplGlfw_Shutdown();
+            ImGui::DestroyContext();
+            glfwDestroyWindow(m_window);
+            m_window = nullptr;
+        }
         glfwTerminate();
     }
 }

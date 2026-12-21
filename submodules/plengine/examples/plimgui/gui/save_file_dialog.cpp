@@ -91,8 +91,11 @@ bool SaveFileDialog::update()
                 if (ImGui::Button(fp.getName().c_str()))
                 {
                     memset(text.data(), 0, text.size());
-                    memcpy(text.data(), fp.getName().c_str(), 
-                           std::max(fp.getName().size(), text.size()));
+                    // bounded copy, always leave room for the NUL terminator
+                    const std::string & fname = fp.getName();
+                    const size_t n = std::min(fname.size(), text.size() - 1);
+                    memcpy(text.data(), fname.c_str(), n);
+                    text[n] = '\0';
                 }
             }
         }
@@ -103,7 +106,7 @@ bool SaveFileDialog::update()
         ImGui::EndChild();
 
         ImGui::Separator();
-        ImGui::InputText("Filename", text.data(), 100);
+        ImGui::InputText("Filename", text.data(), text.size());
         ImGui::SameLine();
         if (ImGui::Button("Save"))
         {
@@ -173,7 +176,7 @@ bool SaveFileDialog::update()
         ImGui::SameLine();
         if (ImGui::Button("close"))
             ImGui::CloseCurrentPopup();
-        ImGui::End();
+        ImGui::EndPopup(); // matches the successful BeginPopupModal above
     }
     return status;
 }

@@ -5,3 +5,4 @@ b3/
 b4/
 b5/
 vcpkg/
+.claude/settings.local.json

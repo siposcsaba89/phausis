@@ -18,6 +18,8 @@ public:
     std::string getCurrentDirectory() const;
     std::string getSelectedFilePath() const;
     std::shared_ptr<rl::RawFileLoader> update();
+    /// frees all GL textures; call while the GL context is still current
+    void releaseGL();
 private:
     void updateCurrentLists();
     void updatePreviewImages(float scroll_pos_y,
@@ -38,8 +40,17 @@ private:
         int tex_id = -1;
         plu::FilePath path;
         bool visible = false;
+        bool unreadable = false; // loader failed to parse/read the file
         std::shared_ptr<rl::RawFileLoader> loader;
+
+        PrevImg() = default;
+        // the GL texture has a single owner: copying is disabled, moving transfers it
+        PrevImg(const PrevImg &) = delete;
+        PrevImg & operator = (const PrevImg &) = delete;
+        PrevImg(PrevImg && o) noexcept;
+        PrevImg & operator = (PrevImg && o) noexcept;
         ~PrevImg();
+        void releaseTexture(); // deletes the texture once and zeroes the id
     };
 
     struct ImgRow

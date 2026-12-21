@@ -1,8 +1,5 @@
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.20)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
-if (CMAKE_VERSION VERSION_GREATER 3.12.0)
-  cmake_policy(SET CMP0074 NEW)
-endif()
 
 project(plutils)
 
@@ -13,7 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 set(Boost_USE_STATIC_LIBS        OFF) # only find static libs
 set(Boost_USE_MULTITHREADED      ON)
 set(Boost_USE_STATIC_RUNTIME    OFF)
-find_package(Boost REQUIRED COMPONENTS
+find_package(Boost CONFIG REQUIRED COMPONENTS
              filesystem regex)
 
 

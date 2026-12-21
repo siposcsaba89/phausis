@@ -1,4 +1,5 @@
 #include <plengine/debayer.h>
+#include <cassert>
 #include <plengine/operands.h>
 
 namespace pl

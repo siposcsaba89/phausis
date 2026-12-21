@@ -1,8 +1,5 @@
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.20)
 
-if (CMAKE_VERSION VERSION_GREATER 3.12.0)
-  cmake_policy(SET CMP0074 NEW)
-endif()
 project(PixelLight_imgui)
 
 set(CMAKE_CXX_STANDARD 11)
@@ -36,18 +33,13 @@ set (GUI_SRCS
     gui/save_file_dialog.cpp
 )
 
-set(IMGUI_SRCS
-    imgui/imgui_impl_glfw.h
-    imgui/imgui_impl_glfw.cpp
-    imgui/imgui_impl_opengl3.h
-    imgui/imgui_impl_opengl3.cpp
-)
-
-add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS} ${IMGUI_SRCS})
+# The imgui GLFW/OpenGL3 backends are provided by the vcpkg imgui port
+# (features glfw-binding, opengl3-binding); the old vendored copies in imgui/
+# do not compile against imgui >= 1.87.
+add_executable(${PROJECT_NAME} ${HDRS} ${SRCS} ${GUI_SRCS})
 
 source_group(gui FILES ${GUI_SRCS})
 source_group(app FILES ${HDRS} ${SRCS})
-source_group(imgui FILES ${IMGUI_SRCS})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE 
     imgui::imgui

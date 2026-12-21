@@ -6,6 +6,8 @@
 #include <opencv2/opencv.hpp>
 #include <gui/save_file_dialog.h>
 #include <CVLight/img_io.h>
+#include <stdexcept>
+#include <iostream>
 
 namespace pl
 {
@@ -17,6 +19,7 @@ PixelLight::PixelLight(int argc, const char * argv[])
     napalm::GLSharedInfo window_data;
     m_window->getWindowData(window_data);
     auto * platforms_and_devices = napalm::getPlatformAndDeviceInfo("OpenCL");
+    if (platforms_and_devices)
     {
         napalm::PlatformAndDeviceInfo &other = *platforms_and_devices;
         for (int32_t i = 0; i < other.num_platforms; ++i)
@@ -31,6 +34,12 @@ PixelLight::PixelLight(int argc, const char * argv[])
     }
 
     m_ctx = napalm::createContext("OpenCL", 2, 0, 5, &window_data);
+    if (!m_ctx)
+    {
+        // the destructor does not run when the constructor throws; m_window is
+        // a unique_ptr member and is released by normal member destruction
+        throw std::runtime_error("Cannot create OpenCL context!");
+    }
 
     // command pipe initialization
     {
@@ -59,14 +68,36 @@ PixelLight::~PixelLight()
     m_app_cfg.setCfg(m_app_cfg_data);
     //end config stuff
 
-    //destroy commands
+    // make sure all queued GPU work is done before releasing anything
+    if (m_ctx)
+        m_ctx->finish(0);
+
+    // 1. release GL-shared / CL images and GL textures while both the CL context
+    //    and the GL context are still alive
+    m_command_pipe.reset();
     m_debayer.reset();
     m_hsv_correction.reset();
     m_tone_mapping.reset();
     m_histogram.reset();
-    //destroy context
-    napalm::destroyContext(m_ctx);
-    //destroy window
+    m_preview_data.latest = nullptr;
+    for (int i = 0; i < 2; ++i)
+    {
+        m_preview_data.rgba_img[i].d_img.reset();
+        m_processing_data.rgba_img[i].d_img.reset();
+    }
+    m_d_raw_camera_data.raw_img.d_img.reset();
+    m_d_raw_camera_data.d_raw_img_linearized.reset();
+    m_d_raw_camera_data.rgba_img_demosaiced.d_img.reset();
+    m_ui.file_browser.releaseGL(); // glDeleteTextures needs the GL context
+
+    // 2. destroy the compute context
+    if (m_ctx)
+    {
+        napalm::destroyContext(m_ctx);
+        m_ctx = nullptr;
+    }
+
+    // 3. destroy window (also shuts down ImGui backends and calls glfwTerminate)
     m_window.reset();
 }
 
@@ -111,15 +142,21 @@ void PixelLight::run()
                 auto selected_file_tmp = m_ui.file_browser.update();
                 if (selected_file_tmp)
                 {
-                    selected_file = selected_file_tmp;
                     // create memory for current img pipeline
-                    createUpdateCommandPipe(selected_file);
-
-                    m_preview_data.need_processing = true;
-                    // update app config data
-                    m_app_cfg_data.user_directories.opened_files.push_back(
-                        m_ui.file_browser.getSelectedFilePath());
-                    open_mode = false;
+                    if (createUpdateCommandPipe(selected_file_tmp))
+                    {
+                        selected_file = selected_file_tmp;
+                        m_preview_data.need_processing = true;
+                        // update app config data
+                        m_app_cfg_data.user_directories.opened_files.push_back(
+                            m_ui.file_browser.getSelectedFilePath());
+                        open_mode = false;
+                    }
+                    else
+                    {
+                        std::cerr << "Cannot open file: "
+                                  << m_ui.file_browser.getSelectedFilePath() << std::endl;
+                    }
                 }
 
             }
@@ -272,7 +309,7 @@ void PixelLight::run()
         }
 
         m_window->render();
-        if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_ESCAPE))
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape))
             se = true;
         
         if (m_event_queue.size() > 0 && m_event_idx > 0)
@@ -319,11 +356,18 @@ void PixelLight::process(const cvl::UserCameraProfile & usr_cam_prof,
     m_preview_data.latest = m_preview_data.rgba_img[1].d_img.get();
 }
 
-void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loader)
+bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loader)
 {
+    if (!loader)
+        return false;
     //loads raw file into memory, selected by user
     loader->open(m_ctx);
     const auto & raw_img = loader->getRawImage();
+    // validate before touching any pipeline state (loader reports failure by
+    // leaving the image empty / without camera profiles)
+    if (!raw_img.img_data || raw_img.camera_profiles.empty() ||
+        raw_img.bounds.w <= 0 || raw_img.bounds.h <= 0)
+        return false;
 
     m_ui.preview_window.updateImage(
         Eigen::Vector2i(raw_img.linearization_info.active_area.w,
@@ -360,7 +404,7 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
 
         }
         ///upload rdata
-        m_d_raw_camera_data.raw_img.d_img->write(raw_img.img_data, napalm::SYNC_MODE_ASYNC);
+        m_d_raw_camera_data.raw_img.d_img->write(raw_img.img_data, napalm::SYNC_MODE_BLOCKING);
     }
 
     {
@@ -418,6 +462,7 @@ void PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
 
     ///not needed to be gl shared image, fix it later
     m_debayer->execute();
+    return true;
 }
 }
 

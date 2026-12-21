@@ -7,6 +7,24 @@
 #include <GLES3/gl3.h>
 #endif
 #include <chrono>
+#include <utility>
+
+namespace
+{
+// rl::RawFileLoader::parse/readPreview may return a status (rl::RawFileLoaderStatus)
+// or void depending on the CVLight version: check the status when there is one.
+template <class F>
+auto loaderOk(F f, int) -> decltype(bool(f() == rl::STATUS_OK))
+{
+    return f() == rl::STATUS_OK;
+}
+template <class F>
+bool loaderOk(F f, long)
+{
+    f();
+    return true;
+}
+}
 
 namespace pl 
 {
@@ -119,10 +137,16 @@ std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
                 //ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.0f);
                 if (f.visible)
                 {
-                    if (ImGui::ImageButton(reinterpret_cast<ImTextureID>(size_t(f.tex_id)),
+                    // imgui >= 1.89: ImageButton takes an explicit string id; use the
+                    // texture id as the ID scope like the old overload did implicitly
+                    ImGui::PushID(static_cast<int>(f.tex_id));
+                    const bool clicked = ImGui::ImageButton("##preview",
+                        static_cast<ImTextureID>(f.tex_id),
                         ImVec2(f.size_x, f.size_y),
                         ImVec2(0, 0),
-                        ImVec2(1, 1)))
+                        ImVec2(1, 1));
+                    ImGui::PopID();
+                    if (clicked)
                     {
                         ret = f.loader;
                         m_selected_file_name = f.path.getPath();
@@ -130,8 +154,12 @@ std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
                 }
                 else
                 {
-                    ImGui::Button(f.path.getName().c_str(),
+                    // placeholder (not yet visible, or the file is unreadable)
+                    ImGui::PushID(f.path.getPath().c_str());
+                    ImGui::Button(f.unreadable ? (f.path.getName() + " (unreadable)").c_str()
+                                               : f.path.getName().c_str(),
                         ImVec2(f.size_x, f.size_y));
+                    ImGui::PopID();
                 }
                 ImGui::SameLine();
             }
@@ -160,7 +188,7 @@ void FileBrowser::updateCurrentLists()
     {
         PrevImg img;
         img.path = dngs[i];
-        m_current_files[i / m_img_per_row].prev_imgs.push_back(img);
+        m_current_files[i / m_img_per_row].prev_imgs.push_back(std::move(img));
     }
 }
 
@@ -185,14 +213,23 @@ void FileBrowser::updatePreviewImages(float scroll_pos_y, float region_width, fl
                 if (!img.loader)
                 {
                     img.loader.reset(new rl::RawFileLoader());
-                    img.loader->parse(img.path.getPath());
+                    if (!loaderOk([&]() { return img.loader->parse(img.path.getPath()); }, 0))
+                        img.unreadable = true;
                 }
-                int w, h;
-                img.loader->getPreviewSize(w, h, int(img.size_x));
+                int w = 0, h = 0;
+                if (!img.unreadable)
+                {
+                    img.loader->getPreviewSize(w, h, int(img.size_x));
+                    if (w <= 0 || h <= 0)
+                        img.unreadable = true;
+                }
 
                 //std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - t;
                 //std::cout << elapsed.count() << std::endl;
-                img.size_y = img.size_x * h / (float)w;
+                if (img.unreadable)
+                    img.size_y = img.size_x * 0.75f; // placeholder button
+                else
+                    img.size_y = img.size_x * h / (float)w;
 
                 img.size_x = float((int(img.size_x) / 4) * 4);
                 img.size_y = float((int(img.size_y) / 4) * 4);
@@ -204,13 +241,21 @@ void FileBrowser::updatePreviewImages(float scroll_pos_y, float region_width, fl
 
             bool visible = y + img.size_y + 30 >= scroll_pos_y && y <= scroll_pos_y + region_height + 30;
 
-            if (!img.visible && visible)
+            if (!img.visible && visible && !img.unreadable)
             {
                 cv::Mat prev_image, prev_img;
 
                 //if (prev_img.empty())
                 {
-                    img.loader->readPreview(prev_image, int(img.size_x));
+                    if (!loaderOk([&]() { return img.loader->readPreview(prev_image, int(img.size_x)); }, 0)
+                        || prev_image.empty())
+                    {
+                        img.unreadable = true;
+                        std::cerr << "Cannot read preview of "
+                                  << img.path.getPath() << std::endl;
+                        x += size_x + 2 * m_prev_spacing_x;
+                        continue;
+                    }
 
                     cv::resize(prev_image, prev_img,
                         cv::Size((int(img.size_x) / 4) * 4, (int(img.size_y) / 4) * 4));
@@ -234,8 +279,7 @@ void FileBrowser::updatePreviewImages(float scroll_pos_y, float region_width, fl
             else if (img.visible && !visible)
             {
                 img.visible = false;
-                GLuint tex_id = GLuint(img.tex_id);
-                glDeleteTextures(1, &tex_id);
+                img.releaseTexture();
             }
 
             x += size_x + 2 * m_prev_spacing_x;
@@ -248,13 +292,54 @@ void FileBrowser::updatePreviewImages(float scroll_pos_y, float region_width, fl
     }
 }
 
-FileBrowser::PrevImg::~PrevImg()
+FileBrowser::PrevImg::PrevImg(PrevImg && o) noexcept :
+    size_x(o.size_x), size_y(o.size_y), pos_x(o.pos_x), pos_y(o.pos_y),
+    tex_id(o.tex_id), path(std::move(o.path)), visible(o.visible),
+    unreadable(o.unreadable), loader(std::move(o.loader))
 {
-    if (tex_id >= 0)
+    o.tex_id = -1;
+    o.visible = false;
+}
+
+FileBrowser::PrevImg & FileBrowser::PrevImg::operator = (PrevImg && o) noexcept
+{
+    if (this != &o)
+    {
+        releaseTexture();
+        size_x = o.size_x;
+        size_y = o.size_y;
+        pos_x = o.pos_x;
+        pos_y = o.pos_y;
+        tex_id = o.tex_id;
+        path = std::move(o.path);
+        visible = o.visible;
+        unreadable = o.unreadable;
+        loader = std::move(o.loader);
+        o.tex_id = -1;
+        o.visible = false;
+    }
+    return *this;
+}
+
+void FileBrowser::PrevImg::releaseTexture()
+{
+    if (tex_id > 0)
     {
         GLuint texid = GLuint(tex_id);
         glDeleteTextures(1, &texid);
     }
+    tex_id = -1;
+}
+
+FileBrowser::PrevImg::~PrevImg()
+{
+    releaseTexture();
+}
+
+void FileBrowser::releaseGL()
+{
+    m_current_files.clear();
+    m_selected.releaseTexture();
 }
 
 }

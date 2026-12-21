@@ -126,7 +126,7 @@ bool ColorSettings::update(cvl::ColorParameters & data,
                     float v = i / 1025.0f;
                     m_im_line[i] = eigen2imvec((Eigen::Vector2f(v, 1 - tone_curve.table_data[i])).cwiseProduct(win_size) + win_pos);
                 }
-                dl->AddPolyline(m_im_line.data(), int(m_im_line.size()), IM_COL32(255, 255, 255, 255), false, 1);
+                dl->AddPolyline(m_im_line.data(), int(m_im_line.size()), IM_COL32(255, 255, 255, 255), 1.0f, ImDrawFlags_None);
 
                 float hist_max = 0;
 
@@ -146,9 +146,9 @@ bool ColorSettings::update(cvl::ColorParameters & data,
                     hist_green[i] = eigen2imvec((Eigen::Vector2f(v, 1 - hist[i + 256] / hist_max)).cwiseProduct(win_size) + win_pos);
                     hist_blue[i] = eigen2imvec((Eigen::Vector2f(v, 1 - hist[i + 2 * 256] / hist_max)).cwiseProduct(win_size) + win_pos);
                 }
-                dl->AddPolyline(hist_red.data(), int(hist_red.size()), IM_COL32(255, 0, 0, 255), false, 1);
-                dl->AddPolyline(hist_green.data(), int(hist_green.size()), IM_COL32(0, 255, 0, 255), false, 1);
-                dl->AddPolyline(hist_blue.data(), int(hist_blue.size()), IM_COL32(0, 0, 255, 255), false, 1);
+                dl->AddPolyline(hist_red.data(), int(hist_red.size()), IM_COL32(255, 0, 0, 255), 1.0f, ImDrawFlags_None);
+                dl->AddPolyline(hist_green.data(), int(hist_green.size()), IM_COL32(0, 255, 0, 255), 1.0f, ImDrawFlags_None);
+                dl->AddPolyline(hist_blue.data(), int(hist_blue.size()), IM_COL32(0, 0, 255, 255), 1.0f, ImDrawFlags_None);
                 
             }
             ImGui::EndChild();

@@ -3,6 +3,24 @@
 #include <stack>
 #include <raw_light/raw_light.h>
 #include <CVLight/rgb_linearize.h>
+#include <iostream>
+
+namespace
+{
+// parse() may return rl::RawFileLoaderStatus or void depending on the CVLight
+// version: check the status when there is one.
+template <class F>
+auto loaderOk(F f, int) -> decltype(bool(f() == rl::STATUS_OK))
+{
+    return f() == rl::STATUS_OK;
+}
+template <class F>
+bool loaderOk(F f, long)
+{
+    f();
+    return true;
+}
+}
 
 int main(int argc, const char * argv[])
 {
@@ -57,6 +75,11 @@ int main(int argc, const char * argv[])
     }
 
     auto ctx = napalm::createContext("OpenCL", 0, 0, 5);
+    if (!ctx)
+    {
+        std::cerr << "Error: cannot create OpenCL context" << std::endl;
+        return 1;
+    }
 
 
     std::unique_ptr<cvl::RGBLinearize> m_linearize;
@@ -72,9 +95,18 @@ int main(int argc, const char * argv[])
     
     for (auto & fp : files_to_gen)
     {
-        selected_file->parse(fp.getPath());
+        if (!loaderOk([&]() { return selected_file->parse(fp.getPath()); }, 0))
+        {
+            std::cerr << "Warning: cannot parse " << fp.getPath() << ", skipping" << std::endl;
+            continue;
+        }
         selected_file->open(ctx);
         const auto & raw_img = selected_file->getRawImage();
+        if (!raw_img.img_data || raw_img.bounds.w <= 0 || raw_img.bounds.h <= 0)
+        {
+            std::cerr << "Warning: cannot open " << fp.getPath() << ", skipping" << std::endl;
+            continue;
+        }
         auto & lin_info = raw_img.linearization_info;
         auto & mos_info = raw_img.mosaic_info;
         
@@ -134,7 +166,7 @@ int main(int argc, const char * argv[])
                 napalm::MEM_FLAG_READ_WRITE));
 
         }
-        d_raw_img->write(raw_img.img_data, napalm::SYNC_MODE_ASYNC);
+        d_raw_img->write(raw_img.img_data, napalm::SYNC_MODE_BLOCKING);
 
 
         if (!rgba_img_demosaiced)

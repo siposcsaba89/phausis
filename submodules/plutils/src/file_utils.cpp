@@ -1,4 +1,5 @@
 #include <plutils/file_utils.h>
+#include <cassert>
 #include <iostream>
 #ifdef WIN32 
 #define HOME "USERPROFILE" 

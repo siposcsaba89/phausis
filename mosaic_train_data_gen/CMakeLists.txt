@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.20)
 
 if(NOT OpenCV_FOUND)
     find_package(OpenCV REQUIRED)
@@ -17,3 +17,7 @@ set_target_properties(mosaic_train_data_gen PROPERTIES DEBUG_POSTFIX _d)
 set_target_properties(mosaic_train_data_gen PROPERTIES RELWITHDEBINFO_POSTFIX _rd)
 
 install(TARGETS mosaic_train_data_gen DESTINATION bin)
+
+if (NOT CVLIGHT_DATA_COLLECTION)
+    message(STATUS "mosaic_train_data_gen: configure with -DCVLIGHT_DATA_COLLECTION=ON for it to collect training data (CVLight and the tool must agree on DATA_COLLECTION_ENABLED)")
+endif()

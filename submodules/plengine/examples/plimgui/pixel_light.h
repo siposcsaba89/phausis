@@ -27,7 +27,7 @@ public:
     void run();
 private:
     void process(const cvl::UserCameraProfile & usr_cam_prof, const cvl::CameraProfile & cam_prof);
-    void createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader> & loader);
+    bool createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader> & loader);
 
 private:
 
