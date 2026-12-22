@@ -137,7 +137,8 @@ def group_scenes(samples):
     keys, groups = [scene_key(s["jpeg"]) for s in samples], []
     for i, kv in enumerate(keys):
         for g in groups:
-            if (kv * keys[g[0]]).mean() > 0.8:
+            # same view reframed scores >= 0.50, different scenes <= 0.39 (Sony, Olympus, OM, Fuji sets)
+            if max((kv * keys[j]).mean() for j in g) > 0.45:
                 g.append(i)
                 break
         else:

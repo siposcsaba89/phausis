@@ -219,6 +219,40 @@ def largest_embedded_jpeg(raw_path):
     return np.asarray(im.convert("RGB"), np.float32) / 255.0
 
 
+ADOBE_RGB_TO_SRGB = np.linalg.inv(SRGB_TO_XYZD65) @ np.array([[0.5767309, 0.1855540, 0.1881852],
+                                                              [0.2973769, 0.6273491, 0.0752741],
+                                                              [0.0270343, 0.0706872, 0.9911085]])
+
+
+def jpeg_colour_space(raw_path):
+    """Colour space the camera was set to: 'sRGB', 'AdobeRGB' or 'unknown'. Scans for the EXIF ColorSpace
+    entry (tag 0xA001, SHORT, count 1), or Nikon's maker-note ColorSpace (0x001E), in either byte order."""
+    buf = open(raw_path, "rb").read()
+
+    def values(tag):
+        out = set()
+        for order in ("little", "big"):
+            key = tag.to_bytes(2, order) + (3).to_bytes(2, order) + (1).to_bytes(4, order)
+            i = buf.find(key)
+            while i >= 0:
+                out.add(int.from_bytes(buf[i + 8:i + 10], order))
+                i = buf.find(key, i + 1)
+        return out
+
+    exif = values(0xA001) & {1, 2, 65535}
+    if not exif and raw_path.lower().endswith((".nef", ".nrw")):
+        exif = values(0x001E) & {1, 2}
+    if exif == {1}:
+        return "sRGB"
+    return "AdobeRGB" if exif and 1 not in exif else "unknown"
+
+
+def jpeg_to_linear_srgb(img, space):
+    if space == "AdobeRGB":  # out-of-sRGB colours go negative; the sampling mask drops them
+        return (np.power(img, 563 / 256) @ ADOBE_RGB_TO_SRGB.T).astype(np.float32)
+    return srgb_decode(img)
+
+
 # ----------------------------------------------------------------------------- geometry
 def resize(img, w, h):
     chans = [np.asarray(Image.fromarray(img[..., k].astype(np.float32), "F").resize((w, h), Image.BOX))
@@ -446,7 +480,8 @@ def prepare(raw_path, dng_path, cache_path, work_w=1600):
     jh, jw = full.shape[:2]
     w = min(work_w, jw) // 2 * 2
     h = int(round(jh * w / jw)) // 2 * 2
-    jpeg = resize(srgb_decode(full), w, h)  # average in linear light, like the raw
+    space = jpeg_colour_space(raw_path)
+    jpeg = resize(jpeg_to_linear_srgb(full, space), w, h)  # average in linear light, like the raw
     # local JPEG contrast at full resolution: box averages of textured areas do not follow the tone curve
     jl = lum(full).astype(np.float32)
     k = max(3, 4 * jw // w)
@@ -463,7 +498,7 @@ def prepare(raw_path, dng_path, cache_path, work_w=1600):
     z, (dy, dx) = geo["scale"], np.array(geo["shift"]) * w / 800
     x0 = xx / z + (1 - 1 / z) * w / 2 - dx / z
     y0 = yy / z + (1 - 1 / z) * h / 2 - dy / z
-    x, y, geo["refined"] = refine_alignment(lum(jpeg), lum(src), x0, y0)
+    x, y, geo["refined"] = refine_alignment(np.maximum(lum(jpeg), 0), lum(src), x0, y0)
     warped = np.stack([ndimage.map_coordinates(src[..., c], [y, x], order=1, mode="nearest") for c in range(4)], -1)
 
     def half(a):
@@ -473,13 +508,13 @@ def prepare(raw_path, dng_path, cache_path, work_w=1600):
     meta = {k: (v.tolist() if isinstance(v, np.ndarray) else
                 [x.tolist() if isinstance(x, np.ndarray) else x for x in v] if isinstance(v, list) else v)
             for k, v in info.items()}
-    meta.update(file=os.path.basename(raw_path), jpeg_full_size=[int(jw), int(jh)], alignment=geo)
+    meta.update(file=os.path.basename(raw_path), jpeg_full_size=[int(jw), int(jh)], alignment=geo, jpeg_colour_space=space)
     np.savez_compressed(cache_path, jpeg=srgb_encode(half(jpeg)).astype(np.float32), wb=warped[..., :3],
                         clip=warped[..., 3], texture=half(texture)[..., 0], meta=json.dumps(meta))
 
 
 def cache_is_current(cache_path):
-    return os.path.exists(cache_path) and "texture" in np.load(cache_path).files
+    return os.path.exists(cache_path) and "jpeg_colour_space" in str(np.load(cache_path)["meta"])
 
 
 def _info_from_meta(meta):
@@ -569,7 +604,7 @@ def process(cache_path, out_dir, n_samples=10000, seed=0, png=True,
     name = os.path.splitext(meta["file"])[0]
     dims_st, data_st = hsm_st.to_dng()
     result = {
-        "camera": info["model"], "texture_limit": meta["texture_limit"], "file": meta["file"], "samples_train_test": [len(x), len(xt)],
+        "camera": info["model"], "jpeg_colour_space": meta["jpeg_colour_space"], "texture_limit": meta["texture_limit"], "file": meta["file"], "samples_train_test": [len(x), len(xt)],
         "jpeg_size": [int(w), int(h)], "alignment": geo, "as_shot_neutral": info["neutral"].tolist(),
         "adobe_scene_cct": round(cct),
         "train": evaluate(x, t), "test": evaluate(xt, tt),
@@ -687,7 +722,7 @@ def _print_row(r):
     te, tr = r["test"], r["train"]
     cell = lambda k: f"{te[k]['dE76_mean']:5.2f}/{te[k]['dE76_p95']:5.2f}"
     ref = r["alignment"]["refined"]["residual_px_history"]
-    print(f"{r['camera']:<24} matrix {cell('matrix')}  +HSM {cell('matrix_hsm')}  +stage {cell('matrix_stage')}"
+    print(f"{r['camera']:<24} {r['jpeg_colour_space']:<8} matrix {cell('matrix')}  +HSM {cell('matrix_hsm')}  +stage {cell('matrix_stage')}"
           f"  full {cell('full')}  adobe {cell('adobe_matrix')} | full train {tr['full']['dE76_mean']:4.2f}"
           f" | shift px {ref[0]:4.2f}->{min(ref):4.2f} tex {r['texture_limit']:.3f} n {r['samples_train_test']}"
           f" | prep {t[0]:.0f}s fit {t[1]:.0f}s", flush=True)
