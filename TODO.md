@@ -1,11 +1,11 @@
 # TODO
 
-State of the work on branch `fix/clang-cl-build-and-bugs` (main repo, `submodules/napalm`, `submodules/CVLight`),
-December 2026. Read "Setting up another machine" first.
+State of the work on branch `fix/clang-cl-build-and-bugs` (main repo and `submodules/CVLight`),
+December 2026. The napalm changes are already on its `master`. Read "Setting up another machine" first.
 
 ## Setting up another machine
 
-1. Clone with submodules and check out `fix/clang-cl-build-and-bugs`. CVLight is on Azure DevOps and needs its own login.
+1. Clone, check out `fix/clang-cl-build-and-bugs`, then run `git submodule update --init --recursive`. CVLight is on Azure DevOps and needs its own login.
 2. **dng-sdk patch, not pushed anywhere yet.** The dng-sdk port does not build against current libjxl without
    `ports/dng-sdk/fix-libjxl-0.9-api.patch` and one added line in `ports/dng-sdk/portfile.cmake`. Both exist only as
    uncommitted changes in the `vcpkg_custom_ports` clone on the first machine. Push them there, bump the port version
@@ -87,7 +87,7 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 - `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. ImGui has a Vulkan backend, so the
   UI library can stay.
 - A generic preset in `CMakePresets.json` that reads tool paths from environment variables.
-- Open a pull request to `master`. CVLight and napalm have to be merged first.
+- Open a pull request to `master`. CVLight has to be merged first.
 
 ## Decisions to keep
 - No Adobe matrices or profiles in the fit or in shipped files. Adobe DNG Converter is for internal comparison only,
