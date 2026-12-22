@@ -27,6 +27,9 @@ public:
     void run();
 private:
     void process(const cvl::UserCameraProfile & usr_cam_prof, const cvl::CameraProfile & cam_prof);
+    void selectProfile(size_t index);
+    void updatePreviewMatrices();
+    bool updateProfileSelector();
     bool createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader> & loader);
 
 private:
@@ -34,6 +37,8 @@ private:
     struct RawCameraData
     {
         cvl::CameraProfile cam_prof;
+        std::vector<cvl::CameraProfile> available_profiles;
+        size_t selected_profile = 0;
         cmd::ImgOperand raw_img;
         std::unique_ptr<napalm::Img> d_raw_img_linearized;
         cmd::ImgOperand rgba_img_demosaiced;

@@ -5,6 +5,7 @@
 #include <vector>
 #include <opencv2/opencv.hpp>
 #include <gui/save_file_dialog.h>
+#include <CVLight/camera_look.h>
 #include <CVLight/img_io.h>
 #include <stdexcept>
 #include <iostream>
@@ -233,6 +234,7 @@ void PixelLight::run()
                                 tone_params.tone_table,
                                 event_list,
                                 his);
+                        color_params_changed |= updateProfileSelector();
 
                         d_his->unmap();
                         if (color_params_changed)
@@ -290,13 +292,7 @@ void PixelLight::run()
             // update input output
             //reset input output data
             {
-
-                //hsv parameters       
-                Eigen::Matrix3f T_Sensor_Preview = 
-                    m_ui.preview_window.T_Sensor_Preview().transpose(); /// because column order
-                m_hsv_correction->getParams().initRawMatrices(
-                    *m_ctx, T_Sensor_Preview,
-                    m_d_raw_camera_data.cam_prof);
+                updatePreviewMatrices();
 
                 m_hsv_correction->setInOut(&m_d_raw_camera_data.rgba_img_demosaiced,
                     &m_preview_data.rgba_img[0]);
@@ -356,6 +352,52 @@ void PixelLight::process(const cvl::UserCameraProfile & usr_cam_prof,
     m_preview_data.latest = m_preview_data.rgba_img[1].d_img.get();
 }
 
+void PixelLight::selectProfile(size_t index)
+{
+    auto & data = m_d_raw_camera_data;
+    data.selected_profile = index;
+    data.cam_prof = data.available_profiles[index];
+}
+
+void PixelLight::updatePreviewMatrices()
+{
+    const auto & full = m_d_raw_camera_data.rgba_img_demosaiced.d_img->img_size;
+    const auto & preview = m_preview_data.rgba_img[0].d_img->img_size;
+    Eigen::Matrix3f T_Sensor_Preview = Eigen::Matrix3f::Identity();
+    T_Sensor_Preview(0, 0) = full.x / float(preview.x);
+    T_Sensor_Preview(1, 1) = full.y / float(preview.y);
+    m_hsv_correction->getParams().initRawMatrices(*m_ctx, T_Sensor_Preview, m_d_raw_camera_data.cam_prof);
+}
+
+bool PixelLight::updateProfileSelector()
+{
+    const auto & data = m_d_raw_camera_data;
+    size_t selected = data.selected_profile;
+    ImGui::Begin("Profile");
+    ImGui::PushItemWidth(-1);
+    if (ImGui::BeginCombo("##profile", data.cam_prof.name.c_str()))
+    {
+        for (size_t i = 0; i < data.available_profiles.size(); ++i)
+        {
+            ImGui::PushID(int(i));
+            if (ImGui::Selectable(data.available_profiles[i].name.c_str(), i == selected))
+                selected = i;
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::PopItemWidth();
+    ImGui::End();
+    if (selected == data.selected_profile)
+        return false;
+
+    const Eigen::Vector3f camera_white = m_user_cam_prof.camera_white;
+    selectProfile(selected);
+    updatePreviewMatrices();
+    m_user_cam_prof.updateCameraProfile(data.cam_prof, *m_ctx, camera_white);
+    return true;
+}
+
 bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loader)
 {
     if (!loader)
@@ -374,9 +416,16 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
                         raw_img.linearization_info.active_area.h)
     );
 
-    // get camera profiles, todo: make it selectable by the user
-    auto & prof = raw_img.camera_profiles[0];
-    m_d_raw_camera_data.cam_prof = prof;
+    auto & profiles = m_d_raw_camera_data.available_profiles;
+    profiles = raw_img.camera_profiles;
+    cvl::CameraProfile look;
+    if (cvl::findCameraLook(au::executableDirectory() + "/profiles", raw_img.exif_info.camera_name,
+                            profiles[0], look))
+    {
+        profiles.insert(raw_img.approximate_profile ? profiles.begin() : profiles.end(), look);
+    }
+    selectProfile(0);
+    const auto & prof = m_d_raw_camera_data.cam_prof;
     if (raw_img.has_cam_neutral)
     {
         m_user_cam_prof.color_params.color_temprature = cvl::cameraNeutralToXy(raw_img.camera_neutral,
@@ -407,11 +456,6 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
         m_d_raw_camera_data.raw_img.d_img->write(raw_img.img_data, napalm::SYNC_MODE_BLOCKING);
     }
 
-    {
-        //hsv parameters       
-        Eigen::Matrix3f T_Sensor_Preview = m_ui.preview_window.T_Sensor_Preview().transpose(); /// because column order
-        m_hsv_correction->getParams().initRawMatrices(*m_ctx, T_Sensor_Preview, prof);
-    }
     
     /// debayer parameters
     {
@@ -456,6 +500,8 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
                               prev_size.y()),
             napalm::MEM_FLAG_READ_WRITE | napalm::MEM_FLAG_CREATE_GL_SHARED));
     }
+
+    updatePreviewMatrices();
 
     /// finish operations
     m_ctx->finish(0);

@@ -1,3 +1,4 @@
+import contextlib
 import ctypes
 import functools
 import glob
@@ -43,7 +44,8 @@ def supported(path):
     return os.path.splitext(path)[1].lower() in (".arw", ".cr2", ".orf")
 
 
-def decode(path):
+@contextlib.contextmanager
+def _opened(path):
     lib, handle, info = _library(), ctypes.c_void_p(), _Info()
 
     def check(status):
@@ -53,10 +55,20 @@ def decode(path):
     try:
         check(lib.rawdecode_open(os.fsencode(path) if os.name != "nt" else path.encode("mbcs"), ctypes.byref(handle)))
         check(lib.rawdecode_get_info(handle, ctypes.byref(info)))
-        bayer = np.empty((info.height, info.width), np.uint16)
-        check(lib.rawdecode_decode(handle, bayer.ctypes.data))
+        yield lib, handle, info, check
     finally:
         lib.rawdecode_close(handle)
+
+
+def camera_model(path):
+    with _opened(path) as (_, _, info, _):
+        return info.model.decode("latin1")
+
+
+def decode(path):
+    with _opened(path) as (lib, handle, info, check):
+        bayer = np.empty((info.height, info.width), np.uint16)
+        check(lib.rawdecode_decode(handle, bayer.ctypes.data))
     matrix = np.array(info.maker_matrix, float).reshape(3, 3)
     return {"bayer": bayer, "cfa": np.array(info.cfa).reshape(2, 2), "crop": tuple(info.crop),
             "black": float(np.mean(info.black)), "white": float(info.white), "wb": np.array(info.wb_gain, float),

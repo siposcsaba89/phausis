@@ -5,6 +5,9 @@
 
 namespace au
 {
+/// directory of the running program, without a trailing separator
+std::string executableDirectory();
+
 struct DeviceConfig
 {
     std::string platform_name = "default";

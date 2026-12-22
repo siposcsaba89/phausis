@@ -177,7 +177,7 @@ def read_pair(raw_path, dng_path):
             print(f"{os.path.basename(raw_path)}: {e}; using the DNG", flush=True)
         else:
             info = read_dng_tags(dng_path) if has_dng else {
-                "model": os.path.basename(raw_path).split("__")[0].replace("_", " "),
+                "model": raw_decode.camera_model(raw_path),
                 "cm": [None, None], "cc": [None, None], "fm": [None, None], "ab": np.ones(3), "illum": [None, None]}
             info.update(neutral=neutral, maker_matrix=maker, decoder="own")
             return rgb, info

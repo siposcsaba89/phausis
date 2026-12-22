@@ -15,6 +15,8 @@ public:
         float tone_exposure;
         std::unique_ptr<napalm::Img> d_tone_mapping_table;
         cvl::TableF tone_table;
+        std::unique_ptr<napalm::Img> d_look_curve; /// set when the profile has a camera look
+        std::unique_ptr<napalm::Buffer> d_look_stage;
         Eigen::Matrix3f T_final_RGB;
         std::unique_ptr<napalm::Buffer> d_Final_RGB; /// from adobe RGB to final RGB color transformation
         void init(const napalm::Context & ctx);

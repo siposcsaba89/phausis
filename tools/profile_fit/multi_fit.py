@@ -9,7 +9,8 @@ Per image         : white balance (from the file) and one exposure gain (camera 
 Same-scene files (e.g. one shot saved in several raw modes) are merged into one scene so that LOO
 never tests on a scene it was trained on.
 
-usage: python multi_fit.py <raw_dir> <linear_dng_dir> <out_dir> [-j N] [--only NAME]
+usage: python multi_fit.py <raw_dir> <linear_dng_dir> <out_dir> [-j N] [--only NAME] [--looks DIR]
+--looks writes the profile PixelLight loads, using the variant that does best on unseen scenes.
 Caches are shared with profile_fit.py (<out_dir>/cache/*.npz).
 """
 import argparse
@@ -137,6 +138,67 @@ def fit_profile(samples, hsm_dims, hsm_smooth, hsm_id, fixed_m=None, with_hsm=Tr
     return prof, g
 
 
+def display_curve(prof, samples, gains):
+    """Tone curve at the median exposure that ends at white where the sensor clips. The fit skips near-white
+    pixels, so its upper end is unconstrained."""
+    gain = float(np.median(gains))
+    top = np.median([np.percentile((s["x"] @ prof.m.T).max(1), 99) * g for s, g in zip(samples, gains)]) / gain
+    x = np.unique(np.r_[0.0, np.geomspace(1e-4, 1.0, 97)])
+    y = np.maximum.accumulate(np.clip(pf.curve_eval(x * gain, prof.p), 0.0, 1.0))
+    i = min(np.searchsorted(x, min(top, 0.9)), len(x) - 2)
+    if y[i] < 1.0:
+        slope = (y[i] - y[i - 8]) / (x[i] - x[i - 8])
+        power = np.clip(slope * (1 - x[i]) / (1 - y[i]), 1.0, 8.0)
+        y[i:] = 1 - (1 - y[i]) * ((1 - x[i:]) / (1 - x[i])) ** power
+    return {"x": x.round(7).tolist(), "y": y.round(6).tolist()}
+
+
+VARIANTS = ("matrix", "matrix_hsm", "matrix_stage", "full")
+
+
+def best_variant(loo):
+    """Simplest variant within 0.05 dE of the best one on unseen scenes; the richer ones overfit few scenes."""
+    if len(loo) < 4:
+        return "matrix"
+    score = {k: np.mean([row[k][0] for row in loo]) for k in VARIANTS}
+    return next(k for k in VARIANTS if score[k] <= min(score.values()) + 0.05)
+
+
+# the same sensor and processor sold under several names
+SAME_CAMERA = {"Canon EOS 77D": ["Canon EOS 77D", "Canon EOS 9000D", "Canon EOS 800D", "Canon EOS Rebel T7i",
+                                 "Canon EOS REBEL T7i", "Canon EOS Kiss X9i"]}
+
+
+def write_look(directory, raw_dir, camera, scenes, plain, staged, loo):
+    variant = best_variant(loo)
+    prof, gains = staged if variant in ("matrix_stage", "full") else plain
+    files = [s["meta"]["file"] for s in scenes]
+    names = sorted({pf.raw_decode.camera_model(os.path.join(raw_dir, f)) for f in files})
+    cameras = next((v for k, v in SAME_CAMERA.items() if k in names), names)
+    credits = {}
+    path = os.path.join(raw_dir, "ATTRIBUTION.json")
+    if os.path.exists(path):
+        credits = {r["file"]: r for r in json.load(open(path, encoding="utf8")) if r.get("file")}
+    look = {"cameras": cameras, "variant": variant, "scenes": len(scenes)}
+    if loo:
+        look["unseen_scene_dE76"] = round(float(np.mean([row[variant][0] for row in loo])), 2)
+    look["matrix_cam_wb_to_srgb"] = prof.m.round(5).tolist()
+    look["tone_curve"] = display_curve(prof, scenes, gains)
+    if variant in ("matrix_hsm", "full"):
+        dims, data = prof.hsm.to_dng()
+        look["hue_sat_map"] = {"dims": dims, "data": data}
+    if variant in ("matrix_stage", "full"):
+        look["colour_stage"] = colour_stage.to_json(prof.stage)
+    look["fitted_from"] = [{"file": f, "author": credits[f]["author"], "source": credits[f]["thread"],
+                            "licence": credits[f]["licence_text"][0]} if f in credits else
+                           {"file": f, "author": "raw.pixls.us contributor", "source": "https://raw.pixls.us",
+                            "licence": "CC0 1.0"} for f in files]
+    os.makedirs(directory, exist_ok=True)
+    name = cameras[0].replace(" ", "_")
+    json.dump(look, open(os.path.join(directory, name + ".json"), "w", encoding="utf8"), indent=1)
+    return variant
+
+
 def de(pred, target):
     d = pf.delta_e76(pf.srgb_decode(pred), pf.srgb_decode(target))
     return float(d.mean()), float(np.percentile(d, 95))
@@ -189,6 +251,7 @@ def fit_camera(job, pool):
         start = pf.start_matrix(scenes[0]["info"]) if opts["maker_start"] else None
         light = [{k: s[k] for k in ("x", "t", "xt", "tt")} for s in scenes]
         full = pool.submit(fit_profile, light, *hd, with_stage=True, start=start)
+        plain = pool.submit(fit_profile, light, *hd, start=start) if opts["looks"] else None
         folds = [pool.submit(_loo_fold, light[:i] + light[i + 1:], light[i], s["meta"]["file"], hd, m_adobe, start)
                  for i, s in enumerate(scenes)] if len(scenes) >= 2 else []
         prof, gains = full.result()
@@ -201,9 +264,11 @@ def fit_camera(job, pool):
 
         loo = [f.result() for f in folds]
 
+        look = write_look(opts["looks"], opts["raw_dir"], camera, scenes, plain.result(), full.result(), loo) if plain else None
+
         dims, data = prof.hsm.to_dng()
         result = {
-            "camera": camera, "files": [os.path.basename(c) for c in caches],
+            "camera": camera, "look": look, "files": [os.path.basename(c) for c in caches],
             "scenes": [[samples[i]["meta"]["file"] for i in g] for g in groups],
             "in_sample_test_blocks": {k: [list(v) for v in vals] for k, vals in ins.items()},
             "leave_one_scene_out": loo,
@@ -242,8 +307,10 @@ def main():
     ap.add_argument("--hsm-id", type=float, default=0.1)
     ap.add_argument("--hsm-dims", default="24x9")
     ap.add_argument("--no-maker-start", action="store_true", help="ignore the matrix stored in the raw file")
+    ap.add_argument("--looks", help="also write PixelLight camera looks into this directory")
     a = ap.parse_args()
     opts = {"n_samples": a.samples, "hsm_smooth": a.hsm_smooth, "hsm_id": a.hsm_id, "maker_start": not a.no_maker_start,
+            "looks": a.looks, "raw_dir": a.raw_dir,
             "hsm_dims": tuple(int(v) for v in a.hsm_dims.lower().split("x"))}
     cache_dir = os.path.join(a.out_dir, "cache")
     os.makedirs(cache_dir, exist_ok=True)
@@ -262,7 +329,8 @@ def main():
     by_cam = collections.defaultdict(list)
     for c in caches:
         meta = json.loads(str(np.load(c)["meta"]))
-        by_cam[meta["model"]].append(c)
+        model = meta["model"]
+        by_cam[next((k for k, v in SAME_CAMERA.items() if any(model.endswith(n) for n in v)), model)].append(c)
 
     rows = []
     with ProcessPoolExecutor(workers) as pool, ThreadPoolExecutor(4) as ex:
@@ -281,7 +349,7 @@ def main():
                          f"  +stage {avg('matrix_stage'):5.2f}  full {avg('full'):5.2f}  adobe {avg('adobe_matrix'):5.2f}")
             else:
                 line += " | LOO n/a (one scene)"
-            print(line, flush=True)
+            print(line + (f" | look: {r['look']}" if r["look"] else ""), flush=True)
             for row in loo:
                 print(f"    {row['file']:<34}" + "".join(
                     f"  {k} {row[k][0]:5.2f}/{row[k][1]:5.2f}" for k in ("matrix", "matrix_hsm", "matrix_stage", "full", "adobe_matrix") if k in row), flush=True)

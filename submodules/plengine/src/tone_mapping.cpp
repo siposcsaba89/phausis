@@ -4,19 +4,34 @@ namespace pl
 {
 namespace cmd
 {
+namespace
+{
+void setDefaultToneTable(cvl::TableF & table)
+{
+    table.width = int(cvl::getDefaultToneTableSize() / sizeof(float));
+    table.table_data.resize(table.width);
+    table.height = 1;
+    memcpy(table.data(),
+           cvl::getDefaultToneTableData(), table.width * sizeof(float));
+}
+
+void setIdentityToneTable(cvl::TableF & table)
+{
+    setDefaultToneTable(table);
+    for (int i = 0; i < int(table.width); ++i)
+        table.table_data[i] = i / (table.width - 1.0f);
+}
+}
+
 void ToneMapping::Params::init(const napalm::Context & ctx)
 {
-    tone_table.width = int(cvl::getDefaultToneTableSize() / sizeof(float));
-    tone_table.table_data.resize(tone_table.width);
-    tone_table.height = 1;
-    memcpy(tone_table.data(),
-           cvl::getDefaultToneTableData(), tone_table.width * sizeof(float));
+    setDefaultToneTable(tone_table);
     if (!d_tone_mapping_table ||
         d_tone_mapping_table->img_size.x != tone_table.width)
     {
         d_tone_mapping_table.reset(
             ctx.createImg(
-                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_INTENSITY, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE1D),
+                napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE1D),
                 napalm::ImgRegion(tone_table.width)));
     }
     d_tone_mapping_table->write(
@@ -25,6 +40,8 @@ void ToneMapping::Params::init(const napalm::Context & ctx)
 void ToneMapping::Params::reset()
 {
     d_tone_mapping_table.reset();
+    d_look_curve.reset();
+    d_look_stage.reset();
 }
 
 void ToneMapping::Params::update(
@@ -34,9 +51,26 @@ void ToneMapping::Params::update(
     tone_exposure = usr_cam_prof.exposure();
     T_final_RGB = (usr_cam_prof.T_Final_RGB).transpose();
     d_Final_RGB->write(T_final_RGB.data(), napalm::SYNC_MODE_ASYNC);
+    const cvl::CameraLook * look = usr_cam_prof.camera_profile->look.get();
     if (usr_cam_prof.color_params.tone_control_points.size() >= 2)
         cvl::calculateLookUpTable(usr_cam_prof.color_params.tone_control_points,
                                   tone_table);
+    else if (look)
+        setIdentityToneTable(tone_table);
+    else
+        setDefaultToneTable(tone_table);
+
+    d_look_curve.reset();
+    d_look_stage.reset();
+    if (look)
+    {
+        d_look_curve.reset(ctx.createImg(
+            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE1D),
+            napalm::ImgRegion(int(look->curve.size()))));
+        d_look_curve->write(look->curve.data(), napalm::SYNC_MODE_BLOCKING);
+        d_look_stage.reset(ctx.createBuffer(look->stage.size() * sizeof(float), napalm::MEM_FLAG_READ_ONLY));
+        d_look_stage->write(look->stage.data(), napalm::SYNC_MODE_BLOCKING);
+    }
     //update tone table
     {
         if (!d_tone_mapping_table ||
@@ -44,7 +78,7 @@ void ToneMapping::Params::update(
         {
             d_tone_mapping_table.reset(
                 ctx.createImg(
-                    napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_INTENSITY, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE1D),
+                    napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE1D),
                     napalm::ImgRegion(tone_table.width)));
         }
         d_tone_mapping_table->write(
@@ -90,6 +124,19 @@ void ToneMapping::execute()
 {
     const ImgOperand * input = dynamic_cast<const ImgOperand*>(m_input);
     ImgOperand * output = dynamic_cast<ImgOperand*>(m_output);
+
+    if (m_params.d_look_curve)
+    {
+        m_tone_mapping->applyLook(
+            input->d_img.get(),
+            output->d_img.get(),
+            m_params.tone_exposure,
+            m_params.d_look_curve.get(),
+            m_params.d_look_stage.get(),
+            m_params.d_tone_mapping_table.get(),
+            m_params.d_Final_RGB.get());
+        return;
+    }
 
     (*m_tone_mapping)(
         input->d_img.get(),

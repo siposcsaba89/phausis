@@ -1,3 +1,4 @@
+#include <boost/filesystem.hpp>
 #include "../include/app_utils/app_utils.h"
 #include <plutils/file_utils.h>
 #include <boost/property_tree/ptree.hpp>
@@ -5,8 +6,29 @@
 #include <boost/foreach.hpp>
 #include <boost/filesystem/path.hpp>
 #include <boost/filesystem/operations.hpp>
+#include <stdexcept>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace au
 {
+std::string executableDirectory()
+{
+#ifdef _WIN32
+    std::vector<wchar_t> path(32768);
+    const DWORD length = GetModuleFileNameW(nullptr, path.data(), DWORD(path.size()));
+    if (length == 0 || length == path.size())
+        throw std::runtime_error("Cannot get the path of the executable");
+    return boost::filesystem::path(path.data()).parent_path().string();
+#else
+    return boost::filesystem::read_symlink("/proc/self/exe").parent_path().string();
+#endif
+}
+
 namespace pt = boost::property_tree;
 
 ApplicationConfig::ApplicationConfig()
