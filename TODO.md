@@ -1,0 +1,116 @@
+# TODO
+
+State of the work on branch `fix/clang-cl-build-and-bugs` (main repo, `submodules/napalm`, `submodules/CVLight`),
+December 2026. Read "Setting up another machine" first.
+
+## Setting up another machine
+
+1. Clone with submodules and check out `fix/clang-cl-build-and-bugs`. CVLight is on Azure DevOps and needs its own login.
+2. **dng-sdk patch, not pushed anywhere yet.** The dng-sdk port does not build against current libjxl without
+   `ports/dng-sdk/fix-libjxl-0.9-api.patch` and one added line in `ports/dng-sdk/portfile.cmake`. Both exist only as
+   uncommitted changes in the `vcpkg_custom_ports` clone on the first machine. Push them there, bump the port version
+   and update the registry baseline in `vcpkg-configuration.json`.
+3. Install the packages listed in `vcpkg.json` in classic mode (not manifest mode), triplet `x64-windows`, with
+   `vcpkg_custom_ports/ports` as overlay for dng-sdk and xmp-toolkit-sdk.
+4. Create `CMakeUserPresets.json`. It is not in git because its paths are machine specific. The working one uses:
+   - generator `Ninja Multi-Config`, binary dir `build/clang-cl`
+   - toolchain file `<vcpkg>/scripts/buildsystems/vcpkg.cmake`
+   - `CMAKE_C_COMPILER` and `CMAKE_CXX_COMPILER` = `<llvm>/bin/clang-cl.exe` (22.1.8), `CMAKE_LINKER` = `lld-link.exe`,
+     `CMAKE_AR` = `llvm-lib.exe`, `CMAKE_RC_COMPILER` = `llvm-rc.exe`
+   - `VCPKG_MANIFEST_MODE=OFF`, `VCPKG_TARGET_TRIPLET=x64-windows`, `BUILD_EXAMPLES=ON`
+   - configure and build from a Visual Studio x64 environment (vcvars64)
+5. Python for `tools/profile_fit`: 3.12 with numpy, scipy, tifffile, imagecodecs, pillow. Raw files are decoded by the
+   `rawdecode` library, so build that first.
+6. Photos are not in git. Rebuild the database with
+   `python tools/profile_fit/collect.py survey build/db`, then `list`, `fetch` and `build` (see its `--help`).
+   The survey reads about 2,200 forum threads and takes roughly 10 minutes.
+
+## Next, in the suggested order
+
+### 1. Fit profiles inside PixelLight ("Learn my camera's look")
+The user picks a folder of their own raw files and gets a profile for their camera. Agreed as a good idea, not started.
+- Port the fitting to C++ as a separate library, like `rawdecode`. Use the Python tool as the reference to test against.
+- First version: preview alignment, sample selection, matrix and tone curve. HueSatMap and colour stage later.
+- Reuse the photo selection rules of `collect.py`: one picture style, adaptive tone settings off when at least 5 such
+  photos exist, repeated scenes counted once, extreme scenes left out.
+- Tell the user why a photo was skipped and what is missing (for example a bright outdoor scene).
+- Show before/after next to the camera JPEG with a quality grade. Never silently replace a better built-in profile.
+- Reject files whose preview is no longer the camera's own (DNGs from a converter).
+- It copies the camera's JPEG look. Do not call it a colour calibration, which needs a colour chart.
+
+### 2. More cameras
+91 models have at least 5 usable forum threads. Largest that we can already decode or nearly: ILCE-6000, EOS 70D,
+EOS 60D, 5D Mark III, 90D and Rebel T8i (the last two are CR3), E-M5 Mark II, ILCE-6400, ILCE-7RM3.
+- ILCE-9M3 and E-M1 Mark III have no usable forum photos. Their profiles copy one CC0 photo each, shot in the
+  "Neutral" and "Muted" style. Replace them when Standard/Natural photos turn up.
+- Provisional profiles that need more varied photos: EOS 700D (4 scenes, error 4.0), ILCE-7M4 (4, 3.2),
+  E-M1 Mark II (5, 3.05), E-M10 Mark II (4, 2.5), ILCE-6300 (4, 2.1). `collect.py build --max 25` fetches more.
+- The EOS 700D has 13 clean photos in Canon's "Neutral" style, which fit much better (1.4 with 8 scenes). The profile
+  uses "Auto" because that is what most people shoot. Offering several styles per camera would solve this.
+  The loader currently picks one profile per camera.
+- One Sony photo of a pure blue screen (thread 20357) is left out of the ILCE-7M2 profile. With it the average error
+  is 4.7 instead of 1.4. The rule is `extreme_scenes` in `multi_fit.py`, and the profile lists what was left out.
+- Canon models without a known maker-note layout are rejected by `cr2.cpp`. Only the 77D and 5D Mark IV were
+  compared pixel by pixel. Run every new model through a comparison before trusting it.
+- Test the 77D profile on independent photos from the owner's camera.
+
+### 3. More raw formats in `submodules/rawdecode`
+Do not copy code from dcraw or LibRaw. Compare the pixels with a reference converter on the development machine only.
+1. Nikon NEF: most cameras and photos (D850 48 threads, D750 44, D7000 29).
+2. Panasonic RW2.
+3. Fujifilm RAF: also needs an X-Trans demosaic kernel. The current one is Bayer only.
+4. Canon CR3: the hardest compression.
+5. Canon sRAW/mRAW, and Sony lossless in medium and small size.
+
+### 4. Colour model
+- Black level: only one average value is used, not the per-row, per-column or per-pixel levels of DNG files.
+- Very saturated colours outside sRGB are still off. A gamut compression step is missing from the model.
+- Canon models without a profile share one approximate matrix from the 77D/800D.
+- Dual-illuminant profiles: group photos by white balance once a camera has enough of them.
+- Sony files contain lens corrections (distortion, vignetting, colour fringing). They are not used yet.
+- Two very dark Canon photos got 0.2 to 0.4 Delta E worse with the camera look than with the built-in colours.
+
+### 5. Viewer
+- Nobody has clicked through the new Profile panel by hand. It was only driven by `tools/look_checks`.
+- Show profile credits and licences inside the app (`fitted_from` in each JSON file).
+- Native file dialogs, for example nativefiledialog-extended.
+
+## Known bugs, not fixed
+- `file_browser.cpp:65` and `save_file_dialog.cpp:31`: `ImGui::Text(path.c_str())` uses the path as a format string.
+  A `%` in a file name breaks it. Use `ImGui::TextUnformatted`.
+- `PixelLight/editor_window.cpp` (old Qt app): the raw upload is asynchronous while the source buffer can go away.
+- napalm `cuda_img.cpp:44`: the OpenGL texture is created and never deleted.
+- `io_jpeg.cpp` uses the deprecated TurboJPEG 2.x API (about 40 warnings).
+- The CUDA fixes were made by reading the code and were never run on real data.
+
+## Longer term
+- `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. ImGui has a Vulkan backend, so the
+  UI library can stay.
+- A generic preset in `CMakePresets.json` that reads tool paths from environment variables.
+- Open a pull request to `master`. CVLight and napalm have to be merged first.
+
+## Decisions to keep
+- No Adobe matrices or profiles in the fit or in shipped files. Adobe DNG Converter is for internal comparison only,
+  and its own licence terms have not been read.
+- No LibRaw. LGPL code is not needed because the decoders are our own.
+- Only CC0, CC BY and CC BY-SA photos with a clear statement in the post. A forum post without one is
+  non-commercial by the forum's terms. raw.pixls.us also holds non-commercial files, so check each one.
+- Profiles that use any CC BY-SA photo are CC BY-SA 4.0, profiles from CC0 photos only are CC0 1.0.
+- About 5 varied scenes make a good profile. Variety matters more than clean settings: on the 77D, dropping the
+  photos with Auto Lighting Optimizer left 3 scenes and made the profile worse.
+
+## Licensing questions for a lawyer, before selling
+- Whether a fitted profile is bound by the licence of the photos. Probably not, but there is no ruling.
+- Patents on raw compression (RED and Canon) before adding CR3. Not analysed.
+- Reading Sony's scrambled SR2 block, for a US release (DMCA section 1201).
+- Names such as "Velvia" or "Picture Style" as product names. Avoid them.
+
+## Check tools
+- `tools/look_checks`: configure with `-DCMAKE_PROJECT_plengine_INCLUDE=<repo>/tools/look_checks/look_checks.cmake`, then
+  build `render_check` and `viewer_check`. Run everything from an empty folder, because kernel caches are written there.
+  - `compare_python.py <render_check.exe> <platform> <device> <look.json>...` compares the GPU with the Python model.
+  - `render_check <platform> <device> out <profiles dir or -> <raw files>...` renders files into `out/`. Run it once
+    with the profiles folder and once with `-`, then `compare_jpeg.py <count> <sheet.png>` scores both against the
+    camera JPEG.
+  - `viewer_check <raw files>...` drives the real viewer window and saves screenshots.
+- Remove the hook afterwards with `cmake -UCMAKE_PROJECT_plengine_INCLUDE build/clang-cl`.

@@ -5,6 +5,9 @@
  "variant": "full",
  "scenes": 5,
  "unseen_scene_dE76": 2.54,
+ "quality": "good",
+ "picture_style": "Natural",
+ "licence": "CC BY-SA 4.0",
  "matrix_cam_wb_to_srgb": [
   [
    1.50363,
@@ -921,25 +924,25 @@
    "file": "OM_System_OM-1__pr47547.ORF",
    "author": "wrjfoto",
    "source": "https://discuss.pixls.us/t/47547",
-   "licence": "This file is licensed [Creative Commons, By-Attribution, Share-Alike](https://creativecommons.org/licenses/by-sa/4.0/)."
+   "licence": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   {
    "file": "OM_System_OM-1__pr47807.ORF",
    "author": "wrjfoto",
    "source": "https://discuss.pixls.us/t/47807",
-   "licence": "This file is licensed [Creative Commons, By-Attribution, Share-Alike](https://creativecommons.org/licenses/by-sa/4.0/)."
+   "licence": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   {
    "file": "OM_System_OM-1__pr49811.ORF",
    "author": "wrjfoto",
    "source": "https://discuss.pixls.us/t/49811",
-   "licence": "This file is licensed [Creative Commons, By-Attribution, Share-Alike](https://creativecommons.org/licenses/by-sa/4.0/)."
+   "licence": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   {
    "file": "OM_System_OM-1__pr50738.ORF",
    "author": "wrjfoto",
    "source": "https://discuss.pixls.us/t/50738",
-   "licence": "This file is licensed [Creative Commons, By-Attribution, Share-Alike](https://creativecommons.org/licenses/by-sa/4.0/)."
+   "licence": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   {
    "file": "OM_System_OM-1__rpu.ORF",

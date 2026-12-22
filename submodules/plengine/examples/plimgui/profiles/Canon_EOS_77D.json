@@ -10,6 +10,9 @@
  "variant": "matrix_stage",
  "scenes": 6,
  "unseen_scene_dE76": 2.42,
+ "quality": "good",
+ "picture_style": "Auto",
+ "licence": "CC BY-SA 4.0",
  "matrix_cam_wb_to_srgb": [
   [
    1.09276,

@@ -17,6 +17,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import sys
 
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -27,6 +28,7 @@ from scipy import optimize
 
 import colour_stage
 import profile_fit as pf
+from collect import licence, picture_style
 from hsm import HueSatMap
 
 
@@ -153,6 +155,9 @@ def display_curve(prof, samples, gains):
     return {"x": x.round(7).tolist(), "y": y.round(6).tolist()}
 
 
+GOOD_SCENES, GOOD_ERROR = 5, 3.0
+EXTREME_ERROR, EXTREME_RATIO = 8.0, 3.0
+MAX_FIT_SAMPLES = 12000
 VARIANTS = ("matrix", "matrix_hsm", "matrix_stage", "full")
 
 
@@ -166,10 +171,24 @@ def best_variant(loo):
 
 # the same sensor and processor sold under several names
 SAME_CAMERA = {"Canon EOS 77D": ["Canon EOS 77D", "Canon EOS 9000D", "Canon EOS 800D", "Canon EOS Rebel T7i",
-                                 "Canon EOS REBEL T7i", "Canon EOS Kiss X9i"]}
+                                 "Canon EOS REBEL T7i", "Canon EOS Kiss X9i"],
+               "Canon EOS 700D": ["Canon EOS 700D", "Canon EOS REBEL T5i", "Canon EOS Kiss X7i"]}
 
 
-def write_look(directory, raw_dir, camera, scenes, plain, staged, loo):
+def licence_reference(credit):
+    text = " ".join(credit["licence_text"])
+    link = re.search(r"https?://creativecommons\.org/[\w./-]+", text)
+    return link.group() if link else text
+
+
+def profile_licence(sources):
+    kinds = {licence(source["licence"]) for source in sources}
+    if not kinds <= {"CC0", "BY", "BY-SA"}:
+        raise ValueError(f"sources without a usable licence: {kinds}")
+    return "CC BY-SA 4.0" if "BY-SA" in kinds else "CC BY 4.0" if "BY" in kinds else "CC0 1.0"
+
+
+def write_look(directory, raw_dir, camera, scenes, plain, staged, loo, left_out):
     variant = best_variant(loo)
     prof, gains = staged if variant in ("matrix_stage", "full") else plain
     files = [s["meta"]["file"] for s in scenes]
@@ -180,8 +199,15 @@ def write_look(directory, raw_dir, camera, scenes, plain, staged, loo):
     if os.path.exists(path):
         credits = {r["file"]: r for r in json.load(open(path, encoding="utf8")) if r.get("file")}
     look = {"cameras": cameras, "variant": variant, "scenes": len(scenes)}
+    error = float(np.mean([row[variant][0] for row in loo])) if loo else None
     if loo:
-        look["unseen_scene_dE76"] = round(float(np.mean([row[variant][0] for row in loo])), 2)
+        look["unseen_scene_dE76"] = round(error, 2)
+    look["quality"] = "good" if len(scenes) >= GOOD_SCENES and error <= GOOD_ERROR else "provisional"
+    if left_out:
+        look["left_out_scenes"] = [{"file": f, "unseen_dE76": e} for f, e in left_out.items()]
+    styles = {picture_style(os.path.join(raw_dir, f)) for f in files} - {None}
+    if styles:
+        look["picture_style"] = ", ".join(sorted(styles))
     look["matrix_cam_wb_to_srgb"] = prof.m.round(5).tolist()
     look["tone_curve"] = display_curve(prof, scenes, gains)
     if variant in ("matrix_hsm", "full"):
@@ -190,9 +216,10 @@ def write_look(directory, raw_dir, camera, scenes, plain, staged, loo):
     if variant in ("matrix_stage", "full"):
         look["colour_stage"] = colour_stage.to_json(prof.stage)
     look["fitted_from"] = [{"file": f, "author": credits[f]["author"], "source": credits[f]["thread"],
-                            "licence": credits[f]["licence_text"][0]} if f in credits else
+                            "licence": licence_reference(credits[f])} if f in credits else
                            {"file": f, "author": "raw.pixls.us contributor", "source": "https://raw.pixls.us",
                             "licence": "CC0 1.0"} for f in files]
+    look["licence"] = profile_licence(look["fitted_from"])
     os.makedirs(directory, exist_ok=True)
     name = cameras[0].replace(" ", "_")
     json.dump(look, open(os.path.join(directory, name + ".json"), "w", encoding="utf8"), indent=1)
@@ -238,6 +265,16 @@ def _loo_fold(rest, s, file, hd, m_adobe, start):
     return row
 
 
+def extreme_scenes(loo):
+    """Scenes no model predicts, such as a pure blue screen, with their errors. At least GOOD_SCENES must remain."""
+    errors = {row["file"]: min(row[v][0] for v in VARIANTS) for row in loo}
+    if not errors:
+        return {}
+    limit = max(EXTREME_ERROR, EXTREME_RATIO * float(np.median(list(errors.values()))))
+    found = {f: round(e, 2) for f, e in errors.items() if e > limit}
+    return found if len(errors) - len(found) >= GOOD_SCENES else {}
+
+
 def fit_camera(job, pool):
     """Runs in a thread; the CPU-heavy fits go to the shared process pool."""
     camera, caches, out_dir, opts = job
@@ -249,7 +286,8 @@ def fit_camera(job, pool):
         hd = (opts["hsm_dims"], opts["hsm_smooth"], opts["hsm_id"])
         m_adobe, _ = pf.adobe_camera_to_srgb(scenes[0]["info"])
         start = pf.start_matrix(scenes[0]["info"]) if opts["maker_start"] else None
-        light = [{k: s[k] for k in ("x", "t", "xt", "tt")} for s in scenes]
+        per_scene = max(1000, MAX_FIT_SAMPLES // len(scenes))
+        light = [{"x": s["x"][:per_scene], "t": s["t"][:per_scene], "xt": s["xt"], "tt": s["tt"]} for s in scenes]
         full = pool.submit(fit_profile, light, *hd, with_stage=True, start=start)
         plain = pool.submit(fit_profile, light, *hd, start=start) if opts["looks"] else None
         folds = [pool.submit(_loo_fold, light[:i] + light[i + 1:], light[i], s["meta"]["file"], hd, m_adobe, start)
@@ -263,12 +301,18 @@ def fit_camera(job, pool):
             ins["full"].append(de(prof.predict(s["xt"], g), s["tt"]))
 
         loo = [f.result() for f in folds]
+        extreme = extreme_scenes(loo)
+        if extreme and "left_out" not in opts:
+            kept = [c for i, c in enumerate(caches) if not any(i in g and scenes[k]["meta"]["file"] in extreme
+                                                              for k, g in enumerate(groups))]
+            return fit_camera((camera, kept, out_dir, dict(opts, left_out=extreme)), pool)
 
-        look = write_look(opts["looks"], opts["raw_dir"], camera, scenes, plain.result(), full.result(), loo) if plain else None
+        look = write_look(opts["looks"], opts["raw_dir"], camera, scenes, plain.result(), full.result(), loo,
+                          opts.get("left_out", {})) if plain else None
 
         dims, data = prof.hsm.to_dng()
         result = {
-            "camera": camera, "look": look, "files": [os.path.basename(c) for c in caches],
+            "camera": camera, "look": look, "left_out": opts.get("left_out", {}), "files": [os.path.basename(c) for c in caches],
             "scenes": [[samples[i]["meta"]["file"] for i in g] for g in groups],
             "in_sample_test_blocks": {k: [list(v) for v in vals] for k, vals in ins.items()},
             "leave_one_scene_out": loo,
@@ -287,11 +331,25 @@ def fit_camera(job, pool):
         return {"error": f"{camera}: {e!r}\n{traceback.format_exc()}"}
 
 
+MIN_ALIGNMENT, MAX_RESIDUAL_PX, MIN_SAMPLES = 0.9, 0.75, 1000
+
+
 def _prepare(job):
+    """Returns (cache, None) or (None, reason) for files that cannot contribute to a fit."""
     raw, dng, cache = job
-    if not pf.cache_is_current(cache):
-        pf.prepare(raw, dng, cache)
-    return cache
+    try:
+        if not pf.cache_is_current(cache):
+            pf.prepare(raw, dng, cache)
+        s = pf.load_samples(cache, MIN_SAMPLES)
+    except Exception as e:
+        return None, f"{os.path.basename(raw)}: {e!r}"[:200]
+    geo = s["meta"]["alignment"]
+    residual = min(geo["refined"]["residual_px_history"])
+    if geo["ncc"] < MIN_ALIGNMENT or residual > MAX_RESIDUAL_PX:
+        return None, f"{os.path.basename(raw)}: preview does not match the raw (ncc {geo['ncc']:.2f}, {residual:.2f} px)"
+    if min(len(s["x"]), len(s["xt"])) < MIN_SAMPLES:
+        return None, f"{os.path.basename(raw)}: too few smooth, well exposed areas"
+    return cache, None
 
 
 def main():
@@ -307,6 +365,7 @@ def main():
     ap.add_argument("--hsm-id", type=float, default=0.1)
     ap.add_argument("--hsm-dims", default="24x9")
     ap.add_argument("--no-maker-start", action="store_true", help="ignore the matrix stored in the raw file")
+    ap.add_argument("--files", help="text file with the names to use, one per line (default: all)")
     ap.add_argument("--looks", help="also write PixelLight camera looks into this directory")
     a = ap.parse_args()
     opts = {"n_samples": a.samples, "hsm_smooth": a.hsm_smooth, "hsm_id": a.hsm_id, "maker_start": not a.no_maker_start,
@@ -317,14 +376,19 @@ def main():
     workers = a.workers or max(1, (os.cpu_count() or 2) - 1)
 
     prep = []
-    for f in sorted(os.listdir(a.raw_dir)):
+    listed = open(a.files, encoding="utf8").read().splitlines() if a.files else os.listdir(a.raw_dir)
+    for f in sorted(listed):
         base = os.path.splitext(f)[0]
         dng = os.path.join(a.dng_dir, base + ".dng")
         if (a.only and a.only.lower() not in base.lower()) or not (os.path.exists(dng) or pf.raw_decode.supported(f)):
             continue
         prep.append((os.path.join(a.raw_dir, f), dng, os.path.join(cache_dir, base + ".npz")))
     with ProcessPoolExecutor(workers) as ex:
-        caches = list(ex.map(_prepare, prep))
+        prepared = list(ex.map(_prepare, prep))
+    for _, reason in prepared:
+        if reason:
+            print("skipped", reason, flush=True)
+    caches = [c for c, _ in prepared if c]
 
     by_cam = collections.defaultdict(list)
     for c in caches:
@@ -350,6 +414,8 @@ def main():
             else:
                 line += " | LOO n/a (one scene)"
             print(line + (f" | look: {r['look']}" if r["look"] else ""), flush=True)
+            for file, error in r["left_out"].items():
+                print(f"    {file:<34}  left out, unseen error {error}", flush=True)
             for row in loo:
                 print(f"    {row['file']:<34}" + "".join(
                     f"  {k} {row[k][0]:5.2f}/{row[k][1]:5.2f}" for k in ("matrix", "matrix_hsm", "matrix_stage", "full", "adobe_matrix") if k in row), flush=True)

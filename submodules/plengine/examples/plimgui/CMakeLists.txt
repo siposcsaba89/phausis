@@ -54,9 +54,10 @@ set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER examples)
 if (MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE "/MP")
 endif()
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+add_custom_target(${PROJECT_NAME}_profiles ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_CURRENT_SOURCE_DIR}/profiles $<TARGET_FILE_DIR:${PROJECT_NAME}>/profiles)
+add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_profiles)
 install(TARGETS ${PROJECT_NAME} DESTINATION bin)
 install(DIRECTORY profiles DESTINATION bin)
 

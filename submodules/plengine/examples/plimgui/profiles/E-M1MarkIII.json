@@ -4,6 +4,9 @@
  ],
  "variant": "matrix",
  "scenes": 1,
+ "quality": "provisional",
+ "picture_style": "Muted",
+ "licence": "CC0 1.0",
  "matrix_cam_wb_to_srgb": [
   [
    1.21719,
