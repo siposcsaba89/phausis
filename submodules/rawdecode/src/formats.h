@@ -14,6 +14,7 @@ public:
 
 /// Return null if the file is of another type; throw Error if it is recognised but unusable.
 std::unique_ptr<Format> openArw(Reader & reader, Info & info);
+std::unique_ptr<Format> openCr2(Reader & reader, Info & info);
 std::unique_ptr<Format> openOrf(Reader & reader, Info & info);
 
 void checkGeometry(const Info & info);

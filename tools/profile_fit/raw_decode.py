@@ -40,7 +40,7 @@ def _library():
 
 
 def supported(path):
-    return os.path.splitext(path)[1].lower() in (".arw", ".orf")
+    return os.path.splitext(path)[1].lower() in (".arw", ".cr2", ".orf")
 
 
 def decode(path):

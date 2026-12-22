@@ -1,4 +1,5 @@
 #include "formats.h"
+#include "lossless_jpeg.h"
 
 #include <algorithm>
 
@@ -9,6 +10,7 @@ namespace
 {
 const int64_t COMPRESSION_NONE = 1;
 const int64_t COMPRESSION_SONY = 32767;
+const int64_t COMPRESSION_LOSSLESS_JPEG = 7;
 const uint16_t MAX_14BIT = 16383;
 
 uint32_t u32be(const uint8_t * p)
@@ -48,7 +50,8 @@ std::vector<uint16_t> buildCurve(const std::vector<int64_t> & points)
     return curve;
 }
 
-class Arw : public Format
+/// Uncompressed 16-bit samples, or Sony's 8 bits per pixel blocks if there is a curve.
+class ArwStrip : public Format
 {
 public:
     int32_t width = 0;
@@ -108,6 +111,90 @@ private:
     }
 };
 
+/// Lossless JPEG tiles whose four components are the 2x2 Bayer cell.
+class ArwTiles : public Format
+{
+public:
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t tile_width = 0;
+    int32_t tile_height = 0;
+    std::vector<int64_t> offsets;
+    std::vector<int64_t> sizes;
+
+    void decode(Reader & reader, uint16_t * mosaic) const override
+    {
+        const int32_t columns = (width + tile_width - 1) / tile_width;
+        for (size_t i = 0; i < offsets.size(); ++i)
+        {
+            const std::vector<uint8_t> data = reader.read(uint64_t(offsets[i]), uint64_t(sizes[i]));
+            const LosslessJpeg jpeg(data.data(), data.size());
+            if (jpeg.components() != 4 || jpeg.width() * 2 != tile_width || jpeg.height() * 2 != tile_height)
+                throw Error(Status::Unsupported, "unsupported ARW tile layout");
+            const int32_t left = int32_t(i) % columns * tile_width;
+            const int32_t top = int32_t(i) / columns * tile_height;
+            const int32_t cells = std::min(tile_width, width - left) / 2;
+            jpeg.decode([&](int y, const uint16_t * in) {
+                if (top + y * 2 + 1 >= height)
+                    return;
+                uint16_t * upper = mosaic + size_t(top + y * 2) * size_t(width) + left;
+                uint16_t * lower = upper + width;
+                for (int32_t x = 0; x < cells; ++x, in += 4)
+                {
+                    upper[x * 2] = in[0];
+                    upper[x * 2 + 1] = in[1];
+                    lower[x * 2] = in[2];
+                    lower[x * 2 + 1] = in[3];
+                }
+            });
+        }
+    }
+};
+
+std::unique_ptr<Format> openStrip(Reader & reader, const Ifd & raw, const Info & info, int64_t compression)
+{
+    std::unique_ptr<ArwStrip> strip(new ArwStrip());
+    strip->width = info.width;
+    strip->height = info.height;
+    strip->offset = uint64_t(raw.value(0x0111));
+    strip->size = uint64_t(raw.value(0x0117));
+    const uint64_t pixels = uint64_t(info.width) * uint64_t(info.height);
+    const bool single = raw.values(0x0111).size() == 1;
+    if (single && compression == COMPRESSION_SONY && strip->size == pixels && info.width % 32 == 0)
+        strip->curve = buildCurve(raw.values(0x7010, 4));
+    else if (!single || compression != COMPRESSION_NONE || strip->size != pixels * 2)
+        throw Error(Status::Unsupported, "ARW compression " + std::to_string(compression) + " is not supported");
+    if (strip->offset > reader.size() || strip->size > reader.size() - strip->offset)
+        throw Error(Status::Corrupt, "truncated file");
+    return std::move(strip);
+}
+
+std::unique_ptr<Format> openTiles(Reader & reader, const Ifd & raw, const Info & info)
+{
+    if (raw.value(0x0115, 1) != 1)
+        throw Error(Status::Unsupported, "reduced-size lossless ARW is not supported");
+    std::unique_ptr<ArwTiles> tiles(new ArwTiles());
+    tiles->width = info.width;
+    tiles->height = info.height;
+    const int64_t tile_width = raw.value(0x0142), tile_height = raw.value(0x0143);
+    if (tile_width < 2 || tile_height < 2 || tile_width > 1 << 16 || tile_height > 1 << 16 ||
+        info.width % 2 || info.height % 2)
+        throw Error(Status::Corrupt, "invalid tile size");
+    tiles->tile_width = int32_t(tile_width);
+    tiles->tile_height = int32_t(tile_height);
+    tiles->offsets = raw.values(0x0144);
+    tiles->sizes = raw.values(0x0145);
+    const uint64_t count = uint64_t((info.width + tile_width - 1) / tile_width) *
+        uint64_t((info.height + tile_height - 1) / tile_height);
+    if (tiles->offsets.size() != count || tiles->sizes.size() != count)
+        throw Error(Status::Corrupt, "invalid tile count");
+    for (size_t i = 0; i < count; ++i)
+        if (uint64_t(tiles->offsets[i]) > reader.size() ||
+            uint64_t(tiles->sizes[i]) > reader.size() - uint64_t(tiles->offsets[i]))
+            throw Error(Status::Corrupt, "truncated file");
+    return std::move(tiles);
+}
+
 struct PresetTag
 {
     uint16_t tag;
@@ -130,23 +217,14 @@ std::unique_ptr<Format> openArw(Reader & reader, Info & info)
     info.orientation = int32_t(ifd0.value(0x0112, 1));
 
     const Ifd raw(reader, uint64_t(ifd0.value(0x014A)));
-    std::unique_ptr<Arw> arw(new Arw());
     const int64_t width = raw.value(0x0100), height = raw.value(0x0101);
     if (width > 1 << 16 || height > 1 << 16)
         throw Error(Status::Corrupt, "invalid image size");
-    arw->width = info.width = int32_t(width);
-    arw->height = info.height = int32_t(height);
-    arw->offset = uint64_t(raw.value(0x0111));
-    arw->size = uint64_t(raw.value(0x0117));
+    info.width = int32_t(width);
+    info.height = int32_t(height);
     const int64_t compression = raw.value(0x0103);
-    const uint64_t pixels = uint64_t(width) * uint64_t(height);
-    const bool single_strip = raw.values(0x0111).size() == 1;
-    if (single_strip && compression == COMPRESSION_SONY && arw->size == pixels && width % 32 == 0)
-        arw->curve = buildCurve(raw.values(0x7010, 4));
-    else if (!single_strip || compression != COMPRESSION_NONE || arw->size != pixels * 2)
-        throw Error(Status::Unsupported, "ARW compression " + std::to_string(compression) + " is not supported");
-    if (arw->offset > reader.size() || arw->size > reader.size() - arw->offset)
-        throw Error(Status::Corrupt, "truncated file");
+    std::unique_ptr<Format> format = compression == COMPRESSION_LOSSLESS_JPEG ?
+        openTiles(reader, raw, info) : openStrip(reader, raw, info, compression);
 
     const std::vector<int64_t> cfa = raw.values(0x828E, 4);
     for (int i = 0; i < 4; ++i)
@@ -194,7 +272,7 @@ std::unique_ptr<Format> openArw(Reader & reader, Info & info)
         if (thumb.has(0x0201) && thumb.has(0x0202))
             addPreview(info, reader, uint64_t(thumb.value(0x0201)), uint64_t(thumb.value(0x0202)));
     }
-    return std::move(arw);
+    return format;
 }
 
 }

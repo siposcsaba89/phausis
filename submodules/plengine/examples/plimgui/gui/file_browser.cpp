@@ -183,7 +183,7 @@ void FileBrowser::updateCurrentLists()
 {
     m_current_dirs = m_current_path.getChildDirs("*");
     std::vector<plu::FilePath> raws;
-    for (const char * pattern : { "*.dng", "*.arw", "*.orf" })
+    for (const char * pattern : { "*.dng", "*.arw", "*.cr2", "*.orf" })
     {
         const auto files = m_current_path.getChildFiles(pattern);
         raws.insert(raws.end(), files.begin(), files.end());

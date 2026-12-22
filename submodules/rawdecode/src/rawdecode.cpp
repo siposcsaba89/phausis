@@ -153,9 +153,9 @@ Status RawFile::open(const std::string & path)
         d.reader.reset(new FileReader(path));
         if (d.reader->size() >= 8)
         {
-            d.format = openOrf(*d.reader, d.info);
-            if (!d.format)
-                d.format = openArw(*d.reader, d.info);
+            for (const auto open_format : {openOrf, openCr2, openArw})
+                if (!d.format)
+                    d.format = open_format(*d.reader, d.info);
         }
         if (!d.format)
             throw Error(Status::NotRecognised, toString(Status::NotRecognised));

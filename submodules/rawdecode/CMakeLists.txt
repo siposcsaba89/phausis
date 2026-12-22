@@ -16,7 +16,10 @@ set(PUBLIC_HDRS
 add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
     src/arw.cpp
+    src/cr2.cpp
     src/formats.h
+    src/lossless_jpeg.cpp
+    src/lossless_jpeg.h
     src/orf.cpp
     src/rawdecode.cpp
     src/reader.cpp
