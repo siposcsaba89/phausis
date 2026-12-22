@@ -13,9 +13,10 @@ with an affine + radial model to sub-pixel accuracy, and only smooth areas are s
 
 Inputs per camera:
   * the original raw file (only used to extract the embedded camera JPEG)
-  * a *linear* DNG of the same file made with Adobe DNG Converter (-l -u): provides demosaiced
-    camera-native RGB, black/white levels, default crop and as-shot neutral. Adobe's
-    ColorMatrix/ForwardMatrix tags are read only to build a reference for comparison.
+    and, for formats raw_decode.py supports (ARW, ORF), for the sensor data itself
+  * optionally a *linear* DNG of the same file made with Adobe DNG Converter (-l -u). For other
+    formats it provides the camera-native RGB. Adobe's ColorMatrix tags are only ever used for the
+    "adobe" comparison figures, never in our own fit; without a DNG that comparison is skipped.
 
 Outputs: a JSON with the fitted matrices plus a diagnostic PNG per camera, and a summary table.
 
@@ -38,6 +39,7 @@ from PIL import Image
 from scipy import ndimage, optimize
 
 import colour_stage
+import raw_decode
 from hsm import XYZD50_TO_PROPHOTO, HueSatMap
 
 # ----------------------------------------------------------------------------- colour constants
@@ -104,7 +106,11 @@ def _num(tag, n):
     return np.array(v[:n], float)
 
 
-def read_linear_dng(path):
+def read_dng_tags(path):
+    return read_linear_dng(path, pixels=False)[1]
+
+
+def read_linear_dng(path, pixels=True):
     t = tifffile.TiffFile(path)
     ifd0 = t.pages[0]
     raw = None
@@ -131,6 +137,8 @@ def read_linear_dng(path):
         "neutral": get(50728, 3, tags=tags0),
         "illum": [int(tags0[c].value) if c in tags0 else None for c in (50778, 50779)],
     }
+    if not pixels:
+        return None, info
     data = raw.asarray().astype(np.float32)
     black = get(50714, 3, np.zeros(3))
     white = get(50717, 3, np.full(3, 65535.0))
@@ -139,6 +147,48 @@ def read_linear_dng(path):
     size = get(50720, 2, np.array(rgb.shape[1::-1], float)).astype(int)
     rgb = rgb[org[1]:org[1] + size[1], org[0]:org[0] + size[0]]
     return rgb, info
+
+
+def read_raw(path):
+    d = raw_decode.decode(path)
+    x, y, w, h = d["crop"]
+    m = d["bayer"][y:y + h // 2 * 2, x:x + w // 2 * 2].astype(np.float32)
+    m = (m - d["black"]) / (d["white"] - d["black"])
+    cfa = np.roll(d["cfa"], (-(y % 2), -(x % 2)), (0, 1))
+    rgb = np.zeros((m.shape[0] // 2, m.shape[1] // 2, 3), np.float32)
+    for r in range(2):
+        for c in range(2):
+            plane = m[r::2, c::2]
+            for axis, late in ((0, r), (1, c)):
+                other = np.roll(plane, 1 if late else -1, axis)
+                plane = 0.75 * plane + 0.25 * other
+            rgb[..., cfa[r, c]] += plane * (0.5 if cfa[r, c] == 1 else 1.0)
+    return rgb, 1.0 / d["wb"], d["maker_matrix"]
+
+
+def read_pair(raw_path, dng_path):
+    has_dng = os.path.exists(dng_path)
+    if raw_decode.supported(raw_path):
+        try:
+            rgb, neutral, maker = read_raw(raw_path)
+        except raw_decode.UnsupportedRaw as e:
+            if not has_dng:
+                raise
+            print(f"{os.path.basename(raw_path)}: {e}; using the DNG", flush=True)
+        else:
+            info = read_dng_tags(dng_path) if has_dng else {
+                "model": os.path.basename(raw_path).split("__")[0].replace("_", " "),
+                "cm": [None, None], "cc": [None, None], "fm": [None, None], "ab": np.ones(3), "illum": [None, None]}
+            info.update(neutral=neutral, maker_matrix=maker, decoder="own")
+            return rgb, info
+    rgb, info = read_linear_dng(dng_path)
+    info.update(maker_matrix=None, decoder="dng")
+    return rgb, info
+
+
+def start_matrix(info):
+    # Sony stores a matrix too, but it covers only part of the camera's processing and is a poor start
+    return info["maker_matrix"] if info["file"].lower().endswith(".orf") else None
 
 
 # ----------------------------------------------------------------------------- Adobe reference
@@ -154,6 +204,8 @@ def adobe_camera_to_srgb(info, use_forward_matrix=False):
     not a fair matrix-only reference."""
     if not use_forward_matrix:
         info = dict(info, fm=[None, None])
+    if info["cm"][0] is None:
+        return None, float("nan")
     n = info["neutral"]
     cm = [_mat(m) for m in info["cm"]]
     cc = [_mat(m) if m is not None else np.eye(3) for m in info["cc"]]
@@ -472,9 +524,9 @@ def fit(wb, target, m_init=None, fixed_m=None):
 # ----------------------------------------------------------------------------- per camera
 def prepare(raw_path, dng_path, cache_path, work_w=1600):
     """Slow part, done once per file: decode, register the pair, cache arrays at half the working size."""
-    rgb, info = read_linear_dng(dng_path)
+    rgb, info = read_pair(raw_path, dng_path)
     clipped = (rgb >= 0.97).any(-1, keepdims=True).astype(np.float32)
-    wb = np.concatenate([np.maximum(rgb, 0) / info["neutral"], clipped], -1).astype(np.float32)
+    wb = np.concatenate([rgb / info["neutral"], clipped], -1).astype(np.float32)
     del rgb
     full = largest_embedded_jpeg(raw_path)
     jh, jw = full.shape[:2]
@@ -491,14 +543,14 @@ def prepare(raw_path, dng_path, cache_path, work_w=1600):
     # coarse: orientation, scale, shift; fine: affine + lens distortion
     rh, rw = wb.shape[:2]
     s = 1600 / max(rw, rh)
-    _, geo = align(resize(srgb_encode(jpeg), 800, int(round(h * 800 / w))), resize(wb, int(rw * s), int(rh * s)))
+    _, geo = align(resize(srgb_encode(jpeg), 800, int(round(h * 800 / w))), np.maximum(resize(wb, int(rw * s), int(rh * s)), 0))
     src = resize(np.rot90(wb, geo["rotation"] // 90), w, h)
     del wb
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
     z, (dy, dx) = geo["scale"], np.array(geo["shift"]) * w / 800
     x0 = xx / z + (1 - 1 / z) * w / 2 - dx / z
     y0 = yy / z + (1 - 1 / z) * h / 2 - dy / z
-    x, y, geo["refined"] = refine_alignment(np.maximum(lum(jpeg), 0), lum(src), x0, y0)
+    x, y, geo["refined"] = refine_alignment(np.maximum(lum(jpeg), 0), np.maximum(lum(src), 0), x0, y0)
     warped = np.stack([ndimage.map_coordinates(src[..., c], [y, x], order=1, mode="nearest") for c in range(4)], -1)
 
     def half(a):
@@ -508,19 +560,20 @@ def prepare(raw_path, dng_path, cache_path, work_w=1600):
     meta = {k: (v.tolist() if isinstance(v, np.ndarray) else
                 [x.tolist() if isinstance(x, np.ndarray) else x for x in v] if isinstance(v, list) else v)
             for k, v in info.items()}
-    meta.update(file=os.path.basename(raw_path), jpeg_full_size=[int(jw), int(jh)], alignment=geo, jpeg_colour_space=space)
+    meta.update(file=os.path.basename(raw_path), jpeg_full_size=[int(jw), int(jh)], alignment=geo, jpeg_colour_space=space, prep=3)
     np.savez_compressed(cache_path, jpeg=srgb_encode(half(jpeg)).astype(np.float32), wb=warped[..., :3],
                         clip=warped[..., 3], texture=half(texture)[..., 0], meta=json.dumps(meta))
 
 
 def cache_is_current(cache_path):
-    return os.path.exists(cache_path) and "jpeg_colour_space" in str(np.load(cache_path)["meta"])
+    return os.path.exists(cache_path) and '"prep": 3' in str(np.load(cache_path)["meta"])
 
 
 def _info_from_meta(meta):
     info = dict(meta)
     info["neutral"] = np.array(meta["neutral"])
     info["ab"] = np.array(meta["ab"])
+    info["maker_matrix"] = None if meta["maker_matrix"] is None else np.array(meta["maker_matrix"])
     for k in ("cm", "cc", "fm"):
         info[k] = [None if v is None else np.array(v) for v in meta[k]]
     return info
@@ -565,8 +618,13 @@ def process(cache_path, out_dir, n_samples=10000, seed=0, png=True,
     h, w = jpeg.shape[:2]
 
     m_adobe, cct = adobe_camera_to_srgb(info)
-    m_fit, p_fit, _ = fit(x, t)
-    _, p_ad, _ = fit(x, t, fixed_m=m_adobe)
+    from multi_fit import MAKER_PULL, fit_multi
+    start = start_matrix(info)
+    base, pull = (np.eye(3), 0.0) if start is None else (start, MAKER_PULL)
+    xb = x @ base.T
+    m_corr, p_fit, _ = fit_multi([xb], [t], prior=pull)
+    m_fit = m_corr @ base
+    p_ad = fit(x, t, fixed_m=m_adobe)[1] if m_adobe is not None else None
 
     # HueSatMap on top of the fitted matrix, in linear ProPhoto like the DNG pipeline
     def to_prophoto(xx_, m):
@@ -577,7 +635,8 @@ def process(cache_path, out_dir, n_samples=10000, seed=0, png=True,
     hsm.fit(to_prophoto(x, m_fit), t, render_hsm, lam_smooth=hsm_smooth, lam_id=hsm_id)
 
     # full model: matrix, curve and second colour stage refined together, then its own HueSatMap
-    m_st, p_st, _, q = colour_stage.fit([x], [t], m_fit, p_fit, [1.0])
+    m_st, p_st, _, q = colour_stage.fit([xb], [t], m_corr, p_fit, [1.0], pull=pull)
+    m_st = m_st @ base
     hsm_st = HueSatMap(hsm_dims[0], hsm_dims[1])
     render_st = lambda pp: colour_stage.apply(curve_eval(pp @ P2S.T, p_st), q)
     hsm_st.fit(to_prophoto(x, m_st), t, render_st, lam_smooth=hsm_smooth, lam_id=hsm_id)
@@ -589,16 +648,20 @@ def process(cache_path, out_dir, n_samples=10000, seed=0, png=True,
                 "dE76_mean": float(de.mean()), "dE76_p95": float(np.percentile(de, 95))}
 
     def evaluate(xx_, tt_):
-        return {"matrix": stats(curve_eval(xx_ @ m_fit.T, p_fit), tt_),
+        out = {"matrix": stats(curve_eval(xx_ @ m_fit.T, p_fit), tt_),
                 "matrix_hsm": stats(render_hsm(hsm.apply(to_prophoto(xx_, m_fit), hsm.params)), tt_),
                 "matrix_stage": stats(colour_stage.apply(curve_eval(xx_ @ m_st.T, p_st), q), tt_),
-                "full": stats(full_model(xx_), tt_),
-                "adobe_matrix": stats(curve_eval(xx_ @ m_adobe.T, p_ad), tt_)}
+                "full": stats(full_model(xx_), tt_)}
+        if m_adobe is not None:
+            out["adobe_matrix"] = stats(curve_eval(xx_ @ m_adobe.T, p_ad), tt_)
+        return out
 
-    # how different are the two matrices as colour transforms on this image's colours
-    lin_f, lin_a = xt @ m_fit.T, xt @ m_adobe.T
-    k = 1.0 / max(np.percentile(lum(lin_a[None])[0], 99), 1e-6)
-    de_mats = delta_e76(np.clip(lin_f * k, 0, None), np.clip(lin_a * k, 0, None))
+    vs_adobe = None
+    if m_adobe is not None:
+        lin_f, lin_a = xt @ m_fit.T, xt @ m_adobe.T
+        k = 1.0 / max(np.percentile(lum(lin_a[None])[0], 99), 1e-6)
+        de_mats = delta_e76(np.clip(lin_f * k, 0, None), np.clip(lin_a * k, 0, None))
+        vs_adobe = {"mean": float(de_mats.mean()), "p95": float(np.percentile(de_mats, 95))}
 
     hsm_dims_out, hsm_data = hsm.to_dng()
     name = os.path.splitext(meta["file"])[0]
@@ -606,9 +669,10 @@ def process(cache_path, out_dir, n_samples=10000, seed=0, png=True,
     result = {
         "camera": info["model"], "jpeg_colour_space": meta["jpeg_colour_space"], "texture_limit": meta["texture_limit"], "file": meta["file"], "samples_train_test": [len(x), len(xt)],
         "jpeg_size": [int(w), int(h)], "alignment": geo, "as_shot_neutral": info["neutral"].tolist(),
-        "adobe_scene_cct": round(cct),
+        "adobe_scene_cct": None if m_adobe is None else round(cct),
+        "decoder": meta["decoder"], "maker_matrix": meta["maker_matrix"],
         "train": evaluate(x, t), "test": evaluate(xt, tt),
-        "fit_vs_adobe_matrix_dE76": {"mean": float(de_mats.mean()), "p95": float(np.percentile(de_mats, 95))},
+        "fit_vs_adobe_matrix_dE76": vs_adobe,
         "profile": {
             "matrix_cam_wb_to_srgb": m_fit.round(5).tolist(),
             "forward_matrix_d50": (SRGB_TO_XYZD50 @ m_fit).round(5).tolist(),
@@ -624,7 +688,7 @@ def process(cache_path, out_dir, n_samples=10000, seed=0, png=True,
             "tone_curve": {"x": KNOTS.round(6).tolist(), "y": curve_eval(KNOTS, p_st).round(6).tolist()},
             "colour_stage": colour_stage.to_json(q),
         },
-        "adobe_matrix_cam_wb_to_srgb": m_adobe.round(5).tolist(),
+        "adobe_matrix_cam_wb_to_srgb": None if m_adobe is None else m_adobe.round(5).tolist(),
     }
     json.dump(result, open(os.path.join(out_dir, name + ".json"), "w"), indent=2)
     if png:
@@ -639,7 +703,7 @@ def _diagnostic_png(path, jpeg, warped, m_fit, p_fit, m_ad, p_ad, mask, ours_hsm
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     ours = np.clip(curve_eval(warped @ m_fit.T, p_fit), 0, 1)
-    adobe = np.clip(curve_eval(warped @ m_ad.T, p_ad), 0, 1)
+    adobe = np.clip(curve_eval(warped @ m_ad.T, p_ad), 0, 1) if m_ad is not None else np.zeros_like(jpeg)
     fig, ax = plt.subplots(2, 4, figsize=(24, 9))
     for a, im, ttl in zip(ax[0], [jpeg, ours, ours_hsm, adobe],
                           ["camera JPEG", "fitted matrix + curve", "full model (matrix, HueSatMap, curve, stage)",
@@ -648,7 +712,8 @@ def _diagnostic_png(path, jpeg, warped, m_fit, p_fit, m_ad, p_ad, mask, ours_hsm
     ax[1, 0].imshow(mask, cmap="gray"); ax[1, 0].set_title("samples used"); ax[1, 0].axis("off")
     xs = np.geomspace(1e-3, 4, 200)
     ax[1, 1].semilogx(xs, curve_eval(xs, p_fit), label="fitted curve (ours)")
-    ax[1, 1].semilogx(xs, curve_eval(xs, p_ad), label="fitted curve (Adobe matrix)")
+    if m_ad is not None:
+        ax[1, 1].semilogx(xs, curve_eval(xs, p_ad), label="fitted curve (Adobe matrix)")
     ax[1, 1].semilogx(xs, srgb_encode(xs), "--", label="plain sRGB")
     ax[1, 1].legend(); ax[1, 1].set_title("tone curve"); ax[1, 1].grid(True, which="both", alpha=0.3)
     for a, im, ttl in ((ax[1, 2], ours, "|matrix - JPEG|"), (ax[1, 3], ours_hsm, "|full model - JPEG|")):
@@ -701,7 +766,7 @@ def main(raw_dir, dng_dir, out_dir, only=None, png=True, workers=None, **opts):
         if only and only.lower() not in base.lower():
             continue
         dng = os.path.join(dng_dir, base + ".dng")
-        if os.path.exists(dng):
+        if os.path.exists(dng) or raw_decode.supported(f):
             jobs.append((os.path.join(raw_dir, f), dng, os.path.join(cache_dir, base + ".npz"), out_dir, png, opts))
     workers = workers or min(len(jobs), max(1, (os.cpu_count() or 2) - 1))
     rows = []
@@ -720,9 +785,9 @@ def main(raw_dir, dng_dir, out_dir, only=None, png=True, workers=None, **opts):
 def _print_row(r):
     t = r.get("_timing", [0, 0])
     te, tr = r["test"], r["train"]
-    cell = lambda k: f"{te[k]['dE76_mean']:5.2f}/{te[k]['dE76_p95']:5.2f}"
+    cell = lambda k: f"{te[k]['dE76_mean']:5.2f}/{te[k]['dE76_p95']:5.2f}" if k in te else "-"
     ref = r["alignment"]["refined"]["residual_px_history"]
-    print(f"{r['camera']:<24} {r['jpeg_colour_space']:<8} matrix {cell('matrix')}  +HSM {cell('matrix_hsm')}  +stage {cell('matrix_stage')}"
+    print(f"{r['camera']:<24} {r['jpeg_colour_space']:<8} {r['decoder']:<3} matrix {cell('matrix')}  +HSM {cell('matrix_hsm')}  +stage {cell('matrix_stage')}"
           f"  full {cell('full')}  adobe {cell('adobe_matrix')} | full train {tr['full']['dE76_mean']:4.2f}"
           f" | shift px {ref[0]:4.2f}->{min(ref):4.2f} tex {r['texture_limit']:.3f} n {r['samples_train_test']}"
           f" | prep {t[0]:.0f}s fit {t[1]:.0f}s", flush=True)

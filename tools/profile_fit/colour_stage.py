@@ -23,14 +23,16 @@ def apply(display_rgb, q):
     return np.stack([r, (y - LUMA[0] * r - LUMA[2] * b) / LUMA[1], b], 1)
 
 
-def fit(xs, ts, m, p, gains, max_nfev=40):
+def fit(xs, ts, m, p, gains, max_nfev=40, pull=0.0):
     """Refine matrix, tone curve and per-image gains together with the stage, starting from an
     existing fit. xs/ts: per-image lists of N x 3 arrays. Returns m, p, gains, q."""
     import profile_fit as pf
+    from multi_fit import PRIOR_ROWS
 
     x, t, k = np.concatenate(xs), np.concatenate(ts), len(xs)
     img = np.concatenate([np.full(len(a), i) for i, a in enumerate(xs)])
     np_ = len(p)
+    wp = pull * np.sqrt(3 * len(x) / k / PRIOR_ROWS)
 
     def split(v):
         return pf.unpack_m(v[:6]), v[6:6 + np_], np.exp(np.r_[0.0, v[6 + np_:5 + np_ + k]]), v[5 + np_ + k:]
@@ -39,7 +41,7 @@ def fit(xs, ts, m, p, gains, max_nfev=40):
         m_, p_, g_, q_ = split(v)
         pred = apply(pf.curve_eval(g_[img][:, None] * (x @ m_.T), p_), q_)
         # overall chroma scale is shared between K and saturation: keep the latter smooth and centred
-        return np.r_[(pred - t).ravel(), 0.3 * np.diff(q_[4:]), 0.3 * q_[4:].mean()]
+        return np.r_[(pred - t).ravel(), 0.3 * np.diff(q_[4:]), 0.3 * q_[4:].mean(), wp * np.repeat(v[:6], PRIOR_ROWS)]
 
     v0 = np.r_[pf.pack_m(m), p, np.log(np.asarray(gains[1:]) / gains[0]), np.zeros(N_PARAMS)]
     return split(optimize.least_squares(resid, v0, loss="soft_l1", f_scale=0.02, max_nfev=max_nfev).x)
