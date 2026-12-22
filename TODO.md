@@ -6,10 +6,9 @@ December 2026. The napalm changes are already on its `master`. Read "Setting up 
 ## Setting up another machine
 
 1. Clone, check out `fix/clang-cl-build-and-bugs`, then run `git submodule update --init --recursive`. CVLight is on Azure DevOps and needs its own login.
-2. **dng-sdk patch, not pushed anywhere yet.** The dng-sdk port does not build against current libjxl without
-   `ports/dng-sdk/fix-libjxl-0.9-api.patch` and one added line in `ports/dng-sdk/portfile.cmake`. Both exist only as
-   uncommitted changes in the `vcpkg_custom_ports` clone on the first machine. Push them there, bump the port version
-   and update the registry baseline in `vcpkg-configuration.json`.
+2. Clone `https://github.com/siposcsaba89/vcpkg_custom_ports`. Its dng-sdk port (1.7.0#1) contains the patch needed
+   for libjxl 0.9 and later. `vcpkg-configuration.json` (manifest mode) deliberately still points to the unpatched
+   port, because its vcpkg baseline has libjxl 0.8.2. Move both baselines together if manifest mode is ever used.
 3. Install the packages listed in `vcpkg.json` in classic mode (not manifest mode), triplet `x64-windows`, with
    `vcpkg_custom_ports/ports` as overlay for dng-sdk and xmp-toolkit-sdk.
 4. Create `CMakeUserPresets.json`. It is not in git because its paths are machine specific. The working one uses:
