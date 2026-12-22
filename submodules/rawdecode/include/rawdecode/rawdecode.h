@@ -1,0 +1,89 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace rawdecode
+{
+
+enum class Status
+{
+    Ok = 0,
+    OpenFailed = 1,
+    NotRecognised = 2,
+    Unsupported = 3,
+    Corrupt = 4,
+};
+
+const char * toString(Status status);
+
+struct Rect
+{
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+};
+
+struct WhiteBalancePreset
+{
+    float temperature;
+    std::array<float, 3> gain;
+};
+
+struct Preview
+{
+    uint64_t offset = 0;
+    uint32_t size = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+};
+
+struct Info
+{
+    std::string make;
+    std::string model;
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t orientation = 1; /// EXIF orientation
+    Rect crop;
+    std::array<uint8_t, 4> cfa{{0, 1, 1, 2}}; /// 0 red, 1 green, 2 blue; row-major 2x2 from the mosaic origin
+    std::array<float, 4> black{{0, 0, 0, 0}};
+    float white = 0.0f;
+    std::array<float, 3> wb_gain{{1, 1, 1}}; /// as shot, green = 1
+    bool has_maker_matrix = false;
+    std::array<float, 9> maker_matrix{{1, 0, 0, 0, 1, 0, 0, 0, 1}}; /// white-balanced camera RGB to linear sRGB, row-major
+    std::vector<WhiteBalancePreset> wb_presets; /// ascending temperature
+    std::vector<Preview> previews; /// embedded JPEGs
+};
+
+class RawFile
+{
+public:
+    RawFile();
+    ~RawFile();
+    RawFile(RawFile && other) noexcept;
+    RawFile & operator=(RawFile && other) noexcept;
+
+    /// Reads metadata only.
+    Status open(const std::string & path);
+    const Info & info() const;
+
+    /// Writes info().width * info().height values.
+    Status decode(uint16_t * mosaic);
+    Status decode(std::vector<uint16_t> & mosaic);
+
+    Status readPreview(const Preview & preview, std::vector<uint8_t> & jpeg);
+
+    /// Details of the last failure.
+    const std::string & message() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> m_impl;
+};
+
+}

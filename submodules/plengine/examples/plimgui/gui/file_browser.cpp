@@ -6,6 +6,7 @@
 #else
 #include <GLES3/gl3.h>
 #endif
+#include <algorithm>
 #include <chrono>
 #include <utility>
 
@@ -171,7 +172,7 @@ std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
     }
     else
     {
-        ImGui::Text("There is no dng file in this folder...");
+        ImGui::Text("There is no raw file in this folder...");
     }
     ImGui::EndChild();
     ImGui::End();
@@ -181,13 +182,21 @@ std::shared_ptr<rl::RawFileLoader> FileBrowser::update()
 void FileBrowser::updateCurrentLists()
 {
     m_current_dirs = m_current_path.getChildDirs("*");
-    auto dngs = m_current_path.getChildFiles("*.dng");
+    std::vector<plu::FilePath> raws;
+    for (const char * pattern : { "*.dng", "*.arw", "*.orf" })
+    {
+        const auto files = m_current_path.getChildFiles(pattern);
+        raws.insert(raws.end(), files.begin(), files.end());
+    }
+    std::sort(raws.begin(), raws.end(), [](const plu::FilePath & a, const plu::FilePath & b) {
+        return a.getPath() < b.getPath();
+    });
     m_current_files.clear();
-    m_current_files.resize((dngs.size() + m_img_per_row - 1) / m_img_per_row);
-    for (size_t i = 0; i < dngs.size(); ++i)
+    m_current_files.resize((raws.size() + m_img_per_row - 1) / m_img_per_row);
+    for (size_t i = 0; i < raws.size(); ++i)
     {
         PrevImg img;
-        img.path = dngs[i];
+        img.path = raws[i];
         m_current_files[i / m_img_per_row].prev_imgs.push_back(std::move(img));
     }
 }

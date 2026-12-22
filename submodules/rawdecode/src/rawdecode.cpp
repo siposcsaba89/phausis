@@ -1,0 +1,211 @@
+#include "formats.h"
+
+#include <algorithm>
+#include <new>
+
+namespace rawdecode
+{
+
+namespace
+{
+const int32_t MAX_SIDE = 1 << 16;
+
+bool isStartOfFrame(uint8_t marker)
+{
+    return marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+}
+}
+
+const char * toString(Status status)
+{
+    switch (status)
+    {
+    case Status::Ok: return "ok";
+    case Status::OpenFailed: return "cannot open file";
+    case Status::NotRecognised: return "not a recognised raw file";
+    case Status::Unsupported: return "unsupported raw variant";
+    case Status::Corrupt: return "corrupt raw file";
+    }
+    return "unknown";
+}
+
+void checkGeometry(const Info & info)
+{
+    if (info.width < 32 || info.height < 32 || info.width > MAX_SIDE || info.height > MAX_SIDE)
+        throw Error(Status::Corrupt, "invalid image size");
+    const Rect & c = info.crop;
+    if (c.x < 0 || c.y < 0 || c.width < 2 || c.height < 2 ||
+        c.width > info.width - c.x || c.height > info.height - c.y)
+        throw Error(Status::Corrupt, "invalid crop");
+    int counts[3] = {0, 0, 0};
+    for (uint8_t c2 : info.cfa)
+    {
+        if (c2 > 2)
+            throw Error(Status::Unsupported, "not an RGB Bayer sensor");
+        ++counts[c2];
+    }
+    if (counts[0] != 1 || counts[1] != 2 || counts[2] != 1)
+        throw Error(Status::Unsupported, "not an RGB Bayer sensor");
+    for (float b : info.black)
+        if (!(b >= 0.0f && b < info.white))
+            throw Error(Status::Corrupt, "invalid black or white level");
+}
+
+void setWhiteBalance(Info & info, double r, double g, double b)
+{
+    if (r <= 0 || g <= 0 || b <= 0)
+        throw Error(Status::Corrupt, "invalid white balance");
+    info.wb_gain = {{float(r / g), 1.0f, float(b / g)}};
+}
+
+void addPreset(Info & info, float temperature, double r, double g, double b)
+{
+    if (r <= 0 || g <= 0 || b <= 0)
+        return;
+    WhiteBalancePreset p;
+    p.temperature = temperature;
+    p.gain = {{float(r / g), 1.0f, float(b / g)}};
+    info.wb_presets.push_back(p);
+}
+
+void setMakerMatrix(Info & info, const std::vector<int64_t> & m)
+{
+    std::array<float, 9> out;
+    for (int r = 0; r < 3; ++r)
+    {
+        const double sum = double(m[r * 3] + m[r * 3 + 1] + m[r * 3 + 2]);
+        if (sum <= 0)
+            return;
+        for (int c = 0; c < 3; ++c)
+            out[r * 3 + c] = float(m[r * 3 + c] / sum);
+    }
+    info.maker_matrix = out;
+    info.has_maker_matrix = true;
+}
+
+void addPreview(Info & info, Reader & reader, uint64_t offset, uint64_t size)
+{
+    if (size < 4 || size > UINT32_MAX || offset > reader.size() || size > reader.size() - offset)
+        return;
+    const uint64_t end = offset + size;
+    const std::vector<uint8_t> soi = reader.read(offset, 2);
+    if (soi[0] != 0xFF || soi[1] != 0xD8)
+        return;
+    for (uint64_t p = offset + 2; p + 9 <= end;)
+    {
+        const std::vector<uint8_t> h = reader.read(p, 9);
+        if (h[0] != 0xFF)
+            return;
+        if (isStartOfFrame(h[1]))
+        {
+            Preview preview;
+            preview.offset = offset;
+            preview.size = uint32_t(size);
+            preview.height = h[5] << 8 | h[6];
+            preview.width = h[7] << 8 | h[8];
+            if (preview.width && preview.height)
+                info.previews.push_back(preview);
+            return;
+        }
+        p += h[1] == 0xFF ? 1 : 2 + (h[2] << 8 | h[3]);
+    }
+}
+
+struct RawFile::Impl
+{
+    std::unique_ptr<Reader> reader;
+    std::unique_ptr<Format> format;
+    Info info;
+    std::string message;
+
+    template <class F>
+    Status guard(F f)
+    {
+        message.clear();
+        try
+        {
+            f();
+            return Status::Ok;
+        }
+        catch (const Error & e)
+        {
+            message = e.what();
+            return e.status();
+        }
+        catch (const std::bad_alloc &)
+        {
+            message = "out of memory";
+            return Status::Corrupt;
+        }
+    }
+};
+
+RawFile::RawFile() : m_impl(new Impl()) {}
+RawFile::~RawFile() = default;
+RawFile::RawFile(RawFile &&) noexcept = default;
+RawFile & RawFile::operator=(RawFile &&) noexcept = default;
+
+Status RawFile::open(const std::string & path)
+{
+    m_impl.reset(new Impl());
+    Impl & d = *m_impl;
+    const Status status = d.guard([&]() {
+        d.reader.reset(new FileReader(path));
+        if (d.reader->size() >= 8)
+        {
+            d.format = openOrf(*d.reader, d.info);
+            if (!d.format)
+                d.format = openArw(*d.reader, d.info);
+        }
+        if (!d.format)
+            throw Error(Status::NotRecognised, toString(Status::NotRecognised));
+        std::stable_sort(d.info.wb_presets.begin(), d.info.wb_presets.end(),
+            [](const WhiteBalancePreset & a, const WhiteBalancePreset & b) { return a.temperature < b.temperature; });
+    });
+    if (status != Status::Ok)
+    {
+        d.format.reset();
+        d.reader.reset();
+        d.info = Info();
+    }
+    return status;
+}
+
+const Info & RawFile::info() const
+{
+    return m_impl->info;
+}
+
+Status RawFile::decode(uint16_t * mosaic)
+{
+    Impl & d = *m_impl;
+    return d.guard([&]() {
+        if (!d.format || !mosaic)
+            throw Error(Status::OpenFailed, "no file is open");
+        d.format->decode(*d.reader, mosaic);
+    });
+}
+
+Status RawFile::decode(std::vector<uint16_t> & mosaic)
+{
+    Impl & d = *m_impl;
+    const Status status = d.guard([&]() { mosaic.resize(size_t(d.info.width) * size_t(d.info.height)); });
+    return status == Status::Ok ? decode(mosaic.data()) : status;
+}
+
+Status RawFile::readPreview(const Preview & preview, std::vector<uint8_t> & jpeg)
+{
+    Impl & d = *m_impl;
+    return d.guard([&]() {
+        if (!d.reader)
+            throw Error(Status::OpenFailed, "no file is open");
+        jpeg = d.reader->read(preview.offset, preview.size);
+    });
+}
+
+const std::string & RawFile::message() const
+{
+    return m_impl->message;
+}
+
+}

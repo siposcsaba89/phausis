@@ -235,8 +235,7 @@ std::vector<FilePath> FilePath::getChildFiles(const std::string & pattern) const
     }
     std::vector<FilePath> ret;
     boost::filesystem::path path(m_path_str);
-    std::string tmp = wildcardToRegex(pattern);
-    const boost::regex my_filter(wildcardToRegex(pattern));
+    const boost::regex my_filter(wildcardToRegex(pattern), boost::regex::perl | boost::regex::icase);
 
     if (!path.empty())
     {
