@@ -19,6 +19,7 @@ Steps are numbered as in section 9 of the architecture.
 | 6. Way to the screen: experiment | Not started. Needs a computer with Intel or AMD graphics. |
 | 7. `rawio` | Done on 2026-12-23. All 179 reference images are bit-identical, 259 tests need no GPU. |
 | 7. `render`, and later steps | Not started |
+| 8. Window, part 1 | Done on 2026-12-23 on the branch `desktop-app`, with a test renderer. 17 more tests need no GPU. |
 
 ## Decided by the owner
 
@@ -303,6 +304,62 @@ Not checked: the Linux and macOS part of `file_writer.cpp` was never compiled.
 
 `mosaic_train_data_gen` reads photos through `rawio` too. With `CVLIGHT_DATA_COLLECTION=ON` it builds, but on the GTX 1080 it stops with OpenCL
 error -5 when it reads the result of `sub_sampling_demosaic_image`. That code was not changed.
+
+## Step 8, part 1: the window
+
+`clients/desktop` is the real window: RmlUi 6.3 and SDL 3 on our own Vulkan device. It has no real picture yet, because it knows only
+`model::Renderer`. Until `render` is there, `pixellight.exe` opens photos and saves edits, and says that it cannot show the picture.
+
+| Program | Use |
+|---|---|
+| `pixellight.exe [photo]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate` |
+| `pixellight_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--shared` uses shared images, `--delay 250` makes it slow. |
+| `pixellight_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
+
+Build it with `BUILD_DESKTOP=ON`, or configure `clients/desktop` alone, which needs neither napalm nor CVLight. `BUILD_DESKTOP_DEV=ON` adds
+the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
+folder; `--measure` and `--screenshots <folder>` do what they say. They use their own input events and ignore the real mouse.
+
+How it is divided:
+
+| Folder | Content |
+|---|---|
+| `src/logic` | Controls from the parameter list, the change in progress, zoom, reasons to draw. No window, no GPU |
+| `src/gpu` | Device, swapchain, our RmlUi renderer, the picture from memory or as a shared image |
+| `src/app` | RmlUi elements, main loop, `PictureSource` |
+| `src/system` | One file for Windows and one for Linux. The Linux file was never compiled. |
+| `ui` | Layout and style. They name no setting; the style may add colours to a rail. |
+| `dev` | Test renderer and checks. Not part of `pixellight.exe` |
+
+- Text uses Segoe UI from the Windows font folder. It must not be copied or shipped. Inter (SIL Open Font Licence) is shipped for
+  computers without it.
+- A frame waits at most 8 ms for its picture, so slider and picture usually change together. A slow renderer never stops the window.
+- Pictures from memory have at most 1 megapixel while something moves, then full size.
+- Class names in RCSS are global: a class `empty` on the panel once got the layout of the empty canvas. No check found that.
+
+The way for shared images is ready but not used by a real renderer: the window creates three images and exports their memory. The writer
+takes one, writes, waits until it has finished and only then hands it over. The test writer is a second Vulkan device, not OpenCL.
+If `render` calculates with Vulkan, it can use the device of the window and needs no export.
+
+Measured with the test renderer on the GTX 1080, before the change of the font:
+
+| Test | Memory | Shared image |
+|---|---|---|
+| Idle for 30 s | 0 frames | 0 frames |
+| Slider to finished frame in the window, 1600 x 900, with the wait for the screen | median 16.6 ms, 95 % 16.9 ms | median 16.7 ms, 95 % 16.9 ms |
+| Without the screen, 1600 x 900 | median 6.8 ms | median 5.4 ms |
+| Without the screen, 3840 x 2160 | median 5.1 ms, 1 megapixel | median 24.2 ms, full size |
+| First frame, first picture after the start | 336 and 455 ms | 221 and 372 ms |
+| Private memory with a photo | 261 MB | 267 MB |
+
+Open:
+
+- Profile and tone curve are shown as text only. Gallery, histogram and export are missing.
+- A double-click on the rail beside the thumb leaves two entries in the history: the jump and the reset.
+- Two PixelLight programs can change the same photo at the same time.
+- Lost graphics device: the edits are saved and the program closes. It does not start the device again. Never tried.
+- The program has no icon of its own.
+- Not tested: other graphics chips, two screens with different scaling, touch, the message box when saving fails at the end.
 
 ## User interface test
 

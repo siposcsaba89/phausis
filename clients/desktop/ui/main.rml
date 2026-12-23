@@ -56,7 +56,7 @@
         </div>
     </div>
 
-    <div class="panel" data-class-off="!can_change" data-class-empty="!has_photo">
+    <div class="panel" data-class-off="!can_change" data-class-no-photo="!has_photo">
         <div class="section" data-for="section : sections">
             <h2>{{section.title}}</h2>
             <div class="control" data-for="control : section.controls" data-attr-param="control.name" data-class-changed="control.changed">

@@ -131,7 +131,7 @@ input.value:focus { background-color: #0f0f10; border-color: var(--focus); color
 
 .panel.off .row, .panel.off .slider { pointer-events: none; opacity: 0.45; }
 
-.panel.empty .thumb { visibility: hidden; }
+.panel.no-photo .thumb { visibility: hidden; }
 
 scrollbarvertical { width: 10dp; }
 scrollbarvertical sliderbar {
