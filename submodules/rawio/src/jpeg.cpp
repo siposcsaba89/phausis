@@ -43,7 +43,7 @@ int pixelFormat(model::OutputFormat format)
 }
 }
 
-model::Image decodeJpeg(std::span<const uint8_t> jpeg)
+model::Image decodeJpeg(std::span<const uint8_t> jpeg, int32_t preferred_width)
 {
     const Handle handle = makeHandle(TJINIT_DECOMPRESS);
     const auto check = [&](int result) {
@@ -55,6 +55,12 @@ model::Image decodeJpeg(std::span<const uint8_t> jpeg)
     image.size = {tj3Get(handle.get(), TJPARAM_JPEGWIDTH), tj3Get(handle.get(), TJPARAM_JPEGHEIGHT)};
     if (image.size.width <= 0 || image.size.height <= 0 || int64_t(image.size.width) * image.size.height > MAX_PIXELS)
         throw Failure(model::ErrorCode::Corrupt, "the preview has an invalid size");
+    tjscalingfactor scale{1, 1};
+    while (preferred_width > 0 && scale.denom < 8 && TJSCALED(image.size.width, (tjscalingfactor{1, scale.denom * 2})) >
+        preferred_width)
+        scale.denom *= 2;
+    check(tj3SetScalingFactor(handle.get(), scale));
+    image.size = {TJSCALED(image.size.width, scale), TJSCALED(image.size.height, scale)};
     image.format = model::OutputFormat::Rgb8;
     image.pixels.resize(size_t(image.size.width) * image.size.height * 3);
     check(tj3Decompress8(handle.get(), jpeg.data(), jpeg.size(), reinterpret_cast<unsigned char *>(image.pixels.data()), 0,

@@ -51,7 +51,8 @@ public:
     virtual Result<PhotoInfo> readInfo(const PhotoId & photo) = 0;
     /// Packed samples in the size and data format of PhotoInfo::sensor.
     virtual Result<std::vector<std::byte>> readSensorData(const PhotoId & photo) = 0;
-    /// The smallest embedded preview wider than preferred_width, otherwise the largest one.
+    /// The smallest embedded preview wider than preferred_width, otherwise the largest one. It can be reduced,
+    /// but stays wider than that.
     virtual Result<Image> readPreview(const PhotoId & photo, int32_t preferred_width) = 0;
 };
 }

@@ -21,4 +21,11 @@ model::Result<void> JpegFiles::writeJpeg(const model::Image & image, const std::
         writeFile(file, rawio::encodeJpeg(image, options), existing);
     });
 }
+
+model::Result<model::Image> JpegFiles::decodeJpeg(std::span<const std::byte> jpeg) const
+{
+    return guarded({}, [&] {
+        return rawio::decodeJpeg({reinterpret_cast<const uint8_t *>(jpeg.data()), jpeg.size()});
+    });
+}
 }

@@ -163,6 +163,6 @@ model::Image nativePreview(rawdecode::RawFile & file, int32_t preferred_width)
         throw Failure(model::ErrorCode::NotFound, "the file has no preview");
     std::vector<uint8_t> jpeg;
     check(file, file.readPreview(file.info().previews[*chosen], jpeg));
-    return decodeJpeg(jpeg);
+    return decodeJpeg(jpeg, preferred_width);
 }
 }
