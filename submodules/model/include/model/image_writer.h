@@ -2,15 +2,20 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <vector>
 #include "model/error.h"
 #include "model/image.h"
+#include "model/metadata.h"
 
 namespace model
 {
 struct JpegOptions
 {
     int quality = 99; /// 1 to 100
+    bool srgb_profile = false; /// embeds a profile that says the image is sRGB
+    /// Written as EXIF, without the picture style. The orientation is always 1, so the image has to be upright.
+    std::optional<Metadata> metadata;
 
     bool operator==(const JpegOptions &) const = default;
 };

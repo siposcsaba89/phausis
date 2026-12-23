@@ -1,0 +1,42 @@
+# Work packages for steps 9 to 13
+
+Written on 2026-12-23 after a review of the plan. The owner wants steps 9 to 12 and the parts of step 13 that need no AI model.
+Update the state column when a package is merged.
+
+| # | Package | Depends on | State |
+|---|---|---|---|
+| S9 | Kernels on Vulkan, preview without a copy, OpenCL removed | | |
+| A1 | Core base: jobs, image writer and analysis as services, group number, bytes in `Value` | | Done on branch `core-jobs`, not merged |
+| A2 | One place that builds the services, settings file with allowed folders, lock for one owner | A1 | |
+| A3 | Commands `list_photos`, `render_preview`, `export_start`, `job_status`, `job_cancel`; export record | A1 | Done on branch `core-jobs`, not merged |
+| A4 | Full command line generated from the command list | A2, A3 | |
+| A5 | MCP server on stdio, written by us with nlohmann-json | A2, A3 | |
+| A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | Done on branch `photo-facts`, not merged |
+| A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done on branch `photo-facts`, not merged |
+| B1 | Orientation, done once in `Geometry` | S9 | |
+| B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | |
+| B3 | Clipping to camera white before the matrix | B2 | |
+| B4 | Pixel centres, then an area filter for small previews | B3 | |
+| B5 | Crop, straighten, turn by 90 degrees | B4 | |
+| C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | |
+| C2 | Histogram with clipping, profile choice | S9 | |
+| C3 | Curve editor | C2 | |
+| C4 | White balance picker and automatic white balance in the window | B1, A7 | |
+| C5 | Export dialog with progress, crop tool | A3, B5 | |
+| C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | |
+| C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | |
+
+One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
+
+Decided:
+
+- The simple gallery comes right after step 9. Group functions stay last.
+- The MCP protocol version is 2026-07-28: stateless, one JSON message per line on stdio. The old `initialize` is answered too.
+- Thumbnails: SQLite `thumbnails.db` in the user's cache folder, JPEG of about 320 px, behind an interface in a new module `catalog`.
+  The key contains path, size, time, and for edited photos the edit and a version of the image maths.
+- Edited photos get a rendered thumbnail, others the preview stored in the file, turned upright.
+- Copying to many photos is a job that runs single-photo commands with one group number, so not all photos are loaded at once.
+- Each image fix gets its own commit and its own new reference images.
+
+Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
+open window, Linux and macOS (cannot be tested here), AI models.

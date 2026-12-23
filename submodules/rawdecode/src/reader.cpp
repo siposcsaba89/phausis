@@ -117,6 +117,18 @@ std::string Ifd::text(uint16_t tag) const
     return s;
 }
 
+double Ifd::fraction(uint16_t tag) const
+{
+    const Entry & e = entry(tag);
+    if (e.type != 5 || e.count == 0)
+        throw Error(Status::Corrupt, "unexpected type or count in " + tagName(tag));
+    const std::vector<uint8_t> data = m_reader.read(e.offset, 8);
+    const uint32_t denominator = u32(&data[4]);
+    if (denominator == 0)
+        throw Error(Status::Corrupt, "division by zero in " + tagName(tag));
+    return double(u32(&data[0])) / denominator;
+}
+
 uint64_t Ifd::dataOffset(uint16_t tag) const
 {
     return entry(tag).offset;

@@ -24,6 +24,15 @@ enum class GroupId : uint64_t
 
 GroupId randomGroupId();
 
+/// Who makes a change, and which changes to other photos belong to it.
+struct Origin
+{
+    Origin(Actor actor, GroupId group = GroupId::None) : actor(actor), group(group) {}
+
+    Actor actor;
+    GroupId group;
+};
+
 struct HistoryEntry
 {
     std::shared_ptr<const model::EditState> state;

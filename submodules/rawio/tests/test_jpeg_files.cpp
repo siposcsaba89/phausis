@@ -76,3 +76,54 @@ TEST_F(JpegFiles, AFailureLeavesNothingBehind)
     EXPECT_TRUE(fs::is_directory(folder.path / "folder.jpg" / "inside"));
     EXPECT_EQ(fileCount(folder.path), 1u);
 }
+
+TEST_F(JpegFiles, ProfileAndMetadataAreAddedOnlyWhenAsked)
+{
+    const auto text = [](const std::vector<std::byte> & jpeg) {
+        return std::string(reinterpret_cast<const char *>(jpeg.data()), jpeg.size());
+    };
+    model::JpegOptions options;
+    const std::string plain = text(*jpegs.encodeJpeg(image, options));
+    EXPECT_EQ(plain.find("Exif"), std::string::npos);
+    EXPECT_EQ(plain.find("ICC_PROFILE"), std::string::npos);
+
+    using namespace std::chrono;
+    options.srgb_profile = true;
+    options.metadata.emplace();
+    options.metadata->make = "Canon";
+    options.metadata->model = "Canon EOS 77D";
+    options.metadata->lens = std::string(1'000, 'L');
+    options.metadata->capture_time = {local_days(2024y / February / 29) + 23h + 58min + 7s, -210min};
+    options.metadata->iso = 102400;
+    options.metadata->shutter_seconds = 1.0f / 250.0f;
+    options.metadata->aperture = 5.6;
+    const auto encoded = jpegs.encodeJpeg(image, options);
+    ASSERT_TRUE(encoded) << encoded.error().message;
+    const std::string jpeg = text(*encoded);
+
+    const size_t jfif_end = 20, exif_header = 10;
+    ASSERT_EQ(jpeg.substr(jfif_end, 2), "\xFF\xE1");
+    const size_t exif_end = jfif_end + 2 + (uint8_t(jpeg[jfif_end + 2]) << 8 | uint8_t(jpeg[jfif_end + 3]));
+    const std::string exif = jpeg.substr(jfif_end + exif_header, exif_end - jfif_end - exif_header);
+    ASSERT_EQ(exif.substr(0, 4), std::string("II\x2a\0", 4));
+    const auto has = [&](std::initializer_list<uint32_t> values) {
+        std::string bytes;
+        for (uint32_t value : values)
+            for (int i = 0; i < 4; ++i)
+                bytes += char(value >> (8 * i));
+        return exif.find(bytes) != std::string::npos;
+    };
+    EXPECT_NE(exif.find("Canon EOS 77D"), std::string::npos);
+    EXPECT_NE(exif.find("PixelLight"), std::string::npos);
+    EXPECT_NE(exif.find("2024:02:29 23:58:07"), std::string::npos);
+    EXPECT_NE(exif.find("-03:30"), std::string::npos);
+    EXPECT_LT(exif.size(), 1'000u);
+    EXPECT_TRUE(has({1, 250}));
+    EXPECT_TRUE(has({28, 5}));
+    EXPECT_TRUE(has({0x00048832, 1, 102400}));
+    EXPECT_TRUE(has({0x00030112, 1, 1}));
+
+    const size_t profile_end = exif_end + 2 + (uint8_t(jpeg[exif_end + 2]) << 8 | uint8_t(jpeg[exif_end + 3]));
+    EXPECT_EQ(jpeg.substr(exif_end + 4, 11), "ICC_PROFILE");
+    EXPECT_EQ(jpeg.substr(0, jfif_end) + jpeg.substr(profile_end), plain);
+}

@@ -20,6 +20,10 @@ public:
 
     virtual bool exists(const std::filesystem::path & file) = 0;
     virtual model::Result<uint64_t> size(const std::filesystem::path & file) = 0;
+    /// A number that changes when the file is written again.
+    virtual model::Result<int64_t> modified(const std::filesystem::path & file) = 0;
+    /// Without links, and with upper and lower case as on the disk.
+    virtual model::Result<std::filesystem::path> realPath(const std::filesystem::path & file) = 0;
     /// Returns at most limit bytes from the start.
     virtual model::Result<std::string> read(const std::filesystem::path & file,
         size_t limit = std::numeric_limits<size_t>::max()) = 0;
@@ -39,6 +43,8 @@ class DiskFileSystem : public FileSystem
 public:
     bool exists(const std::filesystem::path & file) override;
     model::Result<uint64_t> size(const std::filesystem::path & file) override;
+    model::Result<int64_t> modified(const std::filesystem::path & file) override;
+    model::Result<std::filesystem::path> realPath(const std::filesystem::path & file) override;
     model::Result<std::string> read(const std::filesystem::path & file, size_t limit) override;
     model::Result<void> write(const std::filesystem::path & file, std::string_view data) override;
     model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) override;
@@ -47,6 +53,13 @@ public:
     model::Result<void> createFolders(const std::filesystem::path & folder) override;
     model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) override;
 };
+
+/// Writes a temporary file and then gives it the name, so a crash leaves the old or the new file. Fails with AccessDenied
+/// only when nothing can be written in the folder.
+model::Result<void> writeInOneStep(FileSystem & files, const std::filesystem::path & file, std::string_view data);
+
+/// The folder for the data of all PixelLight programs of this user.
+std::filesystem::path applicationDataFolder();
 
 std::string toUtf8(const std::filesystem::path & path);
 }

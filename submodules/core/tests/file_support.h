@@ -25,6 +25,15 @@ public:
         const auto text = read(file, std::string::npos);
         return text ? model::Result<uint64_t>(text->size()) : std::unexpected(text.error());
     }
+    model::Result<int64_t> modified(const fs::path & file) override
+    {
+        const std::lock_guard lock(mutex);
+        return times[file];
+    }
+    model::Result<fs::path> realPath(const fs::path & file) override
+    {
+        return fs::path(file).make_preferred();
+    }
     model::Result<std::string> read(const fs::path & file, size_t limit) override
     {
         const std::lock_guard lock(mutex);
@@ -44,6 +53,7 @@ public:
         if (disk_full)
             return error(ErrorCode::IoFailure);
         files[file] = data;
+        times[file] = writes;
         return {};
     }
     model::Result<void> replace(const fs::path & from, const fs::path & to) override
@@ -81,6 +91,7 @@ public:
 
     std::mutex mutex;
     std::map<fs::path, std::string> files;
+    std::map<fs::path, int64_t> times;
     std::set<fs::path> read_only_folders;
     std::set<fs::path> unreadable;
     bool disk_full = false;
@@ -100,12 +111,13 @@ private:
             return error(ErrorCode::NotFound);
         files[to] = std::move(it->second);
         files.erase(from);
+        times[to] = times[from];
         return {};
     }
 };
 
 inline const model::PhotoId A{"D:/photos/a.CR2"}, B{"D:/photos/b.CR2"}, C{"D:/photos/c.CR2"};
-inline const fs::path FALLBACK = "C:/app data";
+inline const fs::path FALLBACK = "C:/app data", EXPORT_LIST = "C:/app data/exports.json";
 
 inline fs::path editOf(const model::PhotoId & photo)
 {

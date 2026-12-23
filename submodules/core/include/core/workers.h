@@ -12,7 +12,7 @@ namespace core
 {
 enum class WorkKind
 {
-    Save, /// overtakes waiting loads
+    Save, /// overtakes waiting loads, also for images
     Load
 };
 

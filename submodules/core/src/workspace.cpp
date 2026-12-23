@@ -1,9 +1,9 @@
 #include "core/workspace.h"
 
 #include <algorithm>
-#include <exception>
 #include <format>
 #include <ranges>
+#include "exceptions.h"
 #include "main_queue.h"
 
 namespace core
@@ -13,23 +13,6 @@ namespace
 model::Error closing()
 {
     return {model::ErrorCode::Cancelled, "the program is closing"};
-}
-
-template <typename Function>
-auto withoutExceptions(Function function) -> decltype(function())
-{
-    try
-    {
-        return function();
-    }
-    catch (const std::exception & error)
-    {
-        return std::unexpected(model::Error{model::ErrorCode::IoFailure, error.what()});
-    }
-    catch (...)
-    {
-        return std::unexpected(model::Error{model::ErrorCode::IoFailure, "unknown error"});
-    }
 }
 
 uint64_t millisecondsSinceEpoch()
@@ -63,6 +46,10 @@ Workspace::Workspace(Services services, WorkspaceSettings settings) :
     m_services(std::move(services)),
     m_settings(settings),
     m_queue(std::make_shared<MainQueue>(m_services.wake)),
+    m_jobs([this](uint64_t job) {
+        m_events.push_back({EventType::JobChanged, {}, {}, job});
+        m_queue->wake();
+    }),
     m_next_revision(millisecondsSinceEpoch()) // numbers from an earlier run of the program must be too low
 {
 }
@@ -71,6 +58,7 @@ Workspace::~Workspace()
 {
     m_queue->close();
     m_closing = true;
+    m_jobs.close();
     while (!m_commands.empty())
         complete(std::shared_ptr(m_commands.begin()->second), std::unexpected(closing()));
     m_ready.clear();
@@ -104,6 +92,11 @@ void Workspace::submit(std::vector<model::PhotoId> photos, std::function<void(Co
 void Workspace::post(std::function<void()> function)
 {
     m_queue->post(std::move(function));
+}
+
+std::function<void(std::function<void()>)> Workspace::poster() const
+{
+    return [queue = m_queue](std::function<void()> function) { queue->post(std::move(function)); };
 }
 
 void Workspace::runPending()
@@ -189,6 +182,16 @@ model::Renderer & Workspace::renderer() const
     return *m_services.renderer;
 }
 
+const Services & Workspace::services() const
+{
+    return m_services;
+}
+
+Jobs & Workspace::jobs()
+{
+    return m_jobs;
+}
+
 int Workspace::subscribe(std::function<void(const Event &)> listener)
 {
     const int subscription = m_listeners.empty() ? 1 : m_listeners.rbegin()->first + 1;
@@ -213,6 +216,7 @@ std::vector<model::PhotoId> Workspace::unsavedPhotos() const
 void Workspace::close()
 {
     m_closing = true;
+    m_jobs.close();
     for (Photo & photo : m_photos | std::views::values)
         if (isUnsaved(photo))
             photo.save_at = m_services.now();
@@ -221,7 +225,7 @@ void Workspace::close()
 
 bool Workspace::isClosed() const
 {
-    return m_closing && m_commands.empty() && m_events.empty() && m_queue->isEmpty() &&
+    return m_closing && m_commands.empty() && m_events.empty() && m_queue->isEmpty() && m_jobs.isIdle() &&
         std::ranges::none_of(m_photos | std::views::values,
             [](const Photo & photo) { return photo.saving || photo.save_at; });
 }

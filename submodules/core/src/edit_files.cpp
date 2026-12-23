@@ -1,10 +1,14 @@
 #include "core/edit_files.h"
 
 #include <algorithm>
-#include <cstdlib>
+#include <array>
+#include <cctype>
 #include <format>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include "edit_format.h"
+#include "text.h"
 
 namespace fs = std::filesystem;
 
@@ -14,6 +18,7 @@ namespace
 {
 const std::string_view SUFFIX = ".pixellight.json";
 const size_t FINGERPRINT_BYTES = 64 * 1024;
+const std::array<std::string_view, 4> PHOTO_EXTENSIONS = {".arw", ".cr2", ".dng", ".orf"};
 
 fs::path withSuffix(fs::path path, std::string_view suffix)
 {
@@ -32,6 +37,23 @@ model::Error savedByNewerVersion(const fs::path & path)
         std::format("{} was saved by a newer version and can only be viewed", toUtf8(path))};
 }
 
+/// False also for names that no command accepts.
+bool isPhotoName(const fs::path & name)
+{
+    try
+    {
+        const std::string text = toUtf8(name);
+        std::string extension = toUtf8(name.extension());
+        std::ranges::transform(extension, extension.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        return std::ranges::contains(PHOTO_EXTENSIONS, extension) && isUtf8(text) &&
+            std::ranges::none_of(text, [](unsigned char c) { return c < 0x20; });
+    }
+    catch (const std::system_error &)
+    {
+        return false;
+    }
+}
+
 bool isOfAnotherPhoto(const std::string & text, const PhotoFingerprint & fingerprint)
 {
     const auto parsed = parseEdit(text);
@@ -42,15 +64,7 @@ bool isOfAnotherPhoto(const std::string & text, const PhotoFingerprint & fingerp
 
 fs::path defaultEditFolder()
 {
-#ifdef _WIN32
-    const wchar_t * data = _wgetenv(L"LOCALAPPDATA");
-    const fs::path folder = data ? fs::path(data) : fs::temp_directory_path();
-#else
-    const char * data = std::getenv("XDG_DATA_HOME");
-    const char * home = std::getenv("HOME");
-    const fs::path folder = data ? fs::path(data) : home ? fs::path(home) / ".local" / "share" : fs::temp_directory_path();
-#endif
-    return folder / "PixelLight" / "edits";
+    return applicationDataFolder() / "edits";
 }
 
 EditFiles::EditFiles(std::shared_ptr<FileSystem> files, fs::path fallback_folder) :
@@ -126,7 +140,7 @@ model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const Sa
     if (may_write_beside)
     {
         const std::string text = toText(edit, fingerprint);
-        const auto written = write(besidePhoto(photo), text);
+        const auto written = writeInOneStep(*m_files, besidePhoto(photo), text);
         if (written)
         {
             if (places->fallback && fingerprint)
@@ -141,9 +155,37 @@ model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const Sa
         places->beside ? std::optional(hashOf(places->beside->text)) : std::nullopt);
     if (const auto created = m_files->createFolders(m_fallback_folder); !created)
         return std::unexpected(created.error());
-    if (const auto written = write(places->fallback_path, text); !written)
+    if (const auto written = writeInOneStep(*m_files, places->fallback_path, text); !written)
         return std::unexpected(written.error());
     result.content = hashOf(text);
+    return result;
+}
+
+model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & folder)
+{
+    auto names = m_files->fileNames(folder);
+    if (!names)
+        return std::unexpected(names.error());
+    std::ranges::sort(*names);
+    auto fallback_names = m_files->fileNames(m_fallback_folder).value_or(std::vector<fs::path>());
+    std::ranges::sort(fallback_names);
+
+    std::vector<ListedPhoto> result;
+    for (const fs::path & name : *names)
+    {
+        if (!isPhotoName(name))
+            continue;
+        const model::PhotoId photo{folder / name};
+        bool has_edit = std::ranges::binary_search(*names, besidePhoto(photo).filename());
+        const fs::path key = inFallbackFolder(photo).filename().replace_extension().replace_extension();
+        const auto first = std::ranges::lower_bound(fallback_names, key);
+        if (!has_edit && first != fallback_names.end() && first->native().starts_with(key.native()))
+        {
+            const auto places = readPlaces(photo, fingerprint(photo));
+            has_edit = places && places->current();
+        }
+        result.push_back({photo, has_edit});
+    }
     return result;
 }
 
@@ -249,20 +291,5 @@ model::Result<fs::path> EditFiles::moveAside(const fs::path & path)
     if (const auto renamed = m_files->rename(path, target); !renamed)
         return std::unexpected(renamed.error());
     return target;
-}
-
-model::Result<void> EditFiles::write(const fs::path & path, const std::string & text)
-{
-    const fs::path temporary = withSuffix(path, ".tmp");
-    auto result = m_files->write(temporary, text);
-    if (result)
-    {
-        result = m_files->replace(temporary, path);
-        if (!result)
-            result.error().code = model::ErrorCode::IoFailure;
-    }
-    if (!result)
-        static_cast<void>(m_files->remove(temporary));
-    return result;
 }
 }

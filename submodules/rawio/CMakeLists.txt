@@ -29,14 +29,20 @@ set(PUBLIC_HDRS
 
 add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
+    src/capture.cpp
+    src/capture.h
     src/dng_photo.cpp
     src/dng_photo.h
     src/dng_sdk.cpp
     src/dng_sdk.h
+    src/exif.cpp
+    src/exif.h
     src/failure.cpp
     src/failure.h
     src/file_writer.cpp
     src/file_writer.h
+    src/icc_profile.cpp
+    src/icc_profile.h
     src/jpeg.cpp
     src/jpeg.h
     src/jpeg_files.cpp

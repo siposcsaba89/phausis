@@ -637,3 +637,86 @@ against the camera JPEG, with only the exposure fitted per photo.
 - `multi_fit.py --looks` labels photos without an entry in `ATTRIBUTION.json` as CC0 from raw.pixls.us. This is wrong for own photos
   and must be corrected before such a profile is published.
 - `multi_fit.py --looks` fails when the listed files are in subfolders. Copy them into one folder first.
+
+## Work packages A6 and A7
+
+### A6: metadata, colour profile and EXIF
+
+- `model::Metadata` (now in `model/metadata.h`) has `capture_time`, `iso`, `shutter_seconds`, `aperture` and `focal_length`, each optional.
+  The time is the clock of the camera, with the UTC offset if the file has one. Values that make no sense count as missing.
+- `JpegOptions` has `srgb_profile` and `metadata`. Without them the encoder runs as before.
+- The sRGB profile is calculated in `rawio/src/icc_profile.cpp`: ICC version 2, 2512 bytes. LittleCMS sees no difference from its own sRGB.
+- EXIF holds camera, lens, time, ISO, shutter, aperture, focal length, image size, orientation 1 and the software name, and never a position
+  or a serial number. The caller must turn the image upright first (package B1). Text is cut to 200 characters, and characters outside ASCII become `?`.
+- Checked on 33 files: 22 CR2 and DNG of the 77D against `tifffile`, 5 ARW and 6 ORF from raw.pixls.us against the lists of tags published there.
+  All values are equal. The lists do not show the UTC offset of three of these files, so there it is not confirmed.
+
+### A7: `analysis`
+
+`analysis::PhotoAnalysis` implements `model::Analysis`. It decodes the raw file and then needs about 0.1 s for 24 megapixels.
+
+- `estimated_neutral` is a camera colour like `PhotoInfo::as_shot_neutral`, so `color::asShotWhiteBalance` turns it into temperature and tint.
+  Each possible light gets votes from the blocks that would be grey in it, times how usual that light is. It is empty for photos that are too dark.
+- Compared with the white balance stored by the camera, which is not always right, on 400 random photos of the 77D: median 1.1 degrees, 90 % below 3.3.
+  One fixed value for all photos gives 2.4 and 6.5. The settings were chosen on one half; the last one was also looked at on the other half.
+- Strongly coloured light is corrected only in part: a lamp of 3100 K was read as 3500 K, and photos at dusk come out bluer than from the camera.
+- `sharpness` compares changes between neighbours with changes over four cells, without noise, and takes the mean of the best 1 % of all blocks.
+  Contrast and exposure cancel out. The 77D gives about 9 to 45.
+- Added blur of 1.5 cells (3 pixels) lowers the median of 40 photos from 21 to 10. Noise as at ISO 1600 lowers it to 19 and keeps the order
+  (rank correlation 0.93). At ISO 6400 it falls to 14, so noisy photos are rated too low rather than too high.
+- The score depends on the subject: grass and cloth score higher than flowers or birds in the sky. It is most useful within one series.
+- `tests` use calculated scenes. The numbers above come from tools outside git.
+
+## Work packages A1 and A3
+
+The core can export photos, make previews as JPEGs and list a folder. No client uses this yet. The tests use fakes, except that naming and
+replacing files was also tried once with `rawio::JpegFiles` on a real disk. Nothing was tried with the real renderer.
+
+| File | Job |
+|---|---|
+| `jobs.h` | `Jobs`, reached through `Workspace::jobs()`: long work on several photos, one after the other. Each photo ends with a result or an error. |
+| `export.h` | `startExport()`, the first kind of job |
+| `export_files.h` | `ExportFiles` chooses the file name, writes, and keeps the list of files PixelLight wrote (`exports.json`) |
+| `commands.h` | New: `renderPreview()` and `listPhotos()` |
+| `EditFiles::listPhotos()` | The raw photos of a folder, and whether each has a saved edit |
+
+New commands. All give their errors like the others, and `longest_side` never enlarges a photo:
+
+| Command | Arguments | Result |
+|---|---|---|
+| `list_photos` | `folder` | `photos`: `photo` (full path), `has_edit` |
+| `render_preview` | `photo`, `longest_side`, optional `region` (`x`, `y`, `width`, `height`) | `image` (bytes), `mime_type`, `width`, `height`, `revision`, `clipped_share`, `histogram` (`red`, `green`, `blue`, 256 numbers each) |
+| `export_start` | `photos`, `folder`, optional `longest_side`, `quality` (99), `replace` (false) | the job, as `job_status` |
+| `job_status`, `job_cancel` | `job` | `job`, `kind`, `state` (`running`, `finished`, `cancelled`), `finished`, `total`, `photos`: `photo`, `state` (`waiting`, `done`, `failed`, `cancelled`), `file` or `error` |
+
+`get_photo_info` also returns `width` and `height` of the upright image, and `get_history` the `group` of each entry.
+
+For clients:
+
+- `Services` has three new fields, `writer`, `exports` and `analysis`. All may be empty. Without the first two, `render_preview` or `export_start`
+  answers with `Unsupported`. Nothing uses `analysis` yet.
+- All programs must use `defaultExportList()`.
+- Arguments have two new types: `Boolean` and `Folder`. As with `Photo`, the client turns a folder into its real path and checks that it is
+  allowed.
+- `Value` can hold `Bytes`. JSON has no such type, so a client must handle `image` itself.
+- `run()` and the functions that change an edit take an `Origin`: who, and optionally the group. A plain `Actor` still works.
+- The event `JobChanged` has the number of the job and no photo.
+
+Decided while building, because the architecture leaves it open:
+
+- Jobs run side by side, but each works on one photo at a time. A photo is exported with the edit it has when its turn comes, and does not hold
+  up commands for that photo while it is rendered.
+- A cancelled job is over at once, unless a file is being written. Then it is over when that file is done. A picture that is being rendered
+  is finished by the renderer and thrown away.
+- The 100 last finished jobs are kept.
+- A taken name gets a number: `IMG_1 (2).jpg`. With `replace`, the first name is used that is free or belongs to an unchanged file of
+  PixelLight. Files written by the same job are never replaced, so `IMG_1.CR2` and `IMG_1.DNG` give two files.
+- The folder must exist. The list has the last 10,000 files. A file that could not be added to it counts as foreign later.
+- `export_start` is marked as destructive, because `replace` cannot be undone.
+- `render_preview` keeps its place in the queue of the photo until the JPEG is ready. Its quality is 90.
+- Extensions of raw files are listed in `edit_files.cpp`. A format added to `rawio` must be added there too.
+- An edit whose photo was renamed counts in `list_photos` only after the photo was loaded.
+
+For package B1: the renderer returns photos as the sensor saw them, so previews, exports and `region` are not upright yet, and
+`set_white_balance_from_point` measures the wrong place on a rotated photo. When the renderer turns photos, `Document::renderedSize()` must return
+`imageSize()`. Without that change rotated photos would be stretched.
