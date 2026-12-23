@@ -13,7 +13,8 @@ Steps are numbered as in section 9 of the architecture.
 | 3. C++23, CUDA and Qt app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
 | 4. `color` and `model` | Done on 2026-12-23. All 179 reference images are bit-identical, 45 tests need no GPU. |
 | 5. Core, part 1: edits, sessions, history | Done on 2026-12-23. All 179 reference images are bit-identical, 105 tests need no GPU. |
-| 5. Core, parts 2 and 3 | Not started |
+| 5. Core, part 2: loading, queues, saved files | Done on 2026-12-23. All 179 reference images are bit-identical, 183 tests need no GPU. |
+| 5. Core, part 3: parameter and command lists | Not started |
 | 6 and later | Not started |
 
 ## Decided by the owner
@@ -137,8 +138,7 @@ For the saved file: write floats so that they read back exactly and stay short (
 
 ## Step 5, part 1: edits, sessions and history
 
-`submodules/core` can edit a photo, but nothing uses it yet. It loads and saves nothing; tests give it the photo data. It links only `model`
-and `color`.
+`submodules/core` can edit a photo, but no program uses it yet. This part describes one photo in memory; loading and saving follow in part 2.
 
 | Class | Job |
 |---|---|
@@ -160,22 +160,52 @@ Decided while building, because the architecture leaves it open:
 - If several versions of a default profile exist, the newest one that can be built is used.
 - The revision number grows with every change of the current state, so undo gives a new number and not the old one.
 
+## Step 5, part 2: loading, queues and saved files
+
+The core can now load photos, run commands on them in order and save the edits. Real decoders and the real renderer follow in step 6; the
+tests use fakes, and real files in a temporary folder.
+
+| Class | Job |
+|---|---|
+| `Workspace` | Owns the documents of all photos. Loads them on workers, keeps one queue of commands per photo, saves, and releases documents that are not in use. |
+| `commands.h` | The first commands, as functions: load, apply, commit, undo, redo, go to an entry, copy settings, white balance from a point. |
+| `EditFiles` | The only class that knows where edits are stored. |
+| `FileSystem`, `Workers` | Access to files and threads. Tests replace them, and the clock. |
+
+How a program uses it:
+
+- It creates the `Workspace` with its services and calls `runPending()` from its main loop. The `wake` function tells it when to do so, and
+  `nextDeadline()` when the next save is due. Completion functions and events come only from `runPending()` and the destructor.
+- To exit it calls `waitUntilClosed()`, or `close()` and then `runPending()` until `isClosed()`. Commands that wait for a file or the
+  renderer are cancelled, the others still run, and everything is saved. `unsavedPhotos()` lists what could not be saved.
+- Edit sessions must end before the `Workspace` is destroyed.
+- A commit takes its place in the queue only through the command `commit`. `EditSession::commit()` changes the document at once.
+
+The saved file `IMG_1.CR2.pixellight.json` has one line per history entry. `position` is the current entry, so the current state is not
+stored a second time. `photo_name`, `photo_size` and `photo_hash` find the edit after a rename. A missing setting gets its default value.
+
+Decided while building, because the architecture leaves it open:
+
+- The limit for documents is a number (200), not an amount of memory, because they hold no pixels.
+- Saving starts 0.5 s after the first unsaved commit. A failed save is reported once and tried again after 2 s, then 4 s, up to every 60 s.
+- Revision numbers start at the current time in milliseconds, so a number from before a restart is rejected too. The picker accepts older
+  revisions of the same loaded photo, because no setting changes the geometry yet. When crop exists, `Document::isSameImage` must check it.
+- Other programs' changes are recognised by the content of the file, not by its time.
+- A file in the application data folder notes which file next to the photo it replaces. If that one changes later, it is used again.
+- An edit found after a rename is renamed too, already when the photo is loaded. Otherwise a copy of the photo could take it as well.
+- A saved file that exists but cannot be opened, for example because it is locked, is a failed load. Only unreadable content counts as corrupt.
+- If a newer version changed the layout so much that nothing can be read, the photo is shown without edits and cannot be changed.
+- `copy_settings` accepts white balance outside the slider ranges, and so does the picker. Any of the three white balance settings copies all.
+- The profile is copied when make and model are equal. The same camera under another model name counts as a different one.
+
 For the next parts:
 
-- The revision number starts at 1 again when a photo is loaded again. A number from before must not be accepted then.
-- No command checks the revision yet, because no command has a position.
-- A new list of profiles can change how an edited photo looks when its profile was missing, although the state stays the same. The
-  preview must be calculated again in this case too.
-- A photo without its own temperature presets gets an approximate profile that depends on its own white balance. Its name follows the content,
-  so it differs from photo to photo and cannot be copied to another one (`native_raw.cpp`, `makeProfile`). The eight reference
-  photos have equal presets and are not affected. A later correction of this profile changes its name too, and edited photos then
-  report it as missing.
-- A copied white balance can be outside the ranges, see above. Decide in part 3 whether `copy_settings` accepts it.
-
-## Step 5, part 2: before edits are saved
-
-Give the approximate profile its fixed name `approximate@1` (architecture, section 4, Profiles). `PhotoProfiles` names it by content today.
-Later names could not be matched with files that are already saved.
+- A change by another program is noticed only when the photo is loaded again or before the next write, as designed. While a photo stays
+  loaded without new edits, the old version is shown.
+- The edit of a photo in a read-only folder is found by its path alone. Another photo at the same path, for example on a memory card that is
+  reused, gets the old edits. The stored size and hash could prevent this.
+- `nlohmann-json` must be added to `vcpkg.json`.
+- The Linux and macOS part of `file_system.cpp` was never compiled.
 
 ## User interface test
 
