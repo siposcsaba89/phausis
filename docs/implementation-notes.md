@@ -876,7 +876,7 @@ Decided before building C7. The choice was between one more table in `thumbnails
 
 | Part | Place | Content |
 |---|---|---|
-| `catalog` | `submodules/catalog` | `PhotoCache`: thumbnails and capture times in `%LOCALAPPDATA%\PixelLight\thumbnails.db`, at most 512 MB, the least recently used go first. Without a usable file it does nothing |
+| `catalog` | `submodules/catalog` | `PhotoCache`: thumbnails in `%LOCALAPPDATA%\PixelLight\thumbnails.db`, at most 512 MB, the least recently used go first. Without a usable file it does nothing |
 | `Gallery` | `src/logic` | Photos of the folder, order, search, selection. A photo has an index that stays until another folder is opened |
 | `ThumbnailLoader` | `src/logic` | Own threads with low priority: cache, else stored preview or renderer. Each new list of wanted photos replaces the waiting one |
 | `Grid`, `photo_order` | `src/logic` | Which cells are visible and in which order they load; sorting. No window |
@@ -888,7 +888,7 @@ Rules:
 - `render::IMAGE_VERSION` is part of the key of rendered thumbnails.
 - Thumbnails never use the window images. The picture in the editor keeps one of the three while the gallery is visible.
 - Photos in subfolders are shown too, unless the switch in the folder panel is off. A photo opened by itself lists only its own folder.
-- The capture time of a photo is read once and kept in the cache. Until all are known, the order uses the time of the file, then it changes once.
+- The capture time of a photo is read once and kept in the catalogue. Until all are known, the order uses the time of the file, then it changes once.
 - The editor appears when the photo is loaded. If it cannot be read, the gallery stays and shows a notice.
 
 Scrolling through 560 photos at the greatest speed, 1600 x 900, 28 visible cells: a frame every 16.7 ms, none longer than 17.4 ms. With a
@@ -1212,7 +1212,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 `logic/photo_data.h` holds the data of one photo and describes the panel. The setting is `GallerySettings::info_shown`.
 
 - File name, time, file size, folder, RAW+JPG and edited come from the gallery. The rest comes from the header of the file, or from the document
-  when it is loaded. The catalogue does not keep these values.
+  when it is loaded. The catalogue is not asked, because it does not have all of these values.
 - The header is read when a photo has been selected for 150 ms, so the photos passed with a held arrow key are not read. A number shared with the
   worker drops what is no longer wanted.
 - While a photo is being read, the labels of the one before stay without their values, so the panel does not jump.
@@ -1247,7 +1247,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 | `app/job_progress.h` | The only place that follows a job: the dialog with the progress, stopping, the end. Also used by files and export |
 | `dev/selection_checks.cpp` | The simulated checks, part of `--check-gallery` |
 
-- A plain click opens a photo, as before. Opening a selected photo keeps the selection, so that it can be edited, copied and pasted to the others.
+- A click selects a photo and shows its data, a double-click or Enter opens it. Opening a selected photo keeps the selection, so that it can be edited, copied and pasted to the others.
   Opening another photo or an arrow key without Shift ends the selection. Photos that are filtered out or gone leave it.
 - The bar is in the footer, so the photos do not move. When the gallery is narrow, it takes the place of the sorting
   and of the size of the pictures and loses its labels. That goes by the width of the gallery, because the panels beside it also take room.
@@ -1260,6 +1260,59 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - Copying, pasting and undoing wait for each other, so Ctrl+C and Ctrl+V pressed quickly give the right settings. Their dialog with the progress
   appears only after 300 ms.
 - Esc closes a dialog or empties the search field first, then it clears the selection.
+
+## Work package C7: the window, the catalogue and sharpness
+
+| File | Job |
+|---|---|
+| `core/photo_catalogue.h` | `PhotoCatalogue`: the interface. `catalog/catalogue_file.h` is the SQLite file `catalogue.db`, see the design above |
+| `core/photo_filter.h` | `PhotoFilter`: the only filter, for the window and the commands |
+| `core/photo_search.h` | Lists a folder into the catalogue, searches, starts measuring the sharpness |
+| `core/src/search_commands.h` | `find_photos` and `measure_sharpness` |
+| `app/filter_tasks.h`, `app/sharpness_tasks.h` | The filter bar, the sort list, the calculation and its strip above the bottom bar |
+| `dev/filter_checks.cpp`, `dev/catalogue_measure.cpp` | Checks, part of `--check-gallery`. `--measure-catalogue <folder> --catalogue <file>`: times without a visible window, only reads the photos |
+
+Stars and flags:
+
+- Keys 0 to 5, also on the number pad, P, X and U: in the gallery for all selected photos, in the editor for the open one. A key sets a value and never
+  toggles, and does not go to the next photo. A click on the last star again takes the stars away. They are also in the menu, the editor
+  and the photo data panel.
+- A click on the stars of a selected photo rates all selected ones. The second click of a double-click is ignored on the stars: RmlUi sends
+  `Click` again after `Dblclick`, so `StarsElement::isSecondClick()` asks for it.
+- Undo: each change of marks is one group in the order of the gallery (Ctrl+Z, Ctrl+Y there), also when it was made in the editor. In the
+  editor Ctrl+Z belongs to the edit alone.
+
+Filter:
+
+- The filter stays when another folder is opened. Showing imported photos, and opening a photo from outside the gallery, clear it.
+- "All photos" are the folders that were opened once. They are checked again when they are shown, but not watched. Missing drives are left out.
+- When a rating hides the current photo, the next one becomes current.
+- While data is still being read, a photo fits no filter for camera, lens, ISO or date. The commands say how many in `unread`.
+  `find_photos` reads for at most 20 s in one call. Pages have 100 photos, at most 500.
+- Files changed by another program: the folder watcher now also looks at `.json` files.
+
+Sharpness:
+
+- Calculated only after somebody chooses this sorting, only for the photos that are shown, with low priority. It stops with the button and when the
+  folder or the sorting changes. What is done is kept. After a restart it is only offered.
+- Photos without a score come last in both directions. The score belongs to the content of the file, so it survives a move.
+  Edits do not change it.
+
+Measured on the development computer without a visible window. `H:\Pictures` has about 14,400 files, but only 6,424 raw photos that PixelLight reads.
+For 14,300, small files without a picture and invented data stand in, so their first reading says nothing.
+
+| | 6,424 real photos | 14,300 stand-ins |
+|---|---|---|
+| First listing | 0.67 s | 0.67 s |
+| All data read, first time, files perhaps in the memory of the system | 12.0 s | - |
+| Later start, everything known | 0.47 s | 0.38 s |
+| Filter, search or sort | 0.2 to 1.4 ms | 0.5 to 2.3 ms |
+| Scrolling, 99 % of the frames / longest | 13.4 / 17.1 ms | 13.9 / 17.1 ms |
+| Scrolling during the first reading | 13.7 / 30.6 ms | - |
+| All photos | 63 to 79 ms | 129 ms |
+| Longest frame while a list arrives | 43 ms | 76 ms |
+
+Not tested: a slow or a network disk, and the energy used.
 
 ## Work packages I1 and I2: import without the window
 
