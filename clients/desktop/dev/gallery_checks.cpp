@@ -249,6 +249,8 @@ int runGalleryChecks(Application & application, Script & script)
             core::toUtf8(gallery.photos()[size_t(gallery.current())].stamp.path.filename());
     };
 
+    if (application.explorer().settings().info_shown)
+        application.explorer().toggleInfo();
     script.settle();
     report.check("a folder opens in the gallery", application.isInGallery() && !gallery.shown().empty(),
         std::format("{} photos", gallery.shown().size()));
@@ -297,6 +299,11 @@ int runGalleryChecks(Application & application, Script & script)
     script.key(SDLK_E);
     script.settle();
     report.check("E goes to the editor", !application.isInGallery());
+    script.key(SDLK_G);
+    script.settle();
+    script.doubleClick(script.middleOf(view.elementOf(gallery.current())));
+    script.waitUntil([&] { return !application.isInGallery(); });
+    report.check("a double-click opens a photo in the editor", !application.isInGallery());
     script.key(SDLK_LEFT);
     script.waitUntil([&] { return gallery.current() != photo; });
     script.settle();

@@ -19,7 +19,8 @@ namespace desktop
 {
 enum class PhotoClick
 {
-    Open,
+    Select,
+    Open, /// a double-click
     Toggle, /// with Ctrl, or on the check mark
     SelectTo, /// with Shift
     AddTo /// with Ctrl and Shift

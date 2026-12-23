@@ -533,6 +533,7 @@ void Application::clickPhoto(int photo, PhotoClick click)
 {
     switch (click)
     {
+    case PhotoClick::Select: m_gallery->visit(photo); break;
     case PhotoClick::Open: openPhoto(photo); break;
     case PhotoClick::Toggle: m_gallery->toggle(photo); break;
     case PhotoClick::SelectTo: m_gallery->selectTo(photo, false); break;

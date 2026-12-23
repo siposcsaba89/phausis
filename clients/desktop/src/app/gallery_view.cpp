@@ -55,12 +55,14 @@ void GalleryView::attach(Rml::Element & viewport)
     m_viewport = &viewport;
     m_content = viewport.QuerySelector(".cells");
     m_pattern = m_content->RemoveChild(m_content->GetFirstChild());
-    m_viewport->AddEventListener(Rml::EventId::Click, this);
+    for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick})
+        m_viewport->AddEventListener(event, this);
 }
 
 void GalleryView::detach()
 {
-    m_viewport->RemoveEventListener(Rml::EventId::Click, this);
+    for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick})
+        m_viewport->RemoveEventListener(event, this);
     for (const Cell & cell : m_cells)
         m_content->RemoveChild(cell.root);
     m_cells.clear();
@@ -416,9 +418,14 @@ void GalleryView::ProcessEvent(Rml::Event & event)
     {
         toggles |= element->IsClassSet("tick");
         const auto cell = std::ranges::find(m_cells, element, &Cell::root);
-        if (cell != m_cells.end() && cell->photo >= 0)
-            return m_on_click(cell->photo, with_shift ? (toggles ? PhotoClick::AddTo : PhotoClick::SelectTo) :
-                toggles ? PhotoClick::Toggle : PhotoClick::Open);
+        if (cell == m_cells.end() || cell->photo < 0)
+            continue;
+        if (event != Rml::EventId::Dblclick)
+            m_on_click(cell->photo, with_shift ? (toggles ? PhotoClick::AddTo : PhotoClick::SelectTo) :
+                toggles ? PhotoClick::Toggle : PhotoClick::Select);
+        else if (!with_shift && !toggles)
+            m_on_click(cell->photo, PhotoClick::Open);
+        return;
     }
 }
 }

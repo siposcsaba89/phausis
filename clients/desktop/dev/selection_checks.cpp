@@ -89,6 +89,10 @@ void checkSelecting(Application & application, Script & script, Report & report,
 {
     Gallery & gallery = application.gallery();
     window.press(SDLK_HOME);
+    window.click(2, SDL_KMOD_NONE);
+    script.settle();
+    report.check("a click selects a photo and does not open it", window.positions() == "2" && application.isInGallery());
+    window.press(SDLK_HOME);
     const model::Point place = script.middleOf(window.card(3));
     window.click(2, SDL_KMOD_LCTRL);
     window.click(3, SDL_KMOD_LCTRL);
