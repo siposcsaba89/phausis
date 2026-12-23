@@ -14,7 +14,7 @@ Steps are numbered as in section 9 of the architecture.
 | 4. `color` and `model` | Done on 2026-12-23. All 179 reference images are bit-identical, 45 tests need no GPU. |
 | 5. Core, part 1: edits, sessions, history | Done on 2026-12-23. All 179 reference images are bit-identical, 105 tests need no GPU. |
 | 5. Core, part 2: loading, queues, saved files | Done on 2026-12-23. All 179 reference images are bit-identical, 183 tests need no GPU. |
-| 5. Core, part 3: parameter and command lists | Not started |
+| 5. Core, part 3: parameter and command lists | Done on 2026-12-23. All 179 reference images are bit-identical, 212 tests need no GPU. |
 | 6. ImGui app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
 | 6. Way to the screen: experiment | Not started. Needs a computer with Intel or AMD graphics. |
 | 7 and later | Not started |
@@ -150,7 +150,7 @@ For the saved file: write floats so that they read back exactly and stay short (
 | `EditSession` | One change in progress, such as a slider drag. Holds only the values that were set. |
 | `History` | Entry 0 is the unedited photo, then at most 100 edits. |
 | `PhotoProfiles` | The profiles this photo can use, and which one is the default. Turns "as shot" into numbers. |
-| `edit_rules.h` | Checks values and applies a patch. The table of names and ranges in `edit_rules.cpp` moves into the parameter list in part 3. |
+| `edit_rules.h` | Checks values and applies a patch. Names and ranges come from the parameter list. |
 
 Decided while building, because the architecture leaves it open:
 
@@ -207,6 +207,50 @@ For the next parts:
 - A change by another program is noticed only when the photo is loaded again or before the next write, as designed. While a photo stays
   loaded without new edits, the old version is shown.
 - The Linux and macOS part of `file_system.cpp` was never compiled.
+
+## Step 5, part 3: parameter and command lists
+
+Clients can now ask the core which settings and commands exist, and run a command by name.
+
+| File | Job |
+|---|---|
+| `param_list.h` | Describes every setting: name, label, unit, type, limits, default rule. The rules, the saved file and the commands use it. |
+| `command_list.h` | Describes every command: name, arguments, handler and flags. `run()` checks the arguments and calls the functions of `commands.h`. |
+| `value.h` | Arguments and results: the same kinds of values as JSON, but without a library. |
+| `tests/parity_support.h` | One script of changes for all clients. A test for MCP gives `NamedClient` another function to send with, a window implements `Client`. |
+
+- A new `ParamId` does not compile until the parameter list, the rules and copying handle it. Reading it from a saved file is checked
+  only by a test, which covers new entries by itself.
+- `run()` completes from `runPending()` like the functions. Bad arguments give an error that names them, and nothing changes.
+- The commands are `get_photo_info`, `list_params`, `get_edit`, `set_params`, `reset_params`, `set_tone_curve`, `set_profile`, `list_profiles`,
+  `set_white_balance_from_point`, `undo`, `redo`, `get_history`, `go_to_history` and `copy_settings`.
+- Missing until later steps: `list_photos`, `auto_white_balance`, `render_preview`, `export_start`, `job_status`, `job_cancel`. No command is
+  destructive or long-running yet.
+
+Decided while building, because the architecture leaves it open:
+
+- Arguments use an own small type instead of nlohmann-json, so no client is tied to that library or its version. A client that
+  speaks JSON needs a short conversion.
+- For a slider the list has the number of decimals and a scale, which is logarithmic for temperature. There is no separate step.
+- The default is a rule: the value of a new `EditState`, the default profile of the photo, or as shot.
+- Resetting only temperature or only tint keeps the other one. When both are back at the as-shot numbers, the mode is as shot again.
+- A setting can always be set to the value it has now, also outside its limits or with a missing profile. Otherwise an AI could not
+  send back what `get_edit` returned after the picker was used.
+- `get_edit` returns temperature and tint under `calculated` while the white balance is as shot, so its `settings` can be sent back unchanged.
+- `set_params` accepts every setting, also the curve and the profile, so that one call can change all of them in one history entry.
+- `copy_settings` takes names of settings, not of groups.
+- Numbers are returned as the shortest decimal that reads back exactly, such as 0.7.
+- Text from files is returned as valid UTF-8 without control characters, at most 200 characters. Error messages have at most 1000.
+- Edit sessions are not in the command list, because they live inside one process.
+- In the application data folder, a photo whose path is already taken by the edit of another photo gets a file with its size and hash in the
+  name. If the photo cannot be read for the comparison, the edit found by path is used and keeps the size and hash of its owner.
+
+For the next parts:
+
+- `run()` checks only that a photo path is a full path. The client must turn it into the real path and check the allowed folders
+  before, otherwise two spellings of one file count as two photos. Such arguments have the type `Photo`.
+- When a memory card is changed while its photos are loaded, the core does not notice it. A new photo at the same path then shows and changes
+  the edits of the old one until it is loaded again.
 
 ## User interface test
 
