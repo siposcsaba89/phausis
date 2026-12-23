@@ -1,0 +1,437 @@
+#include "parity_support.h"
+#include <cmath>
+#include <limits>
+#include <core/edit_rules.h>
+
+namespace
+{
+using core::Value;
+
+const std::string PHOTO = "D:/photos/a.CR2", OTHER = "D:/photos/b.CR2";
+const double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
+const double ENDLESS = std::numeric_limits<double>::infinity();
+
+const Value::Object & object(const Value & value)
+{
+    return std::get<Value::Object>(value.data);
+}
+
+const Value::List & list(const Value & value)
+{
+    return std::get<Value::List>(value.data);
+}
+
+const std::string & text(const Value & value)
+{
+    return std::get<std::string>(value.data);
+}
+
+Value curve(std::vector<std::pair<Value, Value>> points)
+{
+    Value::List result;
+    for (auto & [x, y] : points)
+        result.push_back(Value::Object{{"x", std::move(x)}, {"y", std::move(y)}});
+    return result;
+}
+
+class CommandList : public WorkspaceTest
+{
+protected:
+    /// Answers waiting probes with the as-shot neutral.
+    void settleAll()
+    {
+        settle();
+        while (!renderer->probes.empty())
+        {
+            const auto probe = std::move(renderer->probes.front());
+            renderer->probes.erase(renderer->probes.begin());
+            probe.done(Eigen::Vector3f(0.6f, 1.0f, 0.5f));
+            settle();
+        }
+    }
+
+    model::Result<Value> call(std::string_view command, const Value::Object & arguments)
+    {
+        std::optional<model::Result<Value>> result;
+        int calls = 0;
+        core::run(*workspace, command, arguments, Actor::Ai, [&](model::Result<Value> r) {
+            ++calls;
+            result = std::move(r);
+        });
+        EXPECT_EQ(calls, 0) << "completions come only from runPending";
+        settleAll();
+        EXPECT_EQ(calls, 1);
+        return result.value();
+    }
+
+    Value get(std::string_view command, const Value::Object & arguments = {{"photo", PHOTO}})
+    {
+        auto result = call(command, arguments);
+        EXPECT_TRUE(result) << result.error().message;
+        return result.value_or(Value());
+    }
+
+    void expectError(std::string_view command, const Value::Object & arguments, const std::string & part,
+        ErrorCode code = ErrorCode::InvalidValue)
+    {
+        const PhotoEdits before = editsOf(loaded(A));
+        const auto result = call(command, arguments);
+        ASSERT_FALSE(result) << command << ": " << part;
+        EXPECT_EQ(result.error().code, code) << result.error().message;
+        EXPECT_NE(result.error().message.find(part), std::string::npos) << result.error().message;
+        EXPECT_EQ(editsOf(loaded(A)), before);
+    }
+
+    void expectBadParam(const std::string & name, Value value, const std::string & part)
+    {
+        expectError("set_params", {{"photo", PHOTO}, {"params", Value::Object{{"shadows", 50}, {name, value}}}}, part);
+    }
+
+    int64_t revision()
+    {
+        return static_cast<int64_t>(loaded(A).revision());
+    }
+};
+}
+
+TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
+{
+    std::set<std::string_view> names;
+    const std::function<void(const core::ArgumentInfo &)> check = [&](const core::ArgumentInfo & argument) {
+        EXPECT_EQ(argument.type == core::ArgumentType::List || argument.type == core::ArgumentType::Object,
+                  !argument.content.empty()) << argument.name;
+        for (const core::ArgumentInfo & content : argument.content)
+            check(content);
+    };
+    for (const core::CommandInfo & command : core::commandList())
+    {
+        EXPECT_TRUE(names.insert(command.name).second) << command.name;
+        EXPECT_FALSE(command.description.empty());
+        EXPECT_NE(command.handler, nullptr);
+        for (const core::ArgumentInfo & argument : command.arguments)
+        {
+            EXPECT_FALSE(argument.name.empty() || argument.description.empty()) << command.name;
+            check(argument);
+        }
+    }
+    EXPECT_EQ(names, (std::set<std::string_view>{"get_photo_info", "list_params", "get_edit", "set_params",
+        "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "undo", "redo",
+        "get_history", "go_to_history", "copy_settings"}));
+}
+
+TEST_F(CommandList, EveryCommandRunsByName)
+{
+    const std::map<std::string_view, Value::Object> examples = {
+        {"get_photo_info", {{"photo", PHOTO}}},
+        {"list_params", {}},
+        {"get_edit", {{"photo", PHOTO}}},
+        {"set_params", {{"photo", PHOTO}, {"params", Value::Object{{"exposure", 0.7}}}}},
+        {"reset_params", {{"photo", PHOTO}, {"params", Value::List{"exposure"}}}},
+        {"set_tone_curve", {{"photo", PHOTO}, {"points", curve({{0, 0.1}, {1, 0.9}})}}},
+        {"set_profile", {{"photo", PHOTO}, {"profile", "Neutral look@1"}}},
+        {"list_profiles", {{"photo", PHOTO}}},
+        {"set_white_balance_from_point",
+            {{"photo", PHOTO}, {"revision", revision()}, {"x", 0.5}, {"y", 0.5}, {"radius", 0.01}}},
+        {"undo", {{"photo", PHOTO}}},
+        {"redo", {{"photo", PHOTO}}},
+        {"get_history", {{"photo", PHOTO}}},
+        {"go_to_history", {{"photo", PHOTO}, {"position", 0}}},
+        {"copy_settings", {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"exposure", "tint"}}}},
+    };
+    for (const core::CommandInfo & command : core::commandList())
+    {
+        SCOPED_TRACE(command.name);
+        ASSERT_TRUE(examples.contains(command.name));
+        const bool copies = command.name == "copy_settings";
+        if (copies)
+            setExposure(A, 3.0f);
+        const PhotoEdits before = editsOf(loaded(copies ? B : A));
+        const auto result = call(command.name, examples.at(command.name));
+        ASSERT_TRUE(result) << result.error().message;
+        const Value * changed = result->find("changed");
+        EXPECT_EQ(changed == nullptr, command.read_only);
+        if (changed)
+            EXPECT_EQ(*changed, Value(true));
+        EXPECT_EQ(editsOf(loaded(copies ? B : A)) != before, !command.read_only);
+    }
+}
+
+TEST_F(CommandList, SameScriptAsWithTheFunctionsGivesTheSameEdits)
+{
+    const auto settle_all = [this] { settleAll(); };
+    const auto revision_of = [this](const model::PhotoId & photo) { return loaded(photo).revision(); };
+    FunctionClient functions(*workspace);
+    runParityScript(functions, settle_all, revision_of);
+    const PhotoEdits a = editsOf(loaded(A)), b = editsOf(loaded(B));
+    EXPECT_GT(a.history.size(), 2u);
+    EXPECT_GT(b.history.size(), 2u);
+
+    files->files.erase(editOf(A));
+    files->files.erase(editOf(B));
+    start();
+    NamedClient named([this](const std::string & command, const Value::Object & arguments) {
+        core::run(*workspace, command, arguments, Actor::Ai,
+            [](const auto & result) { EXPECT_TRUE(result) << result.error().message; });
+    });
+    runParityScript(named, settle_all, revision_of);
+    EXPECT_EQ(editsOf(loaded(A)), a);
+    EXPECT_EQ(editsOf(loaded(B)), b);
+
+    std::set<std::string> changing;
+    for (const core::CommandInfo & command : core::commandList())
+        if (!command.read_only)
+            changing.insert(std::string(command.name));
+    EXPECT_EQ(named.used, changing);
+}
+
+TEST_F(CommandList, ListParamsComesFromTheParameterList)
+{
+    const Value result = get("list_params", {});
+    const Value::List & params = list(*result.find("params"));
+    ASSERT_EQ(params.size(), core::paramList().size());
+    const Value & temperature = params[size_t(param::temperature)], & exposure = params[size_t(param::exposure)];
+    EXPECT_EQ(object(temperature), (Value::Object{{"name", "temperature"}, {"label", "Temperature"}, {"unit", "K"},
+        {"type", "number"}, {"default_rule", "as_shot"}, {"min", 1700.0}, {"max", 50000.0}}));
+    EXPECT_EQ(object(exposure), (Value::Object{{"name", "exposure"}, {"label", "Exposure"}, {"unit", "EV"},
+        {"type", "number"}, {"default_rule", "fixed"}, {"default", 0.0}, {"min", -10.0}, {"max", 10.0}}));
+}
+
+TEST_F(CommandList, SchemaOfSetParamsHasEverySettingWithItsLimits)
+{
+    const core::ArgumentInfo & params = core::findCommand("set_params")->arguments[1];
+    ASSERT_EQ(params.content.size(), core::paramList().size());
+    for (size_t i = 0; i < params.content.size(); ++i)
+    {
+        const core::ArgumentInfo & argument = params.content[i];
+        const core::ParamInfo & info = core::paramList()[i];
+        EXPECT_EQ(argument.name, info.name);
+        EXPECT_EQ(argument.param, info.id);
+        EXPECT_FALSE(argument.required);
+        if (const auto * range = std::get_if<core::NumberRange>(&info.limits))
+        {
+            EXPECT_EQ(argument.min, range->min);
+            EXPECT_EQ(argument.max, range->max);
+        }
+        if (const auto * names = std::get_if<std::vector<std::string_view>>(&info.limits))
+            EXPECT_EQ(argument.allowed, *names);
+    }
+}
+
+TEST_F(CommandList, WhatGetEditReturnsCanBeSetAgain)
+{
+    const Value as_shot = get("get_edit");
+    EXPECT_EQ(as_shot.find("settings")->find("temperature"), nullptr);
+    EXPECT_NE(as_shot.find("calculated")->find("temperature"), nullptr);
+
+    get("set_params", {{"photo", PHOTO}, {"params", Value::Object{{"exposure", 0.7f}, {"shadows", 1.0f / 3.0f},
+        {"temperature", 4321.123f}, {"tone_curve", curve({{0.0f, 0.1f}, {0.33333334f, 0.4f}, {1.0f, 0.9f}})}}}});
+    const Value custom = get("get_edit");
+    EXPECT_EQ(*custom.find("settings")->find("exposure"), Value(0.7));
+
+    const model::EditState state = *loaded(A).state();
+    for (const Value * edit : {&custom, &as_shot, &custom})
+        get("set_params", {{"photo", PHOTO}, {"params", *edit->find("settings")}});
+    EXPECT_EQ(*loaded(A).state(), state);
+    EXPECT_EQ(*get("get_edit").find("settings"), *custom.find("settings"));
+}
+
+TEST_F(CommandList, PickedValuesOutsideTheLimitsCanBeSentBackWithOtherChanges)
+{
+    core::setWhiteBalanceFromPoint(*workspace, A, loaded(A).revision(), {0.5f, 0.5f}, 0.1f, Actor::User, nullptr);
+    settle();
+    renderer->probes.at(0).done(Eigen::Vector3f(0.2f, 1.0f, 0.2f));
+    renderer->probes.clear();
+    settle();
+    const model::WhiteBalance picked = loaded(A).state()->white_balance;
+    ASSERT_GT(std::abs(picked.custom.value().tint), 100.0f);
+    Value::Object settings = object(*get("get_edit").find("settings"));
+    for (auto & [name, value] : settings)
+        if (name == "exposure")
+            value = 1.5;
+    get("set_params", {{"photo", PHOTO}, {"params", settings}});
+    EXPECT_EQ(loaded(A).state()->white_balance, picked);
+    EXPECT_EQ(loaded(A).state()->tone.exposure, 1.5f);
+}
+
+TEST_F(CommandList, WholeNumbersAndDoublesAreBothAccepted)
+{
+    get("set_params", {{"photo", PHOTO}, {"params", Value::Object{{"exposure", 2}}}});
+    EXPECT_EQ(loaded(A).state()->tone.exposure, 2.0f);
+    get("go_to_history", {{"photo", PHOTO}, {"position", 0.0}});
+    EXPECT_EQ(loaded(A).history().position(), 0u);
+}
+
+TEST_F(CommandList, HistoryNamesTheChangesAndWhoMadeThem)
+{
+    get("set_params", {{"photo", PHOTO}, {"params", Value::Object{{"exposure", 1}}}});
+    get("set_params", {{"photo", PHOTO}, {"params", Value::Object{{"exposure", 2}, {"shadows", 3}}}});
+    setExposure(A, 3.0f);
+    get("undo");
+    const Value history = get("get_history");
+    EXPECT_EQ(*history.find("position"), Value(2));
+    std::vector<std::pair<std::string, std::string>> entries;
+    for (const Value & entry : list(*history.find("entries")))
+        entries.push_back({text(*entry.find("label")), text(*entry.find("actor"))});
+    EXPECT_EQ(entries, (std::vector<std::pair<std::string, std::string>>{
+        {"Original", "program"}, {"Exposure", "ai"}, {"Several settings", "ai"}, {"Exposure", "user"}}));
+}
+
+TEST_F(CommandList, CopyReportsWhatWasSkipped)
+{
+    source->photos[B].metadata.model = "ILCE-7M3";
+    get("set_params", {{"photo", PHOTO}, {"params", Value::Object{{"exposure", 1}}}});
+    const Value result = get("copy_settings",
+        {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"exposure", "profile", "exposure"}}});
+    EXPECT_EQ(*result.find("changed"), Value(true));
+    ASSERT_EQ(list(*result.find("skipped")).size(), 1u);
+    EXPECT_EQ(list(*result.find("skipped"))[0], Value("profile"));
+    get("copy_settings", {{"from", PHOTO}, {"to", PHOTO}, {"settings", Value::List{"exposure"}}});
+}
+
+TEST_F(CommandList, WrongNamesAndMissingArgumentsAreNamed)
+{
+    expectError("export_start", {{"photo", PHOTO}}, "export_start", ErrorCode::NotFound);
+    expectError("", {}, "no command", ErrorCode::NotFound);
+    expectError("undo", {}, "photo is missing");
+    expectError("undo", {{"photo", PHOTO}, {"steps", 2}}, "steps");
+    expectError("undo", {{"photo", PHOTO}, {"photo", OTHER}}, "photo is given twice");
+    expectError("list_params", {{"photo", PHOTO}}, "photo");
+    expectError("set_params", {{"photo", PHOTO}}, "params is missing");
+    expectError("reset_params", {{"photo", PHOTO}, {"params", Value::List{}}}, "params");
+    expectError("reset_params", {{"photo", PHOTO}, {"params", Value::List{"exposure", "Exposure"}}}, "params[1]");
+    expectError("copy_settings", {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"crop"}}}, "settings[0]");
+    expectError("copy_settings", {{"from", PHOTO}, {"settings", Value::List{"tint"}}}, "to is missing");
+    expectBadParam("contrast", 1, "params.contrast");
+    expectBadParam("shadows", 1, "params.shadows is given twice");
+}
+
+TEST_F(CommandList, WrongTypesAreNamed)
+{
+    expectError("undo", {{"photo", 5}}, "photo must be a text");
+    expectError("undo", {{"photo", Value()}}, "photo must be a text");
+    expectError("undo", {{"photo", "a.CR2"}}, "photo must be the full path");
+    expectError("undo", {{"photo", ""}}, "photo must be the full path");
+    expectError("undo", {{"photo", "D:/photos/"}}, "photo must be the full path");
+    expectError("undo", {{"photo", std::string("D:/photos/a.CR2\0.jpg", 20)}}, "photo must not contain control");
+    expectError("set_params", {{"photo", PHOTO}, {"params", 1}}, "params must be an object");
+    expectError("reset_params", {{"photo", PHOTO}, {"params", "exposure"}}, "params must be a list");
+    expectBadParam("exposure", "1.0", "params.exposure must be a number");
+    expectBadParam("exposure", true, "params.exposure must be a number");
+    expectBadParam("exposure", Value(), "params.exposure must be a number");
+    expectBadParam("profile", 1, "params.profile must be a text");
+    expectBadParam("profile", "Neutral look", "profile");
+    expectBadParam("white_balance_mode", "auto", "white_balance_mode must be one of");
+    expectBadParam("tone_curve", Value::List{0, 1}, "params.tone_curve[0] must be an object");
+    expectError("set_tone_curve", {{"photo", PHOTO}, {"points", curve({{0, 0}, {"1", 1}})}}, "points[1].x");
+    expectError("set_tone_curve", {{"photo", PHOTO}, {"points", curve({{0, 0}})}}, "two points");
+    expectError("go_to_history", {{"photo", PHOTO}, {"position", 0.5}}, "position must be a whole number");
+    expectError("go_to_history", {{"photo", PHOTO}, {"position", -1}}, "position must be at least 0");
+    expectError("go_to_history", {{"photo", PHOTO}, {"position", 7}}, "position 7");
+}
+
+TEST_F(CommandList, NumbersThatAreNotFiniteOrTooLargeAreRejected)
+{
+    for (const double bad : {NOT_A_NUMBER, ENDLESS, -ENDLESS, 1e300, -1e300, 1e39, 10.1})
+    {
+        expectBadParam("exposure", bad, "exposure must be from -10 to 10");
+        expectError("set_tone_curve", {{"photo", PHOTO}, {"points", curve({{0, 0}, {1, bad}})}}, "points[1].y");
+        expectError("set_white_balance_from_point",
+            {{"photo", PHOTO}, {"revision", revision()}, {"x", bad}, {"y", 0.5}, {"radius", 0.1}}, "x must be");
+        expectError("go_to_history", {{"photo", PHOTO}, {"position", bad}}, "position");
+    }
+    for (const int64_t bad : {std::numeric_limits<int64_t>::max(), std::numeric_limits<int64_t>::min()})
+    {
+        expectBadParam("temperature", bad, "temperature must be from 1700 to 50000");
+        expectError("go_to_history", {{"photo", PHOTO}, {"position", bad}}, "position");
+    }
+    for (const double bad : {0.0, 1e-300})
+        expectError("set_white_balance_from_point",
+            {{"photo", PHOTO}, {"revision", revision()}, {"x", 0.5}, {"y", 0.5}, {"radius", bad}}, "radius");
+    expectError("set_white_balance_from_point",
+        {{"photo", PHOTO}, {"revision", 1}, {"x", 0.5}, {"y", 0.5}, {"radius", 0.1}}, "changed",
+        ErrorCode::StaleRevision);
+}
+
+TEST_F(CommandList, ConflictingWhiteBalanceIsRejected)
+{
+    for (const char * name : {"temperature", "tint"})
+    {
+        const double value = name == std::string("tint") ? 5.0 : 5000.0;
+        expectError("set_params", {{"photo", PHOTO}, {"params", Value::Object{
+            {"exposure", 1}, {"white_balance_mode", "as_shot"}, {name, value}}}}, "white_balance_mode");
+    }
+}
+
+TEST_F(CommandList, InvalidUtf8IsRejectedAndNeverRepeated)
+{
+    for (const std::string bad : {"\xff", "\xc3", "\xc0\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xe2\x82"})
+    {
+        const std::pair<std::string, Value::Object> calls[] = {
+            {"undo" + bad, {{"photo", PHOTO}}},
+            {"undo", {{"photo", "D:/photos/" + bad}}},
+            {"undo", {{"photo", PHOTO}, {bad, 1}}},
+            {"set_profile", {{"photo", PHOTO}, {"profile", bad + "@1"}}},
+            {"set_params", {{"photo", PHOTO}, {"params", Value::Object{{bad, 1}}}}},
+            {"reset_params", {{"photo", PHOTO}, {"params", Value::List{bad}}}},
+        };
+        for (const auto & [command, arguments] : calls)
+        {
+            const auto result = call(command, arguments);
+            ASSERT_FALSE(result);
+            EXPECT_EQ(result.error().message.find(bad), std::string::npos) << result.error().message;
+        }
+    }
+    const model::PhotoId photo{fs::path(u8"D:/photos/Árvíztűrő 照片.CR2")};
+    addPhoto(photo);
+    EXPECT_EQ(text(*get("get_photo_info", {{"photo", core::toUtf8(photo.path)}}).find("name")),
+              core::toUtf8(photo.path.filename()));
+}
+
+TEST_F(CommandList, TextFromFilesIsLimitedAndCleaned)
+{
+    model::PhotoInfo & info = source->photos[A];
+    info.metadata.lens = std::string(5000, 'x') + "end";
+    info.metadata.make = "Ca\xffnon\n\x01";
+    info.own_profiles[0].name = std::string(5000, 'y');
+    files->files[editOf(A)] = R"({"format_version": 1, "position": 0, "history": [{"label": ")" +
+        std::string(5000, 'z') + R"(", "actor": "user", "state": {"profile": ")" + std::string(5000, 'p') + "@1\"}}]}";
+    const Value photo = get("get_photo_info");
+    EXPECT_LT(text(*photo.find("lens")).size(), 210u);
+    EXPECT_EQ(text(*photo.find("make")), "Ca\uFFFDnon  ");
+    EXPECT_LT(text(*list(*get("get_history").find("entries"))[0].find("label")).size(), 210u);
+    for (const Value & profile : list(*get("list_profiles").find("profiles")))
+        EXPECT_LT(text(*profile.find("label")).size(), 210u);
+    const Value edit = get("get_edit");
+    EXPECT_LT(text(*edit.find("settings")->find("profile")).size(), 210u);
+    EXPECT_EQ(*edit.find("profile_missing"), Value(true));
+    const auto failed = call("undo", {{"photo", "D:/photos/" + std::string(5000, 'n')}});
+    ASSERT_FALSE(failed);
+    EXPECT_LT(failed.error().message.size(), 1010u);
+}
+
+TEST_F(CommandList, ProfilesHaveTheirIdForSetProfile)
+{
+    const Value result = get("list_profiles");
+    EXPECT_EQ(*result.find("current"), *result.find("default"));
+    for (const Value & profile : list(*result.find("profiles")))
+    {
+        get("set_profile", {{"photo", PHOTO}, {"profile", *profile.find("id")}});
+        EXPECT_EQ(color::toString(loaded(A).state()->profile), text(*profile.find("id")));
+    }
+}
+
+TEST_F(CommandList, WaitsForItsPlaceAndReportsClosing)
+{
+    int calls = 0;
+    core::run(*workspace, "undo", {{"photo", PHOTO}}, Actor::User, nullptr);
+    core::run(*workspace, "undo", {}, Actor::User, nullptr);
+    settle();
+    workspace->close();
+    for (const char * photo : {"D:/photos/a.CR2", "bad"})
+        core::run(*workspace, "undo", {{"photo", photo}}, Actor::User, [&](const auto & result) {
+            EXPECT_EQ(result.error().code, ErrorCode::Cancelled);
+            ++calls;
+        });
+    settle();
+    EXPECT_EQ(calls, 2);
+}

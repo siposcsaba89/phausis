@@ -18,6 +18,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
 set(PUBLIC_HDRS
+    include/${PROJECT_NAME}/command_list.h
     include/${PROJECT_NAME}/commands.h
     include/${PROJECT_NAME}/document.h
     include/${PROJECT_NAME}/edit_files.h
@@ -27,12 +28,16 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/history.h
     include/${PROJECT_NAME}/param_list.h
     include/${PROJECT_NAME}/photo_profiles.h
+    include/${PROJECT_NAME}/value.h
     include/${PROJECT_NAME}/workers.h
     include/${PROJECT_NAME}/workspace.h
 )
 
 add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
+    src/arguments.cpp
+    src/arguments.h
+    src/command_list.cpp
     src/commands.cpp
     src/document.cpp
     src/edit_files.cpp
@@ -48,6 +53,7 @@ add_library(${PROJECT_NAME} STATIC
     src/photo_profiles.cpp
     src/text.cpp
     src/text.h
+    src/value.cpp
     src/workers.cpp
     src/workspace.cpp
 )
@@ -91,6 +97,7 @@ if (BUILD_UNIT_TESTS)
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
     add_executable(core_tests
+        tests/test_command_list.cpp
         tests/test_commands.cpp
         tests/test_document.cpp
         tests/test_edit_files.cpp

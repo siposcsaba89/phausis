@@ -172,7 +172,7 @@ std::string toText(const HistoryEntry & entry)
 {
     ObjectText text;
     text.add("label", dump(entry.label));
-    text.add("actor", dump(std::ranges::find(ACTORS, entry.actor, [](const auto & a) { return a.first; })->second));
+    text.add("actor", dump(core::toText(entry.actor)));
     if (entry.group != GroupId::None)
         text.add("group", dump(toHex(static_cast<uint64_t>(entry.group))));
     text.add("state", toText(*entry.state, entry.unknown_state_fields));
@@ -270,6 +270,11 @@ model::Result<ParsedEdit> parseEdit(std::string_view text)
             return std::unexpected(model::Error{model::ErrorCode::Corrupt, error.what()});
     }
     return result;
+}
+
+std::string_view toText(Actor actor)
+{
+    return std::ranges::find(ACTORS, actor, &std::pair<Actor, std::string_view>::first)->second;
 }
 
 uint64_t hashOf(std::string_view data)
