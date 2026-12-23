@@ -157,8 +157,8 @@
     "menu.new_folder": "Új mappa…",
     "menu.add_favourite": "Hozzáadás a kedvencekhez",
     "menu.remove_favourite": "Eltávolítás a kedvencekből",
-    "menu.tidy": "JPEG-ek rendezése…",
-    "menu.collapse": "Minden mappa becsukása",
+    "menu.tidy": "JPEG-ek elkülönítése…",
+    "menu.collapse": "Összes összecsukása",
     "menu.delete_folder": "Üres mappa törlése",
     "menu.key_enter": "Enter",
     "menu.key_delete": "Del",
@@ -182,7 +182,7 @@
     "progress.count": "{done} / {count}",
     "progress.stopping": "Leállítás…",
 
-    "tidy.title": "JPEG-ek rendezése",
+    "tidy.title": "JPEG-ek elkülönítése",
     "tidy.explanation": "A fényképezőgép által a RAW fotó mellé mentett JPEG-ek egy „JPEG” nevű almappába kerülnek. Semmi sem törlődik.",
     "tidy.searching": "JPEG-ek ellenőrzése: {folder}…",
     "tidy.sure": "Áthelyezhető",
@@ -233,7 +233,7 @@
 
     "folders.title": "Mappák",
     "folders.new_tip": "Új mappa a kiválasztottban (Ctrl+Shift+N)",
-    "folders.collapse_tip": "Minden mappa becsukása",
+    "folders.collapse_tip": "Összes összecsukása",
 
     "gallery.jpegs_hidden.other": "{count} JPEG nem látható",
     "gallery.raw_jpeg": "RAW+JPG",
