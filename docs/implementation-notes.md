@@ -19,8 +19,9 @@ Steps are numbered as in section 9 of the architecture.
 | 6. Way to the screen: experiment | Done on 2026-12-23 on the GeForce GTX 1080: sharing works. Other graphics chips are tested later. |
 | 7. `rawio` | Done on 2026-12-23. All 179 reference images are bit-identical, 259 tests need no GPU. |
 | 7. `render` and a small command line | Done on 2026-12-23. All 179 reference images are bit-identical, 309 tests need no GPU, 10 need one. |
-| 8. RmlUi app, first part | Done on 2026-12-23, with the real renderer. The preview is copied through main memory until step 9. |
-| 9. Kernels on Vulkan, and later steps | Not started |
+| 8. RmlUi app, first part | Done on 2026-12-23, with the real renderer. |
+| 9. Kernels on Vulkan | Done on 2026-12-23 on the GeForce GTX 1080. All 179 images are within the tolerance, 48 of them identical. OpenCL is removed. |
+| 10 and later steps | Not started |
 
 ## Decided by the owner
 
@@ -47,7 +48,7 @@ All seven kernel files (22 kernels) compile with clspv `a2f3e19d` and pass `spir
 every kernel loads as a Vulkan pipeline except the first one in `tone_mapping.cl`, which crashes the driver. The kernels were not run
 on images, so their results on Vulkan are unknown; only a 3D table read was run. No other GPU was tested. No kernel was changed.
 
-To fix before the Vulkan backend:
+Fixed in step 9:
 
 | Problem | Fix |
 |---|---|
@@ -311,6 +312,8 @@ The tool `mosaic_train_data_gen` and `CVLIGHT_DATA_COLLECTION` were removed on 2
 
 ## Step 7: `render`
 
+This section describes the state before step 9, with OpenCL. The division and the rules still hold; `open_cl_gpu.h` is now `napalm_gpu.h`.
+
 `submodules/render` implements `model::Renderer` with OpenCL through napalm and the kernels of `CVLight`. `plengine` is removed. The only
 public class is `GpuRenderer` (`render/gpu_renderer.h`). It takes a `PhotoSource` and two options: the memory limit for photos and the folder
 for compiled kernels.
@@ -383,10 +386,6 @@ regions, thumbnails and analysis; 8-bit sensor data; and the clipped share, whic
 
 For the next parts:
 
-- The finished preview can stay on the GPU: only the last lines of `OpenClGpu::render` convert it and copy it to main memory. Instead they would write
-  each strip into the shared image. `RenderResult` has no field for such an image yet.
-- `napalm::ContextOptions` is the place for the extra options of a shared context. OpenCL and Vulkan must use the same device, and
-  `RendererOptions` cannot name one yet.
 - A client passes results to its main thread with `Workspace::post()`.
 - Photos lie as the sensor saw them until step 11. The picker of the core already converts from the upright image, so on a rotated photo the window
   must not use it as it is, or the wrong place is measured.
@@ -402,7 +401,7 @@ Not checked: other graphics chips, Linux and macOS.
 | Program | Use |
 |---|---|
 | `pixellight.exe [photo]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate` |
-| `pixellight_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--shared` uses shared images, `--delay 250` makes it slow. |
+| `pixellight_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--delay 250` makes it slow. |
 | `pixellight_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
 
 Build it with `BUILD_DESKTOP=ON`. `BUILD_DESKTOP_DEV=ON` adds the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
@@ -413,7 +412,7 @@ How it is divided:
 | Folder | Content |
 |---|---|
 | `src/logic` | Controls from the parameter list, the change in progress, zoom, reasons to draw. No window, no GPU |
-| `src/gpu` | Device, swapchain, our RmlUi renderer, the picture from memory or as a shared image |
+| `src/gpu` | Device, swapchain, our RmlUi renderer, the images the renderer writes into, or a picture from memory |
 | `src/app` | RmlUi elements, main loop, `PictureSource` |
 | `src/system` | One file for Windows and one for Linux. The Linux file was never compiled. |
 | `ui` | Layout and style. They name no setting; the style may add colours to a rail. |
@@ -425,13 +424,9 @@ How it is divided:
 - Pictures from memory have at most 1 megapixel while something moves, then full size.
 - Class names in RCSS are global: a class `empty` on the panel once got the layout of the empty canvas. No check found that.
 
-The preview comes through main memory for now. OpenCL is not connected to the shared images, because step 9 would remove that again:
-then `render` calculates on the device of the window, without a copy and without sharing.
+How the preview reaches the window is described in step 9.
 
-The way for shared images is ready but not used by a real renderer: the window creates three images and exports their memory. The writer
-takes one, writes, waits until it has finished and only then hands it over. The test writer is a second Vulkan device, not OpenCL.
-
-Measured with the test renderer on the GTX 1080, before the change of the font:
+Measured before step 9 with the test renderer on the GTX 1080, before the change of the font. The shared images are removed since:
 
 | Test | Memory | Shared image |
 |---|---|---|
@@ -489,12 +484,14 @@ ever needed.
 
 `submodules/plengine/examples` and `viewer_check` are removed. The last commit with them is `f94b6ee`. The camera profiles moved to
 `profiles/`. Worth keeping from it: shared images are released first, then the compute context, then the window with its graphics context.
-napalm's OpenGL sharing has no user in this repository now. It is removed in step 9.
+napalm's OpenGL sharing was removed in step 9.
 
 The owner's computer (GTX 1080, driver 582.66) lists `cl_khr_external_memory_win32` and `cl_khr_external_semaphore_win32`, with opaque
 Win32 handles for images.
 
 ## Step 6: way to the screen
+
+Replaced by step 9; kept for its measurements.
 
 `D:\Projects\vulkan_display_test` shows an image written by OpenCL in a Vulkan window without a copy, with RmlUi around it. It is not part
 of this repository. Its README has all results and lessons. Measured on a GeForce GTX 1080 with driver 582.66:
@@ -518,6 +515,73 @@ What drivers list for OpenCL on Windows, from public reports at opencl.gpuinfo.o
 | NVIDIA | all needed extensions |
 | Intel | the base extension, but not the one for Windows handles. The source of Intel's driver accepts such a handle anyway. |
 | AMD | none of them, in three full reports. OpenCL can share with Direct3D 11 there. |
+
+## Step 9: kernels on Vulkan
+
+The kernels run on Vulkan, on the device of the window, and the window shows the finished picture without a copy through main memory. OpenCL and
+all sharing between APIs are removed. The last commit with both backends is `1e4c0de`.
+
+| Part | Where |
+|---|---|
+| Kernels as SPIR-V | `submodules/CVLight/src/kernels/spirv`, made by `tools/compile_kernels.py` |
+| Vulkan backend | `submodules/napalm/napalm_Vulkan` |
+| Interface between window and renderer | `render/display.h`: `Display` and `WindowImage` |
+| Three images that take turns | `clients/desktop/src/gpu/display_pictures.*` |
+
+After a change of a kernel, run this in `submodules/CVLight` and commit the result:
+
+```
+python tools/compile_kernels.py D:/Projects/clspv/bin
+```
+
+The test `CVLight_kernels_are_compiled` needs no GPU and fails when a kernel was changed without this. Building PixelLight does not need clspv.
+
+How it works:
+
+- Arguments, bindings and the size of push constants come from the reflection that clspv writes into the SPIR-V. A buffer that is `const` in the
+  kernel counts as only read. Before a kernel starts, `napalm` checks all its arguments together and places one barrier if one is needed.
+- Numbers in kernel arguments must have 32 bits. The reflection refuses others with an error.
+- Without a device from outside `napalm` makes its own, for the command line and the tests. A missing feature or a too small group size is named in the error.
+- `robustBufferAccess` is on, because reading outside a buffer has reset the graphics driver before.
+- `RenderRequest::for_window` asks for an image of the window. Then `RenderResult::display_image` is set, and `image` has only size and format.
+  Only `Rgba8` requests of a renderer with a `Display` do this. Everything else gets pixels in main memory.
+- `RenderStatistics` are filled in both ways, for the visible preview.
+- The window creates the renderer after its device, and the renderer must be destroyed first.
+- There are only three images for the window. While all are in use the render thread waits, and exports with it. A second view, such as the gallery,
+  must not hold them.
+
+Compared with the OpenCL references: 48 of 179 images are identical, 131 are close, none is outside the tolerance.
+
+| Images | Largest difference, of full scale |
+|---|---|
+| Linearised, demosaiced, and colour without tables | none |
+| 8-bit export | 1 step, at single pixels |
+| Synthetic table for looks | 0.000061; the tolerance is 0.002 |
+| 16-bit export with a camera look | 0.000015, one step |
+| Previews | 0.000007 |
+
+Only steps with table lookups or `pow` differ. The probable cause is the precision of `pow` and division, which was not tested separately.
+
+`reference_vulkan/` holds the same 179 images made with Vulkan while OpenCL still existed. Compare with this set from now on; after the removal of
+OpenCL all 179 were identical to it. It is not in git. `compare` writes `<chip>_failed` beside the set it reads. The photo folder is `H:/Pictures/2020`.
+
+Measured on the GTX 1080 with `IMG_7784.CR2`:
+
+| Work | OpenCL | Vulkan |
+|---|---|---|
+| Preview with copy to memory: 900, 1500, 2560, 3840 pixels wide | 1.5, 3.8, 16, 31 ms | 1.3, 3.0, 17, 31 ms |
+| Export of 6000 x 4000 without the JPEG | 43 to 46 ms | 37 ms |
+| Input to finished frame in the window without the screen, 1600 x 900 / 3840 x 2160 | not measured | 2.2 / 17.9 ms |
+| The same at 1600 x 900 with the wait for the screen | not measured | 16.7 ms |
+
+Idle for 30 s draws no frame. The first picture appears 520 ms after the start, and the program then uses 645 MB of private memory.
+
+Changed for development: `--shared` is gone, and `--check` and `--measure` also work with the real renderer.
+
+The validation layer reported nothing for the window. Without a window it reported one 8-bit push constant in a test kernel; that is fixed, but the
+run was not repeated with the layer.
+
+Not tested: chips other than the GTX 1080, chips with only one queue family or without a needed feature, Linux, out of memory, and a lost device.
 
 ## Known bugs
 
@@ -552,12 +616,11 @@ Loading and GPU:
 - `UserCameraProfile` keeps a plain pointer to its profile (`color/include/color/profile.h`), which must not outlive a list of profiles.
 - Two curve points with the same x divide by zero (`color/src/curve.cpp:285`).
 - `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
-- OpenGL textures of shared images are never deleted, so memory leaks with every opened photo (`napalm_OpenCL/src/cl_img.cpp`).
-- After a real reset of the graphics device by the driver, no new OpenCL context can be created in the same process (error -9999), so the renderer
-  reports `GpuFailure` until the program is started again. Reproduced twice on the GTX 1080. Repeating works for errors that leave the driver usable.
+- After a real reset of the graphics driver, the renderer cannot recover on the device of the window, which is lost too: the window saves and closes.
+  Not tried with Vulkan. With OpenCL no new context could be created in the same process.
 - When another photo appears at the same path, as on a changed memory card, the renderer shows the old one while it is in its cache.
 - Two photos side by side that need more than 256 MB together are loaded again in turns.
-- `app_utils` has no user any more, and napalm's `ContextManager` neither.
+- `app_utils` has no user any more.
 
 ## Profile fitting with the owner's photos
 

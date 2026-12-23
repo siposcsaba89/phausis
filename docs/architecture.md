@@ -47,7 +47,7 @@ color                 used by model and by everything above it
 | `rawio` | Decoders, embedded previews, metadata, profile files, JPEG writing | `model`, `color`, `rawdecode`, DNG SDK, TurboJPEG, nlohmann-json | Done in step 7 |
 | `analysis` | Reads photos, returns facts. Never edits. | `model`, `color` | New |
 | `color` | White balance, matrices, `ProfileId`, profiles, looks, curves, sensor types, `Geometry`. CPU only. | Eigen | Done in step 4 |
-| `gpu` | Images, buffers, kernels, queues | OpenCL, later Vulkan | `napalm` |
+| `gpu` | Images, buffers, kernels, queues | Vulkan | `napalm`. Done in step 9 |
 
 `core`, `render`, `rawio` and `analysis` never use each other. The program's `main` creates the implementations and hands them to
 the core, so the core can be tested with a fake renderer and no GPU. CMake enforces the table: each module is its own target and
@@ -331,20 +331,18 @@ stages use 16-bit float, and the preview output 8 bits. Reference images against
 - Done: device selection by capability, not by fixed platform number.
 - Done: the kernel cache is stored in the user's cache folder, with device and driver in its key.
 - Done: all work is submitted through one function that takes a lock, because the UI draws on the same device later.
-- Handing an image to the UI is a separate optional interface, not part of `Img`. Today it gives an OpenGL texture, with Vulkan a
-  `VkImage` with its layout. The renderer finishes writing before it hands the image over.
+- Done: handing an image to the UI is a separate optional interface, not part of `Img`. The window offers its own `VkImage`s and
+  the renderer writes into them. The renderer finishes writing before it hands the image over.
 - The CUDA backend is removed. It was never run on real data.
 
-Order of backends: today's OpenCL, then Vulkan (step 9), then Metal if MoltenVK is not good enough.
-
-Vulkan is a second backend inside `napalm`, so `render` stays mostly the same and both backends can be compared on the same photo.
-OpenCL is removed when Vulkan gives matching pictures at a good speed. What the backend needs:
+Vulkan is the only backend since step 9. Metal follows if MoltenVK is not good enough. `napalm` keeps its division into a general part
+and a backend for that. How the Vulkan backend works:
 
 - `napalm` accepts a device made by somebody else, because the window and the kernels must use the same one. Without a window it creates its own.
-- An image can be handed out as a `VkImage`. The OpenGL sharing is removed.
+- A finished buffer is copied on the GPU into a `VkImage` of the window.
 - Programs are loaded from SPIR-V.
 - A kernel knows for each argument whether it is a buffer, an image or a number, and whether it is written. From this `napalm` places
-  the barriers, which OpenCL did for us.
+  the barriers.
 - The drawing code of the window stays outside `napalm`. They share only the device, the lock around its queue and the finished image.
 
 Kernels stay in OpenCL C and are compiled by clspv when PixelLight is developed, never on the user's computer. The SPIR-V files are
@@ -356,18 +354,17 @@ Rules for the kernels: no 16-bit float arithmetic, because many graphics chips l
 
 ### Way to the screen
 
-Until the kernels run on Vulkan, the preview reaches the screen in the first of these ways that the computer supports:
+The kernels run on the Vulkan device of the window, so the finished preview never leaves the graphics memory. A copy through main memory
+costs energy on every update, and the time is needed for more processing steps, faster screens and HDR. It remains only for a graphics
+chip that can show the window but lacks a feature of the kernels, and for the test renderer.
 
-1. **Shared image.** OpenCL writes an image that Vulkan shows. This is the normal way.
-2. **Another way without a copy.** On integrated graphics, OpenCL and Vulkan may be able to use the same block of memory. Not tested yet.
-3. **A copy of the finished preview,** smaller while a slider moves and sharp when it is released.
+`render` offers a small interface, `render::Display`, which the window implements: it names the device and gives an image of the asked size.
+`model` sees only an opaque `DisplayImage`, and `core` knows nothing of it. Only a request with `for_window` gets such an image. Exports,
+thumbnails, the command line and MCP get pixels in main memory.
 
-That a copy fits into one screen refresh is no reason to use it: it costs energy on every update, and the time is needed for more
-processing steps, faster screens and HDR. Step 9 makes all three unnecessary. It comes right after the first window, because sharing
-cannot be relied on: AMD's Windows drivers do not list the OpenCL extensions for it, and Intel's list only a part of them.
-
-The finished image is handed over like this: the render thread waits until OpenCL is done and only then gives the image to the window.
+The finished image is handed over like this: the render thread waits until the GPU is done and only then gives the image to the window.
 Three images take turns, and a newer request replaces one that has not started. With semaphores a slow kernel would hold up the whole window.
+The kernels use a separate compute queue where the chip has one, otherwise the queue of the window under its lock.
 
 ### User interface
 
