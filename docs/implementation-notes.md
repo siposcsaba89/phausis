@@ -206,8 +206,6 @@ For the next parts:
 
 - A change by another program is noticed only when the photo is loaded again or before the next write, as designed. While a photo stays
   loaded without new edits, the old version is shown.
-- The edit of a photo in a read-only folder is found by its path alone. Another photo at the same path, for example on a memory card that is
-  reused, gets the old edits. The stored size and hash could prevent this.
 - The Linux and macOS part of `file_system.cpp` was never compiled.
 
 ## User interface test

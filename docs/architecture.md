@@ -201,7 +201,8 @@ session.commit();
 ### Saved files
 
 An edited photo gets a small JSON file next to it (`IMG_1234.ARW.pixellight.json`) with the current state and the history. If the
-folder is read-only, the file goes to the application data folder, under a name made from the photo's full path.
+folder is read-only, the file goes to the application data folder, under a name made from the photo's full path. When another photo already
+has a file there under the same path, as on a reused memory card, the name also gets the photo's size and hash.
 
 - The file is created at the first edit. Looking at a photo never creates one.
 - Only one class in `core` knows where edits are stored, so the place can change later without touching anything else.

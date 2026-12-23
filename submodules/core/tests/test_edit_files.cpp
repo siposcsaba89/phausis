@@ -270,6 +270,92 @@ TEST_F(EditFiles, ReadOnlyFolderUsesTheFallbackFolder)
     EXPECT_EQ(exposure(A), 3.0f);
 }
 
+TEST_F(EditFiles, ReusedCardGivesEachPhotoItsOwnEdit)
+{
+    files->read_only_folders = {"D:/photos"};
+    const std::string first = files->files[A.path], second = "another photo";
+    save(A, edit(1.0f));
+    const auto only_first = files->files;
+
+    files->files[A.path] = second;
+    EXPECT_FALSE(load(A).edit);
+    EXPECT_FALSE(load(A).problem);
+    EXPECT_EQ(files->files.size(), only_first.size());
+    save(A, edit(2.0f));
+    save(A, edit(3.0f));
+    EXPECT_EQ(exposure(A), 3.0f);
+    EXPECT_EQ(files->fileNames(FALLBACK)->size(), 2u);
+    for (const auto & [path, text] : only_first)
+        if (path != fs::path(A.path))
+            EXPECT_EQ(files->files[path], text);
+
+    files->files[A.path] = first;
+    EXPECT_EQ(exposure(A), 1.0f);
+    save(A, edit(4.0f));
+    EXPECT_EQ(exposure(A), 4.0f);
+    files->files[A.path] = second;
+    EXPECT_EQ(exposure(A), 3.0f);
+}
+
+TEST_F(EditFiles, SameStartWithAnotherSizeIsAnotherPhoto)
+{
+    files->read_only_folders = {"D:/photos"};
+    files->files[A.path] = std::string(70000, 'x');
+    save(A, edit(1.0f));
+    EXPECT_EQ(exposure(A), 1.0f);
+    files->files[A.path] = std::string(70001, 'x');
+    EXPECT_FALSE(load(A).edit);
+}
+
+TEST_F(EditFiles, WritingBesideThePhotoKeepsTheFallbackOfAnotherPhoto)
+{
+    files->read_only_folders = {"D:/photos"};
+    const std::string first = files->files[A.path];
+    save(A, edit(1.0f));
+    files->files[A.path] = "another photo";
+    save(A, edit(2.0f));
+    files->read_only_folders.clear();
+    save(A, edit(3.0f));
+    EXPECT_EQ(exposure(A), 3.0f);
+    EXPECT_EQ(files->fileNames(FALLBACK)->size(), 1u);
+    files->files.erase(editOf(A));
+    files->files[A.path] = first;
+    EXPECT_EQ(exposure(A), 1.0f);
+}
+
+TEST_F(EditFiles, PhotoWithAnUnknownFingerprintUsesTheEditOfItsPathAndLeavesItsOwner)
+{
+    files->read_only_folders = {"D:/photos"};
+    const std::string first = files->files[A.path];
+    save(A, edit(1.0f));
+    files->unreadable.insert(A.path);
+    EXPECT_FALSE(load(A).fingerprint);
+    EXPECT_EQ(exposure(A), 1.0f);
+    save(A, edit(2.0f));
+    EXPECT_EQ(exposure(A), 2.0f);
+
+    files->unreadable.clear();
+    EXPECT_EQ(exposure(A), 2.0f);
+    files->files[A.path] = "another photo";
+    EXPECT_FALSE(load(A).edit);
+
+    files->files[A.path] = first;
+    files->unreadable.insert(A.path);
+    files->read_only_folders.clear();
+    save(A, edit(3.0f));
+    EXPECT_EQ(exposure(A), 3.0f);
+    EXPECT_EQ(files->fileNames(FALLBACK)->size(), 1u);
+}
+
+TEST_F(EditFiles, FallbackSavedWithoutAFingerprintIsUsed)
+{
+    files->read_only_folders = {"D:/photos"};
+    files->unreadable.insert(A.path);
+    save(A, edit(1.0f));
+    files->unreadable.clear();
+    EXPECT_EQ(exposure(A), 1.0f);
+}
+
 TEST_F(EditFiles, FallbackIsUsedUntilTheFileBesideThePhotoChanges)
 {
     save(A, edit(1.0f));

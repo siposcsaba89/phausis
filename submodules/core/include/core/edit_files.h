@@ -48,7 +48,8 @@ struct SaveResult
     std::optional<model::Error> problem; /// a file that cannot be read was in the way
 };
 
-/// The only class that knows where edits are stored. Calls block, so they belong on a worker. There must be only one
+/// The only class that knows where edits are stored. In the fallback folder, photos that had the same path at different
+/// times, as on a reused memory card, have a file each. Calls block, so they belong on a worker. There must be only one
 /// call for a photo at a time.
 class EditFiles
 {
@@ -70,15 +71,16 @@ private:
     {
         std::optional<Found> beside;
         std::optional<Found> fallback;
+        std::filesystem::path fallback_path; /// also when there is no file yet
 
         const std::optional<Found> & current() const;
     };
 
     std::filesystem::path besidePhoto(const model::PhotoId & photo) const;
-    std::filesystem::path inFallbackFolder(const model::PhotoId & photo) const;
+    std::filesystem::path inFallbackFolder(const model::PhotoId & photo, const std::string & photo_key = {}) const;
     std::optional<PhotoFingerprint> fingerprint(const model::PhotoId & photo);
     model::Result<std::optional<Found>> read(const std::filesystem::path & path);
-    model::Result<Places> readPlaces(const model::PhotoId & photo);
+    model::Result<Places> readPlaces(const model::PhotoId & photo, const std::optional<PhotoFingerprint> & fingerprint);
     std::optional<Found> takeFromRenamedPhoto(const model::PhotoId & photo, const PhotoFingerprint & fingerprint);
     model::Result<std::filesystem::path> moveAside(const std::filesystem::path & path);
     model::Result<void> write(const std::filesystem::path & path, const std::string & text);

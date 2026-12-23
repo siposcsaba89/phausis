@@ -30,6 +30,13 @@ model::Error savedByNewerVersion(const fs::path & path)
     return {model::ErrorCode::ReadOnly,
         std::format("{} was saved by a newer version and can only be viewed", toUtf8(path))};
 }
+
+bool isOfAnotherPhoto(const std::string & text, const PhotoFingerprint & fingerprint)
+{
+    const auto parsed = parseEdit(text);
+    return parsed && parsed->fingerprint && (parsed->fingerprint->size != fingerprint.size ||
+        parsed->fingerprint->start_hash != fingerprint.start_hash);
+}
 }
 
 EditFiles::EditFiles(std::shared_ptr<FileSystem> files, fs::path fallback_folder) :
@@ -41,7 +48,7 @@ model::Result<LoadedEdit> EditFiles::load(const model::PhotoId & photo)
 {
     LoadedEdit result;
     result.fingerprint = fingerprint(photo);
-    const auto places = readPlaces(photo);
+    const auto places = readPlaces(photo, result.fingerprint);
     if (!places)
         return std::unexpected(places.error());
     std::optional<Found> found = places->current();
@@ -69,11 +76,12 @@ model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const Sa
     const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content)
 {
     SaveResult result;
-    const auto places = readPlaces(photo);
+    const auto places = readPlaces(photo, fingerprint);
     if (!places)
         return std::unexpected(places.error());
 
     bool may_write_beside = true;
+    std::optional<PhotoFingerprint> fallback_fingerprint = fingerprint;
     for (const std::optional<Found> * found : {&places->beside, &places->fallback})
     {
         if (!*found)
@@ -95,30 +103,31 @@ model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const Sa
             result.content = hashOf(text);
             result.external_change = std::move(parsed->edit);
         }
+        else if (found == &places->fallback && !fingerprint)
+            fallback_fingerprint = std::move(parsed->fingerprint);
     }
     if (result.external_change)
         return result;
 
-    const fs::path beside = besidePhoto(photo), fallback = inFallbackFolder(photo);
     if (may_write_beside)
     {
         const std::string text = toText(edit, fingerprint);
-        const auto written = write(beside, text);
+        const auto written = write(besidePhoto(photo), text);
         if (written)
         {
-            if (places->fallback)
-                static_cast<void>(m_files->remove(fallback));
+            if (places->fallback && fingerprint)
+                static_cast<void>(m_files->remove(places->fallback_path));
             result.content = hashOf(text);
             return result;
         }
         if (written.error().code != model::ErrorCode::AccessDenied)
             return std::unexpected(written.error());
     }
-    const std::string text = toText(edit, fingerprint,
+    const std::string text = toText(edit, fallback_fingerprint,
         places->beside ? std::optional(hashOf(places->beside->text)) : std::nullopt);
     if (const auto created = m_files->createFolders(m_fallback_folder); !created)
         return std::unexpected(created.error());
-    if (const auto written = write(fallback, text); !written)
+    if (const auto written = write(places->fallback_path, text); !written)
         return std::unexpected(written.error());
     result.content = hashOf(text);
     return result;
@@ -129,11 +138,11 @@ fs::path EditFiles::besidePhoto(const model::PhotoId & photo) const
     return withSuffix(photo.path, SUFFIX);
 }
 
-fs::path EditFiles::inFallbackFolder(const model::PhotoId & photo) const
+fs::path EditFiles::inFallbackFolder(const model::PhotoId & photo, const std::string & photo_key) const
 {
     const std::u8string full_path = photo.path.generic_u8string();
     const uint64_t hash = hashOf({reinterpret_cast<const char *>(full_path.data()), full_path.size()});
-    return m_fallback_folder / withSuffix(photo.path.filename(), std::format(".{}{}", toHex(hash), SUFFIX));
+    return m_fallback_folder / withSuffix(photo.path.filename(), std::format(".{}{}{}", toHex(hash), photo_key, SUFFIX));
 }
 
 std::optional<PhotoFingerprint> EditFiles::fingerprint(const model::PhotoId & photo)
@@ -155,15 +164,27 @@ model::Result<std::optional<EditFiles::Found>> EditFiles::read(const fs::path & 
     return std::unexpected(text.error());
 }
 
-model::Result<EditFiles::Places> EditFiles::readPlaces(const model::PhotoId & photo)
+model::Result<EditFiles::Places> EditFiles::readPlaces(const model::PhotoId & photo,
+    const std::optional<PhotoFingerprint> & fingerprint)
 {
     auto beside = read(besidePhoto(photo));
     if (!beside)
         return std::unexpected(beside.error());
-    auto fallback = read(inFallbackFolder(photo));
+    const fs::path usual = inFallbackFolder(photo);
+    auto fallback = read(usual);
     if (!fallback)
         return std::unexpected(fallback.error());
-    return Places{std::move(*beside), std::move(*fallback)};
+    if (!fingerprint)
+        return Places{std::move(*beside), std::move(*fallback), usual};
+
+    const fs::path own = inFallbackFolder(photo,
+        std::format(".{}-{}", toHex(fingerprint->start_hash), fingerprint->size));
+    auto own_file = read(own);
+    if (!own_file)
+        return std::unexpected(own_file.error());
+    if (*own_file || (*fallback && isOfAnotherPhoto((*fallback)->text, *fingerprint)))
+        return Places{std::move(*beside), std::move(*own_file), own};
+    return Places{std::move(*beside), std::move(*fallback), usual};
 }
 
 const std::optional<EditFiles::Found> & EditFiles::Places::current() const
