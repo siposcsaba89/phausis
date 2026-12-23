@@ -47,6 +47,11 @@ model::Result<model::PhotoInfo> PhotoFiles::readInfo(const model::PhotoId & phot
         info->lens.fringes = known.fringes;
         info->lens.fringes_source = known.fringes_source;
     }
+    if (!info->lens.vignetting)
+    {
+        info->lens.vignetting = known.vignetting;
+        info->lens.vignetting_source = known.vignetting_source;
+    }
     return info;
 }
 

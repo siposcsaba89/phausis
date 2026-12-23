@@ -52,6 +52,8 @@ struct LensInfo
     LensDataSource distortion_source = LensDataSource::File;
     std::optional<color::Fringes> fringes;
     LensDataSource fringes_source = LensDataSource::File;
+    std::optional<color::Vignetting> vignetting;
+    LensDataSource vignetting_source = LensDataSource::File;
 };
 
 struct PhotoInfo

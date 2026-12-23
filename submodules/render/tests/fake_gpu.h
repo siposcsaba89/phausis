@@ -65,11 +65,19 @@ public:
 
     model::Size maxImageSize() const override { return m_state.max_image_size; }
 
-    std::unique_ptr<render::GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) override
+    std::unique_ptr<render::GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples,
+        bool with_highlights) override
     {
         const char name = char(samples[0]);
         m_state.add(std::string("load ") + name);
-        return std::make_unique<Photo>(m_state, name, info.sensor.size);
+        auto photo = std::make_unique<Photo>(m_state, name, info.sensor.size);
+        photo->detail.highlights = with_highlights;
+        return photo;
+    }
+
+    bool hasHighlights(const render::GpuPhoto & photo, bool rebuilt) const override
+    {
+        return !m_state.has_detail_work || static_cast<const Photo &>(photo).detail.highlights == rebuilt;
     }
 
     bool hasDetail(const render::GpuPhoto & photo, const render::DetailSettings & settings) const override
@@ -83,7 +91,7 @@ public:
         m_state.add(std::string("detail ") + photo.name);
         if (!m_state.has_memory_for_detail && !settings.isOff())
             return false;
-        if (++photo.detail_steps % DETAIL_STEPS == 0)
+        if (settings.isOff() || ++photo.detail_steps % DETAIL_STEPS == 0)
             photo.detail = settings;
         return true;
     }

@@ -47,6 +47,10 @@ std::optional<ParamInfo> describe(ParamId id)
     case ParamId::sharpening:
         return ParamInfo{id, "sharpening", "Sharpening", "", ParamType::Number, NumberRange{0.0f, 100.0f, 0},
             DefaultRule::Fixed, "50 suits the ISO, 0 is off"};
+    case ParamId::highlight_repair:
+        return ParamInfo{id, "highlight_repair", "Repair highlights", "", ParamType::Switch, {}, DefaultRule::Fixed,
+            "true rebuilds the colour of overexposed areas where not all channels are clipped, without pink or cyan edges, and "
+            "lets an exposure below 0 bring them back. It is false for edits that were saved before it existed"};
     case ParamId::fringe_correction:
         return ParamInfo{id, "fringe_correction", "Colour fringes", "", ParamType::Switch, {}, DefaultRule::Fixed,
             "true removes the coloured edges that the lens makes towards the borders. lens_corrections of get_photo_info tells "
@@ -55,6 +59,10 @@ std::optional<ParamInfo> describe(ParamId id)
         return ParamInfo{id, "distortion_correction", "Distortion", "", ParamType::Switch, {}, DefaultRule::Fixed,
             "true makes lines straight that the lens bends. It changes nothing for a lens without data, see lens_corrections "
             "of get_photo_info"};
+    case ParamId::vignetting_correction:
+        return ParamInfo{id, "vignetting_correction", "Dark corners", "", ParamType::Switch, {}, DefaultRule::Fixed,
+            "true brightens the corners that the lens makes darker (vignetting). It changes nothing for a lens without data, see "
+            "lens_corrections of get_photo_info"};
     case ParamId::crop:
         return ParamInfo{id, "crop", "Crop", "", ParamType::Crop, {}, DefaultRule::Fixed,
             "shares of the photo as the sensor recorded it, before it is turned upright. A crop that reaches over the edge "
@@ -130,8 +138,10 @@ std::optional<model::ParamValue> storedValue(const model::EditState & state, Par
     case ParamId::brightness_noise: return state.detail.brightness_noise;
     case ParamId::colour_noise: return state.detail.colour_noise;
     case ParamId::sharpening: return state.detail.sharpening;
+    case ParamId::highlight_repair: return state.detail.highlights;
     case ParamId::fringe_correction: return state.lens.fringes;
     case ParamId::distortion_correction: return state.lens.distortion;
+    case ParamId::vignetting_correction: return state.lens.vignetting;
     case ParamId::crop: return state.framing.crop;
     case ParamId::angle: return state.framing.angle;
     case ParamId::turn: return std::to_string(state.framing.turn);

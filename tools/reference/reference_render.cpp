@@ -228,8 +228,8 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
     const auto render = [&](const color::CameraProfile & profile, const Edit & edit, model::Size size,
                             model::OutputFormat format, model::Priority priority, const model::Rect & region = {}) {
         model::EditState state;
-        state.detail = {model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f};
-        state.lens = {false, false};
+        state.detail = {model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f, false};
+        state.lens = {false, false, false};
         edit.apply(state);
         model::RenderRequest request;
         request.photo = {photo};
@@ -275,10 +275,23 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
         else
             saveResult<uint8_t>(out + "export_look_rgb8.npy", result.image);
     }
-    const Edit detail{"detail", [](model::EditState & e) { e.detail = {}; }};
+    const Edit detail{"detail", [](model::EditState & e) {
+                               e.detail = {};
+                               e.detail.highlights = false;
+                           }};
     const float width = float(DETAIL_SIDE) / full.width, height = float(DETAIL_SIDE) / full.height;
     saveResult<uint8_t>(out + "detail_look_rgb8.npy", render(look, detail, {DETAIL_SIDE, DETAIL_SIDE}, model::OutputFormat::Rgb8,
         model::Priority::Export, {(1.0f - width) / 2.0f, (1.0f - height) / 2.0f, width, height}).image);
+
+    for (const float exposure : {0.0f, -1.0f})
+    {
+        const Edit repaired{"highlights", [=](model::EditState & e) {
+                                e.detail.highlights = e.lens.fringes = true;
+                                e.tone.exposure = exposure;
+                            }};
+        saveResult<uint8_t>(out + (exposure == 0.0f ? "highlights" : "highlights_dark") + "_look_rgb8.npy",
+            render(look, repaired, {full.width / 4, full.height / 4}, model::OutputFormat::Rgb8, model::Priority::Export).image);
+    }
 }
 
 std::vector<uint16_t> randomValues(std::mt19937 & random, size_t count)
@@ -382,9 +395,9 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     const std::vector<uint16_t> colour_values = testColours(random, w, h);
     ImgPtr colours = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, size, colour_values.data());
     BufferPtr matrix = makeBuffer<float>(ctx, {1.3f, -0.2f, 0.05f, 0.1f, 1.0f, -0.05f, 0.02f, -0.15f, 1.2f});
-    BufferPtr white = makeBuffer<float>(ctx, {1.0f, 1.0f, 1.0f});
-    BufferPtr same_size = makeBuffer<float>(ctx, {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f});
-    BufferPtr smaller = makeBuffer<float>(ctx, {2.3f, 0.0f, 3.0f, 0.0f, 2.3f, 1.5f, 0.0f, 0.0f, 1.0f});
+    BufferPtr white = makeBuffer<float>(ctx, {1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f});
+    BufferPtr same_size = makeBuffer<float>(ctx, {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f});
+    BufferPtr smaller = makeBuffer<float>(ctx, {2.3f, 0.0f, 3.0f, 0.0f, 2.3f, 1.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f});
     ImgPtr flat_table = testTable(ctx, random, 24, 9, 1);
     ImgPtr deep_table = testTable(ctx, random, 12, 5, 4);
     ImgPtr stage = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, F32, size);

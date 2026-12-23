@@ -168,7 +168,8 @@ Value describeLens(const model::LensInfo & lens)
     return Value::Object{
         {"fringe_correction", nameOf(lens.fringes && lens.fringes_source == model::LensDataSource::File ?
             model::LensDataSource::File : model::LensDataSource::Measured)},
-        {"distortion_correction", lens.distortion ? Value(nameOf(lens.distortion_source)) : Value()}};
+        {"distortion_correction", lens.distortion ? Value(nameOf(lens.distortion_source)) : Value()},
+        {"vignetting_correction", lens.vignetting ? Value(nameOf(lens.vignetting_source)) : Value()}};
 }
 
 Value describePhoto(const Document & document)

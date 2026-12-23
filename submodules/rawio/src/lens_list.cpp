@@ -14,6 +14,7 @@ namespace
 {
 const double CROP_TOLERANCE = 1.02;
 const double NO_NUMBER = -1.0;
+const double USUAL_DISTANCE = 1000.0; /// photos rarely tell the real one
 
 struct Tag
 {
@@ -186,6 +187,43 @@ std::vector<color::RadialScale> scalesAt(const std::vector<Setting> & settings, 
 }
 }
 
+/// Weights all entries by their distance to these settings, as Lensfun does.
+std::optional<color::RadialScale> LensList::Calibration::lightAt(double focal_length, double aperture) const
+{
+    double shortest = focal_length, longest = focal_length;
+    const auto include = [&](const auto & settings) {
+        for (const auto & setting : settings)
+        {
+            shortest = std::min(shortest, setting.focal_length);
+            longest = std::max(longest, setting.focal_length);
+        }
+    };
+    include(distortion);
+    include(fringes);
+    include(vignetting);
+    const double range = longest > shortest ? longest - shortest : 1.0;
+
+    color::RadialScale result{{}};
+    double weights = 0.0, nearest = 1.0;
+    for (const Shade & shade : vignetting)
+    {
+        const double difference = std::hypot((shade.focal_length - focal_length) / range, 4.0 / shade.aperture - 4.0 / aperture,
+            0.1 / shade.distance - 0.1 / USUAL_DISTANCE);
+        if (difference < 1e-4)
+            return shade.light;
+        nearest = std::min(nearest, difference);
+        const double weight = std::pow(difference, -3.5);
+        weights += weight;
+        for (size_t i = 0; i < result.coefficients.size(); ++i)
+            result.coefficients[i] += weight * shade.light.coefficients[i];
+    }
+    if (weights == 0.0 || nearest >= 1.0)
+        return std::nullopt;
+    for (double & coefficient : result.coefficients)
+        coefficient /= weights;
+    return result;
+}
+
 LensList::LensList(std::filesystem::path folder) : m_folder(std::move(folder)) {}
 
 model::LensInfo LensList::find(const model::Metadata & metadata, const Eigen::Vector2i & sensor_size) const
@@ -198,7 +236,7 @@ model::LensInfo LensList::find(const model::Metadata & metadata, const Eigen::Ve
         return result;
 
     const auto [first, last] = m_lenses.equal_range(name);
-    const auto nearest = [&](std::vector<Setting> Calibration::*settings) {
+    const auto nearest = [&](auto Calibration::*settings) {
         const Calibration * best = nullptr;
         for (auto entry = first; entry != last; ++entry)
         {
@@ -225,6 +263,17 @@ model::LensInfo LensList::find(const model::Metadata & metadata, const Eigen::Ve
         {
             result.fringes = color::Fringes{.unit = unit(*calibration), .red = scales[0], .blue = scales[1]};
             result.fringes_source = model::LensDataSource::LensList;
+        }
+    if (const Calibration * calibration = nearest(&Calibration::vignetting); calibration && focal_length && metadata.aperture)
+        if (const auto light = calibration->lightAt(*focal_length, *metadata.aperture))
+        {
+            const double half_diagonal = sensor_size.cast<double>().norm() / 2.0;
+            const color::Vignetting vignetting{.unit = half_diagonal * camera->second / calibration->crop_factor, .light = *light};
+            if (vignetting.isUsable(sensor_size))
+            {
+                result.vignetting = vignetting;
+                result.vignetting_source = model::LensDataSource::LensList;
+            }
         }
     return result;
 }
@@ -276,6 +325,14 @@ void LensList::readFile(const std::filesystem::path & file) const
             }
             else if (tag.name == "tca")
                 add(calibration.fringes, tag, fringeScales(tag));
+            else if (tag.name == "vignetting" && attribute(tag, "model") == "pa")
+            {
+                const auto value = [&](std::string_view name, double usual) { return number(attribute(tag, name), usual); };
+                const Shade shade{value("focal", NO_NUMBER), value("aperture", NO_NUMBER), value("distance", USUAL_DISTANCE),
+                    {{1.0, 0.0, value("k1", 0.0), 0.0, value("k2", 0.0), 0.0, value("k3", 0.0)}}};
+                if (shade.focal_length > 0.0 && shade.aperture > 0.0 && shade.distance > 0.0)
+                    calibration.vignetting.push_back(shade);
+            }
             continue;
         }
         if (!is_item || calibration.crop_factor <= 0.0)

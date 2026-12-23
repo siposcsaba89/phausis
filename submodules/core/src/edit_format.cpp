@@ -34,9 +34,9 @@ const std::array<std::pair<Flag, std::string_view>, 3> FLAGS = {{
 }};
 
 /// Edits that were saved before these settings existed keep their look.
-const model::Detail BEFORE_DETAIL{model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f};
+const model::Detail BEFORE_DETAIL{model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f, false};
 
-const model::LensCorrections BEFORE_LENS_CORRECTIONS{false, false};
+const model::LensCorrections BEFORE_LENS_CORRECTIONS{false, false, false};
 
 void require(bool condition, const std::string & message)
 {
@@ -206,11 +206,15 @@ model::EditState toState(const Json & json)
         state.detail = BEFORE_DETAIL;
     if (const Json * sharpening = find(ParamId::sharpening))
         state.detail.sharpening = toFloat(*sharpening);
+    const Json * highlights = find(ParamId::highlight_repair);
+    state.detail.highlights = highlights ? highlights->get<bool>() : BEFORE_DETAIL.highlights;
     state.lens = BEFORE_LENS_CORRECTIONS;
     if (const Json * fringes = find(ParamId::fringe_correction))
         state.lens.fringes = fringes->get<bool>();
     if (const Json * distortion = find(ParamId::distortion_correction))
         state.lens.distortion = distortion->get<bool>();
+    if (const Json * vignetting = find(ParamId::vignetting_correction))
+        state.lens.vignetting = vignetting->get<bool>();
     if (const Json * crop = find(ParamId::crop))
     {
         const auto checked = checkCrop({toFloat(crop->at("x")), toFloat(crop->at("y")), toFloat(crop->at("width")),

@@ -371,6 +371,33 @@ void readCapture(const dng_exif & exif, model::Metadata & metadata)
     metadata.focal_length = checkedFocalLength(exif.fFocalLength.As_real64());
 }
 
+std::optional<color::Vignetting> readVignetting(const dng_opcode_list & opcodes, const Eigen::Vector2i & sensor_size)
+{
+    const int STEPS = 32;
+    for (uint32 i = 0; i < opcodes.Count(); ++i)
+    {
+        const auto * fix = dynamic_cast<const dng_opcode_FixVignetteRadial *>(&opcodes.Entry(i));
+        if (!fix || !fix->Params().IsValid())
+            continue;
+        const dng_vignette_radial_params & params = fix->Params();
+        std::vector<double> light;
+        for (int step = 0; step <= STEPS; ++step)
+        {
+            const double square = double(step * step) / (STEPS * STEPS);
+            double gain = 0.0;
+            for (size_t term = params.fParams.size(); term-- > 0;)
+                gain = (gain + params.fParams[term]) * square;
+            light.push_back(1.0 / (1.0 + gain));
+        }
+        const Eigen::Vector2d centre(params.fCenter.h, params.fCenter.v);
+        const color::Vignetting result{.centre = centre,
+            .unit = centre.cwiseMax(Eigen::Vector2d::Ones() - centre).cwiseProduct(sensor_size.cast<double>()).norm(),
+            .light = color::fitRadialScale(light)};
+        return result.isUsable(sensor_size) ? std::optional(result) : std::nullopt;
+    }
+    return std::nullopt;
+}
+
 /// The first opcode that moves the pixels. Its shares along a circle are left out, they are for tilted lenses.
 model::LensInfo readLens(const dng_opcode_list & opcodes, const dng_negative & negative, const Eigen::Vector2i & sensor_size)
 {
@@ -451,6 +478,7 @@ model::PhotoInfo Dng::info()
         dng_opcode_list opcodes(3);
         opcodes.Parse(m_host, *m_stream, rawIfd().fOpcodeList3Count, rawIfd().fOpcodeList3Offset);
         info.lens = readLens(opcodes, negative, {area.w, area.h});
+        info.lens.vignetting = readVignetting(opcodes, {area.w, area.h});
     }
     info.gain = float(negative.Stage3Gain());
     info.shadow_scale = float(negative.ShadowScale());

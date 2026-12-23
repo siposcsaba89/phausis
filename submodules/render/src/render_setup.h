@@ -33,8 +33,11 @@ struct RenderSetup
     int32_t halvings = 0; /// how often to halve the photo first, so that few of its pixels are read for each output pixel
     std::optional<color::Distortion> distortion;
     std::optional<color::Fringes> fringes;
+    std::optional<color::Vignetting> vignetting;
     Matrix camera_to_pro_photo{};
     std::array<float, 3> camera_white{1.0f, 1.0f, 1.0f}; /// what the matrix turns into white
+    bool keeps_hue = false; /// of colours above white, instead of clipping each channel
+    bool removes_purple = false; /// of the lens next to very bright areas
     std::optional<HueSatTable> hue_sat_map;
     float white = 1.0f;
     float black = 0.0f;
@@ -47,6 +50,22 @@ struct RenderSetup
     std::vector<float> user_curve; /// for the display values; empty: nothing to change
     Matrix pro_photo_to_output{};
 };
+
+/// The parts of a setup that depend on how the photo is stored.
+struct WhiteSetup
+{
+    std::array<float, 10> camera_white{}; /// for clipToWhite() and readWithoutPurple() in hsv_map_correct.cl
+    Matrix camera_to_pro_photo{};
+    float black = 0.0f;
+    float exposure = 0.0f;
+};
+
+/// Up to which multiple of white the photo holds real colours, 1 without rebuilt highlights.
+float photoHeadroom(const RenderSetup & setup, const std::array<float, 3> & photo_scales);
+
+/// The colours of the photo are multiplied by the scales, which leaves room above white for rebuilt highlights. Negative
+/// exposure uses this room: what is brighter than white gets darker first, and only the rest is left in the exposure.
+WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales);
 
 /// The request must have passed checkRequest().
 RenderSetup prepareRender(const model::RenderRequest & request, const model::PhotoInfo & photo);
