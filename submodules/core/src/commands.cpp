@@ -4,12 +4,15 @@
 #include <utility>
 #include <color/conversion.h>
 #include "core/edit_rules.h"
+#include "exceptions.h"
 
 namespace core
 {
 namespace
 {
 using model::ParamId;
+
+const int PREVIEW_QUALITY = 90;
 
 std::unexpected<model::Error> error(model::ErrorCode code, const char * message)
 {
@@ -193,5 +196,73 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
                     applyNeutral(command, *neutral, origin);
                 }));
     }, std::move(done));
+}
+
+void renderPreview(Workspace & workspace, model::PhotoId photo, PreviewOptions options,
+    std::function<void(model::Result<Preview>)> done)
+{
+    using Rendered = std::shared_ptr<model::Result<model::RenderResult>>;
+    using Encoded = model::Result<std::vector<std::byte>>;
+    const auto preview = std::make_shared<Preview>();
+    workspace.submit({std::move(photo)}, [&workspace, options, preview](Command & command) {
+        if (!workspace.services().writer)
+            return command.finish(error(model::ErrorCode::Unsupported, "this program cannot write images"));
+        const Document & document = command.document();
+        preview->revision = document.revision();
+        const auto encode = [&workspace, preview](Command & command, Rendered rendered) {
+            if (!*rendered)
+                return command.finish(std::unexpected(rendered->error()));
+            preview->size = (*rendered)->image.size;
+            preview->statistics = (*rendered)->statistics;
+            const auto finish = [preview](Command & command, Encoded jpeg) {
+                if (!jpeg)
+                    return command.finish(std::unexpected(jpeg.error()));
+                preview->jpeg = std::move(*jpeg);
+                command.finish(CommandResult{false, preview->revision});
+            };
+            workspace.services().workers->run(WorkKind::Save, [rendered, writer = workspace.services().writer,
+                resume = command.continueWith<Encoded>(finish)] {
+                resume(withoutExceptions([&] { return writer->encodeJpeg((*rendered)->image, {PREVIEW_QUALITY}); }));
+            });
+        };
+        workspace.renderer().render(
+            document.imageRequest(options.region, options.longest_side, model::Priority::VisiblePreview),
+            [resume = command.continueWith<Rendered>(encode)](model::Result<model::RenderResult> result) {
+                resume(std::make_shared<model::Result<model::RenderResult>>(std::move(result)));
+            });
+    }, [preview, done = std::move(done)](const model::Result<CommandResult> & result) {
+        if (!done)
+            return;
+        if (result)
+            done(std::move(*preview));
+        else
+            done(std::unexpected(result.error()));
+    });
+}
+
+void listPhotos(Workspace & workspace, std::filesystem::path folder,
+    std::function<void(model::Result<std::vector<ListedPhoto>>)> done)
+{
+    using Listed = model::Result<std::vector<ListedPhoto>>;
+    const auto photos = std::make_shared<std::vector<ListedPhoto>>();
+    workspace.submit({}, [&workspace, folder = std::move(folder), photos](Command & command) {
+        const auto finish = [photos](Command & command, Listed listed) {
+            if (!listed)
+                return command.finish(std::unexpected(listed.error()));
+            *photos = std::move(*listed);
+            command.finish(CommandResult());
+        };
+        workspace.services().workers->run(WorkKind::Load, [folder, files = workspace.services().files,
+            resume = command.continueWith<Listed>(finish)] {
+            resume(withoutExceptions([&] { return files->listPhotos(folder); }));
+        });
+    }, [photos, done = std::move(done)](const model::Result<CommandResult> & result) {
+        if (!done)
+            return;
+        if (result)
+            done(std::move(*photos));
+        else
+            done(std::unexpected(result.error()));
+    });
 }
 }

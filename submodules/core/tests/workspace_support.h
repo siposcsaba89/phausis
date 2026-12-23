@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <functional>
@@ -57,9 +58,14 @@ public:
         ProbeDone done;
     };
 
-    void render(model::RenderRequest, RenderDone done) override
+    void render(model::RenderRequest request, RenderDone done) override
     {
-        done(model::RenderResult{});
+        model::RenderResult result;
+        result.image.size = request.output_size;
+        if (request.priority == model::Priority::VisiblePreview)
+            result.statistics = {{}, 0.25f};
+        requests.push_back(std::move(request));
+        done(std::move(result));
     }
     void probe(const model::PhotoId & photo, model::Point point, float, ProbeDone done) override
     {
@@ -67,6 +73,41 @@ public:
     }
 
     std::vector<Probe> probes;
+    std::vector<model::RenderRequest> requests;
+};
+
+/// The content of its files is the size of the image and the quality.
+class FakeWriter : public model::ImageWriter
+{
+public:
+    explicit FakeWriter(std::shared_ptr<core::FileSystem> files) : m_files(std::move(files)) {}
+
+    model::Result<std::vector<std::byte>> encodeJpeg(const model::Image & image,
+        const model::JpegOptions & options) override
+    {
+        ++images;
+        const std::string text = describe(image, options);
+        const std::byte * bytes = reinterpret_cast<const std::byte *>(text.data());
+        return std::vector(bytes, bytes + text.size());
+    }
+    model::Result<void> writeJpeg(const model::Image & image, const fs::path & file, const model::JpegOptions & options,
+        model::ExistingFile existing) override
+    {
+        ++images;
+        if (existing == model::ExistingFile::Keep && m_files->exists(file))
+            return std::unexpected(model::Error{ErrorCode::AlreadyExists, "exists"});
+        return m_files->write(file, describe(image, options));
+    }
+
+    std::atomic<int> images = 0;
+private:
+    static std::string describe(const model::Image & image, const model::JpegOptions & options)
+    {
+        return std::to_string(image.size.width) + "x" + std::to_string(image.size.height) + " q" +
+            std::to_string(options.quality);
+    }
+
+    std::shared_ptr<core::FileSystem> m_files;
 };
 
 /// Runs the work when the test asks for it, in any order.
@@ -133,6 +174,8 @@ protected:
         result.files = std::make_shared<core::EditFiles>(files, FALLBACK);
         result.workers = workers;
         result.profiles = store();
+        result.writer = writer;
+        result.exports = std::make_shared<core::ExportFiles>(files, EXPORT_LIST);
         result.now = [this] { return now; };
         return result;
     }
@@ -182,6 +225,7 @@ protected:
 
     std::shared_ptr<FakeSource> source = std::make_shared<FakeSource>();
     std::shared_ptr<FakeFiles> files = std::make_shared<FakeFiles>();
+    std::shared_ptr<FakeWriter> writer = std::make_shared<FakeWriter>(files);
     std::shared_ptr<WaitingRenderer> renderer = std::make_shared<WaitingRenderer>();
     std::shared_ptr<ManualWorkers> workers = std::make_shared<ManualWorkers>();
     core::Time now{};

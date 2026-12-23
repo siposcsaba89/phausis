@@ -7,6 +7,7 @@
 #include "arguments.h"
 #include "core/commands.h"
 #include "core/edit_rules.h"
+#include "core/export.h"
 #include "core/param_list.h"
 #include "edit_format.h"
 #include "text.h"
@@ -20,6 +21,11 @@ const size_t MAX_MESSAGE = 1000;
 
 using Convert = std::function<Value(const CommandResult &)>;
 
+model::Error safeError(const model::Error & error)
+{
+    return {error.code, safeText(error.message, MAX_MESSAGE)};
+}
+
 CommandDone withResult(CallDone done, Convert convert)
 {
     return [done = std::move(done), convert = std::move(convert)](model::Result<CommandResult> result) {
@@ -28,7 +34,7 @@ CommandDone withResult(CallDone done, Convert convert)
         if (result)
             done(convert(*result));
         else
-            done(std::unexpected(model::Error{result.error().code, safeText(result.error().message, MAX_MESSAGE)}));
+            done(std::unexpected(safeError(result.error())));
     };
 }
 
@@ -120,8 +126,11 @@ Value describeParam(const ParamInfo & info)
 Value describePhoto(const Document & document)
 {
     const model::Metadata & metadata = document.info().metadata;
+    const model::Size size = document.imageSize();
     return Value::Object{
         {"name", safeText(toUtf8(document.photo().path.filename()), MAX_TEXT)},
+        {"width", size.width},
+        {"height", size.height},
         {"make", safeText(metadata.make, MAX_TEXT)},
         {"model", safeText(metadata.model, MAX_TEXT)},
         {"lens", safeText(metadata.lens, MAX_TEXT)},
@@ -181,6 +190,126 @@ Value describeHistory(const Document & document)
     return Value::Object{{"position", document.history().position()}, {"entries", std::move(entries)}};
 }
 
+Value describePhotos(std::vector<ListedPhoto> listed)
+{
+    Value::List photos;
+    for (const auto & [photo, has_edit] : listed)
+        photos.push_back(Value::Object{{"photo", toUtf8(photo.path)}, {"has_edit", has_edit}});
+    return Value::Object{{"photos", std::move(photos)}};
+}
+
+Value describePreview(Preview preview)
+{
+    Value histogram;
+    if (preview.statistics)
+    {
+        const auto & [red, green, blue] = preview.statistics->histogram;
+        const auto toList = [](const auto & bins) { return Value::List(bins.begin(), bins.end()); };
+        histogram = Value::Object{{"red", toList(red)}, {"green", toList(green)}, {"blue", toList(blue)}};
+    }
+    return Value::Object{
+        {"image", std::move(preview.jpeg)},
+        {"mime_type", "image/jpeg"},
+        {"width", preview.size.width},
+        {"height", preview.size.height},
+        {"revision", preview.revision},
+        {"clipped_share", preview.statistics ? Value(preview.statistics->clipped_share) : Value()},
+        {"histogram", std::move(histogram)},
+    };
+}
+
+std::string_view nameOf(JobKind kind)
+{
+    switch (kind)
+    {
+    case JobKind::Export: return "export";
+    }
+    std::unreachable();
+}
+
+Value describeItem(const JobItem & item)
+{
+    Value::Object result{{"photo", toUtf8(item.photo.path)}};
+    if (!item.result)
+        result.push_back({"state", "waiting"});
+    else if (*item.result)
+    {
+        result.push_back({"state", "done"});
+        result.push_back({"file", toUtf8((*item.result)->file)});
+    }
+    else
+    {
+        const model::Error error = safeError(item.result->error());
+        result.push_back({"state", error.code == model::ErrorCode::Cancelled ? "cancelled" : "failed"});
+        result.push_back({"error", error.message});
+    }
+    return result;
+}
+
+Value describeJob(const Job & job)
+{
+    Value::List photos;
+    for (const JobItem & item : job.items)
+        photos.push_back(describeItem(item));
+    return Value::Object{
+        {"job", job.number},
+        {"kind", nameOf(job.kind)},
+        {"state", !job.isFinished() ? "running" : job.cancelled ? "cancelled" : "finished"},
+        {"finished", job.finishedItems()},
+        {"total", job.items.size()},
+        {"photos", std::move(photos)},
+    };
+}
+
+/// The action returns the number of the job to describe.
+void answerWithJob(Workspace & workspace, std::function<model::Result<uint64_t>()> action, CallDone done)
+{
+    const auto value = std::make_shared<Value>();
+    workspace.submit({}, [&workspace, action = std::move(action), value](Command & command) {
+        const auto number = action();
+        if (!number)
+            return command.finish(std::unexpected(number.error()));
+        const Job * job = workspace.jobs().find(*number);
+        if (!job)
+            return command.finish(std::unexpected(model::Error{model::ErrorCode::NotFound,
+                std::format("there is no job {}", *number)}));
+        *value = describeJob(*job);
+        command.finish(CommandResult());
+    }, withResult(std::move(done), [value](const CommandResult &) { return std::move(*value); }));
+}
+
+template <typename T>
+std::function<void(model::Result<T>)> withValue(CallDone done, Value (*describe)(T))
+{
+    return [done = std::move(done), describe](model::Result<T> result) {
+        if (!done)
+            return;
+        if (result)
+            done(describe(std::move(*result)));
+        else
+            done(std::unexpected(safeError(result.error())));
+    };
+}
+
+ArgumentInfo longestSide(std::string description, bool required)
+{
+    return {"longest_side", std::move(description), ArgumentType::Integer, required, 16.0, 65535.0};
+}
+
+ArgumentInfo regionArgument()
+{
+    ArgumentInfo region{"region", "Part of the upright image, 0 to 1 of its width and height. Without it the whole image.",
+        ArgumentType::Object, false};
+    for (const char * name : {"x", "y", "width", "height"})
+        region.content.push_back({name, "", ArgumentType::Number, true, 0.0, 1.0});
+    return region;
+}
+
+ArgumentInfo jobArgument()
+{
+    return {"job", "Number of the job, from the command that started it", ArgumentType::Integer, true, 1.0};
+}
+
 ArgumentInfo onePhoto()
 {
     return photoArgument("photo", "Full path of the photo");
@@ -201,7 +330,12 @@ void stepHandler(Workspace & workspace, const Value::Object & arguments, Origin,
 std::vector<CommandInfo> describeAll()
 {
     return {
-        {"get_photo_info", "Camera, lens and picture style of a photo", {onePhoto()}, readHandler<describePhoto>, true},
+        {"list_photos", "The raw photos directly in a folder, sorted by name, and whether each has a saved edit",
+            {{"folder", "Full path of the folder", ArgumentType::Folder}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                listPhotos(workspace, Arguments(values).folder("folder"), withValue(std::move(done), describePhotos));
+            }, true},
+        {"get_photo_info", "Size of the upright image, camera, lens and picture style of a photo", {onePhoto()}, readHandler<describePhoto>, true},
         {"list_params", "All settings with their type, limits and default", {},
             [](Workspace & workspace, const Value::Object &, Origin, CallDone done) {
                 workspace.submit({}, [](Command & command) { command.finish(CommandResult()); },
@@ -274,6 +408,53 @@ std::vector<CommandInfo> describeAll()
                 const Arguments arguments(values);
                 copySettings(workspace, arguments.photo("from"), arguments.photo("to"), arguments.settings("settings"),
                     origin, withResult(std::move(done), copyToValue));
+            }},
+        {"render_preview", "The photo with its current edit as a JPEG, with a histogram, the share of clipped pixels from 0 "
+            "to 1, and the revision that commands with a position need",
+            {onePhoto(), longestSide("Width or height in pixels, whichever is larger. A photo is never enlarged.", true),
+             regionArgument()},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                PreviewOptions options{static_cast<int32_t>(arguments.integer("longest_side"))};
+                if (arguments.has("region"))
+                {
+                    const Arguments region = arguments.object("region");
+                    options.region = {region.number("x"), region.number("y"), region.number("width"),
+                        region.number("height")};
+                }
+                renderPreview(workspace, arguments.photo("photo"), options, withValue(std::move(done), describePreview));
+            }, true},
+        {"export_start", "Starts to write photos with their edits as JPEG files and returns the job. See job_status. A file "
+            "with the same name is kept, and the new one gets a number.",
+            {photosArgument("photos", "Full paths of the photos"),
+             {"folder", "Full path of an existing folder for the files", ArgumentType::Folder},
+             longestSide("Largest width or height in pixels. Without it the size of the photo.", false),
+             {"quality", "JPEG quality, 99 without it", ArgumentType::Integer, false, 1.0, 100.0},
+             {"replace", "Replace files that PixelLight exported before and nobody has changed since. Without it false.",
+              ArgumentType::Boolean, false}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                ExportOptions options{arguments.folder("folder")};
+                if (arguments.has("longest_side"))
+                    options.longest_side = static_cast<int32_t>(arguments.integer("longest_side"));
+                if (arguments.has("quality"))
+                    options.jpeg.quality = static_cast<int>(arguments.integer("quality"));
+                options.replace = arguments.has("replace") && arguments.boolean("replace");
+                answerWithJob(workspace, [&workspace, photos = arguments.photos("photos"), options] {
+                    return startExport(workspace, photos, options);
+                }, std::move(done));
+            }, false, true, true},
+        {"job_status", "Progress of a job, with the result or error of each photo", {jobArgument()},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                answerWithJob(workspace, [job = static_cast<uint64_t>(Arguments(values).integer("job"))] { return job; },
+                    std::move(done));
+            }, true},
+        {"job_cancel", "Cancels a job. A file that is being written is finished, files that were written stay.",
+            {jobArgument()},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                answerWithJob(workspace, [&workspace, job = static_cast<uint64_t>(Arguments(values).integer("job"))] {
+                    return workspace.jobs().cancel(job).transform([job] { return job; });
+                }, std::move(done));
             }},
     };
 }

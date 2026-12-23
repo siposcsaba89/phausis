@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <utility>
 #include "core/edit_rules.h"
 
@@ -87,6 +88,19 @@ bool Document::isSameImage(uint64_t revision) const
 color::Geometry Document::geometry() const
 {
     return {m_info->orientation};
+}
+
+model::Size Document::imageSize() const
+{
+    const model::Size sensor = renderedSize();
+    const Eigen::Vector2i size = geometry().imageSize({sensor.width, sensor.height});
+    return {size.x(), size.y()};
+}
+
+model::Size Document::renderedSize() const
+{
+    const color::Rect2i & area = m_info->sensor.linearization.active_area;
+    return {area.w, area.h};
 }
 
 size_t Document::openSessions() const
@@ -189,6 +203,21 @@ model::RenderRequest Document::renderRequest(std::shared_ptr<const model::EditSt
     request.profile = m_profiles->findOrDefault(state->profile);
     request.white_balance = m_profiles->whiteBalance(*state);
     request.state = std::move(state);
+    return request;
+}
+
+model::RenderRequest Document::imageRequest(const model::Rect & region, std::optional<int32_t> longest_side,
+    model::Priority priority) const
+{
+    const double width = double(renderedSize().width) * region.width;
+    const double height = double(renderedSize().height) * region.height;
+    const double scale = longest_side ? std::min(1.0, *longest_side / std::max({width, height, 1.0})) : 1.0;
+    const auto pixels = [scale](double side) { return std::max(int32_t(std::lround(side * scale)), 1); };
+    model::RenderRequest request = renderRequest(state());
+    request.region = region;
+    request.output_size = {pixels(width), pixels(height)};
+    request.format = model::OutputFormat::Rgb8;
+    request.priority = priority;
     return request;
 }
 

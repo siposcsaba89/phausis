@@ -45,6 +45,11 @@ public:
     /// False when positions in the image of that revision are not valid now.
     bool isSameImage(uint64_t revision) const;
     color::Geometry geometry() const;
+    /// Of the whole upright image.
+    model::Size imageSize() const;
+    /// Of what the renderer returns for the whole region. It does not turn photos upright yet, afterwards this is
+    /// imageSize().
+    model::Size renderedSize() const;
     size_t openSessions() const;
     /// The current state names a profile this photo cannot use now.
     bool isProfileMissing() const;
@@ -71,6 +76,9 @@ public:
 
     /// For the current state or the preview of a session. The client adds size, format and view.
     model::RenderRequest renderRequest(std::shared_ptr<const model::EditState> state) const;
+    /// For an image of the current state to write as a JPEG. It is never larger than the pixels of the photo.
+    model::RenderRequest imageRequest(const model::Rect & region, std::optional<int32_t> longest_side,
+        model::Priority priority) const;
 private:
     friend class EditSession;
 

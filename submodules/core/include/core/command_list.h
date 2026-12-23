@@ -18,8 +18,10 @@ enum class ArgumentType
 {
     Integer,
     Number,
+    Boolean,
     Text,
     Photo, /// text with the full real path. The client checks that the photo is in an allowed folder.
+    Folder, /// the same for a folder
     List,
     Object
 };

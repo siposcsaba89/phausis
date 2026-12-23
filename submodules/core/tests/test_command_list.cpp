@@ -8,6 +8,8 @@ namespace
 using core::Value;
 
 const std::string PHOTO = "D:/photos/a.CR2", OTHER = "D:/photos/b.CR2";
+/// They change files or jobs, but no edit.
+const std::set<std::string_view> CHANGE_NO_EDIT = {"export_start", "job_cancel"};
 const double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 const double ENDLESS = std::numeric_limits<double>::infinity();
 
@@ -116,7 +118,8 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
     }
     EXPECT_EQ(names, (std::set<std::string_view>{"get_photo_info", "list_params", "get_edit", "set_params",
         "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "undo", "redo",
-        "get_history", "go_to_history", "copy_settings"}));
+        "get_history", "go_to_history", "copy_settings", "list_photos", "render_preview", "export_start", "job_status", "job_cancel"}));
+    EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
 TEST_F(CommandList, EveryCommandRunsByName)
@@ -137,6 +140,11 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"get_history", {{"photo", PHOTO}}},
         {"go_to_history", {{"photo", PHOTO}, {"position", 0}}},
         {"copy_settings", {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"exposure", "tint"}}}},
+        {"list_photos", {{"folder", "D:/photos"}}},
+        {"render_preview", {{"photo", PHOTO}, {"longest_side", 800}}},
+        {"export_start", {{"photos", Value::List{PHOTO}}, {"folder", "D:/exports"}}},
+        {"job_status", {{"job", 1}}},
+        {"job_cancel", {{"job", 1}}},
     };
     for (const core::CommandInfo & command : core::commandList())
     {
@@ -149,10 +157,11 @@ TEST_F(CommandList, EveryCommandRunsByName)
         const auto result = call(command.name, examples.at(command.name));
         ASSERT_TRUE(result) << result.error().message;
         const Value * changed = result->find("changed");
-        EXPECT_EQ(changed == nullptr, command.read_only);
+        const bool changes_edit = !command.read_only && !CHANGE_NO_EDIT.contains(command.name);
+        EXPECT_EQ(changed != nullptr, changes_edit);
         if (changed)
             EXPECT_EQ(*changed, Value(true));
-        EXPECT_EQ(editsOf(loaded(copies ? B : A)) != before, !command.read_only);
+        EXPECT_EQ(editsOf(loaded(copies ? B : A)) != before, changes_edit);
     }
 }
 
@@ -179,7 +188,7 @@ TEST_F(CommandList, SameScriptAsWithTheFunctionsGivesTheSameEdits)
 
     std::set<std::string> changing;
     for (const core::CommandInfo & command : core::commandList())
-        if (!command.read_only)
+        if (!command.read_only && !CHANGE_NO_EDIT.contains(command.name))
             changing.insert(std::string(command.name));
     EXPECT_EQ(named.used, changing);
 }
@@ -307,7 +316,14 @@ TEST_F(CommandList, CopyReportsWhatWasSkipped)
 
 TEST_F(CommandList, WrongNamesAndMissingArgumentsAreNamed)
 {
-    expectError("export_start", {{"photo", PHOTO}}, "export_start", ErrorCode::NotFound);
+    expectError("export_all", {{"photo", PHOTO}}, "export_all", ErrorCode::NotFound);
+    expectError("export_start", {{"photos", Value::List{}}, {"folder", "D:/exports"}}, "photos needs");
+    expectError("export_start", {{"photos", Value::List{"a.CR2"}}, {"folder", "D:/exports"}}, "photos[0] must be the full");
+    expectError("export_start", {{"photos", Value::List{PHOTO}}, {"folder", "exports"}}, "folder must be the full");
+    expectError("export_start", {{"photos", Value::List{PHOTO}}, {"folder", "D:/exports"}, {"replace", 1}}, "true or false");
+    expectError("render_preview", {{"photo", PHOTO}, {"longest_side", 800}, {"region", Value::Object{{"x", 0}}}},
+        "region.y is missing");
+    expectError("job_status", {{"job", 7}}, "no job 7", ErrorCode::NotFound);
     expectError("", {}, "no command", ErrorCode::NotFound);
     expectError("undo", {}, "photo is missing");
     expectError("undo", {{"photo", PHOTO}, {"steps", 2}}, "steps");
