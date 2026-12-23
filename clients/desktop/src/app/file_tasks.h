@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -13,6 +12,8 @@
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/explorer.h"
+#include "app/job_progress.h"
+#include "app/settings_tasks.h"
 #include "app/ui.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
@@ -38,10 +39,12 @@ public:
         std::function<void(const std::filesystem::path &)> show_folder;
         std::function<bool()> is_in_gallery;
         std::function<void(const Photos &)> export_photos;
+        std::function<void(SettingsAction, const Photos &)> change_settings;
+        std::function<bool()> can_paste; /// settings
     };
 
-    FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, Gallery & gallery, Explorer & explorer,
-        Editor & editor, Callbacks callbacks);
+    FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, Gallery & gallery,
+        Explorer & explorer, Editor & editor, Callbacks callbacks);
     ~FileTasks();
     FileTasks(const FileTasks &) = delete;
     FileTasks & operator=(const FileTasks &) = delete;
@@ -59,8 +62,10 @@ public:
     std::optional<int> neighbour(int step) const;
     void photoOpened();
 
-    /// The selected photo of the gallery, or the open one.
+    /// The selected photos of the gallery, or the open one.
     Photos chosenPhotos() const;
+    /// The current one of them, or nothing.
+    Photos currentPhoto() const;
     void showInExplorer(const std::filesystem::path & path, bool is_folder);
     void askName(const model::PhotoId & photo);
     void askTarget(const Photos & photos);
@@ -72,11 +77,10 @@ public:
 private:
     /// What a dialog knows between the question and the answer.
     struct Question;
-    struct Running
+    struct Target
     {
         std::filesystem::path folder; /// where the photos go
         bool is_other_drive = false;
-        uint64_t dialog = 0; /// with the progress, or 0
     };
 
     std::optional<std::filesystem::path> chosenFolder() const;
@@ -86,9 +90,8 @@ private:
     void showFolderMenu(const FolderRow & row, model::Point place);
     void startMove(const Photos & photos, const std::filesystem::path & folder, bool is_other_drive);
     void showPairs(core::PairedJpegs found);
-    void track(const model::Result<uint64_t> & job, Running running);
+    void track(const model::Result<uint64_t> & job, Target target);
     void handle(const core::Event & event);
-    void finish(const core::Job & job, const Running & running);
     void tell(Message message);
     std::function<void()> closing();
     /// Wraps a function that can be called after the end of this object.
@@ -104,13 +107,13 @@ private:
     core::Workspace & m_workspace;
     Ui & m_ui;
     Dialogs & m_dialogs;
+    JobProgress & m_progress;
     Gallery & m_gallery;
     Explorer & m_explorer;
     Editor & m_editor;
     Callbacks m_callbacks;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     int m_subscription = 0;
-    std::map<uint64_t, Running> m_running; /// by the number of the job
     std::optional<model::PhotoId> m_away; /// the open photo, when it was moved out of the gallery
 };
 }

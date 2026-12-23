@@ -1,0 +1,351 @@
+#include "dev/script.h"
+
+#include <algorithm>
+#include <chrono>
+#include <format>
+#include <fstream>
+#include <core/file_system.h>
+#include "dev/report.h"
+
+namespace desktop::dev
+{
+namespace
+{
+namespace fs = std::filesystem;
+
+constexpr float EXPOSURE = 1.5f;
+
+class Selecting
+{
+public:
+    Selecting(Application & application, Script & script) : m_application(application), m_script(script) {}
+
+    Gallery & gallery() const { return m_application.gallery(); }
+    int at(int position) const { return gallery().shown().at(size_t(position)); }
+    fs::path fileAt(int position) const { return gallery().photos()[size_t(at(position))].stamp.path; }
+    Rml::Element * card(int position) const { return m_application.ui().gallery().elementOf(at(position)); }
+    void click(int position, SDL_Keymod modifiers) const
+    {
+        m_script.click(m_script.middleOf(card(position)), modifiers);
+        m_script.settle();
+    }
+    /// It is there only while the pointer is over the photo.
+    model::Point tick(int position) const
+    {
+        m_script.move(m_script.middleOf(card(position)));
+        m_script.settle();
+        return m_script.middleOf(card(position)->QuerySelector(".tick"));
+    }
+    void press(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE) const
+    {
+        m_script.key(key, modifiers);
+        m_script.settle();
+    }
+    std::string positions() const
+    {
+        std::string text;
+        for (const int photo : gallery().selection())
+            text += std::to_string(gallery().positionOf(photo));
+        return text;
+    }
+    std::string notice() const
+    {
+        const Message notice = m_application.editor().notice();
+        return notice ? notice(m_application.texts()) : std::string();
+    }
+    std::string bar() const
+    {
+        Rml::Element * element = m_script.find("#selection .strong");
+        return element && element->IsVisible(true) ? element->GetInnerRML() : std::string();
+    }
+    const core::Document & document(int position) const { return *m_application.workspace().find({fileAt(position)}); }
+    float exposure(int position) const { return document(position).state()->tone.exposure; }
+    size_t steps(int position) const { return document(position).history().position(); }
+    Rml::ElementList buttons() const
+    {
+        Rml::ElementList all;
+        Dialogs & dialogs = m_application.dialogs();
+        dialogs.document().QuerySelectorAll(all, dialogs.isMenu() ? "#menu button" : ".dialog-buttons button");
+        return all;
+    }
+private:
+    Application & m_application;
+    Script & m_script;
+};
+
+void openFolder(Application & application, Script & script, const fs::path & folder)
+{
+    application.open(folder);
+    script.waitUntil([&] {
+        return application.gallery().folder() && isSamePath(*application.gallery().folder(), folder) &&
+            !application.gallery().isListing();
+    });
+    script.settle();
+    application.gallery().sort({SortBy::Name, false});
+    script.settle();
+}
+
+void checkSelecting(Application & application, Script & script, Report & report, const Selecting & window)
+{
+    Gallery & gallery = application.gallery();
+    window.press(SDLK_HOME);
+    const model::Point place = script.middleOf(window.card(3));
+    window.click(2, SDL_KMOD_LCTRL);
+    window.click(3, SDL_KMOD_LCTRL);
+    const std::string added = window.positions();
+    const std::string bar = window.bar();
+    window.click(2, SDL_KMOD_LCTRL);
+    const model::Point same_place = script.middleOf(window.card(3));
+    report.check("Ctrl+click adds and removes a photo, and a bar shows the number", added == "023" && !bar.empty() &&
+        window.positions() == "03" && application.isInGallery(), bar);
+    report.check("the bar does not move the photos", place.x == same_place.x && place.y == same_place.y);
+    window.click(1, SDL_KMOD_LSHIFT);
+    const std::string range = window.positions();
+    window.click(3, SDL_KMOD_LSHIFT);
+    report.check("Shift+click selects a range", range == "12" && window.positions() == "23", range);
+
+    window.press(SDLK_ESCAPE);
+    const bool cleared = window.positions() == "3" && window.bar().empty();
+    window.press(SDLK_HOME);
+    script.click(window.tick(1));
+    script.settle();
+    report.check("Esc clears the selection, and the check mark selects without the keyboard", cleared &&
+        window.positions() == "01" && application.isInGallery());
+    window.press(SDLK_HOME);
+    window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
+    window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
+    const std::string by_keys = window.positions();
+    window.press(SDLK_LEFT, SDL_KMOD_LSHIFT);
+    report.check("Shift+arrows extend the selection and make it smaller", by_keys == "012" && window.positions() == "01");
+    window.press(SDLK_A, SDL_KMOD_LCTRL);
+    const std::vector<int> all = gallery.selection();
+    gallery.sort({SortBy::Name, true});
+    script.settle();
+    const bool sorted = gallery.selectedCount() == all.size() && gallery.current() == all[1];
+    gallery.sort({SortBy::Name, false});
+    gallery.search("a");
+    script.settle();
+    const std::string found = window.positions();
+    gallery.search({});
+    script.settle();
+    report.check("Ctrl+A selects all, sorting keeps them and a search leaves only what it finds", all.size() == 5 &&
+        sorted && found == "0" && window.positions() == "0", found);
+    window.press(SDLK_A, SDL_KMOD_LCTRL);
+    application.explorer().toggleInfo();
+    script.settle();
+    report.check("the photo data shows the number too", script.find("#info .several")->IsVisible(true));
+    application.explorer().toggleInfo();
+    script.settle();
+    const int frames = application.framesDrawn();
+    script.runFor(2000);
+    report.check("a selection draws nothing", application.framesDrawn() == frames);
+}
+
+void checkSettings(Application & application, Script & script, Report & report, const Selecting & window, bool has_other_camera)
+{
+    Editor & editor = application.editor();
+    window.press(SDLK_HOME);
+    window.press(SDLK_V, SDL_KMOD_LCTRL);
+    report.check("pasting before copying is explained", !window.notice().empty(), window.notice());
+    window.press(SDLK_RETURN);
+    script.waitUntil([&] { return !application.isInGallery(); });
+    script.settle();
+    editor.set(model::ParamId::exposure, EXPOSURE);
+    window.press(SDLK_C);
+    script.press(script.onCrop(0.0f, 0.0f));
+    script.move(script.onCrop(0.3f, 0.2f), true);
+    script.release(script.onCrop(0.3f, 0.2f));
+    script.settle();
+    window.press(SDLK_C, SDL_KMOD_LCTRL);
+    report.check("Ctrl+C keeps the unfinished crop", application.tool() == Tool::None && window.steps(0) == 2,
+        window.notice());
+    editor.set(model::ParamId::exposure, -1.0f);
+    window.press(SDLK_G);
+    window.press(SDLK_A, SDL_KMOD_LCTRL);
+    window.press(SDLK_V, SDL_KMOD_LCTRL);
+    const bool has_crop = window.document(1).state()->framing.crop.width < 1.0f;
+    bool everywhere = true;
+    for (int position = 0; position < 4; ++position)
+        everywhere &= window.exposure(position) == EXPOSURE;
+    report.check("Ctrl+V pastes the settings as they were copied, without the crop", everywhere && !has_crop, window.notice());
+    if (has_other_camera)
+        report.check("the profile stays with its camera, and that is told", window.exposure(4) == EXPOSURE &&
+            window.notice().contains("rofile"));
+
+    window.press(SDLK_V, SDL_KMOD_LCTRL);
+    report.check("pasting the same settings again changes nothing and says so", window.notice().contains("already"),
+        window.notice());
+    editor.dismissNotice();
+    core::apply(application.workspace(), {window.fileAt(2)}, {{{model::ParamId::shadows, 20.0f}}}, model::ParamId::shadows,
+        core::Actor::User, nullptr);
+    script.settle();
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    report.check("Ctrl+Z takes back the whole change except where the photo was changed since", window.exposure(0) == -1.0f &&
+        window.exposure(1) == 0.0f && window.exposure(2) == EXPOSURE && window.exposure(3) == 0.0f, window.notice());
+    window.press(SDLK_Y, SDL_KMOD_LCTRL);
+    report.check("Ctrl+Y repeats it", window.exposure(0) == EXPOSURE && window.exposure(1) == EXPOSURE &&
+        window.exposure(3) == EXPOSURE, window.notice());
+
+    window.press(SDLK_V, SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT);
+    Rml::ElementList switches;
+    application.dialogs().document().QuerySelectorAll(switches, ".switch");
+    const auto on = std::ranges::count_if(switches, [](Rml::Element * element) { return element->IsClassSet("on"); });
+    script.click(script.middleOf(switches.at(5)));
+    script.settle();
+    const bool turned_on = switches.at(5)->IsClassSet("on");
+    script.key(SDLK_RETURN);
+    script.settle();
+    report.check("Ctrl+Shift+V asks which settings, and the crop can be chosen", switches.size() == 8 && on == 5 && turned_on &&
+        !application.dialogs().isOpen() && window.document(1).state()->framing.crop.width < 1.0f, std::format("{} of {}", on,
+        switches.size()));
+
+    window.press(SDLK_HOME);
+    window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
+    script.rightClick(script.middleOf(window.card(0)));
+    script.settle();
+    const bool for_all = window.positions() == "01" && window.buttons().size() == 10 && window.buttons()[7]->IsClassSet("off");
+    script.click(script.middleOf(window.buttons()[4]));
+    script.settle();
+    report.check("the menu resets all selected photos and does not rename them", for_all && window.exposure(0) == 0.0f &&
+        window.exposure(1) == 0.0f && window.exposure(3) == EXPOSURE, window.notice());
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    script.rightClick(script.middleOf(window.card(3)));
+    script.settle();
+    const bool only_this = window.positions() == "3" && !window.buttons()[7]->IsClassSet("off");
+    window.press(SDLK_ESCAPE);
+    report.check("the menu of another photo is only for that one", only_this && window.exposure(0) == EXPOSURE);
+
+    window.press(SDLK_RETURN);
+    script.waitUntil([&] { return !application.isInGallery(); });
+    script.settle();
+    editor.resetAll();
+    script.settle();
+    const size_t steps = window.steps(3);
+    script.rightClick(script.middleOf(script.find("#photo")));
+    script.settle();
+    const size_t items = window.buttons().size();
+    script.click(script.middleOf(window.buttons()[1]));
+    script.settle();
+    const bool pasted = window.exposure(3) == EXPOSURE && window.steps(3) == steps + 1;
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    report.check("in the editor the menu pastes to the open photo and Ctrl+Z is its own undo", items == 9 && pasted &&
+        window.exposure(3) == 0.0f && window.exposure(1) == EXPOSURE);
+    window.press(SDLK_G);
+}
+
+void checkGroupFiles(Application & application, Script & script, Report & report, const Selecting & window, const fs::path & folder)
+{
+    const Texts & texts = application.texts();
+    window.press(SDLK_HOME);
+    window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
+    script.click(script.middleOf(script.find("#selection button:nth-of-type(3)")));
+    script.settle();
+    const auto title = [&] { return application.dialogs().document().QuerySelector(".dialog-title")->GetInnerRML(); };
+    const bool exports = application.dialogs().isDialog() && title() == texts.counted("export.title", 2);
+    window.press(SDLK_ESCAPE);
+    window.press(SDLK_DELETE);
+    const bool recycles = application.dialogs().isDialog() && title() == texts.counted("recycle.title", 2);
+    window.press(SDLK_ESCAPE);
+    report.check("exporting and recycling are for all selected photos", exports && recycles &&
+        window.positions() == "01");
+    const fs::path first = window.fileAt(0), second = window.fileAt(1);
+    const int next = window.at(2);
+    application.files().move(application.files().chosenPhotos(), folder / "target");
+    report.check("moving works for several photos, and the next one is current", script.waitUntil([&] {
+        return fs::exists(folder / "target" / first.filename()) && fs::exists(folder / "target" / second.filename()) &&
+            !application.dialogs().isOpen() && application.gallery().count() == 3;
+    }) && !fs::exists(first) && application.gallery().current() == next && application.gallery().selectedCount() == 1,
+        window.notice());
+    script.settle();
+}
+
+void checkManyPhotos(Application & application, Script & script, Report & report, const fs::path & folder)
+{
+    constexpr int COUNT = 5000;
+    fs::create_directories(folder);
+    for (int i = 0; i < COUNT; ++i)
+        std::ofstream(folder / std::format("{:04}.CR2", i)) << i;
+    application.open(folder);
+    script.waitUntil([&] { return application.gallery().count() == COUNT && !application.gallery().isListing(); }, 60000.0);
+    script.waitUntil([&] { return application.isSettled(); }, 60000.0);
+    const auto start = std::chrono::steady_clock::now();
+    const int frames = application.framesDrawn();
+    script.key(SDLK_A, SDL_KMOD_LCTRL);
+    script.waitUntil([&] { return application.framesDrawn() > frames; });
+    const double time = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    report.check("selecting 5,000 photos does not stall", application.gallery().selectedCount() == COUNT && time < 100.0,
+        std::format("{:.0f} ms until it is on the screen", time));
+}
+}
+
+void checkSelection(Application & application, Script & script, Report & report)
+{
+    const fs::path root = *application.gallery().folder();
+    const fs::path folder = root / "selection check", many = root / "many photos";
+    const PhotoSort sorting = application.gallery().sorting();
+    std::error_code ignored;
+    fs::remove_all(folder, ignored);
+    const fs::path source = std::ranges::find_if(application.gallery().photos(), [&](const GalleryPhoto & photo) {
+        return photo.stamp.size > 1'000'000 && !photo.is_gone;
+    })->stamp.path;
+    fs::create_directories(folder / "target");
+    for (const char * name : {"a.CR2", "b.CR2", "c.CR2", "d.CR2"})
+        fs::copy_file(source, folder / name);
+    const fs::path other = root / "tiny" / "small.dng";
+    const bool has_other_camera = fs::exists(other);
+    fs::copy_file(has_other_camera ? other : source, folder / (has_other_camera ? "e.dng" : "e.CR2"));
+    if (application.explorer().settings().with_subfolders)
+        application.explorer().toggleSubfolders();
+    openFolder(application, script, folder);
+    const Selecting window(application, script);
+    checkSelecting(application, script, report, window);
+    checkSettings(application, script, report, window, has_other_camera);
+    checkGroupFiles(application, script, report, window, folder);
+    checkManyPhotos(application, script, report, many);
+    application.editor().dismissNotice();
+    application.explorer().toggleSubfolders();
+    openFolder(application, script, root);
+    application.gallery().sort(sorting);
+    fs::remove_all(folder, ignored);
+    fs::remove_all(many, ignored);
+}
+
+void showSelection(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save)
+{
+    const Selecting window(application, script);
+    window.press(SDLK_HOME);
+    while (window.gallery().photos()[size_t(window.gallery().current())].stamp.size < 1'000'000)
+        window.press(SDLK_RIGHT);
+    const int photo = window.gallery().current();
+    core::apply(application.workspace(), {window.gallery().photos()[size_t(photo)].stamp.path},
+        {{{model::ParamId::shadows, 20.0f}}}, model::ParamId::shadows, core::Actor::User, nullptr);
+    script.settle();
+    window.press(SDLK_C, SDL_KMOD_LCTRL);
+    save("copied_" + name);
+    application.editor().dismissNotice();
+    script.move(window.tick(window.gallery().positionOf(window.gallery().current()) + 1));
+    script.runFor(900);
+    save("select_hover_" + name);
+    window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
+    window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
+    script.move(script.middleOf(script.find("#selection button:nth-of-type(2)")));
+    script.runFor(900);
+    save("selected_" + name);
+    window.press(SDLK_I);
+    save("selected_info_" + name);
+    window.press(SDLK_I);
+    script.rightClick(script.middleOf(application.ui().gallery().elementOf(window.gallery().current())));
+    script.settle();
+    save("selected_menu_" + name);
+    window.press(SDLK_ESCAPE);
+    window.press(SDLK_V, SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT);
+    save("paste_dialog_" + name);
+    window.press(SDLK_RETURN);
+    save("pasted_" + name);
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    save("undone_" + name);
+    application.editor().dismissNotice();
+    window.press(SDLK_ESCAPE);
+}
+}

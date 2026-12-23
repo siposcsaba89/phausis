@@ -15,6 +15,10 @@ namespace
 {
 constexpr float GAP = 12.0f;
 constexpr float TEXT_HEIGHT = 40.0f;
+/// The bar for the selected photos gives up these parts of the footer when the gallery is narrower, in dp.
+constexpr float WITH_SORTING = 1040.0f;
+constexpr float WITH_LABELS = 840.0f;
+constexpr float WITH_SIZE = 560.0f;
 constexpr int ROWS_AROUND = 1;
 constexpr int ROWS_AHEAD = 8;
 constexpr int ROWS_BEHIND = 3;
@@ -33,10 +37,10 @@ void setPixels(Rml::Element & element, Rml::PropertyId property, float value)
 }
 
 GalleryView::GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts,
-    std::function<void(int)> on_open) :
+    std::function<void(int, PhotoClick)> on_click) :
     m_atlas(atlas),
     m_texts(texts),
-    m_on_open(std::move(on_open))
+    m_on_click(std::move(on_click))
 {
     attach(viewport);
 }
@@ -100,7 +104,7 @@ void GalleryView::setTop(float top, bool smooth)
 float GalleryView::topAfterChange(const Gallery & gallery, const Grid & old_grid, float top) const
 {
     const float page = m_viewport->GetClientHeight();
-    const int selected = gallery.positionOf(gallery.selected());
+    const int selected = gallery.positionOf(gallery.current());
     const auto centred = [&](int position) {
         return m_grid.origin(position).y + topPadding() - (page - m_grid.cell_height) * 0.5f;
     };
@@ -108,7 +112,7 @@ float GalleryView::topAfterChange(const Gallery & gallery, const Grid & old_grid
         return selected >= 0 ? centred(selected) : 0.0f;
     if (top <= 0.0f || m_visible_photos.empty())
         return top;
-    auto anchor = std::ranges::find(m_visible_photos, gallery.selected());
+    auto anchor = std::ranges::find(m_visible_photos, gallery.current());
     if (anchor == m_visible_photos.end())
         anchor = std::ranges::find_if(m_visible_photos, [&](int photo) { return gallery.positionOf(photo) >= 0; });
     if (anchor == m_visible_photos.end())
@@ -139,9 +143,9 @@ bool GalleryView::sync(Gallery & gallery)
         setTop(top, false);
         top = m_viewport->GetScrollTop();
         new_size = m_grid.columns != old_grid.columns || m_grid.cell_width != old_grid.cell_width;
-        if (gallery.selected() >= 0 && ((m_was_hidden && !m_was_moved) ||
-            (new_size && std::ranges::contains(m_visible_photos, gallery.selected()))))
-            m_scroll_to = gallery.selected();
+        if (gallery.current() >= 0 && ((m_was_hidden && !m_was_moved) ||
+            (new_size && std::ranges::contains(m_visible_photos, gallery.current()))))
+            m_scroll_to = gallery.current();
     }
     if (const int position = m_scroll_to ? gallery.positionOf(*m_scroll_to) : -1; position >= 0)
     {
@@ -161,6 +165,12 @@ bool GalleryView::sync(Gallery & gallery)
     if (!gallery.photos().empty() || !gallery.isListing())
         m_view_number = gallery.viewNumber();
 
+    m_viewport->SetClass("several", gallery.selectedCount() > 1);
+    const float width = m_viewport->GetOffsetWidth() / Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport);
+    Rml::Element & photos = *m_viewport->GetParentNode();
+    photos.SetClass("narrow", width < WITH_SORTING);
+    photos.SetClass("narrower", width < WITH_LABELS);
+    photos.SetClass("narrowest", width < WITH_SIZE);
     m_viewport->SetClass("fits", m_viewport->GetScrollHeight() <= page + 0.5f);
 
     const float start = m_top - topPadding();
@@ -193,17 +203,22 @@ void GalleryView::scrollTo(int photo)
     m_scroll_to = photo;
 }
 
-void GalleryView::move(Gallery & gallery, GridMove direction)
+void GalleryView::move(Gallery & gallery, GridMove direction, bool extends)
 {
-    int position = gallery.positionOf(gallery.selected());
+    int position = gallery.positionOf(gallery.current());
+    extends &= position >= 0;
     if (position < 0 && direction != GridMove::Last)
         position = m_visible.first < m_visible.last ? m_visible.first : -1;
     else
         position = m_grid.move(position, direction, m_viewport->GetClientHeight());
     if (position < 0 || position >= int(gallery.shown().size()))
         return;
-    gallery.select(gallery.shown()[size_t(position)]);
-    scrollTo(gallery.selected());
+    const int photo = gallery.shown()[size_t(position)];
+    if (extends)
+        gallery.selectTo(photo, false);
+    else
+        gallery.select(photo);
+    scrollTo(photo);
 }
 
 void GalleryView::dropSlots()
@@ -309,7 +324,8 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
     if (const std::string time = photo.capture_time ? m_texts.date(*photo.capture_time) : std::string();
         cell.time->GetText() != time)
         cell.time->SetText(time);
-    cell.root->SetClass("selected", index == gallery.selected());
+    cell.root->SetClass("current", index == gallery.current());
+    cell.root->SetClass("selected", gallery.isSelected(index));
     cell.root->SetClass("edited", photo.is_edited);
     cell.root->SetClass("with-jpeg", photo.has_jpeg);
 
@@ -393,12 +409,16 @@ size_t GalleryView::cells() const
 
 void GalleryView::ProcessEvent(Rml::Event & event)
 {
+    const bool with_shift = event.GetParameter("shift_key", 0) != 0;
+    bool toggles = event.GetParameter("ctrl_key", 0) != 0;
     for (const Rml::Element * element = event.GetTargetElement(); element && element != m_viewport;
          element = element->GetParentNode())
     {
+        toggles |= element->IsClassSet("tick");
         const auto cell = std::ranges::find(m_cells, element, &Cell::root);
         if (cell != m_cells.end() && cell->photo >= 0)
-            return m_on_open(cell->photo);
+            return m_on_click(cell->photo, with_shift ? (toggles ? PhotoClick::AddTo : PhotoClick::SelectTo) :
+                toggles ? PhotoClick::Toggle : PhotoClick::Open);
     }
 }
 }

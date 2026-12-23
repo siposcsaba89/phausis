@@ -56,6 +56,10 @@ body#dialogs {
 .setting { display: flex; margin: 6dp 0 12dp 0; }
 .setting-label { display: block; flex-shrink: 0; width: 112dp; padding-right: 12dp; line-height: 30dp; color: var(--text); }
 .setting-value { flex: 1 1 0; min-width: 0; }
+.setting.short { justify-content: space-between; margin: 0; }
+.setting.short .setting-label { width: auto; line-height: 28dp; }
+.setting.short .setting-value { flex: 0 0 auto; }
+.setting .switch { margin: 6dp 2dp 0 0; }
 .setting .opener { height: 28dp; line-height: 28dp; color: var(--text); }
 .setting .opener .chosen { text-align: left; }
 .setting-text { display: flex; align-items: center; margin-top: 6dp; }

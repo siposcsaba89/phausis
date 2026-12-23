@@ -62,7 +62,8 @@ uint32_t specialKey(SDL_Keycode key)
 bool canRepeat(KeyCommand command)
 {
     return command == KeyCommand::Undo || command == KeyCommand::Redo ||
-        (command >= KeyCommand::Left && command <= KeyCommand::PageDown);
+        (command >= KeyCommand::Left && command <= KeyCommand::PageDown) ||
+        (command >= KeyCommand::SelectLeft && command <= KeyCommand::SelectPageDown);
 }
 
 std::optional<model::ParamId> idOf(const std::string & param)
@@ -95,6 +96,8 @@ Application::~Application()
         m_graphics->display()->stop();
     m_export.reset();
     m_files.reset();
+    m_settings.reset();
+    m_progress.reset();
     m_dialogs.reset();
     m_pictures.reset();
     m_explorer.reset();
@@ -231,6 +234,11 @@ void Application::startCore(common::DataLock lock)
             .watch = m_explorer->watch()});
     m_photo_data = std::make_unique<PhotoData>(*m_workspace, [this] { m_reasons.add(DrawReason::Gallery); });
     m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
+    m_progress = std::make_unique<JobProgress>(*m_workspace, *m_dialogs, [this] { m_reasons.add(DrawReason::Gallery); });
+    m_settings = std::make_unique<SettingsTasks>(*m_workspace, *m_dialogs, *m_progress,
+        SettingsTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
+            .is_in_gallery = [this] { return m_in_gallery; }});
     startFileTasks();
     startExportDialog();
     if (!m_program->profileProblems().empty())
@@ -374,7 +382,7 @@ bool Application::isMoving() const
 bool Application::isSettled() const
 {
     if (!m_editor->opening().empty() || m_paths_done != m_path_number || isMoving() || m_reasons.any() || m_prepared ||
-        m_pictures->hasPicture() || !m_gallery->isIdle())
+        m_pictures->hasPicture() || !m_gallery->isIdle() || !m_settings->isIdle())
         return false;
     if (m_in_gallery)
         return m_photo_data->isIdle() && m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
@@ -403,7 +411,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             wait = std::max(wait, WAIT_STEP);
     }
     for (const std::optional<core::Time> & deadline : {m_workspace->nextDeadline(), m_gallery->nextDeadline(),
-             m_explorer->nextDeadline(), m_photo_data->nextDeadline()})
+             m_explorer->nextDeadline(), m_photo_data->nextDeadline(), m_progress->nextDeadline()})
         if (deadline)
             wait = std::min(wait, std::chrono::duration<double, std::milli>(*deadline -
                 std::chrono::steady_clock::now()).count());
@@ -420,6 +428,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     m_workspace->runPending();
     m_gallery->update();
     m_explorer->update();
+    m_progress->update();
     updatePhotoData();
     if (paused || !m_running)
         return m_running;
@@ -503,16 +512,27 @@ void Application::openLastFolder()
 
 void Application::updatePhotoData()
 {
-    const int photo = m_gallery->selected();
+    const int photo = m_gallery->current();
     const bool is_shown = m_in_gallery && m_explorer->settings().info_shown && m_gallery->positionOf(photo) >= 0;
     m_photo_data->show(is_shown ? &m_gallery->photos()[size_t(photo)].stamp : nullptr);
     m_photo_data->update();
 }
 
+void Application::clickPhoto(int photo, PhotoClick click)
+{
+    switch (click)
+    {
+    case PhotoClick::Open: openPhoto(photo); break;
+    case PhotoClick::Toggle: m_gallery->toggle(photo); break;
+    case PhotoClick::SelectTo: m_gallery->selectTo(photo, false); break;
+    case PhotoClick::AddTo: m_gallery->selectTo(photo, true); break;
+    }
+}
+
 void Application::openPhoto(int photo)
 {
     const std::filesystem::path file = m_gallery->photos()[size_t(photo)].stamp.path;
-    m_gallery->select(photo);
+    m_gallery->visit(photo);
     m_files->photoOpened();
     const core::Document * document = m_editor->document();
     if (document && document->photo().path == file && m_editor->opening().empty())
@@ -551,8 +571,8 @@ void Application::showEditor()
     if (!m_in_gallery)
         return;
     m_ui->leaveTextField();
-    if (m_gallery->selected() >= 0)
-        return openPhoto(m_gallery->selected());
+    if (m_gallery->current() >= 0)
+        return openPhoto(m_gallery->current());
     m_in_gallery = false;
     m_reasons.add(DrawReason::Gallery);
 }
@@ -564,7 +584,7 @@ void Application::search(const std::string & text)
 
 void Application::leaveSearch()
 {
-    if (m_gallery->positionOf(m_gallery->selected()) < 0)
+    if (m_gallery->positionOf(m_gallery->current()) < 0)
         m_ui->gallery().move(*m_gallery, GridMove::First);
 }
 
@@ -634,6 +654,7 @@ WindowContent Application::content() const
     if (content.info_shown)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
     m_files->describe(content);
+    content.can_paste = m_settings->canPaste();
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
     content.active = m_image_size || flags & SDL_WINDOW_INPUT_FOCUS;
@@ -976,7 +997,7 @@ KeyCommand Application::commandFor(const SDL_KeyboardEvent & event) const
         .control = (event.mod & SDL_KMOD_CTRL) != 0,
         .shift = (event.mod & SDL_KMOD_SHIFT) != 0,
         .alt = (event.mod & SDL_KMOD_ALT) != 0}, m_ui->isTyping());
-    const bool for_grid = command >= KeyCommand::Up && command <= KeyCommand::Enter;
+    const bool for_grid = command >= KeyCommand::Up && command <= KeyCommand::SelectAll;
     if (m_ui->isOnCurve() && !m_in_gallery && (command == KeyCommand::Left || command == KeyCommand::Right))
         return KeyCommand::None;
     if (m_ui->isOnCurve() && !m_in_gallery && command == KeyCommand::Recycle)
@@ -1119,8 +1140,20 @@ bool Application::run(KeyCommand command)
     case KeyCommand::PageUp:
     case KeyCommand::PageDown:
     case KeyCommand::First:
-    case KeyCommand::Last: return false;
+    case KeyCommand::Last:
+    case KeyCommand::SelectLeft:
+    case KeyCommand::SelectRight:
+    case KeyCommand::SelectUp:
+    case KeyCommand::SelectDown:
+    case KeyCommand::SelectPageUp:
+    case KeyCommand::SelectPageDown:
+    case KeyCommand::SelectFirst:
+    case KeyCommand::SelectLast:
+    case KeyCommand::SelectAll: return false;
     case KeyCommand::Enter: leaveCrop(); break;
+    case KeyCommand::CopySettings: changeSettings(SettingsAction::Copy, m_files->currentPhoto()); break;
+    case KeyCommand::PasteSettings: changeSettings(SettingsAction::Paste, m_files->chosenPhotos()); break;
+    case KeyCommand::ChooseSettings: changeSettings(SettingsAction::Choose, m_files->chosenPhotos()); break;
     case KeyCommand::Cancel: cancel(); break;
     case KeyCommand::ZoomFit: m_view.zoomTo(0.0, middle); break;
     case KeyCommand::ZoomFull: m_view.zoomTo(1.0, middle); break;
@@ -1146,8 +1179,8 @@ bool Application::run(KeyCommand command)
 /// False for commands that mean the same everywhere.
 bool Application::moveInGallery(KeyCommand command)
 {
-    const auto move = [this](GridMove direction) {
-        m_ui->gallery().move(*m_gallery, direction);
+    const auto move = [this](GridMove direction, bool extends = false) {
+        m_ui->gallery().move(*m_gallery, direction, extends);
         return true;
     };
     switch (command)
@@ -1160,12 +1193,27 @@ bool Application::moveInGallery(KeyCommand command)
     case KeyCommand::PageDown: return move(GridMove::PageDown);
     case KeyCommand::First: return move(GridMove::First);
     case KeyCommand::Last: return move(GridMove::Last);
+    case KeyCommand::SelectLeft: return move(GridMove::Left, true);
+    case KeyCommand::SelectRight: return move(GridMove::Right, true);
+    case KeyCommand::SelectUp: return move(GridMove::Up, true);
+    case KeyCommand::SelectDown: return move(GridMove::Down, true);
+    case KeyCommand::SelectPageUp: return move(GridMove::PageUp, true);
+    case KeyCommand::SelectPageDown: return move(GridMove::PageDown, true);
+    case KeyCommand::SelectFirst: return move(GridMove::First, true);
+    case KeyCommand::SelectLast: return move(GridMove::Last, true);
+    case KeyCommand::SelectAll: m_gallery->selectAll(); return true;
     case KeyCommand::Enter:
-        if (m_gallery->positionOf(m_gallery->selected()) >= 0)
-            openPhoto(m_gallery->selected());
+        if (m_gallery->positionOf(m_gallery->current()) >= 0)
+            openPhoto(m_gallery->current());
         return true;
     case KeyCommand::Undo:
+        if (!m_ui->isTyping())
+            m_settings->undo();
+        return true;
     case KeyCommand::Redo:
+        if (!m_ui->isTyping())
+            m_settings->redo();
+        return true;
     case KeyCommand::ZoomFit:
     case KeyCommand::ZoomFull:
     case KeyCommand::ToggleZoom:
@@ -1192,6 +1240,8 @@ void Application::cancel()
         setTool(Tool::None, false);
     else if (!m_in_gallery && m_tool != Tool::Crop && m_curve->selected())
         m_curve->deselect();
+    else if (m_in_gallery && !m_ui->isTyping() && m_gallery->selectedCount() > 1)
+        m_gallery->select(m_gallery->current());
     else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
     {
         search({});
@@ -1257,21 +1307,25 @@ void Application::choosePath(bool folder)
 
 void Application::startFileTasks()
 {
-    m_files = std::make_unique<FileTasks>(*m_workspace, *m_ui, *m_dialogs, *m_gallery, *m_explorer, *m_editor,
+    m_files = std::make_unique<FileTasks>(*m_workspace, *m_ui, *m_dialogs, *m_progress, *m_gallery, *m_explorer, *m_editor,
         FileTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
             .open_photo = [this](int photo) { openPhoto(photo); },
             .show_gallery = [this] { showGallery(); },
             .show_folder = [this](const std::filesystem::path & folder) { openFolder(folder); },
             .is_in_gallery = [this] { return m_in_gallery; },
-            .export_photos = [this](const FileTasks::Photos & photos) { exportPhotos(photos); }});
+            .export_photos = [this](const FileTasks::Photos & photos) { exportPhotos(photos); },
+            .change_settings = [this](SettingsAction action, const FileTasks::Photos & photos) {
+                changeSettings(action, photos);
+            },
+            .can_paste = [this] { return m_settings->canPaste(); }});
 }
 
 void Application::startExportDialog()
 {
     core::DiskFileSystem disk;
     const auto settings = common::readSettings(disk, settingsFile());
-    m_export = std::make_unique<ExportDialog>(*m_workspace, *m_dialogs,
+    m_export = std::make_unique<ExportDialog>(*m_workspace, *m_dialogs, *m_progress,
         settings ? settings->exporting : common::ExportSettings(),
         ExportDialog::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Edit); },
             .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
@@ -1299,12 +1353,23 @@ void Application::askFolder(const std::filesystem::path & start, std::function<v
     });
 }
 
-void Application::exportPhotos(const FileTasks::Photos & photos)
+bool Application::finishEdits()
 {
     leaveControls();
     leaveCrop();
-    if (!m_editor->isChanging())
+    return !m_editor->isChanging();
+}
+
+void Application::exportPhotos(const FileTasks::Photos & photos)
+{
+    if (finishEdits())
         m_export->ask(photos);
+}
+
+void Application::changeSettings(SettingsAction action, const FileTasks::Photos & photos)
+{
+    if (finishEdits())
+        m_settings->run(action, photos);
 }
 
 void Application::runFileAction(const std::string & name)
@@ -1350,6 +1415,9 @@ void Application::act(UiAction action)
     case UiAction::ToggleSubfolders: m_explorer->toggleSubfolders(); break;
     case UiAction::ToggleInfo: m_explorer->toggleInfo(); break;
     case UiAction::ClearSearch: search({}); break;
+    case UiAction::CopySettings: run(KeyCommand::CopySettings); break;
+    case UiAction::PasteSettings: run(KeyCommand::PasteSettings); break;
+    case UiAction::ClearSelection: m_gallery->select(m_gallery->current()); break;
     case UiAction::Undo: run(KeyCommand::Undo); break;
     case UiAction::Redo: run(KeyCommand::Redo); break;
     case UiAction::ResetAll:

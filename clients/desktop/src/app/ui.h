@@ -58,7 +58,7 @@ public:
     virtual void chooseCropRatio(const std::string & name) = 0;
     virtual void turnWheel(float steps, model::Point point) = 0;
     /// The index of the gallery.
-    virtual void openPhoto(int photo) = 0;
+    virtual void clickPhoto(int photo, PhotoClick click) = 0;
     virtual void search(const std::string & text) = 0;
     /// Enter or the down arrow in the search field.
     virtual void leaveSearch() = 0;

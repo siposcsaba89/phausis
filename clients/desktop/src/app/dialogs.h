@@ -62,6 +62,8 @@ private:
         bool has_list = false;
         bool has_text = false;
         bool has_slider = false;
+        bool has_switch = false;
+        bool is_on = false;
 
         bool operator==(const Field &) const = default;
     };
@@ -95,6 +97,7 @@ private:
     void placeMenu();
     void press(size_t button);
     void choose(size_t item);
+    void toggle(size_t field);
     void moveInMenu(int step);
     Rml::ElementList buttons() const;
 

@@ -81,10 +81,15 @@ void Script::release(model::Point point)
     send(event);
 }
 
-void Script::click(model::Point point)
+void Script::click(model::Point point, SDL_Keymod modifiers)
 {
+    const SDL_Keymod before = SDL_GetModState();
+    SDL_SetModState(modifiers);
     press(point);
     release(point);
+    if (modifiers != SDL_KMOD_NONE)
+        settle(); // the state must not change before the events are handled
+    SDL_SetModState(before);
 }
 
 void Script::doubleClick(model::Point point)

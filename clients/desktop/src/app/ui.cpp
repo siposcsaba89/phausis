@@ -323,6 +323,8 @@ bool Ui::createModel()
             if (m_gallery)
                 m_gallery->setCellWidth(width.Get<float>());
         });
+    constructor.Bind("selection", &m_content.selection);
+    constructor.Bind("can_paste", &m_content.can_paste);
     constructor.Bind("info_shown", &m_content.info_shown);
     constructor.Bind("info_name", &m_content.info_name);
     constructor.Bind("info_edited", &m_content.info_edited);
@@ -451,7 +453,7 @@ bool Ui::findElements(Rml::ElementDocument & document)
         m_gallery->moveTo(*gallery);
     else
         m_gallery = std::make_unique<GalleryView>(*gallery, m_thumbnails, m_texts,
-            [this](int index) { m_events.openPhoto(index); });
+            [this](int index, PhotoClick click) { m_events.clickPhoto(index, click); });
     m_model.DirtyVariable("cell_size");
     m_photo = photo;
     m_photo->attach(m_picture);
@@ -558,6 +560,8 @@ void Ui::show(const WindowContent & content)
     take("has_previous", &WindowContent::has_previous);
     take("has_next", &WindowContent::has_next);
     take("search_text", &WindowContent::search_text);
+    take("selection", &WindowContent::selection);
+    take("can_paste", &WindowContent::can_paste);
     take("info_shown", &WindowContent::info_shown);
     take("info_name", &WindowContent::info_name);
     take("info_edited", &WindowContent::info_edited);

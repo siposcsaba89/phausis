@@ -141,9 +141,9 @@ std::string cameraName(const model::Metadata & metadata)
 
 void describePhotoData(WindowContent & content, const Texts & texts, const Gallery & gallery, const PhotoData & data)
 {
-    if (gallery.positionOf(gallery.selected()) < 0)
+    if (gallery.positionOf(gallery.current()) < 0)
         return;
-    const GalleryPhoto & photo = gallery.photos()[size_t(gallery.selected())];
+    const GalleryPhoto & photo = gallery.photos()[size_t(gallery.current())];
     const bool is_known = data.isKnown(photo.stamp);
     content.info_name = photo.name;
     content.info_edited = photo.is_edited;

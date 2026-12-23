@@ -17,6 +17,14 @@
 
 namespace desktop
 {
+enum class PhotoClick
+{
+    Open,
+    Toggle, /// with Ctrl, or on the check mark
+    SelectTo, /// with Shift
+    AddTo /// with Ctrl and Shift
+};
+
 /// The grid of the gallery. It has elements only for the visible rows and one around them, and textures for some more
 /// rows, mostly ahead in the direction of scrolling. Both are used again.
 class GalleryView final : private Rml::EventListener
@@ -27,7 +35,7 @@ public:
 
     /// The first child of .cells is the pattern for all cells.
     GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts,
-        std::function<void(int)> on_open);
+        std::function<void(int, PhotoClick)> on_click);
     ~GalleryView() override;
 
     /// To the elements of another document. The thumbnails and the scroll position stay.
@@ -42,7 +50,8 @@ public:
     /// The gallery is not visible now. It keeps its scroll position.
     void hide(Gallery & gallery);
     void scrollTo(int photo);
-    void move(Gallery & gallery, GridMove direction);
+    /// Selects the photo there, or all the way to it.
+    void move(Gallery & gallery, GridMove direction, bool extends = false);
 
     /// Visible photos that have neither a thumbnail nor a problem yet.
     int missing(const Gallery & gallery) const;
@@ -93,7 +102,7 @@ private:
     Rml::ElementPtr m_pattern;
     gpu::ThumbnailAtlas & m_atlas;
     const Texts & m_texts;
-    std::function<void(int)> m_on_open;
+    std::function<void(int, PhotoClick)> m_on_click;
 
     float m_cell_width = 208.0f;
     Grid m_grid;

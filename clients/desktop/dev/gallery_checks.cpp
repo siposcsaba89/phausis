@@ -86,6 +86,38 @@ void checkTitleBar(Application & application, Script & script, Report & report, 
     script.settle();
 }
 
+void checkSelectionBar(Application & application, Script & script, Report & report, const std::string & name)
+{
+    const auto leftOf = [&](const char * selector) {
+        return script.find(selector)->GetAbsoluteOffset(Rml::BoxArea::Border).x;
+    };
+    const auto rightOf = [&](const char * selector) {
+        return leftOf(selector) + script.find(selector)->GetBox().GetSize(Rml::BoxArea::Border).x;
+    };
+    const auto isShown = [&](const char * selector) { return script.find(selector)->IsVisible(true); };
+    script.key(SDLK_A, SDL_KMOD_LCTRL);
+    std::string problems;
+    for (const bool with_info : {false, true})
+    {
+        for (int width = 820; width <= 1640; width += 20)
+        {
+            SDL_SetWindowSize(application.window(), width, 500);
+            SDL_SyncWindow(application.window());
+            script.settle();
+            const float start = isShown(".sorting") ? rightOf(".sorting") : leftOf(".footer");
+            const float end = isShown(".size") ? leftOf(".size") : rightOf(".footer");
+            if (!isShown("#selection") || leftOf("#selection") < start || rightOf("#selection .clear") > end ||
+                (isShown(".size") && rightOf(".size") > rightOf(".footer")))
+                problems += std::format("{}{} ", width, with_info ? " with the photo data" : "");
+        }
+        application.explorer().toggleInfo();
+        script.settle();
+    }
+    report.check("the bar for the selected photos has room, " + name, problems.empty(), problems);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+}
+
 void checkLanguages(Application & application, Script & script, Report & report)
 {
     Gallery & gallery = application.gallery();
@@ -103,7 +135,7 @@ void checkLanguages(Application & application, Script & script, Report & report)
     script.settle();
     script.key(SDLK_HOME);
     script.settle();
-    while (gallery.photos()[size_t(gallery.selected())].stamp.size < 1'000'000)
+    while (gallery.photos()[size_t(gallery.current())].stamp.size < 1'000'000)
         gallery.select(*gallery.neighbour(1));
     script.wheel(-2, middleOfGrid(script));
     script.runFor(600);
@@ -111,12 +143,12 @@ void checkLanguages(Application & application, Script & script, Report & report)
     const float top = script.find("#gallery")->GetScrollTop();
     const float tree_top = script.find("#tree")->GetScrollTop();
     const float width = application.ui().gallery().cellWidth();
-    const int selected = gallery.selected();
+    const int selected = gallery.current();
     const uint64_t list = gallery.listNumber();
     const uint64_t number = tree.number();
     const model::PhotoId photo = application.editor().document()->photo();
     const auto is_same = [&] {
-        return std::abs(script.find("#gallery")->GetScrollTop() - top) < 1.0f && gallery.selected() == selected &&
+        return std::abs(script.find("#gallery")->GetScrollTop() - top) < 1.0f && gallery.current() == selected &&
             std::abs(script.find("#tree")->GetScrollTop() - tree_top) < 1.0f && gallery.listNumber() == list &&
             tree.number() == number && application.ui().gallery().cellWidth() == width &&
             application.editor().document()->photo() == photo && application.isInGallery();
@@ -127,6 +159,7 @@ void checkLanguages(Application & application, Script & script, Report & report)
     report.check("another language keeps the place", top > 0.0f && is_same() && hungarian != english,
         std::format("{}, at {} and {} px", hungarian, script.find("#gallery")->GetScrollTop(),
             script.find("#tree")->GetScrollTop()));
+    checkSelectionBar(application, script, report, "in Hungarian");
     checkTitleBar(application, script, report, "gallery in Hungarian");
     script.key(SDLK_E);
     script.waitUntil([&] { return !application.isInGallery(); });
@@ -144,16 +177,17 @@ void checkLanguages(Application & application, Script & script, Report & report)
     script.settle();
     choose(2);
     report.check("and back to English", placeholder() == english);
+    checkSelectionBar(application, script, report, "in English");
     checkTitleBar(application, script, report, "gallery in English");
 }
 
 void checkPhotoData(Application & application, Script & script, Report & report)
 {
     Gallery & gallery = application.gallery();
-    const auto is_photo = [&] { return gallery.photos()[size_t(gallery.selected())].stamp.size > 1'000'000; };
+    const auto is_photo = [&] { return gallery.photos()[size_t(gallery.current())].stamp.size > 1'000'000; };
     const auto is_open = [&] { return script.find("#info")->IsVisible(true); };
     const auto name = [&] { return script.find("#info .name")->GetInnerRML(); };
-    const auto nameOfSelected = [&] { return gallery.photos()[size_t(gallery.selected())].name; };
+    const auto nameOfSelected = [&] { return gallery.photos()[size_t(gallery.current())].name; };
     const auto values = [&] {
         Rml::ElementList elements;
         script.find("#info")->QuerySelectorAll(elements, ".value");
@@ -211,8 +245,8 @@ int runGalleryChecks(Application & application, Script & script)
     GalleryView & view = application.ui().gallery();
     const auto scrollTop = [&] { return script.find("#gallery")->GetScrollTop(); };
     const auto nameOfSelected = [&] {
-        return gallery.selected() < 0 ? std::string() :
-            core::toUtf8(gallery.photos()[size_t(gallery.selected())].stamp.path.filename());
+        return gallery.current() < 0 ? std::string() :
+            core::toUtf8(gallery.photos()[size_t(gallery.current())].stamp.path.filename());
     };
 
     script.settle();
@@ -229,20 +263,20 @@ int runGalleryChecks(Application & application, Script & script)
     script.settle();
     script.key(SDLK_HOME);
     script.settle();
-    report.check("Home selects the first photo", gallery.positionOf(gallery.selected()) == 0);
+    report.check("Home selects the first photo", gallery.positionOf(gallery.current()) == 0);
     script.key(SDLK_RIGHT);
     script.settle();
-    report.check("an arrow key moves the selection", gallery.positionOf(gallery.selected()) == 1);
+    report.check("an arrow key moves the selection", gallery.positionOf(gallery.current()) == 1);
     script.key(SDLK_END);
     script.settle();
     const float top = scrollTop();
     report.check("End scrolls to the last photo", top > 0.0f &&
-        gallery.positionOf(gallery.selected()) == int(gallery.shown().size()) - 1, std::format("at {} px", top));
+        gallery.positionOf(gallery.current()) == int(gallery.shown().size()) - 1, std::format("at {} px", top));
 
-    while (gallery.selected() >= 0 && gallery.positionOf(gallery.selected()) > 0 &&
-        gallery.photos()[size_t(gallery.selected())].stamp.size < 1'000'000)
+    while (gallery.current() >= 0 && gallery.positionOf(gallery.current()) > 0 &&
+        gallery.photos()[size_t(gallery.current())].stamp.size < 1'000'000)
         gallery.select(*gallery.neighbour(-1));
-    const int photo = gallery.selected();
+    const int photo = gallery.current();
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery(); });
     script.settle();
@@ -264,10 +298,10 @@ int runGalleryChecks(Application & application, Script & script)
     script.settle();
     report.check("E goes to the editor", !application.isInGallery());
     script.key(SDLK_LEFT);
-    script.waitUntil([&] { return gallery.selected() != photo; });
+    script.waitUntil([&] { return gallery.current() != photo; });
     script.settle();
-    report.check("an arrow key opens the photo before it", gallery.selected() != photo && editor.document() &&
-        editor.document()->photo().path == gallery.photos()[size_t(gallery.selected())].stamp.path,
+    report.check("an arrow key opens the photo before it", gallery.current() != photo && editor.document() &&
+        editor.document()->photo().path == gallery.photos()[size_t(gallery.current())].stamp.path,
         nameOfSelected());
 
     script.key(SDLK_F, SDL_KMOD_LCTRL);
@@ -294,6 +328,7 @@ int runGalleryChecks(Application & application, Script & script)
     checkExplorer(application, script, report);
     checkFiles(application, script, report);
     checkGalleryExport(application, script, report);
+    checkSelection(application, script, report);
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     return report.finish();

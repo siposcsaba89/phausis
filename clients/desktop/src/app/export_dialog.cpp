@@ -35,24 +35,19 @@ std::string pixels(const Texts & texts, int size)
 }
 }
 
-ExportDialog::ExportDialog(core::Workspace & workspace, Dialogs & dialogs, common::ExportSettings settings,
-    Callbacks callbacks) :
+ExportDialog::ExportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress,
+    common::ExportSettings settings, Callbacks callbacks) :
     m_workspace(workspace),
     m_dialogs(dialogs),
+    m_progress(progress),
     m_settings(std::move(settings)),
-    m_callbacks(std::move(callbacks)),
-    m_subscription(workspace.subscribe([this](const core::Event & event) { handle(event); }))
+    m_callbacks(std::move(callbacks))
 {
-}
-
-ExportDialog::~ExportDialog()
-{
-    m_workspace.unsubscribe(m_subscription);
 }
 
 void ExportDialog::ask(std::vector<model::PhotoId> photos)
 {
-    if (photos.empty() || m_job != 0)
+    if (photos.empty() || m_is_running)
         return;
     m_question = {.photos = std::move(photos)};
     if (m_settings.longest_side && !std::ranges::contains(SIZES, *m_settings.longest_side))
@@ -221,34 +216,13 @@ void ExportDialog::start(const fs::path & folder)
         .replace = m_question.replaces});
     if (!started)
         return refuse(whyNotThisFolder(started.error()));
-    m_job = *started;
-    const core::Job * job = m_workspace.jobs().find(m_job);
-    if (!job || job->isFinished())
-        return finish(job ? *job : core::Job());
-    const auto cancel = [this] {
-        static_cast<void>(m_workspace.jobs().cancel(m_job));
-        m_callbacks.on_change();
-    };
-    m_dialogs.show([this, cancel](const Texts & texts) {
-        const core::Job * job = m_workspace.jobs().find(m_job);
-        return job ? describeProgress(texts, *job, cancel) : DialogContent{};
-    });
-    m_callbacks.on_change();
-}
-
-void ExportDialog::handle(const core::Event & event)
-{
-    if (event.type != core::EventType::JobChanged || m_job == 0 || event.job != m_job)
-        return;
-    const core::Job * job = m_workspace.jobs().find(m_job);
-    if (!job || job->isFinished())
-        finish(job ? *job : core::Job());
-    m_callbacks.on_change();
+    m_is_running = true;
+    m_progress.follow(*started, [this](const core::Job & job) { finish(job); });
 }
 
 void ExportDialog::finish(const core::Job & job)
 {
-    m_job = 0;
+    m_is_running = false;
     const Message result = describeResult(job, m_folder);
     if (!result)
         return m_dialogs.close();

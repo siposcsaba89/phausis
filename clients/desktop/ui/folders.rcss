@@ -115,27 +115,6 @@
     white-space: nowrap;
 }
 .subfolders span { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.switch {
-    position: relative;
-    width: 28dp;
-    height: 16dp;
-    flex-shrink: 0;
-    border-radius: 9dp;
-    background-color: #3a3a40;
-}
-.switch .knob {
-    position: absolute;
-    left: 2dp;
-    top: 2dp;
-    width: 12dp;
-    height: 12dp;
-    border-radius: 6dp;
-    background-color: #dcdce1;
-    transition: left 0.12s cubic-out;
-}
-.switch.on { background-color: var(--accent); }
-.switch.on .knob { left: 14dp; background-color: #1d1206; }
-
 #folders-edge {
     position: relative;
     z-index: 4;

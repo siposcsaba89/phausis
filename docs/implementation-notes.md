@@ -1193,3 +1193,26 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - In a dialog, Enter opens a list only when the keyboard has gone there. After a click on the list Enter belongs to the default button.
 - `data-attr-min` on a range input changes its value while the elements are being made, and the wrong value arrives as if the user had entered it.
   So the limits of the slider are fixed.
+
+## Work package C6: the window
+
+| File | Job |
+|---|---|
+| `logic/photo_selection.h` | The current photo and the selected ones, by photo and not by position. The current photo always belongs to them |
+| `app/settings_tasks.h` | Copy, paste, choose, reset, undo and repeat of settings for one or many photos |
+| `app/job_progress.h` | The only place that follows a job: the dialog with the progress, stopping, the end. Also used by files and export |
+| `dev/selection_checks.cpp` | The simulated checks, part of `--check-gallery` |
+
+- A plain click opens a photo, as before. Opening a selected photo keeps the selection, so that it can be edited, copied and pasted to the others.
+  Opening another photo or an arrow key without Shift ends the selection. Photos that are filtered out or gone leave it.
+- The bar is in the footer, so the photos do not move. When the gallery is narrow, it takes the place of the sorting
+  and of the size of the pictures and loses its labels. That goes by the width of the gallery, because the panels beside it also take room.
+- Ctrl+C keeps the settings as they are at that moment, with `takeSettings()`. Later changes of the photo do not matter. They are lost when the
+  program ends.
+- Ctrl+V pastes all but crop, angle and turn. The dialog starts with the same choice each time.
+- Resetting also resets the crop, as the button in the editor does.
+- Ctrl+Z in the gallery takes back the changes made from the gallery, several of them one after another, until the program ends. It does not touch
+  a photo that was changed since then. A paste in the editor is a step of the open photo and is taken back there.
+- Copying, pasting and undoing wait for each other, so Ctrl+C and Ctrl+V pressed quickly give the right settings. Their dialog with the progress
+  appears only after 300 ms.
+- Esc closes a dialog or empties the search field first, then it clears the selection.

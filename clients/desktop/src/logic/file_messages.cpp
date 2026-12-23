@@ -4,6 +4,7 @@
 #include <map>
 #include <utility>
 #include <core/file_system.h>
+#include "logic/messages.h"
 
 namespace fs = std::filesystem;
 
@@ -120,6 +121,9 @@ std::string_view titleOf(core::JobKind kind)
     case core::JobKind::Export: return "progress.exporting";
     case core::JobKind::Recycle: return "progress.recycling";
     case core::JobKind::MoveJpegs: return "progress.jpegs";
+    case core::JobKind::Change: return "progress.changing";
+    case core::JobKind::UndoGroup: return "progress.undoing";
+    case core::JobKind::RedoGroup: return "progress.redoing";
     default: return "progress.moving";
     }
 }
@@ -227,14 +231,7 @@ Message describeResult(const core::Job & job, const fs::path & folder)
         });
     if (Message behind = leftBehind(left))
         sentences.push_back(std::move(behind));
-    if (sentences.empty())
-        return {};
-    return [sentences](const Texts & texts) {
-        std::string result;
-        for (const Message & sentence : sentences)
-            result += (result.empty() ? "" : " ") + sentence(texts);
-        return result;
-    };
+    return joined(std::move(sentences));
 }
 
 DialogContent describeProgress(const Texts & texts, const core::Job & job, std::function<void()> cancel)

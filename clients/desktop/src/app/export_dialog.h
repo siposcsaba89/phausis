@@ -11,6 +11,7 @@
 #include <core/jobs.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
+#include "app/job_progress.h"
 #include "logic/dialog_content.h"
 
 namespace desktop
@@ -29,8 +30,8 @@ public:
         std::function<void(const common::ExportSettings &)> save;
     };
 
-    ExportDialog(core::Workspace & workspace, Dialogs & dialogs, common::ExportSettings settings, Callbacks callbacks);
-    ~ExportDialog();
+    ExportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress, common::ExportSettings settings,
+        Callbacks callbacks);
     ExportDialog(const ExportDialog &) = delete;
     ExportDialog & operator=(const ExportDialog &) = delete;
 
@@ -56,17 +57,16 @@ private:
     void answer();
     void start(const std::filesystem::path & folder);
     void refuse(Message problem);
-    void handle(const core::Event & event);
     void finish(const core::Job & job);
 
     core::Workspace & m_workspace;
     Dialogs & m_dialogs;
+    JobProgress & m_progress;
     common::ExportSettings m_settings;
     Callbacks m_callbacks;
     Question m_question;
     std::filesystem::path m_folder; /// of the running job
-    uint64_t m_job = 0; /// or 0
+    bool m_is_running = false;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
-    int m_subscription = 0;
 };
 }
