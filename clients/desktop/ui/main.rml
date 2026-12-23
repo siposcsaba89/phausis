@@ -34,6 +34,7 @@
                 <icon name="search"/>
                 <input id="search" type="text" data-value="search_text" placeholder="[[topbar.search]]" data-event-keydown="search_key"/>
             </div>
+            <button class="tool" id="import-button" data-class-found="import_place != ''" data-event-click="act('import')"><icon name="import"/><span class="label">[[topbar.import]]</span><div class="dot"/><div class="tip">{{import_tip | rml}}</div></button>
             <button class="tool" data-event-click="act('open_folder')"><icon name="open"/><span class="label">[[topbar.open]]</span><div class="tip">[[topbar.open_tip]]</div></button>
             <button class="tool export" data-class-off="position == ''" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
             <button class="tool bare info-button" data-class-on="info_shown" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>
@@ -237,6 +238,7 @@
         <p class="dim">[[gallery.empty_hint]]</p>
         <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>[[gallery.open_folder]]</button>
         <button class="tool" data-event-click="act('open_photo')"><icon name="photo"/>[[gallery.open_photo]]</button>
+        <button class="tool" data-event-click="act('import')"><icon name="import"/>[[gallery.import]]</button>
     </div>
     <div class="empty" data-if="empty_gallery == 'photos'">
         <icon name="photo"/>

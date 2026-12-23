@@ -1,0 +1,296 @@
+#include "dev/script.h"
+
+#include <algorithm>
+#include <chrono>
+#include <format>
+#include "dev/report.h"
+#include "simulated_camera.h"
+
+namespace desktop::dev
+{
+namespace
+{
+namespace fs = std::filesystem;
+using std::chrono::local_seconds;
+
+const local_seconds DAY = std::chrono::local_days(std::chrono::year(2020) / 8 / 1) + std::chrono::hours(12);
+
+class ImportWindow
+{
+public:
+    ImportWindow(Application & application, Script & script) : m_application(application), m_script(script) {}
+
+    Rml::Element * find(const std::string & selector) const
+    {
+        return m_application.dialogs().document().QuerySelector(selector);
+    }
+    std::string text(const std::string & selector) const
+    {
+        Rml::Element * element = find(selector);
+        return element && element->IsVisible(true) ? element->GetInnerRML() : std::string();
+    }
+    std::string note(int field) const { return text(std::format(".setting[field=\"{}\"] .setting-note", field)); }
+    std::string chosen() const { return text(".dialog-row .dialog-value"); }
+    bool isAsking() const { return m_application.dialogs().isDialog() && find(".setting"); }
+    bool canImport() const
+    {
+        Rml::Element * button = find(".dialog-buttons .default");
+        return button && !button->IsClassSet("off");
+    }
+    void click(const std::string & selector)
+    {
+        m_script.click(m_script.middleOf(find(selector)));
+        m_script.settle();
+    }
+    void clickButton(int number)
+    {
+        click(std::format(".dialog-buttons > div:nth-child({}) button", number));
+    }
+    bool waitForList()
+    {
+        const bool ready = m_script.waitUntil([&] { return m_application.importing().isReady(); });
+        m_script.settle();
+        return ready;
+    }
+    bool waitForEnd()
+    {
+        const bool ended = m_script.waitUntil([&] {
+            return m_application.dialogs().isDialog() && !find(".setting") && !m_application.workspace().jobs().isRunning(
+                core::JobKind::Import) && text(".dialog-title") != m_application.texts()("progress.importing");
+        }, 60000.0);
+        m_script.settle();
+        return ended;
+    }
+private:
+    Application & m_application;
+    Script & m_script;
+};
+
+SimulatedPlaces & placesOf(Application & application)
+{
+    return dynamic_cast<SimulatedPlaces &>(*application.workspace().services().places);
+}
+
+void addPhoto(SimulatedCamera & camera, const std::string & name, const fs::path & photo, local_seconds time)
+{
+    const fs::path path = fs::path("SD/DCIM/100CANON") / name;
+    camera.add(path, {}, time);
+    camera.objects.at(path.generic_string()).size = fs::file_size(photo);
+    camera.contents.erase(path.generic_string());
+    camera.on_disk[path.generic_string()] = photo;
+}
+
+size_t photosIn(const fs::path & folder)
+{
+    return size_t(std::ranges::count_if(fs::recursive_directory_iterator(folder), [](const fs::directory_entry & entry) {
+        return entry.is_regular_file() && entry.path().extension() == ".CR2";
+    }));
+}
+}
+
+void checkImport(Application & application, Script & script, Report & report)
+{
+    ImportWindow window(application, script);
+    SimulatedPlaces & places = placesOf(application);
+    const Texts & texts = application.texts();
+    const fs::path root = *application.gallery().folder();
+    const fs::path target = root / "import check";
+    std::error_code ignored;
+    fs::remove_all(target, ignored);
+    fs::create_directories(target);
+    std::vector<fs::path> sources;
+    for (const GalleryPhoto & photo : application.gallery().photos())
+        if (photo.stamp.size > 1'000'000 && !photo.is_gone && sources.size() < 3)
+            sources.push_back(photo.stamp.path);
+    // The list of imported photos stays from one check to the next, so the names are new ones.
+    const auto number = std::chrono::system_clock::now().time_since_epoch() / std::chrono::seconds(1) % 100'000'000;
+    const auto name = [&](int photo) { return std::format("IMG_{}_{}.CR2", number, photo); };
+
+    SDL_SetWindowSize(application.window(), 1100, 700);
+    SDL_SyncWindow(application.window());
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    script.settle();
+    report.check("Ctrl+I opens the import, and without a camera it says what to do", window.isAsking() &&
+        window.note(0) == texts("import.no_source_note") && !window.canImport());
+    script.key(SDLK_ESCAPE);
+    script.settle();
+
+    const auto camera = std::make_shared<SimulatedCamera>();
+    for (int i = 0; i < 3; ++i)
+        addPhoto(*camera, name(i), sources[size_t(i) % sources.size()], DAY + std::chrono::days(i));
+    camera->describe_time = std::chrono::milliseconds(30);
+    places.connect("Canon EOS 77D", camera);
+    const bool is_found = script.waitUntil([&] { return script.find("#import-button")->IsClassSet("found"); });
+    script.settle();
+    report.check("a connected camera is only shown on the button", is_found && !application.dialogs().isOpen() &&
+        camera->opened == 0);
+
+    script.click(script.middleOf(script.find("#import-button")));
+    const bool has_list = window.waitForList();
+    report.check("the new photos of the camera are listed by day", has_list && window.chosen().starts_with("3 ") &&
+        !window.canImport(), window.chosen());
+    application.importing().useFolder(target);
+    window.waitForList();
+    window.click("#list > div:nth-child(3) .list-row");
+    const std::string two = window.chosen();
+    window.click("#list > div:nth-child(2) .list-row");
+    report.check("a day can be left out", two.starts_with("2 ") && window.chosen().starts_with("3 ") && window.canImport(), two);
+
+    window.clickButton(1);
+    window.waitForList();
+    const std::string marked = window.chosen();
+    report.check("marked photos are not new any more", marked == "0", marked);
+    Rml::ElementList buttons;
+    application.dialogs().document().QuerySelectorAll(buttons, ".setting button.tool");
+    for (Rml::Element * button : buttons)
+        if (button->IsVisible(true) && button->GetInnerRML() == texts("import.take_back"))
+        {
+            script.click(script.middleOf(button));
+            break;
+        }
+    script.waitUntil([&] { return window.chosen().starts_with("3 "); }, 3000.0);
+    window.waitForList();
+    report.check("and the mark can be taken back", window.chosen().starts_with("3 ") && window.canImport(), window.chosen());
+
+    const int frames = application.framesDrawn();
+    script.runFor(1000);
+    report.check("the open import dialog draws nothing", application.framesDrawn() == frames);
+    script.key(SDLK_RETURN);
+    const bool has_ended = window.waitForEnd();
+    script.settle();
+    report.check("the photos are copied, and the gallery opens them", has_ended && photosIn(target) == 3 &&
+        window.text(".dialog-title") == texts("import.done") && !isSamePath(*application.gallery().folder(), root) &&
+        application.gallery().selectedCount() > 0, std::format("{} files, {} selected in {}", photosIn(target),
+            application.gallery().selectedCount(), core::toUtf8(application.gallery().folder()->filename())));
+    script.key(SDLK_RETURN);
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    window.waitForList();
+    report.check("afterwards nothing is new", window.note(0) == texts("import.all_known") && !window.canImport(), window.chosen());
+    script.key(SDLK_ESCAPE);
+    script.settle();
+
+    for (int i = 3; i < 6; ++i)
+        addPhoto(*camera, name(i), sources[size_t(i) % sources.size()], DAY + std::chrono::days(i));
+    camera->before_read = [&, first = std::string()](const std::string & file, size_t) mutable {
+        if (first.empty())
+            first = file;
+        if (file != first)
+            camera->is_pulled = true;
+    };
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    window.waitForList();
+    script.key(SDLK_RETURN);
+    window.waitForEnd();
+    report.check("a pulled cable is explained with the missing files, and the finished ones stay", photosIn(target) == 4 &&
+        window.text(".dialog-title") == texts("import.incomplete") && !window.text(".list-row .old").empty(),
+        window.text(".list-row .old") + ": " + window.text(".list-row .new"));
+    places.disconnect("Canon EOS 77D");
+    const auto again = std::make_shared<SimulatedCamera>();
+    again->objects = camera->objects;
+    again->on_disk = camera->on_disk;
+    places.connect("Canon EOS 77D", again);
+    script.runFor(100);
+    window.clickButton(2);
+    window.waitForList();
+    const std::string rest = window.chosen();
+    script.key(SDLK_RETURN);
+    window.waitForEnd();
+    report.check("after connecting it again the import goes on", rest.starts_with("2 ") && photosIn(target) == 6, rest);
+    script.key(SDLK_RETURN);
+    script.settle();
+
+    again->hangs = true;
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    script.runFor(300);
+    const auto start = std::chrono::steady_clock::now();
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    report.check("a camera that hangs does not hold the window", !application.dialogs().isOpen() &&
+        std::chrono::steady_clock::now() - start < std::chrono::seconds(1));
+    script.waitUntil([&] { return again->cancelled > 0; }, 3000.0);
+    again->hangs = false;
+    places.disconnect("Canon EOS 77D");
+    script.waitUntil([&] { return !script.find("#import-button")->IsClassSet("found"); });
+    application.open(root);
+    script.waitUntil([&] { return isSamePath(*application.gallery().folder(), root); });
+    script.settle();
+    fs::remove_all(target, ignored);
+}
+
+void showImport(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save)
+{
+    ImportWindow window(application, script);
+    SimulatedPlaces & places = placesOf(application);
+    const fs::path root = *application.gallery().folder();
+    const fs::path imported = root / "import";
+    fs::create_directories(imported);
+    std::vector<fs::path> sources;
+    for (const GalleryPhoto & photo : application.gallery().photos())
+        if (photo.stamp.size > 1'000'000 && !photo.is_gone)
+            sources.push_back(photo.stamp.path);
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    save("import_none_" + name);
+    script.key(SDLK_ESCAPE);
+    const auto camera = std::make_shared<SimulatedCamera>();
+    for (int day = 0; day < 14; ++day)
+        for (int i = 0; i < 12 + day * 7 % 40; ++i)
+        {
+            const fs::path file = fs::path("SD/DCIM/100CANON") / std::format("IMG_{:04}", day * 100 + i);
+            const auto time = DAY + std::chrono::days(day * 5) + std::chrono::minutes(i);
+            addPhoto(*camera, file.filename().concat(".CR2").string(), sources[size_t(i) % sources.size()], time);
+            addPhoto(*camera, file.filename().concat(".JPG").string(), sources.front(), time);
+        }
+    camera->add("SD/DCIM/100CANON/MVI_0900.MP4", {}, DAY);
+    camera->objects.at("SD/DCIM/100CANON/MVI_0900.MP4").size = 380'000'000;
+    camera->add("SD/MISC/SETTINGS.CSD", "x", DAY);
+    places.connect("Canon EOS 77D", camera);
+    script.waitUntil([&] { return script.find("#import-button")->IsClassSet("found"); });
+    script.settle();
+    script.move(script.middleOf(script.find("#import-button")));
+    script.runFor(900);
+    save("import_button_" + name);
+    camera->describe_time = std::chrono::milliseconds(4);
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    script.runFor(1200);
+    save("import_listing_" + name);
+    window.waitForList();
+    application.importing().useFolder(imported);
+    window.waitForList();
+    window.click("#list > div:nth-child(4) .list-row");
+    save("import_" + name);
+    window.click(".setting[field=\"0\"] .opener");
+    save("import_sources_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    window.clickButton(1);
+    window.waitForList();
+    save("import_marked_" + name);
+    Rml::ElementList buttons;
+    application.dialogs().document().QuerySelectorAll(buttons, ".setting button.tool");
+    for (Rml::Element * button : buttons)
+        if (button->IsVisible(true) && button->GetInnerRML() == application.texts()("import.take_back"))
+        {
+            script.click(script.middleOf(button));
+            break;
+        }
+    window.waitForList();
+    script.waitUntil([&] { return window.canImport(); });
+    script.settle();
+    camera->before_read = [&](const std::string & file, size_t) { camera->is_pulled = camera->is_pulled || file.ends_with("0003.CR2"); };
+    camera->read_time = std::chrono::milliseconds(3);
+    script.key(SDLK_RETURN);
+    script.waitUntil([&] { return photosIn(imported) > 1; });
+    save("import_progress_" + name);
+    window.waitForEnd();
+    save("import_problems_" + name);
+    script.key(SDLK_RETURN);
+    places.disconnect("Canon EOS 77D");
+    script.waitUntil([&] { return !script.find("#import-button")->IsClassSet("found"); });
+    application.open(root);
+    script.waitUntil([&] { return isSamePath(*application.gallery().folder(), root); });
+    script.settle();
+    std::error_code ignored;
+    fs::remove_all(imported, ignored);
+}
+}

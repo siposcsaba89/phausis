@@ -8,6 +8,7 @@
 #include "app/start.h"
 #include "dev/preview_renderer.h"
 #include "dev/script.h"
+#include "simulated_camera.h"
 #include "system/system.h"
 
 namespace
@@ -83,6 +84,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     const SdlSession sdl;
     options.start.only_input_from = dev::Script::DEVICE;
     options.start.focus = false;
+    options.start.places = std::make_shared<SimulatedPlaces>();
     options.start.hidden = !options.show_window && !options.measure && !options.scroll;
     if (options.start.language.empty())
         options.start.language = Texts::ENGLISH;

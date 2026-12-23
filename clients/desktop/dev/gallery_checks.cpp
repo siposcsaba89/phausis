@@ -329,6 +329,7 @@ int runGalleryChecks(Application & application, Script & script)
     checkFiles(application, script, report);
     checkGalleryExport(application, script, report);
     checkSelection(application, script, report);
+    checkImport(application, script, report);
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     return report.finish();

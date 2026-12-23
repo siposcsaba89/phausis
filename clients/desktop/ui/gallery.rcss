@@ -89,6 +89,19 @@
 .card.selected .circle, .card.selected .tick:hover .circle { border-color: var(--accent); background-color: var(--accent); }
 .card.selected .circle icon { color: #1d1206; visibility: visible; }
 
+#import-button .dot {
+    display: none;
+    position: absolute;
+    right: -2dp;
+    top: -2dp;
+    width: 8dp;
+    height: 8dp;
+    border: 2dp var(--bar);
+    border-radius: 6dp;
+    background-color: var(--accent);
+}
+#import-button.found .dot { display: block; }
+
 .search { display: flex; align-items: center; }
 .search icon {
     width: 14dp;

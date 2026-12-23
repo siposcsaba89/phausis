@@ -38,6 +38,9 @@ body#dialogs {
     padding: 0 22dp 4dp 22dp;
     color: var(--text-soft);
 }
+#dialog.wide { width: 900dp; }
+.wide .dialog-content { display: flex; gap: 28dp; }
+.wide .dialog-side { flex: 1 1 0; min-width: 0; }
 .dialog-content p { margin-bottom: 8dp; word-break: break-word; }
 .dialog-field { display: flex; align-items: center; margin: 4dp 0 10dp 0; }
 .dialog-field input {
@@ -59,6 +62,7 @@ body#dialogs {
 .setting.short { justify-content: space-between; margin: 0; }
 .setting.short .setting-label { width: auto; line-height: 28dp; }
 .setting.short .setting-value { flex: 0 0 auto; }
+.setting button.tool { height: 28dp; line-height: 28dp; padding: 0 13dp; }
 .setting .switch { margin: 6dp 2dp 0 0; }
 .setting .opener { height: 28dp; line-height: 28dp; color: var(--text); }
 .setting .opener .chosen { text-align: left; }
@@ -91,6 +95,27 @@ body#dialogs {
 .list-row span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .list-row .old { flex: 2 1 0; padding-right: 12dp; color: var(--text-dim); }
 .list-row .new { flex: 3 1 0; color: var(--text); }
+.notes .list-row { padding: 0 8dp; }
+.notes .list-row .old { flex: 4 1 0; padding-right: 8dp; color: var(--text-soft); }
+.notes .list-row .new { flex: 5 1 0; padding-right: 8dp; }
+.notes .list-row .note { flex: 5 1 0; color: var(--text-dim); }
+.list-row .check {
+    flex-shrink: 0;
+    width: 12dp;
+    height: 12dp;
+    line-height: 11dp;
+    margin: 4dp 8dp 0 0;
+    border: 1dp transparent;
+    border-radius: 4dp;
+    text-align: center;
+}
+.list-row .check icon { width: 8dp; height: 8dp; color: #1d1206; visibility: hidden; }
+.list-row.checkable { cursor: pointer; }
+.list-row.checkable:hover { background-color: #28282c; }
+.list-row.checkable .old { color: var(--text); }
+.list-row.checkable .check { border-color: #7a7a82; }
+.list-row.checkable.on .check { border-color: var(--accent); background-color: var(--accent); }
+.list-row.checkable.on .check icon { visibility: visible; }
 .list-row.problem .new { color: var(--problem); }
 .dialog-row { display: flex; padding: 3dp 0; }
 .dialog-label { display: block; flex: 1 1 0; min-width: 0; padding-left: 14dp; font-size: 12dp; }

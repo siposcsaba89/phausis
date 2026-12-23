@@ -16,6 +16,7 @@
 #include "app/explorer.h"
 #include "app/export_dialog.h"
 #include "app/file_tasks.h"
+#include "app/import_dialog.h"
 #include "app/job_progress.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
@@ -54,6 +55,7 @@ struct StartOptions
     float scale = 0.0f; /// 0 for the one of the screen
     bool hidden = false;
     bool focus = true;
+    std::shared_ptr<core::ImportPlaces> places; /// instead of the cameras and cards of this computer
     std::string badge; /// always visible over the photo
     /// Input from other devices is ignored, so a script can run while somebody uses the computer.
     std::optional<uint32_t> only_input_from;
@@ -99,6 +101,7 @@ public:
     Explorer & explorer();
     FileTasks & files();
     ExportDialog & exporting();
+    ImportDialog & importing();
     core::Workspace & workspace();
     Dialogs & dialogs();
     bool isInGallery() const;
@@ -189,6 +192,8 @@ private:
     void startFileTasks();
     void startExportDialog();
     void startRenameDialog();
+    void startImportDialog();
+    void importPhotos();
     /// Asks with the dialog of the system.
     void askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
@@ -253,6 +258,7 @@ private:
     std::unique_ptr<FileTasks> m_files;
     std::unique_ptr<ExportDialog> m_export;
     std::unique_ptr<RenameDialog> m_rename;
+    std::unique_ptr<ImportDialog> m_import;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureSource> m_pictures;
     std::unique_ptr<ToneSource> m_tones;

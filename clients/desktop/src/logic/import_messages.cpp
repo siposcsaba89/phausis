@@ -1,0 +1,247 @@
+#include "logic/import_messages.h"
+
+#include <algorithm>
+#include <utility>
+#include <core/file_system.h>
+#include <core/jpeg_pairs.h>
+#include "logic/file_messages.h"
+#include "logic/folder_tree.h"
+#include "logic/messages.h"
+#include "logic/photo_listing.h"
+
+namespace fs = std::filesystem;
+
+namespace desktop
+{
+namespace
+{
+std::string_view reasonOf(model::ErrorCode code)
+{
+    switch (code)
+    {
+    case model::ErrorCode::Disconnected: return "error.disconnected";
+    case model::ErrorCode::Busy: return "error.camera_busy";
+    case model::ErrorCode::AccessDenied: return "error.no_permission";
+    case model::ErrorCode::NotFound: return "error.folder_not_found";
+    case model::ErrorCode::Corrupt: return "error.corrupt";
+    case model::ErrorCode::Unsupported: return "error.folder_is_link";
+    default: return "error.unknown";
+    }
+}
+
+/// In a few words, for a list.
+std::string_view shortReasonOf(model::ErrorCode code)
+{
+    switch (code)
+    {
+    case model::ErrorCode::Disconnected: return "import.no_answer";
+    case model::ErrorCode::Busy: return "import.is_busy";
+    case model::ErrorCode::AccessDenied: return "import.no_permission";
+    case model::ErrorCode::Corrupt: return "import.is_damaged";
+    case model::ErrorCode::InvalidValue: return "import.no_day";
+    case model::ErrorCode::NotFound:
+    case model::ErrorCode::Unsupported: return "import.folder_missing";
+    default: return "import.not_complete";
+    }
+}
+
+Message withReason(std::string_view key, std::string_view reason)
+{
+    return [key, reason](const Texts & texts) { return texts(key, {{"reason", texts(reason)}}); };
+}
+
+std::string dayText(const Texts & texts, const std::optional<std::chrono::year_month_day> & day)
+{
+    return !day ? texts("import.unknown_day") : texts("format.day", {{"year", std::to_string(int(day->year()))},
+        {"month", texts("month." + std::to_string(unsigned(day->month())))}, {"day", std::to_string(unsigned(day->day()))}});
+}
+
+bool isFailed(const core::JobItem & item)
+{
+    return item.result && !*item.result && item.result->error().code != model::ErrorCode::Cancelled;
+}
+}
+
+bool ImportChoice::isWanted(const core::ImportDay & day) const
+{
+    return day.day ? !left_out.contains(*day.day) : !leaves_out_unknown;
+}
+
+core::FileAmount ImportChoice::newFiles(const core::ImportDay & day) const
+{
+    return day.new_files.chosen(files) + (videos ? day.videos : core::FileAmount());
+}
+
+core::FileAmount ImportChoice::wantedFiles(const core::ImportCounts & counts) const
+{
+    core::FileAmount amount;
+    for (const core::ImportDay & day : counts.days)
+        if (isWanted(day))
+            amount = amount + newFiles(day);
+    return amount;
+}
+
+core::ImportSelection ImportChoice::selection(const core::ImportCounts & counts) const
+{
+    core::ImportSelection result{.days = core::ImportDays(), .choice = files, .videos = videos};
+    for (const core::ImportDay & day : counts.days)
+        if (isWanted(day) && day.day)
+            result.days->insert(*day.day);
+        else if (isWanted(day))
+            result.without_day = true;
+    return result;
+}
+
+std::string amountText(const Texts & texts, const core::FileAmount & amount)
+{
+    if (amount.files == 0)
+        return texts.count(0);
+    return texts.counted("import.amount", amount.files, {{"size", sizeText(texts, amount.bytes)}});
+}
+
+DialogRow describeDay(const Texts & texts, const core::ImportDay & day, const ImportChoice & choice, const fs::path & root)
+{
+    const core::FileAmount files = choice.newFiles(day);
+    DialogRow row{.label = dayText(texts, day.day), .has_check = files.files > 0};
+    row.is_on = row.has_check && choice.isWanted(day);
+    row.value = row.has_check ? amountText(texts, files) : texts("import.nothing_new");
+    if (row.has_check && !root.empty() && !day.folder.empty())
+    {
+        const std::u8string folder = day.folder.lexically_relative(root).generic_u8string();
+        row.note.assign(folder.begin(), folder.end());
+    }
+    return row;
+}
+
+std::vector<DialogRow> describeCounts(const Texts & texts, const core::ImportCounts & counts, const ImportChoice & choice)
+{
+    std::vector<DialogRow> rows{{.label = texts("import.chosen"), .value = amountText(texts, choice.wantedFiles(counts)),
+        .is_strong = true}};
+    const auto add = [&](std::string_view key, const core::FileAmount & amount) {
+        if (amount.files > 0)
+            rows.push_back({texts(key), amountText(texts, amount)});
+    };
+    add("import.known", counts.known() + (choice.videos ? counts.known_videos : core::FileAmount()));
+    add("import.pairs_stay", counts.newFiles().left(choice.files));
+    if (!choice.videos)
+        add("import.videos_stay", counts.videos);
+    add("import.others_stay", counts.others);
+    if (!counts.unread_folders.empty())
+        rows.push_back({texts("tidy.unread_folders"), texts.count(counts.unread_folders.size()), true});
+    return rows;
+}
+
+Message whyNotListed(const model::Error & error)
+{
+    return withReason("import.not_listed", error.code == model::ErrorCode::IoFailure ? "error.source" : reasonOf(error.code));
+}
+
+Message whyNotStarted(const model::Error & error)
+{
+    switch (error.code)
+    {
+    case model::ErrorCode::InvalidValue: return simple("import.inside_source");
+    case model::ErrorCode::IoFailure: return simple("import.no_room");
+    case model::ErrorCode::Busy: return simple("import.running");
+    default: return withReason("export.folder_problem", reasonOf(error.code));
+    }
+}
+
+Message whyNotRead(const model::Error & error)
+{
+    return withReason("import.not_read", error.code == model::ErrorCode::IoFailure ? "error.folder_unreadable" : reasonOf(error.code));
+}
+
+bool isSourceGone(const core::Job & job)
+{
+    return std::ranges::any_of(job.items, [](const core::JobItem & item) {
+        return isFailed(item) && item.result->error().code == model::ErrorCode::Disconnected;
+    });
+}
+
+DialogContent describeImport(const Texts & texts, const core::Job & job)
+{
+    size_t copied = 0, was_there = 0, failed = 0;
+    std::vector<DialogRow> problems;
+    for (const core::JobItem & item : job.items)
+    {
+        const std::string name = core::toUtf8(item.photo.path.filename());
+        if (isFailed(item))
+        {
+            ++failed;
+            problems.push_back({name, texts(shortReasonOf(item.result->error().code)), true});
+        }
+        else if (item.result && *item.result)
+        {
+            ++((*item.result)->was_there ? was_there : copied);
+            if (!(*item.result)->note.empty())
+                problems.push_back({name, texts("import.has_note"), true});
+        }
+    }
+    const size_t done = copied + was_there;
+    DialogContent content{.title = texts(done == 0 && !job.cancelled ? "import.failed" : job.cancelled ? "import.stopped" :
+        failed > 0 ? "import.incomplete" : "import.done")};
+    const auto add = [&](std::string_view key, size_t count) {
+        if (count > 0)
+            content.lines.push_back(texts.counted(key, count));
+    };
+    add("import.copied", copied);
+    add("import.was_there", was_there);
+    add("import.not_copied", failed);
+    if (const size_t rest = job.items.size() - done - failed; job.cancelled)
+        add("import.not_reached", rest);
+    if (isSourceGone(job))
+        content.lines.push_back(texts("import.connect_again"));
+    if (!problems.empty())
+        content.list = DialogList{.title = texts("import.problems"), .most = problems.size(), .count = problems.size(),
+            .row = [problems](size_t row) { return problems[row]; }};
+    return content;
+}
+
+Message describeCollection(const core::Job & job)
+{
+    if (job.items.empty() || !job.items.front().result)
+        return {};
+    const auto & result = *job.items.front().result;
+    if (!result)
+        return result.error().code == model::ErrorCode::Cancelled ? simple("import.reading_stopped") : whyNotRead(result.error());
+    return [found = result->collection](const Texts & texts) {
+        std::string text = texts.counted("import.read_done", found.files);
+        if (!found.unread_folders.empty())
+            text += " " + texts.counted("import.read_unread", found.unread_folders.size());
+        return text;
+    };
+}
+
+std::optional<ImportedPhotos> importedPhotos(const core::Job & job, const fs::path & root, bool with_subfolders)
+{
+    std::set<fs::path> folders;
+    std::vector<fs::path> photos;
+    for (const core::JobItem & item : job.items)
+        if (item.result && *item.result && !(*item.result)->was_there)
+        {
+            const fs::path & file = (*item.result)->file;
+            const bool is_tidied = isSamePath(file.parent_path().filename(), JPEG_FOLDER);
+            folders.insert(is_tidied ? file.parent_path().parent_path() : file.parent_path());
+            if (core::isRawName(file))
+                photos.push_back(file);
+        }
+    if (folders.empty())
+        return std::nullopt;
+    const fs::path last = *folders.rbegin();
+    fs::path around = last;
+    const auto contains = [&](const fs::path & folder) {
+        const fs::path relative = folder.lexically_relative(around);
+        return !relative.empty() && *relative.begin() != "..";
+    };
+    while (around.has_relative_path() && !std::ranges::all_of(folders, contains))
+        around = around.parent_path();
+    if (folders.size() > 1 && (!with_subfolders || isSamePath(around, root) || !around.has_relative_path()))
+    {
+        around = last;
+        std::erase_if(photos, [&](const fs::path & photo) { return photo.parent_path() != last; });
+    }
+    std::ranges::sort(photos, std::greater());
+    return ImportedPhotos{around, std::move(photos)};
+}
+}

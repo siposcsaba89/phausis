@@ -56,6 +56,8 @@ public:
     Gallery & operator=(const Gallery &) = delete;
 
     void openFolder(const std::filesystem::path & folder, bool with_subfolders = true);
+    /// Opens a folder and selects these photos in it. The first one is the current one.
+    void showPhotos(const std::filesystem::path & folder, bool with_subfolders, const std::vector<std::filesystem::path> & photos);
     /// Reads the folder again and keeps the selection.
     void includeSubfolders(bool with_subfolders);
     /// Makes the photo of the editor the current one. If it is not in the gallery, its folder is opened.

@@ -207,7 +207,7 @@ photo.ready { opacity: 1; }
     .section .control { margin-bottom: 1dp; }
     .background { margin-bottom: 8dp; }
 }
-@media (max-width: 1200dp) {
+@media (max-width: 1260dp) {
     #topbar .end { flex: 0 0 auto; }
 }
 @media (max-width: 1080dp) {

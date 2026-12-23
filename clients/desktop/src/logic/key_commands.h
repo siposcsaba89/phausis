@@ -51,6 +51,7 @@ enum class KeyCommand
     Recycle,
     Menu,
     Export,
+    Import,
     NewFolder
 };
 

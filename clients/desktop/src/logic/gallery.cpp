@@ -100,6 +100,17 @@ void Gallery::openFolder(const fs::path & folder, bool with_subfolders)
     open(folder, with_subfolders);
 }
 
+void Gallery::showPhotos(const fs::path & folder, bool with_subfolders, const std::vector<fs::path> & photos)
+{
+    m_to_visit.reset();
+    m_to_select.clear();
+    if (!photos.empty())
+        m_to_visit = model::PhotoId{photos.front()};
+    for (const fs::path & photo : photos)
+        m_to_select.insert(photo.native());
+    open(folder, with_subfolders);
+}
+
 void Gallery::includeSubfolders(bool with_subfolders)
 {
     if (!m_folder || with_subfolders == m_with_subfolders)

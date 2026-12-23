@@ -14,6 +14,9 @@ struct DialogRow
     std::string label;
     std::string value;
     bool is_strong = false;
+    std::string note = {}; /// a third column, only in a list
+    bool has_check = false; /// only in a list with a function for it
+    bool is_on = false;
 
     bool operator==(const DialogRow &) const = default;
 };
@@ -56,6 +59,8 @@ struct DialogField
     std::function<void(int)> slide = {};
     bool is_on = false; /// the switch
     std::function<void(bool)> toggle = {};
+    std::string button = {};
+    std::function<void()> press = {}; /// the button
     bool is_long = false; /// the text. The first one has the keyboard when the dialog opens
 };
 
@@ -66,12 +71,14 @@ struct DialogList
     size_t most = 0; /// it has room for so many rows, up to a limit, also while there are fewer
     size_t count = 0;
     std::function<DialogRow(size_t)> row = {}; /// a strong one is a problem
+    std::function<void(size_t)> toggle = {}; /// the check of a row
 };
 
 /// One question or one task. Only the title and a button are always there.
 struct DialogContent
 {
     std::string title;
+    bool is_wide = false; /// the rows and the list are beside the fields
     std::vector<std::string> lines = {};
     std::vector<DialogField> fields = {};
     std::string ending = {}; /// behind the text field

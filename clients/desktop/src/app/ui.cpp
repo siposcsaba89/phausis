@@ -331,6 +331,8 @@ bool Ui::createModel()
     constructor.Bind("info_raw_jpeg", &m_content.info_raw_jpeg);
     constructor.Bind("info_rows", &m_content.info_rows);
     constructor.Bind("hidden_jpegs", &m_content.hidden_jpegs);
+    constructor.Bind("import_place", &m_content.import_place);
+    constructor.Bind("import_tip", &m_content.import_tip);
     constructor.Bind("can_tidy", &m_content.can_tidy);
     constructor.Bind("can_make_folder", &m_content.can_make_folder);
     constructor.Bind("own_title_bar", &m_content.own_title_bar);
@@ -568,6 +570,8 @@ void Ui::show(const WindowContent & content)
     take("info_raw_jpeg", &WindowContent::info_raw_jpeg);
     take("info_rows", &WindowContent::info_rows);
     take("hidden_jpegs", &WindowContent::hidden_jpegs);
+    take("import_place", &WindowContent::import_place);
+    take("import_tip", &WindowContent::import_tip);
     take("can_tidy", &WindowContent::can_tidy);
     take("can_make_folder", &WindowContent::can_make_folder);
     take("own_title_bar", &WindowContent::own_title_bar);
