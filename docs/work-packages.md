@@ -15,8 +15,8 @@ Update the state column when a package is merged.
 | A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done, merged |
 | B1 | Orientation, done once in `Geometry` | S9 | Done |
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done |
-| B3 | Clipping to camera white before the matrix | B2 | |
-| B4 | Pixel centres, then an area filter for small previews | B3 | |
+| B3 | Clipping to camera white before the matrix | B2 | Done |
+| B4 | Pixel centres, then an area filter for small previews | B3 | Done |
 | B5 | Crop, straighten, turn by 90 degrees | B4 | |
 | C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | |
 | C2 | Histogram with clipping, profile choice | S9 | |

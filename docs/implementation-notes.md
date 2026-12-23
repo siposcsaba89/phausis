@@ -578,10 +578,10 @@ Found by reading the code. Not reproduced by running the app, unless the text sa
 
 Image quality:
 
-- No clipping to camera white before the colour matrix, so bright highlights may turn magenta (`hsv_map_correct.cl`).
-  Reproduced: the snow in the reference photo `white_sky` is pink with the built-in profile, and with the look at lower exposure.
-- Small previews use one bilinear read from the full image, which causes jagged detail (`hsv_map_correct.cl:204-211`).
-- Pixel centres are slightly off in the same step.
+- Highlights are clipped but not reconstructed. Where only green is saturated and the white balance is cooler than the light, they can look
+  slightly cyan.
+- White balances near the limits (for example 1700 K with tint 100) give a useless matrix for a profile without forward matrices. Profiles from
+  `rawio` always have them.
 - Exports have no colour profile and no EXIF data.
 - `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
@@ -702,8 +702,6 @@ Photos are upright everywhere: window, command line, `render_preview`, `region`,
 
 - `model::geometryOf(PhotoInfo, EditState)` is the only place that makes a `color::Geometry`. Points use it through `Document::geometry()`, pictures through
   `prepareRender()`. `imagePixelsToSensor()` is a matrix in pixels, so crop, angle and turns (B5) can be multiplied into it.
-- The kernels still add half a sensor pixel to every position. `outputToSensor()` in `render_setup.cpp` takes this into account, so an export in full size
-  has exactly the pixels of the sensor in all eight orientations. B4 changes both places together.
 - `render::IMAGE_VERSION` (`render/image_version.h`) belongs into the key of stored thumbnails. Raise it with every change of the pictures.
 
 | Fix | Version | Reference images that changed |
@@ -714,7 +712,38 @@ Photos are upright everywhere: window, command line, `render_preview`, `region`,
 | Alpha, curve table | 3 | None |
 | Temperature table, 0.24792 at 3077 K | 4 | `high_iso`, at most 0.0005. One neutral colour read as 3125 K is now 3147 K. |
 
-`reference_vulkan/` has 199 images (4.3 GB) and is the set after these fixes. `reference_vulkan_before_b1/` is the one before.
+## Work packages B3 and B4
+
+| Fix | Version | Reference images that changed |
+|---|---|---|
+| Clipping to camera white | 5 | 96 images of the six photos with values above white: `white_sky`, `portrait`, and small areas of `blue_sky`, `high_iso`, `red_rose` and `tree`. |
+| Pixel centres | 6 | All 144 previews and the synthetic smaller image. They were shifted by about 0.4 output pixels at 900 pixels width. |
+| Area filter | 7 | The same 145 images. |
+
+Exports in full size changed only by the clipping. `reference_vulkan/` has 199 images (4.3 GB) and is the set after these fixes.
+
+Clipping:
+
+- White balance is part of the matrix `camera_to_pro_photo`. The colour it turns into white is `UserCameraProfile::camera_white`, whose largest
+  channel is 1. `RenderSetup::camera_white` passes it on, and each channel is clipped to it, as in the DNG SDK. Exposure comes later and does not matter.
+- Checked on saturated areas of two photos, both profiles, as shot and eight extreme white balances, at 0, -3 and +4 EV: always neutral.
+
+Smaller images:
+
+- `output_to_sensor` maps positions in pixels, with the centre of a pixel at 0.5. The kernel adds this half to the output pixel.
+- `readPhoto()` in `hsv_map_correct.cl` averages the photo pixels under an output pixel, weighted by the covered share. The area comes from the matrix,
+  so it can be mirrored or turned by any angle. From 100 % on it interpolates as before.
+- For images at least 3 times smaller than the photo, `RenderSetup::halvings` chooses a half, quarter and so on of the photo. The kernel then reads 1.5 to 3
+  pixels in each direction. Starting at 1 would be cheaper, but details would be sharper in some places than in others.
+- The halves are made when first needed and kept with the photo. They need up to a third more graphics memory: 61 MB for 24 megapixels,
+  15 MB less when only the first is needed. The memory limit always counts all of them.
+- Pixels are clipped before the average, otherwise edges of blown-out areas become pink. Therefore the halves are made again when the white balance or profile
+  changes. Two requests in turns with different white balances for one photo make them again each time.
+- With copy to memory on the GTX 1080, before and after: 3.3 and 2.9 ms for a 1500 px preview after an exposure change, 4.6 and 5.0 ms after a temperature
+  change; 17 and 18 ms at 3840 px, 18 and 19 ms after a temperature change.
+
+For B5: put crop, angle and turns into `Geometry::imagePixelsToSensor()`. A test already turns the filter by free angles. Outside the photo the
+kernel repeats the pixels at the edge, so the crop has to stay inside. At 100 % a free angle interpolates between four pixels, which is slightly soft.
 
 ## Work packages A2, A4 and A5
 

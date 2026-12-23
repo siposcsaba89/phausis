@@ -308,7 +308,8 @@ struct RenderRequest {
 - A new request replaces a waiting one **with the same `view`**. Requests without a view, such as `render_preview` and export,
   are never dropped.
 - `probe(photo, point, radius)` returns the average camera colour for the white balance picker.
-- Reducing the size uses an area filter. Today's single bilinear read causes jagged detail in small images.
+- Reducing the size uses an area filter. Halves of the demosaiced photo are kept on the GPU for it, clipped to white. They depend on the white
+  balance and the profile, not on other settings.
 - The histogram is calculated only after a new preview.
 
 ### Image formats
