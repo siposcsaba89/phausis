@@ -40,6 +40,7 @@ struct Settings
     std::vector<std::filesystem::path> mcp_folders;
     GallerySettings gallery = {};
     EditorSettings editor = {};
+    std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
 };
 
 /// The settings of all PixelLight programs of this user.

@@ -115,6 +115,8 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
     if (json.contains("editor") && json["editor"].is_object())
         if (const Json & editor = json["editor"]; editor.contains("curve_background") && editor["curve_background"].is_string())
             settings.editor.curve_background = editor["curve_background"].get<std::string>();
+    if (json.contains("language") && json["language"].is_string())
+        settings.language = json["language"].get<std::string>();
     return settings;
 }
 
@@ -171,6 +173,8 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
             editor = Json::object();
         editor["curve_background"] = settings->editor.curve_background;
     }
+    if (settings->language != old.language)
+        (*json)["language"] = settings->language;
     if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)
         return std::unexpected(written.error());
     return settings;
