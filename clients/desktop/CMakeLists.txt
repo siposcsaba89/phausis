@@ -188,7 +188,7 @@ add_custom_target(desktop_files
     ${LICENCE_COMMANDS}
     VERBATIM)
 
-add_executable(pixellight WIN32 src/app/main.cpp)
+add_executable(pixellight WIN32 src/app/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
 target_link_libraries(pixellight PRIVATE desktop_app ::render)
 add_dependencies(pixellight desktop_files)
 
@@ -208,7 +208,7 @@ if (BUILD_DESKTOP_DEV)
     target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)
 
-    add_executable(pixellight_dev dev/main.cpp)
+    add_executable(pixellight_dev dev/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
     target_link_libraries(pixellight_dev PRIVATE desktop_dev)
     add_dependencies(pixellight_dev desktop_files)
 

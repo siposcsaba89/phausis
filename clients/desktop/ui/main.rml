@@ -11,7 +11,7 @@
 
 <div id="topbar" data-class-inactive="!active">
     <div class="side">
-        <div class="mark"/>
+        <div class="mark"><div class="stem"/><div class="violet"/><div class="red"/><div class="white"/><div class="yellow"/><div class="cyan"/><div class="green"/></div>
         <button class="tool bare folders-button" data-if="in_gallery" data-class-on="folders_shown" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip">[[topbar.folders_tip]]</div></button>
         <div class="crumb" data-if="!in_gallery &amp;&amp; has_photo">
             <span class="strong">{{photo_name | rml}}</span>
