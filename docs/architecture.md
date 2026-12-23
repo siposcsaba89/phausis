@@ -1,6 +1,6 @@
 # PixelLight architecture
 
-Status: draft 4. Steps 1 to 4 of section 9 are done, see [implementation-notes.md](implementation-notes.md). The rest is not built yet.
+Status: draft 4. Steps 1 to 4 and the first part of step 5 of section 9 are done, see [implementation-notes.md](implementation-notes.md). The rest is not built yet.
 
 ## 1. Goals and rules
 

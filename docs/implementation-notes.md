@@ -12,7 +12,9 @@ Steps are numbered as in section 9 of the architecture.
 | 2. Reference images | Done on 2026-12-23 for the GeForce GTX 1080. Other graphics chips need their own set. |
 | 3. C++23, CUDA and Qt app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
 | 4. `color` and `model` | Done on 2026-12-23. All 179 reference images are bit-identical, 45 tests need no GPU. |
-| 5 and later | Not started |
+| 5. Core, part 1: edits, sessions, history | Done on 2026-12-23. All 179 reference images are bit-identical, 105 tests need no GPU. |
+| 5. Core, parts 2 and 3 | Not started |
+| 6 and later | Not started |
 
 ## Decided by the owner
 
@@ -108,13 +110,13 @@ Open for later steps:
 
 - The JSON reader for camera looks (`CVLight/src/camera_look.cpp`) uses OpenCV, so it stayed in `CVLight`. `color` only builds the profile
   from the values. Decide in step 6 which module reads these files, and with which JSON library.
-- `ProfileStore` is not written, because it depends on that decision.
+- `ProfileStore` is only an interface since step 5. The class that reads the files depends on that decision.
 - Opening a photo still takes a GPU context, and previews are still OpenCV images. This is the `rawio` work of step 6.
 - The interfaces in `model` are a first version. JPEG writing has no interface yet.
 
 ## Step 5: changes to make first
 
-From the review of the step 4 code. The core cannot be built without the first five.
+From the review of the step 4 code. All six are done.
 
 1. `model/photo.h`: `Metadata` gets make, model and an optional picture style. `PhotoInfo` gets `std::vector<color::CameraProfile>
    own_profiles` (never empty, each with two colour matrices and two temperatures) and `own_profile_is_approximate`.
@@ -131,6 +133,43 @@ From the review of the step 4 code. The core cannot be built without the first f
 For the saved file: write floats so that they read back exactly and stay short (0.7, not 0.699999988).
 
 `rawdecode` does not read the picture style yet; `tools/profile_fit/collect.py` shows how to find it. This belongs to step 6.
+
+## Step 5, part 1: edits, sessions and history
+
+`submodules/core` can edit a photo, but nothing uses it yet. It loads and saves nothing; tests give it the photo data. It links only `model`
+and `color`.
+
+| Class | Job |
+|---|---|
+| `Document` | The edits of one photo: current state, history, revision number. Applies patches and starts sessions. Prepares the request for the renderer. |
+| `EditSession` | One change in progress, such as a slider drag. Holds only the values that were set. |
+| `History` | Entry 0 is the unedited photo, then at most 100 edits. |
+| `PhotoProfiles` | The profiles this photo can use, and which one is the default. Turns "as shot" into numbers. |
+| `edit_rules.h` | Checks values and applies a patch. The table of names and ranges in `edit_rules.cpp` moves into the parameter list in part 3. |
+
+Decided while building, because the architecture leaves it open:
+
+- A file without an as-shot value gets about 5500 K, as in the app today. Profiles have no default of their own yet.
+- Ranges are those of the sliders in the ImGui app, except temperature: 1700 to 50000 K instead of 1000 to 10500. The colour table ends near
+  1667 K, and photos taken in shade can be above 10500 K.
+- Numbers taken over from the as-shot value are not limited to these ranges. Otherwise changing the temperature could also move the tint.
+- Curve points must be from 0 to 1, and no two may have the same x. Two such points would divide by zero in the curve code.
+- The white balance mode is written `as_shot` or `custom`. Setting only `custom` keeps the look and stores its numbers.
+- If a patch sets a profile and only one of temperature and tint, the other one is calculated with the new profile.
+- If several versions of a default profile exist, the newest one that can be built is used.
+- The revision number grows with every change of the current state, so undo gives a new number and not the old one.
+
+For the next parts:
+
+- The revision number starts at 1 again when a photo is loaded again. A number from before must not be accepted then.
+- No command checks the revision yet, because no command has a position.
+- A new list of profiles can change how an edited photo looks when its profile was missing, although the state stays the same. The
+  preview must be calculated again in this case too.
+- A photo without its own temperature presets gets an approximate profile that depends on its own white balance. Its name follows the content,
+  so it differs from photo to photo and cannot be copied to another one (`native_raw.cpp`, `makeProfile`). The eight reference
+  photos have equal presets and are not affected. A later correction of this profile changes its name too, and edited photos then
+  report it as missing.
+- A copied white balance can be outside the ranges, see above. Decide in part 3 whether `copy_settings` accepts it.
 
 ## Known bugs
 
