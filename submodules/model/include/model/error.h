@@ -17,6 +17,7 @@ enum class ErrorCode
     IoFailure,
     AccessDenied,
     AlreadyExists,
+    NotEmpty, /// a folder with files or other folders in it
     GpuFailure,
     Busy, /// the photo or the file is in use, later it can succeed
     Replaced, /// a newer request for the same view took its place

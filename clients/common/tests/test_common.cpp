@@ -106,6 +106,9 @@ TEST_F(ClientFiles, EveryPhotoAndFolderIsChecked)
     EXPECT_FALSE(check("move_photos", {{"photos", Value::List{good, bad}}, {"folder", good_folder}}, {{allowed}}));
     EXPECT_FALSE(check("move_photos", {{"photos", Value::List{good}}, {"folder", bad_folder}}, {{allowed}}));
     EXPECT_FALSE(check("move_paired_jpegs", {{"jpegs", Value::List{bad}}}, {{allowed}}));
+    EXPECT_TRUE(check("create_folder", {{"folder", good_folder}, {"name", "x"}}, {{allowed}}));
+    EXPECT_FALSE(check("create_folder", {{"folder", bad_folder}, {"name", "x"}}, {{allowed}}));
+    EXPECT_FALSE(check("delete_empty_folder", {{"folder", bad_folder}}, {{allowed}}));
     EXPECT_FALSE(check("list_photos", {{"folder", bad_folder}}, std::vector<fs::path>()));
     EXPECT_TRUE(check("list_photos", {{"folder", bad_folder}}, std::nullopt));
 }

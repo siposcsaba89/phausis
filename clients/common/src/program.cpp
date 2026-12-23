@@ -107,6 +107,7 @@ std::string_view nameOf(model::ErrorCode code)
     case model::ErrorCode::IoFailure: return "io_failure";
     case model::ErrorCode::AccessDenied: return "access_denied";
     case model::ErrorCode::AlreadyExists: return "already_exists";
+    case model::ErrorCode::NotEmpty: return "not_empty";
     case model::ErrorCode::GpuFailure: return "gpu_failure";
     case model::ErrorCode::Busy: return "busy";
     case model::ErrorCode::Replaced: return "replaced";

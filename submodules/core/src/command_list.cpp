@@ -12,6 +12,7 @@
 #include "core/edit_rules.h"
 #include "core/export.h"
 #include "core/file_changes.h"
+#include "core/folder_changes.h"
 #include "core/param_list.h"
 #include "core/photo_changes.h"
 #include "edit_format.h"
@@ -280,6 +281,11 @@ Value::Object describeMoved(const MovedFiles & moved)
 Value describeRenamed(MovedFiles moved)
 {
     return describeMoved(moved);
+}
+
+Value describeFolder(std::filesystem::path folder)
+{
+    return Value::Object{{"folder", toUtf8(folder)}};
 }
 
 Value describePairs(PairedJpegs found)
@@ -690,6 +696,21 @@ std::vector<CommandInfo> describeAll()
                     return startMovingJpegs(workspace, jpegs, name);
                 }, std::move(done));
             }, false, true, true},
+        {"create_folder", "Makes a new folder in an existing one and returns its path. It fails when the name exists already.",
+            {{"folder", "Full path of the existing folder", ArgumentType::Folder}, {"name", "Name of the new folder"}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                createFolder(workspace, arguments.folder("folder"), arguments.text("name"),
+                    withValue<std::filesystem::path>(std::move(done), describeFolder));
+            }},
+        {"delete_empty_folder", "Removes a folder only when nothing is in it. A folder with content stays, also when the content "
+            "is a hidden file such as desktop.ini or Thumbs.db.",
+            {{"folder", "Full path of the folder", ArgumentType::Folder}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const std::filesystem::path folder = Arguments(values).folder("folder");
+                deleteEmptyFolder(workspace, folder, [folder, done = withValue<std::filesystem::path>(std::move(done),
+                    describeFolder)](const model::Result<void> & result) { done(result.transform([&] { return folder; })); });
+            }, false, true},
         {"job_status", "Progress of a job, with the result or error of each photo", {jobArgument()},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 answerWithJob(workspace, [job = static_cast<uint64_t>(Arguments(values).integer("job"))] { return job; },
