@@ -52,7 +52,7 @@ public:
     virtual ~Gpu() = default;
 
     virtual model::Size maxImageSize() const = 0;
-    virtual std::unique_ptr<GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) = 0;
+    virtual std::unique_ptr<GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) = 0;
     /// Writes the packed rows of the strip. The statistics can be null.
     virtual void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
         std::span<std::byte> pixels, StripStatistics * statistics) = 0;

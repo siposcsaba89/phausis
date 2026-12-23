@@ -51,15 +51,14 @@ cvl::ConvertTo conversion(model::OutputFormat format)
     throw napalm::Error("unknown output format");
 }
 
-template <typename T>
-std::vector<Eigen::Vector3f> toColours(const napalm::Img & image, const PixelRect & area, float scale)
+std::vector<Eigen::Vector3f> toColours(const napalm::Img & image, const PixelRect & area)
 {
     const size_t count = size_t(area.width) * area.height;
-    std::vector<T> values(count * 4);
+    std::vector<uint16_t> values(count * 4);
     image.read(values.data(), napalm::ImgRegion(area.x, area.y, 0), napalm::ImgRegion(area.width, area.height));
     std::vector<Eigen::Vector3f> colours(count);
     for (size_t i = 0; i < count; ++i)
-        colours[i] = Eigen::Vector3f(values[i * 4], values[i * 4 + 1], values[i * 4 + 2]) / scale;
+        colours[i] = Eigen::Vector3f(values[i * 4], values[i * 4 + 1], values[i * 4 + 2]) / 65535.0f;
     return colours;
 }
 }
@@ -88,8 +87,9 @@ const napalm::DeviceInfo & NapalmGpu::device() const
     return m_context->getDevice();
 }
 
-std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::SensorInfo & sensor, std::span<const std::byte> samples)
+std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::span<const std::byte> samples)
 {
+    const model::SensorInfo & sensor = info.sensor;
     const color::LinearizationInfo & levels = sensor.linearization;
     const napalm::DataType type = cvl::toNapalm(sensor.mosaic.data_format);
     const int32_t width = levels.active_area.w, height = levels.active_area.h;
@@ -102,13 +102,14 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::SensorInfo & sensor, std:
         table.reset(m_context->createBuffer(levels.linearization_table.size() * sizeof(uint16_t), napalm::MEM_FLAG_READ_ONLY));
         table->write(levels.linearization_table.data());
     }
-    const ImgPtr linear = createImage(napalm::IMG_CHANNEL_FORMAT_R, type, width, height);
-    m_demosaic.linearize(mosaic.get(), linear.get(), levels, table.get());
+    const ImgPtr linear = createImage(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_UNORM_INT16, width, height);
+    m_demosaic.linearize(mosaic.get(), linear.get(), levels, table.get(), true);
     show(Stage::Linear, *linear);
 
     auto photo = std::make_unique<NapalmPhoto>();
-    photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, type, width, height);
-    m_demosaic.demosaic(linear.get(), photo->image.get(), sensor.mosaic);
+    photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, width, height);
+    m_demosaic.demosaic(linear.get(), photo->image.get(), sensor.mosaic,
+        {.black = cvl::keptBlack(levels), .multipliers = demosaicMultipliers(info)});
     m_context->finish(0);
     show(Stage::Demosaiced, *photo->image);
     return photo;
@@ -188,10 +189,7 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
 
 std::vector<Eigen::Vector3f> NapalmGpu::read(const GpuPhoto & photo, const PixelRect & area)
 {
-    const napalm::Img & image = imageOf(photo);
-    if (image.format.data_type == napalm::DATA_TYPE_UNORM_INT8)
-        return toColours<uint8_t>(image, area, 255.0f);
-    return toColours<uint16_t>(image, area, 65535.0f);
+    return toColours(imageOf(photo), area);
 }
 
 const napalm::Img & NapalmGpu::sourceImage(const GpuPhoto & photo, const RenderSetup & setup)

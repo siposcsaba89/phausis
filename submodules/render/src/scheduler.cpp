@@ -20,11 +20,10 @@ model::Error notEnoughMemory()
 
 size_t bytesOnGpu(const model::SensorInfo & sensor)
 {
-    const size_t channel = sensor.mosaic.data_format == color::SampleType::UInt8 ? 1 : 2;
     const color::Rect2i & area = sensor.linearization.active_area;
     const size_t pixels = size_t(area.w) * area.h;
     const size_t halves = pixels * 8 / 3; // all of them together, with 16 bits; most requests need only the first ones
-    return pixels * 4 * channel + halves;
+    return pixels * 8 + halves;
 }
 }
 
@@ -204,7 +203,7 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
         if (data.info.sensor.size.width > limit.width || data.info.sensor.size.height > limit.height)
             error = {model::ErrorCode::Unsupported, "the photo is too large for the graphics device"};
         else
-            image = gpu().load(data.info.sensor, data.samples);
+            image = gpu().load(data.info, data.samples);
     }
     catch (const std::bad_alloc &)
     {

@@ -49,5 +49,8 @@ struct RenderSetup
 /// The request must have passed checkRequest().
 RenderSetup prepareRender(const model::RenderRequest & request, const model::PhotoInfo & photo);
 
+/// Make the white of the photo neutral during the demosaic. The largest is 1. They do not depend on the edit.
+std::array<float, 3> demosaicMultipliers(const model::PhotoInfo & photo);
+
 size_t pixelSize(model::OutputFormat format);
 }

@@ -33,7 +33,7 @@ public:
     ~NapalmGpu() override;
 
     model::Size maxImageSize() const override;
-    std::unique_ptr<GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override;
+    std::unique_ptr<GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) override;
     /// RGBA values. For the tool that compares the colour steps with the Python model.
     std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,

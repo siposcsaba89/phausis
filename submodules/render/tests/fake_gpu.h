@@ -60,11 +60,11 @@ public:
 
     model::Size maxImageSize() const override { return m_state.max_image_size; }
 
-    std::unique_ptr<render::GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override
+    std::unique_ptr<render::GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) override
     {
         const char name = char(samples[0]);
         m_state.add(std::string("load ") + name);
-        return std::make_unique<Photo>(m_state, name, sensor.size);
+        return std::make_unique<Photo>(m_state, name, info.sensor.size);
     }
 
     void render(const render::GpuPhoto &, const render::RenderSetup & setup, const render::Strip & strip,

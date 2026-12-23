@@ -271,6 +271,29 @@ TEST(RenderSetup, TakesOverTheTables)
     EXPECT_FLOAT_EQ(setup.hue_sat_map->deltas[5], 0.85f);
 }
 
+TEST(DemosaicMultipliers, ComeFromTheAsShotWhite)
+{
+    model::PhotoInfo photo = PHOTO;
+    photo.as_shot_neutral = Eigen::Vector3f(0.5f, 1.0f, 0.8f);
+    EXPECT_EQ(render::demosaicMultipliers(photo), (std::array{1.0f, 0.5f, 0.625f}));
+    photo.as_shot_neutral = Eigen::Vector3f(0.01f, 1.0f, 0.5f);
+    EXPECT_EQ(render::demosaicMultipliers(photo), (std::array{1.0f, 0.125f, 0.125f}));
+}
+
+TEST(DemosaicMultipliers, FallBackToDaylight)
+{
+    model::PhotoInfo photo = PHOTO;
+    photo.as_shot_neutral.reset();
+    const std::array<float, 3> daylight = render::demosaicMultipliers(photo);
+    EXPECT_FLOAT_EQ(std::ranges::max(daylight), 1.0f);
+    EXPECT_LT(daylight[1], 0.9f);
+    for (const Eigen::Vector3f unusable : {Eigen::Vector3f(0.0f, 1.0f, 0.5f), Eigen::Vector3f(NOT_A_NUMBER, 1.0f, 0.5f)})
+    {
+        photo.as_shot_neutral = unusable;
+        EXPECT_EQ(render::demosaicMultipliers(photo), daylight);
+    }
+}
+
 class AverageColour : public testing::Test
 {
 protected:
