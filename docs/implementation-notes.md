@@ -1318,3 +1318,13 @@ Measured with a 24 MP photo at ISO 6400 on a GTX 1080:
 | One tile, which is the longest wait for the preview | 15 to 16 ms, the first and last step 23 ms |
 | New sharpening until the finished picture in the window | median 450 ms, longest 567 ms |
 | Exposure slider while the detail work runs, from input to the finished frame | median 33 ms, the same as without it |
+
+The kernels were made faster after these measurements. Tiles, first and last step of three photos in the CLI: 467 ms before, 312 ms after. The export of
+the three photos differs in at most 0.023 % of the JPEG values, by up to 5 steps, because rounding decides a few limits the other way.
+
+- `detail_dct` read its table of 128 numbers from the buffer for each block. Now each group copies it once into local memory. This was the largest gain.
+- The first pass writes the input beside its estimate, so the second pass reads one image instead of two. This needs about 8 MB more.
+- Sum and weight are one `float2` in local memory.
+- The sums of the noise bands are calculated once on the CPU instead of for each pixel.
+- No gain: blocks arranged so that all 32 workers are busy (58 x 26 pixels, slower), `-cl-mad-enable`, the weights of `detail_blur` in local memory.
+- Groups have at most 256 workers and 16,000 bytes of local memory (16,384 are guaranteed). Only measured on a GTX 1080.
