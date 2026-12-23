@@ -1,0 +1,139 @@
+# Implementation notes
+
+Companion to [architecture.md](architecture.md): progress, decisions by the owner, and known bugs. Update it at the end of each step.
+
+## Progress
+
+Steps are numbered as in section 9 of the architecture.
+
+| Step | State |
+|---|---|
+| 1. Kernels through clspv | Done on 2026-12-23. All seven files compile; one line must change before Vulkan. |
+| 2. Reference images | Done on 2026-12-23 for the GeForce GTX 1080. Other graphics chips need their own set. |
+| 3 and later | Not started |
+
+## Decided by the owner
+
+- Edits are saved in a file next to each photo. The place may change later.
+- The old Qt app (`PixelLight/`) and the CUDA backend can be deleted. This happens in step 3, after the reference images exist.
+- MCP must offer every editing function the UI has.
+- Computers without Vulkan do not need support.
+- OpenCL C is preferred over GLSL.
+- OpenCL stays the only backend until step 10. The choice between clspv and Slang for Vulkan is made then.
+- Before other work on speed: responsive on small computers and low energy use.
+
+Still open: whether an AI must be able to edit in the open app window right after the first MCP version, or later.
+
+## Step 1: kernels through clspv
+
+All seven kernel files (22 kernels) compile with clspv `a2f3e19d` and pass `spirv-val`, without changes. On a GTX 1080 (driver 582.66)
+every kernel loads as a Vulkan pipeline except the first one in `tone_mapping.cl`, which crashes the driver. The kernels were not run
+on images, so their results on Vulkan are unknown; only a 3D table read was run. No other GPU was tested. No kernel was changed.
+
+To fix before the Vulkan backend:
+
+| Problem | Fix |
+|---|---|
+| `tone_mapping.cl:123` chooses between two buffer addresses (`gains[0]` or the last gain). When both kernels of the file are in one module, the NVIDIA driver crashes in `vkCreateComputePipelines`. | Choose the index first, then read `gains[index]`. Tested on a copy: both kernels load. |
+| `pow` in `tone_mapping.cl` becomes a long exact version that needs 64-bit integers | Compile with `--use-native-builtins=pow`. The difference in results is not measured. |
+| `--int8=0` stores each byte of a `uchar` buffer in 32 bits, without an error. `img_to_buff_rgb8` would write past its buffer. | Never use this option. For GPUs without 8-bit buffers, pack the bytes in the kernel. |
+
+Limits to check on small GPUs, because Vulkan does not guarantee them in every version:
+
+- The host runs almost all kernels in groups of 256. Vulkan before 1.4 guarantees only 128.
+- 8 and 16-bit integers and buffers. The app must also enable these features when it creates the device.
+- 16-bit normalised images, linear filtering of 32-bit float images (tone curves), and writing images without a declared format.
+- The demosaic needs 16,200 bytes of local memory; 16,384 is guaranteed. With 32-bit values it would need 25,200.
+
+The other suspects are harmless. The 3D table read returned the right entry for all 332,688 entries in seven table sizes. The image
+size query and `atom_inc` compile. `#pragma unroll` in `convolv.cl` is partly ignored, with a warning.
+
+clspv has no official binaries. Source and build are in `D:\Projects\clspv`. Limit the parallel jobs when building: 32 ran out of memory.
+Compile with `clspv --spv-version=1.3 --use-native-builtins=pow file.cl -o file.spv`.
+
+## Step 2: reference images
+
+`tools/reference` holds the renderer (`reference_render.cpp`), the list of photos (`photos.txt`) and `reference.py`, which creates
+references and compares later results with them.
+
+Configure a separate build folder with `-DCMAKE_PROJECT_plengine_INCLUDE=<repo>/tools/reference/reference.cmake`, build
+`reference_render`, then run from the repository:
+
+```
+python tools/reference/reference.py create  <reference_render.exe> <photo folder> reference
+python tools/reference/reference.py compare <reference_render.exe> <photo folder> reference
+```
+
+- Python needs numpy and pillow. The photo folder is the one that contains the paths in `photos.txt`.
+- `compare` renders again and ends with exit code 1 when an image is outside the tolerance. It writes pictures of the differences
+  to `reference/<chip>_failed`. A run takes about 20 seconds, or 50 when many images fail.
+- One set is 179 images and 3.8 GB. `/reference/` is not in git: keep a copy, because it can only be made again from the old code.
+  `manifest.json` in each set records the driver, the commits, and hashes of the photos and profiles.
+- Eight 77D photos are rendered: linearised, demosaiced, twelve previews of 900 x 600 (two profiles, six edits), and the full-size
+  export as 16 and 8 bits. The export is stored before JPEG compression.
+- Synthetic inputs cover what 77D files do not reach: linearisation table, all four Bayer patterns, look tables, 3D colour tables.
+- Tolerance: maximum 0.002 and mean 0.0001 of full scale, or one step for 8-bit images. The limits are at the top of `reference.py`.
+- Checked: a second run is bit-identical. In a scratch copy with two changed kernels, 138 images failed and the other 41, among
+  them all linearised and demosaiced ones, stayed identical.
+
+Not covered: DNG files, X-Trans, OpenGL sharing, and the kernels the pipeline does not use (`convolv.cl`, `linearize_reorder`,
+`sub_sampling_demosaic_image`, the `_fp` histogram).
+
+The references include the bugs below on purpose. After fixing one, move the old set away and create a new one.
+
+## Known bugs
+
+Found by reading the code. Not reproduced by running the app, unless the text says so.
+
+Image quality:
+
+- No clipping to camera white before the colour matrix, so bright highlights may turn magenta (`hsv_map_correct.cl`).
+  Reproduced: the snow in the reference photo `white_sky` is pink with the built-in profile, and with the look at lower exposure.
+- 8-bit export cuts off decimals instead of rounding (`kernel_convert.cl:18-20`). Confirmed in all reference exports.
+- `hue_sat_map_kernel` and `hue_sat_map_lt_kernel` never set alpha, so it holds leftover values. Not visible today, because the tone
+  step writes its own alpha. The references store only red, green and blue.
+- Small previews use one bilinear read from the full image, which causes jagged detail (`hsv_map_correct.cl:204-211`).
+- Pixel centres are slightly off in the same step.
+- Preview and export pass the position matrix in different layouts. Harmless until panning or rotation exists.
+- Orientation is read but never used.
+- X-Trans DNG files are treated as RGGB (`raw_light.cpp:859`).
+- Exports have no colour profile and no EXIF data.
+- The temperature slider starts at 1000 K, but the table ends near 1667 K (`color_temperature.cpp:48`).
+
+Behaviour of the ImGui app, removed by the new core:
+
+- The first edit cannot be undone. The first snapshot is taken after the change (`pixel_light.cpp:240-250`).
+- Opening another photo keeps exposure, shadows, curve and the undo history of the previous one.
+- Changing the profile is not an undo step and rewrites temperature and tint.
+- The first curve point cannot be dragged (`color_settings.cpp:63-64`).
+- Exporting a smaller photo after a larger one writes the larger size (`pixel_light.h:61`).
+- The preview size is fixed when the photo is opened.
+- The app redraws and reads the histogram all the time, also when idle.
+
+Loading and GPU:
+
+- Four errors are created but never thrown (`raw_light.cpp:660, 775, 808, 814`).
+- OpenCL platform 2 is hard-coded as the fallback without OpenGL sharing (`pixel_light.cpp:37`).
+- OpenGL textures of shared images are never deleted, so memory leaks with every opened photo (`napalm_OpenCL/src/cl_img.cpp`).
+- An OpenCL error ends the program (`napalm_OpenCL/src/cl_utils.cpp`).
+- The kernel cache is written to the current folder and does not depend on the device (`napalm/program_store.cpp`).
+- The JPEG writer reports no errors.
+
+`TODO.md` lists further bugs under "Known bugs, not fixed".
+
+## Profile fitting with the owner's photos
+
+Tested on 2026-12-23 with photos from the owner's 77D. All 560 files in the folder decode without errors. Errors are mean Delta E 76
+against the camera JPEG, with only the exposure fitted per photo.
+
+| Camera style | Scenes | Shipped 77D profile | New fit, on scenes left out |
+|---|---|---|---|
+| Auto | 10 | 3.5 | 3.0 |
+| Neutral | 16 | 3.5 | 2.2 |
+
+- The shipped profile states 2.4 for unseen scenes. On these photos it is worse, mostly on two ISO 6400 indoor photos (6.3 and 5.7).
+- 472 of the 560 photos use the style "Neutral", but the shipped profile copies "Auto". A Neutral profile would help this owner most.
+- The new profiles are only a test in `build/reference_work/looks_*` and are not shipped.
+- `multi_fit.py --looks` labels photos without an entry in `ATTRIBUTION.json` as CC0 from raw.pixls.us. This is wrong for own photos
+  and must be corrected before such a profile is published.
+- `multi_fit.py --looks` fails when the listed files are in subfolders. Copy them into one folder first.
