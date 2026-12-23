@@ -852,6 +852,26 @@ Tried again with Vulkan through MCP: listing, settings, `auto_white_balance`, pr
 
 Not tested: a real AI program as client, Ctrl+C during an export, a full disk, allowed folders on another computer, Linux and macOS.
 
+## The catalogue: design
+
+Decided before building C7. The choice was between one more table in `thumbnails.db`, a search only in memory, and a file of its own.
+
+- A file of its own, `catalogue.db`, beside `thumbnails.db` in the cache folder. Thumbnails are thrown away by age, and their file is replaced
+  when the pictures change; neither must cost the sharpness scores, which take minutes to calculate. It can be deleted at any time.
+- The files are the truth. Each time a folder is listed, for the window or for a command, the list is written over what the catalogue had
+  for this folder, in one transaction and only when something differs. So there is no second scan and no watcher only for the catalogue.
+- Three tables. `folders`. `photos`: name in a folder, rating, flag, edited. `contents`: what is read from the raw file and the sharpness, by
+  name, size and time of the file. A photo that another program moves to another folder finds its content again. Size and time alone are not
+  enough, because some cameras write files of equal size several times a second.
+- PixelLight tells the catalogue about its own renames, moves and saved edits, on the worker that has done them.
+- Headers of raw files are read by the thumbnail threads with low priority, after all thumbnails that are wanted. A photo is read once.
+- "Everything known" are the folders that were opened once. The whole disk is never searched. Photos on a drive that is not connected stay in
+  the catalogue but are not shown.
+- The window filters and sorts in memory, over the photos it has listed. SQLite is only read on other threads. 14,300 photos are a few MB.
+- One filter in `core` (`photo_filter.h`) serves the window, the command line and MCP. For `find_photos` through MCP the allowed folders
+  are filled in where the paths are checked, so the command itself cannot forget them.
+- Sharpness scores are calculated only when somebody sorts by them. A photo without a score is always at the end.
+
 ## Work package C1: the gallery
 
 | Part | Place | Content |
