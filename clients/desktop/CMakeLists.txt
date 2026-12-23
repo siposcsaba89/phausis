@@ -41,6 +41,10 @@ add_library(desktop_logic STATIC
     src/logic/photo_order.h
     src/logic/picture_requests.cpp
     src/logic/picture_requests.h
+    src/logic/label_timer.cpp
+    src/logic/label_timer.h
+    src/logic/popup.cpp
+    src/logic/popup.h
     src/logic/thumbnail_loader.cpp
     src/logic/thumbnail_loader.h
     src/logic/view.cpp

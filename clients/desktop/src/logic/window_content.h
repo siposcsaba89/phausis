@@ -58,12 +58,17 @@ struct WindowContent
     bool save_problem = false;
     std::string undo_label; /// empty when there is nothing to undo
     std::string redo_label;
+    std::string undo_hint;
+    std::string redo_hint;
     bool can_change = false;
     std::vector<ControlSection> sections; /// without the curve, which has a place of its own
     Control curve;
     std::vector<CurveHandle> curve_handles;
+    std::string curve_background;
+    bool curve_shows_after = false;
     std::string curve_input; /// of the selected point, or empty
     std::string curve_output;
+    std::string help; /// the topic of the open explanation, or empty
     std::string open_menu; /// the name of its setting, or empty
     std::string shadows_text; /// share of clipped pixels, empty when it is not known
     std::string highlights_text;

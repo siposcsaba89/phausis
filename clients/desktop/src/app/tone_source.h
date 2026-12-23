@@ -19,7 +19,7 @@ public:
     struct Tones
     {
         uint64_t photo_number = 0;
-        HistogramShape shape;
+        HistogramLine line;
     };
 
     /// The function is called from any thread when there is a result.

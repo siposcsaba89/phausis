@@ -1,5 +1,6 @@
 #include "app/ui.h"
 
+#include <cmath>
 #include <cstdio>
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/ElementInstancer.h>
@@ -13,6 +14,11 @@ namespace
 {
 constexpr const char * SHOWN = "shown"; /// the text a field got from us
 constexpr const char * PARAM = "param";
+constexpr const char * TOPIC = "topic"; /// of a help button and of its text
+constexpr const char * TIP = "tip"; /// the class of the hidden text for the label of a control
+
+constexpr float HELP_GAP = 10.0f; /// dp
+constexpr float LABEL_GAP = 6.0f;
 
 std::string firstText(const Rml::VariantList & arguments, size_t index = 0)
 {
@@ -38,6 +44,11 @@ void setText(Rml::Element * field, const std::string & text)
 {
     field->SetAttribute(SHOWN, text);
     rmlui_dynamic_cast<Rml::ElementFormControl *>(field)->SetValue(text);
+}
+
+bool isWithin(Rml::Element * element, const char * selector)
+{
+    return element && (element->Matches(selector) || element->Closest(selector));
 }
 
 const char * nameOf(ControlKind kind)
@@ -187,11 +198,16 @@ bool Ui::createModel()
     constructor.Bind("save_problem", &m_content.save_problem);
     constructor.Bind("undo_label", &m_content.undo_label);
     constructor.Bind("redo_label", &m_content.redo_label);
+    constructor.Bind("undo_hint", &m_content.undo_hint);
+    constructor.Bind("redo_hint", &m_content.redo_hint);
     constructor.Bind("can_change", &m_content.can_change);
     constructor.Bind("sections", &m_content.sections);
     constructor.Bind("curve", &m_content.curve);
     constructor.Bind("curve_input", &m_content.curve_input);
     constructor.Bind("curve_output", &m_content.curve_output);
+    constructor.Bind("curve_background", &m_content.curve_background);
+    constructor.Bind("curve_shows_after", &m_content.curve_shows_after);
+    constructor.Bind("help", &m_content.help);
     constructor.Bind("open_menu", &m_content.open_menu);
     constructor.Bind("shadows_text", &m_content.shadows_text);
     constructor.Bind("highlights_text", &m_content.highlights_text);
@@ -252,6 +268,12 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     });
     bind("toggle_menu", [this](Rml::Event &, const Arguments & arguments) {
         m_events.toggleMenu(firstText(arguments));
+    });
+    bind("toggle_help", [this](Rml::Event & event, const Arguments &) {
+        m_events.toggleHelp(event.GetCurrentElement()->GetAttribute<Rml::String>(TOPIC, ""));
+    });
+    bind("choose_curve_background", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.chooseCurveBackground(firstText(arguments));
     });
     bind("leave_text", [this](Rml::Event & event, const Arguments & arguments) {
         m_events.finishKeys();
@@ -322,7 +344,8 @@ bool Ui::findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thum
         m_photo->attach(picture);
     m_histogram = rmlui_dynamic_cast<HistogramElement *>(m_document->GetElementById("histogram"));
     m_curve = rmlui_dynamic_cast<CurveElement *>(m_document->GetElementById("curve"));
-    return m_photo && m_histogram && m_curve;
+    m_label = m_document->GetElementById("label");
+    return m_photo && m_histogram && m_curve && m_label;
 }
 
 void Ui::pressCurveKey(Rml::Event & event)
@@ -381,11 +404,16 @@ void Ui::show(const WindowContent & content)
     take("save_problem", &WindowContent::save_problem);
     take("undo_label", &WindowContent::undo_label);
     take("redo_label", &WindowContent::redo_label);
+    take("undo_hint", &WindowContent::undo_hint);
+    take("redo_hint", &WindowContent::redo_hint);
     take("can_change", &WindowContent::can_change);
     take("sections", &WindowContent::sections);
     take("curve", &WindowContent::curve);
     take("curve_input", &WindowContent::curve_input);
     take("curve_output", &WindowContent::curve_output);
+    take("curve_background", &WindowContent::curve_background);
+    take("curve_shows_after", &WindowContent::curve_shows_after);
+    take("help", &WindowContent::help);
     take("open_menu", &WindowContent::open_menu);
     take("shadows_text", &WindowContent::shadows_text);
     take("highlights_text", &WindowContent::highlights_text);
@@ -417,10 +445,70 @@ void Ui::show(const WindowContent & content)
 void Ui::update()
 {
     m_context->Update();
-    if (m_content.in_gallery)
-        return;
-    refreshTextFields();
+    if (!m_content.in_gallery)
+        refreshTextFields();
     m_context->Update();
+    if (m_content.help.empty() && !m_labelled)
+        return;
+    placeHelp();
+    placeLabel();
+    m_context->Update();
+}
+
+void Ui::placeHelp()
+{
+    if (m_content.help.empty())
+        return;
+    if (Rml::Element * button = m_document->QuerySelector(".help-button[topic=\"" + m_content.help + "\"]"))
+        place(m_document->GetElementById("help"), button, PopupSide::Left, HELP_GAP);
+}
+
+void Ui::placeLabel()
+{
+    if (m_labelled)
+        place(m_label, m_labelled.get(), PopupSide::Below, LABEL_GAP);
+}
+
+void Ui::place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap)
+{
+    const Rml::Vector2f offset = control->GetAbsoluteOffset(Rml::BoxArea::Border);
+    const Rml::Vector2f size = control->GetBox().GetSize(Rml::BoxArea::Border);
+    const Rml::Vector2f popup_size = popup->GetBox().GetSize(Rml::BoxArea::Border);
+    const Rml::Vector2i window = m_context->GetDimensions();
+    const model::Point point = placePopup({offset.x, offset.y, size.x, size.y}, {popup_size.x, popup_size.y},
+        {window.x, window.y}, side, gap * m_context->GetDensityIndependentPixelRatio());
+    popup->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(point.x), Rml::Unit::PX));
+    popup->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(point.y), Rml::Unit::PX));
+}
+
+Rml::Element * Ui::findLabelled() const
+{
+    for (Rml::Element * element = m_context->GetHoverElement(); element; element = element->GetParentNode())
+        for (int i = 0; i < element->GetNumChildren(); ++i)
+            if (element->GetChild(i)->IsClassSet(TIP))
+                return element;
+    return nullptr;
+}
+
+const void * Ui::labelledControl() const
+{
+    return findLabelled();
+}
+
+void Ui::showLabel()
+{
+    Rml::Element * control = findLabelled();
+    if (!control)
+        return hideLabel();
+    m_labelled = control->GetObserverPtr();
+    m_label->SetInnerRML(control->QuerySelector(std::string(".") + TIP)->GetInnerRML());
+    m_label->SetClass("shown", true);
+}
+
+void Ui::hideLabel()
+{
+    m_labelled.reset();
+    m_label->SetClass("shown", false);
 }
 
 void Ui::refreshTextFields()
@@ -470,9 +558,9 @@ void Ui::showCurve(std::vector<float> line)
     m_curve->show(std::move(line));
 }
 
-void Ui::showTones(const std::optional<HistogramShape> & tones)
+void Ui::showTones(const std::optional<HistogramLine> & before, const std::optional<HistogramLine> & after)
 {
-    m_curve->showTones(tones);
+    m_curve->showTones(before, after);
 }
 
 bool Ui::isCurveVisible() const
@@ -536,8 +624,12 @@ bool Ui::isOnCurve() const
 
 bool Ui::isInMenu() const
 {
-    const Rml::Element * hovered = m_context->GetHoverElement();
-    return hovered && hovered->Closest(".menu");
+    return isWithin(m_context->GetHoverElement(), ".menu");
+}
+
+bool Ui::isInHelp() const
+{
+    return isWithin(m_context->GetHoverElement(), "#help, .help-button");
 }
 
 bool Ui::isOnButton() const

@@ -97,3 +97,14 @@ TEST(CurveTones, AreCountedWhereTheCurveGetsThem)
     for (const auto & counts : countCurveInputs(grey, profile, daylight).histogram)
         EXPECT_EQ(counts[188], 2u);
 }
+
+TEST(CurveBackground, HasAPlainNameForEachChoice)
+{
+    for (const CurveBackground background : {CurveBackground::Off, CurveBackground::Before,
+                                             CurveBackground::BeforeAndAfter})
+        EXPECT_EQ(findCurveBackground(nameOf(background)), background);
+    EXPECT_FALSE(findCurveBackground("after"));
+    EXPECT_FALSE(showsBefore(CurveBackground::Off) || showsAfter(CurveBackground::Off));
+    EXPECT_TRUE(showsBefore(CurveBackground::Before) && !showsAfter(CurveBackground::Before));
+    EXPECT_TRUE(showsBefore(CurveBackground::BeforeAndAfter) && showsAfter(CurveBackground::BeforeAndAfter));
+}

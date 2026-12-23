@@ -55,6 +55,16 @@ std::string couldNotSave(const model::PhotoId & photo)
     return std::format("The edits of {} could not be saved. PixelLight tries again by itself.", fileName(photo));
 }
 
+std::string undoHint(const std::string & label)
+{
+    return std::format("Undo {} (Ctrl+Z)", label);
+}
+
+std::string redoHint(const std::string & label)
+{
+    return std::format("Redo {} (Ctrl+Y)", label);
+}
+
 std::string describe(const core::Event & event)
 {
     const std::string name = fileName(event.photo);

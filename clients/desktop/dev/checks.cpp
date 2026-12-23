@@ -199,6 +199,52 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.settle();
     report.check("a double-click removes the point", curve().empty() && history() == before_curve + 4);
 
+    const auto help = [&] { return script.find("#help")->IsVisible(); };
+    Rml::Element * help_button = script.find(".help-button[topic=\"curve\"]");
+    const auto pressHelp = [&] {
+        script.click(script.middleOf(help_button));
+        script.settle();
+        return help();
+    };
+    const size_t before_help = history();
+    bool opens = pressHelp();
+    const int before_reading = application.framesDrawn();
+    script.runFor(1500);
+    report.check("an open explanation draws nothing", opens && application.framesDrawn() == before_reading);
+    bool closes = !pressHelp();
+    opens &= pressHelp();
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    closes &= !help();
+    opens &= pressHelp();
+    script.click(script.middleOf(script.find("#topbar .mark")));
+    script.settle();
+    closes &= !help();
+    report.check("a second click, Escape and a click elsewhere close it", opens && closes);
+    script.click(script.middleOf(script.find(".background button:nth-child(2)")));
+    script.settle();
+    report.check("the histogram of the curve is no edit", application.curve().background() ==
+        CurveBackground::BeforeAndAfter && history() == before_help);
+    script.click(script.middleOf(script.find(".background button:nth-child(1)")));
+
+    const auto label = [&] { return script.find("#label")->IsVisible(); };
+    const model::Point on_switch = script.middleOf(script.find(".background button:nth-child(3)"));
+    script.move(on_switch);
+    script.runFor(400);
+    const int before_label = application.framesDrawn();
+    const bool early = label();
+    script.runFor(1500);
+    report.check("a label appears after a moment and with one frame", !early && label() &&
+        application.framesDrawn() == before_label + 1);
+    script.wheel(-0.1f, on_switch);
+    script.runFor(1000);
+    bool hides = !label();
+    script.move(script.onThumb("exposure"));
+    script.move(on_switch, true);
+    script.runFor(1000);
+    hides &= !label();
+    report.check("scrolling and dragging hide it", hides);
+
     script.key(SDLK_J);
     script.settle();
     report.check("J marks clipped areas", application.graphics().picture().marks_clipping);

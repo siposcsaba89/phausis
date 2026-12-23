@@ -14,6 +14,7 @@
 #include "app/histogram_element.h"
 #include "app/photo_element.h"
 #include "app/resources.h"
+#include "logic/popup.h"
 #include "logic/window_content.h"
 #include "system/title_bar.h"
 
@@ -30,6 +31,9 @@ public:
     virtual void choose(const std::string & param, const std::string & choice) = 0;
     /// Opens the menu of a setting or closes it.
     virtual void toggleMenu(const std::string & param) = 0;
+    /// Opens an explanation or closes it.
+    virtual void toggleHelp(const std::string & topic) = 0;
+    virtual void chooseCurveBackground(const std::string & name) = 0;
     virtual void enterText(const std::string & param, const std::string & text) = 0;
     virtual void stepByKey(const std::string & param, int direction) = 0;
     virtual void finishKeys() = 0;
@@ -67,6 +71,12 @@ public:
     void show(const WindowContent & content);
     void update();
 
+    /// The control under the pointer that has a label, or null. Only to compare.
+    const void * labelledControl() const;
+    /// Shows the label of the control under the pointer.
+    void showLabel();
+    void hideLabel();
+
     GalleryView & gallery();
     void focusSearch();
 
@@ -74,7 +84,7 @@ public:
     model::Point canvasPoint(float x, float y) const;
     void showHistogram(const std::optional<HistogramShape> & shape);
     void showCurve(std::vector<float> line);
-    void showTones(const std::optional<HistogramShape> & tones);
+    void showTones(const std::optional<HistogramLine> & before, const std::optional<HistogramLine> & after);
     /// At least a part of it has not been scrolled away.
     bool isCurveVisible() const;
     CurvePointer pointerOnCurve(float x, float y) const;
@@ -85,7 +95,9 @@ public:
 
     bool isTyping() const;
     bool isOnCurve() const; /// the keyboard
-    bool isInMenu() const; /// the pointer
+    /// The pointer.
+    bool isInMenu() const;
+    bool isInHelp() const;
     /// The keyboard was used to go to a button, so Enter belongs to it.
     bool isOnButton() const;
     /// Brings back the value when the text was changed but not entered. False when there was nothing to do.
@@ -116,6 +128,10 @@ private:
     void pressCurveKey(Rml::Event & event);
     void press(Rml::Event & event, const std::string & param);
     void refreshTextFields();
+    void placeHelp();
+    void placeLabel();
+    void place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap);
+    Rml::Element * findLabelled() const;
     Rml::Element * textField() const;
 
     SDL_Window * m_window;
@@ -131,6 +147,8 @@ private:
     PhotoElement * m_photo = nullptr;
     HistogramElement * m_histogram = nullptr;
     CurveElement * m_curve = nullptr;
+    Rml::Element * m_label = nullptr;
+    Rml::ObserverPtr<Rml::Element> m_labelled; /// empty while no label is shown
     std::unique_ptr<GalleryView> m_gallery;
     Rml::DataModelHandle m_model;
     WindowContent m_content;

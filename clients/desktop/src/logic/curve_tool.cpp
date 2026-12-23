@@ -146,6 +146,16 @@ void CurveTool::deselect()
     m_selected.reset();
 }
 
+CurveBackground CurveTool::background() const
+{
+    return m_background;
+}
+
+void CurveTool::setBackground(CurveBackground background)
+{
+    m_background = background;
+}
+
 bool CurveTool::hasLook() const
 {
     const core::Document & document = *m_editor.document();

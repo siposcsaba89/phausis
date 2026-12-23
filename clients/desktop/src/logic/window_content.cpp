@@ -96,6 +96,8 @@ void describeGallery(WindowContent & content, const Gallery & gallery)
 
 void describeCurve(WindowContent & content, const CurveTool & tool)
 {
+    content.curve_background = nameOf(tool.background());
+    content.curve_shows_after = showsAfter(tool.background());
     const std::optional<size_t> selected = tool.selected();
     const CurvePoints points = tool.points();
     if (selected)
@@ -154,6 +156,8 @@ WindowContent describeWindow(const Editor & editor, const View & view, const Gal
     content.can_change = save_state != SaveState::ViewOnly;
     content.undo_label = editor.undoLabel();
     content.redo_label = editor.redoLabel();
+    content.undo_hint = undoHint(content.undo_label);
+    content.redo_hint = redoHint(content.redo_label);
     content.zoom_text = std::format("{:.0f}%", view.zoom() * 100.0);
     content.zoom_fit = view.isFit();
     content.zoom_full = !view.isFit() && std::abs(view.zoom() - 1.0) < 1e-6;

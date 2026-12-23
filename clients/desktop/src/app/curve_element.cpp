@@ -1,5 +1,6 @@
 #include "app/curve_element.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <RmlUi/Core/ComputedValues.h>
@@ -8,7 +9,6 @@
 #include <RmlUi/Core/MeshUtilities.h>
 #include <RmlUi/Core/PropertyIdSet.h>
 #include <RmlUi/Core/RenderManager.h>
-#include "app/histogram_element.h"
 #include "app/shapes.h"
 #include "logic/curve_points.h"
 
@@ -20,7 +20,9 @@ constexpr int GRID = 4;
 const Rml::Colourb GRID_COLOUR(255, 255, 255, 20);
 const Rml::Colourb DIAGONAL_COLOUR(255, 255, 255, 34);
 constexpr float LINE_WIDTH = 1.75f;
-constexpr float TONES_STRENGTH = 0.42f;
+const Rml::Colourb BEFORE_COLOUR(255, 255, 255, 46);
+const Rml::Colourb AFTER_COLOUR(176, 204, 255, 190);
+constexpr float HIGHEST_TONE = 0.92f; /// of the drawing
 constexpr float STEP = 1.5f; /// pixels
 }
 
@@ -56,11 +58,12 @@ void CurveElement::showPoints(const std::vector<CurveHandle> & points)
     }
 }
 
-void CurveElement::showTones(const std::optional<HistogramShape> & tones)
+void CurveElement::showTones(const std::optional<HistogramLine> & before, const std::optional<HistogramLine> & after)
 {
-    if (m_tones == tones)
+    if (m_before == before && m_after == after)
         return;
-    m_tones = tones;
+    m_before = before;
+    m_after = after;
     m_outdated = true;
 }
 
@@ -93,8 +96,20 @@ void CurveElement::build(Rml::Mesh & mesh)
     const Rml::Vector2f size = GetBox().GetSize();
     const float dp = Rml::ElementUtilities::GetDensityIndependentPixelRatio(this);
     const float opacity = GetComputedValues().opacity();
-    if (m_tones)
-        addHistogram(mesh, *m_tones, size, TONES_STRENGTH * opacity, dp);
+    const HistogramLine * scale = m_before ? &*m_before : m_after ? &*m_after : nullptr;
+    const float highest = scale ? std::max(1e-6f, *std::ranges::max_element(*scale)) : 1.0f;
+    const auto outline = [&](const HistogramLine & heights) {
+        std::vector<Rml::Vector2f> points;
+        for (size_t i = 0; i < heights.size(); ++i)
+            points.push_back({size.x * float(i) / float(heights.size() - 1),
+                              size.y * (1.0f - std::min(1.0f, heights[i] / highest * HIGHEST_TONE))});
+        return points;
+    };
+    if (m_before)
+    {
+        const auto colour = BEFORE_COLOUR.ToPremultiplied(opacity);
+        addArea(mesh, outline(*m_before), size.y, colour, colour);
+    }
     const auto grid = GRID_COLOUR.ToPremultiplied(opacity);
     for (int i = 1; i < GRID; ++i)
     {
@@ -104,6 +119,9 @@ void CurveElement::build(Rml::Mesh & mesh)
     }
     const std::array diagonal{Rml::Vector2f(0.0f, size.y), Rml::Vector2f(size.x, 0.0f)};
     addLine(mesh, diagonal, false, dp, DIAGONAL_COLOUR.ToPremultiplied(opacity));
+
+    if (m_after)
+        addLine(mesh, outline(*m_after), false, dp, AFTER_COLOUR.ToPremultiplied(opacity));
 
     std::vector<Rml::Vector2f> line;
     const int steps = std::max(2, int(size.x / STEP));

@@ -266,6 +266,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             ui_due = now() + m_ui->context().GetNextUpdateDelay() * 1000.0;
             wait = std::min(wait, ui_due - now());
         }
+        wait = std::min(wait, m_label.due() - now());
     }
     if (const std::optional<core::Time> deadline = m_workspace->nextDeadline())
         wait = std::min(wait, std::chrono::duration<double, std::milli>(*deadline -
@@ -289,6 +290,11 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
 
     if (now() >= ui_due - 1.0)
         m_reasons.add(DrawReason::UiTimer);
+    if (m_label.takeDue(now()))
+    {
+        m_ui->showLabel();
+        m_reasons.add(DrawReason::UiTimer);
+    }
     if (m_view.isMoving())
         m_reasons.add(DrawReason::Zoom);
     if (m_pictures->hasPicture() || m_tones->hasTones())
@@ -348,6 +354,7 @@ void Application::showGallery()
     m_show_opened = false;
     if (m_in_gallery)
         return;
+    m_help.clear();
     m_editor->finishKeys();
     m_ui->leaveTextField();
     m_in_gallery = true;
@@ -430,6 +437,7 @@ WindowContent Application::content() const
     content.badge = m_options.badge;
     describeCurve(content, *m_curve);
     content.open_menu = m_open_menu;
+    content.help = m_help;
     content.marks_clipping = m_marks_clipping;
     if (m_statistics)
         describeClipping(content, *m_statistics);
@@ -463,7 +471,9 @@ void Application::prepare()
         m_open_menu.clear();
         m_statistics.reset();
         m_ui->showHistogram(std::nullopt);
-        m_ui->showTones(std::nullopt);
+        m_help.clear();
+        m_curve_inputs.reset();
+        showTones();
     }
     m_ui->show(content());
     m_ui->update();
@@ -506,7 +516,8 @@ void Application::requestPicture()
 void Application::requestTones()
 {
     const core::Document * document = m_editor->document();
-    if (!document || m_view.isMoving() || m_panning || !m_ui->isCurveVisible())
+    if (!document || m_view.isMoving() || m_panning || !showsBefore(m_curve->background()) ||
+        !m_ui->isCurveVisible())
         return;
     model::RenderRequest request = document->renderRequest(m_editor->shownState());
     request.region = m_view.region();
@@ -517,7 +528,19 @@ void Application::requestTones()
 void Application::takeTones()
 {
     if (const auto tones = m_tones->take(); tones && tones->photo_number == m_editor->photoNumber())
-        m_ui->showTones(tones->shape);
+    {
+        m_curve_inputs = tones->line;
+        showTones();
+    }
+}
+
+void Application::showTones()
+{
+    const CurveBackground background = m_curve->background();
+    std::optional<HistogramLine> after;
+    if (showsAfter(background) && m_statistics && m_editor->document())
+        after = lineOf(onCurveScale(*m_statistics, m_curve->hasLook()));
+    m_ui->showTones(showsBefore(background) ? m_curve_inputs : std::nullopt, after);
 }
 
 void Application::takePicture()
@@ -542,6 +565,7 @@ void Application::takePicture()
             m_shown.region = finished->region;
             m_statistics = finished->statistics;
             m_ui->showHistogram(m_statistics.transform(shapeOf));
+            showTones();
             m_ui->show(content());
             if (m_first_picture == 0.0)
                 m_first_picture = system::millisecondsSinceStart();
@@ -640,15 +664,23 @@ void Application::handle(SDL_Event & event)
             stopPointer();
         [[fallthrough]];
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !m_ui->isInMenu())
-            m_open_menu.clear();
-        [[fallthrough]];
     case SDL_EVENT_MOUSE_WHEEL:
+        if (event.type != SDL_EVENT_MOUSE_BUTTON_UP)
+        {
+            closePopups();
+            hideLabel();
+        }
+        [[fallthrough]];
     case SDL_EVENT_WINDOW_MOUSE_LEAVE:
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION:
     case SDL_EVENT_FINGER_UP:
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
+        if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
+        {
+            hideLabel();
+            m_label.move(nullptr, now());
+        }
         m_reasons.add(DrawReason::Pointer);
         break;
     case SDL_EVENT_DROP_FILE:
@@ -667,6 +699,7 @@ void Application::handle(SDL_Event & event)
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         stopPointer();
+        hideLabel();
         m_editor->finishKeys();
         [[fallthrough]];
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -679,6 +712,7 @@ void Application::handle(SDL_Event & event)
 
 void Application::handleKey(SDL_Event & event)
 {
+    hideLabel();
     const KeyCommand command = commandFor(event.key);
     if (command == KeyCommand::None)
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
@@ -707,6 +741,12 @@ void Application::handleMotion(SDL_Event & event)
     const model::Point pointer{event.motion.x * density, event.motion.y * density};
     const Rml::Element * before = m_ui->context().GetHoverElement();
     RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
+    if (event.motion.state == 0)
+    {
+        m_label.move(m_ui->labelledControl(), now());
+        if (!m_label.isShown())
+            m_ui->hideLabel();
+    }
     if (m_curve->isDragging())
         m_curve->move(m_ui->pointerOnCurve(pointer.x, pointer.y));
     else if (m_editor->isChanging())
@@ -807,6 +847,8 @@ void Application::cancel()
 {
     if (m_editor->isChanging())
         m_editor->cancelChange();
+    else if (!m_help.empty())
+        m_help.clear();
     else if (!m_open_menu.empty())
         m_open_menu.clear();
     else if (!m_in_gallery && m_curve->selected())
@@ -924,6 +966,33 @@ void Application::choose(const std::string & param, const std::string & choice)
     m_open_menu.clear();
 }
 
+void Application::toggleHelp(const std::string & topic)
+{
+    m_help = m_help == topic ? std::string() : topic;
+}
+
+void Application::chooseCurveBackground(const std::string & name)
+{
+    if (const auto background = findCurveBackground(name))
+        m_curve->setBackground(*background);
+    showTones();
+}
+
+/// Those that are not under the pointer.
+void Application::closePopups()
+{
+    if (!m_ui->isInMenu())
+        m_open_menu.clear();
+    if (!m_ui->isInHelp())
+        m_help.clear();
+}
+
+void Application::hideLabel()
+{
+    m_label.dismiss();
+    m_ui->hideLabel();
+}
+
 void Application::toggleMenu(const std::string & param)
 {
     m_open_menu = m_open_menu == param ? std::string() : param;
@@ -1009,6 +1078,11 @@ Ui & Application::ui()
 Editor & Application::editor()
 {
     return *m_editor;
+}
+
+CurveTool & Application::curve()
+{
+    return *m_curve;
 }
 
 Gallery & Application::gallery()

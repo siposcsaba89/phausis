@@ -20,6 +20,11 @@ struct HistogramShape
 /// Clipped pixels are left out, because their peak would flatten everything else.
 HistogramShape shapeOf(const model::RenderStatistics & statistics);
 
+/// All channels together as one line. The heights of two pictures can be compared, whatever their sizes are.
+using HistogramLine = std::array<float, HistogramShape::POINTS>;
+
+HistogramLine lineOf(const model::RenderStatistics & statistics);
+
 /// The largest share of a channel that is black.
 float blackShare(const model::RenderStatistics & statistics);
 std::string shareText(float share);

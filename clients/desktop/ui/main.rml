@@ -32,17 +32,17 @@
                 <icon name="search"/>
                 <input id="search" type="text" data-value="search_text" placeholder="Search file names" data-event-keydown="search_key"/>
             </div>
-            <button class="tool" data-event-click="act('open_folder')"><icon name="open"/><span class="label">Open</span><div class="tip"><span>Open a folder (Ctrl+O)</span></div></button>
+            <button class="tool" data-event-click="act('open_folder')"><icon name="open"/><span class="label">Open</span><div class="tip">Open a folder (Ctrl+O)</div></button>
         </div>
         <div class="tools" data-if="!in_gallery">
-            <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip"><span>Undo {{undo_label}} (Ctrl+Z)</span></div></button>
-            <button class="tool bare" data-class-off="redo_label == ''" data-event-click="act('redo')"><icon name="redo"/><div class="tip"><span>Redo {{redo_label}} (Ctrl+Y)</span></div></button>
-            <button class="tool" data-class-off="!can_change" data-event-click="act('reset_all')"><icon name="reset"/>Reset<div class="tip"><span>Remove all edits. Undo brings them back.</span></div></button>
+            <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint}}</div></button>
+            <button class="tool bare" data-class-off="redo_label == ''" data-event-click="act('redo')"><icon name="redo"/><div class="tip">{{redo_hint}}</div></button>
+            <button class="tool" data-class-off="!can_change" data-event-click="act('reset_all')"><icon name="reset"/>Reset<div class="tip">Remove all edits. Undo brings them back.</div></button>
         </div>
         <div class="window-buttons" data-if="own_title_bar">
-            <button data-event-click="act('minimise')"><icon name="minimise"/></button>
+            <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">Minimise</div></button>
             <button id="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>
-            <button class="close" data-event-click="act('close')"><icon name="close"/></button>
+            <button class="close" data-event-click="act('close')"><icon name="close"/><div class="tip">Close</div></button>
         </div>
     </div>
 </div>
@@ -64,9 +64,9 @@
             <div class="badge" data-if="opening != ''">Opening {{opening}}</div>
         </div>
         <div class="zoombar" data-if="has_photo">
-            <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/></button>
+            <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">Previous photo (left arrow)</div></button>
             <span class="position">{{position}}</span>
-            <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/></button>
+            <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">Next photo (right arrow)</div></button>
             <div class="divider"/>
             <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">Fit</button>
             <button class="full" data-class-on="zoom_full" data-event-click="act('zoom_full')">100%</button>
@@ -79,7 +79,8 @@
             <histogram id="histogram"/>
             <div class="clipping">
                 <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
-                <button class="quiet" data-class-on="marks_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>Clipping<div class="tip"><span>Mark clipped areas in the photo (J)</span></div></button>
+                <button class="quiet" data-class-on="marks_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>Clipping<div class="tip">Mark clipped areas in the photo (J)</div></button>
+                <button class="help-button" topic="histogram" data-event-click="toggle_help">?<div class="tip">Explain the histogram</div></button>
                 <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
             </div>
         </div>
@@ -113,7 +114,16 @@
             <div class="control" data-attr-param="curve.name">
                 <div class="heading">
                     <h2>{{curve.label}}</h2>
-                    <button class="quiet" data-class-off="!curve.changed" data-event-click="reset(curve.name)">Reset<div class="tip"><span>Back to the curve of the profile</span></div></button>
+                    <button class="help-button" topic="curve" data-event-click="toggle_help">?<div class="tip">Explain the tone curve</div></button>
+                    <button class="quiet" data-class-off="!curve.changed" data-event-click="reset(curve.name)">Reset<div class="tip">Back to the curve of the profile</div></button>
+                </div>
+                <div class="row background">
+                    <label class="dim">Histogram</label>
+                    <div class="choices">
+                        <button data-class-on="curve_background == 'before'" data-event-click="choose_curve_background('before')">Before<div class="tip">Before: the photo’s tones before the curve</div></button>
+                        <button data-class-on="curve_background == 'before_after'" data-event-click="choose_curve_background('before_after')">Before + after<div class="tip">Before + after: also the finished picture</div></button>
+                        <button data-class-on="curve_background == 'off'" data-event-click="choose_curve_background('off')">Off<div class="tip">Off: only the curve</div></button>
+                    </div>
                 </div>
                 <curve id="curve" data-event-mousedown="press_curve" data-event-dblclick="double_click_curve" data-event-keydown="curve_key" data-event-keyup="arrow_key_up">
                     <div class="readout" data-class-active="curve_input != ''">
@@ -122,7 +132,6 @@
                         <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
                     </div>
                 </curve>
-                <p class="hint">Click to add a point, double-click to remove it.</p>
             </div>
         </div>
         </div>
@@ -181,8 +190,24 @@
 </div>
 <div class="notice" data-if="notice != ''">
     <p>{{notice}}</p>
-    <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/></button>
+    <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/><div class="tip">Close this message (Esc)</div></button>
 </div>
+</div>
+
+<div id="label" class="popup"/>
+<div id="help" class="popup" data-if="help != ''">
+    <div data-if="help == 'curve'">
+        <p class="strong">Tone curve</p>
+        <p>Makes chosen tones brighter or darker. Left is dark, right is bright. Pull the curve up to brighten those tones, down to darken them. A steeper part has more contrast.</p>
+        <p data-if="curve_background != 'off'">The grey shape shows how much of the photo has each brightness before the curve. Use it to find where to put a point: under a high hill, a change affects a large part of the photo; where it is empty, almost nothing changes.</p>
+        <p data-if="curve_shows_after">The bright line shows the finished picture.</p>
+        <p>Click to add a point. Double-click it or drag it out to remove it. Arrow keys move the chosen point.</p>
+    </div>
+    <div data-if="help == 'histogram'">
+        <p class="strong">Histogram</p>
+        <p>Shows how much of the finished picture has each brightness, for red, green and blue. Left is dark, right is bright.</p>
+        <p>The numbers show how much of the picture has a colour at its darkest or brightest limit, where detail is lost. Clipping marks these places in the photo: blue is too dark, red is too bright.</p>
+    </div>
 </div>
 
 </body>

@@ -37,7 +37,7 @@ void ToneSource::request(uint64_t photo_number, model::RenderRequest request)
         white_balance](model::Result<model::RenderResult> result) {
         if (result)
             results->newest.put(number, {photo_number,
-                shapeOf(countCurveInputs(result->image, *profile, white_balance))});
+                lineOf(countCurveInputs(result->image, *profile, white_balance))});
         uint64_t finished = results->finished;
         while (finished < number && !results->finished.compare_exchange_weak(finished, number))
         {

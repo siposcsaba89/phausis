@@ -1,6 +1,7 @@
 #pragma once
 
 #include "logic/curve_points.h"
+#include "logic/curve_tones.h"
 #include "logic/editor.h"
 
 namespace desktop
@@ -30,12 +31,17 @@ public:
     void selectNext(int step);
     void removeSelected();
     void deselect();
-private:
+
+    CurveBackground background() const;
+    void setBackground(CurveBackground background);
+    /// The profile of the photo has a camera look. There must be a photo.
     bool hasLook() const;
+private:
     void change(CurvePoints points);
     void remove(size_t index);
 
     Editor & m_editor;
+    CurveBackground m_background = CurveBackground::Before;
     CurvePoints m_points; /// as this tool has left them
     std::optional<size_t> m_selected;
 

@@ -7,9 +7,6 @@
 
 namespace desktop
 {
-/// The strength is 0 to 1.
-void addHistogram(Rml::Mesh & mesh, const HistogramShape & shape, Rml::Vector2f size, float strength, float dp);
-
 /// <histogram/>: the colour channels over each other. Where they overlap, their colours add up.
 class HistogramElement final : public Rml::Element
 {
