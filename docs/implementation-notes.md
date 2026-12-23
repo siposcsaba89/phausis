@@ -305,8 +305,8 @@ For `render` and the next parts:
 
 Not checked: the Linux and macOS part of `file_writer.cpp` was never compiled.
 
-`mosaic_train_data_gen` reads photos through `rawio` too. With `CVLIGHT_DATA_COLLECTION=ON` it builds, but on the GTX 1080 it stops with OpenCL
-error -5 when it reads the result of `sub_sampling_demosaic_image`. That code was not changed.
+The tool `mosaic_train_data_gen` and `CVLIGHT_DATA_COLLECTION` were removed on 2026-12-23: the owner does not need them, and the kernel
+`sub_sampling_demosaic_image` stopped on the GTX 1080 and probably restarted the graphics driver. The last commit with the tool is `2f95925`.
 
 ## Step 7: `render`
 
