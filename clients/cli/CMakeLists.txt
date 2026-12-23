@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.20)
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
+project(cli CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
+
+add_executable(${PROJECT_NAME}
+    src/main.cpp
+    src/options.cpp
+    src/options.h
+    src/render_photo.cpp
+    src/render_photo.h
+)
+target_link_libraries(${PROJECT_NAME} PRIVATE ::core ::model ::color ::rawio ::render)
+set_target_properties(${PROJECT_NAME} PROPERTIES
+    OUTPUT_NAME pixellight-cli
+    DEBUG_POSTFIX _d
+    RELWITHDEBINFO_POSTFIX _rd
+    FOLDER clients)
+
+set(PROFILES ${CMAKE_CURRENT_SOURCE_DIR}/../../profiles)
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROFILES} $<TARGET_FILE_DIR:${PROJECT_NAME}>/profiles)
+install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
+install(DIRECTORY ${PROFILES} DESTINATION bin FILES_MATCHING PATTERN "*.json")
+
+if (BUILD_UNIT_TESTS)
+    enable_testing()
+    find_package(GTest CONFIG REQUIRED)
+    include(GoogleTest)
+    add_executable(cli_tests src/options.cpp src/options.h tests/test_options.cpp)
+    target_include_directories(cli_tests PRIVATE src)
+    target_link_libraries(cli_tests PRIVATE ::core ::model GTest::gtest GTest::gtest_main)
+    set_target_properties(cli_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
+    gtest_discover_tests(cli_tests)
+endif()

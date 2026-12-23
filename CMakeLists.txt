@@ -27,5 +27,6 @@ if (BUILD_WITH_SUBMODULES)
     add_subdirectory(submodules/CVLight)
 endif()
 add_subdirectory(submodules/render)
+add_subdirectory(clients/cli)
 
 add_subdirectory(mosaic_train_data_gen)
