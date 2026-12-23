@@ -1,10 +1,13 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <limits>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,6 +19,38 @@ namespace core
 {
 /// Gets the number of bytes since the last call. False stops the work with Cancelled.
 using CopyProgress = std::function<bool(uint64_t)>;
+
+/// Gets the content of a file piece by piece. An error stops the reading and becomes its result.
+using DataSink = std::function<model::Result<void>(std::string_view)>;
+
+/// As counted by std::filesystem::file_time_type.
+struct FileTimes
+{
+    std::optional<int64_t> created;
+    std::optional<int64_t> modified;
+};
+
+struct ListedFile
+{
+    std::filesystem::path name;
+    bool is_folder = false;
+    uint64_t size = 0;
+    FileTimes times = {};
+    /// The same times on the clock of the camera that has written the file.
+    std::optional<std::chrono::local_seconds> created = {};
+    std::optional<std::chrono::local_seconds> modified = {};
+};
+
+/// A file that is being written. Without finish() a part of it can be left.
+class NewFile
+{
+public:
+    virtual ~NewFile() = default;
+
+    virtual model::Result<void> append(std::string_view data) = 0;
+    /// Everything is on the disk when it returns.
+    virtual model::Result<void> finish(const FileTimes & times) = 0;
+};
 
 /// Calls block, so they belong on a worker, and can come from several workers at once. A missing file gives NotFound,
 /// a place where writing is not allowed AccessDenied.
@@ -48,6 +83,12 @@ public:
     virtual model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) = 0;
     /// Leaves out links.
     virtual model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder) = 0;
+    /// Files and folders with their data, without links.
+    virtual model::Result<std::vector<ListedFile>> listFiles(const std::filesystem::path & folder) = 0;
+    /// Reads from start to end. From the drive means not from the memory of the system.
+    virtual model::Result<void> stream(const std::filesystem::path & file, bool from_drive, const DataSink & sink) = 0;
+    /// AlreadyExists when the name exists.
+    virtual model::Result<std::unique_ptr<NewFile>> createFile(const std::filesystem::path & file) = 0;
     /// Only then can rename() move the file there.
     virtual model::Result<bool> isSameDrive(const std::filesystem::path & file, const std::filesystem::path & folder) = 0;
     /// Fails when the recycle bin would perhaps not keep the file.
@@ -90,6 +131,9 @@ public:
     model::Result<void> removeEmptyFolder(const std::filesystem::path & folder) override;
     model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) override;
     model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder) override;
+    model::Result<std::vector<ListedFile>> listFiles(const std::filesystem::path & folder) override;
+    model::Result<void> stream(const std::filesystem::path & file, bool from_drive, const DataSink & sink) override;
+    model::Result<std::unique_ptr<NewFile>> createFile(const std::filesystem::path & file) override;
     model::Result<bool> isSameDrive(const std::filesystem::path & file, const std::filesystem::path & folder) override;
     model::Result<void> canRecycle(const std::filesystem::path & file) override;
     model::Result<std::filesystem::path> recycle(const std::filesystem::path & file) override;

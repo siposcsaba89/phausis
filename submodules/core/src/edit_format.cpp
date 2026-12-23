@@ -367,9 +367,9 @@ std::string_view toText(Flag flag)
     return std::ranges::find(FLAGS, flag, &std::pair<Flag, std::string_view>::first)->second;
 }
 
-uint64_t hashOf(std::string_view data)
+uint64_t hashOf(std::string_view data, uint64_t start)
 {
-    uint64_t hash = 0xcbf29ce484222325u;
+    uint64_t hash = start;
     for (const char c : data)
     {
         hash ^= static_cast<unsigned char>(c);

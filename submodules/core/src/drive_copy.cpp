@@ -1,14 +1,11 @@
 #include "drive_copy.h"
 
-#include <atomic>
 #include <format>
-#include <iterator>
-#include <random>
 #include <ranges>
 #include <string>
 #include <utility>
-#include "core/jpeg_pairs.h"
 #include "exceptions.h"
+#include "temporary_copies.h"
 
 namespace fs = std::filesystem;
 
@@ -16,27 +13,6 @@ namespace core
 {
 namespace
 {
-const std::string_view TEMPORARY = ".pixellight-copying";
-
-/// Different for each run of the program, so that nobody takes the file of another one.
-const std::string & markOfRun()
-{
-    static const std::string mark = std::format(".{:08x}-", std::random_device()());
-    return mark;
-}
-
-std::string newMark()
-{
-    static std::atomic<uint32_t> count = 0;
-    return markOfRun() + std::to_string(++count);
-}
-
-bool isOldCopy(const fs::path & name, const fs::path & file_name)
-{
-    return isSameName(name.extension(), TEMPORARY) && isSameName(name.stem().stem(), file_name) &&
-        !name.stem().extension().native().starts_with(fs::path(markOfRun()).native());
-}
-
 bool goOn(uint64_t)
 {
     return true;
@@ -58,10 +34,7 @@ DriveCopy::~DriveCopy()
 
 model::Result<void> DriveCopy::add(const fs::path & original, const fs::path & new_file, const CopyProgress & progress)
 {
-    fs::path temporary = m_folder / new_file.filename();
-    temporary += newMark();
-    temporary += TEMPORARY;
-    m_items.push_back({original, new_file, std::move(temporary)});
+    m_items.push_back({original, new_file, temporaryCopy(m_folder, new_file.filename())});
     Item & item = m_items.back();
     const auto stamp = m_disk->copy(original, item.temporary, progress);
     if (!stamp)
