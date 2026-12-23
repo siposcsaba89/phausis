@@ -400,12 +400,14 @@ Not checked: other graphics chips, Linux and macOS.
 
 | Program | Use |
 |---|---|
-| `pixellight.exe [photo]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate` |
+| `pixellight.exe [photo or folder]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate` |
 | `pixellight_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--delay 250` makes it slow. |
 | `pixellight_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
 
 Build it with `BUILD_DESKTOP=ON`. `BUILD_DESKTOP_DEV=ON` adds the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
 folder; `--measure` and `--screenshots <folder>` do what they say. They use their own input events and ignore the real mouse.
+`--check-gallery <folder>` changes edits in that folder, so use copies; `--check-scrolling <folder>` only reads. `--cache <file>` keeps the
+thumbnails of the user out of all this.
 
 How it is divided:
 
@@ -720,3 +722,30 @@ Decided while building, because the architecture leaves it open:
 For package B1: the renderer returns photos as the sensor saw them, so previews, exports and `region` are not upright yet, and
 `set_white_balance_from_point` measures the wrong place on a rotated photo. When the renderer turns photos, `Document::renderedSize()` must return
 `imageSize()`. Without that change rotated photos would be stretched.
+
+## Work package C1: the gallery
+
+| Part | Place | Content |
+|---|---|---|
+| `catalog` | `submodules/catalog` | `PhotoCache`: thumbnails and capture times in `%LOCALAPPDATA%\PixelLight\thumbnails.db`, at most 512 MB, the least recently used go first. Without a usable file it does nothing |
+| `Gallery` | `src/logic` | Photos of the folder, order, search, selection. A photo has an index that stays until another folder is opened |
+| `ThumbnailLoader` | `src/logic` | Own threads with low priority: cache, else stored preview or renderer. Each new list of wanted photos replaces the waiting one |
+| `Grid`, `photo_order` | `src/logic` | Which cells are visible and in which order they load; sorting. No window |
+| `GalleryView` | `src/app` | Cells for the visible rows and one around them, thumbnails for 8 rows ahead and 3 behind |
+| `ThumbnailAtlas` | `src/gpu` | Pages of 36 thumbnails with a half-size level. At most 16 are uploaded for each frame |
+
+Rules:
+
+- `IMAGE_VERSION` in `thumbnail_loader.cpp` is part of the key of rendered thumbnails. Replace it by the constant of `render` when that is merged.
+- `lookOf` in `gallery.cpp` turns rendered thumbnails itself while `renderedSize()` differs from `imageSize()`. After B1 this can go.
+- Thumbnails never use the window images. The picture in the editor keeps one of the three while the gallery is visible.
+- Photos in subfolders are shown too. A photo opened by itself lists only its own folder.
+- The capture time of a photo is read once and kept in the cache. Until all are known, the order uses the time of the file, then it changes once.
+- The editor appears when the photo is loaded. If it cannot be read, the gallery stays and shows a notice.
+
+Scrolling through 560 photos at the greatest speed, 1600 x 900, 28 visible cells: a frame every 16.7 ms, none longer than 17.4 ms. With a
+filled cache no visible cell was empty. The first time, with an empty cache, 41 % were: the whole folder passes in about a second, faster than its
+previews can be read. Idle for 10 s: no frame.
+
+Missing: changes of the folder on the disk are not noticed, the last folder is not remembered (settings come with A2), and accents written as
+separate characters (file names from macOS) are not found by the search.

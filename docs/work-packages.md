@@ -18,7 +18,7 @@ Update the state column when a package is merged.
 | B3 | Clipping to camera white before the matrix | B2 | |
 | B4 | Pixel centres, then an area filter for small previews | B3 | |
 | B5 | Crop, straighten, turn by 90 degrees | B4 | |
-| C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | |
+| C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | Done on branch `gallery`, not merged |
 | C2 | Histogram with clipping, profile choice | S9 | |
 | C3 | Curve editor | C2 | |
 | C4 | White balance picker and automatic white balance in the window | B1, A7 | |
