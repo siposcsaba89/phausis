@@ -12,6 +12,14 @@
 
 namespace desktop
 {
+/// What a press in the photo does.
+enum class Tool
+{
+    None, /// moves the photo
+    Picker, /// sets the white balance
+    Crop
+};
+
 /// What the buttons of the window do. The style files use the names.
 enum class UiAction
 {
@@ -33,6 +41,8 @@ enum class UiAction
     ZoomFit,
     ZoomFull,
     MarkClipping,
+    Adjust,
+    Crop,
     PickWhiteBalance,
     AutoWhiteBalance,
     Minimise,
@@ -83,7 +93,7 @@ struct WindowContent
     bool clips_shadows = false;
     bool clips_highlights = false;
     bool marks_clipping = false;
-    bool picking = false; /// a click in the photo sets the white balance
+    Tool tool = Tool::None;
     bool measuring = false;
     std::string notice;
     std::string zoom_text;

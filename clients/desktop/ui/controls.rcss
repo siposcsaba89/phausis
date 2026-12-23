@@ -161,6 +161,19 @@ histogram {
 .share.shadows.on { color: #86a8ff; }
 .share.highlights.on { color: #ff8a7a; }
 
+.tool-row { display: flex; margin-top: 8dp; padding: 2dp; border-radius: 8dp; background-color: #0f0f10; }
+.tool-row button {
+    flex: 1 1 0;
+    height: 24dp;
+    line-height: 24dp;
+    border-radius: 6dp;
+    text-align: center;
+    color: var(--text-soft);
+}
+.tool-row button:hover { color: var(--text); }
+.tool-row button.on { background-color: var(--raised); color: var(--text); }
+.tool-row icon { width: 14dp; height: 14dp; margin-right: 7dp; position: relative; top: -1dp; }
+
 .menu { flex: 1 1 0; min-width: 0; margin-left: 16dp; }
 .menu .opener {
     display: flex;

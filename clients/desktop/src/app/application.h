@@ -88,7 +88,7 @@ public:
     Gallery & gallery();
     Explorer & explorer();
     bool isInGallery() const;
-    bool isPicking() const;
+    Tool tool() const;
     const View & view() const;
     gpu::Graphics & graphics();
     const DrawReasons & reasons() const;
@@ -167,7 +167,8 @@ private:
     void changeLanguage();
     void choosePath(bool folder);
     void stopPointer();
-    void setPicking(bool picking);
+    /// Without a photo that can be changed there is only Tool::None.
+    void setTool(Tool tool);
     void pickWhiteBalance(model::Point point);
 
     bool isPaused() const;
@@ -224,7 +225,7 @@ private:
     ShownPicture m_shown;
     std::optional<model::RenderStatistics> m_statistics; /// of the picture on the screen
     bool m_marks_clipping = false;
-    bool m_picking = false; /// the white balance
+    Tool m_tool = Tool::None;
     std::optional<model::Point> m_pick; /// the pressed point, until the pointer moves away from it
     std::string m_open_menu;
     std::string m_help;

@@ -22,6 +22,7 @@ enum class KeyCommand
     ToggleFolders,
     MarkClipping,
     PickWhiteBalance,
+    Crop,
     Left,
     Right,
     Up,

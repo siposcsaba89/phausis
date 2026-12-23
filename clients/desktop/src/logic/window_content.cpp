@@ -31,6 +31,8 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"zoom_fit", UiAction::ZoomFit},
     {"zoom_full", UiAction::ZoomFull},
     {"mark_clipping", UiAction::MarkClipping},
+    {"adjust", UiAction::Adjust},
+    {"crop", UiAction::Crop},
     {"pick_white_balance", UiAction::PickWhiteBalance},
     {"auto_white_balance", UiAction::AutoWhiteBalance},
     {"minimise", UiAction::Minimise},

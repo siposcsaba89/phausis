@@ -501,7 +501,7 @@ void Application::showGallery()
         return;
     m_help.clear();
     m_open_menu.clear();
-    setPicking(false);
+    setTool(Tool::None);
     m_editor->finishKeys();
     m_ui->leaveTextField();
     m_in_gallery = true;
@@ -587,7 +587,7 @@ WindowContent Application::content() const
     content.open_menu = m_open_menu;
     content.help = m_help;
     content.marks_clipping = m_marks_clipping;
-    content.picking = m_picking;
+    content.tool = m_tool;
     if (m_statistics)
         describeClipping(content, m_texts, *m_statistics);
     content.in_gallery = m_in_gallery;
@@ -620,7 +620,7 @@ void Application::prepare()
         if (std::exchange(m_show_opened, false))
             m_in_gallery = false;
         m_panning.reset();
-        setPicking(false);
+        setTool(Tool::None);
         m_ui->placePicture(std::nullopt);
         m_open_menu.clear();
         m_statistics.reset();
@@ -941,11 +941,21 @@ void Application::stopPointer()
     m_pick.reset();
 }
 
-void Application::setPicking(bool picking)
+void Application::setTool(Tool tool)
 {
     const core::Document * document = m_editor->document();
-    m_picking = picking && document && !document->isReadOnly();
+    if (m_in_gallery || !document || document->isReadOnly())
+        tool = Tool::None;
     m_pick.reset();
+    if (tool == m_tool)
+        return;
+    if (tool == Tool::Crop || m_tool == Tool::Crop)
+    {
+        stopPointer();
+        leaveControls();
+        m_ui->leavePanel();
+    }
+    m_tool = tool;
 }
 
 void Application::pickWhiteBalance(model::Point point)
@@ -1003,6 +1013,7 @@ bool Application::run(KeyCommand command)
     case KeyCommand::FullScreen: toggleFullScreen(); break;
     case KeyCommand::MarkClipping: act(UiAction::MarkClipping); break;
     case KeyCommand::PickWhiteBalance: act(UiAction::PickWhiteBalance); break;
+    case KeyCommand::Crop: setTool(m_tool == Tool::Crop ? Tool::None : Tool::Crop); break;
     }
     return true;
 }
@@ -1034,7 +1045,8 @@ bool Application::moveInGallery(KeyCommand command)
     case KeyCommand::ZoomFull:
     case KeyCommand::ToggleZoom:
     case KeyCommand::MarkClipping:
-    case KeyCommand::PickWhiteBalance: return true;
+    case KeyCommand::PickWhiteBalance:
+    case KeyCommand::Crop: return true;
     default: return false;
     }
 }
@@ -1047,8 +1059,8 @@ void Application::cancel()
         m_help.clear();
     else if (!m_open_menu.empty())
         m_open_menu.clear();
-    else if (m_picking)
-        setPicking(false);
+    else if (m_tool == Tool::Picker)
+        setTool(Tool::None);
     else if (!m_in_gallery && m_curve->selected())
         m_curve->deselect();
     else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
@@ -1061,6 +1073,8 @@ void Application::cancel()
         m_ui->dropTypedText();
         m_ui->leaveTextField();
     }
+    else if (m_tool == Tool::Crop)
+        setTool(Tool::None);
     else if (SDL_GetWindowFlags(m_window.get()) & SDL_WINDOW_FULLSCREEN)
         toggleFullScreen();
     else
@@ -1139,7 +1153,9 @@ void Application::act(UiAction action)
         m_marks_clipping = !m_marks_clipping;
         m_graphics->markClipping(m_marks_clipping);
         break;
-    case UiAction::PickWhiteBalance: setPicking(!m_picking); break;
+    case UiAction::Adjust: setTool(Tool::None); break;
+    case UiAction::Crop: setTool(Tool::Crop); break;
+    case UiAction::PickWhiteBalance: setTool(m_tool == Tool::Picker ? Tool::None : Tool::Picker); break;
     case UiAction::AutoWhiteBalance: m_editor->autoWhiteBalance(); break;
     case UiAction::Minimise: SDL_MinimizeWindow(m_window.get()); break;
     case UiAction::Maximise:
@@ -1277,13 +1293,13 @@ void Application::pressPhoto(model::Point point)
 {
     if (!m_view.isFit())
         m_panning = point;
-    if (m_picking)
+    if (m_tool == Tool::Picker)
         m_pick = point;
 }
 
 void Application::doubleClickPhoto(model::Point point)
 {
-    if (m_picking)
+    if (m_tool == Tool::Picker)
         return;
     m_panning.reset();
     if (m_editor->document())
@@ -1331,9 +1347,9 @@ Explorer & Application::explorer()
     return *m_explorer;
 }
 
-bool Application::isPicking() const
+Tool Application::tool() const
 {
-    return m_picking;
+    return m_tool;
 }
 
 bool Application::isInGallery() const

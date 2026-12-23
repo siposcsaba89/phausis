@@ -33,6 +33,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
     case 'e': return KeyCommand::ShowEditor;
     case 'j': return KeyCommand::MarkClipping;
     case 'w': return KeyCommand::PickWhiteBalance;
+    case 'c': return KeyCommand::Crop;
     case KeyPress::Return: return KeyCommand::Enter;
     case KeyPress::Left: return KeyCommand::Left;
     case KeyPress::Right: return KeyCommand::Right;

@@ -315,13 +315,13 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         const size_t before_pick = history();
         script.key(SDLK_W);
         script.settle();
-        report.check("W starts the picker", application.isPicking() && script.find("#pick-hint")->IsVisible());
+        report.check("W starts the picker", application.tool() == Tool::Picker && script.find("#pick-hint")->IsVisible());
         script.click(middle);
         script.waitUntil([&] { return history() != before_pick; });
         script.settle();
         const std::string picked = temperature();
         report.check("a click in the photo sets the white balance once", history() == before_pick + 1 &&
-            picked != old_temperature && undo_label() == "White balance" && application.isPicking(), picked);
+            picked != old_temperature && undo_label() == "White balance" && application.tool() == Tool::Picker, picked);
         script.runFor(600);
         script.key(SDLK_1, SDL_KMOD_LCTRL);
         script.settle();
@@ -338,7 +338,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         script.settle();
         script.click(middle);
         script.settle();
-        report.check("Escape ends the picker", !application.isPicking() && history() == before_pick + 1);
+        report.check("Escape ends the picker", application.tool() == Tool::None && history() == before_pick + 1);
         script.find(".white-balance .auto")->ScrollIntoView();
         script.settle();
         script.click(script.middleOf(script.find(".white-balance .auto")));

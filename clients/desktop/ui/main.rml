@@ -51,7 +51,7 @@
 
 <div id="content">
 <div id="editor" class="view" data-class-active="!in_gallery">
-    <div class="canvas" data-class-picking="picking">
+    <div class="canvas" data-class-picking="tool == 'picker'">
         <div class="frame">
             <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
         </div>
@@ -63,7 +63,7 @@
         </div>
         <div class="badges">
             <div class="badge" data-if="badge != ''">{{badge | rml}}</div>
-            <div class="badge" id="pick-hint" data-if="picking">[[editor.pick_hint]]</div>
+            <div class="badge" id="pick-hint" data-if="tool == 'picker'">[[editor.pick_hint]]</div>
             <div class="badge" data-if="opening != ''">{{opening | rml}}</div>
         </div>
         <div class="zoombar" data-if="has_photo">
@@ -86,13 +86,17 @@
                 <button class="help-button" topic="histogram" data-event-click="toggle_help">?<div class="tip">[[help.histogram_tip]]</div></button>
                 <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
             </div>
+            <div class="tool-row">
+                <button data-class-on="tool != 'crop'" data-event-click="act('adjust')"><icon name="adjust"/>[[tools.adjust]]<div class="tip">[[tools.adjust_tip]]</div></button>
+                <button data-class-on="tool == 'crop'" data-class-off="!can_change" data-event-click="act('crop')"><icon name="crop"/>[[tools.crop]]<div class="tip">[[tools.crop_tip]]</div></button>
+            </div>
         </div>
         <div class="settings">
         <div class="section" data-for="section : sections" data-attr-section="section.id" data-class-white-balance="section.has_white_balance" data-class-folded="section.folded">
             <div class="heading" data-if="section.title != ''">
                 <button class="fold" data-event-click="toggle_section(section.id)"><icon data-attr-name="section.folded ? 'next' : 'down'"/><h2>{{section.title}}</h2><span class="dot" data-if="section.folded &amp;&amp; section.changed"/></button>
                 <div class="actions" data-if="section.has_white_balance">
-                    <button class="quiet pick" data-class-on="picking" data-event-click="act('pick_white_balance')"><icon name="pipette"/>[[editor.pick]]<div class="tip">[[editor.pick_tip]]</div></button>
+                    <button class="quiet pick" data-class-on="tool == 'picker'" data-event-click="act('pick_white_balance')"><icon name="pipette"/>[[editor.pick]]<div class="tip">[[editor.pick_tip]]</div></button>
                     <button class="quiet auto" data-class-off="measuring" data-event-click="act('auto_white_balance')">[[editor.auto]]<div class="tip">[[editor.auto_tip]]</div></button>
                 </div>
             </div>

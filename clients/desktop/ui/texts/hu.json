@@ -46,6 +46,11 @@
     "editor.auto": "Auto",
     "editor.auto_tip": "Fehéregyensúly a fotó színei alapján",
 
+    "tools.adjust": "Beállítás",
+    "tools.adjust_tip": "Fény, szín és tónusgörbe",
+    "tools.crop": "Vágás",
+    "tools.crop_tip": "Vágás, kiegyenesítés és forgatás (C)",
+
     "curve.reset": "Alaphelyzet",
     "curve.reset_tip": "Vissza az egyenes vonalhoz",
     "curve.background": "Hisztogram",

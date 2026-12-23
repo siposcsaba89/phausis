@@ -114,6 +114,8 @@ public:
     bool dropTypedText();
     /// Changed text is entered.
     void leaveTextField();
+    /// Before the controls below the tools are replaced. Afterwards none of them has the keyboard.
+    void leavePanel();
     void editText(const SDL_TextEditingEvent & event);
 
     /// Problems in the RML and RCSS files.

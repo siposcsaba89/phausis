@@ -46,6 +46,11 @@
     "editor.auto": "Auto",
     "editor.auto_tip": "Find the white balance from the colours of the photo",
 
+    "tools.adjust": "Adjust",
+    "tools.adjust_tip": "Light, colour and tone curve",
+    "tools.crop": "Crop",
+    "tools.crop_tip": "Crop, straighten and turn the photo (C)",
+
     "curve.reset": "Reset",
     "curve.reset_tip": "Back to a straight line",
     "curve.background": "Histogram",

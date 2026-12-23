@@ -188,7 +188,7 @@ photo.ready { opacity: 1; }
     border-left: 1dp var(--line);
 }
 .section {
-    padding: 10dp 18dp 10dp 18dp;
+    padding: 8dp 18dp;
     border-bottom: 1dp var(--line);
 }
 .scope { flex-shrink: 0; z-index: 9; }

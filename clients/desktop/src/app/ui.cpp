@@ -64,6 +64,17 @@ const char * nameOf(ControlKind kind)
     }
     return "text";
 }
+
+const char * nameOf(Tool tool)
+{
+    switch (tool)
+    {
+    case Tool::None: break;
+    case Tool::Picker: return "picker";
+    case Tool::Crop: return "crop";
+    }
+    return "none";
+}
 }
 
 bool Ui::SystemInterface::LogMessage(Rml::Log::Type type, const Rml::String & message)
@@ -205,6 +216,7 @@ bool Ui::createModel()
     constructor.RegisterScalar<ControlKind>([](const ControlKind & kind, Rml::Variant & text) {
         text = Rml::String(nameOf(kind));
     });
+    constructor.RegisterScalar<Tool>([](const Tool & tool, Rml::Variant & text) { text = Rml::String(nameOf(tool)); });
     if (auto choice = constructor.RegisterStruct<ControlChoice>())
     {
         choice.RegisterMember("name", &ControlChoice::name);
@@ -266,7 +278,7 @@ bool Ui::createModel()
     constructor.Bind("clips_shadows", &m_content.clips_shadows);
     constructor.Bind("clips_highlights", &m_content.clips_highlights);
     constructor.Bind("marks_clipping", &m_content.marks_clipping);
-    constructor.Bind("picking", &m_content.picking);
+    constructor.Bind("tool", &m_content.tool);
     constructor.Bind("measuring", &m_content.measuring);
     constructor.Bind("notice", &m_content.notice);
     constructor.Bind("zoom_text", &m_content.zoom_text);
@@ -493,7 +505,7 @@ void Ui::show(const WindowContent & content)
     take("clips_shadows", &WindowContent::clips_shadows);
     take("clips_highlights", &WindowContent::clips_highlights);
     take("marks_clipping", &WindowContent::marks_clipping);
-    take("picking", &WindowContent::picking);
+    take("tool", &WindowContent::tool);
     take("measuring", &WindowContent::measuring);
     take("notice", &WindowContent::notice);
     take("zoom_text", &WindowContent::zoom_text);
@@ -743,6 +755,13 @@ void Ui::leaveTextField()
 {
     if (Rml::Element * field = textField())
         field->Blur();
+}
+
+void Ui::leavePanel()
+{
+    leaveTextField();
+    if (Rml::Element * focus = m_context->GetFocusElement(); isWithin(focus, ".settings"))
+        focus->Blur();
 }
 
 void Ui::editText(const SDL_TextEditingEvent & event)
