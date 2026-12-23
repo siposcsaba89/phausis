@@ -13,6 +13,7 @@
 #include "drive_copy.h"
 #include "exceptions.h"
 #include "file_names.h"
+#include "rename_steps.h"
 
 namespace fs = std::filesystem;
 
@@ -113,6 +114,7 @@ public:
     }
 
     model::Result<MovedFiles> move(const model::PhotoId & photo, const model::PhotoId & new_photo);
+    model::Result<RenamedFiles> rename(const RenameStep & step);
     /// The long part of a move to another drive, which changes nothing in the old place and does not touch the edit. Null when
     /// it is the same drive.
     model::Result<std::shared_ptr<DriveMove>> copyToDrive(const model::PhotoId & photo, const model::PhotoId & new_photo,
@@ -316,6 +318,33 @@ model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const m
             result.left.push_back({from, followed.error().message, true});
     }
     return result;
+}
+
+model::Result<RenamedFiles> PhotoMover::rename(const RenameStep & step)
+{
+    const auto stamp = m_disk->stamp(step.photo.path);
+    if (!stamp)
+        return std::unexpected(stamp.error());
+    if (step.expected && (stamp->size != step.expected->size || stamp->time != step.expected->time))
+        return error(model::ErrorCode::StaleRevision, toUtf8(step.photo.path) + " is another file now");
+    if (!step.by_way_of)
+        return move(step.photo, step.new_photo).transform([&](MovedFiles && moved) {
+            return RenamedFiles{std::move(moved), *stamp};
+        });
+
+    auto first = move(step.photo, *step.by_way_of);
+    if (!first)
+        return std::unexpected(first.error());
+    auto second = move(*step.by_way_of, step.new_photo);
+    if (!second)
+    {
+        model::Error problem = second.error();
+        if (!move(*step.by_way_of, step.photo))
+            problem.message += std::format(". The photo is now {}", toUtf8(step.by_way_of->path));
+        return std::unexpected(std::move(problem));
+    }
+    second->left.insert(second->left.begin(), first->left.begin(), first->left.end());
+    return RenamedFiles{std::move(*second), *stamp};
 }
 
 model::Result<std::shared_ptr<DriveMove>> PhotoMover::copyToDrive(const model::PhotoId & photo,
@@ -615,6 +644,20 @@ void searchNext(Workspace & workspace, Command & command, const std::shared_ptr<
             searchNext(workspace, command, search, false);
         })] { resume(withoutExceptions([&] { return searchFolder(*search, folder); })); });
 }
+}
+
+void renameFiles(Workspace & workspace, const RenameStep & step, std::function<void(model::Result<RenamedFiles>)> done)
+{
+    const auto stamp = std::make_shared<FileStamp>();
+    workspace.submitMove(step.photo, step.new_photo,
+        [mover = std::make_shared<PhotoMover>(workspace.services()), step, stamp] {
+            return mover->rename(step).transform([&](RenamedFiles && renamed) {
+                *stamp = renamed.stamp;
+                return std::move(renamed.files);
+            });
+        }, [stamp, done = std::move(done)](model::Result<MovedFiles> result) {
+            done(std::move(result).transform([&](MovedFiles && files) { return RenamedFiles{std::move(files), *stamp}; }));
+        }, true);
 }
 
 void renamePhoto(Workspace & workspace, model::PhotoId photo, std::string name, FilesMoved done)

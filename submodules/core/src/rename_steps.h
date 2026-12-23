@@ -1,0 +1,35 @@
+#pragma once
+
+#include <functional>
+#include <optional>
+#include <model/error.h>
+#include <model/photo.h>
+#include "core/file_system.h"
+#include "core/moved_files.h"
+#include "core/workspace.h"
+
+namespace core
+{
+/// Gives a photo and its files another name in the same folder.
+struct RenameStep
+{
+    model::PhotoId photo;
+    model::PhotoId new_photo;
+    /// The name in between when the two differ only in upper and lower case.
+    std::optional<model::PhotoId> by_way_of = {};
+    /// Size and time of the photo. When they are others, it stays with StaleRevision.
+    std::optional<FileStamp> expected = {};
+};
+
+struct RenamedFiles
+{
+    MovedFiles files;
+    FileStamp stamp;
+};
+
+/// It also runs while the program is closing.
+void renameFiles(Workspace & workspace, const RenameStep & step, std::function<void(model::Result<RenamedFiles>)> done);
+
+/// Takes back or repeats what a group of startRenaming() did.
+uint64_t startRenamingStep(Workspace & workspace, GroupId group, bool back);
+}

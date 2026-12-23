@@ -27,6 +27,7 @@ enum class JobKind
     UndoGroup,
     RedoGroup,
     Move, /// of photos
+    Rename,
     Recycle,
     MoveJpegs /// the items are JPEG files instead of photos
 };
@@ -36,7 +37,7 @@ struct JobResult
     std::filesystem::path file; /// the one an export has written
     bool changed = false;
     std::vector<model::ParamId> skipped = {}; /// settings that could not be copied
-    MovedFiles moved = {}; /// after Move and Recycle
+    MovedFiles moved = {}; /// after Move, Rename and Recycle, and when a group of Rename is taken back or repeated
 };
 
 struct JobItem

@@ -6,6 +6,11 @@
 #include <cstddef>
 #include <format>
 #include "text.h"
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -55,5 +60,17 @@ model::Result<fs::path> checkedName(const std::string & name, std::string_view e
     if (path.native().size() + LONGEST_ENDING.size() > MAX_LENGTH)
         return refuse("it is too long");
     return path;
+}
+fs::path::string_type nameKey(const fs::path & name)
+{
+    fs::path::string_type key = name.native();
+#ifdef _WIN32
+    if (!key.empty())
+        LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_UPPERCASE, name.c_str(), int(key.size()), key.data(), int(key.size()), nullptr,
+            nullptr, 0);
+#else
+    std::ranges::transform(key, key.begin(), [](unsigned char c) { return char(c < 0x80 ? std::toupper(c) : c); });
+#endif
+    return key;
 }
 }

@@ -23,7 +23,7 @@ void GalleryHistory::rename(const model::PhotoId & from, const model::PhotoId & 
 {
     for (Group & group : m_groups)
         for (ChangedPhoto & changed : group.photos)
-            if (changed.photo == from)
+            if (changed.photo.path.native().size() == from.path.native().size() && changed.photo == from)
                 changed.photo = to;
 }
 

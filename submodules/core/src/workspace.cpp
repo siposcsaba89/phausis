@@ -75,7 +75,7 @@ void Workspace::submit(std::vector<model::PhotoId> photos, std::function<void(Co
 
 void Workspace::submit(std::shared_ptr<Command> command)
 {
-    if (m_closing)
+    if (m_closing && !command->m_runs_while_closing)
     {
         command->m_photos.clear();
         command->m_action = [](Command & command) { command.finish(std::unexpected(closing())); };
@@ -96,12 +96,14 @@ void Workspace::submit(std::shared_ptr<Command> command)
 }
 
 void Workspace::submitMove(model::PhotoId photo, std::optional<model::PhotoId> new_photo,
-    std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done)
+    std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done,
+    bool runs_while_closing)
 {
     const auto move = std::make_shared<Move>(std::move(new_photo), std::move(work));
     auto command = std::make_shared<Command>();
     command->m_photos = {std::move(photo)};
     command->m_needs_document = false;
+    command->m_runs_while_closing = runs_while_closing;
     command->m_action = [this, move](Command & command) { startMove(command, move); };
     command->m_done = [move, done = std::move(done)](const model::Result<CommandResult> & result) {
         if (done)
@@ -402,12 +404,14 @@ void Workspace::cancelStuckCommands()
 {
     std::vector<std::shared_ptr<Command>> stuck;
     for (const auto & command : m_commands | std::views::values)
-        if (!command->m_moves_files && (command->m_running || std::ranges::any_of(command->m_photos,
+        if (!command->m_moves_files && !command->m_runs_while_closing && (command->m_running || std::ranges::any_of(command->m_photos,
             [this](const model::PhotoId & id) { return !m_photos.at(id).document; })))
             stuck.push_back(command);
     for (const auto & command : stuck)
         complete(command, std::unexpected(closing()));
-    std::erase_if(m_photos, [](const auto & item) { return !item.second.document && !item.second.is_moving; });
+    std::erase_if(m_photos, [](const auto & item) {
+        return !item.second.document && !item.second.is_moving && item.second.queue.empty();
+    });
 }
 
 void Workspace::startMove(Command & command, const std::shared_ptr<Move> & move)
