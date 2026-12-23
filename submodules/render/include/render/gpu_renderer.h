@@ -39,6 +39,7 @@ public:
 
     void render(model::RenderRequest request, RenderDone done) override;
     void probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done) override;
+    void forget(const model::PhotoId & photo) override;
 private:
     std::unique_ptr<Scheduler> m_scheduler;
 };

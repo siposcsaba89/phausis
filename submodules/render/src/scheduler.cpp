@@ -94,6 +94,22 @@ void Scheduler::probe(const model::PhotoId & photo, model::Point sensor_point, f
     m_read_work.notify_all();
 }
 
+void Scheduler::forget(const model::PhotoId & photo)
+{
+    {
+        const Lock lock(m_mutex);
+        const std::vector<JobPtr> jobs = m_jobs;
+        for (const JobPtr & job : jobs)
+            if (job->photo == photo && !job->started)
+                finish(job, {model::ErrorCode::NotFound, "the photo was moved or removed"});
+        if (const auto known = m_photos.find(photo); known != m_photos.end())
+            known->second.outdated = true;
+        if (m_visible_photo == photo)
+            m_visible_photo.reset();
+    }
+    m_render_work.notify_all();
+}
+
 void Scheduler::runRenderThread()
 {
     Lock lock(m_mutex);
@@ -101,7 +117,11 @@ void Scheduler::runRenderThread()
     {
         // while the first file is being read, there is time to create the context
         const auto canPrepare = [this] { return !m_gpu && !m_gpu_was_prepared && !m_jobs.empty(); };
-        m_render_work.wait(lock, [&] { return m_stop || !m_finished.empty() || nextJob() || canPrepare(); });
+        m_render_work.wait(lock, [&] {
+            return m_stop || !m_finished.empty() || nextJob() || canPrepare() ||
+                std::ranges::any_of(m_photos, [this](const auto & entry) { return canDrop(entry.first, entry.second); });
+        });
+        dropOutdatedPhotos(lock);
         if (m_stop)
         {
             while (!m_jobs.empty())
@@ -154,7 +174,8 @@ Scheduler::JobPtr Scheduler::nextJob() const
 {
     const auto job = std::ranges::find_if(m_jobs, [this](const JobPtr & job) {
         const auto photo = m_photos.find(job->photo);
-        return photo != m_photos.end() && photo->second.state != PhotoState::Reading;
+        return photo != m_photos.end() && photo->second.state != PhotoState::Reading &&
+            (job->started || !photo->second.outdated);
     });
     return job == m_jobs.end() ? nullptr : *job;
 }
@@ -355,6 +376,12 @@ Gpu & Scheduler::gpu()
 
 void Scheduler::failed(Lock & lock, const JobPtr & job, const std::string & message)
 {
+    std::vector<model::PhotoId> outdated;
+    for (const auto & [id, photo] : m_photos)
+        if (photo.outdated)
+            outdated.push_back(id);
+    for (const model::PhotoId & id : outdated)
+        finishAll(id, {model::ErrorCode::GpuFailure, "the graphics device reported an error: " + message});
     std::vector<std::unique_ptr<GpuPhoto>> lost;
     std::erase_if(m_photos, [&](auto & entry) {
         Photo & photo = entry.second;
@@ -405,6 +432,29 @@ void Scheduler::dropUnneededData()
             return entry.second.state == PhotoState::Read && !isNeeded(entry.first);
         }) > 0)
         m_read_work.notify_all();
+}
+
+bool Scheduler::canDrop(const model::PhotoId & id, const Photo & photo) const
+{
+    return photo.outdated && photo.state != PhotoState::Reading &&
+        std::ranges::none_of(m_jobs, [&](const JobPtr & job) { return job->started && job->photo == id; });
+}
+
+void Scheduler::dropOutdatedPhotos(Lock & lock)
+{
+    std::vector<std::unique_ptr<GpuPhoto>> images;
+    const size_t count = std::erase_if(m_photos, [&](auto & entry) {
+        if (!canDrop(entry.first, entry.second))
+            return false;
+        images.push_back(std::move(entry.second.image));
+        return true;
+    });
+    if (count == 0)
+        return;
+    lock.unlock();
+    images.clear();
+    lock.lock();
+    m_read_work.notify_all();
 }
 
 void Scheduler::runReader(bool only_visible)

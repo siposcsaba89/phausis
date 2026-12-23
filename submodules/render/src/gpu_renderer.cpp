@@ -38,4 +38,9 @@ void GpuRenderer::probe(const model::PhotoId & photo, model::Point sensor_point,
 {
     m_scheduler->probe(photo, sensor_point, radius, std::move(done));
 }
+
+void GpuRenderer::forget(const model::PhotoId & photo)
+{
+    m_scheduler->forget(photo);
+}
 }

@@ -73,5 +73,7 @@ public:
     virtual void render(RenderRequest request, RenderDone done) = 0;
     /// Average camera colour. The point is on the active area of the sensor, the radius is a share of its width.
     virtual void probe(const PhotoId & photo, Point sensor_point, float radius, ProbeDone done) = 0;
+    /// The file with this path was moved or removed. Later requests read what is there then.
+    virtual void forget(const PhotoId &) {}
 };
 }

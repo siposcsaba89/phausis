@@ -40,6 +40,7 @@ public:
 
     void render(model::RenderRequest request, RenderDone done) override;
     void probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done) override;
+    void forget(const model::PhotoId & photo) override;
 private:
     struct RenderWork
     {
@@ -91,6 +92,7 @@ private:
         std::unique_ptr<GpuPhoto> image; /// only the render thread uses and destroys it
         size_t bytes = 0;
         uint64_t last_used = 0;
+        bool outdated = false; /// another file can have this path now
     };
 
     using Lock = std::unique_lock<std::mutex>;
@@ -111,6 +113,9 @@ private:
     void finish(const JobPtr & job, model::Error error);
     void finishAll(const model::PhotoId & photo, const model::Error & error);
     void dropUnneededData();
+    /// A request that has started on the old file ends with it.
+    bool canDrop(const model::PhotoId & id, const Photo & photo) const;
+    void dropOutdatedPhotos(Lock & lock);
 
     void runReader(bool only_visible);
     JobPtr nextToRead(bool only_visible, const std::optional<model::PhotoId> & last) const;

@@ -467,6 +467,28 @@ TEST_F(SchedulerTest, KeepsPhotosUpToTheLimit)
     EXPECT_EQ(gpu.most_photos, 2);
 }
 
+TEST_F(SchedulerTest, ForgottenPhotoIsReadAgain)
+{
+    load(A);
+    renderer->forget(A);
+    load(A);
+    EXPECT_EQ(source->reads(A), 2);
+    EXPECT_EQ(gpu.photos, 1);
+
+    stopAt("render A 0");
+    ImageAnswer running, waiting, later;
+    renderer->render(request(A, LARGE, Priority::Export), running.done());
+    reached.acquire();
+    renderer->render(request(A), waiting.done());
+    renderer->forget(A);
+    renderer->render(request(A), later.done());
+    gate.release();
+    EXPECT_TRUE(running.succeeded()) << "it ends with the file it has started with";
+    EXPECT_EQ(waiting.error(), ErrorCode::NotFound);
+    EXPECT_TRUE(later.succeeded());
+    EXPECT_EQ(source->reads(A), 3);
+}
+
 TEST_F(SchedulerTest, VisiblePhotoStaysDuringExports)
 {
     start(0);
