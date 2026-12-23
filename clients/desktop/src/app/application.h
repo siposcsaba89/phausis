@@ -266,6 +266,7 @@ private:
     uint64_t m_view_photo = 0;
     std::optional<model::Point> m_panning;
     PictureRequests m_requests;
+    PictureRequest m_asked; /// the last one
     DriveThreads m_drives;
     ShownPicture m_shown;
     color::Geometry m_image_geometry; /// of the image that belongs into the view

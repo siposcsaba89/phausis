@@ -45,6 +45,7 @@ struct RenderRequest
     OutputFormat format = OutputFormat::Rgba8;
     Priority priority = Priority::VisiblePreview;
     std::optional<ViewId> view; /// a new request replaces a waiting one with the same view
+    bool may_be_unfinished = false; /// the photo can come without its detail work, when that is not ready
     bool for_window = false; /// the result can be a DisplayImage instead of pixels
 };
 
@@ -59,6 +60,7 @@ struct RenderResult
     Image image; /// without pixels when there is a display_image
     std::optional<RenderStatistics> statistics; /// only for previews
     std::shared_ptr<DisplayImage> display_image;
+    bool finished = true; /// false: a later request gives a better picture, see RenderRequest::may_be_unfinished
 };
 
 /// Calls return at once. The completion runs exactly once, on any thread.

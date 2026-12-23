@@ -7,7 +7,7 @@
 namespace
 {
 const model::PhotoId A{"A"}, B{"B"}, C{"C"};
-const size_t PHOTO_BYTES = 100 * 80 * 8 + 100 * 80 * 8 / 3; /// with its smaller versions
+const size_t PHOTO_BYTES = 100 * 80 * 10 + 100 * 80 * 8 / 3; /// with its smaller versions
 const model::Size LARGE{4096, 4096}; /// at least 8 strips
 
 class SchedulerTest : public testing::Test
@@ -247,6 +247,56 @@ TEST_F(SchedulerTest, PreviewRunsBetweenTheStripsOfAnExport)
     EXPECT_EQ(steps[0], "render A 0");
     EXPECT_EQ(steps[1], "render B 0");
     EXPECT_TRUE(steps[2].starts_with("render A "));
+}
+
+TEST_F(SchedulerTest, DetailWorkComesBeforeTheFinishedPicture)
+{
+    gpu.has_detail_work = true;
+    const auto sharpened = [](model::RenderRequest request, float sharpening) {
+        auto state = std::make_shared<model::EditState>(*request.state);
+        state->detail.sharpening = sharpening;
+        request.state = state;
+        return request;
+    };
+    auto quick = withView(sharpened(request(A), 60.0f), 1);
+    quick.may_be_unfinished = true;
+    ImageAnswer first, finished, again, thumbnail;
+    renderer->render(quick, first.done());
+    ASSERT_TRUE(first.succeeded());
+    EXPECT_FALSE(first.get()->finished);
+
+    const size_t count = gpu.steps().size();
+    renderer->render(sharpened(request(A), 60.0f), finished.done());
+    ASSERT_TRUE(finished.succeeded());
+    EXPECT_TRUE(finished.get()->finished);
+    EXPECT_EQ(stepsAfter(count), (std::vector<std::string>{"detail A", "detail A", "detail A", "render A 0"}));
+    renderer->render(quick, again.done());
+    ASSERT_TRUE(again.succeeded());
+    EXPECT_TRUE(again.get()->finished);
+    renderer->render(sharpened(request(A, {60, 40}, Priority::VisibleThumbnail), 10.0f), thumbnail.done());
+    ASSERT_TRUE(thumbnail.succeeded());
+    EXPECT_EQ(gpu.steps().back(), "render A 0");
+    EXPECT_EQ(gpu.steps().size(), count + 6);
+}
+
+TEST_F(SchedulerTest, NewSettingsReplaceARequestDuringItsDetailWork)
+{
+    gpu.has_detail_work = true;
+    load(A);
+    auto state = std::make_shared<model::EditState>();
+    auto slow = withView(request(A), 1);
+    slow.state = state;
+    auto quick = slow;
+    quick.may_be_unfinished = true;
+    stopAt("detail A");
+    ImageAnswer replaced, next;
+    renderer->render(slow, replaced.done());
+    reached.acquire();
+    renderer->render(quick, next.done());
+    gate.release();
+    EXPECT_EQ(replaced.error(), ErrorCode::Replaced);
+    ASSERT_TRUE(next.succeeded());
+    EXPECT_FALSE(next.get()->finished);
 }
 
 TEST_F(SchedulerTest, SlowFileDoesNotHoldUpALoadedPhoto)

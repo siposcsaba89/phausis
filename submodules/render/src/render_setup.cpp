@@ -12,6 +12,7 @@ namespace render
 namespace
 {
 constexpr int USER_CURVE_SIZE = 1025;
+constexpr float SMALLEST_MULTIPLIER = 0.125f; /// smaller ones would lose too much in 16 bits
 
 Matrix toRows(const Eigen::Matrix3f & matrix)
 {
@@ -111,6 +112,22 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     setup.user_curve = userCurve(request.state->tone.curve, profile.look != nullptr);
     setup.pro_photo_to_output = toRows(user.T_Final_RGB);
     return setup;
+}
+
+std::array<float, 3> demosaicMultipliers(const model::PhotoInfo & photo)
+{
+    const auto usable = [](const Eigen::Vector3f & white) { return white.allFinite() && white.minCoeff() > 0.0f; };
+    Eigen::Vector3f white = photo.as_shot_neutral.value_or(Eigen::Vector3f::Zero());
+    if (!usable(white) && !photo.own_profiles.empty())
+    {
+        color::UserCameraProfile daylight;
+        daylight.updateCameraProfile(photo.own_profiles.front());
+        white = daylight.camera_white;
+    }
+    if (!usable(white))
+        return {1.0f, 1.0f, 1.0f};
+    const Eigen::Vector3f multipliers = (white.minCoeff() / white.array()).max(SMALLEST_MULTIPLIER);
+    return {multipliers.x(), multipliers.y(), multipliers.z()};
 }
 
 size_t pixelSize(model::OutputFormat format)

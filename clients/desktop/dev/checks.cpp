@@ -246,8 +246,12 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     const auto title = [&](const char * section) {
         return script.find(std::format(".section[section=\"{}\"] .fold", section));
     };
+    title("light")->ScrollIntoView();
+    script.settle();
     script.enter("exposure", "0,5");
     pressHelp();
+    title("light")->ScrollIntoView();
+    script.settle();
     script.click(script.middleOf(title("light")));
     script.settle();
     report.check("a click on a title folds the section and enters the typed value", exposure() == 0.5f && !help() &&

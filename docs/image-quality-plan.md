@@ -1,28 +1,38 @@
 # Plan: noise, sharpness, lenses and the missing controls
 
-Written on 2026-12-23 after a review. Nothing here is built yet. Times are estimates, not measurements.
+Written on 2026-12-23 after a review. The new demosaic, noise reduction and sharpening are built. Times are estimates, unless the text says measured.
 
 ## One image with all detail work
 
-Order: repair hot pixels on the mosaic, demosaic, noise reduction, capture sharpening. The result is stored as the one full-size 16-bit image
-that today holds the demosaiced photo, and the halves are made from it. Colour, tone and export strips stay as they are.
+Built. How it works in detail is in `implementation-notes.md`.
+
+Order: repair hot pixels on the mosaic, demosaic, brightness noise, colour noise, sharpening, grain. The result is stored as the one full-size 16-bit
+image that before held the demosaiced photo, and the halves are made from it. Colour, tone and export strips stay as they are.
 
 - The small preview, the 100 % view and the export read the same pixels, so they agree without a second, weaker effect.
-- Moving a slider for light or colour does not repeat the detail work. Changing a detail setting starts again from the demosaic.
-- Only the making of this image needs tiles with a margin (about 150 pixels by count, because the colour step uses the cleaned brightness).
-- A photo is first shown without the detail work, then replaced by the finished picture.
-- The memory use on the GPU does not grow.
+- Moving a slider for light or colour does not repeat the detail work. Changing a detail setting starts again from the linear mosaic, which stays on
+  the GPU, so the file is not read again.
+- Only the making of this image uses tiles, with a margin of 96 pixels for the block filter and the fine colours. The coarse colours are smoothed on
+  an image of the whole photo in 1/8 of its size.
+- Each tile is a step of its own, so the preview can run in between.
+- A photo is first shown without the detail work, then replaced by the finished picture. Exports wait for it. Thumbnails take what is there.
+- The memory on the GPU grows by 2 bytes for each pixel, and by about 420 MB while the work runs (measured for 24 MP).
 
 ## Noise reduction
 
+Built.
+
 - After the demosaic, in camera RGB, split into brightness and two colour differences with the as-shot multipliers. So the image does not depend
   on the white balance of the user.
-- Brightness: plain wavelet with five levels on the square root of the linear brightness, its strength follows the local energy. Colour:
-  edge-avoiding wavelet guided by the cleaned brightness. Own code.
-- Values below black stay until the noise is reduced. Today `linearize.cl` cuts them to 0, so the stored image needs an offset.
-- The strength follows the noise of the sensor: `NoiseProfile` of a DNG, else a table for camera and ISO measured once, else a general curve.
-- Settings: mode (automatic or own values), brightness, colour. Automatic: colour always, brightness only from about ISO 800.
-- Estimate: 50 to 100 ms for 24 MP on a GTX 1080, 0.5 to 2 s on integrated graphics, once for each photo and change of a detail setting.
+- Brightness first: overlapping blocks of 8 x 8 pixels with a cosine transform (DCT) in two passes, on the square root of the brightness, in three
+  sizes. It replaced the wavelet of the first plan, because the prototype was better with it. A part of the removed noise comes back as fine grain.
+- Colour second, because it uses the cleaned brightness: edge-avoiding wavelet with seven levels. Own code.
+- Values below black stay until the noise is reduced.
+- The strength follows the noise of the sensor: `NoiseProfile` of a DNG, else a table for the ISO measured on the 77D, which is also the general
+  curve for other cameras. What the demosaic makes of this noise is measured when it is first needed, by sending flat noisy patches through the
+  real kernel.
+- Settings: mode (automatic, own values, off), brightness, colour.
+- Measured: 0.42 s for 24 MP on a GTX 1080, about half of it in the block filter. Integrated graphics were not measured.
 
 An AI version may come later. It also runs once per photo, only when the user asks for it, and its result takes the
 place of the normal noise reduction in the detail image. It can take minutes, so unlike the detail image its result
@@ -38,8 +48,8 @@ all, fine detail about equal or better where it was measured. Brightness noise w
 
 ## Sharpening
 
-- Unsharp mask on the brightness with a small radius, less in flat areas, without halos (limited to the values around).
-- Settings: amount, radius, masking. A modest default, because the JPEGs of cameras are sharpened too.
+- Built: unsharp mask on the clean brightness with a small radius, less in flat areas, without halos (limited to the values around).
+- Setting: the amount. Its default is weaker at high ISO. Radius and masking are constants, sliders for them would crowd the panel.
 - Output sharpening for the size of an export comes later.
 
 ## Lens corrections
@@ -51,25 +61,27 @@ all, fine detail about equal or better where it was measured. Brightness noise w
 
 ## Demosaic
 
-Decided by the owner on 2026-12-23 after a comparison of methods: DFPD stays, with two changes.
+Built. Measurements are in `implementation-notes.md`. Decided by the owner on 2026-12-23 after a comparison of methods: DFPD stays, with two changes.
 
 - The mosaic is multiplied by the as-shot multipliers before the demosaic, and they are divided out before writing. Never the white balance of
   the user, so the demosaic still runs once per photo. The largest multiplier is scaled to 1, because the local values are 16-bit integers.
-  A photo without as-shot values needs a fallback.
+  A photo without as-shot values uses the daylight of its own profile.
 - The hard choice between the two directions becomes the weight dv^2 / (dv^2 + dh^2). It fits into the memory of the mask.
 
 Measured in Python on two ISO 100 photos of the 77D, halved and made into a mosaic again, with added noise (PSNR clean / ISO 3200 / ISO 6400):
 42.0 / 31.6 / 28.8 today, 48.1 / 34.2 / 31.3 with both changes. RCD was about 0.5 better with noise, but its known code is GPL-3, so it is
-not used. A refining step mainly lowers colour noise and is judged together with the noise reduction.
+not used. There is no refining step: after the noise reduction it made no difference.
 
-It is built together with the noise reduction, because the noise at green and at red and blue sites changes with it. To check: values
-below black, edges of clipped highlights, other cameras, speed on the graphics card.
+The noise at green and at red and blue sites changed with it, so the noise model must be measured with the new demosaic. Still to check: photos of
+other cameras, speed on integrated graphics.
 
 ## Saved edits and reference images
 
 - The new demosaic replaces the present one without a switch and gets its own commit and its own new reference images, as the image fixes did.
 - Each stage after it can be switched off. With all of them off, the reference images of the new demosaic must stay bit-identical.
-- A saved edit keeps the defaults of its version (`process_version`). A photo without edits gets the newest ones.
+- An edit that was saved before the detail settings existed has none of them, and is loaded with all of them off. A photo without edits gets the
+  defaults. `process_version` stays 0 for this: the architecture keeps 1 for the first public release, and older builds refuse other numbers.
+- The new demosaic changes old edits too, because it has no switch.
 
 ## Licences
 
@@ -86,16 +98,16 @@ below black, edges of clipped highlights, other cameras, speed on the graphics c
 |---|---|---|
 | P1 | Prototype of noise reduction and sharpening on the CPU in Python, compared with the JPEG of the camera | |
 | A9 | `rawio` reads `NoiseProfile`, opcodes and lens identifiers | |
-| A10 | Tool that measures the noise of a camera, table for the 77D, detection of hot pixels | P1 |
+| A10, built | Tool that measures the noise of a camera, table for the 77D, detection of hot pixels | P1 |
 | A11 | Reader for the Lensfun data | |
-| B7 | The detail image, switches, progressive preview | P1 |
-| B8 | Colour noise | B7, A10 |
-| B9 | Brightness noise. First one shared layout for the sliders of the panel and of the crop tool | B8 |
-| B10 | Capture sharpening with its default | B8 |
+| B7, built | The detail image, switches, progressive preview | P1 |
+| B8, built | Colour noise | B7, A10 |
+| B9, built | Brightness noise. First one shared layout for the sliders of the panel and of the crop tool | B8 |
+| B10, built | Capture sharpening with its default | B8 |
 | B11 | Contrast, highlights, whites, blacks, saturation, vibrance | |
 | B12 | Distortion and colour fringes, bicubic resampling | A9, A11 |
 | B13 | Vignetting | B12 |
-| B14 | Rebuilding clipped highlights | |
+| B14 | Rebuilding clipped highlights, before the demosaic, which makes their edges pink | |
 
 P1 passes when, for a photo at high ISO, noise in flat areas is at or below the JPEG of the camera and fine detail is at or above it.
 

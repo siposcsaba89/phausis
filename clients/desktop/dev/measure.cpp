@@ -56,6 +56,42 @@ std::vector<double> drag(Application & application, Script & script, const char 
     script.settle();
     return times;
 }
+
+/// From a new sharpening until the picture with all detail work, and the exposure while that work runs.
+void changeDetail(Application & application, Script & script)
+{
+    std::vector<double> finished, moved;
+    const auto isShown = [&] { return application.shownPicture() == application.requestedPicture(); };
+    for (int i = 0; i < 10; ++i)
+    {
+        const uint64_t asked = application.requestedPicture();
+        const double start = now();
+        script.click(script.onRail("sharpening", 0.3f + 0.05f * float(i)));
+        script.waitUntil([&] { return application.shownPicture() > asked && isShown(); });
+        application.graphics().screen().waitForFrame();
+        finished.push_back(now() - start);
+    }
+    print("Sharpening, from input to the finished picture", finished);
+    for (int i = 0; i < 10; ++i)
+    {
+        script.click(script.onRail("sharpening", 0.3f + 0.05f * float(i)));
+        script.press(script.onThumb("exposure"));
+        for (int step = 0; step < 10; ++step)
+        {
+            const uint64_t asked = application.requestedPicture();
+            const double start = now();
+            script.move(script.onRail("exposure", 0.5f + 0.01f * float(step + 1)), true);
+            script.waitUntil([&] { return application.shownPicture() > asked; }, 1000.0);
+            application.graphics().screen().waitForFrame();
+            moved.push_back(now() - start);
+            script.runFor(50);
+        }
+        script.key(SDLK_ESCAPE);
+        script.release(script.onThumb("exposure"));
+        script.settle();
+    }
+    print("Exposure during the detail work", moved);
+}
 }
 
 int runMeasurements(Application & application, Script & script)
@@ -81,6 +117,7 @@ int runMeasurements(Application & application, Script & script)
 
     print("Exposure, from input to finished frame, includes the wait for the compositor",
         drag(application, script, "exposure"));
+    changeDetail(application, script);
     application.drawToImage(model::Size{1600, 900});
     script.settle();
     print("The same without the screen, 1600 x 900", drag(application, script, "exposure"));

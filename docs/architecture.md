@@ -85,6 +85,7 @@ struct EditState {
     ProfileId profile;
     WhiteBalance white_balance;
     Tone tone;
+    Detail detail; // noise reduction, sharpening
     Framing framing;
 };
 
@@ -103,7 +104,7 @@ In a patch, the profile is a string made of its name and version. White balance 
 calculated numbers. A patch that holds both `AsShot` and a temperature or tint is rejected.
 
 **Fixed sections, not a list of operations.** Raw development has one correct order, so settings are named and the renderer
-defines the order. Lens correction, noise reduction and sharpening become new sections. Local adjustments will be one
+defines the order. Lens correction becomes a new section. Local adjustments will be one
 section that holds an ordered list. A general node graph is rejected: it makes copying, comparing and the AI interface harder.
 
 ### White balance
@@ -357,8 +358,8 @@ struct RenderRequest {
 - `main` gives the renderer the `PhotoSource` interface. From it the renderer reads `PhotoInfo` and sensor data.
 - Order: linearise and demosaic, geometry (lens, rotate, crop, resize), colour, tone, output. Geometry may share a kernel with
   colour, as it does today.
-- The demosaiced image is kept. Colour and tone always run. Tables are uploaded only when changed. More caching comes with the
-  first expensive stage, noise reduction.
+- The demosaiced image is kept, after its noise reduction and sharpening. The linear mosaic is kept too, to repeat them with other
+  settings. Colour and tone always run. Tables are uploaded only when changed.
 - A new request replaces a waiting one **with the same `view`**. Requests without a view, such as `render_preview` and export,
   are never dropped.
 - `probe(photo, point, radius)` returns the average camera colour for the white balance picker.

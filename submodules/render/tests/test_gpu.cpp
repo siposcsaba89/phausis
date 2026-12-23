@@ -71,6 +71,7 @@ model::RenderRequest fullRequest(const model::PhotoId & photo, model::Size size,
     full.region = {0.1f, 0.05f, 0.8f, 0.9f};
     auto state = std::make_shared<model::EditState>();
     state->tone.exposure = 0.4f;
+    state->detail = NO_DETAIL;
     full.state = state;
     return full;
 }
@@ -79,7 +80,7 @@ const napalm::ContextOptions NO_CACHE{.cache_folder = {}};
 
 std::unique_ptr<render::GpuPhoto> load(render::Gpu & gpu, TestSource & source, const model::PhotoId & photo)
 {
-    return gpu.load(source.readInfo(photo)->sensor, *source.readSensorData(photo));
+    return gpu.load(*source.readInfo(photo), *source.readSensorData(photo));
 }
 
 struct Rendered
@@ -113,9 +114,17 @@ public:
     explicit FailingGpu(std::atomic<int> & calls_until_failure) : m_calls(calls_until_failure), m_gpu(NO_CACHE) {}
 
     model::Size maxImageSize() const override { return m_gpu.maxImageSize(); }
-    std::unique_ptr<render::GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override
+    std::unique_ptr<render::GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) override
     {
-        return m_gpu.load(sensor, samples);
+        return m_gpu.load(info, samples);
+    }
+    bool hasDetail(const render::GpuPhoto & photo, const render::DetailSettings & settings) const override
+    {
+        return m_gpu.hasDetail(photo, settings);
+    }
+    void improveDetail(render::GpuPhoto & photo, const render::DetailSettings & settings) override
+    {
+        m_gpu.improveDetail(photo, settings);
     }
     void render(const render::GpuPhoto & photo, const render::RenderSetup & setup, const render::Strip & strip,
         std::span<std::byte> pixels, render::StripStatistics * statistics) override
@@ -254,6 +263,78 @@ TEST(GpuUserCurve, WorksOnTheValuesOfThePictureWithoutIt)
         ASSERT_NEAR(curved[i] / 65535.0f, point.y(), 3e-4f);
     }
     EXPECT_GT(found, 10);
+}
+
+TEST(GpuDemosaic, KeepsGreyLinesGreyInEveryPattern)
+{
+    const model::Size size{96, 80};
+    const Eigen::Vector3f neutral(0.5f, 1.0f, 0.7f);
+    std::mt19937 random(5);
+    std::vector<float> lines(size.width);
+    for (float & line : lines)
+        line = float(random() % 1000) / 1000.0f;
+    render::NapalmGpu gpu(NO_CACHE);
+    for (const auto pattern : {color::MosaicInfo::PATTERN_RGGB, color::MosaicInfo::PATTERN_GRBG,
+             color::MosaicInfo::PATTERN_GBRG, color::MosaicInfo::PATTERN_BGGR})
+    {
+        model::PhotoInfo info = testInfo(size.width, size.height);
+        info.as_shot_neutral = neutral;
+        info.sensor.mosaic.pattern = pattern;
+        for (const bool upright : {true, false})
+        {
+            std::vector<uint16_t> samples;
+            for (int32_t y = 0; y < size.height; ++y)
+                for (int32_t x = 0; x < size.width; ++x)
+                    samples.push_back(uint16_t(std::lround(512 + 15488 * lines[upright ? x : y] *
+                        neutral[(y + int(pattern) / 2) % 2 + (x + int(pattern) % 2) % 2])));
+            const auto photo = gpu.load(info, std::as_bytes(std::span(samples)));
+            const std::vector<Eigen::Vector3f> colours = gpu.read(*photo, {0, 0, size.width, size.height});
+            float worst = 0.0f;
+            for (int32_t y = 8; y < size.height - 8; ++y)
+                for (int32_t x = 8; x < size.width - 8; ++x)
+                    worst = std::max(worst, (colours[size_t(y) * size.width + x] - neutral * lines[upright ? x : y]).cwiseAbs().maxCoeff());
+            EXPECT_LT(worst, 5e-4f) << "pattern " << int(pattern) << (upright ? ", upright" : ", level");
+        }
+    }
+}
+
+TEST(GpuDetail, RemovesNoiseAndCanBeTakenBack)
+{
+    const model::Size size{1100, 300}; // two tiles
+    std::mt19937 random(3);
+    std::normal_distribution<float> normal;
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    info.noise = model::SensorNoise{2e-3f, 2e-5f};
+    const std::vector<std::byte> samples = mosaic(size, [&](int32_t, int32_t) {
+        std::array<uint16_t, 3> colour;
+        for (uint16_t & value : colour)
+            value = uint16_t(512 + (0.1f + std::sqrt(0.1f * 2e-3f + 2e-5f) * normal(random)) * (16000 - 512));
+        return colour;
+    });
+    render::NapalmGpu gpu(NO_CACHE);
+    const auto photo = gpu.load(info, samples);
+    const render::PixelRect area{10, 10, 1080, 280};
+    const auto deviation = [&](const std::vector<Eigen::Vector3f> & colours) {
+        Eigen::Array3f sum = Eigen::Array3f::Zero(), squares = Eigen::Array3f::Zero();
+        for (const Eigen::Vector3f & colour : colours)
+        {
+            sum += colour.array();
+            squares += colour.array().square();
+        }
+        const Eigen::Array3f mean = sum / float(colours.size());
+        EXPECT_NEAR(mean.mean(), 0.1f, 0.002f);
+        return (squares / float(colours.size()) - mean.square()).sqrt().mean();
+    };
+    const auto improve = [&](const render::DetailSettings & settings) {
+        for (int i = 0; i < 100 && !gpu.hasDetail(*photo, settings); ++i)
+            gpu.improveDetail(*photo, settings);
+        EXPECT_TRUE(gpu.hasDetail(*photo, settings));
+    };
+    const auto before = gpu.read(*photo, area);
+    improve({1.0f, 1.0f, 1.0f});
+    EXPECT_LT(deviation(gpu.read(*photo, area)), 0.5f * deviation(before));
+    improve({});
+    EXPECT_TRUE(gpu.read(*photo, area) == before);
 }
 
 TEST(GpuReduction, AveragesTheClippedPixels)
@@ -435,7 +516,8 @@ TEST(GpuStatistics, CountEveryPixel)
     ASSERT_TRUE(clipped.succeeded());
     for (ImageAnswer * answer : {&usual, &clipped})
     {
-        const auto & [image, statistics, display_image] = *answer->get();
+        const model::Image & image = answer->get()->image;
+        const auto & statistics = answer->get()->statistics;
         ASSERT_TRUE(statistics);
         std::vector<uint16_t> values(image.pixels.size() / 2);
         std::memcpy(values.data(), image.pixels.data(), image.pixels.size());
@@ -499,7 +581,7 @@ TEST(GpuFailure, TooLargeImageIsAnError)
     const int32_t too_wide = gpu.maxImageSize().width + 1;
     const model::PhotoInfo info = testInfo(too_wide, 1);
     const std::vector<std::byte> samples(size_t(too_wide) * 2);
-    EXPECT_THROW(gpu.load(info.sensor, samples), napalm::Error);
+    EXPECT_THROW(gpu.load(info, samples), napalm::Error);
     const auto source = testSource();
     EXPECT_NO_THROW(load(gpu, *source, PHOTO));
 }

@@ -10,6 +10,8 @@ namespace core
 {
 inline constexpr std::string_view AS_SHOT = "as_shot";
 inline constexpr std::string_view CUSTOM = "custom";
+inline constexpr std::string_view AUTOMATIC = "automatic";
+inline constexpr std::string_view OFF = "off";
 
 enum class ParamType
 {
@@ -63,4 +65,7 @@ const ParamInfo * findParam(std::string_view name);
 
 /// Empty for temperature and tint while the white balance is as shot.
 std::optional<model::ParamValue> storedValue(const model::EditState & state, model::ParamId id);
+
+/// The name must be one that noise_reduction can have.
+model::NoiseReduction toNoiseReduction(std::string_view name);
 }

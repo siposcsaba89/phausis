@@ -20,11 +20,16 @@ model::Error notEnoughMemory()
 
 size_t bytesOnGpu(const model::SensorInfo & sensor)
 {
-    const size_t channel = sensor.mosaic.data_format == color::SampleType::UInt8 ? 1 : 2;
     const color::Rect2i & area = sensor.linearization.active_area;
     const size_t pixels = size_t(area.w) * area.h;
     const size_t halves = pixels * 8 / 3; // all of them together, with 16 bits; most requests need only the first ones
-    return pixels * 4 * channel + halves;
+    const size_t linear = pixels * 2;
+    return pixels * 8 + halves + linear;
+}
+
+bool isThumbnail(const model::RenderRequest & request)
+{
+    return request.priority == model::Priority::VisibleThumbnail;
 }
 }
 
@@ -172,12 +177,27 @@ void Scheduler::deliver(Lock & lock)
 
 Scheduler::JobPtr Scheduler::nextJob() const
 {
-    const auto job = std::ranges::find_if(m_jobs, [this](const JobPtr & job) {
+    JobPtr later;
+    for (const JobPtr & job : m_jobs)
+    {
+        if (later && later->priority != job->priority)
+            break;
         const auto photo = m_photos.find(job->photo);
-        return photo != m_photos.end() && photo->second.state != PhotoState::Reading &&
-            (job->started || !photo->second.outdated);
-    });
-    return job == m_jobs.end() ? nullptr : *job;
+        if (photo == m_photos.end() || photo->second.state == PhotoState::Reading || (!job->started && photo->second.outdated))
+            continue;
+        if (photo->second.state != PhotoState::OnGpu || !needsDetail(*job, photo->second))
+            return job;
+        if (!later)
+            later = job;
+    }
+    return later;
+}
+
+bool Scheduler::needsDetail(const Job & job, const Photo & photo) const
+{
+    const RenderWork * work = std::get_if<RenderWork>(&job.work);
+    return work && !work->request.may_be_unfinished && !isThumbnail(work->request) &&
+        !m_gpu->hasDetail(*photo.image, detailSettings(work->request.state->detail));
 }
 
 bool Scheduler::isNeeded(const model::PhotoId & photo) const
@@ -204,7 +224,7 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
         if (data.info.sensor.size.width > limit.width || data.info.sensor.size.height > limit.height)
             error = {model::ErrorCode::Unsupported, "the photo is too large for the graphics device"};
         else
-            image = gpu().load(data.info.sensor, data.samples);
+            image = gpu().load(data.info, data.samples);
     }
     catch (const std::bad_alloc &)
     {
@@ -236,7 +256,9 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
 
 void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
 {
-    job->started = true;
+    const bool only_detail = needsDetail(*job, photo);
+    if (!only_detail)
+        job->started = true;
     photo.last_used = ++m_uses;
     lock.unlock();
 
@@ -247,7 +269,9 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
     {
         if (RenderWork * work = std::get_if<RenderWork>(&job->work))
         {
-            if (work->request.output_size.width > gpu().maxImageSize().width)
+            if (only_detail)
+                gpu().improveDetail(*photo.image, detailSettings(work->request.state->detail));
+            else if (work->request.output_size.width > gpu().maxImageSize().width)
                 error = {model::ErrorCode::InvalidValue, "the image is too wide for the graphics device"};
             else
                 error = renderStrip(*work, photo);
@@ -275,6 +299,8 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
         finish(job, *error);
     else if (!failure.empty())
         return failed(lock, job, failure);
+    else if (only_detail)
+        return;
     else if (RenderWork * work = std::get_if<RenderWork>(&job->work))
     {
         if (work->next_row < work->request.output_size.height)
@@ -314,6 +340,9 @@ std::optional<model::Error> Scheduler::renderStrip(RenderWork & work, const Phot
     const size_t row_bytes = image.size.width * pixelSize(image.format);
     const Strip strip = m_strips.next(image.size, work.next_row,
         work.request.priority == model::Priority::VisiblePreview);
+
+    if (work.request.may_be_unfinished && !gpu().hasDetail(*photo.image, detailSettings(work.request.state->detail)))
+        work.result.finished = false;
 
     StripStatistics part;
     StripStatistics * statistics = work.result.statistics ? &part : nullptr;

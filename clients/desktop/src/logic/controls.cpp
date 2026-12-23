@@ -25,6 +25,8 @@ const std::vector<Section> SECTIONS{
     {"colour", "section.colour",
         {model::ParamId::white_balance_mode, model::ParamId::temperature, model::ParamId::tint}},
     {CURVE_SECTION, "setting.tone_curve", {model::ParamId::tone_curve}},
+    {"detail", "section.detail", {model::ParamId::noise_reduction, model::ParamId::brightness_noise,
+        model::ParamId::colour_noise, model::ParamId::sharpening}},
     {"more", "section.more", {}},
 };
 

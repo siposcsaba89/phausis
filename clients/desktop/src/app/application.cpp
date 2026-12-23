@@ -754,8 +754,9 @@ void Application::requestPicture()
     const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
     if (!number)
         return;
-    m_pictures->request({*number, m_editor->photoNumber(), model::geometryOf(document->info(), *state),
-        std::move(request)});
+    request.may_be_unfinished = true;
+    m_asked = {*number, m_editor->photoNumber(), model::geometryOf(document->info(), *state), std::move(request)};
+    m_pictures->request(m_asked);
     m_hold_until = now() + HOLD_TIME;
 }
 
@@ -814,6 +815,12 @@ void Application::takePicture()
             m_ui->showHistogram(m_statistics.transform(shapeOf));
             showTones();
             m_ui->show(content());
+            if (!finished->has_detail && finished->number == m_requests.last())
+            {
+                m_asked.number = m_requests.nextFinished();
+                m_asked.render.may_be_unfinished = false;
+                m_pictures->request(m_asked);
+            }
             if (m_first_picture == 0.0)
                 m_first_picture = system::millisecondsSinceStart();
         }

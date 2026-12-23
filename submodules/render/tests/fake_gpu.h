@@ -12,6 +12,7 @@ struct FakeGpuState
     /// Runs on the render thread at the start of each step, such as "load A" or "render A 0". It can wait or throw.
     std::function<void(const std::string &)> on_step = [](const std::string &) {};
     std::function<void()> on_create = [] {};
+    bool has_detail_work = false;
     model::Size max_image_size{20000, 20000};
     std::atomic<int> created = 0;
     std::atomic<int> photos = 0;
@@ -50,7 +51,10 @@ public:
         FakeGpuState & state;
         char name;
         model::Size size;
+        render::DetailSettings detail;
+        int detail_steps = 0;
     };
+    static constexpr int DETAIL_STEPS = 3;
 
     explicit FakeGpu(FakeGpuState & state) : m_state(state)
     {
@@ -60,11 +64,24 @@ public:
 
     model::Size maxImageSize() const override { return m_state.max_image_size; }
 
-    std::unique_ptr<render::GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override
+    std::unique_ptr<render::GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) override
     {
         const char name = char(samples[0]);
         m_state.add(std::string("load ") + name);
-        return std::make_unique<Photo>(m_state, name, sensor.size);
+        return std::make_unique<Photo>(m_state, name, info.sensor.size);
+    }
+
+    bool hasDetail(const render::GpuPhoto & photo, const render::DetailSettings & settings) const override
+    {
+        return !m_state.has_detail_work || static_cast<const Photo &>(photo).detail == settings;
+    }
+
+    void improveDetail(render::GpuPhoto & changed, const render::DetailSettings & settings) override
+    {
+        Photo & photo = static_cast<Photo &>(changed);
+        m_state.add(std::string("detail ") + photo.name);
+        if (++photo.detail_steps % DETAIL_STEPS == 0)
+            photo.detail = settings;
     }
 
     void render(const render::GpuPhoto &, const render::RenderSetup & setup, const render::Strip & strip,
