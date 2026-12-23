@@ -1,0 +1,187 @@
+#include "core/commands.h"
+
+#include <cmath>
+#include <utility>
+#include <color/conversion.h>
+#include "core/edit_rules.h"
+
+namespace core
+{
+namespace
+{
+using model::ParamId;
+
+std::unexpected<model::Error> error(model::ErrorCode code, const char * message)
+{
+    return std::unexpected(model::Error{code, message});
+}
+
+std::unexpected<model::Error> readOnly()
+{
+    return error(model::ErrorCode::ReadOnly, "the edits of this photo can only be viewed");
+}
+
+void finish(Command & command, const Document & document, const model::Result<CommitResult> & result)
+{
+    if (result)
+        command.finish(CommandResult{*result == CommitResult::Added, document.revision()});
+    else
+        command.finish(std::unexpected(result.error()));
+}
+
+void move(Workspace & workspace, model::PhotoId photo, bool (Document::*step)(), CommandDone done)
+{
+    workspace.submit({std::move(photo)}, [step](Command & command) {
+        Document & document = command.document();
+        if (document.isReadOnly())
+            return command.finish(readOnly());
+        const bool moved = (document.*step)();
+        command.finish(CommandResult{moved, document.revision()});
+    }, std::move(done));
+}
+
+bool isSameCamera(const Document & a, const Document & b)
+{
+    return a.info().metadata.make == b.info().metadata.make && a.info().metadata.model == b.info().metadata.model;
+}
+
+void copyWhiteBalance(const model::WhiteBalance & from, model::EditPatch & patch)
+{
+    if (from.custom)
+    {
+        setValue(patch, ParamId::temperature, from.custom->temperature);
+        setValue(patch, ParamId::tint, from.custom->tint);
+    }
+    else
+        setValue(patch, ParamId::white_balance_mode, std::string(AS_SHOT));
+}
+
+bool isShare(float value)
+{
+    return value >= 0.0f && value <= 1.0f;
+}
+
+void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Actor actor)
+{
+    Document & document = command.document();
+    if (!neutral.allFinite() || neutral.minCoeff() <= 0.0f)
+        return command.finish(error(model::ErrorCode::InvalidValue, "the point has no usable colour"));
+    const auto profile = document.profiles().findOrDefault(document.state()->profile);
+    const color::ColorTemperature result = color::cameraNeutralToXy(neutral, profile->T_ColorMatrices[0],
+        profile->T_ColorMatrices[1], profile->calibration_temperatures[0], profile->calibration_temperatures[1]);
+    if (!std::isfinite(result.temperature()) || !std::isfinite(result.tint()) || result.temperature() <= 0.0f)
+        return command.finish(error(model::ErrorCode::InvalidValue, "the point is too far from grey"));
+    finish(command, document, document.applyMeasured(
+        {{{ParamId::temperature, result.temperature()}, {ParamId::tint, result.tint()}}}, "White balance", actor));
+}
+}
+
+void load(Workspace & workspace, model::PhotoId photo, CommandDone done)
+{
+    workspace.submit({std::move(photo)}, [](Command & command) {
+        command.finish(CommandResult{false, command.document().revision()});
+    }, std::move(done));
+}
+
+void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Actor actor,
+    CommandDone done)
+{
+    workspace.submit({std::move(photo)}, [=](Command & command) {
+        Document & document = command.document();
+        finish(command, document, document.apply(patch, label, actor));
+    }, std::move(done));
+}
+
+void commit(Workspace & workspace, std::shared_ptr<EditSession> session, CommandDone done)
+{
+    std::vector<model::PhotoId> photos;
+    if (session && session->isOpen())
+        photos.push_back(session->photo());
+    workspace.submit(std::move(photos), [session](Command & command) {
+        if (!session || !session->isOpen())
+            return command.finish(error(model::ErrorCode::Cancelled, "the edit session has ended"));
+        const auto result = session->commit();
+        finish(command, command.document(), result);
+    }, std::move(done));
+}
+
+void undo(Workspace & workspace, model::PhotoId photo, CommandDone done)
+{
+    move(workspace, std::move(photo), &Document::undo, std::move(done));
+}
+
+void redo(Workspace & workspace, model::PhotoId photo, CommandDone done)
+{
+    move(workspace, std::move(photo), &Document::redo, std::move(done));
+}
+
+void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, CommandDone done)
+{
+    workspace.submit({std::move(photo)}, [history_position](Command & command) {
+        Document & document = command.document();
+        const uint64_t before = document.revision();
+        if (const auto moved = document.goTo(history_position); !moved)
+            return command.finish(std::unexpected(moved.error()));
+        command.finish(CommandResult{document.revision() != before, document.revision()});
+    }, std::move(done));
+}
+
+void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<ParamId> settings,
+    Actor actor, CommandDone done)
+{
+    workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), actor](Command & command) {
+        const Document & source = command.document(0);
+        Document & target = command.document(1);
+        const model::EditState & state = *source.state();
+        model::EditPatch patch;
+        CommandResult result;
+        for (const ParamId id : settings)
+        {
+            switch (id)
+            {
+            case ParamId::profile:
+                if (isSameCamera(source, target) && target.profiles().find(state.profile))
+                    setValue(patch, id, color::toString(state.profile));
+                else
+                    result.skipped.push_back(id);
+                break;
+            case ParamId::white_balance_mode:
+            case ParamId::temperature:
+            case ParamId::tint: copyWhiteBalance(state.white_balance, patch); break;
+            case ParamId::exposure: setValue(patch, id, state.tone.exposure); break;
+            case ParamId::shadows: setValue(patch, id, state.tone.shadows); break;
+            case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
+            }
+        }
+        const auto applied = target.applyMeasured(patch, "Copy settings", actor);
+        if (!applied)
+            return command.finish(std::unexpected(applied.error()));
+        result.changed = *applied == CommitResult::Added;
+        result.revision = target.revision();
+        command.finish(std::move(result));
+    }, std::move(done));
+}
+
+void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
+    float radius, Actor actor, CommandDone done)
+{
+    workspace.submit({photo}, [=, &workspace](Command & command) {
+        const Document & document = command.document();
+        if (document.isReadOnly())
+            return command.finish(readOnly());
+        if (!document.isSameImage(revision))
+            return command.finish(error(model::ErrorCode::StaleRevision, "the image has changed, render it again"));
+        if (!isShare(point.x) || !isShare(point.y) || !isShare(radius) || radius == 0.0f)
+            return command.finish(error(model::ErrorCode::InvalidValue,
+                "the point and the radius must be from 0 to 1"));
+        const Eigen::Vector2f on_sensor = document.geometry().imageToSensor({point.x, point.y});
+        workspace.renderer().probe(photo, {on_sensor.x(), on_sensor.y()}, radius,
+            command.continueWith<model::Result<Eigen::Vector3f>>(
+                [actor](Command & command, model::Result<Eigen::Vector3f> neutral) {
+                    if (!neutral)
+                        return command.finish(std::unexpected(neutral.error()));
+                    applyNeutral(command, *neutral, actor);
+                }));
+    }, std::move(done));
+}
+}

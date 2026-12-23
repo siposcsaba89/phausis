@@ -15,8 +15,10 @@ if (NOT TARGET ::model)
     find_package(model REQUIRED)
 endif()
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(Threads REQUIRED)
 
 set(PUBLIC_HDRS
+    include/${PROJECT_NAME}/commands.h
     include/${PROJECT_NAME}/document.h
     include/${PROJECT_NAME}/edit_files.h
     include/${PROJECT_NAME}/edit_rules.h
@@ -24,10 +26,13 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/file_system.h
     include/${PROJECT_NAME}/history.h
     include/${PROJECT_NAME}/photo_profiles.h
+    include/${PROJECT_NAME}/workers.h
+    include/${PROJECT_NAME}/workspace.h
 )
 
 add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
+    src/commands.cpp
     src/document.cpp
     src/edit_files.cpp
     src/edit_format.cpp
@@ -36,12 +41,16 @@ add_library(${PROJECT_NAME} STATIC
     src/edit_session.cpp
     src/file_system.cpp
     src/history.cpp
+    src/main_queue.cpp
+    src/main_queue.h
     src/photo_profiles.cpp
+    src/workers.cpp
+    src/workspace.cpp
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_link_libraries(${PROJECT_NAME}
     PUBLIC ::model ::color
-    PRIVATE $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
+    PRIVATE Threads::Threads $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     DEBUG_POSTFIX _d
@@ -74,12 +83,16 @@ if (BUILD_UNIT_TESTS)
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
     add_executable(core_tests
+        tests/test_commands.cpp
         tests/test_document.cpp
         tests/test_edit_files.cpp
         tests/test_edit_rules.cpp
         tests/test_edit_session.cpp
         tests/test_history.cpp
         tests/test_photo_profiles.cpp
+        tests/test_saving.cpp
+        tests/test_threads.cpp
+        tests/test_workspace.cpp
     )
     target_link_libraries(core_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main)
     set_target_properties(core_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)

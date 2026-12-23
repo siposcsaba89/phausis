@@ -1,0 +1,480 @@
+#include "core/workspace.h"
+
+#include <algorithm>
+#include <exception>
+#include <format>
+#include <ranges>
+#include "main_queue.h"
+
+namespace core
+{
+namespace
+{
+model::Error closing()
+{
+    return {model::ErrorCode::Cancelled, "the program is closing"};
+}
+
+template <typename Function>
+auto withoutExceptions(Function function) -> decltype(function())
+{
+    try
+    {
+        return function();
+    }
+    catch (const std::exception & error)
+    {
+        return std::unexpected(model::Error{model::ErrorCode::IoFailure, error.what()});
+    }
+    catch (...)
+    {
+        return std::unexpected(model::Error{model::ErrorCode::IoFailure, "unknown error"});
+    }
+}
+
+uint64_t millisecondsSinceEpoch()
+{
+    const auto now = std::chrono::system_clock::now().time_since_epoch();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+}
+}
+
+Document & Command::document(size_t index) const
+{
+    return *m_workspace->m_photos.at(m_photos.at(index)).document;
+}
+
+void Command::finish(model::Result<CommandResult> result)
+{
+    const auto command = m_workspace->m_commands.find(m_number);
+    if (command != m_workspace->m_commands.end())
+        m_workspace->complete(std::shared_ptr(command->second), std::move(result));
+}
+
+std::function<void(std::any)> Command::resumeWith(std::function<void(Command &, std::any)> next)
+{
+    m_next = std::move(next);
+    return [queue = m_workspace->m_queue, workspace = m_workspace, number = m_number](std::any value) {
+        queue->post([workspace, number, value = std::move(value)] { workspace->resume(number, value); });
+    };
+}
+
+Workspace::Workspace(Services services, WorkspaceSettings settings) :
+    m_services(std::move(services)),
+    m_settings(settings),
+    m_queue(std::make_shared<MainQueue>(m_services.wake)),
+    m_next_revision(millisecondsSinceEpoch()) // numbers from an earlier run of the program must be too low
+{
+}
+
+Workspace::~Workspace()
+{
+    m_queue->close();
+    m_closing = true;
+    while (!m_commands.empty())
+        complete(std::shared_ptr(m_commands.begin()->second), std::unexpected(closing()));
+    m_ready.clear();
+}
+
+void Workspace::submit(std::vector<model::PhotoId> photos, std::function<void(Command &)> action, CommandDone done)
+{
+    if (m_closing)
+    {
+        photos.clear();
+        action = [](Command & command) { command.finish(std::unexpected(closing())); };
+    }
+    auto command = std::make_shared<Command>();
+    command->m_workspace = this;
+    command->m_number = m_next_number++;
+    command->m_photos = std::move(photos);
+    command->m_action = std::move(action);
+    command->m_done = std::move(done);
+    m_commands.emplace(command->m_number, command);
+    for (const model::PhotoId & id : command->m_photos)
+    {
+        Photo & photo = m_photos[id];
+        photo.queue.push_back(command);
+        if (!photo.document && photo.load_number == 0)
+            startLoad(id, photo);
+    }
+    m_ready.push_back(std::move(command));
+    m_queue->wake();
+}
+
+void Workspace::post(std::function<void()> function)
+{
+    m_queue->post(std::move(function));
+}
+
+void Workspace::runPending()
+{
+    if (m_running)
+        return;
+    struct Running
+    {
+        explicit Running(bool & value) : value(value) { value = true; }
+        ~Running() { value = false; }
+        bool & value;
+    } running(m_running);
+
+    for (;;)
+    {
+        deliverEvents();
+        if (m_closing)
+            cancelStuckCommands();
+        if (const auto function = m_queue->take())
+            function();
+        else if (!m_ready.empty())
+        {
+            const auto command = std::move(m_ready.front());
+            m_ready.pop_front();
+            tryRun(command);
+        }
+        else if (m_events.empty())
+            break;
+    }
+    startDueSaves();
+    releaseDocuments();
+}
+
+std::optional<Time> Workspace::nextDeadline() const
+{
+    std::optional<Time> result;
+    for (const Photo & photo : m_photos | std::views::values)
+        if (photo.save_at && !photo.saving && (!result || *photo.save_at < *result))
+            result = photo.save_at;
+    return result;
+}
+
+const Document * Workspace::find(const model::PhotoId & id)
+{
+    const auto it = m_photos.find(id);
+    if (it == m_photos.end())
+        return nullptr;
+    it->second.last_used = m_next_number++;
+    return it->second.document.get();
+}
+
+model::Result<EditSession> Workspace::begin(const model::PhotoId & id, std::string label, Actor actor, GroupId group)
+{
+    if (m_closing)
+        return std::unexpected(closing());
+    if (!find(id))
+        return std::unexpected(model::Error{model::ErrorCode::NotFound,
+            std::format("{} is not loaded", toUtf8(id.path))});
+    Document & document = *m_photos.at(id).document;
+    if (document.isReadOnly())
+        return std::unexpected(model::Error{model::ErrorCode::ReadOnly,
+            std::format("{} can only be viewed", toUtf8(id.path))});
+    return document.begin(std::move(label), actor, group);
+}
+
+void Workspace::setProfileStore(std::shared_ptr<const color::ProfileStore> store)
+{
+    m_services.profiles = std::move(store);
+    for (auto & [id, photo] : m_photos)
+    {
+        if (!photo.document)
+            continue;
+        const auto before = photo.document->profiles().list();
+        photo.document->setProfileStore(m_services.profiles);
+        if (photo.document->profiles().list() != before)
+            report(EventType::ProfilesChanged, id);
+        checkProfile(id, photo);
+    }
+}
+
+model::Renderer & Workspace::renderer() const
+{
+    return *m_services.renderer;
+}
+
+int Workspace::subscribe(std::function<void(const Event &)> listener)
+{
+    const int subscription = m_listeners.empty() ? 1 : m_listeners.rbegin()->first + 1;
+    m_listeners.emplace(subscription, std::move(listener));
+    return subscription;
+}
+
+void Workspace::unsubscribe(int subscription)
+{
+    m_listeners.erase(subscription);
+}
+
+std::vector<model::PhotoId> Workspace::unsavedPhotos() const
+{
+    std::vector<model::PhotoId> result;
+    for (const auto & [id, photo] : m_photos)
+        if (isUnsaved(photo))
+            result.push_back(id);
+    return result;
+}
+
+void Workspace::close()
+{
+    m_closing = true;
+    for (Photo & photo : m_photos | std::views::values)
+        if (isUnsaved(photo))
+            photo.save_at = m_services.now();
+    m_queue->wake();
+}
+
+bool Workspace::isClosed() const
+{
+    return m_closing && m_commands.empty() && m_events.empty() && m_queue->isEmpty() &&
+        std::ranges::none_of(m_photos | std::views::values,
+            [](const Photo & photo) { return photo.saving || photo.save_at; });
+}
+
+void Workspace::waitUntilClosed()
+{
+    close();
+    runPending();
+    while (!isClosed())
+    {
+        m_queue->waitUntilNotEmpty();
+        runPending();
+    }
+}
+
+void Workspace::startLoad(const model::PhotoId & id, Photo & photo)
+{
+    photo.load_number = m_next_number++;
+    m_services.workers->run(WorkKind::Load, [this, id, queue = m_queue, source = m_services.source,
+        files = m_services.files, number = photo.load_number] {
+        auto result = withoutExceptions([&]() -> model::Result<LoadedPhoto> {
+            auto info = source->readInfo(id);
+            if (!info)
+                return std::unexpected(info.error());
+            auto edit = files->load(id);
+            if (!edit)
+                return std::unexpected(edit.error());
+            return LoadedPhoto{std::move(*info), std::move(*edit)};
+        });
+        queue->post([this, id, number, result = std::move(result)]() mutable {
+            loaded(id, number, std::move(result));
+        });
+    });
+}
+
+void Workspace::loaded(const model::PhotoId & id, uint64_t load_number, model::Result<LoadedPhoto> result)
+{
+    const auto it = m_photos.find(id);
+    if (it == m_photos.end() || it->second.load_number != load_number)
+        return;
+    if (!result)
+        return failLoad(id, result.error());
+
+    Photo & photo = it->second;
+    LoadedEdit & edit = result->edit;
+    std::optional<History> history;
+    if (edit.edit)
+    {
+        history.emplace(std::move(edit.edit->history), edit.edit->position);
+        photo.unknown_fields = std::move(edit.edit->unknown_fields);
+    }
+    auto document = Document::create(id, std::move(result->info), m_services.profiles, std::move(history),
+        m_next_revision);
+    if (!document)
+        return failLoad(id, document.error());
+
+    photo.document = std::move(*document);
+    photo.document->setReadOnly(edit.read_only);
+    photo.document->setListener([this, id, &photo](DocumentChange change) { changed(id, photo, change); });
+    photo.saved_revision = photo.document->revision();
+    photo.saved_content = edit.content;
+    photo.fingerprint = std::move(edit.fingerprint);
+    if (edit.problem)
+        report(edit.read_only ? EventType::EditReadOnly : EventType::EditUnreadable, id, edit.problem->message);
+    checkProfile(id, photo);
+    if (!photo.queue.empty())
+        m_ready.push_back(photo.queue.front());
+}
+
+void Workspace::failLoad(const model::PhotoId & id, const model::Error & error)
+{
+    const auto failed = m_photos.extract(id);
+    const auto waiting = failed.mapped().queue;
+    for (const auto & command : waiting)
+        complete(command, std::unexpected(model::Error{error.code,
+            std::format("{}: {}", toUtf8(id.path), error.message)}));
+}
+
+void Workspace::tryRun(const std::shared_ptr<Command> & command)
+{
+    if (command->m_running || !m_commands.contains(command->m_number))
+        return;
+    for (const model::PhotoId & id : command->m_photos)
+    {
+        const Photo & photo = m_photos.at(id);
+        if (!photo.document || photo.queue.front() != command)
+            return;
+    }
+    command->m_running = true;
+    command->m_action(*command);
+}
+
+void Workspace::resume(uint64_t number, std::any value)
+{
+    const auto it = m_commands.find(number);
+    if (it == m_commands.end() || !it->second->m_next)
+        return;
+    const std::shared_ptr<Command> command = it->second;
+    const auto next = std::exchange(command->m_next, nullptr);
+    next(*command, std::move(value));
+}
+
+void Workspace::complete(const std::shared_ptr<Command> & command, model::Result<CommandResult> result)
+{
+    if (m_commands.erase(command->m_number) == 0)
+        return;
+    for (const model::PhotoId & id : command->m_photos)
+    {
+        const auto it = m_photos.find(id);
+        if (it == m_photos.end())
+            continue;
+        Photo & photo = it->second;
+        photo.last_used = m_next_number++;
+        std::erase(photo.queue, command);
+        if (!photo.queue.empty())
+            m_ready.push_back(photo.queue.front());
+    }
+    if (const auto done = std::exchange(command->m_done, nullptr))
+        done(std::move(result));
+}
+
+void Workspace::cancelStuckCommands()
+{
+    std::vector<std::shared_ptr<Command>> stuck;
+    for (const auto & command : m_commands | std::views::values)
+        if (command->m_running || std::ranges::any_of(command->m_photos,
+            [this](const model::PhotoId & id) { return !m_photos.at(id).document; }))
+            stuck.push_back(command);
+    for (const auto & command : stuck)
+        complete(command, std::unexpected(closing()));
+    std::erase_if(m_photos, [](const auto & item) { return !item.second.document; });
+}
+
+void Workspace::changed(const model::PhotoId & id, Photo & photo, DocumentChange change)
+{
+    report(change == DocumentChange::Edit ? EventType::EditChanged : EventType::ImageChanged, id);
+    checkProfile(id, photo);
+    if (!isUnsaved(photo))
+        return;
+    const Time due = m_services.now() + (m_closing ? std::chrono::milliseconds(0) : m_settings.save_delay);
+    photo.save_at = photo.save_at ? std::min(*photo.save_at, due) : due;
+}
+
+void Workspace::checkProfile(const model::PhotoId & id, Photo & photo)
+{
+    const bool missing = photo.document->isProfileMissing();
+    if (missing && !photo.profile_missing)
+        report(EventType::ProfileMissing, id, color::toString(photo.document->state()->profile));
+    photo.profile_missing = missing;
+}
+
+void Workspace::report(EventType type, const model::PhotoId & photo, std::string message)
+{
+    m_events.push_back({type, photo, std::move(message)});
+    m_queue->wake();
+}
+
+void Workspace::deliverEvents()
+{
+    const std::vector<Event> events = std::exchange(m_events, {});
+    if (events.empty())
+        return;
+    const std::map<int, std::function<void(const Event &)>> listeners = m_listeners;
+    for (const Event & event : events)
+        for (const auto & [subscription, listener] : listeners)
+            if (m_listeners.contains(subscription))
+                listener(event);
+}
+
+bool Workspace::isUnsaved(const Photo & photo)
+{
+    return photo.document && !photo.document->isReadOnly() && photo.document->history().entries().size() > 1 &&
+        photo.document->revision() != photo.saved_revision;
+}
+
+void Workspace::startDueSaves()
+{
+    const Time now = m_services.now();
+    for (auto & [id, photo] : m_photos)
+        if (photo.save_at && *photo.save_at <= now && !photo.saving)
+            startSave(id, photo);
+}
+
+void Workspace::startSave(const model::PhotoId & id, Photo & photo)
+{
+    photo.saving = true;
+    photo.save_at.reset();
+    const History & history = photo.document->history();
+    m_services.workers->run(WorkKind::Save, [this, id, queue = m_queue, files = m_services.files,
+        edit = SavedEdit{history.entries(), history.position(), photo.unknown_fields}, fingerprint = photo.fingerprint,
+        content = photo.saved_content, revision = photo.document->revision()] {
+        auto result = withoutExceptions([&] { return files->save(id, edit, fingerprint, content); });
+        queue->post([this, id, revision, result = std::move(result)]() mutable {
+            saved(id, revision, std::move(result));
+        });
+    });
+}
+
+void Workspace::saved(const model::PhotoId & id, uint64_t revision, model::Result<SaveResult> result)
+{
+    Photo & photo = m_photos.at(id);
+    photo.saving = false;
+    if (!result)
+    {
+        if (!photo.retry || m_closing)
+            report(EventType::SaveFailed, id, result.error().message);
+        photo.retry = photo.retry ? std::min(*photo.retry * 2, m_settings.longest_retry) : m_settings.first_retry;
+        if (m_closing)
+            photo.save_at.reset();
+        else if (!photo.save_at)
+            photo.save_at = m_services.now() + *photo.retry;
+        return;
+    }
+    if (result->problem)
+        report(EventType::EditUnreadable, id, result->problem->message);
+    photo.saved_content = result->content;
+    if (auto & external = result->external_change)
+    {
+        HistoryEntry & current = external->history[external->position];
+        photo.unknown_fields = std::move(external->unknown_fields);
+        photo.save_at = m_services.now();
+        if (photo.document->addExternalChange({current.state, "External change", Actor::Program, GroupId::None, {},
+            current.unknown_state_fields}) == CommitResult::Added)
+            report(EventType::ExternalChange, id);
+        return;
+    }
+    photo.saved_revision = revision;
+    if (!isUnsaved(photo))
+        photo.save_at.reset();
+    if (std::exchange(photo.retry, std::nullopt))
+        report(EventType::SaveRecovered, id);
+}
+
+void Workspace::releaseDocuments()
+{
+    size_t count = std::ranges::count_if(m_photos | std::views::values,
+        [](const Photo & photo) { return photo.document != nullptr; });
+    while (count > m_settings.max_documents)
+    {
+        auto oldest = m_photos.end();
+        for (auto it = m_photos.begin(); it != m_photos.end(); ++it)
+        {
+            const Photo & photo = it->second;
+            const bool in_use = !photo.document || !photo.queue.empty() || photo.document->openSessions() > 0 ||
+                photo.saving || isUnsaved(photo);
+            if (!in_use && (oldest == m_photos.end() || photo.last_used < oldest->second.last_used))
+                oldest = it;
+        }
+        if (oldest == m_photos.end())
+            return;
+        m_next_revision = std::max(m_next_revision, oldest->second.document->revision() + 1);
+        m_photos.erase(oldest);
+        --count;
+    }
+}
+}

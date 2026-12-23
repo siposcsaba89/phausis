@@ -1,0 +1,32 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <set>
+#include <string>
+#include <model/edit.h>
+#include <model/image.h>
+#include <model/photo.h>
+#include "core/edit_session.h"
+#include "core/history.h"
+#include "core/workspace.h"
+
+namespace core
+{
+/// Loads the photo and changes nothing.
+void load(Workspace & workspace, model::PhotoId photo, CommandDone done);
+void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Actor actor,
+    CommandDone done);
+/// The session stays open and keeps its preview until its turn comes.
+void commit(Workspace & workspace, std::shared_ptr<EditSession> session, CommandDone done);
+void undo(Workspace & workspace, model::PhotoId photo, CommandDone done);
+void redo(Workspace & workspace, model::PhotoId photo, CommandDone done);
+void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, CommandDone done);
+/// Any of the three white balance settings stands for all of them. The profile is skipped between different cameras.
+void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<model::ParamId> settings,
+    Actor actor, CommandDone done);
+/// The point is on the upright image of the given revision, the radius is a share of the width of the sensor.
+void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
+    float radius, Actor actor, CommandDone done);
+}
