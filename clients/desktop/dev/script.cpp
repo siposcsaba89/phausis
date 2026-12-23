@@ -1,0 +1,183 @@
+#include "dev/script.h"
+
+#include <algorithm>
+#include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/Elements/ElementFormControlInput.h>
+
+namespace desktop::dev
+{
+namespace
+{
+double now()
+{
+    return double(SDL_GetTicksNS()) * 1e-6;
+}
+}
+
+Script::Script(Application & application) :
+    m_application(application)
+{
+}
+
+bool Script::waitUntil(const std::function<bool()> & reached, double limit_ms)
+{
+    const double end = now() + limit_ms;
+    while (!reached())
+    {
+        if (now() > end)
+            return false;
+        m_application.step(std::chrono::duration<double, std::milli>(20.0));
+    }
+    return true;
+}
+
+bool Script::settle()
+{
+    m_application.step(std::chrono::duration<double, std::milli>(0.0));
+    return waitUntil([this] { return m_application.isSettled(); });
+}
+
+void Script::runFor(double milliseconds)
+{
+    const double end = now() + milliseconds;
+    while (now() < end)
+        m_application.step(std::chrono::duration<double, std::milli>(std::max(0.0, end - now())));
+}
+
+void Script::send(SDL_Event event)
+{
+    SDL_PushEvent(&event);
+}
+
+void Script::move(model::Point point, bool pressed)
+{
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.which = DEVICE;
+    event.motion.state = pressed ? SDL_BUTTON_LMASK : 0;
+    const float density = SDL_GetWindowPixelDensity(m_application.window());
+    event.motion.x = point.x / density;
+    event.motion.y = point.y / density;
+    send(event);
+}
+
+void Script::press(model::Point point)
+{
+    move(point);
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.which = DEVICE;
+    event.button.button = SDL_BUTTON_LEFT;
+    send(event);
+}
+
+void Script::release(model::Point point)
+{
+    move(point, true);
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    event.button.which = DEVICE;
+    event.button.button = SDL_BUTTON_LEFT;
+    send(event);
+}
+
+void Script::click(model::Point point)
+{
+    press(point);
+    release(point);
+}
+
+void Script::doubleClick(model::Point point)
+{
+    click(point);
+    click(point);
+}
+
+void Script::wheel(float steps, model::Point point)
+{
+    move(point);
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_WHEEL;
+    event.wheel.which = DEVICE;
+    event.wheel.y = steps;
+    send(event);
+}
+
+void Script::keyDown(SDL_Keycode key, SDL_Keymod modifiers)
+{
+    SDL_Event event{};
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.which = DEVICE;
+    event.key.key = key;
+    event.key.mod = modifiers;
+    send(event);
+}
+
+void Script::keyUp(SDL_Keycode key)
+{
+    SDL_Event event{};
+    event.type = SDL_EVENT_KEY_UP;
+    event.key.which = DEVICE;
+    event.key.key = key;
+    send(event);
+}
+
+void Script::key(SDL_Keycode key, SDL_Keymod modifiers)
+{
+    keyDown(key, modifiers);
+    keyUp(key);
+}
+
+void Script::type(const char * text)
+{
+    SDL_Event event{};
+    event.type = SDL_EVENT_TEXT_INPUT;
+    event.text.text = text;
+    send(event);
+}
+
+Rml::Element * Script::find(const std::string & selector)
+{
+    return m_application.ui().context().GetDocument(0)->QuerySelector(selector);
+}
+
+Rml::Element * Script::control(const std::string & param)
+{
+    return find(".control[param=\"" + param + "\"]");
+}
+
+model::Point Script::middleOf(Rml::Element * element)
+{
+    const Rml::Vector2f middle = element->GetAbsoluteOffset(Rml::BoxArea::Border) +
+        element->GetBox().GetSize(Rml::BoxArea::Border) * 0.5f;
+    return {middle.x, middle.y};
+}
+
+model::Point Script::onRail(const std::string & param, float position)
+{
+    Rml::Element * rail = control(param)->QuerySelector(".rail");
+    const Rml::Vector2f start = rail->GetAbsoluteOffset(Rml::BoxArea::Content);
+    const Rml::Vector2f size = rail->GetBox().GetSize();
+    return {start.x + position * size.x, start.y + size.y * 0.5f};
+}
+
+model::Point Script::onThumb(const std::string & param)
+{
+    return middleOf(control(param)->QuerySelector(".thumb"));
+}
+
+std::string Script::textOf(const std::string & param)
+{
+    return rmlui_dynamic_cast<Rml::ElementFormControl *>(control(param)->QuerySelector("input"))->GetValue();
+}
+
+void Script::enter(const std::string & param, const char * text)
+{
+    Rml::Element * field = control(param)->QuerySelector("input");
+    click(middleOf(field));
+    settle();
+    rmlui_dynamic_cast<Rml::ElementFormControlInput *>(field)->Select();
+    type(text);
+    settle();
+}
+}
