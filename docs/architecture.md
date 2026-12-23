@@ -1,6 +1,6 @@
 # PixelLight architecture
 
-Status: draft 4. Steps 1 to 5 of section 9 and the first halves of step 6 (the ImGui app is removed) and step 7 (`rawio`) are done, see [implementation-notes.md](implementation-notes.md). The rest is not built yet.
+Status: draft 4. Steps 1 to 5 and 7 of section 9 and the first half of step 6 (the ImGui app is removed) are done, see [implementation-notes.md](implementation-notes.md). The rest is not built yet.
 
 ## 1. Goals and rules
 
@@ -40,10 +40,10 @@ color                 used by model and by everything above it
 
 | Module | Content | May use | Starts from |
 |---|---|---|---|
-| `clients/*` | Presentation only | `core`, `model` | New |
+| `clients/*` | Presentation only | `core`, `model` | New. A small command line exists since step 7 |
 | `core` | Commands, parameter list, documents, history, saved files, jobs | `model`, `color` | New |
 | `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the interfaces. Data only. | `color` | Done in step 4 |
-| `render` | Turns photo + `EditState` + request into an image | `model`, `color`, `gpu` | The kernel classes in `CVLight` |
+| `render` | Turns photo + `EditState` + request into an image | `model`, `color`, `gpu` | Done in step 7. The kernels are still in `CVLight` |
 | `rawio` | Decoders, embedded previews, metadata, profile files, JPEG writing | `model`, `color`, `rawdecode`, DNG SDK, TurboJPEG, nlohmann-json | Done in step 7 |
 | `analysis` | Reads photos, returns facts. Never edits. | `model`, `color` | New |
 | `color` | White balance, matrices, `ProfileId`, profiles, looks, curves, sensor types, `Geometry`. CPU only. | Eigen | Done in step 4 |
@@ -52,10 +52,6 @@ color                 used by model and by everything above it
 `core`, `render`, `rawio` and `analysis` never use each other. The program's `main` creates the implementations and hands them to
 the core, so the core can be tested with a fake renderer and no GPU. CMake enforces the table: each module is its own target and
 links only what is allowed.
-
-What must change in today's code:
-
-- The `plengine` command classes are dropped. They mix connections and parameters, and export has to reconnect the live ones.
 
 All our own targets use C++23, moved in one step so that no header is compiled under two standards. The main gains are the
 automatic `operator==`, which cannot forget a new field, and `std::expected` for functions that can fail (section 8). Modules and
@@ -331,10 +327,10 @@ stages use 16-bit float, and the preview output 8 bits. Reference images against
 
 `napalm` stays, with changes:
 
-- Errors are returned instead of ending the program.
-- Device selection by capability, not by fixed platform number.
-- The kernel cache is stored in the user's cache folder, with device and driver in its key.
-- All work is submitted through one function that can take a lock, because the UI draws on the same device later.
+- Done: errors are thrown instead of ending the program, and `render` turns them into a `model::Error`.
+- Done: device selection by capability, not by fixed platform number.
+- Done: the kernel cache is stored in the user's cache folder, with device and driver in its key.
+- Done: all work is submitted through one function that takes a lock, because the UI draws on the same device later.
 - Handing an image to the UI is a separate optional interface, not part of `Img`. Today it gives an OpenGL texture, with Vulkan a
   `VkImage` with its layout. The renderer finishes writing before it hands the image over.
 - The CUDA backend is removed. It was never run on real data.
@@ -378,7 +374,7 @@ The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML a
 | Thread | Work |
 |---|---|
 | Main thread | Client and core. Never waits for the GPU or a file. |
-| Render thread | Owns the GPU context. Takes the most important request. |
+| Render thread | Owns the GPU context. Takes the most important request. Two threads of the renderer read the sensor data for it. |
 | Workers | Decode raw files, embedded previews, JPEG writing, saving, analysis |
 
 - The core has no thread of its own and no locks. It offers `post()` and `run_pending()`, and each program calls them from its own
@@ -404,13 +400,15 @@ The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML a
 - Functions that can fail return a `std::expected` with an error code and a message. Exceptions from libraries are caught at the
   module border. No library ends the program. `color` returns only a message, and its caller adds the code.
 - After a GPU failure the context is rebuilt, images are loaded again from the raw file, and the request is repeated once. Then
-  the error is reported. Edits are not affected.
+  the error is reported. Edits are not affected. With the NVIDIA driver this does not help after a reset of the graphics device: then the
+  program must be started again.
 
 | Test | Needs GPU | Runs in CI |
 |---|---|---|
 | Colour maths against known values and the Python model | No | Yes |
 | History, sessions, saved files, commands, client parity | No | Yes |
 | `rawdecode` with small sample files | No | Yes |
+| Queue, strips, checks and failures of the renderer, with a fake GPU | No | Yes |
 | Reference images for each kernel and the whole pipeline | Yes | On a computer with a GPU |
 
 ## 9. How we get there

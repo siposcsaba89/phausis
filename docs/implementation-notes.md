@@ -18,7 +18,8 @@ Steps are numbered as in section 9 of the architecture.
 | 6. ImGui app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
 | 6. Way to the screen: experiment | Not started. Needs a computer with Intel or AMD graphics. |
 | 7. `rawio` | Done on 2026-12-23. All 179 reference images are bit-identical, 259 tests need no GPU. |
-| 7. `render`, and later steps | Not started |
+| 7. `render` and a small command line | Done on 2026-12-23. All 179 reference images are bit-identical, 309 tests need no GPU, 10 need one. |
+| 8. RmlUi app, and later steps | Not started |
 
 ## Decided by the owner
 
@@ -33,6 +34,7 @@ Steps are numbered as in section 9 of the architecture.
 - RmlUi instead of Qt Quick for the final app, after trying a test program.
 - The ImGui app was removed before the new window exists. Nothing is built that the final app does not keep.
 - The final app draws its own title bar, after trying it in the test program.
+- The names and labels of the 11 shipped profiles are confirmed (2026-12-23). They are stored in edits, so they stay.
 
 Still open: whether an AI must be able to edit in the open app window right after the first MCP version, or later.
 
@@ -69,8 +71,8 @@ Compile with `clspv --spv-version=1.3 --use-native-builtins=pow file.cl -o file.
 `tools/reference` holds the renderer (`reference_render.cpp`), the list of photos (`photos.txt`) and `reference.py`, which creates
 references and compares later results with them.
 
-Configure a separate build folder with `-DCMAKE_PROJECT_plengine_INCLUDE=<repo>/tools/reference/reference.cmake`, build
-`reference_render`, then run from the repository:
+Configure a separate build folder with `-DCMAKE_PROJECT_render_INCLUDE=<repo>/tools/reference/reference.cmake`, build
+`reference_render` (in `submodules/render/Release`), then run from the repository:
 
 ```
 python tools/reference/reference.py create  <reference_render.exe> <photo folder> reference
@@ -246,7 +248,7 @@ For the next parts:
 ## Step 7: `rawio`
 
 `submodules/rawio` reads photos and camera profiles and writes JPEG, without a GPU, napalm or OpenCV. `raw_light`, the JPEG writer and the
-reader for camera looks are removed from `CVLight`. The other half of step 7, `render`, is not started.
+reader for camera looks are removed from `CVLight`.
 
 | Class | Job |
 |---|---|
@@ -304,6 +306,91 @@ Not checked: the Linux and macOS part of `file_writer.cpp` was never compiled.
 `mosaic_train_data_gen` reads photos through `rawio` too. With `CVLIGHT_DATA_COLLECTION=ON` it builds, but on the GTX 1080 it stops with OpenCL
 error -5 when it reads the result of `sub_sampling_demosaic_image`. That code was not changed.
 
+## Step 7: `render`
+
+`submodules/render` implements `model::Renderer` with OpenCL through napalm and the kernels of `CVLight`. `plengine` is removed. The only
+public class is `GpuRenderer` (`render/gpu_renderer.h`). It takes a `PhotoSource` and two options: the memory limit for photos and the folder
+for compiled kernels.
+
+| File | Job |
+|---|---|
+| `scheduler.h` | The render thread, two threads that read files, the queue, the photos in graphics memory, repeating after a failure |
+| `gpu.h` | Small interface for one graphics context. The tests put a fake in its place. |
+| `open_cl_gpu.h` | The real one. The reference tool uses it with a listener that sees the images between the stages. |
+| `render_setup.h` | Turns a request into numbers and tables for the kernels |
+| `strips.h`, `checks.h`, `probe_area.h` | Dividing images, checking requests and sensor data, the average colour of a circle |
+
+How it works:
+
+- A request is done in steps: load the photo into graphics memory, then one strip after the other. Before each step the most important request
+  that can go on is chosen again. A request that has started is not replaced.
+- One of the two reading threads serves only visible previews and probes, so a slow file of an export cannot hold them up. Each thread reads one
+  photo ahead at most. A photo that is already on the GPU is never held up by a file.
+- Photos stay on the GPU up to 256 MB, which is one photo of 24 megapixels (183 MB). The one that was not used for the longest time goes first.
+  The visible photo and photos that a waiting request needs always stay, so an export in the background can hold a second one.
+- Strips aim at 8 ms and have at most 2 million pixels, which limits the memory for the stages. Visible previews use this maximum.
+- After a GPU failure the context and all photos are given up, the files are read again and finished strips are kept. The second failure of the
+  same request is reported as `GpuFailure`.
+- Completions run on the render thread, also those of rejected requests, and must be short. Closing completes everything with `Cancelled` and
+  waits for a file that is being read.
+
+Decided while building, because the architecture leaves it open:
+
+- `region` is a part of the image that `render()` returns for the whole region. Today that is the sensor without its border. When crop and
+  rotation exist, it is a part of the cropped, upright image.
+- `Priority::Export` uses 16-bit integers between the stages and everything else 32-bit float, as before. The two give slightly different
+  pictures. Step 10 should end this.
+- A probe has the priority of a visible preview, and its radius is a share of the width of the sensor. Only pixels inside the image count.
+- A pixel counts as clipped when a channel is shown as 255 after rounding to 8 bits.
+- An output side has at most 65535 pixels and an image at most 268 million. An unknown `process_version` gives `Unsupported`.
+- Kernels are stored in `PixelLight/kernels` in the user's cache folder.
+
+napalm changed for this: errors are thrown as `napalm::Error`, the best usable device is chosen, the key of a stored kernel contains device,
+driver, options and source, and all work goes through `OpenCLContext::submit()`. It refuses images larger than the device allows, because the
+NVIDIA driver accepts them and then resets the graphics device.
+
+The small command line is `clients/cli`. It never changes the settings of an edit or replaces an image. Loading can still rename the file of an
+edit, as described in step 5, part 2:
+
+```
+pixellight-cli PHOTO OUTPUT.jpg --width 1500 --profile "Canon EOS 77D Auto@1" --set exposure=0.5
+```
+
+Measured on a GeForce GTX 1080 with one CR2 of 6000 x 4000, on a computer that others used at the same time. Medians of 9 to 60 runs, in three
+rounds:
+
+| Work | Time |
+|---|---|
+| Read and decode the file, on a reading thread | 161 ms |
+| Load, linearise and demosaic, the longest step that blocks the render thread | 19 to 21 ms |
+| New renderer to the first preview of 1500 x 1000 | 190 ms |
+| Preview after a slider change: 900, 1500, 2560, 3840 pixels wide | 1.5, 3.8, 16, 31 ms |
+| Preview of 1500 x 1000 while an export runs | 5 to 6 ms, the slowest 16 ms |
+| Export of 6000 x 4000 without the JPEG | 43 to 46 ms |
+
+These include the copy to main memory. With the photo open and a preview of 1500 x 1000, the program uses about 350 MB of graphics memory, 60 MB
+of memory shared with the GPU, and 100 MB of main memory (620 MB reserved, of which about 280 MB is there before the renderer starts).
+
+Tests: `render_tests` (39) and `napalm_tests` (8) need no GPU. `render_gpu_tests` (10) have the label `gpu`; `ctest -LE gpu` leaves them out.
+All render tests and the command line also pass with AddressSanitizer and UBSan, with the graphics driver.
+
+What the reference images cover: the queue, the strips and the OpenCL code of `render`. The full-size exports are the results of `render()` in 16 and 8
+bits, and the previews and histograms come from the same calls. Not covered by them: `Rgba8` and `Rgb16` previews, which a test compares with `Rgb8`;
+regions, thumbnails and analysis; 8-bit sensor data; and the clipped share, which a test counts in the 16-bit image.
+
+For the next parts:
+
+- The finished preview can stay on the GPU: only the last lines of `OpenClGpu::render` convert it and copy it to main memory. Instead they would write
+  each strip into the shared image. `RenderResult` has no field for such an image yet.
+- `napalm::ContextOptions` is the place for the extra options of a shared context. OpenCL and Vulkan must use the same device, and
+  `RendererOptions` cannot name one yet.
+- A client passes results to its main thread with `Workspace::post()`.
+- Photos lie as the sensor saw them until step 10. The picker of the core already converts from the upright image, so on a rotated photo the window
+  must not use it as it is, or the wrong place is measured.
+- The place of the edits that cannot be saved next to the photo is chosen in `clients/cli` (`PixelLight/edits`). All clients must use the same one.
+
+Not checked: other graphics chips, Linux and macOS.
+
 ## User interface test
 
 `D:\Projects\rmlui_test` is a small photo editor window with RmlUi 6.3, SDL 3, OpenGL 3.3 and OpenCL. It is not part of this repository.
@@ -360,7 +447,6 @@ Image quality:
   step writes its own alpha. The references store only red, green and blue.
 - Small previews use one bilinear read from the full image, which causes jagged detail (`hsv_map_correct.cl:204-211`).
 - Pixel centres are slightly off in the same step.
-- Preview and export pass the position matrix in different layouts. Harmless until panning or rotation exists.
 - Orientation is read but never used.
 - Exports have no colour profile and no EXIF data.
 - One entry of the colour temperature table looks like a printing error in the source book: 0.24702 at 3077 K, probably 0.24792
@@ -368,6 +454,9 @@ Image quality:
   seems to have the same value.
 - `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
+
+- Previews and exports differ slightly, because exports use 16-bit integers between the stages.
+- The demosaiced image of an 8-bit DNG has only 8 bits, so it loses precision.
 
 Loading and GPU:
 
@@ -379,10 +468,11 @@ Loading and GPU:
 - Two curve points with the same x divide by zero (`color/src/curve.cpp:285`).
 - `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
 - OpenGL textures of shared images are never deleted, so memory leaks with every opened photo (`napalm_OpenCL/src/cl_img.cpp`).
-- An OpenCL error ends the program (`napalm_OpenCL/src/cl_utils.cpp`).
-- The kernel cache is written to the current folder and does not depend on the device (`napalm/program_store.cpp`).
-- The sample `napalm_simple` stops with OpenCL error -30 (invalid value) when it writes an image. Reproduced, also with the code
-  from before step 3.
+- After a real reset of the graphics device by the driver, no new OpenCL context can be created in the same process (error -9999), so the renderer
+  reports `GpuFailure` until the program is started again. Reproduced twice on the GTX 1080. Repeating works for errors that leave the driver usable.
+- When another photo appears at the same path, as on a changed memory card, the renderer shows the old one while it is in its cache.
+- Two photos side by side that need more than 256 MB together are loaded again in turns.
+- `app_utils` has no user any more, and napalm's `ContextManager` neither.
 
 ## Profile fitting with the owner's photos
 
