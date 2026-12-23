@@ -158,7 +158,7 @@ TEST(GpuStrips, AreIdenticalToOnePiece)
         {
             for (const model::Size size : {model::Size{333, 251}, model::Size{1500, 700}})
             {
-                const auto setup = render::prepareRender(fullRequest(PHOTO, size, priority, format), {SENSOR});
+                const auto setup = render::prepareRender(fullRequest(PHOTO, size, priority, format), testInfo(SENSOR.width, SENSOR.height));
                 const Rendered whole = renderInStrips(gpu, *photo, setup, size.height);
                 EXPECT_GT(std::ranges::max(whole.pixels), std::byte(100));
                 for (const int32_t rows : {1, 16, 77})
@@ -182,7 +182,7 @@ TEST(GpuStrips, SchedulerGivesTheSameImage)
     std::vector<std::byte> whole;
     {
         render::NapalmGpu gpu(NO_CACHE);
-        whole = renderInStrips(gpu, *load(gpu, *source, PHOTO), render::prepareRender(full, {SENSOR}), 2000).pixels;
+        whole = renderInStrips(gpu, *load(gpu, *source, PHOTO), render::prepareRender(full, testInfo(SENSOR.width, SENSOR.height)), 2000).pixels;
     }
     render::GpuRenderer renderer(source);
     ImageAnswer answer;

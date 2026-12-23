@@ -59,6 +59,7 @@ TEST_F(Export, JobWritesEveryPhotoItCanReadAndNoEditFile)
     EXPECT_EQ(*photos[1].find("state"), Value("failed"));
     EXPECT_EQ(*photos[2].find("state"), Value("done"));
     EXPECT_EQ(files->files.at(FOLDER / "a.jpg"), "300x200 q80");
+    EXPECT_EQ(files->files.at(FOLDER / "b.jpg"), "200x300 q80");
     waitForSave();
     EXPECT_FALSE(files->files.contains(editOf(A)));
     EXPECT_GE(count(EventType::JobChanged), 4);

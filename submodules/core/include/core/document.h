@@ -47,8 +47,7 @@ public:
     color::Geometry geometry() const;
     /// Of the whole upright image.
     model::Size imageSize() const;
-    /// Of what the renderer returns for the whole region. It does not turn photos upright yet, afterwards this is
-    /// imageSize().
+    /// Of what the renderer returns for the whole region.
     model::Size renderedSize() const;
     size_t openSessions() const;
     /// The current state names a profile this photo cannot use now.

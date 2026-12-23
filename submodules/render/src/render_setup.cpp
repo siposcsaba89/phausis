@@ -2,6 +2,7 @@
 
 #include <color/curve.h>
 #include <color/profile.h>
+#include <model/geometry.h>
 
 namespace render
 {
@@ -25,6 +26,18 @@ HueSatTable toTable(const color::HueSatMap & map)
     return table;
 }
 
+Matrix outputToSensor(const model::RenderRequest & request, const color::Geometry & geometry)
+{
+    const Eigen::Vector2d image = geometry.imageSize().cast<double>();
+    const model::Rect & region = request.region;
+    const Eigen::Affine2d output_to_image = Eigen::Translation2d(region.x * image.x(), region.y * image.y()) *
+        Eigen::Scaling(region.width * image.x() / request.output_size.width, region.height * image.y() / request.output_size.height);
+    // the kernels add half a sensor pixel, which has to be along the axes of the image
+    const Eigen::Translation2d half(0.5, 0.5);
+    const Eigen::Affine2d output_to_sensor = half.inverse() * geometry.imagePixelsToSensor() * half * output_to_image;
+    return toRows(output_to_sensor.matrix().cast<float>());
+}
+
 std::vector<float> toneCurve(const color::ToneCurve & curve, bool has_look)
 {
     if (curve.points.size() >= 2)
@@ -44,7 +57,7 @@ std::vector<float> toneCurve(const color::ToneCurve & curve, bool has_look)
 }
 }
 
-RenderSetup prepareRender(const model::RenderRequest & request, const PhotoValues & photo)
+RenderSetup prepareRender(const model::RenderRequest & request, const model::PhotoInfo & photo)
 {
     const color::CameraProfile & profile = *request.profile;
     color::UserCameraProfile user;
@@ -60,11 +73,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const PhotoValue
     setup.format = request.format;
     setup.stage_format = request.priority == model::Priority::Export ? StageFormat::UInt16 : StageFormat::Float32;
 
-    const float width = float(photo.size.width), height = float(photo.size.height);
-    setup.output_to_sensor = {
-        request.region.width * width / float(request.output_size.width), 0.0f, request.region.x * width,
-        0.0f, request.region.height * height / float(request.output_size.height), request.region.y * height,
-        0.0f, 0.0f, 1.0f};
+    setup.output_to_sensor = outputToSensor(request, model::geometryOf(photo, *request.state));
     setup.camera_to_pro_photo = toRows(user.T_RGB_Cam);
     if (!profile.hue_sat_map.empty())
         setup.hue_sat_map = toTable(user.hue_sat_map_I);

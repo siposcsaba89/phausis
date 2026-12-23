@@ -29,8 +29,7 @@ struct RendererOptions
 /// Completions come from the render thread, so they must be short, throw nothing and not destroy the renderer. They
 /// can send new requests.
 ///
-/// For now the image is not turned upright. RenderRequest::region is a part of the image that comes back for the
-/// whole region.
+/// The image is upright. RenderRequest::region is a part of the upright image.
 class GpuRenderer : public model::Renderer
 {
 public:

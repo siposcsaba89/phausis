@@ -79,8 +79,7 @@ private:
 
     struct SensorData
     {
-        model::SensorInfo sensor;
-        PhotoValues values;
+        model::PhotoInfo info;
         std::vector<std::byte> samples;
     };
 
@@ -88,7 +87,7 @@ private:
     {
         PhotoState state = PhotoState::Reading;
         SensorData data; /// while Read
-        PhotoValues values;
+        model::PhotoInfo info;
         std::unique_ptr<GpuPhoto> image; /// only the render thread uses and destroys it
         size_t bytes = 0;
         uint64_t last_used = 0;

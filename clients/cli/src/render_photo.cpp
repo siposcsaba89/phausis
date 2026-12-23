@@ -57,9 +57,9 @@ model::Result<model::RenderRequest> makeRequest(core::Workspace & workspace, con
     }
 
     model::RenderRequest request = document.renderRequest(session->preview());
-    const color::Rect2i & area = document.info().sensor.linearization.active_area;
-    const int32_t width = options.width.value_or(area.w);
-    request.output_size = {width, std::max(int32_t(std::lround(double(width) * area.h / area.w)), 1)};
+    const model::Size size = document.imageSize();
+    const int32_t width = options.width.value_or(size.width);
+    request.output_size = {width, std::max(int32_t(std::lround(double(width) * size.height / size.width)), 1)};
     request.format = model::OutputFormat::Rgb8;
     request.priority = model::Priority::Export;
     return request;

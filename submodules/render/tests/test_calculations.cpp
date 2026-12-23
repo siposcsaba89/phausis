@@ -8,7 +8,7 @@ namespace
 {
 const float NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
 const model::PhotoId A{"A"};
-const render::PhotoValues PHOTO{{6000, 4000}, 0.5f, 1.0f};
+const model::PhotoInfo PHOTO = testInfo(6000, 4000);
 
 ErrorCode problemOf(const model::RenderRequest & request)
 {
@@ -160,6 +160,38 @@ TEST(RenderSetup, PlacesTheRegion)
     const render::RenderSetup setup = render::prepareRender(part, PHOTO);
     EXPECT_EQ(setup.output_to_sensor, (render::Matrix{2, 0, 1500, 0, 2, 2000, 0, 0, 1}));
     EXPECT_EQ(setup.output_size, part.output_size);
+}
+
+TEST(RenderSetup, PlacesTheRegionOnTheUprightImage)
+{
+    model::PhotoInfo portrait = PHOTO;
+    portrait.orientation = color::Orientation::Rotate90;
+    auto part = request(A, {1000, 750});
+    part.region = {0.25f, 0.5f, 0.5f, 0.25f};
+    EXPECT_EQ(render::prepareRender(part, portrait).output_to_sensor,
+              (render::Matrix{0, 2, 3000, -2, 0, 2999, 0, 0, 1}));
+}
+
+TEST(RenderSetup, FullSizeTakesEveryPixelOnceInAllOrientations)
+{
+    const int32_t right = 5999, bottom = 3999;
+    const std::array<render::Matrix, 8> expected = {{
+        {1, 0, 0, 0, 1, 0, 0, 0, 1},
+        {-1, 0, float(right), 0, 1, 0, 0, 0, 1},
+        {-1, 0, float(right), 0, -1, float(bottom), 0, 0, 1},
+        {1, 0, 0, 0, -1, float(bottom), 0, 0, 1},
+        {0, 1, 0, 1, 0, 0, 0, 0, 1},
+        {0, 1, 0, -1, 0, float(bottom), 0, 0, 1},
+        {0, -1, float(right), -1, 0, float(bottom), 0, 0, 1},
+        {0, -1, float(right), 1, 0, 0, 0, 0, 1},
+    }};
+    for (int exif = 1; exif <= 8; ++exif)
+    {
+        model::PhotoInfo photo = PHOTO;
+        photo.orientation = color::Orientation(exif);
+        const model::Size size = exif < 5 ? model::Size{6000, 4000} : model::Size{4000, 6000};
+        EXPECT_EQ(render::prepareRender(request(A, size), photo).output_to_sensor, expected[exif - 1]) << exif;
+    }
 }
 
 TEST(RenderSetup, OnlyExportsUseIntegerStages)

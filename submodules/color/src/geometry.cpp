@@ -4,45 +4,15 @@ namespace color
 {
 namespace
 {
-Orientation inverse(Orientation orientation)
+Eigen::Vector2f convert(const Eigen::Affine2d & pixels, const Eigen::Vector2i & from, const Eigen::Vector2i & to,
+    const Eigen::Vector2f & position)
 {
-    switch (orientation)
-    {
-    case Orientation::Rotate90: return Orientation::Rotate270;
-    case Orientation::Rotate270: return Orientation::Rotate90;
-    default: return orientation;
-    }
-}
-
-Eigen::Vector2f apply(Orientation orientation, const Eigen::Vector2f & p)
-{
-    const float x = p.x(), y = p.y();
-    switch (orientation)
-    {
-    case Orientation::Normal: return {x, y};
-    case Orientation::MirrorHorizontal: return {1.0f - x, y};
-    case Orientation::Rotate180: return {1.0f - x, 1.0f - y};
-    case Orientation::MirrorVertical: return {x, 1.0f - y};
-    case Orientation::Transpose: return {y, x};
-    case Orientation::Rotate90: return {1.0f - y, x};
-    case Orientation::Transverse: return {1.0f - y, 1.0f - x};
-    case Orientation::Rotate270: return {y, 1.0f - x};
-    }
-    return p;
+    const Eigen::Vector2d result = pixels * position.cast<double>().cwiseProduct(from.cast<double>());
+    return result.cwiseQuotient(to.cast<double>()).cast<float>();
 }
 }
 
-Eigen::Vector2f Geometry::sensorToImage(const Eigen::Vector2f & position) const
-{
-    return apply(orientation, position);
-}
-
-Eigen::Vector2f Geometry::imageToSensor(const Eigen::Vector2f & position) const
-{
-    return apply(inverse(orientation), position);
-}
-
-Eigen::Vector2i Geometry::imageSize(const Eigen::Vector2i & sensor_size) const
+Eigen::Vector2i Geometry::imageSize() const
 {
     switch (orientation)
     {
@@ -52,5 +22,34 @@ Eigen::Vector2i Geometry::imageSize(const Eigen::Vector2i & sensor_size) const
     case Orientation::Rotate270: return {sensor_size.y(), sensor_size.x()};
     default: return sensor_size;
     }
+}
+
+Eigen::Affine2d Geometry::imagePixelsToSensor() const
+{
+    const double width = sensor_size.x(), height = sensor_size.y();
+    Eigen::Affine2d result = Eigen::Affine2d::Identity();
+    auto rows = result.affine();
+    switch (orientation)
+    {
+    case Orientation::Normal: break;
+    case Orientation::MirrorHorizontal: rows << -1, 0, width, 0, 1, 0; break;
+    case Orientation::Rotate180: rows << -1, 0, width, 0, -1, height; break;
+    case Orientation::MirrorVertical: rows << 1, 0, 0, 0, -1, height; break;
+    case Orientation::Transpose: rows << 0, 1, 0, 1, 0, 0; break;
+    case Orientation::Rotate90: rows << 0, 1, 0, -1, 0, height; break;
+    case Orientation::Transverse: rows << 0, -1, width, -1, 0, height; break;
+    case Orientation::Rotate270: rows << 0, -1, width, 1, 0, 0; break;
+    }
+    return result;
+}
+
+Eigen::Vector2f Geometry::sensorToImage(const Eigen::Vector2f & position) const
+{
+    return convert(imagePixelsToSensor().inverse(), sensor_size, imageSize(), position);
+}
+
+Eigen::Vector2f Geometry::imageToSensor(const Eigen::Vector2f & position) const
+{
+    return convert(imagePixelsToSensor(), imageSize(), sensor_size, position);
 }
 }

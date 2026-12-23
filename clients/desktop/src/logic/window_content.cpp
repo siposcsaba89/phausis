@@ -47,9 +47,7 @@ std::optional<UiAction> findAction(std::string_view name)
 
 model::Size photoSize(const core::Document & document)
 {
-    const color::Rect2i & area = document.info().sensor.linearization.active_area;
-    const Eigen::Vector2i size = document.geometry().imageSize({area.w, area.h});
-    return {size.x(), size.y()};
+    return document.imageSize();
 }
 
 WindowContent describeWindow(const Editor & editor, const View & view)

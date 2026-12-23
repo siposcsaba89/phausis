@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 #include <model/image.h>
+#include <model/photo.h>
 #include <model/render.h>
 
 namespace render
@@ -51,16 +52,8 @@ struct RenderSetup
     Matrix pro_photo_to_output{};
 };
 
-/// The part of PhotoInfo that rendering needs.
-struct PhotoValues
-{
-    model::Size size; /// of the active area
-    float gain = 1.0f;
-    float shadow_scale = 1.0f;
-};
-
 /// The request must have passed checkRequest().
-RenderSetup prepareRender(const model::RenderRequest & request, const PhotoValues & photo);
+RenderSetup prepareRender(const model::RenderRequest & request, const model::PhotoInfo & photo);
 
 size_t pixelSize(model::OutputFormat format);
 }
