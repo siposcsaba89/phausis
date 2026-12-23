@@ -287,7 +287,7 @@ void changeTarget(Workspace & workspace, ImportList list, ImportTarget target,
         workspace.services().workers->run(WorkKind::Load, [disk = workspace.services().disk, shared, target, finish] {
             finish(withoutExceptions([&]() -> model::Result<ImportList> {
                 TargetFolders folders(disk, target);
-                return evaluate(*shared, &folders).transform([&] { return std::move(*shared); });
+                return evaluate(*shared, target.folder.empty() ? nullptr : &folders).transform([&] { return std::move(*shared); });
             }));
         });
     }, std::move(done));

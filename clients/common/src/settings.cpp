@@ -97,6 +97,26 @@ RenameSettings toRenaming(const Json & json)
     return settings;
 }
 
+constexpr std::pair<core::PairChoice, const char *> PAIR_CHOICES[] = {{core::PairChoice::Both, "both"},
+    {core::PairChoice::Raw, "raw"}, {core::PairChoice::Jpeg, "jpeg"}};
+
+ImportSettings toImporting(const Json & json)
+{
+    ImportSettings settings;
+    if (json.contains("folder") && json["folder"].is_string())
+        settings.folder = toPath(json["folder"]);
+    if (json.contains("folder_format") && json["folder_format"].is_string())
+        if (const std::string format = json["folder_format"].get<std::string>(); core::exampleOf(format))
+            settings.folder_format = format;
+    for (const auto & [files, name] : PAIR_CHOICES)
+        if (json.contains("files") && json["files"] == name)
+            settings.files = files;
+    for (const auto & [name, value] : {std::pair("jpegs_in_subfolder", &settings.jpegs_in_subfolder), {"videos", &settings.videos}})
+        if (json.contains(name) && json[name].is_boolean())
+            *value = json[name].get<bool>();
+    return settings;
+}
+
 GallerySettings toGallery(const Json & json)
 {
     GallerySettings gallery;
@@ -167,6 +187,20 @@ void store(Json & json, const RenameSettings & settings)
             json["number"] = name;
 }
 
+void store(Json & json, const ImportSettings & settings)
+{
+    if (!json.is_object())
+        json = Json::object();
+    if (settings.folder)
+        json["folder"] = core::toUtf8(*settings.folder);
+    json["folder_format"] = settings.folder_format;
+    for (const auto & [files, name] : PAIR_CHOICES)
+        if (settings.files == files)
+            json["files"] = name;
+    json["jpegs_in_subfolder"] = settings.jpegs_in_subfolder;
+    json["videos"] = settings.videos;
+}
+
 model::Result<Settings> toSettings(const Json & json, const fs::path & file)
 {
     const Json folders = json.value("mcp", Json::object()).value("allowed_folders", Json());
@@ -187,6 +221,8 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
         settings.exporting = toExport(json["export"]);
     if (json.contains("rename") && json["rename"].is_object())
         settings.renaming = toRenaming(json["rename"]);
+    if (json.contains("import") && json["import"].is_object())
+        settings.importing = toImporting(json["import"]);
     if (json.contains("language") && json["language"].is_string())
         settings.language = json["language"].get<std::string>();
     return settings;
@@ -250,6 +286,8 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         store((*json)["export"], settings->exporting);
     if (settings->renaming != old.renaming)
         store((*json)["rename"], settings->renaming);
+    if (settings->importing != old.importing)
+        store((*json)["import"], settings->importing);
     if (settings->language != old.language)
         (*json)["language"] = settings->language;
     if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)

@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 #include <core/file_system.h>
+#include <core/import_folders.h>
+#include <core/import_list.h>
 #include <core/photo_names.h>
 #include <model/error.h>
 
@@ -57,6 +59,18 @@ struct RenameSettings
     bool operator==(const RenameSettings &) const = default;
 };
 
+/// What the import dialog of the window remembers.
+struct ImportSettings
+{
+    std::optional<std::filesystem::path> folder; /// the one with all photos
+    std::string folder_format{core::DEFAULT_FOLDER_FORMAT};
+    core::PairChoice files = core::PairChoice::Both;
+    bool jpegs_in_subfolder = false;
+    bool videos = false;
+
+    bool operator==(const ImportSettings &) const = default;
+};
+
 struct Settings
 {
     /// Real paths of the folders that AI programs can use through MCP. Empty: none.
@@ -65,6 +79,7 @@ struct Settings
     EditorSettings editor = {};
     ExportSettings exporting = {};
     RenameSettings renaming = {};
+    ImportSettings importing = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
 };
 
