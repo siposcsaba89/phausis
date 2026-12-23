@@ -12,6 +12,8 @@ class PictureRequests
 public:
     /// The number of the new request, or nothing when the last one asked for the same picture.
     std::optional<uint64_t> next(uint64_t photo_number, const model::RenderRequest & request);
+    /// The number of a request for the same picture with its detail work.
+    uint64_t nextFinished();
     uint64_t last() const;
 private:
     struct Asked

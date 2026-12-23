@@ -47,7 +47,7 @@ enum class NoiseReduction
 struct Detail
 {
     NoiseReduction noise_reduction = NoiseReduction::Automatic;
-    float brightness_noise = 50.0f; /// 0 to 100, only used with Custom. 50 is as strong as Automatic
+    float brightness_noise = 50.0f; /// 0 to 100. Always 50 with Automatic, which is the same strength, and 0 with Off
     float colour_noise = 50.0f;
     float sharpening = 50.0f; /// 0 to 100, 50 suits the ISO of the photo
 
@@ -75,6 +75,10 @@ enum class ParamId
     exposure,
     shadows,
     tone_curve,
+    noise_reduction,
+    brightness_noise,
+    colour_noise,
+    sharpening,
     crop,
     angle,
     turn

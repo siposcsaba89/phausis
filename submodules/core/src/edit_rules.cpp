@@ -83,6 +83,26 @@ bool isAsShot(const model::EditPatch & patch)
     return mode != patch.values.end() && std::get<std::string>(mode->second) == AS_SHOT;
 }
 
+/// What both kinds of noise have with this patch, if it is not custom.
+std::optional<float> fixedNoise(const model::EditPatch & patch)
+{
+    const auto it = patch.values.find(ParamId::noise_reduction);
+    if (it == patch.values.end())
+        return std::nullopt;
+    switch (toNoiseReduction(std::get<std::string>(it->second)))
+    {
+    case model::NoiseReduction::Automatic: return model::Detail().brightness_noise;
+    case model::NoiseReduction::Off: return 0.0f;
+    case model::NoiseReduction::Custom: return std::nullopt;
+    }
+    std::unreachable();
+}
+
+bool isNoise(ParamId id)
+{
+    return id == ParamId::brightness_noise || id == ParamId::colour_noise;
+}
+
 float numberOr(const model::EditPatch & patch, ParamId id, float other)
 {
     const auto it = patch.values.find(id);
@@ -146,6 +166,10 @@ model::Result<model::EditPatch> checkPatch(const model::EditPatch & patch, const
     }
     if (isAsShot(result) && (result.values.contains(ParamId::temperature) || result.values.contains(ParamId::tint)))
         return invalid("white_balance_mode as_shot cannot be combined with temperature or tint");
+    if (const auto noise = fixedNoise(result))
+        for (const ParamId id : {ParamId::brightness_noise, ParamId::colour_noise})
+            if (numberOr(result, id, *noise) != *noise)
+                return invalid("brightness_noise and colour_noise need the noise_reduction custom");
     return result;
 }
 
@@ -153,7 +177,14 @@ void setValue(model::EditPatch & patch, ParamId id, ParamValue value)
 {
     if ((id == ParamId::temperature || id == ParamId::tint) && isAsShot(patch))
         patch.values.erase(ParamId::white_balance_mode);
+    if (isNoise(id) && fixedNoise(patch))
+        patch.values.erase(ParamId::noise_reduction);
     patch.values.insert_or_assign(id, std::move(value));
+    if (id == ParamId::noise_reduction && fixedNoise(patch))
+    {
+        patch.values.erase(ParamId::brightness_noise);
+        patch.values.erase(ParamId::colour_noise);
+    }
     if (id == ParamId::white_balance_mode && isAsShot(patch))
     {
         patch.values.erase(ParamId::temperature);
@@ -164,6 +195,7 @@ void setValue(model::EditPatch & patch, ParamId id, ParamValue value)
 model::EditState applyPatch(model::EditState state, const model::EditPatch & patch, const PhotoProfiles & profiles)
 {
     bool custom = false;
+    const model::Detail before = state.detail;
     for (const auto & [id, value] : patch.values)
     {
         switch (id)
@@ -175,10 +207,29 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
         case ParamId::exposure: state.tone.exposure = std::get<float>(value); break;
         case ParamId::shadows: state.tone.shadows = std::get<float>(value); break;
         case ParamId::tone_curve: state.tone.curve = std::get<color::ToneCurve>(value); break;
+        case ParamId::noise_reduction:
+            state.detail.noise_reduction = toNoiseReduction(std::get<std::string>(value));
+            if (state.detail.noise_reduction == model::NoiseReduction::Custom && before.noise_reduction == model::NoiseReduction::Off)
+                state.detail.brightness_noise = state.detail.colour_noise = model::Detail().brightness_noise;
+            break;
+        case ParamId::brightness_noise:
+            state.detail.brightness_noise = std::get<float>(value);
+            state.detail.noise_reduction = model::NoiseReduction::Custom;
+            break;
+        case ParamId::colour_noise:
+            state.detail.colour_noise = std::get<float>(value);
+            state.detail.noise_reduction = model::NoiseReduction::Custom;
+            break;
+        case ParamId::sharpening: state.detail.sharpening = std::get<float>(value); break;
         case ParamId::crop: state.framing.crop = std::get<color::Crop>(value); break;
         case ParamId::angle: state.framing.angle = std::get<float>(value); break;
         case ParamId::turn: state.framing.turn = std::stoi(std::get<std::string>(value)); break;
         }
+    }
+    if (const auto noise = fixedNoise(patch))
+    {
+        state.detail.noise_reduction = toNoiseReduction(std::get<std::string>(patch.values.at(ParamId::noise_reduction)));
+        state.detail.brightness_noise = state.detail.colour_noise = *noise;
     }
     if (isAsShot(patch))
         state.white_balance.custom.reset();
@@ -206,8 +257,18 @@ model::EditPatch resetPatch(const std::set<ParamId> & settings, const model::Edi
     unedited.profile = settings.contains(ParamId::profile) ? profiles.defaultId() : state.profile;
     model::EditPatch patch;
     for (const ParamId id : settings)
-        if (auto value = storedValue(unedited, id))
+        if (auto value = storedValue(unedited, id); value && !isNoise(id))
             setValue(patch, id, std::move(*value));
+
+    const bool brightness = settings.contains(ParamId::brightness_noise), colour = settings.contains(ParamId::colour_noise);
+    if ((brightness || colour) && !settings.contains(ParamId::noise_reduction))
+    {
+        const float usual = unedited.detail.brightness_noise;
+        if ((brightness || state.detail.brightness_noise == usual) && (colour || state.detail.colour_noise == usual))
+            setValue(patch, ParamId::noise_reduction, std::string(AUTOMATIC));
+        else
+            setValue(patch, brightness ? ParamId::brightness_noise : ParamId::colour_noise, usual);
+    }
 
     const bool temperature = settings.contains(ParamId::temperature), tint = settings.contains(ParamId::tint);
     if (!state.white_balance.custom || settings.contains(ParamId::white_balance_mode) || (!temperature && !tint))

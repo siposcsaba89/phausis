@@ -65,6 +65,17 @@ void copyWhiteBalance(const model::WhiteBalance & from, model::EditPatch & patch
         setValue(patch, ParamId::white_balance_mode, std::string(AS_SHOT));
 }
 
+void copyNoiseReduction(const model::EditState & from, model::EditPatch & patch)
+{
+    if (from.detail.noise_reduction == model::NoiseReduction::Custom)
+    {
+        setValue(patch, ParamId::brightness_noise, from.detail.brightness_noise);
+        setValue(patch, ParamId::colour_noise, from.detail.colour_noise);
+    }
+    else
+        setValue(patch, ParamId::noise_reduction, *storedValue(from, ParamId::noise_reduction));
+}
+
 void paste(Command & command, Document & target, const CopiedSettings & copied, Origin origin)
 {
     const model::EditState & state = *copied.state;
@@ -86,6 +97,10 @@ void paste(Command & command, Document & target, const CopiedSettings & copied, 
         case ParamId::exposure: setValue(patch, id, state.tone.exposure); break;
         case ParamId::shadows: setValue(patch, id, state.tone.shadows); break;
         case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
+        case ParamId::noise_reduction:
+        case ParamId::brightness_noise:
+        case ParamId::colour_noise: copyNoiseReduction(state, patch); break;
+        case ParamId::sharpening:
         case ParamId::crop:
         case ParamId::angle:
         case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;

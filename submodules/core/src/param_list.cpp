@@ -34,6 +34,19 @@ std::optional<ParamInfo> describe(ParamId id)
             DefaultRule::Fixed};
     case ParamId::tone_curve:
         return ParamInfo{id, "tone_curve", "Tone curve", "", ParamType::Curve, {}, DefaultRule::Fixed};
+    case ParamId::noise_reduction:
+        return ParamInfo{id, "noise_reduction", "Noise reduction", "", ParamType::Name,
+            std::vector{AUTOMATIC, CUSTOM, OFF}, DefaultRule::Fixed,
+            "automatic suits the camera and the ISO. custom uses brightness_noise and colour_noise"};
+    case ParamId::brightness_noise:
+        return ParamInfo{id, "brightness_noise", "Brightness noise", "", ParamType::Number, NumberRange{0.0f, 100.0f, 0},
+            DefaultRule::Fixed, "how much of it is removed. 50 is as strong as automatic, a change makes noise_reduction custom"};
+    case ParamId::colour_noise:
+        return ParamInfo{id, "colour_noise", "Colour noise", "", ParamType::Number, NumberRange{0.0f, 100.0f, 0},
+            DefaultRule::Fixed, "how much of it is removed. 50 is as strong as automatic, a change makes noise_reduction custom"};
+    case ParamId::sharpening:
+        return ParamInfo{id, "sharpening", "Sharpening", "", ParamType::Number, NumberRange{0.0f, 100.0f, 0},
+            DefaultRule::Fixed, "50 suits the ISO, 0 is off"};
     case ParamId::crop:
         return ParamInfo{id, "crop", "Crop", "", ParamType::Crop, {}, DefaultRule::Fixed,
             "shares of the photo as the sensor recorded it, before it is turned upright. A crop that reaches over the edge "
@@ -49,6 +62,17 @@ std::optional<ParamInfo> describe(ParamId id)
     return std::nullopt;
 }
 
+std::string_view nameOf(model::NoiseReduction value)
+{
+    switch (value)
+    {
+    case model::NoiseReduction::Automatic: return AUTOMATIC;
+    case model::NoiseReduction::Custom: return CUSTOM;
+    case model::NoiseReduction::Off: return OFF;
+    }
+    std::unreachable();
+}
+
 std::vector<ParamInfo> describeAll()
 {
     std::vector<ParamInfo> result;
@@ -56,6 +80,12 @@ std::vector<ParamInfo> describeAll()
         result.push_back(std::move(*info));
     return result;
 }
+}
+
+model::NoiseReduction toNoiseReduction(std::string_view name)
+{
+    return name == AUTOMATIC ? model::NoiseReduction::Automatic : name == OFF ? model::NoiseReduction::Off :
+        model::NoiseReduction::Custom;
 }
 
 const std::vector<ParamInfo> & paramList()
@@ -88,6 +118,10 @@ std::optional<model::ParamValue> storedValue(const model::EditState & state, Par
     case ParamId::exposure: return state.tone.exposure;
     case ParamId::shadows: return state.tone.shadows;
     case ParamId::tone_curve: return state.tone.curve;
+    case ParamId::noise_reduction: return std::string(nameOf(state.detail.noise_reduction));
+    case ParamId::brightness_noise: return state.detail.brightness_noise;
+    case ParamId::colour_noise: return state.detail.colour_noise;
+    case ParamId::sharpening: return state.detail.sharpening;
     case ParamId::crop: return state.framing.crop;
     case ParamId::angle: return state.framing.angle;
     case ParamId::turn: return std::to_string(state.framing.turn);

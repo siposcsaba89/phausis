@@ -31,10 +31,20 @@ std::set<model::ParamId> usualSettings()
     return settings;
 }
 
-/// The core always copies the whole white balance.
+/// The core always copies the whole white balance and the whole noise reduction.
+std::vector<model::ParamId> partsOf(model::ParamId id)
+{
+    if (id == model::ParamId::white_balance_mode)
+        return {model::ParamId::temperature, model::ParamId::tint};
+    if (id == model::ParamId::noise_reduction)
+        return {model::ParamId::brightness_noise, model::ParamId::colour_noise};
+    return {};
+}
+
 bool isPartOfOther(model::ParamId id)
 {
-    return id == model::ParamId::temperature || id == model::ParamId::tint;
+    return std::ranges::contains(partsOf(model::ParamId::white_balance_mode), id) ||
+        std::ranges::contains(partsOf(model::ParamId::noise_reduction), id);
 }
 }
 
@@ -167,11 +177,7 @@ void SettingsTasks::ask(const Photos & photos)
                             is_on ? void(chosen->insert(setting)) : void(chosen->erase(setting));
                         };
                         set(id);
-                        if (id == model::ParamId::white_balance_mode)
-                        {
-                            set(model::ParamId::temperature);
-                            set(model::ParamId::tint);
-                        }
+                        std::ranges::for_each(partsOf(id), set);
                     }});
         return content;
     });

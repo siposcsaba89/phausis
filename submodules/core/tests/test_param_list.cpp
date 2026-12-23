@@ -153,6 +153,41 @@ TEST_F(ParamList, ResetOfTemperatureKeepsTheTint)
     EXPECT_FALSE(state().white_balance.custom);
 }
 
+TEST_F(ParamList, NoiseReductionFitsItsTwoValues)
+{
+    using model::NoiseReduction;
+    const auto noise = [&] { return state().detail; };
+    apply({{{param::colour_noise, 80.0f}}});
+    EXPECT_EQ(noise(), (model::Detail{NoiseReduction::Custom, 50.0f, 80.0f, 50.0f}));
+    apply({{{param::noise_reduction, "off"}}});
+    EXPECT_EQ(noise(), (model::Detail{NoiseReduction::Off, 0.0f, 0.0f, 50.0f}));
+    apply({{{param::brightness_noise, 30.0f}}});
+    EXPECT_EQ(noise(), (model::Detail{NoiseReduction::Custom, 30.0f, 0.0f, 50.0f}));
+    reset({param::brightness_noise});
+    EXPECT_EQ(noise(), (model::Detail{NoiseReduction::Custom, 50.0f, 0.0f, 50.0f}));
+    reset({param::colour_noise});
+    EXPECT_EQ(noise(), model::Detail());
+
+    Outcome other;
+    core::apply(*workspace, A, {{{param::noise_reduction, "off"}, {param::colour_noise, 5.0f}}}, Operation::SetSeveral, Actor::User,
+        other.done());
+    settle();
+    EXPECT_EQ(other.error(), ErrorCode::InvalidValue);
+}
+
+TEST_F(ParamList, EditsFromBeforeTheDetailSettingsKeepTheirLook)
+{
+    files->files[editOf(A)] = R"({"format_version": 1, "position": 1, "history": [
+        {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
+        {"label": "Exposure", "actor": "user", "state": {"profile": "Standard look@1", "exposure": 1.0}}]})";
+    EXPECT_EQ(state().detail, (model::Detail{model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f}));
+    std::set<model::ParamId> all;
+    for (const core::ParamInfo & info : core::paramList())
+        all.insert(info.id);
+    reset(all);
+    EXPECT_EQ(state().detail, model::Detail());
+}
+
 TEST_F(ParamList, TheValueASettingHasIsAlwaysAccepted)
 {
     files->files[editOf(A)] = R"({"format_version": 1, "position": 1, "history": [

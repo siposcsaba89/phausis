@@ -104,6 +104,7 @@ TEST_F(EditFiles, RoundTripOfEverything)
     full.profile = {"me@home", 12};
     full.white_balance.custom.emplace(4321.123f, -0.1f);
     full.tone = {0.7f, -33.3f, {{{0.0f, 0.1f}, {0.33333334f, 0.4f}, {1.0f, 0.9f}}}};
+    full.detail = {model::NoiseReduction::Custom, 20.0f, 70.5f, 0.0f};
     core::SavedEdit original = edit();
     original.history.push_back({std::make_shared<const model::EditState>(full), Operation::CopySettings, Actor::Ai,
                                 core::GroupId(0xfedcba9876543210u)});

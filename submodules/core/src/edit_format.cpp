@@ -33,6 +33,9 @@ const std::array<std::pair<Flag, std::string_view>, 3> FLAGS = {{
     {Flag::Rejected, "rejected"},
 }};
 
+/// Edits that were saved before these settings existed keep their look.
+const model::Detail BEFORE_DETAIL{model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f};
+
 void require(bool condition, const std::string & message)
 {
     if (!condition)
@@ -132,6 +135,11 @@ std::string toText(const model::EditState & state, const std::string & unknown_f
     return text.text();
 }
 
+bool isAllowed(model::ParamId id, std::string_view name)
+{
+    return std::ranges::contains(std::get<std::vector<std::string_view>>(findParam(id)->limits), name);
+}
+
 model::EditState toState(const Json & json)
 {
     using model::ParamId;
@@ -177,6 +185,25 @@ model::EditState toState(const Json & json)
         require(checked.has_value(), checked ? "" : checked.error().message);
         state.tone.curve = std::move(*checked);
     }
+    if (const Json * reduction = find(ParamId::noise_reduction))
+    {
+        const std::string name = reduction->get<std::string>();
+        require(isAllowed(ParamId::noise_reduction, name), "unknown noise reduction");
+        state.detail.noise_reduction = toNoiseReduction(name);
+        if (name == OFF)
+            state.detail.brightness_noise = state.detail.colour_noise = 0.0f;
+        else if (name == CUSTOM)
+        {
+            const Json * brightness = find(ParamId::brightness_noise), * colour = find(ParamId::colour_noise);
+            require(brightness && colour, "a custom noise reduction needs both kinds of noise");
+            state.detail.brightness_noise = toFloat(*brightness);
+            state.detail.colour_noise = toFloat(*colour);
+        }
+    }
+    else
+        state.detail = BEFORE_DETAIL;
+    if (const Json * sharpening = find(ParamId::sharpening))
+        state.detail.sharpening = toFloat(*sharpening);
     if (const Json * crop = find(ParamId::crop))
     {
         const auto checked = checkCrop({toFloat(crop->at("x")), toFloat(crop->at("y")), toFloat(crop->at("width")),
@@ -189,8 +216,7 @@ model::EditState toState(const Json & json)
     if (const Json * turn = find(ParamId::turn))
     {
         const std::string name = turn->get<std::string>();
-        require(std::ranges::contains(std::get<std::vector<std::string_view>>(findParam(ParamId::turn)->limits), name),
-            "unknown turn");
+        require(isAllowed(ParamId::turn, name), "unknown turn");
         state.framing.turn = std::stoi(name);
     }
     return state;

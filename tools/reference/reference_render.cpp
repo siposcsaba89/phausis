@@ -33,6 +33,7 @@ typedef std::unique_ptr<napalm::Img> ImgPtr;
 typedef std::unique_ptr<napalm::Buffer> BufferPtr;
 
 const int PREVIEW_WIDTH = 900;
+const int DETAIL_SIDE = 1000; /// of the middle of the photo at full size
 const size_t PHOTO_MEMORY = 0;
 const napalm::DataType U16 = napalm::DATA_TYPE_UNORM_INT16;
 const napalm::DataType F32 = napalm::DATA_TYPE_FLOAT;
@@ -225,8 +226,9 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
     const std::vector<std::pair<std::string, color::CameraProfile>> variants = {{"builtin", info.own_profiles[0]}, {"look", look}};
 
     const auto render = [&](const color::CameraProfile & profile, const Edit & edit, model::Size size,
-                            model::OutputFormat format, model::Priority priority) {
+                            model::OutputFormat format, model::Priority priority, const model::Rect & region = {}) {
         model::EditState state;
+        state.detail = {model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f};
         edit.apply(state);
         model::RenderRequest request;
         request.photo = {photo};
@@ -235,6 +237,7 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
             request.white_balance.setTempTint(state.white_balance.custom->temperature, state.white_balance.custom->tint);
         request.state = std::make_shared<const model::EditState>(state);
         request.profile = std::make_shared<const color::CameraProfile>(profile);
+        request.region = region;
         request.output_size = size;
         request.format = format;
         request.priority = priority;
@@ -271,6 +274,10 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
         else
             saveResult<uint8_t>(out + "export_look_rgb8.npy", result.image);
     }
+    const Edit detail{"detail", [](model::EditState & e) { e.detail = {}; }};
+    const float width = float(DETAIL_SIDE) / full.width, height = float(DETAIL_SIDE) / full.height;
+    saveResult<uint8_t>(out + "detail_look_rgb8.npy", render(look, detail, {DETAIL_SIDE, DETAIL_SIDE}, model::OutputFormat::Rgb8,
+        model::Priority::Export, {(1.0f - width) / 2.0f, (1.0f - height) / 2.0f, width, height}).image);
 }
 
 std::vector<uint16_t> randomValues(std::mt19937 & random, size_t count)
