@@ -43,7 +43,7 @@ struct CopiedSettings
 
 /// Loads the photo and changes nothing.
 void load(Workspace & workspace, model::PhotoId photo, CommandDone done);
-void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Origin origin,
+void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Action action, Origin origin,
     CommandDone done);
 /// The session stays open and keeps its preview until its turn comes.
 void commit(Workspace & workspace, std::shared_ptr<EditSession> session, CommandDone done);
@@ -65,6 +65,9 @@ void pasteSettings(Workspace & workspace, model::PhotoId photo, CopiedSettings c
 /// The point is on the upright image of the given revision, the radius is a share of the width of the sensor.
 void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
     float radius, Origin origin, CommandDone done);
+/// Leaves only this part of the upright image of the given revision.
+void setCrop(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Rect part, Origin origin,
+    CommandDone done);
 /// From an estimate of the light in the photo.
 void autoWhiteBalance(Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done);
 /// The next commands for the photo wait for it.

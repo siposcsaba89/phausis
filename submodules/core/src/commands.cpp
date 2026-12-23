@@ -13,10 +13,16 @@ namespace
 using model::ParamId;
 
 const int PREVIEW_QUALITY = 90;
+const float ROUNDING = 1e-5f; /// of a part that was calculated to end at the border
 
 std::unexpected<model::Error> error(model::ErrorCode code, const char * message)
 {
     return std::unexpected(model::Error{code, message});
+}
+
+std::unexpected<model::Error> stale()
+{
+    return error(model::ErrorCode::StaleRevision, "the image has changed, render it again");
 }
 
 std::unexpected<model::Error> readOnly()
@@ -80,9 +86,12 @@ void paste(Command & command, Document & target, const CopiedSettings & copied, 
         case ParamId::exposure: setValue(patch, id, state.tone.exposure); break;
         case ParamId::shadows: setValue(patch, id, state.tone.shadows); break;
         case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
+        case ParamId::crop:
+        case ParamId::angle:
+        case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;
         }
     }
-    const auto applied = target.applyMeasured(patch, "Copy settings", origin.actor, origin.group);
+    const auto applied = target.applyMeasured(patch, Operation::CopySettings, origin.actor, origin.group);
     if (!applied)
         return command.finish(std::unexpected(applied.error()));
     result.changed = *applied == CommitResult::Added;
@@ -95,7 +104,7 @@ bool isShare(float value)
     return value >= 0.0f && value <= 1.0f;
 }
 
-void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Origin origin)
+void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Action action, Origin origin)
 {
     Document & document = command.document();
     if (!neutral.allFinite() || neutral.minCoeff() <= 0.0f)
@@ -106,8 +115,7 @@ void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Origin ori
     if (!std::isfinite(result.temperature()) || !std::isfinite(result.tint()) || result.temperature() <= 0.0f)
         return command.finish(error(model::ErrorCode::InvalidValue, "the point is too far from grey"));
     finish(command, document, document.applyMeasured(
-        {{{ParamId::temperature, result.temperature()}, {ParamId::tint, result.tint()}}}, "White balance", origin.actor,
-        origin.group));
+        {{{ParamId::temperature, result.temperature()}, {ParamId::tint, result.tint()}}}, action, origin.actor, origin.group));
 }
 }
 
@@ -118,12 +126,12 @@ void load(Workspace & workspace, model::PhotoId photo, CommandDone done)
     }, std::move(done));
 }
 
-void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Origin origin,
+void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Action action, Origin origin,
     CommandDone done)
 {
     workspace.submit({std::move(photo)}, [=](Command & command) {
         Document & document = command.document();
-        finish(command, document, document.apply(patch, label, origin.actor, origin.group));
+        finish(command, document, document.apply(patch, action, origin.actor, origin.group));
     }, std::move(done));
 }
 
@@ -182,7 +190,7 @@ void reset(Workspace & workspace, model::PhotoId photo, std::set<ParamId> settin
     workspace.submit({std::move(photo)}, [settings = std::move(settings), origin](Command & command) {
         Document & document = command.document();
         const model::EditPatch patch = resetPatch(settings, *document.state(), document.profiles());
-        finish(command, document, document.applyMeasured(patch, "Reset settings", origin.actor, origin.group));
+        finish(command, document, document.applyMeasured(patch, Operation::ResetSettings, origin.actor, origin.group));
     }, std::move(done));
 }
 
@@ -215,7 +223,7 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
         if (document.isReadOnly())
             return command.finish(readOnly());
         if (!document.isSameImage(revision))
-            return command.finish(error(model::ErrorCode::StaleRevision, "the image has changed, render it again"));
+            return command.finish(stale());
         if (!isShare(point.x) || !isShare(point.y) || !isShare(radius) || radius == 0.0f)
             return command.finish(error(model::ErrorCode::InvalidValue,
                 "x, y and radius must be from 0 to 1, and radius above 0"));
@@ -225,8 +233,24 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
                 [origin](Command & command, model::Result<Eigen::Vector3f> neutral) {
                     if (!neutral)
                         return command.finish(std::unexpected(neutral.error()));
-                    applyNeutral(command, *neutral, origin);
+                    applyNeutral(command, *neutral, Operation::WhiteBalancePoint, origin);
                 }));
+    }, std::move(done));
+}
+
+void setCrop(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Rect part, Origin origin,
+    CommandDone done)
+{
+    workspace.submit({std::move(photo)}, [=](Command & command) {
+        Document & document = command.document();
+        if (!document.isSameImage(revision))
+            return command.finish(stale());
+        if (!isShare(part.x) || !isShare(part.y) || !(part.width > 0.0f) || !(part.height > 0.0f) ||
+            !(part.x + part.width <= 1.0f + ROUNDING) || !(part.y + part.height <= 1.0f + ROUNDING))
+            return command.finish(error(model::ErrorCode::InvalidValue,
+                "the crop must be inside the image, from 0 to 1, and not empty"));
+        const color::Crop crop = document.geometry().cropTo({part.x, part.y, part.width, part.height});
+        finish(command, document, document.apply({{{ParamId::crop, crop}}}, Operation::SetCrop, origin.actor, origin.group));
     }, std::move(done));
 }
 
@@ -243,7 +267,7 @@ void autoWhiteBalance(Workspace & workspace, model::PhotoId photo, Origin origin
                 return command.finish(std::unexpected(facts.error()));
             if (!facts->estimated_neutral)
                 return command.finish(error(model::ErrorCode::InvalidValue, "the photo is too dark to find its white balance"));
-            applyNeutral(command, *facts->estimated_neutral, origin);
+            applyNeutral(command, *facts->estimated_neutral, Operation::AutoWhiteBalance, origin);
         });
         workspace.services().workers->run(WorkKind::Load, [photo, resume, analysis = workspace.services().analysis] {
             resume(withoutExceptions([&] { return analysis->analyse(photo); }));

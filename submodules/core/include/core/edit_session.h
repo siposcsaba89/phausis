@@ -1,7 +1,6 @@
 #pragma once
 
 #include <memory>
-#include <string>
 #include <model/edit.h>
 #include <model/error.h>
 #include <model/photo.h>
@@ -42,10 +41,10 @@ private:
         void operator()(Document * document) const;
     };
 
-    EditSession(Document & document, std::string label, Actor actor, GroupId group);
+    EditSession(Document & document, Action action, Actor actor, GroupId group);
 
     std::unique_ptr<Document, Close> m_document;
-    std::string m_label;
+    Action m_action;
     Actor m_actor;
     GroupId m_group;
     model::EditPatch m_patch;

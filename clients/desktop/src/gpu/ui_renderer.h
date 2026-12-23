@@ -18,6 +18,7 @@ struct UiTexture
 {
     VkDescriptorSet set = nullptr;
     bool owned = false; /// by the renderer
+    bool marks_clipping = false; /// black and white pixels get a colour
 };
 
 /// Draws the user interface with our device into our commands. It covers what our style sheets use: no box-shadow, no
@@ -75,6 +76,7 @@ private:
         COLOUR,
         TEXTURE,
         GRADIENT,
+        MARKED_TEXTURE,
         MASK_REPLACE,
         MASK_ADD,
         PIPELINE_COUNT

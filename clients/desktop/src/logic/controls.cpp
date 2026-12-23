@@ -20,6 +20,7 @@ constexpr std::string_view OTHER_SECTION = "More";
 
 /// Only the order on the screen. A setting that is not listed appears in the last section.
 constexpr Placement PLACEMENTS[] = {
+    {model::ParamId::profile, ""},
     {model::ParamId::exposure, "Light"},
     {model::ParamId::shadows, "Light"},
     {model::ParamId::white_balance_mode, "Colour"},
@@ -38,8 +39,8 @@ std::string labelOfName(std::string_view name)
 
 std::string textOf(const core::Document & document, const model::ParamValue & value)
 {
-    if (const auto * curve = std::get_if<color::ToneCurve>(&value))
-        return curve->points.empty() ? "Straight" : std::format("{} points", curve->points.size());
+    if (const auto * crop = std::get_if<color::Crop>(&value))
+        return *crop == color::Crop() ? "Whole photo" : "Cropped";
     const auto * name = std::get_if<std::string>(&value);
     if (!name)
         return {};
@@ -47,6 +48,23 @@ std::string textOf(const core::Document & document, const model::ParamValue & va
         if (color::toString(profile.id) == *name)
             return profile.label;
     return *name;
+}
+
+void addProfiles(Control & control, const core::Document & document, const std::string & current)
+{
+    const auto profiles = document.profiles().list();
+    control.missing = !std::ranges::contains(profiles, current,
+        [](const color::ProfileInfo & profile) { return color::toString(profile.id); });
+    if (control.missing)
+        control.choices.push_back({.name = current, .label = current, .chosen = true, .note = "Missing",
+            .missing = true});
+    for (const color::ProfileInfo & profile : profiles)
+    {
+        const std::string name = color::toString(profile.id);
+        control.choices.push_back({.name = name, .label = profile.label, .chosen = name == current,
+            .note = profile.id == document.profiles().defaultId() ? "Standard" :
+                profile.provisional ? "Provisional" : ""});
+    }
 }
 
 Control describe(const core::ParamInfo & info, const core::Document * document, const model::EditState * shown)
@@ -58,6 +76,10 @@ Control describe(const core::ParamInfo & info, const core::Document * document, 
         control.kind = ControlKind::Slider;
     else if (names)
         control.kind = ControlKind::Choice;
+    else if (info.type == core::ParamType::Profile)
+        control.kind = ControlKind::Menu;
+    else if (info.type == core::ParamType::Curve)
+        control.kind = ControlKind::Curve;
 
     std::optional<model::ParamValue> value;
     std::optional<model::ParamValue> standard;
@@ -85,6 +107,8 @@ Control describe(const core::ParamInfo & info, const core::Document * document, 
     }
     else if (value)
         control.text = textOf(*document, *value);
+    if (control.kind == ControlKind::Menu && value)
+        addProfiles(control, *document, std::get<std::string>(*value));
     return control;
 }
 }
@@ -97,6 +121,7 @@ std::vector<ControlSection> describeControls(const core::Document * document, co
         if (section == sections.end())
             section = sections.insert(sections.end(), ControlSection{std::string(title), {}});
         section->controls.push_back(describe(info, document, shown));
+        section->has_white_balance |= info.id == model::ParamId::white_balance_mode;
     };
     for (const Placement & placement : PLACEMENTS)
         if (const core::ParamInfo * info = core::findParam(placement.id))

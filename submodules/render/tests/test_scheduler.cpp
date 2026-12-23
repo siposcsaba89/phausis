@@ -7,7 +7,7 @@
 namespace
 {
 const model::PhotoId A{"A"}, B{"B"}, C{"C"};
-const size_t PHOTO_BYTES = 100 * 80 * 8;
+const size_t PHOTO_BYTES = 100 * 80 * 8 + 100 * 80 * 8 / 3; /// with its smaller versions
 const model::Size LARGE{4096, 4096}; /// at least 8 strips
 
 class SchedulerTest : public testing::Test

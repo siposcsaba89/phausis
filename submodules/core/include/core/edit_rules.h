@@ -15,6 +15,8 @@ model::Result<model::ParamValue> checkValue(model::ParamId id, const model::Para
 /// Returns the points sorted by x.
 model::Result<color::ToneCurve> checkCurve(color::ToneCurve curve);
 
+model::Result<color::Crop> checkCrop(const color::Crop & crop);
+
 /// A setting can always be set to the value it has in the current state, also outside its limits.
 model::Result<model::EditPatch> checkPatch(const model::EditPatch & patch, const PhotoProfiles & profiles,
     const model::EditState * current = nullptr);

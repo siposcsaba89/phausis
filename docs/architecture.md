@@ -83,6 +83,7 @@ struct EditState {
     ProfileId profile;
     WhiteBalance white_balance;
     Tone tone;
+    Framing framing;
 };
 
 struct EditPatch {
@@ -100,7 +101,7 @@ In a patch, the profile is a string made of its name and version. White balance 
 calculated numbers. A patch that holds both `AsShot` and a temperature or tint is rejected.
 
 **Fixed sections, not a list of operations.** Raw development has one correct order, so settings are named and the renderer
-defines the order. Crop, lens correction, noise reduction and sharpening become new sections. Local adjustments will be one
+defines the order. Lens correction, noise reduction and sharpening become new sections. Local adjustments will be one
 section that holds an ordered list. A general node graph is rejected: it makes copying, comparing and the AI interface harder.
 
 ### White balance
@@ -146,14 +147,25 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 - Positions in commands are 0 to 1 of the whole upright, cropped image, also when the client rendered only a region of it.
 - Each state has a revision number, returned by `get_edit` and `render_preview`. A command with a position must pass it. If the
   crop or rotation has changed since, the command fails with "image changed, render again" and does not hit the wrong place.
-- One `Geometry` type in `color` converts between them. It is written before crop exists.
+- One `Geometry` type in `color` converts between them.
 - Painted masks are stored as files next to the saved edit and named by their content.
+
+### Crop, angle and turn
+
+- `Framing` holds three settings: `crop`, `angle` (-45 to 45 degrees) and `turn` (0, 90, 180 or 270 degrees). Both turn the picture clockwise, seen
+  on the finished image. `turn` comes after the camera's own orientation, which stays in `PhotoInfo`.
+- The crop is a rectangle in 0 to 1 of the sensor's active area, like every stored position. With an angle it is turned around its own centre.
+- What is stored is what the user wanted. Where the turned rectangle reaches over the edge of the photo, `Geometry` makes it smaller around its centre
+  and keeps its proportions. The stored crop does not change, so going back to the old angle brings the old crop back.
+- A turn shows the same part of the photo, turned. An angle keeps the centre of the crop.
+- So the image never shows anything outside the photo, whatever a patch, a copy from another photo or a saved file contains.
 
 ### History
 
 ```cpp
 struct HistoryEntry {
     std::shared_ptr<const EditState> state;
+    std::optional<Action> action;
     std::string label;
     Actor actor;
     GroupId group;
@@ -161,6 +173,11 @@ struct HistoryEntry {
 ```
 
 - Each photo has its own history. Entry 0 is the state before the first edit, so every edit can be undone.
+- The **action** says what the step did: `set:` with the name of the setting, such as `set:exposure`, or `set_several`,
+  `reset_settings`, `copy_settings`, `white_balance_point`, `auto_white_balance`, `set_crop`, `original` or `external_change`. In the
+  code it is a `ParamId` or an `Operation`, never text. The names do not depend on a language and never change after a release.
+- The core makes the English label from the action when the step is made. The command line, MCP and the saved file use the label. The
+  window can translate the action, and shows the label when there is none.
 - States never change after they are created. Undo and redo move a position in the list.
 - A new edit after an undo removes the undone entries.
 - The **current state** is the entry at the history position, also after an undo.
@@ -177,7 +194,7 @@ history.
 ### Edit sessions
 
 ```cpp
-EditSession session = document.begin("Exposure", actor);
+EditSession session = document.begin(param::exposure, actor);
 session.set(param::exposure, 0.5f);
 session.set(param::exposure, 0.7f);
 session.commit();
@@ -209,6 +226,9 @@ has a file there under the same path, as on a reused memory card, the name also 
 - `format_version` describes the layout. A file from a newer PixelLight can be viewed but not changed: commands
   that change the photo fail.
   Unknown fields are kept and written back.
+- Each step of the history is stored with its `action` and its `label`. The label of a step in a file is never rewritten. A step
+  without an action, or with one that only a newer version knows, opens normally: it has no action here, keeps its label, and an
+  unknown action is written back as it was.
 - The file on disk is checked when a photo is loaded and before each write. If another program changed it and there are no unsaved
   changes here, the version from disk is used with its history. Otherwise its state becomes a new entry "External change" with a
   visible notice, and the history from disk is dropped. The user's own steps stay. Nothing is merged.
@@ -253,7 +273,8 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `list_params`, `get_edit`, `set_params`, `reset_params` | All simple settings, including white balance |
 | `set_tone_curve`, `set_profile`, `list_profiles` | Settings that are not single values |
 | `set_white_balance_from_point`, `auto_white_balance` | Same as the picker and the button |
-| `undo`, `redo`, `get_history`, `go_to_history` | History |
+| `set_crop` | Leaves a part of the image, given in positions of the last preview |
+| `undo`, `redo`, `get_history`, `go_to_history` | History. Each step has its action, empty when not known, and its label |
 | `copy_settings` | From one photo to another, with chosen sections |
 | `render_preview` | Small JPEG, histogram, share of clipped pixels |
 | `export_start`, `job_status`, `job_cancel` | Long work |
@@ -318,7 +339,8 @@ struct RenderRequest {
 - A new request replaces a waiting one **with the same `view`**. Requests without a view, such as `render_preview` and export,
   are never dropped.
 - `probe(photo, point, radius)` returns the average camera colour for the white balance picker.
-- Reducing the size uses an area filter. Today's single bilinear read causes jagged detail in small images.
+- Reducing the size uses an area filter. Halves of the demosaiced photo are kept on the GPU for it, clipped to white. They depend on the white
+  balance and the profile, not on other settings.
 - The histogram is calculated only after a new preview.
 
 ### Image formats

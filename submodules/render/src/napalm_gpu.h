@@ -76,6 +76,8 @@ private:
     };
 
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
+    /// The photo in the size that the setup asks for. The halves are kept until the white balance changes.
+    const napalm::Img & sourceImage(const GpuPhoto & photo, const RenderSetup & setup);
     /// The finished strip is in m_pixels.
     void calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, StripStatistics * statistics);
     Stages & stages(int32_t width, int32_t rows);
@@ -92,8 +94,9 @@ private:
     cvl::Convert m_convert;
     cvl::Histogram m_histogram;
 
-    UploadedBuffer m_output_to_sensor;
+    UploadedBuffer m_output_to_source;
     UploadedBuffer m_camera_to_pro_photo;
+    UploadedBuffer m_camera_white;
     UploadedTable m_hue_sat_map;
     UploadedTable m_look_table;
     UploadedCurve m_look_curve;

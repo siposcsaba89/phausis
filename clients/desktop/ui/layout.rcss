@@ -96,6 +96,7 @@ photo {
     transition: opacity 0.18s cubic-out;
 }
 photo.ready { opacity: 1; }
+.canvas.picking photo { cursor: cross; }
 
 .empty {
     position: absolute;
@@ -173,7 +174,8 @@ photo.ready { opacity: 1; }
 .panel {
     width: 308dp;
     flex-shrink: 0;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
     background-color: var(--surface);
     border-left: 1dp var(--line);
 }
@@ -181,8 +183,14 @@ photo.ready { opacity: 1; }
     padding: 14dp 18dp 12dp 18dp;
     border-bottom: 1dp var(--line);
 }
+.scope { flex-shrink: 0; z-index: 9; }
+.settings { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 .section h2 { margin-bottom: 6dp; }
 
+@media (max-height: 720dp) {
+    histogram { height: 60dp; }
+    .scope { padding-top: 10dp; padding-bottom: 8dp; }
+}
 @media (max-width: 1080dp) {
     .segments button { width: 40dp; }
     .segments button span { display: none; }

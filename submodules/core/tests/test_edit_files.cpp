@@ -21,7 +21,7 @@ std::shared_ptr<const model::EditState> state(float exposure)
 
 core::SavedEdit edit(float exposure = 0.7f)
 {
-    return {{{state(0.0f), "Original"}, {state(exposure), "Exposure", Actor::User}}, 1};
+    return {{{state(0.0f), Operation::Original}, {state(exposure), param::exposure, Actor::User}}, 1};
 }
 
 class EditFiles : public testing::Test
@@ -105,9 +105,10 @@ TEST_F(EditFiles, RoundTripOfEverything)
     full.white_balance.custom.emplace(4321.123f, -0.1f);
     full.tone = {0.7f, -33.3f, {{{0.0f, 0.1f}, {0.33333334f, 0.4f}, {1.0f, 0.9f}}}};
     core::SavedEdit original = edit();
-    original.history.push_back({std::make_shared<const model::EditState>(full), "Árvíz \"quoted\"\n", Actor::Ai,
+    original.history.push_back({std::make_shared<const model::EditState>(full), Operation::CopySettings, Actor::Ai,
                                 core::GroupId(0xfedcba9876543210u)});
-    original.history.push_back({state(1.5f), "", Actor::Program});
+    original.history.back().label = "Árvíz \"quoted\"\n";
+    original.history.push_back({state(1.5f), Operation::ExternalChange});
     original.position = 2;
     save(A, original);
 
@@ -119,6 +120,7 @@ TEST_F(EditFiles, RoundTripOfEverything)
     {
         const core::HistoryEntry & a = loaded.edit->history[i], & b = original.history[i];
         EXPECT_EQ(*a.state, *b.state);
+        EXPECT_EQ(a.action, b.action);
         EXPECT_EQ(a.label, b.label);
         EXPECT_EQ(a.actor, b.actor);
         EXPECT_EQ(a.group, b.group);
@@ -144,7 +146,7 @@ TEST_F(EditFiles, FloatsReadBackExactlyAndStayShort)
             values.push_back(value);
     }
     for (const float value : values)
-        many.history.push_back({state(value), ""});
+        many.history.push_back({state(value), param::exposure});
     save(A, many);
     const auto loaded = load(A).edit.value();
     for (size_t i = 0; i < values.size(); ++i)
@@ -170,14 +172,39 @@ TEST_F(EditFiles, UnknownFieldsAreKept)
     const std::string text = R"({"format_version": 1, "position": 1, "keywords": {"stars": 5, "x": 0.1}, "history": [
         {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
         {"label": "Crop", "actor": "user", "time": 12345678901234567,
-         "state": {"profile": "Standard look@1", "exposure": 1, "crop": [0.1, 0.2]}}]})";
+         "state": {"profile": "Standard look@1", "exposure": 1, "masks": [0.1, 0.2]}}]})";
     files->files[editOf(A)] = text;
     core::SavedEdit loaded = load(A).edit.value();
     EXPECT_EQ(loaded.history[1].state->tone.exposure, 1.0f);
     EXPECT_EQ(loaded.history[1].state->tone.shadows, 5.0f);
     save(A, loaded);
     const std::string & written = files->files[editOf(A)];
-    for (const char * part : {R"("keywords": {"stars":5,"x":0.1})", R"("time":12345678901234567)", R"("crop":[0.1,0.2])"})
+    for (const char * part : {R"("keywords": {"stars":5,"x":0.1})", R"("time":12345678901234567)", R"("masks":[0.1,0.2])"})
+        EXPECT_NE(written.find(part), std::string::npos) << part << " in " << written;
+}
+
+TEST_F(EditFiles, MissingAndUnknownActionsKeepTheStoredLabel)
+{
+    files->files[editOf(A)] = R"({"format_version": 1, "position": 0, "history": [
+        {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
+        {"action": "set:exposure", "label": "Older label", "actor": "user", "state": {"profile": "Standard look@1"}},
+        {"action": "set:grain", "label": "Grain", "actor": "user", "state": {"profile": "Standard look@1"}},
+        {"action": "sharpen", "label": "Sharpen", "actor": "user", "state": {"profile": "Standard look@1"}}]})";
+    const auto check = [&] {
+        const core::SavedEdit loaded = load(A).edit.value();
+        const std::vector<std::pair<std::string, std::optional<core::Action>>> expected = {
+            {"Original", {}}, {"Older label", param::exposure}, {"Grain", {}}, {"Sharpen", {}}};
+        std::vector<std::pair<std::string, std::optional<core::Action>>> entries;
+        for (const core::HistoryEntry & entry : loaded.history)
+            entries.push_back({entry.label, entry.action});
+        EXPECT_EQ(entries, expected);
+        return loaded;
+    };
+    save(A, check());
+    check();
+    const std::string & written = files->files[editOf(A)];
+    for (const char * part : {R"([
+    {"label":"Original")", R"("action":"set:grain")", R"("action":"sharpen")"})
         EXPECT_NE(written.find(part), std::string::npos) << part << " in " << written;
 }
 
@@ -192,6 +219,9 @@ TEST_F(EditFiles, UnreadableEditIsRenamedAndNeverOverwritten)
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "exposure": 1e300}}]})",
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "tone_curve": [[0.5, 1], [0.5, 0]]}}]})",
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "white_balance_mode": "custom"}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "crop": {"x": 0, "y": 0, "width": 0, "height": 1}}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "crop": {"x": 0}}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "turn": "45"}}]})",
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "white_balance_mode": "auto"}}]})",
     };
     fs::path aside = editOf(A) += ".corrupt";

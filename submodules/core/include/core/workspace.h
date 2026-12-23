@@ -152,7 +152,7 @@ public:
     /// Null when the photo is not loaded. Valid until the next runPending().
     const Document * find(const model::PhotoId & photo);
     /// Needs a loaded photo.
-    model::Result<EditSession> begin(const model::PhotoId & photo, std::string label, Actor actor,
+    model::Result<EditSession> begin(const model::PhotoId & photo, Action action, Actor actor,
         GroupId group = GroupId::None);
     void setProfileStore(std::shared_ptr<const color::ProfileStore> store);
     model::Renderer & renderer() const;

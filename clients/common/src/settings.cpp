@@ -112,6 +112,9 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
     }
     if (json.contains("gallery") && json["gallery"].is_object())
         settings.gallery = toGallery(json["gallery"]);
+    if (json.contains("editor") && json["editor"].is_object())
+        if (const Json & editor = json["editor"]; editor.contains("curve_background") && editor["curve_background"].is_string())
+            settings.editor.curve_background = editor["curve_background"].get<std::string>();
     return settings;
 }
 
@@ -161,6 +164,13 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         (*json)["mcp"]["allowed_folders"] = toJson(settings->mcp_folders);
     if (settings->gallery != old.gallery)
         store((*json)["gallery"], settings->gallery);
+    if (settings->editor != old.editor)
+    {
+        Json & editor = (*json)["editor"];
+        if (!editor.is_object())
+            editor = Json::object();
+        editor["curve_background"] = settings->editor.curve_background;
+    }
     if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)
         return std::unexpected(written.error());
     return settings;

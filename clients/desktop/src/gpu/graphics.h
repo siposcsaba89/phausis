@@ -34,6 +34,8 @@ public:
     /// See Screen::draw().
     model::Result<bool> draw(model::Size window, const std::function<void()> & paint);
     model::Result<void> show(Picture picture);
+    /// Clipped pixels of the picture get a colour.
+    void markClipping(bool mark);
 
     Instance & instance();
     Device & device();

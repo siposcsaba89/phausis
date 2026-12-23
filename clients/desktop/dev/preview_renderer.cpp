@@ -144,7 +144,7 @@ model::Result<const PreviewRenderer::Photo *> PreviewRenderer::load(const model:
         return std::unexpected(preview.error());
     if (preview->format != model::OutputFormat::Rgb8)
         return std::unexpected(model::Error{model::ErrorCode::Unsupported, "unexpected format of the preview"});
-    m_photo = Photo{id, model::geometryOf(*info, {}), {}};
+    m_photo = Photo{id, *info, {}};
     m_photo->levels.push_back(std::move(*preview));
     while (m_photo->levels.back().size.width > 400)
         m_photo->levels.push_back(halved(m_photo->levels.back()));
@@ -160,8 +160,9 @@ model::Result<model::RenderResult> PreviewRenderer::calculate(const model::Rende
         return std::unexpected(loaded.error());
     const Photo & photo = **loaded;
 
+    const color::Geometry geometry = model::geometryOf(photo.info, *request.state);
     const auto position = [&](float x, float y) {
-        return photo.geometry.imageToSensor({request.region.x + x * request.region.width,
+        return geometry.imageToSensor({request.region.x + x * request.region.width,
                                              request.region.y + y * request.region.height});
     };
     const Eigen::Vector2f origin = position(0.0f, 0.0f);

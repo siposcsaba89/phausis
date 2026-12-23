@@ -14,6 +14,7 @@
 namespace param = model::param;
 using core::Actor;
 using core::CommitResult;
+using core::Operation;
 using model::ErrorCode;
 
 inline color::CameraProfile cameraProfile(const Eigen::Vector3f & daylight_neutral = {0.5f, 1.0f, 0.7f})
@@ -76,6 +77,7 @@ inline model::PhotoInfo photoInfo()
     info.as_shot_neutral = Eigen::Vector3f(0.65f, 1.0f, 0.55f);
     info.own_profiles = {cameraProfile()};
     info.own_profile_is_approximate = true;
+    info.sensor.linearization.active_area = {0, 0, 6000, 4000};
     info.metadata.make = "Canon";
     info.metadata.model = "Canon EOS 77D";
     return info;
@@ -90,7 +92,7 @@ inline std::unique_ptr<core::Document> document(model::PhotoInfo info = photoInf
 inline CommitResult change(core::Document & photo, model::ParamId id, const model::ParamValue & value,
     Actor actor = Actor::User)
 {
-    return photo.apply({{{id, value}}}, "Change", actor).value();
+    return photo.apply({{{id, value}}}, id, actor).value();
 }
 
 inline std::vector<float> exposures(const core::Document & photo)

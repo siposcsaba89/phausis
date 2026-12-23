@@ -16,7 +16,8 @@ enum class ParamType
     Number,
     Name, /// one of the allowed names
     Profile, /// name@version of a profile the photo can use
-    Curve
+    Curve,
+    Crop
 };
 
 enum class Scale
@@ -51,6 +52,7 @@ struct ParamInfo
     ParamType type;
     ParamLimits limits;
     DefaultRule default_rule;
+    std::string_view description = {}; /// what the label does not tell
 };
 
 /// Every setting, in the order of ParamId.

@@ -157,4 +157,3 @@
 #topbar .folders-button:hover { background-color: var(--raised); }
 #topbar .folders-button icon { color: var(--text-dim); }
 #topbar .folders-button.on icon { color: var(--text); }
-.tip.left { right: auto; left: 0; text-align: left; }

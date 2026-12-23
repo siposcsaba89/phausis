@@ -5,6 +5,7 @@
 #include <format>
 #include <utility>
 #include <core/file_system.h>
+#include "logic/histogram.h"
 #include "logic/messages.h"
 
 namespace desktop
@@ -29,6 +30,9 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"dismiss_notice", UiAction::DismissNotice},
     {"zoom_fit", UiAction::ZoomFit},
     {"zoom_full", UiAction::ZoomFull},
+    {"mark_clipping", UiAction::MarkClipping},
+    {"pick_white_balance", UiAction::PickWhiteBalance},
+    {"auto_white_balance", UiAction::AutoWhiteBalance},
     {"minimise", UiAction::Minimise},
     {"maximise", UiAction::Maximise},
     {"close", UiAction::Close},
@@ -50,6 +54,18 @@ std::string textOf(SaveState state)
 std::string countText(size_t count)
 {
     return std::format("{} photo{}", count, count == 1 ? "" : "s");
+}
+
+void takeCurve(WindowContent & content)
+{
+    for (ControlSection & section : content.sections)
+        std::erase_if(section.controls, [&](Control & control) {
+            const bool is_curve = control.kind == ControlKind::Curve;
+            if (is_curve)
+                content.curve = std::move(control);
+            return is_curve;
+        });
+    std::erase_if(content.sections, [](const ControlSection & section) { return section.controls.empty(); });
 }
 
 void describeGallery(WindowContent & content, const Gallery & gallery)
@@ -82,12 +98,37 @@ void describeGallery(WindowContent & content, const Gallery & gallery)
 }
 }
 
+void describeCurve(WindowContent & content, const CurveTool & tool)
+{
+    content.curve_background = nameOf(tool.background());
+    content.curve_shows_after = showsAfter(tool.background());
+    const std::optional<size_t> selected = tool.selected();
+    const CurvePoints points = tool.points();
+    if (selected)
+    {
+        content.curve_input = std::format("{:.0f}%", points[*selected].x() * 100.0f);
+        content.curve_output = std::format("{:.0f}%", points[*selected].y() * 100.0f);
+    }
+    for (const Eigen::Vector2f & point : points)
+        content.curve_handles.push_back({point.x() * 100.0f, (1.0f - point.y()) * 100.0f,
+            selected == content.curve_handles.size()});
+}
+
 std::optional<UiAction> findAction(std::string_view name)
 {
     for (const auto & [action_name, action] : ACTIONS)
         if (action_name == name)
             return action;
     return std::nullopt;
+}
+
+void describeClipping(WindowContent & content, const model::RenderStatistics & statistics)
+{
+    const float shadows = blackShare(statistics);
+    content.shadows_text = shareText(shadows);
+    content.highlights_text = shareText(statistics.clipped_share);
+    content.clips_shadows = shadows > 0.0f;
+    content.clips_highlights = statistics.clipped_share > 0.0f;
 }
 
 model::Size photoSize(const core::Document & document)
@@ -102,6 +143,7 @@ WindowContent describeWindow(const Editor & editor, const View & view, const Gal
     const core::Document * document = editor.document();
     const std::shared_ptr<const model::EditState> shown = editor.shownState();
     content.sections = describeControls(document, shown.get());
+    takeCurve(content);
     content.opening = editor.opening();
     content.notice = editor.notice();
     if (!document)
@@ -115,9 +157,12 @@ WindowContent describeWindow(const Editor & editor, const View & view, const Gal
     const SaveState save_state = editor.saveState();
     content.save_text = textOf(save_state);
     content.save_problem = save_state == SaveState::Failed;
+    content.measuring = editor.isMeasuring();
     content.can_change = save_state != SaveState::ViewOnly;
     content.undo_label = editor.undoLabel();
     content.redo_label = editor.redoLabel();
+    content.undo_hint = undoHint(content.undo_label);
+    content.redo_hint = redoHint(content.redo_label);
     content.zoom_text = std::format("{:.0f}%", view.zoom() * 100.0);
     content.zoom_fit = view.isFit();
     content.zoom_full = !view.isFit() && std::abs(view.zoom() - 1.0) < 1e-6;

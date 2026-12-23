@@ -8,6 +8,7 @@
 #include <RmlUi/Core/Mesh.h>
 #include <RmlUi/Core/PropertyIdSet.h>
 #include <RmlUi/Core/RenderManager.h>
+#include "app/shapes.h"
 
 namespace desktop
 {
@@ -94,6 +95,16 @@ const std::vector<Drawing> & drawings()
             {{{{2.5f, 13.5f}, {3.2f, 10.2f}, {10.9f, 2.5f}, {13.5f, 5.1f}, {5.8f, 12.8f}}, true},
              {{{8.9f, 4.5f}, {11.5f, 7.1f}}}}},
         {"search", 16.0f, 1.3f, {{arc({7, 7}, 4.3f, 0, 345), true}, {{{10.1f, 10.1f}, {13.8f, 13.8f}}}}},
+        {"clipping", 16.0f, 1.3f,
+            {{{{1.6f, 8}, {4.4f, 5}, {8, 3.8f}, {11.6f, 5}, {14.4f, 8}, {11.6f, 11}, {8, 12.2f}, {4.4f, 11}}, true},
+             {arc({8, 8}, 1.9f, 0, 345), true}}},
+        {"pipette", 16.0f, 1.3f,
+            {{{{2.4f, 13.6f}, {3.0f, 11.0f}, {8.6f, 5.4f}, {10.6f, 7.4f}, {5.0f, 13.0f}}, true},
+             {{{7.4f, 4.2f}, {11.8f, 8.6f}}},
+             {{{9.8f, 6.2f}, {12.4f, 3.6f}}}}},
+        {"shadows", 10.0f, 1.2f, {{{{1.5f, 2.0f}, {8.5f, 8.5f}, {1.5f, 8.5f}}, true}}},
+        {"highlights", 10.0f, 1.2f, {{{{1.5f, 1.5f}, {8.5f, 1.5f}, {8.5f, 8.0f}}, true}}},
+        {"check", 10.0f, 1.3f, {{{{1.4f, 5.4f}, {4.0f, 8.0f}, {8.8f, 2.4f}}}}},
         {"previous", 10.0f, 1.2f, {{{{6.4f, 1.6f}, {3.0f, 5.0f}, {6.4f, 8.4f}}}}},
         {"next", 10.0f, 1.2f, {{{{3.6f, 1.6f}, {7.0f, 5.0f}, {3.6f, 8.4f}}}}},
         {"up", 10.0f, 1.2f, {{{{1.8f, 6.4f}, {5.0f, 3.2f}, {8.2f, 6.4f}}}}},
@@ -110,42 +121,6 @@ const std::vector<Drawing> & drawings()
         {"close", 10.0f, 1.0f, {{{{0.5f, 0.5f}, {9.5f, 9.5f}}}, {{{9.5f, 0.5f}, {0.5f, 9.5f}}}}},
     };
     return all;
-}
-
-/// Soft edges make the line smooth also without multisampling.
-void addLine(Rml::Mesh & mesh, const Line & line, float scale, float width, Rml::ColourbPremultiplied colour)
-{
-    const Rml::ColourbPremultiplied clear(0, 0, 0, 0);
-    const float inner = std::max(0.0f, width * 0.5f - 0.5f);
-    const float outer = width * 0.5f + 0.5f;
-    const int count = int(line.points.size());
-    const int base = int(mesh.vertices.size());
-    const auto direction = [&](int from) {
-        const Rml::Vector2f step = line.points[(from + 1) % count] - line.points[from % count];
-        return step.Normalise();
-    };
-    for (int i = 0; i < count; ++i)
-    {
-        const Rml::Vector2f before = i > 0 || line.closed ? direction(i + count - 1) : direction(0);
-        const Rml::Vector2f after = i + 1 < count || line.closed ? direction(i) : direction(count - 2);
-        const Rml::Vector2f middle = (before + after).Normalise();
-        const Rml::Vector2f normal(-middle.y, middle.x);
-        const float corner = std::max(0.4f, normal.DotProduct({-before.y, before.x}));
-        const Rml::Vector2f side = normal * (1.0f / corner);
-        const Rml::Vector2f point = line.points[i] * scale;
-        mesh.vertices.push_back({point - side * outer, clear, {}});
-        mesh.vertices.push_back({point - side * inner, colour, {}});
-        mesh.vertices.push_back({point + side * inner, colour, {}});
-        mesh.vertices.push_back({point + side * outer, clear, {}});
-    }
-    for (int i = 0; i < (line.closed ? count : count - 1); ++i)
-    {
-        const int from = base + i * 4;
-        const int to = base + (i + 1) % count * 4;
-        for (int band = 0; band < 3; ++band)
-            mesh.indices.insert(mesh.indices.end(), {from + band, from + band + 1, to + band + 1, from + band,
-                                                     to + band + 1, to + band});
-    }
 }
 
 const Drawing * find(std::string_view name)
@@ -191,7 +166,12 @@ void IconElement::OnRender()
             const float scale = GetBox().GetSize().x / drawing->grid;
             const auto colour = GetComputedValues().color().ToPremultiplied(GetComputedValues().opacity());
             for (const Line & line : drawing->lines)
-                addLine(mesh, line, scale, drawing->width * scale, colour);
+            {
+                Points points = line.points;
+                for (Rml::Vector2f & point : points)
+                    point *= scale;
+                addLine(mesh, points, line.closed, drawing->width * scale, colour);
+            }
         }
         m_geometry = GetRenderManager()->MakeGeometry(std::move(mesh));
     }

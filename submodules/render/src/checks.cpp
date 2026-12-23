@@ -77,6 +77,8 @@ model::Result<void> checkRequest(const model::RenderRequest & request)
         return invalid("the points of the tone curve must be from 0 to 1");
     if (!hasDifferentX(request.state->tone.curve))
         return invalid("two points of the tone curve have the same x");
+    if (!color::isUsable(request.state->framing))
+        return invalid("the crop, the angle or the turn is not usable");
     if (!isSideOfImage(request.region.x, request.region.width) || !isSideOfImage(request.region.y, request.region.height))
         return invalid("the region must be inside the image, from 0 to 1, and not empty");
     const auto [width, height] = request.output_size;

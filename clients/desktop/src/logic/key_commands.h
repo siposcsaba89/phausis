@@ -20,6 +20,8 @@ enum class KeyCommand
     ShowEditor,
     Search,
     ToggleFolders,
+    MarkClipping,
+    PickWhiteBalance,
     Left,
     Right,
     Up,

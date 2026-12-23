@@ -161,10 +161,12 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     gallery.folders_width = 300.0f;
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.gallery = gallery;
+        settings.editor.curve_background = "off";
         return {};
     }));
     const auto read = common::readSettings(disk, file);
     EXPECT_EQ(read->gallery, gallery);
+    EXPECT_EQ(read->editor.curve_background, "off");
     EXPECT_EQ(read->mcp_folders, std::vector{allowed});
     EXPECT_NE(disk.read(file, 10000)->find("dark"), std::string::npos);
 }

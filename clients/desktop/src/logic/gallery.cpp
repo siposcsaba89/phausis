@@ -36,6 +36,8 @@ std::string toText(const model::ParamValue & value)
                 text += std::format("({},{})", point.x(), point.y());
             return text;
         }
+        else if constexpr (std::is_same_v<T, color::Crop>)
+            return std::format("({},{},{},{})", v.x, v.y, v.width, v.height);
         else
             return std::format("{}", v);
     }, value);

@@ -95,7 +95,7 @@ TEST_F(PhotoChanges, OnlySomePhotosAreLoadedAtOnceAndCancelKeepsTheOthersUnchang
     }
     const uint64_t number = core::startChange(*workspace, photos, Actor::User,
         [](core::Workspace & workspace, model::PhotoId photo, core::Origin origin, core::CommandDone done) {
-            core::apply(workspace, photo, {{{param::exposure, 1.0f}}}, "Exposure", origin, std::move(done));
+            core::apply(workspace, photo, {{{param::exposure, 1.0f}}}, param::exposure, origin, std::move(done));
         });
     workspace->runPending();
     EXPECT_EQ(workers->waiting.size(), 16u);

@@ -20,6 +20,14 @@ void View::setPhoto(model::Size size)
     m_moving = false;
 }
 
+void View::setPhotoSize(model::Size size)
+{
+    if (m_photo == size)
+        return;
+    m_photo = size;
+    limitCentre();
+}
+
 void View::setCanvas(model::Size size)
 {
     if (m_canvas == size)
@@ -129,6 +137,14 @@ PixelRect View::place(const model::Rect & region) const
     const auto [x, width] = place(axis(m_photo.width, m_canvas.width, m_centre_x), region.x, region.width);
     const auto [y, height] = place(axis(m_photo.height, m_canvas.height, m_centre_y), region.y, region.height);
     return {x, y, width, height};
+}
+
+std::optional<model::Point> View::photoPoint(model::Point canvas_point) const
+{
+    const PixelRect photo = place({0.0f, 0.0f, 1.0f, 1.0f});
+    const model::Point point{(canvas_point.x - photo.x) / photo.width, (canvas_point.y - photo.y) / photo.height};
+    const auto is_inside = [](float share) { return share >= 0.0f && share <= 1.0f; };
+    return is_inside(point.x) && is_inside(point.y) ? std::optional(point) : std::nullopt;
 }
 
 View::Axis View::axis(int photo, int canvas, double centre) const

@@ -1,5 +1,6 @@
 #include "app/ui.h"
 
+#include <cmath>
 #include <cstdio>
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/ElementInstancer.h>
@@ -13,6 +14,11 @@ namespace
 {
 constexpr const char * SHOWN = "shown"; /// the text a field got from us
 constexpr const char * PARAM = "param";
+constexpr const char * TOPIC = "topic"; /// of a help button and of its text
+constexpr const char * TIP = "tip"; /// the class of the hidden text for the label of a control
+
+constexpr float HELP_GAP = 10.0f; /// dp
+constexpr float LABEL_GAP = 6.0f;
 
 std::string firstText(const Rml::VariantList & arguments, size_t index = 0)
 {
@@ -40,12 +46,19 @@ void setText(Rml::Element * field, const std::string & text)
     rmlui_dynamic_cast<Rml::ElementFormControl *>(field)->SetValue(text);
 }
 
+bool isWithin(Rml::Element * element, const char * selector)
+{
+    return element && (element->Matches(selector) || element->Closest(selector));
+}
+
 const char * nameOf(ControlKind kind)
 {
     switch (kind)
     {
     case ControlKind::Slider: return "slider";
     case ControlKind::Choice: return "choice";
+    case ControlKind::Menu: return "menu";
+    case ControlKind::Curve: return "curve";
     case ControlKind::Text: break;
     }
     return "text";
@@ -116,6 +129,10 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture &
     Rml::Factory::RegisterElementInstancer("icon", &icons);
     Rml::Factory::RegisterElementInstancer("photo", &photos);
     static Rml::ElementInstancerGeneric<ThumbnailElement> thumbnail_elements;
+    static Rml::ElementInstancerGeneric<HistogramElement> histograms;
+    Rml::Factory::RegisterElementInstancer("histogram", &histograms);
+    static Rml::ElementInstancerGeneric<CurveElement> curves;
+    Rml::Factory::RegisterElementInstancer("curve", &curves);
     Rml::Factory::RegisterElementInstancer("thumbnail", &thumbnail_elements);
     if (!loadFonts())
         return failed("the folder \"fonts\" is missing or damaged");
@@ -162,6 +179,8 @@ bool Ui::createModel()
         choice.RegisterMember("name", &ControlChoice::name);
         choice.RegisterMember("label", &ControlChoice::label);
         choice.RegisterMember("chosen", &ControlChoice::chosen);
+        choice.RegisterMember("note", &ControlChoice::note);
+        choice.RegisterMember("missing", &ControlChoice::missing);
     }
     constructor.RegisterArray<std::vector<ControlChoice>>();
     if (auto control = constructor.RegisterStruct<Control>())
@@ -174,12 +193,14 @@ bool Ui::createModel()
         control.RegisterMember("fill_start", &Control::fill_start);
         control.RegisterMember("fill_size", &Control::fill_size);
         control.RegisterMember("changed", &Control::changed);
+        control.RegisterMember("missing", &Control::missing);
         control.RegisterMember("choices", &Control::choices);
     }
     constructor.RegisterArray<std::vector<Control>>();
     if (auto section = constructor.RegisterStruct<ControlSection>())
     {
         section.RegisterMember("title", &ControlSection::title);
+        section.RegisterMember("has_white_balance", &ControlSection::has_white_balance);
         section.RegisterMember("controls", &ControlSection::controls);
     }
     constructor.RegisterArray<std::vector<ControlSection>>();
@@ -192,8 +213,24 @@ bool Ui::createModel()
     constructor.Bind("save_problem", &m_content.save_problem);
     constructor.Bind("undo_label", &m_content.undo_label);
     constructor.Bind("redo_label", &m_content.redo_label);
+    constructor.Bind("undo_hint", &m_content.undo_hint);
+    constructor.Bind("redo_hint", &m_content.redo_hint);
     constructor.Bind("can_change", &m_content.can_change);
     constructor.Bind("sections", &m_content.sections);
+    constructor.Bind("curve", &m_content.curve);
+    constructor.Bind("curve_input", &m_content.curve_input);
+    constructor.Bind("curve_output", &m_content.curve_output);
+    constructor.Bind("curve_background", &m_content.curve_background);
+    constructor.Bind("curve_shows_after", &m_content.curve_shows_after);
+    constructor.Bind("help", &m_content.help);
+    constructor.Bind("open_menu", &m_content.open_menu);
+    constructor.Bind("shadows_text", &m_content.shadows_text);
+    constructor.Bind("highlights_text", &m_content.highlights_text);
+    constructor.Bind("clips_shadows", &m_content.clips_shadows);
+    constructor.Bind("clips_highlights", &m_content.clips_highlights);
+    constructor.Bind("marks_clipping", &m_content.marks_clipping);
+    constructor.Bind("picking", &m_content.picking);
+    constructor.Bind("measuring", &m_content.measuring);
     constructor.Bind("notice", &m_content.notice);
     constructor.Bind("zoom_text", &m_content.zoom_text);
     constructor.Bind("zoom_fit", &m_content.zoom_fit);
@@ -248,6 +285,15 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     bind("choose", [this](Rml::Event &, const Arguments & arguments) {
         m_events.choose(firstText(arguments), firstText(arguments, 1));
     });
+    bind("toggle_menu", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.toggleMenu(firstText(arguments));
+    });
+    bind("toggle_help", [this](Rml::Event & event, const Arguments &) {
+        m_events.toggleHelp(event.GetCurrentElement()->GetAttribute<Rml::String>(TOPIC, ""));
+    });
+    bind("choose_curve_background", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.chooseCurveBackground(firstText(arguments));
+    });
     bind("leave_text", [this](Rml::Event & event, const Arguments & arguments) {
         m_events.finishKeys();
         Rml::Element * field = event.GetCurrentElement();
@@ -271,9 +317,10 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
             event.StopPropagation();
         }
     });
-    bind("text_key_up", [this](Rml::Event & event, const Arguments &) {
+    bind("arrow_key_up", [this](Rml::Event & event, const Arguments &) {
         const int key = event.GetParameter("key_identifier", 0);
-        if (key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN)
+        if (key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN || key == Rml::Input::KI_LEFT ||
+            key == Rml::Input::KI_RIGHT)
             m_events.finishKeys();
     });
     bind("search_key", [this](Rml::Event & event, const Arguments &) {
@@ -284,6 +331,12 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         m_events.leaveSearch();
         event.StopPropagation();
     });
+    bind("press_curve", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("button", 0) == 0)
+            m_events.pressCurve(pointerOnCurve(mouseOf(event).x, mouseOf(event).y));
+    });
+    bind("double_click_curve", [this](Rml::Event &, const Arguments &) { m_events.doubleClickCurve(); });
+    bind("curve_key", [this](Rml::Event & event, const Arguments &) { pressCurveKey(event); });
     bind("press_photo", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
@@ -308,7 +361,27 @@ bool Ui::findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thum
     m_photo = rmlui_dynamic_cast<PhotoElement *>(m_document->GetElementById("photo"));
     if (m_photo)
         m_photo->attach(picture);
-    return m_photo;
+    m_histogram = rmlui_dynamic_cast<HistogramElement *>(m_document->GetElementById("histogram"));
+    m_curve = rmlui_dynamic_cast<CurveElement *>(m_document->GetElementById("curve"));
+    m_label = m_document->GetElementById("label");
+    return m_photo && m_histogram && m_curve && m_label;
+}
+
+void Ui::pressCurveKey(Rml::Event & event)
+{
+    const int key = event.GetParameter("key_identifier", 0);
+    const bool control = event.GetParameter("ctrl_key", 0) != 0;
+    switch (key)
+    {
+    case Rml::Input::KI_LEFT: control ? m_events.selectCurvePoint(-1) : m_events.stepCurveByKey(-1, 0); break;
+    case Rml::Input::KI_RIGHT: control ? m_events.selectCurvePoint(1) : m_events.stepCurveByKey(1, 0); break;
+    case Rml::Input::KI_UP: m_events.stepCurveByKey(0, 1); break;
+    case Rml::Input::KI_DOWN: m_events.stepCurveByKey(0, -1); break;
+    case Rml::Input::KI_DELETE:
+    case Rml::Input::KI_BACK: m_events.removeCurvePoint(); break;
+    default: return;
+    }
+    event.StopPropagation();
 }
 
 void Ui::press(Rml::Event & event, const std::string & param)
@@ -335,6 +408,7 @@ void Ui::setSize(model::Size size, float scale)
 
 void Ui::show(const WindowContent & content)
 {
+    m_curve->showPoints(content.curve_handles);
     const auto take = [&](const char * name, auto member) {
         if (m_content.*member == content.*member)
             return;
@@ -349,8 +423,24 @@ void Ui::show(const WindowContent & content)
     take("save_problem", &WindowContent::save_problem);
     take("undo_label", &WindowContent::undo_label);
     take("redo_label", &WindowContent::redo_label);
+    take("undo_hint", &WindowContent::undo_hint);
+    take("redo_hint", &WindowContent::redo_hint);
     take("can_change", &WindowContent::can_change);
     take("sections", &WindowContent::sections);
+    take("curve", &WindowContent::curve);
+    take("curve_input", &WindowContent::curve_input);
+    take("curve_output", &WindowContent::curve_output);
+    take("curve_background", &WindowContent::curve_background);
+    take("curve_shows_after", &WindowContent::curve_shows_after);
+    take("help", &WindowContent::help);
+    take("open_menu", &WindowContent::open_menu);
+    take("shadows_text", &WindowContent::shadows_text);
+    take("highlights_text", &WindowContent::highlights_text);
+    take("clips_shadows", &WindowContent::clips_shadows);
+    take("clips_highlights", &WindowContent::clips_highlights);
+    take("marks_clipping", &WindowContent::marks_clipping);
+    take("picking", &WindowContent::picking);
+    take("measuring", &WindowContent::measuring);
     take("notice", &WindowContent::notice);
     take("zoom_text", &WindowContent::zoom_text);
     take("zoom_fit", &WindowContent::zoom_fit);
@@ -378,10 +468,70 @@ void Ui::show(const WindowContent & content)
 void Ui::update()
 {
     m_context->Update();
-    if (m_content.in_gallery)
-        return;
-    refreshTextFields();
+    if (!m_content.in_gallery)
+        refreshTextFields();
     m_context->Update();
+    if (m_content.help.empty() && !m_labelled)
+        return;
+    placeHelp();
+    placeLabel();
+    m_context->Update();
+}
+
+void Ui::placeHelp()
+{
+    if (m_content.help.empty())
+        return;
+    if (Rml::Element * button = m_document->QuerySelector(".help-button[topic=\"" + m_content.help + "\"]"))
+        place(m_document->GetElementById("help"), button, PopupSide::Left, HELP_GAP);
+}
+
+void Ui::placeLabel()
+{
+    if (m_labelled)
+        place(m_label, m_labelled.get(), PopupSide::Below, LABEL_GAP);
+}
+
+void Ui::place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap)
+{
+    const Rml::Vector2f offset = control->GetAbsoluteOffset(Rml::BoxArea::Border);
+    const Rml::Vector2f size = control->GetBox().GetSize(Rml::BoxArea::Border);
+    const Rml::Vector2f popup_size = popup->GetBox().GetSize(Rml::BoxArea::Border);
+    const Rml::Vector2i window = m_context->GetDimensions();
+    const model::Point point = placePopup({offset.x, offset.y, size.x, size.y}, {popup_size.x, popup_size.y},
+        {window.x, window.y}, side, gap * m_context->GetDensityIndependentPixelRatio());
+    popup->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(point.x), Rml::Unit::PX));
+    popup->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(point.y), Rml::Unit::PX));
+}
+
+Rml::Element * Ui::findLabelled() const
+{
+    for (Rml::Element * element = m_context->GetHoverElement(); element; element = element->GetParentNode())
+        for (int i = 0; i < element->GetNumChildren(); ++i)
+            if (element->GetChild(i)->IsClassSet(TIP))
+                return element;
+    return nullptr;
+}
+
+const void * Ui::labelledControl() const
+{
+    return findLabelled();
+}
+
+void Ui::showLabel()
+{
+    Rml::Element * control = findLabelled();
+    if (!control)
+        return hideLabel();
+    m_labelled = control->GetObserverPtr();
+    m_label->SetInnerRML(control->QuerySelector(std::string(".") + TIP)->GetInnerRML());
+    m_label->SetClass("shown", true);
+}
+
+void Ui::hideLabel()
+{
+    m_labelled.reset();
+    m_label->SetClass("shown", false);
 }
 
 void Ui::refreshTextFields()
@@ -426,6 +576,37 @@ model::Point Ui::canvasPoint(float x, float y) const
     return {point.x, point.y};
 }
 
+void Ui::showHistogram(const std::optional<HistogramShape> & shape)
+{
+    m_histogram->show(shape);
+}
+
+void Ui::showCurve(std::vector<float> line)
+{
+    m_curve->show(std::move(line));
+}
+
+void Ui::showTones(const std::optional<HistogramLine> & before, const std::optional<HistogramLine> & after)
+{
+    m_curve->showTones(before, after);
+}
+
+bool Ui::isCurveVisible() const
+{
+    Rml::Element * settings = m_curve->Closest(".settings");
+    const float top = settings->GetAbsoluteOffset(Rml::BoxArea::Border).y;
+    const float curve_top = m_curve->GetAbsoluteOffset(Rml::BoxArea::Border).y;
+    return curve_top < top + settings->GetBox().GetSize().y && curve_top + m_curve->GetBox().GetSize().y > top;
+}
+
+CurvePointer Ui::pointerOnCurve(float x, float y) const
+{
+    const Rml::Vector2f size = m_curve->GetBox().GetSize();
+    const Rml::Vector2f place = (Rml::Vector2f(x, y) - m_curve->GetAbsoluteOffset(Rml::BoxArea::Content)) / size;
+    const float dp = m_context->GetDensityIndependentPixelRatio();
+    return {{place.x, 1.0f - place.y}, {size.x / dp, size.y / dp}};
+}
+
 void Ui::placePicture(std::optional<PixelRect> place)
 {
     m_photo->place(place);
@@ -462,6 +643,21 @@ Rml::Element * Ui::textField() const
 bool Ui::isTyping() const
 {
     return textField();
+}
+
+bool Ui::isOnCurve() const
+{
+    return m_context->GetFocusElement() == m_curve;
+}
+
+bool Ui::isInMenu() const
+{
+    return isWithin(m_context->GetHoverElement(), ".menu");
+}
+
+bool Ui::isInHelp() const
+{
+    return isWithin(m_context->GetHoverElement(), "#help, .help-button");
 }
 
 bool Ui::isOnButton() const

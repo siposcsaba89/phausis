@@ -146,7 +146,7 @@ TEST_F(Workspace, CommandsInOppositeDirectionsDoNotBlockEachOther)
 TEST_F(Workspace, PickerKeepsItsPlaceWhileAnOpenSessionKeepsItsPreview)
 {
     const uint64_t revision = loaded(A).revision();
-    auto session = std::make_shared<core::EditSession>(workspace->begin(A, "Exposure", Actor::User).value());
+    auto session = std::make_shared<core::EditSession>(workspace->begin(A, param::exposure, Actor::User).value());
     ASSERT_TRUE(session->set(param::exposure, 0.5f));
 
     Outcome picker, commit, other_photo;
@@ -211,7 +211,7 @@ TEST_F(Workspace, DocumentInUseIsNotReleased)
     core::load(*workspace, A, nullptr);
     core::setWhiteBalanceFromPoint(*workspace, A, 0, {}, 0.1f, Actor::User, nullptr);
     std::optional<core::EditSession> session;
-    core::load(*workspace, A, [&](const auto &) { session = workspace->begin(A, "Exposure", Actor::User).value(); });
+    core::load(*workspace, A, [&](const auto &) { session = workspace->begin(A, param::exposure, Actor::User).value(); });
     settle();
     EXPECT_NE(workspace->find(A), nullptr) << "open session";
 
@@ -259,9 +259,9 @@ TEST_F(Workspace, RevisionFromBeforeAReloadIsRejected)
 
 TEST_F(Workspace, SessionNeedsALoadedPhoto)
 {
-    EXPECT_EQ(workspace->begin(A, "Exposure", Actor::User).error().code, ErrorCode::NotFound);
+    EXPECT_EQ(workspace->begin(A, param::exposure, Actor::User).error().code, ErrorCode::NotFound);
     loaded(A);
-    EXPECT_TRUE(workspace->begin(A, "Exposure", Actor::User));
+    EXPECT_TRUE(workspace->begin(A, param::exposure, Actor::User));
 }
 
 TEST_F(Workspace, OnlyTheFirstFinishOfACommandCounts)
@@ -334,7 +334,7 @@ TEST_F(Workspace, NewProfileListIsReported)
 {
     loaded(A);
     setExposure(B, 1.0f);
-    core::apply(*workspace, C, {{{param::profile, "Neutral look@1"}}}, "Profile", Actor::User, nullptr);
+    core::apply(*workspace, C, {{{param::profile, "Neutral look@1"}}}, param::profile, Actor::User, nullptr);
     settle();
     const auto typesFor = [this](const model::PhotoId & photo) {
         std::set<EventType> result;

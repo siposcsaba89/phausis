@@ -18,7 +18,7 @@ protected:
 TEST_F(Saving, NoFileForAPhotoThatIsOnlyViewed)
 {
     auto session = std::make_shared<core::EditSession>(
-        (loaded(A), workspace->begin(A, "Exposure", Actor::User).value()));
+        (loaded(A), workspace->begin(A, param::exposure, Actor::User).value()));
     ASSERT_TRUE(session->set(param::exposure, 0.5f));
     session->cancel();
     setExposure(A, 0.0f);
@@ -75,7 +75,7 @@ TEST_F(Saving, CommitDuringASaveIsSavedToo)
 TEST_F(Saving, HistoryIsRestoredAfterLoading)
 {
     const color::ToneCurve curve{{{0.0f, 0.1f}, {1.0f, 0.9f}}};
-    core::apply(*workspace, A, {{{param::tone_curve, curve}, {param::exposure, 0.7f}}}, "Curve", Actor::Ai, nullptr);
+    core::apply(*workspace, A, {{{param::tone_curve, curve}, {param::exposure, 0.7f}}}, Operation::SetSeveral, Actor::Ai, nullptr);
     setExposure(A, 2.0f);
     core::undo(*workspace, A, nullptr);
     waitForSave();
@@ -102,13 +102,13 @@ TEST_F(Saving, UnknownFieldsStayWithTheStateAndItsFollowers)
 {
     files->files[editOf(A)] = R"({"format_version": 1, "position": 1, "stars": 5, "history": [
         {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
-        {"label": "Crop", "actor": "user", "time": 7, "state": {"profile": "Standard look@1", "crop": [0.1, 0.2]}}]})";
+        {"label": "Crop", "actor": "user", "time": 7, "state": {"profile": "Standard look@1", "masks": [0.1, 0.2]}}]})";
     setExposure(A, 1.0f);
     waitForSave();
     const std::string & text = files->files[editOf(A)];
     EXPECT_NE(text.find("\"stars\": 5"), std::string::npos);
     EXPECT_NE(text.find("\"time\":7"), std::string::npos);
-    EXPECT_NE(text.find("\"crop\":[0.1,0.2]", text.find("\"exposure\":1.0")), std::string::npos) << text;
+    EXPECT_NE(text.find("\"masks\":[0.1,0.2]", text.find("\"exposure\":1.0")), std::string::npos) << text;
     EXPECT_EQ(text.find("\"time\":7"), text.rfind("\"time\":7"));
 }
 
@@ -193,7 +193,7 @@ TEST_F(Saving, EditOfANewerVersionCannotBeChanged)
     const uint64_t revision = loaded(A).revision();
     EXPECT_EQ(workspace->find(A)->state()->tone.exposure, 1.0f);
     EXPECT_EQ(count(EventType::EditReadOnly), 1);
-    EXPECT_EQ(workspace->begin(A, "Exposure", Actor::User).error().code, ErrorCode::ReadOnly);
+    EXPECT_EQ(workspace->begin(A, param::exposure, Actor::User).error().code, ErrorCode::ReadOnly);
 
     Outcome outcomes[6], view, copy_from;
     setExposure(A, 2.0f, outcomes[0].done());

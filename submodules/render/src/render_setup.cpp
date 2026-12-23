@@ -1,5 +1,8 @@
 #include "render_setup.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <color/curve.h>
 #include <color/profile.h>
 #include <model/geometry.h>
@@ -32,10 +35,16 @@ Matrix outputToSensor(const model::RenderRequest & request, const color::Geometr
     const model::Rect & region = request.region;
     const Eigen::Affine2d output_to_image = Eigen::Translation2d(region.x * image.x(), region.y * image.y()) *
         Eigen::Scaling(region.width * image.x() / request.output_size.width, region.height * image.y() / request.output_size.height);
-    // the kernels add half a sensor pixel, which has to be along the axes of the image
-    const Eigen::Translation2d half(0.5, 0.5);
-    const Eigen::Affine2d output_to_sensor = half.inverse() * geometry.imagePixelsToSensor() * half * output_to_image;
-    return toRows(output_to_sensor.matrix().cast<float>());
+    return toRows((geometry.imagePixelsToSensor() * output_to_image).matrix().cast<float>());
+}
+
+/// An output pixel covers less than 3 pixels of the chosen image in each direction. Starting at 1.5 instead of 1 keeps
+/// details equally sharp everywhere when the scale is not a power of two.
+int32_t halvingsFor(const Matrix & output_to_sensor)
+{
+    const auto & m = output_to_sensor;
+    const float covered = std::max(std::hypot(m[0], m[3]), std::hypot(m[1], m[4]));
+    return covered < 3.0f ? 0 : int32_t(std::log2(covered / 1.5f));
 }
 
 std::vector<float> toneCurve(const color::ToneCurve & curve, bool has_look)
@@ -73,7 +82,9 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     setup.format = request.format;
 
     setup.output_to_sensor = outputToSensor(request, model::geometryOf(photo, *request.state));
+    setup.halvings = halvingsFor(setup.output_to_sensor);
     setup.camera_to_pro_photo = toRows(user.T_RGB_Cam);
+    setup.camera_white = {user.camera_white.x(), user.camera_white.y(), user.camera_white.z()};
     if (!profile.hue_sat_map.empty())
         setup.hue_sat_map = toTable(user.hue_sat_map_I);
     setup.white = user.white();

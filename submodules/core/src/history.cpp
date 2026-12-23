@@ -16,9 +16,14 @@ GroupId randomGroupId()
     return GroupId(value);
 }
 
+HistoryEntry::HistoryEntry(std::shared_ptr<const model::EditState> state, Action action, Actor actor, GroupId group) :
+    state(std::move(state)), action(action), label(labelOf(action)), actor(actor), group(group)
+{
+}
+
 History::History(std::shared_ptr<const model::EditState> original)
 {
-    m_entries.push_back({std::move(original), "Original"});
+    m_entries.emplace_back(std::move(original), Operation::Original);
 }
 
 History::History(std::vector<HistoryEntry> entries, size_t position) :

@@ -7,7 +7,7 @@ class Commands : public WorkspaceTest
 protected:
     void change(const model::PhotoId & photo, model::EditPatch patch)
     {
-        core::apply(*workspace, photo, std::move(patch), "Change", Actor::User, nullptr);
+        core::apply(*workspace, photo, std::move(patch), Operation::SetSeveral, Actor::User, nullptr);
     }
 
     CommandResult copy(std::set<model::ParamId> settings)
@@ -65,13 +65,13 @@ TEST_F(Commands, UndoRedoAndGoTo)
 TEST_F(Commands, CommitOfAnEndedSessionIsReported)
 {
     loaded(A);
-    auto session = std::make_shared<core::EditSession>(workspace->begin(A, "Exposure", Actor::User).value());
+    auto session = std::make_shared<core::EditSession>(workspace->begin(A, param::exposure, Actor::User).value());
     Outcome first, second, none, cancelled;
     core::commit(*workspace, session, first.done());
     settle();
     core::commit(*workspace, session, second.done());
     core::commit(*workspace, nullptr, none.done());
-    session = std::make_shared<core::EditSession>(workspace->begin(A, "Exposure", Actor::User).value());
+    session = std::make_shared<core::EditSession>(workspace->begin(A, param::exposure, Actor::User).value());
     core::commit(*workspace, session, cancelled.done());
     session->cancel();
     settle();
@@ -177,4 +177,34 @@ TEST_F(Commands, FailedProbeIsReportedAndTheQueueGoesOn)
     settle();
     EXPECT_EQ(picker.error(), ErrorCode::GpuFailure);
     EXPECT_TRUE(after.succeeded());
+}
+
+TEST_F(Commands, CropIsAPartOfTheImageTheRevisionShowed)
+{
+    source->photos[A].orientation = color::Orientation::Rotate90;
+    const uint64_t uncropped = loaded(A).revision();
+    Outcome first, outdated, outside, second;
+    core::setCrop(*workspace, A, uncropped, {0.0f, 0.0f, 1.0f, 0.5f}, Actor::Ai, first.done());
+    core::setCrop(*workspace, A, uncropped, {0.0f, 0.0f, 0.5f, 0.5f}, Actor::Ai, outdated.done());
+    settle();
+    EXPECT_TRUE(first.succeeded());
+    EXPECT_EQ(outdated.error(), ErrorCode::StaleRevision);
+    const core::Document & a = *workspace->find(A);
+    EXPECT_EQ(a.state()->framing.crop, (color::Crop{0.0f, 0.0f, 0.5f, 1.0f}));
+    EXPECT_EQ(a.imageSize(), (model::Size{4000, 3000}));
+
+    core::setCrop(*workspace, A, a.revision(), {0.6f, 0.0f, 0.5f, 0.5f}, Actor::Ai, outside.done());
+    core::setCrop(*workspace, A, a.revision(), {0.5f, 0.5f, 0.5f, 0.5f}, Actor::Ai, second.done());
+    settle();
+    EXPECT_EQ(outside.error(), ErrorCode::InvalidValue);
+    EXPECT_EQ(a.state()->framing.crop, (color::Crop{0.25f, 0.0f, 0.25f, 0.5f}));
+}
+
+TEST_F(Commands, PickedPointIsOnTheCroppedAndTurnedImage)
+{
+    change(A, {{{param::crop, color::Crop{0.5f, 0.5f, 0.5f, 0.5f}}, {param::turn, "180"}}});
+    pick({0.1f, 0.2f}, {0.6f, 1.0f, 0.5f});
+    ASSERT_EQ(renderer->probes.size(), 1u);
+    EXPECT_FLOAT_EQ(renderer->probes[0].point.x, 0.95f);
+    EXPECT_FLOAT_EQ(renderer->probes[0].point.y, 0.9f);
 }

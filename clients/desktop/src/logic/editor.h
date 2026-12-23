@@ -51,7 +51,18 @@ public:
     void cancelChange();
     bool isChanging() const;
 
+    /// For other gestures than sliders: each begin() ends with commitChange() or cancelChange(). A change by key also
+    /// ends with finishKeys(). False when the photo cannot be changed.
+    bool begin(model::ParamId id, bool by_key);
+    void setInChange(model::ParamValue value);
+    void commitChange();
+
     void set(model::ParamId id, model::ParamValue value);
+    /// The point is 0 to 1 of the picture with this revision, the radius a share of the width of the sensor.
+    void pickWhiteBalance(uint64_t revision, model::Point point, float radius);
+    void autoWhiteBalance();
+    /// The automatic white balance of this photo is being calculated.
+    bool isMeasuring() const;
     void reset(model::ParamId id);
     void resetAll();
     /// During a change they only cancel it.
@@ -81,11 +92,8 @@ private:
     void load(uint64_t number, const model::PhotoId & photo);
     void failOpen(const model::Error & error);
     void handle(const core::Event & event);
-    bool begin(model::ParamId id, bool by_key);
-    void setInChange(float value);
-    void commitChange();
     /// Reports errors only.
-    core::CommandDone report();
+    core::CommandDone report(std::string (*describe_error)(const model::Error &));
 
     core::Workspace & m_workspace;
     std::shared_ptr<core::Workers> m_workers;
@@ -101,6 +109,8 @@ private:
 
     std::optional<Change> m_change;
     std::shared_ptr<core::EditSession> m_committing;
+
+    std::optional<model::PhotoId> m_measuring;
 
     std::string m_notice;
     std::optional<model::PhotoId> m_save_failed;

@@ -10,7 +10,6 @@
 #include <optional>
 #include <thread>
 #include <vector>
-#include <color/geometry.h>
 #include <model/render.h>
 
 namespace desktop::dev
@@ -38,7 +37,7 @@ private:
     struct Photo
     {
         model::PhotoId id;
-        color::Geometry geometry;
+        model::PhotoInfo info;
         std::vector<model::Image> levels; /// each has half the size of the one before
     };
 

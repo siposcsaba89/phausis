@@ -14,12 +14,15 @@
 #include "app/explorer.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
+#include "app/tone_source.h"
 #include "app/ui.h"
 #include "gpu/graphics.h"
+#include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
 #include "logic/key_commands.h"
+#include "logic/label_timer.h"
 #include "logic/picture_requests.h"
 #include "logic/view.h"
 #include "logic/window_content.h"
@@ -78,9 +81,11 @@ public:
     SDL_Window * window() const;
     Ui & ui();
     Editor & editor();
+    CurveTool & curve();
     Gallery & gallery();
     Explorer & explorer();
     bool isInGallery() const;
+    bool isPicking() const;
     const View & view() const;
     gpu::Graphics & graphics();
     const DrawReasons & reasons() const;
@@ -99,6 +104,7 @@ private:
     {
         uint64_t number = 0;
         uint64_t photo_number = 0;
+        uint64_t revision = 0;
         std::optional<model::Rect> region; /// empty without a picture
     };
 
@@ -111,9 +117,17 @@ private:
     void pressSlider(const std::string & param, float pointer, float half_thumb) override;
     void resetControl(const std::string & param) override;
     void choose(const std::string & param, const std::string & choice) override;
+    void toggleMenu(const std::string & param) override;
+    void toggleHelp(const std::string & topic) override;
+    void chooseCurveBackground(const std::string & name) override;
     void enterText(const std::string & param, const std::string & text) override;
     void stepByKey(const std::string & param, int direction) override;
     void finishKeys() override;
+    void pressCurve(const CurvePointer & pointer) override;
+    void doubleClickCurve() override;
+    void stepCurveByKey(int right, int up) override;
+    void selectCurvePoint(int step) override;
+    void removeCurvePoint() override;
     void pressPhoto(model::Point point) override;
     void doubleClickPhoto(model::Point point) override;
     void turnWheel(float steps, model::Point point) override;
@@ -136,8 +150,14 @@ private:
     void openLastFolder();
     void sortBy(SortBy by);
     void cancel();
+    void closePopups();
+    void hideLabel();
+    std::filesystem::path settingsFile() const;
+    void saveEditorSettings();
     void choosePath(bool folder);
     void stopPointer();
+    void setPicking(bool picking);
+    void pickWhiteBalance(model::Point point);
 
     bool isPaused() const;
     bool isMoving() const;
@@ -150,7 +170,10 @@ private:
     void paint();
     void drawNow();
     void requestPicture();
+    void requestTones();
     void takePicture();
+    void takeTones();
+    void showTones();
     void fail(const model::Error & error);
 
     StartOptions m_options;
@@ -167,8 +190,11 @@ private:
     core::Workspace * m_workspace = nullptr; /// of the program
     std::unique_ptr<Editor> m_editor;
     std::unique_ptr<Explorer> m_explorer;
+    std::unique_ptr<CurveTool> m_curve;
+    CurveBackground m_saved_background = CurveBackground::Before;
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PictureSource> m_pictures;
+    std::unique_ptr<ToneSource> m_tones;
 
     bool m_in_gallery = true;
     bool m_show_opened = false; /// the editor appears with the photo that is being opened
@@ -181,6 +207,14 @@ private:
     PictureRequests m_requests;
     DriveThreads m_drives;
     ShownPicture m_shown;
+    std::optional<model::RenderStatistics> m_statistics; /// of the picture on the screen
+    bool m_marks_clipping = false;
+    bool m_picking = false; /// the white balance
+    std::optional<model::Point> m_pick; /// the pressed point, until the pointer moves away from it
+    std::string m_open_menu;
+    std::string m_help;
+    LabelTimer m_label;
+    std::optional<HistogramLine> m_curve_inputs;
     /// The dialog answers from another thread, perhaps after the end of the window.
     std::shared_ptr<std::atomic<bool>> m_dialog_open = std::make_shared<std::atomic<bool>>(false);
     std::optional<model::Size> m_image_size;

@@ -92,8 +92,8 @@ TEST(Document, EntryKeepsLabelActorAndGroup)
 {
     const auto photo = document();
     const core::GroupId group = core::randomGroupId();
-    ASSERT_TRUE(photo->apply({{{param::exposure, 1.0f}}}, "Copy settings", Actor::Ai, group));
-    core::EditSession session = photo->begin("Shadows", Actor::User, group);
+    ASSERT_TRUE(photo->apply({{{param::exposure, 1.0f}}}, Operation::CopySettings, Actor::Ai, group));
+    core::EditSession session = photo->begin(param::shadows, Actor::User, group);
     ASSERT_TRUE(session.set(param::shadows, 0.0f));
     ASSERT_TRUE(session.commit());
     change(*photo, param::exposure, 2.0f);
@@ -109,7 +109,7 @@ TEST(Document, RejectedPatchChangesNothing)
 {
     const auto photo = document();
     const auto rejected = [&](const model::EditPatch & patch) {
-        return photo->apply(patch, "Patch", Actor::Ai).error().code;
+        return photo->apply(patch, Operation::SetSeveral, Actor::Ai).error().code;
     };
     EXPECT_EQ(rejected({{{param::exposure, 1.0f}, {param::shadows, 500.0f}}}), ErrorCode::InvalidValue);
     EXPECT_EQ(rejected({{{param::white_balance_mode, "as_shot"}, {param::tint, 5.0f}}}), ErrorCode::InvalidValue);
@@ -124,7 +124,7 @@ TEST(Document, ProfileChangeKeepsTheWhiteBalance)
     change(*photo, param::profile, "Neutral look@1");
     EXPECT_EQ(photo->state()->profile, NEUTRAL.id);
     EXPECT_FALSE(photo->state()->white_balance.custom);
-    ASSERT_TRUE(photo->apply({{{param::temperature, 4000.0f}, {param::tint, 5.0f}}}, "White balance", Actor::User));
+    ASSERT_TRUE(photo->apply({{{param::temperature, 4000.0f}, {param::tint, 5.0f}}}, Operation::WhiteBalancePoint, Actor::User));
     change(*photo, param::profile, "Standard look@1");
     EXPECT_EQ(photo->state()->white_balance.custom, (Custom{4000.0f, 5.0f}));
 }
@@ -139,7 +139,7 @@ TEST(Document, HalfSetWhiteBalanceUsesTheProfileOfTheSamePatch)
     neutral.profile = NEUTRAL.id;
     const float neutral_tint = photo->profiles().whiteBalance(neutral).tint();
     ASSERT_NE(standard_tint, neutral_tint);
-    ASSERT_TRUE(photo->apply({{{param::profile, "Neutral look@1"}, {param::temperature, 4000.0f}}}, "Both", Actor::Ai));
+    ASSERT_TRUE(photo->apply({{{param::profile, "Neutral look@1"}, {param::temperature, 4000.0f}}}, Operation::SetSeveral, Actor::Ai));
     EXPECT_EQ(photo->state()->white_balance.custom, (Custom{4000.0f, neutral_tint}));
 }
 
@@ -147,7 +147,7 @@ TEST(Document, ProfileListChangesBeforeTheFirstCommit)
 {
     const auto photo = document(photoInfo(), store({}));
     EXPECT_EQ(photo->state()->profile, core::APPROXIMATE_PROFILE);
-    core::EditSession session = photo->begin("Exposure", Actor::User);
+    core::EditSession session = photo->begin(param::exposure, Actor::User);
     ASSERT_TRUE(session.set(param::exposure, 0.5f));
 
     photo->setProfileStore(store());
@@ -203,7 +203,7 @@ TEST(Document, RendererGetsTheFinalProfileAndNumbers)
         renderer.render(photo->renderRequest(std::move(state)), [&](const auto & result) { finished += bool(result); });
     };
     render(photo->state());
-    core::EditSession session = photo->begin("White balance", Actor::User);
+    core::EditSession session = photo->begin(param::white_balance_mode, Actor::User);
     ASSERT_TRUE(session.set(param::temperature, 4000.0f));
     ASSERT_TRUE(session.set(param::tint, 5.0f));
     render(session.preview());
@@ -251,7 +251,7 @@ TEST(Document, OpenSessionIsDrawnAgainAfterEveryNewProfileList)
     const auto photo = document();
     int changes = 0;
     photo->setListener([&](core::DocumentChange) { ++changes; });
-    core::EditSession session = photo->begin("Profile", Actor::User);
+    core::EditSession session = photo->begin(param::profile, Actor::User);
     ASSERT_TRUE(session.set(param::profile, "Neutral look@1"));
     photo->setProfileStore(store({STANDARD}));
     EXPECT_EQ(changes, 1);
@@ -263,10 +263,10 @@ TEST(Document, ReadOnlyEditsCannotBeChanged)
     change(*photo, param::exposure, 1.0f);
     change(*photo, param::exposure, 2.0f);
     photo->undo();
-    core::EditSession session = photo->begin("Exposure", Actor::User);
+    core::EditSession session = photo->begin(param::exposure, Actor::User);
     ASSERT_TRUE(session.set(param::exposure, 3.0f));
     photo->setReadOnly(true);
-    EXPECT_EQ(photo->apply({{{param::exposure, 3.0f}}}, "Exposure", Actor::User).error().code, ErrorCode::ReadOnly);
+    EXPECT_EQ(photo->apply({{{param::exposure, 3.0f}}}, param::exposure, Actor::User).error().code, ErrorCode::ReadOnly);
     EXPECT_EQ(photo->goTo(0).error().code, ErrorCode::ReadOnly);
     EXPECT_FALSE(photo->undo());
     EXPECT_FALSE(photo->redo());
@@ -281,7 +281,7 @@ TEST(Document, ContinuesARestoredHistory)
     change(*before, param::exposure, 1.0f);
     change(*before, param::exposure, 2.0f);
     std::vector<core::HistoryEntry> entries = before->history().entries();
-    entries[1].unknown_state_fields = R"({"crop":1})";
+    entries[1].unknown_state_fields = R"({"masks":1})";
     const auto photo = core::Document::create(before->photo(), photoInfo(), store(), core::History(entries, 1), 50)
         .value();
     EXPECT_EQ(photo->state()->tone.exposure, 1.0f);
@@ -299,7 +299,26 @@ TEST(Document, MeasuredValuesCanBeOutsideTheRanges)
 {
     const auto photo = document();
     const model::EditPatch patch{{{param::temperature, 60000.0f}, {param::tint, 150.0f}}};
-    EXPECT_EQ(photo->apply(patch, "White balance", Actor::User).error().code, ErrorCode::InvalidValue);
-    EXPECT_TRUE(photo->applyMeasured(patch, "White balance", Actor::User));
+    EXPECT_EQ(photo->apply(patch, Operation::WhiteBalancePoint, Actor::User).error().code, ErrorCode::InvalidValue);
+    EXPECT_TRUE(photo->applyMeasured(patch, Operation::WhiteBalancePoint, Actor::User));
     EXPECT_EQ(photo->state()->white_balance.custom, (Custom{60000.0f, 150.0f}));
+}
+
+TEST(Document, PositionsAreValidUntilTheGeometryChanges)
+{
+    const auto photo = document();
+    const uint64_t first = photo->revision();
+    change(*photo, param::exposure, 1.0f);
+    EXPECT_TRUE(photo->isSameImage(first));
+    for (const auto & [id, value] : model::EditPatch{{{param::crop, color::Crop{0.0f, 0.0f, 0.5f, 0.5f}}, {param::angle, 3.0f},
+             {param::turn, "90"}}}.values)
+    {
+        const uint64_t before = photo->revision();
+        change(*photo, id, value);
+        EXPECT_FALSE(photo->isSameImage(before));
+        EXPECT_TRUE(photo->isSameImage(photo->revision()));
+    }
+    const uint64_t turned = photo->revision();
+    photo->undo();
+    EXPECT_FALSE(photo->isSameImage(turned));
 }

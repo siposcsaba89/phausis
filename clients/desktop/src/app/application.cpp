@@ -20,6 +20,8 @@ constexpr model::Size SMALLEST_SIZE{820, 520};
 /// A picture that is ready within this time appears in the same frame as the control that changed it.
 constexpr double HOLD_TIME = 8.0;
 constexpr float WHEEL_ZOOM = 1.25f;
+constexpr float PICK_RADIUS = 5.0f; /// dp
+constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
 constexpr double NEVER = std::numeric_limits<double>::infinity();
 
 double now()
@@ -81,7 +83,9 @@ Application::~Application()
         m_graphics->display()->stop();
     m_pictures.reset();
     m_explorer.reset();
+    m_tones.reset();
     m_gallery.reset();
+    m_curve.reset();
     m_editor.reset();
     m_program.reset();
     m_renderer.reset();
@@ -132,6 +136,7 @@ model::Result<void> Application::start()
     m_renderer = m_create_renderer(*m_graphics);
     startCore(std::move(*lock));
     m_pictures = std::make_unique<PictureSource>(m_renderer, m_wake_up.signal());
+    m_tones = std::make_unique<ToneSource>(m_renderer, m_wake_up.signal());
 
     if (!m_options.native_title_bar)
         m_own_title_bar = m_title_bar.install(m_window.get(),
@@ -166,9 +171,15 @@ void Application::startCore(common::DataLock lock)
 
     m_editor = std::make_unique<Editor>(*m_workspace, m_workspace->services().workers,
         [this] { m_reasons.add(DrawReason::Edit); });
-    m_explorer = std::make_unique<Explorer>(*m_workspace, m_options.settings_file.value_or(common::defaultSettingsFile()),
+    m_explorer = std::make_unique<Explorer>(*m_workspace, settingsFile(),
         Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .show = [this](const std::filesystem::path & folder) { showFolder(folder); }});
+    m_curve = std::make_unique<CurveTool>(*m_editor);
+    core::DiskFileSystem disk;
+    if (const auto settings = common::readSettings(disk, settingsFile()))
+        if (const auto background = findCurveBackground(settings->editor.curve_background))
+            m_curve->setBackground(*background);
+    m_saved_background = m_curve->background();
     const auto jpegs = std::make_shared<rawio::JpegFiles>();
     m_gallery = std::make_unique<Gallery>(*m_workspace, ThumbnailServices{
         .source = m_workspace->services().source,
@@ -198,12 +209,33 @@ void Application::run()
     }
 }
 
+std::filesystem::path Application::settingsFile() const
+{
+    return m_options.settings_file.value_or(common::defaultSettingsFile());
+}
+
+void Application::saveEditorSettings()
+{
+    if (m_curve->background() == m_saved_background)
+        return;
+    core::DiskFileSystem disk;
+    const auto written = common::changeSettings(disk, settingsFile(), [this](common::Settings & settings) {
+        settings.editor.curve_background = nameOf(m_curve->background());
+        return model::Result<void>();
+    });
+    if (written)
+        m_saved_background = m_curve->background();
+    else
+        std::fprintf(stderr, "%s\n", written.error().message.c_str());
+}
+
 bool Application::close()
 {
     SDL_HideWindow(m_window.get());
     m_editor->cancelChange();
     m_ui->leaveTextField();
     m_explorer->save();
+    saveEditorSettings();
     m_workspace->close();
     m_workspace->waitUntilClosed();
     const std::vector<model::PhotoId> unsaved = m_workspace->unsavedPhotos();
@@ -251,7 +283,7 @@ bool Application::isSettled() const
         return false;
     if (m_in_gallery)
         return m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
-    return m_shown.number == m_requests.last() &&
+    return m_shown.number == m_requests.last() && !m_tones->isBusy() &&
         m_shown.photo_number == m_editor->photoNumber() && m_ui->context().GetNextUpdateDelay() > 0.1;
 }
 
@@ -271,6 +303,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             ui_due = now() + m_ui->context().GetNextUpdateDelay() * 1000.0;
             wait = std::min(wait, ui_due - now());
         }
+        wait = std::min(wait, m_label.due() - now());
     }
     for (const std::optional<core::Time> & deadline : {m_workspace->nextDeadline(), m_gallery->nextDeadline(),
              m_explorer->nextDeadline()})
@@ -297,9 +330,14 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
 
     if (now() >= ui_due - 1.0)
         m_reasons.add(DrawReason::UiTimer);
+    if (m_label.takeDue(now()))
+    {
+        m_ui->showLabel();
+        m_reasons.add(DrawReason::UiTimer);
+    }
     if (m_view.isMoving())
         m_reasons.add(DrawReason::Zoom);
-    if (m_pictures->hasPicture())
+    if (m_pictures->hasPicture() || m_tones->hasTones())
         m_reasons.add(DrawReason::Picture);
     if (!m_prepared && m_reasons.any())
         prepare();
@@ -388,6 +426,8 @@ void Application::showGallery()
     m_show_opened = false;
     if (m_in_gallery)
         return;
+    m_help.clear();
+    setPicking(false);
     m_editor->finishKeys();
     m_ui->leaveTextField();
     m_in_gallery = true;
@@ -468,6 +508,13 @@ WindowContent Application::content() const
     WindowContent content = describeWindow(*m_editor, m_view, *m_gallery);
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
+    describeCurve(content, *m_curve);
+    content.open_menu = m_open_menu;
+    content.help = m_help;
+    content.marks_clipping = m_marks_clipping;
+    content.picking = m_picking;
+    if (m_statistics)
+        describeClipping(content, *m_statistics);
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.with_subfolders = m_explorer->settings().with_subfolders;
@@ -496,7 +543,14 @@ void Application::prepare()
         if (std::exchange(m_show_opened, false))
             m_in_gallery = false;
         m_panning.reset();
+        setPicking(false);
         m_ui->placePicture(std::nullopt);
+        m_open_menu.clear();
+        m_statistics.reset();
+        m_ui->showHistogram(std::nullopt);
+        m_help.clear();
+        m_curve_inputs.reset();
+        showTones();
     }
     m_explorer->prepare();
     m_ui->show(content());
@@ -511,6 +565,7 @@ void Application::prepare()
         return;
     }
     m_ui->gallery().hide(*m_gallery);
+    m_ui->showCurve(m_curve->line());
     if (const model::Size canvas = m_ui->canvasSize(); canvas != m_view.canvas())
     {
         m_view.setCanvas(canvas);
@@ -518,6 +573,7 @@ void Application::prepare()
         m_ui->update();
     }
     requestPicture();
+    requestTones();
 }
 
 void Application::requestPicture()
@@ -527,13 +583,44 @@ void Application::requestPicture()
     if (!document || m_view.canvas().width <= 0 || m_view.canvas().height <= 0)
         return;
     model::RenderRequest request = document->renderRequest(m_editor->shownState());
+    m_view.setPhotoSize(document->imageSize(*request.state));
     request.region = m_view.region();
     request.output_size = pictureSize(m_view.size(), m_pictures->copies(), isMoving());
     const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
     if (!number)
         return;
-    m_pictures->request({*number, m_editor->photoNumber(), std::move(request)});
+    m_pictures->request({*number, m_editor->photoNumber(), document->revision(), std::move(request)});
     m_hold_until = now() + HOLD_TIME;
+}
+
+void Application::requestTones()
+{
+    const core::Document * document = m_editor->document();
+    if (!document || m_view.isMoving() || m_panning || !showsBefore(m_curve->background()) ||
+        !m_ui->isCurveVisible())
+        return;
+    model::RenderRequest request = document->renderRequest(m_editor->shownState());
+    request.region = m_view.region();
+    request.output_size = m_view.size();
+    m_tones->request(m_editor->photoNumber(), std::move(request));
+}
+
+void Application::takeTones()
+{
+    if (const auto tones = m_tones->take(); tones && tones->photo_number == m_editor->photoNumber())
+    {
+        m_curve_inputs = tones->line;
+        showTones();
+    }
+}
+
+void Application::showTones()
+{
+    const CurveBackground background = m_curve->background();
+    std::optional<HistogramLine> after;
+    if (showsAfter(background) && m_statistics && m_editor->document())
+        after = lineOf(onCurveScale(*m_statistics, m_curve->hasLook()));
+    m_ui->showTones(showsBefore(background) ? m_curve_inputs : std::nullopt, after);
 }
 
 void Application::takePicture()
@@ -556,6 +643,11 @@ void Application::takePicture()
         else
         {
             m_shown.region = finished->region;
+            m_shown.revision = finished->revision;
+            m_statistics = finished->statistics;
+            m_ui->showHistogram(m_statistics.transform(shapeOf));
+            showTones();
+            m_ui->show(content());
             if (m_first_picture == 0.0)
                 m_first_picture = system::millisecondsSinceStart();
         }
@@ -571,6 +663,7 @@ void Application::paint()
     m_drawing = true;
     m_prepared = false;
     takePicture();
+    takeTones();
     m_ui->context().Update();
     const auto drawn = m_graphics->draw(windowPixels(), [this] { m_ui->context().Render(); });
     m_drawing = false;
@@ -649,15 +742,30 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_MOUSE_MOTION: handleMotion(event); break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (event.button.button == SDL_BUTTON_LEFT)
+        {
+            if (m_pick)
+                pickWhiteBalance(*m_pick);
             stopPointer();
+        }
         [[fallthrough]];
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_WHEEL:
+        if (event.type != SDL_EVENT_MOUSE_BUTTON_UP)
+        {
+            closePopups();
+            hideLabel();
+        }
+        [[fallthrough]];
     case SDL_EVENT_WINDOW_MOUSE_LEAVE:
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION:
     case SDL_EVENT_FINGER_UP:
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
+        if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
+        {
+            hideLabel();
+            m_label.move(nullptr, now());
+        }
         m_reasons.add(DrawReason::Pointer);
         break;
     case SDL_EVENT_DROP_FILE:
@@ -676,6 +784,7 @@ void Application::handle(SDL_Event & event)
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         stopPointer();
+        hideLabel();
         m_editor->finishKeys();
         m_reasons.add(DrawReason::WindowState);
         break;
@@ -689,6 +798,7 @@ void Application::handle(SDL_Event & event)
 
 void Application::handleKey(SDL_Event & event)
 {
+    hideLabel();
     const KeyCommand command = commandFor(event.key);
     if (command == KeyCommand::None)
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
@@ -704,6 +814,8 @@ KeyCommand Application::commandFor(const SDL_KeyboardEvent & event) const
         .shift = (event.mod & SDL_KMOD_SHIFT) != 0,
         .alt = (event.mod & SDL_KMOD_ALT) != 0}, m_ui->isTyping());
     const bool for_grid = command >= KeyCommand::Up && command <= KeyCommand::Enter;
+    if (m_ui->isOnCurve() && !m_in_gallery && (command == KeyCommand::Left || command == KeyCommand::Right))
+        return KeyCommand::None;
     if ((for_grid && !m_in_gallery) || (command == KeyCommand::Enter && m_ui->isOnButton()))
         return KeyCommand::None;
     return command;
@@ -715,11 +827,21 @@ void Application::handleMotion(SDL_Event & event)
     const model::Point pointer{event.motion.x * density, event.motion.y * density};
     const Rml::Element * before = m_ui->context().GetHoverElement();
     RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
-    if (m_editor->isChanging())
-        m_editor->moveSlider(m_ui->pointerOnSlider(pointer.x));
-    if (m_panning)
+    if (event.motion.state == 0)
     {
-        const model::Point point = m_ui->canvasPoint(pointer.x, pointer.y);
+        m_label.move(m_ui->labelledControl(), now());
+        if (!m_label.isShown())
+            m_ui->hideLabel();
+    }
+    if (m_curve->isDragging())
+        m_curve->move(m_ui->pointerOnCurve(pointer.x, pointer.y));
+    else if (m_editor->isChanging())
+        m_editor->moveSlider(m_ui->pointerOnSlider(pointer.x));
+    const model::Point point = m_ui->canvasPoint(pointer.x, pointer.y);
+    if (m_pick && std::hypot(point.x - m_pick->x, point.y - m_pick->y) > CLICK_DISTANCE * windowScale())
+        m_pick.reset();
+    if (m_panning && !m_pick)
+    {
         m_view.pan(point.x - m_panning->x, point.y - m_panning->y);
         m_panning = point;
         m_reasons.add(DrawReason::Zoom);
@@ -730,10 +852,32 @@ void Application::handleMotion(SDL_Event & event)
 
 void Application::stopPointer()
 {
+    m_curve->release();
     m_editor->releaseSlider();
     if (m_panning)
         m_reasons.add(DrawReason::Zoom);
     m_panning.reset();
+    m_pick.reset();
+}
+
+void Application::setPicking(bool picking)
+{
+    const core::Document * document = m_editor->document();
+    m_picking = picking && document && !document->isReadOnly();
+    m_pick.reset();
+}
+
+void Application::pickWhiteBalance(model::Point point)
+{
+    const core::Document * document = m_editor->document();
+    const std::optional<model::Point> on_photo = m_view.photoPoint(point);
+    if (!document || !on_photo || !m_shown.region || m_shown.photo_number != m_editor->photoNumber())
+        return;
+    if (!document->isSameImage(m_shown.revision))
+        m_requests.repeat();
+    const double radius = PICK_RADIUS * windowScale() / m_view.zoom() /
+        document->info().sensor.linearization.active_area.w;
+    m_editor->pickWhiteBalance(m_shown.revision, *on_photo, float(std::min(radius, 1.0)));
 }
 
 bool Application::run(KeyCommand command)
@@ -776,6 +920,8 @@ bool Application::run(KeyCommand command)
     case KeyCommand::ZoomFull: m_view.zoomTo(1.0, middle); break;
     case KeyCommand::ToggleZoom: m_view.zoomTo(m_view.isFit() ? 1.0 : 0.0, middle); break;
     case KeyCommand::FullScreen: toggleFullScreen(); break;
+    case KeyCommand::MarkClipping: act(UiAction::MarkClipping); break;
+    case KeyCommand::PickWhiteBalance: act(UiAction::PickWhiteBalance); break;
     }
     return true;
 }
@@ -805,7 +951,9 @@ bool Application::moveInGallery(KeyCommand command)
     case KeyCommand::Redo:
     case KeyCommand::ZoomFit:
     case KeyCommand::ZoomFull:
-    case KeyCommand::ToggleZoom: return true;
+    case KeyCommand::ToggleZoom:
+    case KeyCommand::MarkClipping:
+    case KeyCommand::PickWhiteBalance: return true;
     default: return false;
     }
 }
@@ -814,6 +962,14 @@ void Application::cancel()
 {
     if (m_editor->isChanging())
         m_editor->cancelChange();
+    else if (!m_help.empty())
+        m_help.clear();
+    else if (!m_open_menu.empty())
+        m_open_menu.clear();
+    else if (m_picking)
+        setPicking(false);
+    else if (!m_in_gallery && m_curve->selected())
+        m_curve->deselect();
     else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
     {
         search({});
@@ -893,6 +1049,12 @@ void Application::act(UiAction action)
     case UiAction::DismissNotice: m_editor->dismissNotice(); break;
     case UiAction::ZoomFit: run(KeyCommand::ZoomFit); break;
     case UiAction::ZoomFull: run(KeyCommand::ZoomFull); break;
+    case UiAction::MarkClipping:
+        m_marks_clipping = !m_marks_clipping;
+        m_graphics->markClipping(m_marks_clipping);
+        break;
+    case UiAction::PickWhiteBalance: setPicking(!m_picking); break;
+    case UiAction::AutoWhiteBalance: m_editor->autoWhiteBalance(); break;
     case UiAction::Minimise: SDL_MinimizeWindow(m_window.get()); break;
     case UiAction::Maximise:
         if (const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get()); flags & SDL_WINDOW_FULLSCREEN)
@@ -922,6 +1084,39 @@ void Application::choose(const std::string & param, const std::string & choice)
 {
     if (const auto id = idOf(param))
         m_editor->set(*id, choice);
+    m_open_menu.clear();
+}
+
+void Application::toggleHelp(const std::string & topic)
+{
+    m_help = m_help == topic ? std::string() : topic;
+}
+
+void Application::chooseCurveBackground(const std::string & name)
+{
+    if (const auto background = findCurveBackground(name))
+        m_curve->setBackground(*background);
+    showTones();
+}
+
+/// Those that are not under the pointer.
+void Application::closePopups()
+{
+    if (!m_ui->isInMenu())
+        m_open_menu.clear();
+    if (!m_ui->isInHelp())
+        m_help.clear();
+}
+
+void Application::hideLabel()
+{
+    m_label.dismiss();
+    m_ui->hideLabel();
+}
+
+void Application::toggleMenu(const std::string & param)
+{
+    m_open_menu = m_open_menu == param ? std::string() : param;
 }
 
 void Application::enterText(const std::string & param, const std::string & text)
@@ -947,14 +1142,43 @@ void Application::finishKeys()
         m_editor->finishKeys();
 }
 
+void Application::pressCurve(const CurvePointer & pointer)
+{
+    m_curve->press(pointer);
+}
+
+void Application::doubleClickCurve()
+{
+    m_curve->doubleClick();
+}
+
+void Application::stepCurveByKey(int right, int up)
+{
+    m_curve->stepByKey({float(right), float(up)});
+}
+
+void Application::selectCurvePoint(int step)
+{
+    m_curve->selectNext(step);
+}
+
+void Application::removeCurvePoint()
+{
+    m_curve->removeSelected();
+}
+
 void Application::pressPhoto(model::Point point)
 {
     if (!m_view.isFit())
         m_panning = point;
+    if (m_picking)
+        m_pick = point;
 }
 
 void Application::doubleClickPhoto(model::Point point)
 {
+    if (m_picking)
+        return;
     m_panning.reset();
     if (m_editor->document())
         m_view.zoomTo(m_view.isFit() ? 1.0 : 0.0, point);
@@ -981,6 +1205,11 @@ Editor & Application::editor()
     return *m_editor;
 }
 
+CurveTool & Application::curve()
+{
+    return *m_curve;
+}
+
 Gallery & Application::gallery()
 {
     return *m_gallery;
@@ -989,6 +1218,11 @@ Gallery & Application::gallery()
 Explorer & Application::explorer()
 {
     return *m_explorer;
+}
+
+bool Application::isPicking() const
+{
+    return m_picking;
 }
 
 bool Application::isInGallery() const

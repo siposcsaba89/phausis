@@ -106,7 +106,7 @@ The references include the bugs below on purpose. After fixing one, move the old
 - `submodules/model` holds the plain data and the interfaces `Renderer`, `PhotoSource` and `Analysis`. It links only `color`. The app does not
   use it yet; the first user is the core in step 5.
 - `CVLight` uses `color`. `cvl::toNapalm` turns the sample type of `MosaicInfo` into a `napalm` type.
-- `Geometry` knows the size of the sensor and the orientation. Crop and free rotation are added to it later.
+- `Geometry` knows the size of the sensor, the orientation and, since B5, crop, angle and turn.
 - Removed because nothing used them: the counter that numbered profiles, `fit_poly` and `eval_poly`.
 
 Build the tests with `-DBUILD_UNIT_TESTS=ON` (needs gtest) and run `ctest -C Release`. Each module also builds alone, without a GPU
@@ -190,7 +190,7 @@ Decided while building, because the architecture leaves it open:
 - The limit for documents is a number (200), not an amount of memory, because they hold no pixels.
 - Saving starts 0.5 s after the first unsaved commit. A failed save is reported once and tried again after 2 s, then 4 s, up to every 60 s.
 - Revision numbers start at the current time in milliseconds, so a number from before a restart is rejected too. The picker accepts older
-  revisions of the same loaded photo, because no setting changes the geometry yet. When crop exists, `Document::isSameImage` must check it.
+  revisions of the same loaded photo, back to the last change of crop, angle or turn.
 - Other programs' changes are recognised by the content of the file, not by its time.
 - A file in the application data folder notes which file next to the photo it replaces. If that one changes later, it is used again.
 - An edit found after a rename is renamed too, already when the photo is loaded. Otherwise a copy of the photo could take it as well.
@@ -580,10 +580,10 @@ Found by reading the code. Not reproduced by running the app, unless the text sa
 
 Image quality:
 
-- No clipping to camera white before the colour matrix, so bright highlights may turn magenta (`hsv_map_correct.cl`).
-  Reproduced: the snow in the reference photo `white_sky` is pink with the built-in profile, and with the look at lower exposure.
-- Small previews use one bilinear read from the full image, which causes jagged detail (`hsv_map_correct.cl:204-211`).
-- Pixel centres are slightly off in the same step.
+- Highlights are clipped but not reconstructed. Where only green is saturated and the white balance is cooler than the light, they can look
+  slightly cyan.
+- White balances near the limits (for example 1700 K with tint 100) give a useless matrix for a profile without forward matrices. Profiles from
+  `rawio` always have them.
 - Exports have no colour profile and no EXIF data.
 - `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
@@ -670,7 +670,7 @@ New commands. All give their errors like the others, and `longest_side` never en
 | `export_start` | `photos`, `folder`, optional `longest_side`, `quality` (99), `replace` (false) | the job, as `job_status` |
 | `job_status`, `job_cancel` | `job` | `job`, `kind`, `state` (`running`, `finished`, `cancelled`), `finished`, `total`, `photos`: `photo`, `state` (`waiting`, `done`, `failed`, `cancelled`), `file` or `error` |
 
-`get_photo_info` also returns `width` and `height` of the upright image, and `get_history` the `group` of each entry.
+`get_photo_info` also returns `width` and `height` of the upright image, and `get_history` the `group` and the `action` of each entry.
 
 For clients:
 
@@ -704,8 +704,6 @@ Photos are upright everywhere: window, command line, `render_preview`, `region`,
 
 - `model::geometryOf(PhotoInfo, EditState)` is the only place that makes a `color::Geometry`. Points use it through `Document::geometry()`, pictures through
   `prepareRender()`. `imagePixelsToSensor()` is a matrix in pixels, so crop, angle and turns (B5) can be multiplied into it.
-- The kernels still add half a sensor pixel to every position. `outputToSensor()` in `render_setup.cpp` takes this into account, so an export in full size
-  has exactly the pixels of the sensor in all eight orientations. B4 changes both places together.
 - `render::IMAGE_VERSION` (`render/image_version.h`) belongs into the key of stored thumbnails. Raise it with every change of the pictures.
 
 | Fix | Version | Reference images that changed |
@@ -716,7 +714,68 @@ Photos are upright everywhere: window, command line, `render_preview`, `region`,
 | Alpha, curve table | 3 | None |
 | Temperature table, 0.24792 at 3077 K | 4 | `high_iso`, at most 0.0005. One neutral colour read as 3125 K is now 3147 K. |
 
-`reference_vulkan/` has 199 images (4.3 GB) and is the set after these fixes. `reference_vulkan_before_b1/` is the one before.
+## Work packages B3 and B4
+
+| Fix | Version | Reference images that changed |
+|---|---|---|
+| Clipping to camera white | 5 | 96 images of the six photos with values above white: `white_sky`, `portrait`, and small areas of `blue_sky`, `high_iso`, `red_rose` and `tree`. |
+| Pixel centres | 6 | All 144 previews and the synthetic smaller image. They were shifted by about 0.4 output pixels at 900 pixels width. |
+| Area filter | 7 | The same 145 images. |
+
+Exports in full size changed only by the clipping. `reference_vulkan/` has 199 images (4.3 GB) and is the set after these fixes.
+
+Clipping:
+
+- White balance is part of the matrix `camera_to_pro_photo`. The colour it turns into white is `UserCameraProfile::camera_white`, whose largest
+  channel is 1. `RenderSetup::camera_white` passes it on, and each channel is clipped to it, as in the DNG SDK. Exposure comes later and does not matter.
+- Checked on saturated areas of two photos, both profiles, as shot and eight extreme white balances, at 0, -3 and +4 EV: always neutral.
+
+Smaller images:
+
+- `output_to_sensor` maps positions in pixels, with the centre of a pixel at 0.5. The kernel adds this half to the output pixel.
+- `readPhoto()` in `hsv_map_correct.cl` averages the photo pixels under an output pixel, weighted by the covered share. The area comes from the matrix,
+  so it can be mirrored or turned by any angle. From 100 % on it interpolates as before.
+- For images at least 3 times smaller than the photo, `RenderSetup::halvings` chooses a half, quarter and so on of the photo. The kernel then reads 1.5 to 3
+  pixels in each direction. Starting at 1 would be cheaper, but details would be sharper in some places than in others.
+- The halves are made when first needed and kept with the photo. They need up to a third more graphics memory: 61 MB for 24 megapixels,
+  15 MB less when only the first is needed. The memory limit always counts all of them.
+- Pixels are clipped before the average, otherwise edges of blown-out areas become pink. Therefore the halves are made again when the white balance or profile
+  changes. Two requests in turns with different white balances for one photo make them again each time.
+- With copy to memory on the GTX 1080, before and after: 3.3 and 2.9 ms for a 1500 px preview after an exposure change, 4.6 and 5.0 ms after a temperature
+  change; 17 and 18 ms at 3840 px, 18 and 19 ms after a temperature change.
+
+## Work package B5 without the window
+
+Crop, straightening and turns. The rules are in the architecture under "Crop, angle and turn". No kernel changed, and `IMAGE_VERSION` is still 7, because
+photos without these settings look the same.
+
+| Setting | Values | In the saved file |
+|---|---|---|
+| `crop` | `x`, `y`, `width`, `height` in shares of the active area. The sides are 0.01 to 1 and the centre is on the photo | `{"x":0.1,"y":0.0,"width":0.5,"height":0.5}` |
+| `angle` | -45 to 45, two decimals on a slider | `1.5` |
+| `turn` | The names `0`, `90`, `180`, `270` | `"90"` |
+
+- `frameOf()` in `color/src/geometry.cpp` calculates the centre, the directions and the size of the image in pixels. Everything in `Geometry` comes from it.
+- The size is rounded down to whole pixels. Without an angle the crop also starts at a whole pixel, so that an export in full size is not interpolated.
+  With an angle an export interpolates between four pixels, which is slightly soft.
+- `RenderSetup::halvings` comes from the finished matrix, so a small crop reads the photo in a finer size than the whole photo does.
+- `set_crop` takes a part of the image a preview showed, with its revision, and stores it through `Geometry::cropTo()`. It can only make the image
+  smaller. To make it larger, reset `crop`. Its check of the revision needs one running process, as for the white balance point, so on the command line
+  only `set_params --crop` is useful. That one uses the sensor's positions, also for portrait photos.
+- A crop copied to a photo with the other orientation covers the same part of the sensor.
+- A revision from before a change of the geometry stays invalid, also when undo brings the same geometry back.
+- Settings can have a `description` in the parameter list. `list_params` and the arguments of commands show it.
+- `auto_white_balance` still looks at the whole photo.
+- Thumbnails of edited photos are rendered once more, because the new settings are part of their key.
+
+For the crop tool (C5):
+
+- `Geometry` of a second `EditState` without crop and angle, but with the same turn, gives the whole photo. Its `sensorToImage()` of the
+  `imageToSensor()` of the four corners places the frame on it.
+- `document.geometry().cropTo(part)` turns a dragged frame into the setting, also with parts below 0 or above 1 to make it larger. Set it in an
+  `EditSession`. The core then shrinks what reaches over the edge.
+- `Document::imageSize(state)` is the size for the preview of a session. `View::setPhotoSize()` keeps the zoom when it changes.
+- Empty corners cannot be shown: the renderer never reads outside the photo. The tool has to turn the frame or the finished picture itself.
 
 ## Work packages A2, A4 and A5
 
@@ -893,3 +952,42 @@ Tried through MCP with 14 to 28 copies of real photos, a DNG file and a damaged 
 lock was given back, a rating of an unedited photo and a restart.
 
 Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.
+
+## Work packages C2 to C4: histogram, curve and white balance
+
+| Part | Place | Content |
+|---|---|---|
+| `HistogramShape`, `HistogramElement` | `src/logic`, `src/app` | From `RenderStatistics` of the picture on the screen, so only the visible part of the photo counts |
+| Clipped areas (J) | `marked_texture.frag` | Marked while the window draws the picture: blue where a channel is 0, red where one is 255. No rendering |
+| `CurveTool`, `curve_points` | `src/logic` | Gestures and selection. The values go through an edit session, and the line comes from `color/curve.h` |
+| `ToneSource`, `curve_tones` | `src/app`, `src/logic` | Histogram behind the curve: a picture of about 300 px without the curve, only when the curve is visible and something else has changed |
+| `CurveBackground` | `CurveTool::background()` | Before, before + after, off. Not part of the edit. The window remembers it (`EditorSettings`) |
+| Picker (W), `Editor::autoWhiteBalance` | `Application`, `Editor` | The picker stays active until Escape, W or another photo. A drag of more than 4 dp moves the photo |
+
+How exact the histogram behind the curve is:
+
+- With a camera look the curve is applied to the finished display values, so the histogram shows what goes into it, apart from the small size and 8 bits.
+- Without a look the values are calculated back from 8-bit sRGB to linear ProPhoto. Colours outside sRGB are cut off, and the line of the finished
+  picture leaves out the matrix, so it is only close.
+
+Known limits:
+
+- Without a look (`approximate@1`, profiles of a DNG) the renderer replaces the standard tone curve by the points of the user. An empty curve is
+  therefore not a straight line there. The editor draws the standard curve and starts with 7 points on it, at most 4.8 of 255 away from it.
+  Better: apply the curve of the user after the standard one in `render_setup.cpp`. That changes pictures with such edits.
+- The share of clipped shadows is that of the worst channel, while the marks show pixels with any black channel.
+
+Help in the window:
+
+- Explanation: `<button class="help-button" topic="x" data-event-click="toggle_help">?</button>` beside a title, and `<div data-if="help == 'x'">` with
+  the text in `#help` in `main.rml`. No C++ is needed.
+- Label of a control: a child `<div class="tip">Whole sentence</div>`. `LabelTimer` wakes the main loop once, after 0.6 s. Sentences with names in them
+  are made in `messages.cpp`.
+- Popups are children of the body, because a fixed position counts from the nearest positioned parent.
+
+For C5 to C7:
+
+- A modal tool in the photo works like `m_picking`: a press remembers the point, `stopPointer()` ends it, `cancel()` leaves it.
+- `View::photoPoint` gives 0 to 1 of the picture on the screen. With a crop, `setWhiteBalanceFromPoint` uses the current geometry of the document, so
+  the picker must not accept a click while the picture on the screen still has the old crop.
+- The panel shows one photo. Histogram, curve and picker need a rule for a selection of many.

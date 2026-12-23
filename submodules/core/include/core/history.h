@@ -3,10 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include <model/edit.h>
 #include <model/error.h>
+#include "core/action.h"
 
 namespace core
 {
@@ -35,8 +37,14 @@ struct Origin
 
 struct HistoryEntry
 {
+    HistoryEntry() = default;
+    HistoryEntry(std::shared_ptr<const model::EditState> state, Action action, Actor actor = Actor::Program,
+        GroupId group = GroupId::None);
+
     std::shared_ptr<const model::EditState> state;
-    std::string label;
+    /// Empty when the saved file has none or one of a newer version, which is then in unknown_fields.
+    std::optional<Action> action;
+    std::string label; /// in English, as it was when the step was made
     Actor actor = Actor::Program;
     GroupId group = GroupId::None; /// shared by the entries one change added to several photos
     /// What a saved file holds beyond the fields of this version, as JSON text. Empty: nothing.

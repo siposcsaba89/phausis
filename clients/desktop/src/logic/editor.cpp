@@ -142,8 +142,10 @@ void Editor::pressSlider(model::ParamId id, float pointer, float half_thumb)
 
 void Editor::moveSlider(float pointer)
 {
-    if (m_change && !m_change->by_key)
-        setInChange(valueAt(*rangeOf(*core::findParam(m_change->id)), pointer + m_change->grab));
+    if (!m_change || m_change->by_key)
+        return;
+    if (const core::NumberRange * range = rangeOf(*core::findParam(m_change->id)))
+        setInChange(valueAt(*range, pointer + m_change->grab));
 }
 
 void Editor::releaseSlider()
@@ -191,16 +193,40 @@ void Editor::set(model::ParamId id, model::ParamValue value)
 {
     if (!m_photo)
         return;
-    const core::ParamInfo * info = core::findParam(id);
-    core::apply(m_workspace, *m_photo, {{{id, std::move(value)}}}, std::string(info ? info->label : ""),
-        core::Actor::User, report());
+    core::apply(m_workspace, *m_photo, {{{id, std::move(value)}}}, id, core::Actor::User, report(couldNotChange));
+}
+
+void Editor::pickWhiteBalance(uint64_t revision, model::Point point, float radius)
+{
+    if (m_photo)
+        core::setWhiteBalanceFromPoint(m_workspace, *m_photo, revision, point, radius, core::Actor::User,
+            report(couldNotPickWhite));
+}
+
+void Editor::autoWhiteBalance()
+{
+    if (!m_photo || isMeasuring())
+        return;
+    m_measuring = m_photo;
+    core::autoWhiteBalance(m_workspace, *m_photo, core::Actor::User,
+        [link = m_link, photo = *m_photo, done = report(couldNotFindWhite)](const auto & result) {
+            if (link->editor && link->editor->m_measuring == photo)
+                link->editor->m_measuring.reset();
+            done(result);
+        });
+    m_on_change();
+}
+
+bool Editor::isMeasuring() const
+{
+    return m_photo && m_measuring == m_photo;
 }
 
 void Editor::reset(model::ParamId id)
 {
     cancelChange();
     if (m_photo)
-        core::reset(m_workspace, *m_photo, {id}, core::Actor::User, report());
+        core::reset(m_workspace, *m_photo, {id}, core::Actor::User, report(couldNotChange));
 }
 
 void Editor::resetAll()
@@ -211,7 +237,7 @@ void Editor::resetAll()
     std::set<model::ParamId> all;
     for (const core::ParamInfo & info : core::paramList())
         all.insert(info.id);
-    core::reset(m_workspace, *m_photo, std::move(all), core::Actor::User, report());
+    core::reset(m_workspace, *m_photo, std::move(all), core::Actor::User, report(couldNotChange));
 }
 
 void Editor::undo()
@@ -219,7 +245,7 @@ void Editor::undo()
     if (m_change)
         cancelChange();
     else if (m_photo)
-        core::undo(m_workspace, *m_photo, report());
+        core::undo(m_workspace, *m_photo, report(couldNotChange));
 }
 
 void Editor::redo()
@@ -227,7 +253,7 @@ void Editor::redo()
     if (m_change)
         cancelChange();
     else if (m_photo)
-        core::redo(m_workspace, *m_photo, report());
+        core::redo(m_workspace, *m_photo, report(couldNotChange));
 }
 
 std::string Editor::undoLabel() const
@@ -301,7 +327,7 @@ bool Editor::begin(model::ParamId id, bool by_key)
     m_change.reset();
     if (!m_photo)
         return false;
-    auto session = m_workspace.begin(*m_photo, std::string(core::findParam(id)->label), core::Actor::User);
+    auto session = m_workspace.begin(*m_photo, id, core::Actor::User);
     if (!session)
     {
         showNotice(couldNotChange(session.error()));
@@ -311,7 +337,7 @@ bool Editor::begin(model::ParamId id, bool by_key)
     return true;
 }
 
-void Editor::setInChange(float value)
+void Editor::setInChange(model::ParamValue value)
 {
     if (const auto result = m_change->session->set(m_change->id, value); !result)
         showNotice(couldNotChange(result.error()));
@@ -325,20 +351,21 @@ void Editor::commitChange()
     if (session->patch().values.empty())
         return session->cancel();
     m_committing = session;
-    core::commit(m_workspace, session, [link = m_link, session, done = report()](const auto & result) {
+    core::commit(m_workspace, session, [link = m_link, session, done = report(couldNotChange)](const auto & result) {
         if (link->editor && link->editor->m_committing == session)
             link->editor->m_committing.reset();
         done(result);
     });
 }
 
-core::CommandDone Editor::report()
+core::CommandDone Editor::report(std::string (*describe_error)(const model::Error &))
 {
-    return [link = m_link](const auto & result) {
+    return [link = m_link, photo = m_photo, describe_error](const auto & result) {
         if (!link->editor)
             return;
-        if (!result && result.error().code != model::ErrorCode::Cancelled)
-            link->editor->showNotice(couldNotChange(result.error()));
+        if (!result && result.error().code != model::ErrorCode::Cancelled &&
+            link->editor->m_photo == photo)
+            link->editor->showNotice(describe_error(result.error()));
         else
             link->editor->m_on_change();
     };

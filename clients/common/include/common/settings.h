@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <string>
 #include <vector>
 #include <core/file_system.h>
 #include <model/error.h>
@@ -25,11 +26,20 @@ struct GallerySettings
     bool operator==(const GallerySettings &) const = default;
 };
 
+/// What the window remembers of the editor.
+struct EditorSettings
+{
+    std::string curve_background; /// a name of the window. Empty: the default
+
+    bool operator==(const EditorSettings &) const = default;
+};
+
 struct Settings
 {
     /// Real paths of the folders that AI programs can use through MCP. Empty: none.
     std::vector<std::filesystem::path> mcp_folders;
     GallerySettings gallery = {};
+    EditorSettings editor = {};
 };
 
 /// The settings of all PixelLight programs of this user.

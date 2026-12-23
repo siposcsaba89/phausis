@@ -70,6 +70,8 @@ TEST(CheckRequest, RejectsIncompleteSettings)
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.exposure = NOT_A_NUMBER; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.curve.points = {{0.0f, 0.0f}, {NOT_A_NUMBER, 1.0f}}; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.curve.points = {{0.5f, 0.0f}, {0.0f, 0.2f}, {0.5f, 1.0f}}; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto & s, auto &) { s.framing.crop.width = 0.0f; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto & s, auto &) { s.framing.turn = 45; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.process_version = 1; }), ErrorCode::Unsupported);
     EXPECT_EQ(check([](auto &, auto &, auto & p) { p.T_ColorMatrices.pop_back(); }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto &, auto & p) { p.T_ForwardMatrices.resize(1); }), ErrorCode::InvalidValue);
@@ -170,12 +172,12 @@ TEST(RenderSetup, PlacesTheRegionOnTheUprightImage)
     auto part = request(A, {1000, 750});
     part.region = {0.25f, 0.5f, 0.5f, 0.25f};
     EXPECT_EQ(render::prepareRender(part, portrait).output_to_sensor,
-              (render::Matrix{0, 2, 3000, -2, 0, 2999, 0, 0, 1}));
+              (render::Matrix{0, 2, 3000, -2, 0, 3000, 0, 0, 1}));
 }
 
 TEST(RenderSetup, FullSizeTakesEveryPixelOnceInAllOrientations)
 {
-    const int32_t right = 5999, bottom = 3999;
+    const int32_t right = 6000, bottom = 4000;
     const std::array<render::Matrix, 8> expected = {{
         {1, 0, 0, 0, 1, 0, 0, 0, 1},
         {-1, 0, float(right), 0, 1, 0, 0, 0, 1},
@@ -192,6 +194,39 @@ TEST(RenderSetup, FullSizeTakesEveryPixelOnceInAllOrientations)
         photo.orientation = color::Orientation(exif);
         const model::Size size = exif < 5 ? model::Size{6000, 4000} : model::Size{4000, 6000};
         EXPECT_EQ(render::prepareRender(request(A, size), photo).output_to_sensor, expected[exif - 1]) << exif;
+    }
+}
+
+TEST(RenderSetup, HalvesThePhotoOnlyForSmallImages)
+{
+    for (const auto & [width, halvings] : {std::pair{9000, 0}, {6000, 0}, {2001, 0}, {2000, 1}, {1500, 1}, {1000, 2}, {320, 3}, {1, 11}})
+        EXPECT_EQ(render::prepareRender(request(A, {width, std::max(width * 2 / 3, 1)}), PHOTO).halvings, halvings) << width;
+}
+
+TEST(RenderSetup, BlownOutSensorIsNeutralInEveryWhiteBalance)
+{
+    const auto profile = testProfile();
+    Eigen::Matrix3f forward;
+    forward << 0.60f, 0.25f, 0.1142f, 0.25f, 0.80f, -0.05f, 0.02f, -0.15f, 0.9551f;
+    profile->T_ForwardMatrices = {forward, forward};
+    for (const float temperature : {1700.0f, 2850.0f, 5000.0f, 9000.0f, 50000.0f})
+    {
+        for (const float tint : {-100.0f, 0.0f, 100.0f})
+        {
+            auto custom = request(A);
+            custom.profile = profile;
+            custom.white_balance = {temperature, tint};
+            const render::RenderSetup setup = render::prepareRender(custom, PHOTO);
+            EXPECT_NEAR(std::ranges::max(setup.camera_white), 1.0f, 1e-6f);
+            EXPECT_GT(std::ranges::min(setup.camera_white), 0.0f);
+            for (int row = 0; row < 3; ++row)
+            {
+                float channel = 0.0f;
+                for (int column = 0; column < 3; ++column)
+                    channel += setup.camera_to_pro_photo[row * 3 + column] * setup.camera_white[column];
+                EXPECT_NEAR(channel, 1.0f, 1e-3f) << temperature << " K, tint " << tint;
+            }
+        }
     }
 }
 

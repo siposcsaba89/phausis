@@ -63,7 +63,7 @@ PictureRequest request(uint64_t number, float exposure = 0.0f)
 {
     model::EditState state;
     state.tone.exposure = exposure;
-    return {number, 1, {.photo = {"a.CR2"},
+    return {number, 1, 0, {.photo = {"a.CR2"},
         .state = std::make_shared<const model::EditState>(state),
         .white_balance = color::ColorTemperature(5000.0f, 0.0f),
         .output_size = {6, 3}}};
@@ -84,7 +84,7 @@ TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
 {
     const std::string rml = readUi("main.rml");
     const std::set<std::string> actions = findAll(rml, R"(act\('(\w+)'\))");
-    EXPECT_EQ(actions.size(), 20u);
+    EXPECT_EQ(actions.size(), 23u);
     for (const std::string & action : actions)
         EXPECT_TRUE(findAction(action)) << action;
     const std::set<std::string> icons = findAll(rml, R"rx(<icon name="(\w+)")rx");

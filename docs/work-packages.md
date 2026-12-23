@@ -15,17 +15,19 @@ Update the state column when a package is merged.
 | A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done, merged |
 | B1 | Orientation, done once in `Geometry` | S9 | Done, merged |
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done, merged |
-| B3 | Clipping to camera white before the matrix | B2 | |
-| B4 | Pixel centres, then an area filter for small previews | B3 | |
-| B5 | Crop, straighten, turn by 90 degrees | B4 | |
+| B3 | Clipping to camera white before the matrix | B2 | Done, merged |
+| B4 | Pixel centres, then an area filter for small previews | B3 | Done, merged |
+| B5 | Crop, straighten, turn by 90 degrees, without the window | B4 | Done |
 | C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | Done, merged |
-| C2 | Histogram with clipping, profile choice | S9 | |
-| C3 | Curve editor | C2 | |
-| C4 | White balance picker and automatic white balance in the window | B1, A7 | |
+| C2 | Histogram with clipping, profile choice | S9 | Done on `editor-tools` |
+| C3 | Curve editor | C2 | Done on `editor-tools` |
+| C4 | White balance picker and automatic white balance in the window | B1, A7 | Done on `editor-tools` |
 | C5 | Export dialog with progress, crop tool | A3, B5 | |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Core, command line and MCP done. The window is missing. |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Ratings and flags done in core, command line and MCP. The window, catalogue and sorting are missing. |
-| C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done on Windows, not merged. On Linux changes on the disk are missing |
+| C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
+| C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | |
+| C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 
@@ -38,6 +40,19 @@ Decided:
 - Edited photos get a rendered thumbnail, others the preview stored in the file, turned upright.
 - Copying to many photos is a job that runs single-photo commands with one group number, so not all photos are loaded at once.
 - Each image fix gets its own commit and its own new reference images.
+
+Decided for C9:
+
+- Keys in `main.rml`, also in attributes such as `placeholder`, are replaced before the document is loaded. RmlUi's `TranslateString`
+  does not see attributes, and it also runs on bound values such as file names.
+- Sentences with inserted values are built in C++ as whole sentences with named placeholders. Inserted text is escaped.
+- Missing keys fall back to English. Plural forms are `one` and `other`.
+- Numbers and dates go through the same class (Hungarian decimal comma).
+- Settings are translated by id, errors by code, history steps by action, with the stored label as the fallback.
+- The language comes from the system, with a choice in the settings. The command line and MCP stay English.
+- No `text-transform`, because RmlUi changes only ASCII letters.
+- One test checks that no key is missing or unused.
+- Sorting names puts accented letters in order.
 
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
 open window, Linux and macOS (cannot be tested here), AI models.

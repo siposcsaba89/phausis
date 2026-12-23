@@ -72,6 +72,60 @@ void showGallery(Application & application, Script & script, const std::string &
     script.key(SDLK_G);
     script.settle();
 }
+
+void showPhotoTools(Script & script, const std::string & name, const Save & save)
+{
+    script.key(SDLK_J);
+    script.move(script.middleOf(script.find(".clipping button")));
+    script.runFor(900);
+    save("clipped_" + name);
+    script.key(SDLK_J);
+    script.click(script.middleOf(script.find(".control[param=\"profile\"] .opener")));
+    script.settle();
+    script.move(script.middleOf(script.find(".control[param=\"profile\"] .list button:last-child")));
+    script.runFor(300);
+    save("profiles_" + name);
+    script.key(SDLK_ESCAPE);
+    script.click(script.onCurve(0.75f, 0.75f));
+    script.press(script.onCurve(0.25f, 0.25f));
+    script.move(script.onCurve(0.27f, 0.14f), true);
+    script.runFor(500);
+    save("curve_drag_" + name);
+    script.release(script.onCurve(0.27f, 0.14f));
+    for (const char * choice : {"off", "before_after"})
+    {
+        const model::Point button = script.middleOf(script.find(std::string(".background button:nth-child(") +
+            (choice[0] == 'o' ? "3)" : "2)")));
+        script.click(button);
+        script.move(script.onCurve(0.5f, 0.5f));
+        script.move(button);
+        script.runFor(900);
+        save("curve_" + std::string(choice) + "_" + name);
+    }
+    for (const char * topic : {"histogram", "curve"})
+    {
+        script.click(script.middleOf(script.find(".help-button[topic=\"" + std::string(topic) + "\"]")));
+        script.runFor(300);
+        save("help_" + std::string(topic) + "_" + name);
+    }
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    script.move(script.middleOf(script.find(".zoombar .step:not(.off)")));
+    script.runFor(900);
+    save("label_" + name);
+    script.key(SDLK_W);
+    script.move(script.middleOf(script.find("#photo")));
+    save("picker_" + name);
+    script.move(script.middleOf(script.find(".white-balance .pick")));
+    script.runFor(900);
+    save("picker_label_" + name);
+    script.key(SDLK_ESCAPE);
+    script.click(script.middleOf(script.find(".background button:nth-child(1)")));
+    script.settle();
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
+    script.settle();
+}
 }
 
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder)
@@ -123,8 +177,21 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         save(std::string("zoomed_") + name);
         script.key(SDLK_ESCAPE);
         script.key(SDLK_0, SDL_KMOD_LCTRL);
+        showPhotoTools(script, name, save);
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
         script.settle();
+    }
+    if (photo)
+    {
+        application.drawToImage(model::Size{820, 520});
+        save("photo_small");
+        script.wheel(-20, script.onThumb("exposure"));
+        script.runFor(600);
+        save("photo_small_scrolled");
+        script.click(script.middleOf(script.find(".help-button[topic=\"curve\"]")));
+        script.settle();
+        save("help_small");
+        script.key(SDLK_ESCAPE);
     }
     if (application.gallery().folder() && application.isInGallery())
     {

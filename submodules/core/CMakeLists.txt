@@ -18,6 +18,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
 set(PUBLIC_HDRS
+    include/${PROJECT_NAME}/action.h
     include/${PROJECT_NAME}/command_list.h
     include/${PROJECT_NAME}/commands.h
     include/${PROJECT_NAME}/document.h
@@ -41,6 +42,7 @@ set(PUBLIC_HDRS
 
 add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
+    src/action.cpp
     src/arguments.cpp
     src/arguments.h
     src/command_list.cpp

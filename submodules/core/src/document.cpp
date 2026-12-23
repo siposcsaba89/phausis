@@ -45,8 +45,9 @@ Document::Document(model::PhotoId photo, std::shared_ptr<const model::PhotoInfo>
     m_was_edited(history.has_value()),
     m_history(history ? std::move(*history) : History(uneditedState(*m_profiles))),
     m_mark(mark),
-    m_first_revision(first_revision),
-    m_revision(first_revision)
+    m_revision(first_revision),
+    m_geometry_revision(first_revision),
+    m_geometry(geometry())
 {
 }
 
@@ -97,7 +98,7 @@ const Mark & Document::mark() const
 
 bool Document::isSameImage(uint64_t revision) const
 {
-    return revision >= m_first_revision && revision <= m_revision;
+    return revision >= m_geometry_revision && revision <= m_revision;
 }
 
 color::Geometry Document::geometry() const
@@ -107,13 +108,13 @@ color::Geometry Document::geometry() const
 
 model::Size Document::imageSize() const
 {
-    const Eigen::Vector2i size = geometry().imageSize();
-    return {size.x(), size.y()};
+    return imageSize(*state());
 }
 
-model::Size Document::renderedSize() const
+model::Size Document::imageSize(const model::EditState & state) const
 {
-    return imageSize();
+    const Eigen::Vector2i size = model::geometryOf(*m_info, state).imageSize();
+    return {size.x(), size.y()};
 }
 
 size_t Document::openSessions() const
@@ -141,25 +142,25 @@ void Document::setListener(std::function<void(DocumentChange)> listener)
     m_listener = std::move(listener);
 }
 
-EditSession Document::begin(std::string label, Actor actor, GroupId group)
+EditSession Document::begin(Action action, Actor actor, GroupId group)
 {
-    return EditSession(*this, std::move(label), actor, group);
+    return EditSession(*this, action, actor, group);
 }
 
-model::Result<CommitResult> Document::apply(const model::EditPatch & patch, std::string label, Actor actor,
+model::Result<CommitResult> Document::apply(const model::EditPatch & patch, Action action, Actor actor,
     GroupId group)
 {
     const auto checked = checkPatch(patch, *m_profiles, state().get());
     if (!checked)
         return std::unexpected(checked.error());
-    return applyMeasured(*checked, std::move(label), actor, group);
+    return applyMeasured(*checked, action, actor, group);
 }
 
-model::Result<CommitResult> Document::applyMeasured(const model::EditPatch & patch, std::string label, Actor actor,
+model::Result<CommitResult> Document::applyMeasured(const model::EditPatch & patch, Action action, Actor actor,
     GroupId group)
 {
     return add({std::make_shared<const model::EditState>(applyPatch(*state(), patch, *m_profiles)),
-                std::move(label), actor, group});
+                action, actor, group});
 }
 
 CommitResult Document::addExternalChange(HistoryEntry entry)
@@ -233,8 +234,9 @@ model::RenderRequest Document::renderRequest(std::shared_ptr<const model::EditSt
 model::RenderRequest Document::imageRequest(const model::Rect & region, std::optional<int32_t> longest_side,
     model::Priority priority) const
 {
-    const double width = double(renderedSize().width) * region.width;
-    const double height = double(renderedSize().height) * region.height;
+    const model::Size size = imageSize();
+    const double width = double(size.width) * region.width;
+    const double height = double(size.height) * region.height;
     const double scale = longest_side ? std::min(1.0, *longest_side / std::max({width, height, 1.0})) : 1.0;
     const auto pixels = [scale](double side) { return std::max(int32_t(std::lround(side * scale)), 1); };
     model::RenderRequest request = renderRequest(state());
@@ -257,6 +259,11 @@ void Document::changed(DocumentChange change)
 {
     if (change == DocumentChange::Edit)
         ++m_revision;
+    if (const color::Geometry now = geometry(); now != m_geometry)
+    {
+        m_geometry = now;
+        m_geometry_revision = m_revision;
+    }
     if (m_listener)
         m_listener(change);
 }

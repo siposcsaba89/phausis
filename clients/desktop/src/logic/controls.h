@@ -13,6 +13,8 @@ enum class ControlKind
 {
     Slider,
     Choice,
+    Menu, /// a choice from a longer list
+    Curve,
     Text /// shows the value only
 };
 
@@ -21,6 +23,8 @@ struct ControlChoice
     std::string name;
     std::string label;
     bool chosen = false;
+    std::string note;
+    bool missing = false; /// chosen earlier, but it does not exist now
 
     bool operator==(const ControlChoice &) const = default;
 };
@@ -36,6 +40,7 @@ struct Control
     float fill_start = 0.0f; /// the part of the rail between the default and the value
     float fill_size = 0.0f;
     bool changed = false;
+    bool missing = false; /// the value cannot be used now
     std::vector<ControlChoice> choices;
 
     bool operator==(const Control &) const = default;
@@ -45,6 +50,7 @@ struct ControlSection
 {
     std::string title;
     std::vector<Control> controls;
+    bool has_white_balance = false;
 
     bool operator==(const ControlSection &) const = default;
 };
