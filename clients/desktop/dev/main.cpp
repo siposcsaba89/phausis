@@ -22,6 +22,7 @@ struct DevOptions
     bool measure = false;
     bool gallery = false;
     bool scroll = false;
+    bool show_window = false;
     std::optional<std::filesystem::path> checks;
     std::optional<std::filesystem::path> screenshots;
 };
@@ -39,6 +40,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.measure = true;
         else if (argument == "--check-gallery")
             options.gallery = true;
+        else if (argument == "--show-window")
+            options.show_window = true;
         else if (argument == "--check-scrolling")
             options.scroll = true;
         else if (next && argument == "--cache")
@@ -80,7 +83,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     const SdlSession sdl;
     options.start.only_input_from = dev::Script::DEVICE;
     options.start.focus = false;
-    options.start.hidden = options.screenshots.has_value();
+    options.start.hidden = !options.show_window && !options.measure && !options.scroll;
     if (options.start.language.empty())
         options.start.language = Texts::ENGLISH;
     if (!options.start.settings_file)

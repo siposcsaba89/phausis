@@ -398,6 +398,8 @@ Not checked: other graphics chips, Linux and macOS.
 
 Build it with `BUILD_DESKTOP=ON`. `BUILD_DESKTOP_DEV=ON` adds the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
 folder; `--measure` and `--screenshots <folder>` do what they say. They use their own input events and ignore the real mouse.
+The checks and screenshots run without a visible window. `--show-window` shows it, which also checks maximising, full screen and minimising: use it after a
+change to the window itself. `--measure` and `--check-scrolling` always show it, because their times depend on the screen.
 `--check-gallery <folder>` changes edits in that folder, so use copies; `--check-scrolling <folder>` only reads. `--cache <file>` keeps the
 thumbnails of the user out of all this.
 

@@ -403,37 +403,40 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     SDL_GetWindowSizeInPixels(window, &width, &height);
     report.check("resizing", application.graphics().screen().size() == model::Size{width, height},
         std::format("{} x {}", width, height));
-    SDL_MaximizeWindow(window);
-    SDL_SyncWindow(window);
-    script.settle();
-    report.check("maximised", script.find("#maximise icon[name=\"restore\"]")->IsVisible());
-    SDL_RestoreWindow(window);
-    SDL_SyncWindow(window);
-    script.settle();
-    script.key(SDLK_F11);
-    script.runFor(400);
-    SDL_SyncWindow(window);
-    script.settle();
-    report.check("full screen", (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0);
-    script.key(SDLK_ESCAPE);
-    script.runFor(400);
-    SDL_SyncWindow(window);
-    script.settle();
-    int back_width = 0;
-    int back_height = 0;
-    SDL_GetWindowSizeInPixels(window, &back_width, &back_height);
-    report.check("and back in the old size", back_width == width && back_height == height,
-        std::format("{} x {}", back_width, back_height));
-    SDL_MinimizeWindow(window);
-    SDL_SyncWindow(window);
-    script.runFor(300);
-    const int hidden_frames = application.framesDrawn();
-    editor.reset(model::ParamId::exposure);
-    script.runFor(300);
-    report.check("no frames while minimised", application.framesDrawn() == hidden_frames);
-    SDL_RestoreWindow(window);
-    SDL_SyncWindow(window);
-    report.check("the change appears after that", script.settle() && exposure() == 0.0f);
+    if (!(SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN))
+    {
+        SDL_MaximizeWindow(window);
+        SDL_SyncWindow(window);
+        script.settle();
+        report.check("maximised", script.find("#maximise icon[name=\"restore\"]")->IsVisible());
+        SDL_RestoreWindow(window);
+        SDL_SyncWindow(window);
+        script.settle();
+        script.key(SDLK_F11);
+        script.runFor(400);
+        SDL_SyncWindow(window);
+        script.settle();
+        report.check("full screen", (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0);
+        script.key(SDLK_ESCAPE);
+        script.runFor(400);
+        SDL_SyncWindow(window);
+        script.settle();
+        int back_width = 0;
+        int back_height = 0;
+        SDL_GetWindowSizeInPixels(window, &back_width, &back_height);
+        report.check("and back in the old size", back_width == width && back_height == height,
+            std::format("{} x {}", back_width, back_height));
+        SDL_MinimizeWindow(window);
+        SDL_SyncWindow(window);
+        script.runFor(300);
+        const int hidden_frames = application.framesDrawn();
+        editor.reset(model::ParamId::exposure);
+        script.runFor(300);
+        report.check("no frames while minimised", application.framesDrawn() == hidden_frames);
+        SDL_RestoreWindow(window);
+        SDL_SyncWindow(window);
+        report.check("the change appears after that", script.settle() && exposure() == 0.0f);
+    }
 
     if (test_renderer)
     {
