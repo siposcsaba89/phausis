@@ -26,37 +26,6 @@ CREATE INDEX IF NOT EXISTS thumbnails_by_use ON thumbnails (used, bytes);
 CREATE TABLE IF NOT EXISTS facts (id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, capture_time INTEGER);
 )";
 
-class Transaction
-{
-public:
-    explicit Transaction(Database & database) : m_database(database)
-    {
-        m_database.run("BEGIN IMMEDIATE");
-    }
-    ~Transaction()
-    {
-        if (!m_committed)
-            try
-            {
-                m_database.run("ROLLBACK");
-            }
-            catch (const DatabaseError &)
-            {
-            }
-    }
-    Transaction(const Transaction &) = delete;
-    Transaction & operator=(const Transaction &) = delete;
-
-    void commit()
-    {
-        m_database.run("COMMIT");
-        m_committed = true;
-    }
-private:
-    Database & m_database;
-    bool m_committed = false;
-};
-
 class DatabaseCache final : public PhotoCache
 {
 public:

@@ -14,9 +14,13 @@ endif()
 if (NOT TARGET ::model)
     find_package(model REQUIRED)
 endif()
+if (NOT TARGET ::core)
+    find_package(core REQUIRED)
+endif()
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 
 set(PUBLIC_HDRS
+    include/${PROJECT_NAME}/imported_files.h
     include/${PROJECT_NAME}/photo_cache.h
     include/${PROJECT_NAME}/thumbnail.h
 )
@@ -25,11 +29,12 @@ add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
     src/database.cpp
     src/database.h
+    src/imported_files.cpp
     src/photo_cache.cpp
     src/thumbnail.cpp
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
-target_link_libraries(${PROJECT_NAME} PUBLIC ::model ::color PRIVATE unofficial::sqlite3::sqlite3)
+target_link_libraries(${PROJECT_NAME} PUBLIC ::core ::model ::color PRIVATE unofficial::sqlite3::sqlite3)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     DEBUG_POSTFIX _d
@@ -61,7 +66,7 @@ if (BUILD_UNIT_TESTS)
     enable_testing()
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
-    add_executable(catalog_tests tests/test_photo_cache.cpp tests/test_thumbnail.cpp)
+    add_executable(catalog_tests tests/test_imported_files.cpp tests/test_photo_cache.cpp tests/test_thumbnail.cpp)
     target_link_libraries(catalog_tests PRIVATE ::${PROJECT_NAME} unofficial::sqlite3::sqlite3 GTest::gtest GTest::gtest_main)
     set_target_properties(catalog_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(catalog_tests)
