@@ -9,6 +9,7 @@
         "glew",        
         "glfw3",
         "gtest",
+        "nlohmann-json",
         {
             "name" : "imgui",
             "features" : [
@@ -22,13 +23,11 @@
             ]
         },
         "opencl",
-        "dng-sdk",
         {
-            "name" : "opencv4",
-            "features": [
-                "default-features",
-                "contrib"
-            ]
-        }
+            "name": "libjpeg-turbo",
+            "features": [ "turbojpeg" ]
+        },
+        "dng-sdk",
+        "opencv4"
     ]
 }
