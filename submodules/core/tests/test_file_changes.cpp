@@ -874,3 +874,15 @@ TEST_F(FileChanges, OnARealDisk)
     }
     fs::remove_all(folder);
 }
+
+TEST_F(FileChanges, AJpegInAFolderNamedJpgGoesWithItsPhotoAndANewFolderIsNamedJPEG)
+{
+    const fs::path tidied = "D:/photos/jpg/a.JPG";
+    addJpeg(tidied);
+    const auto moved = move();
+    ASSERT_TRUE(moved) << moved.error().message;
+    EXPECT_FALSE(files->files.contains(tidied));
+    EXPECT_TRUE(files->files.contains("D:/other/JPEG/a.JPG"));
+    files->files["D:/photos/jpg/x.JPG"] = files->files["D:/photos/jpeg/x.JPG"] = "";
+    EXPECT_EQ(core::findJpegSubfolder(*files, "D:/photos"), fs::path("D:/photos/jpeg"));
+}

@@ -48,9 +48,11 @@ bool isRawName(const std::filesystem::path & name);
 /// Without regard to upper and lower case in ASCII, as Windows sees names.
 bool isSameName(const std::filesystem::path & a, const std::filesystem::path & b);
 
-/// The usual name of the folder for tidied JPEGs, beside their photos.
+/// The name of a new folder for tidied JPEGs, beside their photos.
 inline constexpr std::string_view JPEG_SUBFOLDER = "JPEG";
-/// The folder with this name in another one, in upper or lower case. Empty when there is none or only a link.
+/// Also "jpg", as other programs and people call it. In upper or lower case.
+bool isJpegSubfolder(const std::filesystem::path & name);
+/// The folder for JPEGs in another one, "JPEG" before "jpg". Empty when there is none or only a link.
 model::Result<std::filesystem::path> findJpegSubfolder(FileSystem & files, const std::filesystem::path & folder);
 
 /// Finds JPEGs with the same name as a photo beside them. Calls block, so they belong on a worker, and only read.
