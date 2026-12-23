@@ -8,7 +8,7 @@ namespace
 {
 const float NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
 const model::PhotoId A{"A"};
-const render::PhotoValues PHOTO{{6000, 4000}, 0.5f, 1.0f};
+const model::PhotoInfo PHOTO = testInfo(6000, 4000);
 
 ErrorCode problemOf(const model::RenderRequest & request)
 {
@@ -69,6 +69,7 @@ TEST(CheckRequest, RejectsIncompleteSettings)
     EXPECT_EQ(check([](auto & r, auto &, auto &) { r.white_balance = {5000.0f, NOT_A_NUMBER}; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.exposure = NOT_A_NUMBER; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.curve.points = {{0.0f, 0.0f}, {NOT_A_NUMBER, 1.0f}}; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.curve.points = {{0.5f, 0.0f}, {0.0f, 0.2f}, {0.5f, 1.0f}}; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.process_version = 1; }), ErrorCode::Unsupported);
     EXPECT_EQ(check([](auto &, auto &, auto & p) { p.T_ColorMatrices.pop_back(); }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto &, auto & p) { p.T_ForwardMatrices.resize(1); }), ErrorCode::InvalidValue);
@@ -162,11 +163,36 @@ TEST(RenderSetup, PlacesTheRegion)
     EXPECT_EQ(setup.output_size, part.output_size);
 }
 
-TEST(RenderSetup, OnlyExportsUseIntegerStages)
+TEST(RenderSetup, PlacesTheRegionOnTheUprightImage)
 {
-    for (const Priority priority : {Priority::VisiblePreview, Priority::VisibleThumbnail, Priority::Analysis})
-        EXPECT_EQ(render::prepareRender(request(A, {60, 40}, priority), PHOTO).stage_format, render::StageFormat::Float32);
-    EXPECT_EQ(render::prepareRender(request(A, {60, 40}, Priority::Export), PHOTO).stage_format, render::StageFormat::UInt16);
+    model::PhotoInfo portrait = PHOTO;
+    portrait.orientation = color::Orientation::Rotate90;
+    auto part = request(A, {1000, 750});
+    part.region = {0.25f, 0.5f, 0.5f, 0.25f};
+    EXPECT_EQ(render::prepareRender(part, portrait).output_to_sensor,
+              (render::Matrix{0, 2, 3000, -2, 0, 2999, 0, 0, 1}));
+}
+
+TEST(RenderSetup, FullSizeTakesEveryPixelOnceInAllOrientations)
+{
+    const int32_t right = 5999, bottom = 3999;
+    const std::array<render::Matrix, 8> expected = {{
+        {1, 0, 0, 0, 1, 0, 0, 0, 1},
+        {-1, 0, float(right), 0, 1, 0, 0, 0, 1},
+        {-1, 0, float(right), 0, -1, float(bottom), 0, 0, 1},
+        {1, 0, 0, 0, -1, float(bottom), 0, 0, 1},
+        {0, 1, 0, 1, 0, 0, 0, 0, 1},
+        {0, 1, 0, -1, 0, float(bottom), 0, 0, 1},
+        {0, -1, float(right), -1, 0, float(bottom), 0, 0, 1},
+        {0, -1, float(right), 1, 0, 0, 0, 0, 1},
+    }};
+    for (int exif = 1; exif <= 8; ++exif)
+    {
+        model::PhotoInfo photo = PHOTO;
+        photo.orientation = color::Orientation(exif);
+        const model::Size size = exif < 5 ? model::Size{6000, 4000} : model::Size{4000, 6000};
+        EXPECT_EQ(render::prepareRender(request(A, size), photo).output_to_sensor, expected[exif - 1]) << exif;
+    }
 }
 
 TEST(RenderSetup, ChoosesTheToneCurve)

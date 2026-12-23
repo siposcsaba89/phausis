@@ -43,6 +43,17 @@ TEST(Curve, FlatOutsideTheEndPoints)
     EXPECT_FLOAT_EQ(lut.table_data[1024], 0.9f);
 }
 
+TEST(Curve, WidthDoesNotMoveTheCurve)
+{
+    const std::vector<Eigen::Vector2f> points = {{0.0f, 0.0f}, {0.25f, 0.15f}, {0.7f, 0.85f}, {1.0f, 1.0f}};
+    const color::TableF usual = table(points);
+    color::TableF narrow;
+    color::calculateLookUpTable(points, narrow, color::LUT_CURVE_TYPE_SPLINE, 257);
+    ASSERT_EQ(narrow.table_data.size(), 257u);
+    for (int i = 0; i < 257; ++i)
+        ASSERT_EQ(narrow.table_data[i], usual.table_data[i * 4]);
+}
+
 TEST(Curve, DefaultToneTable)
 {
     const size_t count = color::getDefaultToneTableSize() / sizeof(float);

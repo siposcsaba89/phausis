@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 #include <model/image.h>
+#include <model/photo.h>
 #include <model/render.h>
 
 namespace render
@@ -22,20 +23,11 @@ struct HueSatTable
     bool operator==(const HueSatTable &) const = default;
 };
 
-/// The exports of today use 16-bit integers between the stages, the previews 32-bit float. Both give slightly different
-/// images. Step 11 replaces them with 16-bit float.
-enum class StageFormat
-{
-    Float32,
-    UInt16
-};
-
 /// What the kernels need for one image.
 struct RenderSetup
 {
     model::Size output_size;
     model::OutputFormat format = model::OutputFormat::Rgba8;
-    StageFormat stage_format = StageFormat::Float32;
 
     Matrix output_to_sensor{};
     Matrix camera_to_pro_photo{};
@@ -51,16 +43,8 @@ struct RenderSetup
     Matrix pro_photo_to_output{};
 };
 
-/// The part of PhotoInfo that rendering needs.
-struct PhotoValues
-{
-    model::Size size; /// of the active area
-    float gain = 1.0f;
-    float shadow_scale = 1.0f;
-};
-
 /// The request must have passed checkRequest().
-RenderSetup prepareRender(const model::RenderRequest & request, const PhotoValues & photo);
+RenderSetup prepareRender(const model::RenderRequest & request, const model::PhotoInfo & photo);
 
 size_t pixelSize(model::OutputFormat format);
 }

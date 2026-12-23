@@ -5,6 +5,7 @@
 #include <execution>
 #include <numeric>
 #include <utility>
+#include <model/geometry.h>
 
 namespace desktop::dev
 {
@@ -143,7 +144,7 @@ model::Result<const PreviewRenderer::Photo *> PreviewRenderer::load(const model:
         return std::unexpected(preview.error());
     if (preview->format != model::OutputFormat::Rgb8)
         return std::unexpected(model::Error{model::ErrorCode::Unsupported, "unexpected format of the preview"});
-    m_photo = Photo{id, {info->orientation}, {}};
+    m_photo = Photo{id, model::geometryOf(*info, {}), {}};
     m_photo->levels.push_back(std::move(*preview));
     while (m_photo->levels.back().size.width > 400)
         m_photo->levels.push_back(halved(m_photo->levels.back()));

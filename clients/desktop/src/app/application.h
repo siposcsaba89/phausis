@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <SDL3/SDL.h>
+#include <common/program.h>
 #include <core/workspace.h>
 #include "app/main_loop.h"
 #include "app/picture_source.h"
@@ -101,7 +102,7 @@ private:
     Application(StartOptions options, CreateRenderer create_renderer);
     model::Result<void> start();
     bool createWindow();
-    void startCore();
+    void startCore(common::DataLock lock);
 
     void act(UiAction action) override;
     void pressSlider(const std::string & param, float pointer, float half_thumb) override;
@@ -155,8 +156,8 @@ private:
     std::unique_ptr<gpu::Graphics> m_graphics;
     std::unique_ptr<Ui> m_ui;
 
-    std::shared_ptr<core::Workers> m_workers;
-    std::unique_ptr<core::Workspace> m_workspace;
+    std::unique_ptr<common::Program> m_program;
+    core::Workspace * m_workspace = nullptr; /// of the program
     std::unique_ptr<Editor> m_editor;
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PictureSource> m_pictures;

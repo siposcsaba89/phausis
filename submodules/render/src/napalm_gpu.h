@@ -78,7 +78,7 @@ private:
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
     /// The finished strip is in m_pixels.
     void calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, StripStatistics * statistics);
-    Stages & stages(StageFormat format, int32_t width, int32_t rows);
+    Stages & stages(int32_t width, int32_t rows);
     void upload(UploadedTable & target, const std::optional<HueSatTable> & table);
     void upload(UploadedCurve & target, const std::vector<float> & curve);
     void upload(UploadedBuffer & target, std::span<const float> values);
@@ -101,7 +101,7 @@ private:
     UploadedCurve m_tone_curve;
     UploadedBuffer m_pro_photo_to_output;
 
-    std::array<Stages, 2> m_stages;
+    std::array<Stages, 2> m_stages; /// the last used first, so a preview between the strips of an export creates nothing
     BufferPtr m_pixels;
     BufferPtr m_clipped;
 };

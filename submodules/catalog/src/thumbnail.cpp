@@ -71,8 +71,8 @@ model::Image upright(model::Image image, color::Orientation orientation)
 {
     if (orientation == color::Orientation::Normal)
         return image;
-    const color::Geometry geometry{orientation};
-    const Eigen::Vector2i size = geometry.imageSize({image.size.width, image.size.height});
+    const color::Geometry geometry{{image.size.width, image.size.height}, orientation};
+    const Eigen::Vector2i size = geometry.imageSize();
     model::Image result{{size.x(), size.y()}, image.format, std::vector<std::byte>(image.pixels.size())};
     std::byte * out = result.pixels.data();
     for (int32_t y = 0; y < size.y(); ++y)

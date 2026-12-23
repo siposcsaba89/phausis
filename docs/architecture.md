@@ -315,7 +315,8 @@ struct RenderRequest {
 ### Image formats
 
 The demosaiced image stays in 16-bit integers, because 16-bit float is coarser than 14-bit raw data in the brightest part. Later
-stages use 16-bit float, and the preview output 8 bits. Reference images against 32-bit float must confirm this before it is final.
+stages use 32-bit float, for previews and exports alike. 16-bit float was planned, but in the reference exports it was off by up to
+0.0022 and left fewer than 2000 of 37000 levels in a bright 16-bit export. The preview output has 8 bits.
 
 ### Export
 

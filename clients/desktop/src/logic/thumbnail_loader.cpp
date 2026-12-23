@@ -11,8 +11,6 @@ namespace desktop
 {
 namespace
 {
-/// Until the module render has a version of its image maths. Raise it when pictures of the renderer change.
-constexpr int IMAGE_VERSION = 1;
 constexpr int JPEG_QUALITY = 88;
 /// The renderer holds a whole photo in graphics memory for each.
 constexpr int MOST_RENDERING = 2;
@@ -109,7 +107,7 @@ struct ThumbnailLoader::State
 
     std::string keyOf(const ThumbnailJob & job) const
     {
-        return job.look ? catalog::thumbnailKey(job.file, job.look->text, IMAGE_VERSION) : catalog::thumbnailKey(job.file);
+        return job.look ? catalog::thumbnailKey(job.file, job.look->text, services.image_version) : catalog::thumbnailKey(job.file);
     }
 
     void load(const ThumbnailJob & job, const std::shared_ptr<State> & self)
@@ -177,8 +175,7 @@ struct ThumbnailLoader::State
                 rendered.pop_back();
                 lock.unlock();
                 finish(next.job, withoutExceptions([&] {
-                    return keep(keyOf(next.job), catalog::upright(catalog::reduced(std::move(next.image), SIZE),
-                        next.job.look->turn));
+                    return keep(keyOf(next.job), std::move(next.image));
                 }));
             }
             else if (const auto job = nextThumbnail())

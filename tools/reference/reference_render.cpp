@@ -4,6 +4,7 @@
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/tone_mapping.h>
 #include <CVLight/histogram.h>
+#include <model/geometry.h>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
 #include "napalm_gpu.h"
@@ -216,9 +217,9 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
     const model::PhotoInfo info = valueOf(source.readInfo({photo}));
     if (info.sensor.mosaic.data_format != color::SampleType::UInt16)
         throw std::runtime_error("only 16-bit raw data is supported: " + photo);
-    const color::Rect2i & area = info.sensor.linearization.active_area;
-    const model::Size full{area.w, area.h};
-    const model::Size preview{PREVIEW_WIDTH, PREVIEW_WIDTH * area.h / area.w};
+    const Eigen::Vector2i size = model::geometryOf(info, {}).imageSize();
+    const model::Size full{size.x(), size.y()};
+    const model::Size preview{PREVIEW_WIDTH, PREVIEW_WIDTH * full.height / full.width};
 
     const color::CameraProfile look = findLook(profiles, info);
     const std::vector<std::pair<std::string, color::CameraProfile>> variants = {{"builtin", info.own_profiles[0]}, {"look", look}};

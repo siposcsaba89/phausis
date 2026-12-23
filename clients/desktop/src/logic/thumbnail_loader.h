@@ -25,6 +25,7 @@ struct ThumbnailServices
     std::shared_ptr<model::Renderer> renderer;
     std::shared_ptr<model::ImageWriter> writer;
     std::function<model::Result<model::Image>(std::span<const std::byte>)> decode;
+    int image_version = 0; /// of the pictures the renderer makes
     std::shared_ptr<catalog::PhotoCache> cache;
 };
 
@@ -42,7 +43,6 @@ struct EditLook
 {
     std::string text; /// for the key in the cache
     model::RenderRequest request;
-    color::Orientation turn = color::Orientation::Normal; /// after rendering
 };
 
 struct ThumbnailJob

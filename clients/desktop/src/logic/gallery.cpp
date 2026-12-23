@@ -41,9 +41,6 @@ std::shared_ptr<const EditLook> lookOf(const core::Document & document)
     EditLook look;
     look.request = document.imageRequest({}, ThumbnailLoader::RENDERED_SIZE, model::Priority::VisibleThumbnail);
     look.text = describeLook(look.request);
-    // until the renderer turns photos itself: then both sizes are the same
-    if (document.renderedSize() != document.imageSize())
-        look.turn = document.info().orientation;
     return std::make_shared<const EditLook>(std::move(look));
 }
 

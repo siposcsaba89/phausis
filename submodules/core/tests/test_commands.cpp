@@ -143,6 +143,7 @@ TEST_F(Commands, ApproximateProfileIsCopiedBetweenPhotosOfOneCamera)
 TEST_F(Commands, PickedPointIsConvertedToTheSensorAndMakesItNeutral)
 {
     source->photos[A].orientation = color::Orientation::Rotate90;
+    source->photos[A].sensor.linearization.active_area = {0, 0, 600, 400};
     const Eigen::Vector3f neutral = *source->photos[A].as_shot_neutral;
     const Outcome outcome = pick({0.2f, 0.7f}, neutral);
     ASSERT_TRUE(outcome.succeeded());

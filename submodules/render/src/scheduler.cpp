@@ -168,7 +168,7 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
     photo.data = {};
     photo.state = PhotoState::Uploading;
     m_read_work.notify_all();
-    const size_t bytes = bytesOnGpu(data.sensor);
+    const size_t bytes = bytesOnGpu(data.info.sensor);
     freeMemory(lock, bytes);
     lock.unlock();
 
@@ -178,10 +178,10 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
     try
     {
         const model::Size limit = gpu().maxImageSize();
-        if (data.sensor.size.width > limit.width || data.sensor.size.height > limit.height)
+        if (data.info.sensor.size.width > limit.width || data.info.sensor.size.height > limit.height)
             error = {model::ErrorCode::Unsupported, "the photo is too large for the graphics device"};
         else
-            image = gpu().load(data.sensor, data.samples);
+            image = gpu().load(data.info.sensor, data.samples);
     }
     catch (const std::bad_alloc &)
     {
@@ -197,7 +197,7 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
     if (image)
     {
         photo.image = std::move(image);
-        photo.values = data.values;
+        photo.info = std::move(data.info);
         photo.bytes = bytes;
         photo.last_used = ++m_uses;
         photo.state = PhotoState::OnGpu;
@@ -232,7 +232,8 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
         else
         {
             const ProbeWork & probe = std::get<ProbeWork>(job->work);
-            colour = averageColour(gpu(), *photo.image, photo.values.size, probe.point, probe.radius);
+            const color::Rect2i & area = photo.info.sensor.linearization.active_area;
+            colour = averageColour(gpu(), *photo.image, {area.w, area.h}, probe.point, probe.radius);
         }
     }
     catch (const std::bad_alloc &)
@@ -271,7 +272,7 @@ std::optional<model::Error> Scheduler::renderStrip(RenderWork & work, const Phot
     model::Image & image = work.result.image;
     if (!work.setup)
     {
-        const RenderSetup setup = prepareRender(work.request, photo.values);
+        const RenderSetup setup = prepareRender(work.request, photo.info);
         image.size = setup.output_size;
         image.format = setup.format;
         if (m_display && work.request.for_window && image.format == model::OutputFormat::Rgba8)
@@ -457,7 +458,7 @@ model::Result<Scheduler::SensorData> Scheduler::readPhoto(const model::PhotoId &
 {
     try
     {
-        const auto info = m_source->readInfo(photo);
+        auto info = m_source->readInfo(photo);
         if (!info)
             return std::unexpected(info.error());
         if (const auto checked = checkSensor(info->sensor); !checked)
@@ -467,8 +468,7 @@ model::Result<Scheduler::SensorData> Scheduler::readPhoto(const model::PhotoId &
             return std::unexpected(samples.error());
         if (samples->size() != sampleBytes(info->sensor))
             return std::unexpected(model::Error{model::ErrorCode::Corrupt, "the sensor data has the wrong size"});
-        const color::Rect2i & area = info->sensor.linearization.active_area;
-        return SensorData{info->sensor, {{area.w, area.h}, info->gain, info->shadow_scale}, std::move(*samples)};
+        return SensorData{std::move(*info), std::move(*samples)};
     }
     catch (const std::bad_alloc &)
     {

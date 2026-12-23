@@ -106,7 +106,7 @@ The references include the bugs below on purpose. After fixing one, move the old
 - `submodules/model` holds the plain data and the interfaces `Renderer`, `PhotoSource` and `Analysis`. It links only `color`. The app does not
   use it yet; the first user is the core in step 5.
 - `CVLight` uses `color`. `cvl::toNapalm` turns the sample type of `MosaicInfo` into a `napalm` type.
-- `Geometry` knows only the orientation. Crop and free rotation are added to it later.
+- `Geometry` knows the size of the sensor and the orientation. Crop and free rotation are added to it later.
 - Removed because nothing used them: the counter that numbered profiles, `fit_poly` and `eval_poly`.
 
 Build the tests with `-DBUILD_UNIT_TESTS=ON` (needs gtest) and run `ctest -C Release`. Each module also builds alone, without a GPU
@@ -342,10 +342,8 @@ How it works:
 
 Decided while building, because the architecture leaves it open:
 
-- `region` is a part of the image that `render()` returns for the whole region. Today that is the sensor without its border. When crop and
-  rotation exist, it is a part of the cropped, upright image.
-- `Priority::Export` uses 16-bit integers between the stages and everything else 32-bit float, as before. The two give slightly different
-  pictures. Step 11 should end this.
+- `region` is a part of the image that `render()` returns for the whole region. That is the upright sensor without its border, and
+  the cropped one when crop exists.
 - A probe has the priority of a visible preview, and its radius is a share of the width of the sensor. Only pixels inside the image count.
 - A pixel counts as clipped when a channel is shown as 255 after rounding to 8 bits.
 - An output side has at most 65535 pixels and an image at most 268 million. An unknown `process_version` gives `Unsupported`.
@@ -355,12 +353,7 @@ napalm changed for this: errors are thrown as `napalm::Error`, the best usable d
 driver, options and source, and all work goes through `OpenCLContext::submit()`. It refuses images larger than the device allows, because the
 NVIDIA driver accepts them and then resets the graphics device.
 
-The small command line is `clients/cli`. It never changes the settings of an edit or replaces an image. Loading can still rename the file of an
-edit, as described in step 5, part 2:
-
-```
-pixellight-cli PHOTO OUTPUT.jpg --width 1500 --profile "Canon EOS 77D Auto@1" --set exposure=0.5
-```
+The small command line of this step was replaced, see "Work packages A2, A4 and A5".
 
 Measured on a GeForce GTX 1080 with one CR2 of 6000 x 4000, on a computer that others used at the same time. Medians of 9 to 60 runs, in three
 rounds:
@@ -387,8 +380,6 @@ regions, thumbnails and analysis; 8-bit sensor data; and the clipped share, whic
 For the next parts:
 
 - A client passes results to its main thread with `Workspace::post()`.
-- Photos lie as the sensor saw them until step 11. The picker of the core already converts from the upright image, so on a rotated photo the window
-  must not use it as it is, or the wrong place is measured.
 - Edits that cannot be saved next to the photo go to `core::defaultEditFolder()`. All clients must use it.
 
 Not checked: other graphics chips, Linux and macOS.
@@ -443,7 +434,6 @@ Open:
 
 - Profile and tone curve are shown as text only. Gallery, histogram and export are missing.
 - A double-click on the rail beside the thumb leaves two entries in the history: the jump and the reset.
-- Two PixelLight programs can change the same photo at the same time.
 - Lost graphics device: the edits are saved and the program closes. It does not start the device again. Never tried.
 - The program has no icon of its own.
 - Not tested: other graphics chips, two screens with different scaling, touch, the message box when saving fails at the end.
@@ -592,30 +582,19 @@ Image quality:
 
 - No clipping to camera white before the colour matrix, so bright highlights may turn magenta (`hsv_map_correct.cl`).
   Reproduced: the snow in the reference photo `white_sky` is pink with the built-in profile, and with the look at lower exposure.
-- 8-bit export cuts off decimals instead of rounding (`kernel_convert.cl:18-20`). Confirmed in all reference exports.
-- `hue_sat_map_kernel` and `hue_sat_map_lt_kernel` never set alpha, so it holds leftover values. Not visible today, because the tone
-  step writes its own alpha. The references store only red, green and blue.
 - Small previews use one bilinear read from the full image, which causes jagged detail (`hsv_map_correct.cl:204-211`).
 - Pixel centres are slightly off in the same step.
-- Orientation is read but never used.
 - Exports have no colour profile and no EXIF data.
-- One entry of the colour temperature table looks like a printing error in the source book: 0.24702 at 3077 K, probably 0.24792
-  (`color/src/color_temperature.cpp`, `temp_table`). It is about 0.0009 too low compared with its neighbours, or roughly 30 K. The DNG SDK
-  seems to have the same value.
 - `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
-
-- Previews and exports differ slightly, because exports use 16-bit integers between the stages.
 - The demosaiced image of an 8-bit DNG has only 8 bits, so it loses precision.
 
 Loading and GPU:
 
-- An error is created but never thrown in the curve code: an unsupported curve type leaves the table unchanged and reports nothing in a release build
-  (`color/src/curve.cpp`, end of `calculateLookUpTable`). There the table is also right only for the default width of 1025.
 - `updateCameraProfile` reads two colour matrices and two temperatures also when the profile has only one
   (`color/src/profile.cpp:59-62, 77-78`). Profiles from `rawio` always have two.
 - `UserCameraProfile` keeps a plain pointer to its profile (`color/include/color/profile.h`), which must not outlive a list of profiles.
-- Two curve points with the same x divide by zero (`color/src/curve.cpp:285`).
+- `calculateLookUpTable` divides by zero for two curve points with the same x. The core and the renderer refuse such curves.
 - `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
 - After a real reset of the graphics driver, the renderer cannot recover on the device of the window, which is lost too: the window saves and closes.
   Not tried with Vulkan. With OpenCL no new context could be created in the same process.
@@ -719,9 +698,105 @@ Decided while building, because the architecture leaves it open:
 - Extensions of raw files are listed in `edit_files.cpp`. A format added to `rawio` must be added there too.
 - An edit whose photo was renamed counts in `list_photos` only after the photo was loaded.
 
-For package B1: the renderer returns photos as the sensor saw them, so previews, exports and `region` are not upright yet, and
-`set_white_balance_from_point` measures the wrong place on a rotated photo. When the renderer turns photos, `Document::renderedSize()` must return
-`imageSize()`. Without that change rotated photos would be stretched.
+## Work packages B1 and B2
+
+Photos are upright everywhere: window, command line, `render_preview`, `region`, the white balance picker and exports.
+
+- `model::geometryOf(PhotoInfo, EditState)` is the only place that makes a `color::Geometry`. Points use it through `Document::geometry()`, pictures through
+  `prepareRender()`. `imagePixelsToSensor()` is a matrix in pixels, so crop, angle and turns (B5) can be multiplied into it.
+- The kernels still add half a sensor pixel to every position. `outputToSensor()` in `render_setup.cpp` takes this into account, so an export in full size
+  has exactly the pixels of the sensor in all eight orientations. B4 changes both places together.
+- `render::IMAGE_VERSION` (`render/image_version.h`) belongs into the key of stored thumbnails. Raise it with every change of the pictures.
+
+| Fix | Version | Reference images that changed |
+|---|---|---|
+| Upright | 1 | `tree`, which was a portrait photo already, without its two sensor images. New: `portrait`. |
+| 8 bits are rounded, also in the histogram | 2 | All 8-bit images and histograms. Steps of 0 or +1. White is 255 instead of 254. |
+| 32-bit float between the stages, also for exports | 3 | All exports, at most 0.0009. |
+| Alpha, curve table | 3 | None |
+| Temperature table, 0.24792 at 3077 K | 4 | `high_iso`, at most 0.0005. One neutral colour read as 3125 K is now 3147 K. |
+
+`reference_vulkan/` has 199 images (4.3 GB) and is the set after these fixes. `reference_vulkan_before_b1/` is the one before.
+
+## Work packages A2, A4 and A5
+
+The window, the command line and the MCP server now start the core in one place. The last two offer every command of the command list and name
+none of them again.
+
+| Folder | Job |
+|---|---|
+| `clients/common` | `Program` builds the services and the workspace. `DataLock`, the settings file, the check of paths, `Value` to JSON and back |
+| `clients/cli` | `pixellight-cli`. `call.h` turns words into arguments, `help.h` writes the help, both from the command list |
+| `clients/mcp` | The library `mcp` with the protocol, without streams and threads, and the program `pixellight-mcp` around it |
+
+All programs keep their files in `%LOCALAPPDATA%\PixelLight`: `settings.json`, `pixellight.lock`, `exports.json`, the folder `edits` and the
+kernels. For a trial, start them with another `LOCALAPPDATA`. Then the owner's files are not touched.
+
+### Command line
+
+```
+pixellight-cli --help
+pixellight-cli set_params IMG_1.CR2 --exposure 0.5 --white_balance_mode as_shot
+pixellight-cli render_preview IMG_1.CR2 1200 --output preview.jpg
+pixellight-cli export_start IMG_1.CR2 IMG_2.CR2 --folder out --longest_side 2000
+pixellight-cli get_edit IMG_1.CR2 --json
+```
+
+- Values without an option fill the required arguments in their order; a list takes all that are left. `-` and `_` in names are the same.
+- `export_start` replaces the old `PHOTO OUTPUT.jpg --set ...`. It exports the saved edit. Rendering with other settings without
+  saving them does not exist any more, and `--profiles` neither.
+- Exit codes: 0 done, 1 failed (also when one photo of a job failed), 2 wrong use, 3 PixelLight runs in another process. The result goes to
+  the standard output, everything else to the error output.
+- Jobs live inside one process, so `export_start` waits for the end, and `job_status` and `job_cancel` never find a job here.
+
+### MCP server
+
+First the user allows a folder. This works also while the server runs:
+
+```
+pixellight-cli mcp_allow "D:\Photos\2026"
+pixellight-cli mcp_folders
+pixellight-cli mcp_remove "D:\Photos\2026"
+```
+
+Then the AI program gets the server in its configuration. For most clients this is a JSON file like this one:
+
+```json
+{
+  "mcpServers": {
+    "pixellight": { "command": "D:\\Projects\\PixelLight\\build\\clang-cl\\clients\\mcp\\Release\\pixellight-mcp.exe" }
+  }
+}
+```
+
+The client starts the server, which needs no arguments. The folder `profiles` must be next to it, which the build does. It speaks version
+2026-07-28 without a handshake, and 2025-11-25 and 2025-06-18 after `initialize`.
+
+- The tools are the commands of the core with the same names. The commands for the allowed folders are only in the command line.
+- The limits of settings are in the description of an argument and not in its schema. After the white balance picker a value can be outside,
+  and a client that checks the schema could not send it back.
+- `render_preview` returns the picture, all numbers as structured content, and the same as text without the histogram.
+- Errors of a tool are JSON with `code` and `message`. An error about a path also lists the allowed folders. It does not tell whether a file
+  outside exists. Problems with saving are added to the next answer as `problems`.
+- Every photo and folder is turned into its real path before the check, so links, "..", short names and upper case lead to one name.
+  Paths on another computer are refused without looking, unless an allowed folder is on it, because looking alone sends the user's name there.
+- Limits: 1 MB for a message, 64 calls at the same time, 8 MB for a picture.
+- A cancelled call gets no answer. A change that was already waiting is still made; an export it started is cancelled.
+- When the input closes, the server finishes the file it is writing, cancels the rest, saves and ends.
+
+### One owner
+
+`DataLock` locks a file, so it also ends after a crash. The window holds it while it is open, the command line during a command. The MCP server
+takes it with the first call and gives it back after two minutes without a call or a running job, because AI programs can keep their servers
+running all day, and the window could never be opened. Photos and graphics memory are released with it, and job numbers start again. Without the
+lock the window shows a message, the command line ends with code 3, and the MCP server answers with an error and tries again at the next call.
+
+Tried with real photos and the real renderer (OpenCL, GTX 1080): listing, settings, white balance from a point, preview, undo, redo, export,
+the lock in both directions with the real window, the release after two minutes, and closing the input during an export.
+
+Tried again with Vulkan through MCP: listing, settings, `auto_white_balance`, previews, undo, and a photo outside the allowed folders.
+
+Not tested: a real AI program as client, Ctrl+C during an export, a full disk, allowed folders on another computer, Linux and macOS.
 
 ## Work package C1: the gallery
 
@@ -736,8 +811,7 @@ For package B1: the renderer returns photos as the sensor saw them, so previews,
 
 Rules:
 
-- `IMAGE_VERSION` in `thumbnail_loader.cpp` is part of the key of rendered thumbnails. Replace it by the constant of `render` when that is merged.
-- `lookOf` in `gallery.cpp` turns rendered thumbnails itself while `renderedSize()` differs from `imageSize()`. After B1 this can go.
+- `render::IMAGE_VERSION` is part of the key of rendered thumbnails.
 - Thumbnails never use the window images. The picture in the editor keeps one of the three while the gallery is visible.
 - Photos in subfolders are shown too. A photo opened by itself lists only its own folder.
 - The capture time of a photo is read once and kept in the cache. Until all are known, the order uses the time of the file, then it changes once.

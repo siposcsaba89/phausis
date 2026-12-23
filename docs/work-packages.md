@@ -7,18 +7,18 @@ Update the state column when a package is merged.
 |---|---|---|---|
 | S9 | Kernels on Vulkan, preview without a copy, OpenCL removed | | Done, merged |
 | A1 | Core base: jobs, image writer and analysis as services, group number, bytes in `Value` | | Done, merged |
-| A2 | One place that builds the services, settings file with allowed folders, lock for one owner | A1 | |
+| A2 | One place that builds the services, settings file with allowed folders, lock for one owner | A1 | Done, merged |
 | A3 | Commands `list_photos`, `render_preview`, `export_start`, `job_status`, `job_cancel`; export record | A1 | Done, merged |
-| A4 | Full command line generated from the command list | A2, A3 | |
-| A5 | MCP server on stdio, written by us with nlohmann-json | A2, A3 | |
+| A4 | Full command line generated from the command list | A2, A3 | Done, merged |
+| A5 | MCP server on stdio, written by us with nlohmann-json | A2, A3 | Done, merged |
 | A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | Done, merged |
 | A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done, merged |
-| B1 | Orientation, done once in `Geometry` | S9 | |
-| B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | |
+| B1 | Orientation, done once in `Geometry` | S9 | Done, merged |
+| B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done, merged |
 | B3 | Clipping to camera white before the matrix | B2 | |
 | B4 | Pixel centres, then an area filter for small previews | B3 | |
 | B5 | Crop, straighten, turn by 90 degrees | B4 | |
-| C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | Done on branch `gallery`, not merged |
+| C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | Done, merged |
 | C2 | Histogram with clipping, profile choice | S9 | |
 | C3 | Curve editor | C2 | |
 | C4 | White balance picker and automatic white balance in the window | B1, A7 | |

@@ -158,7 +158,7 @@ TEST(GpuStrips, AreIdenticalToOnePiece)
         {
             for (const model::Size size : {model::Size{333, 251}, model::Size{1500, 700}})
             {
-                const auto setup = render::prepareRender(fullRequest(PHOTO, size, priority, format), {SENSOR});
+                const auto setup = render::prepareRender(fullRequest(PHOTO, size, priority, format), testInfo(SENSOR.width, SENSOR.height));
                 const Rendered whole = renderInStrips(gpu, *photo, setup, size.height);
                 EXPECT_GT(std::ranges::max(whole.pixels), std::byte(100));
                 for (const int32_t rows : {1, 16, 77})
@@ -182,7 +182,7 @@ TEST(GpuStrips, SchedulerGivesTheSameImage)
     std::vector<std::byte> whole;
     {
         render::NapalmGpu gpu(NO_CACHE);
-        whole = renderInStrips(gpu, *load(gpu, *source, PHOTO), render::prepareRender(full, {SENSOR}), 2000).pixels;
+        whole = renderInStrips(gpu, *load(gpu, *source, PHOTO), render::prepareRender(full, testInfo(SENSOR.width, SENSOR.height)), 2000).pixels;
     }
     render::GpuRenderer renderer(source);
     ImageAnswer answer;
@@ -212,7 +212,7 @@ TEST(GpuFormats, HaveTheSameColours)
             ASSERT_EQ(int(images[OutputFormat::Rgba8][pixel * 4 + channel]), value);
             uint16_t wide;
             std::memcpy(&wide, &images[OutputFormat::Rgb16][(pixel * 3 + channel) * 2], 2);
-            ASSERT_NEAR(wide / 65535.0 * 255.0, value + 0.5, 0.51);
+            ASSERT_NEAR(wide / 65535.0 * 255.0, value, 0.51);
         }
     }
 }
@@ -329,14 +329,16 @@ TEST(GpuRendererMemory, DoesNotGrowWhenCreatedAgain)
         renderer.render(fullRequest(PHOTO, {1200, 800}, Priority::VisiblePreview, OutputFormat::Rgba8), answer.done());
         ASSERT_TRUE(answer.succeeded());
     };
-    for (int i = 0; i < 10; ++i)
-        once();
-    const size_t before = privateMemory();
-    for (int i = 0; i < 20; ++i)
-        once();
-    const size_t after = privateMemory();
-    RecordProperty("grown_kb_per_renderer", int((double(after) - double(before)) / 1024 / 20));
-    EXPECT_LT(double(after) - double(before), 20.0 * (1 << 20)) << "one image and one photo need more than 1 MB each time";
+    // the driver keeps some memory at first, but a leak grows in every round
+    double growth = std::numeric_limits<double>::max();
+    for (int round = 0; round < 4; ++round)
+    {
+        const double before = double(privateMemory());
+        for (int i = 0; i < 10; ++i)
+            once();
+        growth = std::min(growth, double(privateMemory()) - before);
+    }
+    EXPECT_LT(growth, 10.0 * (1 << 20)) << "one image and one photo need more than 1 MB each time";
 #else
     GTEST_SKIP() << "memory is only measured on Windows";
 #endif

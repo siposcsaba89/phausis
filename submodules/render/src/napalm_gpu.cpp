@@ -139,7 +139,7 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
     upload(m_tone_curve, setup.tone_curve);
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
 
-    Stages & images = stages(setup.stage_format, setup.output_size.width, strip.rows);
+    Stages & images = stages(setup.output_size.width, strip.rows);
     m_colour(&imageOf(photo), images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_output_to_sensor.buffer.get(),
         m_hue_sat_map.image.get(), setup.white, setup.black, setup.black, m_look_table.image.get(), 0, strip.first_row);
     show(Stage::Colour, *images.colour, strip.first_row);
@@ -183,15 +183,17 @@ NapalmGpu::ImgPtr NapalmGpu::createImage(napalm::ImgChannelFormat channels, napa
     return ImgPtr(m_context->createImg(napalm::ImgFormat(channels, type), napalm::ImgRegion(width, height)));
 }
 
-NapalmGpu::Stages & NapalmGpu::stages(StageFormat format, int32_t width, int32_t rows)
+NapalmGpu::Stages & NapalmGpu::stages(int32_t width, int32_t rows)
 {
-    Stages & images = m_stages[size_t(format)];
-    if (!images.tone || images.tone->img_size != napalm::ImgRegion(width, rows))
+    const auto fits = [&](const Stages & images) { return images.tone && images.tone->img_size == napalm::ImgRegion(width, rows); };
+    if (!fits(m_stages.front()))
+        std::swap(m_stages.front(), m_stages.back());
+    Stages & images = m_stages.front();
+    if (!fits(images))
     {
-        const napalm::DataType type = format == StageFormat::Float32 ? napalm::DATA_TYPE_FLOAT : napalm::DATA_TYPE_UNORM_INT16;
         images = {};
-        images.colour = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, type, width, rows);
-        images.tone = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, type, width, rows);
+        images.colour = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, width, rows);
+        images.tone = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, width, rows);
     }
     return images;
 }

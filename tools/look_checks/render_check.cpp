@@ -8,6 +8,7 @@
 #include <vector>
 #include <color/camera_look.h>
 #include <color/conversion.h>
+#include <model/geometry.h>
 #include <opencv2/opencv.hpp>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
@@ -80,7 +81,9 @@ int renderColours(char ** v)
     render::NapalmGpu gpu({});
     const auto photo = gpu.loadDemosaiced({n, n}, colours);
     std::vector<uint16_t> pixels(count * 3);
-    gpu.render(*photo, render::prepareRender(request, {{n, n}}), {0, n}, std::as_writable_bytes(std::span(pixels)), nullptr);
+    model::PhotoInfo info;
+    info.sensor.linearization.active_area = {0, 0, n, n};
+    gpu.render(*photo, render::prepareRender(request, info), {0, n}, std::as_writable_bytes(std::span(pixels)), nullptr);
     for (size_t i = 0; i < count; ++i)
     {
         for (size_t c = 0; c < 3; ++c)
@@ -100,8 +103,8 @@ void renderPhoto(model::Renderer & renderer, model::PhotoSource & photos, const 
     color::CameraProfile profile = info->own_profiles[0];
     findLook(profiles, info->metadata.model, profile);
 
-    const color::Rect2i & area = info->sensor.linearization.active_area;
-    model::RenderRequest request = makeRequest(profile, info->as_shot_neutral, {WIDTH, WIDTH * area.h / area.w});
+    const Eigen::Vector2i size = model::geometryOf(*info, {}).imageSize();
+    model::RenderRequest request = makeRequest(profile, info->as_shot_neutral, {WIDTH, WIDTH * size.y() / size.x()});
     request.photo = photo;
     std::promise<model::Result<model::RenderResult>> promise;
     renderer.render(request, [&](model::Result<model::RenderResult> result) { promise.set_value(std::move(result)); });
@@ -119,6 +122,13 @@ void renderPhoto(model::Renderer & renderer, model::PhotoSource & photos, const 
     if (preview)
     {
         cv::cvtColor(cv::Mat(preview->size.height, preview->size.width, CV_8UC3, preview->pixels.data()), bgr, cv::COLOR_RGB2BGR);
+        switch (info->orientation)
+        {
+        case color::Orientation::Rotate90: cv::rotate(bgr, bgr, cv::ROTATE_90_CLOCKWISE); break;
+        case color::Orientation::Rotate180: cv::rotate(bgr, bgr, cv::ROTATE_180); break;
+        case color::Orientation::Rotate270: cv::rotate(bgr, bgr, cv::ROTATE_90_COUNTERCLOCKWISE); break;
+        default: break;
+        }
         cv::imwrite(out + "_camera.png", bgr);
     }
 

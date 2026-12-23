@@ -6,9 +6,11 @@ using color::Orientation;
 
 namespace
 {
+const Eigen::Vector2i SENSOR(6000, 4000);
+
 Geometry geometry(int exif)
 {
-    return Geometry{Orientation(exif)};
+    return {SENSOR, Orientation(exif)};
 }
 }
 
@@ -38,7 +40,7 @@ TEST(Geometry, RoundTrip)
 
 TEST(Geometry, SizeIsSwappedForQuarterTurns)
 {
-    const Eigen::Vector2i sensor(6000, 4000), turned(4000, 6000);
+    const Eigen::Vector2i turned(4000, 6000);
     for (int exif = 1; exif <= 8; ++exif)
-        EXPECT_EQ(geometry(exif).imageSize(sensor), exif < 5 ? sensor : turned);
+        EXPECT_EQ(geometry(exif).imageSize(), exif < 5 ? SENSOR : turned);
 }

@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cmath>
 #include <utility>
+#include <model/geometry.h>
 #include "core/edit_rules.h"
 
 namespace core
@@ -87,20 +88,18 @@ bool Document::isSameImage(uint64_t revision) const
 
 color::Geometry Document::geometry() const
 {
-    return {m_info->orientation};
+    return model::geometryOf(*m_info, *state());
 }
 
 model::Size Document::imageSize() const
 {
-    const model::Size sensor = renderedSize();
-    const Eigen::Vector2i size = geometry().imageSize({sensor.width, sensor.height});
+    const Eigen::Vector2i size = geometry().imageSize();
     return {size.x(), size.y()};
 }
 
 model::Size Document::renderedSize() const
 {
-    const color::Rect2i & area = m_info->sensor.linearization.active_area;
-    return {area.w, area.h};
+    return imageSize();
 }
 
 size_t Document::openSessions() const

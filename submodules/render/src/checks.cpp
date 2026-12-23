@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 #include "render_setup.h"
 
 namespace render
@@ -31,6 +32,15 @@ bool isShare(float value)
 bool isSideOfImage(float start, float length)
 {
     return isShare(start) && length > 0.0f && start + length <= 1.0f + ROUNDING;
+}
+
+bool hasDifferentX(const color::ToneCurve & curve)
+{
+    std::vector<float> x;
+    for (const Eigen::Vector2f & point : curve.points)
+        x.push_back(point.x());
+    std::ranges::sort(x);
+    return std::ranges::adjacent_find(x) == x.end();
 }
 
 bool isUsable(const color::HueSatMap & map)
@@ -65,6 +75,8 @@ model::Result<void> checkRequest(const model::RenderRequest & request)
     if (!std::ranges::all_of(request.state->tone.curve.points,
             [](const Eigen::Vector2f & point) { return isShare(point.x()) && isShare(point.y()); }))
         return invalid("the points of the tone curve must be from 0 to 1");
+    if (!hasDifferentX(request.state->tone.curve))
+        return invalid("two points of the tone curve have the same x");
     if (!isSideOfImage(request.region.x, request.region.width) || !isSideOfImage(request.region.y, request.region.height))
         return invalid("the region must be inside the image, from 0 to 1, and not empty");
     const auto [width, height] = request.output_size;
