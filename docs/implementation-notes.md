@@ -11,7 +11,8 @@ Steps are numbered as in section 9 of the architecture.
 | 1. Kernels through clspv | Done on 2026-12-23. All seven files compile; one line must change before Vulkan. |
 | 2. Reference images | Done on 2026-12-23 for the GeForce GTX 1080. Other graphics chips need their own set. |
 | 3. C++23, CUDA and Qt app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
-| 4 and later | Not started |
+| 4. `color` and `model` | Done on 2026-12-23. All 179 reference images are bit-identical, 43 tests need no GPU. |
+| 5 and later | Not started |
 
 ## Decided by the owner
 
@@ -84,6 +85,29 @@ Not covered: DNG files, X-Trans, OpenGL sharing, and the kernels the pipeline do
 
 The references include the bugs below on purpose. After fixing one, move the old set away and create a new one.
 
+## Step 4: `color` and `model`
+
+- `submodules/color` holds the colour maths moved from `CVLight`, in the namespace `color`. It links only Eigen.
+- `submodules/model` holds the plain data and the interfaces `Renderer`, `PhotoSource` and `Analysis`. It links only `color`. The app does not
+  use it yet; the first user is the core in step 5.
+- `CVLight` uses `color`. `cvl::toNapalm` turns the sample type of `MosaicInfo` into a `napalm` type.
+- `Geometry` knows only the orientation. Crop and free rotation are added to it later.
+- Removed because nothing used them: the counter that numbered profiles, `fit_poly` and `eval_poly`.
+
+Build the tests with `-DBUILD_UNIT_TESTS=ON` (needs gtest) and run `ctest -C Release`. Each module also builds alone, without a GPU
+library. For `model`, install `color` first.
+
+Checked besides the reference images: all 11 shipped profiles load bit-identically in the old and new code, and the window of the ImGui
+app shows the same pixels for one photo with both profiles.
+
+Open for later steps:
+
+- The JSON reader for camera looks (`CVLight/src/camera_look.cpp`) uses OpenCV, so it stayed in `CVLight`. `color` only builds the profile
+  from the values. Decide in step 6 which module reads these files, and with which JSON library.
+- `ProfileStore` is not written, because it depends on that decision.
+- Opening a photo still takes a GPU context, and previews are still OpenCV images. This is the `rawio` work of step 6.
+- The interfaces in `model` are a first version. JPEG writing has no interface yet.
+
 ## Known bugs
 
 Found by reading the code. Not reproduced by running the app, unless the text says so.
@@ -101,7 +125,11 @@ Image quality:
 - Orientation is read but never used.
 - X-Trans DNG files are treated as RGGB (`raw_light.cpp:859`).
 - Exports have no colour profile and no EXIF data.
-- The temperature slider starts at 1000 K, but the table ends near 1667 K (`color_temperature.cpp:48`).
+- One entry of the colour temperature table looks like a printing error in the source book: 0.24702 at 3077 K, probably 0.24792
+  (`color/src/color_temperature.cpp`, `temp_table`). It is about 0.0009 too low compared with its neighbours, or roughly 30 K. The DNG SDK
+  seems to have the same value.
+- `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
+- The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
 
 Behaviour of the ImGui app, removed by the new core:
 
@@ -116,7 +144,15 @@ Behaviour of the ImGui app, removed by the new core:
 Loading and GPU:
 
 - Four errors are created but never thrown (`raw_light.cpp:660, 775, 808, 814`).
-- OpenCL platform 2 is hard-coded as the fallback without OpenGL sharing (`pixel_light.cpp:37`).
+- The same mistake in the curve code: an unsupported curve type leaves the table unchanged and reports nothing in a release build
+  (`color/src/curve.cpp`, end of `calculateLookUpTable`). There the table is also right only for the default width of 1025.
+- A DNG profile with two colour matrices but one forward matrix is read past the end of the list (`raw_light.cpp:737-753`,
+  `color/src/profile.cpp`, `T_ForwardMatrices[1]`).
+- `cameraNeutralToXy` prints every step to the console (`color/src/conversion.cpp`).
+- With `CVLIGHT_DATA_COLLECTION=ON`, `viewer_check` stops with OpenCL error -5 when it creates an image. Reproduced, also with the code
+  from before step 4.
+- `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
+- OpenCL platform 2 is hard-coded as the fallback without OpenGL sharing (`pixel_light.cpp:38`).
 - OpenGL textures of shared images are never deleted, so memory leaks with every opened photo (`napalm_OpenCL/src/cl_img.cpp`).
 - An OpenCL error ends the program (`napalm_OpenCL/src/cl_utils.cpp`).
 - The kernel cache is written to the current folder and does not depend on the device (`napalm/program_store.cpp`).
