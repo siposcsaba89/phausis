@@ -18,13 +18,13 @@ Rules that every module follows:
 - **R1.** The original photo is never changed.
 - **R2.** The image is always calculated from a photo and an `EditState`. Neither the UI nor the renderer holds settings of its own.
 - **R3.** Every change goes through a command. No client has a private way to change anything.
-- **R4.** The core knows nothing about windows, Qt, ImGui, MCP or a GPU library.
+- **R4.** The core knows nothing about windows, RmlUi, ImGui, MCP or a GPU library.
 - **R5.** No full-size image is copied between GPU and CPU while a slider moves.
 
 ## 2. Modules
 
 ```
-clients       Qt app      ImGui app (test tool)     command line     MCP server
+clients       RmlUi app   ImGui app (test tool)     command line     MCP server
                    \              |                      |           /
 core                  commands, documents, history, saved files, jobs
                                   |
@@ -131,6 +131,9 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 - Name and version are fields in the profile file. A file without them, or with a pair that is already taken by different content,
   is rejected with a message. The 11 shipped files get these fields in step 6, together with the new reader.
 - Profiles embedded in a photo stay in its `PhotoInfo`, named by their content, and are searched before the store.
+- The approximate profile is not named by its content, because it can differ from photo to photo. It is always `approximate@1` and
+  means "calculated from this photo", so it can be copied. If the calculation changes after the first release, the version is raised
+  and the old calculation is kept.
 - A camera look needs the white balance calibration of the photo, so the store builds the final profile from the `ProfileId` and that
   calibration.
 - The default is chosen in this order: a real profile embedded in the photo, as in DNG files; the profile for the picture style the
@@ -331,12 +334,29 @@ stages use 16-bit float, and the preview output 8 bits. Reference images against
 - Errors are returned instead of ending the program.
 - Device selection by capability, not by fixed platform number.
 - The kernel cache is stored in the user's cache folder, with device and driver in its key.
-- All work is submitted through one function that can take a lock, because Qt may share the queue later.
-- Handing an image to the UI is a separate optional interface, not part of `Img`. The fallback is a copy of the preview.
+- All work is submitted through one function that can take a lock, because the UI draws on the same device later.
+- Handing an image to the UI is a separate optional interface, not part of `Img`. Today it gives an OpenGL texture, with Vulkan a
+  `VkImage` with its layout. The renderer finishes writing before it hands the image over. The fallback is a copy of the preview.
 - The CUDA backend is removed. It was never run on real data.
 
 Order of backends: today's OpenCL, then Vulkan, then Metal if MoltenVK is not good enough. Kernels stay in OpenCL C. OpenCL is
 the only backend until step 10. clspv or Slang for Vulkan is chosen then; the first experiment showed that clspv is workable.
+
+### User interface
+
+The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML and RCSS files.
+
+- Each control carries the name of its core parameter or command. Ranges, units and defaults come from the lists in `core`, never
+  from RML files.
+- The preview is shown as a texture owned by the renderer. The RmlUi backend must never delete it.
+- The app draws only on input, on an event from the core, or while a transition runs. Otherwise it sleeps.
+- The gallery creates elements and textures only for visible items and a few rows around them, and reuses them while scrolling.
+- We write ourselves: gallery grid, curve editor, histogram, menus, resizable panels, and undo in text fields. New controls and the
+  drawing backend live in our code. Small fixes to RmlUi itself are patches in our own vcpkg port and are offered to the project.
+- RmlUi's Vulkan backend creates its own device. In step 10 it is changed to accept ours. RmlUi has no Metal backend.
+- Fonts are shipped with the app and must allow it. The fonts of Windows do not.
+- Screen readers are not supported, because RmlUi has no support for them. If they become a requirement, the UI library must change.
+  The fallback is Qt Quick from ready-made packages.
 
 ## 7. Threads and jobs
 
@@ -392,8 +412,9 @@ Each step leaves a working program.
 6. **`rawio` and `render`** separated, still on OpenCL. Fix the known image bugs one at a time, each with new reference images.
 7. **Command line, then MCP server.** Full AI control is reached here.
 8. **ImGui app on the core.** The old `PixelLight` class disappears.
-9. **Qt Quick app** with gallery.
-10. **Vulkan backend,** then OpenGL sharing is removed.
+9. **RmlUi app** with gallery. Before it starts, the test program of 2026-12-23 must also run well on a computer with integrated
+   graphics.
+10. **Vulkan backend,** also for RmlUi, then OpenGL sharing is removed.
 11. **Copy style to many photos, group undo, batch export, blur detection,** then the catalogue.
 12. **Linux, macOS, AI models.**
 
@@ -406,7 +427,7 @@ Each step leaves a working program.
 | Simultaneous edits | Sessions hold only their own values, no locks | User and AI do not block each other |
 | Core and GPU | Interfaces in a separate `model` module | Core is tested without a GPU |
 | Threads | Core on the main thread | Less code, no locks |
-| UI | Qt Quick, LGPL, only in the client | Gallery and modern look. Replaceable. |
+| UI | RmlUi, MIT, only in the client | Small, modern look, control over window and GPU. Replaceable. |
 | Kernels | OpenCL C; clspv or Slang for Vulkan is chosen in step 10 | Keeps tested code |
 | Truth of edits | JSON file next to the photo | Safe to move and back up |
 | First full client | Command line and MCP | Proves the core has no hidden UI logic |

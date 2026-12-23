@@ -80,8 +80,8 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 - `io_jpeg.cpp` uses the deprecated TurboJPEG 2.x API (about 40 warnings).
 
 ## Longer term
-- `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. ImGui has a Vulkan backend, so the
-  UI library can stay.
+- `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. See steps 9 and 10
+  in `docs/architecture.md`; the final UI library is RmlUi.
 - A generic preset in `CMakePresets.json` that reads tool paths from environment variables.
 - Open a pull request to `master`. CVLight has to be merged first.
 

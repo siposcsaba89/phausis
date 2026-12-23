@@ -26,6 +26,7 @@ Steps are numbered as in section 9 of the architecture.
 - OpenCL C is preferred over GLSL.
 - OpenCL stays the only backend until step 10. The choice between clspv and Slang for Vulkan is made then.
 - Before other work on speed: responsive on small computers and low energy use.
+- RmlUi instead of Qt Quick for the final app, after trying a test program.
 
 Still open: whether an AI must be able to edit in the open app window right after the first MCP version, or later.
 
@@ -170,6 +171,34 @@ For the next parts:
   photos have equal presets and are not affected. A later correction of this profile changes its name too, and edited photos then
   report it as missing.
 - A copied white balance can be outside the ranges, see above. Decide in part 3 whether `copy_settings` accepts it.
+
+## Step 5, part 2: before edits are saved
+
+Give the approximate profile its fixed name `approximate@1` (architecture, section 4, Profiles). `PhotoProfiles` names it by content today.
+Later names could not be matched with files that are already saved.
+
+## User interface test
+
+`D:\Projects\rmlui_test` is a small photo editor window with RmlUi 6.3, SDL 3, OpenGL 3.3 and OpenCL. It is not part of this repository.
+Its README explains how to start and measure it. Measured on 2026-12-23 on a GeForce GTX 1080 with a 6000 x 4000 JPEG:
+
+| Test | Result |
+|---|---|
+| Idle for 30 s | 0 frames drawn, 0.00 % GPU |
+| Slider to finished frame, 1600 x 900 | median 1.7 ms, 95 % 7.0 ms, without waiting for the screen |
+| Slider to finished frame, 3840 x 2160 off screen | median 4.2 ms, 95 % 5.3 ms |
+| Fast gallery scroll, 5,000 items | median 2.5 ms of work per frame, no frame over 25 ms, 16 % of visible cells still empty |
+| Memory | 553 MB, of which about 255 MB comes from creating the OpenCL context |
+
+The OpenGL texture written by OpenCL is shown without a copy (`SetTextureHandle`). Useful for the real app:
+
+- Waiting with `DwmFlush` instead of the vsync of the driver used 18 ms of CPU time for 5 s of a blinking cursor, instead of 151 ms.
+- Padding the kernel size to groups of 16 x 16 cut a kernel at 4K from about 7.6 to 2.3 ms.
+
+Not tested: integrated graphics, AMD, Intel, Linux, macOS, RmlUi on Vulkan, and scaling other than 100 % beyond one view at 150 %.
+
+Qt Quick was not tried. Building it with vcpkg filled the drive: the debug build alone needs about 30 GB. Use ready-made packages if Qt is
+ever needed.
 
 ## Known bugs
 
