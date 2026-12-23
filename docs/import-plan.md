@@ -63,7 +63,17 @@ First run of I0 on 2026-12-23 with the 77D on the cable and 561 pairs (21.7 GB):
 - Cancelling from another thread ends a read after 0.5 s, and the connection works afterwards.
 - Thumbnails are 160 x 120 and take 8 to 14 ms each, for raws too. So they can come earlier than planned.
 
-Not tried yet: connecting again, switching off, pulling out the cable during a read, and the same card in a reader.
+Second run on the same day, with the owner at the camera:
+
+- After connecting again, and after switching off and on, all 1,122 files had the same persistent ids and dates. Each first list after a
+  connection takes 9.7 s again. The persistent id could let a later import skip known files, but it is not part of the key, because a card
+  in a reader has none.
+- Pulling out the cable during a read: the read ended with 0x8007001F after 1 s. Releasing and closing took no time and nothing hung. After
+  connecting again, a new connection worked at once.
+- After switching off, a call on the old connection returns 0x802A0002 at once. A new connection is needed.
+- With Explorer open, and in the step for EOS Utility, listing worked and a raw was read at the same speed.
+
+Not tried yet: a camera that switches itself off, and the same card in a reader.
 
 ## Structure
 
