@@ -48,7 +48,8 @@ Limits to check on small GPUs, because Vulkan does not guarantee them in every v
 The other suspects are harmless. The 3D table read returned the right entry for all 332,688 entries in seven table sizes. The image
 size query and `atom_inc` compile. `#pragma unroll` in `convolv.cl` is partly ignored, with a warning.
 
-clspv has no official binaries. Source and build are in `D:\Projects\clspv`. Limit the parallel jobs when building: 32 ran out of memory.
+clspv has no official binaries. The source is in `D:\Projects\clspv` and our build of the tools in its `bin` folder.
+To build again, limit the parallel jobs: 32 ran out of memory.
 Compile with `clspv --spv-version=1.3 --use-native-builtins=pow file.cl -o file.spv`.
 
 ## Step 2: reference images
