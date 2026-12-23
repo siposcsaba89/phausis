@@ -230,6 +230,7 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
             break;
         case ParamId::sharpening: state.detail.sharpening = std::get<float>(value); break;
         case ParamId::fringe_correction: state.lens.fringes = std::get<bool>(value); break;
+        case ParamId::distortion_correction: state.lens.distortion = std::get<bool>(value); break;
         case ParamId::crop: state.framing.crop = std::get<color::Crop>(value); break;
         case ParamId::angle: state.framing.angle = std::get<float>(value); break;
         case ParamId::turn: state.framing.turn = std::stoi(std::get<std::string>(value)); break;

@@ -182,7 +182,7 @@ TEST_F(ParamList, EditsFromBeforeTheDetailAndLensSettingsKeepTheirLook)
         {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
         {"label": "Exposure", "actor": "user", "state": {"profile": "Standard look@1", "exposure": 1.0}}]})";
     EXPECT_EQ(state().detail, (model::Detail{model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f}));
-    EXPECT_EQ(state().lens, model::LensCorrections{false});
+    EXPECT_EQ(state().lens, (model::LensCorrections{false, false}));
     std::set<model::ParamId> all;
     for (const core::ParamInfo & info : core::paramList())
         all.insert(info.id);

@@ -517,9 +517,11 @@ TEST(GpuGeometry, TheLensMovesEachColourToItsPlaceOnTheSensor)
     const auto photo = gpu.loadDemosaiced(size, colours);
     const color::Fringes fringes{.centre = {0.45, 0.55}, .unit = 48.0, .red = {{1.01, 0.0, 0.02}},
         .blue = {{0.99, 0.01}}, .red_offset = {0.4, -0.3}, .blue_offset = {-0.5, 0.2}};
+    const color::Distortion distortion{.centre = {0.5, 0.45}, .unit = 48.0, .scale = {{1.0, -0.03, 0.01}}};
     for (const model::Size output : {size, model::Size{64, 48}})
     {
         render::RenderSetup setup = render::prepareRender(request(PHOTO, output), testInfo(size.width, size.height));
+        setup.distortion = distortion;
         setup.fringes = fringes;
         setup.camera_white = {1.0f, 1.0f, 1.0f};
         setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -530,8 +532,10 @@ TEST(GpuGeometry, TheLensMovesEachColourToItsPlaceOnTheSensor)
         for (int32_t y = 8; y < output.height - 8; ++y)
             for (int32_t x = 8; x < output.width - 8; ++x)
             {
-                const Eigen::Vector2d green((x + 0.5) * size.width / output.width, (y + 0.5) * size.height / output.height);
-                const Eigen::Vector2d centre = fringes.centre.cwiseProduct(Eigen::Vector2d(size.width, size.height));
+                const Eigen::Vector2d sensor(size.width, size.height);
+                const Eigen::Vector2d green = distortion.toSensor(
+                    {(x + 0.5) * size.width / output.width, (y + 0.5) * size.height / output.height}, sensor);
+                const Eigen::Vector2d centre = fringes.centre.cwiseProduct(sensor);
                 const double distance = (green - centre).norm() / fringes.unit;
                 const Eigen::Vector2d red = centre + (green - centre) * fringes.red.at(distance) + fringes.red_offset;
                 const Eigen::Vector2d blue = centre + (green - centre) * fringes.blue.at(distance) + fringes.blue_offset;

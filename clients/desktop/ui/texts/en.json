@@ -105,6 +105,7 @@
     "setting.colour_noise": "Colour noise",
     "setting.sharpening": "Sharpening",
     "setting.fringe_correction": "Colour fringes",
+    "setting.distortion_correction": "Distortion",
     "setting.crop": "Crop",
     "setting.angle": "Straighten",
     "setting.turn": "Turn",
@@ -296,6 +297,7 @@
     "error.folder_unreadable": "It could not be read. Check that the drive is connected.",
 
     "lens.not_measurable": "Not measurable",
+    "lens.no_data": "No data for this lens",
     "notice.dismiss_tip": "Close this message (Esc)",
     "notice.not_opened": "{name} could not be opened. {reason}",
     "notice.folder_not_opened": "The folder {folder} could not be opened. {reason}",

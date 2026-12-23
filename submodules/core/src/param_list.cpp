@@ -51,6 +51,10 @@ std::optional<ParamInfo> describe(ParamId id)
         return ParamInfo{id, "fringe_correction", "Colour fringes", "", ParamType::Switch, {}, DefaultRule::Fixed,
             "true removes the coloured edges that the lens makes towards the borders. lens_corrections of get_photo_info tells "
             "where the data for it comes from"};
+    case ParamId::distortion_correction:
+        return ParamInfo{id, "distortion_correction", "Distortion", "", ParamType::Switch, {}, DefaultRule::Fixed,
+            "true makes lines straight that the lens bends. It changes nothing for a lens without data, see lens_corrections "
+            "of get_photo_info"};
     case ParamId::crop:
         return ParamInfo{id, "crop", "Crop", "", ParamType::Crop, {}, DefaultRule::Fixed,
             "shares of the photo as the sensor recorded it, before it is turned upright. A crop that reaches over the edge "
@@ -127,6 +131,7 @@ std::optional<model::ParamValue> storedValue(const model::EditState & state, Par
     case ParamId::colour_noise: return state.detail.colour_noise;
     case ParamId::sharpening: return state.detail.sharpening;
     case ParamId::fringe_correction: return state.lens.fringes;
+    case ParamId::distortion_correction: return state.lens.distortion;
     case ParamId::crop: return state.framing.crop;
     case ParamId::angle: return state.framing.angle;
     case ParamId::turn: return std::to_string(state.framing.turn);

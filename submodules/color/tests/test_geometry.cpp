@@ -135,3 +135,30 @@ TEST(Geometry, CropToAPartShowsThisPart)
             expectNear(after.imageToSensor({1.0f, 1.0f}), before.imageToSensor({0.75f, 0.75f}), 4e-4f);
         }
 }
+
+TEST(Geometry, AStraightPictureJustFillsTheFrame)
+{
+    for (const double change : {-0.04, 0.03})
+    {
+        Geometry framed{SENSOR, Orientation::Rotate90, {{0.0f, 0.0f, 1.0f, 1.0f}}};
+        framed.distortion = color::fillFrame({.centre = {0.51, 0.5}, .unit = 2000.0, .scale = {{1.0 - change, 0.0, change}}}, SENSOR);
+        ASSERT_TRUE(framed.distortion);
+        EXPECT_EQ(framed.imageSize(), Eigen::Vector2i(4000, 6000));
+        float margin = 1.0f;
+        for (int i = 0; i <= 100; ++i)
+            for (const Eigen::Vector2f & place : {Eigen::Vector2f(i / 100.0f, 0.0f), Eigen::Vector2f(i / 100.0f, 1.0f),
+                    Eigen::Vector2f(0.0f, i / 100.0f), Eigen::Vector2f(1.0f, i / 100.0f)})
+            {
+                const Eigen::Vector2f on_sensor = framed.imageToSensor(place);
+                margin = std::min({margin, on_sensor.minCoeff(), 1.0f - on_sensor.maxCoeff()});
+                expectNear(framed.sensorToImage(on_sensor), place, 1e-4f);
+            }
+        EXPECT_NEAR(margin, 0.0f, 1e-4f) << change;
+    }
+}
+
+TEST(Geometry, DistortionThatFoldsThePictureIsNotUsed)
+{
+    EXPECT_FALSE(color::fillFrame({.unit = 2000.0, .scale = {{1.0, 0.0, -0.5}}}, SENSOR));
+    EXPECT_FALSE(color::fillFrame({.unit = 2000.0, .scale = {{0.0}}}, SENSOR));
+}

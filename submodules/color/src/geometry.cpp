@@ -83,12 +83,6 @@ Frame frameOf(const Geometry & geometry)
     return frame;
 }
 
-Eigen::Vector2f convert(const Eigen::Affine2d & pixels, const Eigen::Vector2i & from, const Eigen::Vector2i & to,
-    const Eigen::Vector2f & position)
-{
-    const Eigen::Vector2d result = pixels * position.cast<double>().cwiseProduct(from.cast<double>());
-    return result.cwiseQuotient(to.cast<double>()).cast<float>();
-}
 }
 
 bool isUsable(const Crop & crop)
@@ -120,12 +114,20 @@ Eigen::Affine2d Geometry::imagePixelsToSensor() const
 
 Eigen::Vector2f Geometry::sensorToImage(const Eigen::Vector2f & position) const
 {
-    return convert(imagePixelsToSensor().inverse(), sensor_size, imageSize(), position);
+    const Eigen::Vector2d sensor = sensor_size.cast<double>();
+    Eigen::Vector2d place = position.cast<double>().cwiseProduct(sensor);
+    if (distortion)
+        place = distortion->toStraight(place, sensor);
+    return (imagePixelsToSensor().inverse() * place).cwiseQuotient(imageSize().cast<double>()).cast<float>();
 }
 
 Eigen::Vector2f Geometry::imageToSensor(const Eigen::Vector2f & position) const
 {
-    return convert(imagePixelsToSensor(), imageSize(), sensor_size, position);
+    const Eigen::Vector2d sensor = sensor_size.cast<double>();
+    Eigen::Vector2d place = imagePixelsToSensor() * position.cast<double>().cwiseProduct(imageSize().cast<double>());
+    if (distortion)
+        place = distortion->toSensor(place, sensor);
+    return place.cwiseQuotient(sensor).cast<float>();
 }
 
 Crop Geometry::cropTo(const Crop & part) const

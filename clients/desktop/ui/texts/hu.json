@@ -105,6 +105,7 @@
     "setting.colour_noise": "Színzaj",
     "setting.sharpening": "Élesítés",
     "setting.fringe_correction": "Színes szélek",
+    "setting.distortion_correction": "Torzítás",
     "setting.crop": "Vágás",
     "setting.angle": "Kiegyenesítés",
     "setting.turn": "Forgatás",
@@ -283,6 +284,7 @@
     "error.folder_unreadable": "Nem olvasható. Ellenőrizd, hogy csatlakozik-e a meghajtó.",
 
     "lens.not_measurable": "Nem mérhető",
+    "lens.no_data": "Nincs adat az objektívhez",
     "notice.dismiss_tip": "Üzenet bezárása (Esc)",
     "notice.not_opened": "Nem nyitható meg: {name}. {reason}",
     "notice.folder_not_opened": "A mappa nem nyitható meg: {folder}. {reason}",

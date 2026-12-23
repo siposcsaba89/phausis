@@ -160,7 +160,9 @@ std::string_view nameOf(model::LensDataSource source)
 /// Without other data the renderer measures the fringes.
 Value describeLens(const model::LensInfo & lens)
 {
-    return Value::Object{{"fringe_correction", nameOf(lens.fringes ? lens.fringes_source : model::LensDataSource::Measured)}};
+    return Value::Object{
+        {"fringe_correction", nameOf(lens.fringes ? lens.fringes_source : model::LensDataSource::Measured)},
+        {"distortion_correction", lens.distortion ? Value(nameOf(lens.distortion_source)) : Value()}};
 }
 
 Value describePhoto(const Document & document)

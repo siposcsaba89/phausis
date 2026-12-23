@@ -90,7 +90,9 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     setup.output_size = request.output_size;
     setup.format = request.format;
 
-    setup.output_to_sensor = outputToSensor(request, model::geometryOf(photo, *request.state));
+    const color::Geometry geometry = model::geometryOf(photo, *request.state);
+    setup.output_to_sensor = outputToSensor(request, geometry);
+    setup.distortion = geometry.distortion;
     setup.halvings = halvingsFor(setup.output_to_sensor);
     if (request.state->lens.fringes)
         setup.fringes = photo.lens.fringes;
