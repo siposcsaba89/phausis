@@ -28,6 +28,7 @@ Steps are numbered as in section 9 of the architecture.
 - OpenCL stays the only backend until step 10. The choice between clspv and Slang for Vulkan is made then.
 - Before other work on speed: responsive on small computers and low energy use.
 - RmlUi instead of Qt Quick for the final app, after trying a test program.
+- The final app draws its own title bar, after trying it in the test program.
 
 Still open: whether an AI must be able to edit in the open app window right after the first MCP version, or later.
 
@@ -224,6 +225,17 @@ The OpenGL texture written by OpenCL is shown without a copy (`SetTextureHandle`
 
 - Waiting with `DwmFlush` instead of the vsync of the driver used 18 ms of CPU time for 5 s of a blinking cursor, instead of 151 ms.
 - Padding the kernel size to groups of 16 x 16 cut a kernel at 4K from about 7.6 to 2.3 ms.
+
+The own title bar works on Windows (`src/title_bar.cpp` there). What it needed:
+
+- A window subclass that answers `WM_NCCALCSIZE` and `WM_NCHITTEST`. RmlUi's element under the pointer decides between drag area,
+  maximise button and content. `HTMAXBUTTON` is what makes Windows 11 show its layout menu.
+- Messages for the maximise button never reach RmlUi, so its hover and pressed look is set by us, and the sleeping main loop is woken
+  with an event.
+- SDL still counts the height of the system title bar. The window size is corrected at the start and after full screen, and
+  `WM_GETDPISCALEDSIZE` is answered with `FALSE`.
+
+Not tested for the title bar: two screens with different scaling, and a taskbar that hides itself. Linux and macOS need their own code.
 
 Not tested: integrated graphics, AMD, Intel, Linux, macOS, RmlUi on Vulkan, and scaling other than 100 % beyond one view at 150 %.
 

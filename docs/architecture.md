@@ -354,6 +354,9 @@ The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML a
 - We write ourselves: gallery grid, curve editor, histogram, menus, resizable panels, and undo in text fields. New controls and the
   drawing backend live in our code. Small fixes to RmlUi itself are patches in our own vcpkg port and are offered to the project.
 - RmlUi's Vulkan backend creates its own device. In step 10 it is changed to accept ours. RmlUi has no Metal backend.
+- The top bar is also the title bar: photo name, Gallery/Edit switch, search and window buttons. The window keeps its normal system
+  frame, so moving, snapping, resizing and the shadow stay with the system. The code for each system is in one file of the client.
+  Where it is missing, or when the user asks for it, the app shows the normal title bar.
 - Fonts are shipped with the app and must allow it. The fonts of Windows do not.
 - Screen readers are not supported, because RmlUi has no support for them. If they become a requirement, the UI library must change.
   The fallback is Qt Quick from ready-made packages.
