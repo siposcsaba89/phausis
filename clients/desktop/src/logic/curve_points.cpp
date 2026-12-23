@@ -11,18 +11,10 @@ namespace
 constexpr float REACH = 14.0f;
 constexpr float OUTSIDE = 28.0f;
 constexpr float GAP = 0.01f; /// so that two points can still be told apart
-/// With these points the spline follows the standard curve within 5 of 255 steps, in the darkest shadows, and mostly
-/// within one.
-constexpr float STANDARD_POSITIONS[] = {0.0f, 0.03f, 0.08f, 0.2f, 0.45f, 0.7f, 1.0f};
 }
 
-std::vector<float> curveLine(const color::ToneCurve & curve, bool has_look)
+std::vector<float> curveLine(const color::ToneCurve & curve)
 {
-    if (curve.points.empty() && !has_look)
-    {
-        const float * start = color::getDefaultToneTableData();
-        return {start, start + color::getDefaultToneTableSize() / sizeof(float)};
-    }
     if (curve.points.empty())
         return {0.0f, 1.0f};
     color::TableF table;
@@ -37,22 +29,14 @@ float valueOf(const std::vector<float> & line, float x)
     return std::clamp(std::lerp(line[left], line[left + 1], place - float(left)), 0.0f, 1.0f);
 }
 
-CurvePoints handlesOf(const color::ToneCurve & curve, bool has_look)
+CurvePoints handlesOf(const color::ToneCurve & curve)
 {
-    if (!curve.points.empty())
-        return curve.points;
-    if (has_look)
-        return {{0.0f, 0.0f}, {1.0f, 1.0f}};
-    const std::vector<float> line = curveLine(curve, has_look);
-    CurvePoints points;
-    for (const float x : STANDARD_POSITIONS)
-        points.push_back({x, valueOf(line, x)});
-    return points;
+    return curve.points.empty() ? CurvePoints{{0.0f, 0.0f}, {1.0f, 1.0f}} : curve.points;
 }
 
-color::ToneCurve curveOf(CurvePoints points, bool has_look)
+color::ToneCurve curveOf(CurvePoints points)
 {
-    if (points == handlesOf({}, has_look))
+    if (points == handlesOf({}))
         return {};
     return {std::move(points)};
 }

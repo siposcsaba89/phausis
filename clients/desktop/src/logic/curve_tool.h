@@ -34,8 +34,6 @@ public:
 
     CurveBackground background() const;
     void setBackground(CurveBackground background);
-    /// The profile of the photo has a camera look. There must be a photo.
-    bool hasLook() const;
 private:
     void change(CurvePoints points);
     void remove(size_t index);

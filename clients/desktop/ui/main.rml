@@ -122,7 +122,7 @@
                 <div class="heading">
                     <h2>{{curve.label}}</h2>
                     <button class="help-button" topic="curve" data-event-click="toggle_help">?<div class="tip">Explain the tone curve</div></button>
-                    <button class="quiet" data-class-off="!curve.changed" data-event-click="reset(curve.name)">Reset<div class="tip">Back to the curve of the profile</div></button>
+                    <button class="quiet" data-class-off="!curve.changed" data-event-click="reset(curve.name)">Reset<div class="tip">Back to a straight line</div></button>
                 </div>
                 <div class="row background">
                     <label class="dim">Histogram</label>
