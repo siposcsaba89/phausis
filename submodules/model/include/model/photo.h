@@ -30,6 +30,13 @@ struct SensorInfo
     color::LinearizationInfo linearization;
 };
 
+/// The variance of a value x, from black to white as 0 to 1, is scale * x + offset.
+struct SensorNoise
+{
+    float scale = 0.0f;
+    float offset = 0.0f;
+};
+
 struct PhotoInfo
 {
     std::optional<Eigen::Vector3f> as_shot_neutral; /// camera colour of white, the temperature depends on the profile
@@ -40,6 +47,7 @@ struct PhotoInfo
     float shadow_scale = 1.0f;
     color::Orientation orientation = color::Orientation::Normal;
     SensorInfo sensor;
+    std::optional<SensorNoise> noise; /// if the file tells it
     Metadata metadata;
 };
 

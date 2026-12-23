@@ -118,7 +118,7 @@ std::array<float, 3> demosaicMultipliers(const model::PhotoInfo & photo)
 {
     const auto usable = [](const Eigen::Vector3f & white) { return white.allFinite() && white.minCoeff() > 0.0f; };
     Eigen::Vector3f white = photo.as_shot_neutral.value_or(Eigen::Vector3f::Zero());
-    if (!usable(white))
+    if (!usable(white) && !photo.own_profiles.empty())
     {
         color::UserCameraProfile daylight;
         daylight.updateCameraProfile(photo.own_profiles.front());

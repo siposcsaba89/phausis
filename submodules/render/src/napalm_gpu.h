@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 #include <CVLight/convert.h>
+#include <CVLight/detail.h>
 #include <CVLight/histogram.h>
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/rgb_linearize.h>
@@ -36,6 +37,8 @@ public:
     std::unique_ptr<GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) override;
     /// RGBA values. For the tool that compares the colour steps with the Python model.
     std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
+    bool hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const override;
+    void improveDetail(GpuPhoto & photo, const DetailSettings & settings) override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
         StripStatistics * statistics) override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, const WindowImage & target,
@@ -75,6 +78,15 @@ private:
         ImgPtr tone;
     };
 
+    struct KnownNoise
+    {
+        model::SensorNoise sensor;
+        std::array<float, 3> multipliers;
+        cvl::DetailNoise noise;
+    };
+
+    const cvl::DetailNoise & noiseOf(const model::PhotoInfo & info);
+    void startDetail(const model::PhotoInfo & info, const DetailSettings & settings);
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
     /// The photo in the size that the setup asks for. The halves are kept until the white balance changes.
     const napalm::Img & sourceImage(const GpuPhoto & photo, const RenderSetup & setup);
@@ -89,6 +101,9 @@ private:
     std::unique_ptr<napalm::Context, DestroyContext> m_context;
     StageListener m_listener;
     cvl::RGBLinearize m_demosaic;
+    cvl::Detail m_detail;
+    uint64_t m_detail_work = 0; /// the last one that was started
+    std::vector<KnownNoise> m_known_noise;
     cvl::HSVCorrection m_colour;
     cvl::ToneMapping m_tone;
     cvl::Convert m_convert;

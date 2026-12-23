@@ -386,6 +386,18 @@ model::PhotoInfo Dng::info()
         const dng_vector & neutral = negative.CameraNeutral();
         info.as_shot_neutral = Eigen::Vector3f(float(neutral[0]), float(neutral[1]), float(neutral[2]));
     }
+    if (negative.HasNoiseProfile())
+    {
+        const dng_noise_profile & profile = negative.NoiseProfile();
+        model::SensorNoise noise;
+        for (uint32 i = 0; i < profile.NumFunctions(); ++i)
+        {
+            noise.scale += float(profile.NoiseFunction(i).Scale() / profile.NumFunctions());
+            noise.offset += float(profile.NoiseFunction(i).Offset() / profile.NumFunctions());
+        }
+        if (noise.scale > 0.0f && noise.offset > 0.0f)
+            info.noise = noise;
+    }
     info.gain = float(negative.Stage3Gain());
     info.shadow_scale = float(negative.ShadowScale());
     if (negative.HasBaseOrientation() && negative.BaseOrientation().IsValid())

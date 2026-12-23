@@ -27,6 +27,9 @@ namespace render
 ///
 /// When a step fails, the context and all photos in it are given up and loaded again. Finished strips are kept. A
 /// request ends with an error at its second failure.
+///
+/// The detail work of a photo is done in many short steps before the first strip. Thumbnails and requests that may be
+/// unfinished take the photo as it is.
 class Scheduler : public model::Renderer
 {
 public:
@@ -101,6 +104,8 @@ private:
     void runRenderThread();
     void deliver(Lock & lock);
     JobPtr nextJob() const;
+    /// Before this request can go on. Only the render thread may ask, for a photo on the GPU.
+    bool needsDetail(const Job & job, const Photo & photo) const;
     bool isNeeded(const model::PhotoId & photo) const;
     void upload(Lock & lock, const JobPtr & job, Photo & photo);
     void work(Lock & lock, const JobPtr & job, Photo & photo);

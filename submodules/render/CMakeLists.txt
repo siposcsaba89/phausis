@@ -32,10 +32,14 @@ add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
     src/checks.cpp
     src/checks.h
+    src/detail_settings.cpp
+    src/detail_settings.h
     src/gpu.h
     src/gpu_renderer.cpp
     src/napalm_gpu.cpp
     src/napalm_gpu.h
+    src/noise_model.cpp
+    src/noise_model.h
     src/probe_area.cpp
     src/probe_area.h
     src/render_setup.cpp

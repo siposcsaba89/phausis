@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 #include <CVLight/cv_light.h>
+#include "noise_model.h"
 
 namespace render
 {
@@ -12,12 +13,32 @@ namespace
 /// The demosaic step needs both.
 const napalm::DeviceRequirements REQUIREMENTS{16200, 256};
 
+const int32_t LARGE_TILE = 1024;
+const int32_t SMALLEST_TILE = 256;
+const uint64_t MEMORY_FOR_LARGE_TILES = uint64_t(4) << 30; /// the tiles need about 200 MB
+const size_t MAX_KNOWN_NOISE = 64;
+
 struct NapalmPhoto : GpuPhoto
 {
     std::unique_ptr<napalm::Img> image;
     mutable std::vector<std::unique_ptr<napalm::Img>> halves; /// each half as wide and high as the one before
     mutable size_t finished_halves = 0;
     mutable std::array<float, 3> halves_white{}; /// the colours in the halves are clipped to it
+
+    model::PhotoInfo info;
+    std::unique_ptr<napalm::Img> linear; /// null for a photo without raw data
+    DetailSettings detail; /// of the image
+
+    struct Work
+    {
+        uint64_t id = 0;
+        DetailSettings settings;
+        std::unique_ptr<napalm::Img> image;
+        int32_t next_tile = 0;
+    };
+    std::optional<Work> work;
+
+    float black() const { return cvl::keptBlack(info.sensor.linearization); }
 };
 
 const napalm::Img & imageOf(const GpuPhoto & photo)
@@ -67,6 +88,7 @@ NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener) :
     m_context(napalm::createContext("Vulkan", withRequirements(std::move(options)))),
     m_listener(std::move(listener)),
     m_demosaic(*m_context),
+    m_detail(*m_context),
     m_colour(*m_context),
     m_tone(*m_context),
     m_convert(*m_context),
@@ -102,7 +124,7 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
         table.reset(m_context->createBuffer(levels.linearization_table.size() * sizeof(uint16_t), napalm::MEM_FLAG_READ_ONLY));
         table->write(levels.linearization_table.data());
     }
-    const ImgPtr linear = createImage(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_UNORM_INT16, width, height);
+    ImgPtr linear = createImage(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_UNORM_INT16, width, height);
     m_demosaic.linearize(mosaic.get(), linear.get(), levels, table.get(), true);
     show(Stage::Linear, *linear);
 
@@ -112,7 +134,103 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
         {.black = cvl::keptBlack(levels), .multipliers = demosaicMultipliers(info)});
     m_context->finish(0);
     show(Stage::Demosaiced, *photo->image);
+    photo->info = info;
+    photo->linear = std::move(linear);
     return photo;
+}
+
+bool NapalmGpu::hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const
+{
+    const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
+    return !known.linear || known.detail == settings;
+}
+
+void NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & settings)
+{
+    NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
+    const color::MosaicInfo & mosaic = photo.info.sensor.mosaic;
+    if (settings.isOff())
+    {
+        photo.work.reset();
+        m_demosaic.demosaic(photo.linear.get(), photo.image.get(), mosaic,
+            {.black = photo.black(), .multipliers = demosaicMultipliers(photo.info)});
+        m_context->finish(0);
+        photo.finished_halves = 0;
+        photo.detail = settings;
+        return;
+    }
+    if (!photo.work || photo.work->id != m_detail_work || photo.work->settings != settings)
+    {
+        ImgPtr image = photo.work ? std::move(photo.work->image) : nullptr;
+        photo.work.reset();
+        startDetail(photo.info, settings);
+        if (!image)
+            image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, photo.image->img_size.x, photo.image->img_size.y);
+        photo.work = NapalmPhoto::Work{++m_detail_work, settings, std::move(image)};
+        m_context->finish(0);
+        return;
+    }
+    NapalmPhoto::Work & work = *photo.work;
+    if (work.next_tile < m_detail.tileCount())
+    {
+        m_detail.processTile(work.next_tile++, *photo.linear, photo.black(), mosaic, m_demosaic, *work.image);
+        m_context->finish(0);
+        return;
+    }
+    m_detail.finish(*work.image);
+    m_context->finish(0);
+    photo.image = std::move(work.image);
+    photo.finished_halves = 0;
+    photo.detail = settings;
+    photo.work.reset();
+    m_detail.releaseMemory();
+}
+
+const cvl::DetailNoise & NapalmGpu::noiseOf(const model::PhotoInfo & info)
+{
+    const model::SensorNoise sensor = sensorNoise(info);
+    const std::array<float, 3> multipliers = demosaicMultipliers(info);
+    const auto known = std::ranges::find_if(m_known_noise, [&](const KnownNoise & k) {
+        return k.sensor.scale == sensor.scale && k.sensor.offset == sensor.offset && k.multipliers == multipliers;
+    });
+    if (known != m_known_noise.end())
+        return known->noise;
+
+    std::array<float, 3> relative = multipliers;
+    for (float & value : relative)
+        value /= multipliers[1];
+    const int32_t side = NoisePatches::SIDE;
+    const ImgPtr mosaic = createImage(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_FLOAT, side, side);
+    const ImgPtr colours = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, side, side);
+    mosaic->write(noisePatches(sensor, relative, info.sensor.mosaic.pattern).mosaic.data());
+    m_demosaic.demosaic(mosaic.get(), colours.get(), info.sensor.mosaic, {.multipliers = multipliers, .lowest = -10.0f, .highest = 10.0f});
+    std::vector<float> values(size_t(side) * side * 4);
+    colours->read(values.data());
+    if (m_known_noise.size() >= MAX_KNOWN_NOISE)
+        m_known_noise.erase(m_known_noise.begin());
+    return m_known_noise.emplace_back(sensor, multipliers, measureNoise(values, sensor, relative)).noise;
+}
+
+void NapalmGpu::startDetail(const model::PhotoInfo & info, const DetailSettings & settings)
+{
+    const cvl::DetailNoise & noise = noiseOf(info);
+    const cvl::DetailValues values = detailValues(settings, isoOf(info));
+    const color::Rect2i & area = info.sensor.linearization.active_area;
+    const bool is_small = device().shares_memory_with_cpu || device().global_memory < MEMORY_FOR_LARGE_TILES;
+    for (int32_t tile = is_small ? LARGE_TILE / 2 : LARGE_TILE;; tile /= 2)
+    {
+        try
+        {
+            m_detail.start(napalm::ImgRegion(area.w, area.h), tile, noise, values);
+            return;
+        }
+        catch (const napalm::Error &)
+        {
+            m_detail.releaseMemory();
+            if (tile <= SMALLEST_TILE)
+                throw;
+        }
+    }
 }
 
 std::unique_ptr<GpuPhoto> NapalmGpu::loadDemosaiced(model::Size size, std::span<const uint16_t> colours)

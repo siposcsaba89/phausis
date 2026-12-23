@@ -1,0 +1,27 @@
+#pragma once
+
+#include <model/edit.h>
+
+namespace cvl
+{
+struct DetailValues;
+}
+
+namespace render
+{
+/// What the user asks for. 0 is nothing and 1 what suits the ISO of the photo.
+struct DetailSettings
+{
+    float brightness = 0.0f;
+    float colour = 0.0f;
+    float sharpening = 0.0f;
+
+    bool operator==(const DetailSettings &) const = default;
+    bool isOff() const { return *this == DetailSettings(); }
+};
+
+DetailSettings detailSettings(const model::Detail & detail);
+
+/// All strengths come from here.
+cvl::DetailValues detailValues(const DetailSettings & settings, float iso);
+}

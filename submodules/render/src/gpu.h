@@ -11,6 +11,7 @@
 #include <model/photo.h>
 #include <model/render.h>
 #include "render/display.h"
+#include "detail_settings.h"
 #include "render_setup.h"
 
 namespace render
@@ -53,6 +54,11 @@ public:
 
     virtual model::Size maxImageSize() const = 0;
     virtual std::unique_ptr<GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) = 0;
+    /// Whether render() shows the photo with these settings.
+    virtual bool hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const = 0;
+    /// One step towards it, to be repeated until hasDetail(). Until then render() shows what it showed before. A step
+    /// for another photo or with other settings gives up what was not finished.
+    virtual void improveDetail(GpuPhoto & photo, const DetailSettings & settings) = 0;
     /// Writes the packed rows of the strip. The statistics can be null.
     virtual void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
         std::span<std::byte> pixels, StripStatistics * statistics) = 0;

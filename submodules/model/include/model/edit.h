@@ -37,12 +37,30 @@ struct Tone
     bool operator==(const Tone &) const = default;
 };
 
+enum class NoiseReduction
+{
+    Automatic, /// as strong as suits the ISO of the photo
+    Custom,
+    Off
+};
+
+struct Detail
+{
+    NoiseReduction noise_reduction = NoiseReduction::Automatic;
+    float brightness_noise = 50.0f; /// 0 to 100, only used with Custom. 50 is as strong as Automatic
+    float colour_noise = 50.0f;
+    float sharpening = 50.0f; /// 0 to 100, 50 suits the ISO of the photo
+
+    bool operator==(const Detail &) const = default;
+};
+
 struct EditState
 {
     int32_t process_version = 0;
     color::ProfileId profile;
     WhiteBalance white_balance;
     Tone tone;
+    Detail detail;
     color::Framing framing;
 
     bool operator==(const EditState &) const = default;
