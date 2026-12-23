@@ -22,6 +22,10 @@ that today holds the demosaiced photo, and the halves are made from it. Colour, 
 - Settings: mode (automatic or own values), brightness, colour. Automatic: colour always, brightness only from about ISO 800.
 - Estimate: 50 to 100 ms for 24 MP on a GTX 1080, 0.5 to 2 s on integrated graphics, once for each photo and change of a detail setting.
 
+An AI version may come later. It also runs once per photo, only when the user asks for it, and its result takes the
+place of the normal noise reduction in the detail image. It can take minutes, so unlike the detail image its result
+is stored on disk, with the version of the model.
+
 ## Sharpening
 
 - Unsharp mask on the brightness with a small radius, less in flat areas, without halos (limited to the values around).

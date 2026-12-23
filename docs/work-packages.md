@@ -13,7 +13,7 @@ Update the state column when a package is merged.
 | A5 | MCP server on stdio, written by us with nlohmann-json | A2, A3 | Done, merged |
 | A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | Done, merged |
 | A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done, merged |
-| A8 | File functions without the window: move, rename, recycle, JPEGs beside their raw | A3, C6 | Done |
+| A8 | File functions without the window: move, rename, recycle, JPEGs beside their raw | A3, C6 | Done, merged |
 | B1 | Orientation, done once in `Geometry` | S9 | Done, merged |
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done, merged |
 | B3 | Clipping to camera white before the matrix | B2 | Done, merged |
@@ -24,8 +24,8 @@ Update the state column when a package is merged.
 | C2 | Histogram with clipping, profile choice | S9 | Done, merged |
 | C3 | Curve editor | C2 | Done, merged |
 | C4 | White balance picker and automatic white balance in the window | B1, A7 | Done, merged |
-| C5a | Editor panel: sections that fold, row of tools | C2-C4 | Done, not merged |
-| C5b | Crop tool: frame, ratios, straighten, turn | B5, C5a | Done, not merged |
+| C5a | Editor panel: sections that fold, row of tools | C2-C4 | Done, merged |
+| C5b | Crop tool: frame, ratios, straighten, turn | B5, C5a | Done, merged |
 | C5c | Export dialog with progress | A3 | |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Core, command line and MCP done. The window is missing. |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Ratings and flags done in core, command line and MCP. The window, catalogue and sorting are missing. |
