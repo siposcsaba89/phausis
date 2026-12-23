@@ -37,6 +37,8 @@ add_library(${PROJECT_NAME} STATIC
     src/dng_sdk.h
     src/exif.cpp
     src/exif.h
+    src/exif_reader.cpp
+    src/exif_reader.h
     src/failure.cpp
     src/failure.h
     src/file_writer.cpp

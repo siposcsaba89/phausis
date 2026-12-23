@@ -2,6 +2,7 @@
 
 #include "dng_photo.h"
 #include "dng_sdk.h"
+#include "exif_reader.h"
 #include "failure.h"
 #include "native_photo.h"
 
@@ -41,5 +42,10 @@ model::Result<model::Image> PhotoFiles::readPreview(const model::PhotoId & photo
     return readPhoto(photo, *m_dng_sdk,
         [&](rawdecode::RawFile & raw) { return nativePreview(raw, preferred_width); },
         [&](FilePtr file) { return dngPreview(std::move(file), preferred_width); });
+}
+
+model::Result<model::JpegInfo> PhotoFiles::readJpegInfo(const std::filesystem::path & jpeg)
+{
+    return guarded(jpeg, [&] { return rawio::readJpegInfo(*openForReading(jpeg)); });
 }
 }

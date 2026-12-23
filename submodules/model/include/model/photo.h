@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <vector>
 #include <Eigen/Dense>
 #include <color/geometry.h>
@@ -42,6 +43,13 @@ struct PhotoInfo
     Metadata metadata;
 };
 
+/// What the EXIF of a JPEG file says. Empty where it says nothing.
+struct JpegInfo
+{
+    Metadata metadata; /// only the camera and the capture time
+    std::string software;
+};
+
 /// Reads files. Calls block, so they belong on a worker.
 class PhotoSource
 {
@@ -54,5 +62,10 @@ public:
     /// The smallest embedded preview wider than preferred_width, otherwise the largest one. It can be reduced,
     /// but stays wider than that.
     virtual Result<Image> readPreview(const PhotoId & photo, int32_t preferred_width) = 0;
+    /// Of a file of its own, not of a preview in a photo.
+    virtual Result<JpegInfo> readJpegInfo(const std::filesystem::path &)
+    {
+        return std::unexpected(Error{ErrorCode::Unsupported, "JPEG files cannot be read"});
+    }
 };
 }

@@ -1,4 +1,5 @@
 #include <rawio/jpeg_files.h>
+#include <rawio/photo_files.h>
 #include "photo_builder.h"
 
 using model::ErrorCode;
@@ -126,4 +127,45 @@ TEST_F(JpegFiles, ProfileAndMetadataAreAddedOnlyWhenAsked)
     const size_t profile_end = exif_end + 2 + (uint8_t(jpeg[exif_end + 2]) << 8 | uint8_t(jpeg[exif_end + 3]));
     EXPECT_EQ(jpeg.substr(exif_end + 4, 11), "ICC_PROFILE");
     EXPECT_EQ(jpeg.substr(0, jfif_end) + jpeg.substr(profile_end), plain);
+}
+
+TEST_F(JpegFiles, CameraAndTimeAreReadBack)
+{
+    using namespace std::chrono;
+    rawio::PhotoFiles photos;
+    model::JpegOptions options;
+    options.metadata.emplace();
+    options.metadata->make = "Canon";
+    options.metadata->model = "Canon EOS 77D";
+    options.metadata->capture_time = {local_days(2024y / February / 29) + 23h + 58min + 7s, -210min};
+    ASSERT_TRUE(jpegs.writeJpeg(image, folder.path / "a.jpg", options));
+    const auto info = photos.readJpegInfo(folder.path / "a.jpg");
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_EQ(info->metadata, *options.metadata);
+    EXPECT_EQ(info->software, "PixelLight");
+
+    ASSERT_TRUE(jpegs.writeJpeg(image, folder.path / "plain.jpg", {}));
+    EXPECT_EQ(photos.readJpegInfo(folder.path / "plain.jpg")->metadata, model::Metadata());
+
+    const std::string big_endian("\xFF\xD8\xFF\xE1\x00\x22" "Exif\0\0MM\0\x2A\0\0\0\x08\0\x01\x01\x10\0\x02\0\0\0\x03R5\0\0\0\0\0\0\xFF\xD9", 40);
+    EXPECT_EQ(photos.readJpegInfo(folder.write("b.jpg", big_endian))->metadata.model, "R5");
+}
+
+TEST_F(JpegFiles, DamagedExifIsAnError)
+{
+    rawio::PhotoFiles photos;
+    model::JpegOptions options;
+    options.metadata.emplace();
+    options.metadata->model = "Canon EOS 77D";
+    const auto encoded = jpegs.encodeJpeg(image, options);
+    const Bytes good(reinterpret_cast<const uint8_t *>(encoded->data()), reinterpret_cast<const uint8_t *>(encoded->data()) + 200);
+    for (size_t size = 0; size < 100; ++size)
+        EXPECT_EQ(photos.readJpegInfo(folder.write("a.jpg", std::span(good).first(size))).error().code, ErrorCode::Corrupt) << size;
+    for (size_t at = 20; at < good.size(); ++at)
+    {
+        Bytes damaged = good;
+        damaged[at] = 0xFF;
+        const auto info = photos.readJpegInfo(folder.write("a.jpg", damaged));
+        EXPECT_TRUE(info || info.error().code == ErrorCode::Corrupt) << at;
+    }
 }
