@@ -320,9 +320,14 @@ bool halvesAgree(const std::vector<Sample> & samples, const Shift & whole)
 color::RadialScale scaleFor(const Shift & shift, double unit)
 {
     color::RadialScale scale;
-    scale.coefficients[0] = 1.0 - shift.linear / unit;
-    scale.coefficients[2] = -shift.cubic / unit;
+    scale.coefficients[0] = 1.0 - SHARE_AFTER_DEMOSAICING * shift.linear / unit;
+    scale.coefficients[2] = -SHARE_AFTER_DEMOSAICING * shift.cubic / unit;
     return scale;
+}
+
+Eigen::Vector2d offsetFor(const Shift & shift)
+{
+    return -SHARE_AFTER_DEMOSAICING * Eigen::Vector2d(shift.x, shift.y);
 }
 }
 
@@ -347,6 +352,6 @@ std::optional<color::Fringes> measureFringes(const model::SensorInfo & sensor, s
         return std::nullopt;
     const double unit = std::min(levels.active_area.w, levels.active_area.h) / 2.0;
     return color::Fringes{.unit = unit, .red = scaleFor(shifts[0], unit), .blue = scaleFor(shifts[1], unit),
-        .red_offset = {-shifts[0].x, -shifts[0].y}, .blue_offset = {-shifts[1].x, -shifts[1].y}};
+        .red_offset = offsetFor(shifts[0]), .blue_offset = offsetFor(shifts[1])};
 }
 }

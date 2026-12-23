@@ -320,9 +320,9 @@ TEST(FringeMeasurement, FindsHowFarTheColoursAreMoved)
     const model::PhotoInfo info = testInfo(width, height);
     const auto fringes = render::measureFringes(info.sensor, std::as_bytes(std::span(samples)));
     ASSERT_TRUE(fringes);
-    EXPECT_NEAR((fringes->red.at(1.0) - 1.0) * unit, 1.2, 0.05);
-    EXPECT_NEAR((fringes->blue.at(1.0) - 1.0) * unit, -0.7, 0.05);
-    EXPECT_NEAR(fringes->red_offset.x(), -0.3, 0.05);
+    EXPECT_NEAR((fringes->red.at(1.0) - 1.0) * unit, 1.2 * render::SHARE_AFTER_DEMOSAICING, 0.05);
+    EXPECT_NEAR((fringes->blue.at(1.0) - 1.0) * unit, -0.7 * render::SHARE_AFTER_DEMOSAICING, 0.05);
+    EXPECT_NEAR(fringes->red_offset.x(), -0.3 * render::SHARE_AFTER_DEMOSAICING, 0.05);
     EXPECT_NEAR(fringes->blue_offset.x(), 0.0, 0.05);
 
     std::ranges::fill(samples, uint16_t(3000));
