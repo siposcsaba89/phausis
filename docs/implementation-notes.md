@@ -106,7 +106,7 @@ The references include the bugs below on purpose. After fixing one, move the old
 - `submodules/model` holds the plain data and the interfaces `Renderer`, `PhotoSource` and `Analysis`. It links only `color`. The app does not
   use it yet; the first user is the core in step 5.
 - `CVLight` uses `color`. `cvl::toNapalm` turns the sample type of `MosaicInfo` into a `napalm` type.
-- `Geometry` knows only the orientation. Crop and free rotation are added to it later.
+- `Geometry` knows the size of the sensor and the orientation. Crop and free rotation are added to it later.
 - Removed because nothing used them: the counter that numbered profiles, `fit_poly` and `eval_poly`.
 
 Build the tests with `-DBUILD_UNIT_TESTS=ON` (needs gtest) and run `ctest -C Release`. Each module also builds alone, without a GPU
@@ -342,10 +342,8 @@ How it works:
 
 Decided while building, because the architecture leaves it open:
 
-- `region` is a part of the image that `render()` returns for the whole region. Today that is the sensor without its border. When crop and
-  rotation exist, it is a part of the cropped, upright image.
-- `Priority::Export` uses 16-bit integers between the stages and everything else 32-bit float, as before. The two give slightly different
-  pictures. Step 11 should end this.
+- `region` is a part of the image that `render()` returns for the whole region. That is the upright sensor without its border, and
+  the cropped one when crop exists.
 - A probe has the priority of a visible preview, and its radius is a share of the width of the sensor. Only pixels inside the image count.
 - A pixel counts as clipped when a channel is shown as 255 after rounding to 8 bits.
 - An output side has at most 65535 pixels and an image at most 268 million. An unknown `process_version` gives `Unsupported`.
@@ -387,8 +385,6 @@ regions, thumbnails and analysis; 8-bit sensor data; and the clipped share, whic
 For the next parts:
 
 - A client passes results to its main thread with `Workspace::post()`.
-- Photos lie as the sensor saw them until step 11. The picker of the core already converts from the upright image, so on a rotated photo the window
-  must not use it as it is, or the wrong place is measured.
 - Edits that cannot be saved next to the photo go to `core::defaultEditFolder()`. All clients must use it.
 
 Not checked: other graphics chips, Linux and macOS.
@@ -590,36 +586,27 @@ Image quality:
 
 - No clipping to camera white before the colour matrix, so bright highlights may turn magenta (`hsv_map_correct.cl`).
   Reproduced: the snow in the reference photo `white_sky` is pink with the built-in profile, and with the look at lower exposure.
-- 8-bit export cuts off decimals instead of rounding (`kernel_convert.cl:18-20`). Confirmed in all reference exports.
-- `hue_sat_map_kernel` and `hue_sat_map_lt_kernel` never set alpha, so it holds leftover values. Not visible today, because the tone
-  step writes its own alpha. The references store only red, green and blue.
 - Small previews use one bilinear read from the full image, which causes jagged detail (`hsv_map_correct.cl:204-211`).
 - Pixel centres are slightly off in the same step.
-- Orientation is read but never used.
 - Exports have no colour profile and no EXIF data.
-- One entry of the colour temperature table looks like a printing error in the source book: 0.24702 at 3077 K, probably 0.24792
-  (`color/src/color_temperature.cpp`, `temp_table`). It is about 0.0009 too low compared with its neighbours, or roughly 30 K. The DNG SDK
-  seems to have the same value.
 - `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
-
-- Previews and exports differ slightly, because exports use 16-bit integers between the stages.
 - The demosaiced image of an 8-bit DNG has only 8 bits, so it loses precision.
 
 Loading and GPU:
 
-- An error is created but never thrown in the curve code: an unsupported curve type leaves the table unchanged and reports nothing in a release build
-  (`color/src/curve.cpp`, end of `calculateLookUpTable`). There the table is also right only for the default width of 1025.
 - `updateCameraProfile` reads two colour matrices and two temperatures also when the profile has only one
   (`color/src/profile.cpp:59-62, 77-78`). Profiles from `rawio` always have two.
 - `UserCameraProfile` keeps a plain pointer to its profile (`color/include/color/profile.h`), which must not outlive a list of profiles.
-- Two curve points with the same x divide by zero (`color/src/curve.cpp:285`).
+- `calculateLookUpTable` divides by zero for two curve points with the same x. The core and the renderer refuse such curves.
 - `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
 - After a real reset of the graphics driver, the renderer cannot recover on the device of the window, which is lost too: the window saves and closes.
   Not tried with Vulkan. With OpenCL no new context could be created in the same process.
 - When another photo appears at the same path, as on a changed memory card, the renderer shows the old one while it is in its cache.
 - Two photos side by side that need more than 256 MB together are loaded again in turns.
 - `app_utils` has no user any more.
+- The test `GpuRendererMemory.DoesNotGrowWhenCreatedAgain` usually fails on the GTX 1080: 30 to 104 MB for 20 renderers, limit 20 MB. It did so
+  before B1 too. Whether memory is really lost was not examined.
 
 ## Profile fitting with the owner's photos
 
@@ -717,6 +704,22 @@ Decided while building, because the architecture leaves it open:
 - Extensions of raw files are listed in `edit_files.cpp`. A format added to `rawio` must be added there too.
 - An edit whose photo was renamed counts in `list_photos` only after the photo was loaded.
 
-For package B1: the renderer returns photos as the sensor saw them, so previews, exports and `region` are not upright yet, and
-`set_white_balance_from_point` measures the wrong place on a rotated photo. When the renderer turns photos, `Document::renderedSize()` must return
-`imageSize()`. Without that change rotated photos would be stretched.
+## Work packages B1 and B2
+
+Photos are upright everywhere: window, command line, `render_preview`, `region`, the white balance picker and exports.
+
+- `model::geometryOf(PhotoInfo, EditState)` is the only place that makes a `color::Geometry`. Points use it through `Document::geometry()`, pictures through
+  `prepareRender()`. `imagePixelsToSensor()` is a matrix in pixels, so crop, angle and turns (B5) can be multiplied into it.
+- The kernels still add half a sensor pixel to every position. `outputToSensor()` in `render_setup.cpp` takes this into account, so an export in full size
+  has exactly the pixels of the sensor in all eight orientations. B4 changes both places together.
+- `render::IMAGE_VERSION` (`render/image_version.h`) belongs into the key of stored thumbnails. Raise it with every change of the pictures.
+
+| Fix | Version | Reference images that changed |
+|---|---|---|
+| Upright | 1 | `tree`, which was a portrait photo already, without its two sensor images. New: `portrait`. |
+| 8 bits are rounded, also in the histogram | 2 | All 8-bit images and histograms. Steps of 0 or +1. White is 255 instead of 254. |
+| 32-bit float between the stages, also for exports | 3 | All exports, at most 0.0009. |
+| Alpha, curve table | 3 | None |
+| Temperature table, 0.24792 at 3077 K | 4 | `high_iso`, at most 0.0005. One neutral colour read as 3125 K is now 3147 K. |
+
+`reference_vulkan/` has 199 images (4.3 GB) and is the set after these fixes. `reference_vulkan_before_b1/` is the one before.

@@ -13,8 +13,8 @@ Update the state column when a package is merged.
 | A5 | MCP server on stdio, written by us with nlohmann-json | A2, A3 | |
 | A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | Done, merged |
 | A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done, merged |
-| B1 | Orientation, done once in `Geometry` | S9 | |
-| B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | |
+| B1 | Orientation, done once in `Geometry` | S9 | Done |
+| B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done |
 | B3 | Clipping to camera white before the matrix | B2 | |
 | B4 | Pixel centres, then an area filter for small previews | B3 | |
 | B5 | Crop, straighten, turn by 90 degrees | B4 | |
