@@ -2,6 +2,7 @@
 #include <atomic>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <random>
 #include <thread>
 #ifdef _WIN32
@@ -619,6 +620,189 @@ TEST(GpuGeometry, DarkCornersGetTheirLightBackAndWhiteStaysWhite)
                         worst = std::max(worst, std::abs(result[(size_t(y) * output.width + x) * 4 + i] - (y < output.height / 2 ? usual[i] : 1.0f)));
             EXPECT_LT(worst, 1e-3f) << output.width;
         }
+}
+
+class GpuLight : public ::testing::Test
+{
+protected:
+    using Edit = std::function<void(model::EditState &)>;
+
+    static render::RenderSetup setupOf(const Edit & edit, model::Size size, const model::Rect & region = {}, model::Size sensor = SENSOR)
+    {
+        auto wanted = fullRequest(PHOTO, size, Priority::Export, OutputFormat::Rgb16);
+        auto state = std::make_shared<model::EditState>(*wanted.state);
+        edit(*state);
+        wanted.state = state;
+        wanted.region = region;
+        return render::prepareRender(wanted, testInfo(sensor.width, sensor.height));
+    }
+    static void recover(model::EditState & state)
+    {
+        state.tone.shadows = 100.0f;
+        state.tone.highlights = -100.0f;
+    }
+    std::vector<uint16_t> draw(const render::GpuPhoto & photo, const render::RenderSetup & setup)
+    {
+        const std::vector<std::byte> pixels = renderInStrips(gpu, photo, setup, setup.output_size.height).pixels;
+        std::vector<uint16_t> values(pixels.size() / 2);
+        std::memcpy(values.data(), pixels.data(), pixels.size());
+        return values;
+    }
+    /// What becomes of a grey ramp from black to white, without a profile and its curve.
+    std::vector<uint16_t> ramp(const Edit & edit)
+    {
+        const model::Size size{1024, 16};
+        std::vector<uint16_t> colours;
+        for (int32_t y = 0; y < size.height; ++y)
+            for (int32_t x = 0; x < size.width; ++x)
+                colours.insert(colours.end(), 4, uint16_t(x * 65535 / (size.width - 1)));
+        std::vector<uint16_t> values = draw(*gpu.loadDemosaiced(size, colours), withoutProfile(setupOf(edit, size, {}, size)));
+        std::vector<uint16_t> row(size_t(size.width));
+        for (size_t x = 0; x < row.size(); ++x)
+            row[x] = values[x * 3 + 1];
+        return row;
+    }
+    static render::RenderSetup withoutProfile(render::RenderSetup setup)
+    {
+        setup.hue_sat_map = setup.look_table = std::nullopt;
+        setup.camera_white = {1.0f, 1.0f, 1.0f};
+        setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+        setup.white = 1.0f;
+        setup.black = setup.exposure = 0.0f;
+        setup.tone_curve.resize(4097);
+        for (size_t i = 0; i < setup.tone_curve.size(); ++i)
+            setup.tone_curve[i] = float(i) / 4096.0f;
+        return setup;
+    }
+
+    render::NapalmGpu gpu{NO_CACHE};
+};
+
+TEST_F(GpuLight, StripsAndRegionsAreIdenticalToTheWholePicture)
+{
+    const auto photo = load(gpu, *testSource(), PHOTO);
+    const render::RenderSetup setup = setupOf(recover, SENSOR);
+    const Rendered whole = renderInStrips(gpu, *photo, setup, SENSOR.height);
+    EXPECT_FALSE(whole.pixels == renderInStrips(gpu, *photo, setupOf([](auto &) {}, SENSOR), SENSOR.height).pixels);
+    EXPECT_TRUE(renderInStrips(gpu, *photo, setup, 77).pixels == whole.pixels);
+
+    const model::Size part{SENSOR.width / 2, SENSOR.height / 2};
+    const Rendered region = renderInStrips(gpu, *photo, setupOf(recover, part, {0.25f, 0.25f, 0.5f, 0.5f}), part.height);
+    const size_t row_bytes = size_t(part.width) * 6;
+    for (int32_t y = 0; y < part.height; ++y)
+        ASSERT_EQ(std::memcmp(&region.pixels[y * row_bytes], &whole.pixels[size_t(y + part.height / 2) * row_bytes * 2 + row_bytes / 2], row_bytes), 0) << y;
+}
+
+TEST_F(GpuLight, SmallPicturesLookLikeTheWholeOne)
+{
+    const std::vector<std::byte> smooth = mosaic(SENSOR, [](int32_t x, int32_t y) {
+        const auto value = uint16_t(800 + 14000.0 * std::pow(0.5 + 0.5 * std::sin(x * 0.02) * std::cos(y * 0.025), 3.0));
+        return std::array{value, value, value};
+    });
+    const auto photo = gpu.load(testInfo(SENSOR.width, SENSOR.height), smooth, false);
+    const model::Size fitted{SENSOR.width / 4, SENSOR.height / 4};
+    const std::vector<uint16_t> whole = draw(*photo, setupOf(recover, SENSOR)), reduced = draw(*photo, setupOf(recover, fitted));
+    float worst = 0.0f;
+    for (int32_t y = 2; y < fitted.height - 2; ++y)
+        for (int32_t x = 2; x < fitted.width - 2; ++x)
+        {
+            float sum = 0.0f;
+            for (int32_t i = 0; i < 16; ++i)
+                sum += whole[(size_t(y * 4 + i / 4) * SENSOR.width + x * 4 + i % 4) * 3 + 1] / 16.0f;
+            worst = std::max(worst, std::abs(sum - reduced[(size_t(y) * fitted.width + x) * 3 + 1]) / 65535.0f);
+        }
+    EXPECT_LT(worst, 0.01f);
+}
+
+TEST_F(GpuLight, BlackAndWhiteStayAndTheOppositeContrastIsTheInverse)
+{
+    const auto contrast = [&](float value) { return ramp([=](model::EditState & state) { state.tone.contrast = value; }); };
+    const std::vector<uint16_t> plain = ramp([](model::EditState &) {}), strong = contrast(100.0f), weak = contrast(-100.0f);
+    EXPECT_EQ(plain.back(), 65535);
+    for (const auto & values : {strong, weak, ramp([](auto & state) { state.tone.shadows = 100.0f; }),
+             ramp([](auto & state) { state.tone.shadows = -100.0f; }), ramp([](auto & state) { state.tone.highlights = 100.0f; }),
+             ramp([](auto & state) { state.tone.highlights = -100.0f; })})
+    {
+        EXPECT_LE(values.front(), 1);
+        EXPECT_GE(values.back(), 65535 - 40);
+        EXPECT_TRUE(std::ranges::is_sorted(values));
+        EXPECT_FALSE(values == plain);
+    }
+    for (size_t x = 100; x < plain.size(); ++x)
+    {
+        const size_t same = size_t(std::ranges::lower_bound(plain, strong[x]) - plain.begin());
+        if (same >= plain.size() - 1)
+            break;
+        ASSERT_GE(weak[same] + 1, plain[x - 1]) << x;
+        ASSERT_LE(weak[same - 1], plain[x] + 1) << x;
+    }
+}
+
+TEST_F(GpuLight, SaturationClipsNoChannel)
+{
+    const model::Size size{64, 64};
+    std::mt19937 random(5);
+    std::vector<uint16_t> colours(size_t(size.width) * size.height * 4);
+    for (uint16_t & value : colours)
+        value = uint16_t(random() >> 16);
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    const auto draws = [&](float saturation, float vibrance) {
+        return draw(*photo, withoutProfile(setupOf([=](model::EditState & state) {
+            state.colour = {.vibrance = vibrance, .saturation = saturation};
+        }, size, {}, size)));
+    };
+    const std::vector<uint16_t> plain = draws(0.0f, 0.0f), strong = draws(100.0f, 100.0f), grey = draws(-100.0f, 0.0f);
+    size_t inside = 0;
+    for (size_t i = 0; i < plain.size(); i += 3)
+    {
+        const auto [lowest, highest] = std::minmax({plain[i], plain[i + 1], plain[i + 2]});
+        EXPECT_NEAR(grey[i], grey[i + 1], 8);
+        EXPECT_NEAR(grey[i], grey[i + 2], 8);
+        if (lowest < 2000 || highest > 65000)
+            continue;
+        ++inside;
+        EXPECT_GT(std::min({strong[i], strong[i + 1], strong[i + 2]}), 0);
+        EXPECT_LT(std::max({strong[i], strong[i + 1], strong[i + 2]}), 65535);
+    }
+    EXPECT_GT(inside, 100u);
+}
+
+TEST_F(GpuLight, HighlightsStartWithoutAJump)
+{
+    const auto source = testSource();
+    for (const bool rebuilt : {false, true})
+    {
+        const auto photo = gpu.load(*source->readInfo(PHOTO), *source->readSensorData(PHOTO), rebuilt);
+        const auto draws = [&](float highlights) {
+            return draw(*photo, setupOf([=](model::EditState & state) {
+                state.detail.highlights = rebuilt;
+                state.tone.exposure = 2.0f;
+                state.tone.highlights = highlights;
+            }, SENSOR));
+        };
+        const std::vector<uint16_t> before = draws(0.0f);
+        const std::vector<uint16_t> after = draws(-0.1f);
+        int worst = 0;
+        for (size_t i = 0; i < before.size(); ++i)
+            worst = std::max(worst, std::abs(int(before[i]) - after[i]));
+        EXPECT_GT(worst, 0) << rebuilt;
+        EXPECT_LT(worst, 130) << rebuilt;
+    }
+}
+
+TEST_F(GpuLight, FollowsTheDetailOfThePhoto)
+{
+    const auto source = testSource();
+    const auto drawn_before = load(gpu, *source, PHOTO), fresh = load(gpu, *source, PHOTO);
+    const render::RenderSetup setup = setupOf(recover, SENSOR);
+    const std::vector<uint16_t> noisy = draw(*drawn_before, setup);
+    const render::DetailSettings settings{1.0f, 1.0f, 1.0f};
+    for (const auto & photo : {drawn_before.get(), fresh.get()})
+        for (int i = 0; i < 100 && !gpu.hasDetail(*photo, settings); ++i)
+            gpu.improveDetail(*photo, settings);
+    const std::vector<uint16_t> clean = draw(*drawn_before, setup);
+    EXPECT_FALSE(clean == noisy);
+    EXPECT_TRUE(clean == draw(*fresh, setup));
 }
 
 TEST(GpuStatistics, CountEveryPixel)

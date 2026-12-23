@@ -261,6 +261,58 @@ TEST(RenderSetup, NegativeExposureUsesTheRoomAboveWhite)
     EXPECT_NEAR(all.exposure, -3.0f - std::log2(0.35f), 1e-5f);
 }
 
+TEST(RenderSetup, HasLightOnlyWhenASettingIsUsed)
+{
+    auto edited = request(A);
+    EXPECT_FALSE(render::prepareRender(edited, PHOTO).light);
+    const std::vector<std::function<void(model::EditState &)>> edits = {
+        [](auto & state) { state.tone.contrast = 1.0f; }, [](auto & state) { state.tone.highlights = 1.0f; },
+        [](auto & state) { state.tone.shadows = 1.0f; }, [](auto & state) { state.tone.whites = 1.0f; },
+        [](auto & state) { state.colour.vibrance = 1.0f; }, [](auto & state) { state.colour.saturation = 1.0f; }};
+    for (const auto & edit : edits)
+    {
+        auto state = std::make_shared<model::EditState>(*edited.state);
+        edit(*state);
+        auto changed = edited;
+        changed.state = state;
+        EXPECT_TRUE(render::prepareRender(changed, PHOTO).light);
+    }
+}
+
+TEST(RenderSetup, HighlightsOpenTheRoomAboveWhiteAndNothingElseGetsDarker)
+{
+    render::RenderSetup setup;
+    setup.camera_to_pro_photo = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    setup.camera_white = {0.5f, 1.0f, 0.8f};
+    setup.black = 0.01f;
+    setup.white = 0.5f;
+    setup.keeps_hue = true;
+    const std::array<float, 3> scales{0.7f, 0.35f, 0.4375f};
+    const auto brightness = [](const render::WhiteSetup & white, float stored) {
+        return (stored * white.camera_to_pro_photo[4] - white.black) / (white.white - white.black);
+    };
+    for (const float exposure : {0.0f, -0.5f})
+    {
+        setup.exposure = exposure;
+        setup.light.reset();
+        const render::WhiteSetup usual = render::whiteSetup(setup, scales);
+        EXPECT_EQ(usual.headroom, 1.0f);
+        float limit = usual.limit;
+        for (const float highlights : {-0.01f, -0.5f, -1.0f})
+        {
+            setup.light = render::LightSetup{.highlights = highlights};
+            const render::WhiteSetup open = render::whiteSetup(setup, scales);
+            EXPECT_GT(open.limit, limit);
+            EXPECT_GT(open.headroom, 1.0f);
+            EXPECT_EQ(open.exposure, usual.exposure);
+            for (const float stored : {0.02f, 0.1f, 0.15f})
+                EXPECT_NEAR(brightness(open, stored), brightness(usual, stored), 1e-5f);
+            limit = open.limit;
+        }
+        EXPECT_NEAR(limit, 1.0f / 0.35f, 1e-5f);
+    }
+}
+
 TEST(HighestValue, IsWhereTheSensorClips)
 {
     const model::PhotoInfo info = testInfo(1000, 80);

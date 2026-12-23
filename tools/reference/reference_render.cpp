@@ -293,6 +293,17 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
         saveResult<uint8_t>(out + (exposure == 0.0f ? "highlights" : "highlights_dark") + "_look_rgb8.npy",
             render(look, repaired, {full.width / 4, full.height / 4}, model::OutputFormat::Rgb8, model::Priority::Export).image);
     }
+    const Edit light{"light", [](model::EditState & e) {
+                         e.detail.highlights = true;
+                         e.tone.contrast = 30.0f;
+                         e.tone.highlights = -70.0f;
+                         e.tone.shadows = 60.0f;
+                         e.tone.whites = 20.0f;
+                         e.colour = {.vibrance = 40.0f, .saturation = 15.0f};
+                     }};
+    for (const auto & [variant, profile] : variants)
+        saveResult<uint8_t>(out + "light_" + variant + "_rgb8.npy",
+            render(profile, light, {full.width / 4, full.height / 4}, model::OutputFormat::Rgb8, model::Priority::Export).image);
 }
 
 std::vector<uint16_t> randomValues(std::mt19937 & random, size_t count)
