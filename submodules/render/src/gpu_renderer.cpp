@@ -1,0 +1,37 @@
+#include "render/gpu_renderer.h"
+
+#include <utility>
+#include "open_cl_gpu.h"
+#include "scheduler.h"
+
+namespace render
+{
+namespace
+{
+std::filesystem::path defaultKernelCache()
+{
+    const std::filesystem::path folder = napalm::userCacheFolder();
+    return folder.empty() ? folder : folder / "PixelLight" / "kernels";
+}
+}
+
+GpuRenderer::GpuRenderer(std::shared_ptr<model::PhotoSource> source, RendererOptions options)
+{
+    napalm::ContextOptions context;
+    context.cache_folder = options.kernel_cache ? std::move(*options.kernel_cache) : defaultKernelCache();
+    m_scheduler = std::make_unique<Scheduler>(std::move(source),
+        [context = std::move(context)] { return std::make_unique<OpenClGpu>(context); }, options.photo_memory);
+}
+
+GpuRenderer::~GpuRenderer() = default;
+
+void GpuRenderer::render(model::RenderRequest request, RenderDone done)
+{
+    m_scheduler->render(std::move(request), std::move(done));
+}
+
+void GpuRenderer::probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done)
+{
+    m_scheduler->probe(photo, sensor_point, radius, std::move(done));
+}
+}

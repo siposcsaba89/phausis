@@ -1,0 +1,138 @@
+#pragma once
+
+#include <condition_variable>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <variant>
+#include <vector>
+#include <model/photo.h>
+#include <model/render.h>
+#include "gpu.h"
+#include "strips.h"
+
+namespace render
+{
+/// Decides what the render thread does next. A request is done in steps: load the photo into graphics memory, then one
+/// strip of the image after the other. Before each step the most important request that can go on is chosen again.
+///
+/// Files are read by two other threads. One of them reads only for visible previews and probes, so a slow file of an
+/// export cannot hold them up. Each thread reads the next photo only when its last one has reached the GPU.
+///
+/// When a step fails, the context and all photos in it are given up and loaded again. Finished strips are kept. A
+/// request ends with an error at its second failure.
+class Scheduler : public model::Renderer
+{
+public:
+    /// The function is called on the render thread, when a context is needed.
+    using CreateGpu = std::function<std::unique_ptr<Gpu>()>;
+
+    Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory);
+    ~Scheduler() override;
+
+    void render(model::RenderRequest request, RenderDone done) override;
+    void probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done) override;
+private:
+    struct RenderWork
+    {
+        model::RenderRequest request;
+        RenderDone done;
+        std::optional<RenderSetup> setup;
+        model::RenderResult result;
+        int32_t next_row = 0;
+        uint64_t clipped = 0;
+    };
+
+    struct ProbeWork
+    {
+        model::Point point;
+        float radius;
+        ProbeDone done;
+    };
+
+    struct Job
+    {
+        model::PhotoId photo;
+        model::Priority priority;
+        std::optional<model::ViewId> view;
+        std::variant<RenderWork, ProbeWork> work;
+        bool started = false; /// then a new request does not replace it
+        int failures = 0;
+    };
+
+    enum class PhotoState
+    {
+        Reading,
+        Read,
+        Uploading,
+        OnGpu
+    };
+
+    struct SensorData
+    {
+        model::SensorInfo sensor;
+        PhotoValues values;
+        std::vector<std::byte> samples;
+    };
+
+    struct Photo
+    {
+        PhotoState state = PhotoState::Reading;
+        SensorData data; /// while Read
+        PhotoValues values;
+        std::unique_ptr<GpuPhoto> image; /// only the render thread uses and destroys it
+        size_t bytes = 0;
+        uint64_t last_used = 0;
+    };
+
+    using Lock = std::unique_lock<std::mutex>;
+    using JobPtr = std::shared_ptr<Job>;
+
+    void runRenderThread();
+    void deliver(Lock & lock);
+    JobPtr nextJob() const;
+    bool isNeeded(const model::PhotoId & photo) const;
+    void upload(Lock & lock, const JobPtr & job, Photo & photo);
+    void work(Lock & lock, const JobPtr & job, Photo & photo);
+    void renderStrip(RenderWork & work, const Photo & photo);
+    void freeMemory(Lock & lock, size_t needed);
+    Gpu & gpu();
+    void failed(Lock & lock, const JobPtr & job, const std::string & message);
+    void finish(const JobPtr & job);
+    void finish(const JobPtr & job, model::Error error);
+    void finishAll(const model::PhotoId & photo, const model::Error & error);
+    void dropUnneededData();
+
+    void runReader(bool only_visible);
+    JobPtr nextToRead(bool only_visible, const std::optional<model::PhotoId> & last) const;
+    model::Result<SensorData> readPhoto(const model::PhotoId & photo);
+
+    const std::shared_ptr<model::PhotoSource> m_source;
+    const CreateGpu m_create_gpu;
+    const size_t m_photo_memory;
+
+    std::mutex m_mutex;
+    std::condition_variable m_render_work;
+    std::condition_variable m_read_work;
+    bool m_stop = false;
+    std::vector<JobPtr> m_jobs; /// the most important first, then in the order of arrival
+    std::vector<std::function<void()>> m_finished;
+    std::map<model::PhotoId, Photo> m_photos;
+    std::optional<model::PhotoId> m_visible_photo;
+
+    std::unique_ptr<Gpu> m_gpu; /// this and the next members belong to the render thread
+    bool m_gpu_was_prepared = false;
+    StripPlanner m_strips;
+    uint64_t m_uses = 0;
+
+    std::jthread m_reader_for_all;
+    std::jthread m_reader_for_visible;
+    std::jthread m_render_thread;
+};
+}

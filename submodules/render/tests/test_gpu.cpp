@@ -1,0 +1,359 @@
+#include <algorithm>
+#include <atomic>
+#include <cstring>
+#include <fstream>
+#include <random>
+#include <thread>
+#ifdef _WIN32
+#define NOMINMAX
+#include <Windows.h>
+#include <Psapi.h>
+#endif
+#include <render/gpu_renderer.h>
+#include "open_cl_gpu.h"
+#include "request_support.h"
+#include "scheduler.h"
+
+namespace
+{
+const model::Size SENSOR{640, 480};
+const model::PhotoId PHOTO{"noise"}, PATCHES{"patches"}, OTHER{"other"};
+
+/// Values of the red, green and blue pixels of an RGGB sensor.
+template <typename ColourAt>
+std::vector<std::byte> mosaic(model::Size size, ColourAt colour_at)
+{
+    std::vector<uint16_t> samples(size_t(size.width) * size.height);
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+            samples[size_t(y) * size.width + x] = colour_at(x, y)[size_t(y % 2 + x % 2)];
+    const auto bytes = std::as_bytes(std::span(samples));
+    return {bytes.begin(), bytes.end()};
+}
+
+std::vector<std::byte> noise(model::Size size, uint32_t seed)
+{
+    std::mt19937 random(seed);
+    return mosaic(size, [&](int32_t x, int32_t y) {
+        const uint16_t brightness = uint16_t(512 + (x * 20 + y * 5) % 15000);
+        return std::array<uint16_t, 3>{uint16_t(brightness + random() % 500), uint16_t(brightness + random() % 900), brightness};
+    });
+}
+
+/// The left half has the levels 1/2, 1/4, 1/8 and the right half 1/8, 1/2, 1.
+std::vector<std::byte> patches(model::Size size)
+{
+    const auto level = [](float value) { return uint16_t(512 + value * (16000 - 512)); };
+    return mosaic(size, [&](int32_t x, int32_t) {
+        return x < size.width / 2 ? std::array{level(0.5f), level(0.25f), level(0.125f)}
+                                  : std::array{level(0.125f), level(0.5f), level(1.0f)};
+    });
+}
+
+std::shared_ptr<TestSource> testSource()
+{
+    auto source = std::make_shared<TestSource>();
+    source->add(PHOTO, testInfo(SENSOR.width, SENSOR.height), noise(SENSOR, 1));
+    source->add(OTHER, testInfo(500, 300), noise({500, 300}, 2));
+    source->add(PATCHES, testInfo(SENSOR.width, SENSOR.height), patches(SENSOR));
+    return source;
+}
+
+model::RenderRequest fullRequest(const model::PhotoId & photo, model::Size size, Priority priority, OutputFormat format)
+{
+    auto profile = testProfile();
+    profile->hue_sat_map = {testTable(6, 5, 1), testTable(6, 5, 1)};
+    profile->look_table = std::make_shared<color::HueSatMap>(testTable(6, 5, 3));
+    auto full = request(photo, size, priority);
+    full.profile = profile;
+    full.format = format;
+    full.region = {0.1f, 0.05f, 0.8f, 0.9f};
+    auto state = std::make_shared<model::EditState>();
+    state->tone.exposure = 0.4f;
+    full.state = state;
+    return full;
+}
+
+const napalm::ContextOptions NO_CACHE{.cache_folder = {}};
+
+std::unique_ptr<render::GpuPhoto> load(render::Gpu & gpu, TestSource & source, const model::PhotoId & photo)
+{
+    return gpu.load(source.readInfo(photo)->sensor, *source.readSensorData(photo));
+}
+
+struct Rendered
+{
+    std::vector<std::byte> pixels;
+    render::StripStatistics statistics;
+};
+
+Rendered renderInStrips(render::Gpu & gpu, const render::GpuPhoto & photo, const render::RenderSetup & setup, int32_t rows)
+{
+    const model::Size size = setup.output_size;
+    const size_t row_bytes = size.width * render::pixelSize(setup.format);
+    Rendered rendered{std::vector<std::byte>(row_bytes * size.height)};
+    for (int32_t row = 0; row < size.height; row += rows)
+    {
+        const render::Strip strip{row, std::min(rows, size.height - row)};
+        render::StripStatistics part;
+        gpu.render(photo, setup, strip, std::span(rendered.pixels).subspan(row * row_bytes, strip.rows * row_bytes), &part);
+        for (size_t channel = 0; channel < 3; ++channel)
+            for (size_t bin = 0; bin < 256; ++bin)
+                rendered.statistics.histogram[channel][bin] += part.histogram[channel][bin];
+        rendered.statistics.clipped += part.clipped;
+    }
+    return rendered;
+}
+
+/// Fails once, when the number of calls has counted down to zero.
+class FailingGpu : public render::Gpu
+{
+public:
+    explicit FailingGpu(std::atomic<int> & calls_until_failure) : m_calls(calls_until_failure), m_gpu(NO_CACHE) {}
+
+    model::Size maxImageSize() const override { return m_gpu.maxImageSize(); }
+    std::unique_ptr<render::GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override
+    {
+        return m_gpu.load(sensor, samples);
+    }
+    void render(const render::GpuPhoto & photo, const render::RenderSetup & setup, const render::Strip & strip,
+        std::span<std::byte> pixels, render::StripStatistics * statistics) override
+    {
+        if (--m_calls == 0)
+            throw napalm::Error("lost on purpose");
+        m_gpu.render(photo, setup, strip, pixels, statistics);
+    }
+    std::vector<Eigen::Vector3f> read(const render::GpuPhoto & photo, const render::PixelRect & area) override
+    {
+        return m_gpu.read(photo, area);
+    }
+private:
+    std::atomic<int> & m_calls;
+    render::OpenClGpu m_gpu;
+};
+
+#ifdef _WIN32
+size_t privateMemory()
+{
+    PROCESS_MEMORY_COUNTERS_EX counters{};
+    GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&counters), sizeof(counters));
+    return counters.PrivateUsage;
+}
+#endif
+}
+
+TEST(GpuStrips, AreIdenticalToOnePiece)
+{
+    const auto source = testSource();
+    render::OpenClGpu gpu(NO_CACHE);
+    const auto photo = load(gpu, *source, PHOTO);
+    for (const Priority priority : {Priority::VisiblePreview, Priority::Export})
+    {
+        for (const OutputFormat format : {OutputFormat::Rgb8, OutputFormat::Rgba8, OutputFormat::Rgb16})
+        {
+            for (const model::Size size : {model::Size{333, 251}, model::Size{1500, 700}})
+            {
+                const auto setup = render::prepareRender(fullRequest(PHOTO, size, priority, format), {SENSOR});
+                const Rendered whole = renderInStrips(gpu, *photo, setup, size.height);
+                EXPECT_GT(std::ranges::max(whole.pixels), std::byte(100));
+                for (const int32_t rows : {1, 16, 77})
+                {
+                    if (rows == 1 && size.width > 1000)
+                        continue;
+                    const Rendered strips = renderInStrips(gpu, *photo, setup, rows);
+                    EXPECT_TRUE(strips.pixels == whole.pixels) << size.width << " wide, " << rows << " rows";
+                    EXPECT_EQ(strips.statistics.histogram, whole.statistics.histogram);
+                    EXPECT_EQ(strips.statistics.clipped, whole.statistics.clipped);
+                }
+            }
+        }
+    }
+}
+
+TEST(GpuStrips, SchedulerGivesTheSameImage)
+{
+    const auto source = testSource();
+    const auto full = fullRequest(PHOTO, {3000, 2000}, Priority::Export, OutputFormat::Rgb16);
+    std::vector<std::byte> whole;
+    {
+        render::OpenClGpu gpu(NO_CACHE);
+        whole = renderInStrips(gpu, *load(gpu, *source, PHOTO), render::prepareRender(full, {SENSOR}), 2000).pixels;
+    }
+    render::GpuRenderer renderer(source);
+    ImageAnswer answer;
+    renderer.render(full, answer.done());
+    ASSERT_TRUE(answer.succeeded());
+    EXPECT_TRUE(answer.get()->image.pixels == whole);
+}
+
+TEST(GpuFormats, HaveTheSameColours)
+{
+    render::GpuRenderer renderer(testSource());
+    std::map<OutputFormat, std::vector<std::byte>> images;
+    for (const OutputFormat format : {OutputFormat::Rgb8, OutputFormat::Rgba8, OutputFormat::Rgb16})
+    {
+        ImageAnswer answer;
+        renderer.render(fullRequest(PHOTO, {333, 251}, Priority::VisiblePreview, format), answer.done());
+        ASSERT_TRUE(answer.succeeded());
+        images[format] = answer.get()->image.pixels;
+        ASSERT_EQ(images[format].size(), 333 * 251 * render::pixelSize(format));
+    }
+    for (size_t pixel = 0; pixel < 333 * 251; ++pixel)
+    {
+        ASSERT_EQ(images[OutputFormat::Rgba8][pixel * 4 + 3], std::byte(255));
+        for (size_t channel = 0; channel < 3; ++channel)
+        {
+            const int value = int(images[OutputFormat::Rgb8][pixel * 3 + channel]);
+            ASSERT_EQ(int(images[OutputFormat::Rgba8][pixel * 4 + channel]), value);
+            uint16_t wide;
+            std::memcpy(&wide, &images[OutputFormat::Rgb16][(pixel * 3 + channel) * 2], 2);
+            ASSERT_NEAR(wide / 65535.0 * 255.0, value + 0.5, 0.51);
+        }
+    }
+}
+
+TEST(GpuStatistics, CountEveryPixel)
+{
+    render::GpuRenderer renderer(testSource());
+    auto plain = request(PHOTO, {640, 480});
+    plain.format = OutputFormat::Rgb16;
+    auto bright = plain;
+    auto state = std::make_shared<model::EditState>();
+    state->tone.exposure = 5.0f;
+    bright.state = state;
+    ImageAnswer usual, clipped;
+    renderer.render(plain, usual.done());
+    renderer.render(bright, clipped.done());
+    ASSERT_TRUE(usual.succeeded());
+    ASSERT_TRUE(clipped.succeeded());
+    for (ImageAnswer * answer : {&usual, &clipped})
+    {
+        const auto & [image, statistics] = *answer->get();
+        ASSERT_TRUE(statistics);
+        std::vector<uint16_t> values(image.pixels.size() / 2);
+        std::memcpy(values.data(), image.pixels.data(), image.pixels.size());
+        uint32_t white = 0;
+        for (size_t i = 0; i < values.size(); i += 3)
+            white += std::max({values[i], values[i + 1], values[i + 2]}) > 254.5 / 255.0 * 65535.0;
+        EXPECT_NEAR(statistics->clipped_share * 640 * 480, white, 0.1);
+        for (const auto & channel : statistics->histogram)
+        {
+            uint32_t sum = 0;
+            for (const uint32_t count : channel)
+                sum += count;
+            EXPECT_EQ(sum, 640u * 480u);
+        }
+    }
+    EXPECT_GT(usual.get()->statistics->clipped_share, 0.05f);
+    EXPECT_LT(usual.get()->statistics->clipped_share, clipped.get()->statistics->clipped_share - 0.1f);
+}
+
+TEST(GpuProbe, ReturnsTheCameraColour)
+{
+    render::GpuRenderer renderer(testSource());
+    const auto probe = [&](model::Point point, float radius) {
+        ColourAnswer answer;
+        renderer.probe(PATCHES, point, radius, answer.done());
+        return answer.get().value();
+    };
+    const Eigen::Vector3f left(0.5f, 0.25f, 0.125f), right(0.125f, 0.5f, 1.0f);
+    EXPECT_LT((probe({0.25f, 0.5f}, 0.05f) - left).norm(), 1e-3f);
+    EXPECT_LT((probe({0.75f, 0.5f}, 0.05f) - right).norm(), 1e-3f);
+    EXPECT_LT((probe({0.25f, 0.5f}, 0.0f) - left).norm(), 1e-3f);
+    const Eigen::Vector3f both = probe({0.5f, 0.5f}, 0.2f);
+    EXPECT_LT((both - (left + right) / 2.0f).norm(), 0.01f);
+    for (const model::Point corner : {model::Point{0, 0}, {0, 1}})
+        EXPECT_LT((probe(corner, 0.05f) - left).norm(), 0.05f) << corner.y;
+    for (const model::Point corner : {model::Point{1, 0}, {1, 1}})
+        EXPECT_LT((probe(corner, 0.05f) - right).norm(), 0.05f) << corner.y;
+}
+
+TEST(GpuFailure, IsRepairedWithTheSameImage)
+{
+    const auto source = testSource();
+    const auto full = fullRequest(PHOTO, {3000, 2000}, Priority::Export, OutputFormat::Rgb8);
+    ImageAnswer expected, repaired;
+    render::GpuRenderer renderer(source);
+    renderer.render(full, expected.done());
+    ASSERT_TRUE(expected.succeeded());
+
+    std::atomic<int> calls = 3;
+    std::atomic<int> contexts = 0;
+    render::Scheduler failing(source, [&] { ++contexts; return std::make_unique<FailingGpu>(calls); }, 0);
+    failing.render(full, repaired.done());
+    ASSERT_TRUE(repaired.succeeded());
+    EXPECT_EQ(contexts, 2);
+    EXPECT_TRUE(repaired.get()->image.pixels == expected.get()->image.pixels);
+}
+
+TEST(GpuFailure, TooLargeImageIsAnError)
+{
+    render::OpenClGpu gpu(NO_CACHE);
+    const int32_t too_wide = gpu.maxImageSize().width + 1;
+    const model::PhotoInfo info = testInfo(too_wide, 1);
+    const std::vector<std::byte> samples(size_t(too_wide) * 2);
+    EXPECT_THROW(gpu.load(info.sensor, samples), napalm::Error);
+    const auto source = testSource();
+    EXPECT_NO_THROW(load(gpu, *source, PHOTO));
+}
+
+TEST(GpuRendererThreads, TwoCallersAtOnce)
+{
+    render::GpuRenderer renderer(testSource());
+    const auto image = [&](const model::PhotoId & photo, int32_t width) {
+        ImageAnswer answer;
+        renderer.render(fullRequest(photo, {width, 200}, Priority::VisibleThumbnail, OutputFormat::Rgba8), answer.done());
+        return answer.get().value().image.pixels;
+    };
+    const auto first = image(PHOTO, 300), second = image(OTHER, 310);
+    std::atomic<int> wrong = 0;
+    {
+        std::jthread one([&] { for (int i = 0; i < 100; ++i) wrong += image(PHOTO, 300) != first; });
+        std::jthread two([&] { for (int i = 0; i < 100; ++i) wrong += image(OTHER, 310) != second; });
+    }
+    EXPECT_EQ(wrong, 0);
+}
+
+TEST(GpuRendererMemory, DoesNotGrowWhenCreatedAgain)
+{
+#ifdef _WIN32
+    const auto source = testSource();
+    const auto once = [&] {
+        render::GpuRenderer renderer(source);
+        ImageAnswer answer;
+        renderer.render(fullRequest(PHOTO, {1200, 800}, Priority::VisiblePreview, OutputFormat::Rgba8), answer.done());
+        ASSERT_TRUE(answer.succeeded());
+    };
+    for (int i = 0; i < 10; ++i)
+        once();
+    const size_t before = privateMemory();
+    for (int i = 0; i < 20; ++i)
+        once();
+    const size_t after = privateMemory();
+    RecordProperty("grown_kb_per_renderer", int((double(after) - double(before)) / 1024 / 20));
+    EXPECT_LT(double(after) - double(before), 20.0 * (1 << 20)) << "one image and one photo need more than 1 MB each time";
+#else
+    GTEST_SKIP() << "memory is only measured on Windows";
+#endif
+}
+
+TEST(GpuKernelCache, IsInTheGivenFolder)
+{
+    const auto folder = std::filesystem::temp_directory_path() / "pixellight_render_kernels";
+    std::filesystem::remove_all(folder);
+    const auto renderOnce = [&](std::optional<std::filesystem::path> cache) {
+        render::GpuRenderer renderer(testSource(), {.kernel_cache = std::move(cache)});
+        ImageAnswer answer;
+        renderer.render(request(PHOTO), answer.done());
+        ASSERT_TRUE(answer.succeeded());
+    };
+    renderOnce(std::filesystem::path());
+    EXPECT_FALSE(std::filesystem::exists(folder));
+    renderOnce(folder);
+    ASSERT_TRUE(std::filesystem::exists(folder));
+    EXPECT_FALSE(std::filesystem::is_empty(folder));
+    for (const auto & entry : std::filesystem::directory_iterator(folder))
+        std::ofstream(entry.path(), std::ios::binary | std::ios::trunc) << "damaged";
+    renderOnce(folder);
+    std::filesystem::remove_all(folder);
+}

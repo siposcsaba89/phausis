@@ -3,12 +3,11 @@
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/tone_mapping.h>
-#include <plengine/cmd_histogram.h>
-#include <plengine/debayer.h>
-#include <plengine/hsv_correction.h>
-#include <plengine/tone_mapping.h>
+#include <CVLight/histogram.h>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
+#include "open_cl_gpu.h"
+#include "scheduler.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -16,7 +15,9 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <random>
 #include <stdexcept>
@@ -31,6 +32,7 @@ typedef std::unique_ptr<napalm::Img> ImgPtr;
 typedef std::unique_ptr<napalm::Buffer> BufferPtr;
 
 const int PREVIEW_WIDTH = 900;
+const size_t PHOTO_MEMORY = 0;
 const napalm::DataType U16 = napalm::DATA_TYPE_UNORM_INT16;
 const napalm::DataType F32 = napalm::DATA_TYPE_FLOAT;
 
@@ -110,11 +112,10 @@ void saveRgb8(napalm::Context & ctx, const std::string & file, const napalm::Img
     saveArray(file, data, {h, w, 3});
 }
 
-void saveHistogram(napalm::Context & ctx, const std::string & file, pl::cmd::ImgOperand & img)
+void saveHistogram(napalm::Context & ctx, const std::string & file, const napalm::Img & img)
 {
-    pl::cmd::Histogram histogram(ctx);
-    histogram.setInOut(&img, nullptr);
-    histogram.execute();
+    cvl::Histogram histogram(ctx);
+    histogram(&img);
     std::vector<uint32_t> bins(3 * 256);
     histogram.getHistogram()->read(bins.data(), 0, bins.size() * sizeof(uint32_t), napalm::SYNC_MODE_BLOCKING);
     saveArray(file, bins, {3, 256});
@@ -123,20 +124,20 @@ void saveHistogram(napalm::Context & ctx, const std::string & file, pl::cmd::Img
 struct Edit
 {
     std::string name;
-    std::function<void(color::ColorParameters &)> apply;
+    std::function<void(model::EditState &)> apply;
 };
 
 std::vector<Edit> edits()
 {
     return {
-        {"default", [](color::ColorParameters &) {}},
-        {"exposure_up", [](color::ColorParameters & p) { p.exposure = 1.0f; }},
-        {"exposure_down", [](color::ColorParameters & p) { p.exposure = -1.5f; }},
-        {"shadows", [](color::ColorParameters & p) { p.shadows = 40.0f; }},
-        {"curve", [](color::ColorParameters & p) {
-             p.tone_control_points = {{0.0f, 0.0f}, {0.25f, 0.15f}, {0.7f, 0.85f}, {1.0f, 1.0f}};
+        {"default", [](model::EditState &) {}},
+        {"exposure_up", [](model::EditState & e) { e.tone.exposure = 1.0f; }},
+        {"exposure_down", [](model::EditState & e) { e.tone.exposure = -1.5f; }},
+        {"shadows", [](model::EditState & e) { e.tone.shadows = 40.0f; }},
+        {"curve", [](model::EditState & e) {
+             e.tone.curve.points = {{0.0f, 0.0f}, {0.25f, 0.15f}, {0.7f, 0.85f}, {1.0f, 1.0f}};
          }},
-        {"white_balance", [](color::ColorParameters & p) { p.color_temprature.setTempTint(3500.0f, 15.0f); }},
+        {"white_balance", [](model::EditState & e) { e.white_balance.custom.emplace(3500.0f, 15.0f); }},
     };
 }
 
@@ -159,86 +160,116 @@ color::CameraProfile findLook(const color::ProfileStore & profiles, const model:
     throw std::runtime_error("no camera look for " + photo.metadata.model);
 }
 
-void renderPhoto(napalm::Context & ctx, const std::string & out, const std::string & photo,
-                 const color::ProfileStore & profiles)
+/// Collects the strips of the images between the stages. The renderer writes them on its thread, so they are only read
+/// after the result has arrived.
+class StageImages
 {
-    rawio::PhotoFiles files;
-    const model::PhotoInfo info = valueOf(files.readInfo({photo}));
-    const std::vector<std::byte> samples = valueOf(files.readSensorData({photo}));
-    const model::SensorInfo & raw = info.sensor;
-    if (raw.mosaic.data_format != color::SampleType::UInt16)
+public:
+    void add(render::Stage stage, const napalm::Img & image, int32_t first_row)
+    {
+        Rows & rows = m_images[stage];
+        if (first_row == 0)
+            rows = {image.img_size.x, 0, {}};
+        const int channels = image.format.img_channel_format == napalm::IMG_CHANNEL_FORMAT_R ? 1 : 4;
+        const size_t row_bytes = size_t(image.img_size.x) * channels * napalm::bitSize(image.format.data_type) / 8;
+        if (first_row != rows.height)
+            throw std::runtime_error("strips are not in order");
+        rows.data.resize(row_bytes * (size_t(first_row) + image.img_size.y));
+        image.read(rows.data.data() + row_bytes * first_row);
+        rows.height += image.img_size.y;
+    }
+
+    template <typename T>
+    void save(const std::string & file, render::Stage stage, int channels, int kept) const
+    {
+        const Rows & rows = m_images.at(stage);
+        const size_t pixels = size_t(rows.width) * rows.height;
+        if (rows.data.size() != pixels * channels * sizeof(T))
+            throw std::runtime_error("unexpected image format: " + file);
+        const T * values = reinterpret_cast<const T *>(rows.data.data());
+        std::vector<T> data(pixels * kept);
+        for (size_t i = 0; i < pixels; ++i)
+            std::copy_n(values + i * channels, kept, data.data() + i * kept);
+        saveArray(file, data, {rows.height, rows.width, kept});
+    }
+private:
+    struct Rows
+    {
+        int width = 0;
+        int height = 0;
+        std::vector<std::byte> data;
+    };
+    std::map<render::Stage, Rows> m_images;
+};
+
+template <typename T>
+void saveResult(const std::string & file, const model::Image & image)
+{
+    std::vector<T> data(image.pixels.size() / sizeof(T));
+    std::memcpy(data.data(), image.pixels.data(), image.pixels.size());
+    saveArray(file, data, {image.size.height, image.size.width, 3});
+}
+
+void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::PhotoSource & source,
+                 const std::string & out, const std::string & photo, const color::ProfileStore & profiles)
+{
+    const model::PhotoInfo info = valueOf(source.readInfo({photo}));
+    if (info.sensor.mosaic.data_format != color::SampleType::UInt16)
         throw std::runtime_error("only 16-bit raw data is supported: " + photo);
+    const color::Rect2i & area = info.sensor.linearization.active_area;
+    const model::Size full{area.w, area.h};
+    const model::Size preview{PREVIEW_WIDTH, PREVIEW_WIDTH * area.h / area.w};
 
-    const color::Rect2i & area = raw.linearization.active_area;
-    const napalm::ImgRegion full(area.w, area.h);
-    const napalm::ImgRegion preview(PREVIEW_WIDTH, PREVIEW_WIDTH * area.h / area.w);
-
-    pl::cmd::ImgOperand mosaic, demosaiced;
-    mosaic.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_R, U16, {raw.size.width, raw.size.height}, samples.data());
-    demosaiced.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, full);
-    ImgPtr linear = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_R, U16, full);
-    pl::cmd::Debayer debayer(ctx);
-    debayer.getParams().init(ctx, raw.linearization, raw.mosaic);
-    debayer.setInOut(&mosaic, &demosaiced);
-    debayer.setLinearizedImage(linear.get());
-    debayer.execute();
-    ctx.finish(0);
-    saveImage<uint16_t>(out + "linear.npy", *linear, 1, 1);
-    saveImage<uint16_t>(out + "demosaic.npy", *demosaiced.d_img, 4, 3);
-
-    std::vector<std::pair<std::string, color::CameraProfile>> variants(1, {"builtin", info.own_profiles[0]});
     const color::CameraProfile look = findLook(profiles, info);
-    variants.push_back({"look", look});
+    const std::vector<std::pair<std::string, color::CameraProfile>> variants = {{"builtin", info.own_profiles[0]}, {"look", look}};
 
-    pl::cmd::HSVCorrection colour(ctx);
-    pl::cmd::ToneMapping tone(ctx);
-    tone.getParams().init(ctx);
-    const auto render = [&](const color::CameraProfile & profile, const Edit & edit, const napalm::ImgRegion & size,
-                            pl::cmd::ImgOperand & stage, pl::cmd::ImgOperand & result) {
-        color::UserCameraProfile user;
-        user.color_params.color_temprature = color::asShotWhiteBalance(info.as_shot_neutral, profile);
-        user.color_params.gain = info.gain;
-        user.color_params.shadow_scale = info.shadow_scale;
-        edit.apply(user.color_params);
-        user.updateCameraProfile(profile);
-
-        Eigen::Matrix3f to_sensor = Eigen::Matrix3f::Identity();
-        to_sensor(0, 0) = full.x / float(size.x);
-        to_sensor(1, 1) = full.y / float(size.y);
-        colour.getParams().initRawMatrices(ctx, to_sensor, profile);
-        colour.getParams().update(ctx, profile, user);
-        tone.getParams().update(ctx, user);
-        colour.setInOut(&demosaiced, &stage);
-        tone.setInOut(&stage, &result);
-        colour.execute();
-        ctx.finish(0);
-        tone.execute();
-        ctx.finish(0);
+    const auto render = [&](const color::CameraProfile & profile, const Edit & edit, model::Size size,
+                            model::OutputFormat format, model::Priority priority) {
+        model::EditState state;
+        edit.apply(state);
+        model::RenderRequest request;
+        request.photo = {photo};
+        request.white_balance = color::asShotWhiteBalance(info.as_shot_neutral, profile);
+        if (state.white_balance.custom)
+            request.white_balance.setTempTint(state.white_balance.custom->temperature, state.white_balance.custom->tint);
+        request.state = std::make_shared<const model::EditState>(state);
+        request.profile = std::make_shared<const color::CameraProfile>(profile);
+        request.output_size = size;
+        request.format = format;
+        request.priority = priority;
+        std::promise<model::Result<model::RenderResult>> result;
+        renderer.render(std::move(request), [&](model::Result<model::RenderResult> r) { result.set_value(std::move(r)); });
+        return valueOf(result.get_future().get());
     };
 
-    pl::cmd::ImgOperand stage, result;
-    stage.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, F32, preview);
-    result.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, F32, preview);
-    for (const auto & variant : variants)
+    for (const auto & [variant, profile] : variants)
     {
         for (const Edit & edit : edits())
         {
-            const std::string name = out + "preview_" + variant.first + "_" + edit.name;
-            render(variant.second, edit, preview, stage, result);
-            saveImage<float>(name + ".npy", *result.d_img, 4, 3);
+            const std::string name = out + "preview_" + variant + "_" + edit.name;
+            const model::RenderResult result =
+                render(profile, edit, preview, model::OutputFormat::Rgba8, model::Priority::VisiblePreview);
+            stages.save<float>(name + ".npy", render::Stage::Tone, 4, 3);
             if (edit.name == "default")
             {
-                saveImage<float>(name + "_colour.npy", *stage.d_img, 4, 3);
-                saveHistogram(ctx, name + "_histogram.npy", result);
+                stages.save<float>(name + "_colour.npy", render::Stage::Colour, 4, 3);
+                const auto & histogram = result.statistics.value().histogram;
+                const uint32_t * bins = histogram[0].data();
+                saveArray(name + "_histogram.npy", std::vector<uint32_t>(bins, bins + 3 * 256), {3, 256});
             }
         }
     }
+    stages.save<uint16_t>(out + "linear.npy", render::Stage::Linear, 1, 1);
+    stages.save<uint16_t>(out + "demosaic.npy", render::Stage::Demosaiced, 4, 3);
 
-    stage.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, full);
-    result.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, full);
-    render(look, edits()[0], full, stage, result);
-    saveImage<uint16_t>(out + "export_look.npy", *result.d_img, 4, 3);
-    saveRgb8(ctx, out + "export_look_rgb8.npy", *result.d_img);
+    for (const model::OutputFormat format : {model::OutputFormat::Rgb16, model::OutputFormat::Rgb8})
+    {
+        const model::RenderResult result = render(look, edits()[0], full, format, model::Priority::Export);
+        if (format == model::OutputFormat::Rgb16)
+            saveResult<uint16_t>(out + "export_look.npy", result.image);
+        else
+            saveResult<uint8_t>(out + "export_look_rgb8.npy", result.image);
+    }
 }
 
 std::vector<uint16_t> randomValues(std::mt19937 & random, size_t count)
@@ -379,9 +410,7 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     }
 
     saveRgb8(ctx, out + "rgb8.npy", *result);
-    pl::cmd::ImgOperand histogram_input;
-    histogram_input.d_img = std::move(result);
-    saveHistogram(ctx, out + "histogram.npy", histogram_input);
+    saveHistogram(ctx, out + "histogram.npy", *result);
 }
 }
 
@@ -395,9 +424,10 @@ int main(int argc, char ** argv)
     }
     try
     {
+        const napalm::ContextOptions options{
+            .device = napalm::DeviceId{std::atoi(argv[1]), std::atoi(argv[2])}, .cache_folder = {}};
         std::unique_ptr<napalm::Context, void (*)(napalm::Context *)> ctx(
-            napalm::createContext("OpenCL", {.device = napalm::DeviceId{std::atoi(argv[1]), std::atoi(argv[2])}, .cache_folder = {}}),
-            [](napalm::Context * c) { napalm::destroyContext(c); });
+            napalm::createContext("OpenCL", options), [](napalm::Context * c) { napalm::destroyContext(c); });
         const napalm::DeviceInfo & device = ctx->getDevice();
         std::cout << "Selected platform vendor: " << device.platform_vendor << " " << device.platform_version << "\n"
                   << "Selected device name: " << device.name << std::endl;
@@ -407,9 +437,16 @@ int main(int argc, char ** argv)
         for (const std::string & problem : profiles.problems)
             std::cerr << problem << std::endl;
         renderSynthetic(*ctx, out + "synthetic/");
+        ctx.reset();
+
+        StageImages stages;
+        const auto source = std::make_shared<rawio::PhotoFiles>();
+        render::Scheduler renderer(source, [&] {
+            return std::make_unique<render::OpenClGpu>(options, std::bind_front(&StageImages::add, &stages));
+        }, PHOTO_MEMORY);
         for (int i = 5; i < argc; i += 2)
         {
-            renderPhoto(*ctx, out + argv[i] + "/", argv[i + 1], *profiles.store);
+            renderPhoto(renderer, stages, *source, out + argv[i] + "/", argv[i + 1], *profiles.store);
             std::cout << "rendered " << argv[i] << std::endl;
         }
     }

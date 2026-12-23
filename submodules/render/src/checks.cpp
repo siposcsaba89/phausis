@@ -1,0 +1,105 @@
+#include "checks.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include "render_setup.h"
+
+namespace render
+{
+namespace
+{
+const int32_t MAX_SIDE = 65535;
+const int64_t MAX_PIXELS = int64_t(1) << 28;
+const float ROUNDING = 1e-5f; /// of a region that was calculated to end at the border
+
+std::unexpected<model::Error> error(model::ErrorCode code, std::string message)
+{
+    return std::unexpected(model::Error{code, std::move(message)});
+}
+
+std::unexpected<model::Error> invalid(std::string message)
+{
+    return error(model::ErrorCode::InvalidValue, std::move(message));
+}
+
+bool isShare(float value)
+{
+    return value >= 0.0f && value <= 1.0f;
+}
+
+bool isSideOfImage(float start, float length)
+{
+    return isShare(start) && length > 0.0f && start + length <= 1.0f + ROUNDING;
+}
+
+bool isUsable(const color::HueSatMap & map)
+{
+    const auto isDivision = [](uint32_t value) { return value >= 1 && value <= 1024; };
+    return isDivision(map.hue_divisions) && isDivision(map.sat_divisions) && isDivision(map.val_divisions) &&
+        map.deltas.size() == size_t(map.hue_divisions) * map.sat_divisions * map.val_divisions;
+}
+
+bool isUsable(const color::CameraProfile & profile)
+{
+    return profile.T_ColorMatrices.size() >= 2 && profile.T_CameraCalibrations.size() >= 2 &&
+        profile.calibration_temperatures.size() >= 2 && profile.T_ForwardMatrices.size() != 1 &&
+        std::ranges::all_of(profile.hue_sat_map, [](const color::HueSatMap & map) { return isUsable(map); }) &&
+        (!profile.look_table || isUsable(*profile.look_table)) &&
+        (!profile.look || profile.look->curve.size() >= 2);
+}
+}
+
+model::Result<void> checkRequest(const model::RenderRequest & request)
+{
+    if (!request.state || !request.profile)
+        return invalid("the request has no edit state or no profile");
+    if (request.state->process_version != 0)
+        return error(model::ErrorCode::Unsupported, "the edit was made for another version of the image calculation");
+    if (!isUsable(*request.profile))
+        return invalid("the profile is not complete");
+    if (!std::isfinite(request.state->tone.exposure) || !std::isfinite(request.state->tone.shadows) ||
+        !std::isfinite(request.white_balance.temperature()) || !std::isfinite(request.white_balance.tint()) ||
+        request.white_balance.temperature() <= 0.0f)
+        return invalid("a setting is not a usable number");
+    if (!std::ranges::all_of(request.state->tone.curve.points,
+            [](const Eigen::Vector2f & point) { return isShare(point.x()) && isShare(point.y()); }))
+        return invalid("the points of the tone curve must be from 0 to 1");
+    if (!isSideOfImage(request.region.x, request.region.width) || !isSideOfImage(request.region.y, request.region.height))
+        return invalid("the region must be inside the image, from 0 to 1, and not empty");
+    const auto [width, height] = request.output_size;
+    if (width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE || int64_t(width) * height > MAX_PIXELS)
+        return invalid("an image of " + std::to_string(width) + " x " + std::to_string(height) + " pixels is not possible");
+    if (pixelSize(request.format) == 0)
+        return invalid("unknown image format");
+    return {};
+}
+
+model::Result<void> checkProbe(model::Point point, float radius)
+{
+    if (!isShare(point.x) || !isShare(point.y) || !isShare(radius))
+        return invalid("the point and the radius must be from 0 to 1");
+    return {};
+}
+
+model::Result<void> checkSensor(const model::SensorInfo & sensor)
+{
+    const auto [width, height] = sensor.size;
+    const color::Rect2i & area = sensor.linearization.active_area;
+    if (width < 1 || height < 1 || int64_t(width) * height > MAX_PIXELS ||
+        area.x < 0 || area.y < 0 || area.w < 1 || area.h < 1 || area.w > width - area.x || area.h > height - area.y)
+        return error(model::ErrorCode::Corrupt, "the size of the sensor is wrong");
+    if (sensor.mosaic.pattern < color::MosaicInfo::PATTERN_RGGB || sensor.mosaic.pattern > color::MosaicInfo::PATTERN_BGGR)
+        return error(model::ErrorCode::Unsupported, "this colour pattern of the sensor is not supported");
+    const color::LinearizationInfo & levels = sensor.linearization;
+    if (!(levels.white_level - levels.black_level - levels.black_delta_h - levels.black_delta_v > 0.0f))
+        return error(model::ErrorCode::Corrupt, "the black and white levels are wrong");
+    return {};
+}
+
+size_t sampleBytes(const model::SensorInfo & sensor)
+{
+    const size_t sample = sensor.mosaic.data_format == color::SampleType::UInt8 ? 1 : 2;
+    return size_t(sensor.size.width) * sensor.size.height * sample;
+}
+}

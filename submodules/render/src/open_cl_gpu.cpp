@@ -1,0 +1,223 @@
+#include "open_cl_gpu.h"
+
+#include <algorithm>
+#include <utility>
+#include <CVLight/cv_light.h>
+
+namespace render
+{
+namespace
+{
+/// The demosaic step needs both.
+const napalm::DeviceRequirements REQUIREMENTS{16200, 256};
+
+struct OpenClPhoto : GpuPhoto
+{
+    std::unique_ptr<napalm::Img> image;
+};
+
+const napalm::Img & imageOf(const GpuPhoto & photo)
+{
+    return *static_cast<const OpenClPhoto &>(photo).image;
+}
+
+napalm::ContextOptions withRequirements(napalm::ContextOptions options)
+{
+    options.requirements = REQUIREMENTS;
+    return options;
+}
+
+cvl::ConvertTo conversion(model::OutputFormat format)
+{
+    switch (format)
+    {
+    case model::OutputFormat::Rgb8: return cvl::CONVERT_IMG_TO_BUFFER_RGB8;
+    case model::OutputFormat::Rgba8: return cvl::CONVERT_IMG_TO_BUFFER_RGBA8;
+    case model::OutputFormat::Rgb16: return cvl::CONVERT_IMG_TO_BUFFER_RGB16;
+    }
+    throw napalm::Error("unknown output format");
+}
+
+template <typename T>
+std::vector<Eigen::Vector3f> toColours(const napalm::Img & image, const PixelRect & area, float scale)
+{
+    const size_t count = size_t(area.width) * area.height;
+    std::vector<T> values(count * 4);
+    image.read(values.data(), napalm::ImgRegion(area.x, area.y, 0), napalm::ImgRegion(area.width, area.height));
+    std::vector<Eigen::Vector3f> colours(count);
+    for (size_t i = 0; i < count; ++i)
+        colours[i] = Eigen::Vector3f(values[i * 4], values[i * 4 + 1], values[i * 4 + 2]) / scale;
+    return colours;
+}
+}
+
+OpenClGpu::OpenClGpu(napalm::ContextOptions options, StageListener listener) :
+    m_context(napalm::createContext("OpenCL", withRequirements(std::move(options)))),
+    m_listener(std::move(listener)),
+    m_demosaic(*m_context),
+    m_colour(*m_context),
+    m_tone(*m_context),
+    m_convert(*m_context),
+    m_histogram(*m_context),
+    m_clipped(m_context->createBuffer(sizeof(uint32_t)))
+{
+}
+
+OpenClGpu::~OpenClGpu() = default;
+
+model::Size OpenClGpu::maxImageSize() const
+{
+    return {device().max_image_width, device().max_image_height};
+}
+
+const napalm::DeviceInfo & OpenClGpu::device() const
+{
+    return m_context->getDevice();
+}
+
+std::unique_ptr<GpuPhoto> OpenClGpu::load(const model::SensorInfo & sensor, std::span<const std::byte> samples)
+{
+    const color::LinearizationInfo & levels = sensor.linearization;
+    const napalm::DataType type = cvl::toNapalm(sensor.mosaic.data_format);
+    const int32_t width = levels.active_area.w, height = levels.active_area.h;
+
+    const ImgPtr mosaic = createImage(napalm::IMG_CHANNEL_FORMAT_R, type, sensor.size.width, sensor.size.height);
+    mosaic->write(samples.data());
+    BufferPtr table;
+    if (!levels.linearization_table.empty())
+    {
+        table.reset(m_context->createBuffer(levels.linearization_table.size() * sizeof(uint16_t), napalm::MEM_FLAG_READ_ONLY));
+        table->write(levels.linearization_table.data());
+    }
+    const ImgPtr linear = createImage(napalm::IMG_CHANNEL_FORMAT_R, type, width, height);
+    m_demosaic.linearize(mosaic.get(), linear.get(), levels, table.get());
+    show(Stage::Linear, *linear);
+
+    auto photo = std::make_unique<OpenClPhoto>();
+    photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, type, width, height);
+    m_demosaic.demosaic(linear.get(), photo->image.get(), sensor.mosaic);
+    m_context->finish(0);
+    show(Stage::Demosaiced, *photo->image);
+    return photo;
+}
+
+void OpenClGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
+    std::span<std::byte> pixels, StripStatistics * statistics)
+{
+    upload(m_output_to_sensor, setup.output_to_sensor);
+    upload(m_camera_to_pro_photo, setup.camera_to_pro_photo);
+    upload(m_hue_sat_map, setup.hue_sat_map);
+    upload(m_look_table, setup.look_table);
+    upload(m_look_curve, setup.look_curve);
+    upload(m_look_stage, setup.look_stage);
+    upload(m_tone_curve, setup.tone_curve);
+    upload(m_pro_photo_to_output, setup.pro_photo_to_output);
+
+    Stages & images = stages(setup.stage_format, setup.output_size.width, strip.rows);
+    m_colour(&imageOf(photo), images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_output_to_sensor.buffer.get(),
+        m_hue_sat_map.image.get(), setup.white, setup.black, setup.black, m_look_table.image.get(), 0, strip.first_row);
+    show(Stage::Colour, *images.colour, strip.first_row);
+    if (m_look_curve.image)
+        m_tone.applyLook(images.colour.get(), images.tone.get(), setup.exposure, m_look_curve.image.get(),
+            m_look_stage.buffer.get(), m_tone_curve.image.get(), m_pro_photo_to_output.buffer.get());
+    else
+        m_tone(images.colour.get(), images.tone.get(), setup.exposure, m_tone_curve.image.get(),
+            m_pro_photo_to_output.buffer.get());
+    show(Stage::Tone, *images.tone, strip.first_row);
+
+    if (!m_pixels || m_pixels->buff_size < pixels.size())
+    {
+        m_pixels.reset();
+        m_pixels.reset(m_context->createBuffer(pixels.size()));
+    }
+    m_convert.convertToBuffer(*images.tone, *m_pixels, conversion(setup.format));
+    if (statistics)
+    {
+        statistics->clipped = 0;
+        m_clipped->write(&statistics->clipped);
+        m_histogram(images.tone.get());
+        m_histogram.countClipped(images.tone.get(), m_clipped.get());
+        m_histogram.getHistogram()->read(statistics->histogram.data(), 0, sizeof(statistics->histogram));
+        m_clipped->read(&statistics->clipped);
+    }
+    m_pixels->read(pixels.data(), 0, pixels.size());
+}
+
+std::vector<Eigen::Vector3f> OpenClGpu::read(const GpuPhoto & photo, const PixelRect & area)
+{
+    const napalm::Img & image = imageOf(photo);
+    if (image.format.data_type == napalm::DATA_TYPE_UNORM_INT8)
+        return toColours<uint8_t>(image, area, 255.0f);
+    return toColours<uint16_t>(image, area, 65535.0f);
+}
+
+OpenClGpu::ImgPtr OpenClGpu::createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width,
+    int32_t height) const
+{
+    return ImgPtr(m_context->createImg(napalm::ImgFormat(channels, type), napalm::ImgRegion(width, height)));
+}
+
+OpenClGpu::Stages & OpenClGpu::stages(StageFormat format, int32_t width, int32_t rows)
+{
+    Stages & images = m_stages[size_t(format)];
+    if (!images.tone || images.tone->img_size != napalm::ImgRegion(width, rows))
+    {
+        const napalm::DataType type = format == StageFormat::Float32 ? napalm::DATA_TYPE_FLOAT : napalm::DATA_TYPE_UNORM_INT16;
+        images = {};
+        images.colour = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, type, width, rows);
+        images.tone = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, type, width, rows);
+    }
+    return images;
+}
+
+void OpenClGpu::upload(UploadedTable & target, const std::optional<HueSatTable> & table)
+{
+    if (target.values == table)
+        return;
+    target = {};
+    if (table)
+    {
+        target.image.reset(m_context->createImg(
+            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE3D),
+            napalm::ImgRegion(table->saturations, table->hues, table->values)));
+        target.image->write(table->deltas.data());
+    }
+    target.values = table;
+}
+
+void OpenClGpu::upload(UploadedCurve & target, const std::vector<float> & curve)
+{
+    if (target.values == curve)
+        return;
+    target = {};
+    if (!curve.empty())
+    {
+        target.image.reset(m_context->createImg(
+            napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_FLOAT, napalm::IMAGE_TYPE_IMAGE1D),
+            napalm::ImgRegion(int32_t(curve.size()))));
+        target.image->write(curve.data());
+    }
+    target.values = curve;
+}
+
+void OpenClGpu::upload(UploadedBuffer & target, std::span<const float> values)
+{
+    if (std::ranges::equal(target.values, values))
+        return;
+    target = {};
+    if (!values.empty())
+    {
+        target.buffer.reset(m_context->createBuffer(values.size_bytes(), napalm::MEM_FLAG_READ_ONLY));
+        target.buffer->write(values.data());
+    }
+    target.values.assign(values.begin(), values.end());
+}
+
+void OpenClGpu::show(Stage stage, const napalm::Img & image, int32_t first_row) const
+{
+    if (!m_listener)
+        return;
+    m_context->finish(0);
+    m_listener(stage, image, first_row);
+}
+}

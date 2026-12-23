@@ -1,0 +1,42 @@
+#pragma once
+
+#include <cstddef>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <model/photo.h>
+#include <model/render.h>
+
+namespace render
+{
+class Scheduler;
+
+struct RendererOptions
+{
+    /// Graphics memory in bytes for photos that are kept although no request needs them. The photo of the newest
+    /// visible preview stays in any case.
+    size_t photo_memory = size_t(256) << 20;
+    /// For compiled kernels. Not set: the cache folder of the user. An empty path: they are not stored.
+    std::optional<std::filesystem::path> kernel_cache;
+};
+
+/// Uses the best graphics device of the computer. The graphics context is created with the first request.
+///
+/// Completions come from the render thread, so they must be short, throw nothing and not destroy the renderer. They
+/// can send new requests.
+///
+/// For now the image is not turned upright. RenderRequest::region is a part of the image that comes back for the
+/// whole region.
+class GpuRenderer : public model::Renderer
+{
+public:
+    explicit GpuRenderer(std::shared_ptr<model::PhotoSource> source, RendererOptions options = {});
+    /// Completes waiting requests with Cancelled. Waits until files that are being read have ended.
+    ~GpuRenderer() override;
+
+    void render(model::RenderRequest request, RenderDone done) override;
+    void probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done) override;
+private:
+    std::unique_ptr<Scheduler> m_scheduler;
+};
+}

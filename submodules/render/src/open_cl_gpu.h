@@ -1,0 +1,102 @@
+#pragma once
+
+#include <array>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
+#include <CVLight/convert.h>
+#include <CVLight/histogram.h>
+#include <CVLight/hue_sat_map_correction.h>
+#include <CVLight/rgb_linearize.h>
+#include <CVLight/tone_mapping.h>
+#include <napalm/napalm.h>
+#include "gpu.h"
+
+namespace render
+{
+enum class Stage
+{
+    Linear,
+    Demosaiced,
+    Colour,
+    Tone
+};
+
+/// Shows the images between the stages to the tool for the reference images. The row is where the strip starts.
+using StageListener = std::function<void(Stage stage, const napalm::Img & image, int32_t first_row)>;
+
+class OpenClGpu : public Gpu
+{
+public:
+    explicit OpenClGpu(napalm::ContextOptions options, StageListener listener = {});
+    ~OpenClGpu() override;
+
+    model::Size maxImageSize() const override;
+    std::unique_ptr<GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override;
+    void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
+        StripStatistics * statistics) override;
+    std::vector<Eigen::Vector3f> read(const GpuPhoto & photo, const PixelRect & area) override;
+    const napalm::DeviceInfo & device() const;
+private:
+    using ImgPtr = std::unique_ptr<napalm::Img>;
+    using BufferPtr = std::unique_ptr<napalm::Buffer>;
+
+    struct DestroyContext
+    {
+        void operator()(napalm::Context * context) const { napalm::destroyContext(context); }
+    };
+
+    /// Keeps a copy of what is on the GPU, so that only changes are sent.
+    struct UploadedTable
+    {
+        std::optional<HueSatTable> values;
+        ImgPtr image;
+    };
+    struct UploadedCurve
+    {
+        std::vector<float> values;
+        ImgPtr image;
+    };
+    struct UploadedBuffer
+    {
+        std::vector<float> values;
+        BufferPtr buffer;
+    };
+
+    /// Images with the size of a strip.
+    struct Stages
+    {
+        ImgPtr colour;
+        ImgPtr tone;
+    };
+
+    ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
+    Stages & stages(StageFormat format, int32_t width, int32_t rows);
+    void upload(UploadedTable & target, const std::optional<HueSatTable> & table);
+    void upload(UploadedCurve & target, const std::vector<float> & curve);
+    void upload(UploadedBuffer & target, std::span<const float> values);
+    void show(Stage stage, const napalm::Img & image, int32_t first_row = 0) const;
+
+    std::unique_ptr<napalm::Context, DestroyContext> m_context;
+    StageListener m_listener;
+    cvl::RGBLinearize m_demosaic;
+    cvl::HSVCorrection m_colour;
+    cvl::ToneMapping m_tone;
+    cvl::Convert m_convert;
+    cvl::Histogram m_histogram;
+
+    UploadedBuffer m_output_to_sensor;
+    UploadedBuffer m_camera_to_pro_photo;
+    UploadedTable m_hue_sat_map;
+    UploadedTable m_look_table;
+    UploadedCurve m_look_curve;
+    UploadedBuffer m_look_stage;
+    UploadedCurve m_tone_curve;
+    UploadedBuffer m_pro_photo_to_output;
+
+    std::array<Stages, 2> m_stages;
+    BufferPtr m_pixels;
+    BufferPtr m_clipped;
+};
+}

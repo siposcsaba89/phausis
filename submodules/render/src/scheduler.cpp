@@ -1,0 +1,465 @@
+#include "scheduler.h"
+
+#include <algorithm>
+#include <chrono>
+#include <new>
+#include <utility>
+#include "checks.h"
+#include "probe_area.h"
+
+namespace render
+{
+namespace
+{
+const int MAX_FAILURES = 2;
+
+model::Error notEnoughMemory()
+{
+    return {model::ErrorCode::IoFailure, "not enough memory"};
+}
+
+size_t bytesOnGpu(const model::SensorInfo & sensor)
+{
+    const size_t channel = sensor.mosaic.data_format == color::SampleType::UInt8 ? 1 : 2;
+    const color::Rect2i & area = sensor.linearization.active_area;
+    return size_t(area.w) * area.h * 4 * channel;
+}
+}
+
+Scheduler::Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory) :
+    m_source(std::move(source)), m_create_gpu(std::move(create_gpu)), m_photo_memory(photo_memory)
+{
+    m_reader_for_all = std::jthread([this] { runReader(false); });
+    m_reader_for_visible = std::jthread([this] { runReader(true); });
+    m_render_thread = std::jthread([this] { runRenderThread(); });
+}
+
+Scheduler::~Scheduler()
+{
+    {
+        const Lock lock(m_mutex);
+        m_stop = true;
+    }
+    m_render_work.notify_all();
+    m_read_work.notify_all();
+    m_render_thread.join();
+}
+
+void Scheduler::render(model::RenderRequest request, RenderDone done)
+{
+    const auto checked = checkRequest(request);
+    auto job = std::make_shared<Job>(request.photo, request.priority, request.view);
+    job->work = RenderWork{std::move(request), std::move(done)};
+    {
+        const Lock lock(m_mutex);
+        if (!checked)
+            finish(job, checked.error());
+        else
+        {
+            if (job->priority == model::Priority::VisiblePreview)
+                m_visible_photo = job->photo;
+            auto place = m_jobs.end();
+            if (job->view)
+                place = std::ranges::find_if(m_jobs, [&](const JobPtr & old) { return old->view == job->view && !old->started; });
+            const JobPtr replaced = place == m_jobs.end() ? nullptr : *place;
+            if (replaced && replaced->priority == job->priority)
+                *place = job;
+            else
+                m_jobs.insert(std::ranges::upper_bound(m_jobs, job->priority, {}, &Job::priority), job);
+            if (replaced)
+                finish(replaced, {model::ErrorCode::Replaced, "a newer request for the same view took its place"});
+        }
+    }
+    m_render_work.notify_all();
+    m_read_work.notify_all();
+}
+
+void Scheduler::probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done)
+{
+    const auto checked = checkProbe(sensor_point, radius);
+    auto job = std::make_shared<Job>(photo, model::Priority::VisiblePreview);
+    job->work = ProbeWork{sensor_point, radius, std::move(done)};
+    {
+        const Lock lock(m_mutex);
+        if (!checked)
+            finish(job, checked.error());
+        else
+            m_jobs.insert(std::ranges::upper_bound(m_jobs, job->priority, {}, &Job::priority), job);
+    }
+    m_render_work.notify_all();
+    m_read_work.notify_all();
+}
+
+void Scheduler::runRenderThread()
+{
+    Lock lock(m_mutex);
+    for (;;)
+    {
+        // while the first file is being read, there is time to create the context
+        const auto canPrepare = [this] { return !m_gpu && !m_gpu_was_prepared && !m_jobs.empty(); };
+        m_render_work.wait(lock, [&] { return m_stop || !m_finished.empty() || nextJob() || canPrepare(); });
+        if (m_stop)
+        {
+            while (!m_jobs.empty())
+                finish(JobPtr(m_jobs.front()), {model::ErrorCode::Cancelled, "the renderer was closed"});
+        }
+        if (!m_finished.empty())
+            deliver(lock);
+        else if (m_stop)
+            break;
+        else if (const JobPtr job = nextJob())
+        {
+            Photo & photo = m_photos.at(job->photo);
+            if (photo.state == PhotoState::Read)
+                upload(lock, job, photo);
+            else
+                work(lock, job, photo);
+        }
+        else
+        {
+            m_gpu_was_prepared = true;
+            lock.unlock();
+            try
+            {
+                gpu();
+            }
+            catch (const std::exception &)
+            {
+                // the first step tries it again and reports the error
+            }
+            lock.lock();
+        }
+    }
+    m_photos.clear();
+    m_gpu.reset();
+}
+
+void Scheduler::deliver(Lock & lock)
+{
+    std::vector<std::function<void()>> finished = std::exchange(m_finished, {});
+    lock.unlock();
+    for (std::function<void()> & completion : finished)
+    {
+        completion();
+        completion = nullptr;
+    }
+    lock.lock();
+}
+
+Scheduler::JobPtr Scheduler::nextJob() const
+{
+    const auto job = std::ranges::find_if(m_jobs, [this](const JobPtr & job) {
+        const auto photo = m_photos.find(job->photo);
+        return photo != m_photos.end() && photo->second.state != PhotoState::Reading;
+    });
+    return job == m_jobs.end() ? nullptr : *job;
+}
+
+bool Scheduler::isNeeded(const model::PhotoId & photo) const
+{
+    return std::ranges::find(m_jobs, photo, &Job::photo) != m_jobs.end();
+}
+
+void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
+{
+    SensorData data = std::move(photo.data);
+    photo.data = {};
+    photo.state = PhotoState::Uploading;
+    m_read_work.notify_all();
+    const size_t bytes = bytesOnGpu(data.sensor);
+    freeMemory(lock, bytes);
+    lock.unlock();
+
+    std::unique_ptr<GpuPhoto> image;
+    std::optional<model::Error> error;
+    std::string failure;
+    try
+    {
+        const model::Size limit = gpu().maxImageSize();
+        if (data.sensor.size.width > limit.width || data.sensor.size.height > limit.height)
+            error = {model::ErrorCode::Unsupported, "the photo is too large for the graphics device"};
+        else
+            image = gpu().load(data.sensor, data.samples);
+    }
+    catch (const std::bad_alloc &)
+    {
+        error = notEnoughMemory();
+    }
+    catch (const std::exception & e)
+    {
+        failure = e.what();
+    }
+    data.samples = {};
+
+    lock.lock();
+    if (image)
+    {
+        photo.image = std::move(image);
+        photo.values = data.values;
+        photo.bytes = bytes;
+        photo.last_used = ++m_uses;
+        photo.state = PhotoState::OnGpu;
+    }
+    else if (error)
+    {
+        m_photos.erase(job->photo);
+        finishAll(job->photo, *error);
+    }
+    else
+        failed(lock, job, failure);
+}
+
+void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
+{
+    job->started = true;
+    photo.last_used = ++m_uses;
+    lock.unlock();
+
+    std::optional<model::Error> error;
+    std::string failure;
+    std::optional<Eigen::Vector3f> colour;
+    try
+    {
+        if (RenderWork * work = std::get_if<RenderWork>(&job->work))
+        {
+            if (work->request.output_size.width > gpu().maxImageSize().width)
+                error = {model::ErrorCode::InvalidValue, "the image is too wide for the graphics device"};
+            else
+                renderStrip(*work, photo);
+        }
+        else
+        {
+            const ProbeWork & probe = std::get<ProbeWork>(job->work);
+            colour = averageColour(gpu(), *photo.image, photo.values.size, probe.point, probe.radius);
+        }
+    }
+    catch (const std::bad_alloc &)
+    {
+        error = notEnoughMemory();
+    }
+    catch (const std::exception & e)
+    {
+        failure = e.what();
+        if (failure.empty())
+            failure = "unknown error";
+    }
+
+    lock.lock();
+    if (error)
+        finish(job, *error);
+    else if (!failure.empty())
+        return failed(lock, job, failure);
+    else if (RenderWork * work = std::get_if<RenderWork>(&job->work))
+    {
+        if (work->next_row < work->request.output_size.height)
+            return;
+        m_finished.push_back([done = std::move(work->done), result = std::move(work->result)]() mutable { done(std::move(result)); });
+        finish(job);
+    }
+    else
+    {
+        m_finished.push_back([done = std::move(std::get<ProbeWork>(job->work).done), colour] { done(*colour); });
+        finish(job);
+    }
+    freeMemory(lock, 0);
+}
+
+void Scheduler::renderStrip(RenderWork & work, const Photo & photo)
+{
+    model::Image & image = work.result.image;
+    if (!work.setup)
+    {
+        work.setup = prepareRender(work.request, photo.values);
+        image.size = work.setup->output_size;
+        image.format = work.setup->format;
+        image.pixels.resize(size_t(image.size.width) * image.size.height * pixelSize(image.format));
+        if (work.request.priority == model::Priority::VisiblePreview)
+            work.result.statistics.emplace();
+    }
+    const size_t row_bytes = image.size.width * pixelSize(image.format);
+    const Strip strip = m_strips.next(image.size, work.next_row);
+    const std::span<std::byte> pixels = std::span(image.pixels).subspan(strip.first_row * row_bytes, strip.rows * row_bytes);
+
+    StripStatistics part;
+    const auto start = std::chrono::steady_clock::now();
+    gpu().render(*photo.image, *work.setup, strip, pixels, work.result.statistics ? &part : nullptr);
+    m_strips.measured(image.size, strip, std::chrono::steady_clock::now() - start);
+
+    work.next_row += strip.rows;
+    if (work.result.statistics)
+    {
+        for (size_t channel = 0; channel < part.histogram.size(); ++channel)
+            for (size_t bin = 0; bin < part.histogram[channel].size(); ++bin)
+                work.result.statistics->histogram[channel][bin] += part.histogram[channel][bin];
+        work.clipped += part.clipped;
+        work.result.statistics->clipped_share =
+            float(double(work.clipped) / (double(image.size.width) * image.size.height));
+    }
+}
+
+/// Photos that a request needs and the visible photo stay.
+void Scheduler::freeMemory(Lock & lock, size_t needed)
+{
+    std::vector<std::unique_ptr<GpuPhoto>> unused;
+    for (;;)
+    {
+        size_t total = needed;
+        auto oldest = m_photos.end();
+        for (auto it = m_photos.begin(); it != m_photos.end(); ++it)
+        {
+            if (it->second.state != PhotoState::OnGpu)
+                continue;
+            total += it->second.bytes;
+            if (it->first != m_visible_photo && !isNeeded(it->first) &&
+                (oldest == m_photos.end() || it->second.last_used < oldest->second.last_used))
+                oldest = it;
+        }
+        if (total <= m_photo_memory || oldest == m_photos.end())
+            break;
+        unused.push_back(std::move(oldest->second.image));
+        m_photos.erase(oldest);
+    }
+    if (unused.empty())
+        return;
+    lock.unlock();
+    unused.clear();
+    lock.lock();
+}
+
+Gpu & Scheduler::gpu()
+{
+    if (!m_gpu)
+        m_gpu = m_create_gpu();
+    return *m_gpu;
+}
+
+void Scheduler::failed(Lock & lock, const JobPtr & job, const std::string & message)
+{
+    std::vector<std::unique_ptr<GpuPhoto>> lost;
+    std::erase_if(m_photos, [&](auto & entry) {
+        Photo & photo = entry.second;
+        if (photo.state != PhotoState::Uploading && photo.state != PhotoState::OnGpu)
+            return false;
+        lost.push_back(std::move(photo.image));
+        return true;
+    });
+    for (const JobPtr & other : m_jobs)
+        other->started = false;
+    const bool is_waiting = std::ranges::find(m_jobs, job) != m_jobs.end(); // it can be replaced during an upload
+    if (is_waiting && ++job->failures >= MAX_FAILURES)
+        finish(job, {model::ErrorCode::GpuFailure, "the graphics device reported an error: " + message});
+    lock.unlock();
+    lost.clear();
+    m_gpu.reset();
+    lock.lock();
+    m_read_work.notify_all();
+}
+
+void Scheduler::finish(const JobPtr & job)
+{
+    std::erase(m_jobs, job);
+    dropUnneededData();
+}
+
+void Scheduler::finish(const JobPtr & job, model::Error error)
+{
+    std::visit([&](auto & work) {
+        m_finished.push_back([done = std::move(work.done), error = std::move(error)] { done(std::unexpected(error)); });
+    }, job->work);
+    finish(job);
+}
+
+void Scheduler::finishAll(const model::PhotoId & photo, const model::Error & error)
+{
+    const std::vector<JobPtr> jobs = m_jobs;
+    for (const JobPtr & job : jobs)
+    {
+        if (job->photo == photo)
+            finish(job, error);
+    }
+}
+
+void Scheduler::dropUnneededData()
+{
+    if (std::erase_if(m_photos, [this](const auto & entry) {
+            return entry.second.state == PhotoState::Read && !isNeeded(entry.first);
+        }) > 0)
+        m_read_work.notify_all();
+}
+
+void Scheduler::runReader(bool only_visible)
+{
+    std::optional<model::PhotoId> last;
+    Lock lock(m_mutex);
+    for (;;)
+    {
+        JobPtr job;
+        m_read_work.wait(lock, [&] { return m_stop || (job = nextToRead(only_visible, last)); });
+        if (m_stop)
+            return;
+        const model::PhotoId id = job->photo;
+        job = nullptr;
+        last = id;
+        m_photos[id].state = PhotoState::Reading;
+        lock.unlock();
+        auto data = readPhoto(id);
+        lock.lock();
+        if (m_stop)
+            return;
+        if (data)
+        {
+            Photo & photo = m_photos.at(id);
+            photo.data = std::move(*data);
+            photo.state = PhotoState::Read;
+            dropUnneededData();
+        }
+        else
+        {
+            m_photos.erase(id);
+            finishAll(id, data.error());
+        }
+        m_render_work.notify_all();
+    }
+}
+
+Scheduler::JobPtr Scheduler::nextToRead(bool only_visible, const std::optional<model::PhotoId> & last) const
+{
+    if (last)
+    {
+        const auto photo = m_photos.find(*last);
+        if (photo != m_photos.end() && photo->second.state == PhotoState::Read)
+            return nullptr;
+    }
+    const auto job = std::ranges::find_if(m_jobs, [this](const JobPtr & job) { return !m_photos.contains(job->photo); });
+    if (job == m_jobs.end() || (only_visible && (*job)->priority != model::Priority::VisiblePreview))
+        return nullptr;
+    return *job;
+}
+
+model::Result<Scheduler::SensorData> Scheduler::readPhoto(const model::PhotoId & photo)
+{
+    try
+    {
+        const auto info = m_source->readInfo(photo);
+        if (!info)
+            return std::unexpected(info.error());
+        if (const auto checked = checkSensor(info->sensor); !checked)
+            return std::unexpected(checked.error());
+        auto samples = m_source->readSensorData(photo);
+        if (!samples)
+            return std::unexpected(samples.error());
+        if (samples->size() != sampleBytes(info->sensor))
+            return std::unexpected(model::Error{model::ErrorCode::Corrupt, "the sensor data has the wrong size"});
+        const color::Rect2i & area = info->sensor.linearization.active_area;
+        return SensorData{info->sensor, {{area.w, area.h}, info->gain, info->shadow_scale}, std::move(*samples)};
+    }
+    catch (const std::bad_alloc &)
+    {
+        return std::unexpected(notEnoughMemory());
+    }
+    catch (const std::exception & e)
+    {
+        return std::unexpected(model::Error{model::ErrorCode::Corrupt, e.what()});
+    }
+}
+}

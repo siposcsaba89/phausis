@@ -1,0 +1,247 @@
+#include <limits>
+#include "checks.h"
+#include "fake_gpu.h"
+#include "probe_area.h"
+#include "strips.h"
+
+namespace
+{
+const float NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
+const model::PhotoId A{"A"};
+const render::PhotoValues PHOTO{{6000, 4000}, 0.5f, 1.0f};
+
+ErrorCode problemOf(const model::RenderRequest & request)
+{
+    const auto result = render::checkRequest(request);
+    return result ? throw std::runtime_error("accepted") : result.error().code;
+}
+}
+
+TEST(CheckRequest, AcceptsUsualRequests)
+{
+    auto good = request(A);
+    EXPECT_TRUE(render::checkRequest(good));
+    good.region = {0.9f, 0.7f, 0.1f, 0.3f};
+    good.output_size = {8000, 1};
+    EXPECT_TRUE(render::checkRequest(good));
+}
+
+TEST(CheckRequest, RejectsBadRegions)
+{
+    const float infinite = std::numeric_limits<float>::infinity();
+    for (const model::Rect region : {model::Rect{0, 0, 0, 1}, {0, 0, 1, 0}, {0, 0, -1, 1}, {-0.1f, 0, 0.5f, 1}, {0.6f, 0, 0.5f, 1},
+             {0, 0.6f, 1, 0.5f}, {0, 0, 1.1f, 1}, {NOT_A_NUMBER, 0, 1, 1}, {0, NOT_A_NUMBER, 1, 1}, {0, 0, NOT_A_NUMBER, 1},
+             {0, 0, 1, NOT_A_NUMBER}, {0, 0, infinite, 1}, {-infinite, 0, 1, 1}, {1, 0, 1, 1}})
+    {
+        auto bad = request(A);
+        bad.region = region;
+        EXPECT_EQ(problemOf(bad), ErrorCode::InvalidValue) << region.x << " " << region.y << " " << region.width << " " << region.height;
+    }
+}
+
+TEST(CheckRequest, RejectsBadSizesAndFormats)
+{
+    const int32_t most = std::numeric_limits<int32_t>::max();
+    for (const model::Size size : {model::Size{0, 10}, {10, 0}, {-1, 10}, {10, -1}, {most, most}, {65536, 1}, {65535, 65535},
+             {std::numeric_limits<int32_t>::min(), 1}})
+        EXPECT_EQ(problemOf(request(A, size)), ErrorCode::InvalidValue) << size.width << " x " << size.height;
+    auto bad = request(A);
+    bad.format = OutputFormat(17);
+    EXPECT_EQ(problemOf(bad), ErrorCode::InvalidValue);
+}
+
+TEST(CheckRequest, RejectsIncompleteSettings)
+{
+    const auto check = [](auto change) {
+        auto bad = request(A);
+        auto state = *bad.state;
+        auto profile = *bad.profile;
+        change(bad, state, profile);
+        if (bad.state)
+            bad.state = std::make_shared<const model::EditState>(state);
+        if (bad.profile)
+            bad.profile = std::make_shared<const color::CameraProfile>(profile);
+        return problemOf(bad);
+    };
+    EXPECT_EQ(check([](auto & r, auto &, auto &) { r.state = nullptr; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto & r, auto &, auto &) { r.profile = nullptr; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto & r, auto &, auto &) { r.white_balance = {0.0f, 0.0f}; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto & r, auto &, auto &) { r.white_balance = {5000.0f, NOT_A_NUMBER}; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.exposure = NOT_A_NUMBER; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.curve.points = {{0.0f, 0.0f}, {NOT_A_NUMBER, 1.0f}}; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto & s, auto &) { s.process_version = 1; }), ErrorCode::Unsupported);
+    EXPECT_EQ(check([](auto &, auto &, auto & p) { p.T_ColorMatrices.pop_back(); }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto &, auto & p) { p.T_ForwardMatrices.resize(1); }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto &, auto & p) { p.calibration_temperatures.clear(); }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto &, auto & p) {
+        p.look_table = std::make_shared<color::HueSatMap>(testTable(6, 5, 2));
+        p.look_table->deltas.pop_back();
+    }), ErrorCode::InvalidValue);
+}
+
+TEST(CheckSensor, RejectsWhatTheKernelsCannotRead)
+{
+    const auto check = [](auto change) {
+        model::SensorInfo sensor = testInfo(100, 80).sensor;
+        change(sensor);
+        const auto result = render::checkSensor(sensor);
+        return result ? std::optional<ErrorCode>() : result.error().code;
+    };
+    EXPECT_EQ(check([](auto &) {}), std::nullopt);
+    EXPECT_EQ(check([](auto & s) { s.size.width = 0; }), ErrorCode::Corrupt);
+    EXPECT_EQ(check([](auto & s) { s.linearization.active_area = {1, 0, 100, 80}; }), ErrorCode::Corrupt);
+    EXPECT_EQ(check([](auto & s) { s.linearization.active_area = {std::numeric_limits<int32_t>::max(), 0, 1, 1}; }), ErrorCode::Corrupt);
+    EXPECT_EQ(check([](auto & s) { s.linearization.active_area.h = 0; }), ErrorCode::Corrupt);
+    EXPECT_EQ(check([](auto & s) { s.linearization.white_level = 512.0f; }), ErrorCode::Corrupt);
+    EXPECT_EQ(check([](auto & s) { s.mosaic.pattern = color::MosaicInfo::PATTERN_NON_SET; }), ErrorCode::Unsupported);
+}
+
+TEST(StripPlanner, CoversTheImageWithoutGaps)
+{
+    render::StripPlanner planner;
+    for (const model::Size size : {model::Size{1, 1}, {1, 65535}, {60, 40}, {6000, 4000}, {65535, 100}, {4000, 6001}})
+    {
+        int32_t row = 0;
+        while (row < size.height)
+        {
+            const render::Strip strip = planner.next(size, row);
+            ASSERT_EQ(strip.first_row, row);
+            ASSERT_GT(strip.rows, 0);
+            row += strip.rows;
+        }
+        EXPECT_EQ(row, size.height);
+    }
+}
+
+TEST(StripPlanner, AimsAtTheSameTimeOnEveryDevice)
+{
+    const model::Size size{6000, 4000};
+    for (const double pixels_per_ms : {30e3, 150e3, 10e6})
+    {
+        render::StripPlanner planner;
+        render::Strip strip;
+        for (int i = 0; i < 10; ++i)
+        {
+            strip = planner.next(size, 0);
+            planner.measured(size, strip, std::chrono::duration<double, std::milli>(6000.0 * strip.rows / pixels_per_ms));
+        }
+        const double pixels = 6000.0 * strip.rows;
+        EXPECT_LE(pixels / pixels_per_ms, 8.0);
+        EXPECT_LE(pixels, 2097152.0);
+        EXPECT_GE(pixels, std::min(3.0 * pixels_per_ms, 1900e3));
+    }
+}
+
+TEST(StripPlanner, SmallStripsChangeNothing)
+{
+    render::StripPlanner planner;
+    const model::Size size{6000, 4000};
+    const int32_t before = planner.next(size, 0).rows;
+    planner.measured(size, {0, 16}, 100ms);
+    planner.measured({60, 40}, {0, 40}, 100ms);
+    EXPECT_EQ(planner.next(size, 0).rows, before);
+    planner.measured(size, {0, before}, 100ms);
+    EXPECT_LT(planner.next(size, 0).rows, before);
+}
+
+TEST(RenderSetup, PlacesTheRegion)
+{
+    auto part = request(A, {1500, 500});
+    part.region = {0.25f, 0.5f, 0.5f, 0.25f};
+    const render::RenderSetup setup = render::prepareRender(part, PHOTO);
+    EXPECT_EQ(setup.output_to_sensor, (render::Matrix{2, 0, 1500, 0, 2, 2000, 0, 0, 1}));
+    EXPECT_EQ(setup.output_size, part.output_size);
+}
+
+TEST(RenderSetup, OnlyExportsUseIntegerStages)
+{
+    for (const Priority priority : {Priority::VisiblePreview, Priority::VisibleThumbnail, Priority::Analysis})
+        EXPECT_EQ(render::prepareRender(request(A, {60, 40}, priority), PHOTO).stage_format, render::StageFormat::Float32);
+    EXPECT_EQ(render::prepareRender(request(A, {60, 40}, Priority::Export), PHOTO).stage_format, render::StageFormat::UInt16);
+}
+
+TEST(RenderSetup, ChoosesTheToneCurve)
+{
+    auto plain = request(A);
+    const render::RenderSetup standard = render::prepareRender(plain, PHOTO);
+    ASSERT_EQ(standard.tone_curve.size(), color::getDefaultToneTableSize() / sizeof(float));
+    EXPECT_EQ(standard.tone_curve[100], color::getDefaultToneTableData()[100]);
+    EXPECT_TRUE(standard.look_curve.empty());
+
+    auto profile = testProfile();
+    auto look = std::make_shared<color::CameraLook>();
+    look->curve = {0.0f, 0.4f, 1.0f};
+    profile->look = look;
+    plain.profile = profile;
+    const render::RenderSetup with_look = render::prepareRender(plain, PHOTO);
+    EXPECT_EQ(with_look.look_curve, look->curve);
+    EXPECT_EQ(with_look.look_stage.size(), look->stage.size());
+    EXPECT_FLOAT_EQ(with_look.tone_curve[256], 256.0f / float(with_look.tone_curve.size() - 1));
+
+    auto state = std::make_shared<model::EditState>();
+    state->tone.curve.points = {{0.0f, 0.0f}, {0.5f, 0.75f}, {1.0f, 1.0f}};
+    plain.state = state;
+    EXPECT_NEAR(render::prepareRender(plain, PHOTO).tone_curve[512], 0.75f, 1e-3f);
+}
+
+TEST(RenderSetup, TakesOverTheTables)
+{
+    auto profile = testProfile();
+    profile->hue_sat_map = {testTable(6, 5, 1), testTable(6, 5, 1)};
+    auto with_tables = request(A);
+    with_tables.profile = profile;
+    const render::RenderSetup setup = render::prepareRender(with_tables, PHOTO);
+    ASSERT_TRUE(setup.hue_sat_map);
+    EXPECT_FALSE(setup.look_table);
+    EXPECT_EQ(setup.hue_sat_map->hues, 6);
+    EXPECT_EQ(setup.hue_sat_map->saturations, 5);
+    ASSERT_EQ(setup.hue_sat_map->deltas.size(), 6u * 5u * 4u);
+    EXPECT_FLOAT_EQ(setup.hue_sat_map->deltas[4], -5.0f);
+    EXPECT_FLOAT_EQ(setup.hue_sat_map->deltas[5], 0.85f);
+}
+
+class AverageColour : public testing::Test
+{
+protected:
+    /// The fake photo has its own coordinates as red and green.
+    Eigen::Vector3f average(model::Point point, float radius)
+    {
+        return render::averageColour(gpu, photo, photo.size, point, radius);
+    }
+
+    FakeGpuState state;
+    FakeGpu gpu{state};
+    FakeGpu::Photo photo{state, 'A', {100, 80}};
+};
+
+TEST_F(AverageColour, IsCentredOnThePoint)
+{
+    EXPECT_EQ(average({0.5f, 0.5f}, 0.05f), Eigen::Vector3f(50, 40, 1));
+}
+
+TEST_F(AverageColour, SmallestAreaIsOnePixel)
+{
+    EXPECT_EQ(average({0.255f, 0.255f}, 0.0f), Eigen::Vector3f(25, 20, 1));
+    EXPECT_EQ(average({0.0f, 0.0f}, 0.001f), Eigen::Vector3f(0, 0, 1));
+}
+
+TEST_F(AverageColour, UsesOnlyPixelsInsideThePhoto)
+{
+    EXPECT_EQ(average({1.0f, 1.0f}, 0.0f), Eigen::Vector3f(99, 79, 1));
+    const Eigen::Vector3f corner = average({0.0f, 0.0f}, 0.025f);
+    EXPECT_NEAR(corner.x(), (0 + 1 + 2 + 0 + 1 + 2 + 0 + 1) / 8.0f, 1e-5f);
+    EXPECT_NEAR(corner.y(), (0 + 0 + 0 + 1 + 1 + 1 + 2 + 2) / 8.0f, 1e-5f);
+    const Eigen::Vector3f opposite = average({1.0f, 1.0f}, 0.025f);
+    EXPECT_NEAR(opposite.x(), 99.0f - corner.x(), 1e-4f);
+    EXPECT_NEAR(opposite.y(), 79.0f - corner.y(), 1e-4f);
+    EXPECT_NEAR(average({0.5f, 0.5f}, 1.0f).x(), 49.5f, 1e-3f);
+}
+
+TEST_F(AverageColour, ReadsLargeAreasInParts)
+{
+    FakeGpu::Photo large{state, 'L', {3000, 2000}};
+    const Eigen::Vector3f colour = render::averageColour(gpu, large, large.size, {0.5f, 0.5f}, 1.0f);
+    EXPECT_NEAR(colour.x(), 1499.5f, 0.01f);
+    EXPECT_NEAR(colour.y(), 999.5f, 0.01f);
+    EXPECT_GT(state.steps().size(), 5u);
+}
