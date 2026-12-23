@@ -11,6 +11,9 @@
 
 namespace core
 {
+/// Calculated from the photo, so the same name can mean another profile for another photo.
+inline const color::ProfileId APPROXIMATE_PROFILE{"approximate", 1};
+
 /// The profiles one photo can use: its own and those of the store for its camera.
 class PhotoProfiles
 {

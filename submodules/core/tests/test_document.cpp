@@ -146,7 +146,7 @@ TEST(Document, HalfSetWhiteBalanceUsesTheProfileOfTheSamePatch)
 TEST(Document, ProfileListChangesBeforeTheFirstCommit)
 {
     const auto photo = document(photoInfo(), store({}));
-    EXPECT_EQ(photo->state()->profile, color::contentId(cameraProfile()));
+    EXPECT_EQ(photo->state()->profile, core::APPROXIMATE_PROFILE);
     core::EditSession session = photo->begin("Exposure", Actor::User);
     ASSERT_TRUE(session.set(param::exposure, 0.5f));
 
