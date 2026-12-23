@@ -47,7 +47,7 @@
     "editor.auto_tip": "Fehéregyensúly a fotó színei alapján",
 
     "curve.reset": "Alaphelyzet",
-    "curve.reset_tip": "Vissza a profil görbéjéhez",
+    "curve.reset_tip": "Vissza az egyenes vonalhoz",
     "curve.background": "Hisztogram",
     "curve.before": "Előtte",
     "curve.before_tip": "Előtte: a fotó tónusai a görbe előtt",

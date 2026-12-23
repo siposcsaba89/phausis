@@ -19,13 +19,13 @@ CurveTool::CurveTool(Editor & editor) :
 CurvePoints CurveTool::points() const
 {
     const auto state = m_editor.shownState();
-    return state ? handlesOf(state->tone.curve, hasLook()) : CurvePoints();
+    return state ? handlesOf(state->tone.curve) : CurvePoints();
 }
 
 std::vector<float> CurveTool::line() const
 {
     const auto state = m_editor.shownState();
-    return state ? curveLine(state->tone.curve, hasLook()) : curveLine({}, true);
+    return state ? curveLine(state->tone.curve) : curveLine({});
 }
 
 std::optional<size_t> CurveTool::selected() const
@@ -156,16 +156,10 @@ void CurveTool::setBackground(CurveBackground background)
     m_background = background;
 }
 
-bool CurveTool::hasLook() const
-{
-    const core::Document & document = *m_editor.document();
-    return document.profiles().findOrDefault(m_editor.shownState()->profile)->look != nullptr;
-}
-
 void CurveTool::change(CurvePoints points)
 {
     m_points = points;
-    m_editor.setInChange(curveOf(std::move(points), hasLook()));
+    m_editor.setInChange(curveOf(std::move(points)));
 }
 
 void CurveTool::remove(size_t index)
@@ -175,6 +169,6 @@ void CurveTool::remove(size_t index)
         return;
     points.erase(points.begin() + std::ptrdiff_t(index));
     m_selected.reset();
-    m_editor.set(model::ParamId::tone_curve, curveOf(std::move(points), hasLook()));
+    m_editor.set(model::ParamId::tone_curve, curveOf(std::move(points)));
 }
 }

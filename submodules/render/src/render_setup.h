@@ -41,7 +41,8 @@ struct RenderSetup
     float exposure = 0.0f;
     std::vector<float> look_curve; /// empty: the profile has no camera look
     std::vector<float> look_stage;
-    std::vector<float> tone_curve;
+    std::vector<float> tone_curve; /// from linear to linear light, not used with a camera look
+    std::vector<float> user_curve; /// for the display values; empty: nothing to change
     Matrix pro_photo_to_output{};
 };
 

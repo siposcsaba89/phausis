@@ -31,13 +31,10 @@ void ToneSource::request(uint64_t photo_number, model::RenderRequest request)
     const std::optional<uint64_t> number = m_requests.next(photo_number, request);
     if (!number)
         return;
-    const auto profile = request.profile;
-    const color::ColorTemperature white_balance = request.white_balance;
-    m_renderer->render(std::move(request), [results = m_results, number = *number, photo_number, profile,
-        white_balance](model::Result<model::RenderResult> result) {
+    m_renderer->render(std::move(request), [results = m_results, number = *number, photo_number](
+        model::Result<model::RenderResult> result) {
         if (result)
-            results->newest.put(number, {photo_number,
-                lineOf(countCurveInputs(result->image, *profile, white_balance))});
+            results->newest.put(number, {photo_number, lineOf(countCurveInputs(result->image))});
         uint64_t finished = results->finished;
         while (finished < number && !results->finished.compare_exchange_weak(finished, number))
         {

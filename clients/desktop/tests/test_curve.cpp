@@ -2,7 +2,6 @@
 #include <core/edit_rules.h>
 #include <logic/curve_points.h>
 #include <logic/curve_tones.h>
-#include "test_support.h"
 
 using namespace desktop;
 
@@ -66,16 +65,11 @@ TEST(CurvePoints, AClickAddsAPointInOrder)
 
 TEST(CurvePoints, AnUntouchedCurveStaysEmpty)
 {
-    for (const bool has_look : {false, true})
-    {
-        const CurvePoints handles = handlesOf({}, has_look);
-        EXPECT_TRUE(isAccepted(handles));
-        EXPECT_TRUE(curveOf(handles, has_look).points.empty());
-        const std::vector<float> own = curveLine({}, has_look);
-        const std::vector<float> drawn = curveLine({handles}, has_look);
-        for (float x = 0.0f; x <= 1.0f; x += 0.01f)
-            EXPECT_NEAR(valueOf(own, x), valueOf(drawn, x), 0.006f) << x;
-    }
+    const CurvePoints handles = handlesOf({});
+    EXPECT_TRUE(isAccepted(handles));
+    EXPECT_TRUE(curveOf(handles).points.empty());
+    for (const float x : {0.0f, 0.3f, 1.0f})
+        EXPECT_FLOAT_EQ(valueOf(curveLine({}), x), x);
 }
 
 TEST(CurvePoints, FarBesideTheDrawingIsOutside)
@@ -83,19 +77,6 @@ TEST(CurvePoints, FarBesideTheDrawingIsOutside)
     EXPECT_FALSE(isDraggedOut(at(1.1f, -0.1f)));
     EXPECT_TRUE(isDraggedOut(at(0.5f, 1.2f)));
     EXPECT_TRUE(isDraggedOut(at(-0.2f, 0.5f)));
-}
-
-TEST(CurveTones, AreCountedWhereTheCurveGetsThem)
-{
-    const model::Image grey{{2, 1}, model::OutputFormat::Rgb8, std::vector<std::byte>(6, std::byte(188))};
-    color::CameraProfile profile = cameraProfile();
-    profile.look.reset();
-    const color::ColorTemperature daylight(5500.0f, 0.0f);
-    for (const auto & counts : countCurveInputs(grey, profile, daylight).histogram)
-        EXPECT_EQ(counts[127] + counts[128] + counts[129], 2u);
-    profile.look = std::make_shared<const color::CameraLook>();
-    for (const auto & counts : countCurveInputs(grey, profile, daylight).histogram)
-        EXPECT_EQ(counts[188], 2u);
 }
 
 TEST(CurveBackground, HasAPlainNameForEachChoice)

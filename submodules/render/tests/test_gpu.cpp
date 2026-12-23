@@ -218,6 +218,44 @@ TEST(GpuFormats, HaveTheSameColours)
     }
 }
 
+TEST(GpuUserCurve, WorksOnTheValuesOfThePictureWithoutIt)
+{
+    render::GpuRenderer renderer(testSource());
+    const auto values = [&](std::vector<Eigen::Vector2f> points) {
+        auto edited = fullRequest(PHOTO, {333, 251}, Priority::VisiblePreview, OutputFormat::Rgb16);
+        auto state = std::make_shared<model::EditState>(*edited.state);
+        state->tone.exposure = -2.0f;
+        state->tone.curve.points = std::move(points);
+        edited.state = state;
+        ImageAnswer answer;
+        renderer.render(edited, answer.done());
+        const std::vector<std::byte> & pixels = answer.get().value().image.pixels;
+        std::vector<uint16_t> result(pixels.size() / 2);
+        std::memcpy(result.data(), pixels.data(), pixels.size());
+        return result;
+    };
+    const std::vector<uint16_t> plain = values({});
+    EXPECT_TRUE(values({{0.0f, 0.0f}, {1.0f, 1.0f}}) == plain);
+    EXPECT_TRUE(values({{0.0f, 0.0f}, {0.3f, 0.3f}, {0.65f, 0.65f}, {1.0f, 1.0f}}) == plain);
+
+    std::vector<uint16_t> sorted = plain;
+    std::ranges::sort(sorted);
+    const float input = sorted[sorted.size() / 4] / 65535.0f;
+    ASSERT_GT(input, 0.1f);
+    ASSERT_LT(input, 0.9f);
+    const Eigen::Vector2f point(input, input * 0.7f);
+    const std::vector<uint16_t> curved = values({{0.0f, 0.0f}, point, {1.0f, 1.0f}});
+    int found = 0;
+    for (size_t i = 0; i < plain.size(); ++i)
+    {
+        if (std::abs(plain[i] / 65535.0f - point.x()) > 1e-4f)
+            continue;
+        ++found;
+        ASSERT_NEAR(curved[i] / 65535.0f, point.y(), 3e-4f);
+    }
+    EXPECT_GT(found, 10);
+}
+
 TEST(GpuReduction, AveragesTheClippedPixels)
 {
     const model::Size size{96, 48};

@@ -47,7 +47,7 @@
     "editor.auto_tip": "Find the white balance from the colours of the photo",
 
     "curve.reset": "Reset",
-    "curve.reset_tip": "Back to the curve of the profile",
+    "curve.reset_tip": "Back to a straight line",
     "curve.background": "Histogram",
     "curve.before": "Before",
     "curve.before_tip": "Before: the photo’s tones before the curve",

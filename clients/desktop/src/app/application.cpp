@@ -686,8 +686,8 @@ void Application::showTones()
 {
     const CurveBackground background = m_curve->background();
     std::optional<HistogramLine> after;
-    if (showsAfter(background) && m_statistics && m_editor->document())
-        after = lineOf(onCurveScale(*m_statistics, m_curve->hasLook()));
+    if (showsAfter(background) && m_statistics)
+        after = lineOf(*m_statistics);
     m_ui->showTones(showsBefore(background) ? m_curve_inputs : std::nullopt, after);
 }
 

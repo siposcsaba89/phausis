@@ -102,6 +102,7 @@ private:
     UploadedCurve m_look_curve;
     UploadedBuffer m_look_stage;
     UploadedCurve m_tone_curve;
+    UploadedCurve m_user_curve;
     UploadedBuffer m_pro_photo_to_output;
 
     std::array<Stages, 2> m_stages; /// the last used first, so a preview between the strips of an export creates nothing

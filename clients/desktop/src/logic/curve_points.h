@@ -18,14 +18,14 @@ struct CurvePointer
     Eigen::Vector2f size{1.0f, 1.0f};
 };
 
-/// The same values the renderer uses. Without a camera look, an empty curve is the standard one and not a straight line.
-std::vector<float> curveLine(const color::ToneCurve & curve, bool has_look);
+/// The same values the renderer uses.
+std::vector<float> curveLine(const color::ToneCurve & curve);
 float valueOf(const std::vector<float> & line, float x);
 
-/// The points to drag. For an empty curve they are on its line, so moving one of them leaves the rest where it is.
-CurvePoints handlesOf(const color::ToneCurve & curve, bool has_look);
-/// The points of an unchanged empty curve give an empty curve again.
-color::ToneCurve curveOf(CurvePoints points, bool has_look);
+/// The points to drag. For an empty curve they are the ends of a straight line.
+CurvePoints handlesOf(const color::ToneCurve & curve);
+/// The ends of a straight line give an empty curve again.
+color::ToneCurve curveOf(CurvePoints points);
 
 /// The nearest point within reach.
 std::optional<size_t> findPoint(const CurvePoints & points, const CurvePointer & pointer);

@@ -9,7 +9,7 @@ namespace color
 {
 struct ToneCurve
 {
-    std::vector<Eigen::Vector2f> points; /// empty: the curve of the profile
+    std::vector<Eigen::Vector2f> points; /// for the display values; empty: a straight line
 
     bool operator==(const ToneCurve &) const = default;
 };

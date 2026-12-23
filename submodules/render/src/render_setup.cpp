@@ -11,6 +11,8 @@ namespace render
 {
 namespace
 {
+constexpr int USER_CURVE_SIZE = 1025;
+
 Matrix toRows(const Eigen::Matrix3f & matrix)
 {
     Matrix rows;
@@ -47,22 +49,28 @@ int32_t halvingsFor(const Matrix & output_to_sensor)
     return covered < 3.0f ? 0 : int32_t(std::log2(covered / 1.5f));
 }
 
-std::vector<float> toneCurve(const color::ToneCurve & curve, bool has_look)
+std::vector<float> standardCurve()
 {
-    if (curve.points.size() >= 2)
+    const float * start = color::getDefaultToneTableData();
+    return {start, start + color::getDefaultToneTableSize() / sizeof(float)};
+}
+
+std::vector<float> userCurve(const color::ToneCurve & curve, bool has_look)
+{
+    std::vector<float> straight(USER_CURVE_SIZE);
+    for (size_t i = 0; i < straight.size(); ++i)
+        straight[i] = float(i) / float(straight.size() - 1);
+    std::vector<float> values = straight;
+    if (!curve.points.empty())
     {
         color::TableF table;
-        color::calculateLookUpTable(curve.points, table);
-        return std::move(table.table_data);
+        color::calculateLookUpTable(curve.points, table, color::LUT_CURVE_TYPE_SPLINE, USER_CURVE_SIZE);
+        values = std::move(table.table_data);
     }
-    const float * start = color::getDefaultToneTableData();
-    std::vector<float> table(start, start + color::getDefaultToneTableSize() / sizeof(float));
-    if (has_look)
-    {
-        for (size_t i = 0; i < table.size(); ++i)
-            table[i] = float(i) / (float(table.size()) - 1.0f);
-    }
-    return table;
+    const auto same = [](float a, float b) { return std::abs(a - b) < 1e-6f; };
+    if (!has_look && std::ranges::equal(values, straight, same))
+        return {};
+    return values;
 }
 }
 
@@ -98,7 +106,9 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
         setup.look_curve = profile.look->curve;
         setup.look_stage.assign(profile.look->stage.begin(), profile.look->stage.end());
     }
-    setup.tone_curve = toneCurve(request.state->tone.curve, profile.look != nullptr);
+    else
+        setup.tone_curve = standardCurve();
+    setup.user_curve = userCurve(request.state->tone.curve, profile.look != nullptr);
     setup.pro_photo_to_output = toRows(user.T_Final_RGB);
     return setup;
 }

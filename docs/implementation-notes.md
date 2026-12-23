@@ -964,17 +964,11 @@ Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.
 | `CurveBackground` | `CurveTool::background()` | Before, before + after, off. Not part of the edit. The window remembers it (`EditorSettings`) |
 | Picker (W), `Editor::autoWhiteBalance` | `Application`, `Editor` | The picker stays active until Escape, W or another photo. A drag of more than 4 dp moves the photo |
 
-How exact the histogram behind the curve is:
-
-- With a camera look the curve is applied to the finished display values, so the histogram shows what goes into it, apart from the small size and 8 bits.
-- Without a look the values are calculated back from 8-bit sRGB to linear ProPhoto. Colours outside sRGB are cut off, and the line of the finished
-  picture leaves out the matrix, so it is only close.
+The curve is applied to the finished display values of every photo (see B6), so the histogram behind it shows what goes into it, apart from the
+small size and 8 bits.
 
 Known limits:
 
-- Without a look (`approximate@1`, profiles of a DNG) the renderer replaces the standard tone curve by the points of the user. An empty curve is
-  therefore not a straight line there. The editor draws the standard curve and starts with 7 points on it, at most 4.8 of 255 away from it.
-  Better: apply the curve of the user after the standard one in `render_setup.cpp`. That changes pictures with such edits.
 - The share of clipped shadows is that of the worst channel, while the marks show pixels with any black channel.
 
 Help in the window:
@@ -1017,3 +1011,23 @@ language is then in the menu. A language with more plural forms than one and oth
 - Names are sorted by the rules of the system's region, not of the chosen language, so the order does not change with the language.
 - `pixellight_dev.exe` runs in English; `--language hu` runs it in Hungarian. The language checks are part of `--check-gallery`.
 - Not tested: Linux (`collation_linux.cpp` was never compiled).
+
+## Work package B6: the user's curve on top of the standard curve
+
+| Photo | Order |
+|---|---|
+| Without a look | Standard curve on linear ProPhoto, matrix to sRGB, clipping, sRGB gamma, **user's curve** |
+| With a look | Matrix to sRGB, clipping, curve and saturation of the look, **user's curve** |
+
+- Before, the points of the user replaced the standard curve without a look, so they worked on linear light.
+- The two curves cannot share one table: the matrix between them mixes the channels, so a common table is right only for grey. The new kernel
+  `tone_mapping_user_curve_kernel_sRGB` does the same as `tone_mapping_kernel_sRGB` and then reads the user's table.
+- The table has 1025 values over the display values, so dark tones get as many entries as with a look. In the reference photos the result is at most
+  0.000004 of full scale away from the exact spline of the unedited picture (one 16-bit step is 0.000015).
+- Without a look, a table within 0.000001 of a straight line is left out, so such a picture is bit-identical to one without a curve.
+  With a look the table is always read, as before, so those pictures did not change.
+- Of the 199 images in `reference_vulkan/` only the 9 `preview_builtin_curve` changed and were made again. The other 190 are bit-identical.
+- `IMAGE_VERSION` is 8. Saved edits keep their points, but look different without a look.
+- A helper function in a kernel that gets a buffer needs `__attribute__((always_inline))`. Otherwise clspv can make a real call out of it, which needs
+  a Vulkan feature we do not ask for.
+- `pixellight_dev --screenshots` needs a folder with at least two photos, otherwise it crashes at the button for the next photo.
