@@ -67,7 +67,14 @@ struct EditCopy
     };
 
     std::filesystem::path file; /// the new one, empty when there is no saved edit
-    std::vector<Original> originals;
+    std::vector<Original> originals; /// the valid one first, then the one it replaces
+    std::vector<std::filesystem::path> uncertain; /// they are perhaps of another photo that had the same path
+};
+
+struct EditsOfPhoto
+{
+    std::vector<std::filesystem::path> files;
+    std::vector<std::filesystem::path> uncertain; /// as in EditCopy
 };
 
 /// By its extension. False also for names that no command accepts.
@@ -88,15 +95,17 @@ public:
     /// The content is the one of the last load or save.
     model::Result<SaveResult> save(const model::PhotoId & photo, const SavedEdit & edit,
         const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content);
-    /// The first step of moving a photo, while its file is still in the old place: gives the new path a copy of the edit.
-    /// Fails with AlreadyExists when there is an edit for the new path.
+    /// What copyForMove() would do. Fails with AlreadyExists when there is an edit for the new path.
+    model::Result<EditCopy> planMove(const model::PhotoId & from, const model::PhotoId & to);
+    /// The first step of moving a photo, while its file is still in the old place: gives the new path a copy of the edit,
+    /// also of one that cannot be read. Neither function needs the image of the photo.
     model::Result<EditCopy> copyForMove(const model::PhotoId & from, const model::PhotoId & to);
     /// When the photo stays.
     model::Result<void> removeCopy(const EditCopy & copy);
     /// When the photo has moved. Returns the files that are still there, because they have changed or cannot be removed.
     std::vector<std::filesystem::path> removeOriginals(const EditCopy & copy);
     /// All files with the edit of this photo.
-    model::Result<std::vector<std::filesystem::path>> filesOf(const model::PhotoId & photo);
+    model::Result<EditsOfPhoto> filesOf(const model::PhotoId & photo);
     /// The photos directly in a folder, sorted by name. It changes no file, so an edit whose photo was renamed counts only
     /// after the photo was loaded.
     model::Result<std::vector<ListedPhoto>> listPhotos(const std::filesystem::path & folder);
@@ -115,9 +124,19 @@ private:
         const std::optional<Found> & current() const;
     };
 
+    /// The edits that surely belong to a photo.
+    struct OwnEdits
+    {
+        std::vector<Found> files; /// the valid one first
+        std::vector<std::filesystem::path> uncertain;
+    };
+
     std::filesystem::path besidePhoto(const model::PhotoId & photo) const;
     std::filesystem::path inFallbackFolder(const model::PhotoId & photo, const std::string & photo_key = {}) const;
+    std::filesystem::path inFallbackFolder(const model::PhotoId & photo, const PhotoFingerprint & fingerprint) const;
+    model::Result<PhotoFingerprint> readFingerprint(const model::PhotoId & photo);
     std::optional<PhotoFingerprint> fingerprint(const model::PhotoId & photo);
+    model::Result<OwnEdits> ownEdits(const model::PhotoId & photo, const PhotoFingerprint & fingerprint);
     model::Result<std::optional<Found>> read(const std::filesystem::path & path);
     model::Result<Places> readPlaces(const model::PhotoId & photo, const std::optional<PhotoFingerprint> & fingerprint);
     std::optional<Found> takeFromRenamedPhoto(const model::PhotoId & photo, const PhotoFingerprint & fingerprint);

@@ -14,7 +14,8 @@
 namespace core
 {
 /// A photo takes its edit, its sidecar files and the JPEG of the camera with it. Nothing is ever replaced: when one of the
-/// new names exists, the photo stays with all its files. A photo with an open edit session is Busy.
+/// new names exists, the photo stays with all its files. A photo with an open edit session is Busy. The photo is not
+/// loaded for it, so damaged photos and those of unknown cameras move too, and a saved edit that cannot be read.
 using FilesMoved = std::function<void(model::Result<MovedFiles>)>;
 
 /// The new name comes without the extension, which stays.

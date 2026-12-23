@@ -285,7 +285,7 @@ void checkRecycleBin(Application & application, Script & script, Report & report
 {
     Gallery & gallery = application.gallery();
     Popup popup(application, script);
-    const fs::path broken = folder / "damaged.CR2", small = folder / "PixelLight test, can be deleted.dng";
+    const fs::path broken = folder / "PixelLight test, can be deleted, damaged.CR2", small = folder / "PixelLight test, can be deleted.dng";
     std::ofstream(broken) << "test";
     fs::copy_file(folder.parent_path() / "tiny" / "small.dng", small);
     script.waitUntil([&] { return photoAt(gallery, small) >= 0 && photoAt(gallery, broken) >= 0; });
@@ -298,8 +298,10 @@ void checkRecycleBin(Application & application, Script & script, Report & report
         popup.click(0);
     };
     recycle(broken);
-    script.waitUntil([&] { return !noticeOf(application).empty(); });
-    report.check("a photo that cannot be read stays", fs::exists(broken), noticeOf(application));
+    report.check("a photo that cannot be read goes to the recycle bin too", script.waitUntil([&] {
+        return !fs::exists(broken) && photoAt(gallery, broken) < 0;
+    }), noticeOf(application));
+    script.settle();
     application.editor().dismissNotice();
     const size_t count = gallery.count();
     recycle(small);

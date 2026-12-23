@@ -125,6 +125,7 @@ private:
     std::function<void(Command &, std::any)> m_next;
     CommandDone m_done;
     bool m_running = false;
+    bool m_needs_document = true; /// false: it also runs for a photo that cannot be read
     bool m_moves_files = false; /// a worker does it right now, so the command cannot end before
 };
 
@@ -144,7 +145,7 @@ public:
     void submit(std::vector<model::PhotoId> photos, std::function<void(Command &)> action, CommandDone done);
     /// Moves the files of a photo on a worker, after the commands before and with everything saved. When the work
     /// succeeds the photo is gone, and its document and the later commands for it with it. Otherwise nothing may have
-    /// changed. Without a new photo it was removed.
+    /// changed. Without a new photo it was removed. The photo is not loaded for it, so this works for damaged ones too.
     void submitMove(model::PhotoId photo, std::optional<model::PhotoId> new_photo,
         std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done);
     void post(std::function<void()> function);
@@ -219,6 +220,9 @@ private:
 
     std::function<void(std::function<void()>)> poster() const;
 
+    void submit(std::shared_ptr<Command> command);
+    /// Gives the first command in the queue its turn, or loads the photo for it. Forgets a photo that nobody needs.
+    void advance(const model::PhotoId & id);
     void startLoad(const model::PhotoId & id, Photo & photo);
     void loaded(const model::PhotoId & id, uint64_t load_number, model::Result<LoadedPhoto> result);
     void failLoad(const model::PhotoId & id, const model::Error & error);

@@ -39,6 +39,21 @@ struct Companions
     std::vector<LeftFile> left;
 };
 
+const std::string_view UNREADABLE_EDIT = ".pixellight.json.corrupt";
+
+bool startsWith(const fs::path & name, const fs::path & start)
+{
+    return isSameName(name.native().substr(0, start.native().size()), start);
+}
+
+std::vector<LeftFile> uncertainEdits(const std::vector<fs::path> & files)
+{
+    std::vector<LeftFile> left;
+    for (const fs::path & file : files)
+        left.push_back({file, "this saved edit is perhaps of another photo that was in the same place before", true});
+    return left;
+}
+
 /// The work with the files, on a worker.
 class PhotoMover
 {
@@ -116,7 +131,9 @@ model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & phot
     }
     for (const fs::path & name : *names)
     {
-        if (!isSameName(name.extension(), ".xmp"))
+        if (startsWith(name, own_name + UNREADABLE_EDIT))
+            result.names.push_back(name);
+        else if (!isSameName(name.extension(), ".xmp"))
         {
             if (isSameName(name.stem(), own_name) && !isSameName(name, own_name))
                 result.left.push_back({folder / name, "PixelLight does not know this kind of file"});
@@ -151,11 +168,10 @@ model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const m
     std::vector<std::pair<fs::path, fs::path>> others;
     for (const fs::path & name : companions->names)
     {
-        const size_t kept = isSameName(name.stem(), photo.path.filename()) ? photo.path.filename().native().size() :
-            photo.path.stem().native().size();
-        const fs::path start = isSameName(name.stem(), photo.path.filename()) ? new_photo.path.filename() :
-            new_photo.path.stem();
-        others.emplace_back(folder / name, new_folder / (start + name.native().substr(kept)));
+        const bool has_whole_name = startsWith(name, photo.path.filename() + ".");
+        const fs::path start = has_whole_name ? photo.path.filename() : photo.path.stem();
+        const fs::path new_start = has_whole_name ? new_photo.path.filename() : new_photo.path.stem();
+        others.emplace_back(folder / name, new_folder / (new_start + name.native().substr(start.native().size())));
     }
     if (const auto checked = checkFree(new_photo.path); !checked)
         return std::unexpected(checked.error());
@@ -176,6 +192,7 @@ model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const m
     }
 
     MovedFiles result{new_photo.path, {}, std::move(companions->left)};
+    result.left.append_range(uncertainEdits(copy->uncertain));
     if (!copy->file.empty())
         result.others.push_back(copy->file);
     const auto cleaned = withoutExceptions([&]() -> model::Result<void> {
@@ -208,7 +225,7 @@ model::Result<MovedFiles> PhotoMover::recycle(const model::PhotoId & photo)
     if (!edits)
         return std::unexpected(edits.error());
     std::vector<fs::path> files{photo.path};
-    files.insert(files.end(), edits->begin(), edits->end());
+    files.append_range(edits->files);
     for (const fs::path & name : companions->names)
         files.push_back(photo.path.parent_path() / name);
     for (const fs::path & file : files)
@@ -216,6 +233,7 @@ model::Result<MovedFiles> PhotoMover::recycle(const model::PhotoId & photo)
             return std::unexpected(possible.error());
 
     MovedFiles result{{}, {}, std::move(companions->left)};
+    result.left.append_range(uncertainEdits(edits->uncertain));
     for (const fs::path & file : files)
     {
         const auto second_name = withoutExceptions([&] { return m_disk->recycle(file); });

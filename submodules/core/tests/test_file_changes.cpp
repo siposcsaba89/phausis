@@ -250,6 +250,91 @@ TEST_F(FileChanges, FallbackEditMovesToThePhoto)
     EXPECT_TRUE(std::ranges::none_of(files->files, [](const auto & file) { return file.first.parent_path() == FALLBACK; }));
 }
 
+TEST_F(FileChanges, APhotoThatCannotBeReadMovesWithItsEdit)
+{
+    source->photos.clear();
+    for (const std::string text : {"{\"format_version\": 1, \"cut off", "{\"format_version\": 99}"})
+    {
+        files->files[editOf(A)] = text;
+        files->files["D:/photos/a.CR2.pixellight.json.corrupt"] = "older";
+        const auto moved = move();
+        ASSERT_TRUE(moved) << moved.error().message;
+        EXPECT_TRUE(moved->isComplete());
+        EXPECT_EQ(files->files[editOf(NEW)], text);
+        EXPECT_TRUE(files->files.contains("D:/other/a.CR2.pixellight.json.corrupt"));
+        EXPECT_FALSE(files->files.contains(A.path) || files->files.contains(editOf(A)));
+        files->files[A.path] = files->files[NEW.path];
+        std::erase_if(files->files, [](const auto & file) { return file.first.parent_path() == "D:/other"; });
+    }
+    files->files[editOf(A)] = "x";
+    ASSERT_TRUE(rename("beach"));
+    EXPECT_EQ(files->files[editOf(RENAMED)], "x");
+    files->files[A.path] = "raw";
+    files->files[editOf(A)] = "x";
+    ASSERT_TRUE(recycle());
+    EXPECT_TRUE(files->recycled.contains(A.path) && files->recycled.contains(editOf(A)));
+    EXPECT_EQ(source->reads[A], 0);
+}
+
+TEST_F(FileChanges, AnUnreadablePhotoGetsNoEditOfAnotherOne)
+{
+    files->read_only_folders.insert("D:/photos");
+    setExposure(A, 1.0f);
+    waitForSave();
+    files->read_only_folders.clear();
+    const auto edit = std::ranges::find_if(files->files, [](const auto & file) { return file.first.parent_path() == FALLBACK; })->first;
+    const std::string of_first = files->files[edit], first = files->files[A.path];
+    source->photos.clear();
+    start();
+    for (const std::string text : {of_first, std::string("{")})
+    {
+        files->files[A.path] = "another photo in the same place";
+        files->files[edit] = text;
+        const auto moved = move();
+        ASSERT_TRUE(moved) << moved.error().message;
+        EXPECT_FALSE(files->files.contains(editOf(NEW)));
+        EXPECT_EQ(files->files[edit], text);
+        EXPECT_EQ(moved->isComplete(), text == of_first);
+        files->files.erase(NEW.path);
+    }
+    files->files[A.path] = first;
+    files->files[edit] = of_first;
+    ASSERT_TRUE(move());
+    EXPECT_EQ(files->files[editOf(NEW)], of_first);
+    EXPECT_FALSE(files->files.contains(edit));
+}
+
+TEST_F(FileChanges, AFileThatCannotBeOpenedStays)
+{
+    files->unreadable.insert(A.path);
+    expectRefused([&] { return move(); }, ErrorCode::IoFailure);
+    expectRefused([&] { return recycle(); }, ErrorCode::IoFailure);
+}
+
+TEST_F(FileChanges, CommandsAroundAMoveOfAnUnreadablePhoto)
+{
+    source->photos.erase(A);
+    Outcome before, after;
+    std::optional<model::Result<MovedFiles>> moved;
+    setExposure(A, 1.0f, before.done());
+    core::renamePhoto(*workspace, A, "b", [&](model::Result<MovedFiles> result) { moved = std::move(result); });
+    setExposure(A, 1.0f, after.done());
+    settle();
+    EXPECT_EQ(before.calls, 1);
+    EXPECT_EQ(after.calls, 1);
+    EXPECT_EQ(moved->error().code, ErrorCode::AlreadyExists);
+
+    source->photos[A] = photoInfo();
+    core::renamePhoto(*workspace, A, "b", [&](model::Result<MovedFiles> result) { moved = std::move(result); });
+    Outcome later;
+    setExposure(A, 2.0f, later.done());
+    workspace->runPending();
+    EXPECT_EQ(workers->waiting.size(), 1u) << "it is not loaded while its files move";
+    settle();
+    EXPECT_FALSE(*moved);
+    EXPECT_TRUE(later.succeeded()) << "it is loaded after the move has failed";
+}
+
 TEST_F(FileChanges, GroupUndoReachesAMovedPhoto)
 {
     const uint64_t job = core::startChange(*workspace, {A}, Actor::User,

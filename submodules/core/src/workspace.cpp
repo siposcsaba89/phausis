@@ -66,23 +66,29 @@ Workspace::~Workspace()
 
 void Workspace::submit(std::vector<model::PhotoId> photos, std::function<void(Command &)> action, CommandDone done)
 {
-    if (m_closing)
-    {
-        photos.clear();
-        action = [](Command & command) { command.finish(std::unexpected(closing())); };
-    }
     auto command = std::make_shared<Command>();
-    command->m_workspace = this;
-    command->m_number = m_next_number++;
     command->m_photos = std::move(photos);
     command->m_action = std::move(action);
     command->m_done = std::move(done);
+    submit(std::move(command));
+}
+
+void Workspace::submit(std::shared_ptr<Command> command)
+{
+    if (m_closing)
+    {
+        command->m_photos.clear();
+        command->m_action = [](Command & command) { command.finish(std::unexpected(closing())); };
+    }
+    command->m_workspace = this;
+    command->m_number = m_next_number++;
     m_commands.emplace(command->m_number, command);
     for (const model::PhotoId & id : command->m_photos)
     {
         Photo & photo = m_photos[id];
         photo.queue.push_back(command);
-        if (!photo.document && photo.load_number == 0)
+        if (!photo.document && photo.load_number == 0 &&
+            std::ranges::all_of(photo.queue, [](const auto & waiting) { return waiting->m_needs_document; }))
             startLoad(id, photo);
     }
     m_ready.push_back(std::move(command));
@@ -93,11 +99,15 @@ void Workspace::submitMove(model::PhotoId photo, std::optional<model::PhotoId> n
     std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done)
 {
     const auto move = std::make_shared<Move>(std::move(new_photo), std::move(work));
-    submit({std::move(photo)}, [this, move](Command & command) { startMove(command, move); },
-        [move, done = std::move(done)](const model::Result<CommandResult> & result) {
-            if (done)
-                done(result.transform([&](const CommandResult &) { return std::move(move->result); }));
-        });
+    auto command = std::make_shared<Command>();
+    command->m_photos = {std::move(photo)};
+    command->m_needs_document = false;
+    command->m_action = [this, move](Command & command) { startMove(command, move); };
+    command->m_done = [move, done = std::move(done)](const model::Result<CommandResult> & result) {
+        if (done)
+            done(result.transform([&](const CommandResult &) { return std::move(move->result); }));
+    };
+    submit(std::move(command));
 }
 
 void Workspace::post(std::function<void()> function)
@@ -254,6 +264,24 @@ void Workspace::waitUntilClosed()
     }
 }
 
+void Workspace::advance(const model::PhotoId & id)
+{
+    const auto it = m_photos.find(id);
+    if (it == m_photos.end())
+        return;
+    Photo & photo = it->second;
+    const bool is_loading = !photo.document && photo.load_number != 0;
+    if (photo.queue.empty())
+    {
+        if (!photo.document && !is_loading)
+            m_photos.erase(it);
+    }
+    else if (photo.document || !photo.queue.front()->m_needs_document)
+        m_ready.push_back(photo.queue.front());
+    else if (!is_loading && !m_closing)
+        startLoad(id, photo);
+}
+
 void Workspace::startLoad(const model::PhotoId & id, Photo & photo)
 {
     photo.load_number = m_next_number++;
@@ -306,14 +334,17 @@ void Workspace::loaded(const model::PhotoId & id, uint64_t load_number, model::R
     if (edit.problem)
         report(edit.read_only ? EventType::EditReadOnly : EventType::EditUnreadable, id, edit.problem->message);
     checkProfile(id, photo);
-    if (!photo.queue.empty())
-        m_ready.push_back(photo.queue.front());
+    advance(id);
 }
 
 void Workspace::failLoad(const model::PhotoId & id, const model::Error & error)
 {
-    const auto failed = m_photos.extract(id);
-    const auto waiting = failed.mapped().queue;
+    Photo & photo = m_photos.at(id);
+    photo.load_number = 0;
+    std::vector<std::shared_ptr<Command>> waiting;
+    std::ranges::copy_if(photo.queue, std::back_inserter(waiting), &Command::m_needs_document);
+    std::erase_if(photo.queue, [](const auto & command) { return command->m_needs_document; });
+    advance(id);
     for (const auto & command : waiting)
         complete(command, std::unexpected(model::Error{error.code,
             std::format("{}: {}", toUtf8(id.path), error.message)}));
@@ -326,7 +357,8 @@ void Workspace::tryRun(const std::shared_ptr<Command> & command)
     for (const model::PhotoId & id : command->m_photos)
     {
         const Photo & photo = m_photos.at(id);
-        if (!photo.document || photo.queue.front() != command)
+        const bool can_run = photo.document || (!command->m_needs_document && photo.load_number == 0);
+        if (!can_run || photo.queue.front() != command)
             return;
     }
     command->m_running = true;
@@ -360,8 +392,7 @@ void Workspace::complete(const std::shared_ptr<Command> & command, model::Result
             photo.after_save = nullptr;
         }
         std::erase(photo.queue, command);
-        if (!photo.queue.empty())
-            m_ready.push_back(photo.queue.front());
+        advance(id);
     }
     if (const auto done = std::exchange(command->m_done, nullptr))
         done(std::move(result));
@@ -376,14 +407,14 @@ void Workspace::cancelStuckCommands()
             stuck.push_back(command);
     for (const auto & command : stuck)
         complete(command, std::unexpected(closing()));
-    std::erase_if(m_photos, [](const auto & item) { return !item.second.document; });
+    std::erase_if(m_photos, [](const auto & item) { return !item.second.document && !item.second.is_moving; });
 }
 
 void Workspace::startMove(Command & command, const std::shared_ptr<Move> & move)
 {
     const model::PhotoId & id = command.m_photos.front();
     Photo & photo = m_photos.at(id);
-    if (photo.document->openSessions() > 0)
+    if (photo.document && photo.document->openSessions() > 0)
         return command.finish(std::unexpected(model::Error{model::ErrorCode::Busy,
             std::format("{} is being edited, finish that first", toUtf8(id.path))}));
     photo.is_moving = true;
@@ -577,7 +608,8 @@ bool Workspace::isInUse(const Photo & photo)
 
 void Workspace::release(std::map<model::PhotoId, Photo>::iterator photo)
 {
-    m_next_revision = std::max(m_next_revision, photo->second.document->revision() + 1);
+    if (const auto & document = photo->second.document)
+        m_next_revision = std::max(m_next_revision, document->revision() + 1);
     m_photos.erase(photo);
 }
 
