@@ -22,6 +22,7 @@ enum class ArgumentType
     Text,
     Photo, /// text with the full real path. The client checks that the photo is in an allowed folder.
     Folder, /// the same for a folder
+    Source, /// a camera, see isCameraSource(), or the same as a folder
     List,
     Object
 };
@@ -39,6 +40,10 @@ struct ArgumentInfo
     std::vector<ArgumentInfo> content = {}; /// the fields of an object, or one description for all items of a list
     std::optional<model::ParamId> param = {}; /// this argument is the value of a setting
 };
+
+inline constexpr std::string_view CAMERA_SOURCE = "camera";
+/// "camera" or "camera:NAME" instead of a folder.
+bool isCameraSource(std::string_view text);
 
 using CallDone = std::function<void(model::Result<Value>)>;
 

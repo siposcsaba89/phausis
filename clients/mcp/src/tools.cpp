@@ -59,6 +59,7 @@ Json schemaOf(const ArgumentInfo & info)
     case ArgumentType::Boolean: schema["type"] = "boolean"; break;
     case ArgumentType::Text:
     case ArgumentType::Photo:
+    case ArgumentType::Source:
     case ArgumentType::Folder: schema["type"] = "string"; break;
     case ArgumentType::List:
         schema["type"] = "array";

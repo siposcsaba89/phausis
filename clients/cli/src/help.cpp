@@ -22,6 +22,7 @@ std::string placeholder(const ArgumentInfo & info)
     case ArgumentType::Text: return "TEXT";
     case ArgumentType::Photo: return "PHOTO";
     case ArgumentType::Folder: return "FOLDER";
+    case ArgumentType::Source: return "SOURCE";
     case ArgumentType::List: return placeholder(info.content.front());
     case ArgumentType::Object:
     {

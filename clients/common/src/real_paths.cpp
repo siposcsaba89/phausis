@@ -50,6 +50,9 @@ public:
     {
         if (info.type == ArgumentType::Photo || info.type == ArgumentType::Folder)
             return resolvePath(std::get<std::string>(value.data), name);
+        if (std::string * source = info.type == ArgumentType::Source ? std::get_if<std::string>(&value.data) : nullptr;
+            source && !core::isCameraSource(*source))
+            return resolvePath(*source, name);
         if (info.type == ArgumentType::List)
             for (Value & item : std::get<Value::List>(value.data))
                 if (auto resolved = resolve(info.content.front(), item, name); !resolved)

@@ -115,7 +115,8 @@ public:
         for (const ImportPhoto & photo : m_import.photos)
         {
             const size_t count = std::ranges::count_if(photo.files, &ImportPhoto::File::is_wanted);
-            const auto done = *m_import.stop ? cancelled() : withoutExceptions([&] { return importPhoto(photo, item); });
+            const auto done = *m_import.stop ? cancelled() : m_source_is_gone ? std::unexpected(*m_source_is_gone) :
+                withoutExceptions([&] { return importPhoto(photo, item); });
             for (size_t i = item; !done && i < item + count; ++i)
                 m_import.finish({i, std::unexpected(done.error())});
             item += count;
@@ -133,7 +134,11 @@ private:
             if (auto copy = withoutExceptions([&] { return copyFile(file, item); }))
                 copies.push_back(std::move(*copy));
             else
+            {
+                if (copy.error().code == model::ErrorCode::Disconnected)
+                    m_source_is_gone = copy.error();
                 m_import.finish({item, std::unexpected(copy.error())});
+            }
             ++item;
         }
         if (copies.empty())
@@ -232,6 +237,8 @@ private:
     /// A photo that cannot be opened was perhaps damaged on its way, unless the original is known to be the same.
     model::Result<FinishedCopy> look(FinishedCopy copy, bool is_same_as_original)
     {
+        if (copy.file->is_video)
+            return copy;
         const fs::path name = copy.file->file.path.filename();
         auto data = readPhotoData(*m_import.services.source, copy.temporary.path(), copy.file->is_raw);
         if (data)
@@ -317,6 +324,8 @@ private:
     static bool hasOtherRaw(const ImportPhoto & photo, const std::vector<ListedFile> & names,
         const std::function<fs::path(const fs::path &)> & newName)
     {
+        if (photo.files.front().is_video)
+            return false;
         const auto stem = nameKey(newName(photo.files.front().file.path.filename()).stem());
         return std::ranges::any_of(names, [&](const ListedFile & there) {
             return !there.is_folder && isRawName(there.name) && nameKey(there.name.stem()) == stem &&
@@ -375,6 +384,7 @@ private:
     fs::path m_folder;
     std::vector<fs::path> m_names_at_start;
     std::chrono::steady_clock::time_point m_next_report = {};
+    std::optional<model::Error> m_source_is_gone = {};
 };
 
 model::Result<fs::path> checkTarget(FileSystem & disk, const ImportSource & source, const ImportTarget & target, uint64_t size)
@@ -460,7 +470,8 @@ void readPhotos(const Services & services, Reading & reading, const std::atomic<
         for (size_t i = start; i < end && !stop; ++i)
         {
             const SourceFile & file = reading.files[i];
-            const auto data = readPhotoData(*services.source, file.path, isRawName(file.path));
+            const bool is_video = isVideoName(file.path);
+            const auto data = is_video ? model::Result<PhotoData>() : readPhotoData(*services.source, file.path, isRawName(file.path));
             reading.unreadable += !data;
             entries.push_back({toUtf8(file.path.filename()), file.size, data && data->time ? data->time : file.time,
                 data ? data->camera : std::string(), {}, ImportOrigin::Collection});
@@ -483,7 +494,7 @@ model::Result<JobResult> readCollection(const Services & services, ImportSource 
 {
     Reading reading;
     auto unread = source.list([&](SourceFile file) {
-        if (isRawName(file.path) || isJpegName(file.path))
+        if (isRawName(file.path) || isJpegName(file.path) || isVideoName(file.path))
             reading.files.push_back(std::move(file));
         return !stop;
     });

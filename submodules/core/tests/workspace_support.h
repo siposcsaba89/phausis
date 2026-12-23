@@ -141,6 +141,11 @@ public:
         std::ranges::copy_if(entries, std::back_inserter(result), [&](const auto & entry) { return entry.size == size; });
         return result;
     }
+    model::Result<size_t> count() override
+    {
+        const std::lock_guard lock(mutex);
+        return entries.size();
+    }
     model::Result<size_t> add(std::span<const core::ImportedFile> files) override
     {
         const std::lock_guard lock(mutex);
@@ -240,6 +245,7 @@ protected:
         result.analysis = std::make_shared<FakeAnalysis>();
         result.disk = files;
         result.imported = imported;
+        result.places = places;
         result.start_thread = [this](std::function<void()> work) { workers->run(core::WorkKind::Load, std::move(work)); };
         result.now = [this] { return now; };
         return result;
@@ -292,6 +298,7 @@ protected:
     std::shared_ptr<FakeFiles> files = std::make_shared<FakeFiles>();
     std::shared_ptr<FakeWriter> writer = std::make_shared<FakeWriter>(files);
     std::shared_ptr<FakeImportedStore> imported = std::make_shared<FakeImportedStore>();
+    std::shared_ptr<core::ImportPlaces> places;
     std::shared_ptr<WaitingRenderer> renderer = std::make_shared<WaitingRenderer>();
     std::shared_ptr<ManualWorkers> workers = std::make_shared<ManualWorkers>();
     core::Time now{};

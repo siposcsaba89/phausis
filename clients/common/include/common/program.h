@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <core/import_places.h>
 #include <core/workspace.h>
 #include <model/render.h>
 #include "common/data_lock.h"
@@ -18,14 +19,15 @@ class Program
 public:
     /// For wake see core::Services. With the gallery history of an earlier program its groups can still be undone.
     Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-        std::shared_ptr<core::GalleryHistory> gallery = std::make_shared<core::GalleryHistory>());
+        std::shared_ptr<core::GalleryHistory> gallery = std::make_shared<core::GalleryHistory>(),
+        std::shared_ptr<core::ImportPlaces> places = core::systemImportPlaces());
 
     core::Workspace & workspace();
     /// One message for each profile file that was left out.
     const std::vector<std::string> & profileProblems() const;
 private:
     core::Services services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-        std::shared_ptr<core::GalleryHistory> gallery);
+        std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places);
 
     DataLock m_lock;
     std::vector<std::string> m_profile_problems;

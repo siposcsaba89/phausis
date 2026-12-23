@@ -61,6 +61,7 @@ model::Result<Value> convert(const ArgumentInfo & info, const std::string & text
         return invalid(name + " must be true or false");
     case ArgumentType::Text:
     case ArgumentType::Photo:
+    case ArgumentType::Source:
     case ArgumentType::Folder: return text;
     case ArgumentType::Object:
     {

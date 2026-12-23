@@ -57,16 +57,19 @@ struct ImportDay
 {
     std::optional<std::chrono::year_month_day> day; /// empty when the source does not know it
     std::filesystem::path folder; /// where the photos go. Empty without a target
-    NewFiles new_files;
-    FileAmount known; /// imported before
+    NewFiles new_files; /// without videos
+    FileAmount known; /// imported before, without videos
+    FileAmount videos; /// new ones
+    FileAmount known_videos;
 };
 
 struct ImportCounts
 {
     std::vector<ImportDay> days; /// sorted
-    /// These stay on the source.
-    FileAmount videos;
-    FileAmount others;
+    FileAmount videos; /// new ones. They stay on the source unless the user wants them
+    FileAmount known_videos;
+    FileAmount others; /// neither photos nor videos. They always stay
+    size_t remembered = 0; /// entries of the store before. With none, the present photos of the user can be read once
     std::vector<std::filesystem::path> unread_folders;
 
     NewFiles newFiles() const;
@@ -77,6 +80,7 @@ struct ListedImport
 {
     SourceFile file;
     bool is_raw = false;
+    bool is_video = false;
     bool is_remembered = false; /// there is an entry for it
     bool is_in_folder = false; /// a file with this name and size is in the folder of its day
     size_t photo = 0; /// the same for a raw file and its JPEG
@@ -87,7 +91,7 @@ struct ListedImport
 
 struct ImportList
 {
-    std::vector<ListedImport> files; /// raw files and JPEGs
+    std::vector<ListedImport> files; /// raw files, JPEGs and videos
     ImportCounts counts;
 };
 
@@ -104,8 +108,8 @@ void changeTarget(Workspace & workspace, ImportList list, ImportTarget target,
 using ImportDays = std::set<std::chrono::year_month_day>;
 
 /// From now on the files of these days that are on the source now count as imported, or not any more. Files that were really
-/// imported or are in the collection keep their entries. Returns the number of changed entries.
-void markDays(Workspace & workspace, const ImportList & list, const ImportDays & days, bool imported,
+/// imported or are in the collection keep their entries. Returns the number of changed entries. Videos only when they are wanted.
+void markDays(Workspace & workspace, const ImportList & list, const ImportDays & days, bool videos, bool imported,
     std::function<void(model::Result<size_t>)> done);
 
 /// All files of a photo on the source. The wanted ones are copied, the others help to find the right name.
@@ -115,6 +119,7 @@ struct ImportPhoto
     {
         SourceFile file;
         bool is_raw = false;
+        bool is_video = false;
         bool is_wanted = true;
     };
 
@@ -124,7 +129,9 @@ struct ImportPhoto
 struct ImportSelection
 {
     std::optional<ImportDays> days = {}; /// empty: all
+    bool without_day = false; /// with days, also the files whose day the source does not know
     PairChoice choice = PairChoice::Both;
+    bool videos = false;
     bool again = false; /// also what was imported before
 };
 

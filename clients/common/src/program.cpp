@@ -24,13 +24,13 @@ constexpr size_t WORKER_THREADS = 2;
 }
 
 Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-    std::shared_ptr<core::GalleryHistory> gallery) :
-    m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake), std::move(gallery)))
+    std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places) :
+    m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake), std::move(gallery), std::move(places)))
 {
 }
 
 core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-    std::shared_ptr<core::GalleryHistory> gallery)
+    std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places)
 {
     const fs::path profile_folder = programFolder() / "profiles";
     rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
@@ -49,6 +49,7 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
         .disk = files,
         .gallery = std::move(gallery),
         .imported = catalog::openImportedFiles(catalog::defaultImportedFile()),
+        .places = std::move(places),
         .wake = std::move(wake)};
 }
 
@@ -114,6 +115,7 @@ std::string_view nameOf(model::ErrorCode code)
     case model::ErrorCode::Busy: return "busy";
     case model::ErrorCode::Replaced: return "replaced";
     case model::ErrorCode::Cancelled: return "cancelled";
+    case model::ErrorCode::Disconnected: return "disconnected";
     }
     std::unreachable();
 }

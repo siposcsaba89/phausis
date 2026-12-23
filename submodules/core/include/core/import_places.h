@@ -1,0 +1,43 @@
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+#include <model/error.h>
+#include "core/camera.h"
+#include "core/workspace.h"
+
+namespace core
+{
+/// Where new photos can come from: a camera on the cable, or a card.
+struct ImportPlace
+{
+    std::string name; /// no other place has it
+    std::string camera = {}; /// the id of the system, empty for a card
+    std::filesystem::path folder = {}; /// of a card, empty for a camera
+
+    bool operator==(const ImportPlace &) const = default;
+};
+
+class ImportPlaces
+{
+public:
+    virtual ~ImportPlaces() = default;
+
+    /// Cameras come first. It does not open them. Blocks, and a bad drive can make it hang.
+    virtual model::Result<std::vector<ImportPlace>> list() = 0;
+    /// Calls the function from any thread when a place has perhaps come or gone, until the result is destroyed.
+    virtual std::shared_ptr<void> watch(std::function<void()> changed) = 0;
+    /// Asks nothing of the camera.
+    virtual std::shared_ptr<CameraDevice> open(const ImportPlace & camera) = 0;
+};
+
+/// Cameras and memory cards with a folder DCIM that are connected to this computer. None on other systems than Windows.
+std::shared_ptr<ImportPlaces> systemImportPlaces();
+
+/// The places of the services. The function is never called when a drive makes it hang.
+void listPlaces(Workspace & workspace, std::function<void(model::Result<std::vector<ImportPlace>>)> done);
+std::shared_ptr<ImportSource> openPlace(const Services & services, const ImportPlace & place);
+}
