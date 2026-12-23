@@ -588,7 +588,6 @@ Image quality:
 - Exports have no colour profile and no EXIF data.
 - `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
-- The demosaiced image of an 8-bit DNG has only 8 bits, so it loses precision.
 
 Loading and GPU:
 
@@ -1216,3 +1215,31 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - Copying, pasting and undoing wait for each other, so Ctrl+C and Ctrl+V pressed quickly give the right settings. Their dialog with the progress
   appears only after 300 ms.
 - Esc closes a dialog or empties the search field first, then it clears the selection.
+
+## New demosaic (first stage of the image quality work)
+
+Image version 9. It replaces the old one without a switch. Kernel: `demosaic_dfpd.cl`, the same algorithm as `dfpd2(soft=True, ref=False)` of the prototype.
+
+- `render::demosaicMultipliers(PhotoInfo)` gives the as-shot multipliers, the largest is 1 and none is below 1/8. Without usable as-shot values they come
+  from the first profile of the photo at the standard white balance for daylight.
+- The linear image is now the raw value divided by the white level. Black stays in it (`cvl::keptBlack`), so nothing below black is lost. The local
+  values of the kernel have black at 8192. Values below black are cut to 0 only when the result is written.
+- The demosaiced image always has 16 bits, also for 8-bit raw data.
+
+Measured on photos of the 77D:
+
+| Check | Result |
+|---|---|
+| Kernel against `dfpd2`, two whole photos without the outer 8 pixels | at most 7.2 steps of 65535, mean of the largest channel about 1 |
+| Rounding in the shadows (ISO 6400 photo, darkest 4 %) | 0.4 to 0.7 steps, no shift. One raw step is 5.3 there, noise at ISO 100 about 11. |
+| Dark areas of the same photo | blue was 1.5 to 3 % too bright, now at most 0.5 % |
+| Linearise and demosaic 24 MP, GTX 1080 | 5.9 ms before, 6.2 ms now |
+| Colour at the edges of clipped highlights, RMS of 255 | `tree` 1.85 before, 1.75 now; `white_sky` 2.48 before, 2.70 now |
+
+The outer rows and columns differ from the prototype, because it mirrors intermediate results and the kernel mirrors the mosaic.
+
+Edges of clipped highlights that were orange or cyan are now rather pink, because green is clipped first. Rebuilding highlights (B14) should happen
+before the demosaic, or at least know about this.
+
+Of the 199 reference images 15 are unchanged: all synthetic ones except the four demosaic patterns. `linear.npy` of each photo changed only by the
+black that is kept: in the two photos checked, cut at black it equals the old one within about one step.

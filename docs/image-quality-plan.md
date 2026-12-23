@@ -1,6 +1,6 @@
 # Plan: noise, sharpness, lenses and the missing controls
 
-Written on 2026-12-23 after a review. Nothing here is built yet. Times are estimates, not measurements.
+Written on 2026-12-23 after a review. Only the new demosaic is built. Times are estimates, unless the text says measured.
 
 ## One image with all detail work
 
@@ -19,7 +19,8 @@ that today holds the demosaiced photo, and the halves are made from it. Colour, 
   on the white balance of the user.
 - Brightness: plain wavelet with five levels on the square root of the linear brightness, its strength follows the local energy. Colour:
   edge-avoiding wavelet guided by the cleaned brightness. Own code.
-- Values below black stay until the noise is reduced. Today `linearize.cl` cuts them to 0, so the stored image needs an offset.
+- Values below black stay until the noise is reduced. The linear image and the demosaic keep them since the new demosaic, which cuts them only when it
+  writes. With noise reduction it must write them with an offset, into an image of its own.
 - The strength follows the noise of the sensor: `NoiseProfile` of a DNG, else a table for camera and ISO measured once, else a general curve.
 - Settings: mode (automatic or own values), brightness, colour. Automatic: colour always, brightness only from about ISO 800.
 - Estimate: 50 to 100 ms for 24 MP on a GTX 1080, 0.5 to 2 s on integrated graphics, once for each photo and change of a detail setting.
@@ -51,19 +52,19 @@ all, fine detail about equal or better where it was measured. Brightness noise w
 
 ## Demosaic
 
-Decided by the owner on 2026-12-23 after a comparison of methods: DFPD stays, with two changes.
+Built. Measurements are in `implementation-notes.md`. Decided by the owner on 2026-12-23 after a comparison of methods: DFPD stays, with two changes.
 
 - The mosaic is multiplied by the as-shot multipliers before the demosaic, and they are divided out before writing. Never the white balance of
   the user, so the demosaic still runs once per photo. The largest multiplier is scaled to 1, because the local values are 16-bit integers.
-  A photo without as-shot values needs a fallback.
+  A photo without as-shot values uses the daylight of its own profile.
 - The hard choice between the two directions becomes the weight dv^2 / (dv^2 + dh^2). It fits into the memory of the mask.
 
 Measured in Python on two ISO 100 photos of the 77D, halved and made into a mosaic again, with added noise (PSNR clean / ISO 3200 / ISO 6400):
 42.0 / 31.6 / 28.8 today, 48.1 / 34.2 / 31.3 with both changes. RCD was about 0.5 better with noise, but its known code is GPL-3, so it is
-not used. A refining step mainly lowers colour noise and is judged together with the noise reduction.
+not used. There is no refining step: after the noise reduction it made no difference.
 
-It is built together with the noise reduction, because the noise at green and at red and blue sites changes with it. To check: values
-below black, edges of clipped highlights, other cameras, speed on the graphics card.
+The noise at green and at red and blue sites changed with it, so the noise model must be measured with the new demosaic. Still to check: photos of
+other cameras, speed on integrated graphics.
 
 ## Saved edits and reference images
 
