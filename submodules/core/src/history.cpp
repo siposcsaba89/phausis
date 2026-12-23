@@ -82,7 +82,7 @@ model::Result<void> History::goTo(size_t position)
 {
     if (position >= m_entries.size())
         return std::unexpected(model::Error{model::ErrorCode::InvalidValue,
-            std::format("the history has no entry {}, the last one is {}", position, m_entries.size() - 1)});
+            std::format("position {} is not in the history, the last one is {}", position, m_entries.size() - 1)});
     m_position = position;
     return {};
 }

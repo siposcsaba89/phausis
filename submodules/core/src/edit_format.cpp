@@ -8,9 +8,12 @@
 #include <initializer_list>
 #include <memory>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
+#include <variant>
 #include <nlohmann/json.hpp>
 #include "core/edit_rules.h"
+#include "text.h"
 
 namespace core
 {
@@ -38,16 +41,28 @@ std::string dump(const Json & json)
 std::string toText(float value)
 {
     require(std::isfinite(value), "a number that is not finite cannot be saved");
-    const auto shortest = [](auto number) {
-        std::array<char, 64> text;
-        return std::string(text.data(), std::to_chars(text.data(), text.data() + text.size(), number).ptr);
-    };
-    std::string text = shortest(value);
-    double read = 0.0;
-    std::from_chars(text.data(), text.data() + text.size(), read);
-    if (static_cast<float>(read) != value)
-        text = shortest(static_cast<double>(value));
+    std::array<char, 64> digits;
+    char * end = std::to_chars(digits.data(), digits.data() + digits.size(), shortDouble(value)).ptr;
+    const std::string text(digits.data(), end);
     return text.find_first_of(".e") == std::string::npos ? text + ".0" : text;
+}
+
+std::string toText(const color::ToneCurve & curve)
+{
+    std::string text;
+    for (const Eigen::Vector2f & point : curve.points)
+        text += std::format("{}[{},{}]", text.empty() ? "" : ",", toText(point.x()), toText(point.y()));
+    return "[" + text + "]";
+}
+
+std::string toText(const model::ParamValue & value)
+{
+    return std::visit([]<typename T>(const T & v) {
+        if constexpr (std::is_same_v<T, float> || std::is_same_v<T, color::ToneCurve>)
+            return toText(v);
+        else
+            return dump(v);
+    }, value);
 }
 
 float toFloat(const Json & json)
@@ -98,50 +113,50 @@ std::string toText(const model::EditState & state, const std::string & unknown_f
 {
     ObjectText text;
     text.add("process_version", std::to_string(state.process_version));
-    text.add("profile", dump(color::toString(state.profile)));
-    text.add("white_balance_mode", dump(state.white_balance.custom ? CUSTOM : AS_SHOT));
-    if (const auto & custom = state.white_balance.custom)
-    {
-        text.add("temperature", toText(custom->temperature));
-        text.add("tint", toText(custom->tint));
-    }
-    text.add("exposure", toText(state.tone.exposure));
-    text.add("shadows", toText(state.tone.shadows));
-    std::string curve;
-    for (const Eigen::Vector2f & point : state.tone.curve.points)
-        curve += std::format("{}[{},{}]", curve.empty() ? "" : ",", toText(point.x()), toText(point.y()));
-    text.add("tone_curve", "[" + curve + "]");
+    for (const ParamInfo & info : paramList())
+        if (const auto value = storedValue(state, info.id))
+            text.add(info.name, toText(*value));
     text.addUnknown(unknown_fields);
     return text.text();
 }
 
 model::EditState toState(const Json & json)
 {
+    using model::ParamId;
+    const auto find = [&](ParamId id) {
+        const auto it = json.find(findParam(id)->name);
+        return it == json.end() ? nullptr : &*it;
+    };
     model::EditState state;
     if (json.contains("process_version"))
     {
         require(json["process_version"].is_number_integer(), "process_version must be a whole number");
         state.process_version = json["process_version"].get<int32_t>();
     }
-    const auto profile = color::parseProfileId(json.at("profile").get<std::string>());
-    require(profile.has_value(), profile ? "" : profile.error());
-    state.profile = *profile;
-    const std::string mode = json.value("white_balance_mode", std::string(AS_SHOT));
+    const Json * profile = find(ParamId::profile);
+    require(profile, "the profile is missing");
+    const auto profile_id = color::parseProfileId(profile->get<std::string>());
+    require(profile_id.has_value(), profile_id ? "" : profile_id.error());
+    state.profile = *profile_id;
+    const Json * mode_name = find(ParamId::white_balance_mode);
+    const std::string mode = mode_name ? mode_name->get<std::string>() : std::string(AS_SHOT);
     require(mode == AS_SHOT || mode == CUSTOM, "unknown white balance mode");
     if (mode == CUSTOM)
     {
-        state.white_balance.custom.emplace(toFloat(json.at("temperature")), toFloat(json.at("tint")));
+        const Json * temperature = find(ParamId::temperature), * tint = find(ParamId::tint);
+        require(temperature && tint, "a custom white balance needs a temperature and a tint");
+        state.white_balance.custom.emplace(toFloat(*temperature), toFloat(*tint));
         require(state.white_balance.custom->temperature > 0.0f, "the temperature must be above 0");
     }
-    if (json.contains("exposure"))
-        state.tone.exposure = toFloat(json["exposure"]);
-    if (json.contains("shadows"))
-        state.tone.shadows = toFloat(json["shadows"]);
-    if (json.contains("tone_curve"))
+    if (const Json * exposure = find(ParamId::exposure))
+        state.tone.exposure = toFloat(*exposure);
+    if (const Json * shadows = find(ParamId::shadows))
+        state.tone.shadows = toFloat(*shadows);
+    if (const Json * points = find(ParamId::tone_curve))
     {
-        require(json["tone_curve"].is_array(), "tone_curve must be a list");
+        require(points->is_array(), "the tone curve must be a list");
         color::ToneCurve curve;
-        for (const Json & point : json["tone_curve"])
+        for (const Json & point : *points)
         {
             require(point.is_array() && point.size() == 2, "a curve point must have two numbers");
             curve.points.emplace_back(toFloat(point[0]), toFloat(point[1]));
@@ -177,8 +192,10 @@ HistoryEntry toEntry(const Json & json)
         entry.group = GroupId(fromHex(json["group"].get<std::string>()));
     const Json & state = json.at("state");
     entry.state = std::make_shared<const model::EditState>(toState(state));
-    entry.unknown_state_fields = unknownFields(state, {"process_version", "profile", "white_balance_mode",
-        "temperature", "tint", "exposure", "shadows", "tone_curve"});
+    Json rest = state;
+    for (const ParamInfo & info : paramList())
+        rest.erase(info.name);
+    entry.unknown_state_fields = unknownFields(std::move(rest), {"process_version"});
     entry.unknown_fields = unknownFields(json, {"label", "actor", "group", "state"});
     return entry;
 }

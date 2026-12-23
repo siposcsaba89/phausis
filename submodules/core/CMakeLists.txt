@@ -25,6 +25,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/edit_session.h
     include/${PROJECT_NAME}/file_system.h
     include/${PROJECT_NAME}/history.h
+    include/${PROJECT_NAME}/param_list.h
     include/${PROJECT_NAME}/photo_profiles.h
     include/${PROJECT_NAME}/workers.h
     include/${PROJECT_NAME}/workspace.h
@@ -43,7 +44,10 @@ add_library(${PROJECT_NAME} STATIC
     src/history.cpp
     src/main_queue.cpp
     src/main_queue.h
+    src/param_list.cpp
     src/photo_profiles.cpp
+    src/text.cpp
+    src/text.h
     src/workers.cpp
     src/workspace.cpp
 )
@@ -51,6 +55,10 @@ add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_link_libraries(${PROJECT_NAME}
     PUBLIC ::model ::color
     PRIVATE Threads::Threads $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
+# A new ParamId must be handled everywhere.
+target_compile_options(${PROJECT_NAME} PRIVATE
+    $<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Werror=switch>
+    $<$<CXX_COMPILER_ID:MSVC>:/we4062>)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     DEBUG_POSTFIX _d
@@ -89,6 +97,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_edit_rules.cpp
         tests/test_edit_session.cpp
         tests/test_history.cpp
+        tests/test_param_list.cpp
         tests/test_photo_profiles.cpp
         tests/test_saving.cpp
         tests/test_threads.cpp

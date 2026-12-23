@@ -1,0 +1,64 @@
+#pragma once
+
+#include <optional>
+#include <string_view>
+#include <variant>
+#include <vector>
+#include <model/edit.h>
+
+namespace core
+{
+inline constexpr std::string_view AS_SHOT = "as_shot";
+inline constexpr std::string_view CUSTOM = "custom";
+
+enum class ParamType
+{
+    Number,
+    Name, /// one of the allowed names
+    Profile, /// name@version of a profile the photo can use
+    Curve
+};
+
+enum class Scale
+{
+    Linear,
+    Logarithmic
+};
+
+struct NumberRange
+{
+    float min = 0.0f;
+    float max = 0.0f;
+    int decimals = 0; /// to show and to round what a slider gives, values can be finer
+    Scale scale = Scale::Linear; /// of a slider
+};
+
+using ParamLimits = std::variant<std::monostate, NumberRange, std::vector<std::string_view>>;
+
+enum class DefaultRule
+{
+    Fixed, /// the value of a new EditState
+    PhotoProfile, /// the default profile of the photo
+    AsShot /// calculated from the photo and the profile
+};
+
+struct ParamInfo
+{
+    model::ParamId id;
+    std::string_view name; /// for commands and saved files
+    std::string_view label;
+    std::string_view unit;
+    ParamType type;
+    ParamLimits limits;
+    DefaultRule default_rule;
+};
+
+/// Every setting, in the order of ParamId.
+const std::vector<ParamInfo> & paramList();
+/// Null when there is no such setting.
+const ParamInfo * findParam(model::ParamId id);
+const ParamInfo * findParam(std::string_view name);
+
+/// Empty for temperature and tint while the white balance is as shot.
+std::optional<model::ParamValue> storedValue(const model::EditState & state, model::ParamId id);
+}

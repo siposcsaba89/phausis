@@ -122,7 +122,7 @@ EditSession Document::begin(std::string label, Actor actor, GroupId group)
 model::Result<CommitResult> Document::apply(const model::EditPatch & patch, std::string label, Actor actor,
     GroupId group)
 {
-    const auto checked = checkPatch(patch, *m_profiles);
+    const auto checked = checkPatch(patch, *m_profiles, state().get());
     if (!checked)
         return std::unexpected(checked.error());
     return applyMeasured(*checked, std::move(label), actor, group);

@@ -126,6 +126,15 @@ void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, 
     }, std::move(done));
 }
 
+void reset(Workspace & workspace, model::PhotoId photo, std::set<ParamId> settings, Actor actor, CommandDone done)
+{
+    workspace.submit({std::move(photo)}, [settings = std::move(settings), actor](Command & command) {
+        Document & document = command.document();
+        const model::EditPatch patch = resetPatch(settings, *document.state(), document.profiles());
+        finish(command, document, document.applyMeasured(patch, "Reset settings", actor));
+    }, std::move(done));
+}
+
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<ParamId> settings,
     Actor actor, CommandDone done)
 {
@@ -173,7 +182,7 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
             return command.finish(error(model::ErrorCode::StaleRevision, "the image has changed, render it again"));
         if (!isShare(point.x) || !isShare(point.y) || !isShare(radius) || radius == 0.0f)
             return command.finish(error(model::ErrorCode::InvalidValue,
-                "the point and the radius must be from 0 to 1"));
+                "x, y and radius must be from 0 to 1, and radius above 0"));
         const Eigen::Vector2f on_sensor = document.geometry().imageToSensor({point.x, point.y});
         workspace.renderer().probe(photo, {on_sensor.x(), on_sensor.y()}, radius,
             command.continueWith<model::Result<Eigen::Vector3f>>(

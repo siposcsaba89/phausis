@@ -23,6 +23,9 @@ void commit(Workspace & workspace, std::shared_ptr<EditSession> session, Command
 void undo(Workspace & workspace, model::PhotoId photo, CommandDone done);
 void redo(Workspace & workspace, model::PhotoId photo, CommandDone done);
 void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, CommandDone done);
+/// Back to the defaults. Temperature or tint alone keeps the other one.
+void reset(Workspace & workspace, model::PhotoId photo, std::set<model::ParamId> settings, Actor actor,
+    CommandDone done);
 /// Any of the three white balance settings stands for all of them. The profile is skipped between different cameras.
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<model::ParamId> settings,
     Actor actor, CommandDone done);

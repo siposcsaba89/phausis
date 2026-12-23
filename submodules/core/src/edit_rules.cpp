@@ -14,34 +14,6 @@ namespace
 using model::ParamId;
 using model::ParamValue;
 
-enum class ParamType
-{
-    Number,
-    Name,
-    Profile,
-    Curve
-};
-
-struct ParamRule
-{
-    ParamId id;
-    std::string_view name;
-    ParamType type;
-    float min = 0.0f;
-    float max = 0.0f;
-    std::vector<std::string_view> names;
-};
-
-const std::vector<ParamRule> RULES = {
-    {ParamId::profile, "profile", ParamType::Profile},
-    {ParamId::white_balance_mode, "white_balance_mode", ParamType::Name, 0.0f, 0.0f, {AS_SHOT, CUSTOM}},
-    {ParamId::temperature, "temperature", ParamType::Number, 1700.0f, 50000.0f},
-    {ParamId::tint, "tint", ParamType::Number, -100.0f, 100.0f},
-    {ParamId::exposure, "exposure", ParamType::Number, -10.0f, 10.0f},
-    {ParamId::shadows, "shadows", ParamType::Number, -100.0f, 100.0f},
-    {ParamId::tone_curve, "tone_curve", ParamType::Curve},
-};
-
 const float MIN_CURVE_STEP = 1e-6f;
 
 std::unexpected<model::Error> invalid(const std::string & message)
@@ -49,7 +21,7 @@ std::unexpected<model::Error> invalid(const std::string & message)
     return std::unexpected(model::Error{model::ErrorCode::InvalidValue, message});
 }
 
-model::Result<ParamValue> checkNumber(const ParamRule & rule, const ParamValue & value)
+model::Result<ParamValue> checkNumber(const ParamInfo & info, const ParamValue & value)
 {
     float number;
     if (const float * f = std::get_if<float>(&value))
@@ -57,28 +29,30 @@ model::Result<ParamValue> checkNumber(const ParamRule & rule, const ParamValue &
     else if (const int * i = std::get_if<int>(&value))
         number = static_cast<float>(*i);
     else
-        return invalid(std::format("{} must be a number", rule.name));
-    if (!std::isfinite(number) || number < rule.min || number > rule.max)
-        return invalid(std::format("{} must be from {} to {}", rule.name, rule.min, rule.max));
+        return invalid(std::format("{} must be a number", info.name));
+    const NumberRange & range = std::get<NumberRange>(info.limits);
+    if (!std::isfinite(number) || number < range.min || number > range.max)
+        return invalid(std::format("{} must be from {} to {}", info.name, range.min, range.max));
     return number;
 }
 
-model::Result<ParamValue> checkName(const ParamRule & rule, const ParamValue & value)
+model::Result<ParamValue> checkName(const ParamInfo & info, const ParamValue & value)
 {
+    const auto & names = std::get<std::vector<std::string_view>>(info.limits);
     const std::string * name = std::get_if<std::string>(&value);
-    if (name && std::ranges::contains(rule.names, *name))
+    if (name && std::ranges::contains(names, *name))
         return *name;
     std::string allowed;
-    for (std::string_view n : rule.names)
+    for (std::string_view n : names)
         allowed += (allowed.empty() ? "" : ", ") + std::string(n);
-    return invalid(std::format("{} must be one of: {}", rule.name, allowed));
+    return invalid(std::format("{} must be one of: {}", info.name, allowed));
 }
 
-model::Result<ParamValue> checkProfile(const ParamRule & rule, const ParamValue & value, const PhotoProfiles & profiles)
+model::Result<ParamValue> checkProfile(const ParamInfo & info, const ParamValue & value, const PhotoProfiles & profiles)
 {
     const std::string * text = std::get_if<std::string>(&value);
     if (!text)
-        return invalid(std::format("{} must be a text", rule.name));
+        return invalid(std::format("{} must be a text", info.name));
     const auto id = color::parseProfileId(*text);
     if (!id)
         return invalid(id.error());
@@ -87,11 +61,11 @@ model::Result<ParamValue> checkProfile(const ParamRule & rule, const ParamValue 
     return color::toString(*id);
 }
 
-model::Result<ParamValue> checkCurveValue(const ParamRule & rule, const ParamValue & value)
+model::Result<ParamValue> checkCurveValue(const ParamInfo & info, const ParamValue & value)
 {
     const color::ToneCurve * curve = std::get_if<color::ToneCurve>(&value);
     if (!curve)
-        return invalid(std::format("{} must be a curve", rule.name));
+        return invalid(std::format("{} must be a curve", info.name));
     return checkCurve(*curve);
 }
 
@@ -110,15 +84,15 @@ float numberOr(const model::EditPatch & patch, ParamId id, float other)
 
 model::Result<ParamValue> checkValue(ParamId id, const ParamValue & value, const PhotoProfiles & profiles)
 {
-    const auto rule = std::ranges::find(RULES, id, &ParamRule::id);
-    if (rule == RULES.end())
+    const ParamInfo * info = findParam(id);
+    if (!info)
         return invalid("unknown parameter");
-    switch (rule->type)
+    switch (info->type)
     {
-    case ParamType::Number: return checkNumber(*rule, value);
-    case ParamType::Name: return checkName(*rule, value);
-    case ParamType::Profile: return checkProfile(*rule, value, profiles);
-    case ParamType::Curve: return checkCurveValue(*rule, value);
+    case ParamType::Number: return checkNumber(*info, value);
+    case ParamType::Name: return checkName(*info, value);
+    case ParamType::Profile: return checkProfile(*info, value, profiles);
+    case ParamType::Curve: return checkCurveValue(*info, value);
     }
     std::unreachable();
 }
@@ -137,18 +111,24 @@ model::Result<color::ToneCurve> checkCurve(color::ToneCurve curve)
     return curve;
 }
 
-model::Result<model::EditPatch> checkPatch(const model::EditPatch & patch, const PhotoProfiles & profiles)
+model::Result<model::EditPatch> checkPatch(const model::EditPatch & patch, const PhotoProfiles & profiles,
+    const model::EditState * current)
 {
     model::EditPatch result;
     for (const auto & [id, value] : patch.values)
     {
+        if (current && findParam(id) && value == currentValue(*current, id, profiles))
+        {
+            result.values.emplace(id, value);
+            continue;
+        }
         auto checked = checkValue(id, value, profiles);
         if (!checked)
             return std::unexpected(checked.error());
         result.values.emplace(id, std::move(*checked));
     }
     if (isAsShot(result) && (result.values.contains(ParamId::temperature) || result.values.contains(ParamId::tint)))
-        return invalid("white balance cannot be as shot and have a temperature or tint");
+        return invalid("white_balance_mode as_shot cannot be combined with temperature or tint");
     return result;
 }
 
@@ -189,5 +169,42 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
                                            numberOr(patch, ParamId::tint, current.tint()));
     }
     return state;
+}
+
+ParamValue currentValue(const model::EditState & state, ParamId id, const PhotoProfiles & profiles)
+{
+    if (auto value = storedValue(state, id))
+        return std::move(*value);
+    const color::ColorTemperature calculated = profiles.whiteBalance(state);
+    return id == ParamId::temperature ? calculated.temperature() : calculated.tint();
+}
+
+model::EditPatch resetPatch(const std::set<ParamId> & settings, const model::EditState & state,
+    const PhotoProfiles & profiles)
+{
+    model::EditState unedited;
+    unedited.profile = settings.contains(ParamId::profile) ? profiles.defaultId() : state.profile;
+    model::EditPatch patch;
+    for (const ParamId id : settings)
+        if (auto value = storedValue(unedited, id))
+            setValue(patch, id, std::move(*value));
+
+    const bool temperature = settings.contains(ParamId::temperature), tint = settings.contains(ParamId::tint);
+    if (!state.white_balance.custom || settings.contains(ParamId::white_balance_mode) || (!temperature && !tint))
+        return patch;
+    const color::ColorTemperature as_shot = profiles.whiteBalance(unedited);
+    model::WhiteBalance::Custom result = *state.white_balance.custom;
+    if (temperature)
+        result.temperature = as_shot.temperature();
+    if (tint)
+        result.tint = as_shot.tint();
+    if (result == model::WhiteBalance::Custom(as_shot.temperature(), as_shot.tint()))
+        setValue(patch, ParamId::white_balance_mode, std::string(AS_SHOT));
+    else
+    {
+        setValue(patch, ParamId::temperature, result.temperature);
+        setValue(patch, ParamId::tint, result.tint);
+    }
+    return patch;
 }
 }
