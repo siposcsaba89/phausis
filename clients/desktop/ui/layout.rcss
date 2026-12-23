@@ -207,12 +207,14 @@ photo.ready { opacity: 1; }
     .section .control { margin-bottom: 1dp; }
     .background { margin-bottom: 8dp; }
 }
+@media (max-width: 1200dp) {
+    #topbar .end { flex: 0 0 auto; }
+}
 @media (max-width: 1080dp) {
     .segments button { min-width: 40dp; padding: 0; }
     .segments button span { display: none; }
     .segments icon { margin-right: 0; }
     .segments { margin: 0 10dp; }
-    #topbar .end { flex: 0 0 auto; }
 }
 @media (max-width: 960dp) {
     .crumb .details { display: none; }

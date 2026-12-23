@@ -35,6 +35,7 @@
                 <input id="search" type="text" data-value="search_text" placeholder="[[topbar.search]]" data-event-keydown="search_key"/>
             </div>
             <button class="tool" data-event-click="act('open_folder')"><icon name="open"/><span class="label">[[topbar.open]]</span><div class="tip">[[topbar.open_tip]]</div></button>
+            <button class="tool export" data-class-off="position == ''" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
             <button class="tool bare info-button" data-class-on="info_shown" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>
         </div>
         <div class="tools" data-if="!in_gallery">
