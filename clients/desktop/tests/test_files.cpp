@@ -130,6 +130,12 @@ TEST(FileMessages, SayWhatHappened)
     EXPECT_EQ(describeResult(job, "b")(ENGLISH), "a.CR2 was moved to b. b.CR2 could not be moved. A file with this name "
         "exists already. A file of the photo stayed behind: a.JPG");
 
+    core::Job copied{.kind = core::JobKind::Move};
+    copied.items.push_back(itemOf("a.CR2", core::MovedFiles{.photo = "b/a.CR2",
+        .left = {{"photos/a.CR2", "", true}, {"photos/a.JPG", "", true}}, .is_copy = true}));
+    EXPECT_EQ(describeResult(copied, "b")(ENGLISH), "a.CR2 was copied to b, but the originals could not be deleted. They are "
+        "still in the old place: a.CR2, a.JPG");
+
     core::Job recycled{.kind = core::JobKind::Recycle};
     recycled.items.push_back(itemOf("a.CR2", core::MovedFiles()));
     EXPECT_FALSE(describeResult(recycled));

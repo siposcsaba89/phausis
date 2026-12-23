@@ -20,6 +20,9 @@ struct MovedFiles
     /// Files that went with it: their new paths, or the old ones when they are in the recycle bin.
     std::vector<std::filesystem::path> others = {};
     std::vector<LeftFile> left = {}; /// files that seem to belong to the photo and stayed
+    /// The photo is on another drive with all its files, but the originals could not be deleted and are in left. Both are
+    /// photos of their own now, each with its edit.
+    bool is_copy = false;
 
     bool isComplete() const; /// nothing failed
 };

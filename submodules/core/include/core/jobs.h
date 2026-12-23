@@ -1,10 +1,12 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <vector>
@@ -41,6 +43,7 @@ struct JobItem
 {
     model::PhotoId photo;
     std::optional<model::Result<JobResult>> result = {}; /// empty until the photo is done
+    float progress = 0.0f; /// 0 to 1, only for work that takes long for a single photo
 };
 
 struct Job
@@ -52,6 +55,7 @@ struct Job
     bool cancelled = false; /// photos that were done or being written before still have their result
 
     size_t finishedItems() const;
+    float progress() const; /// 0 to 1, with the parts of photos
     bool isFinished() const;
 };
 
@@ -64,6 +68,9 @@ public:
     bool isWanted() const;
     /// From here on a cancel waits for the result. Returns isWanted().
     bool startWriting();
+    /// Becomes true with a cancel. For work on another thread that can stop in the middle.
+    std::shared_ptr<const std::atomic<bool>> stopFlag() const;
+    void report(float progress);
     /// Makes room for the next photo. Only the first call counts, and none after a cancel.
     void finish(model::Result<JobResult> result);
 private:
@@ -115,6 +122,7 @@ private:
         size_t next = 0;
         size_t active = 0;
         std::set<size_t> writing = {};
+        std::shared_ptr<std::atomic<bool>> stop = std::make_shared<std::atomic<bool>>(false);
     };
 
     Running * findStep(const JobStep & step);

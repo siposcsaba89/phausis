@@ -181,6 +181,7 @@
     "progress.jpegs": "JPEG-ek áthelyezése",
     "progress.count": "{done} / {count}",
     "progress.stopping": "Leállítás…",
+    "progress.other_drive": "A fotók másik meghajtóra kerülnek. Az eredeti fájlok csak a másolatok sikeres ellenőrzése után törlődnek.",
 
     "tidy.title": "JPEG-ek elkülönítése",
     "tidy.explanation": "A fényképezőgép által a RAW fotó mellé mentett JPEG-ek egy „JPEG” nevű almappába kerülnek. Semmi sem törlődik.",
@@ -205,6 +206,7 @@
     "doubt.other_camera": "Másik fényképezőgéppel készült",
 
     "files.moved.other": "{count} fotó áthelyezve ide: {folder}.",
+    "files.copied.other": "{count} fotó átmásolva ide: {folder}. Az eredeti fájlokat nem sikerült törölni, ezért a régi helyükön is megmaradtak: {files}",
     "files.jpegs_moved.other": "{count} JPEG áthelyezve.",
     "files.not_moved.other": "{count} fotó nem helyezhető át. {name}: {reason}",
     "files.not_recycled.other": "{count} fotó nem helyezhető a Lomtárba. {name}: {reason}",
@@ -212,7 +214,6 @@
     "files.left_behind.other": "A fotókhoz tartozó {count} fájl a régi helyén maradt: {files}",
     "files.folder_not_deleted": "A mappa nem törölhető: {folder}. {reason}",
     "files.move_not_started": "Az áthelyezés nem sikerült. {reason}",
-    "files.other_drive": "Másik meghajtón van: {folder}. Fotók csak ugyanazon a meghajtón belül helyezhetők át. Semmi sem változott.",
     "files.already_there": "A fotó már ebben a mappában van.",
 
     "format.megabytes": "{number} MB",

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -140,8 +142,78 @@ public:
         return fs::path();
     }
 
+    model::Result<uint64_t> freeSpace(const fs::path &) override
+    {
+        return free_space;
+    }
+    model::Result<core::FileStamp> stamp(const fs::path & file) override
+    {
+        const std::lock_guard lock(mutex);
+        return stampOf(file);
+    }
+    model::Result<core::FileStamp> copy(const fs::path & file, const fs::path & new_file,
+        const core::CopyProgress & progress) override
+    {
+        std::string text;
+        {
+            const std::lock_guard lock(mutex);
+            const auto stamp = stampOf(file);
+            if (!stamp)
+                return stamp;
+            if (files.contains(new_file))
+                return error(ErrorCode::AlreadyExists);
+            const bool failed = fails();
+            text = files[file];
+            files[new_file] = text.substr(0, text.size() / 2);
+            if (failed)
+                return error(ErrorCode::IoFailure);
+        }
+        if (!progress(text.size()))
+            return error(ErrorCode::Cancelled);
+        const std::lock_guard lock(mutex);
+        files[new_file] = bad_copies ? text + "?" : text;
+        times[new_file] = times[file];
+        return stampOf(file);
+    }
+    model::Result<uint64_t> countEqual(const fs::path & file, const fs::path & copy,
+        const core::CopyProgress & progress) override
+    {
+        const auto first = read(file, std::string::npos), second = read(copy, std::string::npos);
+        if (!first || !second)
+            return error(ErrorCode::IoFailure);
+        if (!progress(second->size()))
+            return error(ErrorCode::Cancelled);
+        return std::mismatch(first->begin(), first->end(), second->begin(), second->end()).first - first->begin();
+    }
+    std::vector<core::LeftFile> removeCopied(const std::vector<core::VerifiedCopy> & copies) override
+    {
+        if (before_removing)
+            before_removing();
+        const std::lock_guard lock(mutex);
+        std::vector<core::LeftFile> left;
+        bool stop = std::ranges::any_of(copies, [&](const core::VerifiedCopy & copy) {
+            return write_protected.contains(copy.original()) || stampOf(copy.original()) != copy.originalStamp() ||
+                stampOf(copy.copy()) != copy.copyStamp() || files[copy.original()] != files[copy.copy()];
+        });
+        for (const core::VerifiedCopy & copy : copies)
+        {
+            if (!stop && !fails())
+                files.erase(copy.original());
+            else
+            {
+                left.push_back({copy.original(), "fake", true});
+                stop |= copy.original() == copies.front().original();
+            }
+        }
+        return left;
+    }
+
     std::mutex mutex;
     std::map<fs::path, std::string> files;
+    uint64_t free_space = 1ull << 40;
+    bool bad_copies = false;
+    std::set<fs::path> write_protected;
+    std::function<void()> before_removing;
     std::set<fs::path> folders; /// made by createFolder()
     std::map<fs::path, int64_t> times;
     std::set<fs::path> read_only_folders;
@@ -159,6 +231,15 @@ private:
     {
         const int change = changes++;
         return fail_at && (change == *fail_at || (fail_from_there && change > *fail_at));
+    }
+    model::Result<core::FileStamp> stampOf(const fs::path & file)
+    {
+        const auto it = files.find(file);
+        if (unreadable.contains(file))
+            return error(ErrorCode::Busy);
+        if (it == files.end())
+            return error(ErrorCode::NotFound);
+        return core::FileStamp{it->second.size(), times[file], 0, std::hash<std::string>()(file.string())};
     }
     static std::unexpected<model::Error> error(ErrorCode code)
     {

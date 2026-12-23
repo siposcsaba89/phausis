@@ -452,6 +452,11 @@ void Workspace::filesMoved(Command & command, Move & move, model::Result<MovedFi
         return command.finish(std::unexpected(result.error()));
     const model::PhotoId id = command.m_photos.front();
     move.result = std::move(*result);
+    if (move.result.is_copy)
+    {
+        m_services.renderer->forget(*move.new_photo);
+        return command.finish(CommandResult());
+    }
     const std::deque<std::shared_ptr<Command>> waiting = m_photos.at(id).queue;
     release(m_photos.find(id));
     m_services.renderer->forget(id);

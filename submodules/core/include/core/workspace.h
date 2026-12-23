@@ -73,7 +73,7 @@ enum class EventType
     SaveFailed, /// reported once, tried again until it succeeds
     SaveRecovered,
     JobChanged, /// progress or the end of a job
-    PhotoMoved, /// or renamed: the photo is gone, and new_photo has its edits
+    PhotoMoved, /// or renamed: the photo is gone, and new_photo has its edits. Not sent when it was only copied
     PhotoRemoved /// to the recycle bin
 };
 
@@ -145,7 +145,7 @@ public:
     void submit(std::vector<model::PhotoId> photos, std::function<void(Command &)> action, CommandDone done);
     /// Moves the files of a photo on a worker, after the commands before and with everything saved. When the work
     /// succeeds the photo is gone, and its document and the later commands for it with it. Otherwise nothing may have
-    /// changed. Without a new photo it was removed. The photo is not loaded for it, so this works for damaged ones too.
+    /// changed. Without a new photo it was removed. When the files were only copied, the old photo stays as it is. The photo is not loaded for it, so this works for damaged ones too.
     void submitMove(model::PhotoId photo, std::optional<model::PhotoId> new_photo,
         std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done);
     void post(std::function<void()> function);

@@ -70,6 +70,23 @@ std::string_view doubtText(core::PairDoubt doubt)
     std::unreachable();
 }
 
+std::vector<std::string> failedNames(const std::vector<core::LeftFile> & left)
+{
+    std::vector<std::string> names;
+    for (const core::LeftFile & file : left)
+        if (file.failed)
+            names.push_back(core::toUtf8(file.file.filename()));
+    return names;
+}
+
+std::string listOf(const std::vector<std::string> & names)
+{
+    std::string list;
+    for (size_t i = 0; i < std::min(names.size(), MOST_NAMES); ++i)
+        list += (i > 0 ? ", " : "") + names[i];
+    return names.size() > MOST_NAMES ? list + ", \xE2\x80\xA6" : list;
+}
+
 std::string_view successOf(core::JobKind kind)
 {
     switch (kind)
@@ -128,43 +145,34 @@ Message couldNotMove(const model::Error & error)
         reasonOf(core::JobKind::Move, error.code));
 }
 
-Message isOnOtherDrive(const fs::path & folder)
-{
-    return [folder = core::toUtf8(folder)](const Texts & texts) {
-        return texts("files.other_drive", {{"folder", folder}});
-    };
-}
-
 Message leftBehind(const std::vector<core::LeftFile> & left)
 {
-    std::vector<std::string> names;
-    for (const core::LeftFile & file : left)
-        if (file.failed)
-            names.push_back(core::toUtf8(file.file.filename()));
+    const std::vector<std::string> names = failedNames(left);
     if (names.empty())
         return {};
     return [names](const Texts & texts) {
-        std::string list;
-        for (size_t i = 0; i < std::min(names.size(), MOST_NAMES); ++i)
-            list += (i > 0 ? ", " : "") + names[i];
-        if (names.size() > MOST_NAMES)
-            list += ", \xE2\x80\xA6";
-        return texts.counted("files.left_behind", names.size(), {{"files", list}});
+        return texts.counted("files.left_behind", names.size(), {{"files", listOf(names)}});
     };
 }
 
 Message describeResult(const core::Job & job, const fs::path & folder)
 {
-    size_t done = 0, failed = 0;
-    std::string done_name, failed_name;
+    size_t done = 0, copied = 0, failed = 0;
+    std::string done_name, copied_name, failed_name;
     std::string_view reason;
-    std::vector<core::LeftFile> left;
+    std::vector<core::LeftFile> left, originals;
     for (const core::JobItem & item : job.items)
     {
         if (!item.result)
             continue;
         const std::string name = core::toUtf8(item.photo.path.filename());
-        if (const auto & result = *item.result)
+        if (const auto & result = *item.result; result && result->moved.is_copy)
+        {
+            ++copied;
+            copied_name = name;
+            originals.insert(originals.end(), result->moved.left.begin(), result->moved.left.end());
+        }
+        else if (result)
         {
             ++done;
             done_name = name;
@@ -181,6 +189,11 @@ Message describeResult(const core::Job & job, const fs::path & folder)
         sentences.push_back([key, done, name = done_name, folder = core::toUtf8(folder)](const Texts & texts) {
             return key == "files.moved" ? texts.counted(key, done, {{"name", name}, {"folder", folder}}) :
                 texts.counted(key, done);
+        });
+    if (copied > 0)
+        sentences.push_back([copied, name = copied_name, folder = core::toUtf8(folder), names = failedNames(originals)](
+            const Texts & texts) {
+            return texts.counted("files.copied", copied, {{"name", name}, {"folder", folder}, {"files", listOf(names)}});
         });
     if (failed > 0)
         sentences.push_back([key = failureOf(job.kind), failed, name = failed_name, reason](const Texts & texts) {

@@ -21,7 +21,9 @@ using FilesMoved = std::function<void(model::Result<MovedFiles>)>;
 /// The new name comes without the extension, which stays.
 void renamePhoto(Workspace & workspace, model::PhotoId photo, std::string name, FilesMoved done);
 
-/// These functions start a job and return its number. The folder must exist and be on the same drive.
+/// These functions start a job and return its number. The folder must exist. To another drive a photo is copied with all its
+/// files, the copies are read back and compared, and then the originals are deleted for good. When one file fails, the photo
+/// stays whole in the old place. A cancel also stops in the middle of a photo, as long as nothing was deleted.
 model::Result<uint64_t> startMoving(Workspace & workspace, std::vector<model::PhotoId> photos,
     std::filesystem::path folder);
 /// The client must have asked the user. Files that the recycle bin would not keep stay where they are.

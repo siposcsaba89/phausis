@@ -303,47 +303,39 @@ void FileTasks::move(const Photos & photos, const fs::path & folder)
     struct Target
     {
         model::Result<fs::path> folder;
-        bool is_same_drive = false;
+        bool is_other_drive = false;
     };
-    const auto answer = m_workspace.onMainThread<Target>(ifAlive([this, photos, folder](const Target & target) {
+    const auto answer = m_workspace.onMainThread<Target>(ifAlive([this, photos](const Target & target) {
         if (!target.folder)
             tell(couldNotMove(target.folder.error()));
-        else if (!target.is_same_drive)
-            tell(isOnOtherDrive(folder));
         else
-            startMove(photos, *target.folder);
+            startMove(photos, *target.folder, target.is_other_drive);
         m_callbacks.on_change();
     }));
     m_workspace.services().workers->run(core::WorkKind::Load, [disk = m_workspace.services().disk, photos, folder, answer] {
         Target target{disk->realPath(folder)};
         if (target.folder)
-            for (const model::PhotoId & photo : photos)
-            {
-                const model::Result<bool> is_same = disk->isSameDrive(photo.path, *target.folder);
-                target.is_same_drive = is_same.value_or(false);
-                if (!is_same)
-                    target.folder = std::unexpected(is_same.error());
-                if (!target.is_same_drive)
-                    break;
-            }
+            target.is_other_drive = std::ranges::any_of(photos, [&](const model::PhotoId & photo) {
+                return !disk->isSameDrive(photo.path, *target.folder).value_or(true);
+            });
         answer(std::move(target));
     });
 }
 
-void FileTasks::startMove(const Photos & photos, const fs::path & folder)
+void FileTasks::startMove(const Photos & photos, const fs::path & folder, bool is_other_drive)
 {
     Photos others = photos;
     std::erase_if(others, [&](const model::PhotoId & photo) { return isSamePath(photo.path.parent_path(), folder); });
     if (others.empty())
         return tell(simple("files.already_there"));
-    track(core::startMoving(m_workspace, others, folder), folder);
+    track(core::startMoving(m_workspace, others, folder), {folder, is_other_drive});
 }
 
 void FileTasks::askToRecycle(const Photos & photos)
 {
     const auto recycle = [this, photos] {
         m_dialogs.close();
-        track(core::startRecycling(m_workspace, photos));
+        track(core::startRecycling(m_workspace, photos), {});
     };
     m_dialogs.show([this, photos, recycle](const Texts & texts) {
         std::string names;
@@ -440,7 +432,7 @@ void FileTasks::showPairs(core::PairedJpegs found)
     const std::vector<fs::path> sure = sureJpegs(found);
     const auto move = [this, sure] {
         m_dialogs.close();
-        track(core::startMovingJpegs(m_workspace, sure, JPEG_FOLDER));
+        track(core::startMovingJpegs(m_workspace, sure, JPEG_FOLDER), {});
     };
     m_dialogs.show([this, found = std::move(found), count = sure.size(), move](const Texts & texts) {
         DialogContent content{.title = texts("tidy.title"),
@@ -457,28 +449,30 @@ void FileTasks::showPairs(core::PairedJpegs found)
     m_callbacks.on_change();
 }
 
-void FileTasks::track(const model::Result<uint64_t> & started, const fs::path & folder)
+void FileTasks::track(const model::Result<uint64_t> & started, Running running)
 {
     if (!started)
         return tell(couldNotMove(started.error()));
     const core::Job * job = m_workspace.jobs().find(*started);
-    Running running{folder};
-    if (job && job->items.size() > 1 && !job->isFinished())
+    if (job && (job->items.size() > 1 || running.is_other_drive) && !job->isFinished())
     {
         const auto cancel = [this, number = *started] {
             static_cast<void>(m_workspace.jobs().cancel(number));
             m_callbacks.on_change();
         };
-        m_dialogs.show([this, number = *started, cancel](const Texts & texts) {
+        m_dialogs.show([this, number = *started, cancel, is_other_drive = running.is_other_drive](const Texts & texts) {
             const core::Job * job = m_workspace.jobs().find(number);
             if (!job)
                 return DialogContent{};
             const size_t done = job->finishedItems();
             const std::string count = texts("progress.count", {{"done", texts.count(done)},
                 {"count", texts.count(job->items.size())}});
+            std::vector<std::string> lines{job->cancelled ? texts("progress.stopping") : count};
+            if (is_other_drive)
+                lines.insert(lines.begin(), texts("progress.other_drive"));
             return DialogContent{.title = texts(titleOf(job->kind)),
-                .lines = {job->cancelled ? texts("progress.stopping") : count},
-                .progress = float(done) / float(job->items.size()),
+                .lines = std::move(lines),
+                .progress = job->progress(),
                 .buttons = {{.label = texts("button.cancel"), .action = cancel, .is_default = true,
                     .is_enabled = !job->cancelled}},
                 .cancel = cancel};
