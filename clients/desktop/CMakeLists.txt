@@ -57,10 +57,17 @@ add_library(desktop_logic STATIC
     src/logic/view.h
     src/logic/window_content.cpp
     src/logic/window_content.h
+    src/system/collation.h
 )
 target_include_directories(desktop_logic PUBLIC src)
 find_package(SDL3 CONFIG REQUIRED)
 target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE SDL3::SDL3)
+if (WIN32)
+    target_sources(desktop_logic PRIVATE src/system/collation_windows.cpp)
+    target_compile_definitions(desktop_logic PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+else()
+    target_sources(desktop_logic PRIVATE src/system/collation_linux.cpp)
+endif()
 
 find_package(RmlUi CONFIG REQUIRED)
 find_package(volk CONFIG REQUIRED)
