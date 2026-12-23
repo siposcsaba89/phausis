@@ -1,6 +1,8 @@
 #include "app/shapes.h"
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 
 namespace desktop
 {
@@ -38,6 +40,30 @@ void addLine(Rml::Mesh & mesh, std::span<const Rml::Vector2f> points, bool close
             mesh.indices.insert(mesh.indices.end(), {from + band, from + band + 1, to + band + 1, from + band,
                                                      to + band + 1, to + band});
     }
+}
+
+void addShape(Rml::Mesh & mesh, std::span<const Rml::Vector2f> outline, Rml::Vector2f centre,
+    Rml::ColourbPremultiplied colour)
+{
+    const int base = int(mesh.vertices.size());
+    const int count = int(outline.size());
+    mesh.vertices.push_back({centre, colour, {}});
+    for (int i = 0; i < count; ++i)
+    {
+        mesh.vertices.push_back({outline[size_t(i)], colour, {}});
+        mesh.indices.insert(mesh.indices.end(), {base, base + 1 + i, base + 1 + (i + 1) % count});
+    }
+}
+
+std::vector<Rml::Vector2f> starPoints(Rml::Vector2f centre, float outer, float inner)
+{
+    std::vector<Rml::Vector2f> points;
+    for (int i = 0; i < 10; ++i)
+    {
+        const float angle = (float(i) * 36.0f - 90.0f) * std::numbers::pi_v<float> / 180.0f;
+        points.push_back(centre + Rml::Vector2f(std::cos(angle), std::sin(angle)) * (i % 2 == 0 ? outer : inner));
+    }
+    return points;
 }
 
 void addArea(Rml::Mesh & mesh, std::span<const Rml::Vector2f> line, float bottom, Rml::ColourbPremultiplied upper,

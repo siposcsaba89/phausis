@@ -27,6 +27,7 @@ struct GalleryPhoto : ListedFile
     using ListedFile::ListedFile;
 
     bool is_edited = false;
+    core::Mark mark;
     int version = 1; /// of its look, grows with every edit
     bool has_no_preview = false; /// then it is rendered like an edited one
     std::shared_ptr<const EditLook> look; /// empty until the edit was loaded

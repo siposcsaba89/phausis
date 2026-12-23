@@ -16,8 +16,11 @@ void showGallery(Application & application, Script & script, const std::string &
 {
     if (application.gallery().shown().empty())
         return save("no_photos_" + name);
-    script.key(SDLK_HOME);
-    script.key(SDLK_RIGHT);
+    for (const SDL_Keycode key : {SDLK_HOME, SDLK_4, SDLK_P, SDLK_RIGHT, SDLK_X, SDLK_RIGHT, SDLK_2, SDLK_LEFT})
+    {
+        script.key(key);
+        script.settle();
+    }
     script.move(script.middleOf(script.find(".cells .card:nth-child(4)")));
     save("gallery_" + name);
     script.key(SDLK_I);

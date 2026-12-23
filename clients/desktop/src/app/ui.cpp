@@ -7,6 +7,7 @@
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
 #include "app/icon_element.h"
+#include "app/stars_element.h"
 #include "system/system.h"
 
 namespace desktop
@@ -146,6 +147,8 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer)
 
     static Rml::ElementInstancerGeneric<IconElement> icons;
     static Rml::ElementInstancerGeneric<PhotoElement> photos;
+    static Rml::ElementInstancerGeneric<StarsElement> stars;
+    Rml::Factory::RegisterElementInstancer("stars", &stars);
     Rml::Factory::RegisterElementInstancer("icon", &icons);
     Rml::Factory::RegisterElementInstancer("photo", &photos);
     static Rml::ElementInstancerGeneric<ThumbnailElement> thumbnail_elements;
@@ -311,6 +314,9 @@ bool Ui::createModel()
     constructor.Bind("folders_shown", &m_content.folders_shown);
     constructor.Bind("with_subfolders", &m_content.with_subfolders);
     constructor.Bind("position", &m_content.position);
+    constructor.Bind("rating", &m_content.rating);
+    constructor.Bind("is_picked", &m_content.is_picked);
+    constructor.Bind("is_rejected", &m_content.is_rejected);
     constructor.Bind("has_previous", &m_content.has_previous);
     constructor.Bind("has_next", &m_content.has_next);
     constructor.BindFunc("search_text", [this](Rml::Variant & text) { text = m_content.search_text; },
@@ -413,6 +419,10 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         event.StopPropagation();
     });
     bind("files", [this](Rml::Event &, const Arguments & arguments) { m_events.runFileAction(firstText(arguments)); });
+    bind("click_star", [this](Rml::Event & event, const Arguments &) {
+        if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()))
+            m_events.clickStar(stars->starAt(mouseOf(event).x));
+    });
     bind("press_curve", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressCurve(pointerOnCurve(mouseOf(event).x, mouseOf(event).y));
@@ -454,8 +464,9 @@ bool Ui::findElements(Rml::ElementDocument & document)
     if (m_gallery)
         m_gallery->moveTo(*gallery);
     else
-        m_gallery = std::make_unique<GalleryView>(*gallery, m_thumbnails, m_texts,
-            [this](int index, PhotoClick click) { m_events.clickPhoto(index, click); });
+        m_gallery = std::make_unique<GalleryView>(*gallery, m_thumbnails, m_texts, GalleryView::Callbacks{
+            .on_click = [this](int index, PhotoClick click) { m_events.clickPhoto(index, click); },
+            .on_star = [this](int index, int star) { m_events.clickStar(index, star); }});
     m_model.DirtyVariable("cell_size");
     m_photo = photo;
     m_photo->attach(m_picture);
@@ -559,6 +570,9 @@ void Ui::show(const WindowContent & content)
     take("folders_shown", &WindowContent::folders_shown);
     take("with_subfolders", &WindowContent::with_subfolders);
     take("position", &WindowContent::position);
+    take("rating", &WindowContent::rating);
+    take("is_picked", &WindowContent::is_picked);
+    take("is_rejected", &WindowContent::is_rejected);
     take("has_previous", &WindowContent::has_previous);
     take("has_next", &WindowContent::has_next);
     take("search_text", &WindowContent::search_text);

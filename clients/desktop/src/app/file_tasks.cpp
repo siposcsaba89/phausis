@@ -215,6 +215,16 @@ void FileTasks::showPhotoMenu(model::Point place)
     settings("menu.paste_settings", SettingsAction::Paste, photos, "Ctrl+V", can_paste);
     settings("menu.choose_settings", SettingsAction::Choose, photos, "Ctrl+Shift+V", can_paste);
     settings("menu.reset_settings", SettingsAction::Reset, photos, "", true);
+    items.push_back({.label = texts("menu.stars"), .action = [this, photos, place] { showRatingMenu(photos, place); },
+        .keys = "0\u20135", .starts_group = true});
+    const auto flag = [&](std::string_view label, core::Flag value, const char * key) {
+        items.push_back({.label = texts(label),
+            .action = [this, photos, value] { m_callbacks.mark_photos(photos, {.flag = value}); },
+            .keys = key});
+    };
+    flag("menu.pick", core::Flag::Picked, "P");
+    flag("menu.reject", core::Flag::Rejected, "X");
+    flag("menu.no_flag", core::Flag::None, "U");
     items.push_back({.label = texts("menu.export"), .action = [this, photos] { m_callbacks.export_photos(photos); },
         .keys = "Ctrl+E", .starts_group = true});
     items.push_back({.label = texts("menu.show_in_explorer"),
@@ -228,6 +238,17 @@ void FileTasks::showPhotoMenu(model::Point place)
         .action = [this, photos] { askToRecycle(photos); },
         .keys = texts("menu.key_delete"),
         .starts_group = true});
+    m_dialogs.showMenu(std::move(items), place);
+    m_callbacks.on_change();
+}
+
+void FileTasks::showRatingMenu(const Photos & photos, model::Point place)
+{
+    std::vector<MenuItem> items;
+    for (int rating = core::Mark::MAX_RATING; rating >= 0; --rating)
+        items.push_back({.label = rating > 0 ? m_ui.texts().counted("menu.rate", uint64_t(rating)) : m_ui.texts()("menu.no_stars"),
+            .action = [this, photos, rating] { m_callbacks.mark_photos(photos, {.rating = rating}); },
+            .keys = std::to_string(rating)});
     m_dialogs.showMenu(std::move(items), place);
     m_callbacks.on_change();
 }

@@ -521,5 +521,15 @@
     "import.no_day": "The day is not known",
     "import.folder_missing": "The folder cannot be used",
     "import.not_complete": "Not copied completely",
-    "import.has_note": "Copied, but cannot be read"
+    "import.has_note": "Copied, but cannot be read",
+    "editor.stars_tip": "Stars (keys 0 to 5). Click the last star again to take them away.",
+    "editor.pick_photo_tip": "Flag as pick (P). U takes the flag away.",
+    "editor.reject_tip": "Flag as rejected (X). U takes the flag away.",
+    "menu.stars": "Stars…",
+    "menu.rate.one": "{count} star",
+    "menu.rate.other": "{count} stars",
+    "menu.no_stars": "No stars",
+    "menu.pick": "Flag as pick",
+    "menu.reject": "Flag as rejected",
+    "menu.no_flag": "Remove flag"
 }

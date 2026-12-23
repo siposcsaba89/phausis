@@ -9,6 +9,7 @@
 #include <vector>
 #include <RmlUi/Core/Element.h>
 #include <core/file_changes.h>
+#include <core/photo_changes.h>
 #include <core/photo_names.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
@@ -43,6 +44,7 @@ public:
         std::function<void(std::vector<core::PhotoToName>)> rename_photos; /// several
         std::function<void(SettingsAction, const Photos &)> change_settings;
         std::function<bool()> can_paste; /// settings
+        std::function<void(const Photos &, const core::MarkPatch &)> mark_photos;
     };
 
     FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, Gallery & gallery,
@@ -91,6 +93,7 @@ private:
     bool isInTree() const;
     void openMenuByKey();
     void showPhotoMenu(model::Point place);
+    void showRatingMenu(const Photos & photos, model::Point place);
     void showFolderMenu(const FolderRow & row, model::Point place);
     void startMove(const Photos & photos, const std::filesystem::path & folder, bool is_other_drive);
     void showPairs(core::PairedJpegs found);

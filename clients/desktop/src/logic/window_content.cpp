@@ -19,6 +19,8 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"show_editor", UiAction::ShowEditor},
     {"previous", UiAction::Previous},
     {"next", UiAction::Next},
+    {"toggle_pick", UiAction::TogglePick},
+    {"toggle_reject", UiAction::ToggleReject},
     {"sort_by_time", UiAction::SortByTime},
     {"sort_by_name", UiAction::SortByName},
     {"toggle_folders", UiAction::ToggleFolders},
@@ -214,6 +216,9 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
     content.redo_label = stepLabel(texts, editor.redoStep());
     content.undo_hint = texts("history.undo", {{"step", content.undo_label}});
     content.redo_hint = texts("history.redo", {{"step", content.redo_label}});
+    content.rating = document->mark().rating;
+    content.is_picked = document->mark().flag == core::Flag::Picked;
+    content.is_rejected = document->mark().flag == core::Flag::Rejected;
     content.zoom_text = texts.percent(view.zoom() * 100.0);
     content.zoom_fit = view.isFit();
     content.zoom_full = !view.isFit() && std::abs(view.zoom() - 1.0) < 1e-6;

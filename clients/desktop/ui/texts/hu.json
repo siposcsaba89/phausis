@@ -483,5 +483,14 @@
     "import.no_day": "Ismeretlen a napja",
     "import.folder_missing": "A mappa nem használható",
     "import.not_complete": "Hiányos másolat",
-    "import.has_note": "Átmásolva, de nem olvasható"
+    "import.has_note": "Átmásolva, de nem olvasható",
+    "editor.stars_tip": "Csillagok (0–5 billentyű). Levétel: kattintás újra az utolsó csillagra.",
+    "editor.pick_photo_tip": "Megjelölés kiválasztottként (P). Jelölés törlése: U",
+    "editor.reject_tip": "Megjelölés elutasítottként (X). Jelölés törlése: U",
+    "menu.stars": "Csillagok…",
+    "menu.rate.other": "{count} csillag",
+    "menu.no_stars": "Nincs csillag",
+    "menu.pick": "Kiválasztott",
+    "menu.reject": "Elutasított",
+    "menu.no_flag": "Jelölés törlése"
 }

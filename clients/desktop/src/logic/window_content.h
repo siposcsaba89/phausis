@@ -30,6 +30,8 @@ enum class UiAction
     ShowEditor,
     Previous,
     Next,
+    TogglePick,
+    ToggleReject,
     SortByTime,
     SortByName,
     ToggleFolders,
@@ -119,6 +121,9 @@ struct WindowContent
     bool measuring = false;
     std::string notice;
     std::string zoom_text;
+    int rating = 0; /// of the open photo
+    bool is_picked = false;
+    bool is_rejected = false;
     bool zoom_fit = true;
     bool zoom_full = false;
     std::string badge;

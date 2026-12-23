@@ -19,6 +19,7 @@
 #include "app/import_dialog.h"
 #include "app/job_progress.h"
 #include "app/main_loop.h"
+#include "app/mark_tasks.h"
 #include "app/picture_source.h"
 #include "app/rename_dialog.h"
 #include "app/settings_tasks.h"
@@ -155,6 +156,8 @@ private:
     void chooseCropRatio(const std::string & name) override;
     void turnWheel(float steps, model::Point point) override;
     void clickPhoto(int photo, PhotoClick click) override;
+    void clickStar(int photo, int star) override;
+    void clickStar(int star) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
     void runFileAction(const std::string & name) override;
@@ -200,6 +203,9 @@ private:
     bool finishEdits();
     void exportPhotos(const FileTasks::Photos & photos);
     void changeSettings(SettingsAction action, const FileTasks::Photos & photos);
+    void markPhotos(const FileTasks::Photos & photos, const core::MarkPatch & patch);
+    /// The flag, or none when the open photo has it already.
+    void toggleFlag(core::Flag flag);
     void openContextMenu(const SDL_MouseButtonEvent & event);
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
@@ -255,6 +261,7 @@ private:
     std::unique_ptr<JobProgress> m_progress;
     std::unique_ptr<ChangeSteps> m_steps;
     std::unique_ptr<SettingsTasks> m_settings;
+    std::unique_ptr<MarkTasks> m_marks;
     std::unique_ptr<FileTasks> m_files;
     std::unique_ptr<ExportDialog> m_export;
     std::unique_ptr<RenameDialog> m_rename;

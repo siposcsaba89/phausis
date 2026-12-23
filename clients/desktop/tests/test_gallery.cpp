@@ -113,4 +113,7 @@ TEST(Keys, LettersBelongToTheSearchFieldWhileTyping)
     EXPECT_EQ(keyCommand({.key = 'g'}, false), KeyCommand::ShowGallery);
     EXPECT_EQ(keyCommand({.key = 'g'}, true), KeyCommand::None);
     EXPECT_EQ(keyCommand({.key = KeyPress::Left}, true), KeyCommand::None);
+    EXPECT_EQ(keyCommand({.key = '5'}, true), KeyCommand::None);
+    EXPECT_EQ(keyCommand({.key = '5'}, false), KeyCommand::Rate5);
+    EXPECT_EQ(keyCommand({.key = '0', .control = true}, false), KeyCommand::ZoomFit);
 }

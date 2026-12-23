@@ -235,6 +235,7 @@ void Gallery::append(const core::ListedPhoto & listed, const catalog::FileStamp 
     const int index = int(m_photos.size());
     GalleryPhoto & photo = m_photos.emplace_back(file);
     photo.is_edited = listed.has_edit;
+    photo.mark = listed.mark;
     m_by_path[file.path.native()] = index;
     readFacts(index);
     if (m_to_select.erase(file.path.native()) > 0)
@@ -339,6 +340,10 @@ void Gallery::merge(uint64_t list, const std::vector<ListedPlace> & places, cons
         }
     }
     remove(changes.removed);
+    for (size_t i = 0; i < listing.photos.size(); ++i)
+        if (const auto photo = m_by_path.find(listing.stamps[i].path.native());
+            photo != m_by_path.end() && !m_workspace.find(listing.photos[i].photo))
+            m_photos[size_t(photo->second)].mark = listing.photos[i].mark;
     noteJpegs(listing);
     reorder();
     m_callbacks.on_change();
@@ -357,7 +362,7 @@ void Gallery::followFile(const core::Event & event)
     const auto other = m_by_path.find(file.path.native());
     const bool is_known = other != m_by_path.end() && !m_photos[size_t(other->second)].is_gone;
     if (event.type == core::EventType::PhotoMoved && ListedPlace{m_root, m_with_subfolders}.contains(file.path) && !is_known)
-        rename(index, {event.new_photo, m_photos[size_t(index)].is_edited}, file);
+        rename(index, {event.new_photo, m_photos[size_t(index)].is_edited, m_photos[size_t(index)].mark}, file);
     else
         remove({index});
     reorder();
@@ -387,6 +392,7 @@ void Gallery::rename(int index, const core::ListedPhoto & listed, const catalog:
     photo.name = named.name;
     photo.sort_name = named.sort_name;
     photo.is_edited |= listed.has_edit;
+    photo.mark = listed.mark;
     photo.look.reset();
     photo.is_arriving = true;
     photo.tries = 0;
@@ -651,6 +657,7 @@ void Gallery::refresh(const core::Document & document)
     GalleryPhoto & photo = m_photos[size_t(known->second)];
     const bool was_rendered = photo.is_edited || photo.has_no_preview;
     photo.is_edited = isEdited(document);
+    photo.mark = document.mark();
     std::shared_ptr<const EditLook> look = photo.is_edited || photo.has_no_preview ? lookOf(document) : nullptr;
     const bool first_look = was_rendered && !photo.look && look;
     const bool same_look = photo.look && look ? photo.look->text == look->text : first_look || (!was_rendered && !look);
@@ -670,7 +677,7 @@ void Gallery::handle(const core::Event & event)
                 ++photo.version;
     }
     else if (event.type == core::EventType::EditChanged || event.type == core::EventType::ImageChanged ||
-             event.type == core::EventType::ExternalChange)
+             event.type == core::EventType::ExternalChange || event.type == core::EventType::MarkChanged)
     {
         const core::Document * document = m_workspace.find(event.photo);
         if (!document || !m_by_path.contains(event.photo.path.native()))

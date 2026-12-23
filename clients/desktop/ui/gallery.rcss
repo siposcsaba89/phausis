@@ -71,6 +71,27 @@
 .card .name { margin-top: 5dp; font-weight: 600; }
 .card .time { color: var(--text-dim); }
 
+.card stars { width: 75dp; height: 15dp; margin: 3dp 0 0 -1dp; visibility: hidden; }
+.card.rated stars, .card:hover stars, .card.current stars { visibility: visible; }
+.card stars:hover { color: var(--accent); }
+.card .flag {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 22dp;
+    height: 22dp;
+    line-height: 20dp;
+    border-radius: 11dp;
+    text-align: center;
+    background-color: #101011d8;
+}
+.card .flag icon { display: none; width: 13dp; height: 13dp; }
+.card.picked .flag, .card.rejected .flag { display: block; }
+.card.picked .flag .picked, .card.rejected .flag .rejected { display: inline-block; }
+.card .rejected { color: var(--problem); }
+.card.rejected.loaded thumbnail { opacity: 0.35; }
+
 .card .tick { display: none; position: absolute; left: 0; top: 0; width: 34dp; height: 34dp; }
 .card:hover .tick, .several .card.selected .tick { display: block; }
 .card .circle {

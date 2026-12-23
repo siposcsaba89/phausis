@@ -55,6 +55,12 @@ uint32_t specialKey(SDL_Keycode key)
     case SDLK_F10: return KeyPress::F10;
     case SDLK_APPLICATION: return KeyPress::Menu;
     case SDLK_DELETE: return KeyPress::Delete;
+    case SDLK_KP_0: return '0';
+    case SDLK_KP_1: return '1';
+    case SDLK_KP_2: return '2';
+    case SDLK_KP_3: return '3';
+    case SDLK_KP_4: return '4';
+    case SDLK_KP_5: return '5';
     default: return key;
     }
 }
@@ -98,6 +104,7 @@ Application::~Application()
     m_rename.reset();
     m_export.reset();
     m_files.reset();
+    m_marks.reset();
     m_settings.reset();
     m_steps.reset();
     m_progress.reset();
@@ -246,6 +253,7 @@ void Application::startCore(common::DataLock lock)
         SettingsTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
             .is_in_gallery = [this] { return m_in_gallery; }});
+    m_marks = std::make_unique<MarkTasks>(*m_workspace, *m_steps);
     startFileTasks();
     startExportDialog();
     startRenameDialog();
@@ -538,6 +546,20 @@ void Application::clickPhoto(int photo, PhotoClick click)
     case PhotoClick::SelectTo: m_gallery->selectTo(photo, false); break;
     case PhotoClick::AddTo: m_gallery->selectTo(photo, true); break;
     }
+}
+
+void Application::clickStar(int photo, int star)
+{
+    const GalleryPhoto & clicked = m_gallery->photos()[size_t(photo)];
+    const FileTasks::Photos photos = m_gallery->isSelected(photo) ? m_files->chosenPhotos() :
+        FileTasks::Photos{{clicked.stamp.path}};
+    markPhotos(photos, {.rating = star == clicked.mark.rating ? 0 : star});
+}
+
+void Application::clickStar(int star)
+{
+    if (const core::Document * document = m_editor->document())
+        markPhotos(m_files->currentPhoto(), {.rating = star == document->mark().rating ? 0 : star});
 }
 
 void Application::openPhoto(int photo)
@@ -1205,6 +1227,17 @@ bool Application::run(KeyCommand command)
         if (!m_in_gallery)
             leaveCrop();
         return m_files->run(command);
+    case KeyCommand::Rate0:
+    case KeyCommand::Rate1:
+    case KeyCommand::Rate2:
+    case KeyCommand::Rate3:
+    case KeyCommand::Rate4:
+    case KeyCommand::Rate5:
+        markPhotos(m_files->chosenPhotos(), {.rating = int(command) - int(KeyCommand::Rate0)});
+        break;
+    case KeyCommand::Pick: markPhotos(m_files->chosenPhotos(), {.flag = core::Flag::Picked}); break;
+    case KeyCommand::Reject: markPhotos(m_files->chosenPhotos(), {.flag = core::Flag::Rejected}); break;
+    case KeyCommand::Unflag: markPhotos(m_files->chosenPhotos(), {.flag = core::Flag::None}); break;
     }
     return true;
 }
@@ -1352,7 +1385,10 @@ void Application::startFileTasks()
             .change_settings = [this](SettingsAction action, const FileTasks::Photos & photos) {
                 changeSettings(action, photos);
             },
-            .can_paste = [this] { return m_settings->canPaste(); }});
+            .can_paste = [this] { return m_settings->canPaste(); },
+            .mark_photos = [this](const FileTasks::Photos & photos, const core::MarkPatch & patch) {
+                markPhotos(photos, patch);
+            }});
 }
 
 void Application::startExportDialog()
@@ -1459,6 +1495,18 @@ void Application::changeSettings(SettingsAction action, const FileTasks::Photos 
         m_settings->run(action, photos);
 }
 
+void Application::markPhotos(const FileTasks::Photos & photos, const core::MarkPatch & patch)
+{
+    if (!m_editor->isChanging())
+        m_marks->set(photos, patch);
+}
+
+void Application::toggleFlag(core::Flag flag)
+{
+    if (const core::Document * document = m_editor->document())
+        markPhotos(m_files->currentPhoto(), {.flag = document->mark().flag == flag ? core::Flag::None : flag});
+}
+
 void Application::runFileAction(const std::string & name)
 {
     m_files->act(name);
@@ -1496,6 +1544,8 @@ void Application::act(UiAction action)
     case UiAction::ShowEditor: showEditor(); break;
     case UiAction::Previous: openNeighbour(-1); break;
     case UiAction::Next: openNeighbour(1); break;
+    case UiAction::TogglePick: toggleFlag(core::Flag::Picked); break;
+    case UiAction::ToggleReject: toggleFlag(core::Flag::Rejected); break;
     case UiAction::SortByTime: sortBy(SortBy::Time); break;
     case UiAction::SortByName: sortBy(SortBy::Name); break;
     case UiAction::ToggleFolders: m_explorer->toggle(); break;

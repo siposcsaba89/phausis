@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <vector>
 #include <RmlUi/Core/ComputedValues.h>
 #include <RmlUi/Core/Mesh.h>
@@ -20,6 +21,7 @@ struct Line
 {
     Points points;
     bool closed = false;
+    std::optional<Rml::Vector2f> centre = {}; /// of a filled shape, which sees all its points
 };
 
 struct Drawing
@@ -39,17 +41,6 @@ Points arc(Rml::Vector2f centre, float radius, float from, float to)
     {
         const float angle = (from + (to - from) * float(i) / STEPS) * std::numbers::pi_v<float> / 180.0f;
         points.push_back(centre + Rml::Vector2f(std::cos(angle), std::sin(angle)) * radius);
-    }
-    return points;
-}
-
-Points star(Rml::Vector2f centre, float outer, float inner)
-{
-    Points points;
-    for (int i = 0; i < 10; ++i)
-    {
-        const float angle = (float(i) * 36.0f - 90.0f) * std::numbers::pi_v<float> / 180.0f;
-        points.push_back(centre + Rml::Vector2f(std::cos(angle), std::sin(angle)) * (i % 2 == 0 ? outer : inner));
     }
     return points;
 }
@@ -79,7 +70,12 @@ const std::vector<Drawing> & drawings()
              {{{8, 7}, {8, 11.4f}}}, {{{5.8f, 9.2f}, {10.2f, 9.2f}}}}},
         {"collapse", 16.0f, 1.3f,
             {{{{4.6f, 2.6f}, {8, 6}, {11.4f, 2.6f}}}, {{{4.6f, 13.4f}, {8, 10}, {11.4f, 13.4f}}}}},
-        {"star", 16.0f, 1.3f, {{star({8, 8.5f}, 6.2f, 2.7f), true}}},
+        {"star", 16.0f, 1.3f, {{starPoints({8, 8.5f}, 6.2f, 2.7f), true}}},
+        {"flag", 16.0f, 1.3f,
+            {{{{3.6f, 14.2f}, {3.6f, 2.4f}}}, {{{3.6f, 2.8f}, {12.8f, 2.8f}, {10.6f, 5.9f}, {12.8f, 9}, {3.6f, 9}}, false, {{6, 5.9f}}}}},
+        {"reject", 16.0f, 1.3f,
+            {{{{3.6f, 14.2f}, {3.6f, 2.4f}}}, {{{3.6f, 2.8f}, {12.8f, 2.8f}, {10.6f, 5.9f}, {12.8f, 9}, {3.6f, 9}}},
+             {{{8.6f, 10.6f}, {13, 15}}}, {{{13, 10.6f}, {8.6f, 15}}}}},
         {"undo", 16.0f, 1.3f,
             {{joined({{{2.8f, 6.3f}}, arc({9.8f, 9.3f}, 3, -90, 90), {{6, 12.3f}}})},
              {{{5.8f, 3.3f}, {2.8f, 6.3f}, {5.8f, 9.3f}}}}},
@@ -206,6 +202,8 @@ void IconElement::OnRender()
                 Points points = line.points;
                 for (Rml::Vector2f & point : points)
                     point *= scale;
+                if (line.centre)
+                    addShape(mesh, points, *line.centre * scale, colour);
                 addLine(mesh, points, line.closed, drawing->width * scale, colour);
             }
         }

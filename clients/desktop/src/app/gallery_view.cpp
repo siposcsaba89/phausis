@@ -14,7 +14,7 @@ namespace desktop
 namespace
 {
 constexpr float GAP = 12.0f;
-constexpr float TEXT_HEIGHT = 40.0f;
+constexpr float TEXT_HEIGHT = 58.0f;
 /// The bar for the selected photos gives up these parts of the footer when the gallery is narrower, in dp.
 constexpr float WITH_SORTING = 1040.0f;
 constexpr float WITH_LABELS = 840.0f;
@@ -37,10 +37,10 @@ void setPixels(Rml::Element & element, Rml::PropertyId property, float value)
 }
 
 GalleryView::GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts,
-    std::function<void(int, PhotoClick)> on_click) :
+    Callbacks callbacks) :
     m_atlas(atlas),
     m_texts(texts),
-    m_on_click(std::move(on_click))
+    m_callbacks(std::move(callbacks))
 {
     attach(viewport);
 }
@@ -328,6 +328,11 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
     cell.root->SetClass("selected", gallery.isSelected(index));
     cell.root->SetClass("edited", photo.is_edited);
     cell.root->SetClass("with-jpeg", photo.has_jpeg);
+    cell.root->SetClass("rated", photo.mark.rating > 0);
+    cell.root->SetClass("picked", photo.mark.flag == core::Flag::Picked);
+    cell.root->SetClass("rejected", photo.mark.flag == core::Flag::Rejected);
+    if (std::exchange(cell.rating, photo.mark.rating) != photo.mark.rating)
+        cell.stars->SetAttribute("rating", photo.mark.rating);
 
     const auto slot = m_slots.find(index);
     const bool is_known = slot != m_slots.end();
@@ -358,6 +363,7 @@ GalleryView::Cell GalleryView::createCell()
     cell.picture = rmlui_dynamic_cast<ThumbnailElement *>(cell.root->QuerySelector("thumbnail"));
     cell.name = textIn(cell.root->QuerySelector(".name"));
     cell.time = textIn(cell.root->QuerySelector(".time"));
+    cell.stars = rmlui_dynamic_cast<StarsElement *>(cell.root->QuerySelector("stars"));
     return cell;
 }
 
@@ -411,13 +417,19 @@ void GalleryView::ProcessEvent(Rml::Event & event)
 {
     const bool with_shift = event.GetParameter("shift_key", 0) != 0;
     bool toggles = event.GetParameter("ctrl_key", 0) != 0;
+    if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetTargetElement()))
+    {
+        if (const int photo = photoAt(stars); photo >= 0)
+            m_callbacks.on_star(photo, stars->starAt(event.GetParameter("mouse_x", 0.0f)));
+        return;
+    }
     for (const Rml::Element * element = event.GetTargetElement(); element && element != m_viewport;
          element = element->GetParentNode())
     {
         toggles |= element->IsClassSet("tick");
         const auto cell = std::ranges::find(m_cells, element, &Cell::root);
         if (cell != m_cells.end() && cell->photo >= 0)
-            return m_on_click(cell->photo, with_shift ? (toggles ? PhotoClick::AddTo : PhotoClick::SelectTo) :
+            return m_callbacks.on_click(cell->photo, with_shift ? (toggles ? PhotoClick::AddTo : PhotoClick::SelectTo) :
                 toggles ? PhotoClick::Toggle : PhotoClick::Open);
     }
 }

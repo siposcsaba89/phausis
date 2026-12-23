@@ -180,6 +180,9 @@ photo.ready { opacity: 1; }
 .zoombar button.on { background-color: #ffffff24; color: var(--text); }
 .zoombar .step { width: 22dp; padding: 0; text-align: center; }
 .zoombar .step icon { width: 10dp; height: 10dp; position: relative; top: -1dp; }
+.zoombar stars { width: 90dp; height: 18dp; margin: 0 4dp 0 6dp; }
+.zoombar .pick icon, .zoombar .reject icon { width: 14dp; height: 14dp; }
+.zoombar .reject.on { color: var(--problem); }
 .zoombar .position { display: block; min-width: 56dp; padding: 0 4dp; text-align: center; color: var(--text-soft); }
 .zoombar .divider { display: block; width: 1dp; height: 16dp; margin: 0 5dp; background-color: #ffffff24; }
 .zoom-value { display: block; width: 46dp; text-align: center; color: var(--text-dim); }

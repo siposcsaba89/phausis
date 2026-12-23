@@ -67,6 +67,8 @@ void checkFiles(Application & application, Script & script, class Report & repor
 void checkSelection(Application & application, Script & script, class Report & report);
 void showSelection(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
+/// Makes a folder of its own.
+void checkMarks(Application & application, Script & script, class Report & report);
 void checkExport(Application & application, Script & script, class Report & report, const std::filesystem::path & photo);
 void checkGalleryExport(Application & application, Script & script, class Report & report);
 void showExport(Application & application, Script & script, const std::string & name,
