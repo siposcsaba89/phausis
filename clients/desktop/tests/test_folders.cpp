@@ -105,6 +105,31 @@ TEST_F(Folders, KeysMoveOpenAndClose)
     EXPECT_EQ(tree.cursor(), 3);
 }
 
+TEST_F(Folders, AnOldAnswerDoesNotHideANewFolder)
+{
+    tree.toggle(1);
+    answer(ROOT, {"photos"});
+    tree.toggle(2);
+    tree.goToFolder(ROOT / "photos" / "new");
+    tree.setFolders(ROOT / "photos", std::vector<fs::path>{});
+    tree.setFolders(ROOT / "photos", std::vector<fs::path>{"new"});
+    EXPECT_EQ(text(), "folders.computer\nData+\n  photos+\n    >new\n");
+}
+
+TEST_F(Folders, TheWayLeadsThroughAFolderThatWasEmpty)
+{
+    tree.toggle(1);
+    answer(ROOT, {});
+    tree.show(ROOT / "new");
+    EXPECT_EQ(asked, std::vector{ROOT});
+    answer(ROOT, {"new"});
+    EXPECT_EQ(text(), "folders.computer\nData+\n  >new*\n");
+    answer(ROOT, {});
+    tree.show(ROOT / "missing");
+    answer(ROOT, {});
+    EXPECT_TRUE(asked.empty());
+}
+
 TEST_F(Folders, WhatWasOpenStaysOpen)
 {
     tree.toggle(1);

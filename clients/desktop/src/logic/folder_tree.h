@@ -129,6 +129,7 @@ private:
     std::vector<std::filesystem::path> m_unreadable; /// favourites and last folders
     std::filesystem::path m_shown;
     std::optional<std::filesystem::path> m_way;
+    std::filesystem::path m_read_again; /// had no folders before, but the way leads through it
     bool m_go_there = true;
 
     std::vector<FolderRow> m_rows;

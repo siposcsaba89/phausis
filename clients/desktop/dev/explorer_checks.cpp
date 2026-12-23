@@ -63,6 +63,13 @@ void checkExplorer(Application & application, Script & script, Report & report)
     if (!tree.rows()[size_t(shown)].is_open)
         tree.toggle(shown);
     fs::create_directories(folder / "inside");
+    const auto is_closed = [&] {
+        const int row = rowOf(tree, root);
+        return row >= 0 && tree.rows()[size_t(row)].can_open && !tree.rows()[size_t(row)].is_open;
+    };
+    script.waitUntil([&] { return rowOf(tree, folder) >= 0 || is_closed(); });
+    if (is_closed())
+        tree.toggle(rowOf(tree, root));
     report.check("a new folder appears in the tree", script.waitUntil([&] { return rowOf(tree, folder) >= 0; }));
     script.settle();
     fs::copy_file(source, folder / "a.CR2");

@@ -62,7 +62,7 @@ struct FolderTree::Node
     std::string sort_name;
     FolderContent content = FolderContent::Unknown;
     bool is_open = false;
-    bool is_loading = false;
+    int answers_to_come = 0;
     bool was_loaded = false;
     std::vector<std::unique_ptr<Node>> folders;
     std::unordered_map<fs::path::string_type, Node *> by_name;
@@ -152,7 +152,7 @@ std::vector<FolderTree::Node *> FolderTree::find(const fs::path & folder) const
 
 void FolderTree::load(Node & node)
 {
-    node.is_loading = true;
+    ++node.answers_to_come;
     m_load(node.path);
 }
 
@@ -164,9 +164,13 @@ void FolderTree::open(Node & node)
 
 void FolderTree::setFolders(const fs::path & folder, const model::Result<std::vector<fs::path>> & names)
 {
-    for (Node * node : find(folder))
+    const std::vector<Node *> nodes = find(folder);
+    for (Node * node : nodes)
+        node->answers_to_come = std::max(node->answers_to_come - 1, 0);
+    if (std::ranges::any_of(nodes, [](const Node * node) { return node->answers_to_come > 0; }))
+        return;
+    for (Node * node : nodes)
     {
-        node->is_loading = false;
         node->was_loaded = true;
         if (!names)
         {
@@ -243,6 +247,7 @@ void FolderTree::show(const fs::path & folder, bool go_there)
 {
     m_shown = tidyPath(folder);
     m_way = m_shown;
+    m_read_again.clear();
     m_go_there = go_there;
     followWay();
     rebuild();
@@ -265,6 +270,7 @@ void FolderTree::collapse()
 void FolderTree::goToFolder(const fs::path & folder)
 {
     m_way = tidyPath(folder);
+    m_read_again.clear();
     m_go_there = true;
     bool is_asked = false;
     for (Node * node : find(m_way->parent_path()))
@@ -293,10 +299,15 @@ void FolderTree::followWay()
         return;
     for (const fs::path & name : way)
     {
-        if (!node->is_open && (!node->was_loaded || !node->folders.empty()))
+        const bool was_empty = node->was_loaded && node->folders.empty();
+        if (!node->is_open && (!was_empty || m_read_again != node->path))
+        {
+            if (was_empty)
+                m_read_again = node->path;
             open(*node);
+        }
         Node * next = node->find(name);
-        if (!next && node->is_loading)
+        if (!next && node->answers_to_come > 0)
             return;
         if (!next)
         {
@@ -335,7 +346,7 @@ void FolderTree::addRows(const Node & node, int depth)
         .depth = depth,
         .can_open = node.content == FolderContent::HasFolders || node.content == FolderContent::Unknown,
         .is_open = node.is_open,
-        .is_loading = node.is_loading && !node.was_loaded,
+        .is_loading = node.answers_to_come > 0 && !node.was_loaded,
         .is_unreadable = node.content == FolderContent::Unreadable});
     if (node.is_open)
         for (const auto & folder : node.folders)
