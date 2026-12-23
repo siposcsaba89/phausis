@@ -17,6 +17,7 @@
         "opencv4",
         "rmlui",
         "sdl3",
+        "sqlite3",
         "volk",
         "vulkan-headers",
         "vulkan-memory-allocator",

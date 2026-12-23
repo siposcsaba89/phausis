@@ -22,6 +22,7 @@ add_subdirectory(submodules/color)
 add_subdirectory(submodules/model)
 add_subdirectory(submodules/rawio)
 add_subdirectory(submodules/analysis)
+add_subdirectory(submodules/catalog)
 add_subdirectory(submodules/core)
 
 if (BUILD_WITH_SUBMODULES)
