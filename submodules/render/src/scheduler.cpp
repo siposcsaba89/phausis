@@ -22,7 +22,9 @@ size_t bytesOnGpu(const model::SensorInfo & sensor)
 {
     const size_t channel = sensor.mosaic.data_format == color::SampleType::UInt8 ? 1 : 2;
     const color::Rect2i & area = sensor.linearization.active_area;
-    return size_t(area.w) * area.h * 4 * channel;
+    const size_t pixels = size_t(area.w) * area.h;
+    const size_t halves = pixels * 8 / 3; // all of them together, with 16 bits; most requests need only the first ones
+    return pixels * 4 * channel + halves;
 }
 }
 

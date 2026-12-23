@@ -1,6 +1,7 @@
 #include "napalm_gpu.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 #include <CVLight/cv_light.h>
 
@@ -14,6 +15,9 @@ const napalm::DeviceRequirements REQUIREMENTS{16200, 256};
 struct NapalmPhoto : GpuPhoto
 {
     std::unique_ptr<napalm::Img> image;
+    mutable std::vector<std::unique_ptr<napalm::Img>> halves; /// each half as wide and high as the one before
+    mutable size_t finished_halves = 0;
+    mutable std::array<float, 3> halves_white{}; /// the colours in the halves are clipped to it
 };
 
 const napalm::Img & imageOf(const GpuPhoto & photo)
@@ -25,6 +29,15 @@ napalm::ContextOptions withRequirements(napalm::ContextOptions options)
 {
     options.requirements = REQUIREMENTS;
     return options;
+}
+
+/// From output pixels to pixels of the halved photo.
+Matrix outputToSource(const RenderSetup & setup)
+{
+    Matrix matrix = setup.output_to_sensor;
+    for (size_t i = 0; i < 6; ++i)
+        matrix[i] = std::ldexp(matrix[i], -setup.halvings);
+    return matrix;
 }
 
 cvl::ConvertTo conversion(model::OutputFormat format)
@@ -130,7 +143,7 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
 void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     StripStatistics * statistics)
 {
-    upload(m_output_to_sensor, setup.output_to_sensor);
+    upload(m_output_to_source, outputToSource(setup));
     upload(m_camera_to_pro_photo, setup.camera_to_pro_photo);
     upload(m_camera_white, setup.camera_white);
     upload(m_hue_sat_map, setup.hue_sat_map);
@@ -140,9 +153,10 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
     upload(m_tone_curve, setup.tone_curve);
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
 
+    const napalm::Img & source = sourceImage(photo, setup);
     Stages & images = stages(setup.output_size.width, strip.rows);
-    m_colour(&imageOf(photo), images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_camera_white.buffer.get(),
-        m_output_to_sensor.buffer.get(), m_hue_sat_map.image.get(), setup.white, setup.black, setup.black, m_look_table.image.get(),
+    m_colour(&source, images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_camera_white.buffer.get(),
+        m_output_to_source.buffer.get(), m_hue_sat_map.image.get(), setup.white, setup.black, setup.black, m_look_table.image.get(),
         0, strip.first_row);
     show(Stage::Colour, *images.colour, strip.first_row);
     if (m_look_curve.image)
@@ -177,6 +191,28 @@ std::vector<Eigen::Vector3f> NapalmGpu::read(const GpuPhoto & photo, const Pixel
     if (image.format.data_type == napalm::DATA_TYPE_UNORM_INT8)
         return toColours<uint8_t>(image, area, 255.0f);
     return toColours<uint16_t>(image, area, 65535.0f);
+}
+
+const napalm::Img & NapalmGpu::sourceImage(const GpuPhoto & photo, const RenderSetup & setup)
+{
+    const NapalmPhoto & original = static_cast<const NapalmPhoto &>(photo);
+    if (setup.halvings == 0)
+        return *original.image;
+    if (original.halves_white != setup.camera_white)
+    {
+        original.finished_halves = 0;
+        original.halves_white = setup.camera_white;
+    }
+    const size_t needed = size_t(setup.halvings);
+    for (size_t & i = original.finished_halves; i < needed; ++i)
+    {
+        const napalm::Img & larger = i == 0 ? *original.image : *original.halves[i - 1];
+        if (original.halves.size() == i)
+            original.halves.push_back(createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16,
+                (larger.img_size.x + 1) / 2, (larger.img_size.y + 1) / 2));
+        m_colour.halfSize(&larger, original.halves[i].get(), m_camera_white.buffer.get());
+    }
+    return *original.halves[needed - 1];
 }
 
 NapalmGpu::ImgPtr NapalmGpu::createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width,

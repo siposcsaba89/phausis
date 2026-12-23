@@ -195,6 +195,12 @@ TEST(RenderSetup, FullSizeTakesEveryPixelOnceInAllOrientations)
     }
 }
 
+TEST(RenderSetup, HalvesThePhotoOnlyForSmallImages)
+{
+    for (const auto & [width, halvings] : {std::pair{9000, 0}, {6000, 0}, {2001, 0}, {2000, 1}, {1500, 1}, {1000, 2}, {320, 3}, {1, 11}})
+        EXPECT_EQ(render::prepareRender(request(A, {width, std::max(width * 2 / 3, 1)}), PHOTO).halvings, halvings) << width;
+}
+
 TEST(RenderSetup, BlownOutSensorIsNeutralInEveryWhiteBalance)
 {
     const auto profile = testProfile();

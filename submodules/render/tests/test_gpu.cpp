@@ -217,6 +217,113 @@ TEST(GpuFormats, HaveTheSameColours)
     }
 }
 
+TEST(GpuReduction, AveragesTheClippedPixels)
+{
+    const model::Size size{96, 48};
+    std::mt19937 random(3);
+    std::vector<uint16_t> colours(size_t(size.width) * size.height * 4);
+    for (uint16_t & value : colours)
+        value = uint16_t(random() >> 16);
+
+    std::vector<float> result;
+    render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
+        if (stage != render::Stage::Colour)
+            return;
+        result.resize(size_t(image.img_size.x) * image.img_size.y * 4);
+        image.read(result.data());
+    });
+    const auto photo = gpu.loadDemosaiced(size, colours);
+
+    for (const color::Orientation orientation : {color::Orientation::Normal, color::Orientation::Rotate90})
+    {
+        for (const int32_t scale : {1, 2, 4, 8})
+        {
+            for (const std::array<float, 3> white : {std::array{0.5f, 1.0f, 0.7f}, std::array{1.0f, 0.6f, 0.2f}})
+            {
+                const bool turned = orientation != color::Orientation::Normal;
+                const model::Size output = turned ? model::Size{size.height / scale, size.width / scale}
+                                                 : model::Size{size.width / scale, size.height / scale};
+                model::PhotoInfo info = testInfo(size.width, size.height);
+                info.orientation = orientation;
+                render::RenderSetup setup = render::prepareRender(request(PHOTO, output), info);
+                setup.camera_white = white;
+                setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+                setup.white = 1.0f;
+                setup.black = 0.0f;
+                renderInStrips(gpu, *photo, setup, output.height);
+
+                float worst = 0.0f;
+                for (int32_t y = 0; y < output.height; ++y)
+                {
+                    for (int32_t x = 0; x < output.width; ++x)
+                    {
+                        const int32_t left = turned ? y : x, top = turned ? output.width - 1 - x : y;
+                        for (size_t channel = 0; channel < 3; ++channel)
+                        {
+                            float sum = 0.0f;
+                            for (int32_t i = 0; i < scale * scale; ++i)
+                            {
+                                const size_t pixel = size_t(top * scale + i / scale) * size.width + left * scale + i % scale;
+                                sum += std::min(colours[pixel * 4 + channel] / 65535.0f, white[channel]);
+                            }
+                            const float value = result[(size_t(y) * output.width + x) * 4 + channel];
+                            worst = std::max(worst, std::abs(value - sum / float(scale * scale)));
+                        }
+                    }
+                }
+                EXPECT_LT(worst, 1e-4f) << "scale " << scale << (turned ? ", turned" : "");
+            }
+        }
+    }
+}
+
+TEST(GpuReduction, IsCentredWhenTurnedByAnyAngle)
+{
+    const model::Size size{128, 128}, output{16, 16};
+    std::vector<uint16_t> colours;
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), 30000, 0});
+
+    std::vector<float> result(size_t(output.width) * output.height * 4);
+    render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
+        if (stage == render::Stage::Colour)
+            image.read(result.data());
+    });
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    render::RenderSetup setup = render::prepareRender(request(PHOTO, output), testInfo(size.width, size.height));
+    setup.camera_white = {1.0f, 1.0f, 1.0f};
+    setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    setup.white = 1.0f;
+    setup.black = 0.0f;
+    for (const float angle : {0.1f, 0.8f, 2.0f, 4.0f})
+    {
+        for (const int32_t halvings : {0, 1})
+        {
+            const Eigen::Affine2f turn = Eigen::Translation2f(64.0f, 64.0f) * Eigen::Rotation2Df(angle) *
+                Eigen::Scaling(2.7f * float(1 << halvings)) * Eigen::Translation2f(-8.0f, -8.0f);
+            const auto & m = turn.matrix();
+            setup.output_to_sensor = {m(0, 0), m(0, 1), m(0, 2), m(1, 0), m(1, 1), m(1, 2), 0, 0, 1};
+            setup.halvings = halvings;
+            renderInStrips(gpu, *photo, setup, output.height);
+            float worst = 0.0f;
+            for (int32_t y = 0; y < output.height; ++y)
+            {
+                for (int32_t x = 0; x < output.width; ++x)
+                {
+                    const Eigen::Vector2f place = turn * Eigen::Vector2f(x + 0.5f, y + 0.5f);
+                    if (place.minCoeff() < 10.0f || place.maxCoeff() > 118.0f)
+                        continue;
+                    const float * colour = &result[(size_t(y) * output.width + x) * 4];
+                    worst = std::max({worst, std::abs(colour[0] * 65535.0f / 500.0f - place.x()),
+                        std::abs(colour[1] * 65535.0f / 500.0f - place.y())});
+                }
+            }
+            EXPECT_LT(worst, 0.15f) << "angle " << angle << ", halvings " << halvings;
+        }
+    }
+}
+
 TEST(GpuStatistics, CountEveryPixel)
 {
     render::GpuRenderer renderer(testSource());
