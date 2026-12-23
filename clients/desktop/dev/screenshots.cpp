@@ -136,6 +136,43 @@ void showPhotoTools(Script & script, const std::string & name, const Save & save
 }
 }
 
+namespace
+{
+void showCropTool(Script & script, const std::string & name, const Save & save)
+{
+    const auto pull = [&](float x, float y, float right, float down) {
+        const PixelRect canvas{0, 0, script.find("#photo")->GetBox().GetSize().x, script.find("#photo")->GetBox().GetSize().y};
+        const model::Point from = script.onCrop(x, y);
+        script.press(from);
+        script.move({from.x + right * canvas.width, from.y + down * canvas.height}, true);
+    };
+    script.key(SDLK_C);
+    script.settle();
+    script.runFor(300);
+    save("crop_start_" + name);
+    pull(0.0f, 0.0f, 0.15f, 0.12f);
+    script.runFor(300);
+    save("crop_drag_" + name);
+    script.release(script.onCrop(0.0f, 0.0f));
+    script.settle();
+    script.click(script.middleOf(script.find(".ratios button:nth-child(3)")));
+    script.enter("angle", "-6.5");
+    script.key(SDLK_RETURN);
+    script.settle();
+    save("crop_angle_" + name);
+    script.click(script.middleOf(script.find(".turns .right")));
+    script.settle();
+    script.move(script.middleOf(script.find(".turns .right")));
+    script.runFor(900);
+    save("crop_turned_" + name);
+    script.key(SDLK_RETURN);
+    script.settle();
+    save("crop_done_" + name);
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
+    script.settle();
+}
+}
+
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder)
 {
     std::filesystem::create_directories(folder);
@@ -185,6 +222,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.key(SDLK_ESCAPE);
         script.key(SDLK_0, SDL_KMOD_LCTRL);
         showPhotoTools(script, name, save);
+        showCropTool(script, name, save);
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
         script.settle();
     }
@@ -192,6 +230,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 520});
         save("photo_small");
+        showCropTool(script, "small", save);
         script.wheel(-20, script.onThumb("exposure"));
         script.runFor(600);
         save("photo_small_scrolled");

@@ -15,7 +15,7 @@ struct PictureRequest
 {
     uint64_t number = 0; /// grows with every request
     uint64_t photo_number = 0;
-    uint64_t revision = 0; /// of the document
+    color::Geometry geometry;
     model::RenderRequest render;
 };
 
@@ -23,8 +23,8 @@ struct FinishedPicture
 {
     uint64_t number = 0;
     uint64_t photo_number = 0;
-    uint64_t revision = 0;
-    model::Rect region;
+    color::Geometry geometry; /// of the image
+    model::Rect region; /// of the image
     model::Result<gpu::Picture> picture;
     std::optional<model::RenderStatistics> statistics;
 };

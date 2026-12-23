@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 #include "logic/controls.h"
+#include "logic/crop_tool.h"
 #include "logic/curve_tool.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
@@ -43,6 +44,12 @@ enum class UiAction
     MarkClipping,
     Adjust,
     Crop,
+    TurnLeft,
+    TurnRight,
+    SwapCropSides,
+    ResetCrop,
+    CancelCrop,
+    FinishCrop,
     PickWhiteBalance,
     AutoWhiteBalance,
     Minimise,
@@ -51,6 +58,7 @@ enum class UiAction
 };
 
 std::optional<UiAction> findAction(std::string_view name);
+std::optional<CropRatio> findCropRatio(std::string_view name);
 
 struct CurveHandle
 {
@@ -94,6 +102,10 @@ struct WindowContent
     bool clips_highlights = false;
     bool marks_clipping = false;
     Tool tool = Tool::None;
+    std::vector<ControlChoice> crop_ratios;
+    bool can_swap_crop = false;
+    bool can_reset_crop = false;
+    Control angle;
     bool measuring = false;
     std::string notice;
     std::string zoom_text;
@@ -131,6 +143,8 @@ void describeCurve(WindowContent & content, const Texts & texts, const CurveTool
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
 /// The first choice, without a name, is the language of the system.
 void describeLanguages(WindowContent & content, const Texts & texts, const std::string & chosen);
+/// The steps of the crop tool replace those of the photo while it is open.
+void describeCrop(WindowContent & content, const Texts & texts, const Editor & editor, const CropTool & tool);
 /// Of the upright photo.
 model::Size photoSize(const core::Document & document);
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,6 +10,7 @@
 #include <RmlUi_Platform_SDL.h>
 #include <model/error.h>
 #include <model/image.h>
+#include "app/crop_element.h"
 #include "app/curve_element.h"
 #include "app/gallery_view.h"
 #include "app/histogram_element.h"
@@ -51,6 +53,9 @@ public:
     /// Pixels in the area of the photo.
     virtual void pressPhoto(model::Point point) = 0;
     virtual void doubleClickPhoto(model::Point point) = 0;
+    /// The frame of the crop tool.
+    virtual void pressCrop(model::Point point) = 0;
+    virtual void chooseCropRatio(const std::string & name) = 0;
     virtual void turnWheel(float steps, model::Point point) = 0;
     /// The index of the gallery.
     virtual void openPhoto(int photo) = 0;
@@ -98,7 +103,10 @@ public:
     /// At least a part of it has not been scrolled away, folded or hidden.
     bool isCurveVisible() const;
     CurvePointer pointerOnCurve(float x, float y) const;
-    void placePicture(std::optional<PixelRect> place);
+    void placePicture(PictureOutline outline);
+    void showCrop(const PixelRect & frame, bool with_grid);
+    /// For the pointer on the photo in the crop tool. Nothing: beside the frame.
+    void showCropPointer(std::optional<FramePart> part);
     /// Of the slider that was pressed last.
     float pointerOnSlider(float x) const;
     system::TitleBar::Area titleBarArea(int x, int y) const;
@@ -131,7 +139,7 @@ private:
 
         int warnings = 0;
     private:
-        SDL_Cursor * m_sideways = nullptr;
+        std::map<std::string, SDL_Cursor *> m_cursors; /// that the class below does not know
     };
 
     Ui(SDL_Window * window, const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts,
@@ -168,6 +176,7 @@ private:
     PhotoElement * m_photo = nullptr;
     HistogramElement * m_histogram = nullptr;
     CurveElement * m_curve = nullptr;
+    CropElement * m_crop = nullptr;
     Rml::Element * m_label = nullptr;
     Rml::ObserverPtr<Rml::Element> m_labelled; /// empty while no label is shown
     std::unique_ptr<GalleryView> m_gallery;

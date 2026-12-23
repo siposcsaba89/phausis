@@ -77,8 +77,9 @@ void addProfiles(Control & control, const Texts & texts, const core::Document & 
                 profile.provisional ? texts("profile.provisional") : ""});
     }
 }
+}
 
-Control describe(const Texts & texts, const core::ParamInfo & info, const core::Document * document,
+Control describeControl(const Texts & texts, const core::ParamInfo & info, const core::Document * document,
     const model::EditState * shown)
 {
     Control control{.name = std::string(info.name), .label = settingLabel(texts, info)};
@@ -124,7 +125,6 @@ Control describe(const Texts & texts, const core::ParamInfo & info, const core::
         addProfiles(control, texts, *document, std::get<std::string>(*value));
     return control;
 }
-}
 
 std::vector<ControlSection> describeControls(const Texts & texts, const core::Document * document,
     const model::EditState * shown, const std::vector<std::string> & folded)
@@ -147,7 +147,7 @@ std::vector<ControlSection> describeControls(const Texts & texts, const core::Do
         }
         for (const model::ParamId id : settings)
         {
-            shown_section.controls.push_back(describe(texts, *core::findParam(id), document, shown));
+            shown_section.controls.push_back(describeControl(texts, *core::findParam(id), document, shown));
             shown_section.changed |= shown_section.controls.back().changed;
             shown_section.has_white_balance |= id == model::ParamId::white_balance_mode;
         }
@@ -196,7 +196,8 @@ std::string formatNumber(const Texts & texts, const core::ParamInfo & info, floa
         text = "0";
     else
         text = texts.number(value, decimals, range && range->min < 0.0f);
-    return info.unit.empty() ? text : std::format("{} {}", text, info.unit);
+    constexpr std::string_view DEGREES = "\xC2\xB0";
+    return info.unit.empty() ? text : std::format("{}{}{}", text, info.unit == DEGREES ? "" : " ", info.unit);
 }
 
 std::optional<float> parseNumber(const core::ParamInfo & info, std::string_view text)

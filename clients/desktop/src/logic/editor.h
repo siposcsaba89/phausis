@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 #include <core/workspace.h>
 #include "logic/texts.h"
 
@@ -55,18 +56,30 @@ public:
     /// For other gestures than sliders: each begin() ends with commitChange() or cancelChange(). A change by key also
     /// ends with finishKeys(). False when the photo cannot be changed.
     bool begin(model::ParamId id, bool by_key);
-    void setInChange(model::ParamValue value);
+    void setInChange(model::ParamId id, model::ParamValue value);
     void commitChange();
+
+    /// A tool collects changes of its settings in one step of the history. Sliders, set() and reset() of these settings
+    /// work inside it. Other photos and the end of the window commit it.
+    bool beginTool(core::Operation operation, std::vector<model::ParamId> settings);
+    bool isToolOpen() const;
+    /// Only what was changed since the start of the tool.
+    const model::EditPatch & toolPatch() const;
+    void setToolPatch(const model::EditPatch & patch);
+    void commitTool();
+    void cancelTool();
 
     void set(model::ParamId id, model::ParamValue value);
     /// The point is 0 to 1 of the picture with this revision, the radius a share of the width of the sensor.
     void pickWhiteBalance(uint64_t revision, model::Point point, float radius);
     void autoWhiteBalance();
+    /// By quarters, clockwise. Each call is one step also when the one before is still waiting.
+    void turn(int quarters);
     /// The automatic white balance of this photo is being calculated.
     bool isMeasuring() const;
     void reset(model::ParamId id);
     void resetAll();
-    /// During a change they only cancel it.
+    /// During a change they only cancel it. They do nothing while a tool is open.
     void undo();
     void redo();
     /// What undo() and redo() would take back or repeat. Null when there is nothing.
@@ -82,19 +95,28 @@ public:
     void dismissNotice();
 private:
     struct Link;
+    struct Tool
+    {
+        core::Operation operation;
+        std::vector<model::ParamId> settings;
+    };
     struct Change
     {
-        model::ParamId id;
         std::shared_ptr<core::EditSession> session;
+        std::optional<model::ParamId> id; /// of the control that moves. A tool stays open without one
         bool by_key = false;
         float grab = 0.0f;
+        std::optional<Tool> tool;
     };
 
     void load(uint64_t number, const model::PhotoId & photo);
     void failOpen(const model::Error & error);
     void handle(const core::Event & event);
-    /// Reports errors only.
-    core::CommandDone report(Message (*describe_error)(const model::Error &));
+    std::shared_ptr<core::EditSession> beginSession(core::Action action);
+    bool isInTool(model::ParamId id) const;
+    void commit(std::shared_ptr<core::EditSession> session, core::CommandDone done);
+    /// Reports errors only, and those of a photo that is not shown any more only when they must not be missed.
+    core::CommandDone report(Message (*describe_error)(const model::Error &), bool for_every_photo = false);
 
     core::Workspace & m_workspace;
     std::shared_ptr<core::Workers> m_workers;

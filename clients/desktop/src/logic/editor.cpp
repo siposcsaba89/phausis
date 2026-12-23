@@ -90,7 +90,10 @@ void Editor::load(uint64_t number, const model::PhotoId & photo)
         Editor & editor = *link->editor;
         if (!result)
             return editor.failOpen(result.error());
-        editor.cancelChange();
+        if (editor.isToolOpen())
+            editor.commitTool();
+        else
+            editor.cancelChange();
         editor.m_photo = photo;
         ++editor.m_photo_number;
         editor.m_loading.reset();
@@ -134,7 +137,7 @@ void Editor::pressSlider(model::ParamId id, float pointer, float half_thumb)
     const core::NumberRange * range = info ? rangeOf(*info) : nullptr;
     if (!range || !begin(id, false))
         return;
-    const float value = std::get<float>(core::currentValue(*document()->state(), id, document()->profiles()));
+    const float value = std::get<float>(core::currentValue(*shownState(), id, document()->profiles()));
     const float grab = positionOf(*range, value) - pointer;
     if (std::abs(grab) <= half_thumb)
         m_change->grab = grab;
@@ -144,15 +147,15 @@ void Editor::pressSlider(model::ParamId id, float pointer, float half_thumb)
 
 void Editor::moveSlider(float pointer)
 {
-    if (!m_change || m_change->by_key)
+    if (!isChanging() || m_change->by_key)
         return;
-    if (const core::NumberRange * range = rangeOf(*core::findParam(m_change->id)))
-        setInChange(valueAt(*range, pointer + m_change->grab));
+    if (const core::NumberRange * range = rangeOf(*core::findParam(*m_change->id)))
+        setInChange(*m_change->id, valueAt(*range, pointer + m_change->grab));
 }
 
 void Editor::releaseSlider()
 {
-    if (m_change && !m_change->by_key)
+    if (isChanging() && !m_change->by_key)
         commitChange();
 }
 
@@ -162,37 +165,95 @@ void Editor::stepByKey(model::ParamId id, int direction)
     const core::NumberRange * range = info ? rangeOf(*info) : nullptr;
     if (!range)
         return;
-    if (m_change && m_change->by_key && m_change->id != id)
+    if (isChanging() && m_change->by_key && m_change->id != id)
         commitChange();
-    if (!m_change && !begin(id, true))
+    if (!isChanging() && !begin(id, true))
         return;
     if (!m_change->by_key)
         return;
     const float value = std::get<float>(core::currentValue(*shownState(), id, document()->profiles()));
-    setInChange(nextValue(*range, value, direction));
+    setInChange(id, nextValue(*range, value, direction));
 }
 
 void Editor::finishKeys()
 {
-    if (m_change && m_change->by_key)
+    if (isChanging() && m_change->by_key)
         commitChange();
 }
 
 void Editor::cancelChange()
 {
-    if (!m_change)
+    if (!isChanging())
         return;
-    m_change.reset();
+    if (m_change->tool)
+        m_change->id.reset();
+    else
+        m_change.reset();
     m_on_change();
 }
 
 bool Editor::isChanging() const
 {
-    return m_change.has_value();
+    return m_change && m_change->id;
+}
+
+bool Editor::beginTool(core::Operation operation, std::vector<model::ParamId> settings)
+{
+    if (isToolOpen())
+        commitTool();
+    m_change.reset();
+    auto session = beginSession(operation);
+    if (!session)
+        return false;
+    m_change = Change{.session = std::move(session), .tool = Tool{operation, std::move(settings)}};
+    return true;
+}
+
+bool Editor::isToolOpen() const
+{
+    return m_change && m_change->tool;
+}
+
+bool Editor::isInTool(model::ParamId id) const
+{
+    return isToolOpen() && std::ranges::contains(m_change->tool->settings, id);
+}
+
+const model::EditPatch & Editor::toolPatch() const
+{
+    return m_change->session->patch();
+}
+
+void Editor::setToolPatch(const model::EditPatch & patch)
+{
+    auto session = beginSession(m_change->tool->operation);
+    if (!session)
+        return;
+    m_change->id.reset();
+    m_change->session = std::move(session);
+    for (const auto & [id, value] : patch.values)
+        setInChange(id, value);
+    m_on_change();
+}
+
+void Editor::commitTool()
+{
+    const std::shared_ptr<core::EditSession> session = std::move(m_change->session);
+    m_change.reset();
+    commit(session, report(couldNotChange, true));
+    m_on_change();
+}
+
+void Editor::cancelTool()
+{
+    m_change.reset();
+    m_on_change();
 }
 
 void Editor::set(model::ParamId id, model::ParamValue value)
 {
+    if (isInTool(id))
+        return setInChange(id, std::move(value));
     if (!m_photo)
         return;
     core::apply(m_workspace, *m_photo, {{{id, std::move(value)}}}, id, core::Actor::User, report(couldNotChange));
@@ -219,6 +280,22 @@ void Editor::autoWhiteBalance()
     m_on_change();
 }
 
+void Editor::turn(int quarters)
+{
+    if (!m_photo)
+        return;
+    m_workspace.submit({*m_photo}, [quarters](core::Command & command) {
+        core::Document & document = command.document();
+        const int turned = ((document.state()->framing.turn / 90 + quarters) % 4 + 4) % 4 * 90;
+        const auto result = document.apply({{{model::ParamId::turn, std::to_string(turned)}}}, model::ParamId::turn,
+            core::Actor::User);
+        if (result)
+            command.finish(core::CommandResult{*result == core::CommitResult::Added, document.revision()});
+        else
+            command.finish(std::unexpected(result.error()));
+    }, report(couldNotChange));
+}
+
 bool Editor::isMeasuring() const
 {
     return m_photo && m_measuring == m_photo;
@@ -227,6 +304,12 @@ bool Editor::isMeasuring() const
 void Editor::reset(model::ParamId id)
 {
     cancelChange();
+    if (isInTool(id))
+    {
+        for (const auto & [changed, value] : core::resetPatch({id}, *shownState(), document()->profiles()).values)
+            setInChange(changed, value);
+        return;
+    }
     if (m_photo)
         core::reset(m_workspace, *m_photo, {id}, core::Actor::User, report(couldNotChange));
 }
@@ -326,47 +409,71 @@ void Editor::handle(const core::Event & event)
 
 bool Editor::begin(model::ParamId id, bool by_key)
 {
-    m_change.reset();
-    if (!m_photo)
-        return false;
-    auto session = m_workspace.begin(*m_photo, id, core::Actor::User);
-    if (!session)
+    if (isToolOpen())
     {
-        showNotice(couldNotChange(session.error()));
-        return false;
+        if (!isInTool(id))
+            return false;
+        m_change->id = id;
+        m_change->by_key = by_key;
+        m_change->grab = 0.0f;
+        return true;
     }
-    m_change = Change{id, std::make_shared<core::EditSession>(std::move(*session)), by_key};
-    return true;
+    m_change.reset();
+    auto session = beginSession(id);
+    if (session)
+        m_change = Change{.session = std::move(session), .id = id, .by_key = by_key};
+    return m_change.has_value();
 }
 
-void Editor::setInChange(model::ParamValue value)
+std::shared_ptr<core::EditSession> Editor::beginSession(core::Action action)
 {
-    if (const auto result = m_change->session->set(m_change->id, value); !result)
+    if (!m_photo)
+        return nullptr;
+    auto session = m_workspace.begin(*m_photo, action, core::Actor::User);
+    if (session)
+        return std::make_shared<core::EditSession>(std::move(*session));
+    showNotice(couldNotChange(session.error()));
+    return nullptr;
+}
+
+void Editor::setInChange(model::ParamId id, model::ParamValue value)
+{
+    if (const auto result = m_change->session->set(id, value); !result)
         showNotice(couldNotChange(result.error()));
     m_on_change();
 }
 
 void Editor::commitChange()
 {
+    if (m_change->tool)
+    {
+        m_change->id.reset();
+        return;
+    }
     const std::shared_ptr<core::EditSession> session = std::move(m_change->session);
     m_change.reset();
+    commit(session, report(couldNotChange));
+}
+
+void Editor::commit(std::shared_ptr<core::EditSession> session, core::CommandDone done)
+{
     if (session->patch().values.empty())
         return session->cancel();
     m_committing = session;
-    core::commit(m_workspace, session, [link = m_link, session, done = report(couldNotChange)](const auto & result) {
+    core::commit(m_workspace, session, [link = m_link, session, done = std::move(done)](const auto & result) {
         if (link->editor && link->editor->m_committing == session)
             link->editor->m_committing.reset();
         done(result);
     });
 }
 
-core::CommandDone Editor::report(Message (*describe_error)(const model::Error &))
+core::CommandDone Editor::report(Message (*describe_error)(const model::Error &), bool for_every_photo)
 {
-    return [link = m_link, photo = m_photo, describe_error](const auto & result) {
+    return [link = m_link, photo = m_photo, describe_error, for_every_photo](const auto & result) {
         if (!link->editor)
             return;
         if (!result && result.error().code != model::ErrorCode::Cancelled &&
-            link->editor->m_photo == photo)
+            (for_every_photo || link->editor->m_photo == photo))
         {
             std::fprintf(stderr, "%s\n", result.error().message.c_str());
             link->editor->showNotice(describe_error(result.error()));

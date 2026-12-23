@@ -174,6 +174,13 @@ model::Point Script::onCurve(float x, float y)
     return {start.x + x * size.x, start.y + (1.0f - y) * size.y};
 }
 
+model::Point Script::onCrop(float x, float y)
+{
+    const Rml::Vector2f start = find("#crop")->GetAbsoluteOffset(Rml::BoxArea::Content);
+    const PixelRect frame = m_application.crop().frame();
+    return {start.x + frame.x + x * frame.width, start.y + frame.y + y * frame.height};
+}
+
 std::string Script::textOf(const std::string & param)
 {
     return rmlui_dynamic_cast<Rml::ElementFormControl *>(control(param)->QuerySelector("input"))->GetValue();

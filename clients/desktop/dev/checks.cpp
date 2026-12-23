@@ -449,10 +449,17 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     report.check("another photo while a picture is calculated", name() == "IMG_7784.CR2" &&
         application.shownPicture() == application.requestedPicture());
 
+    checkCrop(application, script, report, folder / "IMG_7784.CR2", folder / "IMG_7253.CR2");
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     script.wheel(2, middle);
     script.runFor(30);
-    return report.finish();
+    const int result = report.finish();
+    script.key(SDLK_C);
+    script.runFor(100);
+    script.press(script.onCrop(0.0f, 0.0f)); // the window closes with an unfinished crop, which must be saved
+    script.move(script.onCrop(0.2f, 0.2f), true);
+    script.runFor(50);
+    return result;
 }
 }

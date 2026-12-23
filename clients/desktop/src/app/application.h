@@ -18,12 +18,14 @@
 #include "app/tone_source.h"
 #include "app/ui.h"
 #include "gpu/graphics.h"
+#include "logic/crop_tool.h"
 #include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
 #include "logic/key_commands.h"
 #include "logic/label_timer.h"
+#include "logic/picture_place.h"
 #include "logic/picture_requests.h"
 #include "logic/view.h"
 #include "logic/window_content.h"
@@ -85,6 +87,7 @@ public:
     const Texts & texts() const;
     Editor & editor();
     CurveTool & curve();
+    CropTool & crop();
     Gallery & gallery();
     Explorer & explorer();
     bool isInGallery() const;
@@ -107,7 +110,7 @@ private:
     {
         uint64_t number = 0;
         uint64_t photo_number = 0;
-        uint64_t revision = 0;
+        color::Geometry geometry; /// of the image
         std::optional<model::Rect> region; /// empty without a picture
     };
 
@@ -134,6 +137,8 @@ private:
     void removeCurvePoint() override;
     void pressPhoto(model::Point point) override;
     void doubleClickPhoto(model::Point point) override;
+    void pressCrop(model::Point point) override;
+    void chooseCropRatio(const std::string & name) override;
     void turnWheel(float steps, model::Point point) override;
     void chooseLanguage(const std::string & code) override;
     void openPhoto(int photo) override;
@@ -167,8 +172,10 @@ private:
     void changeLanguage();
     void choosePath(bool folder);
     void stopPointer();
-    /// Without a photo that can be changed there is only Tool::None.
-    void setTool(Tool tool);
+    /// Without a photo that can be changed there is only Tool::None. Leaving the crop tool commits the crop.
+    void setTool(Tool tool, bool keep_crop = true);
+    void leaveCrop();
+    void turn(int quarters);
     void pickWhiteBalance(model::Point point);
 
     bool isPaused() const;
@@ -184,6 +191,7 @@ private:
     void requestPicture();
     void requestTones();
     void takePicture();
+    PictureOutline pictureOutline() const;
     void takeTones();
     void showTones();
     void fail(const model::Error & error);
@@ -206,6 +214,7 @@ private:
     std::unique_ptr<Editor> m_editor;
     std::unique_ptr<Explorer> m_explorer;
     std::unique_ptr<CurveTool> m_curve;
+    std::unique_ptr<CropTool> m_crop;
     common::EditorSettings m_saved_settings;
     std::vector<std::string> m_folded; /// also names that only another version knows
     std::unique_ptr<Gallery> m_gallery;
@@ -223,6 +232,9 @@ private:
     PictureRequests m_requests;
     DriveThreads m_drives;
     ShownPicture m_shown;
+    color::Geometry m_image_geometry; /// of the image that belongs into the view
+    std::optional<ImageView> m_crop_view; /// while the crop tool is open
+    model::Size m_crop_picture;
     std::optional<model::RenderStatistics> m_statistics; /// of the picture on the screen
     bool m_marks_clipping = false;
     Tool m_tool = Tool::None;

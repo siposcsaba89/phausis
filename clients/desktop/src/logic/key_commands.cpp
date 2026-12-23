@@ -24,6 +24,8 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         default: return KeyCommand::None;
         }
     }
+    if (!typing && press.key == 'r')
+        return press.shift ? KeyCommand::TurnLeft : KeyCommand::TurnRight;
     if (typing || press.shift)
         return KeyCommand::None;
     switch (press.key)

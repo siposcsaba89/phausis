@@ -159,7 +159,7 @@ void CurveTool::setBackground(CurveBackground background)
 void CurveTool::change(CurvePoints points)
 {
     m_points = points;
-    m_editor.setInChange(curveOf(std::move(points)));
+    m_editor.setInChange(model::ParamId::tone_curve, curveOf(std::move(points)));
 }
 
 void CurveTool::remove(size_t index)

@@ -16,6 +16,10 @@ set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 add_library(desktop_logic STATIC
     src/logic/controls.cpp
     src/logic/controls.h
+    src/logic/crop_frame.cpp
+    src/logic/crop_frame.h
+    src/logic/crop_tool.cpp
+    src/logic/crop_tool.h
     src/logic/curve_points.cpp
     src/logic/curve_points.h
     src/logic/curve_tones.cpp
@@ -45,6 +49,8 @@ add_library(desktop_logic STATIC
     src/logic/photo_listing.h
     src/logic/photo_order.cpp
     src/logic/photo_order.h
+    src/logic/picture_place.cpp
+    src/logic/picture_place.h
     src/logic/picture_requests.cpp
     src/logic/picture_requests.h
     src/logic/label_timer.cpp
@@ -126,6 +132,8 @@ endif()
 add_library(desktop_app STATIC
     src/app/application.cpp
     src/app/application.h
+    src/app/crop_element.cpp
+    src/app/crop_element.h
     src/app/curve_element.cpp
     src/app/curve_element.h
     src/app/explorer.cpp
@@ -195,6 +203,7 @@ add_dependencies(pixellight desktop_files)
 if (BUILD_DESKTOP_DEV)
     add_library(desktop_dev STATIC
         dev/checks.cpp
+        dev/crop_checks.cpp
         dev/explorer_checks.cpp
         dev/gallery_checks.cpp
         dev/measure.cpp
@@ -226,6 +235,7 @@ if (BUILD_UNIT_TESTS)
     include(GoogleTest)
     add_executable(desktop_tests
         tests/test_controls.cpp
+        tests/test_crop.cpp
         tests/test_curve.cpp
         tests/test_editor.cpp
         tests/test_folders.cpp

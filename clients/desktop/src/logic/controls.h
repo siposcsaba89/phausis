@@ -66,6 +66,9 @@ struct ControlSection
 std::vector<ControlSection> describeControls(const Texts & texts, const core::Document * document,
     const model::EditState * shown, const std::vector<std::string> & folded = {});
 
+Control describeControl(const Texts & texts, const core::ParamInfo & info, const core::Document * document,
+    const model::EditState * shown);
+
 /// Null for settings that are not numbers.
 const core::NumberRange * rangeOf(const core::ParamInfo & info);
 float positionOf(const core::NumberRange & range, float value);

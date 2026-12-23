@@ -33,11 +33,26 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"mark_clipping", UiAction::MarkClipping},
     {"adjust", UiAction::Adjust},
     {"crop", UiAction::Crop},
+    {"turn_left", UiAction::TurnLeft},
+    {"turn_right", UiAction::TurnRight},
+    {"swap_crop_sides", UiAction::SwapCropSides},
+    {"reset_crop", UiAction::ResetCrop},
+    {"cancel_crop", UiAction::CancelCrop},
+    {"finish_crop", UiAction::FinishCrop},
     {"pick_white_balance", UiAction::PickWhiteBalance},
     {"auto_white_balance", UiAction::AutoWhiteBalance},
     {"minimise", UiAction::Minimise},
     {"maximise", UiAction::Maximise},
     {"close", UiAction::Close},
+};
+
+constexpr std::pair<std::string_view, CropRatio> RATIOS[] = {
+    {"free", CropRatio::Free},
+    {"original", CropRatio::Original},
+    {"1:1", CropRatio::Square},
+    {"3:2", CropRatio::ThreeToTwo},
+    {"4:3", CropRatio::FourToThree},
+    {"16:9", CropRatio::SixteenToNine},
 };
 
 std::string textOf(const Texts & texts, SaveState state)
@@ -111,6 +126,34 @@ void describeCurve(WindowContent & content, const Texts & texts, const CurveTool
             selected == content.curve_handles.size()});
 }
 
+void describeCrop(WindowContent & content, const Texts & texts, const Editor & editor, const CropTool & tool)
+{
+    const std::shared_ptr<const model::EditState> shown = editor.shownState();
+    content.angle = describeControl(texts, *core::findParam(model::ParamId::angle), editor.document(), shown.get());
+    for (const auto & [name, ratio] : RATIOS)
+        content.crop_ratios.push_back({.name = std::string(name), .label = ratio == CropRatio::Free ? texts("crop.free") :
+            ratio == CropRatio::Original ? texts("crop.original") : std::string(name), .chosen = ratio == tool.ratio()});
+    if (!tool.isOpen())
+        return;
+    content.can_swap_crop = tool.ratio() != CropRatio::Square;
+    content.can_reset_crop = tool.canReset();
+    const auto label = [&](std::optional<model::ParamId> setting) {
+        return setting ? settingLabel(texts, *core::findParam(*setting)) : std::string();
+    };
+    content.undo_label = label(tool.undoSetting());
+    content.redo_label = label(tool.redoSetting());
+    content.undo_hint = texts("history.undo", {{"step", content.undo_label}});
+    content.redo_hint = texts("history.redo", {{"step", content.redo_label}});
+}
+
+std::optional<CropRatio> findCropRatio(std::string_view name)
+{
+    for (const auto & [ratio_name, ratio] : RATIOS)
+        if (ratio_name == name)
+            return ratio;
+    return std::nullopt;
+}
+
 std::optional<UiAction> findAction(std::string_view name)
 {
     for (const auto & [action_name, action] : ACTIONS)
@@ -158,7 +201,7 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
 
     content.has_photo = true;
     content.photo_name = fileName(document->photo());
-    const model::Size size = photoSize(*document);
+    const model::Size size = document->imageSize(*shown);
     content.photo_details = std::format("{}  \xC2\xB7  {} \xC3\x97 {}", document->info().metadata.model, size.width,
         size.height);
     const SaveState save_state = editor.saveState();
