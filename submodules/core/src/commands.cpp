@@ -4,12 +4,15 @@
 #include <utility>
 #include <color/conversion.h>
 #include "core/edit_rules.h"
+#include "exceptions.h"
 
 namespace core
 {
 namespace
 {
 using model::ParamId;
+
+const int PREVIEW_QUALITY = 90;
 
 std::unexpected<model::Error> error(model::ErrorCode code, const char * message)
 {
@@ -61,7 +64,7 @@ bool isShare(float value)
     return value >= 0.0f && value <= 1.0f;
 }
 
-void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Actor actor)
+void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Origin origin)
 {
     Document & document = command.document();
     if (!neutral.allFinite() || neutral.minCoeff() <= 0.0f)
@@ -72,7 +75,8 @@ void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Actor acto
     if (!std::isfinite(result.temperature()) || !std::isfinite(result.tint()) || result.temperature() <= 0.0f)
         return command.finish(error(model::ErrorCode::InvalidValue, "the point is too far from grey"));
     finish(command, document, document.applyMeasured(
-        {{{ParamId::temperature, result.temperature()}, {ParamId::tint, result.tint()}}}, "White balance", actor));
+        {{{ParamId::temperature, result.temperature()}, {ParamId::tint, result.tint()}}}, "White balance", origin.actor,
+        origin.group));
 }
 }
 
@@ -83,12 +87,12 @@ void load(Workspace & workspace, model::PhotoId photo, CommandDone done)
     }, std::move(done));
 }
 
-void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Actor actor,
+void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Origin origin,
     CommandDone done)
 {
     workspace.submit({std::move(photo)}, [=](Command & command) {
         Document & document = command.document();
-        finish(command, document, document.apply(patch, label, actor));
+        finish(command, document, document.apply(patch, label, origin.actor, origin.group));
     }, std::move(done));
 }
 
@@ -126,19 +130,19 @@ void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, 
     }, std::move(done));
 }
 
-void reset(Workspace & workspace, model::PhotoId photo, std::set<ParamId> settings, Actor actor, CommandDone done)
+void reset(Workspace & workspace, model::PhotoId photo, std::set<ParamId> settings, Origin origin, CommandDone done)
 {
-    workspace.submit({std::move(photo)}, [settings = std::move(settings), actor](Command & command) {
+    workspace.submit({std::move(photo)}, [settings = std::move(settings), origin](Command & command) {
         Document & document = command.document();
         const model::EditPatch patch = resetPatch(settings, *document.state(), document.profiles());
-        finish(command, document, document.applyMeasured(patch, "Reset settings", actor));
+        finish(command, document, document.applyMeasured(patch, "Reset settings", origin.actor, origin.group));
     }, std::move(done));
 }
 
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<ParamId> settings,
-    Actor actor, CommandDone done)
+    Origin origin, CommandDone done)
 {
-    workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), actor](Command & command) {
+    workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), origin](Command & command) {
         const Document & source = command.document(0);
         Document & target = command.document(1);
         const model::EditState & state = *source.state();
@@ -162,7 +166,7 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
             case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
             }
         }
-        const auto applied = target.applyMeasured(patch, "Copy settings", actor);
+        const auto applied = target.applyMeasured(patch, "Copy settings", origin.actor, origin.group);
         if (!applied)
             return command.finish(std::unexpected(applied.error()));
         result.changed = *applied == CommitResult::Added;
@@ -172,7 +176,7 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
 }
 
 void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
-    float radius, Actor actor, CommandDone done)
+    float radius, Origin origin, CommandDone done)
 {
     workspace.submit({photo}, [=, &workspace](Command & command) {
         const Document & document = command.document();
@@ -186,11 +190,100 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
         const Eigen::Vector2f on_sensor = document.geometry().imageToSensor({point.x, point.y});
         workspace.renderer().probe(photo, {on_sensor.x(), on_sensor.y()}, radius,
             command.continueWith<model::Result<Eigen::Vector3f>>(
-                [actor](Command & command, model::Result<Eigen::Vector3f> neutral) {
+                [origin](Command & command, model::Result<Eigen::Vector3f> neutral) {
                     if (!neutral)
                         return command.finish(std::unexpected(neutral.error()));
-                    applyNeutral(command, *neutral, actor);
+                    applyNeutral(command, *neutral, origin);
                 }));
     }, std::move(done));
+}
+
+void autoWhiteBalance(Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done)
+{
+    using Facts = model::Result<model::PhotoFacts>;
+    workspace.submit({photo}, [=, &workspace](Command & command) {
+        if (!workspace.services().analysis)
+            return command.finish(error(model::ErrorCode::Unsupported, "this program cannot analyse photos"));
+        if (command.document().isReadOnly())
+            return command.finish(readOnly());
+        const auto resume = command.continueWith<Facts>([origin](Command & command, Facts facts) {
+            if (!facts)
+                return command.finish(std::unexpected(facts.error()));
+            if (!facts->estimated_neutral)
+                return command.finish(error(model::ErrorCode::InvalidValue, "the photo is too dark to find its white balance"));
+            applyNeutral(command, *facts->estimated_neutral, origin);
+        });
+        workspace.services().workers->run(WorkKind::Load, [photo, resume, analysis = workspace.services().analysis] {
+            resume(withoutExceptions([&] { return analysis->analyse(photo); }));
+        });
+    }, std::move(done));
+}
+
+void renderPreview(Workspace & workspace, model::PhotoId photo, PreviewOptions options,
+    std::function<void(model::Result<Preview>)> done)
+{
+    using Rendered = std::shared_ptr<model::Result<model::RenderResult>>;
+    using Encoded = model::Result<std::vector<std::byte>>;
+    const auto preview = std::make_shared<Preview>();
+    workspace.submit({std::move(photo)}, [&workspace, options, preview](Command & command) {
+        if (!workspace.services().writer)
+            return command.finish(error(model::ErrorCode::Unsupported, "this program cannot write images"));
+        const Document & document = command.document();
+        preview->revision = document.revision();
+        const auto encode = [&workspace, preview](Command & command, Rendered rendered) {
+            if (!*rendered)
+                return command.finish(std::unexpected(rendered->error()));
+            preview->size = (*rendered)->image.size;
+            preview->statistics = (*rendered)->statistics;
+            const auto finish = [preview](Command & command, Encoded jpeg) {
+                if (!jpeg)
+                    return command.finish(std::unexpected(jpeg.error()));
+                preview->jpeg = std::move(*jpeg);
+                command.finish(CommandResult{false, preview->revision});
+            };
+            workspace.services().workers->run(WorkKind::Save, [rendered, writer = workspace.services().writer,
+                resume = command.continueWith<Encoded>(finish)] {
+                resume(withoutExceptions([&] { return writer->encodeJpeg((*rendered)->image, {PREVIEW_QUALITY}); }));
+            });
+        };
+        workspace.renderer().render(
+            document.imageRequest(options.region, options.longest_side, model::Priority::VisiblePreview),
+            [resume = command.continueWith<Rendered>(encode)](model::Result<model::RenderResult> result) {
+                resume(std::make_shared<model::Result<model::RenderResult>>(std::move(result)));
+            });
+    }, [preview, done = std::move(done)](const model::Result<CommandResult> & result) {
+        if (!done)
+            return;
+        if (result)
+            done(std::move(*preview));
+        else
+            done(std::unexpected(result.error()));
+    });
+}
+
+void listPhotos(Workspace & workspace, std::filesystem::path folder,
+    std::function<void(model::Result<std::vector<ListedPhoto>>)> done)
+{
+    using Listed = model::Result<std::vector<ListedPhoto>>;
+    const auto photos = std::make_shared<std::vector<ListedPhoto>>();
+    workspace.submit({}, [&workspace, folder = std::move(folder), photos](Command & command) {
+        const auto finish = [photos](Command & command, Listed listed) {
+            if (!listed)
+                return command.finish(std::unexpected(listed.error()));
+            *photos = std::move(*listed);
+            command.finish(CommandResult());
+        };
+        workspace.services().workers->run(WorkKind::Load, [folder, files = workspace.services().files,
+            resume = command.continueWith<Listed>(finish)] {
+            resume(withoutExceptions([&] { return files->listPhotos(folder); }));
+        });
+    }, [photos, done = std::move(done)](const model::Result<CommandResult> & result) {
+        if (!done)
+            return;
+        if (result)
+            done(std::move(*photos));
+        else
+            done(std::unexpected(result.error()));
+    });
 }
 }

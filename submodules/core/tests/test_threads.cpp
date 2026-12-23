@@ -1,5 +1,6 @@
 #include "workspace_support.h"
 #include <atomic>
+#include <core/export.h>
 #include <latch>
 #include <semaphore>
 #include <thread>
@@ -114,6 +115,17 @@ TEST_F(Threads, CloseWaitsForSaves)
         EXPECT_EQ(outcomes[i].calls, 1);
         EXPECT_EQ(outcomes[i].succeeded(), files->files.contains(editOf(photos[i])));
     }
+}
+
+TEST_F(Threads, CloseDuringAnExportLeavesOnlyFilesWithAResult)
+{
+    const uint64_t number = core::startExport(*workspace, photos, {"D:/exports"}).value();
+    runUntil([&] { return workspace->jobs().find(number)->finishedItems() >= 3; });
+    workspace->waitUntilClosed();
+    const core::Job & job = *workspace->jobs().find(number);
+    EXPECT_TRUE(job.isFinished());
+    EXPECT_EQ(std::ranges::count_if(job.items, [](const core::JobItem & item) { return item.result->has_value(); }),
+        std::ranges::count(files->files, fs::path("D:/exports"), [](const auto & file) { return file.first.parent_path(); }));
 }
 
 TEST_F(Threads, DestroyingWhileLoadsAndProbesRun)

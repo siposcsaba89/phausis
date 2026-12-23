@@ -2,21 +2,40 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <vector>
 #include <model/edit.h>
 #include <model/image.h>
 #include <model/photo.h>
+#include <model/render.h>
 #include "core/edit_session.h"
 #include "core/history.h"
 #include "core/workspace.h"
 
 namespace core
 {
+struct PreviewOptions
+{
+    int32_t longest_side = 1024; /// at most, the image is never enlarged
+    model::Rect region = {}; /// of the upright image
+};
+
+struct Preview
+{
+    std::vector<std::byte> jpeg;
+    model::Size size;
+    std::optional<model::RenderStatistics> statistics;
+    uint64_t revision = 0; /// for commands with a position in this image
+};
+
 /// Loads the photo and changes nothing.
 void load(Workspace & workspace, model::PhotoId photo, CommandDone done);
-void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Actor actor,
+void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Origin origin,
     CommandDone done);
 /// The session stays open and keeps its preview until its turn comes.
 void commit(Workspace & workspace, std::shared_ptr<EditSession> session, CommandDone done);
@@ -24,12 +43,20 @@ void undo(Workspace & workspace, model::PhotoId photo, CommandDone done);
 void redo(Workspace & workspace, model::PhotoId photo, CommandDone done);
 void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, CommandDone done);
 /// Back to the defaults. Temperature or tint alone keeps the other one.
-void reset(Workspace & workspace, model::PhotoId photo, std::set<model::ParamId> settings, Actor actor,
+void reset(Workspace & workspace, model::PhotoId photo, std::set<model::ParamId> settings, Origin origin,
     CommandDone done);
 /// Any of the three white balance settings stands for all of them. The profile is skipped between different cameras.
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<model::ParamId> settings,
-    Actor actor, CommandDone done);
+    Origin origin, CommandDone done);
 /// The point is on the upright image of the given revision, the radius is a share of the width of the sensor.
 void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
-    float radius, Actor actor, CommandDone done);
+    float radius, Origin origin, CommandDone done);
+/// From an estimate of the light in the photo.
+void autoWhiteBalance(Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done);
+/// The next commands for the photo wait for it.
+void renderPreview(Workspace & workspace, model::PhotoId photo, PreviewOptions options,
+    std::function<void(model::Result<Preview>)> done);
+/// Loads no photo.
+void listPhotos(Workspace & workspace, std::filesystem::path folder,
+    std::function<void(model::Result<std::vector<ListedPhoto>>)> done);
 }

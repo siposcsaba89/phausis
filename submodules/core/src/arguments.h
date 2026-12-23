@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <set>
 #include <string>
 #include <string_view>
@@ -24,7 +25,13 @@ class Arguments
 public:
     explicit Arguments(const Value::Object & values);
 
+    /// For an argument that is not required.
+    bool has(std::string_view name) const;
+    Arguments object(std::string_view name) const;
+    bool boolean(std::string_view name) const;
     model::PhotoId photo(std::string_view name) const;
+    std::vector<model::PhotoId> photos(std::string_view name) const;
+    std::filesystem::path folder(std::string_view name) const;
     const std::string & text(std::string_view name) const;
     int64_t integer(std::string_view name) const;
     float number(std::string_view name) const;
@@ -38,6 +45,7 @@ private:
 };
 
 ArgumentInfo photoArgument(std::string name, std::string description);
+ArgumentInfo photosArgument(std::string name, std::string description);
 ArgumentInfo settingsArgument(std::string name, std::string description);
 ArgumentInfo curveArgument(std::string name, std::string description);
 /// An object with one optional field for every setting.

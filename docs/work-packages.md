@@ -6,13 +6,13 @@ Update the state column when a package is merged.
 | # | Package | Depends on | State |
 |---|---|---|---|
 | S9 | Kernels on Vulkan, preview without a copy, OpenCL removed | | |
-| A1 | Core base: jobs, image writer and analysis as services, group number, bytes in `Value` | | |
+| A1 | Core base: jobs, image writer and analysis as services, group number, bytes in `Value` | | Done on branch `core-jobs`, not merged |
 | A2 | One place that builds the services, settings file with allowed folders, lock for one owner | A1 | |
-| A3 | Commands `list_photos`, `render_preview`, `export_start`, `job_status`, `job_cancel`; export record | A1 | |
+| A3 | Commands `list_photos`, `render_preview`, `export_start`, `job_status`, `job_cancel`; export record | A1 | Done on branch `core-jobs`, not merged |
 | A4 | Full command line generated from the command list | A2, A3 | |
 | A5 | MCP server on stdio, written by us with nlohmann-json | A2, A3 | |
-| A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | Built on branch `photo-facts` |
-| A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Built on branch `photo-facts`, without the command |
+| A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | Done on branch `photo-facts`, not merged |
+| A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done on branch `photo-facts`, not merged |
 | B1 | Orientation, done once in `Geometry` | S9 | |
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | |
 | B3 | Clipping to camera white before the matrix | B2 | |

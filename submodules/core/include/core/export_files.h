@@ -1,0 +1,42 @@
+#pragma once
+
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <model/error.h>
+#include <model/image.h>
+#include <model/image_writer.h>
+#include "core/file_system.h"
+
+namespace core
+{
+struct ExportTarget
+{
+    std::filesystem::path folder;
+    std::filesystem::path name; /// without extension
+    bool replace = false; /// only a file that PixelLight wrote and nobody has changed since
+};
+
+/// The list of all PixelLight programs of this user.
+std::filesystem::path defaultExportList();
+
+/// Writes exported images and remembers which files it wrote. All other files count as foreign and are never replaced, so
+/// losing the list is safe. Calls block, so they belong on a worker, and can come from several workers at once.
+class ExportFiles
+{
+public:
+    ExportFiles(std::shared_ptr<FileSystem> files, std::filesystem::path list_file);
+
+    /// Returns the file it has written. When the name is taken it uses another one. The files in keep are not replaced.
+    model::Result<std::filesystem::path> writeJpeg(model::ImageWriter & writer, const model::Image & image,
+        const model::JpegOptions & options, const ExportTarget & target, const std::set<std::filesystem::path> & keep);
+private:
+    bool isOwn(const std::filesystem::path & file);
+    void remember(const std::filesystem::path & file);
+
+    std::shared_ptr<FileSystem> m_files;
+    std::filesystem::path m_list_file;
+    std::mutex m_mutex;
+};
+}

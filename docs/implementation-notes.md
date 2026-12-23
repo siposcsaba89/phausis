@@ -604,3 +604,57 @@ against the camera JPEG, with only the exposure fitted per photo.
   (rank correlation 0.93). At ISO 6400 it falls to 14, so noisy photos are rated too low rather than too high.
 - The score depends on the subject: grass and cloth score higher than flowers or birds in the sky. It is most useful within one series.
 - `tests` use calculated scenes. The numbers above come from tools outside git.
+
+## Work packages A1 and A3
+
+The core can export photos, make previews as JPEGs and list a folder. No client uses this yet. The tests use fakes, except that naming and
+replacing files was also tried once with `rawio::JpegFiles` on a real disk. Nothing was tried with the real renderer.
+
+| File | Job |
+|---|---|
+| `jobs.h` | `Jobs`, reached through `Workspace::jobs()`: long work on several photos, one after the other. Each photo ends with a result or an error. |
+| `export.h` | `startExport()`, the first kind of job |
+| `export_files.h` | `ExportFiles` chooses the file name, writes, and keeps the list of files PixelLight wrote (`exports.json`) |
+| `commands.h` | New: `renderPreview()` and `listPhotos()` |
+| `EditFiles::listPhotos()` | The raw photos of a folder, and whether each has a saved edit |
+
+New commands. All give their errors like the others, and `longest_side` never enlarges a photo:
+
+| Command | Arguments | Result |
+|---|---|---|
+| `list_photos` | `folder` | `photos`: `photo` (full path), `has_edit` |
+| `render_preview` | `photo`, `longest_side`, optional `region` (`x`, `y`, `width`, `height`) | `image` (bytes), `mime_type`, `width`, `height`, `revision`, `clipped_share`, `histogram` (`red`, `green`, `blue`, 256 numbers each) |
+| `export_start` | `photos`, `folder`, optional `longest_side`, `quality` (99), `replace` (false) | the job, as `job_status` |
+| `job_status`, `job_cancel` | `job` | `job`, `kind`, `state` (`running`, `finished`, `cancelled`), `finished`, `total`, `photos`: `photo`, `state` (`waiting`, `done`, `failed`, `cancelled`), `file` or `error` |
+
+`get_photo_info` also returns `width` and `height` of the upright image, and `get_history` the `group` of each entry.
+
+For clients:
+
+- `Services` has three new fields, `writer`, `exports` and `analysis`. All may be empty. Without the first two, `render_preview` or `export_start`
+  answers with `Unsupported`. Nothing uses `analysis` yet.
+- All programs must use `defaultExportList()`.
+- Arguments have two new types: `Boolean` and `Folder`. As with `Photo`, the client turns a folder into its real path and checks that it is
+  allowed.
+- `Value` can hold `Bytes`. JSON has no such type, so a client must handle `image` itself.
+- `run()` and the functions that change an edit take an `Origin`: who, and optionally the group. A plain `Actor` still works.
+- The event `JobChanged` has the number of the job and no photo.
+
+Decided while building, because the architecture leaves it open:
+
+- Jobs run side by side, but each works on one photo at a time. A photo is exported with the edit it has when its turn comes, and does not hold
+  up commands for that photo while it is rendered.
+- A cancelled job is over at once, unless a file is being written. Then it is over when that file is done. A picture that is being rendered
+  is finished by the renderer and thrown away.
+- The 100 last finished jobs are kept.
+- A taken name gets a number: `IMG_1 (2).jpg`. With `replace`, the first name is used that is free or belongs to an unchanged file of
+  PixelLight. Files written by the same job are never replaced, so `IMG_1.CR2` and `IMG_1.DNG` give two files.
+- The folder must exist. The list has the last 10,000 files. A file that could not be added to it counts as foreign later.
+- `export_start` is marked as destructive, because `replace` cannot be undone.
+- `render_preview` keeps its place in the queue of the photo until the JPEG is ready. Its quality is 90.
+- Extensions of raw files are listed in `edit_files.cpp`. A format added to `rawio` must be added there too.
+- An edit whose photo was renamed counts in `list_photos` only after the photo was loaded.
+
+For package B1: the renderer returns photos as the sensor saw them, so previews, exports and `region` are not upright yet, and
+`set_white_balance_from_point` measures the wrong place on a rotated photo. When the renderer turns photos, `Document::renderedSize()` must return
+`imageSize()`. Without that change rotated photos would be stretched.

@@ -12,6 +12,7 @@ Value::Value(float value) : data(shortDouble(value)) {}
 Value::Value(const char * value) : data(std::string(value)) {}
 Value::Value(std::string_view value) : data(std::string(value)) {}
 Value::Value(std::string value) : data(std::move(value)) {}
+Value::Value(Bytes value) : data(std::move(value)) {}
 Value::Value(List value) : data(std::move(value)) {}
 Value::Value(Object value) : data(std::move(value)) {}
 

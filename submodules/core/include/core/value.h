@@ -1,6 +1,7 @@
 #pragma once
 
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -9,14 +10,16 @@
 
 namespace core
 {
-/// Arguments and results of the command list. It holds the same kinds of values as JSON, but depends on no library.
+/// Arguments and results of the command list. It holds the same kinds of values as JSON and also binary data, but depends
+/// on no library.
 struct Value
 {
     struct Field;
+    using Bytes = std::vector<std::byte>;
     using List = std::vector<Value>;
     using Object = std::vector<Field>;
 
-    std::variant<std::monostate, bool, int64_t, double, std::string, List, Object> data;
+    std::variant<std::monostate, bool, int64_t, double, std::string, Bytes, List, Object> data;
 
     Value();
     template <std::integral T>
@@ -27,6 +30,7 @@ struct Value
     Value(const char * value);
     Value(std::string_view value);
     Value(std::string value);
+    Value(Bytes value);
     Value(List value);
     Value(Object value);
 
