@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 #include <CVLight/cv_light.h>
 #include "highest_value.h"
@@ -30,6 +31,7 @@ struct NapalmPhoto : GpuPhoto
     std::unique_ptr<napalm::Img> image;
     mutable std::vector<std::unique_ptr<napalm::Img>> halves; /// each half as wide and high as the one before
     mutable size_t finished_halves = 0;
+    mutable std::unique_ptr<napalm::Img> light_base; /// of the image, null until highlights or shadows need it
     mutable std::array<float, 4> halves_white{}; /// the colours in the halves are clipped to it, see clipToWhite()
 
     model::PhotoInfo info;
@@ -150,6 +152,7 @@ NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener) :
     m_demosaic(*m_context),
     m_highlights(*m_context),
     m_detail(*m_context),
+    m_light_base(*m_context),
     m_colour(*m_context),
     m_tone(*m_context),
     m_convert(*m_context),
@@ -212,6 +215,7 @@ void NapalmGpu::demosaic(NapalmPhoto & photo, bool with_highlights)
             {.black = photo.black(), .white = photo.white(), .brightest = photo.white(), .multipliers = demosaicMultipliers(photo.info)});
     m_context->finish(0);
     photo.finished_halves = 0;
+    photo.light_base.reset();
     photo.detail = {.highlights = with_highlights};
 }
 
@@ -285,6 +289,7 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
     m_context->finish(0);
     photo.image = std::move(work.image);
     photo.finished_halves = 0;
+    photo.light_base.reset();
     photo.detail = settings;
     photo.work.reset();
     m_detail.releaseMemory();
@@ -366,7 +371,8 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
 void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     StripStatistics * statistics)
 {
-    const WhiteSetup white = whiteSetup(setup, static_cast<const NapalmPhoto &>(photo).scales());
+    const std::array<float, 3> scales = static_cast<const NapalmPhoto &>(photo).scales();
+    const WhiteSetup white = whiteSetup(setup, scales);
     upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size));
     upload(m_camera_to_pro_photo, white.camera_to_pro_photo);
     upload(m_camera_white, white.camera_white);
@@ -377,19 +383,24 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
     upload(m_tone_curve, setup.tone_curve);
     upload(m_user_curve, setup.user_curve);
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
+    upload(m_light, setup.light ? lightNumbers(*setup.light, white.headroom) : std::vector<float>());
+    const napalm::Img * light_base = setup.light && setup.light->usesBase() ? &lightBase(photo) : nullptr;
+    if (light_base)
+        upload(m_base, baseNumbers(setup, imageOf(photo).img_size, white.limit,
+            demosaicMultipliers(static_cast<const NapalmPhoto &>(photo).info), scales));
 
     const napalm::Img & source = sourceImage(photo, setup);
     Stages & images = stages(setup.output_size.width, strip.rows);
     m_colour(&source, images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_camera_white.buffer.get(),
-        m_output_to_source.buffer.get(), m_hue_sat_map.image.get(), setup.white, white.black, white.black, m_look_table.image.get(),
-        0, strip.first_row);
+        m_output_to_source.buffer.get(), m_hue_sat_map.image.get(), white.white, white.black, white.black, m_look_table.image.get(),
+        0, strip.first_row, white.headroom, light_base, m_base.buffer.get());
     show(Stage::Colour, *images.colour, strip.first_row);
     if (m_look_curve.image)
         m_tone.applyLook(images.colour.get(), images.tone.get(), white.exposure, m_look_curve.image.get(),
-            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue);
+            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
     else
         m_tone(images.colour.get(), images.tone.get(), white.exposure, m_tone_curve.image.get(),
-            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue);
+            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
     show(Stage::Tone, *images.tone, strip.first_row);
 
     const size_t bytes = size_t(setup.output_size.width) * strip.rows * pixelSize(setup.format);
@@ -439,6 +450,15 @@ const napalm::Img & NapalmGpu::sourceImage(const GpuPhoto & photo, const RenderS
         m_colour.halfSize(&larger, original.halves[i].get(), m_camera_white.buffer.get());
     }
     return *original.halves[needed - 1];
+}
+
+const napalm::Img & NapalmGpu::lightBase(const GpuPhoto & photo)
+{
+    const NapalmPhoto & original = static_cast<const NapalmPhoto &>(photo);
+    if (!original.light_base)
+        original.light_base = m_light_base.calculate(*original.image, baseScales(demosaicMultipliers(original.info), original.scales()),
+            original.detail.highlights ? std::numeric_limits<float>::max() : 1.0f);
+    return *original.light_base;
 }
 
 NapalmGpu::ImgPtr NapalmGpu::createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width,

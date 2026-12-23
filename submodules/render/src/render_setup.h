@@ -8,6 +8,7 @@
 #include <model/image.h>
 #include <model/photo.h>
 #include <model/render.h>
+#include <napalm/napalm.h>
 
 namespace render
 {
@@ -21,6 +22,20 @@ struct HueSatTable
     std::vector<float> deltas; /// hue shift, saturation scale, value scale and 0 for each entry
 
     bool operator==(const HueSatTable &) const = default;
+};
+
+/// The settings for light and colour that the tone step applies, from -1 to 1.
+struct LightSetup
+{
+    float contrast = 0.0f;
+    float highlights = 0.0f;
+    float shadows = 0.0f;
+    float whites = 0.0f;
+    float vibrance = 0.0f;
+    float saturation = 0.0f;
+
+    /// They depend on the brightness of the area around a pixel.
+    bool usesBase() const { return highlights != 0.0f || shadows != 0.0f; }
 };
 
 /// What the kernels need for one image.
@@ -44,6 +59,7 @@ struct RenderSetup
     std::optional<HueSatTable> look_table;
 
     float exposure = 0.0f;
+    std::optional<LightSetup> light; /// empty: nothing to change
     std::vector<float> look_curve; /// empty: the profile has no camera look
     std::vector<float> look_stage;
     std::vector<float> tone_curve; /// from linear to linear light, not used with a camera look
@@ -56,8 +72,11 @@ struct WhiteSetup
 {
     std::array<float, 10> camera_white{}; /// for clipToWhite() and readWithoutPurple() in hsv_map_correct.cl
     Matrix camera_to_pro_photo{};
+    float white = 1.0f;
     float black = 0.0f;
     float exposure = 0.0f;
+    float limit = 1.0f; /// up to which multiple of white the photo is read
+    float headroom = 1.0f; /// how far above white the colours can be when highlights below 0 darkens them
 };
 
 /// Up to which multiple of white the photo holds real colours, 1 without rebuilt highlights.
@@ -65,7 +84,18 @@ float photoHeadroom(const RenderSetup & setup, const std::array<float, 3> & phot
 
 /// The colours of the photo are multiplied by the scales, which leaves room above white for rebuilt highlights. Negative
 /// exposure uses this room: what is brighter than white gets darker first, and only the rest is left in the exposure.
+/// Highlights below 0 opens the rest of the room, and also what a positive exposure put above white.
 WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales);
+
+/// For applyLight() in tone_mapping.cl.
+std::vector<float> lightNumbers(const LightSetup & light, float headroom);
+
+/// With them a photo that is neutral as shot has the same value in every channel, and 1 is its white.
+std::array<float, 3> baseScales(const std::array<float, 3> & multipliers, const std::array<float, 3> & photo_scales);
+
+/// For readBase() in hsv_map_correct.cl.
+std::vector<float> baseNumbers(const RenderSetup & setup, const napalm::ImgRegion & photo, float limit,
+    const std::array<float, 3> & multipliers, const std::array<float, 3> & photo_scales);
 
 /// The request must have passed checkRequest().
 RenderSetup prepareRender(const model::RenderRequest & request, const model::PhotoInfo & photo);
