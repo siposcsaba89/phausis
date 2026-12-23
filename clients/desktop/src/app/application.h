@@ -35,6 +35,7 @@ struct StartOptions
     std::optional<std::filesystem::path> path; /// a photo or a folder
     std::optional<std::filesystem::path> thumbnail_cache; /// instead of the one of the user
     std::optional<std::filesystem::path> settings_file; /// also instead of the one of the user
+    std::string language; /// a code such as hu. Empty: the choice of the user
     bool native_title_bar = false;
     bool log_frames = false; /// names the reason of each frame
     gpu::GraphicsOptions graphics;
@@ -80,6 +81,7 @@ public:
 
     SDL_Window * window() const;
     Ui & ui();
+    const Texts & texts() const;
     Editor & editor();
     CurveTool & curve();
     Gallery & gallery();
@@ -131,6 +133,7 @@ private:
     void pressPhoto(model::Point point) override;
     void doubleClickPhoto(model::Point point) override;
     void turnWheel(float steps, model::Point point) override;
+    void chooseLanguage(const std::string & code) override;
     void openPhoto(int photo) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
@@ -154,6 +157,9 @@ private:
     void hideLabel();
     std::filesystem::path settingsFile() const;
     void saveEditorSettings();
+    /// Of the choice of the user, or of the system.
+    std::string language() const;
+    void changeLanguage();
     void choosePath(bool folder);
     void stopPointer();
     void setPicking(bool picking);
@@ -184,6 +190,9 @@ private:
     system::TitleBar m_title_bar;
     bool m_own_title_bar = false;
     std::unique_ptr<gpu::Graphics> m_graphics;
+    Texts m_texts;
+    std::string m_chosen_language; /// empty: the one of the system
+    bool m_language_is_outdated = false;
     std::unique_ptr<Ui> m_ui;
 
     std::unique_ptr<common::Program> m_program;

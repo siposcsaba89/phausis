@@ -2,6 +2,7 @@
 #include <logic/controls.h>
 #include <logic/label_timer.h>
 #include "test_support.h"
+#include "text_support.h"
 
 using namespace desktop;
 
@@ -15,7 +16,7 @@ const core::ParamInfo & info(model::ParamId id)
 std::vector<Control> allControls(const core::Document * document, const model::EditState * shown)
 {
     std::vector<Control> result;
-    for (const ControlSection & section : describeControls(document, shown))
+    for (const ControlSection & section : describeControls(ENGLISH, document, shown))
         result.insert(result.end(), section.controls.begin(), section.controls.end());
     return result;
 }

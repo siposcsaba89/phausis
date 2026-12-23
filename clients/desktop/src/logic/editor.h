@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <core/workspace.h>
+#include "logic/texts.h"
 
 namespace desktop
 {
@@ -68,16 +69,16 @@ public:
     /// During a change they only cancel it.
     void undo();
     void redo();
-    /// Names from the history, empty when there is nothing to undo or redo.
-    std::string undoLabel() const;
-    std::string redoLabel() const;
+    /// What undo() and redo() would take back or repeat. Null when there is nothing.
+    const core::HistoryEntry * undoStep() const;
+    const core::HistoryEntry * redoStep() const;
 
     SaveState saveState() const;
     /// The name of the file that is being opened, or nothing.
     const std::string & opening() const;
     /// For the user, or nothing.
-    std::string notice() const;
-    void showNotice(std::string text);
+    Message notice() const;
+    void showNotice(Message message);
     void dismissNotice();
 private:
     struct Link;
@@ -93,7 +94,7 @@ private:
     void failOpen(const model::Error & error);
     void handle(const core::Event & event);
     /// Reports errors only.
-    core::CommandDone report(std::string (*describe_error)(const model::Error &));
+    core::CommandDone report(Message (*describe_error)(const model::Error &));
 
     core::Workspace & m_workspace;
     std::shared_ptr<core::Workers> m_workers;
@@ -112,7 +113,7 @@ private:
 
     std::optional<model::PhotoId> m_measuring;
 
-    std::string m_notice;
+    Message m_notice;
     std::optional<model::PhotoId> m_save_failed;
 };
 }

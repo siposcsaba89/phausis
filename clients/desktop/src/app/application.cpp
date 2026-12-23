@@ -1,8 +1,10 @@
 #include "app/application.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <format>
 #include <limits>
 #include <core/file_system.h>
 #include <rawio/jpeg_files.h>
@@ -117,6 +119,17 @@ bool Application::createWindow()
 
 model::Result<void> Application::start()
 {
+    auto texts = Texts::load(programFolder() / "ui" / "texts");
+    if (!texts)
+        return std::unexpected(texts.error());
+    m_texts = std::move(*texts);
+    core::DiskFileSystem disk;
+    if (const auto settings = common::readSettings(disk, settingsFile()))
+        m_chosen_language = settings->language;
+    if (!m_options.language.empty())
+        m_chosen_language = m_options.language;
+    m_texts.choose(language());
+
     auto lock = common::DataLock::take();
     if (!lock)
         return std::unexpected(model::Error{lock.error().code, lock.error().message +
@@ -129,7 +142,7 @@ model::Result<void> Application::start()
         return std::unexpected(graphics.error());
     m_graphics = std::move(*graphics);
     auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(),
-        m_graphics->thumbnails(), *this);
+        m_graphics->thumbnails(), m_texts, *this);
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
@@ -171,7 +184,7 @@ void Application::startCore(common::DataLock lock)
 
     m_editor = std::make_unique<Editor>(*m_workspace, m_workspace->services().workers,
         [this] { m_reasons.add(DrawReason::Edit); });
-    m_explorer = std::make_unique<Explorer>(*m_workspace, settingsFile(),
+    m_explorer = std::make_unique<Explorer>(*m_workspace, settingsFile(), m_texts,
         Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .show = [this](const std::filesystem::path & folder) { showFolder(folder); }});
     m_curve = std::make_unique<CurveTool>(*m_editor);
@@ -191,12 +204,12 @@ void Application::startCore(common::DataLock lock)
             {.report = [](const std::string & problem) { std::fprintf(stderr, "%s\n", problem.c_str()); }})},
         Gallery::Callbacks{
             .on_change = [this] { m_reasons.add(DrawReason::Gallery); },
-            .on_problem = [this](std::string problem) { m_editor->showNotice(std::move(problem)); },
+            .on_problem = [this](Message problem) { m_editor->showNotice(std::move(problem)); },
             .on_ready = m_wake_up.signal(),
             .watch = m_explorer->watch()});
     m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
     if (!m_program->profileProblems().empty())
-        m_editor->showNotice("Some camera profiles could not be read, so colours can look different.");
+        m_editor->showNotice(simple("notice.profiles_unreadable"));
 }
 
 void Application::run()
@@ -229,6 +242,56 @@ void Application::saveEditorSettings()
         std::fprintf(stderr, "%s\n", written.error().message.c_str());
 }
 
+std::string Application::language() const
+{
+    std::vector<std::string> codes{m_chosen_language};
+    int count = 0;
+    SDL_Locale ** locales = SDL_GetPreferredLocales(&count);
+    for (int i = 0; i < count; ++i)
+        codes.push_back(locales[i]->country ? std::format("{}-{}", locales[i]->language, locales[i]->country) :
+            locales[i]->language);
+    SDL_free(locales);
+    return m_texts.bestOf(codes);
+}
+
+void Application::chooseLanguage(const std::string & code)
+{
+    m_open_menu.clear();
+    if (code == m_chosen_language)
+        return;
+    m_chosen_language = code;
+    m_language_is_outdated = true;
+    m_reasons.add(DrawReason::Key);
+    core::DiskFileSystem disk;
+    const auto written = common::changeSettings(disk, settingsFile(), [&](common::Settings & settings) {
+        settings.language = code;
+        return model::Result<void>();
+    });
+    if (!written)
+        std::fprintf(stderr, "%s\n", written.error().message.c_str());
+}
+
+void Application::changeLanguage()
+{
+    m_language_is_outdated = false;
+    const std::string old = m_texts.language();
+    const std::string wanted = language();
+    if (wanted == old)
+        return;
+    m_texts.choose(wanted);
+    m_label.dismiss();
+    if (!m_ui->reload())
+    {
+        m_texts.choose(old);
+        return;
+    }
+    m_explorer->moveTo(m_ui->document());
+    m_ui->showHistogram(m_statistics.transform(shapeOf));
+    showTones();
+    if (m_shown.region && m_shown.photo_number == m_editor->photoNumber())
+        m_ui->placePicture(m_view.place(*m_shown.region));
+}
+
 bool Application::close()
 {
     SDL_HideWindow(m_window.get());
@@ -242,11 +305,13 @@ bool Application::close()
     if (unsaved.empty())
         return true;
 
-    const std::string text = std::string(unsaved.size() == 1 ? "The edits of " + fileName(unsaved.front()) :
-        "The edits of " + std::to_string(unsaved.size()) + " photos") +
-        " could not be saved. Check that the drive is connected and has free space.";
-    const SDL_MessageBoxButtonData buttons[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Try again"},
-                                                {0, 1, "Close without saving"}};
+    const std::string text = unsaved.size() == 1 ?
+        m_texts("close.unsaved_photo", {{"name", fileName(unsaved.front())}}) :
+        m_texts.counted("close.unsaved_photos", unsaved.size());
+    const std::string try_again = m_texts("close.try_again");
+    const std::string without_saving = m_texts("close.without_saving");
+    const SDL_MessageBoxButtonData buttons[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, try_again.c_str()},
+                                                {0, 1, without_saving.c_str()}};
     const SDL_MessageBoxData box{.flags = SDL_MESSAGEBOX_WARNING,
         .title = "PixelLight",
         .message = text.c_str(),
@@ -262,8 +327,7 @@ void Application::fail(const model::Error & error)
     m_running = false;
     if (!m_options.only_input_from)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PixelLight",
-            "The graphics chip stopped working. Your edits are saved now, and PixelLight closes. "
-            "Please start it again.", m_window.get());
+            m_texts("notice.graphics_lost").c_str(), m_window.get());
 }
 
 bool Application::isPaused() const
@@ -427,6 +491,7 @@ void Application::showGallery()
     if (m_in_gallery)
         return;
     m_help.clear();
+    m_open_menu.clear();
     setPicking(false);
     m_editor->finishKeys();
     m_ui->leaveTextField();
@@ -505,16 +570,17 @@ void Application::drawToImage(std::optional<model::Size> size, float scale)
 
 WindowContent Application::content() const
 {
-    WindowContent content = describeWindow(*m_editor, m_view, *m_gallery);
+    WindowContent content = describeWindow(m_texts, *m_editor, m_view, *m_gallery);
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
-    describeCurve(content, *m_curve);
+    describeCurve(content, m_texts, *m_curve);
+    describeLanguages(content, m_texts, m_chosen_language);
     content.open_menu = m_open_menu;
     content.help = m_help;
     content.marks_clipping = m_marks_clipping;
     content.picking = m_picking;
     if (m_statistics)
-        describeClipping(content, *m_statistics);
+        describeClipping(content, m_texts, *m_statistics);
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.with_subfolders = m_explorer->settings().with_subfolders;
@@ -532,6 +598,8 @@ void Application::prepare()
     m_view.animate(m_last_frame > 0.0 ? start - m_last_frame : 0.0);
     m_last_frame = start;
     m_frame_reasons = m_reasons.take();
+    if (m_language_is_outdated)
+        changeLanguage();
     if (m_view_photo != m_editor->photoNumber())
     {
         m_view_photo = m_editor->photoNumber();
@@ -777,6 +845,10 @@ void Application::handle(SDL_Event & event)
         refreshSize();
         m_reasons.add(DrawReason::WindowSize);
         break;
+    case SDL_EVENT_LOCALE_CHANGED:
+        m_language_is_outdated = true;
+        m_reasons.add(DrawReason::WindowState);
+        break;
     case SDL_EVENT_WINDOW_EXPOSED: m_reasons.add(DrawReason::WindowExposed); break;
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
         m_title_bar.restorePlacement();
@@ -1002,17 +1074,19 @@ void Application::choosePath(bool folder)
         Application * application;
         Later later;
         std::shared_ptr<std::atomic<bool>> open;
+        std::string raw_photos;
+        std::string all_files;
+        std::array<SDL_DialogFileFilter, 2> filters{};
     };
     if (m_dialog_open->exchange(true))
         return;
-    static constexpr SDL_DialogFileFilter FILTERS[] = {{"Raw photos", "cr2;arw;orf;dng"}, {"All files", "*"}};
     const auto answered = [](void * data, const char * const * files, int) {
         const std::unique_ptr<Answer> answer(static_cast<Answer *>(data));
         answer->open->store(false);
         if (!files)
             answer->later([error = std::string(SDL_GetError())](Editor & editor) {
                 std::fprintf(stderr, "File dialog: %s\n", error.c_str());
-                editor.showNotice("The window for choosing could not be opened. Drop the photo or folder here instead.");
+                editor.showNotice(simple("notice.no_file_dialog"));
             });
         else if (*files)
             answer->later([application = answer->application, path = fromUtf8(*files)](Editor &) {
@@ -1021,11 +1095,14 @@ void Application::choosePath(bool folder)
     };
     const std::string start = m_gallery->folder() ? core::toUtf8(*m_gallery->folder()) : std::string();
     const char * const location = start.empty() ? nullptr : start.c_str();
-    const auto answer = new Answer{this, m_editor->later(), m_dialog_open};
+    const auto answer = new Answer{this, m_editor->later(), m_dialog_open, m_texts("dialog.raw_photos"),
+        m_texts("dialog.all_files")};
+    answer->filters = {{{answer->raw_photos.c_str(), "cr2;arw;orf;dng"}, {answer->all_files.c_str(), "*"}}};
     if (folder)
         SDL_ShowOpenFolderDialog(answered, answer, m_window.get(), location, false);
     else
-        SDL_ShowOpenFileDialog(answered, answer, m_window.get(), FILTERS, 2, location, false);
+        SDL_ShowOpenFileDialog(answered, answer, m_window.get(), answer->filters.data(),
+            int(answer->filters.size()), location, false);
 }
 
 void Application::act(UiAction action)
@@ -1124,10 +1201,14 @@ void Application::enterText(const std::string & param, const std::string & text)
     const core::ParamInfo * info = core::findParam(param);
     if (!info)
         return;
-    if (const std::optional<float> value = parseNumber(*info, text))
-        m_editor->set(info->id, *value);
+    const std::optional<float> value = parseNumber(*info, text);
+    const core::NumberRange * range = rangeOf(*info);
+    if (!value)
+        m_editor->showNotice(notANumber(text));
+    else if (range && (*value < range->min || *value > range->max))
+        m_editor->showNotice(outOfRange(*info));
     else
-        m_editor->showNotice("\"" + text + "\" is not a number.");
+        m_editor->set(info->id, *value);
 }
 
 void Application::stepByKey(const std::string & param, int direction)
@@ -1198,6 +1279,11 @@ SDL_Window * Application::window() const
 Ui & Application::ui()
 {
     return *m_ui;
+}
+
+const Texts & Application::texts() const
+{
+    return m_texts;
 }
 
 Editor & Application::editor()

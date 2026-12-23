@@ -18,17 +18,17 @@ Update the state column when a package is merged.
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done, merged |
 | B3 | Clipping to camera white before the matrix | B2 | Done, merged |
 | B4 | Pixel centres, then an area filter for small previews | B3 | Done, merged |
-| B5 | Crop, straighten, turn by 90 degrees, without the window | B4 | Done |
-| B6 | The user's curve works on top of the standard curve | B2, C3 | Done |
+| B5 | Crop, straighten, turn by 90 degrees, without the window | B4 | Done, merged |
+| B6 | The user's curve works on top of the standard curve | B2, C3 | Done, merged |
 | C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | Done, merged |
-| C2 | Histogram with clipping, profile choice | S9 | Done on `editor-tools` |
-| C3 | Curve editor | C2 | Done on `editor-tools` |
-| C4 | White balance picker and automatic white balance in the window | B1, A7 | Done on `editor-tools` |
+| C2 | Histogram with clipping, profile choice | S9 | Done, merged |
+| C3 | Curve editor | C2 | Done, merged |
+| C4 | White balance picker and automatic white balance in the window | B1, A7 | Done, merged |
 | C5 | Export dialog with progress, crop tool | A3, B5 | |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Core, command line and MCP done. The window is missing. |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Ratings and flags done in core, command line and MCP. The window, catalogue and sorting are missing. |
 | C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
-| C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | |
+| C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | done; the owner still reviews the Hungarian texts |
 | C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
 | C11 | File functions in the window: collapse all, show in Explorer, new folder, RAW+JPG mark, number of JPEGs not shown, move, rename, recycle, tidy JPEGs | A8, C6, C9 | |
 
@@ -56,6 +56,13 @@ Decided for C9:
 - No `text-transform`, because RmlUi changes only ASCII letters.
 - One test checks that no key is missing or unused.
 - Sorting names puts accented letters in order.
+- The language button (a globe) is at the bottom right of the gallery. A switch works at once, also with a photo open.
+
+Decided by the owner on 2026-12-23:
+
+- The app icon is "RGB P". The drawing is `clients/desktop/icon/pixellight.svg`; `make_icon.py` beside it makes the Windows icon. The title bar
+  draws the same shape. Nobody has checked it for similar registered trademarks, which must happen before PixelLight is sold.
+- JPEGs without a raw file are shown in the gallery for viewing only, with a "JPG" mark and without editing. This comes after C5.
 
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
 open window, Linux and macOS (cannot be tested here), AI models.

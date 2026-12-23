@@ -6,6 +6,7 @@
 #include <vector>
 #include <core/document.h>
 #include <core/param_list.h>
+#include "logic/texts.h"
 
 namespace desktop
 {
@@ -56,7 +57,8 @@ struct ControlSection
 };
 
 /// Every setting of the core. Without a document the controls have no values.
-std::vector<ControlSection> describeControls(const core::Document * document, const model::EditState * shown);
+std::vector<ControlSection> describeControls(const Texts & texts, const core::Document * document,
+    const model::EditState * shown);
 
 /// Null for settings that are not numbers.
 const core::NumberRange * rangeOf(const core::ParamInfo & info);
@@ -66,7 +68,7 @@ float valueAt(const core::NumberRange & range, float position);
 /// One press of an arrow key.
 float nextValue(const core::NumberRange & range, float value, int direction);
 
-std::string formatNumber(const core::ParamInfo & info, float value);
-/// Accepts a decimal comma and the unit. Empty when the text is not a number.
+std::string formatNumber(const Texts & texts, const core::ParamInfo & info, float value);
+/// Accepts a decimal comma or point in every language, and the unit. Empty when the text is not a number.
 std::optional<float> parseNumber(const core::ParamInfo & info, std::string_view text);
 }

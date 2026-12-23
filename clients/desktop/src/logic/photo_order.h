@@ -36,7 +36,7 @@ struct ListedFile
     std::chrono::local_seconds time() const;
 };
 
-/// In this text IMG_10 comes after IMG_9.
+/// Only to compare: IMG_10 comes after IMG_9, and accented letters are where the system has them.
 std::string sortName(std::string_view name);
 /// Capital letters do not matter, accents do.
 bool isFound(const std::string & name, const std::string & query);

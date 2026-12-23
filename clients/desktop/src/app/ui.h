@@ -15,6 +15,7 @@
 #include "app/photo_element.h"
 #include "app/resources.h"
 #include "logic/popup.h"
+#include "logic/texts.h"
 #include "logic/window_content.h"
 #include "system/title_bar.h"
 
@@ -34,6 +35,8 @@ public:
     /// Opens an explanation or closes it.
     virtual void toggleHelp(const std::string & topic) = 0;
     virtual void chooseCurveBackground(const std::string & name) = 0;
+    /// Empty for the language of the system.
+    virtual void chooseLanguage(const std::string & code) = 0;
     virtual void enterText(const std::string & param, const std::string & text) = 0;
     virtual void stepByKey(const std::string & param, int direction) = 0;
     virtual void finishKeys() = 0;
@@ -61,10 +64,14 @@ class Ui
 {
 public:
     static model::Result<std::unique_ptr<Ui>> create(SDL_Window * window, gpu::UiRenderer & renderer,
-        const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, UiEvents & events);
+        const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events);
     ~Ui();
     Ui(const Ui &) = delete;
     Ui & operator=(const Ui &) = delete;
+
+    /// Reads the files again, for another language. All elements are replaced. The gallery keeps its place, everything else
+    /// must be shown again. Not for calls from UiEvents. False when nothing has changed because of a problem.
+    bool reload();
 
     Rml::Context & context();
     void setSize(model::Size size, float scale);
@@ -123,23 +130,28 @@ private:
         SDL_Cursor * m_sideways = nullptr;
     };
 
-    Ui(SDL_Window * window, UiEvents & events);
-    model::Result<void> start(gpu::UiRenderer & renderer, const gpu::UiTexture & picture,
-        gpu::ThumbnailAtlas & thumbnails);
+    Ui(SDL_Window * window, const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts,
+        UiEvents & events);
+    model::Result<void> start(gpu::UiRenderer & renderer);
     bool loadFonts();
     bool createModel();
-    bool findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails);
+    bool loadDocument();
+    bool findElements(Rml::ElementDocument & document);
     void bindEvents(Rml::DataModelConstructor & constructor);
     void pressCurveKey(Rml::Event & event);
     void press(Rml::Event & event, const std::string & param);
     void refreshTextFields();
     void placeHelp();
     void placeLabel();
+    void placeLanguages();
     void place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap);
     Rml::Element * findLabelled() const;
     Rml::Element * textField() const;
 
     SDL_Window * m_window;
+    const gpu::UiTexture & m_picture;
+    gpu::ThumbnailAtlas & m_thumbnails;
+    const Texts & m_texts;
     UiEvents & m_events;
     ProgramFiles m_files;
     SystemInterface m_system;

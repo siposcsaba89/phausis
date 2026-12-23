@@ -15,13 +15,20 @@
     align-items: center;
 }
 #topbar .mark {
-    width: 18dp;
-    height: 18dp;
+    position: relative;
+    width: 12dp;
+    height: 16dp;
     flex-shrink: 0;
-    margin-right: 12dp;
-    border-radius: 9dp;
-    decorator: conic-gradient(from 30deg, #f2a65a, #e0607e, #6f7ff0, #58c4b0, #f2a65a);
+    margin: 0 14dp 0 2dp;
 }
+#topbar .mark div { position: absolute; width: 4dp; height: 4dp; }
+#topbar .mark .stem { left: 0; top: 0; height: 16dp; border-radius: 1dp 0 0 1dp; background-color: #5260ea; }
+#topbar .mark .violet { left: 4dp; top: 0; background-color: #b96cf0; }
+#topbar .mark .red { left: 8dp; top: 0; border-radius: 0 3dp 0 0; background-color: #e84c68; }
+#topbar .mark .white { left: 4dp; top: 4dp; background-color: #ffffff; }
+#topbar .mark .yellow { left: 8dp; top: 4dp; background-color: #f3b955; }
+#topbar .mark .cyan { left: 4dp; top: 8dp; background-color: #4cc6e6; }
+#topbar .mark .green { left: 8dp; top: 8dp; border-radius: 0 0 3dp 0; background-color: #27ae86; }
 #topbar .end { justify-content: flex-end; }
 .segments {
     display: flex;
@@ -32,7 +39,8 @@
     background-color: #0f0f10;
 }
 .segments button {
-    width: 94dp;
+    min-width: 70dp;
+    padding: 0 12dp;
     height: 26dp;
     line-height: 26dp;
     text-align: center;
@@ -111,7 +119,7 @@ photo.ready { opacity: 1; }
 .empty button { margin-top: 14dp; }
 .empty button + button { margin-left: 8dp; }
 
-.badges { position: absolute; left: 32dp; top: 32dp; display: flex; gap: 8dp; pointer-events: none; }
+.badges { position: absolute; left: 32dp; right: 32dp; top: 32dp; display: flex; flex-wrap: wrap; gap: 8dp; pointer-events: none; }
 .badge {
     padding: 4dp 11dp;
     border-radius: 7dp;
@@ -192,8 +200,12 @@ photo.ready { opacity: 1; }
     .scope { padding-top: 10dp; padding-bottom: 8dp; }
 }
 @media (max-width: 1080dp) {
-    .segments button { width: 40dp; }
+    .segments button { min-width: 40dp; padding: 0; }
     .segments button span { display: none; }
     .segments icon { margin-right: 0; }
     .segments { margin: 0 10dp; }
+    #topbar .end { flex: 0 0 auto; }
+}
+@media (max-width: 960dp) {
+    .crumb .details { display: none; }
 }

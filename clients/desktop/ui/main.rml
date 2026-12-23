@@ -11,40 +11,40 @@
 
 <div id="topbar" data-class-inactive="!active">
     <div class="side">
-        <div class="mark"/>
-        <button class="tool bare folders-button" data-if="in_gallery" data-class-on="folders_shown" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip">Folders (Ctrl+B)</div></button>
+        <div class="mark"><div class="stem"/><div class="violet"/><div class="red"/><div class="white"/><div class="yellow"/><div class="cyan"/><div class="green"/></div>
+        <button class="tool bare folders-button" data-if="in_gallery" data-class-on="folders_shown" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip">[[topbar.folders_tip]]</div></button>
         <div class="crumb" data-if="!in_gallery &amp;&amp; has_photo">
-            <span class="strong">{{photo_name}}</span>
-            <span class="dim">{{photo_details}}</span>
+            <span class="strong">{{photo_name | rml}}</span>
+            <span class="dim details">{{photo_details | rml}}</span>
             <span class="save" data-class-problem="save_problem">{{save_text}}</span>
         </div>
         <div class="crumb" data-if="in_gallery &amp;&amp; folder_name != ''">
-            <span class="strong">{{folder_name}}</span>
+            <span class="strong">{{folder_name | rml}}</span>
             <span class="dim">{{photo_count}}</span>
         </div>
         <div class="crumb" data-if="in_gallery ? folder_name == '' : !has_photo"><span class="strong">PixelLight</span></div>
     </div>
     <div class="segments">
-        <button data-class-on="in_gallery" data-event-click="act('show_gallery')"><icon name="gallery"/><span>Gallery</span></button>
-        <button data-class-on="!in_gallery" data-event-click="act('show_editor')"><icon name="edit"/><span>Edit</span></button>
+        <button data-class-on="in_gallery" data-event-click="act('show_gallery')"><icon name="gallery"/><span>[[topbar.gallery]]</span></button>
+        <button data-class-on="!in_gallery" data-event-click="act('show_editor')"><icon name="edit"/><span>[[topbar.edit]]</span></button>
     </div>
     <div class="side end">
         <div class="tools" data-if="in_gallery">
             <div class="search">
                 <icon name="search"/>
-                <input id="search" type="text" data-value="search_text" placeholder="Search file names" data-event-keydown="search_key"/>
+                <input id="search" type="text" data-value="search_text" placeholder="[[topbar.search]]" data-event-keydown="search_key"/>
             </div>
-            <button class="tool" data-event-click="act('open_folder')"><icon name="open"/><span class="label">Open</span><div class="tip">Open a folder (Ctrl+O)</div></button>
+            <button class="tool" data-event-click="act('open_folder')"><icon name="open"/><span class="label">[[topbar.open]]</span><div class="tip">[[topbar.open_tip]]</div></button>
         </div>
         <div class="tools" data-if="!in_gallery">
-            <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint}}</div></button>
-            <button class="tool bare" data-class-off="redo_label == ''" data-event-click="act('redo')"><icon name="redo"/><div class="tip">{{redo_hint}}</div></button>
-            <button class="tool" data-class-off="!can_change" data-event-click="act('reset_all')"><icon name="reset"/>Reset<div class="tip">Remove all edits. Undo brings them back.</div></button>
+            <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint | rml}}</div></button>
+            <button class="tool bare" data-class-off="redo_label == ''" data-event-click="act('redo')"><icon name="redo"/><div class="tip">{{redo_hint | rml}}</div></button>
+            <button class="tool" data-class-off="!can_change" data-event-click="act('reset_all')"><icon name="reset"/>[[topbar.reset]]<div class="tip">[[topbar.reset_tip]]</div></button>
         </div>
         <div class="window-buttons" data-if="own_title_bar">
-            <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">Minimise</div></button>
+            <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">[[topbar.minimise]]</div></button>
             <button id="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>
-            <button class="close" data-event-click="act('close')"><icon name="close"/><div class="tip">Close</div></button>
+            <button class="close" data-event-click="act('close')"><icon name="close"/><div class="tip">[[topbar.close]]</div></button>
         </div>
     </div>
 </div>
@@ -57,21 +57,21 @@
         </div>
         <div class="empty" data-if="!has_photo &amp;&amp; opening == ''">
             <icon name="photo"/>
-            <p class="strong">Open a raw photo</p>
-            <p class="dim">Drop a file here, or choose one.</p>
-            <button class="tool" data-event-click="act('open_photo')"><icon name="open"/>Open</button>
+            <p class="strong">[[editor.empty]]</p>
+            <p class="dim">[[editor.empty_hint]]</p>
+            <button class="tool" data-event-click="act('open_photo')"><icon name="open"/>[[topbar.open]]</button>
         </div>
         <div class="badges">
-            <div class="badge" data-if="badge != ''">{{badge}}</div>
-            <div class="badge" id="pick-hint" data-if="picking">Click something grey or white. Esc to finish.</div>
-            <div class="badge" data-if="opening != ''">Opening {{opening}}</div>
+            <div class="badge" data-if="badge != ''">{{badge | rml}}</div>
+            <div class="badge" id="pick-hint" data-if="picking">[[editor.pick_hint]]</div>
+            <div class="badge" data-if="opening != ''">{{opening | rml}}</div>
         </div>
         <div class="zoombar" data-if="has_photo">
-            <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">Previous photo (left arrow)</div></button>
+            <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
             <span class="position">{{position}}</span>
-            <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">Next photo (right arrow)</div></button>
+            <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
             <div class="divider"/>
-            <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">Fit</button>
+            <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">[[editor.fit]]</button>
             <button class="full" data-class-on="zoom_full" data-event-click="act('zoom_full')">100%</button>
             <span class="zoom-value">{{zoom_text}}</span>
         </div>
@@ -82,8 +82,8 @@
             <histogram id="histogram"/>
             <div class="clipping">
                 <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
-                <button class="quiet" data-class-on="marks_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>Clipping<div class="tip">Mark clipped areas in the photo (J)</div></button>
-                <button class="help-button" topic="histogram" data-event-click="toggle_help">?<div class="tip">Explain the histogram</div></button>
+                <button class="quiet" data-class-on="marks_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>[[editor.clipping]]<div class="tip">[[editor.clipping_tip]]</div></button>
+                <button class="help-button" topic="histogram" data-event-click="toggle_help">?<div class="tip">[[help.histogram_tip]]</div></button>
                 <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
             </div>
         </div>
@@ -92,23 +92,23 @@
             <div class="heading" data-if="section.title != ''">
                 <h2>{{section.title}}</h2>
                 <div class="actions" data-if="section.has_white_balance">
-                    <button class="quiet pick" data-class-on="picking" data-event-click="act('pick_white_balance')"><icon name="pipette"/>Pick<div class="tip">Click something grey or white in the photo (W)</div></button>
-                    <button class="quiet auto" data-class-off="measuring" data-event-click="act('auto_white_balance')">Auto<div class="tip">Find the white balance from the colours of the photo</div></button>
+                    <button class="quiet pick" data-class-on="picking" data-event-click="act('pick_white_balance')"><icon name="pipette"/>[[editor.pick]]<div class="tip">[[editor.pick_tip]]</div></button>
+                    <button class="quiet auto" data-class-off="measuring" data-event-click="act('auto_white_balance')">[[editor.auto]]<div class="tip">[[editor.auto_tip]]</div></button>
                 </div>
             </div>
             <div class="control" data-for="control : section.controls" data-attr-param="control.name" data-class-changed="control.changed">
-                <div class="row">
+                <div class="row" data-class-choice="control.kind == 'choice'">
                     <label data-event-dblclick="reset(control.name)">{{control.label}}</label>
                     <input class="value" type="text" data-if="control.kind == 'slider'" data-attr-param="control.name" data-event-blur="leave_text(control.name)" data-event-keydown="text_key(control.name)" data-event-keyup="arrow_key_up"/>
-                    <span class="value" data-if="control.kind == 'text'">{{control.text}}</span>
+                    <span class="value" data-if="control.kind == 'text'">{{control.text | rml}}</span>
                     <div class="menu" data-if="control.kind == 'menu'" data-class-open="open_menu == control.name" data-class-missing="control.missing">
-                        <button class="opener" data-event-click="toggle_menu(control.name)"><span class="chosen">{{control.text}}</span><icon name="down"/></button>
+                        <button class="opener" data-event-click="toggle_menu(control.name)"><span class="chosen">{{control.text | rml}}</span><icon name="down"/></button>
                         <div class="list">
-                            <button data-for="choice : control.choices" data-class-on="choice.chosen" data-class-missing="choice.missing" data-event-click="choose(control.name, choice.name)"><icon name="check"/><span class="name">{{choice.label}}</span><span class="note">{{choice.note}}</span></button>
+                            <button data-for="choice : control.choices" data-class-on="choice.chosen" data-class-missing="choice.missing" data-event-click="choose(control.name, choice.name)"><icon name="check"/><span class="name">{{choice.label | rml}}</span><span class="note">{{choice.note}}</span></button>
                         </div>
                     </div>
                     <div class="choices" data-if="control.kind == 'choice'">
-                        <button data-for="choice : control.choices" data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label}}</button>
+                        <button data-for="choice : control.choices" data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label | rml}}</button>
                     </div>
                 </div>
                 <div class="slider" data-if="control.kind == 'slider'" data-event-mousedown="press(control.name)" data-event-dblclick="reset(control.name)">
@@ -123,15 +123,15 @@
             <div class="control" data-attr-param="curve.name">
                 <div class="heading">
                     <h2>{{curve.label}}</h2>
-                    <button class="help-button" topic="curve" data-event-click="toggle_help">?<div class="tip">Explain the tone curve</div></button>
-                    <button class="quiet" data-class-off="!curve.changed" data-event-click="reset(curve.name)">Reset<div class="tip">Back to a straight line</div></button>
+                    <button class="help-button" topic="curve" data-event-click="toggle_help">?<div class="tip">[[help.curve_tip]]</div></button>
+                    <button class="quiet" data-class-off="!curve.changed" data-event-click="reset(curve.name)">[[curve.reset]]<div class="tip">[[curve.reset_tip]]</div></button>
                 </div>
                 <div class="row background">
-                    <label class="dim">Histogram</label>
+                    <label class="dim">[[curve.background]]</label>
                     <div class="choices">
-                        <button data-class-on="curve_background == 'before'" data-event-click="choose_curve_background('before')">Before<div class="tip">Before: the photo’s tones before the curve</div></button>
-                        <button data-class-on="curve_background == 'before_after'" data-event-click="choose_curve_background('before_after')">Before + after<div class="tip">Before + after: also the finished picture</div></button>
-                        <button data-class-on="curve_background == 'off'" data-event-click="choose_curve_background('off')">Off<div class="tip">Off: only the curve</div></button>
+                        <button data-class-on="curve_background == 'before'" data-event-click="choose_curve_background('before')">[[curve.before]]<div class="tip">[[curve.before_tip]]</div></button>
+                        <button data-class-on="curve_background == 'before_after'" data-event-click="choose_curve_background('before_after')">[[curve.before_after]]<div class="tip">[[curve.before_after_tip]]</div></button>
+                        <button data-class-on="curve_background == 'off'" data-event-click="choose_curve_background('off')">[[curve.off]]<div class="tip">[[curve.off_tip]]</div></button>
                     </div>
                 </div>
                 <curve id="curve" data-event-mousedown="press_curve" data-event-dblclick="double_click_curve" data-event-keydown="curve_key" data-event-keyup="arrow_key_up">
@@ -160,7 +160,7 @@
         </div>
     </div>
     <div class="subfolders">
-        <span>Include subfolders</span>
+        <span>[[folders.with_subfolders]]</span>
         <button class="switch" data-class-on="with_subfolders" data-event-click="act('toggle_subfolders')"><div class="knob"/></button>
     </div>
     <div id="folder-tip"><span/></div>
@@ -172,7 +172,7 @@
             <div class="card">
                 <div class="picture">
                     <thumbnail/>
-                    <div class="broken"><icon name="broken"/><p>Cannot be read</p></div>
+                    <div class="broken"><icon name="broken"/><p>[[gallery.unreadable]]</p></div>
                     <div class="mark"><icon name="edit"/></div>
                 </div>
                 <div class="name"/>
@@ -182,29 +182,29 @@
     </div>
     <div class="empty" data-if="empty_gallery == 'folder'">
         <icon name="photo"/>
-        <p class="strong">Open a folder of raw photos</p>
-        <p class="dim">Drop a folder or a photo here, or choose one.</p>
-        <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>Open folder</button>
-        <button class="tool" data-event-click="act('open_photo')"><icon name="photo"/>Open photo</button>
+        <p class="strong">[[gallery.empty]]</p>
+        <p class="dim">[[gallery.empty_hint]]</p>
+        <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>[[gallery.open_folder]]</button>
+        <button class="tool" data-event-click="act('open_photo')"><icon name="photo"/>[[gallery.open_photo]]</button>
     </div>
     <div class="empty" data-if="empty_gallery == 'photos'">
         <icon name="photo"/>
-        <p class="strong">No raw photos in this folder</p>
-        <p class="dim">PixelLight reads CR2, ARW, ORF and DNG files.</p>
-        <p class="dim" data-if="!with_subfolders">Photos in its subfolders are not included.</p>
-        <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>Open another folder</button>
+        <p class="strong">[[gallery.no_photos]]</p>
+        <p class="dim">[[gallery.no_photos_files]]</p>
+        <p class="dim" data-if="!with_subfolders">[[gallery.no_photos_subfolders]]</p>
+        <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>[[gallery.open_other_folder]]</button>
     </div>
     <div class="empty" data-if="empty_gallery == 'found'">
         <icon name="search"/>
-        <p class="strong">No file name contains “{{search_text}}”</p>
-        <button class="tool" data-event-click="act('clear_search')"><icon name="reset"/>Show all photos</button>
+        <p class="strong">{{not_found | rml}}</p>
+        <button class="tool" data-event-click="act('clear_search')"><icon name="reset"/>[[gallery.show_all]]</button>
     </div>
     <div class="footer">
         <div class="sorting">
-            <span class="dim">Sort by</span>
+            <span class="dim">[[gallery.sort]]</span>
             <div class="choices">
-                <button data-class-on="by_time" data-event-click="act('sort_by_time')">Time<icon name="down" data-if="by_time &amp;&amp; descending"/><icon name="up" data-if="by_time &amp;&amp; !descending"/></button>
-                <button data-class-on="!by_time" data-event-click="act('sort_by_name')">Name<icon name="down" data-if="!by_time &amp;&amp; descending"/><icon name="up" data-if="!by_time &amp;&amp; !descending"/></button>
+                <button data-class-on="by_time" data-event-click="act('sort_by_time')">[[gallery.sort_time]]<icon name="down" data-if="by_time &amp;&amp; descending"/><icon name="up" data-if="by_time &amp;&amp; !descending"/></button>
+                <button data-class-on="!by_time" data-event-click="act('sort_by_name')">[[gallery.sort_name]]<icon name="down" data-if="!by_time &amp;&amp; descending"/><icon name="up" data-if="!by_time &amp;&amp; !descending"/></button>
             </div>
         </div>
         <div class="size">
@@ -214,29 +214,33 @@
                 <input type="range" min="140" max="380" step="4" data-value="cell_size"/>
             </div>
             <icon class="large" name="photo"/>
+            <button id="language-button" data-class-on="open_menu == 'language'" data-event-click="toggle_menu('language')"><icon name="language"/><div class="tip">[[language.tip]]</div></button>
         </div>
     </div>
 </div>
 </div>
 <div class="notice" data-if="notice != ''">
-    <p>{{notice}}</p>
-    <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/><div class="tip">Close this message (Esc)</div></button>
+    <p>{{notice | rml}}</p>
+    <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/><div class="tip">[[notice.dismiss_tip]]</div></button>
 </div>
 </div>
 
 <div id="label" class="popup"/>
+<div id="languages" class="popup" data-if="in_gallery &amp;&amp; open_menu == 'language'">
+    <button data-for="language : languages" data-class-on="language.chosen" data-event-click="choose_language(language.name)"><icon name="check"/>{{language.label | rml}}</button>
+</div>
 <div id="help" class="popup" data-if="help != ''">
     <div data-if="help == 'curve'">
-        <p class="strong">Tone curve</p>
-        <p>Makes chosen tones brighter or darker. Left is dark, right is bright. Pull the curve up to brighten those tones, down to darken them. A steeper part has more contrast.</p>
-        <p data-if="curve_background != 'off'">The grey shape shows how much of the photo has each brightness before the curve. Use it to find where to put a point: under a high hill, a change affects a large part of the photo; where it is empty, almost nothing changes.</p>
-        <p data-if="curve_shows_after">The bright line shows the finished picture.</p>
-        <p>Click to add a point. Double-click it or drag it out to remove it. Arrow keys move the chosen point.</p>
+        <p class="strong">[[help.curve_title]]</p>
+        <p>[[help.curve_use]]</p>
+        <p data-if="curve_background != 'off'">[[help.curve_before]]</p>
+        <p data-if="curve_shows_after">[[help.curve_after]]</p>
+        <p>[[help.curve_points]]</p>
     </div>
     <div data-if="help == 'histogram'">
-        <p class="strong">Histogram</p>
-        <p>Shows how much of the finished picture has each brightness, for red, green and blue. Left is dark, right is bright.</p>
-        <p>The numbers show how much of the picture has a colour at its darkest or brightest limit, where detail is lost. Clipping marks these places in the photo: blue is too dark, red is too bright.</p>
+        <p class="strong">[[help.histogram_title]]</p>
+        <p>[[help.histogram_use]]</p>
+        <p>[[help.histogram_clipping]]</p>
     </div>
 </div>
 

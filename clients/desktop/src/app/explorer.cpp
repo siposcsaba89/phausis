@@ -42,8 +42,9 @@ struct Explorer::Rows
     std::unordered_set<fs::path::string_type> folders;
 };
 
-Explorer::Explorer(core::Workspace & workspace, fs::path settings_file, Callbacks callbacks) :
+Explorer::Explorer(core::Workspace & workspace, fs::path settings_file, const Texts & texts, Callbacks callbacks) :
     m_workspace(workspace),
+    m_texts(texts),
     m_callbacks(std::move(callbacks)),
     m_post(workspace.onMainThread<std::function<void()>>([alive = std::weak_ptr(m_alive)](const auto & function) {
         if (alive.lock())
@@ -89,7 +90,19 @@ void Explorer::attach(Gallery & gallery, GalleryView & grid, Rml::ElementDocumen
     m_grid = &grid;
     m_gallery->sort({m_settings.sort_by_time ? SortBy::Time : SortBy::Name, m_settings.descending});
     m_grid->setCellWidth(m_settings.thumbnail_size);
-    m_view = std::make_unique<FolderView>(document, FolderView::Events{
+    createView(document);
+}
+
+void Explorer::moveTo(Rml::ElementDocument & document)
+{
+    const float position = m_view->scrollPosition();
+    createView(document);
+    m_view->scrollTo(position);
+}
+
+void Explorer::createView(Rml::ElementDocument & document)
+{
+    m_view = std::make_unique<FolderView>(document, m_texts, FolderView::Events{
         .show = [this](int row) { show(row); },
         .toggle = [this](int row) {
             m_tree.setCursor(row);

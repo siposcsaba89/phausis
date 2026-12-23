@@ -32,7 +32,7 @@ public:
         std::function<void(const std::filesystem::path &)> show; /// the user wants to see a folder
     };
 
-    Explorer(core::Workspace & workspace, std::filesystem::path settings_file, Callbacks callbacks);
+    Explorer(core::Workspace & workspace, std::filesystem::path settings_file, const Texts & texts, Callbacks callbacks);
     ~Explorer();
     Explorer(const Explorer &) = delete;
     Explorer & operator=(const Explorer &) = delete;
@@ -41,6 +41,8 @@ public:
     WatchFolder watch() const;
     /// Gives them their settings. They must live as long.
     void attach(Gallery & gallery, GalleryView & grid, Rml::ElementDocument & document);
+    /// To the elements of another document, before the old one is gone. The panel keeps its scroll position.
+    void moveTo(Rml::ElementDocument & document);
 
     void toggle();
     void toggleSubfolders();
@@ -69,6 +71,7 @@ private:
     struct SavedSettings;
     struct Rows;
 
+    void createView(Rml::ElementDocument & document);
     void show(int row);
     void load(const std::filesystem::path & folder);
     void look(std::vector<std::filesystem::path> folders);
@@ -80,6 +83,7 @@ private:
     std::function<void()> writeSettings() const;
 
     core::Workspace & m_workspace;
+    const Texts & m_texts;
     Callbacks m_callbacks;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::function<void(std::function<void()>)> m_post; /// for other threads

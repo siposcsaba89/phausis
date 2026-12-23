@@ -69,6 +69,13 @@ TEST(PhotoOrder, ByTimeAndByName)
     EXPECT_EQ(orderOf(files, {SortBy::Name, false}, ""), (std::vector{2, 3, 1, 0}));
 }
 
+TEST(PhotoOrder, AccentedLettersAreNextToTheirBase)
+{
+    const std::vector<ListedFile> files{file(u8"z.CR2"), file(u8"\u00E1g.CR2"), file(u8"\u0151sz.CR2"), file(u8"P.CR2"),
+        file(u8"b.CR2"), file(u8"\u00D6r.CR2")};
+    EXPECT_EQ(orderOf(files, {SortBy::Name, false}, ""), (std::vector{1, 4, 5, 2, 3, 0}));
+}
+
 TEST(PhotoOrder, SearchKnowsAccentedCapitals)
 {
     const std::vector<ListedFile> files{file(u8"\u0151sz.CR2", 1), file(u8"K\u00C9P \u0150SZ.CR2", 2), file(u8"osz.CR2", 3)};

@@ -45,6 +45,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.start.thumbnail_cache = fromUtf8(arguments[++i]);
         else if (next && argument == "--settings")
             options.start.settings_file = fromUtf8(arguments[++i]);
+        else if (next && argument == "--language")
+            options.start.language = arguments[++i];
         else if (next && argument == "--delay")
             options.delay = std::atoi(arguments[++i]);
         else if (next && argument == "--check")
@@ -79,6 +81,8 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     options.start.only_input_from = dev::Script::DEVICE;
     options.start.focus = false;
     options.start.hidden = options.screenshots.has_value();
+    if (options.start.language.empty())
+        options.start.language = Texts::ENGLISH;
     if (!options.start.settings_file)
     {
         options.start.settings_file = core::applicationDataFolder() / "settings of the checks.json";

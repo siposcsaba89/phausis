@@ -1,7 +1,6 @@
 #include "logic/gallery.h"
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <format>
 #include <iterator>
@@ -72,16 +71,6 @@ std::string describeLook(const model::RenderRequest & request)
         if (const auto value = core::storedValue(*request.state, info.id))
             text += std::format(";{}={}", info.name, toText(*value));
     return text;
-}
-
-std::string timeText(std::chrono::local_seconds time)
-{
-    constexpr std::array MONTHS{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    const auto day = std::chrono::floor<std::chrono::days>(time);
-    const std::chrono::year_month_day date(day);
-    const std::chrono::hh_mm_ss clock(time - day);
-    return std::format("{} {} {}, {:02}:{:02}", unsigned(date.day()), MONTHS[unsigned(date.month()) - 1], int(date.year()),
-        clock.hours().count(), clock.minutes().count());
 }
 
 Gallery::Gallery(core::Workspace & workspace, ThumbnailServices services, Callbacks callbacks) :
@@ -582,7 +571,6 @@ void Gallery::update()
         GalleryPhoto & photo = m_photos[size_t(result.photo)];
         if (result.facts.capture_time)
             photo.capture_time = result.facts.capture_time;
-        photo.time_text = photo.capture_time ? timeText(*photo.capture_time) : std::string();
         --m_unknown_times;
     }
     const core::Time now = std::chrono::steady_clock::now();

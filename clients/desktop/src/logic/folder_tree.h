@@ -49,7 +49,7 @@ struct FolderRow
 
     Kind kind = Kind::Folder;
     std::filesystem::path path;
-    std::string label;
+    std::string label; /// of a title the key of its text
     int depth = 0;
     bool can_open = false;
     bool is_open = false;

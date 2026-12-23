@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 #include <core/param_list.h>
 #include <logic/editor.h>
+#include <logic/messages.h>
+#include "text_support.h"
 #include "workspace_support.h"
 
 using namespace desktop;
@@ -41,6 +43,11 @@ protected:
         editor->open(folder / "first.CR2");
         settle();
         ASSERT_NE(editor->document(), nullptr);
+    }
+    std::string notice() const
+    {
+        const Message message = editor->notice();
+        return message ? message(ENGLISH) : std::string();
     }
     float exposure() const
     {
@@ -95,7 +102,7 @@ TEST_F(EditorTest, ADragIsOneEntryWithTheNameOfTheSetting)
     settle();
     EXPECT_FLOAT_EQ(editor->document()->state()->tone.exposure, 1.0f);
     EXPECT_EQ(entries(), 2u);
-    EXPECT_EQ(editor->undoLabel(), core::findParam(param::exposure)->label);
+    EXPECT_EQ(stepLabel(ENGLISH, editor->undoStep()), core::findParam(param::exposure)->label);
     EXPECT_EQ(editor->document()->history().current().actor, Actor::User);
     EXPECT_EQ(editor->document()->openSessions(), 0u);
 }
@@ -116,16 +123,16 @@ TEST_F(EditorTest, CancelBringsTheOldValueBackAndIgnoresTheRestOfTheDrag)
 TEST_F(EditorTest, UndoAndRedoFollowTheNamesOfTheHistory)
 {
     openFirst();
-    EXPECT_EQ(editor->undoLabel(), "");
+    EXPECT_EQ(stepLabel(ENGLISH, editor->undoStep()), "");
     editor->set(param::exposure, 1.0f);
     editor->set(param::shadows, 20.0f);
     settle();
-    EXPECT_EQ(editor->undoLabel(), "Shadows");
-    EXPECT_EQ(editor->redoLabel(), "");
+    EXPECT_EQ(stepLabel(ENGLISH, editor->undoStep()), "Shadows");
+    EXPECT_EQ(stepLabel(ENGLISH, editor->redoStep()), "");
     editor->undo();
     settle();
-    EXPECT_EQ(editor->undoLabel(), "Exposure");
-    EXPECT_EQ(editor->redoLabel(), "Shadows");
+    EXPECT_EQ(stepLabel(ENGLISH, editor->undoStep()), "Exposure");
+    EXPECT_EQ(stepLabel(ENGLISH, editor->redoStep()), "Shadows");
     editor->redo();
     settle();
     EXPECT_FLOAT_EQ(editor->shownState()->tone.shadows, 20.0f);
@@ -137,7 +144,7 @@ TEST_F(EditorTest, AWrongValueIsReportedAndChangesNothing)
     editor->set(param::exposure, 99.0f);
     settle();
     EXPECT_EQ(exposure(), 0.0f);
-    EXPECT_TRUE(editor->notice().starts_with("This value cannot be used")) << editor->notice();
+    EXPECT_TRUE(notice().starts_with("This value cannot be used")) << notice();
 }
 
 TEST_F(EditorTest, ShowsTheStateOfSaving)
@@ -155,12 +162,12 @@ TEST_F(EditorTest, ShowsTheStateOfSaving)
     editor->set(param::exposure, 2.0f);
     waitForSave();
     EXPECT_EQ(editor->saveState(), SaveState::Failed);
-    EXPECT_TRUE(editor->notice().contains("could not be saved")) << editor->notice();
+    EXPECT_TRUE(notice().contains("could not be saved")) << notice();
     files->disk_full = false;
     now += 1min;
     settle();
     EXPECT_EQ(editor->saveState(), SaveState::Saved);
-    EXPECT_EQ(editor->notice(), "");
+    EXPECT_EQ(notice(), "");
 }
 
 TEST_F(EditorTest, NothingHappensAfterItsEnd)

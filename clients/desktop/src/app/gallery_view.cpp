@@ -7,6 +7,7 @@
 #include <RmlUi/Core/Factory.h>
 #include <RmlUi/Core/RenderManager.h>
 #include <RmlUi/Core/Event.h>
+#include <RmlUi/Core/StringUtilities.h>
 
 namespace desktop
 {
@@ -31,21 +32,41 @@ void setPixels(Rml::Element & element, Rml::PropertyId property, float value)
 }
 }
 
-GalleryView::GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, std::function<void(int)> on_open) :
-    m_viewport(viewport),
-    m_content(viewport.QuerySelector(".cells")),
+GalleryView::GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts,
+    std::function<void(int)> on_open) :
     m_atlas(atlas),
+    m_texts(texts),
     m_on_open(std::move(on_open))
 {
-    m_pattern = m_content->RemoveChild(m_content->GetFirstChild());
-    m_viewport.AddEventListener(Rml::EventId::Click, this);
+    attach(viewport);
 }
 
 GalleryView::~GalleryView()
 {
-    m_viewport.RemoveEventListener(Rml::EventId::Click, this);
+    detach();
+}
+
+void GalleryView::attach(Rml::Element & viewport)
+{
+    m_viewport = &viewport;
+    m_content = viewport.QuerySelector(".cells");
+    m_pattern = m_content->RemoveChild(m_content->GetFirstChild());
+    m_viewport->AddEventListener(Rml::EventId::Click, this);
+}
+
+void GalleryView::detach()
+{
+    m_viewport->RemoveEventListener(Rml::EventId::Click, this);
     for (const Cell & cell : m_cells)
         m_content->RemoveChild(cell.root);
+    m_cells.clear();
+}
+
+void GalleryView::moveTo(Rml::Element & viewport)
+{
+    detach();
+    attach(viewport);
+    m_was_moved = !std::exchange(m_was_hidden, true);
 }
 
 float GalleryView::cellWidth() const
@@ -60,7 +81,7 @@ void GalleryView::setCellWidth(float width)
 
 Grid GalleryView::fit(int count) const
 {
-    const float dp = Rml::ElementUtilities::GetDensityIndependentPixelRatio(&m_viewport);
+    const float dp = Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport);
     return Grid::fit(count, m_content->GetBox().GetSize().x, {.cell_width = std::round(m_cell_width * dp),
         .gap = std::round(GAP * dp),
         .text_height = std::round(TEXT_HEIGHT * dp)});
@@ -68,17 +89,17 @@ Grid GalleryView::fit(int count) const
 
 float GalleryView::topPadding() const
 {
-    return m_viewport.GetBox().GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Top);
+    return m_viewport->GetBox().GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Top);
 }
 
 void GalleryView::setTop(float top, bool smooth)
 {
-    m_viewport.ScrollTo({0.0f, std::max(0.0f, top)}, smooth ? Rml::ScrollBehavior::Smooth : Rml::ScrollBehavior::Instant);
+    m_viewport->ScrollTo({0.0f, std::max(0.0f, top)}, smooth ? Rml::ScrollBehavior::Smooth : Rml::ScrollBehavior::Instant);
 }
 
 float GalleryView::topAfterChange(const Gallery & gallery, const Grid & old_grid, float top) const
 {
-    const float page = m_viewport.GetClientHeight();
+    const float page = m_viewport->GetClientHeight();
     const int selected = gallery.positionOf(gallery.selected());
     const auto centred = [&](int position) {
         return m_grid.origin(position).y + topPadding() - (page - m_grid.cell_height) * 0.5f;
@@ -98,7 +119,7 @@ float GalleryView::topAfterChange(const Gallery & gallery, const Grid & old_grid
 
 bool GalleryView::sync(Gallery & gallery)
 {
-    const float page = m_viewport.GetClientHeight();
+    const float page = m_viewport->GetClientHeight();
     if (page <= 0.0f)
         return false;
     if (std::exchange(m_list, gallery.listNumber()) != gallery.listNumber())
@@ -108,17 +129,17 @@ bool GalleryView::sync(Gallery & gallery)
     const bool new_grid = !(grid == m_grid);
     const bool new_order = m_order_number != gallery.orderNumber();
     bool new_size = false;
-    float top = m_was_hidden ? m_top : m_viewport.GetScrollTop();
+    float top = m_was_hidden ? m_top : m_viewport->GetScrollTop();
     if (new_grid || new_order || m_was_hidden)
     {
         const Grid old_grid = std::exchange(m_grid, grid);
         setPixels(*m_content, Rml::PropertyId::Height, m_grid.height());
-        m_viewport.GetOwnerDocument()->UpdateDocument();
+        m_viewport->GetOwnerDocument()->UpdateDocument();
         top = topAfterChange(gallery, old_grid, top);
         setTop(top, false);
-        top = m_viewport.GetScrollTop();
+        top = m_viewport->GetScrollTop();
         new_size = m_grid.columns != old_grid.columns || m_grid.cell_width != old_grid.cell_width;
-        if (gallery.selected() >= 0 && (m_was_hidden ||
+        if (gallery.selected() >= 0 && ((m_was_hidden && !m_was_moved) ||
             (new_size && std::ranges::contains(m_visible_photos, gallery.selected()))))
             m_scroll_to = gallery.selected();
     }
@@ -129,7 +150,7 @@ bool GalleryView::sync(Gallery & gallery)
         {
             const bool near_by = !m_was_hidden && !new_size && std::abs(wanted - top) < page * 1.5f;
             setTop(wanted, near_by);
-            top = m_viewport.GetScrollTop();
+            top = m_viewport->GetScrollTop();
         }
     }
     m_scroll_to.reset();
@@ -140,7 +161,7 @@ bool GalleryView::sync(Gallery & gallery)
     if (!gallery.photos().empty() || !gallery.isListing())
         m_view_number = gallery.viewNumber();
 
-    m_viewport.SetClass("fits", m_viewport.GetScrollHeight() <= page + 0.5f);
+    m_viewport->SetClass("fits", m_viewport->GetScrollHeight() <= page + 0.5f);
 
     const float start = m_top - topPadding();
     m_visible = m_grid.between(start, start + page);
@@ -155,6 +176,7 @@ bool GalleryView::sync(Gallery & gallery)
     const float around = ROWS_AROUND * (m_grid.cell_height + m_grid.gap);
     assignCells(gallery, m_grid.between(start - around, start + page + around), new_grid || new_order || m_was_hidden);
     m_was_hidden = false;
+    m_was_moved = false;
     return true;
 }
 
@@ -177,7 +199,7 @@ void GalleryView::move(Gallery & gallery, GridMove direction)
     if (position < 0 && direction != GridMove::Last)
         position = m_visible.first < m_visible.last ? m_visible.first : -1;
     else
-        position = m_grid.move(position, direction, m_viewport.GetClientHeight());
+        position = m_grid.move(position, direction, m_viewport->GetClientHeight());
     if (position < 0 || position >= int(gallery.shown().size()))
         return;
     gallery.select(gallery.shown()[size_t(position)]);
@@ -282,10 +304,11 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
     const int index = gallery.shown()[size_t(cell.position)];
     const GalleryPhoto & photo = gallery.photos()[size_t(index)];
     const bool other_photo = std::exchange(cell.photo, index) != index;
-    if (cell.name->GetText() != photo.name)
-        cell.name->SetText(photo.name);
-    if (cell.time->GetText() != photo.time_text)
-        cell.time->SetText(photo.time_text);
+    if (const std::string name = Rml::StringUtilities::EncodeRml(photo.name); cell.name->GetText() != name)
+        cell.name->SetText(name);
+    if (const std::string time = photo.capture_time ? m_texts.date(*photo.capture_time) : std::string();
+        cell.time->GetText() != time)
+        cell.time->SetText(time);
     cell.root->SetClass("selected", index == gallery.selected());
     cell.root->SetClass("edited", photo.is_edited);
 
@@ -326,7 +349,7 @@ Rml::Texture GalleryView::texture(int page)
     const auto known = m_textures.find(page);
     if (known != m_textures.end())
         return known->second;
-    return m_textures[page] = m_viewport.GetRenderManager()->MakeCallbackTexture(
+    return m_textures[page] = m_viewport->GetRenderManager()->MakeCallbackTexture(
         [&atlas = m_atlas, page](const Rml::CallbackTextureInterface & target) {
             target.SetTextureHandle(Rml::TextureHandle(&atlas.texture(page)), {1, 1});
             return true;
@@ -353,7 +376,7 @@ size_t GalleryView::cells() const
 
 void GalleryView::ProcessEvent(Rml::Event & event)
 {
-    for (const Rml::Element * element = event.GetTargetElement(); element && element != &m_viewport;
+    for (const Rml::Element * element = event.GetTargetElement(); element && element != m_viewport;
          element = element->GetParentNode())
     {
         const auto cell = std::ranges::find(m_cells, element, &Cell::root);

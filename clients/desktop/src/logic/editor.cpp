@@ -1,6 +1,7 @@
 #include "logic/editor.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <mutex>
 #include <set>
 #include <system_error>
@@ -58,7 +59,7 @@ void Editor::open(const std::filesystem::path & file)
     const uint64_t number = ++m_open_number;
     m_opening = core::toUtf8(file.filename());
     m_loading.reset();
-    m_notice.clear();
+    m_notice = nullptr;
     m_workers->run(core::WorkKind::Load, [link = m_link, file, number] {
         std::error_code error;
         const std::filesystem::path real = std::filesystem::canonical(file, error);
@@ -100,6 +101,7 @@ void Editor::load(uint64_t number, const model::PhotoId & photo)
 
 void Editor::failOpen(const model::Error & error)
 {
+    std::fprintf(stderr, "%s\n", error.message.c_str());
     m_notice = couldNotOpen(m_opening, error);
     m_opening.clear();
     m_loading.reset();
@@ -256,20 +258,20 @@ void Editor::redo()
         core::redo(m_workspace, *m_photo, report(couldNotChange));
 }
 
-std::string Editor::undoLabel() const
+const core::HistoryEntry * Editor::undoStep() const
 {
     const core::Document * photo = document();
     if (!photo || photo->isReadOnly() || photo->history().position() == 0)
-        return {};
-    return photo->history().current().label;
+        return nullptr;
+    return &photo->history().current();
 }
 
-std::string Editor::redoLabel() const
+const core::HistoryEntry * Editor::redoStep() const
 {
     const core::Document * photo = document();
     if (!photo || photo->isReadOnly() || photo->history().position() + 1 >= photo->history().entries().size())
-        return {};
-    return photo->history().entries()[photo->history().position() + 1].label;
+        return nullptr;
+    return &photo->history().entries()[photo->history().position() + 1];
 }
 
 SaveState Editor::saveState() const
@@ -291,20 +293,20 @@ const std::string & Editor::opening() const
     return m_opening;
 }
 
-std::string Editor::notice() const
+Message Editor::notice() const
 {
-    return m_notice.empty() && m_save_failed ? couldNotSave(*m_save_failed) : m_notice;
+    return !m_notice && m_save_failed ? couldNotSave(*m_save_failed) : m_notice;
 }
 
-void Editor::showNotice(std::string text)
+void Editor::showNotice(Message message)
 {
-    m_notice = std::move(text);
+    m_notice = std::move(message);
     m_on_change();
 }
 
 void Editor::dismissNotice()
 {
-    m_notice.clear();
+    m_notice = nullptr;
     m_on_change();
 }
 
@@ -316,8 +318,8 @@ void Editor::handle(const core::Event & event)
         m_save_failed.reset();
     else if (event.photo == m_photo || event.photo == m_loading)
     {
-        if (std::string text = describe(event); !text.empty())
-            m_notice = std::move(text);
+        if (Message message = describe(event))
+            m_notice = std::move(message);
     }
     m_on_change();
 }
@@ -358,14 +360,17 @@ void Editor::commitChange()
     });
 }
 
-core::CommandDone Editor::report(std::string (*describe_error)(const model::Error &))
+core::CommandDone Editor::report(Message (*describe_error)(const model::Error &))
 {
     return [link = m_link, photo = m_photo, describe_error](const auto & result) {
         if (!link->editor)
             return;
         if (!result && result.error().code != model::ErrorCode::Cancelled &&
             link->editor->m_photo == photo)
+        {
+            std::fprintf(stderr, "%s\n", result.error().message.c_str());
             link->editor->showNotice(describe_error(result.error()));
+        }
         else
             link->editor->m_on_change();
     };

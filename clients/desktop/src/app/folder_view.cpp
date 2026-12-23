@@ -5,6 +5,7 @@
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/Event.h>
+#include <RmlUi/Core/StringUtilities.h>
 #include <core/file_system.h>
 
 namespace desktop
@@ -33,17 +34,19 @@ bool isInside(const Rml::Element * element, const Rml::Element * around)
     return element;
 }
 
-std::string tipText(const FolderRow & row, bool is_cut)
+std::string tipText(const Texts & texts, const FolderRow & row, bool is_cut)
 {
-    std::string text = row.kind == FolderRow::Kind::Folder ? row.label : core::toUtf8(row.path);
+    const std::string text = row.kind == FolderRow::Kind::Folder ? row.label : core::toUtf8(row.path);
     if (row.is_unreadable)
-        return text + (row.kind == FolderRow::Kind::Folder ? " cannot be read" : " is not there or cannot be read");
+        return row.kind == FolderRow::Kind::Folder ? texts("folders.unreadable", {{"name", text}}) :
+            texts("folders.missing", {{"folder", text}});
     return is_cut || row.kind != FolderRow::Kind::Folder ? text : std::string();
 }
 }
 
-FolderView::FolderView(Rml::ElementDocument & document, Events events) :
+FolderView::FolderView(Rml::ElementDocument & document, const Texts & texts, Events events) :
     m_document(document),
+    m_texts(texts),
     m_events(std::move(events)),
     m_panel(document.GetElementById("folders")),
     m_viewport(document.GetElementById("tree")),
@@ -93,6 +96,8 @@ bool FolderView::sync(FolderTree & tree)
         setPixels(*m_content, Rml::PropertyId::Height, height * float(count));
         m_document.UpdateDocument();
     }
+    if (m_scroll_to)
+        m_viewport->SetScrollTop(*std::exchange(m_scroll_to, std::nullopt));
     if (std::exchange(m_number, tree.number()) != tree.number() && m_viewport->GetScrollTop() > 0.0f)
         if (const auto same = std::ranges::find_if(tree.rows(), [&](const FolderRow & row) {
             return row.kind == m_top_row.kind && row.path == m_top_row.path && row.label == m_top_row.label;
@@ -170,8 +175,9 @@ void FolderView::fill(Row & row, const FolderRow & content)
     setPixels(*row.root, Rml::PropertyId::Top, m_row_height * float(row.index));
     setPixels(*row.root, Rml::PropertyId::PaddingLeft,
         std::round(std::min(STEP * float(content.depth), m_width * MOST_STEPS) * dp()));
-    if (row.text->GetText() != content.label)
-        row.text->SetText(content.label);
+    if (const std::string label = Rml::StringUtilities::EncodeRml(content.kind == Kind::Title ? m_texts(content.label) :
+        content.label); row.text->GetText() != label)
+        row.text->SetText(label);
     row.root->SetClass("title", content.kind == Kind::Title);
     row.root->SetClass("shortcut", content.kind == Kind::Favourite || content.kind == Kind::Recent);
     row.root->SetClass("can-open", content.can_open);
@@ -196,12 +202,13 @@ void FolderView::showTip(const FolderTree & tree)
     if (index >= 0 && index < int(tree.rows().size()) && tree.rows()[size_t(index)].kind != FolderRow::Kind::Title)
     {
         const Row & row = m_rows[size_t(index) % m_rows.size()];
-        text = tipText(tree.rows()[size_t(index)], row.label->GetScrollWidth() > row.label->GetClientWidth() + 0.5f);
+        text = tipText(m_texts, tree.rows()[size_t(index)], row.label->GetScrollWidth() > row.label->GetClientWidth() + 0.5f);
         const float top = row.root->GetAbsoluteOffset(Rml::BoxArea::Border).y + m_row_height -
             m_panel->GetAbsoluteOffset(Rml::BoxArea::Border).y;
         if (!text.empty())
             setPixels(*m_tip, Rml::PropertyId::Top, std::round(top));
     }
+    text = Rml::StringUtilities::EncodeRml(text);
     if (!text.empty() && m_tip_text->GetText() != text)
         m_tip_text->SetText(text);
     m_tip->SetClass("on", !text.empty());
@@ -226,6 +233,16 @@ int FolderView::rowsOnPage() const
 size_t FolderView::elements() const
 {
     return m_rows.size();
+}
+
+float FolderView::scrollPosition() const
+{
+    return m_viewport->GetScrollTop();
+}
+
+void FolderView::scrollTo(float position)
+{
+    m_scroll_to = position;
 }
 
 bool FolderView::hasFocus() const

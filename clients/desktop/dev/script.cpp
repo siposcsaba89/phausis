@@ -138,7 +138,7 @@ void Script::type(const char * text)
 
 Rml::Element * Script::find(const std::string & selector)
 {
-    return m_application.ui().context().GetDocument(0)->QuerySelector(selector);
+    return m_application.ui().document().QuerySelector(selector);
 }
 
 Rml::Element * Script::control(const std::string & param)

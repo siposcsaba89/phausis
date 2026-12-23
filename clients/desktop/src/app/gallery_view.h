@@ -13,6 +13,7 @@
 #include "gpu/thumbnail_atlas.h"
 #include "logic/gallery.h"
 #include "logic/grid.h"
+#include "logic/texts.h"
 
 namespace desktop
 {
@@ -25,8 +26,12 @@ public:
     static constexpr float LARGEST_CELL = 380.0f;
 
     /// The first child of .cells is the pattern for all cells.
-    GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, std::function<void(int)> on_open);
+    GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts,
+        std::function<void(int)> on_open);
     ~GalleryView() override;
+
+    /// To the elements of another document. The thumbnails and the scroll position stay.
+    void moveTo(Rml::Element & viewport);
 
     float cellWidth() const;
     void setCellWidth(float width);
@@ -62,6 +67,8 @@ private:
         int shown_version = 0;
     };
 
+    void attach(Rml::Element & viewport);
+    void detach();
     void ProcessEvent(Rml::Event & event) override;
     Grid fit(int count) const;
     float topPadding() const;
@@ -77,10 +84,11 @@ private:
     Cell createCell();
     Rml::Texture texture(int page);
 
-    Rml::Element & m_viewport;
-    Rml::Element * m_content;
+    Rml::Element * m_viewport = nullptr;
+    Rml::Element * m_content = nullptr;
     Rml::ElementPtr m_pattern;
     gpu::ThumbnailAtlas & m_atlas;
+    const Texts & m_texts;
     std::function<void(int)> m_on_open;
 
     float m_cell_width = 208.0f;
@@ -98,6 +106,7 @@ private:
     float m_top = 0.0f;
     bool m_downwards = true;
     bool m_was_hidden = true;
+    bool m_was_moved = false; /// to another document, while it was visible
     std::optional<int> m_scroll_to;
 };
 }

@@ -51,16 +51,26 @@ add_library(desktop_logic STATIC
     src/logic/label_timer.h
     src/logic/popup.cpp
     src/logic/popup.h
+    src/logic/texts.cpp
+    src/logic/texts.h
     src/logic/thumbnail_loader.cpp
     src/logic/thumbnail_loader.h
     src/logic/view.cpp
     src/logic/view.h
     src/logic/window_content.cpp
     src/logic/window_content.h
+    src/system/collation.h
 )
 target_include_directories(desktop_logic PUBLIC src)
 find_package(SDL3 CONFIG REQUIRED)
-target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE SDL3::SDL3)
+find_package(nlohmann_json CONFIG REQUIRED)
+target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE SDL3::SDL3 nlohmann_json::nlohmann_json)
+if (WIN32)
+    target_sources(desktop_logic PRIVATE src/system/collation_windows.cpp)
+    target_compile_definitions(desktop_logic PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+else()
+    target_sources(desktop_logic PRIVATE src/system/collation_linux.cpp)
+endif()
 
 find_package(RmlUi CONFIG REQUIRED)
 find_package(volk CONFIG REQUIRED)
@@ -178,7 +188,7 @@ add_custom_target(desktop_files
     ${LICENCE_COMMANDS}
     VERBATIM)
 
-add_executable(pixellight WIN32 src/app/main.cpp)
+add_executable(pixellight WIN32 src/app/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
 target_link_libraries(pixellight PRIVATE desktop_app ::render)
 add_dependencies(pixellight desktop_files)
 
@@ -198,7 +208,7 @@ if (BUILD_DESKTOP_DEV)
     target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)
 
-    add_executable(pixellight_dev dev/main.cpp)
+    add_executable(pixellight_dev dev/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
     target_link_libraries(pixellight_dev PRIVATE desktop_dev)
     add_dependencies(pixellight_dev desktop_files)
 
@@ -221,10 +231,12 @@ if (BUILD_UNIT_TESTS)
         tests/test_folders.cpp
         tests/test_gallery.cpp
         tests/test_histogram.cpp
+        tests/test_texts.cpp
         tests/test_window_logic.cpp
     )
     target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)
-    target_link_libraries(desktop_tests PRIVATE desktop_logic GTest::gtest GTest::gtest_main)
+    target_compile_definitions(desktop_tests PRIVATE DESKTOP_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(desktop_tests PRIVATE desktop_logic nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main)
     gtest_discover_tests(desktop_tests)
 
     if (BUILD_DESKTOP_DEV)

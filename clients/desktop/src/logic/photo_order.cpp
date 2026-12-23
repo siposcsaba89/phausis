@@ -4,6 +4,7 @@
 #include <tuple>
 #include <SDL3/SDL_stdinc.h>
 #include <core/file_system.h>
+#include "system/collation.h"
 
 namespace desktop
 {
@@ -41,15 +42,14 @@ std::string sortName(std::string_view name)
             ++end;
         if (end == i)
         {
-            result += name[i] >= 'A' && name[i] <= 'Z' ? char(name[i] - 'A' + 'a') : name[i];
-            ++i;
+            result += name[i++];
             continue;
         }
         result.append(DIGITS - std::min(DIGITS, end - i), '0');
         result += name.substr(i, end - i);
         i = end;
     }
-    return result;
+    return system::collationKey(result);
 }
 
 bool isFound(const std::string & name, const std::string & query)

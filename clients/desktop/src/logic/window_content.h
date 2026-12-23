@@ -51,13 +51,15 @@ struct CurveHandle
     bool operator==(const CurveHandle &) const = default;
 };
 
+inline constexpr const char * LANGUAGE_MENU = "language";
+
 /// Everything the window shows except the picture.
 struct WindowContent
 {
     bool has_photo = false;
     std::string photo_name;
     std::string photo_details;
-    std::string opening;
+    std::string opening; /// empty when no photo is being opened
     std::string save_text;
     bool save_problem = false;
     std::string undo_label; /// empty when there is nothing to undo
@@ -73,7 +75,8 @@ struct WindowContent
     std::string curve_input; /// of the selected point, or empty
     std::string curve_output;
     std::string help; /// the topic of the open explanation, or empty
-    std::string open_menu; /// the name of its setting, or empty
+    std::string open_menu; /// the name of its setting, LANGUAGE_MENU, or empty
+    std::vector<ControlChoice> languages;
     std::string shadows_text; /// share of clipped pixels, empty when it is not known
     std::string highlights_text;
     bool clips_shadows = false;
@@ -92,6 +95,7 @@ struct WindowContent
     std::string photo_count;
     std::string empty_gallery; /// why there are no photos: "folder", "photos", "found" or nothing
     std::string search_text;
+    std::string not_found;
     bool by_time = true;
     bool descending = true;
     bool folders_shown = true;
@@ -110,9 +114,11 @@ struct WindowContent
 };
 
 /// Fills in what comes from the photo, the view and the gallery.
-WindowContent describeWindow(const Editor & editor, const View & view, const Gallery & gallery);
-void describeCurve(WindowContent & content, const CurveTool & tool);
-void describeClipping(WindowContent & content, const model::RenderStatistics & statistics);
+WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery);
+void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool);
+void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
+/// The first choice, without a name, is the language of the system.
+void describeLanguages(WindowContent & content, const Texts & texts, const std::string & chosen);
 /// Of the upright photo.
 model::Size photoSize(const core::Document & document);
 }

@@ -5,6 +5,7 @@
 #include <fstream>
 #include <core/param_list.h>
 #include "dev/report.h"
+#include "logic/messages.h"
 
 namespace desktop::dev
 {
@@ -27,7 +28,11 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     Report report;
     Editor & editor = application.editor();
     const auto exposure = [&] { return editor.shownState()->tone.exposure; };
-    const auto undo_label = [&] { return editor.undoLabel(); };
+    const auto undo_label = [&] { return stepLabel(application.texts(), editor.undoStep()); };
+    const auto notice = [&] {
+        const Message message = editor.notice();
+        return message ? message(application.texts()) : std::string();
+    };
     const auto history = [&] { return editor.document()->history().position(); };
     const auto name = [&] {
         return editor.document() ? editor.document()->photo().path.filename().string() : std::string();
@@ -110,11 +115,11 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.enter("exposure", "bright");
     script.key(SDLK_RETURN);
     script.settle();
-    report.check("text that is no number", exposure() == 1.25f && !editor.notice().empty(), editor.notice());
+    report.check("text that is no number", exposure() == 1.25f && editor.notice(), notice());
     script.enter("exposure", "99");
     script.click(script.middleOf(script.find("#topbar .mark")));
     script.settle();
-    report.check("a value outside the range", exposure() == 1.25f && !editor.notice().empty(), editor.notice());
+    report.check("a value outside the range", exposure() == 1.25f && editor.notice(), notice());
     editor.dismissNotice();
 
     script.click(script.middleOf(script.control("exposure")->QuerySelector("input")));
@@ -330,8 +335,8 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     {
         application.open(folder / file);
         script.settle();
-        report.check(std::string("a bad file, ") + file, name() == "IMG_7253.CR2" && !editor.notice().empty(),
-            editor.notice());
+        report.check(std::string("a bad file, ") + file, name() == "IMG_7253.CR2" && editor.notice(),
+            notice());
     }
     static const std::string dropped = core::toUtf8(folder / "IMG_7784.CR2");
     SDL_Event drop{};
@@ -340,7 +345,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     SDL_PushEvent(&drop);
     script.settle();
     report.check("a dropped file, and its saved edits", name() == "IMG_7784.CR2" && history() > 0 &&
-        editor.notice().empty(), editor.notice());
+        !editor.notice(), notice());
 
     SDL_Window * window = application.window();
     for (const auto [width, height] : {std::pair(900, 600), {1500, 700}, {1000, 1000}, {1280, 800}})

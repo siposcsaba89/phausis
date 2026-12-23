@@ -1,6 +1,5 @@
 #include "logic/window_content.h"
 
-#include <array>
 #include <cmath>
 #include <format>
 #include <utility>
@@ -38,22 +37,17 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"close", UiAction::Close},
 };
 
-std::string textOf(SaveState state)
+std::string textOf(const Texts & texts, SaveState state)
 {
     switch (state)
     {
     case SaveState::NoEdits: return {};
-    case SaveState::Waiting: return "Saving\xE2\x80\xA6";
-    case SaveState::Saved: return "Saved";
-    case SaveState::Failed: return "Not saved";
-    case SaveState::ViewOnly: return "View only";
+    case SaveState::Waiting: return texts("save.waiting");
+    case SaveState::Saved: return texts("save.saved");
+    case SaveState::Failed: return texts("save.failed");
+    case SaveState::ViewOnly: return texts("save.view_only");
     }
     return {};
-}
-
-std::string countText(size_t count)
-{
-    return std::format("{} photo{}", count, count == 1 ? "" : "s");
 }
 
 void takeCurve(WindowContent & content)
@@ -68,7 +62,7 @@ void takeCurve(WindowContent & content)
     std::erase_if(content.sections, [](const ControlSection & section) { return section.controls.empty(); });
 }
 
-void describeGallery(WindowContent & content, const Gallery & gallery)
+void describeGallery(WindowContent & content, const Texts & texts, const Gallery & gallery)
 {
     content.search_text = gallery.searchText();
     content.by_time = gallery.sorting().by == SortBy::Time;
@@ -83,22 +77,25 @@ void describeGallery(WindowContent & content, const Gallery & gallery)
     const std::filesystem::path & folder = *gallery.folder();
     content.folder_name = core::toUtf8(folder.has_filename() ? folder.filename() : folder);
     if (gallery.isListing())
-        content.photo_count = countText(all) + ", searching\xE2\x80\xA6";
+        content.photo_count = texts.counted("gallery.searching", all);
     else
-        content.photo_count = gallery.searchText().empty() ? countText(all) :
-            std::format("{} of {}", shown, countText(all));
+        content.photo_count = gallery.searchText().empty() ? texts.counted("gallery.count", all) :
+            texts.counted("gallery.found", all, {{"shown", texts.count(shown)}});
     if (all == 0 && !gallery.isListing())
         content.empty_gallery = "photos";
     else if (all > 0 && shown == 0)
+    {
         content.empty_gallery = "found";
+        content.not_found = texts("gallery.not_found", {{"text", gallery.searchText()}});
+    }
     if (const int position = gallery.positionOf(gallery.selected()); position >= 0)
-        content.position = std::format("{} / {}", position + 1, shown);
+        content.position = std::format("{} / {}", texts.count(uint64_t(position) + 1), texts.count(shown));
     content.has_previous = gallery.neighbour(-1).has_value();
     content.has_next = gallery.neighbour(1).has_value();
 }
 }
 
-void describeCurve(WindowContent & content, const CurveTool & tool)
+void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool)
 {
     content.curve_background = nameOf(tool.background());
     content.curve_shows_after = showsAfter(tool.background());
@@ -106,8 +103,8 @@ void describeCurve(WindowContent & content, const CurveTool & tool)
     const CurvePoints points = tool.points();
     if (selected)
     {
-        content.curve_input = std::format("{:.0f}%", points[*selected].x() * 100.0f);
-        content.curve_output = std::format("{:.0f}%", points[*selected].y() * 100.0f);
+        content.curve_input = texts.percent(points[*selected].x() * 100.0f);
+        content.curve_output = texts.percent(points[*selected].y() * 100.0f);
     }
     for (const Eigen::Vector2f & point : points)
         content.curve_handles.push_back({point.x() * 100.0f, (1.0f - point.y()) * 100.0f,
@@ -122,13 +119,20 @@ std::optional<UiAction> findAction(std::string_view name)
     return std::nullopt;
 }
 
-void describeClipping(WindowContent & content, const model::RenderStatistics & statistics)
+void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics)
 {
     const float shadows = blackShare(statistics);
-    content.shadows_text = shareText(shadows);
-    content.highlights_text = shareText(statistics.clipped_share);
+    content.shadows_text = shareText(texts, shadows);
+    content.highlights_text = shareText(texts, statistics.clipped_share);
     content.clips_shadows = shadows > 0.0f;
     content.clips_highlights = statistics.clipped_share > 0.0f;
+}
+
+void describeLanguages(WindowContent & content, const Texts & texts, const std::string & chosen)
+{
+    content.languages.push_back({.name = "", .label = texts("language.system"), .chosen = chosen.empty()});
+    for (const Language & language : texts.languages())
+        content.languages.push_back({.name = language.code, .label = language.name, .chosen = chosen == language.code});
 }
 
 model::Size photoSize(const core::Document & document)
@@ -136,16 +140,18 @@ model::Size photoSize(const core::Document & document)
     return document.imageSize();
 }
 
-WindowContent describeWindow(const Editor & editor, const View & view, const Gallery & gallery)
+WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery)
 {
     WindowContent content;
-    describeGallery(content, gallery);
+    describeGallery(content, texts, gallery);
     const core::Document * document = editor.document();
     const std::shared_ptr<const model::EditState> shown = editor.shownState();
-    content.sections = describeControls(document, shown.get());
+    content.sections = describeControls(texts, document, shown.get());
     takeCurve(content);
-    content.opening = editor.opening();
-    content.notice = editor.notice();
+    if (!editor.opening().empty())
+        content.opening = texts("editor.opening", {{"name", editor.opening()}});
+    if (const Message notice = editor.notice())
+        content.notice = notice(texts);
     if (!document)
         return content;
 
@@ -155,15 +161,15 @@ WindowContent describeWindow(const Editor & editor, const View & view, const Gal
     content.photo_details = std::format("{}  \xC2\xB7  {} \xC3\x97 {}", document->info().metadata.model, size.width,
         size.height);
     const SaveState save_state = editor.saveState();
-    content.save_text = textOf(save_state);
+    content.save_text = textOf(texts, save_state);
     content.save_problem = save_state == SaveState::Failed;
     content.measuring = editor.isMeasuring();
     content.can_change = save_state != SaveState::ViewOnly;
-    content.undo_label = editor.undoLabel();
-    content.redo_label = editor.redoLabel();
-    content.undo_hint = undoHint(content.undo_label);
-    content.redo_hint = redoHint(content.redo_label);
-    content.zoom_text = std::format("{:.0f}%", view.zoom() * 100.0);
+    content.undo_label = stepLabel(texts, editor.undoStep());
+    content.redo_label = stepLabel(texts, editor.redoStep());
+    content.undo_hint = texts("history.undo", {{"step", content.undo_label}});
+    content.redo_hint = texts("history.redo", {{"step", content.redo_label}});
+    content.zoom_text = texts.percent(view.zoom() * 100.0);
     content.zoom_fit = view.isFit();
     content.zoom_full = !view.isFit() && std::abs(view.zoom() - 1.0) < 1e-6;
     return content;
