@@ -19,7 +19,8 @@ Rules that every module follows:
 - **R2.** The image is always calculated from a photo and an `EditState`. Neither the UI nor the renderer holds settings of its own.
 - **R3.** Every change goes through a command. No client has a private way to change anything.
 - **R4.** The core knows nothing about windows, RmlUi, MCP or a GPU library.
-- **R5.** No full-size image is copied between GPU and CPU while a slider moves.
+- **R5.** No full-size image is copied between GPU and CPU while a slider moves. The preview is not copied either, except on
+  computers where no other way works (section 6, "Way to the screen").
 
 ## 2. Modules
 
@@ -335,11 +336,22 @@ stages use 16-bit float, and the preview output 8 bits. Reference images against
 - The kernel cache is stored in the user's cache folder, with device and driver in its key.
 - All work is submitted through one function that can take a lock, because the UI draws on the same device later.
 - Handing an image to the UI is a separate optional interface, not part of `Img`. Today it gives an OpenGL texture, with Vulkan a
-  `VkImage` with its layout. The renderer finishes writing before it hands the image over. The fallback is a copy of the preview.
+  `VkImage` with its layout. The renderer finishes writing before it hands the image over.
 - The CUDA backend is removed. It was never run on real data.
 
 Order of backends: today's OpenCL, then Vulkan, then Metal if MoltenVK is not good enough. Kernels stay in OpenCL C. OpenCL is
 the only backend for the kernels until step 12. clspv or Slang for Vulkan is chosen then; the first experiment showed that clspv is workable.
+
+### Way to the screen
+
+Until the kernels run on Vulkan, the preview reaches the screen in the first of these ways that the computer supports:
+
+1. **Shared image.** OpenCL writes an image that Vulkan shows. This is the normal way.
+2. **Another way without a copy.** On integrated graphics, OpenCL and Vulkan may be able to use the same block of memory. Not tested yet.
+3. **A copy of the finished preview,** smaller while a slider moves and sharp when it is released.
+
+That a copy fits into one screen refresh is no reason to use it: it costs energy on every update, and the time is needed for more
+processing steps, faster screens and HDR. Step 12 makes all three unnecessary. If many small computers cannot share, step 12 moves forward.
 
 ### User interface
 
@@ -416,7 +428,7 @@ it is done, so nothing is built only to bridge the time.
 6. **ImGui app removed, and an experiment for the way to the screen.** OpenCL writes an image that Vulkan shows without a copy
    (`cl_khr_external_memory`, `cl_khr_external_semaphore`), with RmlUi drawing on our Vulkan device. The experiment lists what RmlUi's
    Vulkan backend cannot draw. It and the test program of 2026-12-23 must also run on a computer with integrated graphics.
-   If a small computer cannot share the image, copying only the finished preview is measured there before going back to OpenGL.
+   If a small computer cannot share the image, the other ways of "Way to the screen" are measured there before going back to OpenGL.
 7. **`rawio` and `render`** separated, still on OpenCL, with a small command line that renders a photo. The pictures do not change.
 8. **RmlUi app, first part:** own title bar, one photo, sliders made from the parameter list, undo and saving.
 9. **Full command line, then MCP server.** From here on, each new editing function must work in the window and in MCP.
