@@ -52,9 +52,11 @@ First run of I0 on 2026-12-23 with the 77D on the cable and 561 pairs (21.7 GB):
 
 - The list of 1,122 files took 9.7 s, one file after another. The bulk interface does not work. A second pass over 200 files took 0.18 ms each
   instead of 8.6 ms, on the same connection. The dialog must fill while the list is read.
+  A later run of the tool, with a new connection, took 0.24 s for the whole list, so only the first list is slow.
 - Name and size are there for every file. The size was right for the 3 raws that were read.
 - The creation time was 0 to 1 s after the EXIF time, the modification time 1 to 2 s after it and always even. So the creation time is the
   one for the key. This is from 3 raws only.
+  Over the whole list the two differ by -1 to +3 s, so the modification time could miss the limit of 2 s.
 - Reading: 34 to 37 MB/s, so 21.7 GB take about 10 minutes. The same raw read twice gave the same data.
 - Seeking does not work. The EXIF data needs only the first 43 KB, but giving up a started read takes 0.4 s.
 - Only one file can be read at a time, otherwise ERROR_BUSY.
