@@ -64,6 +64,7 @@ if (BUILD_UNIT_TESTS)
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
     add_executable(color_tests
+        tests/test_before_move.cpp
         tests/test_camera_look.cpp
         tests/test_conversion.cpp
         tests/test_curve.cpp

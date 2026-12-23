@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include "color/color_temperature.h"
 
 namespace color
@@ -276,9 +275,6 @@ Eigen::Vector2f cameraNeutralToXy(
         //float color_temp = xy2CCT(start_it);
         float color_temp = temp.temperature();
         float alpha = findLinearInterpolationCoefficient(calibColortemp1, calibColortemp2, color_temp);
-        //debug info
-        printf(" interpolation coeffs:  %f \n", alpha);
-
         T_Cam_XYZ = alpha * T_CM1 + (1 - alpha) * T_CM2;
         start_it = XYZ2xy(T_Cam_XYZ.inverse() * camera_neutral);
         temp.setXyWhite(start_it);
@@ -286,7 +282,6 @@ Eigen::Vector2f cameraNeutralToXy(
 
         if (i == max_iter)
         {
-            printf("CameraNeutralToCiexyWB cannot converge, max iteration (%d) reached \n", max_iter);
             start_it = (prev_val + start_it) / 2.0f;
         }
 
