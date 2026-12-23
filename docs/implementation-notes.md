@@ -17,7 +17,8 @@ Steps are numbered as in section 9 of the architecture.
 | 5. Core, part 3: parameter and command lists | Done on 2026-12-23. All 179 reference images are bit-identical, 212 tests need no GPU. |
 | 6. ImGui app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
 | 6. Way to the screen: experiment | Not started. Needs a computer with Intel or AMD graphics. |
-| 7 and later | Not started |
+| 7. `rawio` | Done on 2026-12-23. All 179 reference images are bit-identical, 259 tests need no GPU. |
+| 7. `render`, and later steps | Not started |
 
 ## Decided by the owner
 
@@ -112,14 +113,6 @@ DNG-style profile with two illuminants and hue/sat maps, which the reference ima
 Checked besides the reference images: all 11 shipped profiles load bit-identically in the old and new code, and the window of the ImGui
 app shows the same pixels for one photo with both profiles.
 
-Open for later steps:
-
-- The JSON reader for camera looks (`CVLight/src/camera_look.cpp`) uses OpenCV, so it stayed in `CVLight`. `color` only builds the profile
-  from the values. Decide in step 7 which module reads these files, and with which JSON library.
-- `ProfileStore` is only an interface since step 5. The class that reads the files depends on that decision.
-- Opening a photo still takes a GPU context, and previews are still OpenCV images. This is the `rawio` work of step 7.
-- The interfaces in `model` are a first version. JPEG writing has no interface yet.
-
 ## Step 5: changes to make first
 
 From the review of the step 4 code. All six are done.
@@ -137,8 +130,6 @@ From the review of the step 4 code. All six are done.
    default values.
 
 For the saved file: write floats so that they read back exactly and stay short (0.7, not 0.699999988).
-
-`rawdecode` does not read the picture style yet; `tools/profile_fit/collect.py` shows how to find it. This belongs to step 7.
 
 ## Step 5, part 1: edits, sessions and history
 
@@ -252,6 +243,67 @@ For the next parts:
 - When a memory card is changed while its photos are loaded, the core does not notice it. A new photo at the same path then shows and changes
   the edits of the old one until it is loaded again.
 
+## Step 7: `rawio`
+
+`submodules/rawio` reads photos and camera profiles and writes JPEG, without a GPU, napalm or OpenCV. `raw_light`, the JPEG writer and the
+reader for camera looks are removed from `CVLight`. The other half of step 7, `render`, is not started.
+
+| Class | Job |
+|---|---|
+| `PhotoFiles` | Implements `model::PhotoSource`: CR2, ARW and ORF through `rawdecode`, DNG through the DNG SDK. |
+| `readProfileFiles` | Reads `profiles/*.json` into a `color::ProfileStore` and returns a message for each file it had to leave out. |
+| `JpegFiles` | Implements the new interface `model::ImageWriter`: a JPEG in memory or in a file. |
+
+- One object can be used by several threads. The global start and stop of the SDK libraries is counted over all objects.
+- Each call opens the file again, and `readInfo` does not decode the pixels.
+- All values and samples are those of the loader before the move. `rawdecode` now also reads the lens and the picture style.
+- Every error is a `model::Error` that starts with the file name. Files with X-Trans, other mosaics or no mosaic give `Unsupported`.
+
+Compared with the loader before the move, on real files outside git:
+
+| Files | Result |
+|---|---|
+| 1396 CR2 of the 77D, among them all 560 of 2020 | Every field, all samples and the previews at three sizes are identical. Only the lens is new. |
+| 1687 DNG of the 77D and one sample of the DNG SDK (ILCE-7RM4) | Every field, all samples and all previews are identical. |
+| 8 ARW (ILCE-6300, 7M3, 7M4; all supported kinds), 3 ORF and 1 CR2 (EOS 5D Mark III), CC0 files from raw.pixls.us | Every field, all samples and all previews are identical. Only the lens is new. |
+| 13 other samples of the DNG SDK, 10 RW2, 5 JPEG, 6 reduced-size or floating-point files from raw.pixls.us | Rejected before and now. The SDK samples have no mosaic. |
+| 11 profile files, 18 camera names | The final profiles are bit-identical. |
+| One JPEG of 1501 x 1003, quality 99 | The files are identical, although the new code uses the TurboJPEG 3 functions. |
+
+Previews are identical because OpenCV used the same JPEG library. The picture style equals the one of `collect.py` for all 1396 CR2.
+All tests also pass with AddressSanitizer (heap and global variables, not the stack; the DNG SDK itself is not instrumented), and so did 48,000 synthetic files with random damage.
+
+Bugs fixed on the way:
+
+- Errors that were created but not thrown, and forward matrices read past the end of the list. With only one, it is used for both lights.
+- Damaged strip sizes in a CR2 could make `rawdecode` write outside its buffer.
+- Photos with names outside the Windows code page could not be opened.
+
+Decided while building, because the architecture leaves it open:
+
+- `rawio` reads the profiles, with nlohmann-json as a private dependency. `color` stays free of files and libraries.
+- `model` has an interface for JPEG writing, because the core needs it for export and `render_preview` and must not use `rawio`. A colour
+  profile and EXIF can be added to `JpegOptions`.
+- An existing file is an error (`AlreadyExists`, a new code) unless the caller asks to replace it. The image is written under a temporary name
+  first.
+- Profile files have the new fields `name`, `version`, `label` and `default`. Without `quality` a profile counts as provisional. The same
+  profile twice is no error. `multi_fit.py` writes a changed fit of a known name as the next version in its own file.
+- The picture style of DNG files stays empty. Their own profile is the default anyway.
+- Profiles in a DNG whose tables use the sRGB encoding are left out, because the pipeline would read them wrongly.
+
+For `render` and the next parts:
+
+- `PhotoInfo::sensor` describes the samples of `readSensorData`: one plane without padding, 8 or 16 bits. `active_area` is still to be cut out.
+- `gain` and `shadow_scale` go into `ColorParameters`, as `tools/reference/reference_render.cpp` shows.
+- `own_profiles` always has at least one profile, each with two colour matrices, two forward matrices and two temperatures.
+- `encodeJpeg` takes 8-bit images only. Rounding to 8 bits is the job of the renderer.
+- The JPEG writer does not check whether the target is a raw photo or the source. This safety rule belongs to the core.
+
+Not checked: the Linux and macOS part of `file_writer.cpp` was never compiled.
+
+`mosaic_train_data_gen` reads photos through `rawio` too. With `CVLIGHT_DATA_COLLECTION=ON` it builds, but on the GTX 1080 it stops with OpenCL
+error -5 when it reads the result of `sub_sampling_demosaic_image`. That code was not changed.
+
 ## User interface test
 
 `D:\Projects\rmlui_test` is a small photo editor window with RmlUi 6.3, SDL 3, OpenGL 3.3 and OpenCL. It is not part of this repository.
@@ -310,7 +362,6 @@ Image quality:
 - Pixel centres are slightly off in the same step.
 - Preview and export pass the position matrix in different layouts. Harmless until panning or rotation exists.
 - Orientation is read but never used.
-- X-Trans DNG files are treated as RGGB (`raw_light.cpp:859`).
 - Exports have no colour profile and no EXIF data.
 - One entry of the colour temperature table looks like a printing error in the source book: 0.24702 at 3077 K, probably 0.24792
   (`color/src/color_temperature.cpp`, `temp_table`). It is about 0.0009 too low compared with its neighbours, or roughly 30 K. The DNG SDK
@@ -320,24 +371,18 @@ Image quality:
 
 Loading and GPU:
 
-- Four errors are created but never thrown (`raw_light.cpp:660, 775, 808, 814`).
-- The same mistake in the curve code: an unsupported curve type leaves the table unchanged and reports nothing in a release build
+- An error is created but never thrown in the curve code: an unsupported curve type leaves the table unchanged and reports nothing in a release build
   (`color/src/curve.cpp`, end of `calculateLookUpTable`). There the table is also right only for the default width of 1025.
-- A DNG profile with two colour matrices but one forward matrix is read past the end of the list (`raw_light.cpp:737-753`,
-  `color/src/profile.cpp`, `T_ForwardMatrices[1]`).
 - `updateCameraProfile` reads two colour matrices and two temperatures also when the profile has only one
-  (`color/src/profile.cpp:59-62, 77-78`).
+  (`color/src/profile.cpp:59-62, 77-78`). Profiles from `rawio` always have two.
 - `UserCameraProfile` keeps a plain pointer to its profile (`color/include/color/profile.h`), which must not outlive a list of profiles.
 - Two curve points with the same x divide by zero (`color/src/curve.cpp:285`).
 - `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
 - OpenGL textures of shared images are never deleted, so memory leaks with every opened photo (`napalm_OpenCL/src/cl_img.cpp`).
 - An OpenCL error ends the program (`napalm_OpenCL/src/cl_utils.cpp`).
 - The kernel cache is written to the current folder and does not depend on the device (`napalm/program_store.cpp`).
-- The JPEG writer reports no errors.
 - The sample `napalm_simple` stops with OpenCL error -30 (invalid value) when it writes an image. Reproduced, also with the code
   from before step 3.
-
-`TODO.md` lists further bugs under "Known bugs, not fixed".
 
 ## Profile fitting with the owner's photos
 

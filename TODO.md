@@ -46,7 +46,7 @@ EOS 60D, 5D Mark III, 90D and Rebel T8i (the last two are CR3), E-M5 Mark II, IL
   E-M1 Mark II (5, 3.05), E-M10 Mark II (4, 2.5), ILCE-6300 (4, 2.1). `collect.py build --max 25` fetches more.
 - The EOS 700D has 13 clean photos in Canon's "Neutral" style, which fit much better (1.4 with 8 scenes). The profile
   uses "Auto" because that is what most people shoot. Offering several styles per camera would solve this.
-  The loader currently picks one profile per camera.
+  The app can already choose between several profiles of a camera.
 - One Sony photo of a pure blue screen (thread 20357) is left out of the ILCE-7M2 profile. With it the average error
   is 4.7 instead of 1.4. The rule is `extreme_scenes` in `multi_fit.py`, and the profile lists what was left out.
 - Canon models without a known maker-note layout are rejected by `cr2.cpp`. Only the 77D and 5D Mark IV were
@@ -72,9 +72,6 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 ### 5. Viewer
 - Show profile credits and licences inside the app (`fitted_from` in each JSON file).
 - Native file dialogs, for example nativefiledialog-extended.
-
-## Known bugs, not fixed
-- `io_jpeg.cpp` uses the deprecated TurboJPEG 2.x API (about 40 warnings).
 
 ## Longer term
 - `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. See steps 6 and 12

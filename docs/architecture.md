@@ -1,6 +1,6 @@
 # PixelLight architecture
 
-Status: draft 4. Steps 1 to 5 of section 9 and the first half of step 6 (the ImGui app is removed) are done, see [implementation-notes.md](implementation-notes.md). The rest is not built yet.
+Status: draft 4. Steps 1 to 5 of section 9 and the first halves of step 6 (the ImGui app is removed) and step 7 (`rawio`) are done, see [implementation-notes.md](implementation-notes.md). The rest is not built yet.
 
 ## 1. Goals and rules
 
@@ -28,7 +28,7 @@ clients             RmlUi app         command line         MCP server
                          \               |               /
 core                  commands, documents, history, saved files, jobs
                                   |
-model                 plain data, and the interfaces Renderer, PhotoSource, Analysis
+model                 plain data, and the interfaces Renderer, PhotoSource, ImageWriter, Analysis
                          ^               ^               ^
 implementations       render           rawio          analysis
                       |                  |
@@ -41,9 +41,9 @@ color                 used by model and by everything above it
 |---|---|---|---|
 | `clients/*` | Presentation only | `core`, `model` | New |
 | `core` | Commands, parameter list, documents, history, saved files, jobs | `model`, `color` | New |
-| `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the three interfaces. Data only. | `color` | Done in step 4 |
+| `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the interfaces. Data only. | `color` | Done in step 4 |
 | `render` | Turns photo + `EditState` + request into an image | `model`, `color`, `gpu` | The kernel classes in `CVLight` |
-| `rawio` | Decoders, embedded previews, metadata, JPEG writing | `model`, `color`, `rawdecode`, DNG SDK, TurboJPEG | `CVLight/raw_light`, `img_io` |
+| `rawio` | Decoders, embedded previews, metadata, profile files, JPEG writing | `model`, `color`, `rawdecode`, DNG SDK, TurboJPEG, nlohmann-json | Done in step 7 |
 | `analysis` | Reads photos, returns facts. Never edits. | `model`, `color` | New |
 | `color` | White balance, matrices, `ProfileId`, profiles, looks, curves, sensor types, `Geometry`. CPU only. | Eigen | Done in step 4 |
 | `gpu` | Images, buffers, kernels, queues | OpenCL, later Vulkan | `napalm` |
@@ -54,8 +54,6 @@ links only what is allowed.
 
 What must change in today's code:
 
-- `rawio`: remove `napalm` and OpenCV types. Loading takes a context, previews return a `cv::Mat`, and the JPEG writer takes a
-  GPU image.
 - The `plengine` command classes are dropped. They mix connections and parameters, and export has to reconnect the live ones.
 
 All our own targets use C++23, moved in one step so that no header is compiled under two standards. The main gains are the
@@ -129,7 +127,7 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 - A camera can have several profiles, for example one for each picture style. `ProfileStore` in `color` returns all of them for a
   camera, each with its `ProfileId`, label, picture style and quality. The UI and `list_profiles` show the same list.
 - Name and version are fields in the profile file. A file without them, or with a pair that is already taken by different content,
-  is rejected with a message. The 11 shipped files get these fields in step 7, together with the new reader.
+  is rejected with a message.
 - Profiles embedded in a photo stay in its `PhotoInfo`, named by their content, and are searched before the store.
 - The approximate profile is not named by its content, because it can differ from photo to photo. It is always `approximate@1` and
   means "calculated from this photo", so it can be copied. If the calculation changes after the first release, the version is raised
