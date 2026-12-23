@@ -58,7 +58,7 @@ int main(int argc, const char * argv[])
         delete platforms_and_devices;
     }
 
-    auto ctx = napalm::createContext("OpenCL", 0, 0, 5);
+    auto ctx = napalm::createContext("OpenCL");
     if (!ctx)
     {
         std::cerr << "Error: cannot create OpenCL context" << std::endl;

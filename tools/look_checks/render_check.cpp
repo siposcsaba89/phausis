@@ -49,8 +49,7 @@ static int synthetic(napalm::Context * ctx, char ** v)
 }
 int main(int c, char ** v)
 {
-    napalm::Context * ctx = napalm::createContext("OpenCL", atoi(v[1]), atoi(v[2]), 2);
-    if (!ctx) { puts("no context"); return 9; }
+    napalm::Context * ctx = napalm::createContext("OpenCL", {.device = napalm::DeviceId{atoi(v[1]), atoi(v[2])}});
     if (std::string(v[3]) == "syn") return synthetic(ctx, v);
     const std::string looks = v[4];
     const rawio::ProfileFiles profiles = looks == "-" ? rawio::readProfileFiles({}) : readProfiles(looks);

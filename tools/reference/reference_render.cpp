@@ -396,10 +396,11 @@ int main(int argc, char ** argv)
     try
     {
         std::unique_ptr<napalm::Context, void (*)(napalm::Context *)> ctx(
-            napalm::createContext("OpenCL", std::atoi(argv[1]), std::atoi(argv[2]), 2),
+            napalm::createContext("OpenCL", {.device = napalm::DeviceId{std::atoi(argv[1]), std::atoi(argv[2])}, .cache_folder = {}}),
             [](napalm::Context * c) { napalm::destroyContext(c); });
-        if (!ctx)
-            throw std::runtime_error("no OpenCL context");
+        const napalm::DeviceInfo & device = ctx->getDevice();
+        std::cout << "Selected platform vendor: " << device.platform_vendor << " " << device.platform_version << "\n"
+                  << "Selected device name: " << device.name << std::endl;
         const std::string out = std::string(argv[3]) + "/";
         const std::filesystem::path profile_folder = argv[4];
         const rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
