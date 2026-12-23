@@ -106,7 +106,7 @@ add_library(desktop_app STATIC
 )
 target_include_directories(desktop_app SYSTEM PUBLIC third_party/rmlui)
 target_compile_definitions(desktop_app PUBLIC RMLUI_SDL_VERSION_MAJOR=3)
-target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu ::rawio)
+target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu clients_common ::rawio)
 
 set(PROGRAM_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
 set(LICENCES_FOLDER ${PROGRAM_FOLDER}/licences)

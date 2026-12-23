@@ -1,14 +1,10 @@
 #include "app/application.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdio>
 #include <limits>
-#include <core/edit_files.h>
 #include <core/file_system.h>
-#include <rawio/photo_files.h>
-#include <rawio/profile_files.h>
 #include "app/resources.h"
 #include "logic/messages.h"
 #include "system/system.h"
@@ -19,7 +15,6 @@ namespace
 {
 constexpr model::Size WANTED_SIZE{1600, 900};
 constexpr model::Size SMALLEST_SIZE{820, 520};
-constexpr size_t FILE_THREADS = 2;
 /// A picture that is ready within this time appears in the same frame as the control that changed it.
 constexpr double HOLD_TIME = 8.0;
 constexpr float WHEEL_ZOOM = 1.25f;
@@ -60,8 +55,7 @@ Application::~Application()
         m_graphics->sharedPictures()->stop();
     m_pictures.reset();
     m_editor.reset();
-    m_workspace.reset();
-    m_workers.reset();
+    m_program.reset();
     m_parts = {};
 }
 
@@ -91,6 +85,11 @@ bool Application::createWindow()
 
 model::Result<void> Application::start()
 {
+    auto lock = common::DataLock::take();
+    if (!lock)
+        return std::unexpected(model::Error{lock.error().code, lock.error().message +
+            (lock.error().code == model::ErrorCode::AccessDenied ? ". An AI program that has used it keeps it for two "
+            "minutes after its last request" : "")});
     if (!createWindow())
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, SDL_GetError()});
     auto graphics = gpu::Graphics::create(m_window.get(), m_options.graphics);
@@ -101,7 +100,7 @@ model::Result<void> Application::start()
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
-    startCore();
+    startCore(std::move(*lock));
     m_pictures = m_parts.pictures ? m_parts.pictures(*m_graphics, m_wake_up.signal()) :
         std::make_unique<RendererPictures>(m_parts.renderer, m_wake_up.signal());
 
@@ -123,24 +122,15 @@ model::Result<void> Application::start()
     return {};
 }
 
-void Application::startCore()
+void Application::startCore(common::DataLock lock)
 {
-    const std::array profile_folders{programFolder() / "profiles"};
-    rawio::ProfileFiles profiles = rawio::readProfileFiles(profile_folders);
-    for (const std::string & problem : profiles.problems)
+    m_program = std::make_unique<common::Program>(std::move(lock), m_parts.renderer, m_wake_up.signal());
+    m_workspace = &m_program->workspace();
+    for (const std::string & problem : m_program->profileProblems())
         std::fprintf(stderr, "%s\n", problem.c_str());
-
-    m_workers = std::make_shared<core::WorkerThreads>(FILE_THREADS);
-    m_workspace = std::make_unique<core::Workspace>(core::Services{
-        .source = std::make_shared<rawio::PhotoFiles>(),
-        .renderer = m_parts.renderer,
-        .files = std::make_shared<core::EditFiles>(std::make_shared<core::DiskFileSystem>(),
-            core::defaultEditFolder()),
-        .workers = m_workers,
-        .profiles = profiles.store,
-        .wake = m_wake_up.signal()});
-    m_editor = std::make_unique<Editor>(*m_workspace, m_workers, [this] { m_reasons.add(DrawReason::Edit); });
-    if (!profiles.problems.empty())
+    m_editor = std::make_unique<Editor>(*m_workspace, m_workspace->services().workers,
+        [this] { m_reasons.add(DrawReason::Edit); });
+    if (!m_program->profileProblems().empty())
         m_editor->showNotice("Some camera profiles could not be read, so colours can look different.");
 }
 
