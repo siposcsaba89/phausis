@@ -325,8 +325,8 @@ the only backend until step 10. clspv or Slang for Vulkan is chosen then; the fi
 
 ## 8. Errors and tests
 
-- Functions that can fail return a `std::expected` with an error code and a message. Exceptions from libraries are caught at the module
-  border. No library ends the program.
+- Functions that can fail return a `std::expected` with an error code and a message. Exceptions from libraries are caught at the
+  module border. No library ends the program.
 - After a GPU failure the context is rebuilt, images are loaded again from the raw file, and the request is repeated once. Then
   the error is reported. Edits are not affected.
 

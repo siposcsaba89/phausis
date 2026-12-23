@@ -10,12 +10,14 @@ Steps are numbered as in section 9 of the architecture.
 |---|---|
 | 1. Kernels through clspv | Done on 2026-12-23. All seven files compile; one line must change before Vulkan. |
 | 2. Reference images | Done on 2026-12-23 for the GeForce GTX 1080. Other graphics chips need their own set. |
-| 3 and later | Not started |
+| 3. C++23, CUDA and Qt app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
+| 4 and later | Not started |
 
 ## Decided by the owner
 
 - Edits are saved in a file next to each photo. The place may change later.
-- The old Qt app (`PixelLight/`) and the CUDA backend can be deleted. This happens in step 3, after the reference images exist.
+- The old Qt app (`PixelLight/`) and the CUDA backend were deleted in step 3.
+- C++23 instead of the planned C++20. C++26 is not used, because compilers support it only in part.
 - MCP must offer every editing function the UI has.
 - Computers without Vulkan do not need support.
 - OpenCL C is preferred over GLSL.
@@ -119,6 +121,8 @@ Loading and GPU:
 - An OpenCL error ends the program (`napalm_OpenCL/src/cl_utils.cpp`).
 - The kernel cache is written to the current folder and does not depend on the device (`napalm/program_store.cpp`).
 - The JPEG writer reports no errors.
+- The sample `napalm_simple` stops with OpenCL error -30 (invalid value) when it writes an image. Reproduced, also with the code
+  from before step 3.
 
 `TODO.md` lists further bugs under "Known bugs, not fixed".
 
