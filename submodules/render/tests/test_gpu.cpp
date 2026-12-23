@@ -212,7 +212,7 @@ TEST(GpuFormats, HaveTheSameColours)
             ASSERT_EQ(int(images[OutputFormat::Rgba8][pixel * 4 + channel]), value);
             uint16_t wide;
             std::memcpy(&wide, &images[OutputFormat::Rgb16][(pixel * 3 + channel) * 2], 2);
-            ASSERT_NEAR(wide / 65535.0 * 255.0, value + 0.5, 0.51);
+            ASSERT_NEAR(wide / 65535.0 * 255.0, value, 0.51);
         }
     }
 }
