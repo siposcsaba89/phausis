@@ -59,6 +59,63 @@ void print(const char * name, Scroll scroll)
         "at most %d\n", name, scroll.frames.size(), at(50), at(95), at(100),
         100.0 * scroll.empty / std::max(1, scroll.visible), scroll.longest_empty);
 }
+
+void checkLanguages(Application & application, Script & script, Report & report)
+{
+    Gallery & gallery = application.gallery();
+    FolderTree & tree = application.explorer().tree();
+    const auto choose = [&](int row) {
+        script.click(script.middleOf(script.find("#language-button")));
+        script.settle();
+        script.click(script.middleOf(script.find(std::format("#languages button:nth-child({})", row))));
+        script.settle();
+    };
+    const auto placeholder = [&] { return script.find("#search")->GetAttribute<Rml::String>("placeholder", ""); };
+    SDL_SetWindowSize(application.window(), 900, 500);
+    SDL_SyncWindow(application.window());
+    script.settle();
+    script.key(SDLK_HOME);
+    script.settle();
+    while (gallery.photos()[size_t(gallery.selected())].stamp.size < 1'000'000)
+        gallery.select(*gallery.neighbour(1));
+    script.wheel(-2, middleOfGrid(script));
+    script.runFor(600);
+    script.settle();
+    const float top = script.find("#gallery")->GetScrollTop();
+    const float tree_top = script.find("#tree")->GetScrollTop();
+    const float width = application.ui().gallery().cellWidth();
+    const int selected = gallery.selected();
+    const uint64_t list = gallery.listNumber();
+    const uint64_t number = tree.number();
+    const model::PhotoId photo = application.editor().document()->photo();
+    const auto is_same = [&] {
+        return std::abs(script.find("#gallery")->GetScrollTop() - top) < 1.0f && gallery.selected() == selected &&
+            std::abs(script.find("#tree")->GetScrollTop() - tree_top) < 1.0f && gallery.listNumber() == list &&
+            tree.number() == number && application.ui().gallery().cellWidth() == width &&
+            application.editor().document()->photo() == photo && application.isInGallery();
+    };
+    const std::string english = placeholder();
+    choose(3);
+    const std::string hungarian = placeholder();
+    report.check("another language keeps the place", top > 0.0f && is_same() && hungarian != english,
+        std::format("{}, at {} and {} px", hungarian, script.find("#gallery")->GetScrollTop(),
+            script.find("#tree")->GetScrollTop()));
+    script.key(SDLK_E);
+    script.waitUntil([&] { return !application.isInGallery(); });
+    script.settle();
+    script.press(script.onThumb("exposure"));
+    script.move(script.onRail("exposure", 0.6f), true);
+    script.release(script.onRail("exposure", 0.6f));
+    script.settle();
+    report.check("the editor works in the new language", script.textOf("exposure").starts_with("+2,0") &&
+        script.find("#photo")->IsClassSet("ready"), script.textOf("exposure"));
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
+    script.settle();
+    script.key(SDLK_G);
+    script.settle();
+    choose(2);
+    report.check("and back to English", placeholder() == english);
+}
 }
 
 int runGalleryChecks(Application & application, Script & script)
@@ -147,6 +204,7 @@ int runGalleryChecks(Application & application, Script & script)
     script.waitUntil([&] { return gallery.listNumber() != list; });
     script.settle();
     report.check("a dropped folder opens", gallery.listNumber() != list && !gallery.shown().empty());
+    checkLanguages(application, script, report);
     checkExplorer(application, script, report);
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
