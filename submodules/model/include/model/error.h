@@ -11,6 +11,11 @@ enum class ErrorCode
     Unsupported,
     Corrupt,
     ProfileMissing,
+    InvalidValue,
+    StaleRevision, /// the image has changed since the client saw it
+    ReadOnly,
+    IoFailure,
+    AccessDenied,
     GpuFailure,
     Replaced, /// a newer request for the same view took its place
     Cancelled

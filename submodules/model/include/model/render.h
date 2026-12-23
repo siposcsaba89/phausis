@@ -6,6 +6,8 @@
 #include <memory>
 #include <optional>
 #include <Eigen/Dense>
+#include <color/color_temperature.h>
+#include <color/profile.h>
 #include "model/edit.h"
 #include "model/error.h"
 #include "model/image.h"
@@ -29,6 +31,8 @@ struct RenderRequest
 {
     PhotoId photo;
     std::shared_ptr<const EditState> state;
+    std::shared_ptr<const color::CameraProfile> profile;
+    color::ColorTemperature white_balance; /// used instead of the one in the state, which can be as shot
     Rect region;
     Size output_size;
     OutputFormat format = OutputFormat::Rgba8;

@@ -14,8 +14,10 @@ struct WhiteBalance
 {
     struct Custom
     {
-        float temperature = 0.0f;
-        float tint = 0.0f;
+        Custom(float temperature, float tint) : temperature(temperature), tint(tint) {}
+
+        float temperature;
+        float tint;
 
         bool operator==(const Custom &) const = default;
     };

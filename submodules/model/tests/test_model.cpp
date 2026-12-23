@@ -1,5 +1,6 @@
 #include <functional>
 #include <set>
+#include <type_traits>
 #include <gtest/gtest.h>
 #include <model/analysis.h>
 #include <model/edit.h>
@@ -16,6 +17,11 @@ public:
         if (photo.path.extension() != ".CR2")
             return std::unexpected(model::Error{model::ErrorCode::Unsupported, "not a raw file"});
         model::PhotoInfo info;
+        info.own_profiles.resize(1);
+        info.own_profile_is_approximate = true;
+        info.metadata.make = "Canon";
+        info.metadata.model = "Canon EOS 77D";
+        info.metadata.picture_style = "Neutral";
         info.sensor.size = {4, 2};
         info.sensor.mosaic.data_format = color::SampleType::UInt16;
         return info;
@@ -35,6 +41,8 @@ class FakeRenderer : public model::Renderer
 public:
     void render(model::RenderRequest request, RenderDone done) override
     {
+        if (!request.profile || request.white_balance.temperature() <= 0.0f)
+            return done(std::unexpected(model::Error{model::ErrorCode::InvalidValue, "incomplete request"}));
         model::RenderResult result;
         result.image.size = request.output_size;
         result.image.format = request.format;
@@ -64,7 +72,7 @@ TEST(EditState, EveryFieldTakesPartInTheComparison)
         [](auto & s) { s.process_version = 1; },
         [](auto & s) { s.profile.name = "Neutral"; },
         [](auto & s) { s.profile.version = 2; },
-        [](auto & s) { s.white_balance.custom.emplace(); },
+        [](auto & s) { s.white_balance.custom.emplace(5000.0f, 0.0f); },
         [](auto & s) { s.tone.exposure = 0.5f; },
         [](auto & s) { s.tone.shadows = 6.0f; },
         [](auto & s) { s.tone.curve.points = {{0.0f, 0.0f}, {1.0f, 0.9f}}; },
@@ -92,6 +100,11 @@ TEST(EditState, CustomWhiteBalanceComparesNumbers)
     const model::WhiteBalance a{{{5000.0f, 10.0f}}}, b{{{5000.0f, 11.0f}}};
     EXPECT_EQ(a, a);
     EXPECT_NE(a, b);
+}
+
+TEST(EditState, CustomWhiteBalanceAlwaysHasNumbers)
+{
+    EXPECT_FALSE(std::is_default_constructible_v<model::WhiteBalance::Custom>);
 }
 
 TEST(EditPatch, HoldsOnlyTheValuesThatWereSet)
@@ -125,6 +138,12 @@ TEST(Interfaces, PhotoSourceCanBeFaked)
     ASSERT_TRUE(info);
     EXPECT_EQ(info->sensor.size, (model::Size{4, 2}));
     EXPECT_FALSE(info->as_shot_neutral);
+    EXPECT_EQ(info->own_profiles.size(), 1u);
+    EXPECT_TRUE(info->own_profile_is_approximate);
+    EXPECT_EQ(info->metadata.make, "Canon");
+    EXPECT_EQ(info->metadata.model, "Canon EOS 77D");
+    EXPECT_EQ(info->metadata.picture_style, "Neutral");
+    EXPECT_FALSE(model::Metadata().picture_style);
     EXPECT_EQ(source.readSensorData({"a.CR2"})->size(), 16u);
     EXPECT_EQ(source.readInfo({"a.txt"}).error().code, model::ErrorCode::Unsupported);
     EXPECT_EQ(source.readPreview({"a.CR2"}, 800).error().code, model::ErrorCode::NotFound);
@@ -138,6 +157,11 @@ TEST(Interfaces, RendererCanBeFaked)
     request.photo = {"a.CR2"};
     request.state = std::make_shared<const model::EditState>();
     request.output_size = {900, 600};
+    renderer.render(request, [&](model::Result<model::RenderResult> result) {
+        EXPECT_EQ(result.error().code, model::ErrorCode::InvalidValue);
+    });
+    request.profile = std::make_shared<const color::CameraProfile>();
+    request.white_balance.setTempTint(5000.0f, 10.0f);
     EXPECT_EQ(request.region, (model::Rect{0.0f, 0.0f, 1.0f, 1.0f}));
 
     int calls = 0;
