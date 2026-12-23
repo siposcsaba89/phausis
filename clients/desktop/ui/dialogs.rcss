@@ -73,15 +73,25 @@ body#dialogs {
     background-color: #0f0f10;
     color: var(--text);
 }
+.setting-text.long { margin-top: 0; }
+.setting-text.long input { flex: 1 1 0; min-width: 0; }
 .setting-text input:focus { border-color: var(--focus); }
 .setting-text span { display: block; margin-left: 8dp; }
+.setting-text.long span { display: none; }
 .setting-slider { display: flex; align-items: center; height: 30dp; }
 .setting-rail { flex: 1 1 0; }
 .setting-rail input { tab-index: auto; }
 .setting-rail input:focus-visible sliderbar { background-color: var(--accent); }
 .setting-slider .number { display: block; width: 36dp; text-align: right; color: var(--text); }
 .dialog-content .setting-note { margin: 5dp 0 0 0; font-size: 12dp; line-height: 16dp; color: var(--text-dim); }
-.dialog-content .dialog-problem { color: var(--problem); }
+.dialog-content .dialog-problem { color: var(--problem); white-space: pre-wrap; }
+.dialog-list { margin: 4dp 0 8dp 0; }
+#list { overflow-y: auto; border: 1dp #3a3a40; border-radius: 7dp; background-color: #1b1b1e; }
+.list-row { display: flex; height: 22dp; line-height: 22dp; padding: 0 10dp; font-size: 12dp; white-space: nowrap; }
+.list-row span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.list-row .old { flex: 2 1 0; padding-right: 12dp; color: var(--text-dim); }
+.list-row .new { flex: 3 1 0; color: var(--text); }
+.list-row.problem .new { color: var(--problem); }
 .dialog-row { display: flex; padding: 3dp 0; }
 .dialog-label { display: block; flex: 1 1 0; min-width: 0; padding-left: 14dp; font-size: 12dp; }
 .dialog-label.strong { margin-top: 6dp; padding-left: 0; font-size: 13dp; color: var(--text); }

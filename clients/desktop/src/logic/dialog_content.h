@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
@@ -55,6 +56,16 @@ struct DialogField
     std::function<void(int)> slide = {};
     bool is_on = false; /// the switch
     std::function<void(bool)> toggle = {};
+    bool is_long = false; /// the text. The first one has the keyboard when the dialog opens
+};
+
+/// Any number of rows that scroll. Only those that are seen are asked for.
+struct DialogList
+{
+    std::string title; /// above it
+    size_t most = 0; /// it has room for so many rows, up to a limit, also while there are fewer
+    size_t count = 0;
+    std::function<DialogRow(size_t)> row = {}; /// a strong one is a problem
 };
 
 /// One question or one task. Only the title and a button are always there.
@@ -66,6 +77,7 @@ struct DialogContent
     std::string ending = {}; /// behind the text field
     std::string problem = {};
     std::vector<DialogRow> rows = {};
+    std::optional<DialogList> list = {};
     std::optional<float> progress = {}; /// 0 to 1
     std::vector<DialogButton> buttons = {};
     std::function<void()> cancel = {}; /// for Escape

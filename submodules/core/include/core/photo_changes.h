@@ -32,8 +32,8 @@ struct MarkPatch
 
 model::Result<uint64_t> startMarking(Workspace & workspace, std::vector<model::PhotoId> photos, MarkPatch patch);
 
-/// One step back on every photo the group has changed. A photo that was changed since then stays as it is, and its result
-/// says that nothing changed.
+/// One step back on every photo the group has changed, or its old name for a group of startRenaming(). A photo that was
+/// changed since then stays as it is, and its result says that nothing changed.
 model::Result<uint64_t> startUndo(Workspace & workspace, GroupId group);
 /// The same with one step forward.
 model::Result<uint64_t> startRedo(Workspace & workspace, GroupId group);

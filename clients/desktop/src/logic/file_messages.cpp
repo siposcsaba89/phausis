@@ -119,6 +119,7 @@ std::string_view titleOf(core::JobKind kind)
     switch (kind)
     {
     case core::JobKind::Export: return "progress.exporting";
+    case core::JobKind::Rename: return "progress.renaming";
     case core::JobKind::Recycle: return "progress.recycling";
     case core::JobKind::MoveJpegs: return "progress.jpegs";
     case core::JobKind::Change: return "progress.changing";
@@ -228,6 +229,59 @@ Message describeResult(const core::Job & job, const fs::path & folder)
     if (failed > 0)
         sentences.push_back([key = failureOf(job.kind), failed, name = failed_name, reason](const Texts & texts) {
             return texts.counted(key, failed, {{"name", name}, {"reason", texts(reason)}});
+        });
+    if (Message behind = leftBehind(left))
+        sentences.push_back(std::move(behind));
+    return joined(std::move(sentences));
+}
+
+Message describeRenaming(const core::Job & job, bool back)
+{
+    struct Group
+    {
+        size_t count = 0;
+        std::string name; /// of the first photo
+
+        void add(const fs::path & photo)
+        {
+            if (++count == 1)
+                name = core::toUtf8(photo.filename());
+        }
+    };
+    Group done, other_name, changed_since, failed;
+    std::string_view reason;
+    std::vector<core::LeftFile> left;
+    for (const core::JobItem & item : job.items)
+    {
+        if (!item.result)
+            continue;
+        if (const auto & result = *item.result; result && result->changed)
+        {
+            (result->moved.has_other_name ? other_name : done).add(result->file);
+            left.insert(left.end(), result->moved.left.begin(), result->moved.left.end());
+        }
+        else if (result)
+            changed_since.add(item.photo.path);
+        else if (result.error().code != model::ErrorCode::Cancelled)
+        {
+            failed.add(item.photo.path);
+            if (failed.count == 1)
+                reason = reasonOf(core::JobKind::Move, result.error().code);
+        }
+    }
+    std::vector<Message> sentences;
+    const auto add = [&](std::string_view key, const Group & group) {
+        if (group.count > 0)
+            sentences.push_back([key, group](const Texts & texts) {
+                return texts.counted(key, group.count, {{"name", group.name}});
+            });
+    };
+    add(back ? "files.old_names" : "files.renamed", done);
+    add("files.other_name", other_name);
+    add("settings.changed_since", changed_since);
+    if (failed.count > 0)
+        sentences.push_back([failed, reason](const Texts & texts) {
+            return texts.counted("files.not_renamed", failed.count, {{"name", failed.name}, {"reason", texts(reason)}});
         });
     if (Message behind = leftBehind(left))
         sentences.push_back(std::move(behind));

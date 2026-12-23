@@ -137,7 +137,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         std::format("{} EV", exposure()));
     script.key(SDLK_ESCAPE);
 
-    Rml::Element * custom = script.control("white_balance_mode")->QuerySelector(".choices button:nth-child(2)");
+    Rml::Element * custom = script.control("white_balance_mode")->QuerySelector(".choices div:nth-child(2) button");
     script.click(script.middleOf(custom));
     script.settle();
     report.check("a choice", custom->IsClassSet("on") && undo_label() == "White balance", undo_label());

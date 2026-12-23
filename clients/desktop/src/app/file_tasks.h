@@ -9,6 +9,7 @@
 #include <vector>
 #include <RmlUi/Core/Element.h>
 #include <core/file_changes.h>
+#include <core/photo_names.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/explorer.h"
@@ -39,6 +40,7 @@ public:
         std::function<void(const std::filesystem::path &)> show_folder;
         std::function<bool()> is_in_gallery;
         std::function<void(const Photos &)> export_photos;
+        std::function<void(std::vector<core::PhotoToName>)> rename_photos; /// several
         std::function<void(SettingsAction, const Photos &)> change_settings;
         std::function<bool()> can_paste; /// settings
     };
@@ -68,6 +70,8 @@ public:
     Photos currentPhoto() const;
     void showInExplorer(const std::filesystem::path & path, bool is_folder);
     void askName(const model::PhotoId & photo);
+    /// Of the selected photos.
+    void askNames();
     void askTarget(const Photos & photos);
     void move(const Photos & photos, const std::filesystem::path & folder);
     void askToRecycle(const Photos & photos);

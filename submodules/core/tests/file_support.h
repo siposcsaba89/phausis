@@ -239,7 +239,7 @@ private:
             return error(ErrorCode::Busy);
         if (it == files.end())
             return error(ErrorCode::NotFound);
-        return core::FileStamp{it->second.size(), times[file], 0, std::hash<std::string>()(file.string())};
+        return core::FileStamp{it->second.size(), times[file], 0, std::hash<std::string>()(core::toUtf8(file))};
     }
     static std::unexpected<model::Error> error(ErrorCode code)
     {

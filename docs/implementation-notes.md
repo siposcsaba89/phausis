@@ -1151,7 +1151,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - The function that describes a dialog is called before each frame. An answer from a worker compares `Dialogs::number()`, because the user may have
   closed the dialog or opened another one meanwhile.
 - In RmlUi, attributes such as `data-class-x="item.x"` on the element with `data-for` report "out of bounds" when the list gets shorter. Put them on
-  an element inside. The lists in the editor panel still have this, it is only a message in the log.
+  an element inside. The list of crop ratios still has this, but it never gets shorter.
 - `Gallery` and `Editor` follow `PhotoMoved` and `PhotoRemoved` at once. The watcher reports the same later and finds nothing new. A list that was
   being read at that moment is read again.
 - While the edit of a moved photo is read again, `Workspace::find()` gives nothing. The window keeps the old frame for at most 500 ms.
@@ -1162,6 +1162,29 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - A move to another drive always shows the dialog with the progress, also for one photo, with a hint that the originals are deleted.
 - Cancelling the search for JPEGs only ignores its result.
 - Dragging a photo onto a folder is left out: there is no undo for a move, and a single click opens a photo.
+
+## Work package C12: renaming several photos
+
+| File | Job |
+|---|---|
+| `core/photo_names.h` | `readNameFacts()` reads times and the names in the folders, `planNames()` makes all new names without touching a file |
+| `core/src/renaming.cpp` | The job: the order of the photos, circles, undo and redo |
+| `app/rename_dialog.h` | The dialog with the preview |
+| `app/change_steps.h` | The one order of undo in the gallery, for settings and names |
+
+- The commands are `preview_rename_photos` and `rename_photos`. A photo without a needed time or number is a problem in the preview and keeps its name.
+- A taken name gets " (2)", as exported files do. "_2" would be taken for the number of the camera at the next renaming. The number is the last group
+  of digits, without such an ending. Names are compared without their extension and without case, so a CR2 and a DNG never share a JPEG.
+- A photo whose name is the wanted one with a " (2)", while the wanted one is taken, stays as it is. Renaming twice changes nothing the second time.
+- Photos are renamed one after another, each when its new name is free. In a circle (A to B, B to A) one photo waits as `A~renaming.CR2`, with its
+  edit and JPEG. A change of case goes through the same name. Cancelling or closing the program ends a circle first.
+- After a crash some photos have new names and some old ones, and one can be called `...~renaming`. It is a normal photo in the gallery, and renaming it
+  again repairs it. What can remain of the photo that was just being renamed is in the section on A8. The undo of the group is lost.
+- Undo skips a photo that was changed, renamed or moved since, and reports one whose old name is taken. A changed edit does not matter.
+- Renaming one photo keeps its own dialog and has no undo.
+- `DialogList` in `dialog_content.h` is a list of any length in a dialog. Only the rows in view exist, so 5,000 names are no slower than 20.
+- Every photo reads the names in its folder again before its files are touched. 1,000 photos in one folder took 4 s, and 5,000 took 75 s.
+- `--check-gallery` needs a copy that keeps the times of the files (`cp -a`), because JPEGs are matched by time.
 
 ## Work package C10: data of the photo
 

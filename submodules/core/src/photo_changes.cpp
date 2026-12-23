@@ -1,5 +1,6 @@
 #include "core/photo_changes.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <map>
@@ -7,6 +8,7 @@
 #include <string>
 #include <utility>
 #include "core/commands.h"
+#include "rename_steps.h"
 
 namespace core
 {
@@ -58,15 +60,17 @@ model::Result<uint64_t> startStep(Workspace & workspace, GroupId group, JobKind 
             "this group is not known. Only the program that made a change can take it back, and only until it ends.");
     if (workspace.jobs().isRunning(group))
         return error(model::ErrorCode::InvalidValue, "a job still works on this group, wait for its end or cancel it");
+    const bool back = kind == JobKind::UndoGroup;
+    if (std::ranges::any_of(*changed, [](const ChangedPhoto & photo) { return photo.name.has_value(); }))
+        return startRenamingStep(workspace, group, back);
     std::vector<model::PhotoId> photos;
     std::map<model::PhotoId, MarkChange> marks;
-    for (const auto & [photo, mark] : *changed)
+    for (const auto & [photo, mark, name] : *changed)
     {
         photos.push_back(photo);
         if (mark)
             marks.emplace(photo, *mark);
     }
-    const bool back = kind == JobKind::UndoGroup;
     return startJob(workspace, kind, group, photos,
         [&workspace, group, back, marks = std::move(marks)](const model::PhotoId & photo, CommandDone done) {
             const auto mark = marks.find(photo);

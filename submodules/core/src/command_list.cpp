@@ -15,6 +15,7 @@
 #include "core/folder_changes.h"
 #include "core/param_list.h"
 #include "core/photo_changes.h"
+#include "core/photo_names.h"
 #include "edit_format.h"
 #include "text.h"
 
@@ -259,6 +260,7 @@ std::string_view nameOf(JobKind kind)
     case JobKind::UndoGroup: return "undo_group";
     case JobKind::RedoGroup: return "redo_group";
     case JobKind::Move: return "move";
+    case JobKind::Rename: return "rename";
     case JobKind::Recycle: return "recycle";
     case JobKind::MoveJpegs: return "move_jpegs";
     }
@@ -273,7 +275,7 @@ Value::Object describeMoved(const MovedFiles & moved)
     for (const LeftFile & file : moved.left)
         left.push_back(Value::Object{{"file", toUtf8(file.file)}, {"reason", safeText(file.reason, MAX_MESSAGE)},
             {"failed", file.failed}});
-    return {{"state", moved.is_copy ? "copied" : moved.isComplete() ? "done" : "incomplete"},
+    return {{"state", moved.is_copy ? "copied" : moved.has_other_name ? "other_name" : moved.isComplete() ? "done" : "incomplete"},
         {"file", moved.photo.empty() ? Value() : Value(toUtf8(moved.photo))}, {"others", std::move(others)},
         {"left", std::move(left)}};
 }
@@ -281,6 +283,25 @@ Value::Object describeMoved(const MovedFiles & moved)
 Value describeRenamed(MovedFiles moved)
 {
     return describeMoved(moved);
+}
+
+Value describeNames(const std::vector<PlannedName> & plan)
+{
+    Value::List photos;
+    for (const PlannedName & name : plan)
+    {
+        const bool has_problem = name.problem != NameProblem::None;
+        photos.push_back(Value::Object{{"photo", toUtf8(name.photo.path)},
+            {"state", has_problem ? "problem" : name.isChange() ? "new_name" : "unchanged"},
+            {"name", toUtf8(name.new_photo.path.filename())}, {"has_suffix", name.has_suffix}});
+        if (has_problem)
+            std::get<Value::Object>(photos.back().data).push_back({"reason", describe(name.problem)});
+    }
+    return Value::Object{
+        {"new_names", std::ranges::count_if(plan, &PlannedName::isChange)},
+        {"problems", plan.size() - std::ranges::count(plan, NameProblem::None, &PlannedName::problem)},
+        {"photos", std::move(photos)},
+    };
 }
 
 Value describeFolder(std::filesystem::path folder)
@@ -320,7 +341,7 @@ Value describeItem(JobKind kind, const JobItem & item)
         result.append_range(Value::Object{{"state", "copying"}, {"progress", item.progress}});
     else if (!item.result)
         result.push_back({"state", "waiting"});
-    else if (*item.result && (kind == JobKind::Move || kind == JobKind::Recycle || kind == JobKind::MoveJpegs))
+    else if (*item.result && (!(*item.result)->moved.photo.empty() || kind == JobKind::Move || kind == JobKind::Recycle || kind == JobKind::MoveJpegs))
         std::ranges::move(describeMoved((*item.result)->moved), std::back_inserter(result));
     else if (*item.result && kind == JobKind::Change)
     {
@@ -414,6 +435,16 @@ ArgumentInfo manyPhotos()
     return photosArgument("photos", "Full paths of the photos");
 }
 
+std::vector<ArgumentInfo> renameArguments()
+{
+    return {manyPhotos(),
+        {"date", "Start with the day the photo was taken, as 2020-08-01. Without it true.", ArgumentType::Boolean, false},
+        {"place", "A place or another text for all photos", ArgumentType::Text, false},
+        {"number", "The last part: the last digits of the present name, a new counter in the order of the photos, or nothing. "
+            "Without it original.", ArgumentType::Text, false, {}, {}, {"original", "counter", "none"}},
+        {"first_number", "Of the counter, 1 without it", ArgumentType::Integer, false, 0.0, 999999999.0}};
+}
+
 ArgumentInfo groupArgument()
 {
     return {"group", "The group from the job that made the change"};
@@ -441,6 +472,31 @@ void startChangeJob(Workspace & workspace, const Value::Object & arguments, Orig
 {
     answerWithJob(workspace, [&workspace, photos = Arguments(arguments).photos("photos"), actor = origin.actor,
         change = std::move(change)] { return startChange(workspace, photos, actor, change); }, std::move(done));
+}
+
+void planRenaming(Workspace & workspace, const Value::Object & values, CallDone done,
+    std::function<model::Result<Value>(const std::vector<PlannedName> &)> use)
+{
+    const Arguments arguments(values);
+    NamePattern pattern;
+    if (arguments.has("date"))
+        pattern.has_date = arguments.boolean("date");
+    if (arguments.has("place"))
+        pattern.place = arguments.text("place");
+    if (arguments.has("number"))
+        pattern.number = arguments.text("number") == "counter" ? NumberPart::Counter :
+            arguments.text("number") == "none" ? NumberPart::None : NumberPart::Original;
+    if (arguments.has("first_number"))
+        pattern.first_number = arguments.integer("first_number");
+    std::vector<PhotoToName> photos;
+    for (model::PhotoId & photo : arguments.photos("photos"))
+        photos.push_back({std::move(photo)});
+    readNameFacts(workspace, std::move(photos), pattern.has_date, nullptr, nullptr,
+        [pattern, use = std::move(use), done = std::move(done)](const model::Result<NameFacts> & facts) {
+            if (done)
+                done(facts.and_then([&](const NameFacts & known) { return planNames(known, pattern); }).and_then(use)
+                    .transform_error(safeError));
+        });
 }
 
 template <model::Result<uint64_t> (*start)(Workspace &, GroupId)>
@@ -670,6 +726,22 @@ std::vector<CommandInfo> describeAll()
                 renamePhoto(workspace, arguments.photo("photo"), arguments.text("name"),
                     withValue(std::move(done), describeRenamed));
             }, false, true},
+        {"preview_rename_photos", "The names rename_photos would give, without changing anything. The state of a photo is new_name, "
+            "unchanged, or problem with a reason. A name that is taken gets a number, such as \" (2)\".", renameArguments(),
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                planRenaming(workspace, values, std::move(done), describeNames);
+            }, true},
+        {"rename_photos", "Starts to rename many photos by one pattern, such as 2020-08-01_Place_7784, and returns the job. See "
+            "job_status, and preview_rename_photos for the names. The files of a photo go with it, as with rename_photo. Nothing is "
+            "replaced: a name that is taken gets a number, such as \" (2)\". A photo without a capture time or number that the "
+            "pattern needs keeps its name. undo_group takes everything back.", renameArguments(),
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                planRenaming(workspace, values, std::move(done), [&workspace](const std::vector<PlannedName> & plan) {
+                    return startRenaming(workspace, plan).transform([&](uint64_t job) {
+                        return describeJob(*workspace.jobs().find(job));
+                    });
+                });
+            }, false, false, true},
         {"recycle_photos", "Starts to move photos to the recycle bin and returns the job. See job_status. The saved edit, .xmp "
             "files and the JPEG of the camera, also one in the subfolder JPEG, go with a photo. A photo that the recycle bin would not keep stays.",
             {manyPhotos()},

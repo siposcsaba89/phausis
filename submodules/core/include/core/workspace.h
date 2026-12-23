@@ -127,6 +127,7 @@ private:
     bool m_running = false;
     bool m_needs_document = true; /// false: it also runs for a photo that cannot be read
     bool m_moves_files = false; /// a worker does it right now, so the command cannot end before
+    bool m_runs_while_closing = false;
 };
 
 /// Owns the documents of all photos. Everything except post() belongs to the main thread. Completion functions and
@@ -146,8 +147,10 @@ public:
     /// Moves the files of a photo on a worker, after the commands before and with everything saved. When the work
     /// succeeds the photo is gone, and its document and the later commands for it with it. Otherwise nothing may have
     /// changed. Without a new photo it was removed. When the files were only copied, the old photo stays as it is. The photo is not loaded for it, so this works for damaged ones too.
+    /// A step of something that must not stay half done also runs after close().
     void submitMove(model::PhotoId photo, std::optional<model::PhotoId> new_photo,
-        std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done);
+        std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done,
+        bool runs_while_closing = false);
     void post(std::function<void()> function);
     /// Returns a function for another thread. It passes its value to next on the main thread, or drops it when the
     /// workspace does not exist any more.

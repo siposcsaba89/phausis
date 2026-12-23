@@ -38,6 +38,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/moved_files.h
     include/${PROJECT_NAME}/param_list.h
     include/${PROJECT_NAME}/photo_changes.h
+    include/${PROJECT_NAME}/photo_names.h
     include/${PROJECT_NAME}/photo_profiles.h
     include/${PROJECT_NAME}/value.h
     include/${PROJECT_NAME}/verified_copy.h
@@ -76,9 +77,12 @@ add_library(${PROJECT_NAME} STATIC
     src/main_queue.h
     src/param_list.cpp
     src/photo_changes.cpp
+    src/photo_names.cpp
     src/photo_profiles.cpp
     src/recycle_bin.h
     $<IF:$<PLATFORM_ID:Windows>,src/recycle_bin_windows.cpp,src/recycle_bin_other.cpp>
+    src/rename_steps.h
+    src/renaming.cpp
     src/text.cpp
     src/text.h
     src/value.cpp
@@ -138,6 +142,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_jobs.cpp
         tests/test_param_list.cpp
         tests/test_photo_changes.cpp
+        tests/test_photo_names.cpp
         tests/test_photo_profiles.cpp
         tests/test_saving.cpp
         tests/test_threads.cpp

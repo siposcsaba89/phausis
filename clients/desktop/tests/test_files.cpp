@@ -146,6 +146,12 @@ TEST(FileMessages, SayWhatHappened)
     EXPECT_EQ(progress.lines, std::vector<std::string>{"2 of 2"});
     EXPECT_EQ(progress.progress, 1.0f);
 
+    core::Job renamed{.kind = core::JobKind::Rename};
+    renamed.items.push_back({{"a.CR2"}, core::JobResult{.file = "x_1.CR2", .changed = true}});
+    renamed.items.push_back({{"b.CR2"}, std::unexpected(model::Error{model::ErrorCode::AlreadyExists, ""})});
+    EXPECT_EQ(describeRenaming(renamed, false)(ENGLISH), "The photo is now x_1.CR2. Ctrl+Z takes it back. b.CR2 could not be "
+        "renamed. A file with this name exists already.");
+
     core::Job recycled{.kind = core::JobKind::Recycle};
     recycled.items.push_back(itemOf("a.CR2", core::MovedFiles()));
     EXPECT_FALSE(describeResult(recycled));

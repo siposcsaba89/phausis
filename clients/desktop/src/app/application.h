@@ -19,6 +19,7 @@
 #include "app/job_progress.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
+#include "app/rename_dialog.h"
 #include "app/settings_tasks.h"
 #include "app/tone_source.h"
 #include "app/ui.h"
@@ -187,6 +188,7 @@ private:
     void choosePath(bool folder);
     void startFileTasks();
     void startExportDialog();
+    void startRenameDialog();
     /// Asks with the dialog of the system.
     void askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
@@ -246,9 +248,11 @@ private:
     std::unique_ptr<PhotoData> m_photo_data;
     std::unique_ptr<Dialogs> m_dialogs;
     std::unique_ptr<JobProgress> m_progress;
+    std::unique_ptr<ChangeSteps> m_steps;
     std::unique_ptr<SettingsTasks> m_settings;
     std::unique_ptr<FileTasks> m_files;
     std::unique_ptr<ExportDialog> m_export;
+    std::unique_ptr<RenameDialog> m_rename;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureSource> m_pictures;
     std::unique_ptr<ToneSource> m_tones;

@@ -7,6 +7,7 @@
 #include <model/photo.h>
 #include "core/history.h"
 #include "core/mark.h"
+#include "core/verified_copy.h"
 
 namespace core
 {
@@ -16,10 +17,18 @@ struct MarkChange
     Mark after;
 };
 
+struct NameChange
+{
+    model::PhotoId before;
+    model::PhotoId after;
+    FileStamp file;
+};
+
 struct ChangedPhoto
 {
-    model::PhotoId photo;
-    std::optional<MarkChange> mark = {}; /// empty: its edit was changed
+    model::PhotoId photo; /// where it is now
+    std::optional<MarkChange> mark = {};
+    std::optional<NameChange> name = {}; /// both empty: its edit was changed
 };
 
 /// The photos each change to several photos has changed, only while the program runs. A program that opens its workspace

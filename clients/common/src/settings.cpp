@@ -4,6 +4,7 @@
 #include <string>
 #include <thread>
 #include <type_traits>
+#include <utility>
 #include <nlohmann/json.hpp>
 #include "common/data_lock.h"
 
@@ -82,6 +83,20 @@ ExportSettings toExport(const Json & json)
     return settings;
 }
 
+constexpr std::pair<core::NumberPart, const char *> NUMBER_PARTS[] = {{core::NumberPart::None, "none"},
+    {core::NumberPart::Original, "original"}, {core::NumberPart::Counter, "counter"}};
+
+RenameSettings toRenaming(const Json & json)
+{
+    RenameSettings settings;
+    if (json.contains("date") && json["date"].is_boolean())
+        settings.has_date = json["date"].get<bool>();
+    for (const auto & [number, name] : NUMBER_PARTS)
+        if (json.contains("number") && json["number"] == name)
+            settings.number = number;
+    return settings;
+}
+
 GallerySettings toGallery(const Json & json)
 {
     GallerySettings gallery;
@@ -142,6 +157,16 @@ void store(Json & json, const ExportSettings & settings)
     json["quality"] = settings.quality;
 }
 
+void store(Json & json, const RenameSettings & settings)
+{
+    if (!json.is_object())
+        json = Json::object();
+    json["date"] = settings.has_date;
+    for (const auto & [number, name] : NUMBER_PARTS)
+        if (settings.number == number)
+            json["number"] = name;
+}
+
 model::Result<Settings> toSettings(const Json & json, const fs::path & file)
 {
     const Json folders = json.value("mcp", Json::object()).value("allowed_folders", Json());
@@ -160,6 +185,8 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
         settings.editor = toEditor(json["editor"]);
     if (json.contains("export") && json["export"].is_object())
         settings.exporting = toExport(json["export"]);
+    if (json.contains("rename") && json["rename"].is_object())
+        settings.renaming = toRenaming(json["rename"]);
     if (json.contains("language") && json["language"].is_string())
         settings.language = json["language"].get<std::string>();
     return settings;
@@ -221,6 +248,8 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
     }
     if (settings->exporting != old.exporting)
         store((*json)["export"], settings->exporting);
+    if (settings->renaming != old.renaming)
+        store((*json)["rename"], settings->renaming);
     if (settings->language != old.language)
         (*json)["language"] = settings->language;
     if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)

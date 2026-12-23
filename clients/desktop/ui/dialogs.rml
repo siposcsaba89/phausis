@@ -16,7 +16,7 @@
                     <span class="setting-label">{{field.label | rml}}</span>
                     <div class="setting-value">
                         <button class="opener" data-if="field.has_list" data-event-click="open_field(i)"><span class="chosen">{{field.choice | rml}}</span><icon name="down"/></button>
-                        <div class="setting-text" data-if="field.has_text"><input class="text" type="text" maxlength="9" data-value="field.text" data-event-change="enter(i)"/><span class="dim">{{field.ending | rml}}</span></div>
+                        <div class="setting-text" data-if="field.has_text" data-class-long="field.is_long"><input class="text" type="text" maxlength="200" data-value="field.text" data-event-change="enter(i)"/><span class="dim">{{field.ending | rml}}</span></div>
                         <div class="setting-slider" data-if="field.has_slider"><div class="setting-rail range"><div class="rail"/><input type="range" step="1" min="0" max="100" data-value="field.number" data-event-change="slide(i)"/></div><span class="number">{{field.number}}</span></div>
                         <button class="switch" data-if="field.has_switch" data-class-on="field.is_on" data-event-click="toggle(i)"><div class="knob"/></button>
                         <p class="setting-note" data-if="field.note != ''">{{field.note | rml}}</p>
@@ -31,6 +31,14 @@
             <div class="dialog-row" data-for="row : rows">
                 <span class="dialog-label" data-class-strong="row.is_strong">{{row.label | rml}}</span>
                 <span class="dialog-value" data-class-strong="row.is_strong">{{row.value | rml}}</span>
+            </div>
+            <div class="dialog-list" data-if="has_list">
+                <p class="list-title" data-if="list_title != ''">{{list_title | rml}}</p>
+                <div id="list" data-style-height="list_height">
+                    <div data-style-height="space_above"/>
+                    <div data-for="row : list"><div class="list-row" data-class-problem="row.is_strong"><span class="old">{{row.label | rml}}</span><span class="new">{{row.value | rml}}</span></div></div>
+                    <div data-style-height="space_below"/>
+                </div>
             </div>
             <div class="dialog-progress" data-if="has_progress"><div data-style-width="progress"/></div>
         </div>

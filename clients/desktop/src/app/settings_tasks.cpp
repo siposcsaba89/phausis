@@ -8,9 +8,6 @@ namespace desktop
 {
 namespace
 {
-/// Most changes end before, and then no dialog flashes up.
-constexpr ProgressOptions PROGRESS{.pause = std::chrono::milliseconds(300)};
-
 std::set<model::ParamId> allSettings()
 {
     std::set<model::ParamId> all;
@@ -38,10 +35,10 @@ bool isPartOfOther(model::ParamId id)
 }
 }
 
-SettingsTasks::SettingsTasks(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress, Callbacks callbacks) :
+SettingsTasks::SettingsTasks(core::Workspace & workspace, Dialogs & dialogs, ChangeSteps & steps, Callbacks callbacks) :
     m_workspace(workspace),
     m_dialogs(dialogs),
-    m_progress(progress),
+    m_steps(steps),
     m_callbacks(std::move(callbacks))
 {
 }
@@ -49,34 +46,6 @@ SettingsTasks::SettingsTasks(core::Workspace & workspace, Dialogs & dialogs, Job
 bool SettingsTasks::canPaste() const
 {
     return m_copied.has_value();
-}
-
-bool SettingsTasks::isIdle() const
-{
-    return !m_is_busy;
-}
-
-void SettingsTasks::addStep(std::function<void()> step)
-{
-    m_steps.push_back(std::move(step));
-    runNext();
-}
-
-void SettingsTasks::runNext()
-{
-    if (m_is_busy || m_steps.empty())
-        return;
-    m_is_busy = true;
-    const std::function<void()> next = std::move(m_steps.front());
-    m_steps.pop_front();
-    next();
-}
-
-void SettingsTasks::endStep()
-{
-    m_is_busy = false;
-    m_callbacks.on_change();
-    runNext();
 }
 
 void SettingsTasks::tell(Message message)
@@ -91,16 +60,16 @@ void SettingsTasks::run(SettingsAction action, const Photos & photos)
         return;
     switch (action)
     {
-    case SettingsAction::Copy: addStep([this, photo = photos.front()] { copy(photo); }); break;
-    case SettingsAction::Paste: addStep([this, photos] { paste(photos, usualSettings()); }); break;
+    case SettingsAction::Copy: m_steps.add([this, photo = photos.front()] { copy(photo); }); break;
+    case SettingsAction::Paste: m_steps.add([this, photos] { paste(photos, usualSettings()); }); break;
     case SettingsAction::Choose:
-        addStep([this, photos] {
+        m_steps.add([this, photos] {
             ask(photos);
-            endStep();
+            m_steps.end();
         });
         break;
     case SettingsAction::Reset:
-        addStep([this, photos] {
+        m_steps.add([this, photos] {
             change(photos, [](core::Workspace & workspace, model::PhotoId photo, core::Origin origin, core::CommandDone done) {
                 core::reset(workspace, std::move(photo), allSettings(), origin, std::move(done));
             }, "settings.were_reset");
@@ -125,7 +94,7 @@ void SettingsTasks::copy(const model::PhotoId & photo)
         }
         else
             tell(couldNotCopy(copied->name, result.error()));
-        endStep();
+        m_steps.end();
     });
 }
 
@@ -134,7 +103,7 @@ void SettingsTasks::paste(const Photos & photos, const std::set<model::ParamId> 
     if (!m_copied)
     {
         tell(simple("settings.nothing_copied"));
-        return endStep();
+        return m_steps.end();
     }
     core::CopiedSettings copied = m_copied->settings;
     copied.settings = settings;
@@ -151,7 +120,7 @@ void SettingsTasks::ask(const Photos & photos)
     const auto close = [this] { m_dialogs.close(); };
     const auto answer = [this, photos, chosen] {
         m_dialogs.close();
-        addStep([this, photos, chosen] { paste(photos, *chosen); });
+        m_steps.add([this, photos, chosen] { paste(photos, *chosen); });
     };
     m_dialogs.show([count = photos.size(), name = m_copied->name, chosen, close, answer](const Texts & texts) {
         DialogContent content{.title = texts.counted("paste.title", count),
@@ -182,46 +151,15 @@ void SettingsTasks::change(const Photos & photos, core::PhotoChange change, std:
 {
     const bool in_gallery = m_callbacks.is_in_gallery();
     const uint64_t number = core::startChange(m_workspace, photos, core::Actor::User, std::move(change));
-    m_progress.follow(number, [this, success, in_gallery](const core::Job & job) {
+    m_steps.follow(number, [this, success, in_gallery](const core::Job & job) {
         const bool changed = std::ranges::any_of(job.items, [](const core::JobItem & item) {
             return item.result && *item.result && (*item.result)->changed;
         });
         if (in_gallery && changed)
-        {
-            m_groups.resize(m_done);
-            m_groups.push_back(job.group);
-            ++m_done;
-        }
-        tell(describeChange(job, in_gallery ? success : std::string_view()));
-        endStep();
-    }, PROGRESS);
-}
-
-void SettingsTasks::undo()
-{
-    addStep([this] { step(true); });
-}
-
-void SettingsTasks::redo()
-{
-    addStep([this] { step(false); });
-}
-
-void SettingsTasks::step(bool back)
-{
-    if (back ? m_done == 0 : m_done == m_groups.size())
-        return endStep();
-    const core::GroupId group = m_groups[back ? --m_done : m_done++];
-    const model::Result<uint64_t> job = (back ? core::startUndo : core::startRedo)(m_workspace, group);
-    if (!job) // the core has forgotten the group, and with it all older ones
-    {
-        m_groups.clear();
-        m_done = 0;
-        return endStep();
-    }
-    m_progress.follow(*job, [this, back](const core::Job & job) {
-        tell(describeChange(job, back ? "settings.undone" : "settings.redone"));
-        endStep();
-    }, PROGRESS);
+            m_steps.remember(job.group, [](const core::Job & step, bool back) {
+                return describeChange(step, back ? "settings.undone" : "settings.redone");
+            });
+        return describeChange(job, in_gallery ? success : std::string_view());
+    });
 }
 }
