@@ -25,6 +25,8 @@ const char * toString(Status status)
     case Status::NotRecognised: return "not a recognised raw file";
     case Status::Unsupported: return "unsupported raw variant";
     case Status::Corrupt: return "corrupt raw file";
+    case Status::ReadFailed: return "cannot read file";
+    case Status::OutOfMemory: return "out of memory";
     }
     return "unknown";
 }
@@ -135,7 +137,7 @@ struct RawFile::Impl
         catch (const std::bad_alloc &)
         {
             message = "out of memory";
-            return Status::Corrupt;
+            return Status::OutOfMemory;
         }
     }
 };
@@ -145,7 +147,7 @@ RawFile::~RawFile() = default;
 RawFile::RawFile(RawFile &&) noexcept = default;
 RawFile & RawFile::operator=(RawFile &&) noexcept = default;
 
-Status RawFile::open(const std::string & path)
+Status RawFile::open(const std::filesystem::path & path)
 {
     m_impl.reset(new Impl());
     Impl & d = *m_impl;

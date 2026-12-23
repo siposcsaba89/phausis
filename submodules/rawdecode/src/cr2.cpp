@@ -31,6 +31,21 @@ const size_t PRESET_COUNT = 4;
 const size_t PRESET_STRIDE = 5;
 const int64_t CFA_RGGB = 1;
 
+std::string styleName(int64_t style)
+{
+    switch (style)
+    {
+    case 0x81: return "Standard";
+    case 0x82: return "Portrait";
+    case 0x83: return "Landscape";
+    case 0x84: return "Neutral";
+    case 0x85: return "Faithful";
+    case 0x86: return "Monochrome";
+    case 0x87: return "Auto";
+    default: return {};
+    }
+}
+
 class Cr2 : public Format
 {
 public:
@@ -132,6 +147,9 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
         const std::vector<int64_t> strips = raw.values(0xC640, 3);
         if (strips[0])
         {
+            for (size_t i = 0; i < 3; ++i)
+                if (strips[i] < 0 || strips[i] > info.width)
+                    throw Error(Status::Corrupt, "invalid strip size");
             cr2->strip_count = int32_t(strips[0]);
             cr2->strip_width = int32_t(strips[1]);
             cr2->last_width = int32_t(strips[2]);
@@ -143,6 +161,10 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
 
     readColorData(notes, info);
     checkGeometry(info);
+    info.lens = optionalText([&]() { return exif.text(0xA434); });
+    if (info.lens.empty())
+        info.lens = optionalText([&]() { return notes.text(0x0095); });
+    info.picture_style = optionalText([&]() { return styleName(notes.values(0x00A0, 11)[10]); });
     /// Each sample takes at least one bit, so a smaller stream cannot hold the image.
     if (cr2->size * 8 < uint64_t(info.width) * uint64_t(info.height))
         throw Error(Status::Corrupt, "truncated file");

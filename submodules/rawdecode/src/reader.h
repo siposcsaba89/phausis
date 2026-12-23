@@ -34,7 +34,7 @@ protected:
 class FileReader : public Reader
 {
 public:
-    explicit FileReader(const std::string & path);
+    explicit FileReader(const std::filesystem::path & path);
     uint64_t size() const override { return m_size; }
 
 private:

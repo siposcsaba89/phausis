@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -16,6 +17,8 @@ enum class Status
     NotRecognised = 2,
     Unsupported = 3,
     Corrupt = 4,
+    ReadFailed = 5,
+    OutOfMemory = 6,
 };
 
 const char * toString(Status status);
@@ -46,6 +49,8 @@ struct Info
 {
     std::string make;
     std::string model;
+    std::string lens; /// empty when unknown
+    std::string picture_style; /// empty when unknown
     int32_t width = 0;
     int32_t height = 0;
     int32_t orientation = 1; /// EXIF orientation
@@ -69,7 +74,7 @@ public:
     RawFile & operator=(RawFile && other) noexcept;
 
     /// Reads metadata only.
-    Status open(const std::string & path);
+    Status open(const std::filesystem::path & path);
     const Info & info() const;
 
     /// Writes info().width * info().height values.

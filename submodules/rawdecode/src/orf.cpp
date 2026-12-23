@@ -122,6 +122,19 @@ struct PresetTag
 const PresetTag PRESETS[] = {{0x0102, 3000.f}, {0x0103, 3300.f}, {0x0104, 3600.f}, {0x0105, 3900.f}, {0x0107, 4300.f},
                              {0x0109, 4800.f}, {0x010A, 5300.f}, {0x010B, 6000.f}, {0x010D, 7500.f}};
 
+std::string modeName(int64_t mode)
+{
+    switch (mode)
+    {
+    case 1: return "Vivid";
+    case 2: return "Natural";
+    case 3: return "Muted";
+    case 4: return "Portrait";
+    case 5: return "i-Enhance";
+    default: return {};
+    }
+}
+
 uint64_t makerHeaderSize(Reader & reader, uint64_t maker)
 {
     const std::vector<uint8_t> id = reader.read(maker, 16);
@@ -158,7 +171,8 @@ std::unique_ptr<Format> openOrf(Reader & reader, Info & info)
         orf->size <= STREAM_HEADER || orf->size * 8 < pixels * MIN_BITS_PER_PIXEL)
         throw Error(Status::Corrupt, "truncated file");
 
-    const uint64_t maker = Ifd(reader, uint64_t(ifd0.value(0x8769))).dataOffset(0x927C);
+    const Ifd exif(reader, uint64_t(ifd0.value(0x8769)));
+    const uint64_t maker = exif.dataOffset(0x927C);
     const Ifd notes(reader, maker + makerHeaderSize(reader, maker), int64_t(maker));
     const Ifd proc(reader, maker + uint64_t(notes.value(0x2040)), int64_t(maker));
     const std::vector<int64_t> wb = proc.values(0x0100, 2);
@@ -187,6 +201,11 @@ std::unique_ptr<Format> openOrf(Reader & reader, Info & info)
     info.crop.width = int32_t(proc.value(0x0614));
     info.crop.height = int32_t(proc.value(0x0615));
     checkGeometry(info);
+    const auto part = [&](uint16_t tag) { return Ifd(reader, maker + uint64_t(notes.value(tag)), int64_t(maker)); };
+    info.lens = optionalText([&]() { return exif.text(0xA434); });
+    if (info.lens.empty())
+        info.lens = optionalText([&]() { return part(0x2010).text(0x0203); });
+    info.picture_style = optionalText([&]() { return modeName(part(0x2020).values(0x0520)[0]); });
 
     if (notes.has(0x2020))
     {

@@ -36,11 +36,11 @@ std::vector<uint8_t> Reader::read(uint64_t offset, uint64_t count)
     return data;
 }
 
-FileReader::FileReader(const std::string & path) : m_stream(path.c_str(), std::ios::binary | std::ios::ate)
+FileReader::FileReader(const std::filesystem::path & path) : m_stream(path, std::ios::binary | std::ios::ate)
 {
     const std::streamoff size = m_stream ? std::streamoff(m_stream.tellg()) : -1;
     if (size < 0)
-        throw Error(Status::OpenFailed, "cannot open " + path);
+        throw Error(Status::OpenFailed, "cannot open the file");
     m_size = uint64_t(size);
 }
 
@@ -49,7 +49,7 @@ void FileReader::readInto(uint64_t offset, size_t count, uint8_t * out)
     m_stream.clear();
     m_stream.seekg(std::streamoff(offset));
     if (!m_stream.read(reinterpret_cast<char *>(out), std::streamsize(count)))
-        throw Error(Status::Corrupt, "read failed");
+        throw Error(Status::ReadFailed, "cannot read the file");
 }
 
 void MemoryReader::readInto(uint64_t offset, size_t count, uint8_t * out)

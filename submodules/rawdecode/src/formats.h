@@ -23,4 +23,20 @@ void addPreset(Info & info, float temperature, double r, double g, double b);
 void setMakerMatrix(Info & info, const std::vector<int64_t> & m);
 void addPreview(Info & info, Reader & reader, uint64_t offset, uint64_t size);
 
+/// For descriptive tags: a damaged one counts as missing.
+template <typename F>
+std::string optionalText(F read)
+{
+    try
+    {
+        return read();
+    }
+    catch (const Error & e)
+    {
+        if (e.status() == Status::ReadFailed)
+            throw;
+        return {};
+    }
+}
+
 }

@@ -2,6 +2,7 @@
 #include "lossless_jpeg.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace rawdecode
 {
@@ -201,6 +202,14 @@ struct PresetTag
     float temperature;
 };
 const PresetTag PRESETS[] = {{0x782D, 2500.f}, {0x782C, 3200.f}, {0x7824, 4500.f}, {0x782B, 6000.f}, {0x782A, 8500.f}};
+
+std::string readPictureStyle(Reader & reader, const Ifd & exif)
+{
+    const uint64_t maker = exif.dataOffset(0x927C);
+    const std::vector<uint8_t> id = reader.read(maker, 4);
+    const bool has_header = std::memcmp(id.data(), "SONY", 4) == 0 || std::memcmp(id.data(), "VHAB", 4) == 0;
+    return Ifd(reader, maker + (has_header ? 12 : 0)).text(0xB020);
+}
 }
 
 std::unique_ptr<Format> openArw(Reader & reader, Info & info)
@@ -263,6 +272,12 @@ std::unique_ptr<Format> openArw(Reader & reader, Info & info)
         addPreset(info, p.temperature, double(v[0]), double(v[1]), double(v[2]));
     }
     checkGeometry(info);
+    if (ifd0.has(0x8769))
+    {
+        const auto exif = [&]() { return Ifd(reader, uint64_t(ifd0.value(0x8769))); };
+        info.lens = optionalText([&]() { return exif().text(0xA434); });
+        info.picture_style = optionalText([&]() { return readPictureStyle(reader, exif()); });
+    }
 
     if (ifd0.has(0x0201) && ifd0.has(0x0202))
         addPreview(info, reader, uint64_t(ifd0.value(0x0201)), uint64_t(ifd0.value(0x0202)));
