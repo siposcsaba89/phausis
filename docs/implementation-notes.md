@@ -1182,7 +1182,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - After tidying, the JPEG in the subfolder "JPEG" still goes with its photo. Other names of the subfolder, possible with `move_paired_jpegs`, are not known.
 - A move to another drive always shows the dialog with the progress, also for one photo, with a hint that the originals are deleted.
 - Cancelling the search for JPEGs only ignores its result.
-- Dragging a photo onto a folder is left out: there is no undo for a move, and a single click opens a photo.
+- Dragging a photo onto a folder is left out: there is no undo for a move.
 
 ## Work package C12: renaming several photos
 

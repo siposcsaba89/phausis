@@ -292,6 +292,11 @@
     <p class="several" data-if="selection != ''">{{selection}}</p>
     <p class="nothing" data-if="info_name == ''">[[info.nothing]]</p>
     <p class="name" data-if="info_name != ''">{{info_name | rml}}</p>
+    <div class="marks" data-if="info_name != ''">
+        <stars data-attr-rating="rating" data-class-rated="rating > 0" data-event-click="click_star"/>
+        <button class="step pick" data-class-on="is_picked" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
+        <button class="step reject" data-class-on="is_rejected" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+    </div>
     <div class="states" data-if="info_edited || info_raw_jpeg">
         <span data-if="info_raw_jpeg">[[gallery.raw_jpeg]]</span>
         <span class="edited" data-if="info_edited"><icon name="edit"/>[[info.edited]]</span>

@@ -24,14 +24,17 @@ public:
         m_script.key(key, modifiers);
         m_script.settle();
     }
-    void clickStar(Rml::Element * stars, int star) const
+    void clickStar(Rml::Element * stars, int star, bool twice = false) const
     {
         const Rml::Vector2f corner = stars->GetAbsoluteOffset(Rml::BoxArea::Content);
         const Rml::Vector2f size = stars->GetBox().GetSize();
         const model::Point place{corner.x + size.x * (float(star) - 0.5f) / 5.0f, corner.y + size.y * 0.5f};
         m_script.move(place);
         m_script.settle();
-        m_script.click(place);
+        if (twice)
+            m_script.doubleClick(place);
+        else
+            m_script.click(place);
         m_script.settle();
     }
     /// Such as "3p 0- 5x": the stars and the flag of each photo.
@@ -98,6 +101,11 @@ void checkGivingMarks(Application & application, Script & script, Report & repor
         selected == "3p 4x 4x 2-" && window.marks() == "3p 4x 4x 0-" && application.isInGallery() &&
         window.gallery().selectedCount() == 2, other + " / " + selected + " / " + window.marks());
 
+    window.clickStar(window.card(3)->QuerySelector("stars"), 4, true);
+    report.check("a double-click on a star rates once and opens nothing", window.marks() == "3p 4x 4x 4-" && application.isInGallery(),
+        window.marks());
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+
     script.rightClick(script.middleOf(window.card(1)));
     script.settle();
     script.click(script.middleOf(window.menu().at(8)));
@@ -110,6 +118,23 @@ void checkGivingMarks(Application & application, Script & script, Report & repor
     script.click(script.middleOf(window.menu().at(4)));
     script.settle();
     report.check("the menu does the same", ratings == 6 && window.marks() == "3p 1- 1- 0-", window.marks());
+}
+
+void checkMarksInDataPanel(Application & application, Script & script, Report & report, const Marking & window)
+{
+    application.explorer().toggleInfo();
+    window.press(SDLK_HOME);
+    Rml::Element * stars = script.find("#info stars");
+    const bool shown = stars->IsVisible(true) && stars->GetAttribute<int>("rating", -1) == 3 &&
+        script.find("#info .pick")->IsClassSet("on");
+    window.clickStar(stars, 2, true);
+    script.click(script.middleOf(script.find("#info .reject")));
+    script.settle();
+    report.check("the photo data show stars and flag, and change them", shown && window.marks().starts_with("2x"), window.marks());
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    application.explorer().toggleInfo();
+    script.settle();
 }
 
 void checkMarksInEditor(Application & application, Script & script, Report & report, const Marking & window)
@@ -169,6 +194,7 @@ void checkMarks(Application & application, Script & script, Report & report)
     script.settle();
     const Marking window(application, script);
     checkGivingMarks(application, script, report, window);
+    checkMarksInDataPanel(application, script, report, window);
     checkMarksInEditor(application, script, report, window);
     script.waitUntil([&] { return application.workspace().unsavedPhotos().empty(); });
     openFolder(application, script, root);

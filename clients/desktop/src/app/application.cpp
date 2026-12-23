@@ -541,6 +541,7 @@ void Application::clickPhoto(int photo, PhotoClick click)
 {
     switch (click)
     {
+    case PhotoClick::Select: m_gallery->visit(photo); break;
     case PhotoClick::Open: openPhoto(photo); break;
     case PhotoClick::Toggle: m_gallery->toggle(photo); break;
     case PhotoClick::SelectTo: m_gallery->selectTo(photo, false); break;
@@ -558,6 +559,8 @@ void Application::clickStar(int photo, int star)
 
 void Application::clickStar(int star)
 {
+    if (m_in_gallery)
+        return clickStar(m_gallery->current(), star);
     if (const core::Document * document = m_editor->document())
         markPhotos(m_files->currentPhoto(), {.rating = star == document->mark().rating ? 0 : star});
 }
@@ -1503,6 +1506,11 @@ void Application::markPhotos(const FileTasks::Photos & photos, const core::MarkP
 
 void Application::toggleFlag(core::Flag flag)
 {
+    if (m_in_gallery)
+    {
+        const core::Mark & mark = m_gallery->photos()[size_t(m_gallery->current())].mark;
+        return markPhotos(m_files->chosenPhotos(), {.flag = mark.flag == flag ? core::Flag::None : flag});
+    }
     if (const core::Document * document = m_editor->document())
         markPhotos(m_files->currentPhoto(), {.flag = document->mark().flag == flag ? core::Flag::None : flag});
 }

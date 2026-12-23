@@ -148,6 +148,12 @@ void describePhotoData(WindowContent & content, const Texts & texts, const Galle
     content.info_name = photo.name;
     content.info_edited = photo.is_edited;
     content.info_raw_jpeg = photo.has_jpeg;
+    if (content.in_gallery)
+    {
+        content.rating = photo.mark.rating;
+        content.is_picked = photo.mark.flag == core::Flag::Picked;
+        content.is_rejected = photo.mark.flag == core::Flag::Rejected;
+    }
     const auto add = [&](std::string_view label, std::string value) {
         if (!value.empty())
             content.info_rows.push_back({texts(label), std::move(value)});

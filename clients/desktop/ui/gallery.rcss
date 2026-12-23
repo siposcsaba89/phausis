@@ -236,6 +236,13 @@
 #info .several { margin-bottom: 10dp; font-weight: 600; color: var(--accent); }
 #info .nothing { color: var(--text-dim); }
 #info .name { font-size: 15dp; line-height: 20dp; font-weight: 600; word-break: break-word; }
+#info .marks { display: flex; align-items: center; margin-top: 8dp; }
+#info .marks stars { width: 100dp; height: 20dp; margin: 0 8dp 0 -2dp; }
+#info .marks button { width: 26dp; height: 24dp; line-height: 24dp; padding: 0; border-radius: 6dp; text-align: center; color: var(--text-dim); }
+#info .marks button:hover { color: var(--text); }
+#info .marks button.on { background-color: #ffffff18; color: var(--text); }
+#info .marks .reject.on { color: var(--problem); }
+#info .marks icon { width: 14dp; height: 14dp; position: relative; top: -1dp; }
 #info .states { display: flex; flex-wrap: wrap; gap: 6dp; margin-top: 8dp; }
 #info .states span {
     display: block;

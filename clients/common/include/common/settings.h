@@ -22,7 +22,7 @@ struct GallerySettings
     bool folders_shown = true;
     float folders_width = 240.0f; /// at 100 %
     bool with_subfolders = true;
-    bool info_shown = false; /// the data of the selected photo
+    bool info_shown = true; /// the data of the selected photo
     float thumbnail_size = 208.0f;
     bool sort_by_time = true;
     bool descending = true;

@@ -121,7 +121,7 @@ struct WindowContent
     bool measuring = false;
     std::string notice;
     std::string zoom_text;
-    int rating = 0; /// of the open photo
+    int rating = 0; /// of the open photo, or of the current one in the gallery
     bool is_picked = false;
     bool is_rejected = false;
     bool zoom_fit = true;

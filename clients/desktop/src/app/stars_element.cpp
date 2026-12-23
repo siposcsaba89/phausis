@@ -25,6 +25,20 @@ int StarsElement::starAt(float x)
     return std::clamp(1 + int(place * COUNT), 1, COUNT);
 }
 
+bool StarsElement::isSecondClick() const
+{
+    return m_is_second_click;
+}
+
+void StarsElement::ProcessDefaultAction(Rml::Event & event)
+{
+    Element::ProcessDefaultAction(event);
+    if (event == Rml::EventId::Dblclick)
+        m_is_second_click = true;
+    else if (event == Rml::EventId::Mousedown || event == Rml::EventId::Click)
+        m_is_second_click = false;
+}
+
 void StarsElement::OnResize()
 {
     m_outdated = true;

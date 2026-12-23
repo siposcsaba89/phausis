@@ -420,7 +420,7 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     });
     bind("files", [this](Rml::Event &, const Arguments & arguments) { m_events.runFileAction(firstText(arguments)); });
     bind("click_star", [this](Rml::Event & event, const Arguments &) {
-        if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()))
+        if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
             m_events.clickStar(stars->starAt(mouseOf(event).x));
     });
     bind("press_curve", [this](Rml::Event & event, const Arguments &) {
