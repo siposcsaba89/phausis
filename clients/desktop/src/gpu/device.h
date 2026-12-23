@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -53,12 +54,13 @@ public:
     operator VkInstance() const { return m_instance; }
     std::vector<DeviceInfo> devices(VkSurfaceKHR surface) const;
     bool isValidating() const;
-    ValidationLog & log();
+    /// Also usable after the end of the instance.
+    std::shared_ptr<ValidationLog> log() const;
 private:
     VkInstance m_instance = nullptr;
     VkDebugUtilsMessengerEXT m_messenger = nullptr;
     bool m_validating = false;
-    ValidationLog m_log;
+    std::shared_ptr<ValidationLog> m_log = std::make_shared<ValidationLog>();
 };
 
 /// Every use of the queue goes through this class, so several threads can share it.

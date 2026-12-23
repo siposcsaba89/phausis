@@ -20,6 +20,7 @@ class View
 public:
     void setPhoto(model::Size size);
     void setCanvas(model::Size size);
+    model::Size canvas() const;
 
     double fitZoom() const;
     double zoom() const; /// screen pixels for each pixel of the photo

@@ -1,0 +1,40 @@
+#include "app/start.h"
+
+#include <cstdio>
+#include "app/resources.h"
+
+namespace desktop
+{
+bool readOption(StartOptions & options, std::string_view argument)
+{
+    if (argument == "--native-title-bar")
+        options.native_title_bar = true;
+    else if (argument == "--log-frames")
+        options.log_frames = true;
+    else if (argument == "--validate")
+        options.graphics.validation = true;
+    else if (!argument.starts_with("--"))
+        options.photo = fromUtf8(argument);
+    else
+        return false;
+    return true;
+}
+
+int runDesktop(StartOptions options, Parts parts)
+{
+    const SdlSession sdl;
+    const auto fail = [](const std::string & reason) {
+        std::fprintf(stderr, "PixelLight cannot start: %s\n", reason.c_str());
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PixelLight",
+            ("PixelLight cannot start: " + reason + ".").c_str(), nullptr);
+        return 1;
+    };
+    if (!sdl.error().empty())
+        return fail(sdl.error());
+    const auto application = Application::create(std::move(options), std::move(parts));
+    if (!application)
+        return fail(application.error().message);
+    (*application)->run();
+    return 0;
+}
+}

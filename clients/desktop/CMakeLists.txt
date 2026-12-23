@@ -9,6 +9,7 @@ set(CMAKE_MAP_IMPORTED_CONFIG_MINSIZEREL RelWithDebInfo Release "")
 set(CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO RelWithDebInfo Release "")
 
 option(BUILD_UNIT_TESTS "Build the unit tests that need no GPU, requires gtest" OFF)
+option(BUILD_DESKTOP_DEV "Build the window with a test renderer and its checks, requires mimalloc" OFF)
 
 set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 if (PROJECT_IS_TOP_LEVEL)
@@ -36,6 +37,8 @@ add_library(desktop_logic STATIC
     src/logic/picture_requests.h
     src/logic/view.cpp
     src/logic/view.h
+    src/logic/window_content.cpp
+    src/logic/window_content.h
 )
 target_include_directories(desktop_logic PUBLIC src)
 target_link_libraries(desktop_logic PUBLIC ::core ::model)
@@ -89,6 +92,81 @@ else()
     target_compile_definitions(desktop_gpu PUBLIC VK_USE_PLATFORM_WAYLAND_KHR VK_USE_PLATFORM_XLIB_KHR)
 endif()
 
+add_library(desktop_app STATIC
+    src/app/application.cpp
+    src/app/application.h
+    src/app/icon_element.cpp
+    src/app/icon_element.h
+    src/app/main_loop.cpp
+    src/app/main_loop.h
+    src/app/photo_element.cpp
+    src/app/photo_element.h
+    src/app/picture_source.cpp
+    src/app/picture_source.h
+    src/app/resources.cpp
+    src/app/resources.h
+    src/app/start.cpp
+    src/app/start.h
+    src/app/ui.cpp
+    src/app/ui.h
+    third_party/rmlui/RmlUi_Platform_SDL.cpp
+    third_party/rmlui/RmlUi_Platform_SDL.h
+)
+target_include_directories(desktop_app SYSTEM PUBLIC third_party/rmlui)
+target_compile_definitions(desktop_app PUBLIC RMLUI_SDL_VERSION_MAJOR=3)
+target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu ::rawio)
+
+set(PROGRAM_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
+set(LICENCES_FOLDER ${PROGRAM_FOLDER}/licences)
+set(COPY ${CMAKE_COMMAND} -E copy_if_different)
+set(LICENCE_COMMANDS)
+foreach(package rmlui freetype sdl3 volk vulkan-memory-allocator libjpeg-turbo dng-sdk nlohmann-json eigen3)
+    list(APPEND LICENCE_COMMANDS COMMAND ${COPY}
+        ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${package}/copyright ${LICENCES_FOLDER}/${package}.txt)
+endforeach()
+add_custom_target(desktop_files
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${LICENCES_FOLDER}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/ui ${PROGRAM_FOLDER}/ui
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts ${PROGRAM_FOLDER}/fonts
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/profiles ${PROGRAM_FOLDER}/profiles
+    COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/CREDITS.md ${PROGRAM_FOLDER}/CREDITS.md
+    COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/fonts/OFL.txt ${LICENCES_FOLDER}/inter.txt
+    ${LICENCE_COMMANDS}
+    VERBATIM)
+
+add_executable(pixellight WIN32 src/app/main.cpp)
+target_link_libraries(pixellight PRIVATE desktop_app)
+add_dependencies(pixellight desktop_files)
+
+if (BUILD_DESKTOP_DEV)
+    add_library(desktop_dev STATIC
+        dev/checks.cpp
+        dev/foreign_writer.cpp
+        dev/foreign_writer.h
+        dev/measure.cpp
+        dev/preview_renderer.cpp
+        dev/preview_renderer.h
+        dev/screenshots.cpp
+        dev/script.cpp
+        dev/script.h
+        dev/shared_preview_pictures.cpp
+        dev/shared_preview_pictures.h
+    )
+    target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(desktop_dev PUBLIC desktop_app)
+
+    add_executable(pixellight_dev dev/main.cpp)
+    target_link_libraries(pixellight_dev PRIVATE desktop_dev)
+    add_dependencies(pixellight_dev desktop_files)
+
+    # The validation layer of vcpkg corrupts the heap unless mimalloc is loaded at the start.
+    find_package(mimalloc CONFIG REQUIRED)
+    add_executable(pixellight_validated dev/main.cpp)
+    target_link_libraries(pixellight_validated PRIVATE mimalloc desktop_dev)
+    target_link_options(pixellight_validated PRIVATE /INCLUDE:mi_version)
+    add_dependencies(pixellight_validated desktop_files)
+endif()
+
 if (BUILD_UNIT_TESTS)
     enable_testing()
     find_package(GTest CONFIG REQUIRED)
@@ -101,4 +179,11 @@ if (BUILD_UNIT_TESTS)
     target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_link_libraries(desktop_tests PRIVATE desktop_logic GTest::gtest GTest::gtest_main)
     gtest_discover_tests(desktop_tests)
+
+    if (BUILD_DESKTOP_DEV)
+        add_executable(desktop_window_tests tests/test_window.cpp)
+        target_compile_definitions(desktop_window_tests PRIVATE UI_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/ui")
+        target_link_libraries(desktop_window_tests PRIVATE desktop_dev GTest::gtest GTest::gtest_main)
+        gtest_discover_tests(desktop_window_tests)
+    endif()
 endif()

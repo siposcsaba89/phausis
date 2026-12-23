@@ -1,0 +1,14 @@
+# Credits
+
+The window uses the work of others. The licence texts are in the folder `licences` next to the program.
+
+| Part | Licence | Source |
+|---|---|---|
+| Inter 4.1, the font | SIL Open Font Licence 1.1 | https://github.com/rsms/inter |
+| RmlUi 6.3, and its files in `third_party/rmlui` | MIT | https://github.com/mikke89/RmlUi |
+| FreeType, used by RmlUi. Portions of this software are copyright The FreeType Project (www.freetype.org). All rights reserved. | FreeType Licence | https://freetype.org |
+| SDL 3 | zlib | https://libsdl.org |
+| volk | MIT | https://github.com/zeux/volk |
+| Vulkan Memory Allocator | MIT | https://gpuopen.com |
+
+The icons were drawn for PixelLight. They are lines in `src/app/icon_element.cpp`.

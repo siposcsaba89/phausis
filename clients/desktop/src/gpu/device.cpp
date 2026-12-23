@@ -131,9 +131,9 @@ Instance::Instance(std::vector<const char *> extensions, bool validation)
         .pNext = &features,
         .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT |
             VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT,
-        .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT,
+        .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT,
         .pfnUserCallback = onMessage,
-        .pUserData = &m_log};
+        .pUserData = m_log.get()};
     const VkInstanceCreateInfo info{.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .pNext = m_validating ? &messages : nullptr,
         .pApplicationInfo = &application,
@@ -172,7 +172,7 @@ bool Instance::isValidating() const
     return m_validating;
 }
 
-ValidationLog & Instance::log()
+std::shared_ptr<ValidationLog> Instance::log() const
 {
     return m_log;
 }

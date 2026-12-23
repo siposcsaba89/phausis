@@ -31,8 +31,8 @@ public:
 
     /// The photo shown so far stays until the new one is loaded, also when that fails. The last call wins.
     void open(const std::filesystem::path & file);
-    /// For other threads. It does nothing after the end of the editor.
-    std::function<void(std::filesystem::path)> openLater();
+    /// For other threads: runs functions on the main thread, or not at all after the end of the editor.
+    std::function<void(std::function<void(Editor &)>)> later();
 
     /// Null without a photo. Valid until the next Workspace::runPending().
     const core::Document * document() const;

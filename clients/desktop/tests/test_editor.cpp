@@ -300,12 +300,12 @@ TEST_F(EditorTest, AnotherPhotoEndsTheDrag)
 TEST_F(EditorTest, NothingHappensAfterItsEnd)
 {
     openFirst();
-    const auto later = editor->openLater();
+    const auto later = editor->later();
     drag({0.6f});
     editor->releaseSlider();
     editor->open(folder / "second.CR2");
     editor.reset();
-    later(folder / "second.CR2");
+    later([this](desktop::Editor & e) { e.open(folder / "second.CR2"); });
     const int before = changes;
     settle();
     EXPECT_EQ(changes, before);

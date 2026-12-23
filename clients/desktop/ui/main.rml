@@ -1,0 +1,83 @@
+<rml>
+<head>
+    <title>PixelLight</title>
+    <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="controls.rcss"/>
+    <link type="text/rcss" href="layout.rcss"/>
+</head>
+<body data-model="window">
+
+<div id="topbar" data-class-inactive="!active">
+    <div class="side">
+        <div class="mark"/>
+        <div class="crumb" data-if="has_photo">
+            <span class="strong">{{photo_name}}</span>
+            <span class="dim">{{photo_details}}</span>
+            <span class="save" data-class-problem="save_problem">{{save_text}}</span>
+        </div>
+        <div class="crumb" data-if="!has_photo"><span class="strong">PixelLight</span></div>
+    </div>
+    <div class="tools">
+        <button class="tool" data-event-click="act('open')"><icon name="open"/>Open<div class="tip"><span>Open a photo (Ctrl+O)</span></div></button>
+        <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip"><span>Undo {{undo_label}} (Ctrl+Z)</span></div></button>
+        <button class="tool bare" data-class-off="redo_label == ''" data-event-click="act('redo')"><icon name="redo"/><div class="tip"><span>Redo {{redo_label}} (Ctrl+Y)</span></div></button>
+        <button class="tool" data-class-off="!can_change" data-event-click="act('reset_all')"><icon name="reset"/>Reset<div class="tip"><span>Remove all edits. Undo brings them back.</span></div></button>
+    </div>
+    <div class="window-buttons" data-if="own_title_bar">
+        <button data-event-click="act('minimise')"><icon name="minimise"/></button>
+        <button id="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>
+        <button class="close" data-event-click="act('close')"><icon name="close"/></button>
+    </div>
+</div>
+
+<div id="content">
+    <div class="canvas">
+        <div class="frame">
+            <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
+        </div>
+        <div class="empty" data-if="!has_photo &amp;&amp; opening == ''">
+            <icon name="photo"/>
+            <p class="strong">Open a raw photo</p>
+            <p class="dim">Drop a file here, or choose one.</p>
+            <button class="tool" data-event-click="act('open')"><icon name="open"/>Open</button>
+        </div>
+        <div class="badges">
+            <div class="badge" data-if="badge != ''">{{badge}}</div>
+            <div class="badge" data-if="opening != ''">Opening {{opening}}</div>
+        </div>
+        <div class="notice" data-if="notice != ''">
+            <p>{{notice}}</p>
+            <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/></button>
+        </div>
+        <div class="zoombar" data-if="has_photo">
+            <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">Fit</button>
+            <button data-class-on="zoom_full" data-event-click="act('zoom_full')">100%</button>
+            <span class="zoom-value">{{zoom_text}}</span>
+        </div>
+    </div>
+
+    <div class="panel" data-class-off="!can_change" data-class-empty="!has_photo">
+        <div class="section" data-for="section : sections">
+            <h2>{{section.title}}</h2>
+            <div class="control" data-for="control : section.controls" data-attr-param="control.name" data-class-changed="control.changed">
+                <div class="row">
+                    <label data-event-dblclick="reset(control.name)">{{control.label}}</label>
+                    <input class="value" type="text" data-if="control.kind == 'slider'" data-attr-param="control.name" data-event-blur="leave_text(control.name)" data-event-keydown="text_key(control.name)" data-event-keyup="text_key_up"/>
+                    <span class="value" data-if="control.kind == 'text'">{{control.text}}</span>
+                    <div class="choices" data-if="control.kind == 'choice'">
+                        <button data-for="choice : control.choices" data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label}}</button>
+                    </div>
+                </div>
+                <div class="slider" data-if="control.kind == 'slider'" data-event-mousedown="press(control.name)" data-event-dblclick="reset(control.name)">
+                    <div class="rail">
+                        <div class="fill" data-style-left="control.fill_start * 100 + '%'" data-style-width="control.fill_size * 100 + '%'"/>
+                        <div class="thumb" data-style-left="control.position * 100 + '%'"/>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</rml>

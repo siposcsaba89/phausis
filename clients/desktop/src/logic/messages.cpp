@@ -45,6 +45,8 @@ std::string couldNotChange(const model::Error & error)
 
 std::string couldNotShow(const model::Error & error)
 {
+    if (error.code == model::ErrorCode::Unsupported)
+        return "This version of PixelLight cannot show the picture. Your edits are saved all the same.";
     return std::format("The picture could not be shown. {}", reasonOf(error.code));
 }
 

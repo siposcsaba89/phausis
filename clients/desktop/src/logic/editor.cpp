@@ -75,11 +75,9 @@ void Editor::open(const std::filesystem::path & file)
     m_on_change();
 }
 
-std::function<void(std::filesystem::path)> Editor::openLater()
+std::function<void(std::function<void(Editor &)>)> Editor::later()
 {
-    return [link = m_link](std::filesystem::path file) {
-        link->post([file = std::move(file)](Editor & editor) { editor.open(file); });
-    };
+    return [link = m_link](std::function<void(Editor &)> function) { link->post(std::move(function)); };
 }
 
 void Editor::load(uint64_t number, const model::PhotoId & photo)

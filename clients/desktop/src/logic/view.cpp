@@ -28,6 +28,11 @@ void View::setCanvas(model::Size size)
     limitCentre();
 }
 
+model::Size View::canvas() const
+{
+    return m_canvas;
+}
+
 double View::fitZoom() const
 {
     if (m_photo.width <= 0 || m_photo.height <= 0 || m_canvas.width <= 0 || m_canvas.height <= 0)
