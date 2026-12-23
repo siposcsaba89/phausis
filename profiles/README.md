@@ -3,6 +3,11 @@
 Each JSON file reproduces the look of one camera's own JPEGs. The profiles were fitted with
 `tools/profile_fit` from raw photos and the previews the cameras stored in them.
 
+- `name` and `version` identify the profile in the edits of a photo. A released version never changes: a better fit is a
+  new file with the next version, and the old file stays. A file without them, or with a pair that another file with
+  different content already has, is not loaded.
+- `label` is what the user sees. `default` marks the profile a photo of these cameras starts with; of several versions,
+  the newest one is used. `cameras` lists the model names as the photo files spell them.
 - `licence` is the licence of the profile file. Profiles fitted from at least one CC BY-SA photo are
   CC BY-SA 4.0 to the extent any rights subsist in them. Profiles fitted only from CC0 photos are CC0 1.0.
 - `fitted_from` credits every photo: author, source and licence. Only colour parameters were derived from

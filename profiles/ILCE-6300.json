@@ -1,4 +1,8 @@
 {
+ "name": "ILCE-6300 Standard",
+ "version": 1,
+ "label": "Camera look: Standard",
+ "default": true,
  "cameras": [
   "ILCE-6300"
  ],

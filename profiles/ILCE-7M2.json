@@ -1,4 +1,8 @@
 {
+ "name": "ILCE-7M2 Standard",
+ "version": 1,
+ "label": "Camera look: Standard",
+ "default": true,
  "cameras": [
   "ILCE-7M2"
  ],

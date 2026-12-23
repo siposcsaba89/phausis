@@ -1,4 +1,8 @@
 {
+ "name": "ILCE-9M3 Neutral",
+ "version": 1,
+ "label": "Camera look: Neutral",
+ "default": true,
  "cameras": [
   "ILCE-9M3"
  ],

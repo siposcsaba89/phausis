@@ -170,6 +170,7 @@ def best_variant(loo):
 
 
 # the same sensor and processor sold under several names
+ID_FIELDS = ("name", "version", "label", "default")
 SAME_CAMERA = {"Canon EOS 77D": ["Canon EOS 77D", "Canon EOS 9000D", "Canon EOS 800D", "Canon EOS Rebel T7i",
                                  "Canon EOS REBEL T7i", "Canon EOS Kiss X9i"],
                "Canon EOS 700D": ["Canon EOS 700D", "Canon EOS REBEL T5i", "Canon EOS Kiss X7i"]}
@@ -186,6 +187,40 @@ def profile_licence(sources):
     if not kinds <= {"CC0", "BY", "BY-SA"}:
         raise ValueError(f"sources without a usable licence: {kinds}")
     return "CC BY-SA 4.0" if "BY-SA" in kinds else "CC BY 4.0" if "BY" in kinds else "CC0 1.0"
+
+
+def read_looks(directory):
+    for file in sorted(os.listdir(directory)):
+        if file.endswith(".json"):
+            with open(os.path.join(directory, file), encoding="utf8") as f:
+                yield json.load(f)
+
+
+def save_look(directory, look):
+    """
+    A profile version never changes: a new fit of a known name gets the next version and its own file.
+    """
+    os.makedirs(directory, exist_ok=True)
+    look = json.loads(json.dumps(look))
+    style = look.get("picture_style")
+    name = " ".join(filter(None, [look["cameras"][0], style]))
+    existing = list(read_looks(directory))
+    earlier = sorted((e for e in existing if e.get("name") == name), key=lambda e: e["version"])
+    if earlier and {k: v for k, v in earlier[-1].items() if k not in ID_FIELDS} == look:
+        return
+    if earlier:
+        default = earlier[-1].get("default", False)
+    else:
+        default = not any(e.get("default") and set(e["cameras"]) & set(look["cameras"]) for e in existing)
+    look = {"name": name, "version": earlier[-1]["version"] + 1 if earlier else 1,
+            "label": f"Camera look: {style}" if style else "Camera look", "default": default, **look}
+    stem = look["cameras"][0].replace(" ", "_")
+    number, path = 1, os.path.join(directory, stem + ".json")
+    while os.path.exists(path):
+        number += 1
+        path = os.path.join(directory, f"{stem}_{number}.json")
+    with open(path, "x", encoding="utf8") as f:
+        json.dump(look, f, indent=1)
 
 
 def write_look(directory, raw_dir, camera, scenes, plain, staged, loo, left_out):
@@ -220,9 +255,7 @@ def write_look(directory, raw_dir, camera, scenes, plain, staged, loo, left_out)
                            {"file": f, "author": "raw.pixls.us contributor", "source": "https://raw.pixls.us",
                             "licence": "CC0 1.0"} for f in files]
     look["licence"] = profile_licence(look["fitted_from"])
-    os.makedirs(directory, exist_ok=True)
-    name = cameras[0].replace(" ", "_")
-    json.dump(look, open(os.path.join(directory, name + ".json"), "w", encoding="utf8"), indent=1)
+    save_look(directory, look)
     return variant
 
 

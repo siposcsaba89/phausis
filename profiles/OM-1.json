@@ -1,4 +1,8 @@
 {
+ "name": "OM-1 Natural",
+ "version": 1,
+ "label": "Camera look: Natural",
+ "default": true,
  "cameras": [
   "OM-1"
  ],

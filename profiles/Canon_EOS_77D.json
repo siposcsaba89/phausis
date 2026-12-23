@@ -1,4 +1,8 @@
 {
+ "name": "Canon EOS 77D Auto",
+ "version": 1,
+ "label": "Camera look: Auto",
+ "default": true,
  "cameras": [
   "Canon EOS 77D",
   "Canon EOS 9000D",

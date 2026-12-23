@@ -1,4 +1,8 @@
 {
+ "name": "E-M1MarkIII Muted",
+ "version": 1,
+ "label": "Camera look: Muted",
+ "default": true,
  "cameras": [
   "E-M1MarkIII"
  ],

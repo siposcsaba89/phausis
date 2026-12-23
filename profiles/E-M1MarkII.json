@@ -1,4 +1,8 @@
 {
+ "name": "E-M1MarkII Natural",
+ "version": 1,
+ "label": "Camera look: Natural",
+ "default": true,
  "cameras": [
   "E-M1MarkII"
  ],
