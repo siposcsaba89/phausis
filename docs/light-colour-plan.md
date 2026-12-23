@@ -1,7 +1,52 @@
 # Plan: contrast, highlights, shadows, whites, blacks, vibrance, saturation (package B11)
 
-Written on 2026-12-23. A design, not built. The formulas were tried in Python on seven photos of the 77D (`build/light_colour`, outside git).
+Written on 2026-12-23 as a design and built the same day, see "What was built, and what differs". The formulas were tried in Python on seven photos of the 77D (`build/light_colour`, outside git).
 What the prototype did not cover is listed under "Open risks".
+
+## What was built, and what differs
+
+Built on 2026-12-23. Where this section and the rest of the plan differ, this section is right. The code is in `CVLight/kernels/tone_mapping.cl`
+(`applyLight()`), `light_base.cl`, `hsv_map_correct.cl` (`readBase()`) and `render/src/render_setup.cpp`.
+
+| Plan | Built | Reason |
+|---|---|---|
+| `darken` in the curves, the kernels darken later | The curves act after the exposure that is still left has been applied | Exact on both tone paths, also where negative exposure is a curve |
+| `limit = photo_headroom ^ recover` | `limit = darker * (room / darker) ^ recover`, where `darker` is what negative exposure already uses. The exposure ramp gets `white * darker / limit` and `black / limit` | Negative exposure and highlights share the same room, and the rest of the picture keeps its brightness exactly |
+| Clip each channel at the end | A result above white fades to white and keeps its hue, as in B14 | The same highlights would otherwise change their hue |
+| Base from the camera values | Scaled with `scales()` so that 1 is the white as shot, unclipped with `highlight_repair`, clipped at 1 without it. Its brightness also gets the gain of the vignetting correction | The stored numbers changed with B14, and corrected corners must count as bright as they look |
+| Special case for `u` near 0 | None, the cube root has a lower limit | Shorter, same result |
+| Halves with a flag of their own | Remade when highlights below 0 moves | 2.7 ms per step on a GTX 1080, not noticeable |
+| `KNEE` 0.8 | 0.45, where highlights begins | With 0.8 clouds near white hardly came back at exposure 0 |
+| `CONTRAST_RATE` 0.85 | 0.7 | +100 made dark photos nearly black |
+| `BASE_EPS` 0.01 | 0.003 | 0.01 left a faint bright rim round a tower on an evening sky. Local contrast looks the same with both |
+
+### Measured, 24 MP on a GTX 1080
+
+Slider steps with the copy to main memory, which the window does not need; median of 60 steps, two runs. "Before" is the state before B11.
+
+| What | Before | After |
+|---|---|---|
+| Exposure, 1500 x 1000 | 13.4 to 13.6 ms | 13.7 to 14.1 ms |
+| Exposure, 2400 x 1600 | 25.3 to 26.5 ms | 26.4 to 30.1 ms |
+| Exposure, 6000 x 4000 | 178 to 180 ms | 182 to 184 ms |
+| Contrast, 1500 / 2400 / 6000 wide | | 14 / 26 to 29 / 180 ms |
+| Shadows, 1500 / 2400 / 6000 wide | | 14 / 27 to 28 / 184 to 186 ms |
+| Highlights below 0, 1500 / 2400 / 6000 wide | | 15.5 / 28 / 185 to 213 ms |
+| All seven, 2400 wide | | 28 ms |
+
+The render alone, 1500 x 1000, with a small copy: 1.8 ms without the settings, 2.5 ms with shadows. Building the base adds 5 to 7 ms once per photo and
+detail image. No integrated graphics chip was measured.
+
+### Seen in the pictures
+
+Twelve photos of the 77D, with and without the camera look. No halos and no banding with shadows +100 and highlights -100. Clouds and blue sky come back, neither
+grey nor cyan. Weak points:
+
+- Very dark areas lifted with shadows +100 show grain and too much red.
+- The sun gets a dark red and yellow rim with highlights -100, and stays a white disc.
+- Snow and a pale evening sky get a little grey with highlights -100.
+- Saturation +100 turns skin and walls yellow-orange. Vibrance does it much less, but with a camera look skin still gets a little warmer.
+- Blacks at -100 and +100 are extreme, because saved edits need the old range.
 
 ## Decisions
 
@@ -206,7 +251,7 @@ Data flow and caching:
 Kernel rules: no local memory and no groups are needed, all loops have fixed small bounds (F^2 up to 256 reads, 33 taps), images are 32-bit
 float, helper functions that get the `light` buffer or `T_Final_RGB` are `always_inline`.
 
-## Expected times (estimates, to be measured)
+## Expected times (estimates before it was built)
 
 | Work | GTX 1080 | When |
 |---|---|---|
@@ -291,8 +336,5 @@ whether it looks good and need comparing by the owner.
 - Patents on the guided filter are not checked (already in the licence list of `image-quality-plan.md`). The replacement would be the edge-avoiding
   wavelet of the colour noise, reduced to brightness; only the build and the reading of the base would change.
 - All constants come from seven photos of one camera and one evening of looking. The owner should judge the strengths, most of all shadows.
-- The look path was not prototyped. It gets the same input, but the curve of a look is steeper in places than the standard curve.
-- No time was measured on any GPU.
-- Negative exposure on the standard path is a curve, not a factor, so `darken` is only close there.
-- The look table of DNG profiles with values above 1 uses the scaling of step 3, which no reference image covers.
+- No time was measured on an integrated graphics chip.
 - Contrast does not raise saturation, as per-channel contrast in other programs does. Add a small coupling only if the owner misses it.
