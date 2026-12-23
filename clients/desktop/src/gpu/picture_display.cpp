@@ -55,6 +55,11 @@ const UiTexture & PictureDisplay::texture() const
     return m_texture;
 }
 
+void PictureDisplay::markClipping(bool mark)
+{
+    m_texture.marks_clipping = mark;
+}
+
 void PictureDisplay::record(VkCommandBuffer commands)
 {
     if (m_next_copy)

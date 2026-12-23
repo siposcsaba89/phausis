@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <model/image.h>
 
 namespace desktop
@@ -39,6 +40,8 @@ public:
     model::Size size() const;
     /// Where a picture of any region belongs now.
     PixelRect place(const model::Rect & region) const;
+    /// 0 to 1 of the photo, or nothing beside it.
+    std::optional<model::Point> photoPoint(model::Point canvas_point) const;
 private:
     struct Axis
     {

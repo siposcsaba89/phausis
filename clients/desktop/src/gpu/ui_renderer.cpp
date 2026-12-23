@@ -23,6 +23,9 @@ constexpr uint32_t COLOUR_CODE[] =
 constexpr uint32_t TEXTURE_CODE[] =
 #include "texture.frag.inc"
     ;
+constexpr uint32_t MARKED_TEXTURE_CODE[] =
+#include "marked_texture.frag.inc"
+    ;
 constexpr uint32_t GRADIENT_CODE[] =
 #include "gradient.frag.inc"
     ;
@@ -259,7 +262,7 @@ void UiRenderer::createPipelines()
 {
     const OwnedShader vertex = load(m_device, VERTEX_CODE);
     const OwnedShader fragments[] = {load(m_device, COLOUR_CODE), load(m_device, TEXTURE_CODE),
-                                     load(m_device, GRADIENT_CODE)};
+                                     load(m_device, GRADIENT_CODE), load(m_device, MARKED_TEXTURE_CODE)};
 
     const VkVertexInputBindingDescription binding{.stride = sizeof(Rml::Vertex)};
     const VkVertexInputAttributeDescription attributes[] = {
@@ -513,8 +516,8 @@ void UiRenderer::RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::Vecto
     const auto * image = reinterpret_cast<const UiTexture *>(texture);
     if (image && !image->set)
         return;
-    draw(*reinterpret_cast<const Geometry *>(geometry), translation, image ? TEXTURE : COLOUR,
-        image ? image->set : nullptr);
+    draw(*reinterpret_cast<const Geometry *>(geometry), translation,
+        !image ? COLOUR : image->marks_clipping ? MARKED_TEXTURE : TEXTURE, image ? image->set : nullptr);
 }
 
 void UiRenderer::ReleaseGeometry(Rml::CompiledGeometryHandle handle)

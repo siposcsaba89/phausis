@@ -19,6 +19,8 @@ enum class KeyCommand
     ShowGallery,
     ShowEditor,
     Search,
+    MarkClipping,
+    PickWhiteBalance,
     Left,
     Right,
     Up,

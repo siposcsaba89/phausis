@@ -16,6 +16,12 @@ set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 add_library(desktop_logic STATIC
     src/logic/controls.cpp
     src/logic/controls.h
+    src/logic/curve_points.cpp
+    src/logic/curve_points.h
+    src/logic/curve_tones.cpp
+    src/logic/curve_tones.h
+    src/logic/curve_tool.cpp
+    src/logic/curve_tool.h
     src/logic/draw_reasons.cpp
     src/logic/draw_reasons.h
     src/logic/editor.cpp
@@ -24,6 +30,8 @@ add_library(desktop_logic STATIC
     src/logic/gallery.h
     src/logic/grid.cpp
     src/logic/grid.h
+    src/logic/histogram.cpp
+    src/logic/histogram.h
     src/logic/key_commands.cpp
     src/logic/key_commands.h
     src/logic/messages.cpp
@@ -33,6 +41,10 @@ add_library(desktop_logic STATIC
     src/logic/photo_order.h
     src/logic/picture_requests.cpp
     src/logic/picture_requests.h
+    src/logic/label_timer.cpp
+    src/logic/label_timer.h
+    src/logic/popup.cpp
+    src/logic/popup.h
     src/logic/thumbnail_loader.cpp
     src/logic/thumbnail_loader.h
     src/logic/view.cpp
@@ -51,7 +63,7 @@ find_program(GLSLC glslc REQUIRED HINTS ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TR
 
 set(SHADER_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${SHADER_FOLDER})
-foreach(shader ui.vert colour.frag texture.frag gradient.frag)
+foreach(shader ui.vert colour.frag texture.frag marked_texture.frag gradient.frag)
     add_custom_command(OUTPUT ${SHADER_FOLDER}/${shader}.inc
         COMMAND ${GLSLC} -O -mfmt=c -o ${SHADER_FOLDER}/${shader}.inc ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}
         DEPENDS shaders/${shader})
@@ -98,8 +110,12 @@ endif()
 add_library(desktop_app STATIC
     src/app/application.cpp
     src/app/application.h
+    src/app/curve_element.cpp
+    src/app/curve_element.h
     src/app/gallery_view.cpp
     src/app/gallery_view.h
+    src/app/histogram_element.cpp
+    src/app/histogram_element.h
     src/app/icon_element.cpp
     src/app/icon_element.h
     src/app/main_loop.cpp
@@ -110,10 +126,14 @@ add_library(desktop_app STATIC
     src/app/picture_source.h
     src/app/resources.cpp
     src/app/resources.h
+    src/app/shapes.cpp
+    src/app/shapes.h
     src/app/start.cpp
     src/app/start.h
     src/app/thumbnail_element.cpp
     src/app/thumbnail_element.h
+    src/app/tone_source.cpp
+    src/app/tone_source.h
     src/app/ui.cpp
     src/app/ui.h
     third_party/rmlui/RmlUi_Platform_SDL.cpp
@@ -178,8 +198,10 @@ if (BUILD_UNIT_TESTS)
     include(GoogleTest)
     add_executable(desktop_tests
         tests/test_controls.cpp
+        tests/test_curve.cpp
         tests/test_editor.cpp
         tests/test_gallery.cpp
+        tests/test_histogram.cpp
         tests/test_window_logic.cpp
     )
     target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)

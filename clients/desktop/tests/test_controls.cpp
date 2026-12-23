@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <logic/controls.h>
+#include <logic/label_timer.h>
 #include "test_support.h"
 
 using namespace desktop;
@@ -66,4 +67,21 @@ TEST(TypedNumbers, AcceptWhatPeopleWrite)
     EXPECT_EQ(parseNumber(info(param::temperature), "5 500K"), 5500.0f);
     for (const char * wrong : {"", "EV", "abc", "1.2.3", "nan", "inf", "1e99", "--1", "+-1", "5 m"})
         EXPECT_FALSE(parseNumber(exposure, wrong)) << wrong;
+}
+
+TEST(LabelTimer, ShowsALabelOnceUntilThePointerHasBeenElsewhere)
+{
+    const int control = 0;
+    LabelTimer timer;
+    timer.move(&control, 0.0);
+    timer.move(&control, 500.0);
+    EXPECT_FALSE(timer.takeDue(1000.0));
+    EXPECT_TRUE(timer.takeDue(500.0 + LabelTimer::REST));
+    EXPECT_FALSE(timer.takeDue(9000.0));
+    timer.dismiss();
+    timer.move(&control, 9000.0);
+    EXPECT_FALSE(timer.takeDue(20000.0));
+    timer.move(nullptr, 20000.0);
+    timer.move(&control, 20000.0);
+    EXPECT_TRUE(timer.takeDue(21000.0));
 }

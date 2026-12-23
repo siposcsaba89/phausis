@@ -1,5 +1,6 @@
 #include "dev/script.h"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <core/param_list.h>
@@ -130,10 +131,129 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         std::format("{} EV", exposure()));
     script.key(SDLK_ESCAPE);
 
-    Rml::Element * custom = script.control("white_balance_mode")->QuerySelector("button:nth-child(2)");
+    Rml::Element * custom = script.control("white_balance_mode")->QuerySelector(".choices button:nth-child(2)");
     script.click(script.middleOf(custom));
     script.settle();
     report.check("a choice", custom->IsClassSet("on") && undo_label() == "White balance", undo_label());
+
+    const size_t before_profile = history();
+    const color::ProfileId first_profile = editor.shownState()->profile;
+    script.click(script.middleOf(script.control("profile")->QuerySelector(".opener")));
+    script.settle();
+    Rml::ElementList profiles;
+    script.control("profile")->QuerySelectorAll(profiles, ".list button");
+    std::erase_if(profiles, [](Rml::Element * item) { return !item->IsVisible(); });
+    const auto other = std::ranges::find_if(profiles, [](Rml::Element * item) { return !item->IsClassSet("on"); });
+    report.check("the menu marks one profile", profiles.size() == editor.document()->profiles().list().size() &&
+        std::ranges::count_if(profiles, [](Rml::Element * item) { return item->IsClassSet("on"); }) == 1);
+    if (other != profiles.end())
+    {
+        script.click(script.middleOf(*other));
+        script.settle();
+        report.check("another profile is one entry in the history", editor.shownState()->profile != first_profile &&
+            history() == before_profile + 1 && undo_label() == "Profile" && !script.find(".menu.open"));
+        script.key(SDLK_Z, SDL_KMOD_LCTRL);
+        script.settle();
+        report.check("undo brings the first profile back", editor.shownState()->profile == first_profile);
+    }
+    const auto curve = [&] { return editor.shownState()->tone.curve.points; };
+    script.find("#curve")->ScrollIntoView();
+    script.settle();
+    const size_t before_curve = history();
+    script.click(script.onCurve(0.5f, 0.5f));
+    script.settle();
+    report.check("a click adds a point to the curve", curve().size() == 3 && history() == before_curve + 1 &&
+        undo_label() == "Tone curve");
+    script.press(script.onCurve(0.5f, 0.5f));
+    script.move(script.onCurve(0.6f, 0.3f), true);
+    script.runFor(50);
+    script.move(script.onCurve(1.5f, 0.7f), true);
+    script.runFor(50);
+    report.check("a dragged point is a preview, and far outside it is gone", curve().empty() &&
+        history() == before_curve + 1);
+    script.move(script.onCurve(0.5f, 0.7f), true);
+    script.release(script.onCurve(0.5f, 0.7f));
+    script.settle();
+    report.check("the drag is one entry in the history", curve().size() == 3 && curve()[1].y() > 0.65f &&
+        history() == before_curve + 2);
+    script.press(script.onCurve(0.5f, 0.7f));
+    script.move(script.onCurve(0.3f, 0.2f), true);
+    script.runFor(50);
+    script.key(SDLK_ESCAPE);
+    script.release(script.onCurve(0.3f, 0.2f));
+    script.settle();
+    report.check("Escape cancels the drag of a point", curve().size() == 3 && curve()[1].y() > 0.65f &&
+        history() == before_curve + 2);
+    script.runFor(600);
+    script.click(script.onCurve(0.5f, 0.7f));
+    script.settle();
+    for (int i = 0; i < 4; ++i)
+        script.keyDown(SDLK_LEFT);
+    script.keyUp(SDLK_LEFT);
+    script.settle();
+    report.check("arrow keys move the point and not the photo", curve().size() == 3 &&
+        std::abs(curve()[1].x() - 0.46f) < 0.01f && history() == before_curve + 3 && name() == "IMG_7784.CR2");
+    script.click(script.middleOf(script.find(".scope")));
+    script.runFor(600);
+    script.doubleClick(script.onCurve(0.46f, 0.7f));
+    script.settle();
+    report.check("a double-click removes the point", curve().empty() && history() == before_curve + 4);
+
+    const auto help = [&] { return script.find("#help")->IsVisible(); };
+    Rml::Element * help_button = script.find(".help-button[topic=\"curve\"]");
+    const auto pressHelp = [&] {
+        script.click(script.middleOf(help_button));
+        script.settle();
+        return help();
+    };
+    const size_t before_help = history();
+    bool opens = pressHelp();
+    const int before_reading = application.framesDrawn();
+    script.runFor(1500);
+    report.check("an open explanation draws nothing", opens && application.framesDrawn() == before_reading);
+    bool closes = !pressHelp();
+    opens &= pressHelp();
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    closes &= !help();
+    opens &= pressHelp();
+    script.click(script.middleOf(script.find("#topbar .mark")));
+    script.settle();
+    closes &= !help();
+    report.check("a second click, Escape and a click elsewhere close it", opens && closes);
+    script.click(script.middleOf(script.find(".background button:nth-child(2)")));
+    script.settle();
+    report.check("the histogram of the curve is no edit", application.curve().background() ==
+        CurveBackground::BeforeAndAfter && history() == before_help);
+    script.click(script.middleOf(script.find(".background button:nth-child(1)")));
+
+    const auto label = [&] { return script.find("#label")->IsVisible(); };
+    const model::Point on_switch = script.middleOf(script.find(".background button:nth-child(3)"));
+    script.move(on_switch);
+    script.runFor(400);
+    const int before_label = application.framesDrawn();
+    const bool early = label();
+    script.runFor(1500);
+    report.check("a label appears after a moment and with one frame", !early && label() &&
+        application.framesDrawn() == before_label + 1);
+    script.wheel(-0.1f, on_switch);
+    script.runFor(1000);
+    bool hides = !label();
+    script.move(script.onThumb("exposure"));
+    script.move(on_switch, true);
+    script.runFor(1000);
+    hides &= !label();
+    report.check("scrolling and dragging hide it", hides);
+
+    script.key(SDLK_J);
+    script.settle();
+    report.check("J marks clipped areas", application.graphics().picture().marks_clipping);
+    script.key(SDLK_J);
+    script.settle();
+    const int before_rest = application.framesDrawn();
+    script.runFor(2000);
+    report.check("nothing is drawn at rest", application.framesDrawn() == before_rest,
+        std::format("{} frames", application.framesDrawn() - before_rest));
 
     const model::Point middle{float(application.view().canvas().width) * 0.5f + 20.0f,
                               float(application.view().canvas().height) * 0.5f + 70.0f};
@@ -152,6 +272,49 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.doubleClick(middle);
     script.settle();
     report.check("a double-click fits the photo", application.view().isFit());
+
+    if (!test_renderer)
+    {
+        const auto temperature = [&] { return script.textOf("temperature"); };
+        const std::string old_temperature = temperature();
+        const size_t before_pick = history();
+        script.key(SDLK_W);
+        script.settle();
+        report.check("W starts the picker", application.isPicking() && script.find("#pick-hint")->IsVisible());
+        script.click(middle);
+        script.waitUntil([&] { return history() != before_pick; });
+        script.settle();
+        const std::string picked = temperature();
+        report.check("a click in the photo sets the white balance once", history() == before_pick + 1 &&
+            picked != old_temperature && undo_label() == "White balance" && application.isPicking(), picked);
+        script.runFor(600);
+        script.key(SDLK_1, SDL_KMOD_LCTRL);
+        script.settle();
+        const model::Rect before_move = application.view().region();
+        script.press(middle);
+        script.move({middle.x + 90.0f, middle.y}, true);
+        script.move({middle.x + 150.0f, middle.y}, true);
+        script.release({middle.x + 150.0f, middle.y});
+        script.settle();
+        report.check("the photo can be moved while picking", history() == before_pick + 1 &&
+            application.view().region().x < before_move.x);
+        script.key(SDLK_0, SDL_KMOD_LCTRL);
+        script.key(SDLK_ESCAPE);
+        script.settle();
+        script.click(middle);
+        script.settle();
+        report.check("Escape ends the picker", !application.isPicking() && history() == before_pick + 1);
+        script.find(".white-balance .auto")->ScrollIntoView();
+        script.settle();
+        script.click(script.middleOf(script.find(".white-balance .auto")));
+        script.waitUntil([&] { return history() != before_pick + 1; });
+        script.settle();
+        report.check("the automatic white balance is one entry", history() == before_pick + 2 &&
+            undo_label() == "White balance" && temperature() != picked && !editor.isMeasuring(), temperature());
+        script.key(SDLK_Z, SDL_KMOD_LCTRL);
+        script.settle();
+        report.check("undo brings the picked one back", temperature() == picked);
+    }
 
     application.open(folder / "IMG_7253.CR2");
     application.open(folder / "IMG_7784.CR2");

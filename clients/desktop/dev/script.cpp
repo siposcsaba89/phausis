@@ -166,6 +166,14 @@ model::Point Script::onThumb(const std::string & param)
     return middleOf(control(param)->QuerySelector(".thumb"));
 }
 
+model::Point Script::onCurve(float x, float y)
+{
+    Rml::Element * curve = find("#curve");
+    const Rml::Vector2f start = curve->GetAbsoluteOffset(Rml::BoxArea::Content);
+    const Rml::Vector2f size = curve->GetBox().GetSize();
+    return {start.x + x * size.x, start.y + (1.0f - y) * size.y};
+}
+
 std::string Script::textOf(const std::string & param)
 {
     return rmlui_dynamic_cast<Rml::ElementFormControl *>(control(param)->QuerySelector("input"))->GetValue();
