@@ -45,7 +45,7 @@ color                 used by model and by everything above it
 | `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the interfaces. Data only. | `color` | Done in step 4 |
 | `render` | Turns photo + `EditState` + request into an image | `model`, `color`, `gpu` | Done in step 7. The kernels are still in `CVLight` |
 | `rawio` | Decoders, embedded previews, metadata, profile files, JPEG writing | `model`, `color`, `rawdecode`, DNG SDK, TurboJPEG, nlohmann-json | Done in step 7 |
-| `catalog` | Cache for thumbnails and photo facts, small image helpers for them | `model`, `color`, SQLite | Done in package C1. Only the window uses it |
+| `catalog` | Cache for thumbnails and photo facts, small image helpers for them. The list of imported files | `core` (interface `ImportedStore`), `model`, `color`, SQLite | Done in packages C1 and I1 |
 | `analysis` | Reads photos, returns facts. Never edits. | `model`, `color` | New |
 | `color` | White balance, matrices, `ProfileId`, profiles, looks, curves, sensor types, `Geometry`. CPU only. | Eigen | Done in step 4 |
 | `gpu` | Images, buffers, kernels, queues | Vulkan | `napalm`. Done in step 9 |
@@ -300,6 +300,7 @@ Files, also as jobs where they take many:
 | `preview_rename_photos`, `rename_photos` | Many photos by a pattern of date, place and number. The first changes nothing. `undo_group` takes the names back |
 | `list_paired_jpegs`, `move_paired_jpegs` | JPEGs the camera wrote beside its raw files |
 | `create_folder`, `delete_empty_folder` | Over MCP only inside the allowed folders. A folder with content stays, hidden files count |
+| `list_new_photos`, `import_photos`, `read_collection`, `mark_days_imported` | Import from a card or folder. Nothing on the source changes |
 | `recycle_photos` | Not over MCP, because nobody can confirm there. The command line needs `--yes` |
 
 - Each call names the photo. The MCP layer holds no state of its own, because the protocol is stateless since version 2026-07-28.
@@ -324,7 +325,8 @@ Files, also as jobs where they take many:
   `DriveCopy`, a `VerifiedCopy`. There is no command that deletes photos.
 - A JPEG goes with a raw file only when it surely comes from the camera: the only raw and the only JPEG of this name, same capture time and
   camera in the EXIF, written within 5 seconds, not exported by PixelLight or saved by another program. Any doubt leaves it where it is. The same holds for a JPEG in
-  the subfolder "JPEG", which goes to the subfolder "JPEG" of the new place.
+  the subfolder "JPEG" or "jpg", which goes to the one of the new place. A new one is named "JPEG".
+- An imported file counts as such only when its copy has been read back and compared. `ImportSource` has no function that changes anything.
 - File names and metadata are untrusted text. They are returned as separate, length-limited fields.
 - Every change records who made it.
 

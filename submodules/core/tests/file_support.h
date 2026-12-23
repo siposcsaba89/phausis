@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -122,6 +123,46 @@ public:
                     result.insert(inside.filename());
         return std::vector(result.begin(), result.end());
     }
+    /// The times are in seconds. Modified is later than created, as on a card.
+    model::Result<std::vector<core::ListedFile>> listFiles(const fs::path & folder) override
+    {
+        if (missing_folders.contains(folder))
+            return error(ErrorCode::NotFound);
+        std::vector<core::ListedFile> result;
+        for (const fs::path & name : *folderNames(folder))
+            result.push_back({name, true});
+        const std::lock_guard lock(mutex);
+        for (const auto & [path, text] : files)
+            if (path.parent_path() == folder)
+            {
+                const std::chrono::local_seconds time{std::chrono::seconds(times[path])};
+                result.push_back({path.filename(), false, text.size(), {times[path], times[path] + 1}, time, time + std::chrono::seconds(1)});
+            }
+        return result;
+    }
+    model::Result<void> stream(const fs::path & file, bool, const core::DataSink & sink) override
+    {
+        const auto text = read(file, std::string::npos);
+        if (!text)
+            return std::unexpected(text.error());
+        const size_t half = text->size() / 2;
+        if (const auto taken = sink(std::string_view(*text).substr(0, half)); !taken)
+            return taken;
+        if (in_the_middle)
+            in_the_middle(file);
+        if (missing_folders.contains(file.root_path()))
+            return error(ErrorCode::IoFailure);
+        return sink(std::string_view(*text).substr(half));
+    }
+    model::Result<std::unique_ptr<core::NewFile>> createFile(const fs::path & file) override
+    {
+        const std::lock_guard lock(mutex);
+        if (fails())
+            return error(ErrorCode::IoFailure);
+        if (!files.emplace(file, "").second)
+            return error(ErrorCode::AlreadyExists);
+        return std::make_unique<Writer>(*this, file);
+    }
     model::Result<bool> isSameDrive(const fs::path & file, const fs::path & folder) override
     {
         return file.root_name() == folder.root_name();
@@ -226,7 +267,36 @@ public:
     bool fail_from_there = false; /// and all later ones, as after a crash
     std::set<fs::path> not_recyclable;
     std::map<fs::path, std::string> recycled;
+    std::set<fs::path> missing_folders; /// the root of a drive stands for the whole drive
+    std::function<void(const fs::path &)> in_the_middle; /// of reading a file
 private:
+    class Writer : public core::NewFile
+    {
+    public:
+        Writer(FakeFiles & disk, fs::path file) : m_disk(disk), m_file(std::move(file)) {}
+        model::Result<void> append(std::string_view data) override
+        {
+            const std::lock_guard lock(m_disk.mutex);
+            if (m_disk.disk_full || m_disk.fails())
+                return error(ErrorCode::IoFailure);
+            m_disk.files[m_file] += data;
+            return {};
+        }
+        model::Result<void> finish(const core::FileTimes & times) override
+        {
+            const std::lock_guard lock(m_disk.mutex);
+            if (m_disk.fails())
+                return error(ErrorCode::IoFailure);
+            if (m_disk.bad_copies)
+                m_disk.files[m_file].back() ^= 1;
+            m_disk.times[m_file] = times.modified.value_or(0);
+            return {};
+        }
+    private:
+        FakeFiles & m_disk;
+        fs::path m_file;
+    };
+
     bool fails()
     {
         const int change = changes++;

@@ -32,11 +32,16 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/folder_changes.h
     include/${PROJECT_NAME}/gallery_history.h
     include/${PROJECT_NAME}/history.h
+    include/${PROJECT_NAME}/import_folders.h
+    include/${PROJECT_NAME}/import_list.h
+    include/${PROJECT_NAME}/import_source.h
+    include/${PROJECT_NAME}/imported_store.h
     include/${PROJECT_NAME}/jobs.h
     include/${PROJECT_NAME}/jpeg_pairs.h
     include/${PROJECT_NAME}/mark.h
     include/${PROJECT_NAME}/moved_files.h
     include/${PROJECT_NAME}/param_list.h
+    include/${PROJECT_NAME}/photo_import.h
     include/${PROJECT_NAME}/photo_changes.h
     include/${PROJECT_NAME}/photo_names.h
     include/${PROJECT_NAME}/photo_profiles.h
@@ -69,20 +74,33 @@ add_library(${PROJECT_NAME} STATIC
     src/file_names.h
     src/file_system.cpp
     src/folder_changes.cpp
+    src/folder_source.cpp
     src/gallery_history.cpp
     src/history.cpp
+    src/import_commands.cpp
+    src/import_commands.h
+    src/import_folders.cpp
+    src/import_list.cpp
+    src/imported_store.cpp
     src/jobs.cpp
     src/jpeg_pairs.cpp
     src/main_queue.cpp
     src/main_queue.h
     src/param_list.cpp
     src/photo_changes.cpp
+    src/photo_data.cpp
+    src/photo_data.h
+    src/photo_import.cpp
     src/photo_names.cpp
     src/photo_profiles.cpp
     src/recycle_bin.h
     $<IF:$<PLATFORM_ID:Windows>,src/recycle_bin_windows.cpp,src/recycle_bin_other.cpp>
     src/rename_steps.h
     src/renaming.cpp
+    src/source_thread.cpp
+    src/source_thread.h
+    src/temporary_copies.cpp
+    src/temporary_copies.h
     src/text.cpp
     src/text.h
     src/value.cpp
@@ -139,6 +157,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_file_changes.cpp
         tests/test_folder_changes.cpp
         tests/test_history.cpp
+        tests/test_import.cpp
         tests/test_jobs.cpp
         tests/test_param_list.cpp
         tests/test_photo_changes.cpp

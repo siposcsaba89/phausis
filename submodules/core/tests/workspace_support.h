@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <optional>
 #include <string>
 #include <vector>
@@ -29,6 +30,13 @@ public:
         if (throws)
             throw std::runtime_error("decoder");
         const auto it = photos.find(photo);
+        const auto metadata = it == photos.end() && metadata_of ? metadata_of(photo.path) : std::nullopt;
+        if (metadata)
+        {
+            model::PhotoInfo info = photoInfo();
+            info.metadata = *metadata;
+            return info;
+        }
         if (it == photos.end())
             return std::unexpected(model::Error{ErrorCode::NotFound, "no such photo"});
         return it->second;
@@ -45,6 +53,9 @@ public:
     {
         const std::lock_guard lock(mutex);
         const auto it = jpegs.find(jpeg);
+        const auto metadata = it == jpegs.end() && metadata_of ? metadata_of(jpeg) : std::nullopt;
+        if (metadata)
+            return model::JpegInfo{*metadata};
         if (it == jpegs.end())
             return std::unexpected(model::Error{ErrorCode::Corrupt, "no such JPEG"});
         return it->second;
@@ -54,6 +65,7 @@ public:
     std::map<model::PhotoId, model::PhotoInfo> photos;
     std::map<fs::path, model::JpegInfo> jpegs;
     std::map<model::PhotoId, int> reads;
+    std::function<std::optional<model::Metadata>(const fs::path &)> metadata_of; /// for files that are not in the lists
     bool throws = false;
 };
 
@@ -117,6 +129,37 @@ private:
     }
 
     std::shared_ptr<core::FileSystem> m_files;
+};
+
+class FakeImportedStore : public core::ImportedStore
+{
+public:
+    model::Result<std::vector<core::ImportedFile>> find(uint64_t size) override
+    {
+        const std::lock_guard lock(mutex);
+        std::vector<core::ImportedFile> result;
+        std::ranges::copy_if(entries, std::back_inserter(result), [&](const auto & entry) { return entry.size == size; });
+        return result;
+    }
+    model::Result<size_t> add(std::span<const core::ImportedFile> files) override
+    {
+        const std::lock_guard lock(mutex);
+        if (is_broken)
+            return std::unexpected(model::Error{ErrorCode::IoFailure, "fake"});
+        entries.insert(entries.end(), files.begin(), files.end());
+        return files.size();
+    }
+    model::Result<size_t> removeMarked(std::span<const core::ImportedFile> files) override
+    {
+        const std::lock_guard lock(mutex);
+        return std::erase_if(entries, [&](const core::ImportedFile & entry) {
+            return entry.origin == core::ImportOrigin::Marked && std::ranges::contains(files, entry);
+        });
+    }
+
+    std::mutex mutex;
+    std::vector<core::ImportedFile> entries;
+    std::atomic<bool> is_broken = false;
 };
 
 class FakeAnalysis : public model::Analysis
@@ -196,6 +239,8 @@ protected:
         result.exports = std::make_shared<core::ExportFiles>(files, EXPORT_LIST);
         result.analysis = std::make_shared<FakeAnalysis>();
         result.disk = files;
+        result.imported = imported;
+        result.start_thread = [this](std::function<void()> work) { workers->run(core::WorkKind::Load, std::move(work)); };
         result.now = [this] { return now; };
         return result;
     }
@@ -246,6 +291,7 @@ protected:
     std::shared_ptr<FakeSource> source = std::make_shared<FakeSource>();
     std::shared_ptr<FakeFiles> files = std::make_shared<FakeFiles>();
     std::shared_ptr<FakeWriter> writer = std::make_shared<FakeWriter>(files);
+    std::shared_ptr<FakeImportedStore> imported = std::make_shared<FakeImportedStore>();
     std::shared_ptr<WaitingRenderer> renderer = std::make_shared<WaitingRenderer>();
     std::shared_ptr<ManualWorkers> workers = std::make_shared<ManualWorkers>();
     core::Time now{};

@@ -46,6 +46,7 @@ public:
         int64_t number(int column) const;
         bool isNothing(int column) const;
         std::vector<std::byte> bytes(int column) const;
+        std::string text(int column) const;
     private:
         struct Finalize
         {
@@ -70,5 +71,20 @@ private:
     };
 
     std::unique_ptr<sqlite3, Close> m_database;
+};
+
+/// Takes everything back unless commit() is called.
+class Transaction
+{
+public:
+    explicit Transaction(Database & database);
+    ~Transaction();
+    Transaction(const Transaction &) = delete;
+    Transaction & operator=(const Transaction &) = delete;
+
+    void commit();
+private:
+    Database & m_database;
+    bool m_committed = false;
 };
 }

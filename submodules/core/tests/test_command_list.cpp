@@ -11,7 +11,8 @@ using core::Value;
 const std::string PHOTO = "D:/photos/a.CR2", OTHER = "D:/photos/b.CR2";
 /// They change files or jobs, but no edit.
 const std::set<std::string_view> CHANGE_NO_EDIT = {"export_start", "job_cancel", "move_photos", "rename_photo",
-    "rename_photos", "recycle_photos", "move_paired_jpegs", "create_folder", "delete_empty_folder"};
+    "rename_photos", "recycle_photos", "move_paired_jpegs", "create_folder", "delete_empty_folder",
+    "import_photos", "read_collection", "mark_days_imported"};
 const double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 const double ENDLESS = std::numeric_limits<double>::infinity();
 
@@ -124,7 +125,8 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
         "auto_white_balance", "copy_settings_many", "set_params_many", "reset_params_many", "auto_white_balance_many",
         "rate_photos", "undo_group", "redo_group", "move_photos", "rename_photo", "preview_rename_photos",
         "rename_photos", "recycle_photos", "list_paired_jpegs",
-        "move_paired_jpegs", "create_folder", "delete_empty_folder"}));
+        "move_paired_jpegs", "create_folder", "delete_empty_folder", "list_new_photos", "import_photos",
+        "read_collection", "mark_days_imported"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
@@ -165,6 +167,10 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"move_paired_jpegs", {{"jpegs", Value::List{"D:/photos/a.jpg"}}}},
         {"create_folder", {{"folder", "D:/photos"}, {"name", "new"}}},
         {"delete_empty_folder", {{"folder", "D:/photos/new"}}},
+        {"list_new_photos", {{"source", "D:/photos"}, {"folder", "D:/other"}}},
+        {"import_photos", {{"source", "D:/photos"}, {"folder", "D:/other"}}},
+        {"read_collection", {{"folder", "D:/photos"}}},
+        {"mark_days_imported", {{"source", "D:/photos"}, {"days", Value::List{"2020-08-01"}}}},
         {"job_status", {{"job", 1}}},
         {"job_cancel", {{"job", 1}}},
     };

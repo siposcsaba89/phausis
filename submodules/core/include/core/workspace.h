@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 #include <color/profile_store.h>
@@ -24,6 +25,7 @@
 #include "core/export_files.h"
 #include "core/gallery_history.h"
 #include "core/file_system.h"
+#include "core/imported_store.h"
 #include "core/jobs.h"
 #include "core/moved_files.h"
 #include "core/workers.h"
@@ -47,6 +49,9 @@ struct Services
     std::shared_ptr<model::Analysis> analysis = {}; /// optional
     std::shared_ptr<FileSystem> disk = {}; /// without it no files can be moved
     std::shared_ptr<GalleryHistory> gallery = std::make_shared<GalleryHistory>();
+    std::shared_ptr<ImportedStore> imported = {}; /// without it nothing can be imported
+    /// Runs work that can hang. Nobody waits for it.
+    std::function<void(std::function<void()>)> start_thread = [](std::function<void()> work) { std::thread(std::move(work)).detach(); };
     std::function<Time()> now = std::chrono::steady_clock::now;
     /// Tells the main loop to call runPending(). It comes from any thread and must only give a signal.
     std::function<void()> wake = {};

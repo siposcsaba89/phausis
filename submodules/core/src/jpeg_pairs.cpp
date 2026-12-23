@@ -89,12 +89,19 @@ bool isSameName(const fs::path & a, const fs::path & b)
     return lowerCase(a) == lowerCase(b);
 }
 
+bool isJpegSubfolder(const fs::path & name)
+{
+    return isSameName(name, JPEG_SUBFOLDER) || isSameName(name, "jpg");
+}
+
 model::Result<fs::path> findJpegSubfolder(FileSystem & files, const fs::path & folder)
 {
     return files.folderNames(folder).transform([&](std::vector<fs::path> && names) {
-        std::erase_if(names, [](const fs::path & name) { return !isSameName(name, JPEG_SUBFOLDER); });
-        const auto exact = std::ranges::find(names, fs::path(JPEG_SUBFOLDER));
-        return names.empty() ? fs::path() : folder / (exact == names.end() ? names.front() : *exact);
+        std::erase_if(names, [](const fs::path & name) { return !isJpegSubfolder(name); });
+        const auto distance = [](const fs::path & name) {
+            return name == JPEG_SUBFOLDER ? 0 : isSameName(name, JPEG_SUBFOLDER) ? 1 : 2;
+        };
+        return names.empty() ? fs::path() : folder / *std::ranges::min_element(names, {}, distance);
     });
 }
 
@@ -136,7 +143,7 @@ model::Result<std::vector<PairedJpeg>> JpegPairs::findWithTidied(const model::Ph
         return std::unexpected(tidied.error());
     std::vector<fs::path> all_names = names;
     all_names.append_range(*tidied);
-    if (isSameName(folder.filename(), JPEG_SUBFOLDER))
+    if (isJpegSubfolder(folder.filename()))
     {
         const auto around = m_files->fileNames(folder.parent_path());
         if (!around)

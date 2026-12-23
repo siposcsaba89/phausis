@@ -98,6 +98,12 @@ std::vector<std::byte> Database::Query::bytes(int column) const
     return {data, data + sqlite3_column_bytes(m_statement.get(), column)};
 }
 
+std::string Database::Query::text(int column) const
+{
+    const auto * data = reinterpret_cast<const char *>(sqlite3_column_text(m_statement.get(), column));
+    return data ? std::string(data, size_t(sqlite3_column_bytes(m_statement.get(), column))) : std::string();
+}
+
 void Database::Close::operator()(sqlite3 * database) const
 {
     sqlite3_close(database);
@@ -126,5 +132,28 @@ int64_t Database::number(const char * sql)
 {
     Query query(*this, sql);
     return query.next() ? query.number(0) : 0;
+}
+
+Transaction::Transaction(Database & database) : m_database(database)
+{
+    m_database.run("BEGIN IMMEDIATE");
+}
+
+Transaction::~Transaction()
+{
+    if (!m_committed)
+        try
+        {
+            m_database.run("ROLLBACK");
+        }
+        catch (const DatabaseError &)
+        {
+        }
+}
+
+void Transaction::commit()
+{
+    m_database.run("COMMIT");
+    m_committed = true;
 }
 }

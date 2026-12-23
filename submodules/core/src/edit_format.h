@@ -26,6 +26,8 @@ model::Result<ParsedEdit> parseEdit(std::string_view text);
 std::string_view toText(Actor actor);
 std::string_view toText(Flag flag);
 
-uint64_t hashOf(std::string_view data);
+inline constexpr uint64_t HASH_START = 0xcbf29ce484222325u;
+/// For data in pieces, the hash of the pieces before is the start of the next.
+uint64_t hashOf(std::string_view data, uint64_t start = HASH_START);
 std::string toHex(uint64_t value);
 }

@@ -58,7 +58,7 @@ struct PhotoListing
     std::vector<bool> have_jpeg; /// a JPEG with the same name is beside the photo
     /// JPEGs without a raw file of the same name, for each folder that was read.
     std::vector<std::pair<std::filesystem::path, size_t>> lone_jpegs;
-    std::filesystem::path root; /// in a folder "JPEG" below it, the raw files are in the folder around
+    std::filesystem::path root; /// in a folder "JPEG" or "jpg" below it, the raw files are in the folder around
 };
 
 struct ListingEnd

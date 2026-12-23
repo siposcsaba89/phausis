@@ -1,6 +1,7 @@
 # Plan: import from the camera
 
-Written on 2026-12-23 after a review. Nothing here is built yet. It comes after the group rename (C12).
+Written on 2026-12-23 after a review. I1 and I2 are built, with the MCP commands of I5. How it works and what differs from this plan is in
+[implementation-notes.md](implementation-notes.md), section "Work packages I1 and I2". Missing: the rest of I0, the dialog (I3), the camera (I4), videos (I5).
 
 ## What the owner decided
 
@@ -13,6 +14,7 @@ Written on 2026-12-23 after a review. Nothing here is built yet. It comes after 
 
 - One entry per file, not per photo, so a JPEG can be imported later than its raw.
 - A file is known when the size is equal, and the name is equal or the capture time is within 2 seconds. The second case finds renamed files.
+  Built: the second case only counts for entries that come from reading the collection, because only there files are renamed.
   With an equal name but times more than a day apart it is another photo, because the numbers of the camera start again after 9999.
 - The camera and a hash of the finished copy are stored too. The serial number is not part of the key, because the one the USB connection
   gives is not the one in the EXIF data.
@@ -36,7 +38,7 @@ Written on 2026-12-23 after a review. Nothing here is built yet. It comes after 
 - Fixed parts for year, month and day, checked with the rules for file names. The date is the capture time in the EXIF data of the raw, and the
   JPEG follows its raw.
 - When exactly one folder starts with the name and a space, `_` or `-` follows, such as `2020_08_01 Balaton`, that one is used.
-- JPEGs go beside the raw or into a subfolder. The owner has 18 folders named `jpg`, but the pairing knows only `JPEG`, so it must learn this first.
+- JPEGs go beside the raw or into a subfolder. The owner has 20 folders named `jpg`. The pairing knows `JPEG` and `jpg` now; a new one is named `JPEG`.
 
 ## Window
 
@@ -86,11 +88,11 @@ Not tried yet: a camera that switches itself off, and the same card in a reader.
 | # | Package |
 |---|---|
 | I0 | Small read-only tool that tries the real camera: names, dates and ids after connecting again, speed, stopping a read, pulling out the cable, the same card in a reader |
-| I1 | Entries for imported files, rule for known ones, folder format, reading the present collection |
-| I2 | Source for a card or folder, copying, import job, command line |
+| I1 (done) | Entries for imported files, rule for known ones, folder format, reading the present collection |
+| I2 (done) | Source for a card or folder, copying, import job, command line |
 | I3 | Dialog with the days. From here a card in a reader works |
 | I4 | Source for the camera on the cable |
-| I5 | Videos, MCP commands |
+| I5 | Videos. The MCP commands came with I2 |
 | Later | Thumbnails from the camera, renaming during the import, phones, Linux and macOS |
 
 I0 comes first, because its results can change the key and I4.

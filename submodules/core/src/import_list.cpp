@@ -1,0 +1,324 @@
+#include "core/import_list.h"
+
+#include <algorithm>
+#include <array>
+#include <map>
+#include <ranges>
+#include <string_view>
+#include <utility>
+#include "core/imported_store.h"
+#include "core/jpeg_pairs.h"
+#include "exceptions.h"
+#include "file_names.h"
+#include "source_thread.h"
+
+namespace fs = std::filesystem;
+
+namespace core
+{
+namespace
+{
+using Day = std::optional<std::chrono::year_month_day>;
+using Name = fs::path::string_type;
+
+const std::chrono::milliseconds BETWEEN_REPORTS{250};
+/// A JPEG with the name of a raw file, but from another time, is a photo of its own.
+const std::chrono::minutes SAME_PHOTO{1};
+const std::array<std::string_view, 13> VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mts", ".m2ts", ".m4v", ".mxf", ".mpg",
+    ".mpeg", ".3gp", ".mkv", ".wmv", ".crm"};
+
+std::unexpected<model::Error> error(model::ErrorCode code, std::string message)
+{
+    return std::unexpected(model::Error{code, std::move(message)});
+}
+
+std::unexpected<model::Error> cancelled()
+{
+    return error(model::ErrorCode::Cancelled, "the reading was cancelled");
+}
+
+bool isVideoName(const fs::path & name)
+{
+    return std::ranges::any_of(VIDEO_EXTENSIONS, [&](std::string_view known) { return isSameName(name.extension(), known); });
+}
+
+Day dayOf(const SourceFile & file)
+{
+    return file.time.transform([](std::chrono::local_seconds time) {
+        return std::chrono::year_month_day(std::chrono::floor<std::chrono::days>(time));
+    });
+}
+
+bool isApart(const SourceFile & a, const SourceFile & b)
+{
+    return a.time && b.time && std::chrono::abs(*a.time - *b.time) > SAME_PHOTO;
+}
+
+/// The names and sizes in the folder of a day.
+struct TargetFolder
+{
+    fs::path path;
+    std::set<std::pair<Name, uint64_t>> files;
+    std::set<std::pair<Name, uint64_t>> tidied; /// in the subfolder for JPEGs
+};
+
+class TargetFolders
+{
+public:
+    TargetFolders(std::shared_ptr<FileSystem> disk, ImportTarget target) : m_disk(std::move(disk)), m_target(std::move(target)) {}
+
+    model::Result<const TargetFolder *> at(const std::chrono::year_month_day & day)
+    {
+        if (const auto known = m_folders.find(day); known != m_folders.end())
+            return &known->second;
+        auto path = findFolderOf(*m_disk, m_target.folder, m_target.format, day);
+        if (!path)
+            return std::unexpected(path.error());
+        TargetFolder folder{std::move(*path)};
+        if (const auto read = readNames(folder.path, folder.files); !read)
+            return std::unexpected(read.error());
+        const auto subfolder = findJpegSubfolder(*m_disk, folder.path);
+        if (subfolder && !subfolder->empty())
+            if (const auto read = readNames(*subfolder, folder.tidied); !read)
+                return std::unexpected(read.error());
+        return &m_folders.emplace(day, std::move(folder)).first->second;
+    }
+private:
+    model::Result<void> readNames(const fs::path & folder, std::set<std::pair<Name, uint64_t>> & names)
+    {
+        const auto files = m_disk->listFiles(folder);
+        if (!files && files.error().code != model::ErrorCode::NotFound)
+            return std::unexpected(files.error());
+        for (const ListedFile & file : files.value_or(std::vector<ListedFile>()))
+            if (!file.is_folder)
+                names.emplace(nameKey(file.name), file.size);
+        return {};
+    }
+
+    std::shared_ptr<FileSystem> m_disk;
+    ImportTarget m_target;
+    std::map<std::chrono::year_month_day, TargetFolder> m_folders;
+};
+
+void findPhotos(std::vector<ListedImport> & files)
+{
+    std::map<std::pair<fs::path, Name>, size_t> raws;
+    for (size_t i = 0; i < files.size(); ++i)
+    {
+        files[i].photo = i;
+        files[i].day = dayOf(files[i].file);
+        if (files[i].is_raw)
+            raws.emplace(std::pair(files[i].file.path.parent_path(), nameKey(files[i].file.path.stem())), i);
+    }
+    for (ListedImport & file : files)
+    {
+        const auto raw = raws.find({file.file.path.parent_path(), nameKey(file.file.path.stem())});
+        if (raw == raws.end() || isApart(files[raw->second].file, file.file))
+            continue;
+        file.photo = raw->second;
+        file.day = files[raw->second].day;
+    }
+}
+
+model::Result<void> evaluate(ImportList & list, TargetFolders * folders)
+{
+    findPhotos(list.files);
+    std::vector<uint8_t> has_raw(list.files.size()), has_jpeg(list.files.size());
+    for (const ListedImport & file : list.files)
+        (file.is_raw ? has_raw : has_jpeg)[file.photo] = 1;
+    std::map<Day, ImportDay> days;
+    for (ListedImport & file : list.files)
+    {
+        ImportDay & day = days[file.day];
+        day.day = file.day;
+        file.is_in_folder = false;
+        if (folders && file.day)
+        {
+            const auto folder = folders->at(*file.day);
+            if (!folder)
+                return std::unexpected(folder.error());
+            const std::pair key(nameKey(file.file.path.filename()), file.file.size);
+            day.folder = (*folder)->path;
+            file.is_in_folder = (*folder)->files.contains(key) || (!file.is_raw && (*folder)->tidied.contains(key));
+        }
+        const bool is_pair = has_raw[file.photo] && has_jpeg[file.photo];
+        (file.isKnown() ? day.known : !is_pair ? day.new_files.alone : file.is_raw ? day.new_files.raws : day.new_files.jpegs)
+            .add(file.file.size);
+    }
+    list.counts.days.assign_range(std::move(days) | std::views::values);
+    return {};
+}
+
+model::Result<ImportList> readList(const Services & services, ImportSource & source, TargetFolders * folders,
+    const std::atomic<bool> & stop, const std::function<void(ImportCounts)> & report)
+{
+    ImportList list;
+    std::optional<model::Error> problem;
+    auto next_report = std::chrono::steady_clock::now() + BETWEEN_REPORTS;
+    auto unread = source.list([&](SourceFile file) {
+        const bool is_raw = isRawName(file.path);
+        if (!is_raw && !isJpegName(file.path))
+            (isVideoName(file.path) ? list.counts.videos : list.counts.others).add(file.size);
+        else
+        {
+            const auto entries = services.imported->find(file.size);
+            if (!entries)
+            {
+                problem = entries.error();
+                return false;
+            }
+            const bool is_known = isImported(toUtf8(file.path.filename()), file.time, *entries);
+            list.files.push_back({std::move(file), is_raw, is_known});
+        }
+        if (report && std::chrono::steady_clock::now() >= next_report)
+        {
+            if (const auto evaluated = evaluate(list, folders); !evaluated)
+            {
+                problem = evaluated.error();
+                return false;
+            }
+            report(list.counts);
+            next_report = std::chrono::steady_clock::now() + BETWEEN_REPORTS;
+        }
+        return !stop;
+    });
+    if (problem)
+        return std::unexpected(*problem);
+    if (stop)
+        return cancelled();
+    if (!unread)
+        return std::unexpected(unread.error());
+    list.counts.unread_folders = std::move(*unread);
+    return evaluate(list, folders).transform([&] { return std::move(list); });
+}
+
+/// Runs a command without a photo that ends with a value from another thread.
+template <typename T>
+void submitFor(Workspace & workspace, std::function<void(std::function<void(model::Result<T>)>)> start,
+    std::function<void(model::Result<T>)> done)
+{
+    const auto value = std::make_shared<std::optional<T>>();
+    workspace.submit({}, [&workspace, start = std::move(start), value](Command & command) {
+        if (!workspace.services().disk || !workspace.services().imported)
+            return command.finish(error(model::ErrorCode::Unsupported, "this program cannot import photos"));
+        start(command.continueWith<model::Result<T>>([value](Command & command, model::Result<T> result) {
+            if (!result)
+                return command.finish(std::unexpected(result.error()));
+            *value = std::move(*result);
+            command.finish(CommandResult());
+        }));
+    }, [value, done = std::move(done)](const model::Result<CommandResult> & result) {
+        if (done)
+            done(result.transform([&](const CommandResult &) { return std::move(**value); }));
+    });
+}
+}
+
+void FileAmount::add(uint64_t size)
+{
+    ++files;
+    bytes += size;
+}
+
+FileAmount FileAmount::operator+(const FileAmount & other) const
+{
+    return {files + other.files, bytes + other.bytes};
+}
+
+FileAmount NewFiles::chosen(PairChoice choice) const
+{
+    return alone + (choice == PairChoice::Jpeg ? FileAmount() : raws) + (choice == PairChoice::Raw ? FileAmount() : jpegs);
+}
+
+FileAmount NewFiles::left(PairChoice choice) const
+{
+    return choice == PairChoice::Jpeg ? raws : choice == PairChoice::Raw ? jpegs : FileAmount();
+}
+
+NewFiles ImportCounts::newFiles() const
+{
+    NewFiles result;
+    for (const ImportDay & day : days)
+        result = {result.raws + day.new_files.raws, result.jpegs + day.new_files.jpegs, result.alone + day.new_files.alone};
+    return result;
+}
+
+FileAmount ImportCounts::known() const
+{
+    FileAmount result;
+    for (const ImportDay & day : days)
+        result = result + day.known;
+    return result;
+}
+
+bool ListedImport::isKnown() const
+{
+    return is_remembered || is_in_folder;
+}
+
+void listImport(Workspace & workspace, std::shared_ptr<ImportSource> source, ImportTarget target, StopFlag stop,
+    std::function<void(ImportCounts)> progress, std::function<void(model::Result<ImportList>)> done)
+{
+    if (!stop)
+        stop = std::make_shared<std::atomic<bool>>(false);
+    submitFor<ImportList>(workspace, [&workspace, source = std::move(source), target = std::move(target), stop = std::move(stop),
+        progress = std::move(progress)](std::function<void(model::Result<ImportList>)> finish) {
+        const auto report = progress ? workspace.onMainThread<ImportCounts>(progress) : nullptr;
+        startSourceWork(workspace.services(), {source, stop, [services = forImport(workspace.services()), source, target, stop, report, finish] {
+            finish(withoutExceptions([&]() -> model::Result<ImportList> {
+                TargetFolders folders(services.disk, target);
+                return readList(services, *source, target.folder.empty() ? nullptr : &folders, *stop, report);
+            }));
+        }, [finish] { finish(cancelled()); }});
+    }, std::move(done));
+}
+
+void changeTarget(Workspace & workspace, ImportList list, ImportTarget target,
+    std::function<void(model::Result<ImportList>)> done)
+{
+    const auto shared = std::make_shared<ImportList>(std::move(list));
+    submitFor<ImportList>(workspace, [&workspace, shared, target = std::move(target)](
+        std::function<void(model::Result<ImportList>)> finish) {
+        workspace.services().workers->run(WorkKind::Load, [disk = workspace.services().disk, shared, target, finish] {
+            finish(withoutExceptions([&]() -> model::Result<ImportList> {
+                TargetFolders folders(disk, target);
+                return evaluate(*shared, &folders).transform([&] { return std::move(*shared); });
+            }));
+        });
+    }, std::move(done));
+}
+
+void markDays(Workspace & workspace, const ImportList & list, const ImportDays & days, bool imported,
+    std::function<void(model::Result<size_t>)> done)
+{
+    std::vector<ImportedFile> files;
+    for (const ListedImport & file : list.files)
+        if (file.day && days.contains(*file.day) && !(imported && file.is_remembered))
+            files.push_back({toUtf8(file.file.path.filename()), file.file.size, file.file.time, {}, {}, ImportOrigin::Marked});
+    submitFor<size_t>(workspace, [&workspace, files = std::move(files), imported](std::function<void(model::Result<size_t>)> finish) {
+        workspace.services().workers->run(WorkKind::Save, [store = workspace.services().imported, files, imported, finish] {
+            finish(withoutExceptions([&] { return imported ? store->add(files) : store->removeMarked(files); }));
+        });
+    }, std::move(done));
+}
+
+std::vector<ImportPhoto> choosePhotos(const ImportList & list, const ImportSelection & selection)
+{
+    std::vector<uint8_t> has_raw(list.files.size()), has_jpeg(list.files.size());
+    for (const ListedImport & file : list.files)
+        (file.is_raw ? has_raw : has_jpeg)[file.photo] = 1;
+    std::map<size_t, ImportPhoto> photos;
+    for (const ListedImport & file : list.files)
+    {
+        const bool is_pair = has_raw[file.photo] && has_jpeg[file.photo];
+        const bool is_chosen = !is_pair || selection.choice == PairChoice::Both || (selection.choice == PairChoice::Raw) == file.is_raw;
+        const bool has_day = !selection.days || (file.day && selection.days->contains(*file.day));
+        photos[file.photo].files.push_back({file.file, file.is_raw, is_chosen && has_day && (selection.again || !file.isKnown())});
+    }
+    std::vector<ImportPhoto> result;
+    for (ImportPhoto & photo : photos | std::views::values)
+        if (std::ranges::any_of(photo.files, &ImportPhoto::File::is_wanted))
+            result.push_back(std::move(photo));
+    return result;
+}
+}

@@ -152,9 +152,69 @@ public:
         FILETIME created, changed;
         return GetFileTime(from.m_handle, &created, nullptr, &changed) && SetFileTime(m_handle, &created, nullptr, &changed);
     }
+    bool setTimes(const FileTimes & times)
+    {
+        const auto toFileTime = [](int64_t time) { return FILETIME{DWORD(uint64_t(time)), DWORD(uint64_t(time) >> 32)}; };
+        const FILETIME created = toFileTime(times.created.value_or(0)), changed = toFileTime(times.modified.value_or(0));
+        return SetFileTime(m_handle, times.created ? &created : nullptr, nullptr, times.modified ? &changed : nullptr);
+    }
 private:
     HANDLE m_handle = INVALID_HANDLE_VALUE;
 };
+
+/// FAT and exFAT keep the clock of the camera, and Windows converts it with the time difference of today, also for files
+/// written in the other half of the year.
+bool keepsLocalTime(const fs::path & folder)
+{
+    std::wstring root(32768, L'\0'), system(MAX_PATH + 1, L'\0');
+    return GetVolumePathNameW(folder.c_str(), root.data(), DWORD(root.size())) &&
+        GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, nullptr, system.data(), DWORD(system.size())) &&
+        std::wstring_view(system.c_str()).contains(L"FAT");
+}
+
+std::optional<std::chrono::local_seconds> toCameraClock(const FILETIME & time, bool is_local)
+{
+    const int64_t UNIX_START = 11'644'473'600;
+    FILETIME local;
+    SYSTEMTIME utc, shown;
+    const bool ok = toNumber(time) != 0 && (is_local ? FileTimeToLocalFileTime(&time, &local) :
+        FileTimeToSystemTime(&time, &utc) && SystemTimeToTzSpecificLocalTime(nullptr, &utc, &shown) &&
+            SystemTimeToFileTime(&shown, &local));
+    if (!ok)
+        return std::nullopt;
+    return std::chrono::local_seconds(std::chrono::seconds(toNumber(local) / 10'000'000 - UNIX_START));
+}
+
+model::Result<std::vector<ListedFile>> readFolder(const fs::path & folder)
+{
+    WIN32_FIND_DATAW found;
+    const HANDLE search = FindFirstFileExW((folder / L"*").c_str(), FindExInfoBasic, &found, FindExSearchNameMatch, nullptr,
+        FIND_FIRST_EX_LARGE_FETCH);
+    if (search == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_NOT_FOUND)
+        return {};
+    if (search == INVALID_HANDLE_VALUE)
+        return failure("read", folder, lastError());
+    const bool is_local = keepsLocalTime(folder);
+    const auto toTime = [](const FILETIME & time) { return toNumber(time) ? std::optional(toNumber(time)) : std::nullopt; };
+    std::vector<ListedFile> result;
+    do
+    {
+        const std::wstring_view name = found.cFileName;
+        const bool is_link = found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT && IsReparseTagNameSurrogate(found.dwReserved0);
+        if (name == L"." || name == L".." || is_link)
+            continue;
+        result.push_back({name, (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
+            uint64_t(found.nFileSizeHigh) << 32 | found.nFileSizeLow, {toTime(found.ftCreationTime), toTime(found.ftLastWriteTime)},
+            toCameraClock(found.ftCreationTime, is_local), toCameraClock(found.ftLastWriteTime, is_local)});
+    }
+    while (FindNextFileW(search, &found));
+    const DWORD error = GetLastError();
+    FindClose(search);
+    SetLastError(error);
+    if (error != ERROR_NO_MORE_FILES)
+        return failure("read", folder, lastError());
+    return result;
+}
 
 /// A file that is about to go. While it is open nobody can change it. It never changes the protection of a file.
 class LastLook
@@ -333,6 +393,17 @@ public:
 #endif
         return ::futimens(m_file, times) == 0;
     }
+    bool setTimes(const FileTimes & times)
+    {
+        if (!times.modified)
+            return true;
+        const auto time = fs::file_time_type(fs::file_time_type::duration(*times.modified));
+        const auto since = std::chrono::file_clock::to_sys(time).time_since_epoch();
+        const auto seconds = std::chrono::floor<std::chrono::seconds>(since);
+        const timespec changed{time_t(seconds.count()), long(std::chrono::nanoseconds(since - seconds).count())};
+        const timespec both[2] = {changed, changed};
+        return ::futimens(m_file, both) == 0;
+    }
 private:
     int m_file = -1;
 };
@@ -385,6 +456,30 @@ bool move(const fs::path & from, const fs::path & to, bool replace)
     return true;
 }
 
+model::Result<std::vector<ListedFile>> readFolder(const fs::path & folder)
+{
+    std::error_code error;
+    std::vector<ListedFile> result;
+    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
+    {
+        std::error_code ignored;
+        struct stat info;
+        if (it->is_symlink(ignored) || ::stat(it->path().c_str(), &info) != 0)
+            continue;
+        ListedFile file{it->path().filename(), S_ISDIR(info.st_mode), uint64_t(info.st_size)};
+        const fs::file_time_type changed = it->last_write_time(ignored);
+        if (!ignored)
+            file.times.modified = changed.time_since_epoch().count();
+        tm shown;
+        if (::localtime_r(&info.st_mtime, &shown))
+            file.modified = std::chrono::local_seconds(std::chrono::seconds(::timegm(&shown)));
+        result.push_back(std::move(file));
+    }
+    if (error)
+        return failure("read", folder, error);
+    return result;
+}
+
 bool isLinkedFolder(const fs::path & folder)
 {
     std::error_code error;
@@ -409,6 +504,36 @@ bool readDrive(const fs::path & path, uint64_t & drive)
     return ok;
 }
 #endif
+
+class DiskFile : public NewFile
+{
+public:
+    explicit DiskFile(const fs::path & path) : m_path(path), m_file(path, Open::WriteNew) {}
+
+    bool isOpen() const
+    {
+        return m_file.isOpen();
+    }
+    model::Result<void> append(std::string_view data) override
+    {
+        m_waiting += data.size();
+        if (!m_file.write(data.data(), data.size()) || (m_waiting >= FLUSH_EVERY && !m_file.flush()))
+            return failure("write", m_path, lastError());
+        if (m_waiting >= FLUSH_EVERY)
+            m_waiting = 0;
+        return {};
+    }
+    model::Result<void> finish(const FileTimes & times) override
+    {
+        if (!m_file.setTimes(times) || !m_file.flush())
+            return failure("write", m_path, lastError());
+        return {};
+    }
+private:
+    fs::path m_path;
+    File m_file;
+    uint64_t m_waiting = 0;
+};
 }
 
 bool DiskFileSystem::exists(const fs::path & file)
@@ -546,6 +671,36 @@ model::Result<std::vector<fs::path>> DiskFileSystem::folderNames(const fs::path 
     if (error)
         return failure("read", folder, error);
     return result;
+}
+
+model::Result<std::vector<ListedFile>> DiskFileSystem::listFiles(const fs::path & folder)
+{
+    return readFolder(folder);
+}
+
+model::Result<void> DiskFileSystem::stream(const fs::path & path, bool from_drive, const DataSink & sink)
+{
+    File file(path, from_drive ? Open::ReadFromDrive : Open::Read);
+    if (!file.isOpen())
+        return failure("read", path, lastError());
+    const Block block = makeBlock();
+    for (size_t count = 0;;)
+    {
+        if (!file.read(block.get(), COPY_BLOCK, count))
+            return failure("read", path, lastError());
+        if (count == 0)
+            return {};
+        if (auto taken = sink({block.get(), count}); !taken)
+            return taken;
+    }
+}
+
+model::Result<std::unique_ptr<NewFile>> DiskFileSystem::createFile(const fs::path & path)
+{
+    auto file = std::make_unique<DiskFile>(path);
+    if (!file->isOpen())
+        return failure("write", path, lastError());
+    return file;
 }
 
 model::Result<bool> DiskFileSystem::isSameDrive(const fs::path & file, const fs::path & folder)
