@@ -18,6 +18,8 @@ enum class DrawReason
     Edit,
     Picture,
     Zoom,
+    Gallery, /// other photos, or facts about them
+    Thumbnails,
     UiTimer, /// a transition or the caret
     Count
 };

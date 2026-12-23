@@ -18,6 +18,8 @@ std::string_view nameOf(DrawReason reason)
     case DrawReason::Edit: return "edit";
     case DrawReason::Picture: return "picture";
     case DrawReason::Zoom: return "zoom";
+    case DrawReason::Gallery: return "gallery";
+    case DrawReason::Thumbnails: return "thumbnails";
     case DrawReason::UiTimer: return "UI timer";
     case DrawReason::Count: break;
     }

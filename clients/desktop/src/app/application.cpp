@@ -7,6 +7,7 @@
 #include <limits>
 #include <core/edit_files.h>
 #include <core/file_system.h>
+#include <rawio/jpeg_files.h>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
 #include "app/resources.h"
@@ -28,6 +29,30 @@ constexpr double NEVER = std::numeric_limits<double>::infinity();
 double now()
 {
     return double(SDL_GetTicksNS()) * 1e-6;
+}
+
+uint32_t specialKey(SDL_Keycode key)
+{
+    switch (key)
+    {
+    case SDLK_F11: return KeyPress::F11;
+    case SDLK_KP_ENTER: return KeyPress::Return;
+    case SDLK_LEFT: return KeyPress::Left;
+    case SDLK_RIGHT: return KeyPress::Right;
+    case SDLK_UP: return KeyPress::Up;
+    case SDLK_DOWN: return KeyPress::Down;
+    case SDLK_PAGEUP: return KeyPress::PageUp;
+    case SDLK_PAGEDOWN: return KeyPress::PageDown;
+    case SDLK_HOME: return KeyPress::Home;
+    case SDLK_END: return KeyPress::End;
+    default: return key;
+    }
+}
+
+bool canRepeat(KeyCommand command)
+{
+    return command == KeyCommand::Undo || command == KeyCommand::Redo ||
+        (command >= KeyCommand::Left && command <= KeyCommand::PageDown);
 }
 
 std::optional<model::ParamId> idOf(const std::string & param)
@@ -59,6 +84,7 @@ Application::~Application()
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
     m_pictures.reset();
+    m_gallery.reset();
     m_editor.reset();
     m_workspace.reset();
     m_workers.reset();
@@ -97,7 +123,8 @@ model::Result<void> Application::start()
     if (!graphics)
         return std::unexpected(graphics.error());
     m_graphics = std::move(*graphics);
-    auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(), *this);
+    auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(),
+        m_graphics->thumbnails(), *this);
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
@@ -112,8 +139,12 @@ model::Result<void> Application::start()
                 m_reasons.add(DrawReason::WindowState);
                 wake();
             });
-    if (m_options.photo)
-        open(*m_options.photo);
+    if (m_options.path)
+    {
+        std::error_code ignored;
+        m_in_gallery = std::filesystem::is_directory(*m_options.path, ignored);
+        open(*m_options.path);
+    }
     refreshSize();
     SDL_AddEventWatch(watchResize, this);
     m_reasons.add(DrawReason::Start);
@@ -140,6 +171,18 @@ void Application::startCore()
         .profiles = profiles.store,
         .wake = m_wake_up.signal()});
     m_editor = std::make_unique<Editor>(*m_workspace, m_workers, [this] { m_reasons.add(DrawReason::Edit); });
+    const auto jpegs = std::make_shared<rawio::JpegFiles>();
+    m_gallery = std::make_unique<Gallery>(*m_workspace, ThumbnailServices{
+        .source = m_workspace->services().source,
+        .renderer = m_renderer,
+        .writer = jpegs,
+        .decode = [jpegs](std::span<const std::byte> jpeg) { return jpegs->decodeJpeg(jpeg); },
+        .cache = catalog::openPhotoCache(m_options.thumbnail_cache.value_or(catalog::defaultPhotoCacheFile()),
+            {.report = [](const std::string & problem) { std::fprintf(stderr, "%s\n", problem.c_str()); }})},
+        Gallery::Callbacks{
+            .on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .on_problem = [this](std::string problem) { m_editor->showNotice(std::move(problem)); },
+            .on_ready = m_wake_up.signal()});
     if (!profiles.problems.empty())
         m_editor->showNotice("Some camera profiles could not be read, so colours can look different.");
 }
@@ -201,8 +244,12 @@ bool Application::isMoving() const
 
 bool Application::isSettled() const
 {
-    return m_editor->opening().empty() && !isMoving() && !m_reasons.any() && !m_prepared &&
-        !m_pictures->hasPicture() && m_shown.number == m_requests.last() &&
+    if (!m_editor->opening().empty() || m_paths_done != m_path_number || isMoving() || m_reasons.any() || m_prepared ||
+        m_pictures->hasPicture() || !m_gallery->isIdle())
+        return false;
+    if (m_in_gallery)
+        return m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
+    return m_shown.number == m_requests.last() &&
         m_shown.photo_number == m_editor->photoNumber() && m_ui->context().GetNextUpdateDelay() > 0.1;
 }
 
@@ -239,6 +286,9 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     m_workspace->runPending();
     if (paused || !m_running)
         return m_running;
+    m_gallery->update();
+    if (m_in_gallery && m_gallery->hasThumbnails())
+        m_reasons.add(DrawReason::Thumbnails);
 
     if (now() >= ui_due - 1.0)
         m_reasons.add(DrawReason::UiTimer);
@@ -253,9 +303,86 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     return m_running;
 }
 
-void Application::open(const std::filesystem::path & file)
+void Application::open(const std::filesystem::path & path)
 {
-    m_editor->open(file);
+    const uint64_t number = ++m_path_number;
+    m_workers->run(core::WorkKind::Load, [this, path, number, later = m_editor->later()] {
+        std::error_code ignored;
+        const bool is_folder = std::filesystem::is_directory(path, ignored);
+        later([this, path, number, is_folder](Editor & editor) {
+            if (number != m_path_number)
+                return;
+            m_paths_done = number;
+            if (is_folder)
+            {
+                showGallery();
+                m_gallery->openFolder(path);
+                return;
+            }
+            m_show_opened = true;
+            editor.open(path);
+        });
+    });
+}
+
+void Application::openPhoto(int photo)
+{
+    const std::filesystem::path file = m_gallery->photos()[size_t(photo)].stamp.path;
+    m_gallery->select(photo);
+    const core::Document * document = m_editor->document();
+    if (document && document->photo().path == file && m_editor->opening().empty())
+        m_in_gallery = false;
+    else
+    {
+        m_show_opened = true;
+        m_editor->open(file);
+    }
+    m_reasons.add(DrawReason::Gallery);
+}
+
+void Application::openNeighbour(int step)
+{
+    if (const std::optional<int> photo = m_gallery->neighbour(step); photo && m_editor->opening().empty())
+        openPhoto(*photo);
+}
+
+void Application::showGallery()
+{
+    m_show_opened = false;
+    if (m_in_gallery)
+        return;
+    m_editor->finishKeys();
+    m_ui->leaveTextField();
+    m_in_gallery = true;
+    m_reasons.add(DrawReason::Gallery);
+}
+
+void Application::showEditor()
+{
+    if (!m_in_gallery)
+        return;
+    m_ui->leaveTextField();
+    if (m_gallery->selected() >= 0)
+        return openPhoto(m_gallery->selected());
+    m_in_gallery = false;
+    m_reasons.add(DrawReason::Gallery);
+}
+
+void Application::search(const std::string & text)
+{
+    m_gallery->search(text);
+}
+
+void Application::leaveSearch()
+{
+    if (m_gallery->positionOf(m_gallery->selected()) < 0)
+        m_ui->gallery().move(*m_gallery, GridMove::First);
+}
+
+void Application::sortBy(SortBy by)
+{
+    const PhotoSort old = m_gallery->sorting();
+    m_gallery->sort({by, old.by == by ? !old.descending : by == SortBy::Time});
 }
 
 model::Size Application::windowPixels() const
@@ -301,9 +428,10 @@ void Application::drawToImage(std::optional<model::Size> size, float scale)
 
 WindowContent Application::content() const
 {
-    WindowContent content = describeWindow(*m_editor, m_view);
+    WindowContent content = describeWindow(*m_editor, m_view, *m_gallery);
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
+    content.in_gallery = m_in_gallery;
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
     content.active = m_image_size || flags & SDL_WINDOW_INPUT_FOCUS;
@@ -322,12 +450,26 @@ void Application::prepare()
     {
         m_view_photo = m_editor->photoNumber();
         if (const core::Document * document = m_editor->document())
+        {
             m_view.setPhoto(photoSize(*document));
+            m_gallery->follow(document->photo());
+        }
+        if (std::exchange(m_show_opened, false))
+            m_in_gallery = false;
         m_panning.reset();
         m_ui->placePicture(std::nullopt);
     }
     m_ui->show(content());
     m_ui->update();
+    m_prepared = true;
+    if (m_in_gallery)
+    {
+        m_hold_until = 0.0;
+        if (m_ui->gallery().sync(*m_gallery))
+            m_ui->update();
+        return;
+    }
+    m_ui->gallery().hide(*m_gallery);
     if (const model::Size canvas = m_ui->canvasSize(); canvas != m_view.canvas())
     {
         m_view.setCanvas(canvas);
@@ -335,7 +477,6 @@ void Application::prepare()
         m_ui->update();
     }
     requestPicture();
-    m_prepared = true;
 }
 
 void Application::requestPicture()
@@ -506,16 +647,24 @@ void Application::handle(SDL_Event & event)
 
 void Application::handleKey(SDL_Event & event)
 {
-    const KeyPress press{.key = event.key.key == SDLK_F11 ? uint32_t(KeyPress::F11) : event.key.key,
-        .control = (event.key.mod & SDL_KMOD_CTRL) != 0,
-        .shift = (event.key.mod & SDL_KMOD_SHIFT) != 0,
-        .alt = (event.key.mod & SDL_KMOD_ALT) != 0};
-    const KeyCommand command = keyCommand(press, m_ui->isTyping());
+    const KeyCommand command = commandFor(event.key);
     if (command == KeyCommand::None)
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
-    else if (!event.key.repeat || command == KeyCommand::Undo || command == KeyCommand::Redo)
+    else if (!event.key.repeat || canRepeat(command))
         run(command);
     m_reasons.add(DrawReason::Key);
+}
+
+KeyCommand Application::commandFor(const SDL_KeyboardEvent & event) const
+{
+    const KeyCommand command = keyCommand({.key = specialKey(event.key),
+        .control = (event.mod & SDL_KMOD_CTRL) != 0,
+        .shift = (event.mod & SDL_KMOD_SHIFT) != 0,
+        .alt = (event.mod & SDL_KMOD_ALT) != 0}, m_ui->isTyping());
+    const bool for_grid = command >= KeyCommand::Up && command <= KeyCommand::Enter;
+    if ((for_grid && !m_in_gallery) || (command == KeyCommand::Enter && m_ui->isOnButton()))
+        return KeyCommand::None;
+    return command;
 }
 
 void Application::handleMotion(SDL_Event & event)
@@ -533,7 +682,7 @@ void Application::handleMotion(SDL_Event & event)
         m_panning = point;
         m_reasons.add(DrawReason::Zoom);
     }
-    if (before != m_ui->context().GetHoverElement() || (m_ui->isTyping() && event.motion.state != 0))
+    if (before != m_ui->context().GetHoverElement() || ((m_ui->isTyping() || m_in_gallery) && event.motion.state != 0))
         m_reasons.add(DrawReason::Pointer);
 }
 
@@ -547,6 +696,8 @@ void Application::stopPointer()
 
 bool Application::run(KeyCommand command)
 {
+    if (m_in_gallery && moveInGallery(command))
+        return true;
     const model::Point middle{m_view.canvas().width * 0.5f, m_view.canvas().height * 0.5f};
     switch (command)
     {
@@ -556,7 +707,24 @@ bool Application::run(KeyCommand command)
             m_editor->undo();
         break;
     case KeyCommand::Redo: m_editor->redo(); break;
-    case KeyCommand::Open: chooseFile(); break;
+    case KeyCommand::OpenFolder: choosePath(true); break;
+    case KeyCommand::OpenPhoto: choosePath(false); break;
+    case KeyCommand::ShowGallery: showGallery(); break;
+    case KeyCommand::ShowEditor: showEditor(); break;
+    case KeyCommand::Search:
+        showGallery();
+        prepare();
+        m_ui->focusSearch();
+        break;
+    case KeyCommand::Left: openNeighbour(-1); break;
+    case KeyCommand::Right: openNeighbour(1); break;
+    case KeyCommand::Up:
+    case KeyCommand::Down:
+    case KeyCommand::PageUp:
+    case KeyCommand::PageDown:
+    case KeyCommand::First:
+    case KeyCommand::Last:
+    case KeyCommand::Enter: return false;
     case KeyCommand::Cancel: cancel(); break;
     case KeyCommand::ZoomFit: m_view.zoomTo(0.0, middle); break;
     case KeyCommand::ZoomFull: m_view.zoomTo(1.0, middle); break;
@@ -566,10 +734,45 @@ bool Application::run(KeyCommand command)
     return true;
 }
 
+/// False for commands that mean the same everywhere.
+bool Application::moveInGallery(KeyCommand command)
+{
+    const auto move = [this](GridMove direction) {
+        m_ui->gallery().move(*m_gallery, direction);
+        return true;
+    };
+    switch (command)
+    {
+    case KeyCommand::Left: return move(GridMove::Left);
+    case KeyCommand::Right: return move(GridMove::Right);
+    case KeyCommand::Up: return move(GridMove::Up);
+    case KeyCommand::Down: return move(GridMove::Down);
+    case KeyCommand::PageUp: return move(GridMove::PageUp);
+    case KeyCommand::PageDown: return move(GridMove::PageDown);
+    case KeyCommand::First: return move(GridMove::First);
+    case KeyCommand::Last: return move(GridMove::Last);
+    case KeyCommand::Enter:
+        if (m_gallery->positionOf(m_gallery->selected()) >= 0)
+            openPhoto(m_gallery->selected());
+        return true;
+    case KeyCommand::Undo:
+    case KeyCommand::Redo:
+    case KeyCommand::ZoomFit:
+    case KeyCommand::ZoomFull:
+    case KeyCommand::ToggleZoom: return true;
+    default: return false;
+    }
+}
+
 void Application::cancel()
 {
     if (m_editor->isChanging())
         m_editor->cancelChange();
+    else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
+    {
+        search({});
+        m_ui->leaveTextField();
+    }
     else if (m_ui->isTyping())
     {
         m_ui->dropTypedText();
@@ -589,11 +792,12 @@ void Application::toggleFullScreen()
     SDL_SetWindowFullscreen(m_window.get(), entering);
 }
 
-void Application::chooseFile()
+void Application::choosePath(bool folder)
 {
     using Later = std::function<void(std::function<void(Editor &)>)>;
     struct Answer
     {
+        Application * application;
         Later later;
         std::shared_ptr<std::atomic<bool>> open;
     };
@@ -606,22 +810,35 @@ void Application::chooseFile()
         if (!files)
             answer->later([error = std::string(SDL_GetError())](Editor & editor) {
                 std::fprintf(stderr, "File dialog: %s\n", error.c_str());
-                editor.showNotice("The window for choosing a file could not be opened. Drop the photo here instead.");
+                editor.showNotice("The window for choosing could not be opened. Drop the photo or folder here instead.");
             });
         else if (*files)
-            answer->later([file = fromUtf8(*files)](Editor & editor) { editor.open(file); });
+            answer->later([application = answer->application, path = fromUtf8(*files)](Editor &) {
+                application->open(path);
+            });
     };
-    const core::Document * document = m_editor->document();
-    const std::string folder = document ? core::toUtf8(document->photo().path.parent_path()) : std::string();
-    SDL_ShowOpenFileDialog(answered, new Answer{m_editor->later(), m_dialog_open}, m_window.get(), FILTERS, 2,
-        folder.empty() ? nullptr : folder.c_str(), false);
+    const std::string start = m_gallery->folder() ? core::toUtf8(*m_gallery->folder()) : std::string();
+    const char * const location = start.empty() ? nullptr : start.c_str();
+    const auto answer = new Answer{this, m_editor->later(), m_dialog_open};
+    if (folder)
+        SDL_ShowOpenFolderDialog(answered, answer, m_window.get(), location, false);
+    else
+        SDL_ShowOpenFileDialog(answered, answer, m_window.get(), FILTERS, 2, location, false);
 }
 
 void Application::act(UiAction action)
 {
     switch (action)
     {
-    case UiAction::Open: chooseFile(); break;
+    case UiAction::OpenFolder: choosePath(true); break;
+    case UiAction::OpenPhoto: choosePath(false); break;
+    case UiAction::ShowGallery: showGallery(); break;
+    case UiAction::ShowEditor: showEditor(); break;
+    case UiAction::Previous: openNeighbour(-1); break;
+    case UiAction::Next: openNeighbour(1); break;
+    case UiAction::SortByTime: sortBy(SortBy::Time); break;
+    case UiAction::SortByName: sortBy(SortBy::Name); break;
+    case UiAction::ClearSearch: search({}); break;
     case UiAction::Undo: run(KeyCommand::Undo); break;
     case UiAction::Redo: run(KeyCommand::Redo); break;
     case UiAction::ResetAll: m_editor->resetAll(); break;
@@ -714,6 +931,16 @@ Ui & Application::ui()
 Editor & Application::editor()
 {
     return *m_editor;
+}
+
+Gallery & Application::gallery()
+{
+    return *m_gallery;
+}
+
+bool Application::isInGallery() const
+{
+    return m_in_gallery;
 }
 
 const View & Application::view() const

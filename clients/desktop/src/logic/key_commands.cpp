@@ -16,12 +16,30 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         {
         case 'z': return press.shift ? KeyCommand::Redo : KeyCommand::Undo;
         case 'y': return press.shift ? KeyCommand::None : KeyCommand::Redo;
-        case 'o': return KeyCommand::Open;
+        case 'o': return press.shift ? KeyCommand::OpenPhoto : KeyCommand::OpenFolder;
+        case 'f': return KeyCommand::Search;
         case '0': return KeyCommand::ZoomFit;
         case '1': return KeyCommand::ZoomFull;
         default: return KeyCommand::None;
         }
     }
-    return press.key == 'z' && !typing ? KeyCommand::ToggleZoom : KeyCommand::None;
+    if (typing || press.shift)
+        return KeyCommand::None;
+    switch (press.key)
+    {
+    case 'z': return KeyCommand::ToggleZoom;
+    case 'g': return KeyCommand::ShowGallery;
+    case 'e': return KeyCommand::ShowEditor;
+    case KeyPress::Return: return KeyCommand::Enter;
+    case KeyPress::Left: return KeyCommand::Left;
+    case KeyPress::Right: return KeyCommand::Right;
+    case KeyPress::Up: return KeyCommand::Up;
+    case KeyPress::Down: return KeyCommand::Down;
+    case KeyPress::PageUp: return KeyCommand::PageUp;
+    case KeyPress::PageDown: return KeyCommand::PageDown;
+    case KeyPress::Home: return KeyCommand::First;
+    case KeyPress::End: return KeyCommand::Last;
+    default: return KeyCommand::None;
+    }
 }
 }

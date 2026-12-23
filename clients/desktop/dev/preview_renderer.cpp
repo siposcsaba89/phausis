@@ -152,8 +152,8 @@ model::Result<const PreviewRenderer::Photo *> PreviewRenderer::load(const model:
 
 model::Result<model::RenderResult> PreviewRenderer::calculate(const model::RenderRequest & request)
 {
-    if (request.format != model::OutputFormat::Rgba8)
-        return std::unexpected(model::Error{model::ErrorCode::Unsupported, "the test renderer writes only RGBA"});
+    if (request.format == model::OutputFormat::Rgb16)
+        return std::unexpected(model::Error{model::ErrorCode::Unsupported, "the test renderer writes only 8 bits"});
     const model::Result<const Photo *> loaded = load(request.photo);
     if (!loaded)
         return std::unexpected(loaded.error());
@@ -200,6 +200,14 @@ model::Result<model::RenderResult> PreviewRenderer::calculate(const model::Rende
             out[3] = std::byte(255);
         }
     });
+    if (request.format == model::OutputFormat::Rgb8)
+    {
+        std::vector<std::byte> & pixels = result.image.pixels;
+        for (size_t i = 0; i < pixels.size() / 4; ++i)
+            std::copy_n(pixels.begin() + std::ptrdiff_t(i * 4), 3, pixels.begin() + std::ptrdiff_t(i * 3));
+        pixels.resize(pixels.size() / 4 * 3);
+        result.image.format = request.format;
+    }
     return result;
 }
 }

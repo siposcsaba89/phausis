@@ -1,10 +1,38 @@
 #include "dev/script.h"
 
 #include <cstdio>
+#include <functional>
 #include <rawio/jpeg_files.h>
 
 namespace desktop::dev
 {
+namespace
+{
+using Save = std::function<void(const std::string &)>;
+
+void showGallery(Application & application, Script & script, const std::string & name, const Save & save)
+{
+    script.key(SDLK_HOME);
+    script.key(SDLK_RIGHT);
+    script.move(script.middleOf(script.find(".cells .card:nth-child(4)")));
+    save("gallery_" + name);
+    for (const auto & [text, picture] : {std::pair(u8"\u0151sz", "search_"), {u8"ny\u00E1r", "nothing_found_"}})
+    {
+        script.key(SDLK_F, SDL_KMOD_LCTRL);
+        script.settle();
+        script.type(reinterpret_cast<const char *>(text));
+        save(picture + name);
+        script.key(SDLK_ESCAPE);
+        script.settle();
+    }
+    script.key(SDLK_RETURN);
+    script.waitUntil([&] { return !application.isInGallery(); });
+    save("opened_" + name);
+    script.key(SDLK_G);
+    script.settle();
+}
+}
+
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder)
 {
     std::filesystem::create_directories(folder);
@@ -25,6 +53,11 @@ int runScreenshots(Application & application, Script & script, const std::filesy
                                              std::tuple("200", model::Size{3200, 1800}, 2.0f)})
     {
         application.drawToImage(size, scale);
+        if (application.isInGallery() && application.gallery().folder())
+        {
+            showGallery(application, script, name, save);
+            continue;
+        }
         save(std::string(photo ? "photo_" : "empty_") + name);
         if (!photo)
             continue;
@@ -35,14 +68,14 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         const model::Image drag = application.graphics().screen().readImage();
         script.release(script.onRail("exposure", 0.54f));
         script.settle();
-        script.move(script.middleOf(script.find(".tools button:nth-child(2)")));
+        script.move(script.middleOf(script.find(".tools .bare:nth-child(2)")));
         script.runFor(900);
         application.editor().showNotice(
             "The edits of IMG_0001.CR2 could not be saved. PixelLight tries again by itself.");
         save(std::string("edited_") + name);
         application.editor().dismissNotice();
         script.click(script.middleOf(script.control("tint")->QuerySelector("input")));
-        script.click(script.middleOf(script.find(".zoombar button:nth-child(2)")));
+        script.click(script.middleOf(script.find(".zoombar .full")));
         script.settle();
         script.click(script.middleOf(script.control("tint")->QuerySelector("input")));
         script.runFor(300);
@@ -51,6 +84,11 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.key(SDLK_0, SDL_KMOD_LCTRL);
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
         script.settle();
+    }
+    if (application.gallery().folder() && application.isInGallery())
+    {
+        application.drawToImage(model::Size{820, 640});
+        save("gallery_small");
     }
     return 0;
 }

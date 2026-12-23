@@ -20,23 +20,31 @@ add_library(desktop_logic STATIC
     src/logic/draw_reasons.h
     src/logic/editor.cpp
     src/logic/editor.h
+    src/logic/gallery.cpp
+    src/logic/gallery.h
+    src/logic/grid.cpp
+    src/logic/grid.h
     src/logic/key_commands.cpp
     src/logic/key_commands.h
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
+    src/logic/photo_order.cpp
+    src/logic/photo_order.h
     src/logic/picture_requests.cpp
     src/logic/picture_requests.h
+    src/logic/thumbnail_loader.cpp
+    src/logic/thumbnail_loader.h
     src/logic/view.cpp
     src/logic/view.h
     src/logic/window_content.cpp
     src/logic/window_content.h
 )
 target_include_directories(desktop_logic PUBLIC src)
-target_link_libraries(desktop_logic PUBLIC ::core ::model)
+find_package(SDL3 CONFIG REQUIRED)
+target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE SDL3::SDL3)
 
 find_package(RmlUi CONFIG REQUIRED)
-find_package(SDL3 CONFIG REQUIRED)
 find_package(volk CONFIG REQUIRED)
 find_path(VMA_INCLUDE_DIR vk_mem_alloc.h PATH_SUFFIXES vma REQUIRED)
 find_program(GLSLC glslc REQUIRED HINTS ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/shaderc)
@@ -63,6 +71,8 @@ add_library(desktop_gpu STATIC
     src/gpu/picture_display.h
     src/gpu/screen.cpp
     src/gpu/screen.h
+    src/gpu/thumbnail_atlas.cpp
+    src/gpu/thumbnail_atlas.h
     src/gpu/ui_renderer.cpp
     src/gpu/ui_renderer.h
     src/gpu/vulkan.cpp
@@ -88,6 +98,8 @@ endif()
 add_library(desktop_app STATIC
     src/app/application.cpp
     src/app/application.h
+    src/app/gallery_view.cpp
+    src/app/gallery_view.h
     src/app/icon_element.cpp
     src/app/icon_element.h
     src/app/main_loop.cpp
@@ -100,6 +112,8 @@ add_library(desktop_app STATIC
     src/app/resources.h
     src/app/start.cpp
     src/app/start.h
+    src/app/thumbnail_element.cpp
+    src/app/thumbnail_element.h
     src/app/ui.cpp
     src/app/ui.h
     third_party/rmlui/RmlUi_Platform_SDL.cpp
@@ -113,7 +127,7 @@ set(PROGRAM_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
 set(LICENCES_FOLDER ${PROGRAM_FOLDER}/licences)
 set(COPY ${CMAKE_COMMAND} -E copy_if_different)
 set(LICENCE_COMMANDS)
-foreach(package rmlui freetype sdl3 volk vulkan-memory-allocator libjpeg-turbo dng-sdk nlohmann-json eigen3)
+foreach(package rmlui freetype sdl3 volk vulkan-memory-allocator libjpeg-turbo sqlite3 dng-sdk nlohmann-json eigen3)
     list(APPEND LICENCE_COMMANDS COMMAND ${COPY}
         ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${package}/copyright ${LICENCES_FOLDER}/${package}.txt)
 endforeach()
@@ -134,9 +148,11 @@ add_dependencies(pixellight desktop_files)
 if (BUILD_DESKTOP_DEV)
     add_library(desktop_dev STATIC
         dev/checks.cpp
+        dev/gallery_checks.cpp
         dev/measure.cpp
         dev/preview_renderer.cpp
         dev/preview_renderer.h
+        dev/report.h
         dev/screenshots.cpp
         dev/script.cpp
         dev/script.h
@@ -163,6 +179,7 @@ if (BUILD_UNIT_TESTS)
     add_executable(desktop_tests
         tests/test_controls.cpp
         tests/test_editor.cpp
+        tests/test_gallery.cpp
         tests/test_window_logic.cpp
     )
     target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)
