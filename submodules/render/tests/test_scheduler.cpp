@@ -113,6 +113,46 @@ TEST_F(SchedulerTest, OnlyPreviewsHaveStatistics)
     }
 }
 
+TEST_F(SchedulerTest, OnlyRequestsForTheWindowUseItsImages)
+{
+    struct Image : render::WindowImage
+    {
+        VkImage image() const override { return nullptr; }
+    };
+    struct Window : render::Display
+    {
+        const napalm::vulkan::SharedDevice & device() const override { return shared; }
+        std::shared_ptr<render::WindowImage> take(model::Size) override
+        {
+            return closed ? nullptr : std::make_shared<Image>();
+        }
+        napalm::vulkan::SharedDevice shared;
+        std::atomic<bool> closed = false;
+    };
+    const auto window = std::make_shared<Window>();
+    renderer.reset();
+    renderer = std::make_unique<render::Scheduler>(source, [this] { return std::make_unique<FakeGpu>(gpu); }, PHOTO_BYTES, window);
+    auto for_window = request(A);
+    for_window.format = model::OutputFormat::Rgba8;
+    const auto in_memory = for_window;
+    for_window.for_window = true;
+
+    ImageAnswer shown, pixels, late;
+    renderer->render(for_window, shown.done());
+    ASSERT_TRUE(shown.succeeded());
+    EXPECT_TRUE(shown.get()->display_image);
+    EXPECT_TRUE(shown.get()->image.pixels.empty());
+    ASSERT_TRUE(shown.get()->statistics);
+    EXPECT_GT(shown.get()->statistics->histogram[1][7], 0u);
+    renderer->render(in_memory, pixels.done());
+    ASSERT_TRUE(pixels.succeeded());
+    EXPECT_FALSE(pixels.get()->display_image);
+    EXPECT_FALSE(pixels.get()->image.pixels.empty());
+    window->closed = true;
+    renderer->render(for_window, late.done());
+    EXPECT_EQ(late.get().error().code, model::ErrorCode::Cancelled);
+}
+
 TEST_F(SchedulerTest, ImportantRequestsComeFirst)
 {
     load(A);

@@ -429,7 +429,7 @@ int main(int argc, char ** argv)
         std::unique_ptr<napalm::Context, void (*)(napalm::Context *)> ctx(
             napalm::createContext("Vulkan", options), [](napalm::Context * c) { napalm::destroyContext(c); });
         const napalm::DeviceInfo & device = ctx->getDevice();
-        std::cout << "Selected platform vendor: " << device.platform_vendor << " " << device.platform_version << "\n"
+        std::cout << "Selected platform vendor: " << device.platform_vendor << " " << device.driver_version << "\n"
                   << "Selected device name: " << device.name << std::endl;
         const std::string out = std::string(argv[3]) + "/";
         const std::filesystem::path profile_folder = argv[4];

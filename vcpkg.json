@@ -6,10 +6,9 @@
         "boost-filesystem",
         "boost-property-tree",
         "boost-foreach",
-        "glew",        
         "gtest",
         "nlohmann-json",
-        "opencl",
+        "spirv-headers",
         {
             "name": "libjpeg-turbo",
             "features": [ "turbojpeg" ]
