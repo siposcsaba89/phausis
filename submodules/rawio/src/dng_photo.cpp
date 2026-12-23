@@ -20,6 +20,7 @@
 #include <dng_shared.h>
 #include <dng_tag_types.h>
 #include <dng_tag_values.h>
+#include "capture.h"
 #include "preview_choice.h"
 
 namespace rawio
@@ -340,6 +341,34 @@ std::string text(const dng_string & source)
     return source.Get() ? source.Get() : "";
 }
 
+std::optional<model::CaptureTime> readTime(const dng_date_time_info & source)
+{
+    if (!source.IsValid() || source.IsDateOnly())
+        return std::nullopt;
+    const dng_date_time & time = source.DateTime();
+    auto result = checkedTime(int(time.fYear), int(time.fMonth), int(time.fDay), int(time.fHour), int(time.fMinute),
+        int(time.fSecond));
+    if (result && source.TimeZone().IsValid())
+        result->utc_offset = std::chrono::minutes(source.TimeZone().OffsetMinutes());
+    return result;
+}
+
+void readCapture(const dng_exif & exif, model::Metadata & metadata)
+{
+    metadata.capture_time = readTime(exif.fDateTimeOriginal);
+    if (!metadata.capture_time)
+        metadata.capture_time = readTime(exif.fDateTimeDigitized);
+    /// The first field has 16 bits in the file. Above that the value is in one of the others.
+    uint32 iso = exif.fISOSpeedRatings[0];
+    for (const uint32 other : {exif.fRecommendedExposureIndex, exif.fStandardOutputSensitivity, exif.fISOSpeed})
+        if ((iso == 0 || iso == 0xFFFF) && other != 0)
+            iso = other;
+    metadata.iso = checkedIso(iso);
+    metadata.shutter_seconds = checkedShutter(exif.fExposureTime.As_real64());
+    metadata.aperture = checkedAperture(exif.fFNumber.As_real64());
+    metadata.focal_length = checkedFocalLength(exif.fFocalLength.As_real64());
+}
+
 model::PhotoInfo Dng::info()
 {
     dng_negative & negative = readNegative();
@@ -366,6 +395,7 @@ model::PhotoInfo Dng::info()
         info.metadata.make = text(exif->fMake);
         info.metadata.model = text(exif->fModel);
         info.metadata.lens = text(exif->fLensName);
+        readCapture(*exif, info.metadata);
     }
     return info;
 }

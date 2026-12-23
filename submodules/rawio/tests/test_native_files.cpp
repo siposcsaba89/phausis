@@ -110,6 +110,49 @@ TEST_F(NativeFiles, OrfIsReadCompletely)
     expectSize(photos.readPreview(photo, 0), {40, 30});
 }
 
+TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
+{
+    using namespace std::chrono;
+    for (const auto & photo : {save("a.CR2", makeCr2(testSamples())), save("a.ORF", makeOrf(testSamples(300, 700))),
+             save("a.ARW", makeArw(testSamples(), ArwKind::Uncompressed)), save("a.dng", makeDng(testSamples()))})
+    {
+        SCOPED_TRACE(photo.path.extension().string());
+        const auto info = photos.readInfo(photo);
+        ASSERT_TRUE(info) << info.error().message;
+        const model::Metadata & metadata = info->metadata;
+        ASSERT_TRUE(metadata.capture_time);
+        EXPECT_EQ(metadata.capture_time->local, local_days(2024y / February / 29) + 23h + 58min + 7s);
+        EXPECT_EQ(metadata.capture_time->utc_offset, -210min);
+        EXPECT_EQ(metadata.iso, 6400);
+        EXPECT_DOUBLE_EQ(metadata.shutter_seconds.value_or(0), 0.004);
+        EXPECT_DOUBLE_EQ(metadata.aperture.value_or(0), 5.6);
+        EXPECT_DOUBLE_EQ(metadata.focal_length.value_or(0), 18.0);
+    }
+}
+
+TEST_F(NativeFiles, ExposureThatMakesNoSenseIsLeftOut)
+{
+    Cr2Changes changes;
+    changes.exif = [](Directory & exif) {
+        exif.text(0x9003, "2023:02:29 10:00:00").text(0x9011, "+99:00").shorts(0x8827, {0})
+            .longs(0x829A, {5}).bytes(0x829D, Bytes(8), 5).fractions(0x920A, {0.0}, 5);
+    };
+    auto info = photos.readInfo(save("a.CR2", makeCr2(testSamples(), changes)));
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_FALSE(info->metadata.capture_time);
+    EXPECT_FALSE(info->metadata.iso);
+    EXPECT_FALSE(info->metadata.shutter_seconds);
+    EXPECT_FALSE(info->metadata.aperture);
+    EXPECT_FALSE(info->metadata.focal_length);
+
+    changes.exif = [](Directory & exif) { exif.text(0x9011, "+99:00").shorts(0x8827, {65535}).longs(0x8832, {102400}); };
+    info = photos.readInfo(save("b.CR2", makeCr2(testSamples(), changes)));
+    ASSERT_TRUE(info) << info.error().message;
+    ASSERT_TRUE(info->metadata.capture_time);
+    EXPECT_FALSE(info->metadata.capture_time->utc_offset);
+    EXPECT_EQ(info->metadata.iso, 102400);
+}
+
 TEST_F(NativeFiles, ThePreviewFitsTheWantedWidth)
 {
     const auto photo = save("a.CR2", makeCr2(testSamples()));

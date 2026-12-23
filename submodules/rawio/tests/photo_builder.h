@@ -124,6 +124,20 @@ inline Bytes losslessJpeg(const std::vector<uint16_t> & samples, int width, int 
     return jpeg;
 }
 
+inline void patchTag(Bytes & file, size_t directory, uint16_t tag, uint32_t value)
+{
+    size_t entry = directory + 2;
+    while ((file[entry] | file[entry + 1] << 8) != tag)
+        entry += 12;
+    patch32(file, entry + 8, value);
+}
+
+inline void addCapture(Directory & exif)
+{
+    exif.text(0x9003, "2024:02:29 23:58:07").text(0x9011, "-03:30").shorts(0x8827, {6400}).fractions(0x829A, {0.004}, 5)
+        .fractions(0x829D, {5.6}, 5).fractions(0x920A, {18.0}, 5);
+}
+
 using ChangeTags = std::function<void(Directory &)>;
 
 struct Cr2Changes
@@ -165,10 +179,11 @@ inline Bytes makeCr2(const std::vector<uint16_t> & samples, const Cr2Changes & c
     const uint32_t notes_at = notes.appendTo(file);
     Directory exif;
     exif.text(0xA434, "EF-S18-55mm f/4-5.6");
+    addCapture(exif);
     changes.exif(exif);
     exif.bytes(0x927C, Bytes(8), 7);
     const uint32_t exif_at = exif.appendTo(file);
-    patch32(file, exif_at + 2 + 8, notes_at);
+    patchTag(file, exif_at, 0x927C, notes_at);
 
     Directory raw;
     raw.longs(0x0111, {append(file, sensor)}).longs(0x0117, {uint32_t(sensor.size())}).shorts(0xC640, {1, 40, 24});
@@ -271,9 +286,10 @@ inline Bytes makeArw(const std::vector<uint16_t> & samples, ArwKind kind, const 
     const uint32_t notes_at = append(file, header);
     notes.appendTo(file);
     Directory exif;
+    addCapture(exif);
     exif.text(0xA434, "FE 35mm F1.8").bytes(0x927C, Bytes(8), 7);
     const uint32_t exif_at = exif.appendTo(file);
-    patch32(file, exif_at + 2 + 8, notes_at);
+    patchTag(file, exif_at, 0x927C, notes_at);
 
     const Bytes preview = testJpeg(40, 30);
     Bytes priv_pointer;
@@ -372,9 +388,10 @@ inline Bytes makeOrf(const std::vector<uint16_t> & samples, uint32_t picture_mod
     std::ranges::copy(notes_data, file.begin() + maker + 12);
 
     Directory exif;
+    addCapture(exif);
     exif.bytes(0x927C, Bytes(8), 7);
     const uint32_t exif_at = exif.appendTo(file);
-    patch32(file, exif_at + 2 + 8, maker);
+    patchTag(file, exif_at, 0x927C, maker);
     Directory root;
     root.text(0x010F, "OLYMPUS CORPORATION").text(0x0110, "E-M1MarkII").shorts(0x0112, {1})
         .longs(0x0100, {uint32_t(RAW_WIDTH)}).longs(0x0101, {uint32_t(RAW_HEIGHT)})
@@ -402,6 +419,7 @@ inline Bytes makeDng(const std::vector<uint16_t> & samples, const ChangeTags & c
 
     Directory exif;
     exif.text(0xA434, "Test 50mm");
+    addCapture(exif);
     const uint32_t exif_at = exif.appendTo(file);
     Directory root;
     root.longs(0x00FE, {0}).longs(0x0100, {uint32_t(RAW_WIDTH)}).longs(0x0101, {uint32_t(RAW_HEIGHT)})

@@ -5,6 +5,7 @@
 #include <numeric>
 #include <utility>
 #include <color/camera_look.h>
+#include "capture.h"
 #include "failure.h"
 #include "jpeg.h"
 #include "preview_choice.h"
@@ -137,6 +138,11 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
     info.metadata.lens = raw.lens;
     if (!raw.picture_style.empty())
         info.metadata.picture_style = raw.picture_style;
+    info.metadata.capture_time = parseCaptureTime(raw.capture_time, raw.utc_offset);
+    info.metadata.iso = checkedIso(raw.iso.value_or(0));
+    info.metadata.shutter_seconds = checkedShutter(raw.shutter_seconds.value_or(0.0));
+    info.metadata.aperture = checkedAperture(raw.aperture.value_or(0.0));
+    info.metadata.focal_length = checkedFocalLength(raw.focal_length.value_or(0.0));
     return info;
 }
 

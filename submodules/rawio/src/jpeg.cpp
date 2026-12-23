@@ -3,7 +3,9 @@
 #include <memory>
 #include <type_traits>
 #include <turbojpeg.h>
+#include "exif.h"
 #include "failure.h"
+#include "icc_profile.h"
 
 namespace rawio
 {
@@ -70,16 +72,21 @@ std::vector<std::byte> encodeJpeg(const model::Image & image, const model::JpegO
         throw Failure(model::ErrorCode::InvalidValue, "the image size does not match its pixels");
 
     const Handle handle = makeHandle(TJINIT_COMPRESS);
+    std::vector<uint8_t> profile = options.srgb_profile ? srgbProfile() : std::vector<uint8_t>();
     unsigned char * data = nullptr;
     size_t size = 0;
     const bool ok = tj3Set(handle.get(), TJPARAM_QUALITY, options.quality) == 0 &&
         tj3Set(handle.get(), TJPARAM_SUBSAMP, TJSAMP_444) == 0 &&
+        (profile.empty() || tj3SetICCProfile(handle.get(), profile.data(), profile.size()) == 0) &&
         tj3Compress8(handle.get(), reinterpret_cast<const unsigned char *>(image.pixels.data()), image.size.width, 0,
             image.size.height, format, &data, &size) == 0;
     const std::unique_ptr<unsigned char, Free> owner(data);
     if (!ok)
         throw Failure(model::ErrorCode::InvalidValue, std::string("cannot create the JPEG: ") + tj3GetErrorStr(handle.get()));
     const std::byte * bytes = reinterpret_cast<const std::byte *>(data);
-    return {bytes, bytes + size};
+    std::vector<std::byte> result(bytes, bytes + size);
+    if (options.metadata)
+        insertExif(result, *options.metadata, image.size, options.srgb_profile);
+    return result;
 }
 }

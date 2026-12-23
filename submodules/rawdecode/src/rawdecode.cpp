@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <new>
+#include <utility>
 
 namespace rawdecode
 {
@@ -83,6 +84,31 @@ void setMakerMatrix(Info & info, const std::vector<int64_t> & m)
     }
     info.maker_matrix = out;
     info.has_maker_matrix = true;
+}
+
+void readCapture(Info & info, const Ifd & exif)
+{
+    const auto fraction = [&](uint16_t tag) {
+        return optionalTag([&]() { return std::optional<double>(exif.fraction(tag)); });
+    };
+    for (const auto & [time, offset] : {std::pair<uint16_t, uint16_t>{0x9003, 0x9011}, {0x9004, 0x9012}})
+    {
+        if (!info.capture_time.empty())
+            break;
+        info.capture_time = optionalTag([&]() { return exif.text(time); });
+        info.utc_offset = optionalTag([&]() { return exif.text(offset); });
+    }
+    /// The first tag has 16 bits. Above that the value is in one of the others.
+    for (const uint16_t tag : {0x8827, 0x8832, 0x8831, 0x8833})
+    {
+        if (info.iso && *info.iso != UINT16_MAX)
+            break;
+        if (const auto iso = optionalTag([&]() { return std::optional<int64_t>(exif.value(tag)); }))
+            info.iso = iso;
+    }
+    info.shutter_seconds = fraction(0x829A);
+    info.aperture = fraction(0x829D);
+    info.focal_length = fraction(0x920A);
 }
 
 void addPreview(Info & info, Reader & reader, uint64_t offset, uint64_t size)
