@@ -473,20 +473,15 @@ void calculateLookUpTable(
         lut.table_data.resize(lut.width);
         for (size_t i = 0; i < lut.width; ++i)
         {
-            float v = i / 1024.0f;
+            float v = i / (width - 1.0f);
             lut.table_data[i] = eval_spline_segment(poly, tmp, v);
-
         }
         break;
     }
     case LUT_CURVE_TYPE_LINEAR:
-        assert(false && "not yet implemented!");
-        std::runtime_error("not yet implemented");
-        break;
+        throw std::runtime_error("linear curves are not implemented");
     default:
-        assert(false && "unknown LUTCurveType");
-        std::runtime_error("unknown LUTCurveType");
-        break;
+        throw std::runtime_error("unknown type of curve");
     }
 }
 }
