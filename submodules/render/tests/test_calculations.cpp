@@ -170,12 +170,12 @@ TEST(RenderSetup, PlacesTheRegionOnTheUprightImage)
     auto part = request(A, {1000, 750});
     part.region = {0.25f, 0.5f, 0.5f, 0.25f};
     EXPECT_EQ(render::prepareRender(part, portrait).output_to_sensor,
-              (render::Matrix{0, 2, 3000, -2, 0, 2999, 0, 0, 1}));
+              (render::Matrix{0, 2, 3000, -2, 0, 3000, 0, 0, 1}));
 }
 
 TEST(RenderSetup, FullSizeTakesEveryPixelOnceInAllOrientations)
 {
-    const int32_t right = 5999, bottom = 3999;
+    const int32_t right = 6000, bottom = 4000;
     const std::array<render::Matrix, 8> expected = {{
         {1, 0, 0, 0, 1, 0, 0, 0, 1},
         {-1, 0, float(right), 0, 1, 0, 0, 0, 1},

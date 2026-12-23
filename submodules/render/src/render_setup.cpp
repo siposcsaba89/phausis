@@ -32,10 +32,7 @@ Matrix outputToSensor(const model::RenderRequest & request, const color::Geometr
     const model::Rect & region = request.region;
     const Eigen::Affine2d output_to_image = Eigen::Translation2d(region.x * image.x(), region.y * image.y()) *
         Eigen::Scaling(region.width * image.x() / request.output_size.width, region.height * image.y() / request.output_size.height);
-    // the kernels add half a sensor pixel, which has to be along the axes of the image
-    const Eigen::Translation2d half(0.5, 0.5);
-    const Eigen::Affine2d output_to_sensor = half.inverse() * geometry.imagePixelsToSensor() * half * output_to_image;
-    return toRows(output_to_sensor.matrix().cast<float>());
+    return toRows((geometry.imagePixelsToSensor() * output_to_image).matrix().cast<float>());
 }
 
 std::vector<float> toneCurve(const color::ToneCurve & curve, bool has_look)
