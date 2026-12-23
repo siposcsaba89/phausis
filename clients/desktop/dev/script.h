@@ -38,6 +38,8 @@ public:
     /// 0 to 1 of the rail.
     model::Point onRail(const std::string & param, float position);
     model::Point onThumb(const std::string & param);
+    /// 0 to 1 from the lower left corner.
+    model::Point onCurve(float x, float y);
     std::string textOf(const std::string & param);
     /// Selects the text of the field and types another one.
     void enter(const std::string & param, const char * text);

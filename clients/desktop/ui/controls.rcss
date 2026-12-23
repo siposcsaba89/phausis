@@ -156,6 +156,9 @@ histogram {
     font-size: 12dp;
 }
 .share { display: block; width: 56dp; padding: 0 2dp; color: var(--text-dim); }
+.share icon { width: 9dp; height: 9dp; position: relative; top: -1dp; }
+.share.shadows icon { margin-right: 5dp; }
+.share.highlights icon { margin-left: 5dp; }
 .share.highlights { text-align: right; }
 .share.shadows.on { color: #86a8ff; }
 .share.highlights.on { color: #ff8a7a; }
@@ -204,6 +207,59 @@ histogram {
 .menu.missing .chosen, .menu .list .missing .note { color: var(--problem); }
 .menu .list .missing { pointer-events: none; }
 
+.heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14dp; }
+.section .heading h2 { margin-bottom: 0; }
+.heading .quiet { margin-right: -8dp; }
+curve {
+    display: block;
+    position: relative;
+    height: 212dp;
+    margin: 0 4dp;
+    background-color: #121213;
+    color: #e9e9ec;
+    cursor: cross;
+    tab-index: auto;
+}
+curve:focus-visible { decorator: horizontal-gradient(#f2a65a14 #f2a65a14); }
+.point {
+    position: absolute;
+    width: 26dp;
+    height: 26dp;
+    margin: -13dp 0 0 -13dp;
+    cursor: move;
+    focus: none;
+}
+.point div { focus: none; }
+.point .rim {
+    width: 12dp;
+    height: 12dp;
+    margin: 7dp;
+    border-radius: 6dp;
+    background-color: #e9e9ec;
+}
+.point .rim div {
+    position: relative;
+    left: 2.5dp;
+    top: 2.5dp;
+    width: 7dp;
+    height: 7dp;
+    border-radius: 3.5dp;
+    background-color: #121213;
+    transition: background-color 0.12s cubic-out;
+}
+.point:hover .rim div { background-color: #6c6c74; }
+.point.selected .rim, .point.selected .rim div { background-color: var(--accent); }
+.readout { opacity: 0; pointer-events: none; font-size: 12dp; line-height: 16dp; transition: opacity 0.12s cubic-out; }
+.readout.active { opacity: 1; }
+.readout span { position: absolute; }
+.readout .values { left: 8dp; top: 6dp; color: var(--text); }
+.readout .values icon { width: 8dp; height: 8dp; color: var(--text-soft); position: relative; top: -1dp; }
+.readout .share { width: auto; color: var(--text-soft); }
+.readout .shadows { left: 20dp; bottom: 4dp; }
+.readout .highlights { right: 20dp; top: 4dp; }
+.hint { margin-top: 14dp; font-size: 12dp; color: var(--text-dim); }
+
+.panel.off curve, .panel.no-photo curve { pointer-events: none; opacity: 0.45; }
 .panel.off .row, .panel.off .slider { pointer-events: none; opacity: 0.45; }
 
 .panel.no-photo .thumb { visibility: hidden; }

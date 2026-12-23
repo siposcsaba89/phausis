@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 #include "logic/controls.h"
+#include "logic/curve_tool.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
 #include "logic/view.h"
@@ -37,6 +38,15 @@ enum class UiAction
 
 std::optional<UiAction> findAction(std::string_view name);
 
+struct CurveHandle
+{
+    float left = 0.0f; /// percent of the drawing
+    float top = 0.0f;
+    bool selected = false;
+
+    bool operator==(const CurveHandle &) const = default;
+};
+
 /// Everything the window shows except the picture.
 struct WindowContent
 {
@@ -49,7 +59,11 @@ struct WindowContent
     std::string undo_label; /// empty when there is nothing to undo
     std::string redo_label;
     bool can_change = false;
-    std::vector<ControlSection> sections;
+    std::vector<ControlSection> sections; /// without the curve, which has a place of its own
+    Control curve;
+    std::vector<CurveHandle> curve_handles;
+    std::string curve_input; /// of the selected point, or empty
+    std::string curve_output;
     std::string open_menu; /// the name of its setting, or empty
     std::string shadows_text; /// share of clipped pixels, empty when it is not known
     std::string highlights_text;
@@ -84,6 +98,7 @@ struct WindowContent
 
 /// Fills in what comes from the photo, the view and the gallery.
 WindowContent describeWindow(const Editor & editor, const View & view, const Gallery & gallery);
+void describeCurve(WindowContent & content, const CurveTool & tool);
 void describeClipping(WindowContent & content, const model::RenderStatistics & statistics);
 /// Of the upright photo.
 model::Size photoSize(const core::Document & document);

@@ -142,8 +142,10 @@ void Editor::pressSlider(model::ParamId id, float pointer, float half_thumb)
 
 void Editor::moveSlider(float pointer)
 {
-    if (m_change && !m_change->by_key)
-        setInChange(valueAt(*rangeOf(*core::findParam(m_change->id)), pointer + m_change->grab));
+    if (!m_change || m_change->by_key)
+        return;
+    if (const core::NumberRange * range = rangeOf(*core::findParam(m_change->id)))
+        setInChange(valueAt(*range, pointer + m_change->grab));
 }
 
 void Editor::releaseSlider()
@@ -311,7 +313,7 @@ bool Editor::begin(model::ParamId id, bool by_key)
     return true;
 }
 
-void Editor::setInChange(float value)
+void Editor::setInChange(model::ParamValue value)
 {
     if (const auto result = m_change->session->set(m_change->id, value); !result)
         showNotice(couldNotChange(result.error()));

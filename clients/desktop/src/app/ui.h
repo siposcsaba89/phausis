@@ -9,6 +9,7 @@
 #include <RmlUi_Platform_SDL.h>
 #include <model/error.h>
 #include <model/image.h>
+#include "app/curve_element.h"
 #include "app/gallery_view.h"
 #include "app/histogram_element.h"
 #include "app/photo_element.h"
@@ -32,6 +33,12 @@ public:
     virtual void enterText(const std::string & param, const std::string & text) = 0;
     virtual void stepByKey(const std::string & param, int direction) = 0;
     virtual void finishKeys() = 0;
+    virtual void pressCurve(const CurvePointer & pointer) = 0;
+    virtual void doubleClickCurve() = 0;
+    /// Up is positive.
+    virtual void stepCurveByKey(int right, int up) = 0;
+    virtual void selectCurvePoint(int step) = 0;
+    virtual void removeCurvePoint() = 0;
     /// Pixels in the area of the photo.
     virtual void pressPhoto(model::Point point) = 0;
     virtual void doubleClickPhoto(model::Point point) = 0;
@@ -66,12 +73,18 @@ public:
     model::Size canvasSize() const;
     model::Point canvasPoint(float x, float y) const;
     void showHistogram(const std::optional<HistogramShape> & shape);
+    void showCurve(std::vector<float> line);
+    void showTones(const std::optional<HistogramShape> & tones);
+    /// At least a part of it has not been scrolled away.
+    bool isCurveVisible() const;
+    CurvePointer pointerOnCurve(float x, float y) const;
     void placePicture(std::optional<PixelRect> place);
     /// Of the slider that was pressed last.
     float pointerOnSlider(float x) const;
     system::TitleBar::Area titleBarArea(int x, int y) const;
 
     bool isTyping() const;
+    bool isOnCurve() const; /// the keyboard
     bool isInMenu() const; /// the pointer
     /// The keyboard was used to go to a button, so Enter belongs to it.
     bool isOnButton() const;
@@ -100,6 +113,7 @@ private:
     bool createModel();
     bool findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails);
     void bindEvents(Rml::DataModelConstructor & constructor);
+    void pressCurveKey(Rml::Event & event);
     void press(Rml::Event & event, const std::string & param);
     void refreshTextFields();
     Rml::Element * textField() const;
@@ -116,6 +130,7 @@ private:
     Rml::ElementDocument * m_document = nullptr;
     PhotoElement * m_photo = nullptr;
     HistogramElement * m_histogram = nullptr;
+    CurveElement * m_curve = nullptr;
     std::unique_ptr<GalleryView> m_gallery;
     Rml::DataModelHandle m_model;
     WindowContent m_content;

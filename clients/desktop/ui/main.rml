@@ -75,20 +75,21 @@
     </div>
 
     <div class="panel" data-class-off="!can_change" data-class-no-photo="!has_photo">
-        <div class="section">
+        <div class="section scope">
             <histogram id="histogram"/>
             <div class="clipping">
-                <span class="share shadows" data-class-on="clips_shadows">{{shadows_text}}</span>
+                <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
                 <button class="quiet" data-class-on="marks_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>Clipping<div class="tip"><span>Mark clipped areas in the photo (J)</span></div></button>
-                <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}</span>
+                <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
             </div>
         </div>
+        <div class="settings">
         <div class="section" data-for="section : sections">
             <h2 data-if="section.title != ''">{{section.title}}</h2>
             <div class="control" data-for="control : section.controls" data-attr-param="control.name" data-class-changed="control.changed">
                 <div class="row">
                     <label data-event-dblclick="reset(control.name)">{{control.label}}</label>
-                    <input class="value" type="text" data-if="control.kind == 'slider'" data-attr-param="control.name" data-event-blur="leave_text(control.name)" data-event-keydown="text_key(control.name)" data-event-keyup="text_key_up"/>
+                    <input class="value" type="text" data-if="control.kind == 'slider'" data-attr-param="control.name" data-event-blur="leave_text(control.name)" data-event-keydown="text_key(control.name)" data-event-keyup="arrow_key_up"/>
                     <span class="value" data-if="control.kind == 'text'">{{control.text}}</span>
                     <div class="menu" data-if="control.kind == 'menu'" data-class-open="open_menu == control.name" data-class-missing="control.missing">
                         <button class="opener" data-event-click="toggle_menu(control.name)"><span class="chosen">{{control.text}}</span><icon name="down"/></button>
@@ -107,6 +108,23 @@
                     </div>
                 </div>
             </div>
+        </div>
+        <div class="section">
+            <div class="control" data-attr-param="curve.name">
+                <div class="heading">
+                    <h2>{{curve.label}}</h2>
+                    <button class="quiet" data-class-off="!curve.changed" data-event-click="reset(curve.name)">Reset<div class="tip"><span>Back to the curve of the profile</span></div></button>
+                </div>
+                <curve id="curve" data-event-mousedown="press_curve" data-event-dblclick="double_click_curve" data-event-keydown="curve_key" data-event-keyup="arrow_key_up">
+                    <div class="readout" data-class-active="curve_input != ''">
+                        <span class="values">{{curve_input}} <icon name="next"/> {{curve_output}}</span>
+                        <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
+                        <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
+                    </div>
+                </curve>
+                <p class="hint">Click to add a point, double-click to remove it.</p>
+            </div>
+        </div>
         </div>
     </div>
 </div>

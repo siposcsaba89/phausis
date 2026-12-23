@@ -47,6 +47,7 @@ const char * nameOf(ControlKind kind)
     case ControlKind::Slider: return "slider";
     case ControlKind::Choice: return "choice";
     case ControlKind::Menu: return "menu";
+    case ControlKind::Curve: return "curve";
     case ControlKind::Text: break;
     }
     return "text";
@@ -105,6 +106,8 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture &
     static Rml::ElementInstancerGeneric<ThumbnailElement> thumbnail_elements;
     static Rml::ElementInstancerGeneric<HistogramElement> histograms;
     Rml::Factory::RegisterElementInstancer("histogram", &histograms);
+    static Rml::ElementInstancerGeneric<CurveElement> curves;
+    Rml::Factory::RegisterElementInstancer("curve", &curves);
     Rml::Factory::RegisterElementInstancer("thumbnail", &thumbnail_elements);
     if (!loadFonts())
         return failed("the folder \"fonts\" is missing or damaged");
@@ -186,6 +189,9 @@ bool Ui::createModel()
     constructor.Bind("redo_label", &m_content.redo_label);
     constructor.Bind("can_change", &m_content.can_change);
     constructor.Bind("sections", &m_content.sections);
+    constructor.Bind("curve", &m_content.curve);
+    constructor.Bind("curve_input", &m_content.curve_input);
+    constructor.Bind("curve_output", &m_content.curve_output);
     constructor.Bind("open_menu", &m_content.open_menu);
     constructor.Bind("shadows_text", &m_content.shadows_text);
     constructor.Bind("highlights_text", &m_content.highlights_text);
@@ -270,9 +276,10 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
             event.StopPropagation();
         }
     });
-    bind("text_key_up", [this](Rml::Event & event, const Arguments &) {
+    bind("arrow_key_up", [this](Rml::Event & event, const Arguments &) {
         const int key = event.GetParameter("key_identifier", 0);
-        if (key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN)
+        if (key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN || key == Rml::Input::KI_LEFT ||
+            key == Rml::Input::KI_RIGHT)
             m_events.finishKeys();
     });
     bind("search_key", [this](Rml::Event & event, const Arguments &) {
@@ -283,6 +290,12 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         m_events.leaveSearch();
         event.StopPropagation();
     });
+    bind("press_curve", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("button", 0) == 0)
+            m_events.pressCurve(pointerOnCurve(mouseOf(event).x, mouseOf(event).y));
+    });
+    bind("double_click_curve", [this](Rml::Event &, const Arguments &) { m_events.doubleClickCurve(); });
+    bind("curve_key", [this](Rml::Event & event, const Arguments &) { pressCurveKey(event); });
     bind("press_photo", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
@@ -308,7 +321,25 @@ bool Ui::findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thum
     if (m_photo)
         m_photo->attach(picture);
     m_histogram = rmlui_dynamic_cast<HistogramElement *>(m_document->GetElementById("histogram"));
-    return m_photo && m_histogram;
+    m_curve = rmlui_dynamic_cast<CurveElement *>(m_document->GetElementById("curve"));
+    return m_photo && m_histogram && m_curve;
+}
+
+void Ui::pressCurveKey(Rml::Event & event)
+{
+    const int key = event.GetParameter("key_identifier", 0);
+    const bool control = event.GetParameter("ctrl_key", 0) != 0;
+    switch (key)
+    {
+    case Rml::Input::KI_LEFT: control ? m_events.selectCurvePoint(-1) : m_events.stepCurveByKey(-1, 0); break;
+    case Rml::Input::KI_RIGHT: control ? m_events.selectCurvePoint(1) : m_events.stepCurveByKey(1, 0); break;
+    case Rml::Input::KI_UP: m_events.stepCurveByKey(0, 1); break;
+    case Rml::Input::KI_DOWN: m_events.stepCurveByKey(0, -1); break;
+    case Rml::Input::KI_DELETE:
+    case Rml::Input::KI_BACK: m_events.removeCurvePoint(); break;
+    default: return;
+    }
+    event.StopPropagation();
 }
 
 void Ui::press(Rml::Event & event, const std::string & param)
@@ -335,6 +366,7 @@ void Ui::setSize(model::Size size, float scale)
 
 void Ui::show(const WindowContent & content)
 {
+    m_curve->showPoints(content.curve_handles);
     const auto take = [&](const char * name, auto member) {
         if (m_content.*member == content.*member)
             return;
@@ -351,6 +383,9 @@ void Ui::show(const WindowContent & content)
     take("redo_label", &WindowContent::redo_label);
     take("can_change", &WindowContent::can_change);
     take("sections", &WindowContent::sections);
+    take("curve", &WindowContent::curve);
+    take("curve_input", &WindowContent::curve_input);
+    take("curve_output", &WindowContent::curve_output);
     take("open_menu", &WindowContent::open_menu);
     take("shadows_text", &WindowContent::shadows_text);
     take("highlights_text", &WindowContent::highlights_text);
@@ -430,6 +465,32 @@ void Ui::showHistogram(const std::optional<HistogramShape> & shape)
     m_histogram->show(shape);
 }
 
+void Ui::showCurve(std::vector<float> line)
+{
+    m_curve->show(std::move(line));
+}
+
+void Ui::showTones(const std::optional<HistogramShape> & tones)
+{
+    m_curve->showTones(tones);
+}
+
+bool Ui::isCurveVisible() const
+{
+    Rml::Element * settings = m_curve->Closest(".settings");
+    const float top = settings->GetAbsoluteOffset(Rml::BoxArea::Border).y;
+    const float curve_top = m_curve->GetAbsoluteOffset(Rml::BoxArea::Border).y;
+    return curve_top < top + settings->GetBox().GetSize().y && curve_top + m_curve->GetBox().GetSize().y > top;
+}
+
+CurvePointer Ui::pointerOnCurve(float x, float y) const
+{
+    const Rml::Vector2f size = m_curve->GetBox().GetSize();
+    const Rml::Vector2f place = (Rml::Vector2f(x, y) - m_curve->GetAbsoluteOffset(Rml::BoxArea::Content)) / size;
+    const float dp = m_context->GetDensityIndependentPixelRatio();
+    return {{place.x, 1.0f - place.y}, {size.x / dp, size.y / dp}};
+}
+
 void Ui::placePicture(std::optional<PixelRect> place)
 {
     m_photo->place(place);
@@ -466,6 +527,11 @@ Rml::Element * Ui::textField() const
 bool Ui::isTyping() const
 {
     return textField();
+}
+
+bool Ui::isOnCurve() const
+{
+    return m_context->GetFocusElement() == m_curve;
 }
 
 bool Ui::isInMenu() const

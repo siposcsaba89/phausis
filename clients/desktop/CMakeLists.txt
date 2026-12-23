@@ -16,6 +16,12 @@ set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 add_library(desktop_logic STATIC
     src/logic/controls.cpp
     src/logic/controls.h
+    src/logic/curve_points.cpp
+    src/logic/curve_points.h
+    src/logic/curve_tones.cpp
+    src/logic/curve_tones.h
+    src/logic/curve_tool.cpp
+    src/logic/curve_tool.h
     src/logic/draw_reasons.cpp
     src/logic/draw_reasons.h
     src/logic/editor.cpp
@@ -100,6 +106,8 @@ endif()
 add_library(desktop_app STATIC
     src/app/application.cpp
     src/app/application.h
+    src/app/curve_element.cpp
+    src/app/curve_element.h
     src/app/gallery_view.cpp
     src/app/gallery_view.h
     src/app/histogram_element.cpp
@@ -120,6 +128,8 @@ add_library(desktop_app STATIC
     src/app/start.h
     src/app/thumbnail_element.cpp
     src/app/thumbnail_element.h
+    src/app/tone_source.cpp
+    src/app/tone_source.h
     src/app/ui.cpp
     src/app/ui.h
     third_party/rmlui/RmlUi_Platform_SDL.cpp
@@ -184,6 +194,7 @@ if (BUILD_UNIT_TESTS)
     include(GoogleTest)
     add_executable(desktop_tests
         tests/test_controls.cpp
+        tests/test_curve.cpp
         tests/test_editor.cpp
         tests/test_gallery.cpp
         tests/test_histogram.cpp

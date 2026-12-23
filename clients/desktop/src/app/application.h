@@ -13,8 +13,10 @@
 #include <core/workspace.h>
 #include "app/main_loop.h"
 #include "app/picture_source.h"
+#include "app/tone_source.h"
 #include "app/ui.h"
 #include "gpu/graphics.h"
+#include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
@@ -112,6 +114,11 @@ private:
     void enterText(const std::string & param, const std::string & text) override;
     void stepByKey(const std::string & param, int direction) override;
     void finishKeys() override;
+    void pressCurve(const CurvePointer & pointer) override;
+    void doubleClickCurve() override;
+    void stepCurveByKey(int right, int up) override;
+    void selectCurvePoint(int step) override;
+    void removeCurvePoint() override;
     void pressPhoto(model::Point point) override;
     void doubleClickPhoto(model::Point point) override;
     void turnWheel(float steps, model::Point point) override;
@@ -144,7 +151,9 @@ private:
     void paint();
     void drawNow();
     void requestPicture();
+    void requestTones();
     void takePicture();
+    void takeTones();
     void fail(const model::Error & error);
 
     StartOptions m_options;
@@ -160,8 +169,10 @@ private:
     std::unique_ptr<common::Program> m_program;
     core::Workspace * m_workspace = nullptr; /// of the program
     std::unique_ptr<Editor> m_editor;
+    std::unique_ptr<CurveTool> m_curve;
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PictureSource> m_pictures;
+    std::unique_ptr<ToneSource> m_tones;
 
     bool m_in_gallery = true;
     bool m_show_opened = false; /// the editor appears with the photo that is being opened

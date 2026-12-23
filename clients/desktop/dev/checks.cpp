@@ -156,6 +156,49 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         script.settle();
         report.check("undo brings the first profile back", editor.shownState()->profile == first_profile);
     }
+    const auto curve = [&] { return editor.shownState()->tone.curve.points; };
+    script.find("#curve")->ScrollIntoView();
+    script.settle();
+    const size_t before_curve = history();
+    script.click(script.onCurve(0.5f, 0.5f));
+    script.settle();
+    report.check("a click adds a point to the curve", curve().size() == 3 && history() == before_curve + 1 &&
+        undo_label() == "Tone curve");
+    script.press(script.onCurve(0.5f, 0.5f));
+    script.move(script.onCurve(0.6f, 0.3f), true);
+    script.runFor(50);
+    script.move(script.onCurve(1.5f, 0.7f), true);
+    script.runFor(50);
+    report.check("a dragged point is a preview, and far outside it is gone", curve().empty() &&
+        history() == before_curve + 1);
+    script.move(script.onCurve(0.5f, 0.7f), true);
+    script.release(script.onCurve(0.5f, 0.7f));
+    script.settle();
+    report.check("the drag is one entry in the history", curve().size() == 3 && curve()[1].y() > 0.65f &&
+        history() == before_curve + 2);
+    script.press(script.onCurve(0.5f, 0.7f));
+    script.move(script.onCurve(0.3f, 0.2f), true);
+    script.runFor(50);
+    script.key(SDLK_ESCAPE);
+    script.release(script.onCurve(0.3f, 0.2f));
+    script.settle();
+    report.check("Escape cancels the drag of a point", curve().size() == 3 && curve()[1].y() > 0.65f &&
+        history() == before_curve + 2);
+    script.runFor(600);
+    script.click(script.onCurve(0.5f, 0.7f));
+    script.settle();
+    for (int i = 0; i < 4; ++i)
+        script.keyDown(SDLK_LEFT);
+    script.keyUp(SDLK_LEFT);
+    script.settle();
+    report.check("arrow keys move the point and not the photo", curve().size() == 3 &&
+        std::abs(curve()[1].x() - 0.46f) < 0.01f && history() == before_curve + 3 && name() == "IMG_7784.CR2");
+    script.click(script.middleOf(script.find(".scope")));
+    script.runFor(600);
+    script.doubleClick(script.onCurve(0.46f, 0.7f));
+    script.settle();
+    report.check("a double-click removes the point", curve().empty() && history() == before_curve + 4);
+
     script.key(SDLK_J);
     script.settle();
     report.check("J marks clipped areas", application.graphics().picture().marks_clipping);

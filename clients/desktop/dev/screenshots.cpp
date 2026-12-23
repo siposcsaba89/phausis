@@ -45,6 +45,15 @@ void showPhotoTools(Script & script, const std::string & name, const Save & save
     script.runFor(300);
     save("profiles_" + name);
     script.key(SDLK_ESCAPE);
+    script.click(script.onCurve(0.75f, 0.75f));
+    script.press(script.onCurve(0.25f, 0.25f));
+    script.move(script.onCurve(0.27f, 0.14f), true);
+    script.runFor(500);
+    save("curve_drag_" + name);
+    script.release(script.onCurve(0.27f, 0.14f));
+    script.settle();
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
     script.settle();
 }
 }
@@ -106,7 +115,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 520});
         save("photo_small");
-        script.wheel(-20, script.middleOf(script.find("#histogram")));
+        script.wheel(-20, script.onThumb("exposure"));
         script.runFor(600);
         save("photo_small_scrolled");
     }

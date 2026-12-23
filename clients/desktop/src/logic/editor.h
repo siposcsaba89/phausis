@@ -51,6 +51,12 @@ public:
     void cancelChange();
     bool isChanging() const;
 
+    /// For other gestures than sliders: each begin() ends with commitChange() or cancelChange(). A change by key also
+    /// ends with finishKeys(). False when the photo cannot be changed.
+    bool begin(model::ParamId id, bool by_key);
+    void setInChange(model::ParamValue value);
+    void commitChange();
+
     void set(model::ParamId id, model::ParamValue value);
     void reset(model::ParamId id);
     void resetAll();
@@ -81,9 +87,6 @@ private:
     void load(uint64_t number, const model::PhotoId & photo);
     void failOpen(const model::Error & error);
     void handle(const core::Event & event);
-    bool begin(model::ParamId id, bool by_key);
-    void setInChange(float value);
-    void commitChange();
     /// Reports errors only.
     core::CommandDone report();
 

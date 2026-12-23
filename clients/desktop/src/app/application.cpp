@@ -80,7 +80,9 @@ Application::~Application()
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
     m_pictures.reset();
+    m_tones.reset();
     m_gallery.reset();
+    m_curve.reset();
     m_editor.reset();
     m_program.reset();
     m_renderer.reset();
@@ -131,6 +133,7 @@ model::Result<void> Application::start()
     m_renderer = m_create_renderer(*m_graphics);
     startCore(std::move(*lock));
     m_pictures = std::make_unique<PictureSource>(m_renderer, m_wake_up.signal());
+    m_tones = std::make_unique<ToneSource>(m_renderer, m_wake_up.signal());
 
     if (!m_options.native_title_bar)
         m_own_title_bar = m_title_bar.install(m_window.get(),
@@ -163,6 +166,7 @@ void Application::startCore(common::DataLock lock)
 
     m_editor = std::make_unique<Editor>(*m_workspace, m_workspace->services().workers,
         [this] { m_reasons.add(DrawReason::Edit); });
+    m_curve = std::make_unique<CurveTool>(*m_editor);
     const auto jpegs = std::make_shared<rawio::JpegFiles>();
     m_gallery = std::make_unique<Gallery>(*m_workspace, ThumbnailServices{
         .source = m_workspace->services().source,
@@ -242,7 +246,7 @@ bool Application::isSettled() const
         return false;
     if (m_in_gallery)
         return m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
-    return m_shown.number == m_requests.last() &&
+    return m_shown.number == m_requests.last() && !m_tones->isBusy() &&
         m_shown.photo_number == m_editor->photoNumber() && m_ui->context().GetNextUpdateDelay() > 0.1;
 }
 
@@ -287,7 +291,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         m_reasons.add(DrawReason::UiTimer);
     if (m_view.isMoving())
         m_reasons.add(DrawReason::Zoom);
-    if (m_pictures->hasPicture())
+    if (m_pictures->hasPicture() || m_tones->hasTones())
         m_reasons.add(DrawReason::Picture);
     if (!m_prepared && m_reasons.any())
         prepare();
@@ -424,6 +428,7 @@ WindowContent Application::content() const
     WindowContent content = describeWindow(*m_editor, m_view, *m_gallery);
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
+    describeCurve(content, *m_curve);
     content.open_menu = m_open_menu;
     content.marks_clipping = m_marks_clipping;
     if (m_statistics)
@@ -458,6 +463,7 @@ void Application::prepare()
         m_open_menu.clear();
         m_statistics.reset();
         m_ui->showHistogram(std::nullopt);
+        m_ui->showTones(std::nullopt);
     }
     m_ui->show(content());
     m_ui->update();
@@ -470,6 +476,7 @@ void Application::prepare()
         return;
     }
     m_ui->gallery().hide(*m_gallery);
+    m_ui->showCurve(m_curve->line());
     if (const model::Size canvas = m_ui->canvasSize(); canvas != m_view.canvas())
     {
         m_view.setCanvas(canvas);
@@ -477,6 +484,7 @@ void Application::prepare()
         m_ui->update();
     }
     requestPicture();
+    requestTones();
 }
 
 void Application::requestPicture()
@@ -493,6 +501,23 @@ void Application::requestPicture()
         return;
     m_pictures->request({*number, m_editor->photoNumber(), std::move(request)});
     m_hold_until = now() + HOLD_TIME;
+}
+
+void Application::requestTones()
+{
+    const core::Document * document = m_editor->document();
+    if (!document || m_view.isMoving() || m_panning || !m_ui->isCurveVisible())
+        return;
+    model::RenderRequest request = document->renderRequest(m_editor->shownState());
+    request.region = m_view.region();
+    request.output_size = m_view.size();
+    m_tones->request(m_editor->photoNumber(), std::move(request));
+}
+
+void Application::takeTones()
+{
+    if (const auto tones = m_tones->take(); tones && tones->photo_number == m_editor->photoNumber())
+        m_ui->showTones(tones->shape);
 }
 
 void Application::takePicture()
@@ -533,6 +558,7 @@ void Application::paint()
     m_drawing = true;
     m_prepared = false;
     takePicture();
+    takeTones();
     m_ui->context().Update();
     const auto drawn = m_graphics->draw(windowPixels(), [this] { m_ui->context().Render(); });
     m_drawing = false;
@@ -668,6 +694,8 @@ KeyCommand Application::commandFor(const SDL_KeyboardEvent & event) const
         .shift = (event.mod & SDL_KMOD_SHIFT) != 0,
         .alt = (event.mod & SDL_KMOD_ALT) != 0}, m_ui->isTyping());
     const bool for_grid = command >= KeyCommand::Up && command <= KeyCommand::Enter;
+    if (m_ui->isOnCurve() && !m_in_gallery && (command == KeyCommand::Left || command == KeyCommand::Right))
+        return KeyCommand::None;
     if ((for_grid && !m_in_gallery) || (command == KeyCommand::Enter && m_ui->isOnButton()))
         return KeyCommand::None;
     return command;
@@ -679,7 +707,9 @@ void Application::handleMotion(SDL_Event & event)
     const model::Point pointer{event.motion.x * density, event.motion.y * density};
     const Rml::Element * before = m_ui->context().GetHoverElement();
     RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
-    if (m_editor->isChanging())
+    if (m_curve->isDragging())
+        m_curve->move(m_ui->pointerOnCurve(pointer.x, pointer.y));
+    else if (m_editor->isChanging())
         m_editor->moveSlider(m_ui->pointerOnSlider(pointer.x));
     if (m_panning)
     {
@@ -694,6 +724,7 @@ void Application::handleMotion(SDL_Event & event)
 
 void Application::stopPointer()
 {
+    m_curve->release();
     m_editor->releaseSlider();
     if (m_panning)
         m_reasons.add(DrawReason::Zoom);
@@ -778,6 +809,8 @@ void Application::cancel()
         m_editor->cancelChange();
     else if (!m_open_menu.empty())
         m_open_menu.clear();
+    else if (!m_in_gallery && m_curve->selected())
+        m_curve->deselect();
     else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
     {
         search({});
@@ -917,6 +950,31 @@ void Application::finishKeys()
 {
     if (m_editor)
         m_editor->finishKeys();
+}
+
+void Application::pressCurve(const CurvePointer & pointer)
+{
+    m_curve->press(pointer);
+}
+
+void Application::doubleClickCurve()
+{
+    m_curve->doubleClick();
+}
+
+void Application::stepCurveByKey(int right, int up)
+{
+    m_curve->stepByKey({float(right), float(up)});
+}
+
+void Application::selectCurvePoint(int step)
+{
+    m_curve->selectNext(step);
+}
+
+void Application::removeCurvePoint()
+{
+    m_curve->removeSelected();
 }
 
 void Application::pressPhoto(model::Point point)

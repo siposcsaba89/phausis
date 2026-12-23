@@ -39,8 +39,6 @@ std::string labelOfName(std::string_view name)
 
 std::string textOf(const core::Document & document, const model::ParamValue & value)
 {
-    if (const auto * curve = std::get_if<color::ToneCurve>(&value))
-        return curve->points.empty() ? "Straight" : std::format("{} points", curve->points.size());
     const auto * name = std::get_if<std::string>(&value);
     if (!name)
         return {};
@@ -78,6 +76,8 @@ Control describe(const core::ParamInfo & info, const core::Document * document, 
         control.kind = ControlKind::Choice;
     else if (info.type == core::ParamType::Profile)
         control.kind = ControlKind::Menu;
+    else if (info.type == core::ParamType::Curve)
+        control.kind = ControlKind::Curve;
 
     std::optional<model::ParamValue> value;
     std::optional<model::ParamValue> standard;

@@ -14,6 +14,7 @@ enum class ControlKind
     Slider,
     Choice,
     Menu, /// a choice from a longer list
+    Curve,
     Text /// shows the value only
 };
 

@@ -52,6 +52,18 @@ std::string countText(size_t count)
     return std::format("{} photo{}", count, count == 1 ? "" : "s");
 }
 
+void takeCurve(WindowContent & content)
+{
+    for (ControlSection & section : content.sections)
+        std::erase_if(section.controls, [&](Control & control) {
+            const bool is_curve = control.kind == ControlKind::Curve;
+            if (is_curve)
+                content.curve = std::move(control);
+            return is_curve;
+        });
+    std::erase_if(content.sections, [](const ControlSection & section) { return section.controls.empty(); });
+}
+
 void describeGallery(WindowContent & content, const Gallery & gallery)
 {
     content.search_text = gallery.searchText();
@@ -80,6 +92,20 @@ void describeGallery(WindowContent & content, const Gallery & gallery)
     content.has_previous = gallery.neighbour(-1).has_value();
     content.has_next = gallery.neighbour(1).has_value();
 }
+}
+
+void describeCurve(WindowContent & content, const CurveTool & tool)
+{
+    const std::optional<size_t> selected = tool.selected();
+    const CurvePoints points = tool.points();
+    if (selected)
+    {
+        content.curve_input = std::format("{:.0f}%", points[*selected].x() * 100.0f);
+        content.curve_output = std::format("{:.0f}%", points[*selected].y() * 100.0f);
+    }
+    for (const Eigen::Vector2f & point : points)
+        content.curve_handles.push_back({point.x() * 100.0f, (1.0f - point.y()) * 100.0f,
+            selected == content.curve_handles.size()});
 }
 
 std::optional<UiAction> findAction(std::string_view name)
@@ -111,6 +137,7 @@ WindowContent describeWindow(const Editor & editor, const View & view, const Gal
     const core::Document * document = editor.document();
     const std::shared_ptr<const model::EditState> shown = editor.shownState();
     content.sections = describeControls(document, shown.get());
+    takeCurve(content);
     content.opening = editor.opening();
     content.notice = editor.notice();
     if (!document)
