@@ -20,6 +20,14 @@ void View::setPhoto(model::Size size)
     m_moving = false;
 }
 
+void View::setPhotoSize(model::Size size)
+{
+    if (m_photo == size)
+        return;
+    m_photo = size;
+    limitCentre();
+}
+
 void View::setCanvas(model::Size size)
 {
     if (m_canvas == size)

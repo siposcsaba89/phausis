@@ -19,6 +19,8 @@ class View
 {
 public:
     void setPhoto(model::Size size);
+    /// The same photo with another crop. The zoom stays.
+    void setPhotoSize(model::Size size);
     void setCanvas(model::Size size);
     model::Size canvas() const;
 

@@ -479,6 +479,7 @@ void Application::requestPicture()
     if (!document || m_view.canvas().width <= 0 || m_view.canvas().height <= 0)
         return;
     model::RenderRequest request = document->renderRequest(m_editor->shownState());
+    m_view.setPhotoSize(document->imageSize(*request.state));
     request.region = m_view.region();
     request.output_size = pictureSize(m_view.size(), m_pictures->copies(), isMoving());
     const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
