@@ -60,6 +60,32 @@ void print(const char * name, Scroll scroll)
         100.0 * scroll.empty / std::max(1, scroll.visible), scroll.longest_empty);
 }
 
+void checkTitleBar(Application & application, Script & script, Report & report, const std::string & name)
+{
+    const auto leftOf = [&](const char * selector) {
+        return script.find(selector)->GetAbsoluteOffset(Rml::BoxArea::Border).x;
+    };
+    const auto rightOf = [&](const char * selector) {
+        return leftOf(selector) + script.find(selector)->GetBox().GetSize(Rml::BoxArea::Border).x;
+    };
+    std::string problems;
+    for (int width = 820; width <= 1640; width += 20)
+    {
+        SDL_SetWindowSize(application.window(), width, 500);
+        SDL_SyncWindow(application.window());
+        script.settle();
+        const char * tools = application.isInGallery() ? ".tools:nth-child(1)" : ".tools:nth-child(2)";
+        const float end = float(application.ui().context().GetDimensions().x);
+        if (rightOf(".window-buttons") > end + 0.5f || leftOf(tools) < rightOf(".segments") ||
+            rightOf(tools) > leftOf(".window-buttons"))
+            problems += std::format("{} ", width);
+    }
+    report.check("everything in the title bar has room, " + name, problems.empty(), problems);
+    SDL_SetWindowSize(application.window(), 900, 500);
+    SDL_SyncWindow(application.window());
+    script.settle();
+}
+
 void checkLanguages(Application & application, Script & script, Report & report)
 {
     Gallery & gallery = application.gallery();
@@ -101,6 +127,7 @@ void checkLanguages(Application & application, Script & script, Report & report)
     report.check("another language keeps the place", top > 0.0f && is_same() && hungarian != english,
         std::format("{}, at {} and {} px", hungarian, script.find("#gallery")->GetScrollTop(),
             script.find("#tree")->GetScrollTop()));
+    checkTitleBar(application, script, report, "gallery in Hungarian");
     script.key(SDLK_E);
     script.waitUntil([&] { return !application.isInGallery(); });
     script.settle();
@@ -110,12 +137,14 @@ void checkLanguages(Application & application, Script & script, Report & report)
     script.settle();
     report.check("the editor works in the new language", script.textOf("exposure").starts_with("+2,0") &&
         script.find("#photo")->IsClassSet("ready"), script.textOf("exposure"));
+    checkTitleBar(application, script, report, "editor in Hungarian");
     script.key(SDLK_Z, SDL_KMOD_LCTRL);
     script.settle();
     script.key(SDLK_G);
     script.settle();
     choose(2);
     report.check("and back to English", placeholder() == english);
+    checkTitleBar(application, script, report, "gallery in English");
 }
 
 void checkPhotoData(Application & application, Script & script, Report & report)

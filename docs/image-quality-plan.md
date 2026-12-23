@@ -49,9 +49,26 @@ all, fine detail about equal or better where it was measured. Brightness noise w
 - Sources: first the opcodes in a DNG, then the Lensfun data. Data embedded by Sony comes later.
 - Three switches, on when there is data for the lens.
 
+## Demosaic
+
+Decided by the owner on 2026-12-23 after a comparison of methods: DFPD stays, with two changes.
+
+- The mosaic is multiplied by the as-shot multipliers before the demosaic, and they are divided out before writing. Never the white balance of
+  the user, so the demosaic still runs once per photo. The largest multiplier is scaled to 1, because the local values are 16-bit integers.
+  A photo without as-shot values needs a fallback.
+- The hard choice between the two directions becomes the weight dv^2 / (dv^2 + dh^2). It fits into the memory of the mask.
+
+Measured in Python on two ISO 100 photos of the 77D, halved and made into a mosaic again, with added noise (PSNR clean / ISO 3200 / ISO 6400):
+42.0 / 31.6 / 28.8 today, 48.1 / 34.2 / 31.3 with both changes. RCD was about 0.5 better with noise, but its known code is GPL-3, so it is
+not used. A refining step mainly lowers colour noise and is judged together with the noise reduction.
+
+It is built together with the noise reduction, because the noise at green and at red and blue sites changes with it. To check: values
+below black, edges of clipped highlights, other cameras, speed on the graphics card.
+
 ## Saved edits and reference images
 
-- Each new stage can be switched off. With all of them off, the present reference images must stay bit-identical.
+- The new demosaic replaces the present one without a switch and gets its own commit and its own new reference images, as the image fixes did.
+- Each stage after it can be switched off. With all of them off, the reference images of the new demosaic must stay bit-identical.
 - A saved edit keeps the defaults of its version (`process_version`). A photo without edits gets the newest ones.
 
 ## Licences

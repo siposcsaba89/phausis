@@ -139,9 +139,15 @@
 @media (max-width: 1080dp) {
     #selection .label { display: none; }
     #selection icon { margin-right: 0; }
+}
+@media (max-width: 1400dp) {
+    .search + .tool .label { display: none; }
+    .search + .tool icon { margin-right: 0; }
+}
+@media (max-width: 1250dp) {
     .search input { width: 104dp; }
     .tool .label { display: none; }
-    .search + .tool icon, #export-button icon { margin-right: 0; }
+    #export-button icon { margin-right: 0; }
     #export-button { padding: 0 9dp; }
 }
 
