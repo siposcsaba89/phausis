@@ -294,6 +294,28 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     hides &= !label();
     report.check("scrolling and dragging hide it", hides);
 
+    Rml::Element * settings = script.find(".settings");
+    const float scrolled = settings->GetScrollTop();
+    settings->SetScrollTop(0.0f);
+    script.settle();
+    const Rml::Vector2f corner = settings->GetAbsoluteOffset(Rml::BoxArea::Border);
+    const model::Point bar{corner.x + settings->GetOffsetWidth() - 4.0f, corner.y + 12.0f};
+    script.press(bar);
+    script.settle();
+    int followed = 0;
+    for (int i = 1; i <= 8; ++i)
+    {
+        const float before = settings->GetScrollTop();
+        const int frames = application.framesDrawn();
+        script.move({bar.x, bar.y + 5.0f * float(i)}, true);
+        script.runFor(40);
+        followed += settings->GetScrollTop() > before && application.framesDrawn() > frames;
+    }
+    script.release({bar.x, bar.y + 40.0f});
+    report.check("the panel follows its scroll bar at every step", followed == 8, std::format("{} of 8", followed));
+    settings->SetScrollTop(scrolled);
+    script.settle();
+
     script.key(SDLK_J);
     script.settle();
     report.check("J marks clipped areas", application.graphics().picture().marks_clipping);

@@ -1070,7 +1070,8 @@ void Application::handleMotion(SDL_Event & event)
         m_panning = point;
         m_reasons.add(DrawReason::Zoom);
     }
-    if (before != m_ui->context().GetHoverElement() || ((m_ui->isTyping() || m_in_gallery || m_dialogs->isOpen()) && event.motion.state != 0))
+    const bool drags_ui = event.motion.state != 0 && !isMoving() && !m_curve->isDragging() && !m_crop->isDragging();
+    if (before != m_ui->context().GetHoverElement() || drags_ui)
         m_reasons.add(DrawReason::Pointer);
 }
 
