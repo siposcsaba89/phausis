@@ -1,0 +1,90 @@
+body#dialogs {
+    display: block;
+    background-color: transparent;
+    z-index: 100;
+}
+#layer {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#layer.dark { background-color: #00000090; }
+
+#dialog {
+    display: flex;
+    flex-direction: column;
+    width: 460dp;
+    max-width: 92%;
+    max-height: 92%;
+    box-sizing: border-box;
+    border: 1dp #3a3a40;
+    border-radius: 12dp;
+    background-color: #232327;
+}
+.dialog-title {
+    flex-shrink: 0;
+    padding: 18dp 22dp 10dp 22dp;
+    font-size: 15dp;
+    line-height: 20dp;
+    font-weight: 600;
+}
+.dialog-content {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 22dp 4dp 22dp;
+    color: var(--text-soft);
+}
+.dialog-content p { margin-bottom: 8dp; word-break: break-word; }
+.dialog-field { display: flex; align-items: center; margin: 4dp 0 10dp 0; }
+.dialog-field input {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 20dp;
+    line-height: 20dp;
+    padding: 6dp 10dp;
+    border: 1dp #3a3a40;
+    border-radius: 7dp;
+    background-color: #0f0f10;
+    color: var(--text);
+}
+.dialog-field input:focus { border-color: var(--focus); }
+.dialog-field span { display: block; flex-shrink: 0; margin-left: 8dp; }
+.dialog-content .dialog-problem { color: var(--problem); }
+.dialog-row { display: flex; padding: 3dp 0; }
+.dialog-label { display: block; flex: 1 1 0; min-width: 0; padding-left: 14dp; font-size: 12dp; }
+.dialog-label.strong { margin-top: 6dp; padding-left: 0; font-size: 13dp; color: var(--text); }
+.dialog-value { display: block; flex-shrink: 0; margin-left: 16dp; text-align: right; font-size: 12dp; }
+.dialog-value.strong { margin-top: 6dp; font-size: 13dp; color: var(--text); }
+.dialog-progress { height: 6dp; margin: 8dp 0 10dp 0; border-radius: 3dp; background-color: #3a3a40; overflow: hidden; }
+.dialog-progress div { height: 6dp; border-radius: 3dp; background-color: var(--accent); }
+.dialog-buttons {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8dp;
+    padding: 12dp 22dp 18dp 22dp;
+}
+.dialog-buttons button.tool { padding: 0 16dp; border-color: transparent; }
+.dialog-buttons button.default { background-color: #4a4a52; }
+.dialog-buttons button:focus-visible, .dialog-buttons button.default:focus-visible { border-color: var(--focus); }
+
+#menu {
+    min-width: 210dp;
+    padding: 4dp;
+    border-radius: 9dp;
+}
+#menu button {
+    display: flex;
+    height: 28dp;
+    line-height: 28dp;
+    padding: 0 12dp;
+    border-radius: 6dp;
+}
+#menu button:hover, #menu button:focus-visible { background-color: var(--raised-hover); }
+#menu button.group { margin-top: 9dp; }
+#menu .name { display: block; flex: 1 1 auto; }
+#menu .keys { display: block; margin-left: 28dp; font-size: 12dp; color: var(--text-dim); }

@@ -61,6 +61,11 @@ public:
     /// Writes the settings now if they have changed.
     void save();
 
+    /// Moves the cursor to a folder that has just been made.
+    void goTo(const std::filesystem::path & folder);
+    /// It has just been deleted.
+    void forget(const std::filesystem::path & folder);
+
     FolderTree & tree();
     FolderView & view();
 private:

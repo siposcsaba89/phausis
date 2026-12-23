@@ -1,0 +1,38 @@
+<rml>
+<head>
+    <title>PixelLight</title>
+    <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="controls.rcss"/>
+    <link type="text/rcss" href="dialogs.rcss"/>
+</head>
+<body id="dialogs" data-model="dialogs">
+<div id="layer" data-class-dark="!is_menu" data-event-mousedown="press_outside">
+    <div id="dialog" data-if="!is_menu">
+        <div class="dialog-title">{{title | rml}}</div>
+        <div class="dialog-content">
+            <p data-for="line : lines">{{line | rml}}</p>
+            <div class="dialog-field" data-if="has_input">
+                <input id="answer" type="text"/>
+                <span class="dim" data-if="ending != ''">{{ending | rml}}</span>
+            </div>
+            <p class="dialog-problem" data-if="problem != ''">{{problem | rml}}</p>
+            <div class="dialog-row" data-for="row : rows">
+                <span class="dialog-label" data-class-strong="row.is_strong">{{row.label | rml}}</span>
+                <span class="dialog-value" data-class-strong="row.is_strong">{{row.value | rml}}</span>
+            </div>
+            <div class="dialog-progress" data-if="has_progress"><div data-style-width="progress"/></div>
+        </div>
+        <div class="dialog-buttons">
+            <div data-for="button, i : buttons">
+                <button class="tool" data-class-default="button.is_default" data-class-off="!button.is_enabled" data-event-click="press(i)">{{button.label | rml}}</button>
+            </div>
+        </div>
+    </div>
+    <div id="menu" class="popup" data-if="is_menu">
+        <div data-for="item, i : items">
+            <button data-class-group="item.starts_group" data-event-click="choose(i)"><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys}}</span></button>
+        </div>
+    </div>
+</div>
+</body>
+</rml>

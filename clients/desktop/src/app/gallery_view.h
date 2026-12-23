@@ -47,6 +47,10 @@ public:
     /// Visible photos that have neither a thumbnail nor a problem yet.
     int missing(const Gallery & gallery) const;
     int visible() const;
+    /// The index of a photo, or -1.
+    int photoAt(const Rml::Element * element) const;
+    /// Null while the photo is not visible.
+    Rml::Element * elementOf(int photo) const;
     size_t cells() const;
 private:
     struct Slot

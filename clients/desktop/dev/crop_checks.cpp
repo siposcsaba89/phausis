@@ -129,6 +129,17 @@ void checkCrop(Application & application, Script & script, Report & report, cons
     report.check("the gallery keeps it too", framing() == before_gallery && framing() != unfinished &&
         history() == before + 7);
 
+    script.key(SDLK_C);
+    script.settle();
+    drag(0.0f, 0.0f, 20.0f, 20.0f);
+    const color::Framing before_dialog = framing();
+    script.key(SDLK_F2);
+    script.settle();
+    report.check("a file dialog keeps it as well", application.dialogs().isOpen() && application.tool() == Tool::None &&
+        framing() == before_dialog && framing() != before_gallery && history() == before + 8);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+
     script.key(SDLK_W);
     script.settle();
     const size_t before_pick = history();

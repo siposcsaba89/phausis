@@ -35,6 +35,8 @@ std::unexpected<model::Error> failure(const char * action, const fs::path & file
         code = model::ErrorCode::AccessDenied;
     else if (error == std::errc::file_exists)
         code = model::ErrorCode::AlreadyExists;
+    else if (error == std::errc::directory_not_empty)
+        code = model::ErrorCode::NotEmpty;
     else if (error == std::errc::device_or_resource_busy)
         code = model::ErrorCode::Busy;
     return std::unexpected(model::Error{code,
@@ -96,6 +98,27 @@ private:
 bool move(const fs::path & from, const fs::path & to, bool replace)
 {
     return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0));
+}
+
+/// Also a drive that is mounted as a folder.
+bool isLinkedFolder(const fs::path & folder)
+{
+    WIN32_FIND_DATAW found;
+    const HANDLE search = FindFirstFileW(folder.c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE)
+        return false;
+    FindClose(search);
+    return found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT && IsReparseTagNameSurrogate(found.dwReserved0);
+}
+
+bool makeFolder(const fs::path & folder)
+{
+    return CreateDirectoryW(folder.c_str(), nullptr);
+}
+
+bool removeFolder(const fs::path & folder)
+{
+    return RemoveDirectoryW(folder.c_str());
 }
 
 bool readDrive(const fs::path & path, uint64_t & drive)
@@ -177,6 +200,22 @@ bool move(const fs::path & from, const fs::path & to, bool replace)
     if (folder.isOpen())
         folder.flush();
     return true;
+}
+
+bool isLinkedFolder(const fs::path & folder)
+{
+    std::error_code error;
+    return fs::is_symlink(folder, error);
+}
+
+bool makeFolder(const fs::path & folder)
+{
+    return ::mkdir(folder.c_str(), 0777) == 0;
+}
+
+bool removeFolder(const fs::path & folder)
+{
+    return ::rmdir(folder.c_str()) == 0;
 }
 
 bool readDrive(const fs::path & path, uint64_t & drive)
@@ -281,6 +320,22 @@ model::Result<void> DiskFileSystem::createFolders(const fs::path & folder)
     fs::create_directories(folder, error);
     if (error)
         return failure("create", folder, error);
+    return {};
+}
+
+model::Result<void> DiskFileSystem::createFolder(const fs::path & folder)
+{
+    if (!makeFolder(folder))
+        return failure("create", folder, lastError());
+    return {};
+}
+
+model::Result<void> DiskFileSystem::removeEmptyFolder(const fs::path & folder)
+{
+    if (isLinkedFolder(folder))
+        return std::unexpected(model::Error{model::ErrorCode::Unsupported, toUtf8(folder) + " is only a link to another folder"});
+    if (!removeFolder(folder))
+        return failure("remove", folder, lastError());
     return {};
 }
 

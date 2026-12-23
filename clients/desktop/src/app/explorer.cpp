@@ -410,6 +410,24 @@ bool Explorer::sync()
     return m_settings.folders_shown && m_view->sync(m_tree);
 }
 
+void Explorer::goTo(const fs::path & folder)
+{
+    m_settings.folders_shown = true;
+    m_tree.goToFolder(folder);
+    m_view->focus();
+}
+
+void Explorer::forget(const fs::path & folder)
+{
+    std::vector<fs::path> favourites = m_tree.favourites();
+    const auto is_deleted = [&](const fs::path & other) { return isSamePath(other, folder); };
+    if (std::erase_if(favourites, is_deleted) > 0)
+        m_tree.setFavourites(favourites);
+    if (std::erase_if(m_settings.recent, is_deleted) > 0)
+        m_tree.setRecent(m_settings.recent);
+    m_tree.reload(folder.parent_path());
+}
+
 FolderTree & Explorer::tree()
 {
     return m_tree;

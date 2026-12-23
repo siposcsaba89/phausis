@@ -1,0 +1,559 @@
+#include "app/file_tasks.h"
+
+#include <algorithm>
+#include <utility>
+#include <core/file_system.h>
+#include <core/folder_changes.h>
+#include "logic/file_messages.h"
+#include "logic/messages.h"
+#include "system/file_browser.h"
+
+namespace fs = std::filesystem;
+
+namespace desktop
+{
+namespace
+{
+constexpr size_t MOST_NAMES = 3;
+
+std::string_view titleOf(core::JobKind kind)
+{
+    switch (kind)
+    {
+    case core::JobKind::Recycle: return "progress.recycling";
+    case core::JobKind::MoveJpegs: return "progress.jpegs";
+    default: return "progress.moving";
+    }
+}
+
+bool isInside(const fs::path & path, const fs::path & folder)
+{
+    for (fs::path around = path; ; around = around.parent_path())
+    {
+        if (isSamePath(around, folder))
+            return true;
+        if (!around.has_relative_path())
+            return false;
+    }
+}
+
+model::Point middleOf(Rml::Element & element)
+{
+    const Rml::Vector2f corner = element.GetAbsoluteOffset(Rml::BoxArea::Border);
+    const Rml::Vector2f size = element.GetBox().GetSize(Rml::BoxArea::Border);
+    return {corner.x + size.x * 0.5f, corner.y + size.y * 0.5f};
+}
+}
+
+struct FileTasks::Question
+{
+    Message problem;
+    bool is_answered = false;
+};
+
+FileTasks::FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, Gallery & gallery, Explorer & explorer,
+    Editor & editor, Callbacks callbacks) :
+    m_workspace(workspace),
+    m_ui(ui),
+    m_dialogs(dialogs),
+    m_gallery(gallery),
+    m_explorer(explorer),
+    m_editor(editor),
+    m_callbacks(std::move(callbacks)),
+    m_subscription(workspace.subscribe([this](const core::Event & event) { handle(event); }))
+{
+}
+
+FileTasks::~FileTasks()
+{
+    m_workspace.unsubscribe(m_subscription);
+}
+
+void FileTasks::tell(Message message)
+{
+    if (message)
+        m_editor.showNotice(std::move(message));
+}
+
+std::function<void()> FileTasks::closing()
+{
+    return [this] { m_dialogs.close(); };
+}
+
+FileTasks::Photos FileTasks::chosenPhotos() const
+{
+    if (m_callbacks.is_in_gallery())
+    {
+        const int photo = m_gallery.selected();
+        return m_gallery.positionOf(photo) < 0 ? Photos() : Photos{{m_gallery.photos()[size_t(photo)].stamp.path}};
+    }
+    const core::Document * document = m_editor.document();
+    return document && m_editor.opening().empty() ? Photos{document->photo()} : Photos();
+}
+
+std::optional<fs::path> FileTasks::chosenFolder() const
+{
+    const FolderTree & tree = m_explorer.tree();
+    if (tree.cursor() >= 0 && tree.rows()[size_t(tree.cursor())].kind != FolderRow::Kind::Title)
+        return tree.rows()[size_t(tree.cursor())].path;
+    return m_gallery.folder();
+}
+
+bool FileTasks::isInTree() const
+{
+    return m_callbacks.is_in_gallery() && m_explorer.settings().folders_shown && m_explorer.view().hasFocus();
+}
+
+bool FileTasks::run(KeyCommand command)
+{
+    m_editor.finishKeys();
+    const Photos photos = m_editor.isChanging() || isInTree() ? Photos() : chosenPhotos();
+    switch (command)
+    {
+    case KeyCommand::Rename:
+        if (!photos.empty())
+            askName(photos.front());
+        return true;
+    case KeyCommand::Recycle:
+        if (isInTree() && m_explorer.tree().cursor() >= 0)
+            deleteFolder(*chosenFolder());
+        else if (!photos.empty())
+            askToRecycle(photos);
+        return true;
+    case KeyCommand::NewFolder:
+        if (const auto folder = chosenFolder(); folder && m_callbacks.is_in_gallery())
+            askFolderName(*folder);
+        return true;
+    case KeyCommand::Menu: openMenuByKey(); return true;
+    default: return false;
+    }
+}
+
+void FileTasks::act(std::string_view name)
+{
+    if (name == "new_folder")
+        run(KeyCommand::NewFolder);
+    else if (name == "collapse_folders")
+    {
+        m_explorer.tree().collapse();
+        m_callbacks.on_change();
+    }
+    else if (name == "tidy_jpegs")
+        tidyJpegs();
+}
+
+void FileTasks::openMenu(Rml::Element * element, model::Point place)
+{
+    if (m_editor.isChanging())
+        return;
+    if (!m_callbacks.is_in_gallery())
+    {
+        if (element && element->GetId() == "photo")
+            showPhotoMenu(place);
+        return;
+    }
+    if (const int row = m_explorer.view().rowAt(element); row >= 0)
+    {
+        const FolderRow folder = m_explorer.tree().rows()[size_t(row)];
+        if (folder.kind == FolderRow::Kind::Title)
+            return;
+        m_explorer.tree().setCursor(row);
+        m_explorer.view().focus();
+        showFolderMenu(folder, place);
+    }
+    else if (const int photo = m_ui.gallery().photoAt(element); photo >= 0)
+    {
+        m_explorer.view().leave();
+        m_gallery.select(photo);
+        showPhotoMenu(place);
+    }
+}
+
+void FileTasks::openMenuByKey()
+{
+    if (m_ui.isTyping())
+        return;
+    if (isInTree())
+    {
+        const int row = m_explorer.tree().cursor();
+        if (Rml::Element * element = m_explorer.view().elementOf(row))
+            showFolderMenu(m_explorer.tree().rows()[size_t(row)], middleOf(*element));
+        return;
+    }
+    Rml::Element * element = m_callbacks.is_in_gallery() ? m_ui.gallery().elementOf(m_gallery.selected()) :
+        m_ui.document().GetElementById("photo");
+    if (element)
+        showPhotoMenu(middleOf(*element));
+}
+
+void FileTasks::showPhotoMenu(model::Point place)
+{
+    m_editor.finishKeys();
+    const Photos photos = chosenPhotos();
+    if (photos.empty() || m_editor.isChanging())
+        return;
+    const Texts & texts = m_ui.texts();
+    std::vector<MenuItem> items;
+    if (m_callbacks.is_in_gallery())
+        items.push_back({.label = texts("menu.open"),
+            .action = [this, photo = m_gallery.selected(), list = m_gallery.listNumber()] {
+                if (list == m_gallery.listNumber())
+                    m_callbacks.open_photo(photo);
+            },
+            .keys = texts("menu.key_enter")});
+    items.push_back({.label = texts("menu.rename"), .action = [this, photos] { askName(photos.front()); }, .keys = "F2",
+        .starts_group = !items.empty()});
+    items.push_back({.label = texts("menu.move"), .action = [this, photos] { askTarget(photos); }});
+    items.push_back({.label = texts("menu.show_in_explorer"),
+        .action = [this, photos] { showInExplorer(photos.front().path, false); }});
+    items.push_back({.label = texts("menu.recycle"),
+        .action = [this, photos] { askToRecycle(photos); },
+        .keys = texts("menu.key_delete"),
+        .starts_group = true});
+    m_dialogs.showMenu(std::move(items), place);
+    m_callbacks.on_change();
+}
+
+void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
+{
+    const Texts & texts = m_ui.texts();
+    const fs::path folder = row.path;
+    const bool is_favourite = std::ranges::any_of(m_explorer.tree().favourites(), [&](const fs::path & other) {
+        return isSamePath(other, folder);
+    });
+    std::vector<MenuItem> items{
+        {.label = texts("menu.new_folder"), .action = [this, folder] { askFolderName(folder); }, .keys = "Ctrl+Shift+N"},
+        {.label = texts("menu.show_in_explorer"), .action = [this, folder] { showInExplorer(folder, true); }},
+        {.label = texts(is_favourite ? "menu.remove_favourite" : "menu.add_favourite"),
+            .action = [this, folder] {
+                m_explorer.tree().toggleFavourite(folder);
+                m_callbacks.on_change();
+            }}};
+    if (row.is_shown)
+        items.push_back({.label = texts("menu.tidy"), .action = [this] { tidyJpegs(); }});
+    items.push_back({.label = texts("menu.collapse"), .action = [this] { act("collapse_folders"); }, .starts_group = true});
+    if (folder.has_relative_path())
+        items.push_back({.label = texts("menu.delete_folder"),
+            .action = [this, folder] { deleteFolder(folder); },
+            .keys = texts("menu.key_delete"),
+            .starts_group = true});
+    m_dialogs.showMenu(std::move(items), place);
+    m_callbacks.on_change();
+}
+
+void FileTasks::showInExplorer(const fs::path & path, bool is_folder)
+{
+    m_workspace.services().workers->run(core::WorkKind::Load, [path, is_folder] {
+        is_folder ? system::showFolder(path) : system::showFile(path);
+    });
+}
+
+void FileTasks::askName(const model::PhotoId & photo)
+{
+    const auto question = std::make_shared<Question>();
+    const std::string old_name = core::toUtf8(photo.path.stem());
+    const auto rename = [this, question, photo, old_name] {
+        const std::string name = m_dialogs.input();
+        if (question->is_answered)
+            return;
+        if (name == old_name)
+            return m_dialogs.close();
+        question->is_answered = true;
+        question->problem = nullptr;
+        core::renamePhoto(m_workspace, photo, name, ifAlive([this, question, number = m_dialogs.number()](
+            const model::Result<core::MovedFiles> & moved) {
+            question->is_answered = false;
+            const bool is_open = m_dialogs.number() == number;
+            if (moved)
+            {
+                if (is_open)
+                    m_dialogs.close();
+                tell(leftBehind(moved->left));
+            }
+            else if (is_open)
+                question->problem = whyNotRenamed(moved.error());
+            else
+                tell(whyNotRenamed(moved.error()));
+            m_callbacks.on_change();
+        }));
+        m_callbacks.on_change();
+    };
+    m_dialogs.show([this, question, rename, extension = core::toUtf8(photo.path.extension())](const Texts & texts) {
+        return DialogContent{.title = texts("rename.title"),
+            .lines = {texts("rename.others")},
+            .ending = extension,
+            .problem = question->problem ? question->problem(texts) : std::string(),
+            .buttons = {{.label = texts("button.rename"), .action = rename, .is_default = true,
+                            .is_enabled = !question->is_answered},
+                {.label = texts("button.cancel"), .action = closing()}},
+            .cancel = closing()};
+    }, old_name);
+    m_callbacks.on_change();
+}
+
+void FileTasks::askTarget(const Photos & photos)
+{
+    m_callbacks.choose_folder(photos.front().path.parent_path(), ifAlive([this, photos](const fs::path & folder) {
+        move(photos, folder);
+    }));
+}
+
+void FileTasks::move(const Photos & photos, const fs::path & folder)
+{
+    struct Target
+    {
+        model::Result<fs::path> folder;
+        bool is_same_drive = false;
+    };
+    const auto answer = m_workspace.onMainThread<Target>(ifAlive([this, photos, folder](const Target & target) {
+        if (!target.folder)
+            tell(couldNotMove(target.folder.error()));
+        else if (!target.is_same_drive)
+            tell(isOnOtherDrive(folder));
+        else
+            startMove(photos, *target.folder);
+        m_callbacks.on_change();
+    }));
+    m_workspace.services().workers->run(core::WorkKind::Load, [disk = m_workspace.services().disk, photos, folder, answer] {
+        Target target{disk->realPath(folder)};
+        if (target.folder)
+            for (const model::PhotoId & photo : photos)
+            {
+                const model::Result<bool> is_same = disk->isSameDrive(photo.path, *target.folder);
+                target.is_same_drive = is_same.value_or(false);
+                if (!is_same)
+                    target.folder = std::unexpected(is_same.error());
+                if (!target.is_same_drive)
+                    break;
+            }
+        answer(std::move(target));
+    });
+}
+
+void FileTasks::startMove(const Photos & photos, const fs::path & folder)
+{
+    Photos others = photos;
+    std::erase_if(others, [&](const model::PhotoId & photo) { return isSamePath(photo.path.parent_path(), folder); });
+    if (others.empty())
+        return tell(simple("files.already_there"));
+    track(core::startMoving(m_workspace, others, folder), folder);
+}
+
+void FileTasks::askToRecycle(const Photos & photos)
+{
+    const auto recycle = [this, photos] {
+        m_dialogs.close();
+        track(core::startRecycling(m_workspace, photos));
+    };
+    m_dialogs.show([this, photos, recycle](const Texts & texts) {
+        std::string names;
+        for (size_t i = 0; i < std::min(photos.size(), MOST_NAMES); ++i)
+            names += (i > 0 ? ", " : "") + fileName(photos[i]);
+        if (photos.size() > MOST_NAMES)
+            names += ", \xE2\x80\xA6";
+        return DialogContent{.title = texts.counted("recycle.title", photos.size()),
+            .lines = {names, texts("recycle.others")},
+            .buttons = {{.label = texts("button.recycle"), .action = recycle},
+                {.label = texts("button.cancel"), .action = closing(), .is_default = true}},
+            .cancel = closing()};
+    });
+    m_callbacks.on_change();
+}
+
+void FileTasks::askFolderName(const fs::path & parent)
+{
+    const auto question = std::make_shared<Question>();
+    const auto create = [this, question, parent] {
+        if (std::exchange(question->is_answered, true))
+            return;
+        question->problem = nullptr;
+        core::createFolder(m_workspace, parent, m_dialogs.input(), ifAlive([this, question, number = m_dialogs.number()](
+            const model::Result<fs::path> & folder) {
+            question->is_answered = false;
+            const bool is_open = m_dialogs.number() == number;
+            if (folder)
+            {
+                if (is_open)
+                    m_dialogs.close();
+                m_explorer.goTo(*folder);
+            }
+            else if (is_open)
+                question->problem = whyNoNewFolder(folder.error());
+            else
+                tell(whyNoNewFolder(folder.error()));
+            m_callbacks.on_change();
+        }));
+        m_callbacks.on_change();
+    };
+    m_dialogs.show([this, question, create, place = core::toUtf8(parent)](const Texts & texts) {
+        return DialogContent{.title = texts("new_folder.title"),
+            .lines = {texts("new_folder.place", {{"folder", place}})},
+            .problem = question->problem ? question->problem(texts) : std::string(),
+            .buttons = {{.label = texts("button.create"), .action = create, .is_default = true,
+                            .is_enabled = !question->is_answered},
+                {.label = texts("button.cancel"), .action = closing()}},
+            .cancel = closing()};
+    }, std::string());
+    m_callbacks.on_change();
+}
+
+void FileTasks::deleteFolder(const fs::path & folder)
+{
+    core::deleteEmptyFolder(m_workspace, folder, ifAlive([this, folder](const model::Result<void> & deleted) {
+        if (deleted)
+        {
+            m_explorer.forget(folder);
+            if (m_gallery.folder() && isInside(*m_gallery.folder(), folder) && m_callbacks.is_in_gallery())
+                m_callbacks.show_folder(folder.parent_path());
+        }
+        else
+            tell(couldNotDeleteFolder(folder, deleted.error()));
+        m_callbacks.on_change();
+    }));
+}
+
+void FileTasks::tidyJpegs()
+{
+    if (!m_gallery.folder())
+        return;
+    const fs::path folder = m_gallery.root().empty() ? *m_gallery.folder() : m_gallery.root();
+    m_dialogs.show([this, name = folderLabel(folder)](const Texts & texts) {
+        return DialogContent{.title = texts("tidy.title"),
+            .lines = {texts("tidy.explanation"), texts("tidy.searching", {{"folder", name}})},
+            .buttons = {{.label = texts("button.cancel"), .action = closing(), .is_default = true}},
+            .cancel = closing()};
+    });
+    core::listPairedJpegs(m_workspace, folder, m_gallery.hasSubfolders(), ifAlive([this, folder,
+        number = m_dialogs.number()](model::Result<core::PairedJpegs> found) {
+        if (m_dialogs.number() != number)
+            return;
+        if (found)
+            return showPairs(std::move(*found));
+        m_dialogs.close();
+        tell(couldNotOpenFolder(folder, found.error()));
+    }));
+    m_callbacks.on_change();
+}
+
+void FileTasks::showPairs(core::PairedJpegs found)
+{
+    const std::vector<fs::path> sure = sureJpegs(found);
+    const auto move = [this, sure] {
+        m_dialogs.close();
+        track(core::startMovingJpegs(m_workspace, sure, JPEG_FOLDER));
+    };
+    m_dialogs.show([this, found = std::move(found), count = sure.size(), move](const Texts & texts) {
+        DialogContent content{.title = texts("tidy.title"),
+            .lines = {texts("tidy.explanation")},
+            .rows = describePairs(texts, found),
+            .cancel = closing()};
+        if (count > 0)
+            content.buttons.push_back({.label = texts.counted("button.move_jpegs", count), .action = move});
+        content.buttons.push_back({.label = texts(count > 0 ? "button.cancel" : "button.close"),
+            .action = closing(),
+            .is_default = true});
+        return content;
+    });
+    m_callbacks.on_change();
+}
+
+void FileTasks::track(const model::Result<uint64_t> & started, const fs::path & folder)
+{
+    if (!started)
+        return tell(couldNotMove(started.error()));
+    const core::Job * job = m_workspace.jobs().find(*started);
+    Running running{folder};
+    if (job && job->items.size() > 1 && !job->isFinished())
+    {
+        const auto cancel = [this, number = *started] {
+            static_cast<void>(m_workspace.jobs().cancel(number));
+            m_callbacks.on_change();
+        };
+        m_dialogs.show([this, number = *started, cancel](const Texts & texts) {
+            const core::Job * job = m_workspace.jobs().find(number);
+            if (!job)
+                return DialogContent{};
+            const size_t done = job->finishedItems();
+            const std::string count = texts("progress.count", {{"done", texts.count(done)},
+                {"count", texts.count(job->items.size())}});
+            return DialogContent{.title = texts(titleOf(job->kind)),
+                .lines = {job->cancelled ? texts("progress.stopping") : count},
+                .progress = float(done) / float(job->items.size()),
+                .buttons = {{.label = texts("button.cancel"), .action = cancel, .is_default = true,
+                    .is_enabled = !job->cancelled}},
+                .cancel = cancel};
+        });
+        running.dialog = m_dialogs.number();
+    }
+    m_running[*started] = running;
+    m_callbacks.on_change();
+}
+
+void FileTasks::handle(const core::Event & event)
+{
+    if (event.type == core::EventType::PhotoMoved && !m_callbacks.is_in_gallery())
+    {
+        const int selected = m_gallery.selected();
+        const core::Document * document = m_editor.document();
+        const bool is_open = m_editor.isFollowing() || (document && document->photo() == event.new_photo);
+        if (is_open && (selected < 0 || m_gallery.photos()[size_t(selected)].stamp.path != event.new_photo.path))
+            m_away = event.new_photo;
+    }
+    if (event.type == core::EventType::PhotoRemoved && !m_callbacks.is_in_gallery() && !m_editor.document() &&
+        !m_editor.isFollowing() && m_editor.opening().empty())
+    {
+        if (m_gallery.positionOf(m_gallery.selected()) >= 0)
+            m_callbacks.open_photo(m_gallery.selected());
+        else
+            m_callbacks.show_gallery();
+    }
+    if (event.type != core::EventType::JobChanged)
+        return;
+    const auto running = m_running.find(event.job);
+    if (running == m_running.end())
+        return;
+    const core::Job * job = m_workspace.jobs().find(event.job);
+    if (!job || job->isFinished())
+    {
+        const Running ended = running->second;
+        m_running.erase(running);
+        if (ended.dialog != 0 && ended.dialog == m_dialogs.number())
+            m_dialogs.close();
+        if (job)
+            finish(*job, ended);
+    }
+    m_callbacks.on_change();
+}
+
+void FileTasks::finish(const core::Job & job, const Running & running)
+{
+    tell(describeResult(job, running.folder));
+}
+
+std::optional<int> FileTasks::neighbour(int step) const
+{
+    if (m_away && step > 0 && m_gallery.positionOf(m_gallery.selected()) >= 0)
+        return m_gallery.selected();
+    return m_gallery.neighbour(step);
+}
+
+void FileTasks::photoOpened()
+{
+    m_away.reset();
+}
+
+void FileTasks::describe(WindowContent & content) const
+{
+    const Texts & texts = m_ui.texts();
+    if (const size_t count = m_gallery.loneJpegs(); count > 0)
+        content.hidden_jpegs = texts.counted("gallery.jpegs_hidden", count);
+    content.can_tidy = m_gallery.hasPairedJpegs();
+    content.can_make_folder = chosenFolder().has_value();
+    if (m_away && !m_callbacks.is_in_gallery())
+    {
+        content.position.clear();
+        content.has_previous = neighbour(-1).has_value();
+        content.has_next = neighbour(1).has_value();
+    }
+}
+}

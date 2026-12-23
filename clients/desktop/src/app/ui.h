@@ -62,6 +62,7 @@ public:
     virtual void search(const std::string & text) = 0;
     /// Enter or the down arrow in the search field.
     virtual void leaveSearch() = 0;
+    virtual void runFileAction(const std::string & name) = 0;
 protected:
     ~UiEvents() = default;
 };
@@ -93,6 +94,7 @@ public:
 
     GalleryView & gallery();
     Rml::ElementDocument & document();
+    const Texts & texts() const;
     void focusSearch();
 
     model::Size canvasSize() const;

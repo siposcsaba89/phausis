@@ -35,6 +35,10 @@ public:
     virtual model::Result<void> rename(const std::filesystem::path & from, const std::filesystem::path & to) = 0;
     virtual model::Result<void> remove(const std::filesystem::path & file) = 0;
     virtual model::Result<void> createFolders(const std::filesystem::path & folder) = 0;
+    /// Fails when the name exists, or when the folder around it is missing.
+    virtual model::Result<void> createFolder(const std::filesystem::path & folder) = 0;
+    /// Never removes content: a folder with anything in it, also hidden files, gives NotEmpty. A link gives Unsupported.
+    virtual model::Result<void> removeEmptyFolder(const std::filesystem::path & folder) = 0;
     virtual model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) = 0;
     /// Leaves out links.
     virtual model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder) = 0;
@@ -60,6 +64,8 @@ public:
     model::Result<void> rename(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> remove(const std::filesystem::path & file) override;
     model::Result<void> createFolders(const std::filesystem::path & folder) override;
+    model::Result<void> createFolder(const std::filesystem::path & folder) override;
+    model::Result<void> removeEmptyFolder(const std::filesystem::path & folder) override;
     model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) override;
     model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder) override;
     model::Result<bool> isSameDrive(const std::filesystem::path & file, const std::filesystem::path & folder) override;

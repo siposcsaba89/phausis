@@ -86,6 +86,19 @@ public:
     {
         return {};
     }
+    model::Result<void> createFolder(const fs::path & folder) override
+    {
+        const std::lock_guard lock(mutex);
+        return folders.insert(folder).second ? model::Result<void>() : error(ErrorCode::AlreadyExists);
+    }
+    model::Result<void> removeEmptyFolder(const fs::path & folder) override
+    {
+        const std::lock_guard lock(mutex);
+        for (const auto & [path, text] : files)
+            if (path.parent_path() == folder)
+                return error(ErrorCode::NotEmpty);
+        return folders.erase(folder) ? model::Result<void>() : error(ErrorCode::NotFound);
+    }
     model::Result<std::vector<fs::path>> fileNames(const fs::path & folder) override
     {
         const std::lock_guard lock(mutex);
@@ -127,6 +140,7 @@ public:
 
     std::mutex mutex;
     std::map<fs::path, std::string> files;
+    std::set<fs::path> folders; /// made by createFolder()
     std::map<fs::path, int64_t> times;
     std::set<fs::path> read_only_folders;
     std::set<fs::path> unreadable;

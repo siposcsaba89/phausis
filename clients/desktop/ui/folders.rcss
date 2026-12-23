@@ -158,3 +158,18 @@
 #topbar .folders-button:hover { background-color: var(--raised); }
 #topbar .folders-button icon { color: var(--text-dim); }
 #topbar .folders-button.on icon { color: var(--text); }
+
+.folders-head {
+    height: 32dp;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    margin-top: 6dp;
+    padding: 0 10dp 0 16dp;
+}
+.folders-head span { display: block; flex: 1 1 0; min-width: 0; font-size: 12dp; color: var(--text-soft); }
+.folders-head button.quiet { height: 24dp; line-height: 24dp; padding: 0 6dp; }
+.folders-head button.quiet icon { width: 15dp; height: 15dp; margin-right: 0; }
+.folder.cursor { border-color: #55555c; }
+.folder.cursor.shown { border-color: transparent; }
+#tree.keys .folder.cursor.shown { border-color: var(--focus); }

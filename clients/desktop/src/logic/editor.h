@@ -40,6 +40,8 @@ public:
     const core::Document * document() const;
     /// Grows with every photo.
     uint64_t photoNumber() const;
+    /// The file has just been moved, and its edit is being read in the new place. There is no document until then.
+    bool isFollowing() const;
     /// With the change in progress. Null without a photo.
     std::shared_ptr<const model::EditState> shownState() const;
 
@@ -112,6 +114,8 @@ private:
     void load(uint64_t number, const model::PhotoId & photo);
     void failOpen(const model::Error & error);
     void handle(const core::Event & event);
+    /// The photo stays open in its new place, or closes when it is in the recycle bin.
+    void followFile(const core::Event & event);
     std::shared_ptr<core::EditSession> beginSession(core::Action action);
     bool isInTool(model::ParamId id) const;
     void commit(std::shared_ptr<core::EditSession> session, core::CommandDone done);
@@ -128,6 +132,7 @@ private:
     uint64_t m_photo_number = 0;
     uint64_t m_open_number = 0;
     std::optional<model::PhotoId> m_loading;
+    bool m_is_following = false;
     std::string m_opening;
 
     std::optional<Change> m_change;

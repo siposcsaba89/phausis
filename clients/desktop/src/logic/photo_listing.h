@@ -13,6 +13,9 @@
 
 namespace desktop
 {
+/// Where the JPEGs of the camera go when the user tidies them.
+inline constexpr const char * JPEG_FOLDER = "JPEG";
+
 /// What happened in a watched folder. The paths start with the one that is watched.
 struct FolderChanges
 {
@@ -51,6 +54,10 @@ struct PhotoListing
 {
     std::vector<core::ListedPhoto> photos;
     std::vector<catalog::FileStamp> stamps;
+    std::vector<bool> have_jpeg; /// a JPEG with the same name is beside the photo
+    /// JPEGs without a raw file of the same name, for each folder that was read.
+    std::vector<std::pair<std::filesystem::path, size_t>> lone_jpegs;
+    std::filesystem::path root; /// in a folder "JPEG" below it, the raw files are in the folder around
 };
 
 struct ListingEnd

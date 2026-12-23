@@ -1,0 +1,50 @@
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <core/folder_changes.h>
+#include "workspace_support.h"
+
+TEST_F(WorkspaceTest, FoldersAreMadeWithGoodNamesOnly)
+{
+    std::vector<model::Result<fs::path>> results;
+    for (const char * name : {"trip", "trip", "a/b", "..", "NUL"})
+        core::createFolder(*workspace, "D:/photos", name, [&](auto result) { results.push_back(std::move(result)); });
+    settle();
+    ASSERT_EQ(results.size(), 5u);
+    EXPECT_EQ(results[0].value(), "D:/photos/trip");
+    EXPECT_EQ(results[1].error().code, ErrorCode::AlreadyExists);
+    for (size_t i = 2; i < 5; ++i)
+        EXPECT_EQ(results[i].error().code, ErrorCode::InvalidValue);
+    EXPECT_EQ(files->folders, std::set<fs::path>{"D:/photos/trip"});
+}
+
+TEST(FoldersOnTheDisk, OnlyEmptyOnesAreRemoved)
+{
+    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_folders_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    core::DiskFileSystem disk;
+    ASSERT_TRUE(disk.createFolder(root));
+    const fs::path folder = root / "trip", content = folder / "desktop.ini";
+    EXPECT_EQ(disk.createFolder(folder / "missing" / "x").error().code, ErrorCode::NotFound);
+    ASSERT_TRUE(disk.createFolder(folder));
+    EXPECT_EQ(disk.createFolder(folder).error().code, ErrorCode::AlreadyExists);
+
+    std::ofstream(content) << "x";
+#ifdef _WIN32
+    ASSERT_EQ(std::system(std::format("attrib +h +s \"{}\"", content.string()).c_str()), 0);
+    ASSERT_EQ(std::system(std::format("mklink /J \"{}\" \"{}\" >nul", (root / "link").string(), folder.string()).c_str()), 0);
+    EXPECT_EQ(disk.removeEmptyFolder(root / "link").error().code, ErrorCode::Unsupported);
+    EXPECT_TRUE(fs::exists(root / "link"));
+#endif
+    EXPECT_EQ(disk.removeEmptyFolder(folder).error().code, ErrorCode::NotEmpty);
+    EXPECT_EQ(disk.removeEmptyFolder(root).error().code, ErrorCode::NotEmpty);
+    EXPECT_TRUE(fs::exists(content));
+    fs::remove(content);
+    ASSERT_TRUE(disk.createFolder(folder / "inside"));
+    EXPECT_EQ(disk.removeEmptyFolder(folder).error().code, ErrorCode::NotEmpty);
+    ASSERT_TRUE(disk.removeEmptyFolder(folder / "inside"));
+    EXPECT_TRUE(disk.removeEmptyFolder(folder));
+    EXPECT_FALSE(fs::exists(folder));
+    EXPECT_EQ(disk.removeEmptyFolder(folder).error().code, ErrorCode::NotFound);
+    fs::remove_all(root);
+}

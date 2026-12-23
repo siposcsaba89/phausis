@@ -311,6 +311,7 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
         cell.time->SetText(time);
     cell.root->SetClass("selected", index == gallery.selected());
     cell.root->SetClass("edited", photo.is_edited);
+    cell.root->SetClass("with-jpeg", photo.has_jpeg);
 
     const auto slot = m_slots.find(index);
     const bool is_known = slot != m_slots.end();
@@ -367,6 +368,22 @@ int GalleryView::missing(const Gallery & gallery) const
 int GalleryView::visible() const
 {
     return m_visible.last - m_visible.first;
+}
+
+int GalleryView::photoAt(const Rml::Element * element) const
+{
+    for (; element && element != m_viewport; element = element->GetParentNode())
+        if (const auto cell = std::ranges::find(m_cells, element, &Cell::root); cell != m_cells.end())
+            return cell->photo;
+    return -1;
+}
+
+Rml::Element * GalleryView::elementOf(int photo) const
+{
+    const auto cell = std::ranges::find_if(m_cells, [&](const Cell & other) {
+        return photo >= 0 && other.position >= 0 && other.photo == photo;
+    });
+    return cell != m_cells.end() ? cell->root : nullptr;
 }
 
 size_t GalleryView::cells() const

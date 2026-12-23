@@ -10,6 +10,7 @@
 #include <model/geometry.h>
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
+#include "app/folder_dialog.h"
 #include "app/resources.h"
 #include "logic/messages.h"
 #include "system/system.h"
@@ -22,6 +23,8 @@ constexpr model::Size WANTED_SIZE{1600, 900};
 constexpr model::Size SMALLEST_SIZE{820, 520};
 /// A picture that is ready within this time appears in the same frame as the control that changed it.
 constexpr double HOLD_TIME = 8.0;
+constexpr double LONGEST_WAIT = 500.0; /// milliseconds
+constexpr double WAIT_STEP = 5.0;
 constexpr float WHEEL_ZOOM = 1.25f;
 constexpr float PICK_RADIUS = 5.0f; /// dp
 constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
@@ -48,6 +51,10 @@ uint32_t specialKey(SDL_Keycode key)
     case SDLK_PAGEDOWN: return KeyPress::PageDown;
     case SDLK_HOME: return KeyPress::Home;
     case SDLK_END: return KeyPress::End;
+    case SDLK_F2: return KeyPress::F2;
+    case SDLK_F10: return KeyPress::F10;
+    case SDLK_APPLICATION: return KeyPress::Menu;
+    case SDLK_DELETE: return KeyPress::Delete;
     default: return key;
     }
 }
@@ -86,6 +93,8 @@ Application::~Application()
     // The renderer can wait for an image of the window, and both need the device.
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
+    m_files.reset();
+    m_dialogs.reset();
     m_pictures.reset();
     m_explorer.reset();
     m_tones.reset();
@@ -150,6 +159,9 @@ model::Result<void> Application::start()
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
+    m_dialogs = Dialogs::create(m_ui->context(), m_texts);
+    if (!m_dialogs)
+        return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
     m_renderer = m_create_renderer(*m_graphics);
     startCore(std::move(*lock));
     m_pictures = std::make_unique<PictureSource>(m_renderer, m_wake_up.signal());
@@ -216,6 +228,7 @@ void Application::startCore(common::DataLock lock)
             .on_ready = m_wake_up.signal(),
             .watch = m_explorer->watch()});
     m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
+    startFileTasks();
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
 }
@@ -300,6 +313,7 @@ void Application::changeLanguage()
         return;
     }
     m_explorer->moveTo(m_ui->document());
+    m_dialogs->pullToFront();
     m_ui->showHistogram(m_statistics.transform(shapeOf));
     showTones();
     m_ui->placePicture(pictureOutline());
@@ -382,6 +396,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             wait = std::min(wait, ui_due - now());
         }
         wait = std::min(wait, m_label.due() - now());
+        if (m_waiting_since)
+            wait = std::max(wait, WAIT_STEP);
     }
     for (const std::optional<core::Time> & deadline : {m_workspace->nextDeadline(), m_gallery->nextDeadline(),
              m_explorer->nextDeadline()})
@@ -417,6 +433,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         m_reasons.add(DrawReason::Zoom);
     if (m_pictures->hasPicture() || m_tones->hasTones())
         m_reasons.add(DrawReason::Picture);
+    if (isWaitingForPhoto())
+        return m_running;
     if (!m_prepared && m_reasons.any())
         prepare();
     if (m_prepared && (m_pictures->hasPicture() || now() >= m_hold_until))
@@ -483,6 +501,7 @@ void Application::openPhoto(int photo)
 {
     const std::filesystem::path file = m_gallery->photos()[size_t(photo)].stamp.path;
     m_gallery->select(photo);
+    m_files->photoOpened();
     const core::Document * document = m_editor->document();
     if (document && document->photo().path == file && m_editor->opening().empty())
         m_in_gallery = false;
@@ -497,7 +516,7 @@ void Application::openPhoto(int photo)
 
 void Application::openNeighbour(int step)
 {
-    if (const std::optional<int> photo = m_gallery->neighbour(step); photo && m_editor->opening().empty())
+    if (const std::optional<int> photo = m_files->neighbour(step); photo && m_editor->opening().empty())
         openPhoto(*photo);
 }
 
@@ -601,6 +620,7 @@ WindowContent Application::content() const
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.with_subfolders = m_explorer->settings().with_subfolders;
+    m_files->describe(content);
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
     content.active = m_image_size || flags & SDL_WINDOW_INPUT_FOCUS;
@@ -620,6 +640,7 @@ void Application::prepare()
     if (m_view_photo != m_editor->photoNumber())
     {
         m_view_photo = m_editor->photoNumber();
+        m_files->photoOpened();
         if (const core::Document * document = m_editor->document())
         {
             m_view.setPhoto(photoSize(*document));
@@ -638,7 +659,10 @@ void Application::prepare()
         m_curve_inputs.reset();
         showTones();
     }
+    if (m_tool == Tool::Crop && !m_crop->isOpen()) // its photo was moved meanwhile
+        setTool(Tool::None);
     m_explorer->prepare();
+    m_dialogs->update();
     m_ui->show(content());
     m_ui->update();
     m_prepared = true;
@@ -878,10 +902,12 @@ void Application::handle(SDL_Event & event)
             hideLabel();
             m_label.move(nullptr, now());
         }
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_RIGHT)
+            openContextMenu(event.button);
         m_reasons.add(DrawReason::Pointer);
         break;
     case SDL_EVENT_DROP_FILE:
-        if (event.drop.data)
+        if (event.drop.data && (!m_dialogs->isOpen() || m_dialogs->isMenu()))
             open(fromUtf8(event.drop.data));
         break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
@@ -902,6 +928,8 @@ void Application::handle(SDL_Event & event)
         stopPointer();
         hideLabel();
         finishKeys();
+        if (m_dialogs->isMenu())
+            m_dialogs->close();
         m_reasons.add(DrawReason::WindowState);
         break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED: m_explorer->refreshDrives(); [[fallthrough]];
@@ -915,6 +943,13 @@ void Application::handle(SDL_Event & event)
 void Application::handleKey(SDL_Event & event)
 {
     hideLabel();
+    if (m_dialogs->isOpen())
+    {
+        if (!m_dialogs->pressKey(event.key))
+            RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
+        m_reasons.add(DrawReason::Key);
+        return;
+    }
     const KeyCommand command = commandFor(event.key);
     if (command == KeyCommand::None)
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
@@ -931,6 +966,8 @@ KeyCommand Application::commandFor(const SDL_KeyboardEvent & event) const
         .alt = (event.mod & SDL_KMOD_ALT) != 0}, m_ui->isTyping());
     const bool for_grid = command >= KeyCommand::Up && command <= KeyCommand::Enter;
     if (m_ui->isOnCurve() && !m_in_gallery && (command == KeyCommand::Left || command == KeyCommand::Right))
+        return KeyCommand::None;
+    if (m_ui->isOnCurve() && !m_in_gallery && command == KeyCommand::Recycle)
         return KeyCommand::None;
     const bool ends_crop = command == KeyCommand::Enter && m_tool == Tool::Crop;
     if ((for_grid && !m_in_gallery && !ends_crop) || (command == KeyCommand::Enter && m_ui->isOnButton()))
@@ -1078,6 +1115,13 @@ bool Application::run(KeyCommand command)
     case KeyCommand::Crop: setTool(m_tool == Tool::Crop ? Tool::None : Tool::Crop); break;
     case KeyCommand::TurnLeft: turn(-1); break;
     case KeyCommand::TurnRight: turn(1); break;
+    case KeyCommand::Rename:
+    case KeyCommand::Recycle:
+    case KeyCommand::Menu:
+    case KeyCommand::NewFolder:
+        if (!m_in_gallery)
+            leaveCrop();
+        return m_files->run(command);
     }
     return true;
 }
@@ -1194,6 +1238,53 @@ void Application::choosePath(bool folder)
     else
         SDL_ShowOpenFileDialog(answered, answer, m_window.get(), answer->filters.data(),
             int(answer->filters.size()), location, false);
+}
+
+void Application::startFileTasks()
+{
+    m_files = std::make_unique<FileTasks>(*m_workspace, *m_ui, *m_dialogs, *m_gallery, *m_explorer, *m_editor,
+        FileTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .choose_folder = [this](const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen) {
+                chooseFolder(m_window.get(), start, m_dialog_open, [later = m_editor->later(), chosen](const auto & answer) {
+                    later([answer, chosen](Editor & editor) {
+                        if (!answer)
+                            editor.showNotice(simple("notice.no_file_dialog"));
+                        else if (*answer)
+                            chosen(**answer);
+                    });
+                });
+            },
+            .open_photo = [this](int photo) { openPhoto(photo); },
+            .show_gallery = [this] { showGallery(); },
+            .show_folder = [this](const std::filesystem::path & folder) { openFolder(folder); },
+            .is_in_gallery = [this] { return m_in_gallery; }});
+}
+
+void Application::runFileAction(const std::string & name)
+{
+    m_files->act(name);
+}
+
+void Application::openContextMenu(const SDL_MouseButtonEvent & event)
+{
+    if (m_dialogs->isOpen())
+        return;
+    const float density = SDL_GetWindowPixelDensity(m_window.get());
+    const model::Point point{event.x * density, event.y * density};
+    m_files->openMenu(m_ui->context().GetElementAtPoint({point.x, point.y}), point);
+}
+
+bool Application::isWaitingForPhoto()
+{
+    const bool is_next_opening = m_view_photo != 0 && !m_editor->document() && !m_editor->opening().empty();
+    if (m_in_gallery || (!m_editor->isFollowing() && !is_next_opening))
+    {
+        m_waiting_since.reset();
+        return false;
+    }
+    if (!m_waiting_since)
+        m_waiting_since = now();
+    return now() - *m_waiting_since < LONGEST_WAIT;
 }
 
 void Application::act(UiAction action)
@@ -1444,6 +1535,21 @@ Gallery & Application::gallery()
 Explorer & Application::explorer()
 {
     return *m_explorer;
+}
+
+FileTasks & Application::files()
+{
+    return *m_files;
+}
+
+core::Workspace & Application::workspace()
+{
+    return *m_workspace;
+}
+
+Dialogs & Application::dialogs()
+{
+    return *m_dialogs;
 }
 
 Tool Application::tool() const

@@ -21,4 +21,12 @@ model::Point placePopup(const PixelRect & control, model::Point popup_size, mode
         place = {left, control.y - gap};
     return {inside(place.x, popup_size.x, window.width), inside(place.y, popup_size.y, window.height)};
 }
+
+model::Point placeMenu(model::Point pointer, model::Point menu_size, model::Size window)
+{
+    const auto place = [](float start, float length, int limit) {
+        return std::max(0.0f, start + length <= float(limit) ? start : start - length);
+    };
+    return {place(pointer.x, menu_size.x, window.width), place(pointer.y, menu_size.y, window.height)};
+}
 }

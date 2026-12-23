@@ -26,12 +26,15 @@ add_library(desktop_logic STATIC
     src/logic/curve_tones.h
     src/logic/curve_tool.cpp
     src/logic/curve_tool.h
+    src/logic/dialog_content.h
     src/logic/draw_reasons.cpp
     src/logic/draw_reasons.h
     src/logic/drive_threads.cpp
     src/logic/drive_threads.h
     src/logic/editor.cpp
     src/logic/editor.h
+    src/logic/file_messages.cpp
+    src/logic/file_messages.h
     src/logic/folder_tree.cpp
     src/logic/folder_tree.h
     src/logic/gallery.cpp
@@ -136,8 +139,14 @@ add_library(desktop_app STATIC
     src/app/crop_element.h
     src/app/curve_element.cpp
     src/app/curve_element.h
+    src/app/dialogs.cpp
+    src/app/dialogs.h
     src/app/explorer.cpp
     src/app/explorer.h
+    src/app/file_tasks.cpp
+    src/app/file_tasks.h
+    src/app/folder_dialog.cpp
+    src/app/folder_dialog.h
     src/app/folder_view.cpp
     src/app/folder_view.h
     src/app/gallery_view.cpp
@@ -164,6 +173,7 @@ add_library(desktop_app STATIC
     src/app/tone_source.h
     src/app/ui.cpp
     src/app/ui.h
+    src/system/file_browser.h
     src/system/folders.h
     third_party/rmlui/RmlUi_Platform_SDL.cpp
     third_party/rmlui/RmlUi_Platform_SDL.h
@@ -171,10 +181,11 @@ add_library(desktop_app STATIC
 target_include_directories(desktop_app SYSTEM PUBLIC third_party/rmlui)
 target_compile_definitions(desktop_app PUBLIC RMLUI_SDL_VERSION_MAJOR=3)
 if (WIN32)
-    target_sources(desktop_app PRIVATE src/system/folder_watcher_windows.cpp src/system/folders_windows.cpp)
+    target_sources(desktop_app PRIVATE src/system/file_browser_windows.cpp src/system/folder_watcher_windows.cpp
+        src/system/folders_windows.cpp)
     target_link_libraries(desktop_app PUBLIC cfgmgr32)
 else()
-    target_sources(desktop_app PRIVATE src/system/folders_linux.cpp)
+    target_sources(desktop_app PRIVATE src/system/file_browser_linux.cpp src/system/folders_linux.cpp)
 endif()
 target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu clients_common ::rawio)
 
@@ -205,6 +216,7 @@ if (BUILD_DESKTOP_DEV)
         dev/checks.cpp
         dev/crop_checks.cpp
         dev/explorer_checks.cpp
+        dev/file_checks.cpp
         dev/gallery_checks.cpp
         dev/measure.cpp
         dev/preview_renderer.cpp
@@ -238,6 +250,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_crop.cpp
         tests/test_curve.cpp
         tests/test_editor.cpp
+        tests/test_files.cpp
         tests/test_folders.cpp
         tests/test_gallery.cpp
         tests/test_histogram.cpp

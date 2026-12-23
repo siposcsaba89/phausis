@@ -63,7 +63,7 @@ is stored on disk, with the version of the model.
 | A11 | Reader for the Lensfun data | |
 | B7 | The detail image, switches, progressive preview | P1 |
 | B8 | Colour noise | B7, A10 |
-| B9 | Brightness noise | B8 |
+| B9 | Brightness noise. First one shared layout for the sliders of the panel and of the crop tool | B8 |
 | B10 | Capture sharpening with its default | B8 |
 | B11 | Contrast, highlights, whites, blacks, saturation, vibrance | |
 | B12 | Distortion and colour fringes, bicubic resampling | A9, A11 |

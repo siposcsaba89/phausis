@@ -125,12 +125,15 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
     ++m_list;
     ++m_view_number;
     m_folder = folder;
+    m_root.clear();
     m_with_subfolders = with_subfolders;
     m_listing = true;
     m_is_failed = false;
     m_watch.reset();
     m_changed.clear();
     m_listing_changes = false;
+    m_is_list_outdated = false;
+    m_lone_jpegs.clear();
     m_try_later.clear();
     m_gone = 0;
     m_unknown_times = 0;
@@ -153,16 +156,21 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
         PhotoListing listing;
         auto last_post = Clock::now();
         const auto send = [&] {
-            post([this, list, listing = std::exchange(listing, {})] { add(list, listing); });
+            post([this, list, listing = std::exchange(listing, {.root = fs::path(listing.root)})] { add(list, listing); });
             last_post = Clock::now();
         };
         std::error_code error;
         const ListedPlace place{fs::canonical(folder, error), with_subfolders};
+        listing.root = place.folder;
         std::optional<model::Error> problem;
         if (error)
             problem = model::Error{model::ErrorCode::NotFound, error.message()};
         else
         {
+            post([this, list, root = place.folder] {
+                if (list == m_list)
+                    m_root = root;
+            });
             if (watch)
                 post([this, list, watched = watch(place.folder, {.with_subfolders = with_subfolders, .files = true},
                     [this, post, list, place](const FolderChanges & changes) {
@@ -185,12 +193,25 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
 
 void Gallery::add(uint64_t list, const PhotoListing & listing)
 {
-    if (list != m_list || listing.photos.empty())
+    if (list != m_list)
         return;
     for (size_t i = 0; i < listing.photos.size(); ++i)
-        append(listing.photos[i], listing.stamps[i]);
+        if (!m_by_path.contains(listing.stamps[i].path.native()))
+            append(listing.photos[i], listing.stamps[i]);
+    noteJpegs(listing);
+    if (listing.photos.empty())
+        return;
     reorder();
     m_callbacks.on_change();
+}
+
+void Gallery::noteJpegs(const PhotoListing & listing)
+{
+    for (const auto & [folder, count] : listing.lone_jpegs)
+        m_lone_jpegs[folder] = count;
+    for (size_t i = 0; i < listing.photos.size(); ++i)
+        if (const auto photo = m_by_path.find(listing.stamps[i].path.native()); photo != m_by_path.end())
+            m_photos[size_t(photo->second)].has_jpeg = listing.have_jpeg[i];
 }
 
 void Gallery::append(const core::ListedPhoto & listed, const catalog::FileStamp & file)
@@ -238,8 +259,9 @@ void Gallery::listChanges()
     m_listing_changes = true;
     const fs::path first = m_changed.front().folder;
     m_drives.run(first, [this, post = m_post, scan = m_scan, list = m_list, files = m_workspace.services().files,
-        changed = std::exchange(m_changed, {})] {
+        changed = std::exchange(m_changed, {}), root = m_root] {
         PhotoListing listing;
+        listing.root = root;
         std::vector<ListedPlace> known;
         for (const ListedPlace & place : changed)
         {
@@ -256,6 +278,13 @@ void Gallery::merge(uint64_t list, const std::vector<ListedPlace> & places, cons
     if (list != m_list)
         return;
     m_listing_changes = false;
+    if (std::exchange(m_is_list_outdated, false))
+        return noteChanges(list, places);
+    std::erase_if(m_lone_jpegs, [&](const auto & entry) {
+        return std::ranges::any_of(places, [&](const ListedPlace & place) {
+            return place.folder == entry.first || (place.with_subfolders && place.contains(entry.first));
+        });
+    });
     std::unordered_set<fs::path::string_type> listed;
     for (const catalog::FileStamp & file : listing.stamps)
         listed.insert(file.path.native());
@@ -291,9 +320,30 @@ void Gallery::merge(uint64_t list, const std::vector<ListedPlace> & places, cons
         }
     }
     remove(changes.removed);
+    noteJpegs(listing);
     reorder();
     m_callbacks.on_change();
     listChanges();
+}
+
+void Gallery::followFile(const core::Event & event)
+{
+    m_is_list_outdated = m_listing_changes;
+    const auto known = m_by_path.find(event.photo.path.native());
+    if (known == m_by_path.end() || m_photos[size_t(known->second)].is_gone)
+        return;
+    const int index = known->second;
+    catalog::FileStamp file = m_photos[size_t(index)].stamp;
+    file.path = event.new_photo.path;
+    const auto other = m_by_path.find(file.path.native());
+    const bool is_known = other != m_by_path.end() && !m_photos[size_t(other->second)].is_gone;
+    if (event.type == core::EventType::PhotoMoved && ListedPlace{m_root, m_with_subfolders}.contains(file.path) && !is_known)
+        rename(index, {event.new_photo, m_photos[size_t(index)].is_edited}, file);
+    else
+        remove({index});
+    reorder();
+    schedule();
+    m_callbacks.on_change();
 }
 
 void Gallery::replace(int index, const catalog::FileStamp & file)
@@ -403,6 +453,11 @@ bool Gallery::hasSubfolders() const
     return m_with_subfolders;
 }
 
+const fs::path & Gallery::root() const
+{
+    return m_root;
+}
+
 bool Gallery::isListing() const
 {
     return m_listing;
@@ -421,6 +476,19 @@ const std::vector<GalleryPhoto> & Gallery::photos() const
 size_t Gallery::count() const
 {
     return m_photos.size() - m_gone;
+}
+
+size_t Gallery::loneJpegs() const
+{
+    size_t count = 0;
+    for (const size_t jpegs : m_lone_jpegs | std::views::values)
+        count += jpegs;
+    return count;
+}
+
+bool Gallery::hasPairedJpegs() const
+{
+    return std::ranges::any_of(m_photos, [](const GalleryPhoto & photo) { return photo.has_jpeg && !photo.is_gone; });
 }
 
 const std::vector<int> & Gallery::shown() const
@@ -541,6 +609,8 @@ void Gallery::refresh(const core::Document & document)
 
 void Gallery::handle(const core::Event & event)
 {
+    if (event.type == core::EventType::PhotoMoved || event.type == core::EventType::PhotoRemoved)
+        return followFile(event);
     if (event.type == core::EventType::ProfilesChanged)
     {
         for (GalleryPhoto & photo : m_photos)

@@ -43,6 +43,10 @@ public:
     /// Takes effect with the next sync().
     void scrollTo(float position);
 
+    /// The index of a row, or -1.
+    int rowAt(const Rml::Element * element) const;
+    /// Null while the row is not visible.
+    Rml::Element * elementOf(int row) const;
     bool hasFocus() const;
     void focus();
     void leave();

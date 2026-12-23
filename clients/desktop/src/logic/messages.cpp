@@ -17,6 +17,7 @@ std::string_view reasonOf(model::ErrorCode code)
     case model::ErrorCode::AccessDenied: return "error.access_denied";
     case model::ErrorCode::IoFailure: return "error.io_failure";
     case model::ErrorCode::GpuFailure: return "error.gpu_failure";
+    case model::ErrorCode::Busy: return "error.busy";
     default: return "error.unknown";
     }
 }

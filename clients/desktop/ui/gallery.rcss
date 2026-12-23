@@ -136,3 +136,33 @@
     .tool .label { display: none; }
     .search + .tool icon { margin-right: 0; }
 }
+
+.card .raw-jpeg {
+    display: none;
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 18dp;
+    line-height: 18dp;
+    padding: 0 6dp;
+    border-radius: 5dp;
+    background-color: #101011d8;
+    font-size: 10dp;
+    font-weight: 600;
+    color: #dcdce1;
+}
+.card.with-jpeg .raw-jpeg { display: block; }
+
+.jpegs {
+    height: 28dp;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 10dp 0 18dp;
+    background-color: var(--bar);
+    border-top: 1dp var(--line);
+    font-size: 12dp;
+    color: var(--text-soft);
+}
+.jpegs button.quiet { color: var(--text-soft); }
+.jpegs span { display: block; flex: 1 1 0; min-width: 0; }

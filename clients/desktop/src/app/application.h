@@ -12,7 +12,9 @@
 #include <common/program.h>
 #include <common/settings.h>
 #include <core/workspace.h>
+#include "app/dialogs.h"
 #include "app/explorer.h"
+#include "app/file_tasks.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
 #include "app/tone_source.h"
@@ -90,6 +92,9 @@ public:
     CropTool & crop();
     Gallery & gallery();
     Explorer & explorer();
+    FileTasks & files();
+    core::Workspace & workspace();
+    Dialogs & dialogs();
     bool isInGallery() const;
     Tool tool() const;
     const View & view() const;
@@ -144,6 +149,7 @@ private:
     void openPhoto(int photo) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
+    void runFileAction(const std::string & name) override;
 
     static bool SDLCALL watchResize(void * self, SDL_Event * event);
     void handle(SDL_Event & event);
@@ -171,6 +177,10 @@ private:
     std::string language() const;
     void changeLanguage();
     void choosePath(bool folder);
+    void startFileTasks();
+    void openContextMenu(const SDL_MouseButtonEvent & event);
+    /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
+    bool isWaitingForPhoto();
     void stopPointer();
     /// Without a photo that can be changed there is only Tool::None. Leaving the crop tool commits the crop.
     void setTool(Tool tool, bool keep_crop = true);
@@ -218,6 +228,9 @@ private:
     common::EditorSettings m_saved_settings;
     std::vector<std::string> m_folded; /// also names that only another version knows
     std::unique_ptr<Gallery> m_gallery;
+    std::unique_ptr<Dialogs> m_dialogs;
+    std::unique_ptr<FileTasks> m_files;
+    std::optional<double> m_waiting_since;
     std::unique_ptr<PictureSource> m_pictures;
     std::unique_ptr<ToneSource> m_tones;
 
