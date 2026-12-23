@@ -15,7 +15,9 @@ Steps are numbered as in section 9 of the architecture.
 | 5. Core, part 1: edits, sessions, history | Done on 2026-12-23. All 179 reference images are bit-identical, 105 tests need no GPU. |
 | 5. Core, part 2: loading, queues, saved files | Done on 2026-12-23. All 179 reference images are bit-identical, 183 tests need no GPU. |
 | 5. Core, part 3: parameter and command lists | Not started |
-| 6 and later | Not started |
+| 6. ImGui app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
+| 6. Way to the screen: experiment | Not started. Needs a computer with Intel or AMD graphics. |
+| 7 and later | Not started |
 
 ## Decided by the owner
 
@@ -25,9 +27,10 @@ Steps are numbered as in section 9 of the architecture.
 - MCP must offer every editing function the UI has.
 - Computers without Vulkan do not need support.
 - OpenCL C is preferred over GLSL.
-- OpenCL stays the only backend until step 10. The choice between clspv and Slang for Vulkan is made then.
+- OpenCL stays the only backend for the kernels until step 12. The choice between clspv and Slang for Vulkan is made then.
 - Before other work on speed: responsive on small computers and low energy use.
 - RmlUi instead of Qt Quick for the final app, after trying a test program.
+- The ImGui app was removed before the new window exists. Nothing is built that the final app does not keep.
 - The final app draws its own title bar, after trying it in the test program.
 
 Still open: whether an AI must be able to edit in the open app window right after the first MCP version, or later.
@@ -112,9 +115,9 @@ app shows the same pixels for one photo with both profiles.
 Open for later steps:
 
 - The JSON reader for camera looks (`CVLight/src/camera_look.cpp`) uses OpenCV, so it stayed in `CVLight`. `color` only builds the profile
-  from the values. Decide in step 6 which module reads these files, and with which JSON library.
+  from the values. Decide in step 7 which module reads these files, and with which JSON library.
 - `ProfileStore` is only an interface since step 5. The class that reads the files depends on that decision.
-- Opening a photo still takes a GPU context, and previews are still OpenCV images. This is the `rawio` work of step 6.
+- Opening a photo still takes a GPU context, and previews are still OpenCV images. This is the `rawio` work of step 7.
 - The interfaces in `model` are a first version. JPEG writing has no interface yet.
 
 ## Step 5: changes to make first
@@ -125,7 +128,7 @@ From the review of the step 4 code. All six are done.
    own_profiles` (never empty, each with two colour matrices and two temperatures) and `own_profile_is_approximate`.
 2. `color`: a `ProfileStore` interface that lists the profiles of a camera model (id, label, picture style, provisional, camera
    default) and builds the final profile from a `ProfileId` and a calibration. One camera has several model names. Tests use a fake;
-   the reader for the files follows in step 6.
+   the reader for the files follows in step 7.
 3. `color`: `toString` and `parseProfileId`, separated at the last `@`, and one function for the as-shot temperature and tint. That
    calculation exists today only in `pixel_light.cpp:429-435`. Decide what it returns for a file without an as-shot value.
 4. `model/render.h`: `RenderRequest` carries the final profile and the white balance numbers.
@@ -135,7 +138,7 @@ From the review of the step 4 code. All six are done.
 
 For the saved file: write floats so that they read back exactly and stay short (0.7, not 0.699999988).
 
-`rawdecode` does not read the picture style yet; `tools/profile_fit/collect.py` shows how to find it. This belongs to step 6.
+`rawdecode` does not read the picture style yet; `tools/profile_fit/collect.py` shows how to find it. This belongs to step 7.
 
 ## Step 5, part 1: edits, sessions and history
 
@@ -152,7 +155,7 @@ For the saved file: write floats so that they read back exactly and stay short (
 Decided while building, because the architecture leaves it open:
 
 - A file without an as-shot value gets about 5500 K, as in the app today. Profiles have no default of their own yet.
-- Ranges are those of the sliders in the ImGui app, except temperature: 1700 to 50000 K instead of 1000 to 10500. The colour table ends near
+- Ranges are those of the sliders in the old ImGui app, except temperature: 1700 to 50000 K instead of 1000 to 10500. The colour table ends near
   1667 K, and photos taken in shade can be above 10500 K.
 - Numbers taken over from the as-shot value are not limited to these ranges. Otherwise changing the temperature could also move the tint.
 - Curve points must be from 0 to 1, and no two may have the same x. Two such points would divide by zero in the curve code.
@@ -163,7 +166,7 @@ Decided while building, because the architecture leaves it open:
 
 ## Step 5, part 2: loading, queues and saved files
 
-The core can now load photos, run commands on them in order and save the edits. Real decoders and the real renderer follow in step 6; the
+The core can now load photos, run commands on them in order and save the edits. Real decoders and the real renderer follow in step 7; the
 tests use fakes, and real files in a temporary folder.
 
 | Class | Job |
@@ -241,6 +244,15 @@ Not tested: integrated graphics, AMD, Intel, Linux, macOS, RmlUi on Vulkan, and 
 Qt Quick was not tried. Building it with vcpkg filled the drive: the debug build alone needs about 30 GB. Use ready-made packages if Qt is
 ever needed.
 
+## Step 6: the ImGui app is gone
+
+`submodules/plengine/examples` and `viewer_check` are removed. The last commit with them is `f94b6ee`. The camera profiles moved to
+`profiles/`. Worth keeping from it: shared images are released first, then the compute context, then the window with its graphics context.
+napalm's OpenGL sharing has no user in this repository now. It stays until the experiment has decided the way to the screen.
+
+The owner's computer (GTX 1080, driver 582.66) lists `cl_khr_external_memory_win32` and `cl_khr_external_semaphore_win32`, with opaque
+Win32 handles for images. No image has been shared yet.
+
 ## Known bugs
 
 Found by reading the code. Not reproduced by running the app, unless the text says so.
@@ -264,16 +276,6 @@ Image quality:
 - `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
 
-Behaviour of the ImGui app, removed by the new core:
-
-- The first edit cannot be undone. The first snapshot is taken after the change (`pixel_light.cpp:240-250`).
-- Opening another photo keeps exposure, shadows, curve and the undo history of the previous one.
-- Changing the profile is not an undo step and rewrites temperature and tint.
-- The first curve point cannot be dragged (`color_settings.cpp:63-64`).
-- Exporting a smaller photo after a larger one writes the larger size (`pixel_light.h:61`).
-- The preview size is fixed when the photo is opened.
-- The app redraws and reads the histogram all the time, also when idle.
-
 Loading and GPU:
 
 - Four errors are created but never thrown (`raw_light.cpp:660, 775, 808, 814`).
@@ -285,10 +287,7 @@ Loading and GPU:
   (`color/src/profile.cpp:59-62, 77-78`).
 - `UserCameraProfile` keeps a plain pointer to its profile (`color/include/color/profile.h`), which must not outlive a list of profiles.
 - Two curve points with the same x divide by zero (`color/src/curve.cpp:285`).
-- With `CVLIGHT_DATA_COLLECTION=ON`, `viewer_check` stops with OpenCL error -5 when it creates an image. Reproduced, also with the code
-  from before step 4.
 - `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
-- OpenCL platform 2 is hard-coded as the fallback without OpenGL sharing (`pixel_light.cpp:38`).
 - OpenGL textures of shared images are never deleted, so memory leaks with every opened photo (`napalm_OpenCL/src/cl_img.cpp`).
 - An OpenCL error ends the program (`napalm_OpenCL/src/cl_utils.cpp`).
 - The kernel cache is written to the current folder and does not depend on the device (`napalm/program_store.cpp`).

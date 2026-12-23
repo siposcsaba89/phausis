@@ -18,14 +18,14 @@ Rules that every module follows:
 - **R1.** The original photo is never changed.
 - **R2.** The image is always calculated from a photo and an `EditState`. Neither the UI nor the renderer holds settings of its own.
 - **R3.** Every change goes through a command. No client has a private way to change anything.
-- **R4.** The core knows nothing about windows, RmlUi, ImGui, MCP or a GPU library.
+- **R4.** The core knows nothing about windows, RmlUi, MCP or a GPU library.
 - **R5.** No full-size image is copied between GPU and CPU while a slider moves.
 
 ## 2. Modules
 
 ```
-clients       RmlUi app   ImGui app (test tool)     command line     MCP server
-                   \              |                      |           /
+clients             RmlUi app         command line         MCP server
+                         \               |               /
 core                  commands, documents, history, saved files, jobs
                                   |
 model                 plain data, and the interfaces Renderer, PhotoSource, Analysis
@@ -39,7 +39,7 @@ color                 used by model and by everything above it
 
 | Module | Content | May use | Starts from |
 |---|---|---|---|
-| `clients/*` | Presentation only | `core`, `model` | `plimgui` |
+| `clients/*` | Presentation only | `core`, `model` | New |
 | `core` | Commands, parameter list, documents, history, saved files, jobs | `model`, `color` | New |
 | `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the three interfaces. Data only. | `color` | Done in step 4 |
 | `render` | Turns photo + `EditState` + request into an image | `model`, `color`, `gpu` | The kernel classes in `CVLight` |
@@ -129,7 +129,7 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 - A camera can have several profiles, for example one for each picture style. `ProfileStore` in `color` returns all of them for a
   camera, each with its `ProfileId`, label, picture style and quality. The UI and `list_profiles` show the same list.
 - Name and version are fields in the profile file. A file without them, or with a pair that is already taken by different content,
-  is rejected with a message. The 11 shipped files get these fields in step 6, together with the new reader.
+  is rejected with a message. The 11 shipped files get these fields in step 7, together with the new reader.
 - Profiles embedded in a photo stay in its `PhotoInfo`, named by their content, and are searched before the store.
 - The approximate profile is not named by its content, because it can differ from photo to photo. It is always `approximate@1` and
   means "calculated from this photo", so it can be copied. If the calculation changes after the first release, the version is raised
@@ -340,7 +340,7 @@ stages use 16-bit float, and the preview output 8 bits. Reference images against
 - The CUDA backend is removed. It was never run on real data.
 
 Order of backends: today's OpenCL, then Vulkan, then Metal if MoltenVK is not good enough. Kernels stay in OpenCL C. OpenCL is
-the only backend until step 10. clspv or Slang for Vulkan is chosen then; the first experiment showed that clspv is workable.
+the only backend for the kernels until step 12. clspv or Slang for Vulkan is chosen then; the first experiment showed that clspv is workable.
 
 ### User interface
 
@@ -353,7 +353,8 @@ The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML a
 - The gallery creates elements and textures only for visible items and a few rows around them, and reuses them while scrolling.
 - We write ourselves: gallery grid, curve editor, histogram, menus, resizable panels, and undo in text fields. New controls and the
   drawing backend live in our code. Small fixes to RmlUi itself are patches in our own vcpkg port and are offered to the project.
-- RmlUi's Vulkan backend creates its own device. In step 10 it is changed to accept ours. RmlUi has no Metal backend.
+- RmlUi's Vulkan backend creates its own device. It is changed to accept ours, first in the experiment of step 6.
+  RmlUi has no Metal backend.
 - The top bar is also the title bar: photo name, Gallery/Edit switch, search and window buttons. The window keeps its normal system
   frame, so moving, snapping, resizing and the shadow stay with the system. The code for each system is in one file of the client.
   Where it is missing, or when the user asks for it, the app shows the normal title bar.
@@ -403,7 +404,8 @@ The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML a
 
 ## 9. How we get there
 
-Each step leaves a working program.
+Each step leaves tested parts that stay. From step 6 to step 8 there is no program with a window. The owner does not use the app before
+it is done, so nothing is built only to bridge the time.
 
 1. **Experiment:** compile the kernels with clspv. This decides only the kernel language and does not hold up the next steps.
 2. **Reference images** from today's pipeline, including its known bugs. They are compared as float values with a tolerance, per
@@ -412,14 +414,18 @@ Each step leaves a working program.
 4. **`color`** separated from today's code, and the new module **`model`**, both without `napalm` types.
 5. **Core,** with tests that need no GPU, in three parts: edits, sessions and history; loading, queues and saved files; parameter and
    command lists.
-6. **`rawio` and `render`** separated, still on OpenCL. Fix the known image bugs one at a time, each with new reference images.
-7. **Command line, then MCP server.** Full AI control is reached here.
-8. **ImGui app on the core.** The old `PixelLight` class disappears.
-9. **RmlUi app** with gallery. Before it starts, the test program of 2026-12-23 must also run well on a computer with integrated
-   graphics.
-10. **Vulkan backend,** also for RmlUi, then OpenGL sharing is removed.
-11. **Copy style to many photos, group undo, batch export, blur detection,** then the catalogue.
-12. **Linux, macOS, AI models.**
+6. **ImGui app removed, and an experiment for the way to the screen.** OpenCL writes an image that Vulkan shows without a copy
+   (`cl_khr_external_memory`, `cl_khr_external_semaphore`), with RmlUi drawing on our Vulkan device. The experiment lists what RmlUi's
+   Vulkan backend cannot draw. It and the test program of 2026-12-23 must also run on a computer with integrated graphics.
+   If a small computer cannot share the image, copying only the finished preview is measured there before going back to OpenGL.
+7. **`rawio` and `render`** separated, still on OpenCL, with a small command line that renders a photo. The pictures do not change.
+8. **RmlUi app, first part:** own title bar, one photo, sliders made from the parameter list, undo and saving.
+9. **Full command line, then MCP server.** From here on, each new editing function must work in the window and in MCP.
+10. **Editor complete:** curve, histogram, profiles, picker, zoom, export. The known image bugs are fixed one at a time, each with new
+    reference images.
+11. **Gallery,** with copy style to many photos, group undo and batch export.
+12. **Kernels on Vulkan,** then the sharing with OpenCL is removed.
+13. **Catalogue, blur detection, Linux, macOS, AI models.**
 
 ## 10. Decisions
 
@@ -431,8 +437,8 @@ Each step leaves a working program.
 | Core and GPU | Interfaces in a separate `model` module | Core is tested without a GPU |
 | Threads | Core on the main thread | Less code, no locks |
 | UI | RmlUi, MIT, only in the client | Small, modern look, control over window and GPU. Replaceable. |
-| Kernels | OpenCL C; clspv or Slang for Vulkan is chosen in step 10 | Keeps tested code |
+| Kernels | OpenCL C; clspv or Slang for Vulkan is chosen in step 12 | Keeps tested code |
 | Truth of edits | JSON file next to the photo | Safe to move and back up |
-| First full client | Command line and MCP | Proves the core has no hidden UI logic |
+| Order of the clients | Thin window first, then command line and MCP | The way to the screen is the largest risk |
 
 Not in the first version: named versions, painted masks, attached MCP, catalogue, AI models.
