@@ -1,0 +1,175 @@
+#include <cmath>
+#include <rawio/photo_files.h>
+#include "photo_builder.h"
+
+using model::ErrorCode;
+
+namespace
+{
+class NativeFiles : public testing::Test
+{
+protected:
+    model::PhotoId save(const char * name, const Bytes & data) { return {folder.write(name, data)}; }
+
+    TemporaryFolder folder;
+    rawio::PhotoFiles photos;
+};
+
+void expectSize(const model::Result<model::Image> & image, model::Size size)
+{
+    ASSERT_TRUE(image) << image.error().message;
+    EXPECT_EQ(image->size, size);
+    EXPECT_EQ(image->format, model::OutputFormat::Rgb8);
+    EXPECT_EQ(image->pixels.size(), size_t(size.width) * size.height * 3);
+}
+
+void expectArea(const color::Rect2i & area, int x, int y, int width, int height)
+{
+    EXPECT_EQ(area.x, x);
+    EXPECT_EQ(area.y, y);
+    EXPECT_EQ(area.w, width);
+    EXPECT_EQ(area.h, height);
+}
+}
+
+TEST_F(NativeFiles, Cr2IsReadCompletely)
+{
+    const auto samples = testSamples();
+    const auto photo = save("a.CR2", makeCr2(samples));
+    const auto info = photos.readInfo(photo);
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_EQ(info->metadata.make, "Canon");
+    EXPECT_EQ(info->metadata.model, "Canon EOS 77D");
+    EXPECT_EQ(info->metadata.lens, "EF-S18-55mm f/4-5.6");
+    EXPECT_EQ(info->metadata.picture_style, "Neutral");
+    EXPECT_EQ(info->orientation, color::Orientation::Rotate90);
+    EXPECT_EQ(info->sensor.size, (model::Size{RAW_WIDTH, RAW_HEIGHT}));
+    EXPECT_EQ(info->sensor.mosaic.data_format, color::SampleType::UInt16);
+    EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_GRBG);
+    expectArea(info->sensor.linearization.active_area, 5, 2, 56, 44);
+    EXPECT_EQ(info->sensor.linearization.black_level, 511.5f);
+    EXPECT_EQ(info->sensor.linearization.white_level, 14000.0f);
+    ASSERT_TRUE(info->as_shot_neutral);
+    EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);
+    EXPECT_FLOAT_EQ(info->as_shot_neutral->z(), 1.0f / 1.5f);
+    EXPECT_EQ(info->gain, 1.0f);
+    EXPECT_EQ(info->shadow_scale, 1.0f);
+    EXPECT_TRUE(info->own_profile_is_approximate);
+    ASSERT_EQ(info->own_profiles.size(), 1u);
+    EXPECT_EQ(info->own_profiles[0].T_ColorMatrices.size(), 2u);
+    EXPECT_EQ(info->own_profiles[0].calibration_temperatures, (std::vector{3200.0f, 7000.0f}));
+
+    const auto data = photos.readSensorData(photo);
+    ASSERT_TRUE(data) << data.error().message;
+    EXPECT_EQ(toShorts(*data), samples);
+}
+
+TEST_F(NativeFiles, ArwIsReadInEveryKind)
+{
+    auto samples = testSamples();
+    for (ArwKind kind : {ArwKind::Uncompressed, ArwKind::LosslessTiles, ArwKind::Compressed})
+    {
+        SCOPED_TRACE(int(kind));
+        const auto photo = save("a.ARW", makeArw(samples, kind));
+        const auto info = photos.readInfo(photo);
+        ASSERT_TRUE(info) << info.error().message;
+        EXPECT_EQ(info->metadata.make, "SONY");
+        EXPECT_EQ(info->metadata.model, "ILCE-7M3");
+        EXPECT_EQ(info->metadata.lens, "FE 35mm F1.8");
+        EXPECT_EQ(info->metadata.picture_style, "Standard");
+        EXPECT_EQ(info->orientation, color::Orientation::Rotate270);
+        EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_GRBG);
+        expectArea(info->sensor.linearization.active_area, 3, 2, 56, 40);
+        EXPECT_EQ(info->sensor.linearization.black_level, 512.0f);
+        EXPECT_EQ(info->sensor.linearization.white_level, 15360.0f);
+        const auto data = photos.readSensorData(photo);
+        ASSERT_TRUE(data) << data.error().message;
+        if (kind == ArwKind::Compressed)
+            for (size_t i = 0; i < samples.size(); ++i)
+                samples[i] = uint16_t(2 * (100 + i / 32 * 2 + i % 2));
+        EXPECT_EQ(toShorts(*data), samples);
+        expectSize(photos.readPreview(photo, 0), {40, 30});
+    }
+}
+
+TEST_F(NativeFiles, OrfIsReadCompletely)
+{
+    std::vector<uint16_t> samples = testSamples(300, 700);
+    const auto photo = save("a.ORF", makeOrf(samples));
+    const auto info = photos.readInfo(photo);
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_EQ(info->metadata.model, "E-M1MarkII");
+    EXPECT_EQ(info->metadata.lens, "M.ZUIKO 12-40mm F2.8");
+    EXPECT_EQ(info->metadata.picture_style, "Natural");
+    EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_RGGB);
+    expectArea(info->sensor.linearization.active_area, 4, 2, 56, 42);
+    EXPECT_EQ(info->sensor.linearization.white_level, 4095.0f);
+    const auto data = photos.readSensorData(photo);
+    ASSERT_TRUE(data) << data.error().message;
+    EXPECT_EQ(toShorts(*data), samples);
+    expectSize(photos.readPreview(photo, 0), {40, 30});
+}
+
+TEST_F(NativeFiles, ThePreviewFitsTheWantedWidth)
+{
+    const auto photo = save("a.CR2", makeCr2(testSamples()));
+    expectSize(photos.readPreview(photo, 0), {24, 16});
+    expectSize(photos.readPreview(photo, 23), {24, 16});
+    expectSize(photos.readPreview(photo, 24), {48, 32});
+    expectSize(photos.readPreview(photo, 1000), {48, 32});
+}
+
+TEST_F(NativeFiles, UnknownDescriptionsStayEmpty)
+{
+    Cr2Changes changes;
+    changes.notes = [](Directory & notes) { notes.shorts(0x00A0, std::vector<uint32_t>(14, 0x21)); };
+    changes.exif = [](Directory & exif) { exif.remove(0xA434); };
+    auto info = photos.readInfo(save("a.CR2", makeCr2(testSamples(), changes)));
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_FALSE(info->metadata.picture_style);
+    EXPECT_EQ(info->metadata.lens, "");
+
+    changes.notes = [](Directory & notes) { notes.shorts(0x00A0, {1, 2, 3}).text(0x0095, "EF50mm f/1.8"); };
+    info = photos.readInfo(save("b.CR2", makeCr2(testSamples(), changes)));
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_FALSE(info->metadata.picture_style);
+    EXPECT_EQ(info->metadata.lens, "EF50mm f/1.8");
+
+    info = photos.readInfo(save("a.ARW", makeArw(testSamples(), ArwKind::Uncompressed, "")));
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_FALSE(info->metadata.picture_style);
+    info = photos.readInfo(save("a.ORF", makeOrf(testSamples(300, 700), 99)));
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_FALSE(info->metadata.picture_style);
+}
+
+TEST_F(NativeFiles, AnUnknownCanonLayoutIsUnsupported)
+{
+    Cr2Changes changes;
+    changes.notes = [](Directory & notes) { notes.shorts(0x4001, std::vector<uint32_t>(1700, 1024)); };
+    const auto photo = save("a.CR2", makeCr2(testSamples(), changes));
+    EXPECT_EQ(photos.readInfo(photo).error().code, ErrorCode::Unsupported);
+    EXPECT_EQ(photos.readSensorData(photo).error().code, ErrorCode::Unsupported);
+}
+
+TEST_F(NativeFiles, StripsThatDoNotCoverTheSensorAreRejected)
+{
+    Cr2Changes changes;
+    changes.raw = [](Directory & raw) { raw.longs(0xC640, {0xFFFFFFFF, 10, 74}); };
+    const auto photo = save("a.CR2", makeCr2(testSamples(), changes));
+    EXPECT_EQ(photos.readSensorData(photo).error().code, ErrorCode::Corrupt);
+}
+
+TEST_F(NativeFiles, AnyFileNameWorks)
+{
+    const auto photo = save(reinterpret_cast<const char *>(u8"x.CR2"), makeCr2(testSamples()));
+    const fs::path other = folder.path / fs::path(u8"\u6771\u4EAC \u0151.CR2");
+    fs::rename(photo.path, other);
+    EXPECT_TRUE(photos.readInfo({other}));
+    EXPECT_TRUE(photos.readSensorData({other}));
+    fs::path missing = other;
+    missing += ".gone";
+    const auto error = photos.readInfo({missing}).error();
+    EXPECT_EQ(error.code, ErrorCode::NotFound);
+    EXPECT_NE(error.message.find(reinterpret_cast<const char *>(u8"\u6771\u4EAC \u0151.CR2.gone")), std::string::npos);
+}

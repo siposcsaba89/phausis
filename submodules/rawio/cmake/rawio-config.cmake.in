@@ -1,0 +1,7 @@
+include(CMakeFindDependencyMacro)
+find_dependency(model)
+find_dependency(color)
+find_dependency(rawdecode)
+find_dependency(libjpeg-turbo CONFIG)
+find_dependency(dng_sdk)
+include(${CMAKE_CURRENT_LIST_DIR}/@PROJECT_NAME@-targets.cmake)
