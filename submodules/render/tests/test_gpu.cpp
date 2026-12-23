@@ -224,6 +224,7 @@ TEST(GpuUserCurve, WorksOnTheValuesOfThePictureWithoutIt)
     const auto values = [&](std::vector<Eigen::Vector2f> points) {
         auto edited = fullRequest(PHOTO, {333, 251}, Priority::VisiblePreview, OutputFormat::Rgb16);
         auto state = std::make_shared<model::EditState>(*edited.state);
+        state->tone.exposure = -2.0f;
         state->tone.curve.points = std::move(points);
         edited.state = state;
         ImageAnswer answer;
@@ -237,7 +238,12 @@ TEST(GpuUserCurve, WorksOnTheValuesOfThePictureWithoutIt)
     EXPECT_TRUE(values({{0.0f, 0.0f}, {1.0f, 1.0f}}) == plain);
     EXPECT_TRUE(values({{0.0f, 0.0f}, {0.3f, 0.3f}, {0.65f, 0.65f}, {1.0f, 1.0f}}) == plain);
 
-    const Eigen::Vector2f point(0.4f, 0.6f);
+    std::vector<uint16_t> sorted = plain;
+    std::ranges::sort(sorted);
+    const float input = sorted[sorted.size() / 4] / 65535.0f;
+    ASSERT_GT(input, 0.1f);
+    ASSERT_LT(input, 0.9f);
+    const Eigen::Vector2f point(input, input * 0.7f);
     const std::vector<uint16_t> curved = values({{0.0f, 0.0f}, point, {1.0f, 1.0f}});
     int found = 0;
     for (size_t i = 0; i < plain.size(); ++i)
