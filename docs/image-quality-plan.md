@@ -106,7 +106,7 @@ other cameras, speed on integrated graphics.
 | B8, built | Colour noise | B7, A10 |
 | B9, built | Brightness noise. First one shared layout for the sliders of the panel and of the crop tool | B8 |
 | B10, built | Capture sharpening with its default | B8 |
-| B11 | Contrast, highlights, whites, blacks, saturation, vibrance | |
+| B11 | Contrast, highlights, shadows, whites, blacks, saturation, vibrance. Design in `light-colour-plan.md` | B14 for data above white |
 | B12, built | Distortion and colour fringes, bicubic resampling | A9, A11 |
 | B13 | Vignetting | B12 |
 | B14 | Rebuilding clipped highlights, before the demosaic, which makes their edges pink | |
