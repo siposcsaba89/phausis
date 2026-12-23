@@ -61,6 +61,8 @@ const std::vector<CommandInfo> & commandList();
 /// Null when there is no such command.
 const CommandInfo * findCommand(std::string_view name);
 
+/// The check of run(), for a client that must know the arguments are well-formed before it looks at the paths in them.
+model::Result<void> checkCall(std::string_view command, const Value::Object & arguments);
 /// Checks the arguments and runs the command. Bad arguments give an error that names them, and change nothing. The
 /// completion comes from Workspace::runPending(), as for the functions in commands.h.
 void run(Workspace & workspace, std::string_view command, const Value::Object & arguments, Origin origin, CallDone done);

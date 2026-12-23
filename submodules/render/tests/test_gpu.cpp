@@ -329,14 +329,16 @@ TEST(GpuRendererMemory, DoesNotGrowWhenCreatedAgain)
         renderer.render(fullRequest(PHOTO, {1200, 800}, Priority::VisiblePreview, OutputFormat::Rgba8), answer.done());
         ASSERT_TRUE(answer.succeeded());
     };
-    for (int i = 0; i < 10; ++i)
-        once();
-    const size_t before = privateMemory();
-    for (int i = 0; i < 20; ++i)
-        once();
-    const size_t after = privateMemory();
-    RecordProperty("grown_kb_per_renderer", int((double(after) - double(before)) / 1024 / 20));
-    EXPECT_LT(double(after) - double(before), 20.0 * (1 << 20)) << "one image and one photo need more than 1 MB each time";
+    // the driver keeps some memory at first, but a leak grows in every round
+    double growth = std::numeric_limits<double>::max();
+    for (int round = 0; round < 4; ++round)
+    {
+        const double before = double(privateMemory());
+        for (int i = 0; i < 10; ++i)
+            once();
+        growth = std::min(growth, double(privateMemory()) - before);
+    }
+    EXPECT_LT(growth, 10.0 * (1 << 20)) << "one image and one photo need more than 1 MB each time";
 #else
     GTEST_SKIP() << "memory is only measured on Windows";
 #endif

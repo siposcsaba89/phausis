@@ -6,14 +6,24 @@ project(cli CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 
+add_library(cli_logic STATIC
+    src/call.cpp
+    src/call.h
+    src/help.cpp
+    src/help.h
+    src/output.cpp
+    src/output.h
+)
+target_include_directories(cli_logic PUBLIC src)
+target_link_libraries(cli_logic PUBLIC ::core ::model)
+set_target_properties(cli_logic PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER clients)
+
 add_executable(${PROJECT_NAME}
     src/main.cpp
-    src/options.cpp
-    src/options.h
-    src/render_photo.cpp
-    src/render_photo.h
+    src/run.cpp
+    src/run.h
 )
-target_link_libraries(${PROJECT_NAME} PRIVATE ::core ::model ::color ::rawio ::render)
+target_link_libraries(${PROJECT_NAME} PRIVATE cli_logic clients_common ::render ::rawio)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     OUTPUT_NAME pixellight-cli
     DEBUG_POSTFIX _d
@@ -30,9 +40,8 @@ if (BUILD_UNIT_TESTS)
     enable_testing()
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
-    add_executable(cli_tests src/options.cpp src/options.h tests/test_options.cpp)
-    target_include_directories(cli_tests PRIVATE src)
-    target_link_libraries(cli_tests PRIVATE ::core ::model GTest::gtest GTest::gtest_main)
+    add_executable(cli_tests tests/test_call.cpp)
+    target_link_libraries(cli_tests PRIVATE cli_logic GTest::gtest GTest::gtest_main)
     set_target_properties(cli_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(cli_tests)
 endif()

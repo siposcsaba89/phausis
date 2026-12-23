@@ -1,0 +1,40 @@
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+#include <core/workspace.h>
+#include <model/render.h>
+#include "common/data_lock.h"
+
+namespace common
+{
+/// The workspace with everything around it except the renderer, the same for the window, the command line and MCP.
+class Program
+{
+public:
+    /// For wake see core::Services.
+    Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake);
+
+    core::Workspace & workspace();
+    /// One message for each profile file that was left out.
+    const std::vector<std::string> & profileProblems() const;
+private:
+    core::Services services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake);
+
+    DataLock m_lock;
+    std::vector<std::string> m_profile_problems;
+    core::Workspace m_workspace;
+};
+
+/// The folder of the program file, with the folder "profiles" in it.
+std::filesystem::path programFolder();
+
+/// What a client should tell about an event, without names from files. Empty when it is no problem.
+std::string_view problemOf(core::EventType type);
+/// Such as "not_found".
+std::string_view nameOf(model::ErrorCode code);
+}
