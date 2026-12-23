@@ -63,10 +63,10 @@ bool Ui::SystemInterface::LogMessage(Rml::Log::Type type, const Rml::String & me
 }
 
 model::Result<std::unique_ptr<Ui>> Ui::create(SDL_Window * window, gpu::UiRenderer & renderer,
-    const gpu::UiTexture & picture, UiEvents & events)
+    const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, UiEvents & events)
 {
     std::unique_ptr<Ui> ui(new Ui(window, events));
-    if (const auto started = ui->start(renderer, picture); !started)
+    if (const auto started = ui->start(renderer, picture, thumbnails); !started)
         return std::unexpected(started.error());
     return ui;
 }
@@ -78,11 +78,13 @@ Ui::Ui(SDL_Window * window, UiEvents & events) :
 
 Ui::~Ui()
 {
+    m_gallery.reset();
     if (m_started)
         Rml::Shutdown();
 }
 
-model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture & picture)
+model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture & picture,
+    gpu::ThumbnailAtlas & thumbnails)
 {
     const auto failed = [](const char * what) {
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, what});
@@ -99,6 +101,8 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture &
     static Rml::ElementInstancerGeneric<PhotoElement> photos;
     Rml::Factory::RegisterElementInstancer("icon", &icons);
     Rml::Factory::RegisterElementInstancer("photo", &photos);
+    static Rml::ElementInstancerGeneric<ThumbnailElement> thumbnail_elements;
+    Rml::Factory::RegisterElementInstancer("thumbnail", &thumbnail_elements);
     if (!loadFonts())
         return failed("the folder \"fonts\" is missing or damaged");
 
@@ -106,7 +110,7 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture &
     if (!m_context || !createModel())
         return failed("the user interface did not start");
     m_document = m_context->LoadDocument("ui/main.rml");
-    if (!m_document || !findElements(picture))
+    if (!m_document || !findElements(picture, thumbnails))
         return failed("the folder \"ui\" is missing or damaged");
     m_document->Show(Rml::ModalFlag::None, Rml::FocusFlag::Document);
     return {};
@@ -181,6 +185,25 @@ bool Ui::createModel()
     constructor.Bind("zoom_fit", &m_content.zoom_fit);
     constructor.Bind("zoom_full", &m_content.zoom_full);
     constructor.Bind("badge", &m_content.badge);
+    constructor.Bind("in_gallery", &m_content.in_gallery);
+    constructor.Bind("folder_name", &m_content.folder_name);
+    constructor.Bind("photo_count", &m_content.photo_count);
+    constructor.Bind("empty_gallery", &m_content.empty_gallery);
+    constructor.Bind("by_time", &m_content.by_time);
+    constructor.Bind("descending", &m_content.descending);
+    constructor.Bind("position", &m_content.position);
+    constructor.Bind("has_previous", &m_content.has_previous);
+    constructor.Bind("has_next", &m_content.has_next);
+    constructor.BindFunc("search_text", [this](Rml::Variant & text) { text = m_content.search_text; },
+        [this](const Rml::Variant & text) {
+            m_content.search_text = text.Get<Rml::String>();
+            m_events.search(m_content.search_text);
+        });
+    constructor.BindFunc("cell_size", [this](Rml::Variant & width) { width = m_gallery ? m_gallery->cellWidth() : 0.0f; },
+        [this](const Rml::Variant & width) {
+            if (m_gallery)
+                m_gallery->setCellWidth(width.Get<float>());
+        });
     constructor.Bind("own_title_bar", &m_content.own_title_bar);
     constructor.Bind("maximised", &m_content.maximised);
     constructor.Bind("active", &m_content.active);
@@ -237,6 +260,14 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         if (key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN)
             m_events.finishKeys();
     });
+    bind("search_key", [this](Rml::Event & event, const Arguments &) {
+        const int key = event.GetParameter("key_identifier", 0);
+        if (key != Rml::Input::KI_RETURN && key != Rml::Input::KI_NUMPADENTER && key != Rml::Input::KI_DOWN)
+            return;
+        event.GetCurrentElement()->Blur();
+        m_events.leaveSearch();
+        event.StopPropagation();
+    });
     bind("press_photo", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
@@ -251,8 +282,13 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     });
 }
 
-bool Ui::findElements(const gpu::UiTexture & picture)
+bool Ui::findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails)
 {
+    Rml::Element * gallery = m_document->GetElementById("gallery");
+    if (!gallery || !gallery->QuerySelector(".cells"))
+        return false;
+    m_gallery = std::make_unique<GalleryView>(*gallery, thumbnails, [this](int photo) { m_events.openPhoto(photo); });
+    m_model.DirtyVariable("cell_size");
     m_photo = rmlui_dynamic_cast<PhotoElement *>(m_document->GetElementById("photo"));
     if (m_photo)
         m_photo->attach(picture);
@@ -304,6 +340,16 @@ void Ui::show(const WindowContent & content)
     take("zoom_fit", &WindowContent::zoom_fit);
     take("zoom_full", &WindowContent::zoom_full);
     take("badge", &WindowContent::badge);
+    take("in_gallery", &WindowContent::in_gallery);
+    take("folder_name", &WindowContent::folder_name);
+    take("photo_count", &WindowContent::photo_count);
+    take("empty_gallery", &WindowContent::empty_gallery);
+    take("by_time", &WindowContent::by_time);
+    take("descending", &WindowContent::descending);
+    take("position", &WindowContent::position);
+    take("has_previous", &WindowContent::has_previous);
+    take("has_next", &WindowContent::has_next);
+    take("search_text", &WindowContent::search_text);
     take("own_title_bar", &WindowContent::own_title_bar);
     take("maximised", &WindowContent::maximised);
     take("active", &WindowContent::active);
@@ -314,6 +360,8 @@ void Ui::show(const WindowContent & content)
 void Ui::update()
 {
     m_context->Update();
+    if (m_content.in_gallery)
+        return;
     refreshTextFields();
     m_context->Update();
 }
@@ -331,6 +379,16 @@ void Ui::refreshTextFields()
                     (field != textField() || !isChanged(field)))
                     setText(field, control.text);
     }
+}
+
+GalleryView & Ui::gallery()
+{
+    return *m_gallery;
+}
+
+void Ui::focusSearch()
+{
+    m_document->GetElementById("search")->Focus();
 }
 
 model::Size Ui::canvasSize() const
@@ -364,7 +422,7 @@ system::TitleBar::Area Ui::titleBarArea(int x, int y) const
     {
         if (element->GetId() == "maximise")
             return Area::Maximise;
-        if (element->GetTagName() == "button")
+        if (element->GetTagName() == "button" || element->GetTagName() == "input")
             return Area::Content;
         if (element->GetId() == "topbar")
             return Area::Drag;
@@ -375,12 +433,18 @@ system::TitleBar::Area Ui::titleBarArea(int x, int y) const
 Rml::Element * Ui::textField() const
 {
     Rml::Element * focus = m_context->GetFocusElement();
-    return focus && focus->GetTagName() == "input" ? focus : nullptr;
+    return focus && focus->GetTagName() == "input" && focus->GetAttribute<Rml::String>("type", "") == "text" ? focus : nullptr;
 }
 
 bool Ui::isTyping() const
 {
     return textField();
+}
+
+bool Ui::isOnButton() const
+{
+    const Rml::Element * focus = m_context->GetFocusElement();
+    return focus && focus->GetTagName() == "button" && focus->IsPseudoClassSet("focus-visible");
 }
 
 bool Ui::dropTypedText()

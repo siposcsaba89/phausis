@@ -176,15 +176,24 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
         if (!isPhotoName(name))
             continue;
         const model::PhotoId photo{folder / name};
-        bool has_edit = std::ranges::binary_search(*names, besidePhoto(photo).filename());
+        std::optional<Found> found;
         const fs::path key = inFallbackFolder(photo).filename().replace_extension().replace_extension();
         const auto first = std::ranges::lower_bound(fallback_names, key);
-        if (!has_edit && first != fallback_names.end() && first->native().starts_with(key.native()))
+        if (first != fallback_names.end() && first->native().starts_with(key.native()))
         {
-            const auto places = readPlaces(photo, fingerprint(photo));
-            has_edit = places && places->current();
+            if (const auto places = readPlaces(photo, fingerprint(photo)))
+                found = places->current();
         }
-        result.push_back({photo, has_edit});
+        else if (std::ranges::binary_search(*names, besidePhoto(photo).filename()))
+            found = read(besidePhoto(photo)).value_or(std::nullopt);
+
+        ListedPhoto listed{photo};
+        if (const auto parsed = found ? parseEdit(found->text) : ParsedEdit(); parsed && found)
+        {
+            listed.has_edit = !parsed->edit || !parsed->edit->history.empty();
+            listed.mark = parsed->edit ? parsed->edit->mark : Mark();
+        }
+        result.push_back(std::move(listed));
     }
     return result;
 }

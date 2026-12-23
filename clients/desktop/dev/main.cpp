@@ -19,6 +19,8 @@ struct DevOptions
     bool fake_renderer = false;
     int delay = 0;
     bool measure = false;
+    bool gallery = false;
+    bool scroll = false;
     std::optional<std::filesystem::path> checks;
     std::optional<std::filesystem::path> screenshots;
 };
@@ -34,6 +36,12 @@ DevOptions readOptions(int count, char ** arguments)
             options.fake_renderer = true;
         else if (argument == "--measure")
             options.measure = true;
+        else if (argument == "--check-gallery")
+            options.gallery = true;
+        else if (argument == "--check-scrolling")
+            options.scroll = true;
+        else if (next && argument == "--cache")
+            options.start.thumbnail_cache = fromUtf8(arguments[++i]);
         else if (next && argument == "--delay")
             options.delay = std::atoi(arguments[++i]);
         else if (next && argument == "--check")
@@ -78,6 +86,8 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     dev::Script script(application);
     script.settle();
     int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
+        options.gallery ? dev::runGalleryChecks(application, script) :
+        options.scroll ? dev::runScrollCheck(application, script) :
         options.measure ? dev::runMeasurements(application, script) :
         dev::runScreenshots(application, script, *options.screenshots);
     const uint64_t start = SDL_GetTicks();
@@ -116,7 +126,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    if (options.checks || options.measure || options.screenshots)
+    if (options.checks || options.measure || options.gallery || options.scroll || options.screenshots)
         return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
     return runDesktop(std::move(options.start), std::move(create_renderer));
 }

@@ -95,7 +95,8 @@ std::string helpText(const core::CommandInfo * command)
             "  --help                        shows its options\n"
             "  --json                        writes the result as JSON\n"
             "  --output FILE                 writes the picture of render_preview to a new file\n"
-            "\nEdits are saved next to the photo. Jobs live as long as the program, so export_start waits for the end.\n"
+            "\nEdits are saved next to the photo. Jobs live as long as the program, so a command that starts one waits for "
+            "its end, and undo_group finds no change of an earlier call.\n"
             "Exit codes: 0 done, 1 failed, 2 wrong use, 3 PixelLight is running in another process.\n";
     }
     std::string text = std::format("{}\n\nUsage: pixellight-cli {}", command->description, command->name);

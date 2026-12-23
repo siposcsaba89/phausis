@@ -14,6 +14,7 @@
 #include <model/render.h>
 #include "core/edit_session.h"
 #include "core/history.h"
+#include "core/mark.h"
 #include "core/photo_profiles.h"
 
 namespace core
@@ -21,7 +22,8 @@ namespace core
 enum class DocumentChange
 {
     Edit, /// another current state
-    Image /// the same state looks different, because the profiles have changed
+    Image, /// the same state looks different, because the profiles have changed
+    Mark
 };
 
 /// The edits of one loaded photo. It holds no pixels.
@@ -30,7 +32,7 @@ class Document
 public:
     static model::Result<std::unique_ptr<Document>> create(model::PhotoId photo, model::PhotoInfo info,
         std::shared_ptr<const color::ProfileStore> store, std::optional<History> history = std::nullopt,
-        uint64_t first_revision = 1);
+        uint64_t first_revision = 1, Mark mark = {});
     ~Document();
     Document(const Document &) = delete;
     Document & operator=(const Document &) = delete;
@@ -42,6 +44,9 @@ public:
     const std::shared_ptr<const model::EditState> & state() const;
     /// Grows with every change of the current state, also with undo and redo.
     uint64_t revision() const;
+    /// Also true when all changes were undone.
+    bool hasEdit() const;
+    const Mark & mark() const;
     /// False when positions in the image of that revision are not valid now.
     bool isSameImage(uint64_t revision) const;
     color::Geometry geometry() const;
@@ -69,6 +74,8 @@ public:
     bool undo();
     bool redo();
     model::Result<void> goTo(size_t history_position);
+    /// It is not in the history and keeps the revision.
+    model::Result<CommitResult> setMark(const Mark & mark);
 
     /// An unedited photo gets the new default profile, an edited one keeps its history.
     void setProfileStore(std::shared_ptr<const color::ProfileStore> store);
@@ -82,14 +89,17 @@ private:
     friend class EditSession;
 
     Document(model::PhotoId photo, std::shared_ptr<const model::PhotoInfo> info,
-        std::shared_ptr<const color::ProfileStore> store, std::optional<History> history, uint64_t first_revision);
+        std::shared_ptr<const color::ProfileStore> store, std::optional<History> history, uint64_t first_revision,
+        Mark mark);
     model::Result<CommitResult> add(HistoryEntry entry);
     void changed(DocumentChange change);
 
     model::PhotoId m_photo;
     std::shared_ptr<const model::PhotoInfo> m_info;
     std::shared_ptr<const PhotoProfiles> m_profiles;
+    bool m_was_edited;
     History m_history;
+    Mark m_mark;
     uint64_t m_first_revision;
     uint64_t m_revision;
     size_t m_open_sessions = 0;

@@ -33,6 +33,14 @@ struct Preview
     uint64_t revision = 0; /// for commands with a position in this image
 };
 
+/// The settings of a photo at one moment, for photos that get them later.
+struct CopiedSettings
+{
+    std::shared_ptr<const model::EditState> state;
+    std::set<model::ParamId> settings;
+    std::string make, model; /// of the camera
+};
+
 /// Loads the photo and changes nothing.
 void load(Workspace & workspace, model::PhotoId photo, CommandDone done);
 void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Origin origin,
@@ -45,9 +53,15 @@ void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, 
 /// Back to the defaults. Temperature or tint alone keeps the other one.
 void reset(Workspace & workspace, model::PhotoId photo, std::set<model::ParamId> settings, Origin origin,
     CommandDone done);
+/// One step back or forward, only when this undoes or repeats the change of the group. Otherwise nothing changes.
+void undoGroup(Workspace & workspace, model::PhotoId photo, GroupId group, CommandDone done);
+void redoGroup(Workspace & workspace, model::PhotoId photo, GroupId group, CommandDone done);
 /// Any of the three white balance settings stands for all of them. The profile is skipped between different cameras.
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<model::ParamId> settings,
     Origin origin, CommandDone done);
+CopiedSettings takeSettings(const Document & document, std::set<model::ParamId> settings);
+/// The second half of copySettings().
+void pasteSettings(Workspace & workspace, model::PhotoId photo, CopiedSettings copied, Origin origin, CommandDone done);
 /// The point is on the upright image of the given revision, the radius is a share of the width of the sensor.
 void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
     float radius, Origin origin, CommandDone done);

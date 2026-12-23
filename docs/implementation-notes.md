@@ -391,12 +391,14 @@ Not checked: other graphics chips, Linux and macOS.
 
 | Program | Use |
 |---|---|
-| `pixellight.exe [photo]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate` |
+| `pixellight.exe [photo or folder]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate` |
 | `pixellight_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--delay 250` makes it slow. |
 | `pixellight_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
 
 Build it with `BUILD_DESKTOP=ON`. `BUILD_DESKTOP_DEV=ON` adds the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
 folder; `--measure` and `--screenshots <folder>` do what they say. They use their own input events and ignore the real mouse.
+`--check-gallery <folder>` changes edits in that folder, so use copies; `--check-scrolling <folder>` only reads. `--cache <file>` keeps the
+thumbnails of the user out of all this.
 
 How it is divided:
 
@@ -824,3 +826,68 @@ the lock in both directions with the real window, the release after two minutes,
 Tried again with Vulkan through MCP: listing, settings, `auto_white_balance`, previews, undo, and a photo outside the allowed folders.
 
 Not tested: a real AI program as client, Ctrl+C during an export, a full disk, allowed folders on another computer, Linux and macOS.
+
+## Work package C1: the gallery
+
+| Part | Place | Content |
+|---|---|---|
+| `catalog` | `submodules/catalog` | `PhotoCache`: thumbnails and capture times in `%LOCALAPPDATA%\PixelLight\thumbnails.db`, at most 512 MB, the least recently used go first. Without a usable file it does nothing |
+| `Gallery` | `src/logic` | Photos of the folder, order, search, selection. A photo has an index that stays until another folder is opened |
+| `ThumbnailLoader` | `src/logic` | Own threads with low priority: cache, else stored preview or renderer. Each new list of wanted photos replaces the waiting one |
+| `Grid`, `photo_order` | `src/logic` | Which cells are visible and in which order they load; sorting. No window |
+| `GalleryView` | `src/app` | Cells for the visible rows and one around them, thumbnails for 8 rows ahead and 3 behind |
+| `ThumbnailAtlas` | `src/gpu` | Pages of 36 thumbnails with a half-size level. At most 16 are uploaded for each frame |
+
+Rules:
+
+- `render::IMAGE_VERSION` is part of the key of rendered thumbnails.
+- Thumbnails never use the window images. The picture in the editor keeps one of the three while the gallery is visible.
+- Photos in subfolders are shown too. A photo opened by itself lists only its own folder.
+- The capture time of a photo is read once and kept in the cache. Until all are known, the order uses the time of the file, then it changes once.
+- The editor appears when the photo is loaded. If it cannot be read, the gallery stays and shows a notice.
+
+Scrolling through 560 photos at the greatest speed, 1600 x 900, 28 visible cells: a frame every 16.7 ms, none longer than 17.4 ms. With a
+filled cache no visible cell was empty. The first time, with an empty cache, 41 % were: the whole folder passes in about a second, faster than its
+previews can be read. Idle for 10 s: no frame.
+
+Missing: changes of the folder on the disk are not noticed, the last folder is not remembered (settings come with A2), and accents written as
+separate characters (file names from macOS) are not found by the search.
+
+## Work packages C6 and C7 without the window
+
+| File | Job |
+|---|---|
+| `photo_changes.h` | `startChange()` runs any single-photo function of `commands.h` on many photos. `startCopy()`, `startMarking()`, `startUndo()` and `startRedo()` |
+| `gallery_history.h` | `GalleryHistory` knows which photos each group has changed, and for ratings the values before and after |
+| `mark.h` | `Mark`: rating and flag. It belongs to `Document`, but not to `EditState` or `History`. |
+| `jobs.h` | A job can work on several photos at once and has a group |
+
+| Command | Arguments |
+|---|---|
+| `copy_settings_many` | `from`, `photos`, `settings` |
+| `set_params_many` | `photos`, `params`. A profile is one of the params, so there is no `set_profile_many`. |
+| `reset_params_many` | `photos`, `params` (names) |
+| `auto_white_balance_many` | `photos` |
+| `rate_photos` | `photos`, `rating` (0 to 5), `flag` (`none`, `picked`, `rejected`); at least one of the two |
+| `undo_group`, `redo_group` | `group`, from the job |
+
+All return the job, as `export_start` does. A job now has a `group`. Its photos have `changed` and `skipped` (settings that could not be copied), and
+after `undo_group` or `redo_group` the state `done` or `skipped`. `list_photos` and `get_photo_info` also return `rating` and `flag`.
+
+- 16 photos are in flight. A cancel lets these finish, so a photo is `cancelled` only when nothing was changed on it.
+- Settings to copy are taken before the job starts. When the source cannot be read, there is no job but an error.
+- `undo_group` is refused while a job of the same group still runs. It covers only photos the job has really changed.
+- Group numbers are random 64-bit numbers and were in the saved history already. Only groups in `GalleryHistory` can be undone, so one from an
+  earlier run is `not_found`. The last 100 are kept. The MCP server keeps them when it gives the lock back after two minutes. The command
+  line ends after each command, so there `undo_group` never finds anything.
+- Undo of a rating uses the same command. It is skipped when the rating or the flag of the photo was changed since then.
+- A rating is saved like an edit, but sends `MarkChanged` instead of `EditChanged` and keeps the revision. It does not freeze the default profile.
+- When another program changed the file: a rating that was changed here and is not saved yet wins, otherwise the one from the disk.
+- `list_photos` now reads the small file of every photo that has one, because only its content tells an edit from a rating. No raw file is read,
+  so there is no option to turn it off. Loaded photos are described from memory, also before they are saved.
+- Removing the rating of an unedited photo leaves its small file. Who gave a rating is not recorded.
+
+Tried through MCP with 14 to 28 copies of real photos, a DNG file and a damaged one: all commands above, a cancel, undo with a later edit, undo after the
+lock was given back, a rating of an unedited photo and a restart.
+
+Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.

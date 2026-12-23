@@ -38,8 +38,12 @@ public:
     void throwFailure();
 
     VkDescriptorSet createPictureSet();
-    /// The set must not be in use.
-    void pointPictureSet(VkDescriptorSet set, VkImageView view);
+    /// The set must not be in use. Without a sampler it gets one for pictures without smaller levels.
+    void pointPictureSet(VkDescriptorSet set, VkImageView view, VkSampler sampler = nullptr);
+    /// They run before those of the next frame.
+    VkCommandBuffer uploadCommands();
+    /// The function is called when the graphics chip has finished the next frame.
+    void retire(std::function<void()> destroy);
 
     VkRenderPass renderPass() const;
     VkSampleCountFlagBits samples() const;
@@ -101,8 +105,6 @@ private:
     void draw(const Geometry & geometry, Rml::Vector2f translation, Pipeline pipeline, VkDescriptorSet set);
     void applyStencil();
     Set createSet(VkDescriptorType type);
-    VkCommandBuffer uploadCommands();
-    void retire(std::function<void()> destroy);
     void collectGarbage(uint64_t finished);
     /// RmlUi cannot pass exceptions through.
     template <typename Function>

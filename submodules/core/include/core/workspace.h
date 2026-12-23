@@ -22,6 +22,7 @@
 #include "core/document.h"
 #include "core/edit_files.h"
 #include "core/export_files.h"
+#include "core/gallery_history.h"
 #include "core/jobs.h"
 #include "core/workers.h"
 
@@ -42,6 +43,7 @@ struct Services
     std::shared_ptr<model::ImageWriter> writer = {}; /// without it there is no export and no preview as a JPEG
     std::shared_ptr<ExportFiles> exports = {}; /// without it there is no export
     std::shared_ptr<model::Analysis> analysis = {}; /// optional
+    std::shared_ptr<GalleryHistory> gallery = std::make_shared<GalleryHistory>();
     std::function<Time()> now = std::chrono::steady_clock::now;
     /// Tells the main loop to call runPending(). It comes from any thread and must only give a signal.
     std::function<void()> wake = {};
@@ -59,6 +61,7 @@ enum class EventType
 {
     EditChanged,
     ImageChanged, /// the same edit looks different
+    MarkChanged, /// the rating or the flag
     ProfilesChanged, /// the list of profiles
     ProfileMissing, /// the default profile is shown instead
     EditUnreadable,
@@ -187,6 +190,7 @@ private:
         std::optional<PhotoFingerprint> fingerprint;
         std::optional<uint64_t> saved_content;
         uint64_t saved_revision = 0;
+        Mark saved_mark;
         bool saving = false;
         std::optional<Time> save_at;
         std::optional<std::chrono::milliseconds> retry;
@@ -211,7 +215,7 @@ private:
     static bool isUnsaved(const Photo & photo);
     void startDueSaves();
     void startSave(const model::PhotoId & id, Photo & photo);
-    void saved(const model::PhotoId & id, uint64_t revision, model::Result<SaveResult> result);
+    void saved(const model::PhotoId & id, uint64_t revision, Mark mark, model::Result<SaveResult> result);
     void releaseDocuments();
 
     Services m_services;

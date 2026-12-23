@@ -6,9 +6,12 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <vector>
+#include <model/edit.h>
 #include <model/error.h>
 #include <model/photo.h>
+#include "core/history.h"
 
 namespace core
 {
@@ -16,12 +19,17 @@ class Jobs;
 
 enum class JobKind
 {
-    Export
+    Export,
+    Change, /// of the edits
+    UndoGroup,
+    RedoGroup
 };
 
 struct JobResult
 {
     std::filesystem::path file; /// the one an export has written
+    bool changed = false;
+    std::vector<model::ParamId> skipped = {}; /// settings that could not be copied
 };
 
 struct JobItem
@@ -34,6 +42,7 @@ struct Job
 {
     uint64_t number = 0; /// valid while the program runs
     JobKind kind = JobKind::Export;
+    GroupId group = GroupId::None; /// of the changes it makes or takes back
     std::vector<JobItem> items;
     bool cancelled = false; /// photos that were done or being written before still have their result
 
@@ -50,7 +59,7 @@ public:
     bool isWanted() const;
     /// From here on a cancel waits for the result. Returns isWanted().
     bool startWriting();
-    /// Starts the next photo. Only the first call counts, and none after a cancel.
+    /// Makes room for the next photo. Only the first call counts, and none after a cancel.
     void finish(model::Result<JobResult> result);
 private:
     friend class Jobs;
@@ -65,7 +74,13 @@ private:
 
 using JobWork = std::function<void(JobStep)>;
 
-/// Long work on several photos, one photo after the other. Jobs run side by side. Belongs to the main thread.
+struct JobOptions
+{
+    size_t at_once = 1; /// photos that have their turn at the same time
+    GroupId group = GroupId::None;
+};
+
+/// Long work on several photos. Jobs run side by side. Belongs to the main thread.
 class Jobs
 {
 public:
@@ -74,14 +89,16 @@ public:
     explicit Jobs(std::function<void(uint64_t)> on_change);
 
     /// The work is called once for each photo and ends with JobStep::finish(), at once or later.
-    uint64_t start(JobKind kind, std::vector<model::PhotoId> photos, JobWork work);
+    uint64_t start(JobKind kind, std::vector<model::PhotoId> photos, JobWork work, JobOptions options = {});
     /// Null when there is no such job.
     const Job * find(uint64_t number) const;
-    /// Finishes the file that is being written and leaves out the other photos.
+    /// Finishes what is being written and leaves out the other photos.
     model::Result<void> cancel(uint64_t number);
     /// Cancels all jobs, also later ones.
     void close();
     bool isIdle() const;
+    /// True while a job makes or takes back the changes of this group.
+    bool isRunning(GroupId group) const;
 private:
     friend class JobStep;
 
@@ -89,12 +106,14 @@ private:
     {
         Job job;
         JobWork work;
-        size_t current = 0;
-        bool writing = false;
+        size_t at_once = 1;
+        size_t next = 0;
+        size_t active = 0;
+        std::set<size_t> writing = {};
     };
 
     Running * findStep(const JobStep & step);
-    void runCurrent(Running & running);
+    void startNext(Running & running);
     void cancel(Running & running);
     void forgetOldJobs();
 

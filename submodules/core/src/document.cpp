@@ -26,21 +26,25 @@ std::unexpected<model::Error> readOnly()
 }
 
 model::Result<std::unique_ptr<Document>> Document::create(model::PhotoId photo, model::PhotoInfo info,
-    std::shared_ptr<const color::ProfileStore> store, std::optional<History> history, uint64_t first_revision)
+    std::shared_ptr<const color::ProfileStore> store, std::optional<History> history, uint64_t first_revision,
+    Mark mark)
 {
     if (info.own_profiles.empty() || !std::ranges::all_of(info.own_profiles, isUsable))
         return std::unexpected(model::Error{model::ErrorCode::Unsupported, "the photo has no complete colour profile"});
     return std::unique_ptr<Document>(new Document(
         std::move(photo), std::make_shared<const model::PhotoInfo>(std::move(info)), std::move(store),
-        std::move(history), first_revision));
+        std::move(history), first_revision, mark));
 }
 
 Document::Document(model::PhotoId photo, std::shared_ptr<const model::PhotoInfo> info,
-    std::shared_ptr<const color::ProfileStore> store, std::optional<History> history, uint64_t first_revision) :
+    std::shared_ptr<const color::ProfileStore> store, std::optional<History> history, uint64_t first_revision,
+    Mark mark) :
     m_photo(std::move(photo)),
     m_info(std::move(info)),
     m_profiles(std::make_shared<const PhotoProfiles>(m_info, std::move(store))),
+    m_was_edited(history.has_value()),
     m_history(history ? std::move(*history) : History(uneditedState(*m_profiles))),
+    m_mark(mark),
     m_first_revision(first_revision),
     m_revision(first_revision)
 {
@@ -79,6 +83,16 @@ const std::shared_ptr<const model::EditState> & Document::state() const
 uint64_t Document::revision() const
 {
     return m_revision;
+}
+
+bool Document::hasEdit() const
+{
+    return m_was_edited || m_history.entries().size() > 1;
+}
+
+const Mark & Document::mark() const
+{
+    return m_mark;
 }
 
 bool Document::isSameImage(uint64_t revision) const
@@ -181,6 +195,17 @@ model::Result<void> Document::goTo(size_t history_position)
     if (m_history.position() != before)
         changed(DocumentChange::Edit);
     return result;
+}
+
+model::Result<CommitResult> Document::setMark(const Mark & mark)
+{
+    if (m_read_only)
+        return readOnly();
+    if (mark == m_mark)
+        return CommitResult::NothingChanged;
+    m_mark = mark;
+    changed(DocumentChange::Mark);
+    return CommitResult::Added;
 }
 
 void Document::setProfileStore(std::shared_ptr<const color::ProfileStore> store)

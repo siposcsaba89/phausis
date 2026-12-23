@@ -1,5 +1,6 @@
 #pragma once
 
+#include <format>
 #include <functional>
 #include <set>
 #include <string>
@@ -7,6 +8,7 @@
 #include <vector>
 #include <core/command_list.h>
 #include <core/param_list.h>
+#include <core/photo_changes.h>
 #include "workspace_support.h"
 
 /// The changes of a client, each made in its own way: a function call, a command by name, an MCP call or a control in a
@@ -28,6 +30,15 @@ public:
     virtual void goToHistory(const model::PhotoId & photo, size_t position) = 0;
     virtual void copySettings(const model::PhotoId & from, const model::PhotoId & to,
         const std::set<model::ParamId> & settings) = 0;
+    /// The changes of many photos start a job.
+    virtual void copySettings(const model::PhotoId & from, const std::vector<model::PhotoId> & photos,
+        const std::set<model::ParamId> & settings) = 0;
+    virtual void setParams(const std::vector<model::PhotoId> & photos, const model::EditPatch & patch) = 0;
+    virtual void resetParams(const std::vector<model::PhotoId> & photos, const std::set<model::ParamId> & params) = 0;
+    virtual void autoWhiteBalance(const std::vector<model::PhotoId> & photos) = 0;
+    virtual void rate(const std::vector<model::PhotoId> & photos, int rating) = 0;
+    virtual void undoGroup(core::GroupId group) = 0;
+    virtual void redoGroup(core::GroupId group) = 0;
 };
 
 class FunctionClient : public Client
@@ -77,6 +88,41 @@ public:
     {
         core::copySettings(m_workspace, from, to, settings, Actor::Ai, done());
     }
+    void copySettings(const model::PhotoId & from, const std::vector<model::PhotoId> & photos,
+        const std::set<model::ParamId> & settings) override
+    {
+        core::startCopy(m_workspace, from, photos, settings, Actor::Ai, [](const auto & job) { EXPECT_TRUE(job); });
+    }
+    void setParams(const std::vector<model::PhotoId> & photos, const model::EditPatch & patch) override
+    {
+        core::startChange(m_workspace, photos, Actor::Ai, [patch](core::Workspace & workspace, model::PhotoId photo,
+            core::Origin origin, core::CommandDone done) {
+                core::apply(workspace, photo, patch, "Change", origin, std::move(done));
+            });
+    }
+    void resetParams(const std::vector<model::PhotoId> & photos, const std::set<model::ParamId> & params) override
+    {
+        core::startChange(m_workspace, photos, Actor::Ai, [params](core::Workspace & workspace, model::PhotoId photo,
+            core::Origin origin, core::CommandDone done) {
+                core::reset(workspace, photo, params, origin, std::move(done));
+            });
+    }
+    void autoWhiteBalance(const std::vector<model::PhotoId> & photos) override
+    {
+        core::startChange(m_workspace, photos, Actor::Ai, core::autoWhiteBalance);
+    }
+    void rate(const std::vector<model::PhotoId> & photos, int rating) override
+    {
+        EXPECT_TRUE(core::startMarking(m_workspace, photos, {rating, core::Flag::Picked}));
+    }
+    void undoGroup(core::GroupId group) override
+    {
+        EXPECT_TRUE(core::startUndo(m_workspace, group));
+    }
+    void redoGroup(core::GroupId group) override
+    {
+        EXPECT_TRUE(core::startRedo(m_workspace, group));
+    }
 private:
     static core::CommandDone done()
     {
@@ -113,10 +159,7 @@ public:
 
     void setParams(const model::PhotoId & photo, const model::EditPatch & patch) override
     {
-        core::Value::Object params;
-        for (const auto & [id, value] : patch.values)
-            params.push_back({std::string(core::findParam(id)->name), paramValue(value)});
-        send("set_params", {{"photo", path(photo)}, {"params", params}});
+        send("set_params", {{"photo", path(photo)}, {"params", valuesOf(patch)}});
     }
     void resetParams(const model::PhotoId & photo, const std::set<model::ParamId> & params) override
     {
@@ -157,12 +200,55 @@ public:
     {
         send("copy_settings", {{"from", path(from)}, {"to", path(to)}, {"settings", names(settings)}});
     }
+    void copySettings(const model::PhotoId & from, const std::vector<model::PhotoId> & photos,
+        const std::set<model::ParamId> & settings) override
+    {
+        send("copy_settings_many", {{"from", path(from)}, {"photos", paths(photos)}, {"settings", names(settings)}});
+    }
+    void setParams(const std::vector<model::PhotoId> & photos, const model::EditPatch & patch) override
+    {
+        send("set_params_many", {{"photos", paths(photos)}, {"params", valuesOf(patch)}});
+    }
+    void resetParams(const std::vector<model::PhotoId> & photos, const std::set<model::ParamId> & params) override
+    {
+        send("reset_params_many", {{"photos", paths(photos)}, {"params", names(params)}});
+    }
+    void autoWhiteBalance(const std::vector<model::PhotoId> & photos) override
+    {
+        send("auto_white_balance_many", {{"photos", paths(photos)}});
+    }
+    void rate(const std::vector<model::PhotoId> & photos, int rating) override
+    {
+        send("rate_photos", {{"photos", paths(photos)}, {"rating", rating}, {"flag", "picked"}});
+    }
+    void undoGroup(core::GroupId group) override
+    {
+        send("undo_group", {{"group", std::format("{:016x}", uint64_t(group))}});
+    }
+    void redoGroup(core::GroupId group) override
+    {
+        send("redo_group", {{"group", std::format("{:016x}", uint64_t(group))}});
+    }
 
     std::set<std::string> used;
 private:
     static std::string path(const model::PhotoId & photo)
     {
         return core::toUtf8(photo.path);
+    }
+    static core::Value paths(const std::vector<model::PhotoId> & photos)
+    {
+        core::Value::List result;
+        for (const model::PhotoId & photo : photos)
+            result.push_back(path(photo));
+        return result;
+    }
+    static core::Value valuesOf(const model::EditPatch & patch)
+    {
+        core::Value::Object params;
+        for (const auto & [id, value] : patch.values)
+            params.push_back({std::string(core::findParam(id)->name), paramValue(value)});
+        return params;
     }
     static core::Value names(const std::set<model::ParamId> & params)
     {
@@ -181,9 +267,10 @@ private:
 };
 
 /// Uses every changing command at least once. The test finishes all work in settle, also the probe of the renderer.
-/// The revision comes from the function, because each run of the program counts from another number.
+/// The revision and the group of a job come from functions, because they differ in each run of the program.
 inline void runParityScript(Client & client, const std::function<void()> & settle,
-    const std::function<uint64_t(const model::PhotoId &)> & revision)
+    const std::function<uint64_t(const model::PhotoId &)> & revision,
+    const std::function<core::GroupId(uint64_t)> & group_of_job)
 {
     const color::ToneCurve curve{{{0.0f, 0.1f}, {0.33333334f, 0.4f}, {1.0f, 0.9f}}};
     client.setParams(A, {{{param::exposure, 0.7f}, {param::shadows, -33.3f}}});
@@ -205,19 +292,40 @@ inline void runParityScript(Client & client, const std::function<void()> & settl
     client.redo(A);
     client.autoWhiteBalance(B);
     settle();
+
+    client.copySettings(A, {B, C}, {param::exposure, param::tint, param::tone_curve});
+    settle();
+    client.setParams({A, B, C}, {{{param::shadows, 12.5f}}});
+    settle();
+    client.resetParams({A, C}, {param::exposure});
+    settle();
+    client.autoWhiteBalance({A, B});
+    settle();
+    client.undoGroup(group_of_job(2));
+    settle();
+    client.undoGroup(group_of_job(4));
+    settle();
+    client.redoGroup(group_of_job(4));
+    client.rate({A, C}, 4);
+    settle();
+    client.rate({C}, 2);
+    settle();
+    client.undoGroup(group_of_job(9));
+    settle();
 }
 
 struct PhotoEdits
 {
     std::vector<std::pair<model::EditState, Actor>> history;
     size_t position = 0;
+    core::Mark mark = {};
 
     bool operator==(const PhotoEdits &) const = default;
 };
 
 inline PhotoEdits editsOf(const core::Document & document)
 {
-    PhotoEdits result{{}, document.history().position()};
+    PhotoEdits result{{}, document.history().position(), document.mark()};
     for (const core::HistoryEntry & entry : document.history().entries())
         result.history.push_back({*entry.state, entry.actor});
     return result;

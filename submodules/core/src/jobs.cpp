@@ -38,7 +38,7 @@ bool JobStep::startWriting()
 {
     if (!isWanted())
         return false;
-    m_jobs->findStep(*this)->writing = true;
+    m_jobs->findStep(*this)->writing.insert(m_index);
     return true;
 }
 
@@ -48,15 +48,15 @@ void JobStep::finish(model::Result<JobResult> result)
     if (!running)
         return;
     running->job.items[m_index].result = std::move(result);
-    running->writing = false;
+    running->writing.erase(m_index);
+    --running->active;
     m_jobs->m_on_change(m_job);
     if (running->job.isFinished())
     {
         running->work = nullptr;
         return;
     }
-    ++running->current;
-    m_jobs->runCurrent(*running);
+    m_jobs->startNext(*running);
 }
 
 Jobs::Jobs(std::function<void(uint64_t)> on_change) :
@@ -64,21 +64,23 @@ Jobs::Jobs(std::function<void(uint64_t)> on_change) :
 {
 }
 
-uint64_t Jobs::start(JobKind kind, std::vector<model::PhotoId> photos, JobWork work)
+uint64_t Jobs::start(JobKind kind, std::vector<model::PhotoId> photos, JobWork work, JobOptions options)
 {
     forgetOldJobs();
     const uint64_t number = m_next_number++;
     Running & running = m_jobs[number];
     running.job.number = number;
     running.job.kind = kind;
+    running.job.group = options.group;
+    running.at_once = options.at_once;
     for (model::PhotoId & photo : photos)
         running.job.items.push_back({std::move(photo)});
     running.work = std::move(work);
     m_on_change(number);
     if (m_closed)
         cancel(running);
-    else if (!running.job.items.empty())
-        runCurrent(running);
+    else
+        startNext(running);
     return number;
 }
 
@@ -110,6 +112,12 @@ bool Jobs::isIdle() const
         [](const Running & running) { return running.job.isFinished(); });
 }
 
+bool Jobs::isRunning(GroupId group) const
+{
+    return std::ranges::any_of(m_jobs | std::views::values,
+        [group](const Running & running) { return running.job.group == group && !running.job.isFinished(); });
+}
+
 /// Null when the result of the step is not expected any more.
 Jobs::Running * Jobs::findStep(const JobStep & step)
 {
@@ -119,10 +127,15 @@ Jobs::Running * Jobs::findStep(const JobStep & step)
     return &it->second;
 }
 
-void Jobs::runCurrent(Running & running)
+void Jobs::startNext(Running & running)
 {
     const JobWork work = running.work;
-    work(JobStep(*this, running.job.number, running.current, running.job.items[running.current].photo));
+    while (!running.job.cancelled && running.active < running.at_once && running.next < running.job.items.size())
+    {
+        const size_t index = running.next++;
+        ++running.active;
+        work(JobStep(*this, running.job.number, index, running.job.items[index].photo));
+    }
 }
 
 void Jobs::cancel(Running & running)
@@ -133,7 +146,7 @@ void Jobs::cancel(Running & running)
     for (size_t i = 0; i < running.job.items.size(); ++i)
     {
         JobItem & item = running.job.items[i];
-        if (!item.result && !(running.writing && i == running.current))
+        if (!item.result && !running.writing.contains(i))
             item.result = std::unexpected(model::Error{model::ErrorCode::Cancelled, "the job was cancelled"});
     }
     m_on_change(running.job.number);

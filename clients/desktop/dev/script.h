@@ -51,6 +51,10 @@ private:
 /// The test renderer can be null, then the check that needs a slow renderer is left out.
 int runChecks(Application & application, Script & script, PreviewRenderer * test_renderer,
     const std::filesystem::path & photos);
+/// For a folder that can be changed. It should have a photo with "ősz" in its name and a damaged broken.CR2.
+int runGalleryChecks(Application & application, Script & script);
+/// For a folder with some hundred photos.
+int runScrollCheck(Application & application, Script & script);
 int runMeasurements(Application & application, Script & script);
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
 }

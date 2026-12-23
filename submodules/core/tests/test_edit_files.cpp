@@ -167,7 +167,7 @@ TEST_F(EditFiles, FloatsReadBackExactlyAndStayShort)
 
 TEST_F(EditFiles, UnknownFieldsAreKept)
 {
-    const std::string text = R"({"format_version": 1, "position": 1, "rating": {"stars": 5, "x": 0.1}, "history": [
+    const std::string text = R"({"format_version": 1, "position": 1, "keywords": {"stars": 5, "x": 0.1}, "history": [
         {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
         {"label": "Crop", "actor": "user", "time": 12345678901234567,
          "state": {"profile": "Standard look@1", "exposure": 1, "crop": [0.1, 0.2]}}]})";
@@ -177,7 +177,7 @@ TEST_F(EditFiles, UnknownFieldsAreKept)
     EXPECT_EQ(loaded.history[1].state->tone.shadows, 5.0f);
     save(A, loaded);
     const std::string & written = files->files[editOf(A)];
-    for (const char * part : {R"("rating": {"stars":5,"x":0.1})", R"("time":12345678901234567)", R"("crop":[0.1,0.2])"})
+    for (const char * part : {R"("keywords": {"stars":5,"x":0.1})", R"("time":12345678901234567)", R"("crop":[0.1,0.2])"})
         EXPECT_NE(written.find(part), std::string::npos) << part << " in " << written;
 }
 
@@ -186,7 +186,7 @@ TEST_F(EditFiles, UnreadableEditIsRenamedAndNeverOverwritten)
     const std::string entry = R"({"label": "", "actor": "user", "state": {"profile": "a@1")";
     const std::string bad[] = {
         "", "{", "[]", "null", "{}", R"({"format_version": 0})", R"({"format_version": "1"})",
-        R"({"format_version": 1, "position": 0, "history": []})",
+        R"({"format_version": 1, "position": 0, "history": []})", R"({"format_version": 1, "position": 0, "rating": 6, "history": []})",
         R"({"format_version": 1, "position": 1, "history": [)" + entry + "}}]}",
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "exposure": "1"}}]})",
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "exposure": 1e300}}]})",

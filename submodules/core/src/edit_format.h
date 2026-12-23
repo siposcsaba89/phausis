@@ -24,6 +24,7 @@ std::string toText(const SavedEdit & edit, const std::optional<PhotoFingerprint>
 model::Result<ParsedEdit> parseEdit(std::string_view text);
 
 std::string_view toText(Actor actor);
+std::string_view toText(Flag flag);
 
 uint64_t hashOf(std::string_view data);
 std::string toHex(uint64_t value);

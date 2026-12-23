@@ -1,34 +1,14 @@
 #include "dev/script.h"
 
-#include <cstdio>
 #include <format>
 #include <fstream>
 #include <core/param_list.h>
+#include "dev/report.h"
 
 namespace desktop::dev
 {
 namespace
 {
-class Report
-{
-public:
-    void check(const std::string & name, bool passed, const std::string & details = {})
-    {
-        std::printf("%s  %s%s%s\n", passed ? "ok    " : "FAILED", name.c_str(), details.empty() ? "" : ": ",
-            details.c_str());
-        std::fflush(stdout);
-        ++(passed ? m_passed : m_failed);
-    }
-    int finish() const
-    {
-        std::printf("%d passed, %d failed\n", m_passed, m_failed);
-        return m_failed == 0 ? 0 : 1;
-    }
-private:
-    int m_passed = 0;
-    int m_failed = 0;
-};
-
 void writeDamagedFiles(const std::filesystem::path & photo, const std::filesystem::path & folder)
 {
     std::ifstream in(photo, std::ios::binary);
@@ -59,9 +39,11 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     writeDamagedFiles(folder / "IMG_7784.CR2", folder);
 
     script.settle();
-    report.check("starts without a photo", !editor.document() && script.find(".empty button"));
+    report.check("starts without a photo", !editor.document() && application.isInGallery() &&
+        script.find("#library .empty button"));
     application.open(folder / "IMG_7784.CR2");
-    report.check("a photo opens", script.settle() && name() == "IMG_7784.CR2" && application.shownPicture() > 0);
+    report.check("a photo opens", script.settle() && name() == "IMG_7784.CR2" && application.shownPicture() > 0 &&
+        !application.isInGallery());
     bool all = true;
     for (const core::ParamInfo & info : core::paramList())
         all &= script.control(std::string(info.name)) != nullptr;
@@ -158,7 +140,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.wheel(3, middle);
     script.settle();
     report.check("the wheel zooms", !application.view().isFit());
-    script.click(script.middleOf(script.find(".zoombar button:nth-child(2)")));
+    script.click(script.middleOf(script.find(".zoombar .full")));
     script.settle();
     const model::Rect full = application.view().region();
     report.check("100 %", application.view().zoom() == 1.0);

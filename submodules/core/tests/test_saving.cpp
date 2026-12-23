@@ -100,13 +100,13 @@ TEST_F(Saving, HistoryIsRestoredAfterLoading)
 
 TEST_F(Saving, UnknownFieldsStayWithTheStateAndItsFollowers)
 {
-    files->files[editOf(A)] = R"({"format_version": 1, "position": 1, "rating": 5, "history": [
+    files->files[editOf(A)] = R"({"format_version": 1, "position": 1, "stars": 5, "history": [
         {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
         {"label": "Crop", "actor": "user", "time": 7, "state": {"profile": "Standard look@1", "crop": [0.1, 0.2]}}]})";
     setExposure(A, 1.0f);
     waitForSave();
     const std::string & text = files->files[editOf(A)];
-    EXPECT_NE(text.find("\"rating\": 5"), std::string::npos);
+    EXPECT_NE(text.find("\"stars\": 5"), std::string::npos);
     EXPECT_NE(text.find("\"time\":7"), std::string::npos);
     EXPECT_NE(text.find("\"crop\":[0.1,0.2]", text.find("\"exposure\":1.0")), std::string::npos) << text;
     EXPECT_EQ(text.find("\"time\":7"), text.rfind("\"time\":7"));

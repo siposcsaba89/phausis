@@ -110,13 +110,15 @@ TEST_F(ServerTest, SameScriptAsWithTheFunctionsGivesTheSameEdits)
         }
     };
     FunctionClient functions(*workspace);
-    runParityScript(functions, settle_direct, [this](const model::PhotoId & photo) { return loaded(photo).revision(); });
-    const PhotoEdits a = editsOf(loaded(A)), b = editsOf(loaded(B));
+    runParityScript(functions, settle_direct, [this](const model::PhotoId & photo) { return loaded(photo).revision(); },
+        [this](uint64_t job) { return workspace->jobs().find(job)->group; });
+    const PhotoEdits a = editsOf(loaded(A)), b = editsOf(loaded(B)), c = editsOf(loaded(C));
     EXPECT_GT(a.history.size(), 2u);
     workspace.reset();
     workers->waiting.clear();
     files->files.erase(editOf(A));
     files->files.erase(editOf(B));
+    files->files.erase(editOf(C));
 
     int id = 0;
     NamedClient named([&](const std::string & command, const Value::Object & arguments) {
@@ -125,11 +127,15 @@ TEST_F(ServerTest, SameScriptAsWithTheFunctionsGivesTheSameEdits)
     runParityScript(named, [this] { finish(); }, [&](const model::PhotoId & photo) {
         const Json answer = ask(toolCall("get_edit", {{"photo", core::toUtf8(photo.path)}}, ++id));
         return answer["result"]["structuredContent"]["revision"].get<uint64_t>();
+    }, [&](uint64_t job) {
+        const Json answer = ask(toolCall("job_status", {{"job", job}}, ++id));
+        return core::GroupId(std::stoull(answer["result"]["structuredContent"]["group"].get<std::string>(), nullptr, 16));
     });
     for (const Json & answer : sent)
         EXPECT_FALSE(answer["result"]["isError"].get<bool>()) << answer.dump();
     EXPECT_EQ(editsOf(*current.lock()->find(A)), a);
     EXPECT_EQ(editsOf(*current.lock()->find(B)), b);
+    EXPECT_EQ(editsOf(*current.lock()->find(C)), c);
 }
 
 TEST_F(ServerTest, MalformedMessagesGiveErrors)

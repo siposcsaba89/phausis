@@ -9,6 +9,7 @@
 #include <RmlUi_Platform_SDL.h>
 #include <model/error.h>
 #include <model/image.h>
+#include "app/gallery_view.h"
 #include "app/photo_element.h"
 #include "app/resources.h"
 #include "logic/window_content.h"
@@ -32,6 +33,11 @@ public:
     virtual void pressPhoto(model::Point point) = 0;
     virtual void doubleClickPhoto(model::Point point) = 0;
     virtual void turnWheel(float steps, model::Point point) = 0;
+    /// The index of the gallery.
+    virtual void openPhoto(int photo) = 0;
+    virtual void search(const std::string & text) = 0;
+    /// Enter or the down arrow in the search field.
+    virtual void leaveSearch() = 0;
 protected:
     ~UiEvents() = default;
 };
@@ -41,7 +47,7 @@ class Ui
 {
 public:
     static model::Result<std::unique_ptr<Ui>> create(SDL_Window * window, gpu::UiRenderer & renderer,
-        const gpu::UiTexture & picture, UiEvents & events);
+        const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, UiEvents & events);
     ~Ui();
     Ui(const Ui &) = delete;
     Ui & operator=(const Ui &) = delete;
@@ -51,6 +57,9 @@ public:
     void show(const WindowContent & content);
     void update();
 
+    GalleryView & gallery();
+    void focusSearch();
+
     model::Size canvasSize() const;
     model::Point canvasPoint(float x, float y) const;
     void placePicture(std::optional<PixelRect> place);
@@ -59,6 +68,8 @@ public:
     system::TitleBar::Area titleBarArea(int x, int y) const;
 
     bool isTyping() const;
+    /// The keyboard was used to go to a button, so Enter belongs to it.
+    bool isOnButton() const;
     /// Brings back the value when the text was changed but not entered. False when there was nothing to do.
     bool dropTypedText();
     /// Changed text is entered.
@@ -78,10 +89,11 @@ private:
     };
 
     Ui(SDL_Window * window, UiEvents & events);
-    model::Result<void> start(gpu::UiRenderer & renderer, const gpu::UiTexture & picture);
+    model::Result<void> start(gpu::UiRenderer & renderer, const gpu::UiTexture & picture,
+        gpu::ThumbnailAtlas & thumbnails);
     bool loadFonts();
     bool createModel();
-    bool findElements(const gpu::UiTexture & picture);
+    bool findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails);
     void bindEvents(Rml::DataModelConstructor & constructor);
     void press(Rml::Event & event, const std::string & param);
     void refreshTextFields();
@@ -98,6 +110,7 @@ private:
     Rml::Context * m_context = nullptr;
     Rml::ElementDocument * m_document = nullptr;
     PhotoElement * m_photo = nullptr;
+    std::unique_ptr<GalleryView> m_gallery;
     Rml::DataModelHandle m_model;
     WindowContent m_content;
     float m_rail_start = 0.0f;

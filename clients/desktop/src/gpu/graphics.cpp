@@ -59,6 +59,7 @@ Graphics::Graphics(SDL_Window * window, const GraphicsOptions & options) :
     m_renderer(m_device, m_format),
     m_display(m_device.info().runs_kernels ? std::make_shared<DisplayPictures>(m_device) : nullptr),
     m_pictures(m_device, m_renderer),
+    m_thumbnails(m_device, m_renderer),
     m_screen(m_device, m_surface, m_format, m_renderer, m_pictures)
 {
 }
@@ -70,7 +71,10 @@ Graphics::~Graphics()
 
 model::Result<bool> Graphics::draw(model::Size window, const std::function<void()> & paint)
 {
-    return withoutExceptions([&] { return m_screen.draw(window, paint); });
+    return withoutExceptions([&] {
+        m_thumbnails.upload();
+        return m_screen.draw(window, paint);
+    });
 }
 
 model::Result<void> Graphics::show(Picture picture)
@@ -103,6 +107,11 @@ Screen & Graphics::screen()
 const UiTexture & Graphics::picture() const
 {
     return m_pictures.texture();
+}
+
+ThumbnailAtlas & Graphics::thumbnails()
+{
+    return m_thumbnails;
 }
 
 const std::shared_ptr<DisplayPictures> & Graphics::display() const
