@@ -78,8 +78,6 @@ struct InfoRow
     bool operator==(const InfoRow &) const = default;
 };
 
-inline constexpr const char * LANGUAGE_MENU = "language";
-
 /// Everything the window shows except the picture.
 struct WindowContent
 {
@@ -103,8 +101,6 @@ struct WindowContent
     std::string curve_input; /// of the selected point, or empty
     std::string curve_output;
     std::string help; /// the topic of the open explanation, or empty
-    std::string open_menu; /// the name of its setting, LANGUAGE_MENU, or empty
-    std::vector<ControlChoice> languages;
     std::string shadows_text; /// share of clipped pixels, empty when it is not known
     std::string highlights_text;
     bool clips_shadows = false;
@@ -160,8 +156,6 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
     const std::vector<std::string> & folded);
 void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool);
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
-/// The first choice, without a name, is the language of the system.
-void describeLanguages(WindowContent & content, const Texts & texts, const std::string & chosen);
 /// The steps of the crop tool replace those of the photo while it is open.
 void describeCrop(WindowContent & content, const Texts & texts, const Editor & editor, const CropTool & tool);
 /// Of the upright photo.

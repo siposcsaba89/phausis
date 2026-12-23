@@ -129,7 +129,7 @@ private:
     void pressSlider(const std::string & param, float pointer, float half_thumb) override;
     void resetControl(const std::string & param) override;
     void choose(const std::string & param, const std::string & choice) override;
-    void toggleMenu(const std::string & param) override;
+    void openList(const std::string & name, Rml::Element & button) override;
     void toggleHelp(const std::string & topic) override;
     void toggleSection(const std::string & id) override;
     void chooseCurveBackground(const std::string & name) override;
@@ -146,7 +146,6 @@ private:
     void pressCrop(model::Point point) override;
     void chooseCropRatio(const std::string & name) override;
     void turnWheel(float steps, model::Point point) override;
-    void chooseLanguage(const std::string & code) override;
     void openPhoto(int photo) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
@@ -177,6 +176,8 @@ private:
     void saveEditorSettings();
     /// Of the choice of the user, or of the system.
     std::string language() const;
+    /// Empty for the language of the system.
+    void chooseLanguage(const std::string & code);
     void changeLanguage();
     void choosePath(bool folder);
     void startFileTasks();
@@ -255,7 +256,6 @@ private:
     bool m_marks_clipping = false;
     Tool m_tool = Tool::None;
     std::optional<model::Point> m_pick; /// the pressed point, until the pointer moves away from it
-    std::string m_open_menu;
     std::string m_help;
     LabelTimer m_label;
     std::optional<HistogramLine> m_curve_inputs;

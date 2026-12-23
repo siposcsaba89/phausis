@@ -172,13 +172,6 @@ void describeClipping(WindowContent & content, const Texts & texts, const model:
     content.clips_highlights = statistics.clipped_share > 0.0f;
 }
 
-void describeLanguages(WindowContent & content, const Texts & texts, const std::string & chosen)
-{
-    content.languages.push_back({.name = "", .label = texts("language.system"), .chosen = chosen.empty()});
-    for (const Language & language : texts.languages())
-        content.languages.push_back({.name = language.code, .label = language.name, .chosen = chosen == language.code});
-}
-
 model::Size photoSize(const core::Document & document)
 {
     return document.imageSize();

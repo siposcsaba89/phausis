@@ -285,7 +285,6 @@ std::string Application::language() const
 
 void Application::chooseLanguage(const std::string & code)
 {
-    m_open_menu.clear();
     if (code == m_chosen_language)
         return;
     m_chosen_language = code;
@@ -537,7 +536,7 @@ void Application::showGallery()
     if (m_in_gallery)
         return;
     m_help.clear();
-    m_open_menu.clear();
+    m_dialogs->closeMenu();
     setTool(Tool::None);
     finishKeys();
     m_ui->leaveTextField();
@@ -620,8 +619,6 @@ WindowContent Application::content() const
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
     describeCurve(content, m_texts, *m_curve);
-    describeLanguages(content, m_texts, m_chosen_language);
-    content.open_menu = m_open_menu;
     content.help = m_help;
     content.marks_clipping = m_marks_clipping;
     content.tool = m_tool;
@@ -666,7 +663,7 @@ void Application::prepare()
         m_ui->dropTypedText();
         setTool(Tool::None);
         m_ui->placePicture({});
-        m_open_menu.clear();
+        m_dialogs->closeMenu();
         m_statistics.reset();
         m_ui->showHistogram(std::nullopt);
         m_help.clear();
@@ -921,7 +918,7 @@ void Application::handle(SDL_Event & event)
         m_reasons.add(DrawReason::Pointer);
         break;
     case SDL_EVENT_DROP_FILE:
-        if (event.drop.data && (!m_dialogs->isOpen() || m_dialogs->isMenu()))
+        if (event.drop.data && !m_dialogs->isDialog())
             open(fromUtf8(event.drop.data));
         break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
@@ -942,8 +939,7 @@ void Application::handle(SDL_Event & event)
         stopPointer();
         hideLabel();
         finishKeys();
-        if (m_dialogs->isMenu())
-            m_dialogs->close();
+        m_dialogs->closeMenu();
         m_reasons.add(DrawReason::WindowState);
         break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED: m_explorer->refreshDrives(); [[fallthrough]];
@@ -1187,8 +1183,6 @@ void Application::cancel()
         m_editor->cancelChange();
     else if (!m_help.empty())
         m_help.clear();
-    else if (!m_open_menu.empty())
-        m_open_menu.clear();
     else if (m_tool == Tool::Picker)
         setTool(Tool::None);
     else if (m_tool == Tool::Crop && !m_ui->isTyping())
@@ -1374,7 +1368,6 @@ void Application::choose(const std::string & param, const std::string & choice)
 {
     if (const auto id = idOf(param))
         m_editor->set(*id, choice);
-    m_open_menu.clear();
 }
 
 void Application::toggleHelp(const std::string & topic)
@@ -1394,7 +1387,6 @@ void Application::leaveControls()
     finishKeys();
     m_ui->leaveTextField();
     m_help.clear();
-    m_open_menu.clear();
     hideLabel();
 }
 
@@ -1405,11 +1397,8 @@ void Application::chooseCurveBackground(const std::string & name)
     showTones();
 }
 
-/// Those that are not under the pointer.
 void Application::closePopups()
 {
-    if (!m_ui->isInMenu())
-        m_open_menu.clear();
     if (!m_ui->isInHelp())
         m_help.clear();
 }
@@ -1420,9 +1409,29 @@ void Application::hideLabel()
     m_ui->hideLabel();
 }
 
-void Application::toggleMenu(const std::string & param)
+void Application::openList(const std::string & name, Rml::Element & button)
 {
-    m_open_menu = m_open_menu == param ? std::string() : param;
+    m_help.clear();
+    std::vector<MenuItem> items;
+    if (name == LANGUAGE_LIST)
+    {
+        const auto add = [&](const std::string & code, const std::string & label) {
+            items.push_back({.label = label, .action = [this, code] { chooseLanguage(code); },
+                .is_chosen = code == m_chosen_language});
+        };
+        add("", m_texts("language.system"));
+        for (const Language & language : m_texts.languages())
+            add(language.code, language.name);
+    }
+    else if (const core::ParamInfo * info = core::findParam(name))
+    {
+        const Control control = describeControl(m_texts, *info, m_editor->document(), m_editor->shownState().get());
+        for (const ControlChoice & choice : control.choices)
+            items.push_back({.label = choice.label, .action = [this, name, choice] { choose(name, choice.name); },
+                .keys = choice.note, .is_chosen = choice.chosen, .is_enabled = !choice.missing});
+    }
+    if (!items.empty())
+        m_dialogs->showList(button, std::move(items));
 }
 
 void Application::enterText(const std::string & param, const std::string & text)

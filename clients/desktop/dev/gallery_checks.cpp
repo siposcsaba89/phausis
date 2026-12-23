@@ -67,7 +67,8 @@ void checkLanguages(Application & application, Script & script, Report & report)
     const auto choose = [&](int row) {
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();
-        script.click(script.middleOf(script.find(std::format("#languages button:nth-child({})", row))));
+        script.click(script.middleOf(application.dialogs().document().QuerySelector(
+            std::format("#menu div:nth-child({}) button", row))));
         script.settle();
     };
     const auto placeholder = [&] { return script.find("#search")->GetAttribute<Rml::String>("placeholder", ""); };

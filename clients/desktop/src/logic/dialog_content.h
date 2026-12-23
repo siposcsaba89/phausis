@@ -49,12 +49,9 @@ struct MenuItem
 {
     std::string label;
     std::function<void()> action;
-    std::string keys = {};
+    std::string keys = {}; /// or another short note behind the label
     bool starts_group = false;
-
-    bool operator==(const MenuItem & other) const
-    {
-        return label == other.label && keys == other.keys && starts_group == other.starts_group;
-    }
+    bool is_chosen = false; /// in a list
+    bool is_enabled = true;
 };
 }

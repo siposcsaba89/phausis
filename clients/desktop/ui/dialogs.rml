@@ -6,8 +6,8 @@
     <link type="text/rcss" href="dialogs.rcss"/>
 </head>
 <body id="dialogs" data-model="dialogs">
-<div id="layer" data-class-dark="!is_menu" data-event-mousedown="press_outside">
-    <div id="dialog" data-if="!is_menu">
+<div id="layer" data-if="is_dialog">
+    <div id="dialog">
         <div class="dialog-title">{{title | rml}}</div>
         <div class="dialog-content">
             <p data-for="line : lines">{{line | rml}}</p>
@@ -28,9 +28,11 @@
             </div>
         </div>
     </div>
-    <div id="menu" class="popup" data-if="is_menu">
+</div>
+<div id="menu-layer" data-if="is_menu" data-event-mousedown="press_outside">
+    <div id="menu" class="popup" data-class-list="is_list">
         <div data-for="item, i : items">
-            <button data-class-group="item.starts_group" data-event-click="choose(i)"><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys}}</span></button>
+            <button data-class-group="item.starts_group" data-class-on="item.is_chosen" data-class-off="!item.is_enabled" data-event-click="choose(i)"><icon name="check"/><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys | rml}}</span></button>
         </div>
     </div>
 </div>

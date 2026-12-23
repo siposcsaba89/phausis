@@ -90,8 +90,7 @@ void showPhotoTools(Script & script, const std::string & name, const Save & save
     script.key(SDLK_J);
     script.click(script.middleOf(script.find(".control[param=\"profile\"] .opener")));
     script.settle();
-    script.move(script.middleOf(script.find(".control[param=\"profile\"] .list button:last-child")));
-    script.runFor(300);
+    script.key(SDLK_DOWN);
     save("profiles_" + name);
     script.key(SDLK_ESCAPE);
     script.click(script.onCurve(0.75f, 0.75f));
@@ -265,7 +264,6 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         showFileDialogs(application, script, "small", save);
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();
-        script.move(script.middleOf(script.find("#languages button:nth-child(2)")));
         save("languages_small");
         script.key(SDLK_ESCAPE);
         script.key(SDLK_B, SDL_KMOD_LCTRL);

@@ -15,6 +15,10 @@ namespace
 {
 constexpr const char * FILE_NAME = "ui/dialogs.rml";
 constexpr const char * MODEL = "dialogs";
+constexpr const char * OPEN = "open"; /// the class of the control of a list
+constexpr float SMALLEST_LIST = 150.0f; /// dp
+constexpr float LONGEST_LIST = 320.0f;
+constexpr float LIST_GAP = 5.0f;
 
 Rml::ElementFormControlInput * fieldOf(Rml::ElementDocument & document)
 {
@@ -65,6 +69,8 @@ bool Dialogs::start()
         item.RegisterMember("label", &MenuItem::label);
         item.RegisterMember("keys", &MenuItem::keys);
         item.RegisterMember("starts_group", &MenuItem::starts_group);
+        item.RegisterMember("is_chosen", &MenuItem::is_chosen);
+        item.RegisterMember("is_enabled", &MenuItem::is_enabled);
     }
     constructor.RegisterArray<std::vector<MenuItem>>();
     constructor.Bind("title", &m_content.title);
@@ -75,8 +81,10 @@ bool Dialogs::start()
     constructor.Bind("buttons", &m_content.buttons);
     constructor.Bind("has_progress", &m_content.has_progress);
     constructor.Bind("progress", &m_content.progress);
-    constructor.Bind("items", &m_content.items);
-    constructor.Bind("is_menu", &m_content.is_menu);
+    constructor.Bind("items", &m_items);
+    constructor.Bind("is_dialog", &m_is_dialog);
+    constructor.Bind("is_menu", &m_is_menu);
+    constructor.Bind("is_list", &m_is_list);
     constructor.Bind("has_input", &m_content.has_input);
     const auto bind = [&](const char * name, void (Dialogs::*function)(size_t)) {
         constructor.BindEventCallback(name,
@@ -87,8 +95,8 @@ bool Dialogs::start()
     bind("press", &Dialogs::press);
     bind("choose", &Dialogs::choose);
     constructor.BindEventCallback("press_outside", [this](Rml::DataModelHandle, Rml::Event & event, const Rml::VariantList &) {
-        if (m_content.is_menu && event.GetTargetElement() == event.GetCurrentElement())
-            close();
+        if (event.GetTargetElement() == event.GetCurrentElement())
+            closeMenu();
     });
     m_model = constructor.GetModelHandle();
     const std::optional<std::string> rml = readFile(programFolder() / FILE_NAME);
@@ -96,37 +104,63 @@ bool Dialogs::start()
     return m_document && fieldOf(*m_document) && m_document->GetElementById("menu");
 }
 
-void Dialogs::open()
+void Dialogs::show(DescribeDialog describe, std::optional<std::string> input)
 {
-    m_is_open = true;
-    m_is_new = true;
+    closeMenu();
+    m_describe = std::move(describe);
+    m_input = std::move(input);
+    m_is_dialog = true;
+    m_dialog_is_new = true;
     ++m_number;
 }
 
-void Dialogs::show(DescribeDialog describe, std::optional<std::string> input)
+void Dialogs::openMenu(std::vector<MenuItem> items)
 {
-    m_describe = std::move(describe);
-    m_input = std::move(input);
-    m_content.items.clear();
-    open();
+    closeMenu();
+    m_items = std::move(items);
+    m_is_menu = true;
+    m_menu_is_new = true;
 }
 
 void Dialogs::showMenu(std::vector<MenuItem> items, model::Point place)
 {
-    m_describe = nullptr;
-    m_cancel = nullptr;
-    m_input.reset();
-    m_content = {.items = std::move(items), .is_menu = true};
+    openMenu(std::move(items));
+    m_is_list = false;
     m_place = place;
-    open();
+}
+
+void Dialogs::showList(Rml::Element & control, std::vector<MenuItem> items)
+{
+    openMenu(std::move(items));
+    m_is_list = true;
+    m_control = control.GetObserverPtr();
+    control.SetClass(OPEN, true);
+}
+
+void Dialogs::closeMenu()
+{
+    if (!m_is_menu)
+        return;
+    m_is_menu = false;
+    m_menu_is_new = false;
+    m_model.DirtyVariable("is_menu");
+    if (!m_is_dialog)
+        m_document->Hide();
+    if (m_control)
+    {
+        m_control->SetClass(OPEN, false);
+        m_control->Focus();
+        m_control.reset();
+    }
 }
 
 void Dialogs::close()
 {
-    if (!m_is_open)
+    closeMenu();
+    if (!m_is_dialog)
         return;
-    m_is_open = false;
-    m_is_new = false;
+    m_is_dialog = false;
+    m_dialog_is_new = false;
     m_describe = nullptr;
     m_cancel = nullptr;
     ++m_number;
@@ -135,12 +169,17 @@ void Dialogs::close()
 
 bool Dialogs::isOpen() const
 {
-    return m_is_open;
+    return m_is_dialog || m_is_menu;
+}
+
+bool Dialogs::isDialog() const
+{
+    return m_is_dialog;
 }
 
 bool Dialogs::isMenu() const
 {
-    return m_is_open && m_content.is_menu;
+    return m_is_menu;
 }
 
 uint64_t Dialogs::number() const
@@ -173,43 +212,50 @@ void Dialogs::press(size_t button)
 
 void Dialogs::choose(size_t item)
 {
-    if (!isMenu() || item >= m_content.items.size())
+    if (!m_is_menu || item >= m_items.size() || !m_items[item].is_enabled)
         return;
-    const std::function<void()> action = m_content.items[item].action;
-    close();
+    const std::function<void()> action = m_items[item].action;
+    closeMenu();
     action();
 }
 
 Rml::ElementList Dialogs::buttons() const
 {
     Rml::ElementList elements;
-    m_document->QuerySelectorAll(elements, m_content.is_menu ? "#menu button" : ".dialog-buttons button");
+    m_document->QuerySelectorAll(elements, m_is_menu ? "#menu button" : ".dialog-buttons button");
     return elements;
 }
 
 void Dialogs::moveInMenu(int step)
 {
-    const Rml::ElementList items = buttons();
+    Rml::ElementList items = buttons();
+    std::erase_if(items, [](Rml::Element * item) { return item->IsClassSet("off"); });
     if (items.empty())
         return;
     const auto current = std::ranges::find(items, m_context.GetFocusElement());
     const int count = int(items.size());
     const int index = current == items.end() ? (step > 0 ? 0 : count - 1) :
         (int(current - items.begin()) + step + count) % count;
-    items[size_t(index)]->Focus(true);
+    focusItem(*items[size_t(index)]);
+}
+
+void Dialogs::focusItem(Rml::Element & item)
+{
+    item.Focus(true);
+    item.ScrollIntoView({Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest, Rml::ScrollBehavior::Instant});
 }
 
 bool Dialogs::pressKey(const SDL_KeyboardEvent & event)
 {
-    if (m_is_new)
+    if (m_dialog_is_new || m_menu_is_new)
         update();
     Rml::Element * focus = m_context.GetFocusElement();
     const bool on_button = focus && focus->GetTagName() == "button";
     switch (event.key)
     {
     case SDLK_ESCAPE:
-        if (isMenu())
-            close();
+        if (m_is_menu)
+            closeMenu();
         else if (const std::function<void()> cancel = m_cancel)
             cancel();
         return true;
@@ -220,17 +266,18 @@ bool Dialogs::pressKey(const SDL_KeyboardEvent & event)
         if (on_button)
             focus->Click();
         else if (const auto button = std::ranges::find_if(m_content.buttons, &DialogButton::is_default);
-                 !isMenu() && button != m_content.buttons.end())
+                 !m_is_menu && button != m_content.buttons.end())
             press(size_t(button - m_content.buttons.begin()));
         return true;
     default: break;
     }
-    if (!isMenu())
+    if (!m_is_menu)
         return false;
     switch (event.key)
     {
     case SDLK_DOWN: moveInMenu(1); break;
     case SDLK_UP: moveInMenu(-1); break;
+    case SDLK_TAB: moveInMenu(event.mod & SDL_KMOD_SHIFT ? -1 : 1); break;
     case SDLK_SPACE: return false;
     default: break;
     }
@@ -239,9 +286,9 @@ bool Dialogs::pressKey(const SDL_KeyboardEvent & event)
 
 void Dialogs::update()
 {
-    if (!m_is_open)
+    if (!isOpen())
         return;
-    if (m_describe)
+    if (m_is_dialog)
     {
         DialogContent described = m_describe(m_texts);
         m_cancel = std::move(described.cancel);
@@ -254,7 +301,7 @@ void Dialogs::update()
             .has_progress = described.progress.has_value(),
             .progress = std::format("{:.2f}%", described.progress.value_or(0.0f) * 100.0f),
             .has_input = m_input.has_value()};
-        if (m_is_new || content != m_content)
+        if (m_dialog_is_new || content != m_content)
         {
             m_content = std::move(content);
             m_model.DirtyAllVariables();
@@ -262,18 +309,29 @@ void Dialogs::update()
         else
             m_content.buttons = std::move(content.buttons);
     }
-    else if (m_is_new)
+    if (m_menu_is_new)
         m_model.DirtyAllVariables();
-    if (m_is_new)
+    if (m_dialog_is_new)
     {
-        m_is_new = false;
-        pullToFront();
-        m_document->Show(Rml::ModalFlag::Modal, Rml::FocusFlag::Document);
-        m_context.Update();
+        m_dialog_is_new = false;
+        show();
         focusFirst();
     }
-    if (isMenu())
+    if (m_menu_is_new)
+    {
+        m_menu_is_new = false;
+        show();
+        measureMenu();
+    }
+    if (m_is_menu)
         placeMenu();
+}
+
+void Dialogs::show()
+{
+    pullToFront();
+    m_document->Show(Rml::ModalFlag::Modal, Rml::FocusFlag::Document);
+    m_context.Update();
 }
 
 void Dialogs::focusFirst()
@@ -292,13 +350,45 @@ void Dialogs::focusFirst()
             elements[i]->Focus(true);
 }
 
+void Dialogs::measureMenu()
+{
+    if (!m_is_list || !m_control)
+        return;
+    Rml::Element * menu = m_document->GetElementById("menu");
+    menu->RemoveProperty(Rml::PropertyId::MaxHeight);
+    menu->SetProperty(Rml::PropertyId::MinWidth, Rml::Property(std::max(m_control->GetBox().GetSize(Rml::BoxArea::Border).x,
+        SMALLEST_LIST * m_context.GetDensityIndependentPixelRatio()), Rml::Unit::PX));
+    m_context.Update();
+    const Rml::Vector2f size = menu->GetBox().GetSize(Rml::BoxArea::Border);
+    m_list_size = {size.x, std::min(size.y, LONGEST_LIST * m_context.GetDensityIndependentPixelRatio())};
+    placeMenu();
+    m_context.Update();
+    if (Rml::Element * chosen = m_document->QuerySelector("#menu .on"))
+        focusItem(*chosen);
+}
+
 void Dialogs::placeMenu()
 {
     Rml::Element * menu = m_document->GetElementById("menu");
-    const Rml::Vector2f size = menu->GetBox().GetSize(Rml::BoxArea::Border);
     const Rml::Vector2i window = m_context.GetDimensions();
-    const model::Point point = desktop::placeMenu(m_place, {size.x, size.y}, {window.x, window.y});
-    menu->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(point.x), Rml::Unit::PX));
-    menu->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(point.y), Rml::Unit::PX));
+    model::Point corner;
+    if (m_is_list && m_control)
+    {
+        const Rml::Vector2f offset = m_control->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f control = m_control->GetBox().GetSize(Rml::BoxArea::Border);
+        const ListPlace place = placeList({offset.x, offset.y, control.x, control.y}, m_list_size, {window.x, window.y},
+            LIST_GAP * m_context.GetDensityIndependentPixelRatio());
+        menu->SetProperty(Rml::PropertyId::MaxHeight, Rml::Property(place.height, Rml::Unit::PX));
+        corner = place.corner;
+    }
+    else
+    {
+        menu->RemoveProperty(Rml::PropertyId::MaxHeight);
+        menu->RemoveProperty(Rml::PropertyId::MinWidth);
+        const Rml::Vector2f size = menu->GetBox().GetSize(Rml::BoxArea::Border);
+        corner = desktop::placeMenu(m_place, {size.x, size.y}, {window.x, window.y});
+    }
+    menu->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(corner.x), Rml::Unit::PX));
+    menu->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(corner.y), Rml::Unit::PX));
 }
 }

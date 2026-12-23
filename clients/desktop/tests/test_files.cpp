@@ -165,3 +165,15 @@ TEST(ContextMenu, StaysInsideTheWindow)
     EXPECT_LE(menu.x + 200.0f, 800.0f);
     EXPECT_LE(menu.y + 300.0f, 600.0f);
 }
+
+TEST(DropDownList, GoesWhereThereIsRoom)
+{
+    const ListPlace below = placeList({100.0f, 100.0f, 80.0f, 24.0f}, {200.0f, 300.0f}, {800, 600}, 4.0f);
+    EXPECT_EQ(below.corner.y, 128.0f);
+    EXPECT_EQ(below.height, 300.0f);
+    const ListPlace above = placeList({700.0f, 560.0f, 24.0f, 24.0f}, {200.0f, 100.0f}, {800, 600}, 4.0f);
+    EXPECT_EQ(above.corner.y, 456.0f);
+    EXPECT_EQ(above.corner.x, 596.0f);
+    const ListPlace scrolls = placeList({0.0f, 200.0f, 80.0f, 24.0f}, {200.0f, 900.0f}, {800, 600}, 4.0f);
+    EXPECT_EQ(scrolls.corner.y + scrolls.height, 596.0f);
+}

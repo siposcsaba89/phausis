@@ -15,4 +15,13 @@ model::Point placePopup(const PixelRect & control, model::Point popup_size, mode
     float gap);
 /// With a corner at the pointer, and always inside the window.
 model::Point placeMenu(model::Point pointer, model::Point menu_size, model::Size window);
+
+struct ListPlace
+{
+    model::Point corner;
+    float height = 0.0f; /// can be less than the list needs, then it scrolls
+};
+
+/// Below the control of a drop-down list, or above when there is more room.
+ListPlace placeList(const PixelRect & control, model::Point list_size, model::Size window, float gap);
 }

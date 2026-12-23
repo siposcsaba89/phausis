@@ -14,8 +14,8 @@
 
 namespace desktop
 {
-/// One dialog or one context menu over the window. While it is open, everything else gets no input. It is a document of its
-/// own, so RmlUi keeps the keyboard inside.
+/// One dialog and one menu over the window, and the menu can be over the dialog. While something is open, everything below
+/// gets no input. It is a document of its own, so RmlUi keeps the keyboard inside.
 class Dialogs
 {
 public:
@@ -25,14 +25,21 @@ public:
     Dialogs(const Dialogs &) = delete;
     Dialogs & operator=(const Dialogs &) = delete;
 
-    /// Replaces what is open. The function is called before each frame. With an input there is a text field.
+    /// Replaces the dialog that is open. The function is called before each frame. With an input there is a text field.
     void show(DescribeDialog describe, std::optional<std::string> input = {});
-    /// Closes before an item runs. The place is in pixels.
+    /// A context menu. It closes before an item runs. The place is in pixels.
     void showMenu(std::vector<MenuItem> items, model::Point place);
+    /// The drop-down list of a control of any document. The control has the class "open" meanwhile.
+    void showList(Rml::Element & control, std::vector<MenuItem> items);
+    /// The dialog and the menu.
     void close();
+    void closeMenu();
+    /// A dialog or a menu.
     bool isOpen() const;
+    bool isDialog() const;
+    /// Also when it is over a dialog.
     bool isMenu() const;
-    /// Another one for each dialog and menu, and after each end.
+    /// Another one for each dialog, and after each end.
     uint64_t number() const;
     std::string input() const;
 
@@ -54,8 +61,6 @@ private:
         std::vector<DialogButton> buttons;
         bool has_progress = false;
         std::string progress = "0%";
-        std::vector<MenuItem> items;
-        bool is_menu = false;
         bool has_input = false;
 
         bool operator==(const Content &) const = default;
@@ -63,8 +68,11 @@ private:
 
     Dialogs(Rml::Context & context, const Texts & texts);
     bool start();
-    void open();
+    void openMenu(std::vector<MenuItem> items);
+    void show();
     void focusFirst();
+    void focusItem(Rml::Element & item);
+    void measureMenu();
     void placeMenu();
     void press(size_t button);
     void choose(size_t item);
@@ -76,12 +84,18 @@ private:
     Rml::ElementDocument * m_document = nullptr;
     Rml::DataModelHandle m_model;
     Content m_content;
+    std::vector<MenuItem> m_items;
     DescribeDialog m_describe;
     std::function<void()> m_cancel;
     std::optional<std::string> m_input;
-    model::Point m_place;
-    bool m_is_open = false;
-    bool m_is_new = false;
+    model::Point m_place; /// of the context menu
+    Rml::ObserverPtr<Rml::Element> m_control; /// of the list
+    model::Point m_list_size;
+    bool m_is_dialog = false;
+    bool m_is_menu = false;
+    bool m_is_list = false; /// the menu
+    bool m_dialog_is_new = false;
+    bool m_menu_is_new = false;
     uint64_t m_number = 0;
 };
 }

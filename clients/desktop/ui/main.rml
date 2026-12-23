@@ -107,11 +107,8 @@
                     <label data-event-dblclick="reset(control.name)">{{control.label}}</label>
                     <input class="value" type="text" data-if="control.kind == 'slider'" data-attr-param="control.name" data-event-blur="leave_text(control.name)" data-event-keydown="text_key(control.name)" data-event-keyup="arrow_key_up"/>
                     <span class="value" data-if="control.kind == 'text'">{{control.text | rml}}</span>
-                    <div class="menu" data-if="control.kind == 'menu'" data-class-open="open_menu == control.name" data-class-missing="control.missing">
-                        <button class="opener" data-event-click="toggle_menu(control.name)"><span class="chosen">{{control.text | rml}}</span><icon name="down"/></button>
-                        <div class="list">
-                            <button data-for="choice : control.choices" data-class-on="choice.chosen" data-class-missing="choice.missing" data-event-click="choose(control.name, choice.name)"><icon name="check"/><span class="name">{{choice.label | rml}}</span><span class="note">{{choice.note}}</span></button>
-                        </div>
+                    <div class="menu" data-if="control.kind == 'menu'" data-class-missing="control.missing">
+                        <button class="opener" data-event-click="open_list(control.name)"><span class="chosen">{{control.text | rml}}</span><icon name="down"/></button>
                     </div>
                     <div class="choices" data-if="control.kind == 'choice'">
                         <button data-for="choice : control.choices" data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label | rml}}</button>
@@ -269,7 +266,7 @@
                 <input type="range" min="140" max="380" step="4" data-value="cell_size"/>
             </div>
             <icon class="large" name="photo"/>
-            <button id="language-button" data-class-on="open_menu == 'language'" data-event-click="toggle_menu('language')"><icon name="language"/><div class="tip">[[language.tip]]</div></button>
+            <button id="language-button" data-event-click="open_list('language')"><icon name="language"/><div class="tip">[[language.tip]]</div></button>
         </div>
     </div>
 </div>
@@ -294,9 +291,6 @@
 </div>
 
 <div id="label" class="popup"/>
-<div id="languages" class="popup" data-if="in_gallery &amp;&amp; open_menu == 'language'">
-    <button data-for="language : languages" data-class-on="language.chosen" data-event-click="choose_language(language.name)"><icon name="check"/>{{language.label | rml}}</button>
-</div>
 <div id="help" class="popup" data-if="help != ''">
     <div data-if="help == 'curve'">
         <p class="strong">[[help.curve_title]]</p>
