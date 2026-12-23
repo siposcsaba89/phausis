@@ -18,6 +18,12 @@ const int32_t SMALLEST_TILE = 256;
 const uint64_t MEMORY_FOR_LARGE_TILES = uint64_t(4) << 30; /// the tiles need about 200 MB
 const size_t MAX_KNOWN_NOISE = 64;
 
+bool isOutOfMemory(const napalm::Error & error)
+{
+    return error.code() == VK_ERROR_OUT_OF_DEVICE_MEMORY || error.code() == VK_ERROR_OUT_OF_HOST_MEMORY;
+}
+}
+
 struct NapalmPhoto : GpuPhoto
 {
     std::unique_ptr<napalm::Img> image;
@@ -41,6 +47,8 @@ struct NapalmPhoto : GpuPhoto
     float black() const { return cvl::keptBlack(info.sensor.linearization); }
 };
 
+namespace
+{
 const napalm::Img & imageOf(const GpuPhoto & photo)
 {
     return *static_cast<const NapalmPhoto &>(photo).image;
@@ -145,9 +153,26 @@ bool NapalmGpu::hasDetail(const GpuPhoto & photo, const DetailSettings & setting
     return !known.linear || known.detail == settings;
 }
 
-void NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & settings)
+bool NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & settings)
 {
     NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
+    try
+    {
+        takeDetailStep(photo, settings);
+        return true;
+    }
+    catch (const napalm::Error & error)
+    {
+        if (settings.isOff() || !isOutOfMemory(error))
+            throw;
+        photo.work.reset();
+        m_detail.releaseMemory();
+        return false;
+    }
+}
+
+void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings)
+{
     const color::MosaicInfo & mosaic = photo.info.sensor.mosaic;
     if (settings.isOff())
     {

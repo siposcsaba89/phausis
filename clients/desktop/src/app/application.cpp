@@ -814,6 +814,8 @@ void Application::takePicture()
             m_statistics = finished->statistics;
             m_ui->showHistogram(m_statistics.transform(shapeOf));
             showTones();
+            if (finished->detail_skipped && std::exchange(m_told_detail_skipped, finished->photo_number) != finished->photo_number)
+                m_editor->showNotice(detailSkipped());
             m_ui->show(content());
             if (!finished->has_detail && finished->number == m_requests.last())
             {

@@ -36,6 +36,7 @@ void PictureSource::request(PictureRequest request)
         {
             finished.statistics = result->statistics;
             finished.has_detail = result->finished;
+            finished.detail_skipped = result->detail_skipped;
             results->in_memory = !result->display_image;
         }
         if (results->newest.put(number, std::move(finished)))

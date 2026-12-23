@@ -24,8 +24,8 @@ void write(Workspace & workspace, const ExportOptions & options, const Keep & ke
     if (!step.startWriting())
         return;
     const ExportTarget target{options.folder, step.photo().path.stem(), options.replace};
-    const auto finish = workspace.onMainThread<Written>([step](Written file) mutable {
-        step.finish(file.transform([](const fs::path & path) { return JobResult{path}; }));
+    const auto finish = workspace.onMainThread<Written>([step, detail_skipped = rendered->detail_skipped](Written file) mutable {
+        step.finish(file.transform([&](const fs::path & path) { return JobResult{.file = path, .detail_skipped = detail_skipped}; }));
     });
     const Services & services = workspace.services();
     services.workers->run(WorkKind::Save, [writer = services.writer, exports = services.exports,

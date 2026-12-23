@@ -13,6 +13,7 @@ struct FakeGpuState
     std::function<void(const std::string &)> on_step = [](const std::string &) {};
     std::function<void()> on_create = [] {};
     bool has_detail_work = false;
+    bool has_memory_for_detail = true;
     model::Size max_image_size{20000, 20000};
     std::atomic<int> created = 0;
     std::atomic<int> photos = 0;
@@ -76,12 +77,15 @@ public:
         return !m_state.has_detail_work || static_cast<const Photo &>(photo).detail == settings;
     }
 
-    void improveDetail(render::GpuPhoto & changed, const render::DetailSettings & settings) override
+    bool improveDetail(render::GpuPhoto & changed, const render::DetailSettings & settings) override
     {
         Photo & photo = static_cast<Photo &>(changed);
         m_state.add(std::string("detail ") + photo.name);
+        if (!m_state.has_memory_for_detail && !settings.isOff())
+            return false;
         if (++photo.detail_steps % DETAIL_STEPS == 0)
             photo.detail = settings;
+        return true;
     }
 
     void render(const render::GpuPhoto &, const render::RenderSetup & setup, const render::Strip & strip,

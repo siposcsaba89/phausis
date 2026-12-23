@@ -122,9 +122,9 @@ public:
     {
         return m_gpu.hasDetail(photo, settings);
     }
-    void improveDetail(render::GpuPhoto & photo, const render::DetailSettings & settings) override
+    bool improveDetail(render::GpuPhoto & photo, const render::DetailSettings & settings) override
     {
-        m_gpu.improveDetail(photo, settings);
+        return m_gpu.improveDetail(photo, settings);
     }
     void render(const render::GpuPhoto & photo, const render::RenderSetup & setup, const render::Strip & strip,
         std::span<std::byte> pixels, render::StripStatistics * statistics) override

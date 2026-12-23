@@ -248,6 +248,7 @@ Value describePreview(Preview preview)
         {"revision", preview.revision},
         {"clipped_share", preview.statistics ? Value(preview.statistics->clipped_share) : Value()},
         {"histogram", std::move(histogram)},
+        {"detail_skipped", preview.detail_skipped},
     };
 }
 
@@ -355,6 +356,7 @@ Value describeItem(JobKind kind, const JobItem & item)
     {
         result.push_back({"state", "done"});
         result.push_back({"file", toUtf8((*item.result)->file)});
+        result.push_back({"detail_skipped", (*item.result)->detail_skipped});
     }
     else
     {
@@ -672,7 +674,8 @@ std::vector<CommandInfo> describeAll()
         {"redo_group", "Starts to repeat what undo_group took back and returns the job", {groupArgument()},
             groupHandler<startRedo>, false, false, true},
         {"render_preview", "The photo with its current edit as a JPEG, with a histogram, the share of clipped pixels from 0 "
-            "to 1, and the revision that commands with a position need",
+            "to 1, and the revision that commands with a position need. detail_skipped: the graphics memory is too small "
+            "for the noise reduction and the sharpening",
             {onePhoto(), longestSide("Width or height in pixels, whichever is larger. A photo is never enlarged.", true),
              regionArgument()},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
@@ -687,7 +690,8 @@ std::vector<CommandInfo> describeAll()
                 renderPreview(workspace, arguments.photo("photo"), options, withValue(std::move(done), describePreview));
             }, true},
         {"export_start", "Starts to write photos with their edits as JPEG files and returns the job. See job_status. A file "
-            "with the same name is kept, and the new one gets a number.",
+            "with the same name is kept, and the new one gets a number. detail_skipped in the result: the graphics memory was too small for the "
+            "noise reduction and the sharpening.",
             {manyPhotos(),
              {"folder", "Full path of an existing folder for the files", ArgumentType::Folder},
              longestSide("Largest width or height in pixels. Without it the size of the photo.", false),

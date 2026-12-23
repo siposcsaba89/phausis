@@ -176,6 +176,11 @@ Message couldNotShow(const model::Error & error)
     return withReason("notice.picture_not_shown", reasonOf(error.code));
 }
 
+Message detailSkipped()
+{
+    return simple("notice.detail_skipped");
+}
+
 Message couldNotSave(const model::PhotoId & photo)
 {
     return withName("notice.not_saved", fileName(photo));

@@ -30,6 +30,7 @@ struct Preview
     std::vector<std::byte> jpeg;
     model::Size size;
     std::optional<model::RenderStatistics> statistics;
+    bool detail_skipped = false; /// see model::RenderResult
     uint64_t revision = 0; /// for commands with a position in this image
 };
 

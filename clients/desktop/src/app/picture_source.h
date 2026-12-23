@@ -28,6 +28,7 @@ struct FinishedPicture
     model::Result<gpu::Picture> picture;
     std::optional<model::RenderStatistics> statistics;
     bool has_detail = true; /// false: the same request without may_be_unfinished gives a better one
+    bool detail_skipped = false;
 };
 
 /// The pictures of the renderer, as images of the graphics chip or as pixels in memory. Belongs to the main thread and

@@ -61,6 +61,7 @@ struct RenderResult
     std::optional<RenderStatistics> statistics; /// only for previews
     std::shared_ptr<DisplayImage> display_image;
     bool finished = true; /// false: a later request gives a better picture, see RenderRequest::may_be_unfinished
+    bool detail_skipped = false; /// too little graphics memory for the noise reduction and the sharpening it should have
 };
 
 /// Calls return at once. The completion runs exactly once, on any thread.

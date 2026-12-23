@@ -306,6 +306,7 @@ void renderPreview(Workspace & workspace, model::PhotoId photo, PreviewOptions o
                 return command.finish(std::unexpected(rendered->error()));
             preview->size = (*rendered)->image.size;
             preview->statistics = (*rendered)->statistics;
+            preview->detail_skipped = (*rendered)->detail_skipped;
             const auto finish = [preview](Command & command, Encoded jpeg) {
                 if (!jpeg)
                     return command.finish(std::unexpected(jpeg.error()));

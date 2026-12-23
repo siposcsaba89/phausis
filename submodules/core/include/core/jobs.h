@@ -38,6 +38,7 @@ struct JobResult
     bool changed = false;
     std::vector<model::ParamId> skipped = {}; /// settings that could not be copied
     MovedFiles moved = {}; /// after Move, Rename and Recycle, and when a group of Rename is taken back or repeated
+    bool detail_skipped = false; /// by an export, see model::RenderResult
 };
 
 struct JobItem

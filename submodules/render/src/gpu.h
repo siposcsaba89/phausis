@@ -57,8 +57,9 @@ public:
     /// Whether render() shows the photo with these settings.
     virtual bool hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const = 0;
     /// One step towards it, to be repeated until hasDetail(). Until then render() shows what it showed before. A step
-    /// for another photo or with other settings gives up what was not finished.
-    virtual void improveDetail(GpuPhoto & photo, const DetailSettings & settings) = 0;
+    /// for another photo or with other settings gives up what was not finished. Returns false when there is too little
+    /// graphics memory for it. Settings that are off always work.
+    virtual bool improveDetail(GpuPhoto & photo, const DetailSettings & settings) = 0;
     /// Writes the packed rows of the strip. The statistics can be null.
     virtual void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
         std::span<std::byte> pixels, StripStatistics * statistics) = 0;

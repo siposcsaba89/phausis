@@ -269,6 +269,7 @@ private:
     PictureRequest m_asked; /// the last one
     DriveThreads m_drives;
     ShownPicture m_shown;
+    uint64_t m_told_detail_skipped = 0; /// the last photo with this notice
     color::Geometry m_image_geometry; /// of the image that belongs into the view
     std::optional<ImageView> m_crop_view; /// while the crop tool is open
     model::Size m_crop_picture;
