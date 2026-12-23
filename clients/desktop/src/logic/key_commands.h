@@ -19,6 +19,7 @@ enum class KeyCommand
     ShowGallery,
     ShowEditor,
     Search,
+    ToggleFolders,
     Left,
     Right,
     Up,

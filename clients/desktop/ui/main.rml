@@ -5,12 +5,14 @@
     <link type="text/rcss" href="controls.rcss"/>
     <link type="text/rcss" href="layout.rcss"/>
     <link type="text/rcss" href="gallery.rcss"/>
+    <link type="text/rcss" href="folders.rcss"/>
 </head>
 <body data-model="window">
 
 <div id="topbar" data-class-inactive="!active">
     <div class="side">
         <div class="mark"/>
+        <button class="tool bare folders-button" data-if="in_gallery" data-class-on="folders_shown" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip left"><span>Folders (Ctrl+B)</span></div></button>
         <div class="crumb" data-if="!in_gallery &amp;&amp; has_photo">
             <span class="strong">{{photo_name}}</span>
             <span class="dim">{{photo_details}}</span>
@@ -98,6 +100,25 @@
 </div>
 
 <div id="library" class="view" data-class-active="in_gallery">
+<div id="folders" data-class-closed="!folders_shown">
+    <div id="tree">
+        <div class="rows">
+            <div class="folder">
+                <div class="arrow"><icon name="next"/></div>
+                <icon class="kind" name="open"/>
+                <div class="label"/>
+                <div class="star"><icon name="star"/></div>
+            </div>
+        </div>
+    </div>
+    <div class="subfolders">
+        <span>Include subfolders</span>
+        <button class="switch" data-class-on="with_subfolders" data-event-click="act('toggle_subfolders')"><div class="knob"/></button>
+    </div>
+    <div id="folder-tip"><span/></div>
+</div>
+<div id="folders-edge" data-class-closed="!folders_shown"><div class="line"/></div>
+<div class="photos">
     <div id="gallery">
         <div class="cells">
             <div class="card">
@@ -122,6 +143,7 @@
         <icon name="photo"/>
         <p class="strong">No raw photos in this folder</p>
         <p class="dim">PixelLight reads CR2, ARW, ORF and DNG files.</p>
+        <p class="dim" data-if="!with_subfolders">Photos in its subfolders are not included.</p>
         <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>Open another folder</button>
     </div>
     <div class="empty" data-if="empty_gallery == 'found'">
@@ -146,6 +168,7 @@
             <icon class="large" name="photo"/>
         </div>
     </div>
+</div>
 </div>
 <div class="notice" data-if="notice != ''">
     <p>{{notice}}</p>

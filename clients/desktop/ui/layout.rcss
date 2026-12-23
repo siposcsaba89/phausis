@@ -80,7 +80,7 @@
 }
 .view { display: none; flex: 1 1 0; min-width: 0; }
 .view.active { display: flex; }
-#library { flex-direction: column; position: relative; }
+.photos { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; position: relative; }
 .canvas {
     position: relative;
     flex: 1 1 0;

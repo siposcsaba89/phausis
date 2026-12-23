@@ -147,6 +147,7 @@ int runGalleryChecks(Application & application, Script & script)
     script.waitUntil([&] { return gallery.listNumber() != list; });
     script.settle();
     report.check("a dropped folder opens", gallery.listNumber() != list && !gallery.shown().empty());
+    checkExplorer(application, script, report);
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     return report.finish();

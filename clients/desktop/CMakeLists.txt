@@ -18,8 +18,12 @@ add_library(desktop_logic STATIC
     src/logic/controls.h
     src/logic/draw_reasons.cpp
     src/logic/draw_reasons.h
+    src/logic/drive_threads.cpp
+    src/logic/drive_threads.h
     src/logic/editor.cpp
     src/logic/editor.h
+    src/logic/folder_tree.cpp
+    src/logic/folder_tree.h
     src/logic/gallery.cpp
     src/logic/gallery.h
     src/logic/grid.cpp
@@ -29,6 +33,8 @@ add_library(desktop_logic STATIC
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
+    src/logic/photo_listing.cpp
+    src/logic/photo_listing.h
     src/logic/photo_order.cpp
     src/logic/photo_order.h
     src/logic/picture_requests.cpp
@@ -98,6 +104,10 @@ endif()
 add_library(desktop_app STATIC
     src/app/application.cpp
     src/app/application.h
+    src/app/explorer.cpp
+    src/app/explorer.h
+    src/app/folder_view.cpp
+    src/app/folder_view.h
     src/app/gallery_view.cpp
     src/app/gallery_view.h
     src/app/icon_element.cpp
@@ -116,11 +126,18 @@ add_library(desktop_app STATIC
     src/app/thumbnail_element.h
     src/app/ui.cpp
     src/app/ui.h
+    src/system/folders.h
     third_party/rmlui/RmlUi_Platform_SDL.cpp
     third_party/rmlui/RmlUi_Platform_SDL.h
 )
 target_include_directories(desktop_app SYSTEM PUBLIC third_party/rmlui)
 target_compile_definitions(desktop_app PUBLIC RMLUI_SDL_VERSION_MAJOR=3)
+if (WIN32)
+    target_sources(desktop_app PRIVATE src/system/folder_watcher_windows.cpp src/system/folders_windows.cpp)
+    target_link_libraries(desktop_app PUBLIC cfgmgr32)
+else()
+    target_sources(desktop_app PRIVATE src/system/folders_linux.cpp)
+endif()
 target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu clients_common ::rawio)
 
 set(PROGRAM_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
@@ -148,6 +165,7 @@ add_dependencies(pixellight desktop_files)
 if (BUILD_DESKTOP_DEV)
     add_library(desktop_dev STATIC
         dev/checks.cpp
+        dev/explorer_checks.cpp
         dev/gallery_checks.cpp
         dev/measure.cpp
         dev/preview_renderer.cpp
@@ -179,6 +197,7 @@ if (BUILD_UNIT_TESTS)
     add_executable(desktop_tests
         tests/test_controls.cpp
         tests/test_editor.cpp
+        tests/test_folders.cpp
         tests/test_gallery.cpp
         tests/test_window_logic.cpp
     )

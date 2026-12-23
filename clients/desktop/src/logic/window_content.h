@@ -22,6 +22,8 @@ enum class UiAction
     Next,
     SortByTime,
     SortByName,
+    ToggleFolders,
+    ToggleSubfolders,
     ClearSearch,
     Undo,
     Redo,
@@ -62,6 +64,8 @@ struct WindowContent
     std::string search_text;
     bool by_time = true;
     bool descending = true;
+    bool folders_shown = true;
+    bool with_subfolders = true;
     std::string position; /// of the photo in the gallery, "3 / 120"
     bool has_previous = false;
     bool has_next = false;

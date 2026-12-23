@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <SDL3/SDL_main.h>
 #include <rawio/photo_files.h>
+#include <core/file_system.h>
 #include <render/gpu_renderer.h>
 #include "app/resources.h"
 #include "app/start.h"
@@ -42,6 +43,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.scroll = true;
         else if (next && argument == "--cache")
             options.start.thumbnail_cache = fromUtf8(arguments[++i]);
+        else if (next && argument == "--settings")
+            options.start.settings_file = fromUtf8(arguments[++i]);
         else if (next && argument == "--delay")
             options.delay = std::atoi(arguments[++i]);
         else if (next && argument == "--check")
@@ -76,6 +79,12 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     options.start.only_input_from = dev::Script::DEVICE;
     options.start.focus = false;
     options.start.hidden = options.screenshots.has_value();
+    if (!options.start.settings_file)
+    {
+        options.start.settings_file = core::applicationDataFolder() / "settings of the checks.json";
+        std::error_code ignored;
+        std::filesystem::remove(*options.start.settings_file, ignored);
+    }
     auto created = Application::create(options.start, std::move(create_renderer));
     if (!created)
     {

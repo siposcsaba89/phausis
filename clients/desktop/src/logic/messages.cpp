@@ -32,6 +32,14 @@ std::string couldNotOpen(const std::string & file_name, const model::Error & err
     return std::format("{} could not be opened. {}", file_name, reasonOf(error.code));
 }
 
+std::string couldNotOpenFolder(const std::filesystem::path & folder, const model::Error & error)
+{
+    const char * reason = error.code == model::ErrorCode::NotFound ?
+        "It does not exist any more, or the drive is not connected." : error.code == model::ErrorCode::AccessDenied ?
+        "You do not have permission to read it." : "It could not be read. Check that the drive is connected.";
+    return std::format("The folder {} could not be opened. {}", core::toUtf8(folder), reason);
+}
+
 std::string couldNotChange(const model::Error & error)
 {
     switch (error.code)

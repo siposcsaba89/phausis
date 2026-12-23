@@ -1,5 +1,6 @@
 #include "dev/script.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <rawio/jpeg_files.h>
@@ -12,10 +13,50 @@ using Save = std::function<void(const std::string &)>;
 
 void showGallery(Application & application, Script & script, const std::string & name, const Save & save)
 {
+    if (application.gallery().shown().empty())
+        return save("no_photos_" + name);
     script.key(SDLK_HOME);
     script.key(SDLK_RIGHT);
     script.move(script.middleOf(script.find(".cells .card:nth-child(4)")));
     save("gallery_" + name);
+    Explorer & explorer = application.explorer();
+    if (application.gallery().shown().size() > 3 && !explorer.tree().rows().empty())
+    {
+        FolderTree & tree = explorer.tree();
+        const std::filesystem::path folder = *application.gallery().folder();
+        const auto shown = std::ranges::find_if(tree.rows(), [](const FolderRow & row) {
+            return row.kind == FolderRow::Kind::Folder && row.is_shown;
+        });
+        const int row = int(shown - tree.rows().begin());
+        if (shown != tree.rows().end() && !shown->is_open)
+            tree.toggle(row);
+        script.settle();
+        script.runFor(300);
+        script.settle();
+        explorer.view().focus();
+        tree.setCursor(row);
+        for (int i = 0; i < 3; ++i)
+            script.key(SDLK_DOWN);
+        script.settle();
+        script.move(script.middleOf(script.find(".folder.cursor .label")));
+        script.runFor(900);
+        save("tree_" + name);
+        tree.setFavourites({folder, folder / "2025", folder / "gone"});
+        script.settle();
+        std::filesystem::create_directory(folder / "gone");
+        std::filesystem::remove(folder / "gone");
+        script.waitUntil([&] { return tree.rows()[3].is_unreadable; });
+        script.key(SDLK_HOME);
+        script.settle();
+        script.key(SDLK_DOWN);
+        script.key(SDLK_DOWN);
+        script.settle();
+        script.move(script.middleOf(script.find(".folder.cursor .label")));
+        script.runFor(900);
+        save("favourites_" + name);
+        script.key(SDLK_ESCAPE);
+        tree.setFavourites({});
+    }
     for (const auto & [text, picture] : {std::pair(u8"\u0151sz", "search_"), {u8"ny\u00E1r", "nothing_found_"}})
     {
         script.key(SDLK_F, SDL_KMOD_LCTRL);
@@ -89,6 +130,10 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 640});
         save("gallery_small");
+        script.key(SDLK_B, SDL_KMOD_LCTRL);
+        save("gallery_small_no_panel");
+        script.key(SDLK_B, SDL_KMOD_LCTRL);
+        script.settle();
     }
     return 0;
 }

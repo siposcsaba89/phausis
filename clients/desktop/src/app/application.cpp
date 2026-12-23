@@ -80,6 +80,7 @@ Application::~Application()
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
     m_pictures.reset();
+    m_explorer.reset();
     m_gallery.reset();
     m_editor.reset();
     m_program.reset();
@@ -145,6 +146,8 @@ model::Result<void> Application::start()
         m_in_gallery = std::filesystem::is_directory(*m_options.path, ignored);
         open(*m_options.path);
     }
+    else
+        openLastFolder();
     refreshSize();
     SDL_AddEventWatch(watchResize, this);
     m_reasons.add(DrawReason::Start);
@@ -163,6 +166,9 @@ void Application::startCore(common::DataLock lock)
 
     m_editor = std::make_unique<Editor>(*m_workspace, m_workspace->services().workers,
         [this] { m_reasons.add(DrawReason::Edit); });
+    m_explorer = std::make_unique<Explorer>(*m_workspace, m_options.settings_file.value_or(common::defaultSettingsFile()),
+        Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .show = [this](const std::filesystem::path & folder) { showFolder(folder); }});
     const auto jpegs = std::make_shared<rawio::JpegFiles>();
     m_gallery = std::make_unique<Gallery>(*m_workspace, ThumbnailServices{
         .source = m_workspace->services().source,
@@ -175,7 +181,9 @@ void Application::startCore(common::DataLock lock)
         Gallery::Callbacks{
             .on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .on_problem = [this](std::string problem) { m_editor->showNotice(std::move(problem)); },
-            .on_ready = m_wake_up.signal()});
+            .on_ready = m_wake_up.signal(),
+            .watch = m_explorer->watch()});
+    m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
     if (!m_program->profileProblems().empty())
         m_editor->showNotice("Some camera profiles could not be read, so colours can look different.");
 }
@@ -195,6 +203,7 @@ bool Application::close()
     SDL_HideWindow(m_window.get());
     m_editor->cancelChange();
     m_ui->leaveTextField();
+    m_explorer->save();
     m_workspace->close();
     m_workspace->waitUntilClosed();
     const std::vector<model::PhotoId> unsaved = m_workspace->unsavedPhotos();
@@ -263,9 +272,11 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             wait = std::min(wait, ui_due - now());
         }
     }
-    if (const std::optional<core::Time> deadline = m_workspace->nextDeadline())
-        wait = std::min(wait, std::chrono::duration<double, std::milli>(*deadline -
-            std::chrono::steady_clock::now()).count());
+    for (const std::optional<core::Time> & deadline : {m_workspace->nextDeadline(), m_gallery->nextDeadline(),
+             m_explorer->nextDeadline()})
+        if (deadline)
+            wait = std::min(wait, std::chrono::duration<double, std::milli>(*deadline -
+                std::chrono::steady_clock::now()).count());
 
     SDL_Event event;
     const bool has_event = wait <= 0.0 ? SDL_PollEvent(&event) :
@@ -277,9 +288,10 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         while (SDL_PollEvent(&event));
     }
     m_workspace->runPending();
+    m_gallery->update();
+    m_explorer->update();
     if (paused || !m_running)
         return m_running;
-    m_gallery->update();
     if (m_in_gallery && m_gallery->hasThumbnails())
         m_reasons.add(DrawReason::Thumbnails);
 
@@ -299,7 +311,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
 void Application::open(const std::filesystem::path & path)
 {
     const uint64_t number = ++m_path_number;
-    m_workspace->services().workers->run(core::WorkKind::Load, [this, path, number, later = m_editor->later()] {
+    m_drives.run(path, [this, path, number, later = m_editor->later()] {
         std::error_code ignored;
         const bool is_folder = std::filesystem::is_directory(path, ignored);
         later([this, path, number, is_folder](Editor & editor) {
@@ -308,12 +320,44 @@ void Application::open(const std::filesystem::path & path)
             m_paths_done = number;
             if (is_folder)
             {
-                showGallery();
-                m_gallery->openFolder(path);
+                openFolder(path);
                 return;
             }
             m_show_opened = true;
             editor.open(path);
+        });
+    });
+}
+
+void Application::openFolder(const std::filesystem::path & folder)
+{
+    m_paths_done = ++m_path_number;
+    showGallery();
+    m_gallery->openFolder(folder, m_explorer->settings().with_subfolders);
+}
+
+void Application::showFolder(const std::filesystem::path & folder)
+{
+    if (!m_gallery->folder() || m_gallery->isFailed() ||
+        m_gallery->hasSubfolders() != m_explorer->settings().with_subfolders || !isSamePath(*m_gallery->folder(), folder))
+        openFolder(folder);
+}
+
+void Application::openLastFolder()
+{
+    const std::optional<std::filesystem::path> folder = m_explorer->settings().last_folder;
+    if (!folder)
+        return;
+    const uint64_t number = ++m_path_number;
+    m_drives.run(*folder, [this, folder = *folder, number, later = m_editor->later()] {
+        std::error_code ignored;
+        const bool is_there = std::filesystem::is_directory(folder, ignored);
+        later([this, folder, number, is_there](Editor &) {
+            if (number != m_path_number)
+                return;
+            m_paths_done = number;
+            if (is_there)
+                openFolder(folder);
         });
     });
 }
@@ -425,6 +469,8 @@ WindowContent Application::content() const
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
     content.in_gallery = m_in_gallery;
+    content.folders_shown = m_explorer->settings().folders_shown;
+    content.with_subfolders = m_explorer->settings().with_subfolders;
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
     content.active = m_image_size || flags & SDL_WINDOW_INPUT_FOCUS;
@@ -452,13 +498,15 @@ void Application::prepare()
         m_panning.reset();
         m_ui->placePicture(std::nullopt);
     }
+    m_explorer->prepare();
     m_ui->show(content());
     m_ui->update();
     m_prepared = true;
     if (m_in_gallery)
     {
         m_hold_until = 0.0;
-        if (m_ui->gallery().sync(*m_gallery))
+        const bool new_rows = m_explorer->sync();
+        if (m_ui->gallery().sync(*m_gallery) || new_rows)
             m_ui->update();
         return;
     }
@@ -629,8 +677,9 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         stopPointer();
         m_editor->finishKeys();
-        [[fallthrough]];
-    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        m_reasons.add(DrawReason::WindowState);
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED: m_explorer->refreshDrives(); [[fallthrough]];
     case SDL_EVENT_WINDOW_MAXIMIZED:
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: m_reasons.add(DrawReason::WindowState); break;
@@ -689,7 +738,7 @@ void Application::stopPointer()
 
 bool Application::run(KeyCommand command)
 {
-    if (m_in_gallery && moveInGallery(command))
+    if (m_in_gallery && (m_explorer->run(command) || moveInGallery(command)))
         return true;
     const model::Point middle{m_view.canvas().width * 0.5f, m_view.canvas().height * 0.5f};
     switch (command)
@@ -708,6 +757,10 @@ bool Application::run(KeyCommand command)
         showGallery();
         prepare();
         m_ui->focusSearch();
+        break;
+    case KeyCommand::ToggleFolders:
+        if (m_in_gallery)
+            m_explorer->toggle();
         break;
     case KeyCommand::Left: openNeighbour(-1); break;
     case KeyCommand::Right: openNeighbour(1); break;
@@ -831,6 +884,8 @@ void Application::act(UiAction action)
     case UiAction::Next: openNeighbour(1); break;
     case UiAction::SortByTime: sortBy(SortBy::Time); break;
     case UiAction::SortByName: sortBy(SortBy::Name); break;
+    case UiAction::ToggleFolders: m_explorer->toggle(); break;
+    case UiAction::ToggleSubfolders: m_explorer->toggleSubfolders(); break;
     case UiAction::ClearSearch: search({}); break;
     case UiAction::Undo: run(KeyCommand::Undo); break;
     case UiAction::Redo: run(KeyCommand::Redo); break;
@@ -929,6 +984,11 @@ Editor & Application::editor()
 Gallery & Application::gallery()
 {
     return *m_gallery;
+}
+
+Explorer & Application::explorer()
+{
+    return *m_explorer;
 }
 
 bool Application::isInGallery() const

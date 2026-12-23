@@ -1,8 +1,10 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -10,6 +12,8 @@
 #include <unordered_map>
 #include <vector>
 #include <core/workspace.h>
+#include "logic/drive_threads.h"
+#include "logic/photo_listing.h"
 #include "logic/photo_order.h"
 #include "logic/thumbnail_loader.h"
 
@@ -24,10 +28,14 @@ struct GalleryPhoto : ListedFile
     int version = 1; /// of its look, grows with every edit
     bool has_no_preview = false; /// then it is rendered like an edited one
     std::shared_ptr<const EditLook> look; /// empty until the edit was loaded
+    bool is_gone = false; /// from the disk
+    bool is_failed = false; /// the last try to read it
+    bool is_arriving = false; /// perhaps it is still being copied, so it is read again some times
+    int tries = 0;
 };
 
 /// The photos of a folder in the order they are shown, and their thumbnails. Photos are named by an index that stays the
-/// same until another folder is opened. Belongs to the main thread, and must end before the workspace.
+/// same until another folder is opened. Changes on the disk appear by themselves. Belongs to the main thread, and must end before the workspace.
 class Gallery
 {
 public:
@@ -36,6 +44,7 @@ public:
         std::function<void()> on_change;
         std::function<void(std::string)> on_problem; /// a sentence for the user
         std::function<void()> on_ready; /// from any thread: update() has something to do
+        WatchFolder watch = {}; /// optional
     };
 
     Gallery(core::Workspace & workspace, ThumbnailServices services, Callbacks callbacks);
@@ -43,8 +52,9 @@ public:
     Gallery(const Gallery &) = delete;
     Gallery & operator=(const Gallery &) = delete;
 
-    /// Photos in the folders inside are shown too.
-    void openFolder(const std::filesystem::path & folder);
+    void openFolder(const std::filesystem::path & folder, bool with_subfolders = true);
+    /// Reads the folder again and keeps the selection.
+    void includeSubfolders(bool with_subfolders);
     /// Selects the photo of the editor. If it is not in the gallery, its folder is opened.
     void follow(const model::PhotoId & photo);
     void search(const std::string & text);
@@ -52,8 +62,14 @@ public:
 
     /// Null before the first folder.
     const std::optional<std::filesystem::path> & folder() const;
+    bool hasSubfolders() const;
     bool isListing() const;
+    /// The folder could not be opened.
+    bool isFailed() const;
+    /// Also those that are gone.
     const std::vector<GalleryPhoto> & photos() const;
+    /// Without those that are gone.
+    size_t count() const;
     const std::vector<int> & shown() const;
     /// Another one for each opened folder.
     uint64_t listNumber() const;
@@ -76,6 +92,8 @@ public:
     void want(std::vector<int> photos);
     /// Takes what the threads have found out.
     void update();
+    /// When update() must be called without another reason.
+    std::optional<core::Time> nextDeadline() const;
     /// Results for a look that is not the current one are left out.
     std::vector<ThumbnailResult> takeThumbnails(size_t limit);
     bool hasThumbnails() const;
@@ -84,8 +102,18 @@ private:
     struct Scan;
 
     void open(const std::filesystem::path & folder, bool with_subfolders);
-    void add(uint64_t list, std::vector<core::ListedPhoto> photos, std::vector<catalog::FileStamp> stamps);
+    void add(uint64_t list, const PhotoListing & listing);
+    void append(const core::ListedPhoto & listed, const catalog::FileStamp & file);
+    void replace(int photo, const catalog::FileStamp & file);
+    void rename(int photo, const core::ListedPhoto & listed, const catalog::FileStamp & file);
+    void remove(const std::vector<int> & photos);
+    void readFacts(int photo);
     void finishListing(uint64_t list, const std::optional<model::Error> & error);
+    void noteChanges(uint64_t list, const std::vector<ListedPlace> & places);
+    void listChanges();
+    void merge(uint64_t list, const std::vector<ListedPlace> & places, const PhotoListing & listing);
+    /// True when the failed photo is read again later.
+    bool tryLater(int photo);
     void reorder();
     void handle(const core::Event & event);
     void refresh(const core::Document & document);
@@ -97,10 +125,18 @@ private:
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true); /// for calls that can come after the end
     int m_subscription = 0;
     std::shared_ptr<Scan> m_scan;
+    std::function<void(std::function<void()>)> m_post; /// for other threads
 
     std::optional<std::filesystem::path> m_folder;
     uint64_t m_list = 0;
     bool m_listing = false;
+    bool m_with_subfolders = true;
+    bool m_is_failed = false;
+    std::shared_ptr<void> m_watch;
+    std::vector<ListedPlace> m_changed; /// not listed again yet
+    bool m_listing_changes = false;
+    std::map<int, core::Time> m_try_later;
+    size_t m_gone = 0;
     size_t m_unknown_times = 0;
     std::vector<GalleryPhoto> m_photos;
     std::unordered_map<std::filesystem::path::string_type, int> m_by_path;
@@ -117,7 +153,7 @@ private:
     std::set<int> m_loading;
     std::vector<ThumbnailResult> m_failed;
     ThumbnailLoader m_loader;
-    core::WorkerThreads m_scanner{1};
+    DriveThreads m_drives;
 };
 
 /// Every setting that changes the picture.
