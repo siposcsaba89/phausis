@@ -6,6 +6,7 @@
 #include <model/edit.h>
 #include <model/photo.h>
 #include <model/render.h>
+#include <model/tone.h>
 
 namespace
 {
@@ -74,7 +75,13 @@ TEST(EditState, EveryFieldTakesPartInTheComparison)
         [](auto & s) { s.profile.version = 2; },
         [](auto & s) { s.white_balance.custom.emplace(5000.0f, 0.0f); },
         [](auto & s) { s.tone.exposure = 0.5f; },
+        [](auto & s) { s.tone.contrast = 6.0f; },
+        [](auto & s) { s.tone.highlights = 6.0f; },
         [](auto & s) { s.tone.shadows = 6.0f; },
+        [](auto & s) { s.tone.whites = 6.0f; },
+        [](auto & s) { s.tone.blacks = 6.0f; },
+        [](auto & s) { s.colour.vibrance = 6.0f; },
+        [](auto & s) { s.colour.saturation = 6.0f; },
         [](auto & s) { s.tone.curve.points = {{0.0f, 0.0f}, {1.0f, 0.9f}}; },
         [](auto & s) { s.framing.crop.width = 0.5f; },
         [](auto & s) { s.framing.angle = 1.0f; },
@@ -94,8 +101,17 @@ TEST(EditState, StartsWithTodaysDefaults)
     const color::ColorParameters today;
     EXPECT_FALSE(state.white_balance.custom);
     EXPECT_EQ(state.tone.exposure, today.exposure);
-    EXPECT_EQ(state.tone.shadows, today.shadows);
+    EXPECT_EQ(model::blackPointOf(state.tone.blacks), today.shadows);
     EXPECT_EQ(state.tone.curve.points, today.tone_control_points);
+}
+
+TEST(Blacks, ReachTheOldRangeAndComeBack)
+{
+    EXPECT_FLOAT_EQ(model::blackPointOf(100.0f), -100.0f);
+    EXPECT_FLOAT_EQ(model::blackPointOf(-100.0f), 100.0f);
+    EXPECT_EQ(model::blacksFromOldShadows(5.0f), 0.0f);
+    for (const float shadows : {-100.0f, -33.3f, 4.9f, 5.0f, 6.0f, 40.0f, 100.0f})
+        EXPECT_NEAR(model::blackPointOf(model::blacksFromOldShadows(shadows)), shadows, 1e-4f);
 }
 
 TEST(EditState, CustomWhiteBalanceComparesNumbers)

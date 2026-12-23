@@ -5,6 +5,7 @@
 #include <CVLight/tone_mapping.h>
 #include <CVLight/histogram.h>
 #include <model/geometry.h>
+#include <model/tone.h>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
 #include "napalm_gpu.h"
@@ -135,7 +136,7 @@ std::vector<Edit> edits()
         {"default", [](model::EditState &) {}},
         {"exposure_up", [](model::EditState & e) { e.tone.exposure = 1.0f; }},
         {"exposure_down", [](model::EditState & e) { e.tone.exposure = -1.5f; }},
-        {"shadows", [](model::EditState & e) { e.tone.shadows = 40.0f; }},
+        {"shadows", [](model::EditState & e) { e.tone.blacks = model::blacksFromOldShadows(40.0f); }},
         {"curve", [](model::EditState & e) {
              e.tone.curve.points = {{0.0f, 0.0f}, {0.25f, 0.15f}, {0.7f, 0.85f}, {1.0f, 1.0f}};
          }},

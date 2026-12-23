@@ -194,11 +194,11 @@ TEST(EditSession, UndoByOneWhileTheOtherHasAnOpenSession)
 
     EXPECT_TRUE(photo->undo());
     EXPECT_TRUE(drag.isOpen());
-    EXPECT_EQ(drag.preview()->tone.shadows, 5.0f);
+    EXPECT_EQ(drag.preview()->tone.shadows, 0.0f);
     EXPECT_EQ(drag.preview()->tone.exposure, 0.5f);
 
     ASSERT_TRUE(drag.commit());
-    EXPECT_EQ(photo->state()->tone.shadows, 5.0f);
+    EXPECT_EQ(photo->state()->tone.shadows, 0.0f);
     EXPECT_EQ(photo->state()->tone.exposure, 0.5f);
     EXPECT_EQ(photo->history().entries().size(), 2u);
     EXPECT_FALSE(photo->redo());
@@ -220,7 +220,7 @@ TEST(EditSession, PreviewFollowsTheCurrentStateAndIsKeptWhenNothingChanges)
     const auto second = session.preview();
     EXPECT_EQ(second->tone.shadows, 20.0f);
     EXPECT_EQ(second->tone.exposure, 0.5f);
-    EXPECT_EQ(first->tone.shadows, 5.0f);
+    EXPECT_EQ(first->tone.shadows, 0.0f);
     ASSERT_TRUE(photo->goTo(0));
     EXPECT_EQ(*session.preview(), *first);
     ASSERT_TRUE(session.commit());

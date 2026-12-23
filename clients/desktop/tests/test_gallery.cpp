@@ -99,7 +99,7 @@ TEST(PhotoLook, HasEverySettingInItsText)
         return describeLook(request);
     };
     const std::set<std::string> texts{text([](auto &) {}), text([](auto & s) { s.tone.exposure = 0.001f; }),
-        text([](auto & s) { s.tone.shadows = 6.0f; }), text([](auto & s) { s.tone.curve.points = {{0, 0}, {1, 0.5f}}; }),
+        text([](auto & s) { s.colour.saturation = 6.0f; }), text([](auto & s) { s.tone.curve.points = {{0, 0}, {1, 0.5f}}; }),
         text([](auto & s) { s.tone.curve.points = {{0, 0}, {1, 0.6f}}; }), text([](auto & s) { s.process_version = 1; }),
         text([](auto & s) { s.white_balance.custom.emplace(5000.0f, 1.0f); }),
         text([](auto & s) { s.white_balance.custom.emplace(5000.0f, 2.0f); }),

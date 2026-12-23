@@ -6,6 +6,7 @@
 #include <color/curve.h>
 #include <color/profile.h>
 #include <model/geometry.h>
+#include <model/tone.h>
 
 namespace render
 {
@@ -82,7 +83,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     color::UserCameraProfile user;
     user.color_params.color_temprature = request.white_balance;
     user.color_params.exposure = request.state->tone.exposure;
-    user.color_params.shadows = request.state->tone.shadows;
+    user.color_params.shadows = model::blackPointOf(request.state->tone.blacks);
     user.color_params.gain = photo.gain;
     user.color_params.shadow_scale = photo.shadow_scale;
     user.updateCameraProfile(profile);

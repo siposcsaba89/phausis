@@ -382,7 +382,7 @@ TEST_F(CommandList, WrongNamesAndMissingArgumentsAreNamed)
     expectError("reset_params", {{"photo", PHOTO}, {"params", Value::List{"exposure", "Exposure"}}}, "params[1]");
     expectError("copy_settings", {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"masks"}}}, "settings[0]");
     expectError("copy_settings", {{"from", PHOTO}, {"settings", Value::List{"tint"}}}, "to is missing");
-    expectBadParam("contrast", 1, "params.contrast");
+    expectBadParam("glow", 1, "params.glow");
     expectBadParam("shadows", 1, "params.shadows is given twice");
 }
 
