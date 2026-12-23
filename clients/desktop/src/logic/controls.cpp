@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <core/edit_rules.h>
+#include "logic/messages.h"
 
 namespace desktop
 {
@@ -13,19 +14,19 @@ namespace
 struct Placement
 {
     model::ParamId id;
-    std::string_view section;
+    std::string_view section; /// the key of its title
 };
 
-constexpr std::string_view OTHER_SECTION = "More";
+constexpr std::string_view OTHER_SECTION = "section.more";
 
 /// Only the order on the screen. A setting that is not listed appears in the last section.
 constexpr Placement PLACEMENTS[] = {
     {model::ParamId::profile, ""},
-    {model::ParamId::exposure, "Light"},
-    {model::ParamId::shadows, "Light"},
-    {model::ParamId::white_balance_mode, "Colour"},
-    {model::ParamId::temperature, "Colour"},
-    {model::ParamId::tint, "Colour"},
+    {model::ParamId::exposure, "section.light"},
+    {model::ParamId::shadows, "section.light"},
+    {model::ParamId::white_balance_mode, "section.colour"},
+    {model::ParamId::temperature, "section.colour"},
+    {model::ParamId::tint, "section.colour"},
 };
 
 std::string labelOfName(std::string_view name)
@@ -37,39 +38,45 @@ std::string labelOfName(std::string_view name)
     return label;
 }
 
-std::string textOf(const core::Document & document, const model::ParamValue & value)
+std::string labelOf(const Texts & texts, const color::ProfileInfo & profile)
+{
+    return profile.id == core::APPROXIMATE_PROFILE ? texts("profile.built_in") : profile.label;
+}
+
+std::string textOf(const Texts & texts, const core::Document & document, const model::ParamValue & value)
 {
     if (const auto * crop = std::get_if<color::Crop>(&value))
-        return *crop == color::Crop() ? "Whole photo" : "Cropped";
+        return *crop == color::Crop() ? texts("crop.whole") : texts("crop.cropped");
     const auto * name = std::get_if<std::string>(&value);
     if (!name)
         return {};
     for (const color::ProfileInfo & profile : document.profiles().list())
         if (color::toString(profile.id) == *name)
-            return profile.label;
+            return labelOf(texts, profile);
     return *name;
 }
 
-void addProfiles(Control & control, const core::Document & document, const std::string & current)
+void addProfiles(Control & control, const Texts & texts, const core::Document & document, const std::string & current)
 {
     const auto profiles = document.profiles().list();
     control.missing = !std::ranges::contains(profiles, current,
         [](const color::ProfileInfo & profile) { return color::toString(profile.id); });
     if (control.missing)
-        control.choices.push_back({.name = current, .label = current, .chosen = true, .note = "Missing",
+        control.choices.push_back({.name = current, .label = current, .chosen = true, .note = texts("profile.missing"),
             .missing = true});
     for (const color::ProfileInfo & profile : profiles)
     {
         const std::string name = color::toString(profile.id);
-        control.choices.push_back({.name = name, .label = profile.label, .chosen = name == current,
-            .note = profile.id == document.profiles().defaultId() ? "Standard" :
-                profile.provisional ? "Provisional" : ""});
+        control.choices.push_back({.name = name, .label = labelOf(texts, profile), .chosen = name == current,
+            .note = profile.id == document.profiles().defaultId() ? texts("profile.standard") :
+                profile.provisional ? texts("profile.provisional") : ""});
     }
 }
 
-Control describe(const core::ParamInfo & info, const core::Document * document, const model::EditState * shown)
+Control describe(const Texts & texts, const core::ParamInfo & info, const core::Document * document,
+    const model::EditState * shown)
 {
-    Control control{.name = std::string(info.name), .label = std::string(info.label)};
+    Control control{.name = std::string(info.name), .label = settingLabel(texts, info)};
     const core::NumberRange * range = rangeOf(info);
     const auto * names = std::get_if<std::vector<std::string_view>>(&info.limits);
     if (range)
@@ -94,33 +101,35 @@ Control describe(const core::ParamInfo & info, const core::Document * document, 
 
     if (names)
         for (const std::string_view name : *names)
-            control.choices.push_back({std::string(name), labelOfName(name),
+            control.choices.push_back({std::string(name),
+                texts.find(std::format("choice.{}.{}", info.name, name)).value_or(labelOfName(name)),
                 value && *value == model::ParamValue(std::string(name))});
     else if (range && value)
     {
         const float number = std::get<float>(*value);
-        control.text = formatNumber(info, number);
+        control.text = formatNumber(texts, info, number);
         control.position = positionOf(*range, number);
         const float start = positionOf(*range, std::get<float>(*standard));
         control.fill_start = std::min(start, control.position);
         control.fill_size = std::abs(control.position - start);
     }
     else if (value)
-        control.text = textOf(*document, *value);
+        control.text = textOf(texts, *document, *value);
     if (control.kind == ControlKind::Menu && value)
-        addProfiles(control, *document, std::get<std::string>(*value));
+        addProfiles(control, texts, *document, std::get<std::string>(*value));
     return control;
 }
 }
 
-std::vector<ControlSection> describeControls(const core::Document * document, const model::EditState * shown)
+std::vector<ControlSection> describeControls(const Texts & texts, const core::Document * document,
+    const model::EditState * shown)
 {
     std::vector<ControlSection> sections;
     const auto add = [&](std::string_view title, const core::ParamInfo & info) {
         auto section = std::ranges::find(sections, title, &ControlSection::title);
         if (section == sections.end())
             section = sections.insert(sections.end(), ControlSection{std::string(title), {}});
-        section->controls.push_back(describe(info, document, shown));
+        section->controls.push_back(describe(texts, info, document, shown));
         section->has_white_balance |= info.id == model::ParamId::white_balance_mode;
     };
     for (const Placement & placement : PLACEMENTS)
@@ -129,6 +138,9 @@ std::vector<ControlSection> describeControls(const core::Document * document, co
     for (const core::ParamInfo & info : core::paramList())
         if (!std::ranges::contains(PLACEMENTS, info.id, &Placement::id))
             add(OTHER_SECTION, info);
+    for (ControlSection & section : sections)
+        if (!section.title.empty())
+            section.title = texts(section.title);
     return sections;
 }
 
@@ -163,17 +175,15 @@ float nextValue(const core::NumberRange & range, float value, int direction)
     return std::clamp(float(std::round((value + direction * step) / finest) * finest), range.min, range.max);
 }
 
-std::string formatNumber(const core::ParamInfo & info, float value)
+std::string formatNumber(const Texts & texts, const core::ParamInfo & info, float value)
 {
     const core::NumberRange * range = rangeOf(info);
     const int decimals = range ? range->decimals : 2;
     std::string text;
     if (std::abs(value) < 0.5f * std::pow(10.0f, -float(decimals)))
         text = "0";
-    else if (range && range->min < 0.0f)
-        text = std::format("{:+.{}f}", value, decimals);
     else
-        text = std::format("{:.{}f}", value, decimals);
+        text = texts.number(value, decimals, range && range->min < 0.0f);
     return info.unit.empty() ? text : std::format("{} {}", text, info.unit);
 }
 

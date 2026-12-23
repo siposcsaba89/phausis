@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <format>
 #include <numeric>
 
 namespace desktop
@@ -82,13 +81,13 @@ float blackShare(const model::RenderStatistics & statistics)
     return pixels > 0.0 ? float(black / pixels) : 0.0f;
 }
 
-std::string shareText(float share)
+std::string shareText(const Texts & texts, float share)
 {
     const float percent = share * 100.0f;
     if (percent <= 0.0f)
-        return "0%";
+        return texts.percent(0.0);
     if (percent < 0.1f)
-        return "<0.1%";
-    return percent < 9.95f ? std::format("{:.1f}%", percent) : std::format("{:.0f}%", percent);
+        return "<" + texts.percent(0.1, 1);
+    return texts.percent(percent, percent < 9.95f ? 1 : 0);
 }
 }

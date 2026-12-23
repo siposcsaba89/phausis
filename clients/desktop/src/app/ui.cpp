@@ -12,6 +12,7 @@ namespace desktop
 {
 namespace
 {
+constexpr const char * MAIN_FILE = "ui/main.rml";
 constexpr const char * SHOWN = "shown"; /// the text a field got from us
 constexpr const char * PARAM = "param";
 constexpr const char * TOPIC = "topic"; /// of a help button and of its text
@@ -90,16 +91,18 @@ void Ui::SystemInterface::SetMouseCursor(const Rml::String & name)
 }
 
 model::Result<std::unique_ptr<Ui>> Ui::create(SDL_Window * window, gpu::UiRenderer & renderer,
-    const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, UiEvents & events)
+    const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts,
+    UiEvents & events)
 {
-    std::unique_ptr<Ui> ui(new Ui(window, events));
-    if (const auto started = ui->start(renderer, picture, thumbnails); !started)
+    std::unique_ptr<Ui> ui(new Ui(window, picture, thumbnails, texts, events));
+    if (const auto started = ui->start(renderer); !started)
         return std::unexpected(started.error());
     return ui;
 }
 
-Ui::Ui(SDL_Window * window, UiEvents & events) :
-    m_window(window), m_events(events), m_system(window)
+Ui::Ui(SDL_Window * window, const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts,
+    UiEvents & events) :
+    m_window(window), m_picture(picture), m_thumbnails(thumbnails), m_texts(texts), m_events(events), m_system(window)
 {
 }
 
@@ -110,8 +113,7 @@ Ui::~Ui()
         Rml::Shutdown();
 }
 
-model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture & picture,
-    gpu::ThumbnailAtlas & thumbnails)
+model::Result<void> Ui::start(gpu::UiRenderer & renderer)
 {
     const auto failed = [](const char * what) {
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, what});
@@ -140,11 +142,37 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture &
     m_context = Rml::CreateContext("main", {1, 1});
     if (!m_context || !createModel())
         return failed("the user interface did not start");
-    m_document = m_context->LoadDocument("ui/main.rml");
-    if (!m_document || !findElements(picture, thumbnails))
+    if (!loadDocument())
         return failed("the folder \"ui\" is missing or damaged");
-    m_document->Show(Rml::ModalFlag::None, Rml::FocusFlag::Document);
     return {};
+}
+
+bool Ui::loadDocument()
+{
+    const std::optional<std::string> rml = readFile(programFolder() / MAIN_FILE);
+    Rml::ElementDocument * document = rml ?
+        m_context->LoadDocumentFromMemory(m_texts.translateRml(*rml), MAIN_FILE) : nullptr;
+    if (!document)
+        return false;
+    if (!findElements(*document))
+    {
+        document->Close();
+        return false;
+    }
+    document->Show(Rml::ModalFlag::None, Rml::FocusFlag::Document);
+    m_document = document;
+    return true;
+}
+
+bool Ui::reload()
+{
+    leaveTextField();
+    hideLabel();
+    Rml::ElementDocument * old = m_document;
+    if (!loadDocument())
+        return false;
+    old->Close();
+    return true;
 }
 
 bool Ui::loadFonts()
@@ -171,6 +199,9 @@ bool Ui::createModel()
     Rml::DataModelConstructor constructor = m_context->CreateDataModel("window");
     if (!constructor)
         return false;
+    constructor.RegisterTransformFunc("rml", [](const Rml::VariantList & arguments) {
+        return Rml::Variant(Rml::StringUtilities::EncodeRml(firstText(arguments)));
+    });
     constructor.RegisterScalar<ControlKind>([](const ControlKind & kind, Rml::Variant & text) {
         text = Rml::String(nameOf(kind));
     });
@@ -209,6 +240,8 @@ bool Ui::createModel()
     constructor.Bind("photo_name", &m_content.photo_name);
     constructor.Bind("photo_details", &m_content.photo_details);
     constructor.Bind("opening", &m_content.opening);
+    constructor.Bind("languages", &m_content.languages);
+    constructor.Bind("not_found", &m_content.not_found);
     constructor.Bind("save_text", &m_content.save_text);
     constructor.Bind("save_problem", &m_content.save_problem);
     constructor.Bind("undo_label", &m_content.undo_label);
@@ -294,6 +327,9 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     bind("choose_curve_background", [this](Rml::Event &, const Arguments & arguments) {
         m_events.chooseCurveBackground(firstText(arguments));
     });
+    bind("choose_language", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.chooseLanguage(firstText(arguments));
+    });
     bind("leave_text", [this](Rml::Event & event, const Arguments & arguments) {
         m_events.finishKeys();
         Rml::Element * field = event.GetCurrentElement();
@@ -351,20 +387,28 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     });
 }
 
-bool Ui::findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails)
+bool Ui::findElements(Rml::ElementDocument & document)
 {
-    Rml::Element * gallery = m_document->GetElementById("gallery");
-    if (!gallery || !gallery->QuerySelector(".cells") || !m_document->GetElementById("tree"))
+    Rml::Element * gallery = document.GetElementById("gallery");
+    auto * photo = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("photo"));
+    auto * histogram = rmlui_dynamic_cast<HistogramElement *>(document.GetElementById("histogram"));
+    auto * curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
+    Rml::Element * label = document.GetElementById("label");
+    if (!gallery || !gallery->QuerySelector(".cells") || !document.GetElementById("tree") || !photo || !histogram ||
+        !curve || !label)
         return false;
-    m_gallery = std::make_unique<GalleryView>(*gallery, thumbnails, [this](int photo) { m_events.openPhoto(photo); });
+    if (m_gallery)
+        m_gallery->moveTo(*gallery);
+    else
+        m_gallery = std::make_unique<GalleryView>(*gallery, m_thumbnails, m_texts,
+            [this](int index) { m_events.openPhoto(index); });
     m_model.DirtyVariable("cell_size");
-    m_photo = rmlui_dynamic_cast<PhotoElement *>(m_document->GetElementById("photo"));
-    if (m_photo)
-        m_photo->attach(picture);
-    m_histogram = rmlui_dynamic_cast<HistogramElement *>(m_document->GetElementById("histogram"));
-    m_curve = rmlui_dynamic_cast<CurveElement *>(m_document->GetElementById("curve"));
-    m_label = m_document->GetElementById("label");
-    return m_photo && m_histogram && m_curve && m_label;
+    m_photo = photo;
+    m_photo->attach(m_picture);
+    m_histogram = histogram;
+    m_curve = curve;
+    m_label = label;
+    return true;
 }
 
 void Ui::pressCurveKey(Rml::Event & event)
@@ -419,6 +463,8 @@ void Ui::show(const WindowContent & content)
     take("photo_name", &WindowContent::photo_name);
     take("photo_details", &WindowContent::photo_details);
     take("opening", &WindowContent::opening);
+    take("languages", &WindowContent::languages);
+    take("not_found", &WindowContent::not_found);
     take("save_text", &WindowContent::save_text);
     take("save_problem", &WindowContent::save_problem);
     take("undo_label", &WindowContent::undo_label);
@@ -471,9 +517,10 @@ void Ui::update()
     if (!m_content.in_gallery)
         refreshTextFields();
     m_context->Update();
-    if (m_content.help.empty() && !m_labelled)
+    if (m_content.help.empty() && !m_labelled && m_content.open_menu != LANGUAGE_MENU)
         return;
     placeHelp();
+    placeLanguages();
     placeLabel();
     m_context->Update();
 }
@@ -490,6 +537,13 @@ void Ui::placeLabel()
 {
     if (m_labelled)
         place(m_label, m_labelled.get(), PopupSide::Below, LABEL_GAP);
+}
+
+void Ui::placeLanguages()
+{
+    if (m_content.open_menu == LANGUAGE_MENU)
+        place(m_document->GetElementById("languages"), m_document->GetElementById("language-button"), PopupSide::Below,
+            LABEL_GAP);
 }
 
 void Ui::place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap)
@@ -652,7 +706,7 @@ bool Ui::isOnCurve() const
 
 bool Ui::isInMenu() const
 {
-    return isWithin(m_context->GetHoverElement(), ".menu");
+    return isWithin(m_context->GetHoverElement(), ".menu, #languages, #language-button");
 }
 
 bool Ui::isInHelp() const

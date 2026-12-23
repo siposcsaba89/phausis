@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <gtest/gtest.h>
 #include <logic/histogram.h>
+#include "text_support.h"
 
 using namespace desktop;
 
@@ -46,8 +47,8 @@ TEST(Histogram, ShareOfBlackPixels)
     statistics.histogram[2][100] = 900;
     statistics.histogram[2][0] = 100;
     EXPECT_FLOAT_EQ(blackShare(statistics), 0.1f);
-    EXPECT_EQ(shareText(0.0f), "0%");
-    EXPECT_EQ(shareText(0.0001f), "<0.1%");
-    EXPECT_EQ(shareText(0.034f), "3.4%");
-    EXPECT_EQ(shareText(0.0996f), "10%");
+    EXPECT_EQ(shareText(ENGLISH, 0.0f), "0%");
+    EXPECT_EQ(shareText(ENGLISH, 0.0001f), "<0.1%");
+    EXPECT_EQ(shareText(ENGLISH, 0.034f), "3.4%");
+    EXPECT_EQ(shareText(ENGLISH, 0.0996f), "10%");
 }

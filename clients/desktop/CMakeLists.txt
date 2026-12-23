@@ -51,6 +51,8 @@ add_library(desktop_logic STATIC
     src/logic/label_timer.h
     src/logic/popup.cpp
     src/logic/popup.h
+    src/logic/texts.cpp
+    src/logic/texts.h
     src/logic/thumbnail_loader.cpp
     src/logic/thumbnail_loader.h
     src/logic/view.cpp
@@ -61,7 +63,8 @@ add_library(desktop_logic STATIC
 )
 target_include_directories(desktop_logic PUBLIC src)
 find_package(SDL3 CONFIG REQUIRED)
-target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE SDL3::SDL3)
+find_package(nlohmann_json CONFIG REQUIRED)
+target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE SDL3::SDL3 nlohmann_json::nlohmann_json)
 if (WIN32)
     target_sources(desktop_logic PRIVATE src/system/collation_windows.cpp)
     target_compile_definitions(desktop_logic PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -228,10 +231,12 @@ if (BUILD_UNIT_TESTS)
         tests/test_folders.cpp
         tests/test_gallery.cpp
         tests/test_histogram.cpp
+        tests/test_texts.cpp
         tests/test_window_logic.cpp
     )
     target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)
-    target_link_libraries(desktop_tests PRIVATE desktop_logic GTest::gtest GTest::gtest_main)
+    target_compile_definitions(desktop_tests PRIVATE DESKTOP_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(desktop_tests PRIVATE desktop_logic nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main)
     gtest_discover_tests(desktop_tests)
 
     if (BUILD_DESKTOP_DEV)

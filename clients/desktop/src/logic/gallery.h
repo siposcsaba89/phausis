@@ -15,6 +15,7 @@
 #include "logic/drive_threads.h"
 #include "logic/photo_listing.h"
 #include "logic/photo_order.h"
+#include "logic/texts.h"
 #include "logic/thumbnail_loader.h"
 
 namespace desktop
@@ -23,7 +24,6 @@ struct GalleryPhoto : ListedFile
 {
     using ListedFile::ListedFile;
 
-    std::string time_text;
     bool is_edited = false;
     int version = 1; /// of its look, grows with every edit
     bool has_no_preview = false; /// then it is rendered like an edited one
@@ -42,7 +42,7 @@ public:
     struct Callbacks
     {
         std::function<void()> on_change;
-        std::function<void(std::string)> on_problem; /// a sentence for the user
+        std::function<void(Message)> on_problem; /// for the user
         std::function<void()> on_ready; /// from any thread: update() has something to do
         WatchFolder watch = {}; /// optional
     };
@@ -158,6 +158,4 @@ private:
 
 /// Every setting that changes the picture.
 std::string describeLook(const model::RenderRequest & request);
-/// 23 Aug 2020, 14:05
-std::string timeText(std::chrono::local_seconds time);
 }

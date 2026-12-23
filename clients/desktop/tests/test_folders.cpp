@@ -55,14 +55,14 @@ TEST_F(Folders, TheWayOpensStepByStep)
     answer(ROOT / "photos", {"2026", "2025"});
     answer(ROOT / "photos" / "2026", {"trip", "Garden"});
     EXPECT_TRUE(asked.empty());
-    EXPECT_EQ(text(), "Computer\nData+\n  music\n  photos+\n    2025\n    2026+\n      Garden\n      >trip*\n");
+    EXPECT_EQ(text(), "folders.computer\nData+\n  music\n  photos+\n    2025\n    2026+\n      Garden\n      >trip*\n");
     EXPECT_EQ(tree.takeRowToSee(), 7);
     answer(ROOT / "photos", {"2026", "2025", "2024"});
     EXPECT_EQ(tree.rows()[size_t(tree.cursor())].label, "trip");
     EXPECT_FALSE(tree.takeRowToSee());
 
     answer(ROOT / "photos", {"2025"});
-    EXPECT_EQ(text(), "Computer\nData+\n  music\n  >photos+\n    2025\n");
+    EXPECT_EQ(text(), "folders.computer\nData+\n  music\n  >photos+\n    2025\n");
 }
 
 TEST_F(Folders, AMissingFolderOrAClosedOneEndsTheWay)
@@ -75,14 +75,14 @@ TEST_F(Folders, AMissingFolderOrAClosedOneEndsTheWay)
     tree.toggle(1);
     answer(ROOT / "photos", {"2026"});
     answer(ROOT, {"photos"});
-    EXPECT_EQ(text(), "Computer\nData\n");
+    EXPECT_EQ(text(), "folders.computer\nData\n");
 }
 
 TEST_F(Folders, KeysMoveOpenAndClose)
 {
     tree.setFavourites({ROOT / "photos"});
     tree.setRecent({ROOT / "music", ROOT / "photos"});
-    EXPECT_EQ(text(), "Favourites\nphotos\nRecent\nmusic\nComputer\nData\n");
+    EXPECT_EQ(text(), "folders.favourites\nphotos\nfolders.recent\nmusic\nfolders.computer\nData\n");
     tree.move(GridMove::Down, 10);
     EXPECT_EQ(tree.cursor(), 1);
     tree.move(GridMove::Up, 10);
@@ -100,7 +100,7 @@ TEST_F(Folders, KeysMoveOpenAndClose)
     tree.move(GridMove::Left, 10);
     EXPECT_EQ(tree.rows()[size_t(tree.cursor())].label, "Data");
     tree.move(GridMove::Left, 10);
-    EXPECT_EQ(text(), "Favourites\nphotos\nRecent\nmusic\nComputer\n>Data\n");
+    EXPECT_EQ(text(), "folders.favourites\nphotos\nfolders.recent\nmusic\nfolders.computer\n>Data\n");
     tree.move(GridMove::PageUp, 2);
     EXPECT_EQ(tree.cursor(), 3);
 }
@@ -113,7 +113,7 @@ TEST_F(Folders, WhatWasOpenStaysOpen)
     answer(ROOT / "photos", {"2026"});
     tree.reload(ROOT);
     answer(ROOT, {"photos", "new"});
-    EXPECT_EQ(text(), "Computer\nData+\n  new\n  photos+\n    2026\n");
+    EXPECT_EQ(text(), "folders.computer\nData+\n  new\n  photos+\n    2026\n");
     tree.setFolders(ROOT / "photos", std::unexpected(model::Error{model::ErrorCode::AccessDenied, ""}));
     EXPECT_TRUE(tree.rows()[3].is_unreadable);
     EXPECT_FALSE(tree.rows()[3].can_open);

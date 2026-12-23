@@ -32,7 +32,8 @@
     background-color: #0f0f10;
 }
 .segments button {
-    width: 94dp;
+    min-width: 70dp;
+    padding: 0 12dp;
     height: 26dp;
     line-height: 26dp;
     text-align: center;
@@ -111,7 +112,7 @@ photo.ready { opacity: 1; }
 .empty button { margin-top: 14dp; }
 .empty button + button { margin-left: 8dp; }
 
-.badges { position: absolute; left: 32dp; top: 32dp; display: flex; gap: 8dp; pointer-events: none; }
+.badges { position: absolute; left: 32dp; right: 32dp; top: 32dp; display: flex; flex-wrap: wrap; gap: 8dp; pointer-events: none; }
 .badge {
     padding: 4dp 11dp;
     border-radius: 7dp;
@@ -192,8 +193,12 @@ photo.ready { opacity: 1; }
     .scope { padding-top: 10dp; padding-bottom: 8dp; }
 }
 @media (max-width: 1080dp) {
-    .segments button { width: 40dp; }
+    .segments button { min-width: 40dp; padding: 0; }
     .segments button span { display: none; }
     .segments icon { margin-right: 0; }
     .segments { margin: 0 10dp; }
+    #topbar .end { flex: 0 0 auto; }
+}
+@media (max-width: 960dp) {
+    .crumb .details { display: none; }
 }

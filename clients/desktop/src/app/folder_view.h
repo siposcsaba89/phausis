@@ -2,12 +2,14 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementText.h>
 #include <RmlUi/Core/EventListener.h>
 #include "logic/folder_tree.h"
+#include "logic/texts.h"
 
 namespace desktop
 {
@@ -27,7 +29,7 @@ public:
         std::function<void(float)> resize; /// at 100 %
     };
 
-    FolderView(Rml::ElementDocument & document, Events events);
+    FolderView(Rml::ElementDocument & document, const Texts & texts, Events events);
     ~FolderView() override;
 
     /// At most a part of the window. Called before the elements are updated.
@@ -37,6 +39,9 @@ public:
     bool sync(FolderTree & tree);
     int rowsOnPage() const;
     size_t elements() const;
+    float scrollPosition() const;
+    /// Takes effect with the next sync().
+    void scrollTo(float position);
 
     bool hasFocus() const;
     void focus();
@@ -61,6 +66,7 @@ private:
     float dp() const;
 
     Rml::ElementDocument & m_document;
+    const Texts & m_texts;
     Events m_events;
     Rml::Element * m_panel;
     Rml::Element * m_viewport;
@@ -76,5 +82,6 @@ private:
     int m_top_index = 0;
     float m_row_height = 0.0f;
     float m_width = 0.0f;
+    std::optional<float> m_scroll_to;
 };
 }

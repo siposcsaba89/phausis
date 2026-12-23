@@ -316,10 +316,10 @@ void FolderTree::addRows(const Node & node, int depth)
 void FolderTree::rebuild()
 {
     m_rows.clear();
-    addShortcuts("Favourites", FolderRow::Kind::Favourite, m_favourites);
-    addShortcuts("Recent", FolderRow::Kind::Recent, m_recent);
+    addShortcuts("folders.favourites", FolderRow::Kind::Favourite, m_favourites);
+    addShortcuts("folders.recent", FolderRow::Kind::Recent, m_recent);
     if (!m_places.empty())
-        m_rows.push_back({.kind = FolderRow::Kind::Title, .label = "Computer"});
+        m_rows.push_back({.kind = FolderRow::Kind::Title, .label = "folders.computer"});
     const size_t first = m_rows.size();
     for (const auto & place : m_places)
         addRows(*place, 0);

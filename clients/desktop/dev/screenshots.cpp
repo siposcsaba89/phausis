@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <functional>
 #include <rawio/jpeg_files.h>
+#include "logic/messages.h"
 
 namespace desktop::dev
 {
@@ -165,8 +166,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.settle();
         script.move(script.middleOf(script.find(".tools .bare:nth-child(2)")));
         script.runFor(900);
-        application.editor().showNotice(
-            "The edits of IMG_0001.CR2 could not be saved. PixelLight tries again by itself.");
+        application.editor().showNotice(couldNotSave({"IMG_0001.CR2"}));
         save(std::string("edited_") + name);
         application.editor().dismissNotice();
         script.click(script.middleOf(script.control("tint")->QuerySelector("input")));
@@ -192,11 +192,23 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.settle();
         save("help_small");
         script.key(SDLK_ESCAPE);
+        script.key(SDLK_W);
+        application.editor().showNotice(couldNotSave({"IMG_0001.CR2"}));
+        script.settle();
+        script.move(script.middleOf(script.find(".tools .tool:nth-child(3)")));
+        script.runFor(900);
+        save("reset_small");
+        script.key(SDLK_ESCAPE);
     }
     if (application.gallery().folder() && application.isInGallery())
     {
-        application.drawToImage(model::Size{820, 640});
+        application.drawToImage(model::Size{820, 520});
         save("gallery_small");
+        script.click(script.middleOf(script.find("#language-button")));
+        script.settle();
+        script.move(script.middleOf(script.find("#languages button:nth-child(2)")));
+        save("languages_small");
+        script.key(SDLK_ESCAPE);
         script.key(SDLK_B, SDL_KMOD_LCTRL);
         save("gallery_small_no_panel");
         script.key(SDLK_B, SDL_KMOD_LCTRL);

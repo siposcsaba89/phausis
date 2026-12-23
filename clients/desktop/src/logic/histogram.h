@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <string>
 #include <model/render.h>
+#include "logic/texts.h"
 
 namespace desktop
 {
@@ -27,5 +28,5 @@ HistogramLine lineOf(const model::RenderStatistics & statistics);
 
 /// The largest share of a channel that is black.
 float blackShare(const model::RenderStatistics & statistics);
-std::string shareText(float share);
+std::string shareText(const Texts & texts, float share);
 }
