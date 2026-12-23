@@ -19,6 +19,7 @@ add_subdirectory(submodules/app_utils)
 add_subdirectory(submodules/rawdecode)
 add_subdirectory(submodules/color)
 add_subdirectory(submodules/model)
+add_subdirectory(submodules/core)
 
 if (BUILD_WITH_SUBMODULES)
     add_subdirectory(submodules/napalm)

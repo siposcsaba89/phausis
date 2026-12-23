@@ -1,0 +1,82 @@
+#include "core/history.h"
+
+#include <format>
+#include <random>
+#include <utility>
+
+namespace core
+{
+GroupId randomGroupId()
+{
+    std::random_device random;
+    uint64_t value = 0;
+    while (value == 0)
+        value = uint64_t(random()) << 32 | random();
+    return GroupId(value);
+}
+
+History::History(std::shared_ptr<const model::EditState> original)
+{
+    m_entries.push_back({std::move(original), "Original"});
+}
+
+const std::vector<HistoryEntry> & History::entries() const
+{
+    return m_entries;
+}
+
+size_t History::position() const
+{
+    return m_position;
+}
+
+const HistoryEntry & History::current() const
+{
+    return m_entries[m_position];
+}
+
+bool History::add(HistoryEntry entry)
+{
+    if (*entry.state == *current().state)
+        return false;
+    m_entries.resize(m_position + 1);
+    m_entries.push_back(std::move(entry));
+    if (m_entries.size() > MAX_EDITS + 1)
+        m_entries.erase(m_entries.begin() + 1);
+    m_position = m_entries.size() - 1;
+    return true;
+}
+
+bool History::replaceOriginal(std::shared_ptr<const model::EditState> original)
+{
+    if (m_entries.size() > 1)
+        return false;
+    m_entries.front().state = std::move(original);
+    return true;
+}
+
+bool History::undo()
+{
+    if (m_position == 0)
+        return false;
+    --m_position;
+    return true;
+}
+
+bool History::redo()
+{
+    if (m_position + 1 == m_entries.size())
+        return false;
+    ++m_position;
+    return true;
+}
+
+model::Result<void> History::goTo(size_t position)
+{
+    if (position >= m_entries.size())
+        return std::unexpected(model::Error{model::ErrorCode::InvalidValue,
+            std::format("the history has no entry {}, the last one is {}", position, m_entries.size() - 1)});
+    m_position = position;
+    return {};
+}
+}
