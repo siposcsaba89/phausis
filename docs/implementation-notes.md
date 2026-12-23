@@ -1256,12 +1256,13 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 
 | Command | Arguments |
 |---|---|
+| `list_import_sources` | none |
 | `list_new_photos` | `source`, `folder`, `folder_format`, `copy` (`both`, `raw`, `jpeg`), `files` |
-| `import_photos` | `source`, `folder`, `days`, `folder_format`, `copy`, `jpegs_in_subfolder`, `again` |
+| `import_photos` | `source`, `folder`, `days`, `folder_format`, `copy`, `videos`, `jpegs_in_subfolder`, `again` |
 | `read_collection` | `folder` |
-| `mark_days_imported` | `source`, `days`, `imported` (on the command line `--imported=false` takes marks away) |
+| `mark_days_imported` | `source`, `days`, `videos`, `imported` (on the command line `--imported=false` takes marks away) |
 
-For the dialog (I3):
+For every other use of the list:
 
 - `listImport()` reports `ImportCounts` four times a second, with the numbers for every choice of raw and JPEG, so changing the choice reads nothing.
   `changeTarget()` looks at other folders without reading the source again.
@@ -1287,7 +1288,6 @@ Order of the import of one photo, and what a crash leaves:
 - A target folder on the source is refused, so nothing is written to a card. Only one import runs at a time.
 - Over MCP the card and the folder must both be allowed.
 - When a source hangs after a cancel, it is left alone after 3 s. What its thread does later cannot give a file its name.
-- For I4: `ImportSource::isSame()` stays as it is, so the hash is used. `cancel()` must return at once. An error of the sink must stop the reading.
 - The comparison with a card reads the original through the memory of the system, as for moves, so it may not come from the card a second time.
 
 Tried on the owner's folders, only reading, with a test database and warm files: listing 14,292 photos in 338 folders took 0.5 s, and 6 s when the times come from
@@ -1388,3 +1388,50 @@ the three photos differs in at most 0.023 % of the JPEG values, by up to 5 steps
 - The sums of the noise bands are calculated once on the CPU instead of for each pixel.
 - No gain: blocks arranged so that all 32 workers are busy (58 x 26 pixels, slower), `-cl-mad-enable`, the weights of `detail_blur` in local memory.
 - Groups have at most 256 workers and 16,000 bytes of local memory (16,384 are guaranteed). Only measured on a GTX 1080.
+
+## Work packages I3, I4 and I5: the import window and the camera on the cable
+
+| Part | Content |
+|---|---|
+| `core/camera.h` | The interface `CameraDevice` with the few calls that are needed, and `openCameraSource()`, the `ImportSource` on top of it |
+| `src/camera_windows.cpp` | The only file that talks to a camera (Windows Portable Devices) |
+| `core/import_places.h` | `ImportPlaces`: the cameras and the cards that are connected, and a notice when that changes |
+| `tests/simulated_camera.h` | A camera and a list of places for the tests and the checks of the window |
+| `app/import_dialog.h` | Asks, starts the import, shows the progress and the result. It also holds the list of places for the button |
+| `logic/import_messages.h` | The rows, sentences and the summary, and which folder the gallery opens afterwards |
+| `common/settings.h` | `ImportSettings`, the key `import` of the settings file |
+| `dev/import_checks.cpp` | The simulated checks, part of `--check-gallery` |
+
+Only reading:
+
+- The device is opened with `GENERIC_READ` and files with `STGM_READ`. When that is refused, it is an error and nothing else is tried.
+- `CameraCode.CanOnlyRead` reads the source file. It fails for names such as Delete, SetValues or SendCommand, and for every call on an object that is
+  not in its list. A new call has to be added there on purpose.
+- The checks and screenshots of `pixellight_dev` always get simulated places, so they never see a real camera.
+
+The camera:
+
+- One `ImportSource` is one connection. After the cable was pulled out, every call gives `Disconnected`, and a new source is needed. The first failure looks
+  like any other (0x8007001F), so the source then asks for the root of the device: when that fails too, the camera is gone.
+- After `Disconnected` the job does not try the rest of the files. They fail at once, and the next import takes them.
+- `cancel()` first only sets a flag, which a running read sees after its block. Only when the call still runs after 300 ms, the device is told to cancel, on a
+  thread of its own, because this can hang too. The connection is closed on its own thread for the same reason.
+- A call that finds the camera busy is made again for 2 s. A read is not repeated.
+- The path of a file is the name of the camera, then the folders on it. Characters that Windows does not allow become `_`, so a name cannot lead out.
+- Listing the places asks Windows and opens no camera. Drives in this list are left out, because a card is found by its folder `DCIM`. A phone appears like a camera.
+  Windows tells when a device comes or goes. PixelLight looks again 2 s later and whenever the window gets the keyboard, because a card can be announced before
+  it can be read.
+- In the commands, `source` is `camera`, `camera:NAME` or a folder. Over MCP a camera needs no permission of its own, but the target folder does.
+
+The window:
+
+- **Different from the plan:** the button shows a dot and the name of the camera, not the number of new photos. Counting would need to open the camera without being asked.
+- The numbers appear while the list is read. Import and "Mark as imported" wait until it is complete.
+- The settings are saved when an import or the reading of the collection starts, not when the dialog is cancelled.
+- Marks can be taken back until the dialog closes. Later only `mark_days_imported --imported=false` can do it.
+- After the import the gallery opens the folder of the day with the new photos selected, or the folder around several days. When that would be the folder with
+  all photos, or photos in subfolders are not shown, it opens the last day.
+- `DialogContent::is_wide` puts the rows and the list beside the fields. `DialogRow::has_check` and `note` are only for lists.
+- Videos are files of their own, never the pair of a raw file. The date comes from the source, because PixelLight cannot read it from a video.
+
+Not tested: the real camera with this code, a phone, two cameras at once, and a card that is put in while the window is open.

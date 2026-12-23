@@ -300,7 +300,7 @@ Files, also as jobs where they take many:
 | `preview_rename_photos`, `rename_photos` | Many photos by a pattern of date, place and number. The first changes nothing. `undo_group` takes the names back |
 | `list_paired_jpegs`, `move_paired_jpegs` | JPEGs the camera wrote beside its raw files |
 | `create_folder`, `delete_empty_folder` | Over MCP only inside the allowed folders. A folder with content stays, hidden files count |
-| `list_new_photos`, `import_photos`, `read_collection`, `mark_days_imported` | Import from a card or folder. Nothing on the source changes |
+| `list_import_sources`, `list_new_photos`, `import_photos`, `read_collection`, `mark_days_imported` | Import from a camera on the cable, a card or a folder. Nothing on the source changes |
 | `recycle_photos` | Not over MCP, because nobody can confirm there. The command line needs `--yes` |
 
 - Each call names the photo. The MCP layer holds no state of its own, because the protocol is stateless since version 2026-07-28.
