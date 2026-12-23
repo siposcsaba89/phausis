@@ -4,7 +4,6 @@ project(PixelLight)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 
-#Empty mapping for qt autorcc, bug in cmake, see https://gitlab.kitware.com/cmake/cmake/issues/18134
 set(CMAKE_MAP_IMPORTED_CONFIG_MINSIZEREL RelWithDebInfo Release "")
 set(CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO RelWithDebInfo Release "")
 
@@ -22,4 +21,3 @@ endif()
 add_subdirectory(submodules/plengine)
 
 add_subdirectory(mosaic_train_data_gen)
-#add_subdirectory(PixelLight)

@@ -77,7 +77,6 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 ## Known bugs, not fixed
 - `file_browser.cpp:65` and `save_file_dialog.cpp:31`: `ImGui::Text(path.c_str())` uses the path as a format string.
   A `%` in a file name breaks it. Use `ImGui::TextUnformatted`.
-- `PixelLight/editor_window.cpp` (old Qt app): the raw upload is asynchronous while the source buffer can go away.
 - `io_jpeg.cpp` uses the deprecated TurboJPEG 2.x API (about 40 warnings).
 
 ## Longer term
