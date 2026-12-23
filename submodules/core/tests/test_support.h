@@ -76,6 +76,7 @@ inline model::PhotoInfo photoInfo()
     info.as_shot_neutral = Eigen::Vector3f(0.65f, 1.0f, 0.55f);
     info.own_profiles = {cameraProfile()};
     info.own_profile_is_approximate = true;
+    info.sensor.linearization.active_area = {0, 0, 6000, 4000};
     info.metadata.make = "Canon";
     info.metadata.model = "Canon EOS 77D";
     return info;

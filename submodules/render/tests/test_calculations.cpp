@@ -70,6 +70,8 @@ TEST(CheckRequest, RejectsIncompleteSettings)
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.exposure = NOT_A_NUMBER; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.curve.points = {{0.0f, 0.0f}, {NOT_A_NUMBER, 1.0f}}; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.tone.curve.points = {{0.5f, 0.0f}, {0.0f, 0.2f}, {0.5f, 1.0f}}; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto & s, auto &) { s.framing.crop.width = 0.0f; }), ErrorCode::InvalidValue);
+    EXPECT_EQ(check([](auto &, auto & s, auto &) { s.framing.turn = 45; }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto & s, auto &) { s.process_version = 1; }), ErrorCode::Unsupported);
     EXPECT_EQ(check([](auto &, auto &, auto & p) { p.T_ColorMatrices.pop_back(); }), ErrorCode::InvalidValue);
     EXPECT_EQ(check([](auto &, auto &, auto & p) { p.T_ForwardMatrices.resize(1); }), ErrorCode::InvalidValue);

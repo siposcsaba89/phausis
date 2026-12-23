@@ -166,6 +166,12 @@ color::ToneCurve toCurve(const Value & value)
     return curve;
 }
 
+color::Crop toCrop(const Value & value)
+{
+    const auto side = [&](const char * name) { return toFloat(*toNumber(*value.find(name))); };
+    return {side("x"), side("y"), side("width"), side("height")};
+}
+
 model::ParamValue toParamValue(ParamType type, const Value & value)
 {
     switch (type)
@@ -174,6 +180,7 @@ model::ParamValue toParamValue(ParamType type, const Value & value)
     case ParamType::Name:
     case ParamType::Profile: return std::get<std::string>(value.data);
     case ParamType::Curve: return toCurve(value);
+    case ParamType::Crop: return toCrop(value);
     }
     std::unreachable();
 }
@@ -197,7 +204,16 @@ ArgumentInfo valueArgument(const ParamInfo & info)
     case ParamType::Name: result.allowed = std::get<std::vector<std::string_view>>(info.limits); break;
     case ParamType::Profile: result.description += " as name@version, see list_profiles"; break;
     case ParamType::Curve: result = curveArgument(result.name, result.description); break;
+    case ParamType::Crop:
+        result.type = ArgumentType::Object;
+        for (const char * corner : {"x", "y"})
+            result.content.push_back({corner, "", ArgumentType::Number, true, -0.5, 1.0});
+        for (const char * side : {"width", "height"})
+            result.content.push_back({side, "", ArgumentType::Number, true, 0.0, 1.0});
+        break;
     }
+    if (!info.description.empty())
+        result.description += std::format(": {}", info.description);
     result.required = false;
     result.param = info.id;
     return result;
@@ -347,6 +363,8 @@ Value toValue(const model::ParamValue & value)
                 points.push_back(Value::Object{{"x", point.x()}, {"y", point.y()}});
             return points;
         }
+        else if constexpr (std::is_same_v<T, color::Crop>)
+            return Value::Object{{"x", v.x}, {"y", v.y}, {"width", v.width}, {"height", v.height}};
         else
             return v;
     }, value);

@@ -117,7 +117,7 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
         }
     }
     EXPECT_EQ(names, (std::set<std::string_view>{"get_photo_info", "list_params", "get_edit", "set_params",
-        "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "undo", "redo",
+        "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "set_crop", "undo", "redo",
         "get_history", "go_to_history", "copy_settings", "list_photos", "render_preview", "export_start", "job_status", "job_cancel",
         "auto_white_balance", "copy_settings_many", "set_params_many", "reset_params_many", "auto_white_balance_many",
         "rate_photos", "undo_group", "redo_group"}));
@@ -138,6 +138,7 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"set_white_balance_from_point",
             {{"photo", PHOTO}, {"revision", revision()}, {"x", 0.5}, {"y", 0.5}, {"radius", 0.01}}},
         {"auto_white_balance", {{"photo", PHOTO}}},
+        {"set_crop", {{"photo", PHOTO}, {"revision", revision()}, {"x", 0.5}, {"y", 0}, {"width", 0.5}, {"height", 1}}},
         {"undo", {{"photo", PHOTO}}},
         {"redo", {{"photo", PHOTO}}},
         {"get_history", {{"photo", PHOTO}}},
@@ -358,7 +359,7 @@ TEST_F(CommandList, WrongNamesAndMissingArgumentsAreNamed)
     expectError("set_params", {{"photo", PHOTO}}, "params is missing");
     expectError("reset_params", {{"photo", PHOTO}, {"params", Value::List{}}}, "params");
     expectError("reset_params", {{"photo", PHOTO}, {"params", Value::List{"exposure", "Exposure"}}}, "params[1]");
-    expectError("copy_settings", {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"crop"}}}, "settings[0]");
+    expectError("copy_settings", {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"masks"}}}, "settings[0]");
     expectError("copy_settings", {{"from", PHOTO}, {"settings", Value::List{"tint"}}}, "to is missing");
     expectBadParam("contrast", 1, "params.contrast");
     expectBadParam("shadows", 1, "params.shadows is given twice");

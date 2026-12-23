@@ -76,6 +76,9 @@ TEST(EditState, EveryFieldTakesPartInTheComparison)
         [](auto & s) { s.tone.exposure = 0.5f; },
         [](auto & s) { s.tone.shadows = 6.0f; },
         [](auto & s) { s.tone.curve.points = {{0.0f, 0.0f}, {1.0f, 0.9f}}; },
+        [](auto & s) { s.framing.crop.width = 0.5f; },
+        [](auto & s) { s.framing.angle = 1.0f; },
+        [](auto & s) { s.framing.turn = 90; },
     };
     for (const auto & change : changes)
     {

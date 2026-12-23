@@ -47,13 +47,13 @@ public:
     /// Also true when all changes were undone.
     bool hasEdit() const;
     const Mark & mark() const;
-    /// False when positions in the image of that revision are not valid now.
+    /// False when crop, angle or turn have changed since, so positions in the image of that revision are not valid now.
     bool isSameImage(uint64_t revision) const;
     color::Geometry geometry() const;
-    /// Of the whole upright image.
+    /// Of the finished image: upright, straightened and cropped.
     model::Size imageSize() const;
-    /// Of what the renderer returns for the whole region.
-    model::Size renderedSize() const;
+    /// The same for the preview of a session.
+    model::Size imageSize(const model::EditState & state) const;
     size_t openSessions() const;
     /// The current state names a profile this photo cannot use now.
     bool isProfileMissing() const;
@@ -100,8 +100,9 @@ private:
     bool m_was_edited;
     History m_history;
     Mark m_mark;
-    uint64_t m_first_revision;
     uint64_t m_revision;
+    uint64_t m_geometry_revision; /// the first one with the current geometry
+    color::Geometry m_geometry;
     size_t m_open_sessions = 0;
     bool m_read_only = false;
     std::function<void(DocumentChange)> m_listener;

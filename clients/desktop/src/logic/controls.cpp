@@ -40,6 +40,8 @@ std::string textOf(const core::Document & document, const model::ParamValue & va
 {
     if (const auto * curve = std::get_if<color::ToneCurve>(&value))
         return curve->points.empty() ? "Straight" : std::format("{} points", curve->points.size());
+    if (const auto * crop = std::get_if<color::Crop>(&value))
+        return *crop == color::Crop() ? "Whole photo" : "Cropped";
     const auto * name = std::get_if<std::string>(&value);
     if (!name)
         return {};

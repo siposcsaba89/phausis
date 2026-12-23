@@ -69,6 +69,14 @@ model::Result<ParamValue> checkCurveValue(const ParamInfo & info, const ParamVal
     return checkCurve(*curve);
 }
 
+model::Result<ParamValue> checkCropValue(const ParamInfo & info, const ParamValue & value)
+{
+    const color::Crop * crop = std::get_if<color::Crop>(&value);
+    if (!crop)
+        return invalid(std::format("{} must be a rectangle", info.name));
+    return checkCrop(*crop);
+}
+
 bool isAsShot(const model::EditPatch & patch)
 {
     const auto mode = patch.values.find(ParamId::white_balance_mode);
@@ -93,6 +101,7 @@ model::Result<ParamValue> checkValue(ParamId id, const ParamValue & value, const
     case ParamType::Name: return checkName(*info, value);
     case ParamType::Profile: return checkProfile(*info, value, profiles);
     case ParamType::Curve: return checkCurveValue(*info, value);
+    case ParamType::Crop: return checkCropValue(*info, value);
     }
     std::unreachable();
 }
@@ -109,6 +118,14 @@ model::Result<color::ToneCurve> checkCurve(color::ToneCurve curve)
         if (curve.points[i].x() - curve.points[i - 1].x() < MIN_CURVE_STEP)
             return invalid("two points of a curve have the same x");
     return curve;
+}
+
+model::Result<color::Crop> checkCrop(const color::Crop & crop)
+{
+    if (!color::isUsable(crop))
+        return invalid(std::format("the crop must have its centre on the photo, and its width and height must be from {} to 1 "
+            "of the photo", color::Crop::MIN_SIDE));
+    return crop;
 }
 
 model::Result<model::EditPatch> checkPatch(const model::EditPatch & patch, const PhotoProfiles & profiles,
@@ -158,6 +175,9 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
         case ParamId::exposure: state.tone.exposure = std::get<float>(value); break;
         case ParamId::shadows: state.tone.shadows = std::get<float>(value); break;
         case ParamId::tone_curve: state.tone.curve = std::get<color::ToneCurve>(value); break;
+        case ParamId::crop: state.framing.crop = std::get<color::Crop>(value); break;
+        case ParamId::angle: state.framing.angle = std::get<float>(value); break;
+        case ParamId::turn: state.framing.turn = std::stoi(std::get<std::string>(value)); break;
         }
     }
     if (isAsShot(patch))

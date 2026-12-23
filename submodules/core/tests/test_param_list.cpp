@@ -24,6 +24,7 @@ model::ParamValue otherValue(const core::ParamInfo & info, const model::ParamVal
         break;
     case core::ParamType::Profile: return color::toString(NEUTRAL.id);
     case core::ParamType::Curve: return CURVE;
+    case core::ParamType::Crop: return color::Crop{0.1f, 0.25f, 0.33333334f, 0.7f};
     }
     ADD_FAILURE() << info.name << " has no other value";
     return now;

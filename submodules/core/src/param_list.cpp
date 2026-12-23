@@ -34,6 +34,17 @@ std::optional<ParamInfo> describe(ParamId id)
             DefaultRule::Fixed};
     case ParamId::tone_curve:
         return ParamInfo{id, "tone_curve", "Tone curve", "", ParamType::Curve, {}, DefaultRule::Fixed};
+    case ParamId::crop:
+        return ParamInfo{id, "crop", "Crop", "", ParamType::Crop, {}, DefaultRule::Fixed,
+            "shares of the photo as the sensor recorded it, before it is turned upright. A crop that reaches over the edge "
+            "of the photo is made smaller around its centre. To crop what render_preview shows, use set_crop"};
+    case ParamId::angle:
+        return ParamInfo{id, "angle", "Straighten", "\xC2\xB0", ParamType::Number, NumberRange{-45.0f, 45.0f, 2},
+            DefaultRule::Fixed, "above 0 turns the picture clockwise. The image becomes smaller, so that no empty corner is visible"};
+    case ParamId::turn:
+        return ParamInfo{id, "turn", "Turn", "\xC2\xB0", ParamType::Name,
+            std::vector<std::string_view>{"0", "90", "180", "270"}, DefaultRule::Fixed,
+            "clockwise, from the upright image of the camera"};
     }
     return std::nullopt;
 }
@@ -77,6 +88,9 @@ std::optional<model::ParamValue> storedValue(const model::EditState & state, Par
     case ParamId::exposure: return state.tone.exposure;
     case ParamId::shadows: return state.tone.shadows;
     case ParamId::tone_curve: return state.tone.curve;
+    case ParamId::crop: return state.framing.crop;
+    case ParamId::angle: return state.framing.angle;
+    case ParamId::turn: return std::to_string(state.framing.turn);
     }
     return std::nullopt;
 }

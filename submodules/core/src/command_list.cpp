@@ -100,6 +100,7 @@ std::string_view nameOf(ParamType type)
     case ParamType::Name: return "name";
     case ParamType::Profile: return "profile";
     case ParamType::Curve: return "curve";
+    case ParamType::Crop: return "crop";
     }
     std::unreachable();
 }
@@ -128,6 +129,8 @@ Value describeParam(const ParamInfo & info)
     }
     if (const auto * names = std::get_if<std::vector<std::string_view>>(&info.limits))
         result.push_back({"allowed", Value::List(names->begin(), names->end())});
+    if (!info.description.empty())
+        result.push_back({"description", info.description});
     return result;
 }
 
@@ -402,7 +405,7 @@ std::vector<CommandInfo> describeAll()
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 listPhotos(workspace, Arguments(values).folder("folder"), withValue(std::move(done), describePhotos));
             }, true},
-        {"get_photo_info", "Size of the upright image, camera, lens, picture style, capture time, exposure, rating and flag of a photo", {onePhoto()}, readHandler<describePhoto>, true},
+        {"get_photo_info", "Size of the finished image with its crop, camera, lens, picture style, capture time, exposure, rating and flag of a photo", {onePhoto()}, readHandler<describePhoto>, true},
         {"list_params", "All settings with their type, limits and default", {},
             [](Workspace & workspace, const Value::Object &, Origin, CallDone done) {
                 workspace.submit({}, [](Command & command) { command.finish(CommandResult()); },
@@ -458,6 +461,20 @@ std::vector<CommandInfo> describeAll()
         {"auto_white_balance", "Sets the white balance from an estimate of the light in the photo", {onePhoto()},
             [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 autoWhiteBalance(workspace, Arguments(values).photo("photo"), origin, withChange(std::move(done)));
+            }},
+        {"set_crop", "Leaves only a part of the image. The settings angle and turn straighten and turn it. To make the crop "
+            "larger, reset the setting crop first.",
+            {onePhoto(),
+             {"revision", "The revision of the image the part was chosen on", ArgumentType::Integer, true, 0.0},
+             {"x", "Left edge, 0 to 1 of the upright image", ArgumentType::Number, true, 0.0, 1.0},
+             {"y", "Top edge, 0 to 1 of the upright image", ArgumentType::Number, true, 0.0, 1.0},
+             {"width", "Share of the width of the image", ArgumentType::Number, true, 0.0, 1.0},
+             {"height", "Share of the height of the image", ArgumentType::Number, true, 0.0, 1.0}},
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
+                const Arguments arguments(values);
+                setCrop(workspace, arguments.photo("photo"), static_cast<uint64_t>(arguments.integer("revision")),
+                    {arguments.number("x"), arguments.number("y"), arguments.number("width"), arguments.number("height")},
+                    origin, withChange(std::move(done)));
             }},
         {"undo", "Takes back the last change of a photo", {onePhoto()}, stepHandler<undo>},
         {"redo", "Repeats the change that was taken back", {onePhoto()}, stepHandler<redo>},

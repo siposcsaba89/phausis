@@ -281,7 +281,7 @@ TEST(Document, ContinuesARestoredHistory)
     change(*before, param::exposure, 1.0f);
     change(*before, param::exposure, 2.0f);
     std::vector<core::HistoryEntry> entries = before->history().entries();
-    entries[1].unknown_state_fields = R"({"crop":1})";
+    entries[1].unknown_state_fields = R"({"masks":1})";
     const auto photo = core::Document::create(before->photo(), photoInfo(), store(), core::History(entries, 1), 50)
         .value();
     EXPECT_EQ(photo->state()->tone.exposure, 1.0f);
@@ -302,4 +302,23 @@ TEST(Document, MeasuredValuesCanBeOutsideTheRanges)
     EXPECT_EQ(photo->apply(patch, "White balance", Actor::User).error().code, ErrorCode::InvalidValue);
     EXPECT_TRUE(photo->applyMeasured(patch, "White balance", Actor::User));
     EXPECT_EQ(photo->state()->white_balance.custom, (Custom{60000.0f, 150.0f}));
+}
+
+TEST(Document, PositionsAreValidUntilTheGeometryChanges)
+{
+    const auto photo = document();
+    const uint64_t first = photo->revision();
+    change(*photo, param::exposure, 1.0f);
+    EXPECT_TRUE(photo->isSameImage(first));
+    for (const auto & [id, value] : model::EditPatch{{{param::crop, color::Crop{0.0f, 0.0f, 0.5f, 0.5f}}, {param::angle, 3.0f},
+             {param::turn, "90"}}}.values)
+    {
+        const uint64_t before = photo->revision();
+        change(*photo, id, value);
+        EXPECT_FALSE(photo->isSameImage(before));
+        EXPECT_TRUE(photo->isSameImage(photo->revision()));
+    }
+    const uint64_t turned = photo->revision();
+    photo->undo();
+    EXPECT_FALSE(photo->isSameImage(turned));
 }

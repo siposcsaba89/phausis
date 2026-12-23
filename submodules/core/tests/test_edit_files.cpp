@@ -170,14 +170,14 @@ TEST_F(EditFiles, UnknownFieldsAreKept)
     const std::string text = R"({"format_version": 1, "position": 1, "keywords": {"stars": 5, "x": 0.1}, "history": [
         {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
         {"label": "Crop", "actor": "user", "time": 12345678901234567,
-         "state": {"profile": "Standard look@1", "exposure": 1, "crop": [0.1, 0.2]}}]})";
+         "state": {"profile": "Standard look@1", "exposure": 1, "masks": [0.1, 0.2]}}]})";
     files->files[editOf(A)] = text;
     core::SavedEdit loaded = load(A).edit.value();
     EXPECT_EQ(loaded.history[1].state->tone.exposure, 1.0f);
     EXPECT_EQ(loaded.history[1].state->tone.shadows, 5.0f);
     save(A, loaded);
     const std::string & written = files->files[editOf(A)];
-    for (const char * part : {R"("keywords": {"stars":5,"x":0.1})", R"("time":12345678901234567)", R"("crop":[0.1,0.2])"})
+    for (const char * part : {R"("keywords": {"stars":5,"x":0.1})", R"("time":12345678901234567)", R"("masks":[0.1,0.2])"})
         EXPECT_NE(written.find(part), std::string::npos) << part << " in " << written;
 }
 
@@ -192,6 +192,9 @@ TEST_F(EditFiles, UnreadableEditIsRenamedAndNeverOverwritten)
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "exposure": 1e300}}]})",
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "tone_curve": [[0.5, 1], [0.5, 0]]}}]})",
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "white_balance_mode": "custom"}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "crop": {"x": 0, "y": 0, "width": 0, "height": 1}}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "crop": {"x": 0}}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "turn": "45"}}]})",
         R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "white_balance_mode": "auto"}}]})",
     };
     fs::path aside = editOf(A) += ".corrupt";

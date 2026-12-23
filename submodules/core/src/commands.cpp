@@ -13,10 +13,16 @@ namespace
 using model::ParamId;
 
 const int PREVIEW_QUALITY = 90;
+const float ROUNDING = 1e-5f; /// of a part that was calculated to end at the border
 
 std::unexpected<model::Error> error(model::ErrorCode code, const char * message)
 {
     return std::unexpected(model::Error{code, message});
+}
+
+std::unexpected<model::Error> stale()
+{
+    return error(model::ErrorCode::StaleRevision, "the image has changed, render it again");
 }
 
 std::unexpected<model::Error> readOnly()
@@ -80,6 +86,9 @@ void paste(Command & command, Document & target, const CopiedSettings & copied, 
         case ParamId::exposure: setValue(patch, id, state.tone.exposure); break;
         case ParamId::shadows: setValue(patch, id, state.tone.shadows); break;
         case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
+        case ParamId::crop:
+        case ParamId::angle:
+        case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;
         }
     }
     const auto applied = target.applyMeasured(patch, "Copy settings", origin.actor, origin.group);
@@ -215,7 +224,7 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
         if (document.isReadOnly())
             return command.finish(readOnly());
         if (!document.isSameImage(revision))
-            return command.finish(error(model::ErrorCode::StaleRevision, "the image has changed, render it again"));
+            return command.finish(stale());
         if (!isShare(point.x) || !isShare(point.y) || !isShare(radius) || radius == 0.0f)
             return command.finish(error(model::ErrorCode::InvalidValue,
                 "x, y and radius must be from 0 to 1, and radius above 0"));
@@ -227,6 +236,22 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
                         return command.finish(std::unexpected(neutral.error()));
                     applyNeutral(command, *neutral, origin);
                 }));
+    }, std::move(done));
+}
+
+void setCrop(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Rect part, Origin origin,
+    CommandDone done)
+{
+    workspace.submit({std::move(photo)}, [=](Command & command) {
+        Document & document = command.document();
+        if (!document.isSameImage(revision))
+            return command.finish(stale());
+        if (!isShare(part.x) || !isShare(part.y) || !(part.width > 0.0f) || !(part.height > 0.0f) ||
+            !(part.x + part.width <= 1.0f + ROUNDING) || !(part.y + part.height <= 1.0f + ROUNDING))
+            return command.finish(error(model::ErrorCode::InvalidValue,
+                "the crop must be inside the image, from 0 to 1, and not empty"));
+        const color::Crop crop = document.geometry().cropTo({part.x, part.y, part.width, part.height});
+        finish(command, document, document.apply({{{ParamId::crop, crop}}}, "Crop", origin.actor, origin.group));
     }, std::move(done));
 }
 

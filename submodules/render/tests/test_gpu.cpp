@@ -9,6 +9,7 @@
 #include <Windows.h>
 #include <Psapi.h>
 #endif
+#include <model/geometry.h>
 #include <render/gpu_renderer.h>
 #include "napalm_gpu.h"
 #include "request_support.h"
@@ -322,6 +323,62 @@ TEST(GpuReduction, IsCentredWhenTurnedByAnyAngle)
             EXPECT_LT(worst, 0.15f) << "angle " << angle << ", halvings " << halvings;
         }
     }
+}
+
+TEST(GpuGeometry, EveryPixelComesFromItsPlaceOnTheSensor)
+{
+    const model::Size size{128, 96};
+    std::vector<uint16_t> colours;
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), 30000, 0});
+    std::vector<float> result;
+    render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
+        if (stage != render::Stage::Colour)
+            return;
+        result.resize(size_t(image.img_size.x) * image.img_size.y * 4);
+        image.read(result.data());
+    });
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    info.orientation = color::Orientation::Rotate90;
+
+    const auto halvings = [&](const color::Framing & framing, int32_t longest_side) {
+        auto state = std::make_shared<model::EditState>();
+        state->framing = framing;
+        const color::Geometry geometry = model::geometryOf(info, *state);
+        const Eigen::Vector2f image = geometry.imageSize().cast<float>();
+        const Eigen::Vector2i output = (image * std::min(1.0f, float(longest_side) / image.maxCoeff())).cast<int>();
+        auto framed = request(PHOTO, {output.x(), output.y()});
+        framed.state = state;
+        render::RenderSetup setup = render::prepareRender(framed, info);
+        setup.camera_white = {1.0f, 1.0f, 1.0f};
+        setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+        setup.white = 1.0f;
+        setup.black = 0.0f;
+        renderInStrips(gpu, *photo, setup, output.y());
+        float worst = 0.0f;
+        for (int32_t y = 0; y < output.y(); ++y)
+        {
+            for (int32_t x = 0; x < output.x(); ++x)
+            {
+                const Eigen::Vector2f place = geometry.imageToSensor({(x + 0.5f) / output.x(), (y + 0.5f) / output.y()});
+                const float * colour = &result[(size_t(y) * output.x() + x) * 4];
+                worst = std::max({worst, std::abs(colour[0] * 65535.0f / 500.0f - place.x() * size.width),
+                    std::abs(colour[1] * 65535.0f / 500.0f - place.y() * size.height)});
+            }
+        }
+        const float pixel = std::max(image.x() / float(output.x()), image.y() / float(output.y()));
+        EXPECT_LT(worst, 0.06f * std::max(pixel, 2.0f)) << framing.angle << " " << framing.turn << " " << longest_side;
+        return setup.halvings;
+    };
+    for (const int32_t turn : {0, 90, 180, 270})
+        for (const float angle : {0.0f, 12.0f, -40.0f})
+            for (const int32_t longest_side : {1000, 40, 12})
+                halvings({{0.05f, 0.3f, 0.6f, 0.65f}, angle, turn}, longest_side);
+    EXPECT_EQ(halvings({}, 16), 2);
+    EXPECT_EQ(halvings({{0.25f, 0.25f, 0.5f, 0.5f}, 0.0f, 0}, 16), 1);
+    EXPECT_EQ(halvings({{0.25f, 0.25f, 0.5f, 0.5f}, 10.0f, 90}, 64), 0);
 }
 
 TEST(GpuStatistics, CountEveryPixel)

@@ -6,6 +6,7 @@
 #include <string>
 #include <variant>
 #include <color/curve.h>
+#include <color/geometry.h>
 #include <color/profile.h>
 
 namespace model
@@ -42,6 +43,7 @@ struct EditState
     color::ProfileId profile;
     WhiteBalance white_balance;
     Tone tone;
+    color::Framing framing;
 
     bool operator==(const EditState &) const = default;
 };
@@ -54,7 +56,10 @@ enum class ParamId
     tint,
     exposure,
     shadows,
-    tone_curve
+    tone_curve,
+    crop,
+    angle,
+    turn
 };
 
 namespace param
@@ -62,7 +67,7 @@ namespace param
 using enum ParamId;
 }
 
-using ParamValue = std::variant<bool, int, float, std::string, color::ToneCurve>;
+using ParamValue = std::variant<bool, int, float, std::string, color::ToneCurve, color::Crop>;
 
 struct EditPatch
 {

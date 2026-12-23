@@ -61,10 +61,16 @@ std::string toText(const color::ToneCurve & curve)
     return "[" + text + "]";
 }
 
+std::string toText(const color::Crop & crop)
+{
+    return std::format(R"({{"x":{},"y":{},"width":{},"height":{}}})", toText(crop.x), toText(crop.y), toText(crop.width),
+        toText(crop.height));
+}
+
 std::string toText(const model::ParamValue & value)
 {
     return std::visit([]<typename T>(const T & v) {
-        if constexpr (std::is_same_v<T, float> || std::is_same_v<T, color::ToneCurve>)
+        if constexpr (std::is_same_v<T, float> || std::is_same_v<T, color::ToneCurve> || std::is_same_v<T, color::Crop>)
             return toText(v);
         else
             return dump(v);
@@ -170,6 +176,22 @@ model::EditState toState(const Json & json)
         auto checked = checkCurve(std::move(curve));
         require(checked.has_value(), checked ? "" : checked.error().message);
         state.tone.curve = std::move(*checked);
+    }
+    if (const Json * crop = find(ParamId::crop))
+    {
+        const auto checked = checkCrop({toFloat(crop->at("x")), toFloat(crop->at("y")), toFloat(crop->at("width")),
+            toFloat(crop->at("height"))});
+        require(checked.has_value(), checked ? "" : checked.error().message);
+        state.framing.crop = *checked;
+    }
+    if (const Json * angle = find(ParamId::angle))
+        state.framing.angle = toFloat(*angle);
+    if (const Json * turn = find(ParamId::turn))
+    {
+        const std::string name = turn->get<std::string>();
+        require(std::ranges::contains(std::get<std::vector<std::string_view>>(findParam(ParamId::turn)->limits), name),
+            "unknown turn");
+        state.framing.turn = std::stoi(name);
     }
     return state;
 }
