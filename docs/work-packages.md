@@ -30,7 +30,7 @@ Update the state column when a package is merged.
 | C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
 | C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | done; the owner still reviews the Hungarian texts |
 | C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
-| C11 | File functions in the window: collapse all, show in Explorer, new folder, RAW+JPG mark, number of JPEGs not shown, move, rename, recycle, tidy JPEGs | A8, C6, C9 | |
+| C11 | File functions in the window: collapse all, show in Explorer, new folder, RAW+JPG mark, number of JPEGs not shown, move, rename, recycle, tidy JPEGs | A8, C6, C9 | done |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 

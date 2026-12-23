@@ -13,7 +13,7 @@
             <p data-for="line : lines">{{line | rml}}</p>
             <div class="dialog-field" data-if="has_input">
                 <input id="answer" type="text"/>
-                <span class="dim">{{ending | rml}}</span>
+                <span class="dim" data-if="ending != ''">{{ending | rml}}</span>
             </div>
             <p class="dialog-problem" data-if="problem != ''">{{problem | rml}}</p>
             <div class="dialog-row" data-for="row : rows">

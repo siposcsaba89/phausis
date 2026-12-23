@@ -297,6 +297,7 @@ Files, also as jobs where they take many:
 |---|---|
 | `move_photos`, `rename_photo` | With the edit, `.xmp` files and the JPEG of the camera |
 | `list_paired_jpegs`, `move_paired_jpegs` | JPEGs the camera wrote beside its raw files |
+| `create_folder`, `delete_empty_folder` | Over MCP only inside the allowed folders. A folder with content stays, hidden files count |
 | `recycle_photos` | Not over MCP, because nobody can confirm there. The command line needs `--yes` |
 
 - Each call names the photo. The MCP layer holds no state of its own, because the protocol is stateless since version 2026-07-28.

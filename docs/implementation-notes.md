@@ -1085,3 +1085,30 @@ not written at the same time. 6 of them were saved by Digital Photo Professional
 file times when they were copied. Listing them takes 30 seconds.
 
 Not tested: a network drive, a removable drive, a full bin, Linux.
+
+## Work package C11: files and folders in the window
+
+| File | Job |
+|---|---|
+| `core/folder_changes.h` | `createFolder()`, `deleteEmptyFolder()`, also as the commands `create_folder` and `delete_empty_folder` |
+| `app/dialogs.h`, `ui/dialogs.rml` | One dialog or one context menu. For the next dialog, describe it with a `DialogContent` and call `Dialogs::show()` |
+| `app/file_tasks.h` | What the user does with files: question, start, progress, result. All functions take a list of photos |
+| `logic/file_messages.h` | The sentences about results and errors |
+| `system/file_browser.h`, `app/folder_dialog.h` | Explorer and the folder dialog of the system. No check calls them |
+| `dev/file_checks.cpp` | The simulated checks, part of `--check-gallery` |
+
+- Dialogs are a second document in the same context, shown as modal, so RmlUi keeps the keyboard and the pointer inside. Data models cannot be nested,
+  and the body of `main.rml` has one already.
+- The function that describes a dialog is called before each frame. An answer from a worker compares `Dialogs::number()`, because the user may have
+  closed the dialog or opened another one meanwhile.
+- In RmlUi, attributes such as `data-class-x="item.x"` on the element with `data-for` report "out of bounds" when the list gets shorter. Put them on
+  an element inside. The lists in the editor panel still have this, it is only a message in the log.
+- `Gallery` and `Editor` follow `PhotoMoved` and `PhotoRemoved` at once. The watcher reports the same later and finds nothing new. A list that was
+  being read at that moment is read again.
+- While the edit of a moved photo is read again, `Workspace::find()` gives nothing. The window keeps the old frame for at most 500 ms.
+- A photo that is moved out of the gallery stays open, and the right arrow key opens the one that took its place.
+- Collapsing leaves the way to the shown folder open. Renaming folders is not offered, because the edits in the application data folder use the path.
+- The mark RAW+JPG and the number of JPEGs come from names only. JPEGs in a folder "JPEG" count as belonging to the raw files around it.
+- After tidying, a photo does not take the JPEG in the subfolder with it when it is moved, renamed or recycled.
+- Cancelling the search for JPEGs only ignores its result.
+- Dragging a photo onto a folder is left out: there is no undo for a move, and a single click opens a photo.

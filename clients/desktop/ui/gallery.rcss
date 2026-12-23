@@ -164,4 +164,5 @@
     font-size: 12dp;
     color: var(--text-soft);
 }
+.jpegs button.quiet { color: var(--text-soft); }
 .jpegs span { display: block; flex: 1 1 0; min-width: 0; }

@@ -369,6 +369,7 @@ void showFileDialogs(Application & application, Script & script, const std::stri
     script.settle();
     script.waitUntil([&] { return rowOf(tree, *gallery.folder()) >= 0; });
     script.settle();
+    chooseRow(application, script, *gallery.folder());
     const int row = rowOf(tree, *gallery.folder());
     script.rightClick(script.middleOf(application.explorer().view().elementOf(row)));
     script.settle();
