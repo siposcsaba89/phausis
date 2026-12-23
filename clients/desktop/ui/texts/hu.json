@@ -104,6 +104,7 @@
     "setting.brightness_noise": "Fényerőzaj",
     "setting.colour_noise": "Színzaj",
     "setting.sharpening": "Élesítés",
+    "setting.highlight_repair": "Csúcsfények javítása",
     "setting.fringe_correction": "Színes szélek",
     "setting.distortion_correction": "Torzítás",
     "setting.crop": "Vágás",

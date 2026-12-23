@@ -45,7 +45,7 @@ Strength strengthAt(float iso)
 
 DetailSettings detailSettings(const model::Detail & detail)
 {
-    DetailSettings settings{.sharpening = detail.sharpening / SLIDER_MIDDLE};
+    DetailSettings settings{.sharpening = detail.sharpening / SLIDER_MIDDLE, .highlights = detail.highlights};
     if (detail.noise_reduction == model::NoiseReduction::Automatic)
         settings.brightness = settings.colour = 1.0f;
     else if (detail.noise_reduction == model::NoiseReduction::Custom)

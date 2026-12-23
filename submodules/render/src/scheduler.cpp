@@ -32,6 +32,12 @@ bool isThumbnail(const model::RenderRequest & request)
 {
     return request.priority == model::Priority::VisibleThumbnail;
 }
+
+/// Without waiting for the detail work.
+bool isShownAsItIs(const model::RenderRequest & request)
+{
+    return request.may_be_unfinished || isThumbnail(request);
+}
 }
 
 Scheduler::Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory,
@@ -197,13 +203,17 @@ Scheduler::JobPtr Scheduler::nextJob() const
 bool Scheduler::needsDetail(const Job & job, const Photo & photo) const
 {
     const RenderWork * work = std::get_if<RenderWork>(&job.work);
-    return work && !work->request.may_be_unfinished && !isThumbnail(work->request) &&
-        !m_gpu->hasDetail(*photo.image, possibleDetail(*work, photo));
+    if (!work)
+        return false;
+    const DetailSettings wanted = possibleDetail(*work, photo);
+    return isShownAsItIs(work->request) ? !m_gpu->hasHighlights(*photo.image, wanted.highlights) :
+        !m_gpu->hasDetail(*photo.image, wanted);
 }
 
 DetailSettings Scheduler::possibleDetail(const RenderWork & work, const Photo & photo)
 {
-    return photo.too_large_for_detail ? DetailSettings() : detailSettings(work.request.state->detail);
+    const DetailSettings settings = detailSettings(work.request.state->detail);
+    return photo.too_large_for_detail ? settings.withoutDetail() : settings;
 }
 
 bool Scheduler::isNeeded(const model::PhotoId & photo) const
@@ -213,6 +223,8 @@ bool Scheduler::isNeeded(const model::PhotoId & photo) const
 
 void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
 {
+    const RenderWork * request = std::get_if<RenderWork>(&job->work);
+    const bool with_highlights = !request || request->request.state->detail.highlights;
     SensorData data = std::move(photo.data);
     photo.data = {};
     photo.state = PhotoState::Uploading;
@@ -230,7 +242,7 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
         if (data.info.sensor.size.width > limit.width || data.info.sensor.size.height > limit.height)
             error = {model::ErrorCode::Unsupported, "the photo is too large for the graphics device"};
         else
-            image = gpu().load(data.info, data.samples);
+            image = gpu().load(data.info, data.samples, with_highlights);
     }
     catch (const std::bad_alloc &)
     {
@@ -276,7 +288,11 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
         if (RenderWork * work = std::get_if<RenderWork>(&job->work))
         {
             if (only_detail)
-                photo.too_large_for_detail |= !gpu().improveDetail(*photo.image, possibleDetail(*work, photo));
+            {
+                const DetailSettings wanted = possibleDetail(*work, photo);
+                photo.too_large_for_detail |= !gpu().improveDetail(*photo.image,
+                    isShownAsItIs(work->request) ? wanted.withoutDetail() : wanted);
+            }
             else if (work->request.output_size.width > gpu().maxImageSize().width)
                 error = {model::ErrorCode::InvalidValue, "the image is too wide for the graphics device"};
             else

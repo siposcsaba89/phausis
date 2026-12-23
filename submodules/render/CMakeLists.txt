@@ -38,6 +38,8 @@ add_library(${PROJECT_NAME} STATIC
     src/fringe_measurement.h
     src/gpu.h
     src/gpu_renderer.cpp
+    src/highest_value.cpp
+    src/highest_value.h
     src/napalm_gpu.cpp
     src/napalm_gpu.h
     src/noise_model.cpp

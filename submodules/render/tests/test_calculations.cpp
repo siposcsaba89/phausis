@@ -3,6 +3,7 @@
 #include "checks.h"
 #include "fake_gpu.h"
 #include "fringe_measurement.h"
+#include "highest_value.h"
 #include "probe_area.h"
 #include "strips.h"
 
@@ -230,6 +231,48 @@ TEST(RenderSetup, BlownOutSensorIsNeutralInEveryWhiteBalance)
             }
         }
     }
+}
+
+TEST(RenderSetup, NegativeExposureUsesTheRoomAboveWhite)
+{
+    render::RenderSetup setup;
+    setup.camera_to_pro_photo = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    setup.camera_white = {0.5f, 1.0f, 0.8f};
+    setup.black = 0.01f;
+    setup.exposure = -0.5f;
+    const std::array<float, 3> scales{0.7f, 0.35f, 0.4375f};
+    const render::WhiteSetup clipped = render::whiteSetup(setup, scales);
+    EXPECT_FLOAT_EQ(clipped.camera_white[1], 0.35f);
+    EXPECT_EQ(clipped.exposure, -0.5f);
+    EXPECT_EQ(render::photoHeadroom(setup, scales), 1.0f);
+
+    setup.keeps_hue = true;
+    EXPECT_NEAR(render::photoHeadroom(setup, scales), 1.0f / 0.35f, 1e-5f);
+    const render::WhiteSetup half = render::whiteSetup(setup, scales);
+    EXPECT_NEAR(half.camera_white[1], 0.35f * std::sqrt(2.0f), 1e-6f);
+    EXPECT_NEAR(half.camera_to_pro_photo[4] * half.camera_white[1], 1.0f, 1e-6f);
+    EXPECT_NEAR(half.black, 0.01f / std::sqrt(2.0f), 1e-7f);
+    EXPECT_NEAR(half.exposure, 0.0f, 1e-6f);
+
+    setup.exposure = -3.0f;
+    const render::WhiteSetup all = render::whiteSetup(setup, scales);
+    EXPECT_NEAR(all.camera_white[1], 1.0f, 1e-6f);
+    EXPECT_NEAR(all.exposure, -3.0f - std::log2(0.35f), 1e-5f);
+}
+
+TEST(HighestValue, IsWhereTheSensorClips)
+{
+    const model::PhotoInfo info = testInfo(1000, 80);
+    const auto highest = [&](uint16_t clip, size_t clipped, size_t hot) {
+        std::vector<uint16_t> samples(80000);
+        for (size_t i = 0; i < samples.size(); ++i)
+            samples[i] = i % 1000 < clipped ? clip : i < hot + 900 && i >= 900 ? 16383 : uint16_t(1000 + i % 997 * 8);
+        return render::highestValue(info.sensor, std::as_bytes(std::span(samples)));
+    };
+    EXPECT_EQ(highest(16300, 100, 0), 16300.0f);
+    EXPECT_EQ(highest(15000, 100, 0), 15000.0f) << "below the white level";
+    EXPECT_EQ(highest(16000, 0, 0), 16000.0f);
+    EXPECT_EQ(highest(16000, 0, 3), 16000.0f) << "hot pixels";
 }
 
 TEST(RenderSetup, PutsTheUsersCurveAfterTheLook)

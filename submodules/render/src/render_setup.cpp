@@ -12,6 +12,7 @@ namespace render
 namespace
 {
 constexpr int USER_CURVE_SIZE = 1025;
+constexpr float PURPLE_STEP = 2.0f; /// in pixels of the photo, the light reaches about 3 times as far
 constexpr float SMALLEST_MULTIPLIER = 0.125f; /// smaller ones would lose too much in 16 bits
 
 Matrix toRows(const Eigen::Matrix3f & matrix)
@@ -98,6 +99,8 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
         setup.fringes = photo.lens.fringes;
     setup.camera_to_pro_photo = toRows(user.T_RGB_Cam);
     setup.camera_white = {user.camera_white.x(), user.camera_white.y(), user.camera_white.z()};
+    setup.keeps_hue = request.state->detail.highlights;
+    setup.removes_purple = setup.keeps_hue && request.state->lens.fringes;
     if (!profile.hue_sat_map.empty())
         setup.hue_sat_map = toTable(user.hue_sat_map_I);
     setup.white = user.white();
@@ -116,6 +119,43 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     setup.user_curve = userCurve(request.state->tone.curve, profile.look != nullptr);
     setup.pro_photo_to_output = toRows(user.T_Final_RGB);
     return setup;
+}
+
+namespace
+{
+std::array<float, 3> storedWhite(const RenderSetup & setup, const std::array<float, 3> & photo_scales)
+{
+    std::array<float, 3> white = setup.camera_white;
+    for (size_t i = 0; i < white.size(); ++i)
+        white[i] *= photo_scales[i];
+    return white;
+}
+}
+
+float photoHeadroom(const RenderSetup & setup, const std::array<float, 3> & photo_scales)
+{
+    return setup.keeps_hue ? std::max(1.0f / std::ranges::max(storedWhite(setup, photo_scales)), 1.0f) : 1.0f;
+}
+
+WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales)
+{
+    const std::array<float, 3> white = storedWhite(setup, photo_scales);
+    const float limit = std::clamp(std::exp2(-setup.exposure), 1.0f, photoHeadroom(setup, photo_scales));
+
+    WhiteSetup result;
+    for (size_t i = 0; i < white.size(); ++i)
+    {
+        result.camera_white[i] = white[i] * limit;
+        result.camera_white[4 + i] = result.camera_white[i] * (setup.keeps_hue ? setup.white : 1.0f);
+        for (size_t row = 0; row < 3; ++row)
+            result.camera_to_pro_photo[row * 3 + i] = setup.camera_to_pro_photo[row * 3 + i] / (photo_scales[i] * limit);
+    }
+    result.camera_white[3] = result.camera_white[7] = setup.keeps_hue ? 1.0f : 0.0f;
+    result.camera_white[8] = setup.removes_purple ? std::ldexp(PURPLE_STEP, -setup.halvings) : 0.0f;
+    result.camera_white[9] = white[1];
+    result.black = setup.black / limit;
+    result.exposure = setup.exposure + std::log2(limit);
+    return result;
 }
 
 std::array<float, 3> demosaicMultipliers(const model::PhotoInfo & photo)

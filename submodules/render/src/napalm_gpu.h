@@ -8,6 +8,7 @@
 #include <CVLight/convert.h>
 #include <CVLight/detail.h>
 #include <CVLight/histogram.h>
+#include <CVLight/highlights.h>
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/tone_mapping.h>
@@ -36,7 +37,8 @@ public:
     ~NapalmGpu() override;
 
     model::Size maxImageSize() const override;
-    std::unique_ptr<GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples) override;
+    std::unique_ptr<GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples, bool with_highlights) override;
+    bool hasHighlights(const GpuPhoto & photo, bool rebuilt) const override;
     /// RGBA values. For the tool that compares the colour steps with the Python model.
     std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
     bool hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const override;
@@ -88,6 +90,8 @@ private:
     };
 
     void takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings);
+    void demosaic(NapalmPhoto & photo, bool with_highlights);
+    cvl::Highlights::Photo clippedPhoto(NapalmPhoto & photo);
     const cvl::DetailNoise & noiseOf(const model::PhotoInfo & info);
     void startDetail(const model::PhotoInfo & info, const DetailSettings & settings);
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
@@ -104,6 +108,7 @@ private:
     std::unique_ptr<napalm::Context, DestroyContext> m_context;
     StageListener m_listener;
     cvl::RGBLinearize m_demosaic;
+    cvl::Highlights m_highlights;
     cvl::Detail m_detail;
     uint64_t m_detail_work = 0; /// the last one that was started
     std::vector<KnownNoise> m_known_noise;

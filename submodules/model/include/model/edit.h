@@ -50,6 +50,7 @@ struct Detail
     float brightness_noise = 50.0f; /// 0 to 100. Always 50 with Automatic, which is the same strength, and 0 with Off
     float colour_noise = 50.0f;
     float sharpening = 50.0f; /// 0 to 100, 50 suits the ISO of the photo
+    bool highlights = true; /// clipped ones are rebuilt from the channels that are not clipped
 
     bool operator==(const Detail &) const = default;
 };
@@ -89,6 +90,7 @@ enum class ParamId
     brightness_noise,
     colour_noise,
     sharpening,
+    highlight_repair,
     fringe_correction,
     distortion_correction,
     crop,

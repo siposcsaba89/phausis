@@ -229,6 +229,7 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
             state.detail.noise_reduction = model::NoiseReduction::Custom;
             break;
         case ParamId::sharpening: state.detail.sharpening = std::get<float>(value); break;
+        case ParamId::highlight_repair: state.detail.highlights = std::get<bool>(value); break;
         case ParamId::fringe_correction: state.lens.fringes = std::get<bool>(value); break;
         case ParamId::distortion_correction: state.lens.distortion = std::get<bool>(value); break;
         case ParamId::crop: state.framing.crop = std::get<color::Crop>(value); break;

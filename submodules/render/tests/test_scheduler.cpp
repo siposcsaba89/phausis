@@ -299,11 +299,34 @@ TEST_F(SchedulerTest, PhotoIsShownWithoutDetailWhenTheMemoryIsTooSmall)
     ASSERT_TRUE(again.succeeded());
     EXPECT_TRUE(again.get()->finished) << "it is not tried again and again";
     EXPECT_TRUE(again.get()->detail_skipped);
-    renderer->render(request(A), off.done());
+    auto without_detail = wanted;
+    auto state = std::make_shared<model::EditState>();
+    state->detail = NO_DETAIL;
+    state->detail.highlights = true;
+    without_detail.state = state;
+    renderer->render(without_detail, off.done());
     ASSERT_TRUE(off.succeeded());
     EXPECT_FALSE(off.get()->detail_skipped);
     EXPECT_EQ(gpu.created, 1);
     EXPECT_EQ(std::ranges::count(gpu.steps(), "detail A"), 1);
+}
+
+TEST_F(SchedulerTest, HighlightsAreRightEvenInUnfinishedPictures)
+{
+    gpu.has_detail_work = true;
+    auto repaired = request(A, {60, 40}, Priority::VisibleThumbnail);
+    auto state = std::make_shared<model::EditState>();
+    state->detail.highlights = true;
+    repaired.state = state;
+    ImageAnswer first, second, third;
+    renderer->render(repaired, first.done());
+    ASSERT_TRUE(first.succeeded());
+    const size_t count = gpu.steps().size();
+    renderer->render(request(A, {60, 40}, Priority::VisibleThumbnail), second.done());
+    ASSERT_TRUE(second.succeeded());
+    renderer->render(repaired, third.done());
+    ASSERT_TRUE(third.succeeded());
+    EXPECT_EQ(stepsAfter(count), (std::vector<std::string>{"detail A", "render A 0", "detail A", "render A 0"}));
 }
 
 TEST_F(SchedulerTest, NewSettingsReplaceARequestDuringItsDetailWork)

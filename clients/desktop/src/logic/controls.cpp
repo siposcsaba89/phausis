@@ -21,7 +21,7 @@ struct Section
 /// The order on the screen. Settings that are not listed appear in the last section.
 const std::vector<Section> SECTIONS{
     {"profile", "", {model::ParamId::profile}},
-    {"light", "section.light", {model::ParamId::exposure, model::ParamId::shadows}},
+    {"light", "section.light", {model::ParamId::exposure, model::ParamId::shadows, model::ParamId::highlight_repair}},
     {"colour", "section.colour",
         {model::ParamId::white_balance_mode, model::ParamId::temperature, model::ParamId::tint}},
     {CURVE_SECTION, "setting.tone_curve", {model::ParamId::tone_curve}},

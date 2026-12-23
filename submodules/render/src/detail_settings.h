@@ -15,9 +15,11 @@ struct DetailSettings
     float brightness = 0.0f;
     float colour = 0.0f;
     float sharpening = 0.0f;
+    bool highlights = false; /// clipped ones are rebuilt before the demosaic, which takes no time worth mentioning
 
     bool operator==(const DetailSettings &) const = default;
-    bool isOff() const { return *this == DetailSettings(); }
+    bool isOff() const { return *this == withoutDetail(); }
+    DetailSettings withoutDetail() const { return {.highlights = highlights}; }
 };
 
 DetailSettings detailSettings(const model::Detail & detail);
