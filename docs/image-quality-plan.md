@@ -108,4 +108,4 @@ Sony's DRO. A photo taken with them does not match its JPEG yet.
 Clearly better: gradients, radial areas and brushes, single colours, clarity, dehaze, black and white, colour grading, vignette, grain, virtual
 copies, comparing two photos, search and filters, keywords and copyright, X-Trans, correcting falling lines.
 
-Later or never: AI masks, soft proof, printing, watermark, GPS, import from a card, tethering, HDR merge, panorama.
+Later or never: AI masks, soft proof, printing, watermark, GPS, tethering, HDR merge, panorama.

@@ -70,3 +70,5 @@ Decided by the owner on 2026-12-23:
 
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
 open window, Linux and macOS (cannot be tested here), AI models.
+
+After C12 comes the import from the camera, with its own packages in `import-plan.md`.
