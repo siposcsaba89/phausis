@@ -104,7 +104,7 @@ TEST(StripPlanner, CoversTheImageWithoutGaps)
         int32_t row = 0;
         while (row < size.height)
         {
-            const render::Strip strip = planner.next(size, row);
+            const render::Strip strip = planner.next(size, row, false);
             ASSERT_EQ(strip.first_row, row);
             ASSERT_GT(strip.rows, 0);
             row += strip.rows;
@@ -122,7 +122,7 @@ TEST(StripPlanner, AimsAtTheSameTimeOnEveryDevice)
         render::Strip strip;
         for (int i = 0; i < 10; ++i)
         {
-            strip = planner.next(size, 0);
+            strip = planner.next(size, 0, false);
             planner.measured(size, strip, std::chrono::duration<double, std::milli>(6000.0 * strip.rows / pixels_per_ms));
         }
         const double pixels = 6000.0 * strip.rows;
@@ -132,16 +132,25 @@ TEST(StripPlanner, AimsAtTheSameTimeOnEveryDevice)
     }
 }
 
+TEST(StripPlanner, VisiblePreviewsAreLimitedOnlyByMemory)
+{
+    render::StripPlanner planner;
+    planner.measured({6000, 4000}, planner.next({6000, 4000}, 0, false), 1000ms);
+    EXPECT_EQ(planner.next({1500, 1000}, 0, true).rows, 1000);
+    EXPECT_LT(planner.next({1500, 1000}, 0, false).rows, 1000);
+    EXPECT_LE(6000 * planner.next({6000, 4000}, 0, true).rows, 1 << 21);
+}
+
 TEST(StripPlanner, SmallStripsChangeNothing)
 {
     render::StripPlanner planner;
     const model::Size size{6000, 4000};
-    const int32_t before = planner.next(size, 0).rows;
+    const int32_t before = planner.next(size, 0, false).rows;
     planner.measured(size, {0, 16}, 100ms);
     planner.measured({60, 40}, {0, 40}, 100ms);
-    EXPECT_EQ(planner.next(size, 0).rows, before);
+    EXPECT_EQ(planner.next(size, 0, false).rows, before);
     planner.measured(size, {0, before}, 100ms);
-    EXPECT_LT(planner.next(size, 0).rows, before);
+    EXPECT_LT(planner.next(size, 0, false).rows, before);
 }
 
 TEST(RenderSetup, PlacesTheRegion)

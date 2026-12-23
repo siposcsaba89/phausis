@@ -277,7 +277,8 @@ void Scheduler::renderStrip(RenderWork & work, const Photo & photo)
             work.result.statistics.emplace();
     }
     const size_t row_bytes = image.size.width * pixelSize(image.format);
-    const Strip strip = m_strips.next(image.size, work.next_row);
+    const Strip strip = m_strips.next(image.size, work.next_row,
+        work.request.priority == model::Priority::VisiblePreview);
     const std::span<std::byte> pixels = std::span(image.pixels).subspan(strip.first_row * row_bytes, strip.rows * row_bytes);
 
     StripStatistics part;

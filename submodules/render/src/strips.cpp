@@ -13,9 +13,10 @@ const int64_t MAX_PIXELS = int64_t(1) << 21; /// limits the memory for the stage
 const int32_t WORK_GROUP = 16;
 }
 
-Strip StripPlanner::next(model::Size image, int32_t first_row) const
+Strip StripPlanner::next(model::Size image, int32_t first_row, bool is_visible_preview) const
 {
-    const int32_t rows = std::max(int32_t(m_pixels / image.width) / WORK_GROUP * WORK_GROUP, WORK_GROUP);
+    const int64_t pixels = is_visible_preview ? MAX_PIXELS : m_pixels;
+    const int32_t rows = std::max(int32_t(pixels / image.width) / WORK_GROUP * WORK_GROUP, WORK_GROUP);
     return {first_row, std::min(rows, image.height - first_row)};
 }
 
