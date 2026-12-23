@@ -279,6 +279,33 @@ TEST_F(SchedulerTest, DetailWorkComesBeforeTheFinishedPicture)
     EXPECT_EQ(gpu.steps().size(), count + 6);
 }
 
+TEST_F(SchedulerTest, PhotoIsShownWithoutDetailWhenTheMemoryIsTooSmall)
+{
+    gpu.has_detail_work = true;
+    gpu.has_memory_for_detail = false;
+    auto wanted = request(A);
+    wanted.state = std::make_shared<model::EditState>();
+    auto quick = wanted;
+    quick.may_be_unfinished = true;
+    ImageAnswer first, finished, again, off;
+    renderer->render(quick, first.done());
+    ASSERT_TRUE(first.succeeded());
+    EXPECT_FALSE(first.get()->finished);
+    EXPECT_FALSE(first.get()->detail_skipped);
+    renderer->render(wanted, finished.done());
+    ASSERT_TRUE(finished.succeeded());
+    EXPECT_TRUE(finished.get()->detail_skipped);
+    renderer->render(quick, again.done());
+    ASSERT_TRUE(again.succeeded());
+    EXPECT_TRUE(again.get()->finished) << "it is not tried again and again";
+    EXPECT_TRUE(again.get()->detail_skipped);
+    renderer->render(request(A), off.done());
+    ASSERT_TRUE(off.succeeded());
+    EXPECT_FALSE(off.get()->detail_skipped);
+    EXPECT_EQ(gpu.created, 1);
+    EXPECT_EQ(std::ranges::count(gpu.steps(), "detail A"), 1);
+}
+
 TEST_F(SchedulerTest, NewSettingsReplaceARequestDuringItsDetailWork)
 {
     gpu.has_detail_work = true;

@@ -53,6 +53,7 @@ struct JobResult
     bool was_there = false; /// after Import: the same file was in the folder already
     std::string note = {}; /// after Import: something the user should know, although the file is complete
     CollectionResult collection = {}; /// after ReadCollection
+    bool detail_skipped = false; /// by an export, see model::RenderResult
 };
 
 struct JobItem

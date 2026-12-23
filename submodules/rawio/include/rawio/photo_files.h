@@ -3,6 +3,8 @@
 #include <memory>
 #include <model/photo.h>
 
+#include "rawio/lens_list.h"
+
 namespace rawio
 {
 class DngSdk;
@@ -11,7 +13,8 @@ class DngSdk;
 class PhotoFiles : public model::PhotoSource
 {
 public:
-    PhotoFiles();
+    /// What a file does not tell about its lens is taken from the list, if there is one.
+    explicit PhotoFiles(std::shared_ptr<const LensList> lenses = nullptr);
     ~PhotoFiles() override;
 
     model::Result<model::PhotoInfo> readInfo(const model::PhotoId & photo) override;
@@ -20,5 +23,6 @@ public:
     model::Result<model::JpegInfo> readJpegInfo(const std::filesystem::path & jpeg) override;
 private:
     std::unique_ptr<DngSdk> m_dng_sdk;
+    std::shared_ptr<const LensList> m_lenses;
 };
 }

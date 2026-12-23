@@ -18,6 +18,12 @@ const int32_t SMALLEST_TILE = 256;
 const uint64_t MEMORY_FOR_LARGE_TILES = uint64_t(4) << 30; /// the tiles need about 200 MB
 const size_t MAX_KNOWN_NOISE = 64;
 
+bool isOutOfMemory(const napalm::Error & error)
+{
+    return error.code() == VK_ERROR_OUT_OF_DEVICE_MEMORY || error.code() == VK_ERROR_OUT_OF_HOST_MEMORY;
+}
+}
+
 struct NapalmPhoto : GpuPhoto
 {
     std::unique_ptr<napalm::Img> image;
@@ -41,6 +47,8 @@ struct NapalmPhoto : GpuPhoto
     float black() const { return cvl::keptBlack(info.sensor.linearization); }
 };
 
+namespace
+{
 const napalm::Img & imageOf(const GpuPhoto & photo)
 {
     return *static_cast<const NapalmPhoto &>(photo).image;
@@ -52,13 +60,42 @@ napalm::ContextOptions withRequirements(napalm::ContextOptions options)
     return options;
 }
 
-/// From output pixels to pixels of the halved photo.
-Matrix outputToSource(const RenderSetup & setup)
+/// The scale without its 1, so that small shifts are exact in 32 bits.
+void appendChange(std::vector<float> & numbers, const color::RadialScale & scale)
 {
-    Matrix matrix = setup.output_to_sensor;
+    for (size_t i = 0; i < scale.coefficients.size(); ++i)
+        numbers.push_back(float(scale.coefficients[i] - (i == 0 ? 1.0 : 0.0)));
+}
+
+/// From output pixels to pixels of the halved photo, in the order that readPhoto() in hsv_map_correct.cl expects.
+std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRegion & sensor)
+{
+    std::vector<float> numbers(setup.output_to_sensor.begin(), setup.output_to_sensor.end());
+    const float scale = std::ldexp(1.0f, -setup.halvings);
     for (size_t i = 0; i < 6; ++i)
-        matrix[i] = std::ldexp(matrix[i], -setup.halvings);
-    return matrix;
+        numbers[i] *= scale;
+    const bool is_corrected = setup.distortion || setup.fringes;
+    numbers.push_back(is_corrected ? 1.0f : 0.0f);
+    if (!is_corrected)
+        return numbers;
+    const auto append_centre = [&](const Eigen::Vector2d & centre, double unit) {
+        numbers.push_back(float(centre.x() * sensor.x) * scale);
+        numbers.push_back(float(centre.y() * sensor.y) * scale);
+        numbers.push_back(float(1.0 / unit) / scale);
+    };
+    const auto append_colour = [&](const color::RadialScale & radial, const Eigen::Vector2d & offset) {
+        appendChange(numbers, radial);
+        numbers.push_back(float(offset.x()) * scale);
+        numbers.push_back(float(offset.y()) * scale);
+    };
+    const color::Distortion distortion = setup.distortion.value_or(color::Distortion{});
+    append_centre(distortion.centre, distortion.unit);
+    appendChange(numbers, distortion.scale);
+    const color::Fringes fringes = setup.fringes.value_or(color::Fringes{});
+    append_centre(fringes.centre, fringes.unit);
+    append_colour(fringes.red, fringes.red_offset);
+    append_colour(fringes.blue, fringes.blue_offset);
+    return numbers;
 }
 
 cvl::ConvertTo conversion(model::OutputFormat format)
@@ -145,9 +182,26 @@ bool NapalmGpu::hasDetail(const GpuPhoto & photo, const DetailSettings & setting
     return !known.linear || known.detail == settings;
 }
 
-void NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & settings)
+bool NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & settings)
 {
     NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
+    try
+    {
+        takeDetailStep(photo, settings);
+        return true;
+    }
+    catch (const napalm::Error & error)
+    {
+        if (settings.isOff() || !isOutOfMemory(error))
+            throw;
+        photo.work.reset();
+        m_detail.releaseMemory();
+        return false;
+    }
+}
+
+void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings)
+{
     const color::MosaicInfo & mosaic = photo.info.sensor.mosaic;
     if (settings.isOff())
     {
@@ -262,7 +316,7 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
 void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     StripStatistics * statistics)
 {
-    upload(m_output_to_source, outputToSource(setup));
+    upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size));
     upload(m_camera_to_pro_photo, setup.camera_to_pro_photo);
     upload(m_camera_white, setup.camera_white);
     upload(m_hue_sat_map, setup.hue_sat_map);

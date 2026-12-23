@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 #include <core/workspace.h>
+#include <model/photo.h>
 #include <model/render.h>
 #include "common/data_lock.h"
 
@@ -32,8 +33,11 @@ private:
     core::Workspace m_workspace;
 };
 
-/// The folder of the program file, with the folder "profiles" in it.
+/// The folder of the program file, with the folders "profiles" and "lenses" in it.
 std::filesystem::path programFolder();
+
+/// Reads the photos. All of them use the same lens data.
+std::shared_ptr<model::PhotoSource> openPhotoFiles();
 
 /// What a client should tell about an event, without names from files. Empty when it is no problem.
 std::string_view problemOf(core::EventType type);

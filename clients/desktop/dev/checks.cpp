@@ -288,7 +288,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.wheel(-0.1f, on_switch);
     script.runFor(1000);
     bool hides = !label();
-    script.move(script.onThumb("exposure"));
+    script.move(script.onThumb("sharpening"));
     script.move(on_switch, true);
     script.runFor(1000);
     hides &= !label();

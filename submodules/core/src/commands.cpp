@@ -101,6 +101,8 @@ void paste(Command & command, Document & target, const CopiedSettings & copied, 
         case ParamId::brightness_noise:
         case ParamId::colour_noise: copyNoiseReduction(state, patch); break;
         case ParamId::sharpening:
+        case ParamId::fringe_correction:
+        case ParamId::distortion_correction:
         case ParamId::crop:
         case ParamId::angle:
         case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;
@@ -306,6 +308,8 @@ void renderPreview(Workspace & workspace, model::PhotoId photo, PreviewOptions o
                 return command.finish(std::unexpected(rendered->error()));
             preview->size = (*rendered)->image.size;
             preview->statistics = (*rendered)->statistics;
+            preview->detail_skipped = (*rendered)->detail_skipped;
+            preview->fringes_corrected = (*rendered)->fringes_corrected;
             const auto finish = [preview](Command & command, Encoded jpeg) {
                 if (!jpeg)
                     return command.finish(std::unexpected(jpeg.error()));

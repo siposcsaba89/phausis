@@ -27,6 +27,8 @@ enum class Stage
 /// Shows the images between the stages to the tool for the reference images. The row is where the strip starts.
 using StageListener = std::function<void(Stage stage, const napalm::Img & image, int32_t first_row)>;
 
+struct NapalmPhoto;
+
 class NapalmGpu : public Gpu
 {
 public:
@@ -38,7 +40,7 @@ public:
     /// RGBA values. For the tool that compares the colour steps with the Python model.
     std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
     bool hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const override;
-    void improveDetail(GpuPhoto & photo, const DetailSettings & settings) override;
+    bool improveDetail(GpuPhoto & photo, const DetailSettings & settings) override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
         StripStatistics * statistics) override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, const WindowImage & target,
@@ -85,6 +87,7 @@ private:
         cvl::DetailNoise noise;
     };
 
+    void takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings);
     const cvl::DetailNoise & noiseOf(const model::PhotoInfo & info);
     void startDetail(const model::PhotoInfo & info, const DetailSettings & settings);
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;

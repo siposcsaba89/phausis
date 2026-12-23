@@ -181,6 +181,7 @@ model::ParamValue toParamValue(ParamType type, const Value & value)
     case ParamType::Profile: return std::get<std::string>(value.data);
     case ParamType::Curve: return toCurve(value);
     case ParamType::Crop: return toCrop(value);
+    case ParamType::Switch: return std::get<bool>(value.data);
     }
     std::unreachable();
 }
@@ -203,6 +204,7 @@ ArgumentInfo valueArgument(const ParamInfo & info)
     }
     case ParamType::Name: result.allowed = std::get<std::vector<std::string_view>>(info.limits); break;
     case ParamType::Profile: result.description += " as name@version, see list_profiles"; break;
+    case ParamType::Switch: result.type = ArgumentType::Boolean; break;
     case ParamType::Curve: result = curveArgument(result.name, result.description); break;
     case ParamType::Crop:
         result.type = ArgumentType::Object;

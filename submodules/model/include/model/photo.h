@@ -8,6 +8,7 @@
 #include <vector>
 #include <Eigen/Dense>
 #include <color/geometry.h>
+#include <color/lens.h>
 #include <color/profile.h>
 #include <color/sensor.h>
 #include "model/error.h"
@@ -37,6 +38,22 @@ struct SensorNoise
     float offset = 0.0f;
 };
 
+enum class LensDataSource
+{
+    File, /// the photo itself says it
+    LensList, /// known for this lens
+    Measured /// on the edges in the photo
+};
+
+/// How the lens can be corrected. Empty where nothing is known.
+struct LensInfo
+{
+    std::optional<color::Distortion> distortion;
+    LensDataSource distortion_source = LensDataSource::File;
+    std::optional<color::Fringes> fringes;
+    LensDataSource fringes_source = LensDataSource::File;
+};
+
 struct PhotoInfo
 {
     std::optional<Eigen::Vector3f> as_shot_neutral; /// camera colour of white, the temperature depends on the profile
@@ -48,6 +65,7 @@ struct PhotoInfo
     color::Orientation orientation = color::Orientation::Normal;
     SensorInfo sensor;
     std::optional<SensorNoise> noise; /// if the file tells it
+    LensInfo lens;
     Metadata metadata;
 };
 

@@ -48,6 +48,9 @@ struct Control
 };
 
 inline constexpr std::string_view CURVE_SECTION = "curve";
+/// The choices of a setting that is on or off.
+inline constexpr std::string_view SWITCH_ON = "on";
+inline constexpr std::string_view SWITCH_OFF = "off";
 
 struct ControlSection
 {
@@ -68,6 +71,9 @@ std::vector<ControlSection> describeControls(const Texts & texts, const core::Do
 
 Control describeControl(const Texts & texts, const core::ParamInfo & info, const core::Document * document,
     const model::EditState * shown);
+
+/// Shows this text in place of the choices, for a setting that can do nothing for the photo.
+void showAsMissing(std::vector<ControlSection> & sections, model::ParamId id, std::string text);
 
 /// Null for settings that are not numbers.
 const core::NumberRange * rangeOf(const core::ParamInfo & info);

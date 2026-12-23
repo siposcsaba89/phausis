@@ -54,6 +54,15 @@ struct Detail
     bool operator==(const Detail &) const = default;
 };
 
+/// What is done where the lens can be corrected.
+struct LensCorrections
+{
+    bool fringes = true;
+    bool distortion = true;
+
+    bool operator==(const LensCorrections &) const = default;
+};
+
 struct EditState
 {
     int32_t process_version = 0;
@@ -61,6 +70,7 @@ struct EditState
     WhiteBalance white_balance;
     Tone tone;
     Detail detail;
+    LensCorrections lens;
     color::Framing framing;
 
     bool operator==(const EditState &) const = default;
@@ -79,6 +89,8 @@ enum class ParamId
     brightness_noise,
     colour_noise,
     sharpening,
+    fringe_correction,
+    distortion_correction,
     crop,
     angle,
     turn

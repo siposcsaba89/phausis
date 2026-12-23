@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <Eigen/Dense>
+#include "color/lens.h"
 
 namespace color
 {
@@ -53,9 +55,11 @@ struct Geometry
     Eigen::Vector2i sensor_size{0, 0};
     Orientation orientation = Orientation::Normal;
     Framing framing = {};
+    std::optional<Distortion> distortion = {}; /// see fillFrame. The crop is a part of the straight picture.
 
     Eigen::Vector2i imageSize() const;
-    /// In pixels of both, from corner to corner: the middle of the first pixel is at 0.5.
+    /// In pixels of both, from corner to corner: the middle of the first pixel is at 0.5. Without the distortion, so to
+    /// the straight picture, which has the size of the sensor.
     Eigen::Affine2d imagePixelsToSensor() const;
     Eigen::Vector2f sensorToImage(const Eigen::Vector2f & position) const;
     Eigen::Vector2f imageToSensor(const Eigen::Vector2f & position) const;

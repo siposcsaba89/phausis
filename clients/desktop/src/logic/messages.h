@@ -24,6 +24,7 @@ Message couldNotCopy(const std::string & file_name, const model::Error & error);
 /// empty when the user sees it anyway.
 Message describeChange(const core::Job & job, std::string_view success);
 Message couldNotShow(const model::Error & error);
+Message detailSkipped();
 Message couldNotSave(const model::PhotoId & photo);
 Message notANumber(const std::string & text);
 /// The setting must be a number.

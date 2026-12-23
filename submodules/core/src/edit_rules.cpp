@@ -77,6 +77,13 @@ model::Result<ParamValue> checkCropValue(const ParamInfo & info, const ParamValu
     return checkCrop(*crop);
 }
 
+model::Result<ParamValue> checkSwitch(const ParamInfo & info, const ParamValue & value)
+{
+    if (!std::holds_alternative<bool>(value))
+        return invalid(std::format("{} must be true or false", info.name));
+    return value;
+}
+
 bool isAsShot(const model::EditPatch & patch)
 {
     const auto mode = patch.values.find(ParamId::white_balance_mode);
@@ -122,6 +129,7 @@ model::Result<ParamValue> checkValue(ParamId id, const ParamValue & value, const
     case ParamType::Profile: return checkProfile(*info, value, profiles);
     case ParamType::Curve: return checkCurveValue(*info, value);
     case ParamType::Crop: return checkCropValue(*info, value);
+    case ParamType::Switch: return checkSwitch(*info, value);
     }
     std::unreachable();
 }
@@ -221,6 +229,8 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
             state.detail.noise_reduction = model::NoiseReduction::Custom;
             break;
         case ParamId::sharpening: state.detail.sharpening = std::get<float>(value); break;
+        case ParamId::fringe_correction: state.lens.fringes = std::get<bool>(value); break;
+        case ParamId::distortion_correction: state.lens.distortion = std::get<bool>(value); break;
         case ParamId::crop: state.framing.crop = std::get<color::Crop>(value); break;
         case ParamId::angle: state.framing.angle = std::get<float>(value); break;
         case ParamId::turn: state.framing.turn = std::stoi(std::get<std::string>(value)); break;

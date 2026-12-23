@@ -229,6 +229,7 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
                             model::OutputFormat format, model::Priority priority, const model::Rect & region = {}) {
         model::EditState state;
         state.detail = {model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f};
+        state.lens = {false, false};
         edit.apply(state);
         model::RenderRequest request;
         request.photo = {photo};

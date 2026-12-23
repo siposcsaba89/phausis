@@ -85,7 +85,7 @@ color::Framing CropTool::framing() const
 
 color::Geometry CropTool::geometry(const color::Framing & framing) const
 {
-    model::EditState state;
+    model::EditState state = *m_editor.shownState();
     state.framing = framing;
     return model::geometryOf(m_editor.document()->info(), state);
 }

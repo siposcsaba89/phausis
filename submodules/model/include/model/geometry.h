@@ -10,6 +10,7 @@ namespace model
 inline color::Geometry geometryOf(const PhotoInfo & info, const EditState & state)
 {
     const color::Rect2i & area = info.sensor.linearization.active_area;
-    return {{area.w, area.h}, info.orientation, state.framing};
+    return {{area.w, area.h}, info.orientation, state.framing,
+        state.lens.distortion ? info.lens.distortion : std::nullopt};
 }
 }

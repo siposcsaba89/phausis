@@ -37,6 +37,7 @@ inline color::HueSatMap testTable(uint32_t hues, uint32_t saturations, uint32_t 
     return map;
 }
 
+inline const model::LensCorrections NO_LENS{false, false};
 inline const model::Detail NO_DETAIL{model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f};
 
 inline model::RenderRequest request(const model::PhotoId & photo, model::Size size = {60, 40},
@@ -46,6 +47,7 @@ inline model::RenderRequest request(const model::PhotoId & photo, model::Size si
     request.photo = photo;
     auto state = std::make_shared<model::EditState>();
     state->detail = NO_DETAIL;
+    state->lens = NO_LENS;
     request.state = state;
     request.profile = testProfile();
     request.white_balance = {5000.0f, 0.0f};

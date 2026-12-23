@@ -105,6 +105,7 @@ std::string_view nameOf(ParamType type)
     case ParamType::Profile: return "profile";
     case ParamType::Curve: return "curve";
     case ParamType::Crop: return "crop";
+    case ParamType::Switch: return "switch";
     }
     std::unreachable();
 }
@@ -150,6 +151,26 @@ GroupId toGroup(const std::string & text)
     return error == std::errc() && end == text.data() + text.size() ? GroupId(value) : GroupId::None;
 }
 
+std::string_view nameOf(model::LensDataSource source)
+{
+    switch (source)
+    {
+    case model::LensDataSource::File: return "file";
+    case model::LensDataSource::LensList: return "lens_list";
+    case model::LensDataSource::Measured: return "measured";
+    }
+    std::unreachable();
+}
+
+/// The renderer measures the fringes, unless the file tells them. render_preview says what was used in the end.
+Value describeLens(const model::LensInfo & lens)
+{
+    return Value::Object{
+        {"fringe_correction", nameOf(lens.fringes && lens.fringes_source == model::LensDataSource::File ?
+            model::LensDataSource::File : model::LensDataSource::Measured)},
+        {"distortion_correction", lens.distortion ? Value(nameOf(lens.distortion_source)) : Value()}};
+}
+
 Value describePhoto(const Document & document)
 {
     const model::Metadata & metadata = document.info().metadata;
@@ -162,6 +183,7 @@ Value describePhoto(const Document & document)
         {"make", safeText(metadata.make, MAX_TEXT)},
         {"model", safeText(metadata.model, MAX_TEXT)},
         {"lens", safeText(metadata.lens, MAX_TEXT)},
+        {"lens_corrections", describeLens(document.info().lens)},
         {"picture_style", metadata.picture_style ? Value(safeText(*metadata.picture_style, MAX_TEXT)) : Value()},
         {"capture_time", metadata.capture_time ? Value(std::format("{:%Y-%m-%dT%H:%M:%S}", metadata.capture_time->local)) :
             Value()},
@@ -253,6 +275,8 @@ Value describePreview(Preview preview)
         {"revision", preview.revision},
         {"clipped_share", preview.statistics ? Value(preview.statistics->clipped_share) : Value()},
         {"histogram", std::move(histogram)},
+        {"detail_skipped", preview.detail_skipped},
+        {"fringe_correction", preview.fringes_corrected ? Value(nameOf(*preview.fringes_corrected)) : Value()},
     };
 }
 
@@ -375,6 +399,7 @@ Value describeItem(JobKind kind, const JobItem & item)
     {
         result.push_back({"state", "done"});
         result.push_back({"file", toUtf8((*item.result)->file)});
+        result.push_back({"detail_skipped", (*item.result)->detail_skipped});
     }
     else
     {
@@ -695,7 +720,9 @@ std::vector<CommandInfo> describeAll()
         {"redo_group", "Starts to repeat what undo_group took back and returns the job", {groupArgument()},
             groupHandler<startRedo>, false, false, true},
         {"render_preview", "The photo with its current edit as a JPEG, with a histogram, the share of clipped pixels from 0 "
-            "to 1, and the revision that commands with a position need",
+            "to 1, and the revision that commands with a position need. detail_skipped: the graphics memory is too small "
+            "for the noise reduction and the sharpening. fringe_correction: where its data comes from, null when it is off or "
+            "could not be measured in this photo",
             {onePhoto(), longestSide("Width or height in pixels, whichever is larger. A photo is never enlarged.", true),
              regionArgument()},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
@@ -710,7 +737,8 @@ std::vector<CommandInfo> describeAll()
                 renderPreview(workspace, arguments.photo("photo"), options, withValue(std::move(done), describePreview));
             }, true},
         {"export_start", "Starts to write photos with their edits as JPEG files and returns the job. See job_status. A file "
-            "with the same name is kept, and the new one gets a number.",
+            "with the same name is kept, and the new one gets a number. detail_skipped in the result: the graphics memory was too small for the "
+            "noise reduction and the sharpening.",
             {manyPhotos(),
              {"folder", "Full path of an existing folder for the files", ArgumentType::Folder},
              longestSide("Largest width or height in pixels. Without it the size of the photo.", false),

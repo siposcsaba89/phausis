@@ -29,8 +29,10 @@ struct RenderSetup
     model::Size output_size;
     model::OutputFormat format = model::OutputFormat::Rgba8;
 
-    Matrix output_to_sensor{}; /// in pixels, which have their centres at 0.5
+    Matrix output_to_sensor{}; /// in pixels, which have their centres at 0.5, without the distortion
     int32_t halvings = 0; /// how often to halve the photo first, so that few of its pixels are read for each output pixel
+    std::optional<color::Distortion> distortion;
+    std::optional<color::Fringes> fringes;
     Matrix camera_to_pro_photo{};
     std::array<float, 3> camera_white{1.0f, 1.0f, 1.0f}; /// what the matrix turns into white
     std::optional<HueSatTable> hue_sat_map;

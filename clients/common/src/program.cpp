@@ -36,7 +36,7 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
     rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
     m_profile_problems = std::move(profiles.problems);
     const auto files = std::make_shared<core::DiskFileSystem>();
-    const auto source = std::make_shared<rawio::PhotoFiles>();
+    const auto source = openPhotoFiles();
     return {
         .source = source,
         .renderer = std::move(renderer),
@@ -72,6 +72,12 @@ fs::path programFolder()
     std::error_code error;
     return fs::weakly_canonical("/proc/self/exe", error).parent_path();
 #endif
+}
+
+std::shared_ptr<model::PhotoSource> openPhotoFiles()
+{
+    static const auto lenses = std::make_shared<const rawio::LensList>(programFolder() / "lenses" / "lensfun");
+    return std::make_shared<rawio::PhotoFiles>(lenses);
 }
 
 std::string_view problemOf(core::EventType type)

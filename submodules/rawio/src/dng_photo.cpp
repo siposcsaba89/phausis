@@ -13,9 +13,11 @@
 #include <dng_ifd.h>
 #include <dng_image.h>
 #include <dng_info.h>
+#include <dng_lens_correction.h>
 #include <dng_linearization_info.h>
 #include <dng_mosaic_info.h>
 #include <dng_negative.h>
+#include <dng_opcode_list.h>
 #include <dng_pixel_buffer.h>
 #include <dng_shared.h>
 #include <dng_tag_types.h>
@@ -369,6 +371,51 @@ void readCapture(const dng_exif & exif, model::Metadata & metadata)
     metadata.focal_length = checkedFocalLength(exif.fFocalLength.As_real64());
 }
 
+/// The first opcode that moves the pixels. Its shares along a circle are left out, they are for tilted lenses.
+model::LensInfo readLens(const dng_opcode_list & opcodes, const dng_negative & negative, const Eigen::Vector2i & sensor_size)
+{
+    const int STEPS = 32;
+    model::LensInfo result;
+    for (uint32 i = 0; i < opcodes.Count(); ++i)
+    {
+        const auto * warp = dynamic_cast<const dng_opcode_BaseWarpRectilinear *>(&opcodes.Entry(i));
+        if (!warp)
+            continue;
+        const dng_warp_params_rectilinear & params = warp->Params();
+        if (!params.IsValid() || !params.IsValidForNegative(negative))
+            break;
+        const Eigen::Vector2d centre(params.fCenter.h, params.fCenter.v);
+        const Eigen::Vector2d sensor = sensor_size.cast<double>();
+        const double unit = centre.cwiseMax(Eigen::Vector2d::Ones() - centre).cwiseProduct(sensor).norm();
+        const uint32 green = params.fPlanes > 1 ? 1 : 0;
+        const auto ratio = [&](uint32 plane, double distance) { return params.EvaluateRatio(plane, distance * distance); };
+
+        std::array<std::vector<double>, 3> scales;
+        for (int step = 0; step <= STEPS; ++step)
+        {
+            const double on_sensor = double(step) / STEPS;
+            scales[1].push_back(ratio(green, on_sensor));
+            double straight = on_sensor;
+            for (int round = 0; round < 30; ++round)
+                straight = on_sensor / ratio(green, straight);
+            for (const uint32 plane : {0, 2})
+                scales[plane].push_back(ratio(params.fPlanes > 2 ? plane : green, straight) / ratio(green, straight));
+        }
+        if (!std::ranges::all_of(scales, [](const std::vector<double> & plane) {
+                return std::ranges::all_of(plane, [](double scale) { return scale > 0.5 && scale < 2.0; });
+            }))
+            break;
+        if (warp->HasDistort())
+            result.distortion = color::fillFrame(
+                {.centre = centre, .unit = unit, .scale = color::fitRadialScale(scales[1])}, sensor_size);
+        if (warp->HasLateralCA())
+            result.fringes = color::Fringes{.centre = centre, .unit = unit,
+                .red = color::fitRadialScale(scales[0]), .blue = color::fitRadialScale(scales[2])};
+        break;
+    }
+    return result;
+}
+
 model::PhotoInfo Dng::info()
 {
     dng_negative & negative = readNegative();
@@ -397,6 +444,13 @@ model::PhotoInfo Dng::info()
         }
         if (noise.scale > 0.0f && noise.offset > 0.0f)
             info.noise = noise;
+    }
+    const color::Rect2i & area = info.sensor.linearization.active_area;
+    if (rawIfd().fOpcodeList3Count)
+    {
+        dng_opcode_list opcodes(3);
+        opcodes.Parse(m_host, *m_stream, rawIfd().fOpcodeList3Count, rawIfd().fOpcodeList3Offset);
+        info.lens = readLens(opcodes, negative, {area.w, area.h});
     }
     info.gain = float(negative.Stage3Gain());
     info.shadow_scale = float(negative.ShadowScale());

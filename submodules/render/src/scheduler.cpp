@@ -5,6 +5,7 @@
 #include <new>
 #include <utility>
 #include "checks.h"
+#include "fringe_measurement.h"
 #include "probe_area.h"
 
 namespace render
@@ -197,7 +198,12 @@ bool Scheduler::needsDetail(const Job & job, const Photo & photo) const
 {
     const RenderWork * work = std::get_if<RenderWork>(&job.work);
     return work && !work->request.may_be_unfinished && !isThumbnail(work->request) &&
-        !m_gpu->hasDetail(*photo.image, detailSettings(work->request.state->detail));
+        !m_gpu->hasDetail(*photo.image, possibleDetail(*work, photo));
+}
+
+DetailSettings Scheduler::possibleDetail(const RenderWork & work, const Photo & photo)
+{
+    return photo.too_large_for_detail ? DetailSettings() : detailSettings(work.request.state->detail);
 }
 
 bool Scheduler::isNeeded(const model::PhotoId & photo) const
@@ -270,7 +276,7 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
         if (RenderWork * work = std::get_if<RenderWork>(&job->work))
         {
             if (only_detail)
-                gpu().improveDetail(*photo.image, detailSettings(work->request.state->detail));
+                photo.too_large_for_detail |= !gpu().improveDetail(*photo.image, possibleDetail(*work, photo));
             else if (work->request.output_size.width > gpu().maxImageSize().width)
                 error = {model::ErrorCode::InvalidValue, "the image is too wide for the graphics device"};
             else
@@ -336,13 +342,17 @@ std::optional<model::Error> Scheduler::renderStrip(RenderWork & work, const Phot
         if (work.request.priority == model::Priority::VisiblePreview)
             work.result.statistics.emplace();
         work.setup = setup;
+        if (setup.fringes)
+            work.result.fringes_corrected = photo.info.lens.fringes_source;
     }
     const size_t row_bytes = image.size.width * pixelSize(image.format);
     const Strip strip = m_strips.next(image.size, work.next_row,
         work.request.priority == model::Priority::VisiblePreview);
 
-    if (work.request.may_be_unfinished && !gpu().hasDetail(*photo.image, detailSettings(work.request.state->detail)))
+    if (work.request.may_be_unfinished && !gpu().hasDetail(*photo.image, possibleDetail(work, photo)))
         work.result.finished = false;
+    work.result.detail_skipped |= photo.too_large_for_detail && !detailSettings(work.request.state->detail).isOff() &&
+        !isThumbnail(work.request);
 
     StripStatistics part;
     StripStatistics * statistics = work.result.statistics ? &part : nullptr;
@@ -549,6 +559,12 @@ model::Result<Scheduler::SensorData> Scheduler::readPhoto(const model::PhotoId &
             return std::unexpected(samples.error());
         if (samples->size() != sampleBytes(info->sensor))
             return std::unexpected(model::Error{model::ErrorCode::Corrupt, "the sensor data has the wrong size"});
+        const bool is_exact = info->lens.fringes && info->lens.fringes_source == model::LensDataSource::File;
+        if (auto measured = is_exact ? std::nullopt : measureFringes(info->sensor, *samples))
+        {
+            info->lens.fringes = std::move(measured);
+            info->lens.fringes_source = model::LensDataSource::Measured;
+        }
         return SensorData{std::move(*info), std::move(*samples)};
     }
     catch (const std::bad_alloc &)

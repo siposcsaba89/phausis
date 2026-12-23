@@ -1,7 +1,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <SDL3/SDL_main.h>
-#include <rawio/photo_files.h>
+#include <common/program.h>
 #include <core/file_system.h>
 #include <render/gpu_renderer.h>
 #include "app/resources.h"
@@ -131,14 +131,14 @@ int main(int count, char ** arguments)
     system::useParentConsole();
     DevOptions options = readOptions(count, arguments);
     CreateRenderer create_renderer = [](gpu::Graphics & graphics) {
-        return std::make_shared<render::GpuRenderer>(std::make_shared<rawio::PhotoFiles>(),
+        return std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
             render::RendererOptions{.display = graphics.display()});
     };
     std::shared_ptr<dev::PreviewRenderer> test_renderer;
     if (options.fake_renderer)
     {
         options.start.badge = "TEST RENDERER";
-        test_renderer = std::make_shared<dev::PreviewRenderer>(std::make_shared<rawio::PhotoFiles>(),
+        test_renderer = std::make_shared<dev::PreviewRenderer>(common::openPhotoFiles(),
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }

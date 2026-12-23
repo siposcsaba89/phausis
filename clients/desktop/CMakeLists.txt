@@ -216,6 +216,7 @@ add_custom_target(desktop_files
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/ui ${PROGRAM_FOLDER}/ui
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts ${PROGRAM_FOLDER}/fonts
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/profiles ${PROGRAM_FOLDER}/profiles
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/lenses ${PROGRAM_FOLDER}/lenses
     COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/CREDITS.md ${PROGRAM_FOLDER}/CREDITS.md
     COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/fonts/OFL.txt ${LICENCES_FOLDER}/inter.txt
     ${LICENCE_COMMANDS}
