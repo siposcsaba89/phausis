@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 #include "core/jpeg_pairs.h"
+#include "photo_data.h"
 
 namespace fs = std::filesystem;
 
@@ -22,18 +23,14 @@ std::unexpected<model::Error> cancelled()
     return std::unexpected(model::Error{model::ErrorCode::Cancelled, "the reading was cancelled"});
 }
 
-std::optional<std::chrono::local_seconds> takenAt(const ListedFile & file)
-{
-    if (file.created && file.modified)
-        return *file.created > *file.modified + LONGEST_WRITING ? file.modified : file.created;
-    return file.created ? file.created : file.modified;
-}
-
 /// It has the file system, but uses only the functions that read.
 class FolderSource final : public ImportSource
 {
 public:
-    FolderSource(std::shared_ptr<FileSystem> disk, fs::path folder) : m_disk(std::move(disk)), m_folder(std::move(folder)) {}
+    FolderSource(std::shared_ptr<FileSystem> disk, std::shared_ptr<model::PhotoSource> photos, fs::path folder) :
+        m_disk(std::move(disk)), m_photos(std::move(photos)), m_folder(std::move(folder))
+    {
+    }
 
     model::Result<std::vector<fs::path>> list(const std::function<bool(SourceFile)> & on_file) override
     {
@@ -52,7 +49,7 @@ public:
             {
                 if (m_cancelled)
                     return cancelled();
-                if (!file.is_folder && !on_file({folder / file.name, {}, file.size, takenAt(file), file.times}))
+                if (!file.is_folder && !on_file({folder / file.name, {}, file.size, takenAt(folder / file.name, file), file.times}))
                     return cancelled();
                 if (file.is_folder && std::ranges::none_of(SYSTEM_FOLDERS,
                     [&](std::string_view name) { return isSameName(name, file.name); }))
@@ -96,7 +93,19 @@ public:
         return m_folder;
     }
 private:
+    std::optional<std::chrono::local_seconds> takenAt(const fs::path & path, const ListedFile & file)
+    {
+        const bool is_copy = !file.created || (file.modified && *file.created > *file.modified + LONGEST_WRITING);
+        if (!is_copy)
+            return file.created;
+        if (m_photos && (isRawName(path) || isJpegName(path)))
+            if (const auto data = readPhotoData(*m_photos, path, isRawName(path)); data && data->time)
+                return data->time;
+        return file.modified;
+    }
+
     std::shared_ptr<FileSystem> m_disk;
+    std::shared_ptr<model::PhotoSource> m_photos;
     fs::path m_folder;
     std::atomic<bool> m_cancelled = false;
 };
@@ -112,8 +121,8 @@ fs::path ImportSource::folder() const
     return {};
 }
 
-std::shared_ptr<ImportSource> openFolderSource(std::shared_ptr<FileSystem> disk, fs::path folder)
+std::shared_ptr<ImportSource> openFolderSource(std::shared_ptr<FileSystem> disk, std::shared_ptr<model::PhotoSource> photos, fs::path folder)
 {
-    return std::make_shared<FolderSource>(std::move(disk), std::move(folder));
+    return std::make_shared<FolderSource>(std::move(disk), std::move(photos), std::move(folder));
 }
 }

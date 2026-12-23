@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include <model/error.h>
+#include <model/photo.h>
 #include "core/file_system.h"
 
 namespace core
@@ -43,6 +44,8 @@ public:
     virtual std::filesystem::path folder() const;
 };
 
-/// A memory card or any other folder with everything inside.
-std::shared_ptr<ImportSource> openFolderSource(std::shared_ptr<FileSystem> disk, std::filesystem::path folder);
+/// A memory card or any other folder with everything inside. The time is the one when the file was created. When it was created
+/// after it was written, it is a copy, and the time comes from the photo itself. Without photos it is then the one of writing.
+std::shared_ptr<ImportSource> openFolderSource(std::shared_ptr<FileSystem> disk, std::shared_ptr<model::PhotoSource> photos,
+    std::filesystem::path folder);
 }

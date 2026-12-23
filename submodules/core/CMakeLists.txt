@@ -88,6 +88,8 @@ add_library(${PROJECT_NAME} STATIC
     src/main_queue.h
     src/param_list.cpp
     src/photo_changes.cpp
+    src/photo_data.cpp
+    src/photo_data.h
     src/photo_import.cpp
     src/photo_names.cpp
     src/photo_profiles.cpp

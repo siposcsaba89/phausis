@@ -22,7 +22,7 @@ const fs::path CARD = "E:/", PHOTOS = "D:/pictures", DCIM = "E:/DCIM/100CANON", 
 class Camera : public core::ImportSource
 {
 public:
-    explicit Camera(std::shared_ptr<FakeFiles> files) : m_card(core::openFolderSource(std::move(files), CARD)) {}
+    explicit Camera(std::shared_ptr<FakeFiles> files) : m_card(core::openFolderSource(std::move(files), nullptr, CARD)) {}
 
     model::Result<std::vector<fs::path>> list(const std::function<bool(core::SourceFile)> & on_file) override
     {
@@ -134,7 +134,7 @@ protected:
             EXPECT_TRUE(complete.contains(entry.name)) << entry.name;
     }
 
-    std::shared_ptr<core::ImportSource> from = core::openFolderSource(files, CARD);
+    std::shared_ptr<core::ImportSource> from = core::openFolderSource(files, nullptr, CARD);
 };
 }
 
@@ -353,7 +353,7 @@ TEST_F(Import, ABadCopyIsNotImported)
     files->files[DCIM / "IMG_1.CR2"] = "damaged";
     for (const core::JobItem & item : run().items)
         EXPECT_EQ(item.result->has_value(), item.photo.path.extension() == ".JPG") << "it may be damaged by the transfer";
-    from = core::openFolderSource(files, CARD);
+    from = core::openFolderSource(files, nullptr, CARD);
     EXPECT_FALSE((*run().items.at(0).result)->note.empty()) << "the original is damaged, but the user should have it";
 }
 
@@ -491,13 +491,17 @@ TEST_F(Import, ReadsTheCollectionOnce)
 
 TEST_F(Import, OnARealDisk)
 {
-    const fs::path folder = fs::canonical(fs::temp_directory_path()) / "pixellight import";
-    fs::remove_all(folder);
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_import_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder / "card" / "DCIM");
     fs::create_directories(folder / "pictures");
     const std::string large(3'000'000, 'x');
+    const auto disk = std::make_shared<core::DiskFileSystem>();
     for (const char * name : {"a.CR2", "a.JPG"})
         std::ofstream(folder / "card" / "DCIM" / name, std::ios::binary) << large << name;
+    const auto now = std::chrono::current_zone()->to_local(std::chrono::system_clock::now());
+    for (const core::ListedFile & file : *disk->listFiles(folder / "card" / "DCIM"))
+        EXPECT_LT(std::chrono::abs(now - *file.created), 1min);
     const auto old = fs::file_time_type::clock::now() - 1000h;
     for (const char * name : {"a.CR2", "a.JPG"})
         fs::last_write_time(folder / "card" / "DCIM" / name, old);
@@ -505,7 +509,6 @@ TEST_F(Import, OnARealDisk)
     model::Metadata data;
     data.capture_time = {NOON};
     source->metadata_of = [&](const fs::path &) { return data; };
-    const auto disk = std::make_shared<core::DiskFileSystem>();
     core::Services parts = services();
     parts.disk = disk;
     {
@@ -514,14 +517,12 @@ TEST_F(Import, OnARealDisk)
             for (real.runPending(); !workers->waiting.empty(); real.runPending())
                 workers->runOne();
         };
-        const auto card = core::openFolderSource(disk, folder / "card");
+        const auto card = core::openFolderSource(disk, source, folder / "card");
         std::optional<core::ImportList> found;
         core::listImport(real, card, {folder / "pictures"}, nullptr, nullptr, [&](auto result) { found = std::move(*result); });
         settle_real();
         ASSERT_EQ(found->files.size(), 2u);
-        EXPECT_LT(std::chrono::abs(*found->files[0].file.time - std::chrono::current_zone()->to_local(
-            std::chrono::floor<std::chrono::seconds>(std::chrono::clock_cast<std::chrono::system_clock>(old)))), 2s)
-            << "a copied file was made later than it was written";
+        EXPECT_EQ(found->files[0].file.time, NOON) << "the file is only a copy";
         std::optional<uint64_t> job;
         core::startImport(real, card, core::choosePhotos(*found, {}), {{folder / "pictures"}, true}, [&](auto number) { job = *number; });
         settle_real();

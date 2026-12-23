@@ -15,6 +15,7 @@
 #include "edit_format.h"
 #include "exceptions.h"
 #include "file_names.h"
+#include "photo_data.h"
 #include "source_thread.h"
 #include "temporary_copies.h"
 
@@ -43,22 +44,6 @@ std::unexpected<model::Error> cancelled()
 bool isInside(const fs::path & folder, const fs::path & path)
 {
     return std::ranges::mismatch(folder, path).in1 == folder.end();
-}
-
-struct PhotoData
-{
-    std::optional<std::chrono::local_seconds> time;
-    std::string camera;
-};
-
-model::Result<PhotoData> readData(model::PhotoSource & photos, const fs::path & file, bool is_raw)
-{
-    return withoutExceptions([&] {
-        return is_raw ? photos.readInfo({file}).transform([](const model::PhotoInfo & info) { return info.metadata; }) :
-            photos.readJpegInfo(file).transform([](const model::JpegInfo & info) { return info.metadata; });
-    }).transform([](const model::Metadata & data) {
-        return PhotoData{data.capture_time.transform([](const model::CaptureTime & time) { return time.local; }), data.model};
-    });
 }
 
 /// Removes the file unless it got its final name.
@@ -248,7 +233,7 @@ private:
     model::Result<FinishedCopy> look(FinishedCopy copy, bool is_same_as_original)
     {
         const fs::path name = copy.file->file.path.filename();
-        auto data = readData(*m_import.services.source, copy.temporary.path(), copy.file->is_raw);
+        auto data = readPhotoData(*m_import.services.source, copy.temporary.path(), copy.file->is_raw);
         if (data)
             copy.data = std::move(*data);
         else if (is_same_as_original)
@@ -475,7 +460,7 @@ void readPhotos(const Services & services, Reading & reading, const std::atomic<
         for (size_t i = start; i < end && !stop; ++i)
         {
             const SourceFile & file = reading.files[i];
-            const auto data = readData(*services.source, file.path, isRawName(file.path));
+            const auto data = readPhotoData(*services.source, file.path, isRawName(file.path));
             reading.unreadable += !data;
             entries.push_back({toUtf8(file.path.filename()), file.size, data && data->time ? data->time : file.time,
                 data ? data->camera : std::string(), {}, ImportOrigin::Collection});
@@ -562,7 +547,7 @@ model::Result<uint64_t> startReadingCollection(Workspace & workspace, fs::path f
     return workspace.jobs().start(JobKind::ReadCollection, {{folder}}, [&workspace, folder](JobStep step) {
         if (!step.startWriting())
             return;
-        const std::shared_ptr<ImportSource> source = openFolderSource(workspace.services().disk, folder);
+        const std::shared_ptr<ImportSource> source = openFolderSource(workspace.services().disk, nullptr, folder);
         const auto finish = workspace.onMainThread<model::Result<JobResult>>(
             [step](model::Result<JobResult> result) mutable { step.finish(std::move(result)); });
         const auto report = workspace.onMainThread<float>([step](float progress) mutable { step.report(progress); });

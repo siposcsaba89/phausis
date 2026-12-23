@@ -1241,6 +1241,66 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
   appears only after 300 ms.
 - Esc closes a dialog or empties the search field first, then it clears the selection.
 
+## Work packages I1 and I2: import without the window
+
+| File | Job |
+|---|---|
+| `core/imported_store.h` | The interface `ImportedStore` and `isImported()`, the rule for known files |
+| `catalog/imported_files.h` | The store in `%LOCALAPPDATA%\PixelLight\imported.db`. A damaged file or one of a newer version is an error and is never replaced |
+| `core/import_folders.h` | The folder format such as `{year}/{year}_{month}_{day}`: check, example, and the folder of a day |
+| `core/import_source.h` | The interface `ImportSource`, and `openFolderSource()` for a card or folder |
+| `core/import_list.h` | What is new for each day, also while the list is read, marking days, and the choice of files |
+| `core/photo_import.h` | The import job, and reading the collection |
+| `src/source_thread.h` | The thread for calls that can hang, and a second one that gives it up |
+| `src/import_commands.cpp` | The commands |
+
+| Command | Arguments |
+|---|---|
+| `list_new_photos` | `source`, `folder`, `folder_format`, `copy` (`both`, `raw`, `jpeg`), `files` |
+| `import_photos` | `source`, `folder`, `days`, `folder_format`, `copy`, `jpegs_in_subfolder`, `again` |
+| `read_collection` | `folder` |
+| `mark_days_imported` | `source`, `days`, `imported` (on the command line `--imported=false` takes marks away) |
+
+For the dialog (I3):
+
+- `listImport()` reports `ImportCounts` four times a second, with the numbers for every choice of raw and JPEG, so changing the choice reads nothing.
+  `changeTarget()` looks at other folders without reading the source again.
+- `choosePhotos()` makes the selection for `startImport()`. One item of the job is one file. Give the same `ImportSource` to both.
+
+Order of the import of one photo, and what a crash leaves:
+
+| Step | After a crash |
+|---|---|
+| Check the folder and the free space for the whole job | Nothing changed |
+| Copy each file as `NAME.MARK.pixellight-copying` to the folder with all photos, compare the size, flush, compare with the original (camera: read back and compare the hash), open it | A temporary file. The next import of the same file removes it |
+| Take the day from the photo, make the folder, find the names | The same, perhaps an empty folder |
+| Name the JPEG and store its entry, then the raw file | Complete files. One without its entry is found by its name and size in the folder of its day |
+
+- A name taken by another photo gets " (2)", the same for the raw file and the JPEG, also when one of them comes later.
+- The time of an entry is the creation time from the source. When a file was created more than 10 s after it was written, it is a copy, and the time
+  comes from the photo. In the owner's folders this is so for 12,679 of 14,292 files, and of these even the time of writing is mostly wrong.
+- **Different from the plan:** the rule "same size, taken within 2 s" only counts for entries from the collection. Raw files that are not compressed all have
+  the same size, so after an import that was interrupted the rest of a burst would have looked imported.
+- A choice of raw or JPEG only concerns photos that have both. A photo with one file is always copied.
+- A damaged photo from a card is copied with a note, because the copy is the same as the original. From a camera it fails, because the cable can be the reason.
+- Marking a day makes entries for the files that are on the source now, so photos taken later on that day are still new.
+- A target folder on the source is refused, so nothing is written to a card. Only one import runs at a time.
+- Over MCP the card and the folder must both be allowed.
+- When a source hangs after a cancel, it is left alone after 3 s. What its thread does later cannot give a file its name.
+- For I4: `ImportSource::isSame()` stays as it is, so the hash is used. `cancel()` must return at once. An error of the sink must stop the reading.
+- The comparison with a card reads the original through the memory of the system, as for moves, so it may not come from the card a second time.
+
+Tried on the owner's folders, only reading, with a test database and warm files: listing 14,292 photos in 338 folders took 0.5 s, and 6 s when the times come from
+the photos. Reading the collection took 1.4 s. 369 RW2 files cannot be read, so they have the time of the file. Of all entries, 32 pairs have the same
+size and time but other names. All of them have the same content, so the rule confuses nothing there. 77 files have wrong times on the disk that
+nothing shows, and look new.
+
+Tried with 27 copies of real photos: the import was killed at 24 moments. No half file had a final name, no entry was false, and the next import
+completed everything.
+
+Not tested: a real card, FAT and exFAT (the conversion of their times), a card that is really pulled out or a disk that is really full (both only simulated),
+network drives, Linux.
+
 ## New demosaic (first stage of the image quality work)
 
 Image version 9. It replaces the old one without a switch. Kernel: `demosaic_dfpd.cl`, the same algorithm as `dfpd2(soft=True, ref=False)` of the prototype.

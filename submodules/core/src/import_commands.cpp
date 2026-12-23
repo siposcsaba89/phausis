@@ -106,7 +106,7 @@ void answerWithError(Workspace & workspace, model::Error error, CallDone done)
 
 void readSource(Workspace & workspace, const Value::Object & values, ImportTarget target, ListDone done)
 {
-    listImport(workspace, openFolderSource(workspace.services().disk, Arguments(values).folder("source")), std::move(target), nullptr,
+    listImport(workspace, openFolderSource(workspace.services().disk, workspace.services().source, Arguments(values).folder("source")), std::move(target), nullptr,
         nullptr, std::move(done));
 }
 
@@ -172,7 +172,7 @@ void importPhotos(Workspace & workspace, const Value::Object & values, Origin, C
         selection.days = std::move(*days);
     }
     const ImportOptions options{targetOf(arguments), arguments.has("jpegs_in_subfolder") && arguments.boolean("jpegs_in_subfolder")};
-    const auto source = openFolderSource(workspace.services().disk, arguments.folder("source"));
+    const auto source = openFolderSource(workspace.services().disk, workspace.services().source, arguments.folder("source"));
     listImport(workspace, source, options.target, nullptr, nullptr,
         [&workspace, source, selection, options, done = std::move(done)](const model::Result<ImportList> & list) {
             if (!list)
