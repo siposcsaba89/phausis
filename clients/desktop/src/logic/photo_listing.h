@@ -1,0 +1,84 @@
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+#include <catalog/photo_cache.h>
+#include <core/edit_files.h>
+#include <model/error.h>
+
+namespace desktop
+{
+/// What happened in a watched folder. The paths start with the one that is watched.
+struct FolderChanges
+{
+    std::vector<std::filesystem::path> files; /// new, written, renamed (both names) or removed
+    std::vector<std::filesystem::path> folders; /// new, renamed or removed
+    bool lost_track = false; /// there were too many, or the folder itself is gone
+};
+
+struct WatchOptions
+{
+    bool with_subfolders = false;
+    bool files = false; /// not only folders
+};
+
+/// Watches as long as the result exists. Opening it can block, so it belongs on a worker. Null when this folder cannot be
+/// watched. The function comes from another thread, and once for many changes.
+using WatchFolder = std::function<std::shared_ptr<void>(const std::filesystem::path & folder, WatchOptions options,
+    std::function<void(FolderChanges)> on_change)>;
+
+/// A folder alone or with everything inside.
+struct ListedPlace
+{
+    std::filesystem::path folder;
+    bool with_subfolders = false;
+
+    bool contains(const std::filesystem::path & file) const;
+    bool operator==(const ListedPlace &) const = default;
+};
+
+/// Adds a place unless it is covered already, and removes those it covers.
+void addPlace(std::vector<ListedPlace> & places, ListedPlace place);
+/// Where photos can have changed. Other files, such as the edits, change nothing.
+std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPlace & watched);
+
+struct PhotoListing
+{
+    std::vector<core::ListedPhoto> photos;
+    std::vector<catalog::FileStamp> stamps;
+};
+
+struct ListingEnd
+{
+    std::optional<model::Error> problem; /// with the folder itself, not with those inside
+    bool is_complete = false;
+};
+
+/// Reads until keep_going gives false. After each folder it calls on_folder, which can take the photos found so far.
+ListingEnd listPhotos(core::EditFiles & files, const ListedPlace & place, PhotoListing & listing,
+    const std::function<bool()> & keep_going, const std::function<void()> & on_folder);
+
+struct KnownPhoto
+{
+    int photo = 0;
+    const catalog::FileStamp * file = nullptr;
+};
+
+struct ListChanges
+{
+    std::vector<size_t> added; /// indices of the listed files
+    std::vector<std::pair<int, size_t>> renamed; /// a known photo and its new file
+    std::vector<std::pair<int, size_t>> changed; /// the same name with another content
+    std::vector<int> removed;
+
+    bool operator==(const ListChanges &) const = default;
+};
+
+/// A file that is gone and a new one with the same size and time are one file with a new name or folder.
+ListChanges compareLists(std::span<const KnownPhoto> known, std::span<const catalog::FileStamp> listed);
+}

@@ -18,6 +18,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         case 'y': return press.shift ? KeyCommand::None : KeyCommand::Redo;
         case 'o': return press.shift ? KeyCommand::OpenPhoto : KeyCommand::OpenFolder;
         case 'f': return KeyCommand::Search;
+        case 'b': return KeyCommand::ToggleFolders;
         case '0': return KeyCommand::ZoomFit;
         case '1': return KeyCommand::ZoomFull;
         default: return KeyCommand::None;

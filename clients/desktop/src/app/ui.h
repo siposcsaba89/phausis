@@ -78,6 +78,7 @@ public:
     void hideLabel();
 
     GalleryView & gallery();
+    Rml::ElementDocument & document();
     void focusSearch();
 
     model::Size canvasSize() const;
@@ -113,9 +114,13 @@ private:
     {
     public:
         using SystemInterface_SDL::SystemInterface_SDL;
+        ~SystemInterface() override;
+        void SetMouseCursor(const Rml::String & name) override;
         bool LogMessage(Rml::Log::Type type, const Rml::String & message) override;
 
         int warnings = 0;
+    private:
+        SDL_Cursor * m_sideways = nullptr;
     };
 
     Ui(SDL_Window * window, UiEvents & events);

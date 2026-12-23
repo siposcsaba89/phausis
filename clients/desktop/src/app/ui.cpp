@@ -75,6 +75,20 @@ bool Ui::SystemInterface::LogMessage(Rml::Log::Type type, const Rml::String & me
     return true;
 }
 
+Ui::SystemInterface::~SystemInterface()
+{
+    SDL_DestroyCursor(m_sideways);
+}
+
+void Ui::SystemInterface::SetMouseCursor(const Rml::String & name)
+{
+    if (name != "sideways")
+        return SystemInterface_SDL::SetMouseCursor(name);
+    if (!m_sideways)
+        m_sideways = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
+    SDL_SetCursor(m_sideways);
+}
+
 model::Result<std::unique_ptr<Ui>> Ui::create(SDL_Window * window, gpu::UiRenderer & renderer,
     const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, UiEvents & events)
 {
@@ -228,6 +242,8 @@ bool Ui::createModel()
     constructor.Bind("empty_gallery", &m_content.empty_gallery);
     constructor.Bind("by_time", &m_content.by_time);
     constructor.Bind("descending", &m_content.descending);
+    constructor.Bind("folders_shown", &m_content.folders_shown);
+    constructor.Bind("with_subfolders", &m_content.with_subfolders);
     constructor.Bind("position", &m_content.position);
     constructor.Bind("has_previous", &m_content.has_previous);
     constructor.Bind("has_next", &m_content.has_next);
@@ -338,7 +354,7 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
 bool Ui::findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails)
 {
     Rml::Element * gallery = m_document->GetElementById("gallery");
-    if (!gallery || !gallery->QuerySelector(".cells"))
+    if (!gallery || !gallery->QuerySelector(".cells") || !m_document->GetElementById("tree"))
         return false;
     m_gallery = std::make_unique<GalleryView>(*gallery, thumbnails, [this](int photo) { m_events.openPhoto(photo); });
     m_model.DirtyVariable("cell_size");
@@ -436,6 +452,8 @@ void Ui::show(const WindowContent & content)
     take("empty_gallery", &WindowContent::empty_gallery);
     take("by_time", &WindowContent::by_time);
     take("descending", &WindowContent::descending);
+    take("folders_shown", &WindowContent::folders_shown);
+    take("with_subfolders", &WindowContent::with_subfolders);
     take("position", &WindowContent::position);
     take("has_previous", &WindowContent::has_previous);
     take("has_next", &WindowContent::has_next);
@@ -534,6 +552,11 @@ void Ui::refreshTextFields()
 GalleryView & Ui::gallery()
 {
     return *m_gallery;
+}
+
+Rml::ElementDocument & Ui::document()
+{
+    return *m_document;
 }
 
 void Ui::focusSearch()

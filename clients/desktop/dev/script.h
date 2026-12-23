@@ -55,6 +55,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     const std::filesystem::path & photos);
 /// For a folder that can be changed. It should have a photo with "ősz" in its name and a damaged broken.CR2.
 int runGalleryChecks(Application & application, Script & script);
+void checkExplorer(Application & application, Script & script, class Report & report);
 /// For a folder with some hundred photos.
 int runScrollCheck(Application & application, Script & script);
 int runMeasurements(Application & application, Script & script);

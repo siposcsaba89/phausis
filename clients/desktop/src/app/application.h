@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 #include <common/program.h>
 #include <core/workspace.h>
+#include "app/explorer.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
 #include "app/tone_source.h"
@@ -33,6 +34,7 @@ struct StartOptions
 {
     std::optional<std::filesystem::path> path; /// a photo or a folder
     std::optional<std::filesystem::path> thumbnail_cache; /// instead of the one of the user
+    std::optional<std::filesystem::path> settings_file; /// also instead of the one of the user
     bool native_title_bar = false;
     bool log_frames = false; /// names the reason of each frame
     gpu::GraphicsOptions graphics;
@@ -81,6 +83,7 @@ public:
     Editor & editor();
     CurveTool & curve();
     Gallery & gallery();
+    Explorer & explorer();
     bool isInGallery() const;
     bool isPicking() const;
     const View & view() const;
@@ -141,10 +144,16 @@ private:
     bool run(KeyCommand command);
     bool moveInGallery(KeyCommand command);
     void openNeighbour(int step);
+    void openFolder(const std::filesystem::path & folder);
+    /// Does nothing when it is shown already.
+    void showFolder(const std::filesystem::path & folder);
+    void openLastFolder();
     void sortBy(SortBy by);
     void cancel();
     void closePopups();
     void hideLabel();
+    std::filesystem::path settingsFile() const;
+    void saveEditorSettings();
     void choosePath(bool folder);
     void stopPointer();
     void setPicking(bool picking);
@@ -180,7 +189,9 @@ private:
     std::unique_ptr<common::Program> m_program;
     core::Workspace * m_workspace = nullptr; /// of the program
     std::unique_ptr<Editor> m_editor;
+    std::unique_ptr<Explorer> m_explorer;
     std::unique_ptr<CurveTool> m_curve;
+    CurveBackground m_saved_background = CurveBackground::Before;
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PictureSource> m_pictures;
     std::unique_ptr<ToneSource> m_tones;
@@ -194,6 +205,7 @@ private:
     uint64_t m_view_photo = 0;
     std::optional<model::Point> m_panning;
     PictureRequests m_requests;
+    DriveThreads m_drives;
     ShownPicture m_shown;
     std::optional<model::RenderStatistics> m_statistics; /// of the picture on the screen
     bool m_marks_clipping = false;

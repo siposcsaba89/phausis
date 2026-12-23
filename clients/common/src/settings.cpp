@@ -1,7 +1,11 @@
 #include "common/settings.h"
 
+#include <chrono>
 #include <string>
+#include <thread>
+#include <type_traits>
 #include <nlohmann/json.hpp>
+#include "common/data_lock.h"
 
 namespace fs = std::filesystem;
 
@@ -10,6 +14,9 @@ namespace common
 namespace
 {
 using Json = nlohmann::ordered_json;
+
+constexpr int LOCK_TRIES = 100;
+constexpr std::chrono::milliseconds LOCK_PAUSE{20};
 
 std::unexpected<model::Error> damaged(const fs::path & file)
 {
@@ -29,6 +36,98 @@ model::Result<Json> readJson(core::FileSystem & files, const fs::path & file)
         return damaged(file);
     return json;
 }
+
+fs::path toPath(const Json & json)
+{
+    const std::string text = json.get<std::string>();
+    return std::u8string(text.begin(), text.end());
+}
+
+Json toJson(const std::vector<fs::path> & paths)
+{
+    Json json = Json::array();
+    for (const fs::path & path : paths)
+        json.push_back(core::toUtf8(path));
+    return json;
+}
+
+GallerySettings toGallery(const Json & json)
+{
+    GallerySettings gallery;
+    const auto read = [&](const char * name, auto & value) {
+        if (json.contains(name) && json[name].type() == Json(value).type())
+            value = json[name].get<std::remove_reference_t<decltype(value)>>();
+    };
+    const auto read_number = [&](const char * name, float & value) {
+        if (json.contains(name) && json[name].is_number())
+            value = json[name].get<float>();
+    };
+    const auto read_paths = [&](const char * name, std::vector<fs::path> & paths) {
+        if (json.contains(name) && json[name].is_array())
+            for (const Json & path : json[name])
+                if (path.is_string())
+                    paths.push_back(toPath(path));
+    };
+    if (json.contains("last_folder") && json["last_folder"].is_string())
+        gallery.last_folder = toPath(json["last_folder"]);
+    read_paths("favourites", gallery.favourites);
+    read_paths("recent_folders", gallery.recent);
+    read("folders_shown", gallery.folders_shown);
+    read_number("folders_width", gallery.folders_width);
+    read("with_subfolders", gallery.with_subfolders);
+    read_number("thumbnail_size", gallery.thumbnail_size);
+    if (json.contains("sort_by"))
+        gallery.sort_by_time = json["sort_by"] != "name";
+    read("descending", gallery.descending);
+    return gallery;
+}
+
+void store(Json & json, const GallerySettings & gallery)
+{
+    if (!json.is_object())
+        json = Json::object();
+    if (gallery.last_folder)
+        json["last_folder"] = core::toUtf8(*gallery.last_folder);
+    json["favourites"] = toJson(gallery.favourites);
+    json["recent_folders"] = toJson(gallery.recent);
+    json["folders_shown"] = gallery.folders_shown;
+    json["folders_width"] = gallery.folders_width;
+    json["with_subfolders"] = gallery.with_subfolders;
+    json["thumbnail_size"] = gallery.thumbnail_size;
+    json["sort_by"] = gallery.sort_by_time ? "time" : "name";
+    json["descending"] = gallery.descending;
+}
+
+model::Result<Settings> toSettings(const Json & json, const fs::path & file)
+{
+    const Json folders = json.value("mcp", Json::object()).value("allowed_folders", Json());
+    if (!folders.is_null() && !folders.is_array())
+        return damaged(file);
+    Settings settings;
+    for (const Json & folder : folders)
+    {
+        if (!folder.is_string())
+            return damaged(file);
+        settings.mcp_folders.push_back(toPath(folder));
+    }
+    if (json.contains("gallery") && json["gallery"].is_object())
+        settings.gallery = toGallery(json["gallery"]);
+    if (json.contains("editor") && json["editor"].is_object())
+        if (const Json & editor = json["editor"]; editor.contains("curve_background") && editor["curve_background"].is_string())
+            settings.editor.curve_background = editor["curve_background"].get<std::string>();
+    return settings;
+}
+
+model::Result<DataLock> waitForLock(const fs::path & folder)
+{
+    auto lock = DataLock::take(folder, "settings.lock");
+    for (int i = 1; !lock && lock.error().code == model::ErrorCode::AccessDenied && i < LOCK_TRIES; ++i)
+    {
+        std::this_thread::sleep_for(LOCK_PAUSE);
+        lock = DataLock::take(folder, "settings.lock");
+    }
+    return lock;
+}
 }
 
 fs::path defaultSettingsFile()
@@ -41,33 +140,39 @@ model::Result<Settings> readSettings(core::FileSystem & files, const fs::path & 
     const auto json = readJson(files, file);
     if (!json)
         return std::unexpected(json.error());
-    const Json folders = json->value("mcp", Json::object()).value("allowed_folders", Json());
-    if (!folders.is_null() && !folders.is_array())
-        return damaged(file);
-    Settings settings;
-    for (const Json & folder : folders)
-    {
-        if (!folder.is_string())
-            return damaged(file);
-        const std::string text = folder.get<std::string>();
-        settings.mcp_folders.push_back(std::u8string(text.begin(), text.end()));
-    }
-    return settings;
+    return toSettings(*json, file);
 }
 
-model::Result<void> writeSettings(core::FileSystem & files, const fs::path & file, const Settings & settings)
+model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path & file,
+    const std::function<model::Result<void>(Settings &)> & change)
 {
+    const auto lock = waitForLock(file.parent_path());
+    if (!lock)
+        return std::unexpected(lock.error());
     auto json = readJson(files, file);
     if (!json)
         return std::unexpected(json.error());
-    Json folders = Json::array();
-    for (const fs::path & folder : settings.mcp_folders)
-        folders.push_back(core::toUtf8(folder));
+    auto settings = toSettings(*json, file);
+    if (!settings)
+        return settings;
+    const Settings old = *settings;
+    if (const auto changed = change(*settings); !changed)
+        return std::unexpected(changed.error());
     if (!json->contains("format_version"))
         (*json)["format_version"] = 1;
-    (*json)["mcp"]["allowed_folders"] = std::move(folders);
-    if (auto created = files.createFolders(file.parent_path()); !created)
-        return created;
-    return core::writeInOneStep(files, file, json->dump(4));
+    if (settings->mcp_folders != old.mcp_folders)
+        (*json)["mcp"]["allowed_folders"] = toJson(settings->mcp_folders);
+    if (settings->gallery != old.gallery)
+        store((*json)["gallery"], settings->gallery);
+    if (settings->editor != old.editor)
+    {
+        Json & editor = (*json)["editor"];
+        if (!editor.is_object())
+            editor = Json::object();
+        editor["curve_background"] = settings->editor.curve_background;
+    }
+    if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)
+        return std::unexpected(written.error());
+    return settings;
 }
 }

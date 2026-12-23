@@ -26,7 +26,7 @@ Update the state column when a package is merged.
 | C5 | Export dialog with progress, crop tool | A3, B5 | |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Core, command line and MCP done. The window is missing. |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Ratings and flags done in core, command line and MCP. The window, catalogue and sorting are missing. |
-| C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | |
+| C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
 | C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | |
 | C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
 

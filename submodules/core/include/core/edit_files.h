@@ -57,6 +57,8 @@ struct ListedPhoto
     Mark mark = {};
 };
 
+/// By its extension. False also for names that no command accepts.
+bool isPhotoName(const std::filesystem::path & name);
 /// The fallback folder of all PixelLight programs, so that they see the same edits.
 std::filesystem::path defaultEditFolder();
 

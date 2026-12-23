@@ -34,11 +34,11 @@ DataLock::DataLock(std::shared_ptr<void> file) : m_file(std::move(file))
 {
 }
 
-model::Result<DataLock> DataLock::take(const fs::path & folder)
+model::Result<DataLock> DataLock::take(const fs::path & folder, const char * file_name)
 {
     std::error_code error;
     fs::create_directories(folder, error);
-    const fs::path path = folder / "pixellight.lock";
+    const fs::path path = folder / file_name;
 #ifdef _WIN32
     const HANDLE handle = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

@@ -89,26 +89,25 @@ void print(const Call & call, const Value & result)
 int changeSettings(const Call & call, core::FileSystem & files)
 {
     const fs::path file = common::defaultSettingsFile();
-    auto settings = common::readSettings(files, file);
-    if (!settings)
-        return fail(call, settings.error());
-    if (call.command->name != LIST_MCP_FOLDERS)
-    {
+    const auto change = [&](common::Settings & settings) -> model::Result<void> {
         const fs::path given = toPath(std::get<std::string>(core::find(call.arguments, "folder")->data));
         const auto real = files.realPath(given);
         if (call.command->name == ALLOW_MCP_FOLDER)
         {
             if (!real || !fs::is_directory(*real))
-                return fail(call, {model::ErrorCode::NotFound, "there is no such folder"});
-            if (!std::ranges::contains(settings->mcp_folders, *real))
-                settings->mcp_folders.push_back(*real);
+                return std::unexpected(model::Error{model::ErrorCode::NotFound, "there is no such folder"});
+            if (!std::ranges::contains(settings.mcp_folders, *real))
+                settings.mcp_folders.push_back(*real);
         }
-        else if (std::erase_if(settings->mcp_folders,
+        else if (std::erase_if(settings.mcp_folders,
             [&](const fs::path & folder) { return folder == given || (real && folder == *real); }) == 0)
-            return fail(call, {model::ErrorCode::NotFound, "this folder was not allowed"});
-        if (const auto written = common::writeSettings(files, file, *settings); !written)
-            return fail(call, written.error());
-    }
+            return std::unexpected(model::Error{model::ErrorCode::NotFound, "this folder was not allowed"});
+        return {};
+    };
+    const auto settings = call.command->name == LIST_MCP_FOLDERS ? common::readSettings(files, file) :
+        common::changeSettings(files, file, change);
+    if (!settings)
+        return fail(call, settings.error());
     Value::List folders;
     for (const fs::path & folder : settings->mcp_folders)
         folders.push_back(core::toUtf8(folder));

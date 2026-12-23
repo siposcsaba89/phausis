@@ -1,0 +1,107 @@
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <unordered_set>
+#include <vector>
+#include <common/settings.h>
+#include <core/workspace.h>
+#include "app/folder_view.h"
+#include "app/gallery_view.h"
+#include "logic/drive_threads.h"
+#include "logic/folder_tree.h"
+#include "logic/gallery.h"
+#include "logic/key_commands.h"
+#include "system/folders.h"
+
+namespace desktop
+{
+/// The folder panel, and everything that is remembered of the gallery. Belongs to the main thread. It must end before the
+/// workspace and the elements.
+class Explorer
+{
+public:
+    struct Callbacks
+    {
+        std::function<void()> on_change;
+        std::function<void(const std::filesystem::path &)> show; /// the user wants to see a folder
+    };
+
+    Explorer(core::Workspace & workspace, std::filesystem::path settings_file, Callbacks callbacks);
+    ~Explorer();
+    Explorer(const Explorer &) = delete;
+    Explorer & operator=(const Explorer &) = delete;
+
+    const common::GallerySettings & settings() const;
+    WatchFolder watch() const;
+    /// Gives them their settings. They must live as long.
+    void attach(Gallery & gallery, GalleryView & grid, Rml::ElementDocument & document);
+
+    void toggle();
+    void toggleSubfolders();
+    /// Drives can come and go, and nobody tells.
+    void refreshDrives();
+    /// True when the keyboard belongs to the panel and it knows the command.
+    bool run(KeyCommand command);
+
+    /// Takes over what has changed in the gallery.
+    void update();
+    /// When update() must be called without another reason.
+    std::optional<core::Time> nextDeadline() const;
+    void prepare();
+    /// After an update of the elements while the gallery is visible. True when they have to be updated again.
+    bool sync();
+    /// Writes the settings now if they have changed.
+    void save();
+
+    FolderTree & tree();
+    FolderView & view();
+private:
+    struct Drive : system::Drive
+    {
+        std::optional<bool> is_ready;
+    };
+    struct SavedSettings;
+    struct Rows;
+
+    void show(int row);
+    void load(const std::filesystem::path & folder);
+    void look(std::vector<std::filesystem::path> folders);
+    void takeDrives(const std::vector<system::Drive> & drives);
+    void takeLabel(const std::filesystem::path & path, const std::optional<std::string> & label);
+    void showDrives();
+    void takeChanges(const FolderChanges & changes);
+    void noteFolder();
+    std::function<void()> writeSettings() const;
+
+    core::Workspace & m_workspace;
+    Callbacks m_callbacks;
+    std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
+    std::function<void(std::function<void()>)> m_post; /// for other threads
+    std::shared_ptr<SavedSettings> m_saved;
+    common::GallerySettings m_settings;
+    std::optional<core::Time> m_save_at;
+
+    Gallery * m_gallery = nullptr;
+    GalleryView * m_grid = nullptr;
+    std::unique_ptr<FolderView> m_view;
+    FolderTree m_tree;
+    std::vector<Drive> m_drives;
+    std::vector<FolderPlace> m_places;
+    std::filesystem::path m_folder; /// of the gallery
+    uint64_t m_list = 0;
+    bool m_is_noted = true; /// the shown folder is one of the last folders
+    bool m_by_shortcut = false;
+
+    system::FolderWatcher m_watcher;
+    std::map<std::filesystem::path, std::shared_ptr<void>> m_watches; /// one for each drive
+    std::shared_ptr<Rows> m_rows;
+    uint64_t m_rows_number = 0;
+    DriveThreads m_threads;
+};
+}

@@ -87,13 +87,13 @@ float GalleryView::topAfterChange(const Gallery & gallery, const Grid & old_grid
         return selected >= 0 ? centred(selected) : 0.0f;
     if (top <= 0.0f || m_visible_photos.empty())
         return top;
-    const bool keep_selected = std::ranges::contains(m_visible_photos, gallery.selected());
-    const int anchor = keep_selected ? gallery.selected() : m_visible_photos.front();
-    const int position = gallery.positionOf(anchor);
-    if (position < 0)
+    auto anchor = std::ranges::find(m_visible_photos, gallery.selected());
+    if (anchor == m_visible_photos.end())
+        anchor = std::ranges::find_if(m_visible_photos, [&](int photo) { return gallery.positionOf(photo) >= 0; });
+    if (anchor == m_visible_photos.end())
         return top;
-    const auto old = std::ranges::find(m_visible_photos, anchor) - m_visible_photos.begin() + m_visible.first;
-    return top + m_grid.origin(position).y - old_grid.origin(int(old)).y;
+    const int old = int(anchor - m_visible_photos.begin()) + m_visible.first;
+    return top + m_grid.origin(gallery.positionOf(*anchor)).y - old_grid.origin(old).y;
 }
 
 bool GalleryView::sync(Gallery & gallery)
@@ -107,6 +107,7 @@ bool GalleryView::sync(Gallery & gallery)
     const Grid grid = fit(int(gallery.shown().size()));
     const bool new_grid = !(grid == m_grid);
     const bool new_order = m_order_number != gallery.orderNumber();
+    bool new_size = false;
     float top = m_was_hidden ? m_top : m_viewport.GetScrollTop();
     if (new_grid || new_order || m_was_hidden)
     {
@@ -116,7 +117,9 @@ bool GalleryView::sync(Gallery & gallery)
         top = topAfterChange(gallery, old_grid, top);
         setTop(top, false);
         top = m_viewport.GetScrollTop();
-        if (m_was_hidden && gallery.selected() >= 0)
+        new_size = m_grid.columns != old_grid.columns || m_grid.cell_width != old_grid.cell_width;
+        if (gallery.selected() >= 0 && (m_was_hidden ||
+            (new_size && std::ranges::contains(m_visible_photos, gallery.selected()))))
             m_scroll_to = gallery.selected();
     }
     if (const int position = m_scroll_to ? gallery.positionOf(*m_scroll_to) : -1; position >= 0)
@@ -124,7 +127,7 @@ bool GalleryView::sync(Gallery & gallery)
         const float wanted = m_grid.topToShow(position, top, page - 2.0f * topPadding());
         if (std::abs(wanted - top) >= 1.0f)
         {
-            const bool near_by = !m_was_hidden && std::abs(wanted - top) < page * 1.5f;
+            const bool near_by = !m_was_hidden && !new_size && std::abs(wanted - top) < page * 1.5f;
             setTop(wanted, near_by);
             top = m_viewport.GetScrollTop();
         }
@@ -290,7 +293,7 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
     const bool is_known = slot != m_slots.end();
     const std::optional<gpu::ThumbnailAtlas::Place> place = is_known ? slot->second.place : std::nullopt;
     cell.root->SetClass("loaded", place.has_value());
-    cell.root->SetClass("unreadable", is_known && !place);
+    cell.root->SetClass("unreadable", is_known && !place && !photo.is_arriving);
     if (!place)
         cell.picture->clear();
     else if (other_photo || cell.shown != place || cell.shown_version != slot->second.version)

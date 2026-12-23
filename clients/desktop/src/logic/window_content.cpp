@@ -21,6 +21,8 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"next", UiAction::Next},
     {"sort_by_time", UiAction::SortByTime},
     {"sort_by_name", UiAction::SortByName},
+    {"toggle_folders", UiAction::ToggleFolders},
+    {"toggle_subfolders", UiAction::ToggleSubfolders},
     {"clear_search", UiAction::ClearSearch},
     {"undo", UiAction::Undo},
     {"redo", UiAction::Redo},
@@ -76,7 +78,7 @@ void describeGallery(WindowContent & content, const Gallery & gallery)
         content.empty_gallery = "folder";
         return;
     }
-    const size_t all = gallery.photos().size();
+    const size_t all = gallery.count();
     const size_t shown = gallery.shown().size();
     const std::filesystem::path & folder = *gallery.folder();
     content.folder_name = core::toUtf8(folder.has_filename() ? folder.filename() : folder);

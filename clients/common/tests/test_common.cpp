@@ -125,7 +125,11 @@ TEST_F(ClientFiles, SettingsKeepWhatTheyDoNotKnow)
     fs::create_directories(file.parent_path());
     std::ofstream(file) << R"({"theme": "dark", "mcp": {"other": 1}})";
     const std::vector<fs::path> folders{allowed, fs::path(L"D:/k\u00e9pek")};
-    ASSERT_TRUE(common::writeSettings(disk, file, {folders}));
+    const auto allow = [&](common::Settings & settings) -> model::Result<void> {
+        settings.mcp_folders = folders;
+        return {};
+    };
+    ASSERT_TRUE(common::changeSettings(disk, file, allow));
     EXPECT_EQ(common::readSettings(disk, file)->mcp_folders, folders);
     const std::string text = *disk.read(file, 10000);
     EXPECT_NE(text.find("dark"), std::string::npos);
@@ -134,5 +138,35 @@ TEST_F(ClientFiles, SettingsKeepWhatTheyDoNotKnow)
     std::ofstream(file) << R"({"mcp": {"allowed_folders": "D:/"}})";
     EXPECT_EQ(common::readSettings(disk, file).error().code, ErrorCode::Corrupt);
     std::ofstream(file) << "{";
-    EXPECT_FALSE(common::writeSettings(disk, file, {}));
+    EXPECT_FALSE(common::changeSettings(disk, file, allow));
+    EXPECT_EQ(*disk.read(file, 10), "{");
+}
+
+TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
+{
+    const fs::path file = folder / "data" / "settings.json";
+    fs::create_directories(file.parent_path());
+    std::ofstream(file) << R"({"gallery": {"theme": "dark", "folders_width": "wide", "descending": false}})";
+    common::GallerySettings gallery = common::readSettings(disk, file)->gallery;
+    EXPECT_EQ(gallery.folders_width, common::GallerySettings().folders_width);
+    EXPECT_FALSE(gallery.descending);
+
+    ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
+        settings.mcp_folders = {allowed};
+        return {};
+    }));
+    gallery.last_folder = fs::path(L"D:/k\u00e9pek");
+    gallery.favourites = {allowed, folder / "secret"};
+    gallery.sort_by_time = false;
+    gallery.folders_width = 300.0f;
+    ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
+        settings.gallery = gallery;
+        settings.editor.curve_background = "off";
+        return {};
+    }));
+    const auto read = common::readSettings(disk, file);
+    EXPECT_EQ(read->gallery, gallery);
+    EXPECT_EQ(read->editor.curve_background, "off");
+    EXPECT_EQ(read->mcp_folders, std::vector{allowed});
+    EXPECT_NE(disk.read(file, 10000)->find("dark"), std::string::npos);
 }

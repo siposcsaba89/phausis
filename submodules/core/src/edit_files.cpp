@@ -37,7 +37,14 @@ model::Error savedByNewerVersion(const fs::path & path)
         std::format("{} was saved by a newer version and can only be viewed", toUtf8(path))};
 }
 
-/// False also for names that no command accepts.
+bool isOfAnotherPhoto(const std::string & text, const PhotoFingerprint & fingerprint)
+{
+    const auto parsed = parseEdit(text);
+    return parsed && parsed->fingerprint && (parsed->fingerprint->size != fingerprint.size ||
+        parsed->fingerprint->start_hash != fingerprint.start_hash);
+}
+}
+
 bool isPhotoName(const fs::path & name)
 {
     try
@@ -52,14 +59,6 @@ bool isPhotoName(const fs::path & name)
     {
         return false;
     }
-}
-
-bool isOfAnotherPhoto(const std::string & text, const PhotoFingerprint & fingerprint)
-{
-    const auto parsed = parseEdit(text);
-    return parsed && parsed->fingerprint && (parsed->fingerprint->size != fingerprint.size ||
-        parsed->fingerprint->start_hash != fingerprint.start_hash);
-}
 }
 
 fs::path defaultEditFolder()

@@ -872,7 +872,7 @@ Rules:
 
 - `render::IMAGE_VERSION` is part of the key of rendered thumbnails.
 - Thumbnails never use the window images. The picture in the editor keeps one of the three while the gallery is visible.
-- Photos in subfolders are shown too. A photo opened by itself lists only its own folder.
+- Photos in subfolders are shown too, unless the switch in the folder panel is off. A photo opened by itself lists only its own folder.
 - The capture time of a photo is read once and kept in the cache. Until all are known, the order uses the time of the file, then it changes once.
 - The editor appears when the photo is loaded. If it cannot be read, the gallery stays and shows a notice.
 
@@ -880,8 +880,39 @@ Scrolling through 560 photos at the greatest speed, 1600 x 900, 28 visible cells
 filled cache no visible cell was empty. The first time, with an empty cache, 41 % were: the whole folder passes in about a second, faster than its
 previews can be read. Idle for 10 s: no frame.
 
-Missing: changes of the folder on the disk are not noticed, the last folder is not remembered (settings come with A2), and accents written as
-separate characters (file names from macOS) are not found by the search.
+Missing: accents written as separate characters (file names from macOS) are not found by the search.
+
+## Work package C8: the folder panel
+
+| Part | Place | Content |
+|---|---|---|
+| `FolderTree` | `src/logic` | The rows: favourites, the last five folders, the tree. Keyboard, and the way to the shown folder. It reads nothing itself |
+| `photo_listing.h` | `src/logic` | Reads the photos of a folder, decides what to read again after a change, compares the old with the new list |
+| `DriveThreads` | `src/logic` | One thread for each drive. Nobody waits for it, also not at the end, so a drive that does not answer blocks only itself |
+| `FolderWatcher`, `folders.h` | `src/system` | Drives, names of folders, changes on the disk |
+| `FolderView`, `Explorer` | `src/app` | The elements; everything together with the settings |
+
+Rules:
+
+- `Gallery::photos()` also holds photos that are gone from the disk (`is_gone`), because an index keeps its meaning. Use `shown()` and `count()`.
+- After a change only the folders with changed photos are read again. Names that are no photos do not count, so the small JSON files cause nothing.
+  A photo that is gone and a new one with the same size and time are the same photo: index, selection and thumbnail stay.
+- Changes are told when it is quiet for 0.4 s, or after 2 s.
+- A new or changed file that cannot be read is tried again after 1, 2, 4 and 8 s, and with every later change of its folder. Until then its cell is
+  empty and does not say "Cannot be read".
+- The tree has one watch for each drive that is open in it, on the root and only for folders. A watch on each open folder would stop other programs from
+  renaming the folders around it. The shown folder has such a watch, so **the folders around it cannot be renamed while it is shown**; the
+  folder itself can.
+- A watch lets go of its drive when Windows asks for that ("safely remove").
+- Drives that come or go are noticed when the window gets the keyboard. Empty card readers are not shown.
+- `common::changeSettings()` is the only way to write `settings.json`: read, change, write under a short lock (`settings.lock`). The window writes one
+  second after the last change and changes only the part `gallery`.
+- Ctrl+B shows and hides the panel, Tab or a click gives it the keyboard, Escape gives it back to the grid.
+- The checks and screenshots use their own settings file; `--settings <file>` names another one.
+
+Not tested: safe removal of a real USB drive, card readers, a mapped network drive, a real memory card copy. An address that does not
+answer was tried as last folder and favourite: the window worked and closed at once. Linux: changes on the disk are missing (no inotify), and
+the file for Linux was never compiled.
 
 ## Work packages C6 and C7 without the window
 
@@ -930,7 +961,7 @@ Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.
 | Clipped areas (J) | `marked_texture.frag` | Marked while the window draws the picture: blue where a channel is 0, red where one is 255. No rendering |
 | `CurveTool`, `curve_points` | `src/logic` | Gestures and selection. The values go through an edit session, and the line comes from `color/curve.h` |
 | `ToneSource`, `curve_tones` | `src/app`, `src/logic` | Histogram behind the curve: a picture of about 300 px without the curve, only when the curve is visible and something else has changed |
-| `CurveBackground` | `CurveTool::background()` | Before, before + after, off. Not part of the edit and not remembered yet |
+| `CurveBackground` | `CurveTool::background()` | Before, before + after, off. Not part of the edit. The window remembers it (`EditorSettings`) |
 | Picker (W), `Editor::autoWhiteBalance` | `Application`, `Editor` | The picker stays active until Escape, W or another photo. A drag of more than 4 dp moves the photo |
 
 The curve is applied to the finished display values of every photo (see B6), so the histogram behind it shows what goes into it, apart from the

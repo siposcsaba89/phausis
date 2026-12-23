@@ -43,6 +43,17 @@ Points arc(Rml::Vector2f centre, float radius, float from, float to)
     return points;
 }
 
+Points star(Rml::Vector2f centre, float outer, float inner)
+{
+    Points points;
+    for (int i = 0; i < 10; ++i)
+    {
+        const float angle = (float(i) * 36.0f - 90.0f) * std::numbers::pi_v<float> / 180.0f;
+        points.push_back(centre + Rml::Vector2f(std::cos(angle), std::sin(angle)) * (i % 2 == 0 ? outer : inner));
+    }
+    return points;
+}
+
 Points joined(std::initializer_list<Points> parts)
 {
     Points result;
@@ -55,6 +66,15 @@ const std::vector<Drawing> & drawings()
 {
     static const std::vector<Drawing> all{
         {"open", 16.0f, 1.3f, {{{{2, 13}, {2, 3.5f}, {6.2f, 3.5f}, {7.8f, 5.3f}, {14, 5.3f}, {14, 13}}, true}}},
+        {"blocked", 16.0f, 1.3f,
+            {{{{2, 13}, {2, 3.5f}, {6.2f, 3.5f}, {7.8f, 5.3f}, {14, 5.3f}, {14, 13}}, true},
+             {{{6.3f, 7.4f}, {9.7f, 10.8f}}}, {{{9.7f, 7.4f}, {6.3f, 10.8f}}}}},
+        {"drive", 16.0f, 1.3f,
+            {{{{1.8f, 9}, {4, 3.8f}, {12, 3.8f}, {14.2f, 9}, {14.2f, 12.6f}, {1.8f, 12.6f}}, true},
+             {{{1.8f, 9}, {14.2f, 9}}}, {{{10.6f, 10.8f}, {12, 10.8f}}}}},
+        {"folders", 16.0f, 1.3f,
+            {{{{2, 3}, {14, 3}, {14, 13}, {2, 13}}, true}, {{{6.4f, 3}, {6.4f, 13}}}}},
+        {"star", 16.0f, 1.3f, {{star({8, 8.5f}, 6.2f, 2.7f), true}}},
         {"undo", 16.0f, 1.3f,
             {{joined({{{2.8f, 6.3f}}, arc({9.8f, 9.3f}, 3, -90, 90), {{6, 12.3f}}})},
              {{{5.8f, 3.3f}, {2.8f, 6.3f}, {5.8f, 9.3f}}}}},
