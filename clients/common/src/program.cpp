@@ -45,6 +45,7 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
         .writer = std::make_shared<rawio::JpegFiles>(),
         .exports = std::make_shared<core::ExportFiles>(files, core::defaultExportList()),
         .analysis = std::make_shared<analysis::PhotoAnalysis>(source),
+        .disk = files,
         .gallery = std::move(gallery),
         .wake = std::move(wake)};
 }
@@ -85,7 +86,9 @@ std::string_view problemOf(core::EventType type)
     case core::EventType::ImageChanged:
     case core::EventType::MarkChanged:
     case core::EventType::ProfilesChanged:
-    case core::EventType::JobChanged: return {};
+    case core::EventType::JobChanged:
+    case core::EventType::PhotoMoved:
+    case core::EventType::PhotoRemoved: return {};
     }
     std::unreachable();
 }
@@ -105,6 +108,7 @@ std::string_view nameOf(model::ErrorCode code)
     case model::ErrorCode::AccessDenied: return "access_denied";
     case model::ErrorCode::AlreadyExists: return "already_exists";
     case model::ErrorCode::GpuFailure: return "gpu_failure";
+    case model::ErrorCode::Busy: return "busy";
     case model::ErrorCode::Replaced: return "replaced";
     case model::ErrorCode::Cancelled: return "cancelled";
     }

@@ -118,7 +118,9 @@ std::string describe(const core::Event & event)
     case core::EventType::MarkChanged:
     case core::EventType::SaveFailed:
     case core::EventType::SaveRecovered:
-    case core::EventType::JobChanged: break;
+    case core::EventType::JobChanged:
+    case core::EventType::PhotoMoved:
+    case core::EventType::PhotoRemoved: break;
     }
     return {};
 }

@@ -13,12 +13,16 @@ namespace cli
 inline constexpr std::string_view LIST_MCP_FOLDERS = "mcp_folders", ALLOW_MCP_FOLDER = "mcp_allow",
     REMOVE_MCP_FOLDER = "mcp_remove";
 
+/// The option for commands that need the word of the user.
+inline constexpr std::string_view CONFIRMATION = "yes";
+
 struct Call
 {
     const core::CommandInfo * command = nullptr; /// null: help about everything
     core::Value::Object arguments;
     bool help = false;
     bool json = false;
+    bool confirmed = false;
     std::string output; /// file for the picture in a result
 };
 

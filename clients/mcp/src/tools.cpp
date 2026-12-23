@@ -114,17 +114,23 @@ Json describeError(const model::Error & error)
 }
 }
 
+bool isOffered(const core::CommandInfo & command)
+{
+    return !command.needs_confirmation;
+}
+
 Json describeTools()
 {
     Json tools = Json::array();
     for (const core::CommandInfo & command : core::commandList())
-        tools.push_back({
-            {"name", command.name},
-            {"description", command.description},
-            {"inputSchema", objectSchema(command.arguments)},
-            {"annotations", {{"readOnlyHint", command.read_only}, {"destructiveHint", command.destructive},
-                {"openWorldHint", false}}},
-        });
+        if (isOffered(command))
+            tools.push_back({
+                {"name", command.name},
+                {"description", command.description},
+                {"inputSchema", objectSchema(command.arguments)},
+                {"annotations", {{"readOnlyHint", command.read_only}, {"destructiveHint", command.destructive},
+                    {"openWorldHint", false}}},
+            });
     return tools;
 }
 

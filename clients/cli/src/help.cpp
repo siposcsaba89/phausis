@@ -104,6 +104,8 @@ std::string helpText(const core::CommandInfo * command)
     text += requiredValues(options) + (options.empty() ? "\n" : " [--option VALUE ...]\n\n");
     for (const Option & option : options)
         text += describe(option);
+    if (command->needs_confirmation)
+        text += std::format("  --{}\n      Without it nothing happens\n", CONFIRMATION);
     return text;
 }
 }

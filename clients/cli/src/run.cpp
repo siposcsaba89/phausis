@@ -7,6 +7,7 @@
 #include <csignal>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -192,6 +193,9 @@ model::Result<void> writePicture(const Value::Bytes & picture, const fs::path & 
 
 int runCommand(const Call & call, core::FileSystem & files)
 {
+    if (call.command->needs_confirmation && !call.confirmed)
+        return fail(call, {model::ErrorCode::InvalidValue, std::format("{} moves files away, so it needs the option --{}",
+            call.command->name, CONFIRMATION)}, WrongUse);
     if (!call.output.empty() && files.exists(toPath(call.output)))
         return fail(call, {model::ErrorCode::AlreadyExists, call.output + " exists already"});
     const auto arguments = common::withRealPaths(*call.command, call.arguments, files, std::nullopt);

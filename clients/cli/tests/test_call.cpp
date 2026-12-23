@@ -32,6 +32,13 @@ TEST(Call, RejectsMistakes)
         EXPECT_FALSE(cli::parseCall(words)) << words[0] << " " << words.size();
 }
 
+TEST(Call, RecyclingNeedsAnOptionOfItsOwn)
+{
+    EXPECT_FALSE(cli::parseCall({"recycle_photos", "a"})->confirmed);
+    EXPECT_TRUE(cli::parseCall({"recycle_photos", "a", "--yes"})->confirmed);
+    EXPECT_FALSE(cli::parseCall({"undo", "a", "--yes"}));
+}
+
 TEST(Call, HelpNamesEveryArgument)
 {
     for (const core::CommandInfo * command : cli::allCommands())

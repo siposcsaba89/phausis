@@ -11,7 +11,9 @@ namespace mcp
 {
 using common::Json;
 
-/// One tool for each command of the core.
+/// Not a command that needs the word of the user, because nobody can ask here.
+bool isOffered(const core::CommandInfo & command);
+/// One tool for each other command of the core.
 Json describeTools();
 
 /// Results of tools/call. Data is always JSON in fields of its own, so text from files cannot pass for an instruction.

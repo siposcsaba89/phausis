@@ -204,6 +204,11 @@ model::Result<Call> parseCall(const std::vector<std::string> & words)
             (name == "help" ? call.help : call.json) = true;
             continue;
         }
+        if (name == CONFIRMATION && call.command->needs_confirmation)
+        {
+            call.confirmed = true;
+            continue;
+        }
         const auto option = std::ranges::find(options, name, [](const Option & o) { return o.argument->name; });
         if (option == options.end() && name != "output")
             return invalid(std::format("{} has no option --{}", call.command->name, name));

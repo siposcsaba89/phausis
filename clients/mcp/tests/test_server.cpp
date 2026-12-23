@@ -197,10 +197,12 @@ TEST_F(ServerTest, DescribesItselfToNewAndOldClients)
     EXPECT_EQ(discovered["result"]["supportedVersions"], Json::array({"2026-07-28"}));
 
     const Json tools = ask(message("tools/list", modern()))["result"]["tools"];
-    ASSERT_EQ(tools.size(), core::commandList().size());
+    std::vector<core::CommandInfo> offered = core::commandList();
+    std::erase_if(offered, [](const core::CommandInfo & command) { return command.needs_confirmation; });
+    ASSERT_EQ(tools.size(), offered.size());
     for (size_t i = 0; i < tools.size(); ++i)
     {
-        const core::CommandInfo & command = core::commandList()[i];
+        const core::CommandInfo & command = offered[i];
         EXPECT_EQ(tools[i]["name"].get<std::string>(), command.name);
         EXPECT_EQ(tools[i]["annotations"]["readOnlyHint"], command.read_only);
         EXPECT_EQ(tools[i]["annotations"]["destructiveHint"], command.destructive);
@@ -240,6 +242,15 @@ TEST_F(ServerTest, NeedsAFolderAndTheLock)
     const Json edit = ask(toolCall("get_edit", PHOTO))["result"]["structuredContent"];
     EXPECT_EQ(edit["settings"]["exposure"], 1.5);
     EXPECT_EQ(opened, 2);
+}
+
+TEST_F(ServerTest, RecyclingIsNotOffered)
+{
+    ASSERT_TRUE(core::findCommand("recycle_photos")->needs_confirmation);
+    EXPECT_EQ(errorOf(toolCall("recycle_photos", {{"photos", {"D:/photos/a.CR2"}}})), -32602);
+    EXPECT_TRUE(files->files.contains(A.path));
+    const Json outside = ask(toolCall("move_photos", {{"photos", {"D:/photos/a.CR2"}}, {"folder", "D:/other"}}))["result"];
+    EXPECT_EQ(outside["structuredContent"]["error"]["code"], "access_denied");
 }
 
 TEST_F(ServerTest, CancelledCallsGetNoAnswer)
