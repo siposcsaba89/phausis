@@ -67,6 +67,16 @@ public:
         for (auto & [name, value] : object)
             if (auto resolved = resolve(*std::ranges::find(fields, name, &ArgumentInfo::name), value, name); !resolved)
                 return resolved;
+        for (const ArgumentInfo & field : fields)
+            if (m_allowed && field.is_allowed_folders && std::ranges::none_of(object, [&](const Value::Field & given) {
+                return given.name == field.name;
+            }))
+            {
+                Value::List folders;
+                for (const fs::path & folder : *m_allowed)
+                    folders.push_back(core::toUtf8(folder));
+                object.push_back({field.name, std::move(folders)});
+            }
         return {};
     }
 private:

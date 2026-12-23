@@ -32,7 +32,8 @@ enum class JobKind
     Recycle,
     MoveJpegs, /// the items are JPEG files instead of photos
     Import, /// the items are files on the source
-    ReadCollection /// one item, the folder
+    ReadCollection, /// one item, the folder
+    Measure /// the sharpness
 };
 
 /// What reading the present photos of the user has found.
@@ -53,6 +54,7 @@ struct JobResult
     bool was_there = false; /// after Import: the same file was in the folder already
     std::string note = {}; /// after Import: something the user should know, although the file is complete
     CollectionResult collection = {}; /// after ReadCollection
+    std::optional<float> sharpness = {}; /// after Measure
     bool detail_skipped = false; /// by an export, see model::RenderResult
 };
 

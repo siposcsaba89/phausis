@@ -19,7 +19,9 @@
 #include "app/import_dialog.h"
 #include "app/job_progress.h"
 #include "app/main_loop.h"
+#include "app/filter_tasks.h"
 #include "app/mark_tasks.h"
+#include "app/sharpness_tasks.h"
 #include "app/picture_source.h"
 #include "app/rename_dialog.h"
 #include "app/settings_tasks.h"
@@ -46,6 +48,7 @@ struct StartOptions
 {
     std::optional<std::filesystem::path> path; /// a photo or a folder
     std::optional<std::filesystem::path> thumbnail_cache; /// instead of the one of the user
+    std::optional<std::filesystem::path> catalogue;
     std::optional<std::filesystem::path> settings_file; /// also instead of the one of the user
     std::string language; /// a code such as hu. Empty: the choice of the user
     bool native_title_bar = false;
@@ -158,6 +161,7 @@ private:
     void clickPhoto(int photo, PhotoClick click) override;
     void clickStar(int photo, int star) override;
     void clickStar(int star) override;
+    void clickFilterStar(int star) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
     void runFileAction(const std::string & name) override;
@@ -262,6 +266,8 @@ private:
     std::unique_ptr<ChangeSteps> m_steps;
     std::unique_ptr<SettingsTasks> m_settings;
     std::unique_ptr<MarkTasks> m_marks;
+    std::unique_ptr<FilterTasks> m_filters;
+    std::unique_ptr<SharpnessTasks> m_sharpness;
     std::unique_ptr<FileTasks> m_files;
     std::unique_ptr<ExportDialog> m_export;
     std::unique_ptr<RenameDialog> m_rename;

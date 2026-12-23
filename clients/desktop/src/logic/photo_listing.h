@@ -9,6 +9,7 @@
 #include <vector>
 #include <catalog/photo_cache.h>
 #include <core/edit_files.h>
+#include <core/photo_catalogue.h>
 #include <model/error.h>
 
 namespace desktop
@@ -48,13 +49,14 @@ struct ListedPlace
 
 /// Adds a place unless it is covered already, and removes those it covers.
 void addPlace(std::vector<ListedPlace> & places, ListedPlace place);
-/// Where photos can have changed. Other files, such as the edits, change nothing.
+/// Where photos can have changed. Other files change nothing.
 std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPlace & watched);
+/// The photos whose saved edit was written or removed.
+std::vector<std::filesystem::path> editedPhotosOf(const FolderChanges & changes);
 
 struct PhotoListing
 {
-    std::vector<core::ListedPhoto> photos;
-    std::vector<catalog::FileStamp> stamps;
+    std::vector<core::CataloguedPhoto> photos;
     std::vector<bool> have_jpeg; /// a JPEG with the same name is beside the photo
     /// JPEGs without a raw file of the same name, for each folder that was read.
     std::vector<std::pair<std::filesystem::path, size_t>> lone_jpegs;
@@ -67,8 +69,9 @@ struct ListingEnd
     bool is_complete = false;
 };
 
-/// Reads until keep_going gives false. After each folder it calls on_folder, which can take the photos found so far.
-ListingEnd listPhotos(core::EditFiles & files, const ListedPlace & place, PhotoListing & listing,
+/// Reads until keep_going gives false. After each folder it calls on_folder, which can take the photos found so far. The
+/// catalogue is optional and gets what was found.
+ListingEnd listPhotos(core::EditFiles & files, core::PhotoCatalogue * catalogue, const ListedPlace & place, PhotoListing & listing,
     const std::function<bool()> & keep_going, const std::function<void()> & on_folder);
 
 struct KnownPhoto

@@ -108,6 +108,10 @@ TEST_F(ClientFiles, EveryPhotoAndFolderIsChecked)
     EXPECT_TRUE(check("move_photos", {{"photos", Value::List{good}}, {"folder", good_folder}}, {{allowed}}));
     EXPECT_FALSE(check("move_photos", {{"photos", Value::List{good, bad}}, {"folder", good_folder}}, {{allowed}}));
     EXPECT_FALSE(check("move_photos", {{"photos", Value::List{good}}, {"folder", bad_folder}}, {{allowed}}));
+    const auto known = check("find_photos", {}, {{allowed}});
+    ASSERT_TRUE(known);
+    EXPECT_EQ(*core::find(*known, "known_in"), Value(Value::List{core::toUtf8(allowed)})) << "only what is allowed";
+    EXPECT_FALSE(check("find_photos", {{"known_in", Value::List{bad}}}, {{allowed}}));
     EXPECT_FALSE(check("move_paired_jpegs", {{"jpegs", Value::List{bad}}}, {{allowed}}));
     EXPECT_TRUE(check("create_folder", {{"folder", good_folder}, {"name", "x"}}, {{allowed}}));
     EXPECT_FALSE(check("create_folder", {{"folder", bad_folder}, {"name", "x"}}, {{allowed}}));
@@ -187,7 +191,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     }));
     gallery.last_folder = fs::path(L"D:/k\u00e9pek");
     gallery.favourites = {allowed, folder / "secret"};
-    gallery.sort_by_time = false;
+    gallery.sort_by = core::SortBy::Rating;
     gallery.info_shown = false;
     gallery.folders_width = 300.0f;
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {

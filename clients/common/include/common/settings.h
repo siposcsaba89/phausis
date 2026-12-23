@@ -9,6 +9,7 @@
 #include <core/import_folders.h>
 #include <core/import_list.h>
 #include <core/photo_names.h>
+#include <core/photo_search.h>
 #include <model/error.h>
 
 namespace common
@@ -24,7 +25,7 @@ struct GallerySettings
     bool with_subfolders = true;
     bool info_shown = true; /// the data of the selected photo
     float thumbnail_size = 208.0f;
-    bool sort_by_time = true;
+    core::SortBy sort_by = core::SortBy::Time;
     bool descending = true;
 
     bool operator==(const GallerySettings &) const = default;

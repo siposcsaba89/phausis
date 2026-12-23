@@ -49,22 +49,16 @@ TEST(CacheKeys, DifferWithEverythingThatChangesThePicture)
     EXPECT_EQ(thumbnailKey(PHOTO, "a", 1), thumbnailKey(FileStamp(PHOTO), "a", 1));
 }
 
-TEST_F(PhotoCacheTest, KeepsPicturesAndFacts)
+TEST_F(PhotoCacheTest, KeepsPictures)
 {
-    const PhotoFacts facts{std::chrono::local_seconds(std::chrono::seconds(1'598'000'000))};
     {
         const auto cache = open();
         EXPECT_FALSE(cache->findThumbnail("a"));
         cache->storeThumbnail("a", picture(1));
         cache->storeThumbnail("a", picture(2));
-        cache->storeFacts("a", facts);
-        cache->storeFacts("b", {});
     }
     const auto cache = open();
     EXPECT_EQ(cache->findThumbnail("a"), picture(2));
-    EXPECT_EQ(cache->findFacts("a"), facts);
-    EXPECT_EQ(cache->findFacts("b"), PhotoFacts());
-    EXPECT_FALSE(cache->findFacts("c"));
     EXPECT_EQ(reports, 0);
 }
 

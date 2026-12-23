@@ -21,8 +21,15 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"next", UiAction::Next},
     {"toggle_pick", UiAction::TogglePick},
     {"toggle_reject", UiAction::ToggleReject},
-    {"sort_by_time", UiAction::SortByTime},
-    {"sort_by_name", UiAction::SortByName},
+    {"reverse_order", UiAction::ReverseOrder},
+    {"measure_sharpness", UiAction::MeasureSharpness},
+    {"stop_measuring", UiAction::StopMeasuring},
+    {"show_folder", UiAction::ShowFolder},
+    {"show_all", UiAction::ShowAll},
+    {"filter_picked", UiAction::FilterPicked},
+    {"filter_unflagged", UiAction::FilterUnflagged},
+    {"filter_rejected", UiAction::FilterRejected},
+    {"clear_filter", UiAction::ClearFilter},
     {"toggle_folders", UiAction::ToggleFolders},
     {"toggle_subfolders", UiAction::ToggleSubfolders},
     {"toggle_info", UiAction::ToggleInfo},
@@ -88,7 +95,6 @@ void takeCurve(WindowContent & content)
 void describeGallery(WindowContent & content, const Texts & texts, const Gallery & gallery)
 {
     content.search_text = gallery.searchText();
-    content.by_time = gallery.sorting().by == SortBy::Time;
     content.descending = gallery.sorting().descending;
     if (!gallery.folder())
     {
@@ -98,18 +104,22 @@ void describeGallery(WindowContent & content, const Texts & texts, const Gallery
     const size_t all = gallery.count();
     const size_t shown = gallery.shown().size();
     const std::filesystem::path & folder = *gallery.folder();
-    content.folder_name = core::toUtf8(folder.has_filename() ? folder.filename() : folder);
+    content.folder_name = gallery.showsAll() ? texts("gallery.all_photos") : core::toUtf8(folder.has_filename() ? folder.filename() : folder);
+    const bool is_chosen = !gallery.searchText().empty() || !gallery.filter().isEmpty();
     if (gallery.isListing())
         content.photo_count = texts.counted("gallery.searching", all);
+    else if (gallery.unknownCount() > 0 && gallery.filter().needsDetails())
+        content.photo_count = texts.counted("gallery.reading", all, {{"shown", texts.count(shown)}});
     else
-        content.photo_count = gallery.searchText().empty() ? texts.counted("gallery.count", all) :
-            texts.counted("gallery.found", all, {{"shown", texts.count(shown)}});
+        content.photo_count = is_chosen ? texts.counted("gallery.found", all, {{"shown", texts.count(shown)}}) :
+            texts.counted("gallery.count", all);
     if (all == 0 && !gallery.isListing())
         content.empty_gallery = "photos";
     else if (all > 0 && shown == 0)
     {
         content.empty_gallery = "found";
-        content.not_found = texts("gallery.not_found", {{"text", gallery.searchText()}});
+        content.not_found = gallery.filter().isEmpty() ? texts("gallery.not_found", {{"text", gallery.searchText()}}) :
+            texts("gallery.nothing_fits");
     }
     if (const int position = gallery.positionOf(gallery.current()); position >= 0)
         content.position = std::format("{} / {}", texts.count(uint64_t(position) + 1), texts.count(shown));

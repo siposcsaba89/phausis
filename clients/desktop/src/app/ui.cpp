@@ -309,8 +309,21 @@ bool Ui::createModel()
     constructor.Bind("folder_name", &m_content.folder_name);
     constructor.Bind("photo_count", &m_content.photo_count);
     constructor.Bind("empty_gallery", &m_content.empty_gallery);
-    constructor.Bind("by_time", &m_content.by_time);
+    constructor.Bind("sort_name", &m_content.sort_name);
     constructor.Bind("descending", &m_content.descending);
+    constructor.Bind("sorts_by_sharpness", &m_content.sorts_by_sharpness);
+    constructor.Bind("sharpness_text", &m_content.sharpness_text);
+    constructor.Bind("is_measuring_sharpness", &m_content.is_measuring_sharpness);
+    constructor.Bind("shows_all", &m_content.shows_all);
+    constructor.Bind("filter_rating", &m_content.filter_rating);
+    constructor.Bind("filter_picked", &m_content.filter_picked);
+    constructor.Bind("filter_unflagged", &m_content.filter_unflagged);
+    constructor.Bind("filter_rejected", &m_content.filter_rejected);
+    constructor.Bind("filter_edited", &m_content.filter_edited);
+    constructor.Bind("has_edited_filter", &m_content.has_edited_filter);
+    constructor.Bind("filter_more", &m_content.filter_more);
+    constructor.Bind("has_more_filter", &m_content.has_more_filter);
+    constructor.Bind("is_filtered", &m_content.is_filtered);
     constructor.Bind("folders_shown", &m_content.folders_shown);
     constructor.Bind("with_subfolders", &m_content.with_subfolders);
     constructor.Bind("position", &m_content.position);
@@ -422,6 +435,10 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     bind("click_star", [this](Rml::Event & event, const Arguments &) {
         if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
             m_events.clickStar(stars->starAt(mouseOf(event).x));
+    });
+    bind("click_filter_star", [this](Rml::Event & event, const Arguments &) {
+        if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
+            m_events.clickFilterStar(stars->starAt(mouseOf(event).x));
     });
     bind("press_curve", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
@@ -565,8 +582,21 @@ void Ui::show(const WindowContent & content)
     take("folder_name", &WindowContent::folder_name);
     take("photo_count", &WindowContent::photo_count);
     take("empty_gallery", &WindowContent::empty_gallery);
-    take("by_time", &WindowContent::by_time);
+    take("sort_name", &WindowContent::sort_name);
     take("descending", &WindowContent::descending);
+    take("sorts_by_sharpness", &WindowContent::sorts_by_sharpness);
+    take("sharpness_text", &WindowContent::sharpness_text);
+    take("is_measuring_sharpness", &WindowContent::is_measuring_sharpness);
+    take("shows_all", &WindowContent::shows_all);
+    take("filter_rating", &WindowContent::filter_rating);
+    take("filter_picked", &WindowContent::filter_picked);
+    take("filter_unflagged", &WindowContent::filter_unflagged);
+    take("filter_rejected", &WindowContent::filter_rejected);
+    take("filter_edited", &WindowContent::filter_edited);
+    take("has_edited_filter", &WindowContent::has_edited_filter);
+    take("filter_more", &WindowContent::filter_more);
+    take("has_more_filter", &WindowContent::has_more_filter);
+    take("is_filtered", &WindowContent::is_filtered);
     take("folders_shown", &WindowContent::folders_shown);
     take("with_subfolders", &WindowContent::with_subfolders);
     take("position", &WindowContent::position);

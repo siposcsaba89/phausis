@@ -44,7 +44,10 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/moved_files.h
     include/${PROJECT_NAME}/param_list.h
     include/${PROJECT_NAME}/photo_import.h
+    include/${PROJECT_NAME}/photo_catalogue.h
     include/${PROJECT_NAME}/photo_changes.h
+    include/${PROJECT_NAME}/photo_filter.h
+    include/${PROJECT_NAME}/photo_search.h
     include/${PROJECT_NAME}/photo_names.h
     include/${PROJECT_NAME}/photo_profiles.h
     include/${PROJECT_NAME}/value.h
@@ -94,16 +97,21 @@ add_library(${PROJECT_NAME} STATIC
     src/main_queue.cpp
     src/main_queue.h
     src/param_list.cpp
+    src/photo_catalogue.cpp
     src/photo_changes.cpp
     src/photo_data.cpp
     src/photo_data.h
+    src/photo_filter.cpp
     src/photo_import.cpp
     src/photo_names.cpp
     src/photo_profiles.cpp
+    src/photo_search.cpp
     src/recycle_bin.h
     $<IF:$<PLATFORM_ID:Windows>,src/recycle_bin_windows.cpp,src/recycle_bin_other.cpp>
     src/rename_steps.h
     src/renaming.cpp
+    src/search_commands.cpp
+    src/search_commands.h
     src/source_thread.cpp
     src/source_thread.h
     src/temporary_copies.cpp
@@ -174,6 +182,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_photo_changes.cpp
         tests/test_photo_names.cpp
         tests/test_photo_profiles.cpp
+        tests/test_photo_search.cpp
         tests/test_saving.cpp
         tests/test_threads.cpp
         tests/test_workspace.cpp

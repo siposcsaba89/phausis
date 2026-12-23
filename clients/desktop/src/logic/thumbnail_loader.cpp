@@ -144,23 +144,22 @@ struct ThumbnailLoader::State
 
     void readFacts(const FactsJob & job)
     {
-        const std::string key = catalog::fileKey(job.file);
-        std::optional<catalog::PhotoFacts> found = services.cache->findFacts(key);
-        if (!found)
+        std::optional<core::PhotoDetails> details;
+        if (const auto info = withoutExceptions([&] { return services.source->readInfo({job.file.path}); }))
         {
-            const auto info = withoutExceptions([&] { return services.source->readInfo({job.file.path}); });
-            found.emplace();
-            if (info && info->metadata.capture_time)
-                found->capture_time = info->metadata.capture_time->local;
-            if (info)
-                services.cache->storeFacts(key, *found);
+            details = core::detailsOf(info->metadata);
+            if (services.catalogue)
+                services.catalogue->storeDetails(job.file, *details);
         }
+        bool is_first = false;
         {
             const std::lock_guard lock(mutex);
             --reading_facts;
-            facts.push_back({job.list, job.photo, *found});
+            is_first = facts.empty();
+            facts.push_back({job.list, job.photo, std::move(details)});
         }
-        on_ready();
+        if (is_first)
+            on_ready();
     }
 
     void run(const std::shared_ptr<State> & self)

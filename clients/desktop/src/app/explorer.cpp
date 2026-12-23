@@ -88,7 +88,7 @@ void Explorer::attach(Gallery & gallery, GalleryView & grid, Rml::ElementDocumen
 {
     m_gallery = &gallery;
     m_grid = &grid;
-    m_gallery->sort({m_settings.sort_by_time ? SortBy::Time : SortBy::Name, m_settings.descending});
+    m_gallery->sort({m_settings.sort_by, m_settings.descending});
     m_grid->setCellWidth(m_settings.thumbnail_size);
     createView(document);
 }
@@ -349,7 +349,7 @@ void Explorer::update()
     noteFolder();
     m_settings.favourites = m_tree.favourites();
     m_settings.thumbnail_size = m_grid->cellWidth();
-    m_settings.sort_by_time = m_gallery->sorting().by == SortBy::Time;
+    m_settings.sort_by = m_gallery->sorting().by;
     m_settings.descending = m_gallery->sorting().descending;
     if (std::exchange(m_rows_number, m_tree.number()) != m_tree.number())
     {

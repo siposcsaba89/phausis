@@ -12,7 +12,7 @@ const std::string PHOTO = "D:/photos/a.CR2", OTHER = "D:/photos/b.CR2";
 /// They change files or jobs, but no edit.
 const std::set<std::string_view> CHANGE_NO_EDIT = {"export_start", "job_cancel", "move_photos", "rename_photo",
     "rename_photos", "recycle_photos", "move_paired_jpegs", "create_folder", "delete_empty_folder",
-    "import_photos", "read_collection", "mark_days_imported"};
+    "import_photos", "read_collection", "mark_days_imported", "measure_sharpness"};
 const double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 const double ENDLESS = std::numeric_limits<double>::infinity();
 
@@ -126,7 +126,7 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
         "rate_photos", "undo_group", "redo_group", "move_photos", "rename_photo", "preview_rename_photos",
         "rename_photos", "recycle_photos", "list_paired_jpegs",
         "move_paired_jpegs", "create_folder", "delete_empty_folder", "list_import_sources", "list_new_photos", "import_photos",
-        "read_collection", "mark_days_imported"}));
+        "read_collection", "mark_days_imported", "find_photos", "measure_sharpness"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
@@ -172,6 +172,8 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"import_photos", {{"source", "D:/photos"}, {"folder", "D:/other"}}},
         {"read_collection", {{"folder", "D:/photos"}}},
         {"mark_days_imported", {{"source", "D:/photos"}, {"days", Value::List{"2020-08-01"}}}},
+        {"find_photos", {{"folder", "D:/photos"}, {"min_iso", 100}}},
+        {"measure_sharpness", {{"photos", Value::List{PHOTO}}}},
         {"job_status", {{"job", 1}}},
         {"job_cancel", {{"job", 1}}},
     };

@@ -4,6 +4,7 @@
 #include <array>
 #include <cctype>
 #include <format>
+#include <map>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -35,6 +36,11 @@ model::Error savedByNewerVersion(const fs::path & path)
 {
     return {model::ErrorCode::ReadOnly,
         std::format("{} was saved by a newer version and can only be viewed", toUtf8(path))};
+}
+
+bool isEdited(const SavedEdit & edit)
+{
+    return !edit.history.empty() && *edit.history[edit.position].state != *edit.history.front().state;
 }
 
 bool isOfAnotherPhoto(const std::string & text, const PhotoFingerprint & fingerprint)
@@ -234,6 +240,11 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
     auto fallback_names = m_files->fileNames(m_fallback_folder).value_or(std::vector<fs::path>());
     std::ranges::sort(fallback_names);
 
+    std::map<fs::path, ListedFile> files;
+    if (auto listed = m_files->listFiles(folder))
+        for (ListedFile & file : *listed)
+            files.emplace(file.name, std::move(file));
+
     std::vector<ListedPhoto> result;
     for (const fs::path & name : *names)
     {
@@ -256,6 +267,17 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
         {
             listed.has_edit = !parsed->edit || !parsed->edit->history.empty();
             listed.mark = parsed->edit ? parsed->edit->mark : Mark();
+            listed.is_edited = !parsed->edit || isEdited(*parsed->edit);
+        }
+        if (const auto file = files.find(name); file != files.end() && file->second.times.modified)
+        {
+            listed.size = file->second.size;
+            listed.time = *file->second.times.modified;
+        }
+        else if (const auto size = m_files->size(photo.path))
+        {
+            listed.size = *size;
+            listed.time = m_files->modified(photo.path).value_or(0);
         }
         result.push_back(std::move(listed));
     }

@@ -1,0 +1,285 @@
+#include "app/filter_tasks.h"
+
+#include <algorithm>
+#include <charconv>
+#include <format>
+#include <map>
+#include <ranges>
+#include <set>
+#include <utility>
+
+namespace desktop
+{
+namespace
+{
+constexpr std::pair<int, int> ISO_RANGES[] = {{0, 400}, {400, 1600}, {1600, 6400}, {6400, 0}}; /// 0: no limit
+
+constexpr std::pair<SortBy, std::string_view> ORDERS[] = {{SortBy::Time, "gallery.sort_time"}, {SortBy::Name, "gallery.sort_name"},
+    {SortBy::Rating, "gallery.sort_rating"}, {SortBy::Sharpness, "gallery.sort_sharpness"}};
+
+std::optional<int32_t> toLimit(int value)
+{
+    return value > 0 ? std::optional(value) : std::nullopt;
+}
+
+/// False when it is no number. No text is no limit.
+bool readIso(const std::string & text, std::optional<int32_t> & value)
+{
+    if (text.empty())
+        return true;
+    int32_t number = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
+    value = number;
+    return error == std::errc() && end == text.data() + text.size() && number > 0;
+}
+
+/// Also a month or a year, of which it is the first or the last day.
+bool readDay(const std::string & text, bool is_last, std::optional<std::chrono::year_month_day> & value)
+{
+    if (text.empty())
+        return true;
+    value = core::parseDay(text);
+    if (value)
+        return true;
+    if (text.size() == 4)
+        value = core::parseDay(text + (is_last ? "-12-31" : "-01-01"));
+    else if (const auto first = text.size() == 7 ? core::parseDay(text + "-01") : std::nullopt)
+        value = is_last ? std::chrono::year_month_day(first->year() / first->month() / std::chrono::last) : *first;
+    return value.has_value();
+}
+
+std::string rangeText(const std::string & from, const std::string & to)
+{
+    return from == to ? from : std::format("{} \u2013 {}", from, to);
+}
+}
+
+FilterTasks::FilterTasks(Gallery & gallery, Dialogs & dialogs, const Texts & texts, std::function<void(SortBy)> choose_order) :
+    m_gallery(gallery), m_dialogs(dialogs), m_texts(texts), m_choose_order(std::move(choose_order))
+{
+}
+
+template <typename Change>
+void FilterTasks::change(Change change)
+{
+    core::PhotoFilter filter = m_gallery.filter();
+    change(filter);
+    m_gallery.filter(filter);
+}
+
+void FilterTasks::chooseRating(int stars)
+{
+    change([stars](core::PhotoFilter & filter) { filter.min_rating = filter.min_rating == stars ? 0 : stars; });
+}
+
+void FilterTasks::toggleFlag(core::Flag flag)
+{
+    change([flag](core::PhotoFilter & filter) {
+        if (filter.flags.erase(flag) == 0)
+            filter.flags.insert(flag);
+    });
+}
+
+void FilterTasks::clear()
+{
+    m_gallery.filter({});
+}
+
+std::vector<MenuItem> FilterTasks::itemsOf(std::string_view list, Rml::Element & button)
+{
+    std::vector<MenuItem> items;
+    if (list == EDITED_LIST)
+        for (const auto & [label, value] : std::initializer_list<std::pair<std::string_view, std::optional<bool>>>{
+                 {"filter.all", std::nullopt}, {"filter.only_edited", true}, {"filter.not_edited", false}})
+            items.push_back({.label = m_texts(label),
+                .action = [this, value] { change([value](core::PhotoFilter & filter) { filter.is_edited = value; }); },
+                .is_chosen = m_gallery.filter().is_edited == value});
+    else if (list == MORE_LIST)
+        items = moreItems(button);
+    else if (list == SORT_LIST)
+        for (const auto & [order, label] : ORDERS)
+            items.push_back({.label = m_texts(label), .action = [this, order] { m_choose_order(order); },
+                .is_chosen = m_gallery.sorting().by == order});
+    return items;
+}
+
+std::vector<MenuItem> FilterTasks::moreItems(Rml::Element & button)
+{
+    const core::PhotoFilter & filter = m_gallery.filter();
+    std::vector<MenuItem> items;
+    const auto add = [&](std::string_view label, std::string value, std::function<std::vector<MenuItem>()> list) {
+        const bool is_chosen = !value.empty();
+        items.push_back({.label = m_texts(label), .action = [this, &button, list = std::move(list)] { m_dialogs.showList(button, list()); },
+            .keys = std::move(value), .is_chosen = is_chosen});
+    };
+    add("info.camera", filter.camera, [this] { return nameItems(&core::PhotoDetails::camera, &core::PhotoFilter::camera); });
+    add("info.lens", filter.lens, [this] { return nameItems(&core::PhotoDetails::lens, &core::PhotoFilter::lens); });
+    add("info.iso", isoText(), [this] { return isoItems(); });
+    add("filter.day", dayText(), [this] { return dayItems(); });
+    return items;
+}
+
+std::vector<MenuItem> FilterTasks::nameItems(std::string core::PhotoDetails::* name, std::string core::PhotoFilter::* wanted)
+{
+    std::map<std::string, size_t> names;
+    if (!(m_gallery.filter().*wanted).empty())
+        names[m_gallery.filter().*wanted] = 0;
+    for (const GalleryPhoto & photo : m_gallery.photos())
+        if (!photo.is_gone && photo.details && !((*photo.details).*name).empty())
+            ++names[(*photo.details).*name];
+    const auto choose = [this, wanted](const std::string & value) {
+        return [this, wanted, value] { change([&](core::PhotoFilter & filter) { filter.*wanted = value; }); };
+    };
+    std::vector<MenuItem> items{{.label = m_texts("filter.all"), .action = choose({}), .is_chosen = (m_gallery.filter().*wanted).empty()}};
+    for (const auto & [value, count] : names)
+        items.push_back({.label = value, .action = choose(value), .keys = m_texts.count(count), .is_chosen = m_gallery.filter().*wanted == value});
+    return items;
+}
+
+std::vector<MenuItem> FilterTasks::isoItems()
+{
+    const auto item = [this](std::string label, std::optional<int32_t> min, std::optional<int32_t> max) {
+        return MenuItem{.label = std::move(label),
+            .action = [this, min, max] {
+                change([&](core::PhotoFilter & filter) {
+                    filter.min_iso = min;
+                    filter.max_iso = max;
+                });
+            },
+            .is_chosen = m_gallery.filter().min_iso == min && m_gallery.filter().max_iso == max};
+    };
+    std::vector<MenuItem> items{item(m_texts("filter.all"), {}, {})};
+    for (const auto & [min, max] : ISO_RANGES)
+        items.push_back(item(min == 0 ? m_texts("filter.up_to", {{"value", std::to_string(max)}}) :
+            max == 0 ? m_texts("filter.at_least", {{"value", std::to_string(min)}}) : rangeText(std::to_string(min), std::to_string(max)),
+            toLimit(min), toLimit(max)));
+    items.push_back({.label = m_texts("filter.other_range"), .action = [this] { askIso(); }, .starts_group = true});
+    return items;
+}
+
+std::vector<MenuItem> FilterTasks::dayItems()
+{
+    using namespace std::chrono;
+    std::map<int, size_t, std::greater<>> years;
+    for (const GalleryPhoto & photo : m_gallery.photos())
+        if (!photo.is_gone && photo.details && photo.details->capture_time)
+            ++years[int(year_month_day(floor<days>(*photo.details->capture_time)).year())];
+    const core::PhotoFilter & now = m_gallery.filter();
+    const auto item = [&](std::string label, std::optional<year_month_day> from, std::optional<year_month_day> to, std::string note) {
+        return MenuItem{.label = std::move(label),
+            .action = [this, from, to] {
+                change([&](core::PhotoFilter & filter) {
+                    filter.from = from;
+                    filter.to = to;
+                });
+            },
+            .keys = std::move(note),
+            .is_chosen = now.from == from && now.to == to};
+    };
+    std::vector<MenuItem> items{item(m_texts("filter.all"), {}, {}, {})};
+    for (const auto & [number, count] : years)
+        items.push_back(item(std::to_string(number), year(number) / January / 1, year(number) / December / 31, m_texts.count(count)));
+    items.push_back({.label = m_texts("filter.other_range"), .action = [this] { askDays(); }, .starts_group = true});
+    return items;
+}
+
+void FilterTasks::askIso()
+{
+    const auto text = [](const std::optional<int32_t> & value) { return value ? std::to_string(*value) : std::string(); };
+    askRange(m_texts("info.iso"), {}, text(m_gallery.filter().min_iso), text(m_gallery.filter().max_iso),
+        [this](const std::string & from, const std::string & to) -> std::optional<core::PhotoFilter> {
+            core::PhotoFilter filter = m_gallery.filter();
+            filter.min_iso.reset();
+            filter.max_iso.reset();
+            const bool is_valid = readIso(from, filter.min_iso) && readIso(to, filter.max_iso) &&
+                (!filter.min_iso || !filter.max_iso || *filter.min_iso <= *filter.max_iso);
+            return is_valid ? std::optional(filter) : std::nullopt;
+        });
+}
+
+void FilterTasks::askDays()
+{
+    const auto text = [](const auto & value) { return value ? std::format("{:%Y-%m-%d}", *value) : std::string(); };
+    askRange(m_texts("filter.day"), m_texts("filter.day_note"), text(m_gallery.filter().from), text(m_gallery.filter().to),
+        [this](const std::string & from, const std::string & to) -> std::optional<core::PhotoFilter> {
+            core::PhotoFilter filter = m_gallery.filter();
+            filter.from.reset();
+            filter.to.reset();
+            const bool is_valid = readDay(from, false, filter.from) && readDay(to, true, filter.to) &&
+                (!filter.from || !filter.to || *filter.from <= *filter.to);
+            return is_valid ? std::optional(filter) : std::nullopt;
+        });
+}
+
+void FilterTasks::askRange(std::string title, std::string note, std::string from, std::string to,
+    std::function<std::optional<core::PhotoFilter>(const std::string &, const std::string &)> read)
+{
+    const auto range = std::make_shared<std::pair<std::string, std::string>>(std::move(from), std::move(to));
+    m_dialogs.show([this, title, note, range, read](const Texts & texts) {
+        const auto filter = read(range->first, range->second);
+        DialogContent content{.title = title};
+        content.fields = {{.label = texts("filter.from"), .text = range->first,
+                              .enter = [range](const std::string & text) { range->first = text; }},
+            {.label = texts("filter.to"), .note = note, .text = range->second,
+                .enter = [range](const std::string & text) { range->second = text; }}};
+        if (!filter)
+            content.problem = texts("filter.wrong_range");
+        content.buttons = {{.label = texts("filter.apply"),
+                               .action = [this, filter] {
+                                   m_dialogs.close();
+                                   m_gallery.filter(*filter);
+                               },
+                               .is_default = true,
+                               .is_enabled = filter.has_value()},
+            {.label = texts("button.cancel"), .action = [this] { m_dialogs.close(); }}};
+        content.cancel = [this] { m_dialogs.close(); };
+        return content;
+    });
+}
+
+std::string FilterTasks::isoText() const
+{
+    const core::PhotoFilter & filter = m_gallery.filter();
+    if (filter.min_iso && filter.max_iso)
+        return rangeText(std::to_string(*filter.min_iso), std::to_string(*filter.max_iso));
+    if (filter.min_iso)
+        return m_texts("filter.at_least", {{"value", std::to_string(*filter.min_iso)}});
+    return filter.max_iso ? m_texts("filter.up_to", {{"value", std::to_string(*filter.max_iso)}}) : std::string();
+}
+
+std::string FilterTasks::dayText() const
+{
+    using namespace std::chrono;
+    const core::PhotoFilter & filter = m_gallery.filter();
+    const auto text = [](const year_month_day & day) { return std::format("{:%Y-%m-%d}", day); };
+    if (filter.from && filter.to && *filter.from == filter.from->year() / January / 1 && *filter.to == filter.from->year() / December / 31)
+        return std::format("{:%Y}", filter.from->year());
+    if (filter.from && filter.to)
+        return rangeText(text(*filter.from), text(*filter.to));
+    if (filter.from)
+        return m_texts("filter.at_least", {{"value", text(*filter.from)}});
+    return filter.to ? m_texts("filter.up_to", {{"value", text(*filter.to)}}) : std::string();
+}
+
+void FilterTasks::describe(WindowContent & content) const
+{
+    const core::PhotoFilter & filter = m_gallery.filter();
+    content.shows_all = m_gallery.showsAll();
+    content.filter_rating = filter.min_rating;
+    content.filter_picked = filter.flags.contains(core::Flag::Picked);
+    content.filter_unflagged = filter.flags.contains(core::Flag::None);
+    content.filter_rejected = filter.flags.contains(core::Flag::Rejected);
+    content.has_edited_filter = filter.is_edited.has_value();
+    content.filter_edited = m_texts(filter.is_edited.value_or(true) ? "filter.edited" : "filter.not_edited");
+    std::string more;
+    const std::string iso = isoText().empty() ? std::string() : std::format("{} {}", m_texts("info.iso"), isoText());
+    for (const std::string & value : {filter.camera, filter.lens, iso, dayText()})
+        if (!value.empty())
+            more += (more.empty() ? "" : " \u00B7 ") + value;
+    content.has_more_filter = !more.empty();
+    content.filter_more = more.empty() ? m_texts("filter.more") : more;
+    content.is_filtered = !filter.isEmpty();
+    content.sort_name = m_texts(std::ranges::find(ORDERS, m_gallery.sorting().by, &std::pair<SortBy, std::string_view>::first)->second);
+    content.descending = m_gallery.sorting().descending;
+}
+}

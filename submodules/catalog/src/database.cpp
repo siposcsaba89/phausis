@@ -56,6 +56,12 @@ Database::Query & Database::Query::bind(int64_t value)
     return *this;
 }
 
+Database::Query & Database::Query::bind(double value)
+{
+    check(sqlite3_bind_double(m_statement.get(), ++m_bound, value));
+    return *this;
+}
+
 Database::Query & Database::Query::bind(const std::string & text)
 {
     check(sqlite3_bind_text(m_statement.get(), ++m_bound, text.data(), int(text.size()), SQLITE_TRANSIENT));
@@ -85,6 +91,11 @@ bool Database::Query::next()
 int64_t Database::Query::number(int column) const
 {
     return sqlite3_column_int64(m_statement.get(), column);
+}
+
+double Database::Query::real(int column) const
+{
+    return sqlite3_column_double(m_statement.get(), column);
 }
 
 bool Database::Query::isNothing(int column) const

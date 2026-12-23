@@ -1,11 +1,14 @@
 #include "logic/photo_listing.h"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
+#include <set>
 #include <system_error>
 #include <unordered_map>
 #include <unordered_set>
 #include <core/jpeg_pairs.h>
+#include <core/photo_search.h>
 
 namespace fs = std::filesystem;
 
@@ -39,7 +42,7 @@ void noteJpegs(const fs::path & folder, PhotoListing & listing)
 {
     const std::unordered_multiset<Name> jpegs = stemsIn(folder, core::isJpegName);
     for (size_t i = listing.have_jpeg.size(); i < listing.photos.size(); ++i)
-        listing.have_jpeg.push_back(jpegs.contains(stemOf(listing.photos[i].photo.path)));
+        listing.have_jpeg.push_back(jpegs.contains(stemOf(listing.photos[i].photo.photo.path)));
     std::unordered_multiset<Name> raws;
     if (!jpegs.empty())
         raws = stemsIn(folder, core::isRawName);
@@ -51,20 +54,13 @@ void noteJpegs(const fs::path & folder, PhotoListing & listing)
     }))});
 }
 
-std::optional<model::Error> listFolder(core::EditFiles & files, const fs::path & folder, PhotoListing & listing)
+std::optional<model::Error> addFolder(core::EditFiles & files, core::PhotoCatalogue * catalogue, const fs::path & folder,
+    PhotoListing & listing)
 {
-    auto listed = files.listPhotos(folder);
+    auto listed = core::listFolder(files, catalogue, folder);
     if (!listed)
         return listed.error();
-    for (core::ListedPhoto & photo : *listed)
-    {
-        std::error_code error;
-        const fs::directory_entry entry(photo.photo.path, error);
-        const uint64_t size = error ? 0 : entry.file_size(error);
-        const int64_t time = error ? 0 : entry.last_write_time(error).time_since_epoch().count();
-        listing.stamps.push_back({photo.photo.path, error ? 0 : size, error ? 0 : time});
-        listing.photos.push_back(std::move(photo));
-    }
+    std::ranges::move(*listed, std::back_inserter(listing.photos));
     noteJpegs(folder, listing);
     return std::nullopt;
 }
@@ -102,14 +98,31 @@ std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPla
     return places;
 }
 
-ListingEnd listPhotos(core::EditFiles & files, const ListedPlace & place, PhotoListing & listing,
+std::vector<fs::path> editedPhotosOf(const FolderChanges & changes)
+{
+    static const fs::path ENDING(".pixellight.json");
+    std::vector<fs::path> photos;
+    for (const fs::path & file : changes.files)
+        if (file.native().ends_with(ENDING.native()))
+            photos.push_back(fs::path(file.native().substr(0, file.native().size() - ENDING.native().size())));
+    return photos;
+}
+
+ListingEnd listPhotos(core::EditFiles & files, core::PhotoCatalogue * catalogue, const ListedPlace & place, PhotoListing & listing,
     const std::function<bool()> & keep_going, const std::function<void()> & on_folder)
 {
-    std::optional<model::Error> problem = listFolder(files, place.folder, listing);
+    std::optional<model::Error> problem = addFolder(files, catalogue, place.folder, listing);
     on_folder();
+    if (catalogue && problem && problem->code == model::ErrorCode::NotFound)
+    {
+        std::error_code ignored;
+        if (fs::exists(place.folder.root_path(), ignored))
+            catalogue->keepFolders(place.folder, {});
+    }
     if (problem || !place.with_subfolders)
         return {std::move(problem), !problem};
     bool is_complete = true;
+    std::set<fs::path> existing{place.folder};
     std::error_code error;
     fs::recursive_directory_iterator it(place.folder, fs::directory_options::skip_permission_denied, error);
     for (const fs::recursive_directory_iterator end; !error && it != end && keep_going(); it.increment(error))
@@ -117,10 +130,14 @@ ListingEnd listPhotos(core::EditFiles & files, const ListedPlace & place, PhotoL
         std::error_code ignored;
         if (!it->is_directory(ignored))
             continue;
-        is_complete &= !listFolder(files, it->path(), listing);
+        existing.insert(it->path());
+        is_complete &= !addFolder(files, catalogue, it->path(), listing);
         on_folder();
     }
-    return {std::nullopt, is_complete && !error};
+    is_complete &= !error && it == fs::recursive_directory_iterator();
+    if (catalogue && is_complete)
+        catalogue->keepFolders(place.folder, existing);
+    return {std::nullopt, is_complete};
 }
 
 ListChanges compareLists(std::span<const KnownPhoto> known, std::span<const catalog::FileStamp> listed)

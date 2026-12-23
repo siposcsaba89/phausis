@@ -105,6 +105,8 @@ Application::~Application()
     m_export.reset();
     m_files.reset();
     m_marks.reset();
+    m_filters.reset();
+    m_sharpness.reset();
     m_settings.reset();
     m_steps.reset();
     m_progress.reset();
@@ -209,7 +211,8 @@ model::Result<void> Application::start()
 void Application::startCore(common::DataLock lock)
 {
     m_program = std::make_unique<common::Program>(std::move(lock), m_renderer, m_wake_up.signal(),
-        std::make_shared<core::GalleryHistory>(), m_options.places ? m_options.places : core::systemImportPlaces());
+        std::make_shared<core::GalleryHistory>(), m_options.places ? m_options.places : core::systemImportPlaces(),
+        m_options.catalogue);
     m_workspace = &m_program->workspace();
     for (const std::string & problem : m_program->profileProblems())
         std::fprintf(stderr, "%s\n", problem.c_str());
@@ -237,7 +240,8 @@ void Application::startCore(common::DataLock lock)
         .decode = [jpegs](std::span<const std::byte> jpeg) { return jpegs->decodeJpeg(jpeg); },
         .image_version = render::IMAGE_VERSION,
         .cache = catalog::openPhotoCache(m_options.thumbnail_cache.value_or(catalog::defaultPhotoCacheFile()),
-            {.report = [](const std::string & problem) { std::fprintf(stderr, "%s\n", problem.c_str()); }})},
+            {.report = [](const std::string & problem) { std::fprintf(stderr, "%s\n", problem.c_str()); }}),
+        .catalogue = m_workspace->services().catalogue},
         Gallery::Callbacks{
             .on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .on_problem = [this](Message problem) { m_editor->showNotice(std::move(problem)); },
@@ -254,6 +258,8 @@ void Application::startCore(common::DataLock lock)
             .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
             .is_in_gallery = [this] { return m_in_gallery; }});
     m_marks = std::make_unique<MarkTasks>(*m_workspace, *m_steps);
+    m_filters = std::make_unique<FilterTasks>(*m_gallery, *m_dialogs, m_texts, [this](SortBy by) { sortBy(by); });
+    m_sharpness = std::make_unique<SharpnessTasks>(*m_workspace, *m_gallery, [this] { m_reasons.add(DrawReason::Gallery); });
     startFileTasks();
     startExportDialog();
     startRenameDialog();
@@ -445,6 +451,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     m_workspace->runPending();
     m_gallery->update();
+    m_sharpness->update();
     m_explorer->update();
     m_progress->update();
     m_import->update();
@@ -505,7 +512,7 @@ void Application::openFolder(const std::filesystem::path & folder)
 
 void Application::showFolder(const std::filesystem::path & folder)
 {
-    if (!m_gallery->folder() || m_gallery->isFailed() ||
+    if (!m_gallery->folder() || m_gallery->isFailed() || m_gallery->showsAll() ||
         m_gallery->hasSubfolders() != m_explorer->settings().with_subfolders || !isSamePath(*m_gallery->folder(), folder))
         openFolder(folder);
 }
@@ -563,6 +570,11 @@ void Application::clickStar(int star)
         return clickStar(m_gallery->current(), star);
     if (const core::Document * document = m_editor->document())
         markPhotos(m_files->currentPhoto(), {.rating = star == document->mark().rating ? 0 : star});
+}
+
+void Application::clickFilterStar(int star)
+{
+    m_filters->chooseRating(star);
 }
 
 void Application::openPhoto(int photo)
@@ -626,8 +638,10 @@ void Application::leaveSearch()
 
 void Application::sortBy(SortBy by)
 {
-    const PhotoSort old = m_gallery->sorting();
-    m_gallery->sort({by, old.by == by ? !old.descending : by == SortBy::Time});
+    if (by != m_gallery->sorting().by)
+        m_gallery->sort({by, by != SortBy::Name});
+    if (by == SortBy::Sharpness)
+        m_sharpness->start();
 }
 
 model::Size Application::windowPixels() const
@@ -694,6 +708,8 @@ WindowContent Application::content() const
     if (content.info_shown)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
     m_files->describe(content);
+    m_filters->describe(content);
+    m_sharpness->describe(content, m_texts);
     content.import_place = m_import->foundPlace();
     content.import_tip = content.import_place.empty() ? m_texts("topbar.import_tip") :
         m_texts("topbar.import_from_tip", {{"name", content.import_place}});
@@ -1554,12 +1570,22 @@ void Application::act(UiAction action)
     case UiAction::Next: openNeighbour(1); break;
     case UiAction::TogglePick: toggleFlag(core::Flag::Picked); break;
     case UiAction::ToggleReject: toggleFlag(core::Flag::Rejected); break;
-    case UiAction::SortByTime: sortBy(SortBy::Time); break;
-    case UiAction::SortByName: sortBy(SortBy::Name); break;
+    case UiAction::ReverseOrder: m_gallery->sort({m_gallery->sorting().by, !m_gallery->sorting().descending}); break;
+    case UiAction::MeasureSharpness: m_sharpness->start(); break;
+    case UiAction::StopMeasuring: m_sharpness->stop(); break;
+    case UiAction::ShowFolder: m_gallery->showAll(false); break;
+    case UiAction::ShowAll: m_gallery->showAll(true); break;
+    case UiAction::FilterPicked: m_filters->toggleFlag(core::Flag::Picked); break;
+    case UiAction::FilterUnflagged: m_filters->toggleFlag(core::Flag::None); break;
+    case UiAction::FilterRejected: m_filters->toggleFlag(core::Flag::Rejected); break;
+    case UiAction::ClearFilter: m_filters->clear(); break;
     case UiAction::ToggleFolders: m_explorer->toggle(); break;
     case UiAction::ToggleSubfolders: m_explorer->toggleSubfolders(); break;
     case UiAction::ToggleInfo: m_explorer->toggleInfo(); break;
-    case UiAction::ClearSearch: search({}); break;
+    case UiAction::ClearSearch:
+        search({});
+        m_filters->clear();
+        break;
     case UiAction::CopySettings: run(KeyCommand::CopySettings); break;
     case UiAction::PasteSettings: run(KeyCommand::PasteSettings); break;
     case UiAction::ClearSelection: m_gallery->select(m_gallery->current()); break;
@@ -1680,6 +1706,8 @@ void Application::openList(const std::string & name, Rml::Element & button)
             items.push_back({.label = choice.label, .action = [this, name, choice] { choose(name, choice.name); },
                 .keys = choice.note, .is_chosen = choice.chosen, .is_enabled = !choice.missing});
     }
+    else
+        items = m_filters->itemsOf(name, button);
     if (!items.empty())
         m_dialogs->showList(button, std::move(items));
 }

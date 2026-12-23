@@ -62,6 +62,7 @@ public:
     /// 1 to 5, on the photo of the gallery or on the open one.
     virtual void clickStar(int photo, int star) = 0;
     virtual void clickStar(int star) = 0;
+    virtual void clickFilterStar(int star) = 0;
     virtual void search(const std::string & text) = 0;
     /// Enter or the down arrow in the search field.
     virtual void leaveSearch() = 0;

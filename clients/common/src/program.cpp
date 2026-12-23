@@ -1,7 +1,11 @@
 #include "common/program.h"
 
+#include <algorithm>
+#include <cstdio>
+#include <thread>
 #include <utility>
 #include <analysis/photo_analysis.h>
+#include <catalog/catalogue_file.h>
 #include <catalog/imported_files.h>
 #include <core/edit_files.h>
 #include <core/export_files.h>
@@ -24,13 +28,14 @@ constexpr size_t WORKER_THREADS = 2;
 }
 
 Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-    std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places) :
-    m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake), std::move(gallery), std::move(places)))
+    std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places, std::optional<fs::path> catalogue) :
+    m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake), std::move(gallery), std::move(places),
+        std::move(catalogue)))
 {
 }
 
 core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-    std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places)
+    std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places, std::optional<fs::path> catalogue)
 {
     const fs::path profile_folder = programFolder() / "profiles";
     rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
@@ -49,6 +54,9 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
         .disk = files,
         .gallery = std::move(gallery),
         .imported = catalog::openImportedFiles(catalog::defaultImportedFile()),
+        .catalogue = catalog::openCatalogue(catalogue.value_or(catalog::defaultCatalogueFile()),
+            [](const std::string & problem) { std::fprintf(stderr, "%s\n", problem.c_str()); }),
+        .background = std::make_shared<core::WorkerThreads>(std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u), true),
         .places = std::move(places),
         .wake = std::move(wake)};
 }
