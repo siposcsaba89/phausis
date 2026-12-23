@@ -1,18 +1,19 @@
-#include <CVLight/camera_look.h>
 #include <CVLight/convert.h>
 #include <CVLight/cv_light.h>
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/tone_mapping.h>
-#include <color/conversion.h>
 #include <plengine/cmd_histogram.h>
 #include <plengine/debayer.h>
 #include <plengine/hsv_correction.h>
 #include <plengine/tone_mapping.h>
-#include <raw_light/raw_light.h>
+#include <rawio/photo_files.h>
+#include <rawio/profile_files.h>
 
 #include <cstdio>
 #include <cstdlib>
+#include <expected>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -20,6 +21,8 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace
@@ -137,28 +140,45 @@ std::vector<Edit> edits()
     };
 }
 
-void renderPhoto(napalm::Context & ctx, const std::string & out, const std::string & photo, const std::string & profiles)
+template <typename T, typename E>
+T valueOf(std::expected<T, E> result)
 {
-    rl::RawFileLoader loader;
-    loader.parse(photo);
-    if (loader.status() != rl::STATUS_OK)
-        throw std::runtime_error("cannot parse " + photo);
-    const rl::RawImage & raw = loader.open(&ctx);
-    if (loader.status() != rl::STATUS_OK || !raw.img_data || raw.camera_profiles.empty())
-        throw std::runtime_error("cannot open " + photo);
-    if (raw.mosaic_info.data_format != color::SampleType::UInt16)
+    if (result)
+        return std::move(*result);
+    if constexpr (std::is_same_v<E, model::Error>)
+        throw std::runtime_error(result.error().message);
+    else
+        throw std::runtime_error(result.error());
+}
+
+color::CameraProfile findLook(const color::ProfileStore & profiles, const model::PhotoInfo & photo)
+{
+    for (const color::ProfileInfo & profile : profiles.list(photo.metadata.model))
+        if (profile.camera_default)
+            return valueOf(profiles.build(profile.id, photo.own_profiles[0]));
+    throw std::runtime_error("no camera look for " + photo.metadata.model);
+}
+
+void renderPhoto(napalm::Context & ctx, const std::string & out, const std::string & photo,
+                 const color::ProfileStore & profiles)
+{
+    rawio::PhotoFiles files;
+    const model::PhotoInfo info = valueOf(files.readInfo({photo}));
+    const std::vector<std::byte> samples = valueOf(files.readSensorData({photo}));
+    const model::SensorInfo & raw = info.sensor;
+    if (raw.mosaic.data_format != color::SampleType::UInt16)
         throw std::runtime_error("only 16-bit raw data is supported: " + photo);
 
-    const color::Rect2i & area = raw.linearization_info.active_area;
+    const color::Rect2i & area = raw.linearization.active_area;
     const napalm::ImgRegion full(area.w, area.h);
     const napalm::ImgRegion preview(PREVIEW_WIDTH, PREVIEW_WIDTH * area.h / area.w);
 
     pl::cmd::ImgOperand mosaic, demosaiced;
-    mosaic.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_R, U16, {raw.bounds.w, raw.bounds.h}, raw.img_data);
+    mosaic.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_R, U16, {raw.size.width, raw.size.height}, samples.data());
     demosaiced.d_img = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, full);
     ImgPtr linear = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_R, U16, full);
     pl::cmd::Debayer debayer(ctx);
-    debayer.getParams().init(ctx, raw.linearization_info, raw.mosaic_info);
+    debayer.getParams().init(ctx, raw.linearization, raw.mosaic);
     debayer.setInOut(&mosaic, &demosaiced);
     debayer.setLinearizedImage(linear.get());
     debayer.execute();
@@ -166,10 +186,8 @@ void renderPhoto(napalm::Context & ctx, const std::string & out, const std::stri
     saveImage<uint16_t>(out + "linear.npy", *linear, 1, 1);
     saveImage<uint16_t>(out + "demosaic.npy", *demosaiced.d_img, 4, 3);
 
-    std::vector<std::pair<std::string, color::CameraProfile>> variants(1, {"builtin", raw.camera_profiles[0]});
-    color::CameraProfile look;
-    if (!cvl::findCameraLook(profiles, raw.exif_info.camera_name, raw.camera_profiles[0], look))
-        throw std::runtime_error("no camera look for " + raw.exif_info.camera_name + " in " + profiles);
+    std::vector<std::pair<std::string, color::CameraProfile>> variants(1, {"builtin", info.own_profiles[0]});
+    const color::CameraProfile look = findLook(profiles, info);
     variants.push_back({"look", look});
 
     pl::cmd::HSVCorrection colour(ctx);
@@ -178,11 +196,9 @@ void renderPhoto(napalm::Context & ctx, const std::string & out, const std::stri
     const auto render = [&](const color::CameraProfile & profile, const Edit & edit, const napalm::ImgRegion & size,
                             pl::cmd::ImgOperand & stage, pl::cmd::ImgOperand & result) {
         color::UserCameraProfile user;
-        user.color_params.color_temprature = color::cameraNeutralToXy(
-            raw.camera_neutral, profile.T_ColorMatrices[0], profile.T_ColorMatrices[1],
-            profile.calibration_temperatures[0], profile.calibration_temperatures[1]);
-        user.color_params.gain = raw.stage3_gain;
-        user.color_params.shadow_scale = raw.shadow_scale;
+        user.color_params.color_temprature = color::asShotWhiteBalance(info.as_shot_neutral, profile);
+        user.color_params.gain = info.gain;
+        user.color_params.shadow_scale = info.shadow_scale;
         edit.apply(user.color_params);
         user.updateCameraProfile(profile);
 
@@ -385,10 +401,14 @@ int main(int argc, char ** argv)
         if (!ctx)
             throw std::runtime_error("no OpenCL context");
         const std::string out = std::string(argv[3]) + "/";
+        const std::filesystem::path profile_folder = argv[4];
+        const rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
+        for (const std::string & problem : profiles.problems)
+            std::cerr << problem << std::endl;
         renderSynthetic(*ctx, out + "synthetic/");
         for (int i = 5; i < argc; i += 2)
         {
-            renderPhoto(*ctx, out + argv[i] + "/", argv[i + 1], argv[4]);
+            renderPhoto(*ctx, out + argv[i] + "/", argv[i + 1], *profiles.store);
             std::cout << "rendered " << argv[i] << std::endl;
         }
     }

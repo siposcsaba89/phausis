@@ -6,11 +6,15 @@ endif()
 if(NOT TARGET ::CVLight)
     find_package(CVLight)
 endif()
+if(NOT TARGET ::rawio)
+    find_package(rawio REQUIRED)
+endif()
 add_executable(mosaic_train_data_gen mosaic_train_data_gen.cpp)
 target_link_libraries(mosaic_train_data_gen
     ${OpenCV_LIBRARIES}
     ::CVLight
     ::plutils
+    ::rawio
 )
 
 set_target_properties(mosaic_train_data_gen PROPERTIES DEBUG_POSTFIX _d)
