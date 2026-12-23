@@ -1,9 +1,10 @@
 #include "gpu/device.h"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <string_view>
-#include "system/system.h"
+#include <utility>
 
 namespace desktop::gpu
 {
@@ -34,15 +35,18 @@ bool hasValidationLayer()
     });
 }
 
-int rank(VkPhysicalDeviceType type)
+std::pair<bool, int> rank(const DeviceInfo & device)
 {
-    switch (type)
-    {
-    case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return 3;
-    case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return 2;
-    case VK_PHYSICAL_DEVICE_TYPE_CPU: return 0;
-    default: return 1;
-    }
+    const auto speed = [&] {
+        switch (device.type)
+        {
+        case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return 3;
+        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return 2;
+        case VK_PHYSICAL_DEVICE_TYPE_CPU: return 0;
+        default: return 1;
+        }
+    };
+    return {device.runs_kernels, speed()};
 }
 
 DeviceInfo describe(VkPhysicalDevice device, VkSurfaceKHR surface)
@@ -56,11 +60,11 @@ DeviceInfo describe(VkPhysicalDevice device, VkSurfaceKHR surface)
     if (info.version >= VK_API_VERSION_1_2)
     {
         VkPhysicalDeviceDriverProperties driver{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
-        VkPhysicalDeviceIDProperties id{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES, .pNext = &driver};
-        VkPhysicalDeviceProperties2 all{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &id};
+        VkPhysicalDeviceProperties2 all{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &driver};
         vkGetPhysicalDeviceProperties2(device, &all);
         info.driver = std::format("{} {}", driver.driverName, driver.driverInfo);
-        std::ranges::copy(id.deviceUUID, info.uuid.begin());
+        info.runs_kernels = napalm::vulkan::describeDevice(device).missing.empty();
+        info.kernel_family = napalm::vulkan::computeFamily(device);
     }
 
     uint32_t count = 0;
@@ -90,16 +94,14 @@ bool isUsable(const DeviceInfo & device)
         device.extensions.contains(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 }
 
-const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, const std::optional<DeviceUuid> & renderer)
+const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices)
 {
     const DeviceInfo * best = nullptr;
     for (const DeviceInfo & device : devices)
     {
         if (!isUsable(device))
             continue;
-        if (renderer && device.uuid == *renderer)
-            return &device;
-        if (!best || rank(device.type) > rank(best->type))
+        if (!best || rank(device) > rank(*best))
             best = &device;
     }
     return best;
@@ -180,26 +182,37 @@ std::shared_ptr<ValidationLog> Instance::log() const
 Device::Device(const Instance & instance, const DeviceInfo & info) :
     m_info(info)
 {
-    std::vector<const char *> extensions{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
-    if (m_info.extensions.contains(system::MEMORY_EXTENSION))
-        extensions.push_back(system::MEMORY_EXTENSION);
-
-    const VkPhysicalDeviceVulkan12Features features{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+    const std::array extensions{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    const VkPhysicalDeviceVulkan12Features only_window{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
         .timelineSemaphore = VK_TRUE};
+    napalm::vulkan::KernelFeatures with_kernels;
+    with_kernels.version_1_2.timelineSemaphore = VK_TRUE;
     const float priority = 1.0f;
-    const VkDeviceQueueCreateInfo queue{.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-        .queueFamilyIndex = m_info.family,
-        .queueCount = 1,
-        .pQueuePriorities = &priority};
+    std::vector<VkDeviceQueueCreateInfo> queues;
+    for (const uint32_t family : std::set{m_info.family, m_info.runs_kernels ? m_info.kernel_family : m_info.family})
+        queues.push_back({.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+            .queueFamilyIndex = family,
+            .queueCount = 1,
+            .pQueuePriorities = &priority});
     const VkDeviceCreateInfo device_info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-        .pNext = &features,
-        .queueCreateInfoCount = 1,
-        .pQueueCreateInfos = &queue,
+        .pNext = m_info.runs_kernels ? static_cast<const void *>(&with_kernels.basic) : &only_window,
+        .queueCreateInfoCount = uint32_t(queues.size()),
+        .pQueueCreateInfos = queues.data(),
         .enabledExtensionCount = uint32_t(extensions.size()),
         .ppEnabledExtensionNames = extensions.data()};
     check(vkCreateDevice(m_info.handle, &device_info, nullptr, &m_device), "starting the graphics chip");
     volkLoadDevice(m_device);
     vkGetDeviceQueue(m_device, m_info.family, 0, &m_queue);
+    if (m_info.runs_kernels)
+    {
+        m_for_kernels = {.instance = instance,
+            .physical = m_info.handle,
+            .device = m_device,
+            .family = m_info.kernel_family,
+            .queue_mutex = m_info.kernel_family == m_info.family ? &m_queue_mutex : nullptr};
+        vkGetDeviceQueue(m_device, m_info.kernel_family, 0, &m_for_kernels.queue);
+    }
 
     const VkSemaphoreTypeCreateInfo type{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
         .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE};
@@ -237,6 +250,11 @@ const DeviceInfo & Device::info() const
 VmaAllocator Device::allocator() const
 {
     return m_allocator;
+}
+
+const napalm::vulkan::SharedDevice & Device::forKernels() const
+{
+    return m_for_kernels;
 }
 
 uint64_t Device::submit(VkSubmitInfo info)
@@ -305,15 +323,5 @@ void Device::run(const std::function<void(VkCommandBuffer)> & record)
     record(commands);
     check(vkEndCommandBuffer(commands), "recording commands");
     wait(submit({.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &commands}));
-}
-
-uint32_t Device::memoryType(uint32_t allowed, VkMemoryPropertyFlags wanted) const
-{
-    VkPhysicalDeviceMemoryProperties memory;
-    vkGetPhysicalDeviceMemoryProperties(m_info.handle, &memory);
-    for (uint32_t i = 0; i < memory.memoryTypeCount; ++i)
-        if (allowed & (1u << i) && (memory.memoryTypes[i].propertyFlags & wanted) == wanted)
-            return i;
-    throw Failure("the graphics chip has no suitable memory");
 }
 }

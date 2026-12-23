@@ -53,6 +53,8 @@ endforeach()
 add_library(desktop_gpu STATIC
     src/gpu/device.cpp
     src/gpu/device.h
+    src/gpu/display_pictures.cpp
+    src/gpu/display_pictures.h
     src/gpu/graphics.cpp
     src/gpu/graphics.h
     src/gpu/memory.cpp
@@ -61,8 +63,6 @@ add_library(desktop_gpu STATIC
     src/gpu/picture_display.h
     src/gpu/screen.cpp
     src/gpu/screen.h
-    src/gpu/shared_pictures.cpp
-    src/gpu/shared_pictures.h
     src/gpu/ui_renderer.cpp
     src/gpu/ui_renderer.h
     src/gpu/vulkan.cpp
@@ -73,15 +73,16 @@ add_library(desktop_gpu STATIC
 )
 target_include_directories(desktop_gpu PUBLIC src PRIVATE ${SHADER_FOLDER})
 target_include_directories(desktop_gpu SYSTEM PUBLIC ${VMA_INCLUDE_DIR})
-target_link_libraries(desktop_gpu PUBLIC ::model volk::volk_headers RmlUi::RmlUi SDL3::SDL3)
-target_compile_definitions(desktop_gpu PUBLIC VK_NO_PROTOTYPES)
+target_link_libraries(desktop_gpu PUBLIC ::model ::render volk::volk RmlUi::RmlUi SDL3::SDL3)
 if (WIN32)
     target_sources(desktop_gpu PRIVATE src/system/system_windows.cpp)
-    target_compile_definitions(desktop_gpu PUBLIC VK_USE_PLATFORM_WIN32_KHR NOMINMAX WIN32_LEAN_AND_MEAN)
+    set_source_files_properties(src/system/system_windows.cpp PROPERTIES COMPILE_DEFINITIONS VK_USE_PLATFORM_WIN32_KHR)
+    target_compile_definitions(desktop_gpu PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(desktop_gpu PUBLIC comctl32 dwmapi ole32 shell32 user32)
 else()
     target_sources(desktop_gpu PRIVATE src/system/system_linux.cpp)
-    target_compile_definitions(desktop_gpu PUBLIC VK_USE_PLATFORM_WAYLAND_KHR VK_USE_PLATFORM_XLIB_KHR)
+    set_source_files_properties(src/system/system_linux.cpp PROPERTIES
+        COMPILE_DEFINITIONS "VK_USE_PLATFORM_WAYLAND_KHR;VK_USE_PLATFORM_XLIB_KHR")
 endif()
 
 add_library(desktop_app STATIC
@@ -133,16 +134,12 @@ add_dependencies(pixellight desktop_files)
 if (BUILD_DESKTOP_DEV)
     add_library(desktop_dev STATIC
         dev/checks.cpp
-        dev/foreign_writer.cpp
-        dev/foreign_writer.h
         dev/measure.cpp
         dev/preview_renderer.cpp
         dev/preview_renderer.h
         dev/screenshots.cpp
         dev/script.cpp
         dev/script.h
-        dev/shared_preview_pictures.cpp
-        dev/shared_preview_pictures.h
     )
     target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)

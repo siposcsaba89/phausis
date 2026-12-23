@@ -16,10 +16,10 @@ using namespace desktop;
 
 namespace
 {
-gpu::DeviceInfo device(uint8_t id, VkPhysicalDeviceType type, uint32_t family = 0)
+gpu::DeviceInfo device(const char * name, VkPhysicalDeviceType type, bool runs_kernels)
 {
-    gpu::DeviceInfo info{.name = std::to_string(id), .type = type, .version = VK_API_VERSION_1_2, .family = family};
-    info.uuid[0] = id;
+    gpu::DeviceInfo info{.name = name, .type = type, .version = VK_API_VERSION_1_2, .runs_kernels = runs_kernels,
+        .family = 0};
     info.extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     return info;
 }
@@ -70,13 +70,14 @@ PictureRequest request(uint64_t number, float exposure = 0.0f)
 }
 }
 
-TEST(ChooseDevice, PrefersTheOneOfTheRenderer)
+TEST(ChooseDevice, PrefersTheOneThatRunsTheKernels)
 {
-    const std::vector devices{device(1, VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU),
-                              device(2, VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)};
-    EXPECT_EQ(gpu::chooseDevice(devices, devices[1].uuid), &devices[1]);
-    EXPECT_EQ(gpu::chooseDevice(devices, std::nullopt), &devices[0]);
-    EXPECT_EQ(gpu::chooseDevice(devices, gpu::DeviceUuid{9}), &devices[0]);
+    std::vector devices{device("integrated", VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, true),
+                        device("card", VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, true),
+                        device("old card", VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, false)};
+    EXPECT_EQ(gpu::chooseDevice(devices), &devices[1]);
+    devices[1].runs_kernels = false;
+    EXPECT_EQ(gpu::chooseDevice(devices), &devices[0]);
 }
 
 TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
@@ -92,11 +93,11 @@ TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
         EXPECT_TRUE(IconElement::isKnown(icon)) << icon;
 }
 
-TEST(RendererPictures, TheNewestRequestWins)
+TEST(PictureSource, TheNewestRequestWins)
 {
     std::atomic<int> ready = 0;
     auto renderer = std::make_shared<dev::PreviewRenderer>(std::make_shared<GreyPreview>(), 30ms);
-    RendererPictures pictures(renderer, [&] { ++ready; });
+    PictureSource pictures(renderer, [&] { ++ready; });
     for (uint64_t number = 1; number <= 20; ++number)
         pictures.request(request(number, float(number) * 0.05f));
     uint64_t shown = 0;

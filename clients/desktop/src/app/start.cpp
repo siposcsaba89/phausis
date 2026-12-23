@@ -20,7 +20,7 @@ bool readOption(StartOptions & options, std::string_view argument)
     return true;
 }
 
-int runDesktop(StartOptions options, Parts parts)
+int runDesktop(StartOptions options, CreateRenderer create_renderer)
 {
     const SdlSession sdl;
     const auto fail = [](const std::string & reason) {
@@ -31,7 +31,7 @@ int runDesktop(StartOptions options, Parts parts)
     };
     if (!sdl.error().empty())
         return fail(sdl.error());
-    const auto application = Application::create(std::move(options), std::move(parts));
+    const auto application = Application::create(std::move(options), std::move(create_renderer));
     if (!application)
         return fail(application.error().message);
     (*application)->run();

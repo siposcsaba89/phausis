@@ -52,20 +52,6 @@ void showSystemMenu(HWND window, int x, int y)
 }
 }
 
-VkResult exportMemory(VkDevice device, VkDeviceMemory memory, MemoryHandle & handle)
-{
-    const VkMemoryGetWin32HandleInfoKHR info{.sType = VK_STRUCTURE_TYPE_MEMORY_GET_WIN32_HANDLE_INFO_KHR,
-        .memory = memory,
-        .handleType = MEMORY_HANDLE_TYPE};
-    return vkGetMemoryWin32HandleKHR(device, &info, &handle);
-}
-
-void closeMemory(MemoryHandle handle)
-{
-    if (handle)
-        CloseHandle(handle);
-}
-
 std::vector<const char *> surfaceExtensions(SDL_Window *)
 {
     return {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
@@ -76,7 +62,9 @@ VkResult createSurface(VkInstance instance, SDL_Window * window, VkSurfaceKHR & 
     const VkWin32SurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR,
         .hinstance = GetModuleHandleW(nullptr),
         .hwnd = nativeWindow(window)};
-    return vkCreateWin32SurfaceKHR(instance, &info, nullptr, &surface);
+    const auto create = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(
+        vkGetInstanceProcAddr(instance, "vkCreateWin32SurfaceKHR"));
+    return create(instance, &info, nullptr, &surface);
 }
 
 void waitForCompositor()

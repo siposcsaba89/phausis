@@ -38,6 +38,8 @@ public:
     std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
         StripStatistics * statistics) override;
+    void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, const WindowImage & target,
+        StripStatistics * statistics) override;
     std::vector<Eigen::Vector3f> read(const GpuPhoto & photo, const PixelRect & area) override;
     const napalm::DeviceInfo & device() const;
 private:
@@ -74,6 +76,8 @@ private:
     };
 
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
+    /// The finished strip is in m_pixels.
+    void calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, StripStatistics * statistics);
     Stages & stages(StageFormat format, int32_t width, int32_t rows);
     void upload(UploadedTable & target, const std::optional<HueSatTable> & table);
     void upload(UploadedCurve & target, const std::vector<float> & curve);

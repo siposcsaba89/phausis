@@ -114,6 +114,22 @@ std::unique_ptr<GpuPhoto> NapalmGpu::loadDemosaiced(model::Size size, std::span<
 void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     std::span<std::byte> pixels, StripStatistics * statistics)
 {
+    calculate(photo, setup, strip, statistics);
+    m_pixels->read(pixels.data(), 0, pixels.size());
+}
+
+void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
+    const WindowImage & target, StripStatistics * statistics)
+{
+    calculate(photo, setup, strip, statistics);
+    napalm::vulkan::copyToImage(*m_context, *m_pixels, target.image(),
+        napalm::ImgRegion(setup.output_size.width, setup.output_size.height), strip.first_row, strip.rows);
+    m_context->finish(0);
+}
+
+void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
+    StripStatistics * statistics)
+{
     upload(m_output_to_sensor, setup.output_to_sensor);
     upload(m_camera_to_pro_photo, setup.camera_to_pro_photo);
     upload(m_hue_sat_map, setup.hue_sat_map);
@@ -135,10 +151,11 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
             m_pro_photo_to_output.buffer.get());
     show(Stage::Tone, *images.tone, strip.first_row);
 
-    if (!m_pixels || m_pixels->buff_size < pixels.size())
+    const size_t bytes = size_t(setup.output_size.width) * strip.rows * pixelSize(setup.format);
+    if (!m_pixels || m_pixels->buff_size < bytes)
     {
         m_pixels.reset();
-        m_pixels.reset(m_context->createBuffer(pixels.size()));
+        m_pixels.reset(m_context->createBuffer(bytes));
     }
     m_convert.convertToBuffer(*images.tone, *m_pixels, conversion(setup.format));
     if (statistics)
@@ -150,7 +167,6 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
         m_histogram.getHistogram()->read(statistics->histogram.data(), 0, sizeof(statistics->histogram));
         m_clipped->read(&statistics->clipped);
     }
-    m_pixels->read(pixels.data(), 0, pixels.size());
 }
 
 std::vector<Eigen::Vector3f> NapalmGpu::read(const GpuPhoto & photo, const PixelRect & area)

@@ -9,6 +9,7 @@
 
 namespace render
 {
+class Display;
 class Scheduler;
 
 struct RendererOptions
@@ -18,9 +19,12 @@ struct RendererOptions
     size_t photo_memory = size_t(256) << 20;
     /// For compiled kernels. Not set: the cache folder of the user. An empty path: they are not stored.
     std::optional<std::filesystem::path> kernel_cache;
+    /// The renderer works on the device of the window, and requests with for_window get images of the window. Null: it
+    /// has its own device, and all pictures come as pixels.
+    std::shared_ptr<Display> display;
 };
 
-/// Uses the best graphics device of the computer. The graphics context is created with the first request.
+/// Uses the device of the window or the best one of the computer. The graphics context is created with the first request.
 ///
 /// Completions come from the render thread, so they must be short, throw nothing and not destroy the renderer. They
 /// can send new requests.

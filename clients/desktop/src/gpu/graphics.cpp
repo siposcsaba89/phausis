@@ -1,13 +1,15 @@
 #include "gpu/graphics.h"
 
+#include "system/system.h"
+
 namespace desktop::gpu
 {
 namespace
 {
-DeviceInfo chooseFor(const Instance & instance, VkSurfaceKHR surface, const std::optional<DeviceUuid> & renderer)
+DeviceInfo chooseFor(const Instance & instance, VkSurfaceKHR surface)
 {
     const std::vector<DeviceInfo> devices = instance.devices(surface);
-    const DeviceInfo * chosen = chooseDevice(devices, renderer);
+    const DeviceInfo * chosen = chooseDevice(devices);
     if (!chosen)
         throw Failure("no graphics chip supports Vulkan 1.2 for this window");
     return *chosen;
@@ -52,10 +54,10 @@ model::Result<std::unique_ptr<Graphics>> Graphics::create(SDL_Window * window, c
 Graphics::Graphics(SDL_Window * window, const GraphicsOptions & options) :
     m_instance(system::surfaceExtensions(window), options.validation),
     m_surface(m_instance, window),
-    m_device(m_instance, chooseFor(m_instance, m_surface, options.renderer)),
+    m_device(m_instance, chooseFor(m_instance, m_surface)),
     m_format(Screen::chooseFormat(m_device.info().handle, m_surface)),
     m_renderer(m_device, m_format),
-    m_shared(SharedPictures::isPossible(m_device) ? std::make_shared<SharedPictures>(m_device) : nullptr),
+    m_display(m_device.info().runs_kernels ? std::make_shared<DisplayPictures>(m_device) : nullptr),
     m_pictures(m_device, m_renderer),
     m_screen(m_device, m_surface, m_format, m_renderer, m_pictures)
 {
@@ -103,8 +105,8 @@ const UiTexture & Graphics::picture() const
     return m_pictures.texture();
 }
 
-const std::shared_ptr<SharedPictures> & Graphics::sharedPictures() const
+const std::shared_ptr<DisplayPictures> & Graphics::display() const
 {
-    return m_shared;
+    return m_display;
 }
 }

@@ -17,20 +17,6 @@ bool isWayland()
 }
 }
 
-VkResult exportMemory(VkDevice device, VkDeviceMemory memory, MemoryHandle & handle)
-{
-    const VkMemoryGetFdInfoKHR info{.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR,
-        .memory = memory,
-        .handleType = MEMORY_HANDLE_TYPE};
-    return vkGetMemoryFdKHR(device, &info, &handle);
-}
-
-void closeMemory(MemoryHandle handle)
-{
-    if (handle != NO_MEMORY)
-        close(handle);
-}
-
 std::vector<const char *> surfaceExtensions(SDL_Window *)
 {
     return {VK_KHR_SURFACE_EXTENSION_NAME,
@@ -47,13 +33,17 @@ VkResult createSurface(VkInstance instance, SDL_Window * window, VkSurfaceKHR & 
                 SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)),
             .surface = static_cast<wl_surface *>(
                 SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr))};
-        return vkCreateWaylandSurfaceKHR(instance, &info, nullptr, &surface);
+        const auto create = reinterpret_cast<PFN_vkCreateWaylandSurfaceKHR>(
+            vkGetInstanceProcAddr(instance, "vkCreateWaylandSurfaceKHR"));
+        return create(instance, &info, nullptr, &surface);
     }
     const VkXlibSurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR,
         .dpy = static_cast<Display *>(
             SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)),
         .window = Window(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0))};
-    return vkCreateXlibSurfaceKHR(instance, &info, nullptr, &surface);
+    const auto create = reinterpret_cast<PFN_vkCreateXlibSurfaceKHR>(
+        vkGetInstanceProcAddr(instance, "vkCreateXlibSurfaceKHR"));
+    return create(instance, &info, nullptr, &surface);
 }
 
 void waitForCompositor()

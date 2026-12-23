@@ -40,19 +40,15 @@ struct StartOptions
     std::optional<uint32_t> only_input_from;
 };
 
-struct Parts
-{
-    std::shared_ptr<model::Renderer> renderer;
-    /// Optional. Otherwise the pictures of the renderer come through memory.
-    std::function<std::unique_ptr<PictureSource>(gpu::Graphics &, std::function<void()> on_ready)> pictures;
-};
+/// The renderer can use Graphics::display().
+using CreateRenderer = std::function<std::shared_ptr<model::Renderer>(gpu::Graphics &)>;
 
 /// The window and its main loop. It draws only when there is a reason.
 class Application final : private UiEvents
 {
 public:
     /// Before it, SDL must have started.
-    static model::Result<std::unique_ptr<Application>> create(StartOptions options, Parts parts);
+    static model::Result<std::unique_ptr<Application>> create(StartOptions options, CreateRenderer create_renderer);
     ~Application();
     Application(const Application &) = delete;
     Application & operator=(const Application &) = delete;
@@ -94,7 +90,7 @@ private:
         std::optional<model::Rect> region; /// empty without a picture
     };
 
-    Application(StartOptions options, Parts parts);
+    Application(StartOptions options, CreateRenderer create_renderer);
     model::Result<void> start();
     bool createWindow();
     void startCore();
@@ -135,7 +131,8 @@ private:
     void fail(const model::Error & error);
 
     StartOptions m_options;
-    Parts m_parts;
+    CreateRenderer m_create_renderer;
+    std::shared_ptr<model::Renderer> m_renderer;
     std::unique_ptr<SDL_Window, WindowCloser> m_window;
     WakeUp m_wake_up;
     system::TitleBar m_title_bar;

@@ -1,4 +1,3 @@
-#define VOLK_IMPLEMENTATION
 #include "gpu/vulkan.h"
 
 #include <format>

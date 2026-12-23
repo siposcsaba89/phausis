@@ -7,17 +7,18 @@ namespace
 constexpr model::ViewId MAIN_VIEW{1};
 }
 
-RendererPictures::RendererPictures(std::shared_ptr<model::Renderer> renderer, std::function<void()> on_ready) :
+PictureSource::PictureSource(std::shared_ptr<model::Renderer> renderer, std::function<void()> on_ready) :
     m_renderer(std::move(renderer)), m_results(std::make_shared<Results>())
 {
     m_results->on_ready = std::move(on_ready);
 }
 
-void RendererPictures::request(PictureRequest request)
+void PictureSource::request(PictureRequest request)
 {
     request.render.format = model::OutputFormat::Rgba8;
     request.render.priority = model::Priority::VisiblePreview;
     request.render.view = MAIN_VIEW;
+    request.render.for_window = true;
     const model::Rect region = request.render.region;
     m_renderer->render(std::move(request.render), [results = m_results, number = request.number,
         photo_number = request.photo_number, region](model::Result<model::RenderResult> result) {
@@ -25,27 +26,31 @@ void RendererPictures::request(PictureRequest request)
                         result.error().code == model::ErrorCode::Cancelled))
             return;
         FinishedPicture finished{number, photo_number, region, {}};
-        if (result)
+        if (result && result->display_image)
+            finished.picture = std::static_pointer_cast<gpu::DisplayPicture>(result->display_image);
+        else if (result)
             finished.picture = std::move(result->image);
         else
             finished.picture = std::unexpected(result.error());
+        if (result)
+            results->in_memory = !result->display_image;
         if (results->newest.put(number, std::move(finished)))
             results->on_ready();
     });
 }
 
-std::optional<FinishedPicture> RendererPictures::take()
+std::optional<FinishedPicture> PictureSource::take()
 {
     return m_results->newest.take();
 }
 
-bool RendererPictures::hasPicture() const
+bool PictureSource::hasPicture() const
 {
     return m_results->newest.isWaiting();
 }
 
-bool RendererPictures::copies() const
+bool PictureSource::copies() const
 {
-    return true;
+    return m_results->in_memory;
 }
 }

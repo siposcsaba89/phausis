@@ -37,16 +37,16 @@ std::optional<model::ParamId> idOf(const std::string & param)
 }
 }
 
-model::Result<std::unique_ptr<Application>> Application::create(StartOptions options, Parts parts)
+model::Result<std::unique_ptr<Application>> Application::create(StartOptions options, CreateRenderer create_renderer)
 {
-    std::unique_ptr<Application> application(new Application(std::move(options), std::move(parts)));
+    std::unique_ptr<Application> application(new Application(std::move(options), std::move(create_renderer)));
     if (const auto started = application->start(); !started)
         return std::unexpected(started.error());
     return application;
 }
 
-Application::Application(StartOptions options, Parts parts) :
-    m_options(std::move(options)), m_parts(std::move(parts))
+Application::Application(StartOptions options, CreateRenderer create_renderer) :
+    m_options(std::move(options)), m_create_renderer(std::move(create_renderer))
 {
 }
 
@@ -55,14 +55,14 @@ Application::~Application()
     SDL_RemoveEventWatch(watchResize, this);
     if (m_ui)
         m_ui->leaveTextField();
-    // The renderer can wait for a shared image, and its pictures need the device.
-    if (m_graphics && m_graphics->sharedPictures())
-        m_graphics->sharedPictures()->stop();
+    // The renderer can wait for an image of the window, and both need the device.
+    if (m_graphics && m_graphics->display())
+        m_graphics->display()->stop();
     m_pictures.reset();
     m_editor.reset();
     m_workspace.reset();
     m_workers.reset();
-    m_parts = {};
+    m_renderer.reset();
 }
 
 bool Application::createWindow()
@@ -101,9 +101,9 @@ model::Result<void> Application::start()
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
+    m_renderer = m_create_renderer(*m_graphics);
     startCore();
-    m_pictures = m_parts.pictures ? m_parts.pictures(*m_graphics, m_wake_up.signal()) :
-        std::make_unique<RendererPictures>(m_parts.renderer, m_wake_up.signal());
+    m_pictures = std::make_unique<PictureSource>(m_renderer, m_wake_up.signal());
 
     if (!m_options.native_title_bar)
         m_own_title_bar = m_title_bar.install(m_window.get(),
@@ -133,7 +133,7 @@ void Application::startCore()
     m_workers = std::make_shared<core::WorkerThreads>(FILE_THREADS);
     m_workspace = std::make_unique<core::Workspace>(core::Services{
         .source = std::make_shared<rawio::PhotoFiles>(),
-        .renderer = m_parts.renderer,
+        .renderer = m_renderer,
         .files = std::make_shared<core::EditFiles>(std::make_shared<core::DiskFileSystem>(),
             core::defaultEditFolder()),
         .workers = m_workers,

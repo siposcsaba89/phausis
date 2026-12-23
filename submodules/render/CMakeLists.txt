@@ -23,6 +23,7 @@ endif()
 find_package(Threads REQUIRED)
 
 set(PUBLIC_HDRS
+    include/${PROJECT_NAME}/display.h
     include/${PROJECT_NAME}/gpu_renderer.h
 )
 
@@ -45,8 +46,8 @@ add_library(${PROJECT_NAME} STATIC
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_link_libraries(${PROJECT_NAME}
-    PUBLIC ::model ::color
-    PRIVATE ::CVLight ::napalm Threads::Threads)
+    PUBLIC ::model ::color ::napalm
+    PRIVATE ::CVLight Threads::Threads)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     DEBUG_POSTFIX _d

@@ -58,9 +58,8 @@ std::vector<double> drag(Application & application, Script & script, const char 
 }
 }
 
-int runMeasurements(Application & application, Script & script, PreviewRenderer &)
+int runMeasurements(Application & application, Script & script)
 {
-    std::printf("The pictures come from the TEST renderer, not from a raw photo.\n");
     if (!script.settle())
         return 1;
     std::printf("%s, %s\n", application.graphics().device().info().name.c_str(),

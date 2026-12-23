@@ -7,7 +7,6 @@
 #include "app/start.h"
 #include "dev/preview_renderer.h"
 #include "dev/script.h"
-#include "dev/shared_preview_pictures.h"
 #include "system/system.h"
 
 namespace
@@ -18,7 +17,6 @@ struct DevOptions
 {
     StartOptions start;
     bool fake_renderer = false;
-    bool shared = false;
     int delay = 0;
     bool measure = false;
     std::optional<std::filesystem::path> checks;
@@ -34,8 +32,6 @@ DevOptions readOptions(int count, char ** arguments)
         const char * next = i + 1 < count ? arguments[i + 1] : nullptr;
         if (argument == "--fake-renderer")
             options.fake_renderer = true;
-        else if (argument == "--shared")
-            options.shared = true;
         else if (argument == "--measure")
             options.measure = true;
         else if (next && argument == "--delay")
@@ -66,13 +62,13 @@ int reportValidation(gpu::ValidationLog & log)
     return log.count == 0 ? 0 : 1;
 }
 
-int runScript(DevOptions options, Parts parts, dev::PreviewRenderer * test_renderer)
+int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRenderer * test_renderer)
 {
     const SdlSession sdl;
     options.start.only_input_from = dev::Script::DEVICE;
     options.start.focus = false;
     options.start.hidden = options.screenshots.has_value();
-    auto created = Application::create(options.start, std::move(parts));
+    auto created = Application::create(options.start, std::move(create_renderer));
     if (!created)
     {
         std::fprintf(stderr, "%s\n", created.error().message.c_str());
@@ -81,8 +77,8 @@ int runScript(DevOptions options, Parts parts, dev::PreviewRenderer * test_rende
     Application & application = **created;
     dev::Script script(application);
     script.settle();
-    int result = options.checks ? dev::runChecks(application, script, *test_renderer, *options.checks) :
-        options.measure ? dev::runMeasurements(application, script, *test_renderer) :
+    int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
+        options.measure ? dev::runMeasurements(application, script) :
         dev::runScreenshots(application, script, *options.screenshots);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();
@@ -108,32 +104,19 @@ int main(int count, char ** arguments)
 {
     system::useParentConsole();
     DevOptions options = readOptions(count, arguments);
-    if (!options.fake_renderer)
+    CreateRenderer create_renderer = [](gpu::Graphics & graphics) {
+        return std::make_shared<render::GpuRenderer>(std::make_shared<rawio::PhotoFiles>(),
+            render::RendererOptions{.display = graphics.display()});
+    };
+    std::shared_ptr<dev::PreviewRenderer> test_renderer;
+    if (options.fake_renderer)
     {
-        if (options.shared || options.checks || options.measure)
-        {
-            std::fprintf(stderr, "--shared, --check and --measure need --fake-renderer.\n");
-            return 2;
-        }
-        Parts parts{.renderer = std::make_shared<render::GpuRenderer>(std::make_shared<rawio::PhotoFiles>())};
-        return options.screenshots ? runScript(std::move(options), std::move(parts), nullptr) :
-                                     runDesktop(std::move(options.start), std::move(parts));
+        options.start.badge = "TEST RENDERER";
+        test_renderer = std::make_shared<dev::PreviewRenderer>(std::make_shared<rawio::PhotoFiles>(),
+            std::chrono::milliseconds(options.delay));
+        create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    options.start.badge = "TEST RENDERER";
-    auto renderer = std::make_shared<dev::PreviewRenderer>(std::make_shared<rawio::PhotoFiles>(),
-        std::chrono::milliseconds(options.delay));
-    Parts parts{.renderer = renderer};
-    if (options.shared)
-        parts.pictures = [renderer](gpu::Graphics & graphics, std::function<void()> on_ready)
-            -> std::unique_ptr<PictureSource> {
-            if (!graphics.sharedPictures())
-            {
-                std::fprintf(stderr, "This computer cannot share images. The pictures come through memory.\n");
-                return std::make_unique<RendererPictures>(renderer, std::move(on_ready));
-            }
-            return std::make_unique<dev::SharedPreviewPictures>(graphics, renderer, std::move(on_ready));
-        };
     if (options.checks || options.measure || options.screenshots)
-        return runScript(std::move(options), std::move(parts), renderer.get());
-    return runDesktop(std::move(options.start), std::move(parts));
+        return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
+    return runDesktop(std::move(options.start), std::move(create_renderer));
 }

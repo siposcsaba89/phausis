@@ -33,7 +33,9 @@ public:
     /// The function is called on the render thread, when a context is needed.
     using CreateGpu = std::function<std::unique_ptr<Gpu>()>;
 
-    Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory);
+    /// Without a display every request gets pixels.
+    Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory,
+        std::shared_ptr<Display> display = nullptr);
     ~Scheduler() override;
 
     void render(model::RenderRequest request, RenderDone done) override;
@@ -45,6 +47,7 @@ private:
         RenderDone done;
         std::optional<RenderSetup> setup;
         model::RenderResult result;
+        std::shared_ptr<WindowImage> window_image; /// the same as in the result
         int32_t next_row = 0;
         uint64_t clipped = 0;
     };
@@ -100,7 +103,8 @@ private:
     bool isNeeded(const model::PhotoId & photo) const;
     void upload(Lock & lock, const JobPtr & job, Photo & photo);
     void work(Lock & lock, const JobPtr & job, Photo & photo);
-    void renderStrip(RenderWork & work, const Photo & photo);
+    /// Returns an error when the request cannot go on.
+    std::optional<model::Error> renderStrip(RenderWork & work, const Photo & photo);
     void freeMemory(Lock & lock, size_t needed);
     Gpu & gpu();
     void failed(Lock & lock, const JobPtr & job, const std::string & message);
@@ -116,6 +120,7 @@ private:
     const std::shared_ptr<model::PhotoSource> m_source;
     const CreateGpu m_create_gpu;
     const size_t m_photo_memory;
+    const std::shared_ptr<Display> m_display;
 
     std::mutex m_mutex;
     std::condition_variable m_render_work;

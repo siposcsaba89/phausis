@@ -123,6 +123,11 @@ public:
             throw napalm::Error("lost on purpose");
         m_gpu.render(photo, setup, strip, pixels, statistics);
     }
+    void render(const render::GpuPhoto &, const render::RenderSetup &, const render::Strip &,
+        const render::WindowImage &, render::StripStatistics *) override
+    {
+        throw std::logic_error("there is no window");
+    }
     std::vector<Eigen::Vector3f> read(const render::GpuPhoto & photo, const render::PixelRect & area) override
     {
         return m_gpu.read(photo, area);
@@ -228,7 +233,7 @@ TEST(GpuStatistics, CountEveryPixel)
     ASSERT_TRUE(clipped.succeeded());
     for (ImageAnswer * answer : {&usual, &clipped})
     {
-        const auto & [image, statistics] = *answer->get();
+        const auto & [image, statistics, display_image] = *answer->get();
         ASSERT_TRUE(statistics);
         std::vector<uint16_t> values(image.pixels.size() / 2);
         std::memcpy(values.data(), image.pixels.data(), image.pixels.size());
