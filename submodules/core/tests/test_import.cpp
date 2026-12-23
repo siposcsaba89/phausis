@@ -1,0 +1,538 @@
+#include <format>
+#include <fstream>
+#include <thread>
+#include <core/import_folders.h>
+#include <core/import_list.h>
+#include <core/photo_import.h>
+#include "workspace_support.h"
+
+namespace
+{
+using core::FileAmount;
+using core::ImportedFile;
+using core::ImportOrigin;
+using core::PairChoice;
+using std::chrono::local_seconds;
+
+const std::chrono::year_month_day DAY = std::chrono::year(2020) / 8 / 1;
+const local_seconds NOON = std::chrono::local_days(DAY) + 12h;
+const fs::path CARD = "E:/", PHOTOS = "D:/pictures", DCIM = "E:/DCIM/100CANON", DAY_FOLDER = "D:/pictures/2020/2020_08_01";
+
+/// Gives the files of the card as a camera does: without another way to look at them.
+class Camera : public core::ImportSource
+{
+public:
+    explicit Camera(std::shared_ptr<FakeFiles> files) : m_card(core::openFolderSource(std::move(files), CARD)) {}
+
+    model::Result<std::vector<fs::path>> list(const std::function<bool(core::SourceFile)> & on_file) override
+    {
+        return m_card->list(on_file);
+    }
+    model::Result<void> read(const core::SourceFile & file, const core::DataSink & sink) override
+    {
+        while (hangs)
+            std::this_thread::sleep_for(5ms);
+        return m_card->read(file, sink);
+    }
+    void cancel() override {}
+
+    std::atomic<bool> hangs = false;
+private:
+    std::shared_ptr<ImportSource> m_card;
+};
+
+class Import : public WorkspaceTest
+{
+protected:
+    Import()
+    {
+        source->metadata_of = [this](const fs::path & file) -> std::optional<model::Metadata> {
+            const auto text = files->read(file, 100);
+            if (!text || !text->starts_with("photo "))
+                return std::nullopt;
+            model::Metadata data;
+            data.model = "Canon EOS 77D";
+            data.capture_time = {local_seconds(std::chrono::seconds(std::stoll(text->substr(6))))};
+            return data;
+        };
+        files->files.clear();
+    }
+
+    std::string add(const fs::path & file, const std::string & content = "", local_seconds time = NOON)
+    {
+        const std::string text = std::format("photo {} {} {}", time.time_since_epoch().count(), file.extension().string(), content);
+        files->files[file] = text;
+        files->times[file] = time.time_since_epoch().count();
+        return text;
+    }
+
+    void addPair(const std::string & name, const std::string & content = "", local_seconds time = NOON)
+    {
+        add(DCIM / (name + ".CR2"), content, time);
+        add(DCIM / (name + ".JPG"), content, time);
+    }
+
+    model::Result<core::ImportList> list(core::ImportTarget target = {PHOTOS})
+    {
+        std::optional<model::Result<core::ImportList>> result;
+        core::listImport(*workspace, from, target, nullptr, nullptr, [&](auto found) { result = std::move(found); });
+        settle();
+        return std::move(result.value());
+    }
+
+    model::Result<uint64_t> begin(core::ImportSelection selection = {}, bool subfolder = false)
+    {
+        std::optional<model::Result<uint64_t>> job;
+        core::startImport(*workspace, from, core::choosePhotos(list().value(), selection), {{PHOTOS}, subfolder},
+            [&](auto number) { job = number; });
+        while (!job)
+        {
+            workspace->runPending();
+            if (!job)
+                workers->runOne();
+        }
+        return *job;
+    }
+
+    const core::Job & run(core::ImportSelection selection = {}, bool subfolder = false)
+    {
+        const auto job = begin(selection, subfolder);
+        settle();
+        return *workspace->jobs().find(job.value());
+    }
+
+    std::set<fs::path> imports() const
+    {
+        std::set<fs::path> result;
+        for (const auto & [file, text] : files->files)
+            if (file.root_name() == "D:")
+                result.insert(file.lexically_relative(PHOTOS).generic_string());
+        return result;
+    }
+
+    std::map<fs::path, std::string> card() const
+    {
+        std::map<fs::path, std::string> result;
+        for (const auto & [file, text] : files->files)
+            if (file.root_name() == "E:")
+                result.emplace(file, text);
+        return result;
+    }
+
+    /// Whatever has happened, a final name and an entry stand for a complete file.
+    void expectNoHalfFilesAndNoFalseEntries(const std::map<fs::path, std::string> & originals)
+    {
+        EXPECT_EQ(card(), originals);
+        std::set<std::string> complete;
+        for (const auto & [file, text] : files->files)
+            if (file.root_name() == "D:" && file.extension() != ".pixellight-copying")
+            {
+                EXPECT_EQ(text, originals.at(DCIM / file.filename())) << file;
+                complete.insert(file.filename().string());
+            }
+        for (const ImportedFile & entry : imported->entries)
+            EXPECT_TRUE(complete.contains(entry.name)) << entry.name;
+    }
+
+    std::shared_ptr<core::ImportSource> from = core::openFolderSource(files, CARD);
+};
+}
+
+TEST(ImportRule, KnowsFilesByNameOrTime)
+{
+    const auto known = [](const std::string & name, std::optional<local_seconds> time, ImportOrigin origin, local_seconds entry_time = NOON) {
+        const ImportedFile entry{"IMG_0001.CR2", 100, entry_time, "", "", origin};
+        return core::isImported(name, time, {&entry, 1});
+    };
+    EXPECT_TRUE(known("img_0001.cr2", NOON + 3h, ImportOrigin::Import));
+    EXPECT_TRUE(known("IMG_0001.CR2", {}, ImportOrigin::Import));
+    EXPECT_FALSE(known("IMG_0001.CR2", NOON + 25h, ImportOrigin::Import)) << "the numbers started again";
+    EXPECT_TRUE(known("IMG_0002.CR2", NOON - 2s, ImportOrigin::Collection)) << "it was renamed";
+    EXPECT_FALSE(known("IMG_0002.CR2", NOON + 3s, ImportOrigin::Collection));
+    EXPECT_FALSE(known("IMG_0002.CR2", NOON, ImportOrigin::Import)) << "the next one of a burst";
+}
+
+TEST_F(Import, FolderFormat)
+{
+    EXPECT_EQ(core::exampleOf(core::DEFAULT_FOLDER_FORMAT), "2020/2020_08_01");
+    EXPECT_EQ(core::exampleOf("{year}\\{month}"), "2020/08");
+    for (const char * bad : {"", "photos", "{year}/../{month}", "{year}//{month}", "/{year}", "C:/{year}", "{year}/{place}", "{year}{",
+        "{year}_{day}", "{year}/ {month}", "{year}/a?"})
+        EXPECT_FALSE(core::exampleOf(bad)) << bad;
+
+    const auto find = [&](std::string_view format = core::DEFAULT_FOLDER_FORMAT) {
+        return *core::findFolderOf(*files, PHOTOS, format, DAY);
+    };
+    files->files["D:/pictures/2020/2020_08_011/x"] = "";
+    EXPECT_EQ(find(), DAY_FOLDER);
+    files->files["D:/pictures/2020/2020_08_01 Balaton/x"] = "";
+    EXPECT_EQ(find(), PHOTOS / "2020/2020_08_01 Balaton");
+    EXPECT_EQ(find("{year}/{year}_{month}"), PHOTOS / "2020/2020_08") << "a folder of a day is not the one of its month";
+    files->files["D:/pictures/2020/2020_08_01-b/x"] = "";
+    EXPECT_EQ(find(), DAY_FOLDER) << "nobody knows which one";
+}
+
+TEST_F(Import, ListsWhatIsNewForEachDay)
+{
+    addPair("IMG_1");
+    addPair("IMG_2");
+    add(DCIM / "IMG_3.JPG", "alone", NOON + 24h);
+    files->files["E:/DCIM/100CANON/MVI_4.MP4"] = "video";
+    files->files["E:/MISC/x.CTG"] = "?";
+    files->files["E:/System Volume Information/x"] = "?";
+    files->files[DAY_FOLDER / "IMG_2.CR2"] = files->files[DCIM / "IMG_2.CR2"];
+    files->files[DAY_FOLDER / "jpg/IMG_2.JPG"] = files->files[DCIM / "IMG_2.JPG"];
+    const auto found = list();
+    ASSERT_TRUE(found) << found.error().message;
+    ASSERT_EQ(found->counts.days.size(), 2u);
+    const core::ImportDay & day = found->counts.days[0];
+    EXPECT_EQ(day.day, DAY);
+    EXPECT_EQ(day.folder, DAY_FOLDER);
+    EXPECT_EQ(day.known.files, 2u);
+    EXPECT_EQ(day.new_files.chosen(PairChoice::Both).files, 2u);
+    EXPECT_EQ(day.new_files.chosen(PairChoice::Raw).files, 1u);
+    EXPECT_EQ(day.new_files.left(PairChoice::Raw).files, 1u);
+    EXPECT_EQ(found->counts.days[1].new_files.chosen(PairChoice::Raw).files, 1u) << "no raw file of it stays behind";
+    EXPECT_EQ(found->counts.videos, (FileAmount{1, 5}));
+    EXPECT_EQ(found->counts.others, (FileAmount{1, 1}));
+
+    std::optional<model::Result<size_t>> marked;
+    core::markDays(*workspace, *found, {DAY}, true, [&](auto count) { marked = count; });
+    settle();
+    EXPECT_EQ(*marked, 4u);
+    EXPECT_EQ(list()->counts.newFiles().chosen(PairChoice::Both).files, 1u);
+    core::markDays(*workspace, *found, {DAY}, false, [&](auto count) { marked = count; });
+    settle();
+    EXPECT_EQ(*marked, 4u);
+    EXPECT_TRUE(imported->entries.empty());
+
+    std::optional<model::Result<core::ImportList>> other;
+    core::changeTarget(*workspace, *found, {"D:/other"}, [&](auto changed) { other = std::move(changed); });
+    settle();
+    EXPECT_EQ((*other)->counts.known().files, 0u);
+
+    files->missing_folders = {DCIM};
+    EXPECT_EQ(list()->counts.unread_folders, std::vector<fs::path>{DCIM});
+    files->missing_folders = {DCIM, CARD};
+    EXPECT_FALSE(list()) << "a card that was pulled out is not an empty card";
+}
+
+TEST_F(Import, ProgressComesWhileTheListIsRead)
+{
+    for (int i = 0; i < 3; ++i)
+        add(DCIM / std::format("IMG_{}.CR2", i));
+    class Slow : public Camera
+    {
+    public:
+        using Camera::Camera;
+        model::Result<std::vector<fs::path>> list(const std::function<bool(core::SourceFile)> & on_file) override
+        {
+            return Camera::list([&](core::SourceFile file) {
+                std::this_thread::sleep_for(150ms);
+                return on_file(std::move(file));
+            });
+        }
+    };
+    std::vector<size_t> counts;
+    core::listImport(*workspace, std::make_shared<Slow>(files), {PHOTOS}, nullptr,
+        [&](const core::ImportCounts & found) { counts.push_back(found.newFiles().alone.files); }, [](const auto &) {});
+    settle();
+    ASSERT_FALSE(counts.empty());
+    EXPECT_LT(counts.front(), 3u);
+}
+
+TEST_F(Import, CopiesPairsToTheirDaysAndRemembersThem)
+{
+    addPair("IMG_1");
+    files->times[DCIM / "IMG_1.JPG"] += 1;
+    add(DCIM / "IMG_2.JPG", "", NOON + 24h);
+    const auto originals = card();
+    for (const bool is_camera : {false, true})
+    {
+        if (is_camera)
+            from = std::make_shared<Camera>(files);
+        for (const core::JobItem & item : run({}, true).items)
+        {
+            ASSERT_TRUE(*item.result) << item.result->error().message;
+            EXPECT_TRUE((*item.result)->note.empty());
+        }
+        EXPECT_EQ(imports(), (std::set<fs::path>{"2020/2020_08_01/IMG_1.CR2", "2020/2020_08_01/JPEG/IMG_1.JPG",
+            "2020/2020_08_02/IMG_2.JPG"}));
+        expectNoHalfFilesAndNoFalseEntries(originals);
+        ASSERT_EQ(imported->entries.size(), 3u);
+        EXPECT_EQ(imported->entries[0].name, "IMG_1.JPG") << "the raw file comes last";
+        EXPECT_EQ(imported->entries[1].camera, "Canon EOS 77D");
+        EXPECT_EQ(imported->entries[1].hash.size(), 16u);
+        EXPECT_EQ(files->times[DAY_FOLDER / "IMG_1.CR2"], files->times[DCIM / "IMG_1.CR2"] + 1);
+        EXPECT_TRUE(run().items.empty()) << "nothing is new any more";
+        std::erase_if(files->files, [](const auto & file) { return file.first.root_name() == "D:"; });
+        EXPECT_TRUE(run().items.empty()) << "deleted photos do not come back";
+        EXPECT_EQ(run({.choice = PairChoice::Raw, .again = true}).items.size(), 2u);
+        std::erase_if(files->files, [](const auto & file) { return file.first.root_name() == "D:"; });
+        imported->entries.clear();
+    }
+}
+
+TEST_F(Import, NeverReplacesAFile)
+{
+    addPair("IMG_1", "new");
+    files->files[DAY_FOLDER / "IMG_1.CR2"] = "photo of another camera";
+    files->files[DAY_FOLDER / "IMG_1 (2).JPG"] = "something else";
+    run();
+    EXPECT_EQ(files->files[DAY_FOLDER / "IMG_1.CR2"], "photo of another camera");
+    EXPECT_EQ(files->files[DAY_FOLDER / "IMG_1 (2).JPG"], "something else");
+    EXPECT_EQ(files->files[DAY_FOLDER / "IMG_1 (3).CR2"], files->files[DCIM / "IMG_1.CR2"]);
+    EXPECT_EQ(files->files[DAY_FOLDER / "IMG_1 (3).JPG"], files->files[DCIM / "IMG_1.JPG"]) << "a pair keeps one name";
+    EXPECT_EQ(files->files.size(), 6u);
+
+    const core::Job & again = run({.again = true});
+    EXPECT_TRUE((*again.items.at(0).result)->was_there);
+    EXPECT_EQ(files->files.size(), 6u);
+}
+
+TEST_F(Import, ACrashAtAnyMomentLeavesNoHalfFileAndNoFalseEntry)
+{
+    addPair("IMG_1");
+    addPair("IMG_2", "two", NOON + 5s);
+    const auto originals = card();
+    bool completed = false;
+    int moment = 0;
+    for (; !completed; ++moment)
+    {
+        SCOPED_TRACE(moment);
+        ASSERT_LT(moment, 100);
+        std::erase_if(files->files, [](const auto & file) { return file.first.root_name() == "D:"; });
+        imported->entries.clear();
+        imported->is_broken = false;
+        const auto job = begin({}, true);
+        files->changes = 0;
+        files->fail_at = moment;
+        files->fail_from_there = true;
+        files->in_the_middle = [&](const fs::path &) { imported->is_broken = files->changes > moment; };
+        settle();
+        completed = files->changes <= moment;
+        expectNoHalfFilesAndNoFalseEntries(originals);
+
+        files->fail_at.reset();
+        files->in_the_middle = nullptr;
+        imported->is_broken = false;
+        for (const core::JobItem & item : run({}, true).items)
+            EXPECT_TRUE(*item.result) << item.result->error().message;
+        EXPECT_EQ(std::ranges::count_if(imports(), [](const fs::path & file) { return file.extension() != ".pixellight-copying"; }), 4);
+        EXPECT_EQ(list()->counts.newFiles().chosen(PairChoice::Both).files, 0u);
+    }
+    EXPECT_GT(moment, 20) << "each write, rename and removal was tried";
+}
+
+TEST_F(Import, ACrashBeforeTheEntryIsSeenInTheFolder)
+{
+    addPair("IMG_1");
+    imported->is_broken = true;
+    const core::Job & job = run();
+    EXPECT_FALSE((*job.items[0].result)->note.empty());
+    EXPECT_TRUE(imported->entries.empty());
+    imported->is_broken = false;
+    EXPECT_EQ(list()->counts.known().files, 2u);
+}
+
+TEST_F(Import, ABadCopyIsNotImported)
+{
+    addPair("IMG_1");
+    const auto originals = card();
+    for (const bool is_camera : {false, true})
+    {
+        if (is_camera)
+            from = std::make_shared<Camera>(files);
+        files->bad_copies = true;
+        for (const core::JobItem & item : run().items)
+            EXPECT_FALSE(*item.result);
+        EXPECT_EQ(files->files, originals);
+        EXPECT_TRUE(imported->entries.empty());
+    }
+    files->bad_copies = false;
+    files->files[DCIM / "IMG_1.CR2"] = "damaged";
+    for (const core::JobItem & item : run().items)
+        EXPECT_EQ(item.result->has_value(), item.photo.path.extension() == ".JPG") << "it may be damaged by the transfer";
+    from = core::openFolderSource(files, CARD);
+    EXPECT_FALSE((*run().items.at(0).result)->note.empty()) << "the original is damaged, but the user should have it";
+}
+
+TEST_F(Import, ACardThatIsPulledOutKeepsTheFinishedFiles)
+{
+    for (int i = 1; i < 5; ++i)
+        addPair(std::format("IMG_{}", i), "", NOON + i * 10s);
+    const auto originals = card();
+    files->in_the_middle = [&](const fs::path & file) {
+        if (file.filename() == "IMG_3.CR2")
+            files->missing_folders = {CARD};
+    };
+    size_t failed = 0;
+    for (const core::JobItem & item : run().items)
+        failed += !*item.result;
+    EXPECT_EQ(failed, 4u);
+    EXPECT_EQ(imported->entries.size(), 4u);
+    expectNoHalfFilesAndNoFalseEntries(originals);
+    for (const fs::path & file : imports())
+        EXPECT_NE(file.extension(), ".pixellight-copying");
+    files->missing_folders.clear();
+    files->in_the_middle = nullptr;
+    run();
+    EXPECT_EQ(imports().size(), 8u) << "the next import goes on";
+}
+
+TEST_F(Import, AFileThatIsShorterThanTheListSaysIsNotImported)
+{
+    add(DCIM / "IMG_1.CR2", "long");
+    const auto job = begin();
+    add(DCIM / "IMG_1.CR2");
+    settle();
+    EXPECT_FALSE(*workspace->jobs().find(*job)->items[0].result);
+    EXPECT_TRUE(imports().empty() && imported->entries.empty());
+}
+
+TEST_F(Import, AFullDisk)
+{
+    addPair("IMG_1");
+    const auto originals = card();
+    files->free_space = 1000;
+    EXPECT_EQ(begin().error().code, ErrorCode::IoFailure);
+    files->free_space = 1ull << 40;
+    files->disk_full = true;
+    for (const core::JobItem & item : run().items)
+        EXPECT_FALSE(*item.result);
+    EXPECT_EQ(files->files, originals);
+    EXPECT_TRUE(imported->entries.empty());
+}
+
+TEST_F(Import, ACancelStopsInTheMiddleOfAFile)
+{
+    addPair("IMG_1");
+    addPair("IMG_2", "", NOON + 10s);
+    const auto originals = card();
+    const uint64_t job = *begin();
+    files->in_the_middle = [&](const fs::path & file) {
+        if (file.stem() == "IMG_2")
+            static_cast<void>(workspace->jobs().cancel(job));
+    };
+    settle();
+    EXPECT_EQ(imports().size(), 2u);
+    EXPECT_EQ(imported->entries.size(), 2u);
+    expectNoHalfFilesAndNoFalseEntries(originals);
+    for (const core::JobItem & item : workspace->jobs().find(job)->items)
+        EXPECT_EQ(item.result->has_value(), item.photo.path.stem() == "IMG_1");
+}
+
+TEST_F(Import, ASourceThatHangsIsLeftAlone)
+{
+    addPair("IMG_1");
+    const auto originals = card();
+    const auto camera = std::make_shared<Camera>(files);
+    camera->hangs = true;
+    from = camera;
+    const uint64_t job = *begin();
+    std::vector<std::jthread> threads;
+    while (!workers->waiting.empty())
+    {
+        threads.emplace_back(std::move(workers->waiting.front()));
+        workers->waiting.pop_front();
+    }
+    static_cast<void>(workspace->jobs().cancel(job));
+    const auto start = std::chrono::steady_clock::now();
+    while (!workspace->jobs().isIdle() && std::chrono::steady_clock::now() < start + 10s)
+    {
+        workspace->runPending();
+        std::this_thread::sleep_for(5ms);
+    }
+    EXPECT_TRUE(workspace->jobs().isIdle()) << "the program can be closed";
+    camera->hangs = false;
+    threads.clear();
+    EXPECT_EQ(files->files, originals) << "the late thread has given nothing a name";
+    EXPECT_TRUE(imported->entries.empty());
+}
+
+TEST_F(Import, RefusesAFolderOnTheSourceAndASecondImport)
+{
+    addPair("IMG_1");
+    const auto start_to = [&](const fs::path & folder) {
+        std::optional<model::Result<uint64_t>> job;
+        core::startImport(*workspace, from, core::choosePhotos(list().value(), {}), {{folder}}, [&](auto number) { job = number; });
+        while (!job)
+        {
+            workspace->runPending();
+            if (!job)
+                workers->runOne();
+        }
+        return *job;
+    };
+    EXPECT_EQ(start_to("E:/photos").error().code, ErrorCode::InvalidValue);
+    ASSERT_TRUE(start_to(PHOTOS));
+    const auto waiting = std::exchange(workers->waiting, {});
+    EXPECT_EQ(start_to(PHOTOS).error().code, ErrorCode::Busy);
+    workers->waiting = waiting;
+    settle();
+}
+
+TEST_F(Import, ReadsTheCollectionOnce)
+{
+    add("D:/pictures/2020/2020_08_01/Balaton_1.CR2");
+    add("D:/pictures/2020/2020_08_01/jpg/Balaton_1.JPG");
+    files->files["D:/pictures/2020/2020_08_01/broken.CR2"] = "?";
+    files->files["D:/pictures/notes.txt"] = "?";
+    const uint64_t job = *core::startReadingCollection(*workspace, PHOTOS);
+    settle();
+    const auto & result = *workspace->jobs().find(job)->items.at(0).result;
+    ASSERT_TRUE(result) << result.error().message;
+    EXPECT_EQ(result->collection.files, 3u);
+    EXPECT_EQ(result->collection.added, 3u);
+    EXPECT_EQ(result->collection.unreadable, 1u);
+    addPair("IMG_1");
+    EXPECT_EQ(list({"D:/other"})->counts.known().files, 2u) << "they were renamed";
+}
+
+TEST_F(Import, OnARealDisk)
+{
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / "pixellight import";
+    fs::remove_all(folder);
+    fs::create_directories(folder / "card" / "DCIM");
+    fs::create_directories(folder / "pictures");
+    const std::string large(3'000'000, 'x');
+    for (const char * name : {"a.CR2", "a.JPG"})
+        std::ofstream(folder / "card" / "DCIM" / name, std::ios::binary) << large << name;
+    const auto old = fs::file_time_type::clock::now() - 1000h;
+    for (const char * name : {"a.CR2", "a.JPG"})
+        fs::last_write_time(folder / "card" / "DCIM" / name, old);
+    const auto written = fs::last_write_time(folder / "card" / "DCIM" / "a.CR2");
+    model::Metadata data;
+    data.capture_time = {NOON};
+    source->metadata_of = [&](const fs::path &) { return data; };
+    const auto disk = std::make_shared<core::DiskFileSystem>();
+    core::Services parts = services();
+    parts.disk = disk;
+    {
+        core::Workspace real(std::move(parts));
+        const auto settle_real = [&] {
+            for (real.runPending(); !workers->waiting.empty(); real.runPending())
+                workers->runOne();
+        };
+        const auto card = core::openFolderSource(disk, folder / "card");
+        std::optional<core::ImportList> found;
+        core::listImport(real, card, {folder / "pictures"}, nullptr, nullptr, [&](auto result) { found = std::move(*result); });
+        settle_real();
+        ASSERT_EQ(found->files.size(), 2u);
+        EXPECT_LT(std::chrono::abs(*found->files[0].file.time - std::chrono::current_zone()->to_local(
+            std::chrono::floor<std::chrono::seconds>(std::chrono::clock_cast<std::chrono::system_clock>(old)))), 2s)
+            << "a copied file was made later than it was written";
+        std::optional<uint64_t> job;
+        core::startImport(real, card, core::choosePhotos(*found, {}), {{folder / "pictures"}, true}, [&](auto number) { job = *number; });
+        settle_real();
+        for (const core::JobItem & item : real.jobs().find(*job)->items)
+            ASSERT_TRUE(*item.result) << item.result->error().message;
+    }
+    const fs::path day = folder / "pictures" / "2020" / "2020_08_01";
+    EXPECT_EQ(fs::file_size(day / "a.CR2"), large.size() + 5);
+    EXPECT_EQ(fs::last_write_time(day / "a.CR2"), written);
+    EXPECT_TRUE(fs::exists(day / "JPEG" / "a.JPG"));
+    EXPECT_EQ(std::distance(fs::directory_iterator(folder / "pictures"), {}), 1);
+    EXPECT_EQ(std::distance(fs::directory_iterator(folder / "card" / "DCIM"), {}), 2);
+    fs::remove_all(folder);
+}

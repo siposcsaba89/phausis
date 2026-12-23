@@ -1,0 +1,58 @@
+#include "source_thread.h"
+
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <utility>
+
+namespace core
+{
+namespace
+{
+const std::chrono::milliseconds BETWEEN_LOOKS{50};
+/// The camera needs half a second to end a read.
+const std::chrono::seconds LONGEST_END{3};
+
+struct End
+{
+    std::mutex mutex;
+    std::condition_variable changed;
+    bool reached = false;
+};
+}
+
+Services forImport(const Services & services)
+{
+    Services result;
+    result.source = services.source;
+    result.disk = services.disk;
+    result.imported = services.imported;
+    return result;
+}
+
+void startSourceWork(const Services & services, SourceWork work)
+{
+    const auto end = std::make_shared<End>();
+    services.start_thread([end, work = std::move(work.work)] {
+        work();
+        const std::lock_guard lock(end->mutex);
+        end->reached = true;
+        end->changed.notify_one();
+    });
+    services.start_thread([end, source = std::move(work.source), stop = std::move(work.stop), give_up = std::move(work.give_up)] {
+        std::unique_lock lock(end->mutex);
+        const auto has_ended = [&] { return end->reached; };
+        while (!end->changed.wait_for(lock, BETWEEN_LOOKS, has_ended) && !*stop) {}
+        const auto last_time = std::chrono::steady_clock::now() + LONGEST_END;
+        while (!has_ended() && std::chrono::steady_clock::now() < last_time)
+        {
+            source->cancel();
+            end->changed.wait_for(lock, BETWEEN_LOOKS, has_ended);
+        }
+        const bool ended = has_ended();
+        lock.unlock();
+        if (!ended)
+            give_up();
+    });
+}
+}

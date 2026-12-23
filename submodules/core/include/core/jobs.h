@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <vector>
 #include <model/edit.h>
 #include <model/error.h>
@@ -29,15 +30,29 @@ enum class JobKind
     Move, /// of photos
     Rename,
     Recycle,
-    MoveJpegs /// the items are JPEG files instead of photos
+    MoveJpegs, /// the items are JPEG files instead of photos
+    Import, /// the items are files on the source
+    ReadCollection /// one item, the folder
+};
+
+/// What reading the present photos of the user has found.
+struct CollectionResult
+{
+    size_t files = 0;
+    size_t added = 0;
+    size_t unreadable = 0; /// the time of the file is used for them
+    std::vector<std::filesystem::path> unread_folders = {};
 };
 
 struct JobResult
 {
-    std::filesystem::path file; /// the one an export has written
+    std::filesystem::path file; /// the one an export or an import has written
     bool changed = false;
     std::vector<model::ParamId> skipped = {}; /// settings that could not be copied
     MovedFiles moved = {}; /// after Move, Rename and Recycle, and when a group of Rename is taken back or repeated
+    bool was_there = false; /// after Import: the same file was in the folder already
+    std::string note = {}; /// after Import: something the user should know, although the file is complete
+    CollectionResult collection = {}; /// after ReadCollection
 };
 
 struct JobItem
@@ -112,6 +127,7 @@ public:
     bool isIdle() const;
     /// True while a job makes or takes back the changes of this group.
     bool isRunning(GroupId group) const;
+    bool isRunning(JobKind kind) const;
 private:
     friend class JobStep;
 

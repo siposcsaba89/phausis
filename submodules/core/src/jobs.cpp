@@ -141,6 +141,12 @@ bool Jobs::isRunning(GroupId group) const
         [group](const Running & running) { return running.job.group == group && !running.job.isFinished(); });
 }
 
+bool Jobs::isRunning(JobKind kind) const
+{
+    return std::ranges::any_of(m_jobs | std::views::values,
+        [kind](const Running & running) { return running.job.kind == kind && !running.job.isFinished(); });
+}
+
 /// Null when the result of the step is not expected any more.
 Jobs::Running * Jobs::findStep(const JobStep & step)
 {

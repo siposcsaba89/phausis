@@ -1,0 +1,119 @@
+#include "core/import_source.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <string_view>
+#include <utility>
+#include "core/jpeg_pairs.h"
+
+namespace fs = std::filesystem;
+
+namespace core
+{
+namespace
+{
+/// The camera writes both times within a few seconds. Later the creation time is that of a copy.
+const std::chrono::seconds LONGEST_WRITING{10};
+const std::array<std::string_view, 2> SYSTEM_FOLDERS = {"System Volume Information", "$RECYCLE.BIN"};
+
+std::unexpected<model::Error> cancelled()
+{
+    return std::unexpected(model::Error{model::ErrorCode::Cancelled, "the reading was cancelled"});
+}
+
+std::optional<std::chrono::local_seconds> takenAt(const ListedFile & file)
+{
+    if (file.created && file.modified)
+        return *file.created > *file.modified + LONGEST_WRITING ? file.modified : file.created;
+    return file.created ? file.created : file.modified;
+}
+
+/// It has the file system, but uses only the functions that read.
+class FolderSource final : public ImportSource
+{
+public:
+    FolderSource(std::shared_ptr<FileSystem> disk, fs::path folder) : m_disk(std::move(disk)), m_folder(std::move(folder)) {}
+
+    model::Result<std::vector<fs::path>> list(const std::function<bool(SourceFile)> & on_file) override
+    {
+        m_cancelled = false;
+        std::vector<fs::path> unread, waiting = {m_folder};
+        while (!waiting.empty())
+        {
+            const fs::path folder = std::move(waiting.back());
+            waiting.pop_back();
+            auto files = m_disk->listFiles(folder);
+            if (!files && folder == m_folder)
+                return std::unexpected(files.error());
+            if (!files)
+                unread.push_back(folder);
+            for (ListedFile & file : files.value_or(std::vector<ListedFile>()))
+            {
+                if (m_cancelled)
+                    return cancelled();
+                if (!file.is_folder && !on_file({folder / file.name, {}, file.size, takenAt(file), file.times}))
+                    return cancelled();
+                if (file.is_folder && std::ranges::none_of(SYSTEM_FOLDERS,
+                    [&](std::string_view name) { return isSameName(name, file.name); }))
+                    waiting.push_back(folder / file.name);
+            }
+        }
+        // A card that was pulled out is not a card with fewer photos.
+        if (!unread.empty())
+            if (const auto root = m_disk->listFiles(m_folder); !root)
+                return std::unexpected(root.error());
+        return unread;
+    }
+
+    model::Result<void> read(const SourceFile & file, const DataSink & sink) override
+    {
+        m_cancelled = false;
+        return m_disk->stream(file.path, false, [&](std::string_view data) -> model::Result<void> {
+            return m_cancelled ? cancelled() : sink(data);
+        });
+    }
+
+    model::Result<bool> isSame(const SourceFile & file, const fs::path & copy, const CopyProgress & progress) override
+    {
+        m_cancelled = false;
+        const auto equal = m_disk->countEqual(file.path, copy, [&](uint64_t size) { return !m_cancelled && progress(size); });
+        if (!equal)
+            return std::unexpected(equal.error());
+        const auto size = m_disk->size(copy);
+        if (!size)
+            return std::unexpected(size.error());
+        return *equal == file.size && *size == file.size;
+    }
+
+    void cancel() override
+    {
+        m_cancelled = true;
+    }
+
+    fs::path folder() const override
+    {
+        return m_folder;
+    }
+private:
+    std::shared_ptr<FileSystem> m_disk;
+    fs::path m_folder;
+    std::atomic<bool> m_cancelled = false;
+};
+}
+
+model::Result<bool> ImportSource::isSame(const SourceFile &, const fs::path &, const CopyProgress &)
+{
+    return std::unexpected(model::Error{model::ErrorCode::Unsupported, "the source gives a file only once"});
+}
+
+fs::path ImportSource::folder() const
+{
+    return {};
+}
+
+std::shared_ptr<ImportSource> openFolderSource(std::shared_ptr<FileSystem> disk, fs::path folder)
+{
+    return std::make_shared<FolderSource>(std::move(disk), std::move(folder));
+}
+}

@@ -17,6 +17,7 @@
 #include "core/photo_changes.h"
 #include "core/photo_names.h"
 #include "edit_format.h"
+#include "import_commands.h"
 #include "text.h"
 
 namespace core
@@ -25,13 +26,17 @@ namespace
 {
 const size_t MAX_TEXT = 200;
 const size_t MAX_MESSAGE = 1000;
-
-using Convert = std::function<Value(const CommandResult &)>;
+}
 
 model::Error safeError(const model::Error & error)
 {
     return {error.code, safeText(error.message, MAX_MESSAGE)};
 }
+
+namespace
+{
+
+using Convert = std::function<Value(const CommandResult &)>;
 
 CommandDone withResult(CallDone done, Convert convert)
 {
@@ -263,6 +268,8 @@ std::string_view nameOf(JobKind kind)
     case JobKind::Rename: return "rename";
     case JobKind::Recycle: return "recycle";
     case JobKind::MoveJpegs: return "move_jpegs";
+    case JobKind::Import: return "import";
+    case JobKind::ReadCollection: return "read_collection";
     }
     std::unreachable();
 }
@@ -349,6 +356,19 @@ Value describeItem(JobKind kind, const JobItem & item)
         result.push_back({"changed", (*item.result)->changed});
         result.push_back({"skipped", namesOf((*item.result)->skipped)});
     }
+    else if (*item.result && kind == JobKind::Import)
+        result.append_range(Value::Object{{"state", "done"}, {"file", toUtf8((*item.result)->file)},
+            {"was_there", (*item.result)->was_there},
+            {"note", (*item.result)->note.empty() ? Value() : Value(safeText((*item.result)->note, MAX_MESSAGE))}});
+    else if (*item.result && kind == JobKind::ReadCollection)
+    {
+        const CollectionResult & found = (*item.result)->collection;
+        Value::List unread;
+        for (const std::filesystem::path & folder : found.unread_folders)
+            unread.push_back(toUtf8(folder));
+        result.append_range(Value::Object{{"state", "done"}, {"files", found.files}, {"added", found.added},
+            {"unreadable", found.unreadable}, {"unread_folders", std::move(unread)}});
+    }
     else if (*item.result && kind != JobKind::Export)
         result.push_back({"state", (*item.result)->changed ? "done" : "skipped"});
     else if (*item.result)
@@ -363,6 +383,8 @@ Value describeItem(JobKind kind, const JobItem & item)
         result.push_back({"error", error.message});
     }
     return result;
+}
+
 }
 
 Value describeJob(const Job & job)
@@ -381,7 +403,6 @@ Value describeJob(const Job & job)
     };
 }
 
-/// The action returns the number of the job to describe.
 void answerWithJob(Workspace & workspace, std::function<model::Result<uint64_t>()> action, CallDone done)
 {
     const auto value = std::make_shared<Value>();
@@ -398,6 +419,8 @@ void answerWithJob(Workspace & workspace, std::function<model::Result<uint64_t>(
     }, withResult(std::move(done), [value](const CommandResult &) { return std::move(*value); }));
 }
 
+namespace
+{
 template <typename T>
 std::function<void(model::Result<T>)> withValue(CallDone done, Value (*describe)(T))
 {
@@ -806,7 +829,11 @@ std::vector<CommandInfo> describeAll()
 
 const std::vector<CommandInfo> & commandList()
 {
-    static const std::vector<CommandInfo> list = describeAll();
+    static const std::vector<CommandInfo> list = [] {
+        std::vector<CommandInfo> all = describeAll();
+        all.append_range(importCommands());
+        return all;
+    }();
     return list;
 }
 
