@@ -583,8 +583,7 @@ Found by reading the code. Not reproduced by running the app, unless the text sa
 
 Image quality:
 
-- Highlights are clipped but not reconstructed. Where only green is saturated and the white balance is cooler than the light, they can look
-  slightly cyan.
+- Bright blue skies can become cyan close to white, because the camera look bends each channel by itself. The clipping is not the reason any more.
 - White balances near the limits (for example 1700 K with tint 100) give a useless matrix for a profile without forward matrices. Profiles from
   `rawio` always have them.
 - Exports have no colour profile and no EXIF data.
@@ -1323,8 +1322,8 @@ Measured on photos of the 77D:
 
 The outer rows and columns differ from the prototype, because it mirrors intermediate results and the kernel mirrors the mosaic.
 
-Edges of clipped highlights that were orange or cyan are now rather pink, because green is clipped first. Rebuilding highlights (B14) should happen
-before the demosaic, or at least know about this.
+Edges of clipped highlights that were orange or cyan are now rather pink, because green is clipped first. Rebuilding the highlights
+before the demosaic removes this, see "Clipped highlights".
 
 Of the 199 reference images 15 are unchanged: all synthetic ones except the four demosaic patterns. `linear.npy` of each photo changed only by the
 black that is kept: in the two photos checked, cut at black it equals the old one within about one step.
@@ -1474,7 +1473,70 @@ larger, there is no new image.
 - Clipped edges, purple fringes around very bright lights and fringes in front of or behind the focus are other effects and stay.
 - Cameras with a fixed lens are not in the way the list is searched. Shares along a circle in the opcodes of a DNG are ignored, and only its first warp is used.
 - Whether the fringes can be measured is known only after the sensor data was read, so `get_photo_info` says `measured` also for a photo that is refused later. `render_preview` tells what was used.
-- Vignetting is not built. The Lensfun files have data for it, also for the 70-300.
+
+### Dark corners (package B13)
+
+- `vignetting_correction` follows the same rules as the two other switches. The data is the opcode `FixVignetteRadial` of a DNG, otherwise Lensfun.
+- `LensList::Calibration::lightAt()` weights all entries of a lens like Lensfun (Shepard, power 3.5) by focal length, aperture and distance. The distance to
+  the subject is not read, so 1000 m is taken. An entry further away than 1 in this measure is not used.
+- `color::Vignetting` holds the light that is left, a polynomial of the distance on the sensor. `readCorrected()` divides by it, after the distortion. It never makes a
+  pixel darker, and the final clip comes later, so blown-out areas stay white. Noise in the corners grows with the gain.
+- A position in a DNG is taken as one on the sensor, also when its opcode comes after the one for the distortion.
+- Of the owner's lenses the EF-S18-135 STM and the EF50 STM have data, and the EF70-300 IS II. The EF-S18-55 IS STM, with most photos, has none in Lensfun.
+
+## Clipped highlights (package B14)
+
+| File | Job |
+|---|---|
+| `render/src/highest_value.*` | Finds the raw value at which the sensor really clips |
+| `CVLight/highlights.*`, `kernels/highlights.cl` | Rebuilds clipped pixels of the mosaic |
+| `render/src/render_setup.cpp` | `photoHeadroom()` and `whiteSetup()`: how much of the range above white is used |
+| `CVLight/kernels/hsv_map_correct.cl` | `clipToWhite()` with the hue kept, `readWithoutPurple()` |
+
+### How it works
+
+- The setting is `highlight_repair`, on for a photo without edits. Saved edits without it load with it off and look as before.
+- The white level of Canon files is up to 28 % below the value where the sensor clips, and the values between are good. So 1 in the linear image is now the real
+  clip. This changes the rounding of old edits by at most 2 of 255, `linear.npy` has another scale.
+- `highlight_colours` sums the bright colours that are not clipped in cells of 16 x 16 pixels, without edges, where fringes of the lens are. The CPU fills empty cells from
+  their neighbours.
+- `highlight_repair` estimates a clipped pixel from the other channels in 5 x 5 pixels and the colour of its cell. With two known channels their ratio tells how
+  much of this colour is there. With one it fades to neutral while the last channel comes close to clipping. Without any the pixel is neutral.
+- The demosaiced image stores camera colour times `Highlights::Photo::scales()`, which are the as-shot multipliers divided by the brightest value. So a rebuilt colour fits into
+  16 bits. The local values of the demosaic had this precision before.
+- Exposure below 0 first moves the clip up to `photoHeadroom()`, only the rest darkens the picture. Before, white became grey.
+- Colours above white keep their hue and fade to white, instead of clipping each channel. The tone step does the same (`keeps_hue`).
+- `readWithoutPurple()` takes away the purple light that lenses put next to very bright areas. It works when `highlight_repair` and `fringe_correction` are both on.
+  Purple that is also found on the side away from the bright area is kept.
+- Thumbnails and quick previews do not wait for the detail work, but always have the right state of the highlights.
+
+### For the light and colour controls (B11)
+
+- `photoHeadroom(setup, scales)` is `photo_headroom`, `NapalmPhoto::scales()` the scale of the stored numbers. It is 1 with the repair off.
+- The clip limit is in the buffer `camera_white`: `whiteSetup()` multiplies white by `limit`, for the reading and the final clip. All kernels use it. B11 has to raise this one
+  number, for example to `photo_headroom ^ recover`, instead of adding an argument. With limit 1 white is at its old place.
+- `camera_to_pro_photo`, `black` and `exposure` are divided by the same limit, so 1 is always the clip. B11 has to give back this darkening in its tone curve.
+- The key of the halves is the clip itself (`halves_white`), not a flag. Making them again costs about 1.5 ms per move, and there is no jump when the limit leaves 1.
+- `NapalmPhoto::image` is replaced at the end of `takeDetailStep()` and written again in `demosaic()`. Both set `finished_halves` to 0, a base of B11 has to become invalid there too.
+
+### Measured, 24 MP on a GTX 1080
+
+| What | Repair off | Repair on |
+|---|---|---|
+| Moving a slider, 1500 x 1000 | 3.7 ms | 4.8 ms, 6.4 ms with exposure below 0 |
+| Moving a slider, 2400 x 1600 | 11 ms | 15 ms |
+| Whole photo, 6000 x 4000 | 51 ms | 65 to 81 ms |
+| Switching it, without detail | 11 ms | 27 to 39 ms |
+| Switching it, with all detail work | 330 to 350 ms | 355 to 375 ms |
+
+Calculated memory: 0.75 MB more for each photo, and 48 MB while a photo without detail work is demosaiced.
+
+### Known limits
+
+- Thin twigs in front of the sun keep some pink, because the fringes there are wider than the area that is searched. Lamps can keep single yellow or blue pixels.
+- With exposure 0 the clouds near white are not darker than before. The JPEG of the camera shows more of them, because its curve is flatter there.
+- A photo whose sensor clips below the white level is recognised only when enough pixels are clipped. Raw files with a linearisation table use the white level.
+- Large areas where all channels are clipped are plain white, nothing is invented there.
 
 ### Too little graphics memory for the detail work
 

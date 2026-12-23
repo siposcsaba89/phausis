@@ -55,11 +55,11 @@ all, fine detail about equal or better where it was measured. Brightness noise w
 ## Lens corrections
 
 - Distortion and colour fringes are part of `Geometry`, so the photo is still resampled only once. The crop shrinks to the valid area.
-- Vignetting is a gain by the distance from the centre, after clipping to white.
+- Vignetting is a gain by the distance from the centre. White stays white, because the final clip comes after it.
 - Sources: first the opcodes in a DNG, then for the fringes a measurement on the edges of the photo itself, then the Lensfun data. Data embedded by
   Sony comes later.
 - A switch for each correction, on when there is data for the lens.
-- Built without the vignetting. How it works, measurements and limits are in `implementation-notes.md`.
+- Built. How it works, measurements and limits are in `implementation-notes.md`.
 
 ## Demosaic
 
@@ -99,7 +99,7 @@ other cameras, speed on integrated graphics.
 | # | Package | Depends on |
 |---|---|---|
 | P1 | Prototype of noise reduction and sharpening on the CPU in Python, compared with the JPEG of the camera | |
-| A9, partly built | `rawio` reads `NoiseProfile`, opcodes and lens identifiers. Built: `NoiseProfile`, the opcode `WarpRectilinear`, the name of the lens | |
+| A9, partly built | `rawio` reads `NoiseProfile`, opcodes and lens identifiers. Built: `NoiseProfile`, the opcode `WarpRectilinear`, the name of the lens, the opcode `FixVignetteRadial` | |
 | A10, built | Tool that measures the noise of a camera, table for the 77D, detection of hot pixels | P1 |
 | A11, built | Reader for the Lensfun data | |
 | B7, built | The detail image, switches, progressive preview | P1 |
@@ -108,8 +108,8 @@ other cameras, speed on integrated graphics.
 | B10, built | Capture sharpening with its default | B8 |
 | B11 | Contrast, highlights, whites, blacks, saturation, vibrance | |
 | B12, built | Distortion and colour fringes, bicubic resampling | A9, A11 |
-| B13 | Vignetting | B12 |
-| B14 | Rebuilding clipped highlights, before the demosaic, which makes their edges pink | |
+| B13, built | Vignetting | B12 |
+| B14, built | Rebuilding clipped highlights before the demosaic, exposure below 0 uses them | |
 
 P1 passes when, for a photo at high ISO, noise in flat areas is at or below the JPEG of the camera and fine detail is at or above it.
 
