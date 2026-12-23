@@ -15,8 +15,8 @@ void HSVCorrection::Params::reset()
 
 void HSVCorrection::Params::update(
     napalm::Context & ctx,
-    const cvl::CameraProfile & cam_prof, 
-    const cvl::UserCameraProfile & usr_cam_prof)
+    const color::CameraProfile & cam_prof, 
+    const color::UserCameraProfile & usr_cam_prof)
 {
     if (!cam_prof.hue_sat_map.empty())
     {
@@ -49,7 +49,7 @@ void HSVCorrection::Params::update(
 
 void HSVCorrection::Params::initRawMatrices(napalm::Context & ctx,
     const Eigen::Matrix3f & T_Sensor_Preview,
-    const cvl::CameraProfile & cam_prof)
+    const color::CameraProfile & cam_prof)
 {
     if (!d_T_Sensor_Preview)
         d_T_Sensor_Preview.reset(

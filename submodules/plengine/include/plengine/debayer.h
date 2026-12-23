@@ -1,6 +1,7 @@
 #pragma once
 #include <app_utils/command.hpp>
 #include <CVLight/rgb_linearize.h>
+#include <color/sensor.h>
 #include "operands.h"
 
 namespace pl
@@ -12,15 +13,15 @@ class Debayer : public au::Command
 public:
     struct DebayerParams
     {
-        cvl::LinearizationInfo linearize_info;
+        color::LinearizationInfo linearize_info;
         std::unique_ptr<napalm::Buffer> d_lut; //optional lookup table
-        cvl::MosaicInfo mosaic_info;
+        color::MosaicInfo mosaic_info;
         cvl::DemosaicMethod demosaic_method = cvl::DEMOSAIC_METHOD_DFPD;
         std::unique_ptr<napalm::Buffer> d_bayer_pattern_matrix;
 
         void init(napalm::Context & ctx,
-                  const cvl::LinearizationInfo & lin_info,
-                  const cvl::MosaicInfo & mos_info);
+                  const color::LinearizationInfo & lin_info,
+                  const color::MosaicInfo & mos_info);
 
         void reset();
     };

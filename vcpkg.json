@@ -8,6 +8,7 @@
         "boost-foreach",
         "glew",        
         "glfw3",
+        "gtest",
         {
             "name" : "imgui",
             "features" : [

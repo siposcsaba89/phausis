@@ -21,8 +21,8 @@ int main(int c, char ** v)
         if(!ok){ printf("open failed %s\n",v[a]); fflush(stdout); continue; }
         auto & d=p.m_d_raw_camera_data;
         for(size_t k=0;k<d.available_profiles.size();++k){
-            if(k){ Eigen::Vector3f w=p.m_user_cam_prof.camera_white; p.selectProfile(k); p.updatePreviewMatrices(); p.m_user_cam_prof.updateCameraProfile(d.cam_prof,*p.m_ctx,w); }
-            else p.m_user_cam_prof.updateCameraProfile(d.cam_prof,*p.m_ctx);
+            if(k){ Eigen::Vector3f w=p.m_user_cam_prof.camera_white; p.selectProfile(k); p.updatePreviewMatrices(); p.m_user_cam_prof.updateCameraProfile(d.cam_prof,w); }
+            else p.m_user_cam_prof.updateCameraProfile(d.cam_prof);
             p.process(p.m_user_cam_prof,d.cam_prof);
             for(int f=0;f<4;++f){ p.m_window->beginRender(en,ev);
                 if(!f) ImGui::SetNextWindowSize({380,520}); ImGui::SetNextWindowPos({10,30}); ImGui::Begin("Tone",0); ImGui::SetWindowSize({380,620}); ImGui::End();

@@ -4,6 +4,7 @@
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/tone_mapping.h>
+#include <color/conversion.h>
 #include <plengine/cmd_histogram.h>
 #include <plengine/debayer.h>
 #include <plengine/hsv_correction.h>
@@ -119,20 +120,20 @@ void saveHistogram(napalm::Context & ctx, const std::string & file, pl::cmd::Img
 struct Edit
 {
     std::string name;
-    std::function<void(cvl::ColorParameters &)> apply;
+    std::function<void(color::ColorParameters &)> apply;
 };
 
 std::vector<Edit> edits()
 {
     return {
-        {"default", [](cvl::ColorParameters &) {}},
-        {"exposure_up", [](cvl::ColorParameters & p) { p.exposure = 1.0f; }},
-        {"exposure_down", [](cvl::ColorParameters & p) { p.exposure = -1.5f; }},
-        {"shadows", [](cvl::ColorParameters & p) { p.shadows = 40.0f; }},
-        {"curve", [](cvl::ColorParameters & p) {
+        {"default", [](color::ColorParameters &) {}},
+        {"exposure_up", [](color::ColorParameters & p) { p.exposure = 1.0f; }},
+        {"exposure_down", [](color::ColorParameters & p) { p.exposure = -1.5f; }},
+        {"shadows", [](color::ColorParameters & p) { p.shadows = 40.0f; }},
+        {"curve", [](color::ColorParameters & p) {
              p.tone_control_points = {{0.0f, 0.0f}, {0.25f, 0.15f}, {0.7f, 0.85f}, {1.0f, 1.0f}};
          }},
-        {"white_balance", [](cvl::ColorParameters & p) { p.color_temprature.setTempTint(3500.0f, 15.0f); }},
+        {"white_balance", [](color::ColorParameters & p) { p.color_temprature.setTempTint(3500.0f, 15.0f); }},
     };
 }
 
@@ -145,10 +146,10 @@ void renderPhoto(napalm::Context & ctx, const std::string & out, const std::stri
     const rl::RawImage & raw = loader.open(&ctx);
     if (loader.status() != rl::STATUS_OK || !raw.img_data || raw.camera_profiles.empty())
         throw std::runtime_error("cannot open " + photo);
-    if (raw.mosaic_info.data_format != U16)
+    if (raw.mosaic_info.data_format != color::SampleType::UInt16)
         throw std::runtime_error("only 16-bit raw data is supported: " + photo);
 
-    const cvl::Rect2i & area = raw.linearization_info.active_area;
+    const color::Rect2i & area = raw.linearization_info.active_area;
     const napalm::ImgRegion full(area.w, area.h);
     const napalm::ImgRegion preview(PREVIEW_WIDTH, PREVIEW_WIDTH * area.h / area.w);
 
@@ -165,8 +166,8 @@ void renderPhoto(napalm::Context & ctx, const std::string & out, const std::stri
     saveImage<uint16_t>(out + "linear.npy", *linear, 1, 1);
     saveImage<uint16_t>(out + "demosaic.npy", *demosaiced.d_img, 4, 3);
 
-    std::vector<std::pair<std::string, cvl::CameraProfile>> variants(1, {"builtin", raw.camera_profiles[0]});
-    cvl::CameraProfile look;
+    std::vector<std::pair<std::string, color::CameraProfile>> variants(1, {"builtin", raw.camera_profiles[0]});
+    color::CameraProfile look;
     if (!cvl::findCameraLook(profiles, raw.exif_info.camera_name, raw.camera_profiles[0], look))
         throw std::runtime_error("no camera look for " + raw.exif_info.camera_name + " in " + profiles);
     variants.push_back({"look", look});
@@ -174,16 +175,16 @@ void renderPhoto(napalm::Context & ctx, const std::string & out, const std::stri
     pl::cmd::HSVCorrection colour(ctx);
     pl::cmd::ToneMapping tone(ctx);
     tone.getParams().init(ctx);
-    const auto render = [&](const cvl::CameraProfile & profile, const Edit & edit, const napalm::ImgRegion & size,
+    const auto render = [&](const color::CameraProfile & profile, const Edit & edit, const napalm::ImgRegion & size,
                             pl::cmd::ImgOperand & stage, pl::cmd::ImgOperand & result) {
-        cvl::UserCameraProfile user;
-        user.color_params.color_temprature = cvl::cameraNeutralToXy(
+        color::UserCameraProfile user;
+        user.color_params.color_temprature = color::cameraNeutralToXy(
             raw.camera_neutral, profile.T_ColorMatrices[0], profile.T_ColorMatrices[1],
             profile.calibration_temperatures[0], profile.calibration_temperatures[1]);
         user.color_params.gain = raw.stage3_gain;
         user.color_params.shadow_scale = raw.shadow_scale;
         edit.apply(user.color_params);
-        user.updateCameraProfile(profile, ctx);
+        user.updateCameraProfile(profile);
 
         Eigen::Matrix3f to_sensor = Eigen::Matrix3f::Identity();
         to_sensor(0, 0) = full.x / float(size.x);
@@ -293,10 +294,10 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     const napalm::ImgRegion size(w, h);
 
     cvl::RGBLinearize raw(ctx);
-    cvl::LinearizationInfo levels;
+    color::LinearizationInfo levels;
     levels.black_level = 511.0f;
     levels.white_level = 11892.0f;
-    levels.active_area = cvl::Rect2i(7, 5, w, h);
+    levels.active_area = color::Rect2i(7, 5, w, h);
     std::vector<uint16_t> codes = randomValues(random, size_t(w + 20) * (h + 20));
     for (uint16_t & code : codes)
         code = uint16_t(code >> 2);
@@ -315,9 +316,9 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     ImgPtr rgb = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, size);
     for (int pattern = 0; pattern < 4; ++pattern)
     {
-        cvl::MosaicInfo info;
-        info.data_format = U16;
-        info.pattern = cvl::MosaicInfo::Pattern(pattern);
+        color::MosaicInfo info;
+        info.data_format = color::SampleType::UInt16;
+        info.pattern = color::MosaicInfo::Pattern(pattern);
         raw.demosaic(mosaic.get(), rgb.get(), info);
         saveImage<uint16_t>(out + "demosaic_" + std::to_string(pattern) + ".npy", *rgb, 4, 3);
     }
@@ -344,11 +345,11 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     ImgPtr result = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, F32, size);
     ImgPtr curve = testCurve(ctx, 1025, 0.6f);
     ImgPtr look_curve = testCurve(ctx, 1024, 0.9f);
-    const cvl::CameraLook defaults;
+    const color::CameraLook defaults;
     std::vector<float> look_stage(defaults.stage.begin(), defaults.stage.end());
     look_stage[3] = 1.1f;
     look_stage[4] = 0.08f;
-    for (int i = 0; i < cvl::CameraLook::SATURATION_KNOTS; ++i)
+    for (int i = 0; i < color::CameraLook::SATURATION_KNOTS; ++i)
         look_stage[13 + i] = 0.8f + 0.1f * i;
     BufferPtr look = makeBuffer(ctx, look_stage);
     cvl::ToneMapping tone(ctx);

@@ -6,6 +6,7 @@
 #include <opencv2/opencv.hpp>
 #include <gui/save_file_dialog.h>
 #include <CVLight/camera_look.h>
+#include <color/conversion.h>
 #include <CVLight/img_io.h>
 #include <stdexcept>
 #include <iostream>
@@ -165,8 +166,7 @@ void PixelLight::run()
             {
                 if (m_preview_data.need_processing)
                 {
-                    m_user_cam_prof.updateCameraProfile(m_d_raw_camera_data.cam_prof,
-                        *m_ctx);
+                    m_user_cam_prof.updateCameraProfile(m_d_raw_camera_data.cam_prof);
                     process(m_user_cam_prof, m_d_raw_camera_data.cam_prof);
                     m_ctx->finish(0);
                 }
@@ -326,8 +326,8 @@ void PixelLight::run()
 
 }
 
-void PixelLight::process(const cvl::UserCameraProfile & usr_cam_prof,
-                         const cvl::CameraProfile & cam_prof)
+void PixelLight::process(const color::UserCameraProfile & usr_cam_prof,
+                         const color::CameraProfile & cam_prof)
 {
     //hue sat map update
     m_hsv_correction->getParams().update(*m_ctx, cam_prof, usr_cam_prof);
@@ -394,7 +394,7 @@ bool PixelLight::updateProfileSelector()
     const Eigen::Vector3f camera_white = m_user_cam_prof.camera_white;
     selectProfile(selected);
     updatePreviewMatrices();
-    m_user_cam_prof.updateCameraProfile(data.cam_prof, *m_ctx, camera_white);
+    m_user_cam_prof.updateCameraProfile(data.cam_prof, camera_white);
     return true;
 }
 
@@ -418,7 +418,7 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
 
     auto & profiles = m_d_raw_camera_data.available_profiles;
     profiles = raw_img.camera_profiles;
-    cvl::CameraProfile look;
+    color::CameraProfile look;
     if (cvl::findCameraLook(au::executableDirectory() + "/profiles", raw_img.exif_info.camera_name,
                             profiles[0], look))
     {
@@ -428,7 +428,7 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
     const auto & prof = m_d_raw_camera_data.cam_prof;
     if (raw_img.has_cam_neutral)
     {
-        m_user_cam_prof.color_params.color_temprature = cvl::cameraNeutralToXy(raw_img.camera_neutral,
+        m_user_cam_prof.color_params.color_temprature = color::cameraNeutralToXy(raw_img.camera_neutral,
                                                           prof.T_ColorMatrices[0],
                                                           prof.T_ColorMatrices[1],
                                                           prof.calibration_temperatures[0],
@@ -442,7 +442,7 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
         auto &d_raw_img = m_d_raw_camera_data.raw_img.d_img;
         auto new_img_size = napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h);
         auto new_img_format = napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-            raw_img.mosaic_info.data_format);
+            cvl::toNapalm(raw_img.mosaic_info.data_format));
         if (!d_raw_img || d_raw_img->img_size != new_img_size || 
             d_raw_img->format != new_img_format)
         {
@@ -476,7 +476,7 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
 
     m_d_raw_camera_data.d_raw_img_linearized.reset(m_ctx->createImg(
         napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-                          raw_img.mosaic_info.data_format),
+                          cvl::toNapalm(raw_img.mosaic_info.data_format)),
         napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                           raw_img.linearization_info.active_area.h),
         napalm::MEM_FLAG_READ_WRITE));
@@ -484,7 +484,7 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
 
     m_d_raw_camera_data.rgba_img_demosaiced.d_img.reset(m_ctx->createImg(
         napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
-                          raw_img.mosaic_info.data_format),
+                          cvl::toNapalm(raw_img.mosaic_info.data_format)),
         napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                           raw_img.linearization_info.active_area.h),
         napalm::MEM_FLAG_READ_WRITE));

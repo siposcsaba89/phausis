@@ -1,6 +1,7 @@
 #pragma once
 #include <app_utils/command.hpp>
 #include <CVLight/hue_sat_map_correction.h>
+#include <color/profile.h>
 #include "operands.h"
 
 namespace pl
@@ -23,11 +24,11 @@ public:
         void reset();
         void update(
             napalm::Context & ctx, 
-            const cvl::CameraProfile & cam_prof,
-            const cvl::UserCameraProfile & usr_cam_profile);
+            const color::CameraProfile & cam_prof,
+            const color::UserCameraProfile & usr_cam_profile);
         void initRawMatrices(napalm::Context & ctx,
                              const Eigen::Matrix3f & T_Sensor_Preview,
-                             const cvl::CameraProfile & cam_prof);
+                             const color::CameraProfile & cam_prof);
     };
 public:
     HSVCorrection(Params && p, napalm::Context & ctx);

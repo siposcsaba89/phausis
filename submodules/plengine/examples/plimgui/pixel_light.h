@@ -26,7 +26,7 @@ public:
 
     void run();
 private:
-    void process(const cvl::UserCameraProfile & usr_cam_prof, const cvl::CameraProfile & cam_prof);
+    void process(const color::UserCameraProfile & usr_cam_prof, const color::CameraProfile & cam_prof);
     void selectProfile(size_t index);
     void updatePreviewMatrices();
     bool updateProfileSelector();
@@ -36,8 +36,8 @@ private:
 
     struct RawCameraData
     {
-        cvl::CameraProfile cam_prof;
-        std::vector<cvl::CameraProfile> available_profiles;
+        color::CameraProfile cam_prof;
+        std::vector<color::CameraProfile> available_profiles;
         size_t selected_profile = 0;
         cmd::ImgOperand raw_img;
         std::unique_ptr<napalm::Img> d_raw_img_linearized;
@@ -96,11 +96,11 @@ private:
     std::unique_ptr<cmd::Histogram> m_histogram;
 
     //camera profile user settings
-    cvl::UserCameraProfile m_user_cam_prof;
+    color::UserCameraProfile m_user_cam_prof;
 
 
     //undo redo functionality
-    std::vector<std::pair<Event, cvl::ColorParameters>> m_event_queue;
+    std::vector<std::pair<Event, color::ColorParameters>> m_event_queue;
     size_t m_event_idx = 0;
 };
 }

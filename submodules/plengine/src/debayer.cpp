@@ -61,8 +61,8 @@ void Debayer::undo()
 }
 
 void Debayer::DebayerParams::init(napalm::Context & ctx,
-                                  const cvl::LinearizationInfo & lin_info,
-                                  const cvl::MosaicInfo & mos_info)
+                                  const color::LinearizationInfo & lin_info,
+                                  const color::MosaicInfo & mos_info)
 {
     if (!lin_info.linearization_table.empty())
     {
@@ -97,8 +97,8 @@ void Debayer::DebayerParams::reset()
 {
     d_lut.reset();
     d_bayer_pattern_matrix.reset();
-    mosaic_info = cvl::MosaicInfo();
-    linearize_info = cvl::LinearizationInfo();
+    mosaic_info = color::MosaicInfo();
+    linearize_info = color::LinearizationInfo();
     demosaic_method = cvl::DEMOSAIC_METHOD_DFPD;
 }
 

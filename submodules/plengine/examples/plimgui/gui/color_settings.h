@@ -3,8 +3,7 @@
 #include <Eigen/Dense>
 #include <vector>
 #include <set>
-#include "CVLight/raw.h"
-#include <CVLight/cv_light.h>
+#include <color/profile.h>
 #include <gui/events.h>
 
 namespace pl
@@ -16,8 +15,8 @@ class ColorSettings
 {
 public:
     ColorSettings();
-    bool update(cvl::ColorParameters & data,
-        const cvl::TableF & tone_curve,
+    bool update(color::ColorParameters & data,
+        const color::TableF & tone_curve,
                 std::vector<Event> & events,
                 uint32_t * hist);
     ~ColorSettings();

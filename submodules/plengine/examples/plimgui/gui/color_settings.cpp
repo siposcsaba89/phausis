@@ -10,8 +10,8 @@ ColorSettings::ColorSettings()
 {
 }
 
-bool ColorSettings::update(cvl::ColorParameters & data, 
-                           const cvl::TableF & tone_curve,
+bool ColorSettings::update(color::ColorParameters & data, 
+                           const color::TableF & tone_curve,
                            std::vector<Event> & events,
                             uint32_t * hist)
 {

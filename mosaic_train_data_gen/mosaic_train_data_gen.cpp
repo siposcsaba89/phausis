@@ -147,7 +147,7 @@ int main(int argc, const char * argv[])
         {
             d_raw_img_linearized.reset(ctx->createImg(
                 napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-                    raw_img.mosaic_info.data_format),
+                    cvl::toNapalm(raw_img.mosaic_info.data_format)),
                 napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                     raw_img.linearization_info.active_area.h),
                 napalm::MEM_FLAG_READ_WRITE));
@@ -155,7 +155,7 @@ int main(int argc, const char * argv[])
 
         auto new_img_size = napalm::ImgRegion(raw_img.bounds.w, raw_img.bounds.h);
         auto new_img_format = napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R,
-            raw_img.mosaic_info.data_format);
+            cvl::toNapalm(raw_img.mosaic_info.data_format));
 
         if (!d_raw_img || d_raw_img->img_size != new_img_size ||
             d_raw_img->format != new_img_format)
@@ -173,7 +173,7 @@ int main(int argc, const char * argv[])
         {
             rgba_img_demosaiced.reset(ctx->createImg(
                 napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA,
-                    raw_img.mosaic_info.data_format),
+                    cvl::toNapalm(raw_img.mosaic_info.data_format)),
                 napalm::ImgRegion(raw_img.linearization_info.active_area.w,
                     raw_img.linearization_info.active_area.h),
                 napalm::MEM_FLAG_READ_WRITE));

@@ -6,16 +6,16 @@ namespace cmd
 {
 namespace
 {
-void setDefaultToneTable(cvl::TableF & table)
+void setDefaultToneTable(color::TableF & table)
 {
-    table.width = int(cvl::getDefaultToneTableSize() / sizeof(float));
+    table.width = int(color::getDefaultToneTableSize() / sizeof(float));
     table.table_data.resize(table.width);
     table.height = 1;
     memcpy(table.data(),
-           cvl::getDefaultToneTableData(), table.width * sizeof(float));
+           color::getDefaultToneTableData(), table.width * sizeof(float));
 }
 
-void setIdentityToneTable(cvl::TableF & table)
+void setIdentityToneTable(color::TableF & table)
 {
     setDefaultToneTable(table);
     for (int i = 0; i < int(table.width); ++i)
@@ -46,14 +46,14 @@ void ToneMapping::Params::reset()
 
 void ToneMapping::Params::update(
     const napalm::Context & ctx,
-    const cvl::UserCameraProfile & usr_cam_prof)
+    const color::UserCameraProfile & usr_cam_prof)
 {
     tone_exposure = usr_cam_prof.exposure();
     T_final_RGB = (usr_cam_prof.T_Final_RGB).transpose();
     d_Final_RGB->write(T_final_RGB.data(), napalm::SYNC_MODE_ASYNC);
-    const cvl::CameraLook * look = usr_cam_prof.camera_profile->look.get();
+    const color::CameraLook * look = usr_cam_prof.camera_profile->look.get();
     if (usr_cam_prof.color_params.tone_control_points.size() >= 2)
-        cvl::calculateLookUpTable(usr_cam_prof.color_params.tone_control_points,
+        color::calculateLookUpTable(usr_cam_prof.color_params.tone_control_points,
                                   tone_table);
     else if (look)
         setIdentityToneTable(tone_table);
