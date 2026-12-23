@@ -1005,3 +1005,57 @@ For C5 to C7:
 - A helper function in a kernel that gets a buffer needs `__attribute__((always_inline))`. Otherwise clspv can make a real call out of it, which needs
   a Vulkan feature we do not ask for.
 - `pixellight_dev --screenshots` needs a folder with at least two photos, otherwise it crashes at the button for the next photo.
+
+## Work package A8: moving, renaming and recycling files
+
+| File | Job |
+|---|---|
+| `file_changes.h` | `renamePhoto()`, `startMoving()`, `startRecycling()`, `listPairedJpegs()`, `startMovingJpegs()`. `PhotoMover` in the source file works on the worker |
+| `Workspace::submitMove()` | The turn in the queue: no open session, everything saved, then the work, then the end of the old photo |
+| `EditFiles::copyForMove()`, `removeCopy()`, `removeOriginals()`, `filesOf()` | The edit, also the one in the application data folder |
+| `jpeg_pairs.h` | Which JPEG surely belongs to a raw file, and the reason when it is doubtful |
+| `file_names.h` | Which new names are allowed |
+| `recycle_bin_windows.cpp` | The recycle bin. Other systems answer `Unsupported` |
+| `rawio/src/exif_reader.cpp` | Camera, capture time and program from the EXIF of a JPEG file |
+
+| Command | Arguments |
+|---|---|
+| `move_photos` | `photos`, `folder` |
+| `rename_photo` | `photo`, `name` without extension |
+| `recycle_photos` | `photos`; on the command line also `--yes` |
+| `list_paired_jpegs` | `folder`, `subfolders` |
+| `move_paired_jpegs` | `jpegs`, `subfolder` (`JPEG` without it) |
+
+A moved photo has the state `done` or `incomplete`, its new path in `file`, the files that went with it in `others`, and in `left` those that stayed,
+each with a reason and `failed` when it should have gone.
+
+Order of a move, and what a crash leaves:
+
+| Step | After a crash |
+|---|---|
+| Check the folder, the drive and all new names | Nothing changed |
+| Copy the edit | Everything in the old place, and a copy of the edit (or a `.tmp` file) in the new one. Moving again is refused until it is removed |
+| Move the photo | The photo has its edit. The old edit is still there too |
+| Remove the old edit | The photo has moved completely, the JPEG and `.xmp` files are still in the old place |
+| Move the JPEG, then the `.xmp` files | Each is in the old or in the new place |
+
+The recycle bin takes the photo first, then the edit, the JPEG and the `.xmp` files.
+
+- Microsoft documents no flag that guarantees recycling. `FOFX_RECYCLEONDELETE` asks for it, `PreDeleteItem` without
+  `TSF_DELETE_RECYCLE_IF_POSSIBLE` announces a deletion, and `PostDeleteItem` names the file in the bin. Nothing is said about a full bin.
+- So a file gets a second name first (a hard link, `*.pixellight-recycling`). It is removed only when the same file is found in the bin. Otherwise the
+  file gets its place back. A crash in between leaves the second name.
+- Refused before: drives that are not fixed, network folders, drives without hard links (exFAT), a bin that is turned off or has not enough room (Windows
+  would drop older files from it), paths of 260 characters and more.
+- `Renderer::forget()` is new: the renderer keeps pictures by path, so after a rename it would show and export the old photo under a name that is used again.
+- A photo that cannot be read cannot be moved or recycled either, because every command loads the photo first.
+- Only `.xmp` files go with a photo. Others such as `IMG_1.CR2.pp3` are reported in `left`.
+- A name that differs only in upper and lower case counts as taken.
+- A saved edit without its photo still attaches to another photo that gets the same name, because `EditFiles::load()` does not compare the content.
+- The mark for our own exports is the EXIF tag `Software` with "PixelLight". Exports have it since A6.
+
+Tried on the owner's photos, only reading: of 2,734 JPEGs with the name of a raw file beside them 2,535 are sure (15.7 GB) and 199 doubtful. All 199 were
+not written at the same time. 6 of them were saved by Digital Photo Professional with the EXIF of the camera; the others have the right EXIF and got their
+file times when they were copied. Listing them takes 30 seconds.
+
+Not tested: a network drive, a removable drive, a full bin, Linux.

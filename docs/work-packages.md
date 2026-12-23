@@ -13,6 +13,7 @@ Update the state column when a package is merged.
 | A5 | MCP server on stdio, written by us with nlohmann-json | A2, A3 | Done, merged |
 | A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | Done, merged |
 | A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done, merged |
+| A8 | File functions without the window: move, rename, recycle, JPEGs beside their raw | A3, C6 | Done |
 | B1 | Orientation, done once in `Geometry` | S9 | Done, merged |
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done, merged |
 | B3 | Clipping to camera white before the matrix | B2 | Done, merged |
@@ -29,6 +30,7 @@ Update the state column when a package is merged.
 | C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
 | C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | |
 | C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
+| C11 | File functions in the window: collapse all, show in Explorer, new folder, RAW+JPG mark, number of JPEGs not shown, move, rename, recycle, tidy JPEGs | A8, C6, C9 | |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 

@@ -63,6 +63,8 @@ coroutines are not used.
 - A photo is identified by its full real path. RAW and JPEG files with the same name are two photos.
 - The saved file also holds the photo's name, size and a hash of its first 64 KB. They are used only to find the edit again after a
   rename: when a photo has no edit, and an edit in the same folder matches it and names a file that no longer exists.
+- Moving or renaming a photo ends the old photo and makes a new one. An event with both paths links them (`PhotoMoved`). A document never
+  gets another key. The recycle bin sends `PhotoRemoved`.
 - A copy of a photo starts without edits, unless its saved file is copied with it.
 - There is no "open" or "close" for clients. Documents and GPU images are loaded when needed and the least recently used ones
   are released under a memory limit. This suits MCP, where nothing announces the end of the work.
@@ -233,6 +235,8 @@ has a file there under the same path, as on a reused memory card, the name also 
   changes here, the version from disk is used with its history. Otherwise its state becomes a new entry "External change" with a
   visible notice, and the history from disk is dropped. The user's own steps stay. Nothing is merged.
 
+- When PixelLight moves a photo, it copies the edit to the new path, moves the photo and then removes the old edit. A crash can leave a
+  second copy of the edit, never less. An edit from the application data folder goes beside the photo in its new place.
 - The rating (0 to 5) and the flag are fields of this file, next to the history and not in it. A file with a rating and an empty history
   is no edit.
 
@@ -287,6 +291,14 @@ For many photos, each a job that reports failures per photo:
 | `rate_photos` | Rating and flag |
 | `undo_group`, `redo_group` | One step back or forward on the photos of a group |
 
+Files, also as jobs where they take many:
+
+| Tool | Purpose |
+|---|---|
+| `move_photos`, `rename_photo` | With the edit, `.xmp` files and the JPEG of the camera |
+| `list_paired_jpegs`, `move_paired_jpegs` | JPEGs the camera wrote beside its raw files |
+| `recycle_photos` | Not over MCP, because nobody can confirm there. The command line needs `--yes` |
+
 - Each call names the photo. The MCP layer holds no state of its own, because the protocol is stateless since version 2026-07-28.
 - Job numbers are valid while the process runs. When the client goes away, the server finishes the file it is writing, cancels
   the rest, saves and exits.
@@ -300,7 +312,11 @@ For many photos, each a job that reports failures per photo:
   recorded with its full path, size and time in one list in the application data folder, never in the file next to the photo. An
   export is not an edit, so exporting an unedited photo creates no file next to it. A file that changed since then, or is not in the
   list, counts as foreign. Losing the list is therefore safe.
-- If deleting is added, it moves files to the recycle bin and needs confirmation by the user, for every client.
+- Nothing deletes a photo. `recycle_photos` moves it to the recycle bin and needs confirmation by the user, for every client. A file that
+  the bin would perhaps not keep is refused.
+- Moving and renaming never replace a file and never choose another name by themselves. Another drive is refused.
+- A JPEG goes with a raw file only when it surely comes from the camera: the only raw and the only JPEG of this name, same capture time and
+  camera in the EXIF, written within 5 seconds, not exported by PixelLight or saved by another program. Any doubt leaves it where it is.
 - File names and metadata are untrusted text. They are returned as separate, length-limited fields.
 - Every change records who made it.
 
@@ -429,6 +445,8 @@ The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML a
 
 - The core has no thread of its own and no locks. It offers `post()` and `run_pending()`, and each program calls them from its own
   main loop. Work from other threads arrives through `post()`.
+- Moving files is a command in the queue of the photo. It is refused while an edit session is open, waits for unsaved changes and works on a
+  worker. Then the document is dropped, and commands behind it end with an error that names the new path.
 - Every command reports its result through a completion function on the main thread, either at once or later.
 - A command for a photo that is not loaded waits in that photo's queue while a worker loads it. Commands for one photo run in the
   order they arrive.
