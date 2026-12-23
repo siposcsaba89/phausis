@@ -1,0 +1,108 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <core/workspace.h>
+
+namespace desktop
+{
+enum class SaveState
+{
+    NoEdits,
+    Waiting,
+    Saved,
+    Failed,
+    ViewOnly
+};
+
+/// The photo of the window and the change in progress. It holds no values of its own: they are in the core, or in an
+/// edit session of the core while a control moves. Belongs to the main thread, and must end before the workspace.
+class Editor
+{
+public:
+    Editor(core::Workspace & workspace, std::shared_ptr<core::Workers> workers, std::function<void()> on_change);
+    ~Editor();
+    Editor(const Editor &) = delete;
+    Editor & operator=(const Editor &) = delete;
+
+    /// The photo shown so far stays until the new one is loaded, also when that fails. The last call wins.
+    void open(const std::filesystem::path & file);
+    /// For other threads. It does nothing after the end of the editor.
+    std::function<void(std::filesystem::path)> openLater();
+
+    /// Null without a photo. Valid until the next Workspace::runPending().
+    const core::Document * document() const;
+    /// Grows with every photo.
+    uint64_t photoNumber() const;
+    /// With the change in progress. Null without a photo.
+    std::shared_ptr<const model::EditState> shownState() const;
+
+    /// The pointer is 0 to 1 of the rail. Pressing the thumb does not move it, pressing the rail does.
+    void pressSlider(model::ParamId id, float pointer, float half_thumb);
+    void moveSlider(float pointer);
+    void releaseSlider();
+    /// A held arrow key is one change, which ends with finishKeys().
+    void stepByKey(model::ParamId id, int direction);
+    void finishKeys();
+    void cancelChange();
+    bool isChanging() const;
+
+    void set(model::ParamId id, model::ParamValue value);
+    void reset(model::ParamId id);
+    void resetAll();
+    /// During a change they only cancel it.
+    void undo();
+    void redo();
+    /// Names from the history, empty when there is nothing to undo or redo.
+    std::string undoLabel() const;
+    std::string redoLabel() const;
+
+    SaveState saveState() const;
+    /// The name of the file that is being opened, or nothing.
+    const std::string & opening() const;
+    /// For the user, or nothing.
+    std::string notice() const;
+    void showNotice(std::string text);
+    void dismissNotice();
+private:
+    struct Link;
+    struct Change
+    {
+        model::ParamId id;
+        std::shared_ptr<core::EditSession> session;
+        bool by_key = false;
+        float grab = 0.0f;
+    };
+
+    void load(uint64_t number, const model::PhotoId & photo);
+    void failOpen(const model::Error & error);
+    void handle(const core::Event & event);
+    bool begin(model::ParamId id, bool by_key);
+    void setInChange(float value);
+    void commitChange();
+    /// Reports errors only.
+    core::CommandDone report();
+
+    core::Workspace & m_workspace;
+    std::shared_ptr<core::Workers> m_workers;
+    std::function<void()> m_on_change;
+    std::shared_ptr<Link> m_link; /// for calls that can come after the end
+    int m_subscription = 0;
+
+    std::optional<model::PhotoId> m_photo;
+    uint64_t m_photo_number = 0;
+    uint64_t m_open_number = 0;
+    std::optional<model::PhotoId> m_loading;
+    std::string m_opening;
+
+    std::optional<Change> m_change;
+    std::shared_ptr<core::EditSession> m_committing;
+
+    std::string m_notice;
+    std::optional<model::PhotoId> m_save_failed;
+};
+}

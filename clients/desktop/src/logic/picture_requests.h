@@ -1,0 +1,31 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <model/render.h>
+
+namespace desktop
+{
+/// Decides when the window needs another picture, and numbers the requests.
+class PictureRequests
+{
+public:
+    /// The number of the new request, or nothing when the last one asked for the same picture.
+    std::optional<uint64_t> next(uint64_t photo_number, const model::RenderRequest & request);
+    /// The next request is a new one also when nothing has changed.
+    void repeat();
+    uint64_t last() const;
+private:
+    struct Asked
+    {
+        uint64_t photo_number;
+        model::RenderRequest request;
+    };
+
+    uint64_t m_last = 0;
+    std::optional<Asked> m_asked;
+};
+
+/// A picture that has to be copied to the graphics chip is smaller while something moves.
+model::Size pictureSize(model::Size visible, bool copied, bool moving);
+}

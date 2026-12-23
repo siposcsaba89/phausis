@@ -1,0 +1,80 @@
+#include "logic/messages.h"
+
+#include <format>
+#include <core/file_system.h>
+
+namespace desktop
+{
+namespace
+{
+const char * reasonOf(model::ErrorCode code)
+{
+    switch (code)
+    {
+    case model::ErrorCode::NotFound: return "The file does not exist.";
+    case model::ErrorCode::Unsupported: return "This kind of file is not supported.";
+    case model::ErrorCode::Corrupt: return "The file is damaged or not complete.";
+    case model::ErrorCode::AccessDenied: return "You do not have permission to read it.";
+    case model::ErrorCode::IoFailure: return "The file could not be read. Check that the drive is connected.";
+    case model::ErrorCode::GpuFailure: return "The graphics chip reported a problem.";
+    default: return "Something went wrong.";
+    }
+}
+}
+
+std::string fileName(const model::PhotoId & photo)
+{
+    return core::toUtf8(photo.path.filename());
+}
+
+std::string couldNotOpen(const std::string & file_name, const model::Error & error)
+{
+    return std::format("{} could not be opened. {}", file_name, reasonOf(error.code));
+}
+
+std::string couldNotChange(const model::Error & error)
+{
+    switch (error.code)
+    {
+    case model::ErrorCode::ReadOnly:
+        return "The edits of this photo were saved by a newer PixelLight. They can be viewed but not changed.";
+    case model::ErrorCode::InvalidValue: return std::format("This value cannot be used: {}.", error.message);
+    default: return std::format("The change was not made: {}.", error.message);
+    }
+}
+
+std::string couldNotShow(const model::Error & error)
+{
+    return std::format("The picture could not be shown. {}", reasonOf(error.code));
+}
+
+std::string couldNotSave(const model::PhotoId & photo)
+{
+    return std::format("The edits of {} could not be saved. PixelLight tries again by itself.", fileName(photo));
+}
+
+std::string describe(const core::Event & event)
+{
+    const std::string name = fileName(event.photo);
+    switch (event.type)
+    {
+    case core::EventType::ProfileMissing:
+        return std::format("The colour profile of {} is missing. The standard profile is shown instead.", name);
+    case core::EventType::EditUnreadable:
+        return std::format("The saved edits of {} could not be read. The damaged file was kept under another name.",
+            name);
+    case core::EventType::EditReadOnly:
+        return std::format("The edits of {} were saved by a newer PixelLight. They can be viewed but not changed.",
+            name);
+    case core::EventType::ExternalChange:
+        return std::format("Another program changed the edits of {}. Its version is shown, and undo brings yours back.",
+            name);
+    case core::EventType::EditChanged:
+    case core::EventType::ImageChanged:
+    case core::EventType::ProfilesChanged:
+    case core::EventType::SaveFailed:
+    case core::EventType::SaveRecovered: break;
+    }
+    return {};
+}
+}

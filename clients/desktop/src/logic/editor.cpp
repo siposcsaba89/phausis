@@ -1,0 +1,348 @@
+#include "logic/editor.h"
+
+#include <algorithm>
+#include <mutex>
+#include <set>
+#include <system_error>
+#include <utility>
+#include <core/commands.h>
+#include <core/edit_rules.h>
+#include <core/file_system.h>
+#include "logic/controls.h"
+#include "logic/messages.h"
+
+namespace desktop
+{
+struct Editor::Link
+{
+    std::mutex mutex;
+    Editor * editor;
+
+    explicit Link(Editor * editor) : editor(editor) {}
+
+    void post(std::function<void(Editor &)> function)
+    {
+        const std::lock_guard lock(mutex);
+        if (!editor)
+            return;
+        editor->m_workspace.post([link = editor->m_link, function = std::move(function)] {
+            if (link->editor)
+                function(*link->editor);
+        });
+    }
+};
+
+Editor::Editor(core::Workspace & workspace, std::shared_ptr<core::Workers> workers, std::function<void()> on_change) :
+    m_workspace(workspace),
+    m_workers(std::move(workers)),
+    m_on_change(std::move(on_change)),
+    m_link(std::make_shared<Link>(this))
+{
+    m_subscription = m_workspace.subscribe([this](const core::Event & event) { handle(event); });
+}
+
+Editor::~Editor()
+{
+    {
+        const std::lock_guard lock(m_link->mutex);
+        m_link->editor = nullptr;
+    }
+    m_workspace.unsubscribe(m_subscription);
+    for (const auto & session : {m_change ? m_change->session : nullptr, m_committing})
+        if (session)
+            session->cancel();
+}
+
+void Editor::open(const std::filesystem::path & file)
+{
+    const uint64_t number = ++m_open_number;
+    m_opening = core::toUtf8(file.filename());
+    m_loading.reset();
+    m_notice.clear();
+    m_workers->run(core::WorkKind::Load, [link = m_link, file, number] {
+        std::error_code error;
+        const std::filesystem::path real = std::filesystem::canonical(file, error);
+        link->post([number, real, error](Editor & editor) {
+            if (number != editor.m_open_number)
+                return;
+            if (error)
+                editor.failOpen({error == std::errc::permission_denied ? model::ErrorCode::AccessDenied :
+                    model::ErrorCode::NotFound, error.message()});
+            else
+                editor.load(number, {real});
+        });
+    });
+    m_on_change();
+}
+
+std::function<void(std::filesystem::path)> Editor::openLater()
+{
+    return [link = m_link](std::filesystem::path file) {
+        link->post([file = std::move(file)](Editor & editor) { editor.open(file); });
+    };
+}
+
+void Editor::load(uint64_t number, const model::PhotoId & photo)
+{
+    m_loading = photo;
+    core::load(m_workspace, photo, [link = m_link, number, photo](const auto & result) {
+        if (!link->editor || number != link->editor->m_open_number)
+            return;
+        Editor & editor = *link->editor;
+        if (!result)
+            return editor.failOpen(result.error());
+        editor.cancelChange();
+        editor.m_photo = photo;
+        ++editor.m_photo_number;
+        editor.m_loading.reset();
+        editor.m_opening.clear();
+        editor.m_on_change();
+    });
+}
+
+void Editor::failOpen(const model::Error & error)
+{
+    m_notice = couldNotOpen(m_opening, error);
+    m_opening.clear();
+    m_loading.reset();
+    m_on_change();
+}
+
+const core::Document * Editor::document() const
+{
+    return m_photo ? m_workspace.find(*m_photo) : nullptr;
+}
+
+uint64_t Editor::photoNumber() const
+{
+    return m_photo_number;
+}
+
+std::shared_ptr<const model::EditState> Editor::shownState() const
+{
+    if (m_change)
+        return m_change->session->preview();
+    if (m_committing && m_committing->isOpen())
+        return m_committing->preview();
+    const core::Document * photo = document();
+    return photo ? photo->state() : nullptr;
+}
+
+void Editor::pressSlider(model::ParamId id, float pointer, float half_thumb)
+{
+    const core::ParamInfo * info = core::findParam(id);
+    const core::NumberRange * range = info ? rangeOf(*info) : nullptr;
+    if (!range || !begin(id, false))
+        return;
+    const float value = std::get<float>(core::currentValue(*document()->state(), id, document()->profiles()));
+    const float grab = positionOf(*range, value) - pointer;
+    if (std::abs(grab) <= half_thumb)
+        m_change->grab = grab;
+    else
+        moveSlider(pointer);
+}
+
+void Editor::moveSlider(float pointer)
+{
+    if (m_change && !m_change->by_key)
+        setInChange(valueAt(*rangeOf(*core::findParam(m_change->id)), pointer + m_change->grab));
+}
+
+void Editor::releaseSlider()
+{
+    if (m_change && !m_change->by_key)
+        commitChange();
+}
+
+void Editor::stepByKey(model::ParamId id, int direction)
+{
+    const core::ParamInfo * info = core::findParam(id);
+    const core::NumberRange * range = info ? rangeOf(*info) : nullptr;
+    if (!range)
+        return;
+    if (m_change && m_change->by_key && m_change->id != id)
+        commitChange();
+    if (!m_change && !begin(id, true))
+        return;
+    if (!m_change->by_key)
+        return;
+    const float value = std::get<float>(core::currentValue(*shownState(), id, document()->profiles()));
+    setInChange(nextValue(*range, value, direction));
+}
+
+void Editor::finishKeys()
+{
+    if (m_change && m_change->by_key)
+        commitChange();
+}
+
+void Editor::cancelChange()
+{
+    if (!m_change)
+        return;
+    m_change.reset();
+    m_on_change();
+}
+
+bool Editor::isChanging() const
+{
+    return m_change.has_value();
+}
+
+void Editor::set(model::ParamId id, model::ParamValue value)
+{
+    if (!m_photo)
+        return;
+    const core::ParamInfo * info = core::findParam(id);
+    core::apply(m_workspace, *m_photo, {{{id, std::move(value)}}}, std::string(info ? info->label : ""),
+        core::Actor::User, report());
+}
+
+void Editor::reset(model::ParamId id)
+{
+    cancelChange();
+    if (m_photo)
+        core::reset(m_workspace, *m_photo, {id}, core::Actor::User, report());
+}
+
+void Editor::resetAll()
+{
+    cancelChange();
+    if (!m_photo)
+        return;
+    std::set<model::ParamId> all;
+    for (const core::ParamInfo & info : core::paramList())
+        all.insert(info.id);
+    core::reset(m_workspace, *m_photo, std::move(all), core::Actor::User, report());
+}
+
+void Editor::undo()
+{
+    if (m_change)
+        cancelChange();
+    else if (m_photo)
+        core::undo(m_workspace, *m_photo, report());
+}
+
+void Editor::redo()
+{
+    if (m_change)
+        cancelChange();
+    else if (m_photo)
+        core::redo(m_workspace, *m_photo, report());
+}
+
+std::string Editor::undoLabel() const
+{
+    const core::Document * photo = document();
+    if (!photo || photo->isReadOnly() || photo->history().position() == 0)
+        return {};
+    return photo->history().current().label;
+}
+
+std::string Editor::redoLabel() const
+{
+    const core::Document * photo = document();
+    if (!photo || photo->isReadOnly() || photo->history().position() + 1 >= photo->history().entries().size())
+        return {};
+    return photo->history().entries()[photo->history().position() + 1].label;
+}
+
+SaveState Editor::saveState() const
+{
+    const core::Document * photo = document();
+    if (!photo)
+        return SaveState::NoEdits;
+    if (photo->isReadOnly())
+        return SaveState::ViewOnly;
+    if (m_save_failed == m_photo)
+        return SaveState::Failed;
+    if (std::ranges::contains(m_workspace.unsavedPhotos(), *m_photo))
+        return SaveState::Waiting;
+    return photo->history().entries().size() > 1 ? SaveState::Saved : SaveState::NoEdits;
+}
+
+const std::string & Editor::opening() const
+{
+    return m_opening;
+}
+
+std::string Editor::notice() const
+{
+    return m_notice.empty() && m_save_failed ? couldNotSave(*m_save_failed) : m_notice;
+}
+
+void Editor::showNotice(std::string text)
+{
+    m_notice = std::move(text);
+    m_on_change();
+}
+
+void Editor::dismissNotice()
+{
+    m_notice.clear();
+    m_on_change();
+}
+
+void Editor::handle(const core::Event & event)
+{
+    if (event.type == core::EventType::SaveFailed)
+        m_save_failed = event.photo;
+    else if (event.type == core::EventType::SaveRecovered && m_save_failed == event.photo)
+        m_save_failed.reset();
+    else if (event.photo == m_photo || event.photo == m_loading)
+    {
+        if (std::string text = describe(event); !text.empty())
+            m_notice = std::move(text);
+    }
+    m_on_change();
+}
+
+bool Editor::begin(model::ParamId id, bool by_key)
+{
+    m_change.reset();
+    if (!m_photo)
+        return false;
+    auto session = m_workspace.begin(*m_photo, std::string(core::findParam(id)->label), core::Actor::User);
+    if (!session)
+    {
+        showNotice(couldNotChange(session.error()));
+        return false;
+    }
+    m_change = Change{id, std::make_shared<core::EditSession>(std::move(*session)), by_key};
+    return true;
+}
+
+void Editor::setInChange(float value)
+{
+    if (const auto result = m_change->session->set(m_change->id, value); !result)
+        showNotice(couldNotChange(result.error()));
+    m_on_change();
+}
+
+void Editor::commitChange()
+{
+    const std::shared_ptr<core::EditSession> session = std::move(m_change->session);
+    m_change.reset();
+    if (session->patch().values.empty())
+        return session->cancel();
+    m_committing = session;
+    core::commit(m_workspace, session, [link = m_link, session, done = report()](const auto & result) {
+        if (link->editor && link->editor->m_committing == session)
+            link->editor->m_committing.reset();
+        done(result);
+    });
+}
+
+core::CommandDone Editor::report()
+{
+    return [link = m_link](const auto & result) {
+        if (!link->editor)
+            return;
+        if (!result && result.error().code != model::ErrorCode::Cancelled)
+            link->editor->showNotice(couldNotChange(result.error()));
+        else
+            link->editor->m_on_change();
+    };
+}
+}
