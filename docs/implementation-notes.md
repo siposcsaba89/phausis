@@ -1064,8 +1064,9 @@ language is then in the menu. A language with more plural forms than one and oth
 | File | Job |
 |---|---|
 | `file_changes.h` | `renamePhoto()`, `startMoving()`, `startRecycling()`, `listPairedJpegs()`, `startMovingJpegs()`. `PhotoMover` in the source file works on the worker |
+| `drive_copy.h` | `DriveCopy`: the copies of one photo on another drive, from the temporary name to deleting the originals |
 | `Workspace::submitMove()` | The turn in the queue: no open session, everything saved, then the work, then the end of the old photo |
-| `EditFiles::copyForMove()`, `removeCopy()`, `removeOriginals()`, `filesOf()` | The edit, also the one in the application data folder |
+| `EditFiles::planMove()`, `copyForMove()`, `removeCopy()`, `removeOriginals()`, `filesOf()` | The edit, also the one in the application data folder |
 | `jpeg_pairs.h` | Which JPEG surely belongs to a raw file, and the reason when it is doubtful |
 | `file_names.h` | Which new names are allowed |
 | `recycle_bin_windows.cpp` | The recycle bin. Other systems answer `Unsupported` |
@@ -1079,10 +1080,10 @@ language is then in the menu. A language with more plural forms than one and oth
 | `list_paired_jpegs` | `folder`, `subfolders` |
 | `move_paired_jpegs` | `jpegs`, `subfolder` (`JPEG` without it) |
 
-A moved photo has the state `done` or `incomplete`, its new path in `file`, the files that went with it in `others`, and in `left` those that stayed,
+A moved photo has the state `done`, `incomplete` or `copied` (another drive, the originals could not be deleted and are in `left`), its new path in `file`, the files that went with it in `others`, and in `left` those that stayed,
 each with a reason and `failed` when it should have gone.
 
-Order of a move, and what a crash leaves:
+Order of a move on the same drive, and what a crash leaves:
 
 | Step | After a crash |
 |---|---|
@@ -1091,6 +1092,26 @@ Order of a move, and what a crash leaves:
 | Move the photo | The photo has its edit. The old edit is still there too |
 | Remove the old edit | The photo has moved completely, the JPEG and `.xmp` files are still in the old place |
 | Move the JPEG, then the `.xmp` files | Each is in the old or in the new place |
+
+Order of a move to another drive. A failure other than a crash takes back what was made before, so the new place is as it was:
+
+| Step | After a crash |
+|---|---|
+| Check the folder, all new names and the free space, first for all photos of the job | Nothing changed |
+| Copy the photo, JPEG and `.xmp` files as `NAME.MARK.pixellight-copying`, flush, read back without the cache and compare. Editing goes on | The originals, and temporary files in the new place |
+| Take the turn in the queue: save, look for changed or new files, copy the edit in the same way | The same |
+| Give the names: edit, `.xmp`, JPEG, the photo last | The originals. In the new place some files, but the photo only when everything is there |
+| Open all originals, compare size, time and identity with those at the copy, and look for the copies | Both places complete |
+| Delete the originals: the photo first, then edit, `.xmp`, JPEG | The new place complete. In the old place at most files without their photo |
+
+- The photo goes first, so that the old place never shows a photo without its edit. When it cannot be deleted, nothing is deleted.
+- Write-protected originals and those another program has open stay. It waits up to 2 seconds for the other program, for example a virus scanner.
+- Moving again after a crash removes old temporary files of the same names, but only when their content is the start of the file that was just
+  copied. Others are reported in `left`. If a crash came between the names, moving again is refused until the named files are removed.
+- MCP moves to another drive too, because a verified copy remains. Photos and folder must be in allowed folders.
+- Windows attributes and alternate streams are not copied, only content and times.
+- An edit in the application data folder goes along only when the size and hash in it (or in its name) fit the photo. Otherwise it stays and
+  is reported.
 
 The recycle bin takes the photo first, then the edit, the JPEG and the `.xmp` files.
 
@@ -1101,7 +1122,8 @@ The recycle bin takes the photo first, then the edit, the JPEG and the `.xmp` fi
 - Refused before: drives that are not fixed, network folders, drives without hard links (exFAT), a bin that is turned off or has not enough room (Windows
   would drop older files from it), paths of 260 characters and more.
 - `Renderer::forget()` is new: the renderer keeps pictures by path, so after a rename it would show and export the old photo under a name that is used again.
-- A photo that cannot be read cannot be moved or recycled either, because every command loads the photo first.
+- A move does not load the photo (`Command::m_needs_document`), so damaged photos and edits that cannot be read go along unchanged. A command that
+  comes while it runs loads the photo only when the move has failed.
 - Only `.xmp` files go with a photo. Others such as `IMG_1.CR2.pp3` are reported in `left`.
 - A name that differs only in upper and lower case counts as taken.
 - A saved edit without its photo still attaches to another photo that gets the same name, because `EditFiles::load()` does not compare the content.
@@ -1111,7 +1133,7 @@ Tried on the owner's photos, only reading: of 2,734 JPEGs with the name of a raw
 not written at the same time. 6 of them were saved by Digital Photo Professional with the EXIF of the camera; the others have the right EXIF and got their
 file times when they were copied. Listing them takes 30 seconds.
 
-Not tested: a network drive, a removable drive, a full bin, Linux.
+Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is pulled out or gets full while copying, a full bin, Linux.
 
 ## Work package C11: files and folders in the window
 
@@ -1136,6 +1158,7 @@ Not tested: a network drive, a removable drive, a full bin, Linux.
 - A photo that is moved out of the gallery stays open, and the right arrow key opens the one that took its place.
 - Collapsing leaves the way to the shown folder open. Renaming folders is not offered, because the edits in the application data folder use the path.
 - The mark RAW+JPG and the number of JPEGs come from names only. JPEGs in a folder "JPEG" count as belonging to the raw files around it.
-- After tidying, a photo does not take the JPEG in the subfolder with it when it is moved, renamed or recycled.
+- After tidying, the JPEG in the subfolder "JPEG" still goes with its photo. Other names of the subfolder, possible with `move_paired_jpegs`, are not known.
+- A move to another drive always shows the dialog with the progress, also for one photo, with a hint that the originals are deleted.
 - Cancelling the search for JPEGs only ignores its result.
 - Dragging a photo onto a folder is left out: there is no undo for a move, and a single click opens a photo.

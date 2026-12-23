@@ -17,7 +17,6 @@ Message whyNotRenamed(const model::Error & error);
 Message whyNoNewFolder(const model::Error & error);
 Message couldNotDeleteFolder(const std::filesystem::path & folder, const model::Error & error);
 Message couldNotMove(const model::Error & error);
-Message isOnOtherDrive(const std::filesystem::path & folder);
 /// Files that should have gone with the photo. Empty when there are none.
 Message leftBehind(const std::vector<core::LeftFile> & left);
 /// What a finished job of moving, recycling or tidying did. Empty when the user sees it anyway. The folder is where it

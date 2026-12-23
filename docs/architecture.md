@@ -313,11 +313,16 @@ Files, also as jobs where they take many:
   recorded with its full path, size and time in one list in the application data folder, never in the file next to the photo. An
   export is not an edit, so exporting an unedited photo creates no file next to it. A file that changed since then, or is not in the
   list, counts as foreign. Losing the list is therefore safe.
-- Nothing deletes a photo. `recycle_photos` moves it to the recycle bin and needs confirmation by the user, for every client. A file that
+- No command deletes a photo without a copy. `recycle_photos` moves it to the recycle bin and needs confirmation by the user, for every client. A file that
   the bin would perhaps not keep is refused.
-- Moving and renaming never replace a file and never choose another name by themselves. Another drive is refused.
+- Moving and renaming never replace a file and never choose another name by themselves.
+- Moving to another drive is the only way that deletes a photo file. The files of a photo are copied, read back from the drive, compared and
+  named, and only then the originals are deleted for good, as a file manager does. If one file fails, the photo stays whole in the old place. If
+  the originals cannot be deleted, both are photos of their own with their edits. `FileSystem::removeCopied()` accepts only the proof of
+  `DriveCopy`, a `VerifiedCopy`. There is no command that deletes photos.
 - A JPEG goes with a raw file only when it surely comes from the camera: the only raw and the only JPEG of this name, same capture time and
-  camera in the EXIF, written within 5 seconds, not exported by PixelLight or saved by another program. Any doubt leaves it where it is.
+  camera in the EXIF, written within 5 seconds, not exported by PixelLight or saved by another program. Any doubt leaves it where it is. The same holds for a JPEG in
+  the subfolder "JPEG", which goes to the subfolder "JPEG" of the new place.
 - File names and metadata are untrusted text. They are returned as separate, length-limited fields.
 - Every change records who made it.
 
@@ -446,7 +451,7 @@ The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML a
 
 - The core has no thread of its own and no locks. It offers `post()` and `run_pending()`, and each program calls them from its own
   main loop. Work from other threads arrives through `post()`.
-- Moving files is a command in the queue of the photo. It is refused while an edit session is open, waits for unsaved changes and works on a
+- Moving files is a command in the queue of the photo. It does not load the photo, so it also works when the photo cannot be read. It is refused while an edit session is open, waits for unsaved changes and works on a
   worker. Then the document is dropped, and commands behind it end with an error that names the new path.
 - Every command reports its result through a completion function on the main thread, either at once or later.
 - A command for a photo that is not loaded waits in that photo's queue while a worker loads it. Commands for one photo run in the

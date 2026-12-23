@@ -273,7 +273,7 @@ Value::Object describeMoved(const MovedFiles & moved)
     for (const LeftFile & file : moved.left)
         left.push_back(Value::Object{{"file", toUtf8(file.file)}, {"reason", safeText(file.reason, MAX_MESSAGE)},
             {"failed", file.failed}});
-    return {{"state", moved.isComplete() ? "done" : "incomplete"},
+    return {{"state", moved.is_copy ? "copied" : moved.isComplete() ? "done" : "incomplete"},
         {"file", moved.photo.empty() ? Value() : Value(toUtf8(moved.photo))}, {"others", std::move(others)},
         {"left", std::move(left)}};
 }
@@ -316,7 +316,9 @@ Value describePairs(PairedJpegs found)
 Value describeItem(JobKind kind, const JobItem & item)
 {
     Value::Object result{{"photo", toUtf8(item.photo.path)}};
-    if (!item.result)
+    if (!item.result && item.progress > 0.0f)
+        result.append_range(Value::Object{{"state", "copying"}, {"progress", item.progress}});
+    else if (!item.result)
         result.push_back({"state", "waiting"});
     else if (*item.result && (kind == JobKind::Move || kind == JobKind::Recycle || kind == JobKind::MoveJpegs))
         std::ranges::move(describeMoved((*item.result)->moved), std::back_inserter(result));
@@ -648,9 +650,11 @@ std::vector<CommandInfo> describeAll()
                     return startExport(workspace, photos, options);
                 }, std::move(done));
             }, false, true, true},
-        {"move_photos", "Starts to move photos to another folder on the same drive and returns the job. See job_status. The saved "
-            "edit, .xmp files and the JPEG of the camera go with a photo. Nothing is replaced: a photo stays when one of its "
-            "files exists there already. It cannot be undone.",
+        {"move_photos", "Starts to move photos to another folder and returns the job. See job_status. The saved edit, .xmp files and "
+            "the JPEG of the camera, also one in the subfolder JPEG, go with a photo. Nothing is replaced: a photo stays when one "
+            "of its files exists there already. To another drive, also from a memory card, the files are copied, read back and "
+            "compared, and then the originals are deleted for good, not to the recycle bin. When the originals cannot be deleted, "
+            "the state of the photo is \"copied\" and they are in \"left\". It cannot be undone.",
             {manyPhotos(), {"folder", "Full path of an existing folder", ArgumentType::Folder}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 const Arguments arguments(values);
@@ -659,7 +663,7 @@ std::vector<CommandInfo> describeAll()
                 }, std::move(done));
             }, false, true, true},
         {"rename_photo", "Gives a photo another name in its folder, together with its saved edit, .xmp files and the JPEG of the "
-            "camera. Nothing is replaced. It cannot be undone, but the photo can be renamed again.",
+            "camera, also one in the subfolder JPEG. Nothing is replaced. It cannot be undone, but the photo can be renamed again.",
             {onePhoto(), {"name", "New name without the extension"}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 const Arguments arguments(values);
@@ -667,7 +671,7 @@ std::vector<CommandInfo> describeAll()
                     withValue(std::move(done), describeRenamed));
             }, false, true},
         {"recycle_photos", "Starts to move photos to the recycle bin and returns the job. See job_status. The saved edit, .xmp "
-            "files and the JPEG of the camera go with a photo. A photo that the recycle bin would not keep stays.",
+            "files and the JPEG of the camera, also one in the subfolder JPEG, go with a photo. A photo that the recycle bin would not keep stays.",
             {manyPhotos()},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 answerWithJob(workspace, [&workspace, photos = Arguments(values).photos("photos")] {

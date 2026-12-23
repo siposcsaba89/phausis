@@ -181,6 +181,7 @@
     "progress.jpegs": "JPEG-ek áthelyezése",
     "progress.count": "{done} / {count}",
     "progress.stopping": "Leállítás…",
+    "progress.other_drive": "A fotók másik meghajtóra kerülnek. Az eredeti fájlok csak a másolatok sikeres ellenőrzése után törlődnek.",
 
     "tidy.title": "JPEG-ek elkülönítése",
     "tidy.explanation": "A fényképezőgép által a RAW fotó mellé mentett JPEG-ek egy „JPEG” nevű almappába kerülnek. Semmi sem törlődik.",
@@ -205,6 +206,7 @@
     "doubt.other_camera": "Másik fényképezőgéppel készült",
 
     "files.moved.other": "{count} fotó áthelyezve ide: {folder}.",
+    "files.copied.other": "{count} fotó átmásolva ide: {folder}. Az eredeti fájlokat nem sikerült törölni, ezért a régi helyükön is megmaradtak: {files}",
     "files.jpegs_moved.other": "{count} JPEG áthelyezve.",
     "files.not_moved.other": "{count} fotó nem helyezhető át. {name}: {reason}",
     "files.not_recycled.other": "{count} fotó nem helyezhető a Lomtárba. {name}: {reason}",
@@ -212,7 +214,6 @@
     "files.left_behind.other": "A fotókhoz tartozó {count} fájl a régi helyén maradt: {files}",
     "files.folder_not_deleted": "A mappa nem törölhető: {folder}. {reason}",
     "files.move_not_started": "Az áthelyezés nem sikerült. {reason}",
-    "files.other_drive": "Másik meghajtón van: {folder}. Fotók csak ugyanazon a meghajtón belül helyezhetők át. Semmi sem változott.",
     "files.already_there": "A fotó már ebben a mappában van.",
 
     "format.megabytes": "{number} MB",
@@ -223,8 +224,8 @@
     "error.already_exists": "Már van ilyen nevű fájl.",
     "error.wrong_name": "Ez a név nem használható. Ne legyen benne \\ / : * ? \" < > |, és ne végződjön pontra vagy szóközre.",
     "error.drive": "Ellenőrizd, hogy csatlakozik-e a meghajtó, és van-e rajta szabad hely.",
-    "error.not_recyclable": "Nem olvasható, vagy a Lomtár nem tudná megőrizni.",
-    "error.not_movable": "A fotó nem olvasható, ezért változatlan marad.",
+    "error.not_recyclable": "A Lomtár nem tudná megőrizni.",
+    "error.not_movable": "A fotó vagy a mappa csak hivatkozás.",
     "error.jpeg_is_doubtful": "Nem biztos, hogy a fotóhoz tartozik.",
     "error.folder_exists": "Már van ilyen nevű mappa vagy fájl.",
     "error.folder_not_empty": "Nem üres, és csak üres mappa törölhető. A rejtett fájlok is számítanak, például a desktop.ini vagy a Thumbs.db.",

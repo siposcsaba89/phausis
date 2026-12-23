@@ -1,9 +1,14 @@
 #include "core/file_system.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <format>
+#include <memory>
+#include <new>
+#include <optional>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include "recycle_bin.h"
 
@@ -13,6 +18,7 @@
 #include <Windows.h>
 #else
 #include <cerrno>
+#include <cstdio>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -25,6 +31,31 @@ namespace core
 namespace
 {
 const size_t BLOCK_SIZE = 1 << 16;
+const size_t COPY_BLOCK = 1 << 20;
+const uint64_t FLUSH_EVERY = 16 << 20; /// so that the progress is that of the drive
+const std::align_val_t SECTOR{4096}; /// reading without the memory of the system needs it
+const int TRIES = 20; /// while another part of the program or a virus scanner reads the file
+const std::chrono::milliseconds BETWEEN_TRIES{100};
+
+struct FreeBlock
+{
+    void operator()(char * data) const { ::operator delete(data, SECTOR); }
+};
+using Block = std::unique_ptr<char, FreeBlock>;
+
+Block makeBlock()
+{
+    return Block(static_cast<char *>(::operator new(COPY_BLOCK, SECTOR)));
+}
+
+enum class Open
+{
+    Read,
+    ReadLocked, /// nobody can write it meanwhile, as far as the system knows such a lock
+    ReadFromDrive,
+    Write,
+    WriteNew
+};
 
 std::unexpected<model::Error> failure(const char * action, const fs::path & file, const std::error_code & error)
 {
@@ -43,25 +74,45 @@ std::unexpected<model::Error> failure(const char * action, const fs::path & file
         std::format("cannot {} {} (system error {})", action, toUtf8(file), error.value())});
 }
 
+std::unexpected<model::Error> cancelled()
+{
+    return std::unexpected(model::Error{model::ErrorCode::Cancelled, "the job was cancelled"});
+}
+
 #ifdef _WIN32
 std::error_code lastError()
 {
     const DWORD error = GetLastError();
     if (error == ERROR_WRITE_PROTECT || error == ERROR_NETWORK_ACCESS_DENIED)
         return std::make_error_code(std::errc::permission_denied);
-    if (error == ERROR_SHARING_VIOLATION)
+    if (error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION)
         return std::make_error_code(std::errc::device_or_resource_busy);
     return std::error_code(static_cast<int>(error), std::system_category());
+}
+
+int64_t toNumber(const FILETIME & time)
+{
+    return int64_t(uint64_t(time.dwHighDateTime) << 32 | time.dwLowDateTime);
+}
+
+FileStamp toStamp(const BY_HANDLE_FILE_INFORMATION & info)
+{
+    return {uint64_t(info.nFileSizeHigh) << 32 | info.nFileSizeLow, toNumber(info.ftLastWriteTime), info.dwVolumeSerialNumber,
+        uint64_t(info.nFileIndexHigh) << 32 | info.nFileIndexLow};
 }
 
 class File
 {
 public:
-    File(const fs::path & path, bool write) :
-        m_handle(CreateFileW(path.c_str(), write ? GENERIC_WRITE : GENERIC_READ,
-            write ? 0 : FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-            write ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr))
+    File(const fs::path & path, Open mode)
     {
+        const bool writes = mode == Open::Write || mode == Open::WriteNew;
+        const DWORD share = writes ? 0 : FILE_SHARE_READ | FILE_SHARE_DELETE | (mode == Open::ReadLocked ? 0 : FILE_SHARE_WRITE);
+        const DWORD creation = mode == Open::Write ? CREATE_ALWAYS : mode == Open::WriteNew ? CREATE_NEW : OPEN_EXISTING;
+        m_handle = CreateFileW(path.c_str(), writes ? GENERIC_WRITE : GENERIC_READ, share, nullptr, creation,
+            mode == Open::ReadFromDrive ? FILE_FLAG_NO_BUFFERING : FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (!isOpen() && mode == Open::ReadFromDrive && GetLastError() == ERROR_INVALID_PARAMETER)
+            m_handle = CreateFileW(path.c_str(), GENERIC_READ, share, nullptr, creation, FILE_ATTRIBUTE_NORMAL, nullptr);
     }
     ~File()
     {
@@ -91,8 +142,74 @@ public:
     {
         return FlushFileBuffers(m_handle);
     }
+    std::optional<FileStamp> stamp()
+    {
+        BY_HANDLE_FILE_INFORMATION info;
+        return GetFileInformationByHandle(m_handle, &info) ? std::optional(toStamp(info)) : std::nullopt;
+    }
+    bool takeTimes(File & from)
+    {
+        FILETIME created, changed;
+        return GetFileTime(from.m_handle, &created, nullptr, &changed) && SetFileTime(m_handle, &created, nullptr, &changed);
+    }
 private:
-    HANDLE m_handle;
+    HANDLE m_handle = INVALID_HANDLE_VALUE;
+};
+
+/// A file that is about to go. While it is open nobody can change it. It never changes the protection of a file.
+class LastLook
+{
+public:
+    explicit LastLook(const fs::path & path)
+    {
+        for (int i = 0; i < TRIES; ++i)
+        {
+            m_handle = CreateFileW(path.c_str(), DELETE | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
+                OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+            if (m_handle != INVALID_HANDLE_VALUE || GetLastError() != ERROR_SHARING_VIOLATION)
+                break;
+            std::this_thread::sleep_for(BETWEEN_TRIES);
+            SetLastError(ERROR_SHARING_VIOLATION);
+        }
+    }
+    ~LastLook()
+    {
+        close();
+    }
+    LastLook(LastLook && other) noexcept : m_handle(std::exchange(other.m_handle, INVALID_HANDLE_VALUE)) {}
+
+    std::optional<FileStamp> stamp()
+    {
+        BY_HANDLE_FILE_INFORMATION info;
+        if (m_handle == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(m_handle, &info))
+            return std::nullopt;
+        if (info.dwFileAttributes & FILE_ATTRIBUTE_READONLY)
+        {
+            SetLastError(ERROR_ACCESS_DENIED);
+            return std::nullopt;
+        }
+        return toStamp(info);
+    }
+    bool remove(const fs::path &)
+    {
+        FILE_DISPOSITION_INFO_EX at_once{FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS};
+        FILE_DISPOSITION_INFO on_close{TRUE};
+        bool ok = SetFileInformationByHandle(m_handle, FileDispositionInfoEx, &at_once, sizeof(at_once));
+        if (!ok && GetLastError() != ERROR_ACCESS_DENIED)
+            ok = SetFileInformationByHandle(m_handle, FileDispositionInfo, &on_close, sizeof(on_close));
+        const DWORD error = GetLastError();
+        close();
+        SetLastError(error);
+        return ok;
+    }
+private:
+    void close()
+    {
+        if (m_handle != INVALID_HANDLE_VALUE)
+            CloseHandle(std::exchange(m_handle, INVALID_HANDLE_VALUE));
+    }
+
+    HANDLE m_handle = INVALID_HANDLE_VALUE;
 };
 
 bool move(const fs::path & from, const fs::path & to, bool replace)
@@ -141,12 +258,29 @@ std::error_code lastError()
     return std::error_code(errno, std::generic_category());
 }
 
+FileStamp toStamp(const struct stat & info)
+{
+#ifdef __APPLE__
+    const timespec & time = info.st_mtimespec;
+#else
+    const timespec & time = info.st_mtim;
+#endif
+    return {uint64_t(info.st_size), int64_t(time.tv_sec) * 1'000'000'000 + time.tv_nsec, uint64_t(info.st_dev),
+        uint64_t(info.st_ino)};
+}
+
 class File
 {
 public:
-    File(const fs::path & path, bool write) :
-        m_file(::open(path.c_str(), write ? O_WRONLY | O_CREAT | O_TRUNC : O_RDONLY, 0666))
+    File(const fs::path & path, Open mode)
     {
+        const int flags = mode == Open::Write ? O_WRONLY | O_CREAT | O_TRUNC :
+            mode == Open::WriteNew ? O_WRONLY | O_CREAT | O_EXCL : O_RDONLY;
+        m_file = ::open(path.c_str(), flags, 0666);
+#ifdef POSIX_FADV_DONTNEED
+        if (isOpen() && mode == Open::ReadFromDrive)
+            ::posix_fadvise(m_file, 0, 0, POSIX_FADV_DONTNEED);
+#endif
     }
     ~File()
     {
@@ -182,21 +316,70 @@ public:
     {
         return ::fsync(m_file) == 0;
     }
+    std::optional<FileStamp> stamp()
+    {
+        struct stat info;
+        return ::fstat(m_file, &info) == 0 ? std::optional(toStamp(info)) : std::nullopt;
+    }
+    bool takeTimes(File & from)
+    {
+        struct stat info;
+        if (::fstat(from.m_file, &info) != 0)
+            return false;
+#ifdef __APPLE__
+        const timespec times[2] = {info.st_atimespec, info.st_mtimespec};
+#else
+        const timespec times[2] = {info.st_atim, info.st_mtim};
+#endif
+        return ::futimens(m_file, times) == 0;
+    }
 private:
-    int m_file;
+    int m_file = -1;
+};
+
+/// A file that is about to go.
+class LastLook
+{
+public:
+    explicit LastLook(const fs::path & path) : m_path(path) {}
+
+    std::optional<FileStamp> stamp()
+    {
+        struct stat info;
+        if (::lstat(m_path.c_str(), &info) != 0)
+            return std::nullopt;
+        if (!S_ISREG(info.st_mode) || !(info.st_mode & S_IWUSR))
+        {
+            errno = EACCES;
+            return std::nullopt;
+        }
+        return toStamp(info);
+    }
+    bool remove(const fs::path & path)
+    {
+        return ::unlink(path.c_str()) == 0;
+    }
+private:
+    fs::path m_path;
 };
 
 bool move(const fs::path & from, const fs::path & to, bool replace)
 {
     std::error_code error;
-    if (!replace && fs::exists(to, error))
+    bool moved = false;
+#ifdef RENAME_NOREPLACE
+    moved = !replace && ::renameat2(AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE) == 0;
+    if (!moved && !replace && errno != EINVAL && errno != ENOSYS)
+        return false;
+#endif
+    if (!moved && !replace && fs::exists(to, error))
     {
         errno = EEXIST;
         return false;
     }
-    if (::rename(from.c_str(), to.c_str()) != 0)
+    if (!moved && ::rename(from.c_str(), to.c_str()) != 0)
         return false;
-    File folder(to.parent_path(), false);
+    File folder(to.parent_path(), Open::Read);
     if (folder.isOpen())
         folder.flush();
     return true;
@@ -263,7 +446,7 @@ model::Result<fs::path> DiskFileSystem::realPath(const fs::path & file)
 
 model::Result<std::string> DiskFileSystem::read(const fs::path & path, size_t limit)
 {
-    File file(path, false);
+    File file(path, Open::Read);
     if (!file.isOpen())
         return failure("read", path, lastError());
     std::string result;
@@ -284,7 +467,7 @@ model::Result<std::string> DiskFileSystem::read(const fs::path & path, size_t li
 
 model::Result<void> DiskFileSystem::write(const fs::path & path, std::string_view data)
 {
-    File file(path, true);
+    File file(path, Open::Write);
     if (!file.isOpen() || !file.write(data.data(), data.size()) || !file.flush())
         return failure("write", path, lastError());
     return {};
@@ -383,6 +566,117 @@ model::Result<void> DiskFileSystem::canRecycle(const fs::path & file)
 model::Result<fs::path> DiskFileSystem::recycle(const fs::path & file)
 {
     return recycleFile(file);
+}
+
+model::Result<uint64_t> DiskFileSystem::freeSpace(const fs::path & folder)
+{
+    std::error_code error;
+    const fs::space_info space = fs::space(folder, error);
+    if (error)
+        return failure("read", folder, error);
+    return space.available;
+}
+
+model::Result<FileStamp> DiskFileSystem::stamp(const fs::path & path)
+{
+    File file(path, Open::Read);
+    const auto stamp = file.isOpen() ? file.stamp() : std::nullopt;
+    if (!stamp)
+        return failure("read", path, lastError());
+    return *stamp;
+}
+
+model::Result<FileStamp> DiskFileSystem::copy(const fs::path & path, const fs::path & new_path, const CopyProgress & progress)
+{
+    File from(path, Open::ReadLocked);
+    const auto stamp = from.isOpen() ? from.stamp() : std::nullopt;
+    if (!stamp)
+        return failure("read", path, lastError());
+    File to(new_path, Open::WriteNew);
+    if (!to.isOpen())
+        return failure("write", new_path, lastError());
+    const Block block = makeBlock();
+    uint64_t waiting = 0;
+    for (size_t count = 0;;)
+    {
+        if (!from.read(block.get(), COPY_BLOCK, count))
+            return failure("read", path, lastError());
+        if (count == 0)
+            break;
+        if (!to.write(block.get(), count) || ((waiting += count) >= FLUSH_EVERY && !to.flush()))
+            return failure("write", new_path, lastError());
+        if (waiting >= FLUSH_EVERY)
+            waiting = 0;
+        if (!progress(count))
+            return cancelled();
+    }
+    if (!to.takeTimes(from) || !to.flush())
+        return failure("write", new_path, lastError());
+    if (from.stamp() != stamp)
+        return failure("copy", path, std::make_error_code(std::errc::device_or_resource_busy));
+    return *stamp;
+}
+
+model::Result<uint64_t> DiskFileSystem::countEqual(const fs::path & path, const fs::path & copy, const CopyProgress & progress)
+{
+    File first(path, Open::Read), second(copy, Open::ReadFromDrive);
+    if (!first.isOpen())
+        return failure("read", path, lastError());
+    if (!second.isOpen())
+        return failure("read", copy, lastError());
+    const Block block = makeBlock(), other = makeBlock();
+    for (uint64_t equal = 0;;)
+    {
+        size_t count = 0, other_count = 0;
+        if (!second.read(other.get(), COPY_BLOCK, other_count))
+            return failure("read", copy, lastError());
+        for (size_t part = 1; part > 0 && count < other_count; count += part)
+            if (!first.read(block.get() + count, other_count - count, part))
+                return failure("read", path, lastError());
+        const size_t same = std::mismatch(block.get(), block.get() + count, other.get(), other.get() + other_count).first -
+            block.get();
+        equal += same;
+        if (same < other_count || other_count == 0)
+            return equal;
+        if (!progress(same))
+            return cancelled();
+    }
+}
+
+std::vector<LeftFile> DiskFileSystem::removeCopied(const std::vector<VerifiedCopy> & copies)
+{
+    std::vector<LastLook> originals;
+    originals.reserve(copies.size());
+    std::optional<std::string> problem;
+    for (const VerifiedCopy & copy : copies)
+    {
+        originals.emplace_back(copy.original());
+        const auto now = originals.back().stamp();
+        if (!now)
+            problem = failure("remove", copy.original(), lastError()).error().message;
+        else if (*now != copy.originalStamp())
+            problem = toUtf8(copy.original()) + " has changed since it was copied";
+        else if (stamp(copy.copy()) != copy.copyStamp())
+            problem = toUtf8(copy.copy()) + " is not there any more or has changed";
+        if (problem)
+            break;
+    }
+    std::vector<LeftFile> left;
+    for (size_t i = 0; i < copies.size(); ++i)
+    {
+        const fs::path & file = copies[i].original();
+        std::string reason = problem.value_or("");
+        if (!problem && !originals[i].remove(file))
+            reason = failure("remove", file, lastError()).error().message;
+        if (reason.empty() && exists(file))
+            reason = "the system keeps it until another program closes it";
+        if (reason.empty())
+            continue;
+        left.push_back({file, reason, true});
+        if (i == 0)
+            problem = reason;
+    }
+    return left;
 }
 
 model::Result<void> writeNewFile(FileSystem & files, const fs::path & file, std::string_view data)

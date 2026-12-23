@@ -45,6 +45,15 @@ protected:
         return result.value();
     }
 
+    /// Until the work waits that a cancel does not stop.
+    void startFilesMoving()
+    {
+        workspace->runPending();
+        workers->runOne();
+        workspace->runPending();
+        ASSERT_EQ(workers->waiting.size(), 1u);
+    }
+
     model::Result<core::JobResult> finish(const model::Result<uint64_t> & job)
     {
         settle();
@@ -69,6 +78,12 @@ protected:
         EXPECT_EQ(result.error().code, code) << result.error().message;
         EXPECT_EQ(files->files, before);
         EXPECT_EQ(count(EventType::PhotoMoved), 0);
+    }
+
+    void expectRefusedNow(const std::function<model::Result<MovedFiles>()> & change, ErrorCode code)
+    {
+        events.clear();
+        expectRefused(change, code);
     }
 
     std::optional<PairDoubt> doubtOfA()
@@ -167,7 +182,8 @@ TEST_F(FileChanges, NothingIsReplaced)
         expectRefused([&] { return move(); }, ErrorCode::AlreadyExists);
         files->files.erase(fs::path("D:/other") / name);
     }
-    expectRefused([&] { return move("E:/other"); }, ErrorCode::Unsupported);
+    files->files["E:/other/a.JPG"] = "of somebody else";
+    expectRefused([&] { return move("E:/other"); }, ErrorCode::AlreadyExists);
     expectRefused([&] { return rename("A"); }, ErrorCode::AlreadyExists);
     expectRefused([&] { return rename("b"); }, ErrorCode::AlreadyExists);
     EXPECT_EQ(workspace->find(A)->state()->tone.exposure, 1.0f);
@@ -190,8 +206,7 @@ TEST_F(FileChanges, OpenSessionMakesThePhotoBusy)
     session->cancel();
 
     ASSERT_TRUE(core::startMoving(*workspace, {A}, "D:/other"));
-    workspace->runPending();
-    ASSERT_EQ(workers->waiting.size(), 1u);
+    startFilesMoving();
     EXPECT_EQ(workspace->begin(A, param::exposure, Actor::User).error().code, ErrorCode::Busy);
     Outcome late;
     setExposure(A, 2.0f, late.done());
@@ -227,8 +242,7 @@ TEST_F(FileChanges, ClosingFinishesAMoveThatHasStarted)
 {
     addEdit();
     ASSERT_TRUE(core::startMoving(*workspace, {A, B}, "D:/other"));
-    workspace->runPending();
-    ASSERT_EQ(workers->waiting.size(), 1u);
+    startFilesMoving();
     workspace->close();
     workspace->runPending();
     EXPECT_FALSE(workspace->isClosed());
@@ -248,6 +262,169 @@ TEST_F(FileChanges, FallbackEditMovesToThePhoto)
     ASSERT_TRUE(move());
     EXPECT_TRUE(files->files.contains(editOf(NEW)));
     EXPECT_TRUE(std::ranges::none_of(files->files, [](const auto & file) { return file.first.parent_path() == FALLBACK; }));
+}
+
+TEST_F(FileChanges, TheTidiedJpegFollows)
+{
+    const fs::path tidied = "D:/photos/JPEG/a.JPG";
+    const auto expectAt = [&](const fs::path & jpeg) {
+        const auto found = std::ranges::find_if(files->files, [](const auto & file) { return core::isJpegName(file.first); });
+        ASSERT_NE(found, files->files.end());
+        EXPECT_EQ(found->first, jpeg);
+    };
+    addJpeg(tidied);
+    ASSERT_TRUE(rename("beach"));
+    expectAt("D:/photos/JPEG/beach.JPG");
+    addPhoto(A, source->photos[A]);
+    files->times[A.path] = 0;
+    files->files.erase("D:/photos/JPEG/beach.JPG");
+
+    addJpeg(tidied);
+    ASSERT_TRUE(move());
+    expectAt("D:/other/JPEG/a.JPG");
+    EXPECT_TRUE(files->folders.contains("D:/other/JPEG"));
+    files->files.erase("D:/other/JPEG/a.JPG");
+    files->files.erase(NEW.path);
+
+    addPhoto(A, source->photos[A]);
+    addJpeg(tidied);
+    ASSERT_TRUE(move("D:/photos/JPEG"));
+    expectAt(tidied);
+    files->files.erase("D:/photos/JPEG/a.CR2");
+
+    addPhoto(A, source->photos[A]);
+    files->not_recyclable.insert(tidied);
+    expectRefusedNow([&] { return recycle(); }, ErrorCode::Unsupported);
+    files->not_recyclable.clear();
+    ASSERT_TRUE(recycle());
+    EXPECT_TRUE(files->recycled.contains(tidied));
+}
+
+TEST_F(FileChanges, ADoubtfulTidiedJpegStays)
+{
+    const fs::path tidied = "D:/photos/JPEG/a.JPG";
+    addJpeg(tidied);
+    const auto left = [&](const fs::path & extra) {
+        files->files[extra] = "x";
+        const auto names = files->fileNames("D:/photos").value();
+        core::JpegPairs pairs(files, source, services().exports);
+        const auto found = pairs.findWithTidied(A, names).value();
+        files->files.erase(extra);
+        return found.back().doubt;
+    };
+    EXPECT_EQ(left("D:/photos/b.txt"), std::nullopt);
+    EXPECT_EQ(left("D:/photos/a.jpg"), PairDoubt::SeveralJpegs);
+    EXPECT_EQ(left("D:/photos/JPEG/a.CR2"), PairDoubt::SeveralPhotos);
+    EXPECT_EQ(left("D:/photos/JPEG/a.JPG.xmp"), PairDoubt::HasOwnFiles);
+    EXPECT_EQ(left("D:/photos/JPEG/a.xmp"), PairDoubt::HasOwnFiles);
+
+    source->jpegs[tidied].software = "PixelLight";
+    const auto moved = move();
+    ASSERT_TRUE(moved);
+    ASSERT_EQ(moved->left.size(), 1u);
+    EXPECT_EQ(moved->left[0].file, tidied);
+    EXPECT_FALSE(moved->left[0].failed);
+    EXPECT_TRUE(files->files.contains(tidied));
+}
+
+TEST_F(FileChanges, PhotosInTheJpegFolderKeepTheirOwnJpeg)
+{
+    const model::PhotoId inside{"D:/photos/JPEG/a.CR2"};
+    const fs::path jpeg = "D:/photos/JPEG/a.JPG";
+    addPhoto(inside, source->photos[A]);
+    addJpeg(jpeg);
+    core::JpegPairs pairs(files, source, services().exports);
+    const auto doubt = [&] {
+        return pairs.findWithTidied(inside, files->fileNames("D:/photos/JPEG").value()).value().at(0).doubt;
+    };
+    EXPECT_EQ(doubt(), PairDoubt::SeveralPhotos);
+    files->files.erase(A.path);
+    EXPECT_EQ(doubt(), std::nullopt);
+}
+
+TEST_F(FileChanges, APhotoThatCannotBeReadMovesWithItsEdit)
+{
+    source->photos.clear();
+    for (const std::string text : {"{\"format_version\": 1, \"cut off", "{\"format_version\": 99}"})
+    {
+        files->files[editOf(A)] = text;
+        files->files["D:/photos/a.CR2.pixellight.json.corrupt"] = "older";
+        const auto moved = move();
+        ASSERT_TRUE(moved) << moved.error().message;
+        EXPECT_TRUE(moved->isComplete());
+        EXPECT_EQ(files->files[editOf(NEW)], text);
+        EXPECT_TRUE(files->files.contains("D:/other/a.CR2.pixellight.json.corrupt"));
+        EXPECT_FALSE(files->files.contains(A.path) || files->files.contains(editOf(A)));
+        files->files[A.path] = files->files[NEW.path];
+        std::erase_if(files->files, [](const auto & file) { return file.first.parent_path() == "D:/other"; });
+    }
+    files->files[editOf(A)] = "x";
+    ASSERT_TRUE(rename("beach"));
+    EXPECT_EQ(files->files[editOf(RENAMED)], "x");
+    files->files[A.path] = "raw";
+    files->files[editOf(A)] = "x";
+    ASSERT_TRUE(recycle());
+    EXPECT_TRUE(files->recycled.contains(A.path) && files->recycled.contains(editOf(A)));
+    EXPECT_EQ(source->reads[A], 0);
+}
+
+TEST_F(FileChanges, AnUnreadablePhotoGetsNoEditOfAnotherOne)
+{
+    files->read_only_folders.insert("D:/photos");
+    setExposure(A, 1.0f);
+    waitForSave();
+    files->read_only_folders.clear();
+    const auto edit = std::ranges::find_if(files->files, [](const auto & file) { return file.first.parent_path() == FALLBACK; })->first;
+    const std::string of_first = files->files[edit], first = files->files[A.path];
+    source->photos.clear();
+    start();
+    for (const std::string text : {of_first, std::string("{")})
+    {
+        files->files[A.path] = "another photo in the same place";
+        files->files[edit] = text;
+        const auto moved = move();
+        ASSERT_TRUE(moved) << moved.error().message;
+        EXPECT_FALSE(files->files.contains(editOf(NEW)));
+        EXPECT_EQ(files->files[edit], text);
+        EXPECT_EQ(moved->isComplete(), text == of_first);
+        files->files.erase(NEW.path);
+    }
+    files->files[A.path] = first;
+    files->files[edit] = of_first;
+    ASSERT_TRUE(move());
+    EXPECT_EQ(files->files[editOf(NEW)], of_first);
+    EXPECT_FALSE(files->files.contains(edit));
+}
+
+TEST_F(FileChanges, AFileThatCannotBeOpenedStays)
+{
+    files->unreadable.insert(A.path);
+    expectRefused([&] { return move(); }, ErrorCode::IoFailure);
+    expectRefused([&] { return recycle(); }, ErrorCode::IoFailure);
+}
+
+TEST_F(FileChanges, CommandsAroundAMoveOfAnUnreadablePhoto)
+{
+    source->photos.erase(A);
+    Outcome before, after;
+    std::optional<model::Result<MovedFiles>> moved;
+    setExposure(A, 1.0f, before.done());
+    core::renamePhoto(*workspace, A, "b", [&](model::Result<MovedFiles> result) { moved = std::move(result); });
+    setExposure(A, 1.0f, after.done());
+    settle();
+    EXPECT_EQ(before.calls, 1);
+    EXPECT_EQ(after.calls, 1);
+    EXPECT_EQ(moved->error().code, ErrorCode::AlreadyExists);
+
+    source->photos[A] = photoInfo();
+    core::renamePhoto(*workspace, A, "b", [&](model::Result<MovedFiles> result) { moved = std::move(result); });
+    Outcome later;
+    setExposure(A, 2.0f, later.done());
+    workspace->runPending();
+    EXPECT_EQ(workers->waiting.size(), 1u) << "it is not loaded while its files move";
+    settle();
+    EXPECT_FALSE(*moved);
+    EXPECT_TRUE(later.succeeded()) << "it is loaded after the move has failed";
 }
 
 TEST_F(FileChanges, GroupUndoReachesAMovedPhoto)
@@ -359,6 +536,288 @@ TEST_F(FileChanges, JpegsAreListedAndCheckedAgainBeforeTheyMove)
     const auto moved = finish(core::startMovingJpegs(*workspace, {JPEG}, "JPEG"));
     ASSERT_TRUE(moved) << moved.error().message;
     EXPECT_TRUE(files->files.contains("D:/photos/JPEG/a.JPG"));
+}
+
+class ToAnotherDrive : public FileChanges
+{
+protected:
+    ToAnotherDrive()
+    {
+        source->photos[THERE] = source->photos[A];
+        addEdit();
+        addJpeg(TIDIED);
+        files->files["D:/photos/a.xmp"] = "xmp";
+        files->times[TIDIED] = files->times[A.path] = 7;
+        for (const auto & [from, to] : PLACES)
+            originals[from] = files->files[from];
+        before = files->files;
+    }
+
+    model::Result<MovedFiles> moveThere()
+    {
+        return move("E:/other");
+    }
+
+    void expectWhole(bool in_old_place)
+    {
+        for (const auto & [from, to] : PLACES)
+        {
+            EXPECT_EQ(files->files.contains(from), in_old_place) << from;
+            EXPECT_EQ(files->files[in_old_place ? from : to], originals[from]) << from;
+        }
+    }
+
+    bool hasTemporaryFiles() const
+    {
+        return std::ranges::any_of(files->files, [](const auto & file) { return file.first.extension() == ".pixellight-copying"; });
+    }
+
+    void again()
+    {
+        files->files = before;
+        files->folders.clear();
+        events.clear();
+        start();
+    }
+
+    const fs::path TIDIED = "D:/photos/JPEG/a.JPG";
+    const model::PhotoId THERE{"E:/other/a.CR2"};
+    const std::map<fs::path, fs::path> PLACES = {{A.path, THERE.path}, {editOf(A), editOf(THERE)},
+        {TIDIED, "E:/other/JPEG/a.JPG"}, {"D:/photos/a.xmp", "E:/other/a.xmp"}};
+    std::map<fs::path, std::string> originals, before;
+};
+
+TEST_F(ToAnotherDrive, EverythingGoesAlongAndTheOriginalsAreDeleted)
+{
+    const auto moved = moveThere();
+    ASSERT_TRUE(moved) << moved.error().message;
+    EXPECT_TRUE(moved->isComplete());
+    EXPECT_FALSE(moved->is_copy);
+    EXPECT_EQ(moved->photo, THERE.path);
+    EXPECT_EQ(moved->others.size(), 3u);
+    expectWhole(false);
+    EXPECT_FALSE(hasTemporaryFiles());
+    EXPECT_TRUE(files->recycled.empty());
+    EXPECT_EQ(files->times[THERE.path], 7);
+    EXPECT_EQ(files->times["E:/other/JPEG/a.JPG"], 7);
+    EXPECT_EQ(count(EventType::PhotoMoved), 1);
+    EXPECT_EQ(loaded(THERE).state()->tone.exposure, 1.0f);
+}
+
+TEST_F(ToAnotherDrive, ACrashOrFailureAtAnyStepLosesNothing)
+{
+    for (const bool crash : {true, false})
+        for (int step = 0;; ++step)
+        {
+            SCOPED_TRACE(std::format("{} {}", crash ? "crash" : "failure", step));
+            again();
+            files->changes = 0;
+            files->fail_at = step;
+            files->fail_from_there = crash;
+            const auto moved = moveThere();
+            if (files->changes <= step)
+            {
+                EXPECT_GE(step, 13) << "4 copies, 1 folder, 4 names, 4 originals";
+                expectWhole(false);
+                break;
+            }
+            files->fail_at.reset();
+            files->fail_from_there = false;
+            for (const auto & [from, to] : PLACES)
+                EXPECT_TRUE((files->files.contains(from) && files->files[from] == originals[from]) ||
+                    (files->files.contains(to) && files->files[to] == originals[from])) << from;
+            const bool is_old = files->files.contains(A.path), is_new = files->files.contains(THERE.path);
+            EXPECT_TRUE(is_old || is_new);
+            if (is_old)
+                expectWhole(true);
+            if (is_new)
+                for (const auto & [from, to] : PLACES)
+                    EXPECT_EQ(files->files[to], originals[from]) << to;
+            EXPECT_EQ(moved.has_value(), is_new);
+            if (moved)
+            {
+                EXPECT_EQ(moved->is_copy, is_old);
+                EXPECT_EQ(moved->isComplete(), !is_old && !files->files.contains(TIDIED) && !files->files.contains(editOf(A)) &&
+                    !files->files.contains("D:/photos/a.xmp"));
+            }
+            else if (!crash)
+                EXPECT_EQ(files->files, before);
+            start();
+            EXPECT_EQ(loaded(is_new ? THERE : A).state()->tone.exposure, 1.0f);
+            if (is_old)
+                EXPECT_EQ(loaded(A).state()->tone.exposure, 1.0f);
+        }
+}
+
+TEST_F(ToAnotherDrive, WhenTheOriginalsCannotBeDeletedBothArePhotos)
+{
+    const core::Document & document = loaded(A);
+    for (const fs::path & file : {A.path, TIDIED})
+    {
+        files->write_protected = {file};
+        const auto copied = moveThere();
+        ASSERT_TRUE(copied) << copied.error().message;
+        EXPECT_TRUE(copied->is_copy);
+        EXPECT_EQ(copied->left.size(), 4u);
+        EXPECT_EQ(copied->left[0].file, A.path);
+        expectWhole(true);
+        for (const auto & [from, to] : PLACES)
+            EXPECT_EQ(files->files[to], originals[from]) << to;
+        EXPECT_EQ(count(EventType::PhotoMoved), 0);
+        EXPECT_EQ(workspace->find(A), &document);
+        std::erase_if(files->files, [](const auto & other) { return other.first.root_name() == "E:"; });
+        files->folders.clear();
+    }
+    files->write_protected = {A.path};
+    ASSERT_TRUE(moveThere());
+    setExposure(A, 2.0f);
+    waitForSave();
+    EXPECT_EQ(loaded(THERE).state()->tone.exposure, 1.0f);
+    EXPECT_EQ(loaded(A).state()->tone.exposure, 2.0f);
+}
+
+TEST_F(ToAnotherDrive, AFileThatChangesIsNeverDeleted)
+{
+    files->before_removing = [&] { files->times[TIDIED] = 8; };
+    EXPECT_TRUE(moveThere()->is_copy);
+    expectWhole(true);
+    files->before_removing = [&] { files->files.erase(THERE.path); };
+    again();
+    EXPECT_TRUE(moveThere()->is_copy);
+    expectWhole(true);
+    files->before_removing = nullptr;
+
+    again();
+    ASSERT_TRUE(core::startMoving(*workspace, {A}, "E:/other"));
+    startFilesMoving();
+    files->files[TIDIED] = "changed";
+    settle();
+    EXPECT_TRUE(files->files.contains(A.path));
+    EXPECT_FALSE(files->files.contains(THERE.path) || hasTemporaryFiles());
+
+    again();
+    ASSERT_TRUE(core::startMoving(*workspace, {A}, "E:/other"));
+    startFilesMoving();
+    files->files["D:/photos/a.CR2.xmp"] = "new";
+    settle();
+    expectWhole(true);
+    EXPECT_FALSE(files->files.contains(THERE.path) || hasTemporaryFiles());
+}
+
+TEST_F(ToAnotherDrive, NothingHappensWhenACopyIsNotTheSameOrHasNoRoom)
+{
+    files->bad_copies = true;
+    expectRefused([&] { return moveThere(); }, ErrorCode::IoFailure);
+    files->bad_copies = false;
+    files->free_space = 1000;
+    expectRefused([&] { return moveThere(); }, ErrorCode::IoFailure);
+    files->free_space = 1 << 30;
+    files->unreadable.insert(TIDIED);
+    expectRefused([&] { return moveThere(); }, ErrorCode::Busy);
+}
+
+TEST_F(ToAnotherDrive, EditingGoesOnUntilTheCopyIsThere)
+{
+    ASSERT_TRUE(core::startMoving(*workspace, {A}, "E:/other"));
+    workspace->runPending();
+    ASSERT_EQ(workers->waiting.size(), 1u);
+    setExposure(A, 3.0f);
+    workspace->runPending();
+    EXPECT_EQ(workspace->find(A)->state()->tone.exposure, 3.0f);
+    settle();
+    EXPECT_EQ(loaded(THERE).state()->tone.exposure, 3.0f);
+    EXPECT_FALSE(files->files.contains(A.path) || files->files.contains(editOf(A)));
+}
+
+TEST_F(ToAnotherDrive, CancelStopsInTheMiddleOfAPhoto)
+{
+    const uint64_t job = core::startMoving(*workspace, {A, B}, "E:/other").value();
+    for (const bool is_copied : {false, true})
+    {
+        const uint64_t number = is_copied ? core::startMoving(*workspace, {A}, "E:/other").value() : job;
+        workspace->runPending();
+        ASSERT_EQ(workers->waiting.size(), 1u);
+        if (is_copied)
+            workers->runOne();
+        ASSERT_TRUE(workspace->jobs().cancel(number));
+        settle();
+        const core::Job & ended = *workspace->jobs().find(number);
+        ASSERT_TRUE(ended.isFinished());
+        EXPECT_EQ(ended.items[0].result->error().code, ErrorCode::Cancelled);
+        EXPECT_EQ(files->files, before);
+    }
+    auto session = std::make_shared<core::EditSession>(workspace->begin(A, param::exposure, Actor::User).value());
+    expectRefused([&] { return moveThere(); }, ErrorCode::Busy);
+    session->cancel();
+}
+
+TEST_F(ToAnotherDrive, OldTemporaryFilesAreRemovedOnlyWhenTheirContentIsSafe)
+{
+    const fs::path part = "E:/other/a.CR2.12345678-1.pixellight-copying", other = "E:/other/a.CR2.12345678-2.pixellight-copying",
+        of_another = "E:/other/b.CR2.12345678-3.pixellight-copying";
+    files->files[part] = originals[A.path].substr(0, 5);
+    files->files[other] = "something else";
+    files->files[of_another] = "x";
+    const auto moved = moveThere();
+    ASSERT_TRUE(moved);
+    EXPECT_TRUE(moved->isComplete());
+    ASSERT_EQ(moved->left.size(), 1u);
+    EXPECT_EQ(moved->left[0].file, other);
+    EXPECT_FALSE(files->files.contains(part));
+    EXPECT_TRUE(files->files.contains(other) && files->files.contains(of_another));
+}
+
+TEST_F(ToAnotherDrive, OnARealDisk)
+{
+    class TwoDrives : public core::DiskFileSystem
+    {
+    public:
+        model::Result<bool> isSameDrive(const fs::path &, const fs::path &) override { return false; }
+    };
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / "pixellight two drives";
+    const fs::perms writing = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
+    std::error_code ignored;
+    fs::permissions(folder / "card" / "c.CR2", writing, fs::perm_options::add, ignored);
+    fs::remove_all(folder);
+    fs::create_directories(folder / "card" / "JPEG");
+    fs::create_directories(folder / "other");
+    const std::string large(3'000'000, 'x');
+    for (const char * name : {"a.CR2", "b.CR2", "c.CR2"})
+        std::ofstream(folder / "card" / name, std::ios::binary) << large << name;
+    std::ofstream(folder / "card" / "a.CR2.pixellight.json") << "damaged";
+    std::ofstream(folder / "card" / "empty.CR2");
+    const auto old = fs::file_time_type::clock::now() - 1000h;
+    fs::last_write_time(folder / "card" / "a.CR2", old);
+    const auto written = fs::last_write_time(folder / "card" / "a.CR2");
+    fs::permissions(folder / "card" / "c.CR2", writing, fs::perm_options::remove);
+    core::Services parts = services();
+    parts.disk = std::make_shared<TwoDrives>();
+    parts.files = std::make_shared<core::EditFiles>(parts.disk, folder / "data");
+    parts.exports = std::make_shared<core::ExportFiles>(parts.disk, folder / "data" / "exports.json");
+    {
+        core::Workspace real(std::move(parts));
+        std::ifstream reader(folder / "card" / "b.CR2");
+        const uint64_t number = core::startMoving(real, {{folder / "card" / "a.CR2"}, {folder / "card" / "b.CR2"},
+            {folder / "card" / "c.CR2"}, {folder / "card" / "empty.CR2"}}, folder / "other").value();
+        for (real.runPending(); !workers->waiting.empty(); real.runPending())
+            workers->runOne();
+        const core::Job & job = *real.jobs().find(number);
+        for (const core::JobItem & item : job.items)
+            ASSERT_TRUE(*item.result) << item.result->error().message;
+        EXPECT_FALSE((*job.items[0].result)->moved.is_copy);
+#ifdef _WIN32
+        EXPECT_TRUE((*job.items[1].result)->moved.is_copy) << "another program reads it";
+#endif
+        EXPECT_TRUE((*job.items[2].result)->moved.is_copy) << "it is write-protected";
+        EXPECT_FALSE((*job.items[3].result)->moved.is_copy);
+    }
+    EXPECT_FALSE(fs::exists(folder / "card" / "a.CR2") || fs::exists(folder / "card" / "a.CR2.pixellight.json"));
+    EXPECT_TRUE(fs::exists(folder / "card" / "c.CR2"));
+    EXPECT_EQ(fs::last_write_time(folder / "other" / "a.CR2"), written);
+    EXPECT_EQ(fs::file_size(folder / "other" / "a.CR2"), large.size() + 5);
+    EXPECT_EQ(std::distance(fs::directory_iterator(folder / "other"), {}), 5);
+    fs::permissions(folder / "card" / "c.CR2", writing, fs::perm_options::add);
+    fs::remove_all(folder);
 }
 
 TEST_F(FileChanges, OnARealDisk)

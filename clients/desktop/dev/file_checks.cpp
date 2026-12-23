@@ -225,15 +225,6 @@ void checkPhotos(Application & application, Script & script, Report & report, co
         editor.photoNumber() == number && !application.isInGallery() && photoAt(gallery, moved) == photo,
         noticeOf(application));
 
-    const fs::path elsewhere = fs::temp_directory_path().root_path();
-    if (!isSamePath(elsewhere, folder.root_path()))
-    {
-        editor.dismissNotice();
-        application.files().move({{moved}}, elsewhere);
-        script.waitUntil([&] { return !noticeOf(application).empty(); });
-        report.check("another drive is refused before anything starts", fs::exists(moved), noticeOf(application));
-    }
-
     application.explorer().toggleSubfolders();
     script.settle();
     script.settle();
@@ -281,11 +272,41 @@ void checkPhotos(Application & application, Script & script, Report & report, co
     script.settle();
 }
 
+void checkOtherDrive(Application & application, Script & script, Report & report, const fs::path & folder)
+{
+    const fs::path elsewhere = fs::canonical(fs::temp_directory_path()) / "pixellight other drive";
+    if (isSamePath(elsewhere.root_path(), folder.root_path()))
+        return;
+    std::error_code ignored;
+    fs::remove_all(elsewhere, ignored);
+    fs::create_directories(elsewhere);
+    Popup popup(application, script);
+    const fs::path photo = folder / "to another drive.CR2";
+    fs::copy_file(folder / "d.CR2", photo);
+    script.waitUntil([&] { return photoAt(application.gallery(), photo) >= 0; });
+    script.settle();
+    const auto size = fs::file_size(photo);
+    application.editor().dismissNotice();
+    application.files().move({{photo}}, elsewhere);
+    std::string hint;
+    script.waitUntil([&] {
+        if (popup.isOpen() && hint.empty())
+            hint = popup.text(".dialog-content p");
+        return !noticeOf(application).empty();
+    });
+    script.settle();
+    report.check("a photo moves to another drive, with a hint and progress", !fs::exists(photo) && !popup.isOpen() &&
+        fs::file_size(elsewhere / photo.filename(), ignored) == size && !hint.empty() &&
+        photoAt(application.gallery(), photo) < 0, hint + " / " + noticeOf(application));
+    fs::remove_all(elsewhere, ignored);
+    application.editor().dismissNotice();
+}
+
 void checkRecycleBin(Application & application, Script & script, Report & report, const fs::path & folder)
 {
     Gallery & gallery = application.gallery();
     Popup popup(application, script);
-    const fs::path broken = folder / "damaged.CR2", small = folder / "PixelLight test, can be deleted.dng";
+    const fs::path broken = folder / "PixelLight test, can be deleted, damaged.CR2", small = folder / "PixelLight test, can be deleted.dng";
     std::ofstream(broken) << "test";
     fs::copy_file(folder.parent_path() / "tiny" / "small.dng", small);
     script.waitUntil([&] { return photoAt(gallery, small) >= 0 && photoAt(gallery, broken) >= 0; });
@@ -298,8 +319,10 @@ void checkRecycleBin(Application & application, Script & script, Report & report
         popup.click(0);
     };
     recycle(broken);
-    script.waitUntil([&] { return !noticeOf(application).empty(); });
-    report.check("a photo that cannot be read stays", fs::exists(broken), noticeOf(application));
+    report.check("a photo that cannot be read goes to the recycle bin too", script.waitUntil([&] {
+        return !fs::exists(broken) && photoAt(gallery, broken) < 0;
+    }), noticeOf(application));
+    script.settle();
     application.editor().dismissNotice();
     const size_t count = gallery.count();
     recycle(small);
@@ -348,6 +371,7 @@ void checkFiles(Application & application, Script & script, Report & report)
     openFolder(application, script, folder);
     checkFolders(application, script, report, folder);
     checkPhotos(application, script, report, folder);
+    checkOtherDrive(application, script, report, folder);
     if (fs::exists(root / "tiny" / "small.dng"))
         checkRecycleBin(application, script, report, folder);
     if (fs::exists(root / "pairs"))

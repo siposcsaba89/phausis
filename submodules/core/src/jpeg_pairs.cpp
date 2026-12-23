@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <iterator>
 #include <span>
 #include <string>
 #include <utility>
@@ -88,6 +89,15 @@ bool isSameName(const fs::path & a, const fs::path & b)
     return lowerCase(a) == lowerCase(b);
 }
 
+model::Result<fs::path> findJpegSubfolder(FileSystem & files, const fs::path & folder)
+{
+    return files.folderNames(folder).transform([&](std::vector<fs::path> && names) {
+        std::erase_if(names, [](const fs::path & name) { return !isSameName(name, JPEG_SUBFOLDER); });
+        const auto exact = std::ranges::find(names, fs::path(JPEG_SUBFOLDER));
+        return names.empty() ? fs::path() : folder / (exact == names.end() ? names.front() : *exact);
+    });
+}
+
 JpegPairs::JpegPairs(std::shared_ptr<FileSystem> files, std::shared_ptr<model::PhotoSource> source,
     std::shared_ptr<ExportFiles> exports) :
     m_files(std::move(files)), m_source(std::move(source)), m_exports(std::move(exports))
@@ -111,14 +121,44 @@ model::Result<std::vector<PairedJpeg>> JpegPairs::find(const fs::path & folder)
 
 std::vector<PairedJpeg> JpegPairs::findOf(const model::PhotoId & photo, const std::vector<fs::path> & names)
 {
+    return pairsIn(photo.path.parent_path(), photo, names, names);
+}
+
+model::Result<std::vector<PairedJpeg>> JpegPairs::findWithTidied(const model::PhotoId & photo,
+    const std::vector<fs::path> & names)
+{
+    const fs::path folder = photo.path.parent_path();
+    const auto subfolder = findJpegSubfolder(*m_files, folder);
+    if (!subfolder)
+        return std::unexpected(subfolder.error());
+    const auto tidied = subfolder->empty() ? std::vector<fs::path>() : m_files->fileNames(*subfolder);
+    if (!tidied)
+        return std::unexpected(tidied.error());
+    std::vector<fs::path> all_names = names;
+    all_names.append_range(*tidied);
+    if (isSameName(folder.filename(), JPEG_SUBFOLDER))
+    {
+        const auto around = m_files->fileNames(folder.parent_path());
+        if (!around)
+            return std::unexpected(around.error());
+        std::ranges::copy_if(*around, std::back_inserter(all_names), isRawName);
+    }
+    std::vector<PairedJpeg> result = pairsIn(folder, photo, names, all_names);
+    result.append_range(pairsIn(*subfolder, photo, *tidied, all_names));
+    return result;
+}
+
+std::vector<PairedJpeg> JpegPairs::pairsIn(const fs::path & folder, const model::PhotoId & photo,
+    const std::vector<fs::path> & names, const std::vector<fs::path> & all_names)
+{
     std::vector<PairedJpeg> result;
     for (const fs::path & name : names)
     {
         if (!isJpegName(name) || name.stem() != photo.path.stem())
             continue;
-        PairedJpeg pair{photo.path.parent_path() / name, photo.path};
+        PairedJpeg pair{folder / name, photo.path};
         pair.size = m_files->size(pair.jpeg).value_or(0);
-        pair.doubt = doubt(pair, names);
+        pair.doubt = doubt(pair, names, all_names);
         result.push_back(std::move(pair));
     }
     return result;
@@ -134,17 +174,18 @@ model::Result<PairedJpeg> JpegPairs::check(const fs::path & jpeg)
             if (isPhotoName(name) && name.stem() == jpeg.stem())
             {
                 PairedJpeg pair{jpeg, jpeg.parent_path() / name, m_files->size(jpeg).value_or(0)};
-                pair.doubt = doubt(pair, *names);
+                pair.doubt = doubt(pair, *names, *names);
                 return pair;
             }
     return std::unexpected(model::Error{model::ErrorCode::NotFound,
         toUtf8(jpeg) + " is not a JPEG with a raw file of the same name beside it"});
 }
 
-std::optional<PairDoubt> JpegPairs::doubt(const PairedJpeg & pair, const std::vector<fs::path> & names)
+std::optional<PairDoubt> JpegPairs::doubt(const PairedJpeg & pair, const std::vector<fs::path> & names,
+    const std::vector<fs::path> & all_names)
 {
     const auto count = [&](bool (*has_kind)(const fs::path &)) {
-        return std::ranges::count_if(names, [&](const fs::path & name) {
+        return std::ranges::count_if(all_names, [&](const fs::path & name) {
             return has_kind(name) && isSameName(name.stem(), pair.jpeg.stem());
         });
     };
@@ -154,6 +195,9 @@ std::optional<PairDoubt> JpegPairs::doubt(const PairedJpeg & pair, const std::ve
         return PairDoubt::SeveralJpegs;
     const Text start = lowerCase(fs::path(pair.jpeg.filename()) += ".");
     if (std::ranges::any_of(names, [&](const fs::path & name) { return lowerCase(name).starts_with(start); }))
+        return PairDoubt::HasOwnFiles;
+    if (pair.jpeg.parent_path() != pair.photo.parent_path() && std::ranges::any_of(names, [&](const fs::path & name) {
+            return isSameName(name, fs::path(pair.jpeg.stem()) += ".xmp"); }))
         return PairDoubt::HasOwnFiles;
     if (m_files->realPath(pair.jpeg) != pair.jpeg || m_files->realPath(pair.photo) != pair.photo)
         return PairDoubt::IsLink;

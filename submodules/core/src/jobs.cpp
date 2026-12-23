@@ -18,6 +18,14 @@ bool Job::isFinished() const
     return finishedItems() == items.size();
 }
 
+float Job::progress() const
+{
+    float done = 0.0f;
+    for (const JobItem & item : items)
+        done += item.result ? 1.0f : item.progress;
+    return items.empty() ? 1.0f : done / float(items.size());
+}
+
 JobStep::JobStep(Jobs & jobs, uint64_t job, size_t index, model::PhotoId photo) :
     m_jobs(&jobs), m_job(job), m_index(index), m_photo(std::move(photo))
 {
@@ -40,6 +48,21 @@ bool JobStep::startWriting()
         return false;
     m_jobs->findStep(*this)->writing.insert(m_index);
     return true;
+}
+
+std::shared_ptr<const std::atomic<bool>> JobStep::stopFlag() const
+{
+    const Jobs::Running * running = m_jobs->findStep(*this);
+    return running ? running->stop : std::make_shared<std::atomic<bool>>(true);
+}
+
+void JobStep::report(float progress)
+{
+    if (Jobs::Running * running = m_jobs->findStep(*this))
+    {
+        running->job.items[m_index].progress = progress;
+        m_jobs->m_on_change(m_job);
+    }
 }
 
 void JobStep::finish(model::Result<JobResult> result)
@@ -143,6 +166,7 @@ void Jobs::cancel(Running & running)
     if (running.job.isFinished() || running.job.cancelled)
         return;
     running.job.cancelled = true;
+    *running.stop = true;
     for (size_t i = 0; i < running.job.items.size(); ++i)
     {
         JobItem & item = running.job.items[i];

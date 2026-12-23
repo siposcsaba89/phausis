@@ -186,6 +186,7 @@
     "progress.jpegs": "Moving JPEGs",
     "progress.count": "{done} of {count}",
     "progress.stopping": "Stopping…",
+    "progress.other_drive": "The photos go to another drive. The originals are deleted only after each copy has been checked.",
 
     "tidy.title": "Tidy camera JPEGs",
     "tidy.explanation": "JPEGs that the camera saved together with a raw photo move into a subfolder named “JPEG”. Nothing is deleted.",
@@ -211,6 +212,8 @@
 
     "files.moved.one": "{name} was moved to {folder}.",
     "files.moved.other": "{count} photos were moved to {folder}.",
+    "files.copied.one": "{name} was copied to {folder}, but the originals could not be deleted. They are still in the old place: {files}",
+    "files.copied.other": "{count} photos were copied to {folder}, but their originals could not be deleted. They are still in the old place: {files}",
     "files.jpegs_moved.one": "{count} JPEG was moved.",
     "files.jpegs_moved.other": "{count} JPEGs were moved.",
     "files.not_moved.one": "{name} could not be moved. {reason}",
@@ -223,7 +226,6 @@
     "files.left_behind.other": "{count} files of the photos stayed behind: {files}",
     "files.folder_not_deleted": "The folder {folder} was not deleted. {reason}",
     "files.move_not_started": "The photos were not moved. {reason}",
-    "files.other_drive": "{folder} is on another drive. Photos can only be moved within the same drive. Nothing was moved.",
     "files.already_there": "The photo is already in this folder.",
 
     "format.megabytes": "{number} MB",
@@ -234,8 +236,8 @@
     "error.already_exists": "A file with this name exists already.",
     "error.wrong_name": "This name cannot be used. Leave out \\ / : * ? \" < > | and do not end with a dot or space.",
     "error.drive": "Check that the drive is connected and has free space.",
-    "error.not_recyclable": "It cannot be read, or the recycle bin could not keep it.",
-    "error.not_movable": "The photo cannot be read, so it stays as it is.",
+    "error.not_recyclable": "The recycle bin could not keep it.",
+    "error.not_movable": "The photo or the folder is only a link.",
     "error.jpeg_is_doubtful": "It is not sure that it belongs to the photo.",
     "error.folder_exists": "A folder or file with this name exists already.",
     "error.folder_not_empty": "It is not empty, and only empty folders can be deleted. Hidden files such as desktop.ini or Thumbs.db count too.",

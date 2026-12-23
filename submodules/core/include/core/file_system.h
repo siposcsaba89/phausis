@@ -3,14 +3,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
 #include <model/error.h>
+#include "core/moved_files.h"
+#include "core/verified_copy.h"
 
 namespace core
 {
+/// Gets the number of bytes since the last call. False stops the work with Cancelled.
+using CopyProgress = std::function<bool(uint64_t)>;
+
 /// Calls block, so they belong on a worker, and can come from several workers at once. A missing file gives NotFound,
 /// a place where writing is not allowed AccessDenied.
 class FileSystem
@@ -49,6 +55,22 @@ public:
     /// Moves the file to the recycle bin and never deletes it: after a failure it is still there. Returns a second name of
     /// the file that could not be removed again, normally nothing.
     virtual model::Result<std::filesystem::path> recycle(const std::filesystem::path & file) = 0;
+
+    /// For this user.
+    virtual model::Result<uint64_t> freeSpace(const std::filesystem::path & folder) = 0;
+    virtual model::Result<FileStamp> stamp(const std::filesystem::path & file) = 0;
+    /// Makes a new file with the content and the times of another, which nobody can write meanwhile. The data is on the disk
+    /// when it returns. AlreadyExists when the new name exists; after another failure a part of the copy can be left.
+    /// Returns the stamp of the original.
+    virtual model::Result<FileStamp> copy(const std::filesystem::path & file, const std::filesystem::path & new_file,
+        const CopyProgress & progress) = 0;
+    /// The number of equal bytes from the start. Reads the copy from the drive and not from the memory of the system.
+    virtual model::Result<uint64_t> countEqual(const std::filesystem::path & file, const std::filesystem::path & copy,
+        const CopyProgress & progress) = 0;
+    /// Deletes originals for good, in this order. Before the first one goes, all of them and all copies must be there and
+    /// unchanged, and no original may be in use or write-protected; otherwise all stay. When the first one cannot be deleted
+    /// the others stay too. Returns those that are still there.
+    virtual std::vector<LeftFile> removeCopied(const std::vector<VerifiedCopy> & copies) = 0;
 };
 
 class DiskFileSystem : public FileSystem
@@ -71,6 +93,13 @@ public:
     model::Result<bool> isSameDrive(const std::filesystem::path & file, const std::filesystem::path & folder) override;
     model::Result<void> canRecycle(const std::filesystem::path & file) override;
     model::Result<std::filesystem::path> recycle(const std::filesystem::path & file) override;
+    model::Result<uint64_t> freeSpace(const std::filesystem::path & folder) override;
+    model::Result<FileStamp> stamp(const std::filesystem::path & file) override;
+    model::Result<FileStamp> copy(const std::filesystem::path & file, const std::filesystem::path & new_file,
+        const CopyProgress & progress) override;
+    model::Result<uint64_t> countEqual(const std::filesystem::path & file, const std::filesystem::path & copy,
+        const CopyProgress & progress) override;
+    std::vector<LeftFile> removeCopied(const std::vector<VerifiedCopy> & copies) override;
 };
 
 /// Writes a temporary file and then gives it the name, so a crash leaves the old or the new file. Fails with AccessDenied

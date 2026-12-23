@@ -160,34 +160,41 @@ model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const Sa
     return result;
 }
 
-model::Result<EditCopy> EditFiles::copyForMove(const model::PhotoId & from, const model::PhotoId & to)
+model::Result<EditCopy> EditFiles::planMove(const model::PhotoId & from, const model::PhotoId & to)
 {
-    const auto photo = fingerprint(from);
+    const auto photo = readFingerprint(from);
     if (!photo)
-        return std::unexpected(model::Error{model::ErrorCode::IoFailure, toUtf8(from.path) + " cannot be read"});
-    const auto places = readPlaces(from, photo);
-    if (!places)
-        return std::unexpected(places.error());
-    const auto taken = readPlaces(to, photo);
+        return std::unexpected(photo.error());
+    auto own = ownEdits(from, *photo);
+    if (!own)
+        return std::unexpected(own.error());
+    const auto taken = readPlaces(to, *photo);
     if (!taken)
         return std::unexpected(taken.error());
     if (const auto & found = taken->current())
         return std::unexpected(model::Error{model::ErrorCode::AlreadyExists,
             std::format("there is already a saved edit for the new place: {}", toUtf8(found->path))});
-    const auto & current = places->current();
-    if (!current)
-        return EditCopy();
 
-    EditCopy copy{besidePhoto(to)};
-    for (const auto & found : {places->beside, places->fallback})
-        if (found)
-            copy.originals.push_back({found->path, found->text});
-    if (const auto written = writeNewFile(*m_files, copy.file, current->text); !written)
-        return std::unexpected(written.error());
-    const auto written = m_files->read(copy.file);
-    if (written && *written == current->text)
+    EditCopy copy;
+    copy.uncertain = std::move(own->uncertain);
+    if (!own->files.empty())
+        copy.file = besidePhoto(to);
+    for (Found & found : own->files)
+        copy.originals.push_back({std::move(found.path), std::move(found.text)});
+    return copy;
+}
+
+model::Result<EditCopy> EditFiles::copyForMove(const model::PhotoId & from, const model::PhotoId & to)
+{
+    auto copy = planMove(from, to);
+    if (!copy || copy->file.empty())
         return copy;
-    static_cast<void>(removeCopy(copy));
+    const std::string & text = copy->originals.front().text;
+    if (const auto written = writeNewFile(*m_files, copy->file, text); !written)
+        return std::unexpected(written.error());
+    if (m_files->read(copy->file) == text)
+        return copy;
+    static_cast<void>(removeCopy(*copy));
     return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the saved edit could not be copied"});
 }
 
@@ -205,17 +212,16 @@ std::vector<fs::path> EditFiles::removeOriginals(const EditCopy & copy)
     return left;
 }
 
-model::Result<std::vector<fs::path>> EditFiles::filesOf(const model::PhotoId & photo)
+model::Result<EditsOfPhoto> EditFiles::filesOf(const model::PhotoId & photo)
 {
-    const auto photo_fingerprint = fingerprint(photo);
+    const auto photo_fingerprint = readFingerprint(photo);
     if (!photo_fingerprint)
-        return std::unexpected(model::Error{model::ErrorCode::IoFailure, toUtf8(photo.path) + " cannot be read"});
-    return readPlaces(photo, photo_fingerprint).transform([](const Places & places) {
-        std::vector<fs::path> files;
-        for (const auto & found : {places.beside, places.fallback})
-            if (found)
-                files.push_back(found->path);
-        return files;
+        return std::unexpected(photo_fingerprint.error());
+    return ownEdits(photo, *photo_fingerprint).transform([](OwnEdits && own) {
+        EditsOfPhoto result{{}, std::move(own.uncertain)};
+        for (Found & found : own.files)
+            result.files.push_back(std::move(found.path));
+        return result;
     });
 }
 
@@ -268,13 +274,58 @@ fs::path EditFiles::inFallbackFolder(const model::PhotoId & photo, const std::st
     return m_fallback_folder / withSuffix(photo.path.filename(), std::format(".{}{}{}", toHex(hash), photo_key, SUFFIX));
 }
 
-std::optional<PhotoFingerprint> EditFiles::fingerprint(const model::PhotoId & photo)
+fs::path EditFiles::inFallbackFolder(const model::PhotoId & photo, const PhotoFingerprint & fingerprint) const
+{
+    return inFallbackFolder(photo, std::format(".{}-{}", toHex(fingerprint.start_hash), fingerprint.size));
+}
+
+model::Result<PhotoFingerprint> EditFiles::readFingerprint(const model::PhotoId & photo)
 {
     const auto size = m_files->size(photo.path);
+    if (!size)
+        return std::unexpected(size.error());
     const auto start = m_files->read(photo.path, FINGERPRINT_BYTES);
-    if (!size || !start)
-        return std::nullopt;
+    if (!start)
+        return std::unexpected(start.error());
     return PhotoFingerprint{toUtf8(photo.path.filename()), *size, hashOf(*start)};
+}
+
+std::optional<PhotoFingerprint> EditFiles::fingerprint(const model::PhotoId & photo)
+{
+    auto result = readFingerprint(photo);
+    return result ? std::optional(std::move(*result)) : std::nullopt;
+}
+
+model::Result<EditFiles::OwnEdits> EditFiles::ownEdits(const model::PhotoId & photo, const PhotoFingerprint & fingerprint)
+{
+    auto places = readPlaces(photo, fingerprint);
+    if (!places)
+        return std::unexpected(places.error());
+    OwnEdits result;
+    if (const auto & found = places->fallback)
+    {
+        const auto parsed = parseEdit(found->text);
+        const bool names_photo = found->path == inFallbackFolder(photo, fingerprint) || (parsed && parsed->fingerprint &&
+            parsed->fingerprint->size == fingerprint.size && parsed->fingerprint->start_hash == fingerprint.start_hash);
+        if (!names_photo || (!parsed && places->beside))
+        {
+            result.uncertain.push_back(found->path);
+            places->fallback.reset();
+        }
+    }
+    const bool is_beside = &places->current() == &places->beside;
+    for (auto * found : {is_beside ? &places->beside : &places->fallback, is_beside ? &places->fallback : &places->beside})
+        if (*found)
+            result.files.push_back(std::move(**found));
+    if (!result.files.empty())
+        return result;
+    if (auto found = takeFromRenamedPhoto(photo, fingerprint))
+    {
+        if (m_files->exists(besidePhoto(photo)))
+            found->path = besidePhoto(photo);
+        result.files.push_back(std::move(*found));
+    }
+    return result;
 }
 
 model::Result<std::optional<EditFiles::Found>> EditFiles::read(const fs::path & path)
@@ -300,8 +351,7 @@ model::Result<EditFiles::Places> EditFiles::readPlaces(const model::PhotoId & ph
     if (!fingerprint)
         return Places{std::move(*beside), std::move(*fallback), usual};
 
-    const fs::path own = inFallbackFolder(photo,
-        std::format(".{}-{}", toHex(fingerprint->start_hash), fingerprint->size));
+    const fs::path own = inFallbackFolder(photo, *fingerprint);
     auto own_file = read(own);
     if (!own_file)
         return std::unexpected(own_file.error());

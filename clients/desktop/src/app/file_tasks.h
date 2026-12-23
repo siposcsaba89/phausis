@@ -71,6 +71,7 @@ private:
     struct Running
     {
         std::filesystem::path folder; /// where the photos go
+        bool is_other_drive = false;
         uint64_t dialog = 0; /// with the progress, or 0
     };
 
@@ -82,9 +83,9 @@ private:
     void showPhotoMenu(model::Point place);
     void showFolderMenu(const FolderRow & row, model::Point place);
     void showInExplorer(const std::filesystem::path & path, bool is_folder);
-    void startMove(const Photos & photos, const std::filesystem::path & folder);
+    void startMove(const Photos & photos, const std::filesystem::path & folder, bool is_other_drive);
     void showPairs(core::PairedJpegs found);
-    void track(const model::Result<uint64_t> & job, const std::filesystem::path & folder = {});
+    void track(const model::Result<uint64_t> & job, Running running);
     void handle(const core::Event & event);
     void finish(const core::Job & job, const Running & running);
     void tell(Message message);

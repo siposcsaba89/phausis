@@ -40,6 +40,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/photo_changes.h
     include/${PROJECT_NAME}/photo_profiles.h
     include/${PROJECT_NAME}/value.h
+    include/${PROJECT_NAME}/verified_copy.h
     include/${PROJECT_NAME}/workers.h
     include/${PROJECT_NAME}/workspace.h
 )
@@ -52,6 +53,8 @@ add_library(${PROJECT_NAME} STATIC
     src/command_list.cpp
     src/commands.cpp
     src/document.cpp
+    src/drive_copy.cpp
+    src/drive_copy.h
     src/edit_files.cpp
     src/edit_format.cpp
     src/edit_format.h
