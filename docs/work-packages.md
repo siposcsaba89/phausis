@@ -18,6 +18,7 @@ Update the state column when a package is merged.
 | B3 | Clipping to camera white before the matrix | B2 | Done, merged |
 | B4 | Pixel centres, then an area filter for small previews | B3 | Done, merged |
 | B5 | Crop, straighten, turn by 90 degrees, without the window | B4 | Done |
+| B6 | The user's curve works on top of the standard curve | B2, C3 | Done |
 | C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | Done, merged |
 | C2 | Histogram with clipping, profile choice | S9 | Done on `editor-tools` |
 | C3 | Curve editor | C2 | Done on `editor-tools` |
