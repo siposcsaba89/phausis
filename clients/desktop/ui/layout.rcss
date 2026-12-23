@@ -188,16 +188,17 @@ photo.ready { opacity: 1; }
     border-left: 1dp var(--line);
 }
 .section {
-    padding: 14dp 18dp 12dp 18dp;
+    padding: 10dp 18dp 10dp 18dp;
     border-bottom: 1dp var(--line);
 }
 .scope { flex-shrink: 0; z-index: 9; }
 .settings { flex: 1 1 0; min-height: 0; overflow-y: auto; }
-.section h2 { margin-bottom: 6dp; }
 
 @media (max-height: 720dp) {
     histogram { height: 60dp; }
-    .scope { padding-top: 10dp; padding-bottom: 8dp; }
+    .section { padding-top: 6dp; padding-bottom: 6dp; }
+    .section .control { margin-bottom: 1dp; }
+    .background { margin-bottom: 8dp; }
 }
 @media (max-width: 1080dp) {
     .segments button { min-width: 40dp; padding: 0; }

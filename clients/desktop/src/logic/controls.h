@@ -47,18 +47,24 @@ struct Control
     bool operator==(const Control &) const = default;
 };
 
+inline constexpr std::string_view CURVE_SECTION = "curve";
+
 struct ControlSection
 {
-    std::string title;
+    std::string id; /// stored in the settings of the user, so it never changes
+    std::string title; /// empty for a section that never folds
     std::vector<Control> controls;
+    bool folded = false;
+    bool changed = false; /// at least one of its settings
     bool has_white_balance = false;
 
     bool operator==(const ControlSection &) const = default;
 };
 
-/// Every setting of the core. Without a document the controls have no values.
+/// Every setting of the core except those of the crop tool, in the order on the screen. Without a document the controls
+/// have no values. Unknown names in the list of folded sections are ignored.
 std::vector<ControlSection> describeControls(const Texts & texts, const core::Document * document,
-    const model::EditState * shown);
+    const model::EditState * shown, const std::vector<std::string> & folded = {});
 
 /// Null for settings that are not numbers.
 const core::NumberRange * rangeOf(const core::ParamInfo & info);

@@ -30,6 +30,7 @@ struct GallerySettings
 struct EditorSettings
 {
     std::string curve_background; /// a name of the window. Empty: the default
+    std::vector<std::string> folded; /// sections of the panel
 
     bool operator==(const EditorSettings &) const = default;
 };

@@ -233,8 +233,23 @@ histogram {
 #languages .on icon { visibility: visible; }
 
 .heading { display: flex; align-items: center; margin-bottom: 4dp; }
-.section .heading h2 { margin-bottom: 0; }
-.heading > .quiet, .actions { margin: 0 -8dp 0 auto; }
+.heading > .quiet, .actions { flex-shrink: 0; margin: 0 -8dp 0 6dp; }
+button.fold {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 22dp;
+    margin: 0 0 0 -7dp;
+    padding: 0 6dp;
+    border-radius: 6dp;
+}
+.fold:hover h2 { color: var(--text); }
+.fold icon { width: 8dp; height: 8dp; flex-shrink: 0; margin-right: 8dp; color: var(--text-dim); }
+.fold:hover icon { color: var(--text); }
+.fold .dot { display: block; flex-shrink: 0; width: 6dp; height: 6dp; margin-left: 8dp; border-radius: 3dp; background-color: var(--accent); }
+.folded .control { display: none; }
+.folded .heading { margin-bottom: 0; }
 .panel.off .actions, .panel.no-photo .actions { pointer-events: none; opacity: 0.45; }
 .background { height: auto; flex-wrap: wrap; margin-bottom: 14dp; }
 .background label { font-size: 12dp; color: var(--text-dim); }

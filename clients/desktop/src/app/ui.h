@@ -34,6 +34,8 @@ public:
     virtual void toggleMenu(const std::string & param) = 0;
     /// Opens an explanation or closes it.
     virtual void toggleHelp(const std::string & topic) = 0;
+    /// Folds a section of the panel or opens it.
+    virtual void toggleSection(const std::string & id) = 0;
     virtual void chooseCurveBackground(const std::string & name) = 0;
     /// Empty for the language of the system.
     virtual void chooseLanguage(const std::string & code) = 0;
@@ -93,7 +95,7 @@ public:
     void showHistogram(const std::optional<HistogramShape> & shape);
     void showCurve(std::vector<float> line);
     void showTones(const std::optional<HistogramLine> & before, const std::optional<HistogramLine> & after);
-    /// At least a part of it has not been scrolled away.
+    /// At least a part of it has not been scrolled away, folded or hidden.
     bool isCurveVisible() const;
     CurvePointer pointerOnCurve(float x, float y) const;
     void placePicture(std::optional<PixelRect> place);

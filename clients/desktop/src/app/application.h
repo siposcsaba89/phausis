@@ -10,6 +10,7 @@
 #include <string>
 #include <SDL3/SDL.h>
 #include <common/program.h>
+#include <common/settings.h>
 #include <core/workspace.h>
 #include "app/explorer.h"
 #include "app/main_loop.h"
@@ -121,6 +122,7 @@ private:
     void choose(const std::string & param, const std::string & choice) override;
     void toggleMenu(const std::string & param) override;
     void toggleHelp(const std::string & topic) override;
+    void toggleSection(const std::string & id) override;
     void chooseCurveBackground(const std::string & name) override;
     void enterText(const std::string & param, const std::string & text) override;
     void stepByKey(const std::string & param, int direction) override;
@@ -154,8 +156,11 @@ private:
     void sortBy(SortBy by);
     void cancel();
     void closePopups();
+    /// Before controls disappear.
+    void leaveControls();
     void hideLabel();
     std::filesystem::path settingsFile() const;
+    common::EditorSettings editorSettings() const;
     void saveEditorSettings();
     /// Of the choice of the user, or of the system.
     std::string language() const;
@@ -200,7 +205,8 @@ private:
     std::unique_ptr<Editor> m_editor;
     std::unique_ptr<Explorer> m_explorer;
     std::unique_ptr<CurveTool> m_curve;
-    CurveBackground m_saved_background = CurveBackground::Before;
+    common::EditorSettings m_saved_settings;
+    std::vector<std::string> m_folded; /// also names that only another version knows
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PictureSource> m_pictures;
     std::unique_ptr<ToneSource> m_tones;

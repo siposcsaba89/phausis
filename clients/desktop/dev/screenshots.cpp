@@ -111,6 +111,13 @@ void showPhotoTools(Script & script, const std::string & name, const Save & save
     }
     script.key(SDLK_ESCAPE);
     script.settle();
+    for (const char * section : {"light", "curve"})
+        script.click(script.middleOf(script.find(".section[section=\"" + std::string(section) + "\"] .fold")));
+    script.settle();
+    save("folded_" + name);
+    for (const char * section : {"light", "curve"})
+        script.click(script.middleOf(script.find(".section[section=\"" + std::string(section) + "\"] .fold")));
+    script.settle();
     script.move(script.middleOf(script.find(".zoombar .step:not(.off)")));
     script.runFor(900);
     save("label_" + name);

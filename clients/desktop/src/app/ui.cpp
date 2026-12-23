@@ -230,7 +230,10 @@ bool Ui::createModel()
     constructor.RegisterArray<std::vector<Control>>();
     if (auto section = constructor.RegisterStruct<ControlSection>())
     {
+        section.RegisterMember("id", &ControlSection::id);
         section.RegisterMember("title", &ControlSection::title);
+        section.RegisterMember("folded", &ControlSection::folded);
+        section.RegisterMember("changed", &ControlSection::changed);
         section.RegisterMember("has_white_balance", &ControlSection::has_white_balance);
         section.RegisterMember("controls", &ControlSection::controls);
     }
@@ -251,6 +254,7 @@ bool Ui::createModel()
     constructor.Bind("can_change", &m_content.can_change);
     constructor.Bind("sections", &m_content.sections);
     constructor.Bind("curve", &m_content.curve);
+    constructor.Bind("curve_section", &m_content.curve_section);
     constructor.Bind("curve_input", &m_content.curve_input);
     constructor.Bind("curve_output", &m_content.curve_output);
     constructor.Bind("curve_background", &m_content.curve_background);
@@ -323,6 +327,9 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     });
     bind("toggle_help", [this](Rml::Event & event, const Arguments &) {
         m_events.toggleHelp(event.GetCurrentElement()->GetAttribute<Rml::String>(TOPIC, ""));
+    });
+    bind("toggle_section", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.toggleSection(firstText(arguments));
     });
     bind("choose_curve_background", [this](Rml::Event &, const Arguments & arguments) {
         m_events.chooseCurveBackground(firstText(arguments));
@@ -474,6 +481,7 @@ void Ui::show(const WindowContent & content)
     take("can_change", &WindowContent::can_change);
     take("sections", &WindowContent::sections);
     take("curve", &WindowContent::curve);
+    take("curve_section", &WindowContent::curve_section);
     take("curve_input", &WindowContent::curve_input);
     take("curve_output", &WindowContent::curve_output);
     take("curve_background", &WindowContent::curve_background);
@@ -647,6 +655,8 @@ void Ui::showTones(const std::optional<HistogramLine> & before, const std::optio
 
 bool Ui::isCurveVisible() const
 {
+    if (!m_curve->IsVisible(true))
+        return false;
     Rml::Element * settings = m_curve->Closest(".settings");
     const float top = settings->GetAbsoluteOffset(Rml::BoxArea::Border).y;
     const float curve_top = m_curve->GetAbsoluteOffset(Rml::BoxArea::Border).y;

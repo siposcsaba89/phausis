@@ -68,6 +68,7 @@ struct WindowContent
     std::string redo_hint;
     bool can_change = false;
     std::vector<ControlSection> sections; /// without the curve, which has a place of its own
+    ControlSection curve_section; /// without its control
     Control curve;
     std::vector<CurveHandle> curve_handles;
     std::string curve_background;
@@ -114,7 +115,8 @@ struct WindowContent
 };
 
 /// Fills in what comes from the photo, the view and the gallery.
-WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery);
+WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery,
+    const std::vector<std::string> & folded);
 void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool);
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
 /// The first choice, without a name, is the language of the system.

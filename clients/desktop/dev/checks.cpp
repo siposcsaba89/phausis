@@ -52,8 +52,9 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         !application.isInGallery());
     bool all = true;
     for (const core::ParamInfo & info : core::paramList())
-        all &= script.control(std::string(info.name)) != nullptr;
-    report.check("every setting of the core has a control", all);
+        all &= info.id == model::ParamId::crop || info.id == model::ParamId::angle || info.id == model::ParamId::turn ||
+            script.control(std::string(info.name)) != nullptr;
+    report.check("every setting outside the crop tool has a control", all);
 
     const uint64_t before_drag = application.shownPicture();
     script.press(script.onThumb("exposure"));
@@ -231,6 +232,35 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     report.check("the histogram of the curve is no edit", application.curve().background() ==
         CurveBackground::BeforeAndAfter && history() == before_help);
     script.click(script.middleOf(script.find(".background button:nth-child(1)")));
+
+    const auto title = [&](const char * section) {
+        return script.find(std::format(".section[section=\"{}\"] .fold", section));
+    };
+    script.enter("exposure", "0,5");
+    pressHelp();
+    script.click(script.middleOf(title("light")));
+    script.settle();
+    report.check("a click on a title folds the section and enters the typed value", exposure() == 0.5f && !help() &&
+        !script.control("exposure")->IsVisible(true) && title("light")->QuerySelector(".dot")->IsVisible(true));
+    title("light")->Focus(true);
+    script.key(SDLK_RETURN);
+    script.settle();
+    bool by_key = script.control("exposure")->IsVisible(true);
+    script.key(SDLK_SPACE);
+    script.settle();
+    by_key &= !script.control("exposure")->IsVisible(true);
+    script.key(SDLK_SPACE);
+    script.settle();
+    report.check("Enter and Space fold it too", by_key && script.control("exposure")->IsVisible(true));
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
+    script.settle();
+    script.click(script.middleOf(title("curve")));
+    script.settle();
+    report.check("a folded curve is not calculated", script.find("#curve") && !application.ui().isCurveVisible());
+    script.click(script.middleOf(title("curve")));
+    script.settle();
+    script.find("#curve")->ScrollIntoView();
+    script.settle();
 
     const auto label = [&] { return script.find("#label")->IsVisible(); };
     const model::Point on_switch = script.middleOf(script.find(".background button:nth-child(3)"));

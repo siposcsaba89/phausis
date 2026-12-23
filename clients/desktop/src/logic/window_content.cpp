@@ -1,5 +1,6 @@
 #include "logic/window_content.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <utility>
@@ -52,14 +53,11 @@ std::string textOf(const Texts & texts, SaveState state)
 
 void takeCurve(WindowContent & content)
 {
-    for (ControlSection & section : content.sections)
-        std::erase_if(section.controls, [&](Control & control) {
-            const bool is_curve = control.kind == ControlKind::Curve;
-            if (is_curve)
-                content.curve = std::move(control);
-            return is_curve;
-        });
-    std::erase_if(content.sections, [](const ControlSection & section) { return section.controls.empty(); });
+    const auto section = std::ranges::find(content.sections, CURVE_SECTION, &ControlSection::id);
+    content.curve = std::move(section->controls.front());
+    section->controls.clear();
+    content.curve_section = std::move(*section);
+    content.sections.erase(section);
 }
 
 void describeGallery(WindowContent & content, const Texts & texts, const Gallery & gallery)
@@ -140,13 +138,14 @@ model::Size photoSize(const core::Document & document)
     return document.imageSize();
 }
 
-WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery)
+WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery,
+    const std::vector<std::string> & folded)
 {
     WindowContent content;
     describeGallery(content, texts, gallery);
     const core::Document * document = editor.document();
     const std::shared_ptr<const model::EditState> shown = editor.shownState();
-    content.sections = describeControls(texts, document, shown.get());
+    content.sections = describeControls(texts, document, shown.get(), folded);
     takeCurve(content);
     if (!editor.opening().empty())
         content.opening = texts("editor.opening", {{"name", editor.opening()}});

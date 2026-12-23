@@ -190,9 +190,12 @@ void Application::startCore(common::DataLock lock)
     m_curve = std::make_unique<CurveTool>(*m_editor);
     core::DiskFileSystem disk;
     if (const auto settings = common::readSettings(disk, settingsFile()))
+    {
         if (const auto background = findCurveBackground(settings->editor.curve_background))
             m_curve->setBackground(*background);
-    m_saved_background = m_curve->background();
+        m_folded = settings->editor.folded;
+    }
+    m_saved_settings = editorSettings();
     const auto jpegs = std::make_shared<rawio::JpegFiles>();
     m_gallery = std::make_unique<Gallery>(*m_workspace, ThumbnailServices{
         .source = m_workspace->services().source,
@@ -227,17 +230,23 @@ std::filesystem::path Application::settingsFile() const
     return m_options.settings_file.value_or(common::defaultSettingsFile());
 }
 
+common::EditorSettings Application::editorSettings() const
+{
+    return {.curve_background = std::string(nameOf(m_curve->background())), .folded = m_folded};
+}
+
 void Application::saveEditorSettings()
 {
-    if (m_curve->background() == m_saved_background)
+    const common::EditorSettings now = editorSettings();
+    if (now == m_saved_settings)
         return;
     core::DiskFileSystem disk;
-    const auto written = common::changeSettings(disk, settingsFile(), [this](common::Settings & settings) {
-        settings.editor.curve_background = nameOf(m_curve->background());
+    const auto written = common::changeSettings(disk, settingsFile(), [&now](common::Settings & settings) {
+        settings.editor = now;
         return model::Result<void>();
     });
     if (written)
-        m_saved_background = m_curve->background();
+        m_saved_settings = now;
     else
         std::fprintf(stderr, "%s\n", written.error().message.c_str());
 }
@@ -570,7 +579,7 @@ void Application::drawToImage(std::optional<model::Size> size, float scale)
 
 WindowContent Application::content() const
 {
-    WindowContent content = describeWindow(m_texts, *m_editor, m_view, *m_gallery);
+    WindowContent content = describeWindow(m_texts, *m_editor, m_view, *m_gallery, m_folded);
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
     describeCurve(content, m_texts, *m_curve);
@@ -1167,6 +1176,22 @@ void Application::choose(const std::string & param, const std::string & choice)
 void Application::toggleHelp(const std::string & topic)
 {
     m_help = m_help == topic ? std::string() : topic;
+}
+
+void Application::toggleSection(const std::string & id)
+{
+    leaveControls();
+    if (std::erase(m_folded, id) == 0)
+        m_folded.push_back(id);
+}
+
+void Application::leaveControls()
+{
+    m_editor->finishKeys();
+    m_ui->leaveTextField();
+    m_help.clear();
+    m_open_menu.clear();
+    hideLabel();
 }
 
 void Application::chooseCurveBackground(const std::string & name)

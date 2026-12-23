@@ -51,6 +51,18 @@ Json toJson(const std::vector<fs::path> & paths)
     return json;
 }
 
+EditorSettings toEditor(const Json & json)
+{
+    EditorSettings editor;
+    if (json.contains("curve_background") && json["curve_background"].is_string())
+        editor.curve_background = json["curve_background"].get<std::string>();
+    if (json.contains("folded") && json["folded"].is_array())
+        for (const Json & section : json["folded"])
+            if (section.is_string())
+                editor.folded.push_back(section.get<std::string>());
+    return editor;
+}
+
 GallerySettings toGallery(const Json & json)
 {
     GallerySettings gallery;
@@ -113,8 +125,7 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
     if (json.contains("gallery") && json["gallery"].is_object())
         settings.gallery = toGallery(json["gallery"]);
     if (json.contains("editor") && json["editor"].is_object())
-        if (const Json & editor = json["editor"]; editor.contains("curve_background") && editor["curve_background"].is_string())
-            settings.editor.curve_background = editor["curve_background"].get<std::string>();
+        settings.editor = toEditor(json["editor"]);
     if (json.contains("language") && json["language"].is_string())
         settings.language = json["language"].get<std::string>();
     return settings;
@@ -172,6 +183,7 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         if (!editor.is_object())
             editor = Json::object();
         editor["curve_background"] = settings->editor.curve_background;
+        editor["folded"] = settings->editor.folded;
     }
     if (settings->language != old.language)
         (*json)["language"] = settings->language;
