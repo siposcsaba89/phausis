@@ -2,6 +2,7 @@
 
 #include <utility>
 #include <analysis/photo_analysis.h>
+#include <catalog/imported_files.h>
 #include <core/edit_files.h>
 #include <core/export_files.h>
 #include <core/file_system.h>
@@ -47,6 +48,7 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
         .analysis = std::make_shared<analysis::PhotoAnalysis>(source),
         .disk = files,
         .gallery = std::move(gallery),
+        .imported = catalog::openImportedFiles(catalog::defaultImportedFile()),
         .wake = std::move(wake)};
 }
 
