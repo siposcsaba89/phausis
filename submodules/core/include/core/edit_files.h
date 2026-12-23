@@ -48,6 +48,12 @@ struct SaveResult
     std::optional<model::Error> problem; /// a file that cannot be read was in the way
 };
 
+struct ListedPhoto
+{
+    model::PhotoId photo;
+    bool has_edit = false;
+};
+
 /// The fallback folder of all PixelLight programs, so that they see the same edits.
 std::filesystem::path defaultEditFolder();
 
@@ -64,6 +70,9 @@ public:
     /// The content is the one of the last load or save.
     model::Result<SaveResult> save(const model::PhotoId & photo, const SavedEdit & edit,
         const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content);
+    /// The photos directly in a folder, sorted by name. It changes no file, so an edit whose photo was renamed counts only
+    /// after the photo was loaded.
+    model::Result<std::vector<ListedPhoto>> listPhotos(const std::filesystem::path & folder);
 private:
     struct Found
     {
@@ -86,7 +95,6 @@ private:
     model::Result<Places> readPlaces(const model::PhotoId & photo, const std::optional<PhotoFingerprint> & fingerprint);
     std::optional<Found> takeFromRenamedPhoto(const model::PhotoId & photo, const PhotoFingerprint & fingerprint);
     model::Result<std::filesystem::path> moveAside(const std::filesystem::path & path);
-    model::Result<void> write(const std::filesystem::path & path, const std::string & text);
 
     std::shared_ptr<FileSystem> m_files;
     std::filesystem::path m_fallback_folder;

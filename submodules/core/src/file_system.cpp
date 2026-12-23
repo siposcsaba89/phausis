@@ -1,6 +1,7 @@
 #include "core/file_system.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 #include <system_error>
 #include <utility>
@@ -175,6 +176,24 @@ model::Result<uint64_t> DiskFileSystem::size(const fs::path & file)
     return result;
 }
 
+model::Result<int64_t> DiskFileSystem::modified(const fs::path & file)
+{
+    std::error_code error;
+    const fs::file_time_type time = fs::last_write_time(file, error);
+    if (error)
+        return failure("read", file, error);
+    return time.time_since_epoch().count();
+}
+
+model::Result<fs::path> DiskFileSystem::realPath(const fs::path & file)
+{
+    std::error_code error;
+    fs::path result = fs::canonical(file, error);
+    if (error)
+        return failure("find", file, error);
+    return result;
+}
+
 model::Result<std::string> DiskFileSystem::read(const fs::path & path, size_t limit)
 {
     File file(path, false);
@@ -246,6 +265,35 @@ model::Result<std::vector<fs::path>> DiskFileSystem::fileNames(const fs::path & 
     if (error)
         return failure("read", folder, error);
     return result;
+}
+
+model::Result<void> writeInOneStep(FileSystem & files, const fs::path & file, std::string_view data)
+{
+    fs::path temporary = file;
+    temporary += ".tmp";
+    auto result = files.write(temporary, data);
+    if (result)
+    {
+        result = files.replace(temporary, file);
+        if (!result)
+            result.error().code = model::ErrorCode::IoFailure;
+    }
+    if (!result)
+        static_cast<void>(files.remove(temporary));
+    return result;
+}
+
+fs::path applicationDataFolder()
+{
+#ifdef _WIN32
+    const wchar_t * data = _wgetenv(L"LOCALAPPDATA");
+    const fs::path folder = data ? fs::path(data) : fs::temp_directory_path();
+#else
+    const char * data = std::getenv("XDG_DATA_HOME");
+    const char * home = std::getenv("HOME");
+    const fs::path folder = data ? fs::path(data) : home ? fs::path(home) / ".local" / "share" : fs::temp_directory_path();
+#endif
+    return folder / "PixelLight";
 }
 
 std::string toUtf8(const fs::path & path)
