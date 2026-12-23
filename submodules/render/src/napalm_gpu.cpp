@@ -151,6 +151,7 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
     upload(m_look_curve, setup.look_curve);
     upload(m_look_stage, setup.look_stage);
     upload(m_tone_curve, setup.tone_curve);
+    upload(m_user_curve, setup.user_curve);
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
 
     const napalm::Img & source = sourceImage(photo, setup);
@@ -161,10 +162,10 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
     show(Stage::Colour, *images.colour, strip.first_row);
     if (m_look_curve.image)
         m_tone.applyLook(images.colour.get(), images.tone.get(), setup.exposure, m_look_curve.image.get(),
-            m_look_stage.buffer.get(), m_tone_curve.image.get(), m_pro_photo_to_output.buffer.get());
+            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get());
     else
         m_tone(images.colour.get(), images.tone.get(), setup.exposure, m_tone_curve.image.get(),
-            m_pro_photo_to_output.buffer.get());
+            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get());
     show(Stage::Tone, *images.tone, strip.first_row);
 
     const size_t bytes = size_t(setup.output_size.width) * strip.rows * pixelSize(setup.format);

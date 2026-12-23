@@ -340,7 +340,7 @@ ArgumentInfo curveArgument(std::string name, std::string description)
     for (const char * axis : {"x", "y"})
         point.content.push_back({axis, "", ArgumentType::Number, true, 0.0, 1.0});
     ArgumentInfo result{std::move(name), std::move(description), ArgumentType::List};
-    result.description += ": points with different x, at least two, or none for the curve of the profile";
+    result.description += ": points with different x, at least two, or none for a straight line";
     result.content = {std::move(point)};
     return result;
 }

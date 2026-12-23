@@ -405,7 +405,7 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     const std::vector<std::pair<std::string, float>> exposures = {{"zero", 0.0f}, {"down", -1.5f}, {"up", 1.0f}};
     for (const auto & exposure : exposures)
     {
-        tone(stage.get(), result.get(), exposure.second, curve.get(), matrix.get());
+        tone(stage.get(), result.get(), exposure.second, curve.get(), nullptr, matrix.get());
         saveImage<float>(out + "tone_" + exposure.first + ".npy", *result, 4, 3);
         tone.applyLook(stage.get(), result.get(), exposure.second, look_curve.get(), look.get(), curve.get(), matrix.get());
         saveImage<float>(out + "tone_look_" + exposure.first + ".npy", *result, 4, 3);

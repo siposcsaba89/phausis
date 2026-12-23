@@ -230,13 +230,14 @@ TEST(RenderSetup, BlownOutSensorIsNeutralInEveryWhiteBalance)
     }
 }
 
-TEST(RenderSetup, ChoosesTheToneCurve)
+TEST(RenderSetup, PutsTheUsersCurveAfterTheLook)
 {
     auto plain = request(A);
     const render::RenderSetup standard = render::prepareRender(plain, PHOTO);
     ASSERT_EQ(standard.tone_curve.size(), color::getDefaultToneTableSize() / sizeof(float));
     EXPECT_EQ(standard.tone_curve[100], color::getDefaultToneTableData()[100]);
     EXPECT_TRUE(standard.look_curve.empty());
+    EXPECT_TRUE(standard.user_curve.empty());
 
     auto profile = testProfile();
     auto look = std::make_shared<color::CameraLook>();
@@ -246,12 +247,12 @@ TEST(RenderSetup, ChoosesTheToneCurve)
     const render::RenderSetup with_look = render::prepareRender(plain, PHOTO);
     EXPECT_EQ(with_look.look_curve, look->curve);
     EXPECT_EQ(with_look.look_stage.size(), look->stage.size());
-    EXPECT_FLOAT_EQ(with_look.tone_curve[256], 256.0f / float(with_look.tone_curve.size() - 1));
+    EXPECT_FLOAT_EQ(with_look.user_curve[256], 256.0f / float(with_look.user_curve.size() - 1));
 
     auto state = std::make_shared<model::EditState>();
     state->tone.curve.points = {{0.0f, 0.0f}, {0.5f, 0.75f}, {1.0f, 1.0f}};
     plain.state = state;
-    EXPECT_NEAR(render::prepareRender(plain, PHOTO).tone_curve[512], 0.75f, 1e-3f);
+    EXPECT_NEAR(render::prepareRender(plain, PHOTO).user_curve[512], 0.75f, 1e-3f);
 }
 
 TEST(RenderSetup, TakesOverTheTables)
