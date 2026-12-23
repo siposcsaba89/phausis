@@ -578,8 +578,7 @@ Idle for 30 s draws no frame. The first picture appears 520 ms after the start, 
 
 Changed for development: `--shared` is gone, and `--check` and `--measure` also work with the real renderer.
 
-The validation layer reported nothing for the window. Without a window it reported one 8-bit push constant in a test kernel; that is fixed, but the
-run was not repeated with the layer.
+The validation layer, with its synchronization checks, reports nothing for the window, for the GPU tests of `render` and for those of the backend.
 
 Not tested: chips other than the GTX 1080, chips with only one queue family or without a needed feature, Linux, out of memory, and a lost device.
 
