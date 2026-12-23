@@ -795,3 +795,42 @@ the lock in both directions with the real window, the release after two minutes,
 Tried again with Vulkan through MCP: listing, settings, `auto_white_balance`, previews, undo, and a photo outside the allowed folders.
 
 Not tested: a real AI program as client, Ctrl+C during an export, a full disk, allowed folders on another computer, Linux and macOS.
+
+## Work packages C6 and C7 without the window
+
+| File | Job |
+|---|---|
+| `photo_changes.h` | `startChange()` runs any single-photo function of `commands.h` on many photos. `startCopy()`, `startMarking()`, `startUndo()` and `startRedo()` |
+| `gallery_history.h` | `GalleryHistory` knows which photos each group has changed, and for ratings the values before and after |
+| `mark.h` | `Mark`: rating and flag. It belongs to `Document`, but not to `EditState` or `History`. |
+| `jobs.h` | A job can work on several photos at once and has a group |
+
+| Command | Arguments |
+|---|---|
+| `copy_settings_many` | `from`, `photos`, `settings` |
+| `set_params_many` | `photos`, `params`. A profile is one of the params, so there is no `set_profile_many`. |
+| `reset_params_many` | `photos`, `params` (names) |
+| `auto_white_balance_many` | `photos` |
+| `rate_photos` | `photos`, `rating` (0 to 5), `flag` (`none`, `picked`, `rejected`); at least one of the two |
+| `undo_group`, `redo_group` | `group`, from the job |
+
+All return the job, as `export_start` does. A job now has a `group`. Its photos have `changed` and `skipped` (settings that could not be copied), and
+after `undo_group` or `redo_group` the state `done` or `skipped`. `list_photos` and `get_photo_info` also return `rating` and `flag`.
+
+- 16 photos are in flight. A cancel lets these finish, so a photo is `cancelled` only when nothing was changed on it.
+- Settings to copy are taken before the job starts. When the source cannot be read, there is no job but an error.
+- `undo_group` is refused while a job of the same group still runs. It covers only photos the job has really changed.
+- Group numbers are random 64-bit numbers and were in the saved history already. Only groups in `GalleryHistory` can be undone, so one from an
+  earlier run is `not_found`. The last 100 are kept. The MCP server keeps them when it gives the lock back after two minutes. The command
+  line ends after each command, so there `undo_group` never finds anything.
+- Undo of a rating uses the same command. It is skipped when the rating or the flag of the photo was changed since then.
+- A rating is saved like an edit, but sends `MarkChanged` instead of `EditChanged` and keeps the revision. It does not freeze the default profile.
+- When another program changed the file: a rating that was changed here and is not saved yet wins, otherwise the one from the disk.
+- `list_photos` now reads the small file of every photo that has one, because only its content tells an edit from a rating. No raw file is read,
+  so there is no option to turn it off. Loaded photos are described from memory, also before they are saved.
+- Removing the rating of an unedited photo leaves its small file. Who gave a rating is not recorded.
+
+Tried through MCP with 14 to 28 copies of real photos, a DNG file and a damaged one: all commands above, a cancel, undo with a later edit, undo after the
+lock was given back, a rating of an unedited photo and a restart.
+
+Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.

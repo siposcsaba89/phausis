@@ -199,7 +199,7 @@ An edited photo gets a small JSON file next to it (`IMG_1234.ARW.pixellight.json
 folder is read-only, the file goes to the application data folder, under a name made from the photo's full path. When another photo already
 has a file there under the same path, as on a reused memory card, the name also gets the photo's size and hash.
 
-- The file is created at the first edit. Looking at a photo never creates one.
+- The file is created at the first edit or rating. Looking at a photo never creates one.
 - Only one class in `core` knows where edits are stored, so the place can change later without touching anything else.
 - Saving happens on a worker at most one second after a commit, and on exit. A crash can lose that last second, never the file:
   data is written to a temporary file, flushed, and swapped in.
@@ -211,6 +211,9 @@ has a file there under the same path, as on a reused memory card, the name also 
 - The file on disk is checked when a photo is loaded and before each write. If another program changed it and there are no unsaved
   changes here, the version from disk is used with its history. Otherwise its state becomes a new entry "External change" with a
   visible notice, and the history from disk is dropped. The user's own steps stay. Nothing is merged.
+
+- The rating (0 to 5) and the flag are fields of this file, next to the history and not in it. A file with a rating and an empty history
+  is no edit.
 
 The JSON file is the truth. A later SQLite catalogue holds ratings, search data and thumbnails, and can be rebuilt from the files.
 
@@ -254,7 +257,13 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `render_preview` | Small JPEG, histogram, share of clipped pixels |
 | `export_start`, `job_status`, `job_cancel` | Long work |
 
-Later, together with the gallery: `copy_settings` to many photos, as a job that reports failures per photo, and `undo_group`.
+For many photos, each a job that reports failures per photo:
+
+| Tool | Purpose |
+|---|---|
+| `copy_settings_many`, `set_params_many`, `reset_params_many`, `auto_white_balance_many` | The same change to many photos, as one group |
+| `rate_photos` | Rating and flag |
+| `undo_group`, `redo_group` | One step back or forward on the photos of a group |
 
 - Each call names the photo. The MCP layer holds no state of its own, because the protocol is stateless since version 2026-07-28.
 - Job numbers are valid while the process runs. When the client goes away, the server finishes the file it is writing, cancels
