@@ -106,7 +106,7 @@ The references include the bugs below on purpose. After fixing one, move the old
 - `submodules/model` holds the plain data and the interfaces `Renderer`, `PhotoSource` and `Analysis`. It links only `color`. The app does not
   use it yet; the first user is the core in step 5.
 - `CVLight` uses `color`. `cvl::toNapalm` turns the sample type of `MosaicInfo` into a `napalm` type.
-- `Geometry` knows the size of the sensor and the orientation. Crop and free rotation are added to it later.
+- `Geometry` knows the size of the sensor, the orientation and, since B5, crop, angle and turn.
 - Removed because nothing used them: the counter that numbered profiles, `fit_poly` and `eval_poly`.
 
 Build the tests with `-DBUILD_UNIT_TESTS=ON` (needs gtest) and run `ctest -C Release`. Each module also builds alone, without a GPU
@@ -190,7 +190,7 @@ Decided while building, because the architecture leaves it open:
 - The limit for documents is a number (200), not an amount of memory, because they hold no pixels.
 - Saving starts 0.5 s after the first unsaved commit. A failed save is reported once and tried again after 2 s, then 4 s, up to every 60 s.
 - Revision numbers start at the current time in milliseconds, so a number from before a restart is rejected too. The picker accepts older
-  revisions of the same loaded photo, because no setting changes the geometry yet. When crop exists, `Document::isSameImage` must check it.
+  revisions of the same loaded photo, back to the last change of crop, angle or turn.
 - Other programs' changes are recognised by the content of the file, not by its time.
 - A file in the application data folder notes which file next to the photo it replaces. If that one changes later, it is used again.
 - An edit found after a rename is renamed too, already when the photo is loaded. Otherwise a copy of the photo could take it as well.
@@ -744,8 +744,38 @@ Smaller images:
 - With copy to memory on the GTX 1080, before and after: 3.3 and 2.9 ms for a 1500 px preview after an exposure change, 4.6 and 5.0 ms after a temperature
   change; 17 and 18 ms at 3840 px, 18 and 19 ms after a temperature change.
 
-For B5: put crop, angle and turns into `Geometry::imagePixelsToSensor()`. A test already turns the filter by free angles. Outside the photo the
-kernel repeats the pixels at the edge, so the crop has to stay inside. At 100 % a free angle interpolates between four pixels, which is slightly soft.
+## Work package B5 without the window
+
+Crop, straightening and turns. The rules are in the architecture under "Crop, angle and turn". No kernel changed, and `IMAGE_VERSION` is still 7, because
+photos without these settings look the same.
+
+| Setting | Values | In the saved file |
+|---|---|---|
+| `crop` | `x`, `y`, `width`, `height` in shares of the active area. The sides are 0.01 to 1 and the centre is on the photo | `{"x":0.1,"y":0.0,"width":0.5,"height":0.5}` |
+| `angle` | -45 to 45, two decimals on a slider | `1.5` |
+| `turn` | The names `0`, `90`, `180`, `270` | `"90"` |
+
+- `frameOf()` in `color/src/geometry.cpp` calculates the centre, the directions and the size of the image in pixels. Everything in `Geometry` comes from it.
+- The size is rounded down to whole pixels. Without an angle the crop also starts at a whole pixel, so that an export in full size is not interpolated.
+  With an angle an export interpolates between four pixels, which is slightly soft.
+- `RenderSetup::halvings` comes from the finished matrix, so a small crop reads the photo in a finer size than the whole photo does.
+- `set_crop` takes a part of the image a preview showed, with its revision, and stores it through `Geometry::cropTo()`. It can only make the image
+  smaller. To make it larger, reset `crop`. Its check of the revision needs one running process, as for the white balance point, so on the command line
+  only `set_params --crop` is useful. That one uses the sensor's positions, also for portrait photos.
+- A crop copied to a photo with the other orientation covers the same part of the sensor.
+- A revision from before a change of the geometry stays invalid, also when undo brings the same geometry back.
+- Settings can have a `description` in the parameter list. `list_params` and the arguments of commands show it.
+- `auto_white_balance` still looks at the whole photo.
+- Thumbnails of edited photos are rendered once more, because the new settings are part of their key.
+
+For the crop tool (C5):
+
+- `Geometry` of a second `EditState` without crop and angle, but with the same turn, gives the whole photo. Its `sensorToImage()` of the
+  `imageToSensor()` of the four corners places the frame on it.
+- `document.geometry().cropTo(part)` turns a dragged frame into the setting, also with parts below 0 or above 1 to make it larger. Set it in an
+  `EditSession`. The core then shrinks what reaches over the edge.
+- `Document::imageSize(state)` is the size for the preview of a session. `View::setPhotoSize()` keeps the zoom when it changes.
+- Empty corners cannot be shown: the renderer never reads outside the photo. The tool has to turn the frame or the finished picture itself.
 
 ## Work packages A2, A4 and A5
 

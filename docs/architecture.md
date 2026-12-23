@@ -83,6 +83,7 @@ struct EditState {
     ProfileId profile;
     WhiteBalance white_balance;
     Tone tone;
+    Framing framing;
 };
 
 struct EditPatch {
@@ -100,7 +101,7 @@ In a patch, the profile is a string made of its name and version. White balance 
 calculated numbers. A patch that holds both `AsShot` and a temperature or tint is rejected.
 
 **Fixed sections, not a list of operations.** Raw development has one correct order, so settings are named and the renderer
-defines the order. Crop, lens correction, noise reduction and sharpening become new sections. Local adjustments will be one
+defines the order. Lens correction, noise reduction and sharpening become new sections. Local adjustments will be one
 section that holds an ordered list. A general node graph is rejected: it makes copying, comparing and the AI interface harder.
 
 ### White balance
@@ -146,8 +147,18 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 - Positions in commands are 0 to 1 of the whole upright, cropped image, also when the client rendered only a region of it.
 - Each state has a revision number, returned by `get_edit` and `render_preview`. A command with a position must pass it. If the
   crop or rotation has changed since, the command fails with "image changed, render again" and does not hit the wrong place.
-- One `Geometry` type in `color` converts between them. It is written before crop exists.
+- One `Geometry` type in `color` converts between them.
 - Painted masks are stored as files next to the saved edit and named by their content.
+
+### Crop, angle and turn
+
+- `Framing` holds three settings: `crop`, `angle` (-45 to 45 degrees) and `turn` (0, 90, 180 or 270 degrees). Both turn the picture clockwise, seen
+  on the finished image. `turn` comes after the camera's own orientation, which stays in `PhotoInfo`.
+- The crop is a rectangle in 0 to 1 of the sensor's active area, like every stored position. With an angle it is turned around its own centre.
+- What is stored is what the user wanted. Where the turned rectangle reaches over the edge of the photo, `Geometry` makes it smaller around its centre
+  and keeps its proportions. The stored crop does not change, so going back to the old angle brings the old crop back.
+- A turn shows the same part of the photo, turned. An angle keeps the centre of the crop.
+- So the image never shows anything outside the photo, whatever a patch, a copy from another photo or a saved file contains.
 
 ### History
 
@@ -253,6 +264,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `list_params`, `get_edit`, `set_params`, `reset_params` | All simple settings, including white balance |
 | `set_tone_curve`, `set_profile`, `list_profiles` | Settings that are not single values |
 | `set_white_balance_from_point`, `auto_white_balance` | Same as the picker and the button |
+| `set_crop` | Leaves a part of the image, given in positions of the last preview |
 | `undo`, `redo`, `get_history`, `go_to_history` | History |
 | `copy_settings` | From one photo to another, with chosen sections |
 | `render_preview` | Small JPEG, histogram, share of clipped pixels |

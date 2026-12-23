@@ -17,7 +17,7 @@ Update the state column when a package is merged.
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done, merged |
 | B3 | Clipping to camera white before the matrix | B2 | Done, merged |
 | B4 | Pixel centres, then an area filter for small previews | B3 | Done, merged |
-| B5 | Crop, straighten, turn by 90 degrees | B4 | |
+| B5 | Crop, straighten, turn by 90 degrees, without the window | B4 | Done |
 | C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | Done, merged |
 | C2 | Histogram with clipping, profile choice | S9 | |
 | C3 | Curve editor | C2 | |
