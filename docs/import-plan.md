@@ -46,6 +46,23 @@ Written on 2026-12-23 after a review. Nothing here is built yet. It comes after 
 - No window opens by itself when a camera is plugged in. The gallery shows a button with the number of new photos.
 - When no camera is found, a hint says that Wi-Fi in the camera must be off.
 
+## What the camera does
+
+First run of I0 on 2026-12-23 with the 77D on the cable and 561 pairs (21.7 GB):
+
+- The list of 1,122 files took 9.7 s, one file after another. The bulk interface does not work. A second pass over 200 files took 0.18 ms each
+  instead of 8.6 ms, on the same connection. The dialog must fill while the list is read.
+- Name and size are there for every file. The size was right for the 3 raws that were read.
+- The creation time was 0 to 1 s after the EXIF time, the modification time 1 to 2 s after it and always even. So the creation time is the
+  one for the key. This is from 3 raws only.
+- Reading: 34 to 37 MB/s, so 21.7 GB take about 10 minutes. The same raw read twice gave the same data.
+- Seeking does not work. The EXIF data needs only the first 43 KB, but giving up a started read takes 0.4 s.
+- Only one file can be read at a time, otherwise ERROR_BUSY.
+- Cancelling from another thread ends a read after 0.5 s, and the connection works afterwards.
+- Thumbnails are 160 x 120 and take 8 to 14 ms each, for raws too. So they can come earlier than planned.
+
+Not tried yet: connecting again, switching off, pulling out the cable during a read, and the same card in a reader.
+
 ## Structure
 
 - `core`: the interface `ImportSource`, the job, the folder format, the interface `ImportedStore`. The Windows part is one file, like the recycle bin.
