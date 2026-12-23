@@ -61,7 +61,7 @@ bool isShare(float value)
     return value >= 0.0f && value <= 1.0f;
 }
 
-void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Actor actor)
+void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Origin origin)
 {
     Document & document = command.document();
     if (!neutral.allFinite() || neutral.minCoeff() <= 0.0f)
@@ -72,7 +72,8 @@ void applyNeutral(Command & command, const Eigen::Vector3f & neutral, Actor acto
     if (!std::isfinite(result.temperature()) || !std::isfinite(result.tint()) || result.temperature() <= 0.0f)
         return command.finish(error(model::ErrorCode::InvalidValue, "the point is too far from grey"));
     finish(command, document, document.applyMeasured(
-        {{{ParamId::temperature, result.temperature()}, {ParamId::tint, result.tint()}}}, "White balance", actor));
+        {{{ParamId::temperature, result.temperature()}, {ParamId::tint, result.tint()}}}, "White balance", origin.actor,
+        origin.group));
 }
 }
 
@@ -83,12 +84,12 @@ void load(Workspace & workspace, model::PhotoId photo, CommandDone done)
     }, std::move(done));
 }
 
-void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Actor actor,
+void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Origin origin,
     CommandDone done)
 {
     workspace.submit({std::move(photo)}, [=](Command & command) {
         Document & document = command.document();
-        finish(command, document, document.apply(patch, label, actor));
+        finish(command, document, document.apply(patch, label, origin.actor, origin.group));
     }, std::move(done));
 }
 
@@ -126,19 +127,19 @@ void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, 
     }, std::move(done));
 }
 
-void reset(Workspace & workspace, model::PhotoId photo, std::set<ParamId> settings, Actor actor, CommandDone done)
+void reset(Workspace & workspace, model::PhotoId photo, std::set<ParamId> settings, Origin origin, CommandDone done)
 {
-    workspace.submit({std::move(photo)}, [settings = std::move(settings), actor](Command & command) {
+    workspace.submit({std::move(photo)}, [settings = std::move(settings), origin](Command & command) {
         Document & document = command.document();
         const model::EditPatch patch = resetPatch(settings, *document.state(), document.profiles());
-        finish(command, document, document.applyMeasured(patch, "Reset settings", actor));
+        finish(command, document, document.applyMeasured(patch, "Reset settings", origin.actor, origin.group));
     }, std::move(done));
 }
 
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<ParamId> settings,
-    Actor actor, CommandDone done)
+    Origin origin, CommandDone done)
 {
-    workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), actor](Command & command) {
+    workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), origin](Command & command) {
         const Document & source = command.document(0);
         Document & target = command.document(1);
         const model::EditState & state = *source.state();
@@ -162,7 +163,7 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
             case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
             }
         }
-        const auto applied = target.applyMeasured(patch, "Copy settings", actor);
+        const auto applied = target.applyMeasured(patch, "Copy settings", origin.actor, origin.group);
         if (!applied)
             return command.finish(std::unexpected(applied.error()));
         result.changed = *applied == CommitResult::Added;
@@ -172,7 +173,7 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
 }
 
 void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
-    float radius, Actor actor, CommandDone done)
+    float radius, Origin origin, CommandDone done)
 {
     workspace.submit({photo}, [=, &workspace](Command & command) {
         const Document & document = command.document();
@@ -186,10 +187,10 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
         const Eigen::Vector2f on_sensor = document.geometry().imageToSensor({point.x, point.y});
         workspace.renderer().probe(photo, {on_sensor.x(), on_sensor.y()}, radius,
             command.continueWith<model::Result<Eigen::Vector3f>>(
-                [actor](Command & command, model::Result<Eigen::Vector3f> neutral) {
+                [origin](Command & command, model::Result<Eigen::Vector3f> neutral) {
                     if (!neutral)
                         return command.finish(std::unexpected(neutral.error()));
-                    applyNeutral(command, *neutral, actor);
+                    applyNeutral(command, *neutral, origin);
                 }));
     }, std::move(done));
 }

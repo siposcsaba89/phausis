@@ -276,6 +276,23 @@ TEST_F(CommandList, HistoryNamesTheChangesAndWhoMadeThem)
         {"Original", "program"}, {"Exposure", "ai"}, {"Several settings", "ai"}, {"Exposure", "user"}}));
 }
 
+TEST_F(CommandList, ChangesOfOneGroupShareItsNumberAlsoAfterLoading)
+{
+    const core::GroupId group = core::randomGroupId();
+    for (const std::string & photo : {PHOTO, OTHER})
+        core::run(*workspace, "set_params", {{"photo", photo}, {"params", Value::Object{{"exposure", 1}}}},
+            {Actor::User, group}, nullptr);
+    waitForSave();
+    start();
+    EXPECT_EQ(loaded(A).history().current().group, group);
+    EXPECT_EQ(loaded(B).history().current().group, group);
+    const Value history = get("get_history");
+    const Value::List & entries = list(*history.find("entries"));
+    ASSERT_EQ(entries.size(), 2u);
+    EXPECT_EQ(*entries[0].find("group"), Value());
+    EXPECT_EQ(text(*entries[1].find("group")).size(), 16u);
+}
+
 TEST_F(CommandList, CopyReportsWhatWasSkipped)
 {
     source->photos[B].metadata.model = "ILCE-7M3";

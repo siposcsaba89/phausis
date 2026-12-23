@@ -66,10 +66,10 @@ std::string labelOf(const model::EditPatch & patch)
     return patch.values.size() == 1 ? std::string(findParam(patch.values.begin()->first)->label) : "Several settings";
 }
 
-void applyPatch(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Actor actor, CallDone done)
+void applyPatch(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Origin origin, CallDone done)
 {
     std::string label = labelOf(patch);
-    apply(workspace, std::move(photo), std::move(patch), std::move(label), actor, withChange(std::move(done)));
+    apply(workspace, std::move(photo), std::move(patch), std::move(label), origin, withChange(std::move(done)));
 }
 
 Value safeValue(const model::ParamValue & value)
@@ -176,6 +176,7 @@ Value describeHistory(const Document & document)
             {"position", entries.size()},
             {"label", safeText(entry.label, MAX_TEXT)},
             {"actor", toText(entry.actor)},
+            {"group", entry.group == GroupId::None ? Value() : Value(toHex(static_cast<uint64_t>(entry.group)))},
         });
     return Value::Object{{"position", document.history().position()}, {"entries", std::move(entries)}};
 }
@@ -186,13 +187,13 @@ ArgumentInfo onePhoto()
 }
 
 template <Value (*describe)(const Document &)>
-void readHandler(Workspace & workspace, const Value::Object & arguments, Actor, CallDone done)
+void readHandler(Workspace & workspace, const Value::Object & arguments, Origin, CallDone done)
 {
     read(workspace, Arguments(arguments).photo("photo"), describe, std::move(done));
 }
 
 template <void (*step)(Workspace &, model::PhotoId, CommandDone)>
-void stepHandler(Workspace & workspace, const Value::Object & arguments, Actor, CallDone done)
+void stepHandler(Workspace & workspace, const Value::Object & arguments, Origin, CallDone done)
 {
     step(workspace, Arguments(arguments).photo("photo"), withChange(std::move(done)));
 }
@@ -202,7 +203,7 @@ std::vector<CommandInfo> describeAll()
     return {
         {"get_photo_info", "Camera, lens and picture style of a photo", {onePhoto()}, readHandler<describePhoto>, true},
         {"list_params", "All settings with their type, limits and default", {},
-            [](Workspace & workspace, const Value::Object &, Actor, CallDone done) {
+            [](Workspace & workspace, const Value::Object &, Origin, CallDone done) {
                 workspace.submit({}, [](Command & command) { command.finish(CommandResult()); },
                     withResult(std::move(done), [](const CommandResult &) {
                         Value::List params;
@@ -215,29 +216,29 @@ std::vector<CommandInfo> describeAll()
             {onePhoto()}, readHandler<describeEdit>, true},
         {"set_params", "Changes the given settings in one step and keeps the others",
             {onePhoto(), patchArgument("params", "New values by name. A temperature or tint makes the white balance custom.")},
-            [](Workspace & workspace, const Value::Object & values, Actor actor, CallDone done) {
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
-                applyPatch(workspace, arguments.photo("photo"), arguments.patch("params"), actor, std::move(done));
+                applyPatch(workspace, arguments.photo("photo"), arguments.patch("params"), origin, std::move(done));
             }},
         {"reset_params", "Sets the given settings back to their defaults",
             {onePhoto(), settingsArgument("params", "Names of the settings")},
-            [](Workspace & workspace, const Value::Object & values, Actor actor, CallDone done) {
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
-                reset(workspace, arguments.photo("photo"), arguments.settings("params"), actor,
+                reset(workspace, arguments.photo("photo"), arguments.settings("params"), origin,
                     withChange(std::move(done)));
             }},
         {"set_tone_curve", "Replaces the whole tone curve", {onePhoto(), curveArgument("points", "New curve")},
-            [](Workspace & workspace, const Value::Object & values, Actor actor, CallDone done) {
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
                 applyPatch(workspace, arguments.photo("photo"),
-                    {{{model::ParamId::tone_curve, arguments.curve("points")}}}, actor, std::move(done));
+                    {{{model::ParamId::tone_curve, arguments.curve("points")}}}, origin, std::move(done));
             }},
         {"set_profile", "Changes the colour profile",
             {onePhoto(), {"profile", "The id of a profile from list_profiles"}},
-            [](Workspace & workspace, const Value::Object & values, Actor actor, CallDone done) {
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
                 applyPatch(workspace, arguments.photo("photo"),
-                    {{{model::ParamId::profile, arguments.text("profile")}}}, actor, std::move(done));
+                    {{{model::ParamId::profile, arguments.text("profile")}}}, origin, std::move(done));
             }},
         {"list_profiles", "The colour profiles this photo can use", {onePhoto()}, readHandler<describeProfiles>, true},
         {"set_white_balance_from_point", "Makes the colour at a point of the image neutral grey",
@@ -247,11 +248,11 @@ std::vector<CommandInfo> describeAll()
              {"y", "0 is the top edge of the upright image, 1 the bottom one", ArgumentType::Number, true, 0.0, 1.0},
              {"radius", "Size of the measured area as a share of the sensor width, above 0", ArgumentType::Number, true,
               0.0, 1.0}},
-            [](Workspace & workspace, const Value::Object & values, Actor actor, CallDone done) {
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
                 setWhiteBalanceFromPoint(workspace, arguments.photo("photo"),
                     static_cast<uint64_t>(arguments.integer("revision")), {arguments.number("x"), arguments.number("y")},
-                    arguments.number("radius"), actor, withChange(std::move(done)));
+                    arguments.number("radius"), origin, withChange(std::move(done)));
             }},
         {"undo", "Takes back the last change of a photo", {onePhoto()}, stepHandler<undo>},
         {"redo", "Repeats the change that was taken back", {onePhoto()}, stepHandler<redo>},
@@ -260,7 +261,7 @@ std::vector<CommandInfo> describeAll()
         {"go_to_history", "Goes to an entry of the history without removing the others",
             {onePhoto(), {"position", "Position from get_history, 0 is the unedited photo", ArgumentType::Integer, true,
                           0.0}},
-            [](Workspace & workspace, const Value::Object & values, Actor, CallDone done) {
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 const Arguments arguments(values);
                 goTo(workspace, arguments.photo("photo"), static_cast<size_t>(arguments.integer("position")),
                     withChange(std::move(done)));
@@ -269,10 +270,10 @@ std::vector<CommandInfo> describeAll()
             {photoArgument("from", "Full path of the photo to copy from"),
              photoArgument("to", "Full path of the photo to change"),
              settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for all.")},
-            [](Workspace & workspace, const Value::Object & values, Actor actor, CallDone done) {
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
                 copySettings(workspace, arguments.photo("from"), arguments.photo("to"), arguments.settings("settings"),
-                    actor, withResult(std::move(done), copyToValue));
+                    origin, withResult(std::move(done), copyToValue));
             }},
     };
 }
@@ -290,14 +291,14 @@ const CommandInfo * findCommand(std::string_view name)
     return it == commandList().end() ? nullptr : &*it;
 }
 
-void run(Workspace & workspace, std::string_view command, const Value::Object & arguments, Actor actor, CallDone done)
+void run(Workspace & workspace, std::string_view command, const Value::Object & arguments, Origin origin, CallDone done)
 {
     const CommandInfo * info = findCommand(command);
     const auto checked = info ? checkArguments(info->arguments, arguments) :
         std::unexpected(model::Error{model::ErrorCode::NotFound,
             std::format("there is no command {}", safeText(command, MAX_TEXT))});
     if (checked)
-        return info->handler(workspace, arguments, actor, std::move(done));
+        return info->handler(workspace, arguments, origin, std::move(done));
     workspace.submit({}, [error = checked.error()](Command & command) { command.finish(std::unexpected(error)); },
         withChange(std::move(done)));
 }

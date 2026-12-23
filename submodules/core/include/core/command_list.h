@@ -43,7 +43,7 @@ using CallDone = std::function<void(model::Result<Value>)>;
 struct CommandInfo
 {
     /// The arguments must fit the description, so clients use run().
-    using Handler = void (*)(Workspace & workspace, const Value::Object & arguments, Actor actor, CallDone done);
+    using Handler = void (*)(Workspace & workspace, const Value::Object & arguments, Origin origin, CallDone done);
 
     std::string_view name;
     std::string_view description;
@@ -61,5 +61,5 @@ const CommandInfo * findCommand(std::string_view name);
 
 /// Checks the arguments and runs the command. Bad arguments give an error that names them, and change nothing. The
 /// completion comes from Workspace::runPending(), as for the functions in commands.h.
-void run(Workspace & workspace, std::string_view command, const Value::Object & arguments, Actor actor, CallDone done);
+void run(Workspace & workspace, std::string_view command, const Value::Object & arguments, Origin origin, CallDone done);
 }
