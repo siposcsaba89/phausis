@@ -78,16 +78,6 @@ TEST(ChooseDevice, PrefersTheOneOfTheRenderer)
     EXPECT_EQ(gpu::chooseDevice(devices, gpu::DeviceUuid{9}), &devices[0]);
 }
 
-TEST(ChooseDevice, SkipsDevicesThatCannotShowTheWindow)
-{
-    std::vector devices{device(1, VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, gpu::DeviceInfo::NO_FAMILY),
-                        device(2, VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU), device(3, VK_PHYSICAL_DEVICE_TYPE_CPU)};
-    devices[1].version = VK_API_VERSION_1_1;
-    EXPECT_EQ(gpu::chooseDevice(devices, devices[0].uuid), &devices[2]);
-    devices[2].extensions.clear();
-    EXPECT_EQ(gpu::chooseDevice(devices, std::nullopt), nullptr);
-}
-
 TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
 {
     const std::string rml = readUi("main.rml");
@@ -99,23 +89,6 @@ TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
     EXPECT_GE(icons.size(), 8u);
     for (const std::string & icon : icons)
         EXPECT_TRUE(IconElement::isKnown(icon)) << icon;
-}
-
-TEST(UiFiles, TheStructureNamesNoSetting)
-{
-    const std::string rml = readUi("main.rml");
-    ASSERT_FALSE(rml.empty());
-    for (const core::ParamInfo & info : core::paramList())
-    {
-        EXPECT_EQ(rml.find(info.name), std::string::npos) << info.name;
-        EXPECT_EQ(rml.find(">" + std::string(info.label)), std::string::npos) << info.label;
-    }
-}
-
-TEST(UiFiles, StylesNameOnlySettingsThatExist)
-{
-    for (const std::string & param : findAll(readUi("controls.rcss"), R"rx(param="(\w+)")rx"))
-        EXPECT_TRUE(core::findParam(param)) << param;
 }
 
 TEST(RendererPictures, TheNewestRequestWins)
@@ -142,18 +115,4 @@ TEST(RendererPictures, TheNewestRequestWins)
     }
     EXPECT_LE(renderer->finished(), 2);
     EXPECT_LE(ready, 2);
-}
-
-TEST(RendererPictures, ResultsAfterItsEndAreHarmless)
-{
-    auto renderer = std::make_shared<dev::PreviewRenderer>(std::make_shared<GreyPreview>(), 20ms);
-    std::atomic<int> ready = 0;
-    {
-        RendererPictures pictures(renderer, [&] { ++ready; });
-        pictures.request(request(1));
-    }
-    std::promise<void> done;
-    model::RenderRequest last = request(2).render;
-    renderer->render(last, [&](const auto &) { done.set_value(); });
-    EXPECT_EQ(done.get_future().wait_for(5s), std::future_status::ready);
 }

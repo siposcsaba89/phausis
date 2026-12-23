@@ -9,6 +9,7 @@
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <psapi.h>
+#include <shlobj.h>
 #include <windowsx.h>
 
 namespace desktop::system
@@ -88,6 +89,15 @@ void useDarkFrame(SDL_Window * window)
     const BOOL dark = TRUE;
     DwmSetWindowAttribute(nativeWindow(window), DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
     DwmSetWindowAttribute(nativeWindow(window), DWMWA_CAPTION_COLOR, &FRAME_COLOUR, sizeof(FRAME_COLOUR));
+}
+
+std::filesystem::path systemFont(int weight)
+{
+    PWSTR folder = nullptr;
+    const HRESULT result = SHGetKnownFolderPath(FOLDERID_Fonts, 0, nullptr, &folder);
+    const std::filesystem::path fonts = SUCCEEDED(result) ? folder : L"";
+    CoTaskMemFree(folder);
+    return fonts.empty() ? fonts : fonts / (weight >= 600 ? L"seguisb.ttf" : L"segoeui.ttf");
 }
 
 void useParentConsole()

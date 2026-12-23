@@ -5,6 +5,7 @@
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
 #include "app/icon_element.h"
+#include "system/system.h"
 
 namespace desktop
 {
@@ -113,17 +114,21 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture &
 
 bool Ui::loadFonts()
 {
-    m_fonts.reserve(2);
-    const auto load = [this](const char * name, Rml::Style::FontWeight weight, bool fallback) {
-        std::optional<std::string> data = readFile(programFolder() / "fonts" / name);
-        if (!data)
+    const auto load = [this](const std::filesystem::path & regular, const std::filesystem::path & semi_bold) {
+        std::optional<std::string> regular_data = readFile(regular);
+        std::optional<std::string> semi_bold_data = readFile(semi_bold);
+        if (!regular_data || !semi_bold_data)
             return false;
-        const std::string & kept = m_fonts.emplace_back(std::move(*data));
-        return Rml::LoadFontFace({reinterpret_cast<const Rml::byte *>(kept.data()), kept.size()}, "ui",
-            Rml::Style::FontStyle::Normal, weight, fallback);
+        m_fonts = {std::move(*regular_data), std::move(*semi_bold_data)};
+        const auto add = [](const std::string & data, int weight, bool fallback) {
+            return Rml::LoadFontFace({reinterpret_cast<const Rml::byte *>(data.data()), data.size()}, "ui",
+                Rml::Style::FontStyle::Normal, Rml::Style::FontWeight(weight), fallback);
+        };
+        return add(m_fonts[0], 400, true) && add(m_fonts[1], 600, false);
     };
-    return load("Inter-Regular.ttf", Rml::Style::FontWeight(400), true) &&
-        load("Inter-SemiBold.ttf", Rml::Style::FontWeight(600), false);
+    const std::filesystem::path shipped = programFolder() / "fonts";
+    return load(system::systemFont(400), system::systemFont(600)) ||
+        load(shipped / "Inter-Regular.ttf", shipped / "Inter-SemiBold.ttf");
 }
 
 bool Ui::createModel()

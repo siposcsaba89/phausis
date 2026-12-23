@@ -22,6 +22,7 @@ button.tool:hover { background-color: var(--raised-hover); }
 button.tool:active { background-color: #232327; }
 button.tool.bare { padding: 0 9dp; }
 button.tool.bare icon { margin-right: 0; color: var(--text); }
+button.bare icon, .window-buttons icon, .notice icon { position: relative; top: -1dp; }
 button.off { pointer-events: none; opacity: 0.4; }
 
 .tip {

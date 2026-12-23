@@ -64,6 +64,11 @@ void useDarkFrame(SDL_Window *)
 {
 }
 
+std::filesystem::path systemFont(int)
+{
+    return {};
+}
+
 void useParentConsole()
 {
 }

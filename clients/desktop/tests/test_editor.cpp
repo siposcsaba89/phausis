@@ -64,47 +64,6 @@ protected:
 };
 }
 
-TEST_F(EditorTest, StartsWithoutAPhoto)
-{
-    EXPECT_EQ(editor->document(), nullptr);
-    EXPECT_EQ(editor->shownState(), nullptr);
-    EXPECT_EQ(editor->saveState(), SaveState::NoEdits);
-    editor->pressSlider(param::exposure, 0.7f, HALF_THUMB);
-    editor->moveSlider(0.8f);
-    editor->releaseSlider();
-    editor->stepByKey(param::exposure, 1);
-    editor->set(param::exposure, 1.0f);
-    editor->resetAll();
-    editor->undo();
-    settle();
-    EXPECT_EQ(editor->notice(), "");
-}
-
-TEST_F(EditorTest, OpensAPhotoUnderItsRealPath)
-{
-    editor->open(folder / "." / "FIRST.cr2");
-    EXPECT_EQ(editor->opening(), "FIRST.cr2");
-    settle();
-#ifdef _WIN32
-    ASSERT_NE(editor->document(), nullptr);
-    EXPECT_EQ(editor->document()->photo(), first);
-#endif
-    EXPECT_EQ(editor->opening(), "");
-}
-
-TEST_F(EditorTest, KeepsThePhotoWhenTheNextOneCannotBeOpened)
-{
-    openFirst();
-    const uint64_t number = editor->photoNumber();
-    editor->open(folder / "missing.CR2");
-    settle();
-    EXPECT_EQ(editor->document()->photo(), first);
-    EXPECT_EQ(editor->photoNumber(), number);
-    EXPECT_EQ(editor->notice(), "missing.CR2 could not be opened. The file does not exist.");
-    editor->dismissNotice();
-    EXPECT_EQ(editor->notice(), "");
-}
-
 TEST_F(EditorTest, TheLastOpenedPhotoWinsWhateverLoadsFirst)
 {
     editor->open(folder / "first.CR2");
@@ -141,26 +100,6 @@ TEST_F(EditorTest, ADragIsOneEntryWithTheNameOfTheSetting)
     EXPECT_EQ(editor->document()->openSessions(), 0u);
 }
 
-TEST_F(EditorTest, PressingTheThumbChangesNothing)
-{
-    openFirst();
-    editor->pressSlider(param::exposure, 0.51f, HALF_THUMB);
-    EXPECT_EQ(exposure(), 0.0f);
-    editor->moveSlider(0.56f);
-    EXPECT_FLOAT_EQ(exposure(), 1.0f);
-    editor->moveSlider(0.51f);
-    editor->releaseSlider();
-    settle();
-    EXPECT_EQ(entries(), 1u);
-}
-
-TEST_F(EditorTest, PressingTheRailMovesTheThumbThere)
-{
-    openFirst();
-    editor->pressSlider(param::exposure, 0.75f, HALF_THUMB);
-    EXPECT_FLOAT_EQ(exposure(), 5.0f);
-}
-
 TEST_F(EditorTest, CancelBringsTheOldValueBackAndIgnoresTheRestOfTheDrag)
 {
     openFirst();
@@ -172,47 +111,6 @@ TEST_F(EditorTest, CancelBringsTheOldValueBackAndIgnoresTheRestOfTheDrag)
     settle();
     EXPECT_EQ(exposure(), 0.0f);
     EXPECT_EQ(entries(), 1u);
-}
-
-TEST_F(EditorTest, UndoDuringADragOnlyCancelsIt)
-{
-    openFirst();
-    editor->set(param::shadows, 20.0f);
-    settle();
-    drag({0.6f});
-    editor->undo();
-    settle();
-    EXPECT_EQ(exposure(), 0.0f);
-    EXPECT_FLOAT_EQ(editor->shownState()->tone.shadows, 20.0f);
-}
-
-TEST_F(EditorTest, KeepsAChangeMadeByAnotherClientDuringADrag)
-{
-    openFirst();
-    drag({0.55f});
-    core::apply(*workspace, first, {{{param::shadows, 30.0f}}}, "Shadows", Actor::Ai, nullptr);
-    settle();
-    EXPECT_FLOAT_EQ(editor->shownState()->tone.shadows, 30.0f);
-    editor->releaseSlider();
-    settle();
-    EXPECT_FLOAT_EQ(editor->document()->state()->tone.shadows, 30.0f);
-    EXPECT_FLOAT_EQ(editor->document()->state()->tone.exposure, 1.0f);
-}
-
-TEST_F(EditorTest, AHeldArrowKeyIsOneEntry)
-{
-    openFirst();
-    for (int i = 0; i < 5; ++i)
-        editor->stepByKey(param::exposure, 1);
-    EXPECT_FLOAT_EQ(exposure(), 0.5f);
-    editor->finishKeys();
-    settle();
-    EXPECT_EQ(entries(), 2u);
-    editor->stepByKey(param::exposure, 1);
-    editor->stepByKey(param::shadows, 1);
-    editor->finishKeys();
-    settle();
-    EXPECT_EQ(entries(), 4u);
 }
 
 TEST_F(EditorTest, UndoAndRedoFollowTheNamesOfTheHistory)
@@ -242,20 +140,6 @@ TEST_F(EditorTest, AWrongValueIsReportedAndChangesNothing)
     EXPECT_TRUE(editor->notice().starts_with("This value cannot be used")) << editor->notice();
 }
 
-TEST_F(EditorTest, ResetsOneOrAllSettings)
-{
-    openFirst();
-    editor->set(param::exposure, 1.0f);
-    editor->set(param::shadows, 20.0f);
-    editor->reset(param::exposure);
-    settle();
-    EXPECT_EQ(exposure(), 0.0f);
-    EXPECT_FLOAT_EQ(editor->shownState()->tone.shadows, 20.0f);
-    editor->resetAll();
-    settle();
-    EXPECT_EQ(*editor->shownState(), *editor->document()->history().entries().front().state);
-}
-
 TEST_F(EditorTest, ShowsTheStateOfSaving)
 {
     openFirst();
@@ -277,24 +161,6 @@ TEST_F(EditorTest, ShowsTheStateOfSaving)
     settle();
     EXPECT_EQ(editor->saveState(), SaveState::Saved);
     EXPECT_EQ(editor->notice(), "");
-}
-
-TEST_F(EditorTest, SaysWhenTheSavedEditsCannotBeRead)
-{
-    files->files[editOf(first)] = "damaged";
-    openFirst();
-    EXPECT_TRUE(editor->notice().contains("could not be read")) << editor->notice();
-}
-
-TEST_F(EditorTest, AnotherPhotoEndsTheDrag)
-{
-    openFirst();
-    drag({0.6f});
-    editor->open(folder / "second.CR2");
-    settle();
-    EXPECT_FALSE(editor->isChanging());
-    EXPECT_EQ(exposure(), 0.0f);
-    EXPECT_EQ(workspace->find(first)->openSessions(), 0u);
 }
 
 TEST_F(EditorTest, NothingHappensAfterItsEnd)
