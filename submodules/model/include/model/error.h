@@ -16,6 +16,7 @@ enum class ErrorCode
     ReadOnly,
     IoFailure,
     AccessDenied,
+    AlreadyExists,
     GpuFailure,
     Replaced, /// a newer request for the same view took its place
     Cancelled
