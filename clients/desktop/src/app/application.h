@@ -14,6 +14,7 @@
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/explorer.h"
+#include "app/export_dialog.h"
 #include "app/file_tasks.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
@@ -27,6 +28,7 @@
 #include "logic/gallery.h"
 #include "logic/key_commands.h"
 #include "logic/label_timer.h"
+#include "logic/photo_data.h"
 #include "logic/picture_place.h"
 #include "logic/picture_requests.h"
 #include "logic/view.h"
@@ -93,6 +95,7 @@ public:
     Gallery & gallery();
     Explorer & explorer();
     FileTasks & files();
+    ExportDialog & exporting();
     core::Workspace & workspace();
     Dialogs & dialogs();
     bool isInGallery() const;
@@ -128,7 +131,7 @@ private:
     void pressSlider(const std::string & param, float pointer, float half_thumb) override;
     void resetControl(const std::string & param) override;
     void choose(const std::string & param, const std::string & choice) override;
-    void toggleMenu(const std::string & param) override;
+    void openList(const std::string & name, Rml::Element & button) override;
     void toggleHelp(const std::string & topic) override;
     void toggleSection(const std::string & id) override;
     void chooseCurveBackground(const std::string & name) override;
@@ -145,7 +148,6 @@ private:
     void pressCrop(model::Point point) override;
     void chooseCropRatio(const std::string & name) override;
     void turnWheel(float steps, model::Point point) override;
-    void chooseLanguage(const std::string & code) override;
     void openPhoto(int photo) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
@@ -164,6 +166,7 @@ private:
     /// Does nothing when it is shown already.
     void showFolder(const std::filesystem::path & folder);
     void openLastFolder();
+    void updatePhotoData();
     void sortBy(SortBy by);
     void cancel();
     void closePopups();
@@ -175,9 +178,16 @@ private:
     void saveEditorSettings();
     /// Of the choice of the user, or of the system.
     std::string language() const;
+    /// Empty for the language of the system.
+    void chooseLanguage(const std::string & code);
     void changeLanguage();
     void choosePath(bool folder);
     void startFileTasks();
+    void startExportDialog();
+    /// Asks with the dialog of the system.
+    void askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
+    /// Edits that are not finished are kept.
+    void exportPhotos(const FileTasks::Photos & photos);
     void openContextMenu(const SDL_MouseButtonEvent & event);
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
@@ -228,8 +238,10 @@ private:
     common::EditorSettings m_saved_settings;
     std::vector<std::string> m_folded; /// also names that only another version knows
     std::unique_ptr<Gallery> m_gallery;
+    std::unique_ptr<PhotoData> m_photo_data;
     std::unique_ptr<Dialogs> m_dialogs;
     std::unique_ptr<FileTasks> m_files;
+    std::unique_ptr<ExportDialog> m_export;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureSource> m_pictures;
     std::unique_ptr<ToneSource> m_tones;
@@ -252,7 +264,6 @@ private:
     bool m_marks_clipping = false;
     Tool m_tool = Tool::None;
     std::optional<model::Point> m_pick; /// the pressed point, until the pointer moves away from it
-    std::string m_open_menu;
     std::string m_help;
     LabelTimer m_label;
     std::optional<HistogramLine> m_curve_inputs;

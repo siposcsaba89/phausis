@@ -67,7 +67,8 @@ void checkLanguages(Application & application, Script & script, Report & report)
     const auto choose = [&](int row) {
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();
-        script.click(script.middleOf(script.find(std::format("#languages button:nth-child({})", row))));
+        script.click(script.middleOf(application.dialogs().document().QuerySelector(
+            std::format("#menu div:nth-child({}) button", row))));
         script.settle();
     };
     const auto placeholder = [&] { return script.find("#search")->GetAttribute<Rml::String>("placeholder", ""); };
@@ -115,6 +116,61 @@ void checkLanguages(Application & application, Script & script, Report & report)
     script.settle();
     choose(2);
     report.check("and back to English", placeholder() == english);
+}
+
+void checkPhotoData(Application & application, Script & script, Report & report)
+{
+    Gallery & gallery = application.gallery();
+    const auto is_photo = [&] { return gallery.photos()[size_t(gallery.selected())].stamp.size > 1'000'000; };
+    const auto is_open = [&] { return script.find("#info")->IsVisible(true); };
+    const auto name = [&] { return script.find("#info .name")->GetInnerRML(); };
+    const auto nameOfSelected = [&] { return gallery.photos()[size_t(gallery.selected())].name; };
+    const auto values = [&] {
+        Rml::ElementList elements;
+        script.find("#info")->QuerySelectorAll(elements, ".value");
+        std::string text;
+        for (const Rml::Element * element : elements)
+            if (element->IsVisible(true))
+                text += element->GetInnerRML() + " | ";
+        return text;
+    };
+    script.key(SDLK_HOME);
+    script.settle();
+    while (!is_photo())
+        gallery.select(*gallery.neighbour(1));
+    script.settle();
+    const bool was_open = is_open();
+    script.key(SDLK_I);
+    script.settle();
+    report.check("I opens the data of the selected photo", !was_open && is_open() && name() == nameOfSelected() &&
+        values().contains("Canon EOS 77D") && values().contains("1/") && values().contains(" MB"), values());
+    const int frames = application.framesDrawn();
+    script.runFor(2000);
+    report.check("the open data panel draws nothing", application.framesDrawn() == frames,
+        std::format("{} frames", application.framesDrawn() - frames));
+    script.key(SDLK_RIGHT);
+    script.settle();
+    report.check("it follows the selection", is_open() && name() == nameOfSelected());
+    if (const auto broken = std::ranges::find(gallery.photos(), "broken.CR2", &GalleryPhoto::name);
+        broken != gallery.photos().end())
+    {
+        gallery.select(int(broken - gallery.photos().begin()));
+        script.settle();
+        report.check("a photo that cannot be read shows only what is known", name() == "broken.CR2" &&
+            !values().contains("Canon") && values().contains(" MB"), values());
+    }
+    Rml::Element * button = script.find(".info-button");
+    script.click(script.middleOf(button));
+    script.settle();
+    const bool closed = !is_open() && !application.explorer().settings().info_shown;
+    application.ui().document().Focus();
+    button->Focus(true);
+    script.key(SDLK_RETURN);
+    script.settle();
+    report.check("the button closes and opens it, also with Enter", closed && is_open());
+    script.key(SDLK_I);
+    script.settle();
+    button->Blur();
 }
 }
 
@@ -204,9 +260,11 @@ int runGalleryChecks(Application & application, Script & script)
     script.waitUntil([&] { return gallery.listNumber() != list; });
     script.settle();
     report.check("a dropped folder opens", gallery.listNumber() != list && !gallery.shown().empty());
+    checkPhotoData(application, script, report);
     checkLanguages(application, script, report);
     checkExplorer(application, script, report);
     checkFiles(application, script, report);
+    checkGalleryExport(application, script, report);
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     return report.finish();

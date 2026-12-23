@@ -15,6 +15,7 @@ namespace desktop
 {
 /// Where the JPEGs of the camera go when the user tidies them.
 inline constexpr const char * JPEG_FOLDER = "JPEG";
+inline constexpr const char * EXPORT_FOLDER = "Export";
 
 /// What happened in a watched folder. The paths start with the one that is watched.
 struct FolderChanges

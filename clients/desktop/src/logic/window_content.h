@@ -34,6 +34,7 @@ enum class UiAction
     SortByName,
     ToggleFolders,
     ToggleSubfolders,
+    ToggleInfo,
     ClearSearch,
     Undo,
     Redo,
@@ -52,6 +53,7 @@ enum class UiAction
     FinishCrop,
     PickWhiteBalance,
     AutoWhiteBalance,
+    Export,
     Minimise,
     Maximise,
     Close
@@ -69,7 +71,13 @@ struct CurveHandle
     bool operator==(const CurveHandle &) const = default;
 };
 
-inline constexpr const char * LANGUAGE_MENU = "language";
+struct InfoRow
+{
+    std::string label;
+    std::string value;
+
+    bool operator==(const InfoRow &) const = default;
+};
 
 /// Everything the window shows except the picture.
 struct WindowContent
@@ -94,8 +102,6 @@ struct WindowContent
     std::string curve_input; /// of the selected point, or empty
     std::string curve_output;
     std::string help; /// the topic of the open explanation, or empty
-    std::string open_menu; /// the name of its setting, LANGUAGE_MENU, or empty
-    std::vector<ControlChoice> languages;
     std::string shadows_text; /// share of clipped pixels, empty when it is not known
     std::string highlights_text;
     bool clips_shadows = false;
@@ -127,6 +133,12 @@ struct WindowContent
     bool has_previous = false;
     bool has_next = false;
 
+    bool info_shown = false;
+    std::string info_name; /// of the selected photo, or empty
+    bool info_edited = false;
+    bool info_raw_jpeg = false;
+    std::vector<InfoRow> info_rows;
+
     std::string hidden_jpegs; /// how many are not shown, or empty
     bool can_tidy = false; /// some JPEGs can belong to the raw photos
     bool can_make_folder = false;
@@ -145,8 +157,6 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
     const std::vector<std::string> & folded);
 void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool);
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
-/// The first choice, without a name, is the language of the system.
-void describeLanguages(WindowContent & content, const Texts & texts, const std::string & chosen);
 /// The steps of the crop tool replace those of the photo while it is open.
 void describeCrop(WindowContent & content, const Texts & texts, const Editor & editor, const CropTool & tool);
 /// Of the upright photo.

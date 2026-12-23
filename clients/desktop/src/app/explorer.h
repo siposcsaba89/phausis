@@ -46,6 +46,7 @@ public:
 
     void toggle();
     void toggleSubfolders();
+    void toggleInfo();
     /// Drives can come and go, and nobody tells.
     void refreshDrives();
     /// True when the keyboard belongs to the panel and it knows the command.

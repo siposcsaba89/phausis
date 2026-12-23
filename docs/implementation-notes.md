@@ -1162,3 +1162,34 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - A move to another drive always shows the dialog with the progress, also for one photo, with a hint that the originals are deleted.
 - Cancelling the search for JPEGs only ignores its result.
 - Dragging a photo onto a folder is left out: there is no undo for a move, and a single click opens a photo.
+
+## Work package C10: data of the photo
+
+`logic/photo_data.h` holds the data of one photo and describes the panel. The setting is `GallerySettings::info_shown`.
+
+- File name, time, file size, folder, RAW+JPG and edited come from the gallery. The rest comes from the header of the file, or from the document
+  when it is loaded. The catalogue does not keep these values.
+- The header is read when a photo has been selected for 150 ms, so the photos passed with a held arrow key are not read. A number shared with the
+  worker drops what is no longer wanted.
+- While a photo is being read, the labels of the one before stay without their values, so the panel does not jump.
+- The size in pixels is upright and without the user's crop.
+
+## Work package C5c: export dialog
+
+| File | Job |
+|---|---|
+| `app/export_dialog.h` | Asks, starts `core::startExport()`, shows the progress and the result. `ask()` takes a list of photos |
+| `app/dialogs.h` | `DialogField`: a setting in a dialog, with a list, a text or a slider from 0 to 100. `showList()`: the drop-down list of any button |
+| `common/settings.h` | `ExportSettings` |
+| `dev/export_checks.cpp` | The simulated checks of `--check` and `--check-gallery` |
+
+- There is one drop-down list, also for the profile and the language. It is in the document of the dialogs, so it can lie over a dialog. Closing it
+  does not change `Dialogs::number()`.
+- The suggested folder is the subfolder "Export" beside the first photo, so an export never meets the JPEG of the camera. It is created only when the
+  export starts. JPEGs in it are not counted as JPEGs that are not shown, unless they have a number in their name.
+- The core never replaces a foreign file. "Replace earlier exports" is not remembered, the user chooses it each time.
+- The settings are saved when an export starts, not when the dialog is cancelled.
+- An open crop is committed before the dialog opens. The export is a command of the document, so it comes after all edits made before.
+- In a dialog, Enter opens a list only when the keyboard has gone there. After a click on the list Enter belongs to the default button.
+- `data-attr-min` on a range input changes its value while the elements are being made, and the wrong value arrives as if the user had entered it.
+  So the limits of the slider are fixed.

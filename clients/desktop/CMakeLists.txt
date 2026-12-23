@@ -48,6 +48,8 @@ add_library(desktop_logic STATIC
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
+    src/logic/photo_data.cpp
+    src/logic/photo_data.h
     src/logic/photo_listing.cpp
     src/logic/photo_listing.h
     src/logic/photo_order.cpp
@@ -143,6 +145,8 @@ add_library(desktop_app STATIC
     src/app/dialogs.h
     src/app/explorer.cpp
     src/app/explorer.h
+    src/app/export_dialog.cpp
+    src/app/export_dialog.h
     src/app/file_tasks.cpp
     src/app/file_tasks.h
     src/app/folder_dialog.cpp
@@ -216,6 +220,7 @@ if (BUILD_DESKTOP_DEV)
         dev/checks.cpp
         dev/crop_checks.cpp
         dev/explorer_checks.cpp
+        dev/export_checks.cpp
         dev/file_checks.cpp
         dev/gallery_checks.cpp
         dev/measure.cpp
@@ -254,6 +259,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_folders.cpp
         tests/test_gallery.cpp
         tests/test_histogram.cpp
+        tests/test_photo_data.cpp
         tests/test_texts.cpp
         tests/test_window_logic.cpp
     )

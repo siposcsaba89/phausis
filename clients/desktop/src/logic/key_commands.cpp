@@ -22,6 +22,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         case 'f': return KeyCommand::Search;
         case 'n': return press.shift ? KeyCommand::NewFolder : KeyCommand::None;
         case 'b': return KeyCommand::ToggleFolders;
+        case 'e': return press.shift ? KeyCommand::None : KeyCommand::Export;
         case '0': return KeyCommand::ZoomFit;
         case '1': return KeyCommand::ZoomFull;
         default: return KeyCommand::None;
@@ -36,6 +37,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
     case 'z': return KeyCommand::ToggleZoom;
     case 'g': return KeyCommand::ShowGallery;
     case 'e': return KeyCommand::ShowEditor;
+    case 'i': return KeyCommand::ToggleInfo;
     case 'j': return KeyCommand::MarkClipping;
     case 'w': return KeyCommand::PickWhiteBalance;
     case 'c': return KeyCommand::Crop;

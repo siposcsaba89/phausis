@@ -14,18 +14,6 @@ namespace desktop
 {
 namespace
 {
-constexpr size_t MOST_NAMES = 3;
-
-std::string_view titleOf(core::JobKind kind)
-{
-    switch (kind)
-    {
-    case core::JobKind::Recycle: return "progress.recycling";
-    case core::JobKind::MoveJpegs: return "progress.jpegs";
-    default: return "progress.moving";
-    }
-}
-
 bool isInside(const fs::path & path, const fs::path & folder)
 {
     for (fs::path around = path; ; around = around.parent_path())
@@ -206,6 +194,8 @@ void FileTasks::showPhotoMenu(model::Point place)
     items.push_back({.label = texts("menu.move"), .action = [this, photos] { askTarget(photos); }});
     items.push_back({.label = texts("menu.show_in_explorer"),
         .action = [this, photos] { showInExplorer(photos.front().path, false); }});
+    items.push_back({.label = texts("menu.export"), .action = [this, photos] { m_callbacks.export_photos(photos); },
+        .keys = "Ctrl+E", .starts_group = true});
     items.push_back({.label = texts("menu.recycle"),
         .action = [this, photos] { askToRecycle(photos); },
         .keys = texts("menu.key_delete"),
@@ -338,13 +328,8 @@ void FileTasks::askToRecycle(const Photos & photos)
         track(core::startRecycling(m_workspace, photos), {});
     };
     m_dialogs.show([this, photos, recycle](const Texts & texts) {
-        std::string names;
-        for (size_t i = 0; i < std::min(photos.size(), MOST_NAMES); ++i)
-            names += (i > 0 ? ", " : "") + fileName(photos[i]);
-        if (photos.size() > MOST_NAMES)
-            names += ", \xE2\x80\xA6";
         return DialogContent{.title = texts.counted("recycle.title", photos.size()),
-            .lines = {names, texts("recycle.others")},
+            .lines = {namesOf(photos), texts("recycle.others")},
             .buttons = {{.label = texts("button.recycle"), .action = recycle},
                 {.label = texts("button.cancel"), .action = closing(), .is_default = true}},
             .cancel = closing()};
@@ -464,18 +449,13 @@ void FileTasks::track(const model::Result<uint64_t> & started, Running running)
             const core::Job * job = m_workspace.jobs().find(number);
             if (!job)
                 return DialogContent{};
-            const size_t done = job->finishedItems();
-            const std::string count = texts("progress.count", {{"done", texts.count(done)},
-                {"count", texts.count(job->items.size())}});
-            std::vector<std::string> lines{job->cancelled ? texts("progress.stopping") : count};
+            DialogContent content = describeProgress(texts, *job, cancel);
             if (is_other_drive)
-                lines.insert(lines.begin(), texts("progress.other_drive"));
-            return DialogContent{.title = texts(titleOf(job->kind)),
-                .lines = std::move(lines),
-                .progress = job->progress(),
-                .buttons = {{.label = texts("button.cancel"), .action = cancel, .is_default = true,
-                    .is_enabled = !job->cancelled}},
-                .cancel = cancel};
+            {
+                content.lines.insert(content.lines.begin(), texts("progress.other_drive"));
+                content.progress = job->progress();
+            }
+            return content;
         });
         running.dialog = m_dialogs.number();
     }

@@ -146,18 +146,28 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     const color::ProfileId first_profile = editor.shownState()->profile;
     script.click(script.middleOf(script.control("profile")->QuerySelector(".opener")));
     script.settle();
-    Rml::ElementList profiles;
-    script.control("profile")->QuerySelectorAll(profiles, ".list button");
-    std::erase_if(profiles, [](Rml::Element * item) { return !item->IsVisible(); });
-    const auto other = std::ranges::find_if(profiles, [](Rml::Element * item) { return !item->IsClassSet("on"); });
-    report.check("the menu marks one profile", profiles.size() == editor.document()->profiles().list().size() &&
-        std::ranges::count_if(profiles, [](Rml::Element * item) { return item->IsClassSet("on"); }) == 1);
-    if (other != profiles.end())
+    const auto profiles = [&] {
+        Rml::ElementList items;
+        application.dialogs().document().QuerySelectorAll(items, "#menu button");
+        return items;
+    };
+    const auto isMarked = [](Rml::Element * item) { return item->IsClassSet("on"); };
+    report.check("the list marks one profile", application.dialogs().isMenu() &&
+        profiles().size() == editor.document()->profiles().list().size() &&
+        std::ranges::count_if(profiles(), isMarked) == 1 && isMarked(application.ui().context().GetFocusElement()));
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    report.check("Escape closes the list", !application.dialogs().isOpen() && history() == before_profile);
+    if (editor.document()->profiles().list().size() > 1)
     {
-        script.click(script.middleOf(*other));
+        script.key(SDLK_RETURN);
         script.settle();
-        report.check("another profile is one entry in the history", editor.shownState()->profile != first_profile &&
-            history() == before_profile + 1 && undo_label() == "Profile" && !script.find(".menu.open"));
+        script.key(SDLK_DOWN);
+        script.key(SDLK_RETURN);
+        script.settle();
+        report.check("the keyboard chooses another profile, one entry in the history",
+            editor.shownState()->profile != first_profile && history() == before_profile + 1 && undo_label() == "Profile" &&
+            !application.dialogs().isOpen());
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
         script.settle();
         report.check("undo brings the first profile back", editor.shownState()->profile == first_profile);
@@ -450,6 +460,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         application.shownPicture() == application.requestedPicture());
 
     checkCrop(application, script, report, folder / "IMG_7784.CR2", folder / "IMG_7253.CR2");
+    checkExport(application, script, report, folder / "IMG_7784.CR2");
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     script.wheel(2, middle);

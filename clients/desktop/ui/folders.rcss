@@ -154,10 +154,11 @@
 }
 #folders-edge:hover .line, #folders-edge:active .line { background-color: var(--accent); }
 
-#topbar .folders-button { flex-shrink: 0; margin: 0 12dp 0 0; background-color: transparent; }
-#topbar .folders-button:hover { background-color: var(--raised); }
-#topbar .folders-button icon { color: var(--text-dim); }
-#topbar .folders-button.on icon { color: var(--text); }
+#topbar .folders-button { flex-shrink: 0; margin: 0 12dp 0 0; }
+#topbar .folders-button, #topbar .info-button { background-color: transparent; }
+#topbar .folders-button:hover, #topbar .info-button:hover { background-color: var(--raised); }
+#topbar .folders-button icon, #topbar .info-button icon { color: var(--text-dim); }
+#topbar .folders-button.on icon, #topbar .info-button.on icon { color: var(--text); }
 
 .folders-head {
     height: 32dp;

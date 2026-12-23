@@ -35,6 +35,10 @@ std::string_view reasonOf(core::JobKind kind, model::ErrorCode code)
         return "error.not_movable";
     if (code == model::ErrorCode::InvalidValue && kind == core::JobKind::MoveJpegs)
         return "error.jpeg_is_doubtful";
+    if (code == model::ErrorCode::Unsupported && kind == core::JobKind::Export)
+        return "error.unsupported";
+    if (code == model::ErrorCode::GpuFailure && kind == core::JobKind::Export)
+        return "error.gpu_failure";
     return reasonOf(code);
 }
 
@@ -93,6 +97,7 @@ std::string_view successOf(core::JobKind kind)
     {
     case core::JobKind::Move: return "files.moved";
     case core::JobKind::MoveJpegs: return "files.jpegs_moved";
+    case core::JobKind::Export: return "files.exported";
     default: return {};
     }
 }
@@ -103,7 +108,19 @@ std::string_view failureOf(core::JobKind kind)
     {
     case core::JobKind::Recycle: return "files.not_recycled";
     case core::JobKind::MoveJpegs: return "files.jpegs_not_moved";
+    case core::JobKind::Export: return "files.not_exported";
     default: return "files.not_moved";
+    }
+}
+
+std::string_view titleOf(core::JobKind kind)
+{
+    switch (kind)
+    {
+    case core::JobKind::Export: return "progress.exporting";
+    case core::JobKind::Recycle: return "progress.recycling";
+    case core::JobKind::MoveJpegs: return "progress.jpegs";
+    default: return "progress.moving";
     }
 }
 }
@@ -145,6 +162,12 @@ Message couldNotMove(const model::Error & error)
         reasonOf(core::JobKind::Move, error.code));
 }
 
+Message whyNotThisFolder(const model::Error & error)
+{
+    return withReason("export.folder_problem", error.code == model::ErrorCode::NotFound ? "error.folder_not_found" :
+        reasonOf(core::JobKind::Export, error.code));
+}
+
 Message leftBehind(const std::vector<core::LeftFile> & left)
 {
     const std::vector<std::string> names = failedNames(left);
@@ -175,7 +198,7 @@ Message describeResult(const core::Job & job, const fs::path & folder)
         else if (result)
         {
             ++done;
-            done_name = name;
+            done_name = job.kind == core::JobKind::Export ? core::toUtf8(result->file.filename()) : name;
             left.insert(left.end(), result->moved.left.begin(), result->moved.left.end());
         }
         else if (result.error().code != model::ErrorCode::Cancelled && ++failed == 1)
@@ -187,8 +210,11 @@ Message describeResult(const core::Job & job, const fs::path & folder)
     std::vector<Message> sentences;
     if (const std::string_view key = successOf(job.kind); !key.empty() && done > 0)
         sentences.push_back([key, done, name = done_name, folder = core::toUtf8(folder)](const Texts & texts) {
-            return key == "files.moved" ? texts.counted(key, done, {{"name", name}, {"folder", folder}}) :
-                texts.counted(key, done);
+            if (key == "files.exported")
+                return texts(done == 1 ? "files.file_exported" : key, {{"name", name}, {"count", texts.count(done)},
+                    {"folder", folder}});
+            return key == "files.jpegs_moved" ? texts.counted(key, done) :
+                texts.counted(key, done, {{"name", name}, {"folder", folder}});
         });
     if (copied > 0)
         sentences.push_back([copied, name = copied_name, folder = core::toUtf8(folder), names = failedNames(originals)](
@@ -209,6 +235,30 @@ Message describeResult(const core::Job & job, const fs::path & folder)
             result += (result.empty() ? "" : " ") + sentence(texts);
         return result;
     };
+}
+
+DialogContent describeProgress(const Texts & texts, const core::Job & job, std::function<void()> cancel)
+{
+    const size_t done = job.finishedItems();
+    const size_t count = job.items.size();
+    DialogContent content{.title = texts(titleOf(job.kind)),
+        .lines = {job.cancelled ? texts("progress.stopping") : count == 1 ? core::toUtf8(job.items.front().photo.path.filename()) :
+            texts("progress.count", {{"done", texts.count(done)}, {"count", texts.count(count)}})},
+        .buttons = {{.label = texts("button.cancel"), .action = cancel, .is_default = true, .is_enabled = !job.cancelled}},
+        .cancel = cancel};
+    if (count > 1)
+        content.progress = job.progress();
+    return content;
+}
+
+std::string namesOf(const std::vector<model::PhotoId> & photos)
+{
+    std::string names;
+    for (size_t i = 0; i < std::min(photos.size(), MOST_NAMES); ++i)
+        names += (i > 0 ? ", " : "") + core::toUtf8(photos[i].path.filename());
+    if (photos.size() > MOST_NAMES)
+        names += ", \xE2\x80\xA6";
+    return names;
 }
 
 std::string sizeText(const Texts & texts, uint64_t bytes)

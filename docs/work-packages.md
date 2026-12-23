@@ -27,12 +27,12 @@ Update the state column when a package is merged.
 | C4 | White balance picker and automatic white balance in the window | B1, A7 | Done, merged |
 | C5a | Editor panel: sections that fold, row of tools | C2-C4 | Done, merged |
 | C5b | Crop tool: frame, ratios, straighten, turn | B5, C5a | Done, merged |
-| C5c | Export dialog with progress. Uses the dialog of C11. First one shared drop-down list for profile, language and file format | A3, C11 | |
+| C5c | Export dialog with progress. Uses the dialog of C11. First one shared drop-down list for profile, language and file format | A3, C11 | Done, merged. The core writes JPEG only |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Core, command line and MCP done. The window is missing. |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Ratings and flags done in core, command line and MCP. The window, catalogue and sorting are missing. |
 | C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
 | C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | Done, merged |
-| C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
+| C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | Done, merged |
 | C11 | File functions in the window: collapse all, show in Explorer, new folder, RAW+JPG mark, number of JPEGs not shown, move, rename, recycle, tidy JPEGs | A8, C6, C9 | Done, merged. Dragging photos onto a folder is left out |
 | C12 | Rename several photos at once: a pattern of date, place (typed once for the group) and the original number of the camera or a new counter, by default `2020-08-01_Place_7784`, a preview of all new names, one undo for the group. Edits, camera JPEGs and `.xmp` files go along. Also as a command for the command line and MCP. | C6, C11 | |
 

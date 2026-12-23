@@ -6,11 +6,22 @@
     <link type="text/rcss" href="dialogs.rcss"/>
 </head>
 <body id="dialogs" data-model="dialogs">
-<div id="layer" data-class-dark="!is_menu" data-event-mousedown="press_outside">
-    <div id="dialog" data-if="!is_menu">
+<div id="layer" data-if="is_dialog">
+    <div id="dialog">
         <div class="dialog-title">{{title | rml}}</div>
         <div class="dialog-content">
             <p data-for="line : lines">{{line | rml}}</p>
+            <div data-for="field, i : fields">
+                <div class="setting" data-attr-field="i">
+                    <span class="setting-label">{{field.label | rml}}</span>
+                    <div class="setting-value">
+                        <button class="opener" data-if="field.has_list" data-event-click="open_field(i)"><span class="chosen">{{field.choice | rml}}</span><icon name="down"/></button>
+                        <div class="setting-text" data-if="field.has_text"><input class="text" type="text" maxlength="9" data-value="field.text" data-event-change="enter(i)"/><span class="dim">{{field.ending | rml}}</span></div>
+                        <div class="setting-slider" data-if="field.has_slider"><div class="setting-rail range"><div class="rail"/><input type="range" step="1" min="0" max="100" data-value="field.number" data-event-change="slide(i)"/></div><span class="number">{{field.number}}</span></div>
+                        <p class="setting-note" data-if="field.note != ''">{{field.note | rml}}</p>
+                    </div>
+                </div>
+            </div>
             <div class="dialog-field" data-if="has_input">
                 <input id="answer" type="text"/>
                 <span class="dim" data-if="ending != ''">{{ending | rml}}</span>
@@ -28,9 +39,11 @@
             </div>
         </div>
     </div>
-    <div id="menu" class="popup" data-if="is_menu">
+</div>
+<div id="menu-layer" data-if="is_menu" data-event-mousedown="press_outside">
+    <div id="menu" class="popup" data-class-list="is_list">
         <div data-for="item, i : items">
-            <button data-class-group="item.starts_group" data-event-click="choose(i)"><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys}}</span></button>
+            <button data-class-group="item.starts_group" data-class-on="item.is_chosen" data-class-off="!item.is_enabled" data-event-click="choose(i)"><icon name="check"/><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys | rml}}</span></button>
         </div>
     </div>
 </div>

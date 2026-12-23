@@ -259,12 +259,17 @@ bool Ui::createModel()
         section.RegisterMember("controls", &ControlSection::controls);
     }
     constructor.RegisterArray<std::vector<ControlSection>>();
+    if (auto row = constructor.RegisterStruct<InfoRow>())
+    {
+        row.RegisterMember("label", &InfoRow::label);
+        row.RegisterMember("value", &InfoRow::value);
+    }
+    constructor.RegisterArray<std::vector<InfoRow>>();
 
     constructor.Bind("has_photo", &m_content.has_photo);
     constructor.Bind("photo_name", &m_content.photo_name);
     constructor.Bind("photo_details", &m_content.photo_details);
     constructor.Bind("opening", &m_content.opening);
-    constructor.Bind("languages", &m_content.languages);
     constructor.Bind("not_found", &m_content.not_found);
     constructor.Bind("save_text", &m_content.save_text);
     constructor.Bind("save_problem", &m_content.save_problem);
@@ -281,7 +286,6 @@ bool Ui::createModel()
     constructor.Bind("curve_background", &m_content.curve_background);
     constructor.Bind("curve_shows_after", &m_content.curve_shows_after);
     constructor.Bind("help", &m_content.help);
-    constructor.Bind("open_menu", &m_content.open_menu);
     constructor.Bind("shadows_text", &m_content.shadows_text);
     constructor.Bind("highlights_text", &m_content.highlights_text);
     constructor.Bind("clips_shadows", &m_content.clips_shadows);
@@ -319,6 +323,11 @@ bool Ui::createModel()
             if (m_gallery)
                 m_gallery->setCellWidth(width.Get<float>());
         });
+    constructor.Bind("info_shown", &m_content.info_shown);
+    constructor.Bind("info_name", &m_content.info_name);
+    constructor.Bind("info_edited", &m_content.info_edited);
+    constructor.Bind("info_raw_jpeg", &m_content.info_raw_jpeg);
+    constructor.Bind("info_rows", &m_content.info_rows);
     constructor.Bind("hidden_jpegs", &m_content.hidden_jpegs);
     constructor.Bind("can_tidy", &m_content.can_tidy);
     constructor.Bind("can_make_folder", &m_content.can_make_folder);
@@ -350,8 +359,8 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     bind("choose", [this](Rml::Event &, const Arguments & arguments) {
         m_events.choose(firstText(arguments), firstText(arguments, 1));
     });
-    bind("toggle_menu", [this](Rml::Event &, const Arguments & arguments) {
-        m_events.toggleMenu(firstText(arguments));
+    bind("open_list", [this](Rml::Event & event, const Arguments & arguments) {
+        m_events.openList(firstText(arguments), *event.GetCurrentElement());
     });
     bind("toggle_help", [this](Rml::Event & event, const Arguments &) {
         m_events.toggleHelp(event.GetCurrentElement()->GetAttribute<Rml::String>(TOPIC, ""));
@@ -361,9 +370,6 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     });
     bind("choose_curve_background", [this](Rml::Event &, const Arguments & arguments) {
         m_events.chooseCurveBackground(firstText(arguments));
-    });
-    bind("choose_language", [this](Rml::Event &, const Arguments & arguments) {
-        m_events.chooseLanguage(firstText(arguments));
     });
     bind("leave_text", [this](Rml::Event & event, const Arguments & arguments) {
         m_events.finishKeys();
@@ -508,7 +514,6 @@ void Ui::show(const WindowContent & content)
     take("photo_name", &WindowContent::photo_name);
     take("photo_details", &WindowContent::photo_details);
     take("opening", &WindowContent::opening);
-    take("languages", &WindowContent::languages);
     take("not_found", &WindowContent::not_found);
     take("save_text", &WindowContent::save_text);
     take("save_problem", &WindowContent::save_problem);
@@ -525,7 +530,6 @@ void Ui::show(const WindowContent & content)
     take("curve_background", &WindowContent::curve_background);
     take("curve_shows_after", &WindowContent::curve_shows_after);
     take("help", &WindowContent::help);
-    take("open_menu", &WindowContent::open_menu);
     take("shadows_text", &WindowContent::shadows_text);
     take("highlights_text", &WindowContent::highlights_text);
     take("clips_shadows", &WindowContent::clips_shadows);
@@ -554,6 +558,11 @@ void Ui::show(const WindowContent & content)
     take("has_previous", &WindowContent::has_previous);
     take("has_next", &WindowContent::has_next);
     take("search_text", &WindowContent::search_text);
+    take("info_shown", &WindowContent::info_shown);
+    take("info_name", &WindowContent::info_name);
+    take("info_edited", &WindowContent::info_edited);
+    take("info_raw_jpeg", &WindowContent::info_raw_jpeg);
+    take("info_rows", &WindowContent::info_rows);
     take("hidden_jpegs", &WindowContent::hidden_jpegs);
     take("can_tidy", &WindowContent::can_tidy);
     take("can_make_folder", &WindowContent::can_make_folder);
@@ -570,10 +579,9 @@ void Ui::update()
     if (!m_content.in_gallery)
         refreshTextFields();
     m_context->Update();
-    if (m_content.help.empty() && !m_labelled && m_content.open_menu != LANGUAGE_MENU)
+    if (m_content.help.empty() && !m_labelled)
         return;
     placeHelp();
-    placeLanguages();
     placeLabel();
     m_context->Update();
 }
@@ -590,13 +598,6 @@ void Ui::placeLabel()
 {
     if (m_labelled)
         place(m_label, m_labelled.get(), PopupSide::Below, LABEL_GAP);
-}
-
-void Ui::placeLanguages()
-{
-    if (m_content.open_menu == LANGUAGE_MENU)
-        place(m_document->GetElementById("languages"), m_document->GetElementById("language-button"), PopupSide::Below,
-            LABEL_GAP);
 }
 
 void Ui::place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap)
@@ -781,11 +782,6 @@ bool Ui::isTyping() const
 bool Ui::isOnCurve() const
 {
     return m_context->GetFocusElement() == m_curve;
-}
-
-bool Ui::isInMenu() const
-{
-    return isWithin(m_context->GetHoverElement(), ".menu, #languages, #language-button");
 }
 
 bool Ui::isInHelp() const

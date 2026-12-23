@@ -105,7 +105,8 @@ TEST(JpegMarks, ComeFromNamesOnly)
     const fs::path folder = fs::temp_directory_path() / std::format("pixellight_jpegs_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder / "JPEG");
-    for (const char * name : {"a.CR2", "a.jpg", "b.CR2", "alone.JPG", "nef.nef", "nef.jpg", "JPEG/b.jpg", "JPEG/other.jpg"})
+    fs::create_directories(folder / "Export");
+    for (const char * name : {"a.CR2", "a.jpg", "b.CR2", "alone.JPG", "nef.nef", "nef.jpg", "JPEG/b.jpg", "JPEG/other.jpg", "Export/a.jpg"})
         std::ofstream(folder / name) << "x";
     core::EditFiles files(std::make_shared<core::DiskFileSystem>(), folder / "data");
     PhotoListing listing{.root = folder};
@@ -136,6 +137,15 @@ TEST(FileMessages, SayWhatHappened)
     EXPECT_EQ(describeResult(copied, "b")(ENGLISH), "a.CR2 was copied to b, but the originals could not be deleted. They are "
         "still in the old place: a.CR2, a.JPG");
 
+    core::Job exported{.kind = core::JobKind::Export};
+    exported.items.push_back({{"a.CR2"}, core::JobResult{.file = "b/a (2).jpg"}});
+    EXPECT_EQ(describeResult(exported, "b")(ENGLISH), "a (2).jpg was saved in b.");
+    exported.items.push_back({{"b.CR2"}, std::unexpected(model::Error{model::ErrorCode::GpuFailure, ""})});
+    EXPECT_NE(describeResult(exported, "b")(ENGLISH).find("b.CR2 could not be exported."), std::string::npos);
+    const DialogContent progress = describeProgress(ENGLISH, exported, [] {});
+    EXPECT_EQ(progress.lines, std::vector<std::string>{"2 of 2"});
+    EXPECT_EQ(progress.progress, 1.0f);
+
     core::Job recycled{.kind = core::JobKind::Recycle};
     recycled.items.push_back(itemOf("a.CR2", core::MovedFiles()));
     EXPECT_FALSE(describeResult(recycled));
@@ -161,6 +171,8 @@ TEST(FileKeys, BelongToTheTextFieldWhileTyping)
     EXPECT_EQ(keyCommand({.key = KeyPress::Delete}, true), KeyCommand::None);
     EXPECT_EQ(keyCommand({.key = KeyPress::Delete, .shift = true}, false), KeyCommand::None);
     EXPECT_EQ(keyCommand({.key = KeyPress::F2}, false), KeyCommand::Rename);
+    EXPECT_EQ(keyCommand({.key = 'e', .control = true}, false), KeyCommand::Export);
+    EXPECT_EQ(keyCommand({.key = 'e'}, false), KeyCommand::ShowEditor);
     EXPECT_EQ(keyCommand({.key = KeyPress::F10, .shift = true}, false), KeyCommand::Menu);
 }
 
@@ -170,4 +182,16 @@ TEST(ContextMenu, StaysInsideTheWindow)
     EXPECT_GE(menu.x, 0.0f);
     EXPECT_LE(menu.x + 200.0f, 800.0f);
     EXPECT_LE(menu.y + 300.0f, 600.0f);
+}
+
+TEST(DropDownList, GoesWhereThereIsRoom)
+{
+    const ListPlace below = placeList({100.0f, 100.0f, 80.0f, 24.0f}, {200.0f, 300.0f}, {800, 600}, 4.0f);
+    EXPECT_EQ(below.corner.y, 128.0f);
+    EXPECT_EQ(below.height, 300.0f);
+    const ListPlace above = placeList({700.0f, 560.0f, 24.0f, 24.0f}, {200.0f, 100.0f}, {800, 600}, 4.0f);
+    EXPECT_EQ(above.corner.y, 456.0f);
+    EXPECT_EQ(above.corner.x, 596.0f);
+    const ListPlace scrolls = placeList({0.0f, 200.0f, 80.0f, 24.0f}, {200.0f, 900.0f}, {800, 600}, 4.0f);
+    EXPECT_EQ(scrolls.corner.y + scrolls.height, 596.0f);
 }

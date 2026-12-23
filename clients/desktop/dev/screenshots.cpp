@@ -20,6 +20,13 @@ void showGallery(Application & application, Script & script, const std::string &
     script.key(SDLK_RIGHT);
     script.move(script.middleOf(script.find(".cells .card:nth-child(4)")));
     save("gallery_" + name);
+    script.key(SDLK_I);
+    script.key(SDLK_RIGHT);
+    script.key(SDLK_DOWN);
+    script.settle();
+    save("info_" + name);
+    script.key(SDLK_I);
+    script.settle();
     Explorer & explorer = application.explorer();
     if (application.gallery().shown().size() > 3 && !explorer.tree().rows().empty())
     {
@@ -83,8 +90,7 @@ void showPhotoTools(Script & script, const std::string & name, const Save & save
     script.key(SDLK_J);
     script.click(script.middleOf(script.find(".control[param=\"profile\"] .opener")));
     script.settle();
-    script.move(script.middleOf(script.find(".control[param=\"profile\"] .list button:last-child")));
-    script.runFor(300);
+    script.key(SDLK_DOWN);
     save("profiles_" + name);
     script.key(SDLK_ESCAPE);
     script.click(script.onCurve(0.75f, 0.75f));
@@ -222,6 +228,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         save(std::string("zoomed_") + name);
         script.key(SDLK_ESCAPE);
         script.key(SDLK_0, SDL_KMOD_LCTRL);
+        showExport(application, script, name, save);
         showPhotoTools(script, name, save);
         showCropTool(script, name, save);
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
@@ -231,6 +238,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 520});
         save("photo_small");
+        showExport(application, script, "small", save);
         showCropTool(script, "small", save);
         script.wheel(-20, script.onThumb("exposure"));
         script.runFor(600);
@@ -251,10 +259,13 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 520});
         save("gallery_small");
+        script.key(SDLK_I);
+        save("info_small");
+        script.key(SDLK_I);
+        script.settle();
         showFileDialogs(application, script, "small", save);
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();
-        script.move(script.middleOf(script.find("#languages button:nth-child(2)")));
         save("languages_small");
         script.key(SDLK_ESCAPE);
         script.key(SDLK_B, SDL_KMOD_LCTRL);

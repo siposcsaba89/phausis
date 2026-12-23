@@ -30,11 +30,37 @@ struct DialogButton
     }
 };
 
+struct MenuItem
+{
+    std::string label;
+    std::function<void()> action;
+    std::string keys = {}; /// or another short note behind the label
+    bool starts_group = false;
+    bool is_chosen = false; /// in a list
+    bool is_enabled = true;
+};
+
+/// One setting in a dialog. It has the elements whose functions are there. They get what the user has entered, and the
+/// next description has to contain it.
+struct DialogField
+{
+    std::string label;
+    std::string note = {}; /// below it
+    std::string choice = {}; /// the chosen item of the list
+    std::function<std::vector<MenuItem>()> list = {};
+    std::string text = {};
+    std::string ending = {}; /// behind the text
+    std::function<void(const std::string &)> enter = {};
+    int number = 0; /// of the slider, 0 to 100
+    std::function<void(int)> slide = {};
+};
+
 /// One question or one task. Only the title and a button are always there.
 struct DialogContent
 {
     std::string title;
     std::vector<std::string> lines = {};
+    std::vector<DialogField> fields = {};
     std::string ending = {}; /// behind the text field
     std::string problem = {};
     std::vector<DialogRow> rows = {};
@@ -44,17 +70,4 @@ struct DialogContent
 };
 
 using DescribeDialog = std::function<DialogContent(const Texts &)>;
-
-struct MenuItem
-{
-    std::string label;
-    std::function<void()> action;
-    std::string keys = {};
-    bool starts_group = false;
-
-    bool operator==(const MenuItem & other) const
-    {
-        return label == other.label && keys == other.keys && starts_group == other.starts_group;
-    }
-};
 }

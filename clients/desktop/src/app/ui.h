@@ -23,6 +23,8 @@
 
 namespace desktop
 {
+inline constexpr const char * LANGUAGE_LIST = "language";
+
 /// What the user does with the elements of the window.
 class UiEvents
 {
@@ -32,15 +34,13 @@ public:
     virtual void pressSlider(const std::string & param, float pointer, float half_thumb) = 0;
     virtual void resetControl(const std::string & param) = 0;
     virtual void choose(const std::string & param, const std::string & choice) = 0;
-    /// Opens the menu of a setting or closes it.
-    virtual void toggleMenu(const std::string & param) = 0;
+    /// The drop-down list of a button: the name of a setting, or LANGUAGE_LIST.
+    virtual void openList(const std::string & name, Rml::Element & button) = 0;
     /// Opens an explanation or closes it.
     virtual void toggleHelp(const std::string & topic) = 0;
     /// Folds a section of the panel or opens it.
     virtual void toggleSection(const std::string & id) = 0;
     virtual void chooseCurveBackground(const std::string & name) = 0;
-    /// Empty for the language of the system.
-    virtual void chooseLanguage(const std::string & code) = 0;
     virtual void enterText(const std::string & param, const std::string & text) = 0;
     virtual void stepByKey(const std::string & param, int direction) = 0;
     virtual void finishKeys() = 0;
@@ -115,9 +115,7 @@ public:
 
     bool isTyping() const;
     bool isOnCurve() const; /// the keyboard
-    /// The pointer.
-    bool isInMenu() const;
-    bool isInHelp() const;
+    bool isInHelp() const; /// the pointer
     /// The keyboard was used to go to a button, so Enter belongs to it.
     bool isOnButton() const;
     /// Brings back the value when the text was changed but not entered. False when there was nothing to do.
@@ -157,7 +155,6 @@ private:
     void refreshTextFields();
     void placeHelp();
     void placeLabel();
-    void placeLanguages();
     void place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap);
     Rml::Element * findLabelled() const;
     Rml::Element * textField() const;

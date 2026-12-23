@@ -23,6 +23,7 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"sort_by_name", UiAction::SortByName},
     {"toggle_folders", UiAction::ToggleFolders},
     {"toggle_subfolders", UiAction::ToggleSubfolders},
+    {"toggle_info", UiAction::ToggleInfo},
     {"clear_search", UiAction::ClearSearch},
     {"undo", UiAction::Undo},
     {"redo", UiAction::Redo},
@@ -41,6 +42,7 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"finish_crop", UiAction::FinishCrop},
     {"pick_white_balance", UiAction::PickWhiteBalance},
     {"auto_white_balance", UiAction::AutoWhiteBalance},
+    {"export", UiAction::Export},
     {"minimise", UiAction::Minimise},
     {"maximise", UiAction::Maximise},
     {"close", UiAction::Close},
@@ -169,13 +171,6 @@ void describeClipping(WindowContent & content, const Texts & texts, const model:
     content.highlights_text = shareText(texts, statistics.clipped_share);
     content.clips_shadows = shadows > 0.0f;
     content.clips_highlights = statistics.clipped_share > 0.0f;
-}
-
-void describeLanguages(WindowContent & content, const Texts & texts, const std::string & chosen)
-{
-    content.languages.push_back({.name = "", .label = texts("language.system"), .chosen = chosen.empty()});
-    for (const Language & language : texts.languages())
-        content.languages.push_back({.name = language.code, .label = language.name, .chosen = chosen == language.code});
 }
 
 model::Size photoSize(const core::Document & document)

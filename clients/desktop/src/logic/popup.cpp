@@ -29,4 +29,14 @@ model::Point placeMenu(model::Point pointer, model::Point menu_size, model::Size
     };
     return {place(pointer.x, menu_size.x, window.width), place(pointer.y, menu_size.y, window.height)};
 }
+
+ListPlace placeList(const PixelRect & control, model::Point list_size, model::Size window, float gap)
+{
+    const float below = float(window.height) - control.y - control.height - 2.0f * gap;
+    const float above = control.y - 2.0f * gap;
+    const bool goes_below = list_size.y <= below || below >= above;
+    const float height = std::max(0.0f, std::min(list_size.y, goes_below ? below : above));
+    return {{std::max(gap, std::min(control.x, float(window.width) - gap - list_size.x)),
+        goes_below ? control.y + control.height + gap : control.y - gap - height}, height};
+}
 }

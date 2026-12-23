@@ -1,0 +1,273 @@
+#include "app/export_dialog.h"
+
+#include <algorithm>
+#include <charconv>
+#include <utility>
+#include <core/export.h>
+#include <core/file_system.h>
+#include "logic/file_messages.h"
+#include "logic/folder_tree.h"
+#include "logic/photo_listing.h"
+
+namespace fs = std::filesystem;
+
+namespace desktop
+{
+namespace
+{
+constexpr int SIZES[] = {3840, 2560, 2048, 1600};
+constexpr int SMALLEST_SIZE = 16;
+constexpr int LARGEST_SIZE = 65535;
+
+std::optional<int> sizeIn(std::string text)
+{
+    std::erase(text, ' ');
+    int size = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), size);
+    const bool is_valid = error == std::errc() && end == text.data() + text.size() && size >= SMALLEST_SIZE &&
+        size <= LARGEST_SIZE;
+    return is_valid ? std::optional(size) : std::nullopt;
+}
+
+std::string pixels(const Texts & texts, int size)
+{
+    return texts("export.pixels", {{"number", std::to_string(size)}});
+}
+}
+
+ExportDialog::ExportDialog(core::Workspace & workspace, Dialogs & dialogs, common::ExportSettings settings,
+    Callbacks callbacks) :
+    m_workspace(workspace),
+    m_dialogs(dialogs),
+    m_settings(std::move(settings)),
+    m_callbacks(std::move(callbacks)),
+    m_subscription(workspace.subscribe([this](const core::Event & event) { handle(event); }))
+{
+}
+
+ExportDialog::~ExportDialog()
+{
+    m_workspace.unsubscribe(m_subscription);
+}
+
+void ExportDialog::ask(std::vector<model::PhotoId> photos)
+{
+    if (photos.empty() || m_job != 0)
+        return;
+    m_question = {.photos = std::move(photos)};
+    if (m_settings.longest_side && !std::ranges::contains(SIZES, *m_settings.longest_side))
+        m_question.other_size = std::to_string(*m_settings.longest_side);
+    m_dialogs.show([this](const Texts & texts) { return describe(texts); });
+    m_callbacks.on_change();
+}
+
+fs::path ExportDialog::target() const
+{
+    return m_settings.beside_photos || !m_settings.folder ? m_question.photos.front().path.parent_path() / EXPORT_FOLDER :
+        *m_settings.folder;
+}
+
+void ExportDialog::useFolder(const fs::path & folder)
+{
+    m_settings.folder = folder;
+    m_settings.beside_photos = false;
+    m_question.problem = nullptr;
+    m_callbacks.on_change();
+}
+
+DialogContent ExportDialog::describe(const Texts & texts)
+{
+    const auto close = [this] { m_dialogs.close(); };
+    const bool replaces = m_question.replaces;
+    DialogField folder{.label = texts("export.folder"),
+        .note = core::toUtf8(target()),
+        .choice = m_settings.beside_photos ? texts("export.beside_photos", {{"folder", EXPORT_FOLDER}}) :
+            folderLabel(*m_settings.folder),
+        .list = [this, &texts] { return folders(texts); }};
+    DialogField size{.label = texts("export.size"),
+        .note = m_question.other_size || m_settings.longest_side ? texts("export.size_note") : std::string(),
+        .choice = m_question.other_size ? texts("export.other_size") :
+            m_settings.longest_side ? pixels(texts, *m_settings.longest_side) : texts("export.full_size"),
+        .list = [this, &texts] { return sizes(texts); }};
+    if (m_question.other_size)
+    {
+        size.text = *m_question.other_size;
+        size.ending = texts("export.pixels_unit");
+        size.enter = [this](const std::string & text) {
+            if (m_question.other_size)
+                m_question.other_size = text;
+            m_question.problem = nullptr;
+        };
+    }
+    DialogField quality{.label = texts("export.quality"), .number = m_settings.quality,
+        .slide = [this](int value) { m_settings.quality = std::clamp(value, 1, 100); }};
+    DialogField existing{.label = texts("export.existing"),
+        .note = texts(replaces ? "export.replace_note" : "export.add_number_note",
+            {{"name", core::toUtf8(m_question.photos.front().path.stem())}}),
+        .choice = texts(replaces ? "export.replace" : "export.add_number"),
+        .list = [this, &texts] { return waysToReplace(texts); }};
+    return DialogContent{.title = texts.counted("export.title", m_question.photos.size()),
+        .lines = {namesOf(m_question.photos)},
+        .fields = {std::move(folder), std::move(size), std::move(quality), std::move(existing)},
+        .problem = m_question.problem ? m_question.problem(texts) : std::string(),
+        .buttons = {{.label = texts("button.export"), .action = [this] { answer(); }, .is_default = true,
+                        .is_enabled = !m_question.is_answered},
+            {.label = texts("button.cancel"), .action = close}},
+        .cancel = close};
+}
+
+std::vector<MenuItem> ExportDialog::folders(const Texts & texts)
+{
+    std::vector<MenuItem> items{{.label = texts("export.beside_photos", {{"folder", EXPORT_FOLDER}}),
+        .action = [this] {
+            m_settings.beside_photos = true;
+            m_question.problem = nullptr;
+        },
+        .is_chosen = m_settings.beside_photos}};
+    if (m_settings.folder)
+        items.push_back({.label = core::toUtf8(*m_settings.folder), .action = [this] { useFolder(*m_settings.folder); },
+            .is_chosen = !m_settings.beside_photos});
+    items.push_back({.label = texts("export.choose_folder"),
+        .action = [this] {
+            const fs::path start = m_settings.beside_photos ? m_question.photos.front().path.parent_path() : target();
+            m_callbacks.choose_folder(start, [this, alive = std::weak_ptr(m_alive), number = m_dialogs.number()](
+                const fs::path & folder) {
+                if (alive.lock() && m_dialogs.number() == number)
+                    useFolder(folder);
+            });
+        },
+        .starts_group = true});
+    return items;
+}
+
+std::vector<MenuItem> ExportDialog::sizes(const Texts & texts)
+{
+    const auto choose = [this](std::optional<int> size) {
+        return [this, size] {
+            m_question.other_size.reset();
+            m_question.problem = nullptr;
+            m_settings.longest_side = size;
+        };
+    };
+    std::vector<MenuItem> items{{.label = texts("export.full_size"), .action = choose({}),
+        .is_chosen = !m_question.other_size && !m_settings.longest_side}};
+    for (const int size : SIZES)
+        items.push_back({.label = pixels(texts, size), .action = choose(size),
+            .is_chosen = !m_question.other_size && m_settings.longest_side == size});
+    items.push_back({.label = texts("export.other_size"),
+        .action = [this] {
+            if (!m_question.other_size)
+                m_question.other_size = m_settings.longest_side ? std::to_string(*m_settings.longest_side) : std::string();
+        },
+        .is_chosen = m_question.other_size.has_value()});
+    return items;
+}
+
+std::vector<MenuItem> ExportDialog::waysToReplace(const Texts & texts)
+{
+    return {{.label = texts("export.add_number"), .action = [this] { m_question.replaces = false; },
+                .is_chosen = !m_question.replaces},
+        {.label = texts("export.replace"), .action = [this] { m_question.replaces = true; },
+            .is_chosen = m_question.replaces}};
+}
+
+void ExportDialog::refuse(Message problem)
+{
+    m_question.is_answered = false;
+    m_question.problem = std::move(problem);
+    m_callbacks.on_change();
+}
+
+void ExportDialog::answer()
+{
+    if (m_question.is_answered)
+        return;
+    if (m_question.other_size)
+    {
+        const std::optional<int> size = sizeIn(*m_question.other_size);
+        if (!size)
+            return refuse([](const Texts & texts) {
+                return texts("export.wrong_size", {{"smallest", std::to_string(SMALLEST_SIZE)},
+                    {"largest", std::to_string(LARGEST_SIZE)}});
+            });
+        m_settings.longest_side = size;
+    }
+    m_question.is_answered = true;
+    m_question.problem = nullptr;
+    const auto answered = m_workspace.onMainThread<model::Result<fs::path>>([this, alive = std::weak_ptr(m_alive),
+        number = m_dialogs.number()](const model::Result<fs::path> & folder) {
+        if (!alive.lock() || m_dialogs.number() != number)
+            return;
+        if (folder)
+            start(*folder);
+        else
+            refuse(whyNotThisFolder(folder.error()));
+    });
+    m_workspace.services().workers->run(core::WorkKind::Load, [disk = m_workspace.services().disk, folder = target(),
+        makes_folder = m_settings.beside_photos, answered] {
+        const model::Result<void> made = makes_folder ? disk->createFolders(folder) : model::Result<void>();
+        answered(made ? disk->realPath(folder) : std::unexpected(made.error()));
+    });
+    m_callbacks.on_change();
+}
+
+void ExportDialog::start(const fs::path & folder)
+{
+    m_callbacks.save(m_settings);
+    m_folder = target();
+    const auto started = core::startExport(m_workspace, m_question.photos, {.folder = folder,
+        .longest_side = m_settings.longest_side,
+        .jpeg = {.quality = m_settings.quality},
+        .replace = m_question.replaces});
+    if (!started)
+        return refuse(whyNotThisFolder(started.error()));
+    m_job = *started;
+    const core::Job * job = m_workspace.jobs().find(m_job);
+    if (!job || job->isFinished())
+        return finish(job ? *job : core::Job());
+    const auto cancel = [this] {
+        static_cast<void>(m_workspace.jobs().cancel(m_job));
+        m_callbacks.on_change();
+    };
+    m_dialogs.show([this, cancel](const Texts & texts) {
+        const core::Job * job = m_workspace.jobs().find(m_job);
+        return job ? describeProgress(texts, *job, cancel) : DialogContent{};
+    });
+    m_callbacks.on_change();
+}
+
+void ExportDialog::handle(const core::Event & event)
+{
+    if (event.type != core::EventType::JobChanged || m_job == 0 || event.job != m_job)
+        return;
+    const core::Job * job = m_workspace.jobs().find(m_job);
+    if (!job || job->isFinished())
+        finish(job ? *job : core::Job());
+    m_callbacks.on_change();
+}
+
+void ExportDialog::finish(const core::Job & job)
+{
+    m_job = 0;
+    const Message result = describeResult(job, m_folder);
+    if (!result)
+        return m_dialogs.close();
+    std::optional<fs::path> file;
+    for (const core::JobItem & item : job.items)
+        if (!file && item.result && *item.result)
+            file = (*item.result)->file;
+    const auto close = [this] { m_dialogs.close(); };
+    m_dialogs.show([this, result, file, close, stopped = job.cancelled](const Texts & texts) {
+        DialogContent content{.title = texts(!file ? "export.failed" : stopped ? "export.stopped" : "export.done"),
+            .lines = {result(texts)},
+            .cancel = close};
+        if (file)
+            content.buttons.push_back({.label = texts("menu.show_in_explorer"), .action = [this, file] {
+                m_dialogs.close();
+                m_callbacks.show_file(*file);
+            }});
+        content.buttons.push_back({.label = texts("button.close"), .action = close, .is_default = true});
+        return content;
+    });
+}
+}
