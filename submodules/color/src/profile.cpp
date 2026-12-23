@@ -1,6 +1,9 @@
 #include "color/profile.h"
 
+#include <bit>
 #include <cassert>
+#include <charconv>
+#include <format>
 #include "color/conversion.h"
 
 namespace color
@@ -17,6 +20,102 @@ const static Eigen::Matrix3f T_sRGB_PCS_matrix = (Eigen::Matrix3f() <<
                                                   0.2225f, 0.7169f, 0.0606f,
                                                   0.0139f, 0.0971f, 0.7141f).finished();
 
+
+namespace
+{
+class ContentHash
+{
+public:
+    void add(uint32_t value)
+    {
+        for (int shift = 0; shift < 32; shift += 8)
+            m_hash = (m_hash ^ ((value >> shift) & 0xff)) * 0x100000001b3u;
+    }
+    void add(float value) { add(std::bit_cast<uint32_t>(value)); }
+    void add(const Eigen::Matrix3f & matrix)
+    {
+        for (float value : matrix.reshaped())
+            add(value);
+    }
+    void add(const HueSatMap & map)
+    {
+        for (uint32_t value : {map.hue_divisions, map.sat_divisions, map.val_divisions, map.hue_step, map.val_step})
+            add(value);
+        add(map.deltas);
+    }
+    void add(const HueSatMap::HSBModify & delta)
+    {
+        add(delta.hue_shift);
+        add(delta.sat_scale);
+        add(delta.val_scale);
+    }
+    template <typename T>
+    void add(const std::vector<T> & values)
+    {
+        add(static_cast<uint32_t>(values.size()));
+        for (const T & value : values)
+            add(value);
+    }
+    uint64_t value() const { return m_hash; }
+private:
+    uint64_t m_hash = 0xcbf29ce484222325u;
+};
+}
+
+std::string toString(const ProfileId & id)
+{
+    return id.name + "@" + std::to_string(id.version);
+}
+
+std::expected<ProfileId, std::string> parseProfileId(std::string_view text)
+{
+    const size_t separator = text.rfind('@');
+    if (separator == std::string_view::npos)
+        return std::unexpected("a profile is written as name@version");
+    if (separator == 0)
+        return std::unexpected("the profile has no name");
+    const std::string_view digits = text.substr(separator + 1);
+    ProfileId id{std::string(text.substr(0, separator))};
+    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), id.version);
+    if (error != std::errc() || end != digits.data() + digits.size() || id.version < 0)
+        return std::unexpected("the profile version is not a valid number");
+    return id;
+}
+
+ProfileId contentId(const CameraProfile & profile)
+{
+    ContentHash hash;
+    hash.add(profile.T_ColorMatrices);
+    hash.add(profile.T_CameraCalibrations);
+    hash.add(profile.T_ForwardMatrices);
+    hash.add(profile.T_AB);
+    hash.add(profile.calibration_temperatures);
+    hash.add(profile.hue_sat_map);
+    hash.add(profile.look_table ? 1u : 0u);
+    if (profile.look_table)
+        hash.add(*profile.look_table);
+    hash.add(profile.look ? 1u : 0u);
+    if (profile.look)
+    {
+        hash.add(profile.look->curve);
+        for (float value : profile.look->stage)
+            hash.add(value);
+    }
+    hash.add(profile.total_baseline_exposure);
+    return {std::format("embedded-{:016x}", hash.value()), 1};
+}
+
+ColorTemperature asShotWhiteBalance(const std::optional<Eigen::Vector3f> & neutral, const CameraProfile & profile)
+{
+    const ColorTemperature fallback = ColorParameters().color_temprature;
+    if (!neutral)
+        return fallback;
+    const ColorTemperature result = cameraNeutralToXy(*neutral,
+                                                      profile.T_ColorMatrices[0], profile.T_ColorMatrices[1],
+                                                      profile.calibration_temperatures[0],
+                                                      profile.calibration_temperatures[1]);
+    return std::isfinite(result.temperature()) && std::isfinite(result.tint()) ? result : fallback;
+}
 
 float illuminantToTemperature(uint32_t illuminant)
 {

@@ -1,7 +1,9 @@
 #include "test_support.h"
 #include <cmath>
+#include <functional>
 #include <color/conversion.h>
 #include <color/profile.h>
+#include <color/profile_store.h>
 
 namespace
 {
@@ -130,4 +132,120 @@ TEST(Profile, IdComparesNameAndVersion)
     EXPECT_EQ(id, (color::ProfileId{"Canon EOS 77D", 1}));
     EXPECT_NE(id, (color::ProfileId{"Canon EOS 77D", 2}));
     EXPECT_NE(id, (color::ProfileId{"ILCE-7M3", 1}));
+}
+
+TEST(Profile, IdIsWrittenAsNameAndVersion)
+{
+    const color::ProfileId id{"Canon EOS 77D", 12};
+    EXPECT_EQ(color::toString(id), "Canon EOS 77D@12");
+    EXPECT_EQ(color::parseProfileId("Canon EOS 77D@12"), id);
+    const color::ProfileId with_at{"me@home@work", 3};
+    EXPECT_EQ(color::parseProfileId(color::toString(with_at)), with_at);
+}
+
+TEST(Profile, RejectsBadIds)
+{
+    for (const char * text : {"", "Canon", "@1", "Canon@", "Canon@x", "Canon@1x", "Canon@1.5", "Canon@ 1", "Canon@-1",
+                              "Canon@99999999999"})
+        EXPECT_FALSE(color::parseProfileId(text)) << text;
+}
+
+TEST(Profile, ContentIdFollowsTheContent)
+{
+    const color::CameraProfile original = [] {
+        color::CameraProfile profile = srgbCamera(WARM, DAYLIGHT);
+        profile.hue_sat_map = {map(0.0f), map(10.0f)};
+        return profile;
+    }();
+    const color::ProfileId id = color::contentId(original);
+    EXPECT_EQ(color::parseProfileId(color::toString(id)), id);
+
+    color::CameraProfile same = original;
+    same.name = "another name";
+    same.hue_sat_map[0].deltas[0].tmp_val = 5.0f;
+    EXPECT_EQ(color::contentId(same), id);
+
+    const std::function<void(color::CameraProfile &)> changes[] = {
+        [](auto & p) { p.T_ColorMatrices[1](0, 1) += 0.001f; },
+        [](auto & p) { p.T_CameraCalibrations[0](0, 0) = 1.1f; },
+        [](auto & p) { p.T_ForwardMatrices.clear(); },
+        [](auto & p) { p.T_AB(1, 1) = 1.1f; },
+        [](auto & p) { p.calibration_temperatures[0] = 2850.0f; },
+        [](auto & p) { p.hue_sat_map[1].deltas[0].sat_scale = 0.5f; },
+        [](auto & p) { p.look_table = std::make_shared<color::HueSatMap>(map(1.0f)); },
+        [](auto & p) { p.look = std::make_shared<color::CameraLook>(); },
+        [](auto & p) { p.total_baseline_exposure = 0.5f; },
+    };
+    for (const auto & change : changes)
+    {
+        color::CameraProfile changed = original;
+        change(changed);
+        EXPECT_NE(color::contentId(changed), id);
+    }
+}
+
+TEST(Profile, AsShotWhiteBalanceIsTheFormulaOfTheApp)
+{
+    const color::CameraProfile profile = srgbCamera(WARM, DAYLIGHT);
+    const Eigen::Vector3f neutral(0.65f, 1.0f, 0.55f);
+    const color::ColorTemperature expected = color::cameraNeutralToXy(
+        neutral, profile.T_ColorMatrices[0], profile.T_ColorMatrices[1],
+        profile.calibration_temperatures[0], profile.calibration_temperatures[1]);
+    const color::ColorTemperature result = color::asShotWhiteBalance(neutral, profile);
+    EXPECT_EQ(result.temperature(), expected.temperature());
+    EXPECT_EQ(result.tint(), expected.tint());
+}
+
+TEST(Profile, AsShotWhiteBalanceWithoutUsableNeutralIsDaylight)
+{
+    const color::CameraProfile profile = srgbCamera(WARM, DAYLIGHT);
+    const color::ColorTemperature today = color::ColorParameters().color_temprature;
+    EXPECT_NEAR(today.temperature(), 5500.0f, 30.0f);
+    for (const std::optional<Eigen::Vector3f> & neutral : {std::optional<Eigen::Vector3f>(),
+                                                         std::optional<Eigen::Vector3f>(Eigen::Vector3f::Zero())})
+    {
+        const color::ColorTemperature result = color::asShotWhiteBalance(neutral, profile);
+        EXPECT_EQ(result.temperature(), today.temperature());
+        EXPECT_EQ(result.tint(), today.tint());
+    }
+}
+
+namespace
+{
+class FakeStore : public color::ProfileStore
+{
+public:
+    std::vector<color::ProfileInfo> list(const std::string & camera_model) const override
+    {
+        if (camera_model != "Canon EOS 700D" && camera_model != "Canon EOS REBEL T5i")
+            return {};
+        return {{{"700D Standard", 1}, "Camera look: Standard", "Standard", false, true}};
+    }
+    std::expected<color::CameraProfile, std::string> build(const color::ProfileId & id,
+        const color::CameraProfile & calibration) const override
+    {
+        if (id != list("Canon EOS 700D")[0].id)
+            return std::unexpected("unknown profile");
+        color::CameraLookData data;
+        data.camera_to_srgb = Eigen::Matrix3f::Identity();
+        data.curve_x = data.curve_y = {0.0f, 1.0f};
+        return color::makeCameraLookProfile(data, calibration);
+    }
+};
+}
+
+TEST(ProfileStore, CanBeFaked)
+{
+    const FakeStore fake;
+    const color::ProfileStore & store = fake;
+    const auto profiles = store.list("Canon EOS 700D");
+    ASSERT_EQ(profiles.size(), 1u);
+    EXPECT_EQ(store.list("Canon EOS REBEL T5i"), profiles);
+    EXPECT_TRUE(store.list("ILCE-7M3").empty());
+
+    const color::CameraProfile calibration = srgbCamera(WARM, DAYLIGHT);
+    const auto built = store.build(profiles[0].id, calibration);
+    ASSERT_TRUE(built) << built.error();
+    EXPECT_EQ(built->calibration_temperatures, calibration.calibration_temperatures);
+    EXPECT_EQ(store.build({"other", 1}, calibration).error(), "unknown profile");
 }

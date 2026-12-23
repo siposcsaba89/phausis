@@ -17,6 +17,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/curve.h
     include/${PROJECT_NAME}/geometry.h
     include/${PROJECT_NAME}/profile.h
+    include/${PROJECT_NAME}/profile_store.h
     include/${PROJECT_NAME}/sensor.h
     include/${PROJECT_NAME}/types.h
 )

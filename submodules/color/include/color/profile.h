@@ -4,8 +4,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <expected>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <Eigen/Dense>
 #include "color/color_temperature.h"
@@ -20,6 +23,10 @@ struct ProfileId
 
     bool operator==(const ProfileId &) const = default;
 };
+
+/// "name@version". The name may contain "@".
+std::string toString(const ProfileId & id);
+std::expected<ProfileId, std::string> parseProfileId(std::string_view text);
 
 float illuminantToTemperature(uint32_t illuminant);
 
@@ -136,6 +143,12 @@ struct CameraProfile
     std::string name = "DNG profile";
     float total_baseline_exposure;
 };
+
+/// Depends on everything that changes the image, not on CameraProfile::name.
+ProfileId contentId(const CameraProfile & profile);
+
+/// The profile needs two colour matrices and two temperatures. Without a neutral the result is about 5500 K.
+ColorTemperature asShotWhiteBalance(const std::optional<Eigen::Vector3f> & neutral, const CameraProfile & profile);
 
 struct UserCameraProfile
 {

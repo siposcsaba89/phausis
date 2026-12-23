@@ -6,7 +6,6 @@
 #include <opencv2/opencv.hpp>
 #include <gui/save_file_dialog.h>
 #include <CVLight/camera_look.h>
-#include <color/conversion.h>
 #include <CVLight/img_io.h>
 #include <stdexcept>
 #include <iostream>
@@ -428,11 +427,7 @@ bool PixelLight::createUpdateCommandPipe(std::shared_ptr<rl::RawFileLoader>& loa
     const auto & prof = m_d_raw_camera_data.cam_prof;
     if (raw_img.has_cam_neutral)
     {
-        m_user_cam_prof.color_params.color_temprature = color::cameraNeutralToXy(raw_img.camera_neutral,
-                                                          prof.T_ColorMatrices[0],
-                                                          prof.T_ColorMatrices[1],
-                                                          prof.calibration_temperatures[0],
-                                                          prof.calibration_temperatures[1]);
+        m_user_cam_prof.color_params.color_temprature = color::asShotWhiteBalance(raw_img.camera_neutral, prof);
     }
     {
         m_user_cam_prof.color_params.gain = raw_img.stage3_gain;
