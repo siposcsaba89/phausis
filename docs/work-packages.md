@@ -24,11 +24,13 @@ Update the state column when a package is merged.
 | C2 | Histogram with clipping, profile choice | S9 | Done, merged |
 | C3 | Curve editor | C2 | Done, merged |
 | C4 | White balance picker and automatic white balance in the window | B1, A7 | Done, merged |
-| C5 | Export dialog with progress, crop tool | A3, B5 | |
+| C5a | Editor panel: sections that fold, row of tools | C2-C4 | Done, not merged |
+| C5b | Crop tool: frame, ratios, straighten, turn | B5, C5a | Done, not merged |
+| C5c | Export dialog with progress | A3 | |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Core, command line and MCP done. The window is missing. |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Ratings and flags done in core, command line and MCP. The window, catalogue and sorting are missing. |
 | C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
-| C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | done; the owner still reviews the Hungarian texts |
+| C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | Done, merged |
 | C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
 | C11 | File functions in the window: collapse all, show in Explorer, new folder, RAW+JPG mark, number of JPEGs not shown, move, rename, recycle, tidy JPEGs | A8, C6, C9 | |
 

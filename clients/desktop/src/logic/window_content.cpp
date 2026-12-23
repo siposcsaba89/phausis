@@ -1,5 +1,6 @@
 #include "logic/window_content.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <utility>
@@ -30,11 +31,28 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"zoom_fit", UiAction::ZoomFit},
     {"zoom_full", UiAction::ZoomFull},
     {"mark_clipping", UiAction::MarkClipping},
+    {"adjust", UiAction::Adjust},
+    {"crop", UiAction::Crop},
+    {"turn_left", UiAction::TurnLeft},
+    {"turn_right", UiAction::TurnRight},
+    {"swap_crop_sides", UiAction::SwapCropSides},
+    {"reset_crop", UiAction::ResetCrop},
+    {"cancel_crop", UiAction::CancelCrop},
+    {"finish_crop", UiAction::FinishCrop},
     {"pick_white_balance", UiAction::PickWhiteBalance},
     {"auto_white_balance", UiAction::AutoWhiteBalance},
     {"minimise", UiAction::Minimise},
     {"maximise", UiAction::Maximise},
     {"close", UiAction::Close},
+};
+
+constexpr std::pair<std::string_view, CropRatio> RATIOS[] = {
+    {"free", CropRatio::Free},
+    {"original", CropRatio::Original},
+    {"1:1", CropRatio::Square},
+    {"3:2", CropRatio::ThreeToTwo},
+    {"4:3", CropRatio::FourToThree},
+    {"16:9", CropRatio::SixteenToNine},
 };
 
 std::string textOf(const Texts & texts, SaveState state)
@@ -52,14 +70,11 @@ std::string textOf(const Texts & texts, SaveState state)
 
 void takeCurve(WindowContent & content)
 {
-    for (ControlSection & section : content.sections)
-        std::erase_if(section.controls, [&](Control & control) {
-            const bool is_curve = control.kind == ControlKind::Curve;
-            if (is_curve)
-                content.curve = std::move(control);
-            return is_curve;
-        });
-    std::erase_if(content.sections, [](const ControlSection & section) { return section.controls.empty(); });
+    const auto section = std::ranges::find(content.sections, CURVE_SECTION, &ControlSection::id);
+    content.curve = std::move(section->controls.front());
+    section->controls.clear();
+    content.curve_section = std::move(*section);
+    content.sections.erase(section);
 }
 
 void describeGallery(WindowContent & content, const Texts & texts, const Gallery & gallery)
@@ -111,6 +126,34 @@ void describeCurve(WindowContent & content, const Texts & texts, const CurveTool
             selected == content.curve_handles.size()});
 }
 
+void describeCrop(WindowContent & content, const Texts & texts, const Editor & editor, const CropTool & tool)
+{
+    const std::shared_ptr<const model::EditState> shown = editor.shownState();
+    content.angle = describeControl(texts, *core::findParam(model::ParamId::angle), editor.document(), shown.get());
+    for (const auto & [name, ratio] : RATIOS)
+        content.crop_ratios.push_back({.name = std::string(name), .label = ratio == CropRatio::Free ? texts("crop.free") :
+            ratio == CropRatio::Original ? texts("crop.original") : std::string(name), .chosen = ratio == tool.ratio()});
+    if (!tool.isOpen())
+        return;
+    content.can_swap_crop = tool.ratio() != CropRatio::Square;
+    content.can_reset_crop = tool.canReset();
+    const auto label = [&](std::optional<model::ParamId> setting) {
+        return setting ? settingLabel(texts, *core::findParam(*setting)) : std::string();
+    };
+    content.undo_label = label(tool.undoSetting());
+    content.redo_label = label(tool.redoSetting());
+    content.undo_hint = texts("history.undo", {{"step", content.undo_label}});
+    content.redo_hint = texts("history.redo", {{"step", content.redo_label}});
+}
+
+std::optional<CropRatio> findCropRatio(std::string_view name)
+{
+    for (const auto & [ratio_name, ratio] : RATIOS)
+        if (ratio_name == name)
+            return ratio;
+    return std::nullopt;
+}
+
 std::optional<UiAction> findAction(std::string_view name)
 {
     for (const auto & [action_name, action] : ACTIONS)
@@ -140,13 +183,14 @@ model::Size photoSize(const core::Document & document)
     return document.imageSize();
 }
 
-WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery)
+WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery,
+    const std::vector<std::string> & folded)
 {
     WindowContent content;
     describeGallery(content, texts, gallery);
     const core::Document * document = editor.document();
     const std::shared_ptr<const model::EditState> shown = editor.shownState();
-    content.sections = describeControls(texts, document, shown.get());
+    content.sections = describeControls(texts, document, shown.get(), folded);
     takeCurve(content);
     if (!editor.opening().empty())
         content.opening = texts("editor.opening", {{"name", editor.opening()}});
@@ -157,7 +201,7 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
 
     content.has_photo = true;
     content.photo_name = fileName(document->photo());
-    const model::Size size = photoSize(*document);
+    const model::Size size = document->imageSize(*shown);
     content.photo_details = std::format("{}  \xC2\xB7  {} \xC3\x97 {}", document->info().metadata.model, size.width,
         size.height);
     const SaveState save_state = editor.saveState();

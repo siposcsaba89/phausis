@@ -52,8 +52,9 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         !application.isInGallery());
     bool all = true;
     for (const core::ParamInfo & info : core::paramList())
-        all &= script.control(std::string(info.name)) != nullptr;
-    report.check("every setting of the core has a control", all);
+        all &= info.id == model::ParamId::crop || info.id == model::ParamId::angle || info.id == model::ParamId::turn ||
+            script.control(std::string(info.name)) != nullptr;
+    report.check("every setting outside the crop tool has a control", all);
 
     const uint64_t before_drag = application.shownPicture();
     script.press(script.onThumb("exposure"));
@@ -232,6 +233,35 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         CurveBackground::BeforeAndAfter && history() == before_help);
     script.click(script.middleOf(script.find(".background button:nth-child(1)")));
 
+    const auto title = [&](const char * section) {
+        return script.find(std::format(".section[section=\"{}\"] .fold", section));
+    };
+    script.enter("exposure", "0,5");
+    pressHelp();
+    script.click(script.middleOf(title("light")));
+    script.settle();
+    report.check("a click on a title folds the section and enters the typed value", exposure() == 0.5f && !help() &&
+        !script.control("exposure")->IsVisible(true) && title("light")->QuerySelector(".dot")->IsVisible(true));
+    title("light")->Focus(true);
+    script.key(SDLK_RETURN);
+    script.settle();
+    bool by_key = script.control("exposure")->IsVisible(true);
+    script.key(SDLK_SPACE);
+    script.settle();
+    by_key &= !script.control("exposure")->IsVisible(true);
+    script.key(SDLK_SPACE);
+    script.settle();
+    report.check("Enter and Space fold it too", by_key && script.control("exposure")->IsVisible(true));
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
+    script.settle();
+    script.click(script.middleOf(title("curve")));
+    script.settle();
+    report.check("a folded curve is not calculated", script.find("#curve") && !application.ui().isCurveVisible());
+    script.click(script.middleOf(title("curve")));
+    script.settle();
+    script.find("#curve")->ScrollIntoView();
+    script.settle();
+
     const auto label = [&] { return script.find("#label")->IsVisible(); };
     const model::Point on_switch = script.middleOf(script.find(".background button:nth-child(3)"));
     script.move(on_switch);
@@ -285,13 +315,13 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         const size_t before_pick = history();
         script.key(SDLK_W);
         script.settle();
-        report.check("W starts the picker", application.isPicking() && script.find("#pick-hint")->IsVisible());
+        report.check("W starts the picker", application.tool() == Tool::Picker && script.find("#pick-hint")->IsVisible());
         script.click(middle);
         script.waitUntil([&] { return history() != before_pick; });
         script.settle();
         const std::string picked = temperature();
         report.check("a click in the photo sets the white balance once", history() == before_pick + 1 &&
-            picked != old_temperature && undo_label() == "White balance" && application.isPicking(), picked);
+            picked != old_temperature && undo_label() == "White balance" && application.tool() == Tool::Picker, picked);
         script.runFor(600);
         script.key(SDLK_1, SDL_KMOD_LCTRL);
         script.settle();
@@ -308,7 +338,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         script.settle();
         script.click(middle);
         script.settle();
-        report.check("Escape ends the picker", !application.isPicking() && history() == before_pick + 1);
+        report.check("Escape ends the picker", application.tool() == Tool::None && history() == before_pick + 1);
         script.find(".white-balance .auto")->ScrollIntoView();
         script.settle();
         script.click(script.middleOf(script.find(".white-balance .auto")));
@@ -419,10 +449,17 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     report.check("another photo while a picture is calculated", name() == "IMG_7784.CR2" &&
         application.shownPicture() == application.requestedPicture());
 
+    checkCrop(application, script, report, folder / "IMG_7784.CR2", folder / "IMG_7253.CR2");
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     script.wheel(2, middle);
     script.runFor(30);
-    return report.finish();
+    const int result = report.finish();
+    script.key(SDLK_C);
+    script.runFor(100);
+    script.press(script.onCrop(0.0f, 0.0f)); // the window closes with an unfinished crop, which must be saved
+    script.move(script.onCrop(0.2f, 0.2f), true);
+    script.runFor(50);
+    return result;
 }
 }

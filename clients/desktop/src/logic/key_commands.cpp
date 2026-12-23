@@ -24,6 +24,8 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         default: return KeyCommand::None;
         }
     }
+    if (!typing && press.key == 'r')
+        return press.shift ? KeyCommand::TurnLeft : KeyCommand::TurnRight;
     if (typing || press.shift)
         return KeyCommand::None;
     switch (press.key)
@@ -33,6 +35,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
     case 'e': return KeyCommand::ShowEditor;
     case 'j': return KeyCommand::MarkClipping;
     case 'w': return KeyCommand::PickWhiteBalance;
+    case 'c': return KeyCommand::Crop;
     case KeyPress::Return: return KeyCommand::Enter;
     case KeyPress::Left: return KeyCommand::Left;
     case KeyPress::Right: return KeyCommand::Right;

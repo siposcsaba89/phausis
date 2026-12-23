@@ -22,13 +22,15 @@ std::vector<Control> allControls(const core::Document * document, const model::E
 }
 }
 
-TEST(Controls, EverySettingOfTheCoreHasOneControl)
+TEST(Controls, EverySettingOutsideTheCropToolHasOneControl)
 {
     const auto photo = document();
     const auto controls = allControls(photo.get(), photo->state().get());
-    EXPECT_EQ(controls.size(), core::paramList().size());
+    EXPECT_EQ(controls.size(), core::paramList().size() - 3);
     for (const core::ParamInfo & param : core::paramList())
     {
+        if (param.id == param::crop || param.id == param::angle || param.id == param::turn)
+            continue;
         const auto control = std::ranges::find(controls, param.name, &Control::name);
         ASSERT_NE(control, controls.end()) << param.name;
         EXPECT_EQ(control->label, param.label);
@@ -36,6 +38,22 @@ TEST(Controls, EverySettingOfTheCoreHasOneControl)
         EXPECT_EQ(control->kind == ControlKind::Choice, param.type == core::ParamType::Name) << param.name;
         EXPECT_FALSE(control->changed) << param.name;
     }
+}
+
+TEST(Controls, OnlyKnownSectionsWithATitleFold)
+{
+    const auto photo = document();
+    model::EditState state = *photo->state();
+    state.tone.exposure = 1.0f;
+    const auto sections = describeControls(ENGLISH, photo.get(), &state, {"profile", "light", "gone"});
+    std::vector<std::string> ids;
+    for (const ControlSection & section : sections)
+    {
+        ids.push_back(section.id);
+        EXPECT_EQ(section.folded, section.id == "light");
+        EXPECT_EQ(section.changed, section.id == "light");
+    }
+    EXPECT_EQ(ids, (std::vector<std::string>{"profile", "light", "colour", "curve"}));
 }
 
 TEST(SliderScale, ReachesBothEndsAndComesBack)

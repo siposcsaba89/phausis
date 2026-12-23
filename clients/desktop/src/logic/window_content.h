@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 #include "logic/controls.h"
+#include "logic/crop_tool.h"
 #include "logic/curve_tool.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
@@ -12,6 +13,14 @@
 
 namespace desktop
 {
+/// What a press in the photo does.
+enum class Tool
+{
+    None, /// moves the photo
+    Picker, /// sets the white balance
+    Crop
+};
+
 /// What the buttons of the window do. The style files use the names.
 enum class UiAction
 {
@@ -33,6 +42,14 @@ enum class UiAction
     ZoomFit,
     ZoomFull,
     MarkClipping,
+    Adjust,
+    Crop,
+    TurnLeft,
+    TurnRight,
+    SwapCropSides,
+    ResetCrop,
+    CancelCrop,
+    FinishCrop,
     PickWhiteBalance,
     AutoWhiteBalance,
     Minimise,
@@ -41,6 +58,7 @@ enum class UiAction
 };
 
 std::optional<UiAction> findAction(std::string_view name);
+std::optional<CropRatio> findCropRatio(std::string_view name);
 
 struct CurveHandle
 {
@@ -68,6 +86,7 @@ struct WindowContent
     std::string redo_hint;
     bool can_change = false;
     std::vector<ControlSection> sections; /// without the curve, which has a place of its own
+    ControlSection curve_section; /// without its control
     Control curve;
     std::vector<CurveHandle> curve_handles;
     std::string curve_background;
@@ -82,7 +101,11 @@ struct WindowContent
     bool clips_shadows = false;
     bool clips_highlights = false;
     bool marks_clipping = false;
-    bool picking = false; /// a click in the photo sets the white balance
+    Tool tool = Tool::None;
+    std::vector<ControlChoice> crop_ratios;
+    bool can_swap_crop = false;
+    bool can_reset_crop = false;
+    Control angle;
     bool measuring = false;
     std::string notice;
     std::string zoom_text;
@@ -114,11 +137,14 @@ struct WindowContent
 };
 
 /// Fills in what comes from the photo, the view and the gallery.
-WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery);
+WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery,
+    const std::vector<std::string> & folded);
 void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool);
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
 /// The first choice, without a name, is the language of the system.
 void describeLanguages(WindowContent & content, const Texts & texts, const std::string & chosen);
+/// The steps of the crop tool replace those of the photo while it is open.
+void describeCrop(WindowContent & content, const Texts & texts, const Editor & editor, const CropTool & tool);
 /// Of the upright photo.
 model::Size photoSize(const core::Document & document);
 }

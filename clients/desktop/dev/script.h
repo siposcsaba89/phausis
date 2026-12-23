@@ -40,6 +40,8 @@ public:
     model::Point onThumb(const std::string & param);
     /// 0 to 1 from the lower left corner.
     model::Point onCurve(float x, float y);
+    /// 0 to 1 of the frame of the crop tool, from the upper left corner.
+    model::Point onCrop(float x, float y);
     std::string textOf(const std::string & param);
     /// Selects the text of the field and types another one.
     void enter(const std::string & param, const char * text);
@@ -55,6 +57,8 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     const std::filesystem::path & photos);
 /// For a folder that can be changed. It should have a photo with "ősz" in its name and a damaged broken.CR2.
 int runGalleryChecks(Application & application, Script & script);
+void checkCrop(Application & application, Script & script, class Report & report, const std::filesystem::path & photo,
+    const std::filesystem::path & other);
 void checkExplorer(Application & application, Script & script, class Report & report);
 /// For a folder with some hundred photos.
 int runScrollCheck(Application & application, Script & script);

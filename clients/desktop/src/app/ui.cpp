@@ -1,5 +1,6 @@
 #include "app/ui.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <RmlUi/Core.h>
@@ -64,6 +65,17 @@ const char * nameOf(ControlKind kind)
     }
     return "text";
 }
+
+const char * nameOf(Tool tool)
+{
+    switch (tool)
+    {
+    case Tool::None: break;
+    case Tool::Picker: return "picker";
+    case Tool::Crop: return "crop";
+    }
+    return "none";
+}
 }
 
 bool Ui::SystemInterface::LogMessage(Rml::Log::Type type, const Rml::String & message)
@@ -78,16 +90,22 @@ bool Ui::SystemInterface::LogMessage(Rml::Log::Type type, const Rml::String & me
 
 Ui::SystemInterface::~SystemInterface()
 {
-    SDL_DestroyCursor(m_sideways);
+    for (const auto & [name, cursor] : m_cursors)
+        SDL_DestroyCursor(cursor);
 }
 
 void Ui::SystemInterface::SetMouseCursor(const Rml::String & name)
 {
-    if (name != "sideways")
+    static const std::map<std::string, SDL_SystemCursor> shapes{{"sideways", SDL_SYSTEM_CURSOR_EW_RESIZE},
+        {"upright", SDL_SYSTEM_CURSOR_NS_RESIZE}, {"falling", SDL_SYSTEM_CURSOR_NWSE_RESIZE},
+        {"rising", SDL_SYSTEM_CURSOR_NESW_RESIZE}};
+    const auto shape = shapes.find(name);
+    if (shape == shapes.end())
         return SystemInterface_SDL::SetMouseCursor(name);
-    if (!m_sideways)
-        m_sideways = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
-    SDL_SetCursor(m_sideways);
+    SDL_Cursor *& cursor = m_cursors[name];
+    if (!cursor)
+        cursor = SDL_CreateSystemCursor(shape->second);
+    SDL_SetCursor(cursor);
 }
 
 model::Result<std::unique_ptr<Ui>> Ui::create(SDL_Window * window, gpu::UiRenderer & renderer,
@@ -135,6 +153,8 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer)
     Rml::Factory::RegisterElementInstancer("histogram", &histograms);
     static Rml::ElementInstancerGeneric<CurveElement> curves;
     Rml::Factory::RegisterElementInstancer("curve", &curves);
+    static Rml::ElementInstancerGeneric<CropElement> crops;
+    Rml::Factory::RegisterElementInstancer("crop", &crops);
     Rml::Factory::RegisterElementInstancer("thumbnail", &thumbnail_elements);
     if (!loadFonts())
         return failed("the folder \"fonts\" is missing or damaged");
@@ -205,6 +225,7 @@ bool Ui::createModel()
     constructor.RegisterScalar<ControlKind>([](const ControlKind & kind, Rml::Variant & text) {
         text = Rml::String(nameOf(kind));
     });
+    constructor.RegisterScalar<Tool>([](const Tool & tool, Rml::Variant & text) { text = Rml::String(nameOf(tool)); });
     if (auto choice = constructor.RegisterStruct<ControlChoice>())
     {
         choice.RegisterMember("name", &ControlChoice::name);
@@ -230,7 +251,10 @@ bool Ui::createModel()
     constructor.RegisterArray<std::vector<Control>>();
     if (auto section = constructor.RegisterStruct<ControlSection>())
     {
+        section.RegisterMember("id", &ControlSection::id);
         section.RegisterMember("title", &ControlSection::title);
+        section.RegisterMember("folded", &ControlSection::folded);
+        section.RegisterMember("changed", &ControlSection::changed);
         section.RegisterMember("has_white_balance", &ControlSection::has_white_balance);
         section.RegisterMember("controls", &ControlSection::controls);
     }
@@ -251,6 +275,7 @@ bool Ui::createModel()
     constructor.Bind("can_change", &m_content.can_change);
     constructor.Bind("sections", &m_content.sections);
     constructor.Bind("curve", &m_content.curve);
+    constructor.Bind("curve_section", &m_content.curve_section);
     constructor.Bind("curve_input", &m_content.curve_input);
     constructor.Bind("curve_output", &m_content.curve_output);
     constructor.Bind("curve_background", &m_content.curve_background);
@@ -262,7 +287,11 @@ bool Ui::createModel()
     constructor.Bind("clips_shadows", &m_content.clips_shadows);
     constructor.Bind("clips_highlights", &m_content.clips_highlights);
     constructor.Bind("marks_clipping", &m_content.marks_clipping);
-    constructor.Bind("picking", &m_content.picking);
+    constructor.Bind("tool", &m_content.tool);
+    constructor.Bind("crop_ratios", &m_content.crop_ratios);
+    constructor.Bind("can_swap_crop", &m_content.can_swap_crop);
+    constructor.Bind("can_reset_crop", &m_content.can_reset_crop);
+    constructor.Bind("angle", &m_content.angle);
     constructor.Bind("measuring", &m_content.measuring);
     constructor.Bind("notice", &m_content.notice);
     constructor.Bind("zoom_text", &m_content.zoom_text);
@@ -324,6 +353,9 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     bind("toggle_help", [this](Rml::Event & event, const Arguments &) {
         m_events.toggleHelp(event.GetCurrentElement()->GetAttribute<Rml::String>(TOPIC, ""));
     });
+    bind("toggle_section", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.toggleSection(firstText(arguments));
+    });
     bind("choose_curve_background", [this](Rml::Event &, const Arguments & arguments) {
         m_events.chooseCurveBackground(firstText(arguments));
     });
@@ -377,6 +409,13 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         if (event.GetParameter("button", 0) == 0)
             m_events.pressPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
     });
+    bind("press_crop", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("button", 0) == 0)
+            m_events.pressCrop(canvasPoint(mouseOf(event).x, mouseOf(event).y));
+    });
+    bind("choose_crop_ratio", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.chooseCropRatio(firstText(arguments));
+    });
     bind("double_click_photo", [this](Rml::Event & event, const Arguments &) {
         m_events.doubleClickPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
     });
@@ -393,9 +432,10 @@ bool Ui::findElements(Rml::ElementDocument & document)
     auto * photo = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("photo"));
     auto * histogram = rmlui_dynamic_cast<HistogramElement *>(document.GetElementById("histogram"));
     auto * curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
+    auto * crop = rmlui_dynamic_cast<CropElement *>(document.GetElementById("crop"));
     Rml::Element * label = document.GetElementById("label");
     if (!gallery || !gallery->QuerySelector(".cells") || !document.GetElementById("tree") || !photo || !histogram ||
-        !curve || !label)
+        !curve || !crop || !label)
         return false;
     if (m_gallery)
         m_gallery->moveTo(*gallery);
@@ -407,6 +447,7 @@ bool Ui::findElements(Rml::ElementDocument & document)
     m_photo->attach(m_picture);
     m_histogram = histogram;
     m_curve = curve;
+    m_crop = crop;
     m_label = label;
     return true;
 }
@@ -474,6 +515,7 @@ void Ui::show(const WindowContent & content)
     take("can_change", &WindowContent::can_change);
     take("sections", &WindowContent::sections);
     take("curve", &WindowContent::curve);
+    take("curve_section", &WindowContent::curve_section);
     take("curve_input", &WindowContent::curve_input);
     take("curve_output", &WindowContent::curve_output);
     take("curve_background", &WindowContent::curve_background);
@@ -485,7 +527,11 @@ void Ui::show(const WindowContent & content)
     take("clips_shadows", &WindowContent::clips_shadows);
     take("clips_highlights", &WindowContent::clips_highlights);
     take("marks_clipping", &WindowContent::marks_clipping);
-    take("picking", &WindowContent::picking);
+    take("tool", &WindowContent::tool);
+    take("crop_ratios", &WindowContent::crop_ratios);
+    take("can_swap_crop", &WindowContent::can_swap_crop);
+    take("can_reset_crop", &WindowContent::can_reset_crop);
+    take("angle", &WindowContent::angle);
     take("measuring", &WindowContent::measuring);
     take("notice", &WindowContent::notice);
     take("zoom_text", &WindowContent::zoom_text);
@@ -595,11 +641,14 @@ void Ui::refreshTextFields()
     for (Rml::Element * field : fields)
     {
         const std::string param = field->GetAttribute<Rml::String>(PARAM, "");
+        const auto refresh = [&](const Control & control) {
+            if (control.name == param && field->GetAttribute<Rml::String>(SHOWN, "") != control.text &&
+                (field != textField() || !isChanged(field)))
+                setText(field, control.text);
+        };
+        refresh(m_content.angle);
         for (const ControlSection & section : m_content.sections)
-            for (const Control & control : section.controls)
-                if (control.name == param && field->GetAttribute<Rml::String>(SHOWN, "") != control.text &&
-                    (field != textField() || !isChanged(field)))
-                    setText(field, control.text);
+            std::ranges::for_each(section.controls, refresh);
     }
 }
 
@@ -647,6 +696,8 @@ void Ui::showTones(const std::optional<HistogramLine> & before, const std::optio
 
 bool Ui::isCurveVisible() const
 {
+    if (!m_curve->IsVisible(true))
+        return false;
     Rml::Element * settings = m_curve->Closest(".settings");
     const float top = settings->GetAbsoluteOffset(Rml::BoxArea::Border).y;
     const float curve_top = m_curve->GetAbsoluteOffset(Rml::BoxArea::Border).y;
@@ -661,10 +712,23 @@ CurvePointer Ui::pointerOnCurve(float x, float y) const
     return {{place.x, 1.0f - place.y}, {size.x / dp, size.y / dp}};
 }
 
-void Ui::placePicture(std::optional<PixelRect> place)
+void Ui::placePicture(PictureOutline outline)
 {
-    m_photo->place(place);
-    m_photo->SetClass("ready", place.has_value());
+    m_photo->SetClass("ready", !outline.empty());
+    m_photo->place(std::move(outline));
+}
+
+void Ui::showCrop(const PixelRect & frame, bool with_grid)
+{
+    m_crop->show(frame, with_grid);
+}
+
+void Ui::showCropPointer(std::optional<FramePart> part)
+{
+    if (m_context->GetHoverElement() != m_crop)
+        return;
+    m_system.SetMouseCursor(!part ? "arrow" : *part == FramePart() ? "move" : part->y == 0 ? "sideways" :
+        part->x == 0 ? "upright" : part->x == part->y ? "falling" : "rising");
 }
 
 float Ui::pointerOnSlider(float x) const
@@ -733,6 +797,13 @@ void Ui::leaveTextField()
 {
     if (Rml::Element * field = textField())
         field->Blur();
+}
+
+void Ui::leavePanel()
+{
+    leaveTextField();
+    if (Rml::Element * focus = m_context->GetFocusElement(); isWithin(focus, ".settings, .crop-panel"))
+        focus->Blur();
 }
 
 void Ui::editText(const SDL_TextEditingEvent & event)

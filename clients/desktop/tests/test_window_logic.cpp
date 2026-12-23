@@ -75,7 +75,5 @@ TEST(Requests, OnlyForAnotherPicture)
     other.white_balance = {5000.0f, 3.0f};
     EXPECT_EQ(requests.next(2, other), 6u);
     EXPECT_FALSE(requests.next(2, other));
-    requests.repeat();
-    EXPECT_EQ(requests.next(2, other), 7u);
-    EXPECT_EQ(requests.last(), 7u);
+    EXPECT_EQ(requests.last(), 6u);
 }

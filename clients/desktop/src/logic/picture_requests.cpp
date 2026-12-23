@@ -26,11 +26,6 @@ std::optional<uint64_t> PictureRequests::next(uint64_t photo_number, const model
     return ++m_last;
 }
 
-void PictureRequests::repeat()
-{
-    m_asked.reset();
-}
-
 uint64_t PictureRequests::last() const
 {
     return m_last;

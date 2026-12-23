@@ -1,11 +1,10 @@
 #pragma once
 
-#include <optional>
 #include <RmlUi/Core/CallbackTexture.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/Geometry.h>
 #include "gpu/ui_renderer.h"
-#include "logic/view.h"
+#include "logic/picture_place.h"
 
 namespace desktop
 {
@@ -19,8 +18,8 @@ public:
 
     /// The texture stays the same object for all pictures.
     void attach(const gpu::UiTexture & texture);
-    /// Nothing is drawn without a place.
-    void place(std::optional<PixelRect> place);
+    /// Relative to the element. Nothing is drawn without corners.
+    void place(PictureOutline outline);
     Rml::Vector2f position();
 protected:
     void OnRender() override;
@@ -28,7 +27,7 @@ protected:
 private:
     Rml::CallbackTexture m_texture;
     Rml::Geometry m_geometry;
-    std::optional<PixelRect> m_place;
+    PictureOutline m_outline;
     bool m_outdated = true;
 };
 }

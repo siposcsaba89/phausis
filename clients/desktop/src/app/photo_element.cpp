@@ -1,7 +1,7 @@
 #include "app/photo_element.h"
 
 #include <RmlUi/Core/ComputedValues.h>
-#include <RmlUi/Core/MeshUtilities.h>
+#include <RmlUi/Core/Mesh.h>
 #include <RmlUi/Core/PropertyIdSet.h>
 #include <RmlUi/Core/RenderManager.h>
 
@@ -17,11 +17,11 @@ void PhotoElement::attach(const gpu::UiTexture & texture)
     });
 }
 
-void PhotoElement::place(std::optional<PixelRect> place)
+void PhotoElement::place(PictureOutline outline)
 {
-    if (m_place == place)
+    if (m_outline == outline)
         return;
-    m_place = place;
+    m_outline = std::move(outline);
     m_outdated = true;
 }
 
@@ -39,15 +39,17 @@ void PhotoElement::OnPropertyChange(const Rml::PropertyIdSet & changed)
 
 void PhotoElement::OnRender()
 {
-    if (!m_place || !m_texture)
+    if (m_outline.empty() || !m_texture)
         return;
     if (m_outdated)
     {
         m_outdated = false;
         Rml::Mesh mesh = m_geometry.Release(Rml::Geometry::ReleaseMode::ClearMesh);
         const auto colour = Rml::Colourb(255, 255, 255).ToPremultiplied(GetComputedValues().opacity());
-        Rml::MeshUtilities::GenerateQuad(mesh, {m_place->x, m_place->y}, {m_place->width, m_place->height}, colour,
-            {0, 0}, {1, 1});
+        for (const PicturePoint & point : m_outline)
+            mesh.vertices.push_back({{point.canvas.x, point.canvas.y}, colour, {point.texture.x, point.texture.y}});
+        for (int i = 2; i < int(m_outline.size()); ++i)
+            mesh.indices.insert(mesh.indices.end(), {0, i - 1, i});
         m_geometry = GetRenderManager()->MakeGeometry(std::move(mesh));
     }
     m_geometry.Render(position(), m_texture);
