@@ -165,6 +165,7 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 ```cpp
 struct HistoryEntry {
     std::shared_ptr<const EditState> state;
+    std::optional<Action> action;
     std::string label;
     Actor actor;
     GroupId group;
@@ -172,6 +173,11 @@ struct HistoryEntry {
 ```
 
 - Each photo has its own history. Entry 0 is the state before the first edit, so every edit can be undone.
+- The **action** says what the step did: `set:` with the name of the setting, such as `set:exposure`, or `set_several`,
+  `reset_settings`, `copy_settings`, `white_balance_point`, `auto_white_balance`, `set_crop`, `original` or `external_change`. In the
+  code it is a `ParamId` or an `Operation`, never text. The names do not depend on a language and never change after a release.
+- The core makes the English label from the action when the step is made. The command line, MCP and the saved file use the label. The
+  window can translate the action, and shows the label when there is none.
 - States never change after they are created. Undo and redo move a position in the list.
 - A new edit after an undo removes the undone entries.
 - The **current state** is the entry at the history position, also after an undo.
@@ -188,7 +194,7 @@ history.
 ### Edit sessions
 
 ```cpp
-EditSession session = document.begin("Exposure", actor);
+EditSession session = document.begin(param::exposure, actor);
 session.set(param::exposure, 0.5f);
 session.set(param::exposure, 0.7f);
 session.commit();
@@ -220,6 +226,9 @@ has a file there under the same path, as on a reused memory card, the name also 
 - `format_version` describes the layout. A file from a newer PixelLight can be viewed but not changed: commands
   that change the photo fail.
   Unknown fields are kept and written back.
+- Each step of the history is stored with its `action` and its `label`. The label of a step in a file is never rewritten. A step
+  without an action, or with one that only a newer version knows, opens normally: it has no action here, keeps its label, and an
+  unknown action is written back as it was.
 - The file on disk is checked when a photo is loaded and before each write. If another program changed it and there are no unsaved
   changes here, the version from disk is used with its history. Otherwise its state becomes a new entry "External change" with a
   visible notice, and the history from disk is dropped. The user's own steps stay. Nothing is merged.
@@ -265,7 +274,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `set_tone_curve`, `set_profile`, `list_profiles` | Settings that are not single values |
 | `set_white_balance_from_point`, `auto_white_balance` | Same as the picker and the button |
 | `set_crop` | Leaves a part of the image, given in positions of the last preview |
-| `undo`, `redo`, `get_history`, `go_to_history` | History |
+| `undo`, `redo`, `get_history`, `go_to_history` | History. Each step has its action, empty when not known, and its label |
 | `copy_settings` | From one photo to another, with chosen sections |
 | `render_preview` | Small JPEG, histogram, share of clipped pixels |
 | `export_start`, `job_status`, `job_cancel` | Long work |

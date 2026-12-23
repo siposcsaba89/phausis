@@ -63,12 +63,12 @@ public:
     bool isReadOnly() const;
     void setListener(std::function<void(DocumentChange)> listener);
 
-    [[nodiscard]] EditSession begin(std::string label, Actor actor, GroupId group = GroupId::None);
+    [[nodiscard]] EditSession begin(Action action, Actor actor, GroupId group = GroupId::None);
     /// Applies the whole patch or nothing.
-    model::Result<CommitResult> apply(const model::EditPatch & patch, std::string label, Actor actor,
+    model::Result<CommitResult> apply(const model::EditPatch & patch, Action action, Actor actor,
         GroupId group = GroupId::None);
     /// For values taken from a photo. They can be outside the ranges for clients.
-    model::Result<CommitResult> applyMeasured(const model::EditPatch & patch, std::string label, Actor actor,
+    model::Result<CommitResult> applyMeasured(const model::EditPatch & patch, Action action, Actor actor,
         GroupId group = GroupId::None);
     CommitResult addExternalChange(HistoryEntry entry);
     bool undo();

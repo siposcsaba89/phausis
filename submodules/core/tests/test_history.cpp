@@ -15,8 +15,8 @@ TEST(History, UndoToTheStartAndRedo)
     core::History history(state(0.0f));
     EXPECT_FALSE(history.undo());
     EXPECT_FALSE(history.redo());
-    EXPECT_TRUE(history.add({state(1.0f), "One"}));
-    EXPECT_TRUE(history.add({state(2.0f), "Two"}));
+    EXPECT_TRUE(history.add({state(1.0f), param::exposure}));
+    EXPECT_TRUE(history.add({state(2.0f), param::exposure}));
 
     EXPECT_TRUE(history.undo());
     EXPECT_TRUE(history.undo());
@@ -33,10 +33,10 @@ TEST(History, NewEditAfterUndoRemovesTheUndoneEntries)
 {
     core::History history(state(0.0f));
     for (float exposure : {1.0f, 2.0f, 3.0f})
-        history.add({state(exposure), "Exposure"});
+        history.add({state(exposure), param::exposure});
     history.undo();
     history.undo();
-    EXPECT_TRUE(history.add({state(5.0f), "Exposure"}));
+    EXPECT_TRUE(history.add({state(5.0f), param::exposure}));
     ASSERT_EQ(history.entries().size(), 3u);
     EXPECT_EQ(history.entries()[1].state->tone.exposure, 1.0f);
     EXPECT_EQ(history.entries()[2].state->tone.exposure, 5.0f);
@@ -46,9 +46,9 @@ TEST(History, NewEditAfterUndoRemovesTheUndoneEntries)
 TEST(History, UnchangedStateKeepsTheUndoneEntries)
 {
     core::History history(state(0.0f));
-    history.add({state(1.0f), "Exposure"});
+    history.add({state(1.0f), param::exposure});
     history.undo();
-    EXPECT_FALSE(history.add({state(0.0f), "Exposure"}));
+    EXPECT_FALSE(history.add({state(0.0f), param::exposure}));
     EXPECT_EQ(history.entries().size(), 2u);
     EXPECT_TRUE(history.redo());
 }
@@ -57,12 +57,12 @@ TEST(History, LimitKeepsTheOriginal)
 {
     core::History history(state(-1.0f));
     for (int i = 0; i < 100; ++i)
-        history.add({state(float(i)), "Exposure"});
+        history.add({state(float(i)), param::exposure});
     EXPECT_EQ(history.entries().size(), 101u);
     EXPECT_EQ(history.entries()[1].state->tone.exposure, 0.0f);
 
-    history.add({state(100.0f), "Exposure"});
-    history.add({state(101.0f), "Exposure"});
+    history.add({state(100.0f), param::exposure});
+    history.add({state(101.0f), param::exposure});
     ASSERT_EQ(history.entries().size(), 101u);
     EXPECT_EQ(history.position(), 100u);
     EXPECT_EQ(history.entries()[0].state->tone.exposure, -1.0f);
@@ -73,8 +73,8 @@ TEST(History, LimitKeepsTheOriginal)
 TEST(History, GoToEntry)
 {
     core::History history(state(0.0f));
-    history.add({state(1.0f), "Exposure"});
-    history.add({state(2.0f), "Exposure"});
+    history.add({state(1.0f), param::exposure});
+    history.add({state(2.0f), param::exposure});
     EXPECT_TRUE(history.goTo(0));
     EXPECT_EQ(history.current().state->tone.exposure, 0.0f);
     EXPECT_TRUE(history.goTo(2));
@@ -88,7 +88,7 @@ TEST(History, TheFirstEditFreezesTheOriginal)
     core::History history(state(0.0f));
     EXPECT_TRUE(history.replaceOriginal(state(0.1f)));
     EXPECT_EQ(history.current().state->tone.exposure, 0.1f);
-    history.add({state(1.0f), "Exposure"});
+    history.add({state(1.0f), param::exposure});
     EXPECT_FALSE(history.replaceOriginal(state(0.2f)));
     history.undo();
     EXPECT_FALSE(history.replaceOriginal(state(0.2f)));

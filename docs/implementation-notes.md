@@ -670,7 +670,7 @@ New commands. All give their errors like the others, and `longest_side` never en
 | `export_start` | `photos`, `folder`, optional `longest_side`, `quality` (99), `replace` (false) | the job, as `job_status` |
 | `job_status`, `job_cancel` | `job` | `job`, `kind`, `state` (`running`, `finished`, `cancelled`), `finished`, `total`, `photos`: `photo`, `state` (`waiting`, `done`, `failed`, `cancelled`), `file` or `error` |
 
-`get_photo_info` also returns `width` and `height` of the upright image, and `get_history` the `group` of each entry.
+`get_photo_info` also returns `width` and `height` of the upright image, and `get_history` the `group` and the `action` of each entry.
 
 For clients:
 

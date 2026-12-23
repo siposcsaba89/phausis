@@ -199,6 +199,8 @@ model::EditState toState(const Json & json)
 std::string toText(const HistoryEntry & entry)
 {
     ObjectText text;
+    if (entry.action)
+        text.add("action", dump(nameOf(*entry.action)));
     text.add("label", dump(entry.label));
     text.add("actor", dump(core::toText(entry.actor)));
     if (entry.group != GroupId::None)
@@ -211,6 +213,8 @@ std::string toText(const HistoryEntry & entry)
 HistoryEntry toEntry(const Json & json)
 {
     HistoryEntry entry;
+    if (json.contains("action") && json["action"].is_string())
+        entry.action = findAction(json["action"].get<std::string>());
     entry.label = json.at("label").get<std::string>();
     const std::string name = json.at("actor").get<std::string>();
     const auto actor = std::ranges::find(ACTORS, name, [](const auto & a) { return a.second; });
@@ -224,7 +228,10 @@ HistoryEntry toEntry(const Json & json)
     for (const ParamInfo & info : paramList())
         rest.erase(info.name);
     entry.unknown_state_fields = unknownFields(std::move(rest), {"process_version"});
-    entry.unknown_fields = unknownFields(json, {"label", "actor", "group", "state"});
+    rest = json;
+    if (entry.action)
+        rest.erase("action");
+    entry.unknown_fields = unknownFields(std::move(rest), {"label", "actor", "group", "state"});
     return entry;
 }
 

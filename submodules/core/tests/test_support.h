@@ -14,6 +14,7 @@
 namespace param = model::param;
 using core::Actor;
 using core::CommitResult;
+using core::Operation;
 using model::ErrorCode;
 
 inline color::CameraProfile cameraProfile(const Eigen::Vector3f & daylight_neutral = {0.5f, 1.0f, 0.7f})
@@ -91,7 +92,7 @@ inline std::unique_ptr<core::Document> document(model::PhotoInfo info = photoInf
 inline CommitResult change(core::Document & photo, model::ParamId id, const model::ParamValue & value,
     Actor actor = Actor::User)
 {
-    return photo.apply({{{id, value}}}, "Change", actor).value();
+    return photo.apply({{{id, value}}}, id, actor).value();
 }
 
 inline std::vector<float> exposures(const core::Document & photo)

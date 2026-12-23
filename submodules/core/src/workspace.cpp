@@ -148,7 +148,7 @@ const Document * Workspace::find(const model::PhotoId & id)
     return it->second.document.get();
 }
 
-model::Result<EditSession> Workspace::begin(const model::PhotoId & id, std::string label, Actor actor, GroupId group)
+model::Result<EditSession> Workspace::begin(const model::PhotoId & id, Action action, Actor actor, GroupId group)
 {
     if (m_closing)
         return std::unexpected(closing());
@@ -159,7 +159,7 @@ model::Result<EditSession> Workspace::begin(const model::PhotoId & id, std::stri
     if (document.isReadOnly())
         return std::unexpected(model::Error{model::ErrorCode::ReadOnly,
             std::format("{} can only be viewed", toUtf8(id.path))});
-    return document.begin(std::move(label), actor, group);
+    return document.begin(action, actor, group);
 }
 
 void Workspace::setProfileStore(std::shared_ptr<const color::ProfileStore> store)
@@ -463,8 +463,9 @@ void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, m
         if (external->history.empty())
             return;
         HistoryEntry & current = external->history[external->position];
-        if (photo.document->addExternalChange({current.state, "External change", Actor::Program, GroupId::None, {},
-            current.unknown_state_fields}) == CommitResult::Added)
+        HistoryEntry change(current.state, Operation::ExternalChange);
+        change.unknown_state_fields = std::move(current.unknown_state_fields);
+        if (photo.document->addExternalChange(std::move(change)) == CommitResult::Added)
             report(EventType::ExternalChange, id);
         return;
     }

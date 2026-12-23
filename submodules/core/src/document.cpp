@@ -142,25 +142,25 @@ void Document::setListener(std::function<void(DocumentChange)> listener)
     m_listener = std::move(listener);
 }
 
-EditSession Document::begin(std::string label, Actor actor, GroupId group)
+EditSession Document::begin(Action action, Actor actor, GroupId group)
 {
-    return EditSession(*this, std::move(label), actor, group);
+    return EditSession(*this, action, actor, group);
 }
 
-model::Result<CommitResult> Document::apply(const model::EditPatch & patch, std::string label, Actor actor,
+model::Result<CommitResult> Document::apply(const model::EditPatch & patch, Action action, Actor actor,
     GroupId group)
 {
     const auto checked = checkPatch(patch, *m_profiles, state().get());
     if (!checked)
         return std::unexpected(checked.error());
-    return applyMeasured(*checked, std::move(label), actor, group);
+    return applyMeasured(*checked, action, actor, group);
 }
 
-model::Result<CommitResult> Document::applyMeasured(const model::EditPatch & patch, std::string label, Actor actor,
+model::Result<CommitResult> Document::applyMeasured(const model::EditPatch & patch, Action action, Actor actor,
     GroupId group)
 {
     return add({std::make_shared<const model::EditState>(applyPatch(*state(), patch, *m_profiles)),
-                std::move(label), actor, group});
+                action, actor, group});
 }
 
 CommitResult Document::addExternalChange(HistoryEntry entry)

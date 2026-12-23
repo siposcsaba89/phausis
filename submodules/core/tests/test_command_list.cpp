@@ -1,4 +1,5 @@
 #include "parity_support.h"
+#include <array>
 #include <cmath>
 #include <limits>
 #include <core/edit_rules.h>
@@ -305,11 +306,12 @@ TEST_F(CommandList, HistoryNamesTheChangesAndWhoMadeThem)
     get("undo");
     const Value history = get("get_history");
     EXPECT_EQ(*history.find("position"), Value(2));
-    std::vector<std::pair<std::string, std::string>> entries;
+    std::vector<std::array<std::string, 3>> entries;
     for (const Value & entry : list(*history.find("entries")))
-        entries.push_back({text(*entry.find("label")), text(*entry.find("actor"))});
-    EXPECT_EQ(entries, (std::vector<std::pair<std::string, std::string>>{
-        {"Original", "program"}, {"Exposure", "ai"}, {"Several settings", "ai"}, {"Exposure", "user"}}));
+        entries.push_back({text(*entry.find("action")), text(*entry.find("label")), text(*entry.find("actor"))});
+    EXPECT_EQ(entries, (std::vector<std::array<std::string, 3>>{
+        {"original", "Original", "program"}, {"set:exposure", "Exposure", "ai"},
+        {"set_several", "Several settings", "ai"}, {"set:exposure", "Exposure", "user"}}));
 }
 
 TEST_F(CommandList, ChangesOfOneGroupShareItsNumberAlsoAfterLoading)

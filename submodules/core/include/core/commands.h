@@ -43,7 +43,7 @@ struct CopiedSettings
 
 /// Loads the photo and changes nothing.
 void load(Workspace & workspace, model::PhotoId photo, CommandDone done);
-void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, std::string label, Origin origin,
+void apply(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Action action, Origin origin,
     CommandDone done);
 /// The session stays open and keeps its preview until its turn comes.
 void commit(Workspace & workspace, std::shared_ptr<EditSession> session, CommandDone done);

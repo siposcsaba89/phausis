@@ -225,7 +225,7 @@ protected:
 
     void setExposure(const model::PhotoId & photo, float exposure, core::CommandDone done = nullptr)
     {
-        core::apply(*workspace, photo, {{{param::exposure, exposure}}}, "Exposure", Actor::User, std::move(done));
+        core::apply(*workspace, photo, {{{param::exposure, exposure}}}, param::exposure, Actor::User, std::move(done));
     }
 
     int count(EventType type) const

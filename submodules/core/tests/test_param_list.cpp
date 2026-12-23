@@ -36,7 +36,7 @@ protected:
     CommandResult apply(model::EditPatch patch)
     {
         Outcome outcome;
-        core::apply(*workspace, A, std::move(patch), "Change", Actor::User, outcome.done());
+        core::apply(*workspace, A, std::move(patch), Operation::SetSeveral, Actor::User, outcome.done());
         settle();
         return outcome.result.value().value();
     }
@@ -65,6 +65,7 @@ TEST_F(ParamList, DescribesEverySettingOnce)
         EXPECT_TRUE(labels.insert(info.label).second) << info.label;
         EXPECT_EQ(core::findParam(info.id), &info);
         EXPECT_EQ(core::findParam(info.name), &info);
+        EXPECT_EQ(core::findAction(core::nameOf(info.id)), core::Action(info.id));
         EXPECT_EQ(std::holds_alternative<core::NumberRange>(info.limits), info.type == core::ParamType::Number);
         EXPECT_EQ(std::holds_alternative<std::vector<std::string_view>>(info.limits),
                   info.type == core::ParamType::Name);
@@ -169,7 +170,7 @@ TEST_F(ParamList, TheValueASettingHasIsAlwaysAccepted)
     EXPECT_EQ(state().profile, before.profile);
 
     Outcome other;
-    core::apply(*workspace, A, {{{param::tint, -321.6f}}}, "Change", Actor::User, other.done());
+    core::apply(*workspace, A, {{{param::tint, -321.6f}}}, Operation::SetSeveral, Actor::User, other.done());
     settle();
     EXPECT_EQ(other.error(), ErrorCode::InvalidValue);
 }

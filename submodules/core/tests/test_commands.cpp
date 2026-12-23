@@ -7,7 +7,7 @@ class Commands : public WorkspaceTest
 protected:
     void change(const model::PhotoId & photo, model::EditPatch patch)
     {
-        core::apply(*workspace, photo, std::move(patch), "Change", Actor::User, nullptr);
+        core::apply(*workspace, photo, std::move(patch), Operation::SetSeveral, Actor::User, nullptr);
     }
 
     CommandResult copy(std::set<model::ParamId> settings)
@@ -65,13 +65,13 @@ TEST_F(Commands, UndoRedoAndGoTo)
 TEST_F(Commands, CommitOfAnEndedSessionIsReported)
 {
     loaded(A);
-    auto session = std::make_shared<core::EditSession>(workspace->begin(A, "Exposure", Actor::User).value());
+    auto session = std::make_shared<core::EditSession>(workspace->begin(A, param::exposure, Actor::User).value());
     Outcome first, second, none, cancelled;
     core::commit(*workspace, session, first.done());
     settle();
     core::commit(*workspace, session, second.done());
     core::commit(*workspace, nullptr, none.done());
-    session = std::make_shared<core::EditSession>(workspace->begin(A, "Exposure", Actor::User).value());
+    session = std::make_shared<core::EditSession>(workspace->begin(A, param::exposure, Actor::User).value());
     core::commit(*workspace, session, cancelled.done());
     session->cancel();
     settle();

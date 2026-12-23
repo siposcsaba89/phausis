@@ -18,7 +18,7 @@ protected:
 TEST_F(Saving, NoFileForAPhotoThatIsOnlyViewed)
 {
     auto session = std::make_shared<core::EditSession>(
-        (loaded(A), workspace->begin(A, "Exposure", Actor::User).value()));
+        (loaded(A), workspace->begin(A, param::exposure, Actor::User).value()));
     ASSERT_TRUE(session->set(param::exposure, 0.5f));
     session->cancel();
     setExposure(A, 0.0f);
@@ -75,7 +75,7 @@ TEST_F(Saving, CommitDuringASaveIsSavedToo)
 TEST_F(Saving, HistoryIsRestoredAfterLoading)
 {
     const color::ToneCurve curve{{{0.0f, 0.1f}, {1.0f, 0.9f}}};
-    core::apply(*workspace, A, {{{param::tone_curve, curve}, {param::exposure, 0.7f}}}, "Curve", Actor::Ai, nullptr);
+    core::apply(*workspace, A, {{{param::tone_curve, curve}, {param::exposure, 0.7f}}}, Operation::SetSeveral, Actor::Ai, nullptr);
     setExposure(A, 2.0f);
     core::undo(*workspace, A, nullptr);
     waitForSave();
@@ -193,7 +193,7 @@ TEST_F(Saving, EditOfANewerVersionCannotBeChanged)
     const uint64_t revision = loaded(A).revision();
     EXPECT_EQ(workspace->find(A)->state()->tone.exposure, 1.0f);
     EXPECT_EQ(count(EventType::EditReadOnly), 1);
-    EXPECT_EQ(workspace->begin(A, "Exposure", Actor::User).error().code, ErrorCode::ReadOnly);
+    EXPECT_EQ(workspace->begin(A, param::exposure, Actor::User).error().code, ErrorCode::ReadOnly);
 
     Outcome outcomes[6], view, copy_from;
     setExposure(A, 2.0f, outcomes[0].done());

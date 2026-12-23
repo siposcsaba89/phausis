@@ -75,15 +75,10 @@ void read(Workspace & workspace, model::PhotoId photo, Value (*describe)(const D
     }, withResult(std::move(done), [value](const CommandResult &) { return std::move(*value); }));
 }
 
-std::string labelOf(const model::EditPatch & patch)
-{
-    return patch.values.size() == 1 ? std::string(findParam(patch.values.begin()->first)->label) : "Several settings";
-}
-
 void applyPatch(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Origin origin, CallDone done)
 {
-    std::string label = labelOf(patch);
-    apply(workspace, std::move(photo), std::move(patch), std::move(label), origin, withChange(std::move(done)));
+    const Action action = actionOf(patch);
+    apply(workspace, std::move(photo), std::move(patch), action, origin, withChange(std::move(done)));
 }
 
 Value safeValue(const model::ParamValue & value)
@@ -215,6 +210,7 @@ Value describeHistory(const Document & document)
     for (const HistoryEntry & entry : document.history().entries())
         entries.push_back(Value::Object{
             {"position", entries.size()},
+            {"action", entry.action ? Value(nameOf(*entry.action)) : Value()},
             {"label", safeText(entry.label, MAX_TEXT)},
             {"actor", toText(entry.actor)},
             {"group", groupToValue(entry.group)},
@@ -520,7 +516,7 @@ std::vector<CommandInfo> describeAll()
                 const model::EditPatch patch = Arguments(values).patch("params");
                 startChangeJob(workspace, values, origin,
                     [patch](Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done) {
-                        apply(workspace, std::move(photo), patch, labelOf(patch), origin, std::move(done));
+                        apply(workspace, std::move(photo), patch, actionOf(patch), origin, std::move(done));
                     }, std::move(done));
             }, false, false, true},
         {"reset_params_many", "Starts to set the given settings of many photos back to their defaults and returns the job. See "

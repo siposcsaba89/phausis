@@ -49,7 +49,7 @@ public:
 
     void setParams(const model::PhotoId & photo, const model::EditPatch & patch) override
     {
-        core::apply(m_workspace, photo, patch, "Change", Actor::Ai, done());
+        core::apply(m_workspace, photo, patch, Operation::SetSeveral, Actor::Ai, done());
     }
     void resetParams(const model::PhotoId & photo, const std::set<model::ParamId> & params) override
     {
@@ -102,7 +102,7 @@ public:
     {
         core::startChange(m_workspace, photos, Actor::Ai, [patch](core::Workspace & workspace, model::PhotoId photo,
             core::Origin origin, core::CommandDone done) {
-                core::apply(workspace, photo, patch, "Change", origin, std::move(done));
+                core::apply(workspace, photo, patch, Operation::SetSeveral, origin, std::move(done));
             });
     }
     void resetParams(const std::vector<model::PhotoId> & photos, const std::set<model::ParamId> & params) override

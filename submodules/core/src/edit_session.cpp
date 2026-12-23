@@ -19,8 +19,8 @@ void EditSession::Close::operator()(Document * document) const
     --document->m_open_sessions;
 }
 
-EditSession::EditSession(Document & document, std::string label, Actor actor, GroupId group) :
-    m_document(&document), m_label(std::move(label)), m_actor(actor), m_group(group)
+EditSession::EditSession(Document & document, Action action, Actor actor, GroupId group) :
+    m_document(&document), m_action(action), m_actor(actor), m_group(group)
 {
     ++document.m_open_sessions;
 }
@@ -41,7 +41,7 @@ model::Result<CommitResult> EditSession::commit()
 {
     if (!isOpen())
         return ended();
-    const auto result = m_document->add({preview(), std::move(m_label), m_actor, m_group});
+    const auto result = m_document->add({preview(), m_action, m_actor, m_group});
     cancel();
     return result;
 }

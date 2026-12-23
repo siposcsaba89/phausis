@@ -191,9 +191,7 @@ void Editor::set(model::ParamId id, model::ParamValue value)
 {
     if (!m_photo)
         return;
-    const core::ParamInfo * info = core::findParam(id);
-    core::apply(m_workspace, *m_photo, {{{id, std::move(value)}}}, std::string(info ? info->label : ""),
-        core::Actor::User, report());
+    core::apply(m_workspace, *m_photo, {{{id, std::move(value)}}}, id, core::Actor::User, report());
 }
 
 void Editor::reset(model::ParamId id)
@@ -301,7 +299,7 @@ bool Editor::begin(model::ParamId id, bool by_key)
     m_change.reset();
     if (!m_photo)
         return false;
-    auto session = m_workspace.begin(*m_photo, std::string(core::findParam(id)->label), core::Actor::User);
+    auto session = m_workspace.begin(*m_photo, id, core::Actor::User);
     if (!session)
     {
         showNotice(couldNotChange(session.error()));
