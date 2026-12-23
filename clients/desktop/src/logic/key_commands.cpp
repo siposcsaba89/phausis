@@ -8,6 +8,8 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         return KeyCommand::Cancel;
     if (press.key == KeyPress::F11)
         return KeyCommand::FullScreen;
+    if (press.key == KeyPress::Menu || (press.key == KeyPress::F10 && press.shift && !press.control && !press.alt))
+        return KeyCommand::Menu;
     if (press.alt) // AltGr arrives as Ctrl+Alt and writes characters
         return KeyCommand::None;
     if (press.control)
@@ -18,6 +20,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         case 'y': return press.shift ? KeyCommand::None : KeyCommand::Redo;
         case 'o': return press.shift ? KeyCommand::OpenPhoto : KeyCommand::OpenFolder;
         case 'f': return KeyCommand::Search;
+        case 'n': return press.shift ? KeyCommand::NewFolder : KeyCommand::None;
         case 'b': return KeyCommand::ToggleFolders;
         case '0': return KeyCommand::ZoomFit;
         case '1': return KeyCommand::ZoomFull;
@@ -42,6 +45,8 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
     case KeyPress::PageDown: return KeyCommand::PageDown;
     case KeyPress::Home: return KeyCommand::First;
     case KeyPress::End: return KeyCommand::Last;
+    case KeyPress::F2: return KeyCommand::Rename;
+    case KeyPress::Delete: return KeyCommand::Recycle;
     default: return KeyCommand::None;
     }
 }

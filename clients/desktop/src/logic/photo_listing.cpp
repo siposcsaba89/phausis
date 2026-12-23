@@ -4,6 +4,8 @@
 #include <map>
 #include <system_error>
 #include <unordered_map>
+#include <unordered_set>
+#include <core/jpeg_pairs.h>
 
 namespace fs = std::filesystem;
 
@@ -11,6 +13,43 @@ namespace desktop
 {
 namespace
 {
+using Name = fs::path::string_type;
+
+Name stemOf(const fs::path & file)
+{
+    Name stem = file.stem().native();
+    for (auto & c : stem)
+        if (c >= 'A' && c <= 'Z')
+            c = Name::value_type(c - 'A' + 'a');
+    return stem;
+}
+
+std::unordered_multiset<Name> stemsIn(const fs::path & folder, bool (*has_kind)(const fs::path &))
+{
+    std::unordered_multiset<Name> stems;
+    std::error_code error;
+    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
+        if (has_kind(it->path()))
+            stems.insert(stemOf(it->path()));
+    return stems;
+}
+
+/// Only by the names, no file is opened.
+void noteJpegs(const fs::path & folder, PhotoListing & listing)
+{
+    const std::unordered_multiset<Name> jpegs = stemsIn(folder, core::isJpegName);
+    for (size_t i = listing.have_jpeg.size(); i < listing.photos.size(); ++i)
+        listing.have_jpeg.push_back(jpegs.contains(stemOf(listing.photos[i].photo.path)));
+    std::unordered_multiset<Name> raws;
+    if (!jpegs.empty())
+        raws = stemsIn(folder, core::isRawName);
+    if (!jpegs.empty() && folder != listing.root && core::isSameName(folder.filename(), JPEG_FOLDER))
+        raws.merge(stemsIn(folder.parent_path(), core::isRawName));
+    listing.lone_jpegs.push_back({folder, size_t(std::ranges::count_if(jpegs, [&](const Name & jpeg) {
+        return !raws.contains(jpeg);
+    }))});
+}
+
 std::optional<model::Error> listFolder(core::EditFiles & files, const fs::path & folder, PhotoListing & listing)
 {
     auto listed = files.listPhotos(folder);
@@ -25,6 +64,7 @@ std::optional<model::Error> listFolder(core::EditFiles & files, const fs::path &
         listing.stamps.push_back({photo.photo.path, error ? 0 : size, error ? 0 : time});
         listing.photos.push_back(std::move(photo));
     }
+    noteJpegs(folder, listing);
     return std::nullopt;
 }
 }
@@ -56,7 +96,7 @@ std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPla
         for (const fs::path & folder : changes.folders)
             addPlace(places, {folder, true});
     for (const fs::path & file : changes.files)
-        if (core::isPhotoName(file.filename()))
+        if (core::isPhotoName(file.filename()) || core::isJpegName(file.filename()))
             addPlace(places, {file.parent_path(), false});
     return places;
 }

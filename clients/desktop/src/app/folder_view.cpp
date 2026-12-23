@@ -245,6 +245,17 @@ void FolderView::scrollTo(float position)
     m_scroll_to = position;
 }
 
+int FolderView::rowAt(const Rml::Element * element) const
+{
+    return isInside(element, m_content) ? rowOf(element) : -1;
+}
+
+Rml::Element * FolderView::elementOf(int row) const
+{
+    const auto visible = std::ranges::find(m_rows, row, &Row::index);
+    return row >= 0 && visible != m_rows.end() ? visible->root : nullptr;
+}
+
 bool FolderView::hasFocus() const
 {
     return isInside(m_document.GetContext()->GetFocusElement(), m_viewport);

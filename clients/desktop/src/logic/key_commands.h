@@ -30,7 +30,11 @@ enum class KeyCommand
     PageDown,
     First,
     Last,
-    Enter
+    Enter,
+    Rename,
+    Recycle,
+    Menu,
+    NewFolder
 };
 
 struct KeyPress
@@ -47,7 +51,11 @@ struct KeyPress
         PageUp,
         PageDown,
         Home,
-        End
+        End,
+        F2,
+        F10,
+        Menu,
+        Delete
     };
 
     uint32_t key = 0; /// the lower-case letter of the user's keyboard layout, or a Special

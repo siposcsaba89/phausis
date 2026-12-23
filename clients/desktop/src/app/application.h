@@ -11,7 +11,9 @@
 #include <SDL3/SDL.h>
 #include <common/program.h>
 #include <core/workspace.h>
+#include "app/dialogs.h"
 #include "app/explorer.h"
+#include "app/file_tasks.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
 #include "app/tone_source.h"
@@ -86,6 +88,8 @@ public:
     CurveTool & curve();
     Gallery & gallery();
     Explorer & explorer();
+    FileTasks & files();
+    Dialogs & dialogs();
     bool isInGallery() const;
     bool isPicking() const;
     const View & view() const;
@@ -137,6 +141,7 @@ private:
     void openPhoto(int photo) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
+    void runFileAction(const std::string & name) override;
 
     static bool SDLCALL watchResize(void * self, SDL_Event * event);
     void handle(SDL_Event & event);
@@ -161,6 +166,10 @@ private:
     std::string language() const;
     void changeLanguage();
     void choosePath(bool folder);
+    void startFileTasks();
+    void openContextMenu(const SDL_MouseButtonEvent & event);
+    /// The edit of a moved photo is being read, so the old picture stays for a moment.
+    bool isWaitingForMove();
     void stopPointer();
     void setPicking(bool picking);
     void pickWhiteBalance(model::Point point);
@@ -202,6 +211,9 @@ private:
     std::unique_ptr<CurveTool> m_curve;
     CurveBackground m_saved_background = CurveBackground::Before;
     std::unique_ptr<Gallery> m_gallery;
+    std::unique_ptr<Dialogs> m_dialogs;
+    std::unique_ptr<FileTasks> m_files;
+    std::optional<double> m_following_since;
     std::unique_ptr<PictureSource> m_pictures;
     std::unique_ptr<ToneSource> m_tones;
 

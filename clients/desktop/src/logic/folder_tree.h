@@ -88,6 +88,11 @@ public:
     /// visible unless the user has just used another row for the same folder.
     void show(const std::filesystem::path & folder, bool go_there = true);
 
+    /// Closes all folders except the way to the one in the gallery.
+    void collapse();
+    /// Reads the folder around it again, opens the way and moves the cursor there. For a folder that is new on the disk.
+    void goToFolder(const std::filesystem::path & folder);
+
     const std::vector<FolderRow> & rows() const;
     /// Grows with every change of the rows.
     uint64_t number() const;

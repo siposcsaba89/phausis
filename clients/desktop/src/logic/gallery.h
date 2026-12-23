@@ -28,6 +28,7 @@ struct GalleryPhoto : ListedFile
     int version = 1; /// of its look, grows with every edit
     bool has_no_preview = false; /// then it is rendered like an edited one
     std::shared_ptr<const EditLook> look; /// empty until the edit was loaded
+    bool has_jpeg = false; /// with the same name beside it
     bool is_gone = false; /// from the disk
     bool is_failed = false; /// the last try to read it
     bool is_arriving = false; /// perhaps it is still being copied, so it is read again some times
@@ -62,6 +63,8 @@ public:
 
     /// Null before the first folder.
     const std::optional<std::filesystem::path> & folder() const;
+    /// Its real path, empty until it is known.
+    const std::filesystem::path & root() const;
     bool hasSubfolders() const;
     bool isListing() const;
     /// The folder could not be opened.
@@ -70,6 +73,9 @@ public:
     const std::vector<GalleryPhoto> & photos() const;
     /// Without those that are gone.
     size_t count() const;
+    /// JPEGs in the folder that have no raw file with their name. They are not shown.
+    size_t loneJpegs() const;
+    bool hasPairedJpegs() const;
     const std::vector<int> & shown() const;
     /// Another one for each opened folder.
     uint64_t listNumber() const;
@@ -111,6 +117,9 @@ private:
     void finishListing(uint64_t list, const std::optional<model::Error> & error);
     void noteChanges(uint64_t list, const std::vector<ListedPlace> & places);
     void listChanges();
+    void noteJpegs(const PhotoListing & listing);
+    /// PixelLight itself has moved the photo or put it into the recycle bin, and the disk tells the same later.
+    void followFile(const core::Event & event);
     void merge(uint64_t list, const std::vector<ListedPlace> & places, const PhotoListing & listing);
     /// True when the failed photo is read again later.
     bool tryLater(int photo);
@@ -128,6 +137,7 @@ private:
     std::function<void(std::function<void()>)> m_post; /// for other threads
 
     std::optional<std::filesystem::path> m_folder;
+    std::filesystem::path m_root; /// its real path, empty until it is known
     uint64_t m_list = 0;
     bool m_listing = false;
     bool m_with_subfolders = true;
@@ -135,6 +145,8 @@ private:
     std::shared_ptr<void> m_watch;
     std::vector<ListedPlace> m_changed; /// not listed again yet
     bool m_listing_changes = false;
+    bool m_is_list_outdated = false; /// the one that is being read
+    std::map<std::filesystem::path, size_t> m_lone_jpegs; /// by folder
     std::map<int, core::Time> m_try_later;
     size_t m_gone = 0;
     size_t m_unknown_times = 0;

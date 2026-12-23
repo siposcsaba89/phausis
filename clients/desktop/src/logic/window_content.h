@@ -104,6 +104,10 @@ struct WindowContent
     bool has_previous = false;
     bool has_next = false;
 
+    std::string hidden_jpegs; /// how many are not shown, or empty
+    bool can_tidy = false; /// some JPEGs can belong to the raw photos
+    bool can_make_folder = false;
+
     bool own_title_bar = false;
     bool maximised = false;
     bool active = true; /// has the keyboard

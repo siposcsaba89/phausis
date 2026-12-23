@@ -248,6 +248,35 @@ void FolderTree::show(const fs::path & folder, bool go_there)
     rebuild();
 }
 
+void FolderTree::collapse()
+{
+    const auto close = [this](const auto & self, Node & node) -> void {
+        const auto way = wayBetween(node.path, m_shown);
+        node.is_open &= way && !way->empty();
+        for (const auto & folder : node.folders)
+            self(self, *folder);
+    };
+    for (const auto & place : m_places)
+        close(close, *place);
+    rebuild();
+    m_row_to_see = m_cursor_row;
+}
+
+void FolderTree::goToFolder(const fs::path & folder)
+{
+    m_way = tidyPath(folder);
+    m_go_there = true;
+    bool is_asked = false;
+    for (Node * node : find(m_way->parent_path()))
+    {
+        node->is_open = true;
+        if (!std::exchange(is_asked, true))
+            load(*node);
+    }
+    followWay();
+    rebuild();
+}
+
 void FolderTree::followWay()
 {
     if (!m_way)

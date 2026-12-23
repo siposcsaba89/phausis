@@ -92,6 +92,7 @@ void Editor::load(uint64_t number, const model::PhotoId & photo)
             return editor.failOpen(result.error());
         editor.cancelChange();
         editor.m_photo = photo;
+        editor.m_is_following = false;
         ++editor.m_photo_number;
         editor.m_loading.reset();
         editor.m_opening.clear();
@@ -116,6 +117,11 @@ const core::Document * Editor::document() const
 uint64_t Editor::photoNumber() const
 {
     return m_photo_number;
+}
+
+bool Editor::isFollowing() const
+{
+    return m_is_following;
 }
 
 std::shared_ptr<const model::EditState> Editor::shownState() const
@@ -310,8 +316,43 @@ void Editor::dismissNotice()
     m_on_change();
 }
 
+void Editor::followFile(const core::Event & event)
+{
+    if (m_save_failed == event.photo)
+        m_save_failed.reset();
+    if (m_measuring == event.photo)
+        m_measuring.reset();
+    if (m_photo != event.photo)
+        return m_on_change();
+    m_change.reset();
+    if (event.type == core::EventType::PhotoRemoved)
+    {
+        m_photo.reset();
+        ++m_photo_number;
+        return m_on_change();
+    }
+    m_photo = event.new_photo;
+    m_is_following = true;
+    core::load(m_workspace, *m_photo, [link = m_link, photo = event.new_photo](const auto & result) {
+        if (!link->editor || link->editor->m_photo != photo)
+            return;
+        Editor & editor = *link->editor;
+        editor.m_is_following = false;
+        if (!result)
+        {
+            editor.m_photo.reset();
+            ++editor.m_photo_number;
+            editor.m_notice = couldNotOpen(fileName(photo), result.error());
+        }
+        editor.m_on_change();
+    });
+    m_on_change();
+}
+
 void Editor::handle(const core::Event & event)
 {
+    if (event.type == core::EventType::PhotoMoved || event.type == core::EventType::PhotoRemoved)
+        return followFile(event);
     if (event.type == core::EventType::SaveFailed)
         m_save_failed = event.photo;
     else if (event.type == core::EventType::SaveRecovered && m_save_failed == event.photo)

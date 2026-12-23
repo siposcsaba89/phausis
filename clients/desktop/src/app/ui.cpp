@@ -290,6 +290,9 @@ bool Ui::createModel()
             if (m_gallery)
                 m_gallery->setCellWidth(width.Get<float>());
         });
+    constructor.Bind("hidden_jpegs", &m_content.hidden_jpegs);
+    constructor.Bind("can_tidy", &m_content.can_tidy);
+    constructor.Bind("can_make_folder", &m_content.can_make_folder);
     constructor.Bind("own_title_bar", &m_content.own_title_bar);
     constructor.Bind("maximised", &m_content.maximised);
     constructor.Bind("active", &m_content.active);
@@ -367,6 +370,7 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         m_events.leaveSearch();
         event.StopPropagation();
     });
+    bind("files", [this](Rml::Event &, const Arguments & arguments) { m_events.runFileAction(firstText(arguments)); });
     bind("press_curve", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressCurve(pointerOnCurve(mouseOf(event).x, mouseOf(event).y));
@@ -504,6 +508,9 @@ void Ui::show(const WindowContent & content)
     take("has_previous", &WindowContent::has_previous);
     take("has_next", &WindowContent::has_next);
     take("search_text", &WindowContent::search_text);
+    take("hidden_jpegs", &WindowContent::hidden_jpegs);
+    take("can_tidy", &WindowContent::can_tidy);
+    take("can_make_folder", &WindowContent::can_make_folder);
     take("own_title_bar", &WindowContent::own_title_bar);
     take("maximised", &WindowContent::maximised);
     take("active", &WindowContent::active);
@@ -613,6 +620,11 @@ Rml::ElementDocument & Ui::document()
     return *m_document;
 }
 
+const Texts & Ui::texts() const
+{
+    return m_texts;
+}
+
 void Ui::focusSearch()
 {
     m_document->GetElementById("search")->Focus();
@@ -675,7 +687,10 @@ float Ui::pointerOnSlider(float x) const
 system::TitleBar::Area Ui::titleBarArea(int x, int y) const
 {
     using Area = system::TitleBar::Area;
-    for (const Rml::Element * element = m_context->GetElementAtPoint({float(x), float(y)}); element;
+    const Rml::Vector2f point(static_cast<float>(x), static_cast<float>(y));
+    if (isWithin(m_context->GetElementAtPoint(point), "#dialog, #menu"))
+        return Area::Content;
+    for (const Rml::Element * element = m_context->GetElementAtPoint(point, nullptr, m_document); element;
          element = element->GetParentNode())
     {
         if (element->GetId() == "maximise")

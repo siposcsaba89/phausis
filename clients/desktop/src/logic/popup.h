@@ -13,4 +13,6 @@ enum class PopupSide
 /// Where a popup for a control goes. It is always inside the window.
 model::Point placePopup(const PixelRect & control, model::Point popup_size, model::Size window, PopupSide side,
     float gap);
+/// With a corner at the pointer, and always inside the window.
+model::Point placeMenu(model::Point pointer, model::Point menu_size, model::Size window);
 }
