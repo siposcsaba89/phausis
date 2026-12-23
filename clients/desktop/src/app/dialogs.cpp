@@ -19,6 +19,9 @@ constexpr const char * OPEN = "open"; /// the class of the control of a list
 constexpr float SMALLEST_LIST = 150.0f; /// dp
 constexpr float LONGEST_LIST = 320.0f;
 constexpr float LIST_GAP = 5.0f;
+constexpr size_t ROW_HEIGHT = 22; /// dp, of a DialogList, as in dialogs.rcss
+constexpr size_t VISIBLE_ROWS = 8;
+constexpr size_t SPARE_ROWS = 8; /// above and below, for scrolling
 
 Rml::ElementFormControlInput * fieldOf(Rml::ElementDocument & document)
 {
@@ -70,6 +73,7 @@ bool Dialogs::start()
         field.RegisterMember("has_slider", &Field::has_slider);
         field.RegisterMember("has_switch", &Field::has_switch);
         field.RegisterMember("is_on", &Field::is_on);
+        field.RegisterMember("is_long", &Field::is_long);
     }
     constructor.RegisterArray<std::vector<Field>>();
     if (auto button = constructor.RegisterStruct<DialogButton>())
@@ -94,6 +98,12 @@ bool Dialogs::start()
     constructor.Bind("ending", &m_content.ending);
     constructor.Bind("problem", &m_content.problem);
     constructor.Bind("rows", &m_content.rows);
+    constructor.Bind("has_list", &m_content.has_list);
+    constructor.Bind("list_title", &m_content.list_title);
+    constructor.Bind("list_height", &m_content.list_height);
+    constructor.Bind("space_above", &m_content.space_above);
+    constructor.Bind("space_below", &m_content.space_below);
+    constructor.Bind("list", &m_content.list);
     constructor.Bind("buttons", &m_content.buttons);
     constructor.Bind("has_progress", &m_content.has_progress);
     constructor.Bind("progress", &m_content.progress);
@@ -311,6 +321,11 @@ bool Dialogs::pressKey(const SDL_KeyboardEvent & event)
         return true;
     default: break;
     }
+    if (!m_is_menu && m_content.has_list && (event.key == SDLK_PAGEUP || event.key == SDLK_PAGEDOWN))
+    {
+        scrollList(event.key == SDLK_PAGEUP ? -1 : 1);
+        return true;
+    }
     if (!m_is_menu)
         return false;
     switch (event.key)
@@ -343,6 +358,8 @@ void Dialogs::update()
             .has_progress = described.progress.has_value(),
             .progress = std::format("{:.2f}%", described.progress.value_or(0.0f) * 100.0f),
             .has_input = m_input.has_value()};
+        if (described.list)
+            describe(*described.list, content);
         if (m_dialog_is_new || content != m_content)
         {
             size_t new_text = 0;
@@ -366,6 +383,7 @@ void Dialogs::update()
     {
         m_dialog_is_new = false;
         show();
+        m_document->GetElementById("list")->SetScrollTop(0.0f);
         focusFirst();
     }
     if (m_menu_is_new)
@@ -390,8 +408,30 @@ std::vector<Dialogs::Field> Dialogs::describe(const std::vector<DialogField> & f
     std::vector<Field> described;
     for (const DialogField & field : fields)
         described.push_back({field.label, field.note, field.choice, field.text, field.ending, field.number,
-            bool(field.list), bool(field.enter), bool(field.slide), bool(field.toggle), field.is_on});
+            bool(field.list), bool(field.enter), bool(field.slide), bool(field.toggle), field.is_on, field.is_long});
     return described;
+}
+
+void Dialogs::describe(const DialogList & list, Content & content) const
+{
+    const auto height = [](size_t rows) { return std::to_string(rows * ROW_HEIGHT) + "dp"; };
+    const float scrolled = m_dialog_is_new ? 0.0f : m_document->GetElementById("list")->GetScrollTop();
+    const size_t top = size_t(scrolled / m_context.GetDensityIndependentPixelRatio()) / ROW_HEIGHT;
+    const size_t first = std::min(top - std::min(top, SPARE_ROWS), list.count);
+    const size_t last = std::min(first + VISIBLE_ROWS + 2 * SPARE_ROWS, list.count);
+    content.has_list = true;
+    content.list_title = list.title;
+    content.list_height = height(std::min(list.most, VISIBLE_ROWS));
+    content.space_above = height(first);
+    content.space_below = height(list.count - last);
+    for (size_t i = first; i < last; ++i)
+        content.list.push_back(list.row(i));
+}
+
+void Dialogs::scrollList(int pages)
+{
+    Rml::Element * list = m_document->GetElementById("list");
+    list->SetScrollTop(list->GetScrollTop() + float(pages) * list->GetClientHeight());
 }
 
 Rml::Element * Dialogs::textOf(size_t field) const
@@ -413,6 +453,12 @@ void Dialogs::focusFirst()
         field->SetValue(*m_input);
         field->Focus();
         field->Select();
+        return;
+    }
+    const auto text = std::ranges::find_if(m_content.fields, &Field::is_long);
+    if (text != m_content.fields.end())
+    {
+        textOf(size_t(text - m_content.fields.begin()))->Focus();
         return;
     }
     const Rml::ElementList elements = buttons();

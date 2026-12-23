@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <core/file_system.h>
+#include <core/photo_names.h>
 #include <model/error.h>
 
 namespace common
@@ -47,6 +48,15 @@ struct ExportSettings
     bool operator==(const ExportSettings &) const = default;
 };
 
+/// What the dialog for renaming several photos remembers.
+struct RenameSettings
+{
+    bool has_date = true;
+    core::NumberPart number = core::NumberPart::Original;
+
+    bool operator==(const RenameSettings &) const = default;
+};
+
 struct Settings
 {
     /// Real paths of the folders that AI programs can use through MCP. Empty: none.
@@ -54,6 +64,7 @@ struct Settings
     GallerySettings gallery = {};
     EditorSettings editor = {};
     ExportSettings exporting = {};
+    RenameSettings renaming = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
 };
 

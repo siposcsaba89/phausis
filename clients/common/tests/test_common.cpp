@@ -158,9 +158,11 @@ TEST_F(ClientFiles, ExportSettingsAreKeptAndBadOnesIgnored)
     const common::ExportSettings wanted{.beside_photos = false, .folder = allowed, .longest_side = 2048, .quality = 90};
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.exporting = wanted;
+        settings.renaming = {.has_date = false, .number = core::NumberPart::Counter};
         return {};
     }));
     EXPECT_EQ(common::readSettings(disk, file)->exporting, wanted);
+    EXPECT_EQ(common::readSettings(disk, file)->renaming, (common::RenameSettings{false, core::NumberPart::Counter}));
     EXPECT_NE(disk.read(file, 10000)->find("format"), std::string::npos);
 }
 

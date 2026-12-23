@@ -112,6 +112,8 @@ bool FileTasks::run(KeyCommand command)
     case KeyCommand::Rename:
         if (photos.size() == 1)
             askName(photos.front());
+        else if (!photos.empty())
+            askNames();
         return true;
     case KeyCommand::Recycle:
         if (isInTree() && m_explorer.tree().cursor() >= 0)
@@ -217,8 +219,10 @@ void FileTasks::showPhotoMenu(model::Point place)
         .keys = "Ctrl+E", .starts_group = true});
     items.push_back({.label = texts("menu.show_in_explorer"),
         .action = [this, current] { showInExplorer(current.front().path, false); }});
-    items.push_back({.label = texts("menu.rename"), .action = [this, current] { askName(current.front()); }, .keys = "F2",
-        .starts_group = true, .is_enabled = photos.size() == 1});
+    items.push_back({.label = texts("menu.rename"), 
+        .action = [this, current, is_group = photos.size() > 1] { is_group ? askNames() : askName(current.front()); },
+        .keys = "F2",
+        .starts_group = true});
     items.push_back({.label = texts("menu.move"), .action = [this, photos] { askTarget(photos); }});
     items.push_back({.label = texts("menu.recycle"),
         .action = [this, photos] { askToRecycle(photos); },
@@ -303,6 +307,17 @@ void FileTasks::askName(const model::PhotoId & photo)
             .cancel = closing()};
     }, old_name);
     m_callbacks.on_change();
+}
+
+void FileTasks::askNames()
+{
+    std::vector<core::PhotoToName> photos;
+    for (const int index : m_gallery.selection())
+    {
+        const GalleryPhoto & photo = m_gallery.photos()[size_t(index)];
+        photos.push_back({{photo.stamp.path}, photo.capture_time});
+    }
+    m_callbacks.rename_photos(std::move(photos));
 }
 
 void FileTasks::askTarget(const Photos & photos)

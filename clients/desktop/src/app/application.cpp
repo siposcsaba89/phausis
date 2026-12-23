@@ -94,9 +94,11 @@ Application::~Application()
     // The renderer can wait for an image of the window, and both need the device.
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
+    m_rename.reset();
     m_export.reset();
     m_files.reset();
     m_settings.reset();
+    m_steps.reset();
     m_progress.reset();
     m_dialogs.reset();
     m_pictures.reset();
@@ -235,12 +237,16 @@ void Application::startCore(common::DataLock lock)
     m_photo_data = std::make_unique<PhotoData>(*m_workspace, [this] { m_reasons.add(DrawReason::Gallery); });
     m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
     m_progress = std::make_unique<JobProgress>(*m_workspace, *m_dialogs, [this] { m_reasons.add(DrawReason::Gallery); });
-    m_settings = std::make_unique<SettingsTasks>(*m_workspace, *m_dialogs, *m_progress,
+    m_steps = std::make_unique<ChangeSteps>(*m_workspace, *m_progress,
+        ChangeSteps::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); }});
+    m_settings = std::make_unique<SettingsTasks>(*m_workspace, *m_dialogs, *m_steps,
         SettingsTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
             .is_in_gallery = [this] { return m_in_gallery; }});
     startFileTasks();
     startExportDialog();
+    startRenameDialog();
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
 }
@@ -382,7 +388,7 @@ bool Application::isMoving() const
 bool Application::isSettled() const
 {
     if (!m_editor->opening().empty() || m_paths_done != m_path_number || isMoving() || m_reasons.any() || m_prepared ||
-        m_pictures->hasPicture() || !m_gallery->isIdle() || !m_settings->isIdle())
+        m_pictures->hasPicture() || !m_gallery->isIdle() || !m_steps->isIdle())
         return false;
     if (m_in_gallery)
         return m_photo_data->isIdle() && m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
@@ -1208,11 +1214,11 @@ bool Application::moveInGallery(KeyCommand command)
         return true;
     case KeyCommand::Undo:
         if (!m_ui->isTyping())
-            m_settings->undo();
+            m_steps->undo();
         return true;
     case KeyCommand::Redo:
         if (!m_ui->isTyping())
-            m_settings->redo();
+            m_steps->redo();
         return true;
     case KeyCommand::ZoomFit:
     case KeyCommand::ZoomFull:
@@ -1315,6 +1321,7 @@ void Application::startFileTasks()
             .show_folder = [this](const std::filesystem::path & folder) { openFolder(folder); },
             .is_in_gallery = [this] { return m_in_gallery; },
             .export_photos = [this](const FileTasks::Photos & photos) { exportPhotos(photos); },
+            .rename_photos = [this](std::vector<core::PhotoToName> photos) { m_rename->ask(std::move(photos)); },
             .change_settings = [this](SettingsAction action, const FileTasks::Photos & photos) {
                 changeSettings(action, photos);
             },
@@ -1334,6 +1341,25 @@ void Application::startExportDialog()
                 core::DiskFileSystem disk;
                 const auto written = common::changeSettings(disk, settingsFile(), [&now](common::Settings & settings) {
                     settings.exporting = now;
+                    return model::Result<void>();
+                });
+                if (!written)
+                    std::fprintf(stderr, "%s\n", written.error().message.c_str());
+            }});
+}
+
+void Application::startRenameDialog()
+{
+    core::DiskFileSystem disk;
+    const auto settings = common::readSettings(disk, settingsFile());
+    m_rename = std::make_unique<RenameDialog>(*m_workspace, *m_dialogs, *m_steps,
+        settings ? settings->renaming : common::RenameSettings(),
+        RenameDialog::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Edit); },
+            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
+            .save = [this](const common::RenameSettings & now) {
+                core::DiskFileSystem disk;
+                const auto written = common::changeSettings(disk, settingsFile(), [&now](common::Settings & settings) {
+                    settings.renaming = now;
                     return model::Result<void>();
                 });
                 if (!written)

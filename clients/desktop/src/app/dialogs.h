@@ -64,6 +64,7 @@ private:
         bool has_slider = false;
         bool has_switch = false;
         bool is_on = false;
+        bool is_long = false;
 
         bool operator==(const Field &) const = default;
     };
@@ -75,6 +76,12 @@ private:
         std::string ending;
         std::string problem;
         std::vector<DialogRow> rows;
+        bool has_list = false;
+        std::string list_title;
+        std::string list_height = "0dp";
+        std::string space_above = "0dp";
+        std::string space_below = "0dp";
+        std::vector<DialogRow> list; /// the ones that are seen
         std::vector<DialogButton> buttons;
         bool has_progress = false;
         std::string progress = "0%";
@@ -88,6 +95,8 @@ private:
     void openMenu(std::vector<MenuItem> items);
     void show();
     static std::vector<Field> describe(const std::vector<DialogField> & fields);
+    void describe(const DialogList & list, Content & content) const;
+    void scrollList(int pages);
     /// The text field of a setting, or null.
     Rml::Element * textOf(size_t field) const;
     void openField(size_t field, Rml::Element & button);

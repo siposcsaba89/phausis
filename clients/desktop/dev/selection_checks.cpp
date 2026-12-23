@@ -203,15 +203,15 @@ void checkSettings(Application & application, Script & script, Report & report, 
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     script.rightClick(script.middleOf(window.card(0)));
     script.settle();
-    const bool for_all = window.positions() == "01" && window.buttons().size() == 10 && window.buttons()[7]->IsClassSet("off");
+    const bool for_all = window.positions() == "01" && window.buttons().size() == 10;
     script.click(script.middleOf(window.buttons()[4]));
     script.settle();
-    report.check("the menu resets all selected photos and does not rename them", for_all && window.exposure(0) == 0.0f &&
+    report.check("the menu resets all selected photos", for_all && window.exposure(0) == 0.0f &&
         window.exposure(1) == 0.0f && window.exposure(3) == EXPOSURE, window.notice());
     window.press(SDLK_Z, SDL_KMOD_LCTRL);
     script.rightClick(script.middleOf(window.card(3)));
     script.settle();
-    const bool only_this = window.positions() == "3" && !window.buttons()[7]->IsClassSet("off");
+    const bool only_this = window.positions() == "3";
     window.press(SDLK_ESCAPE);
     report.check("the menu of another photo is only for that one", only_this && window.exposure(0) == EXPOSURE);
 
@@ -231,6 +231,68 @@ void checkSettings(Application & application, Script & script, Report & report, 
     report.check("in the editor the menu pastes to the open photo and Ctrl+Z is its own undo", items == 9 && pasted &&
         window.exposure(3) == 0.0f && window.exposure(1) == EXPOSURE);
     window.press(SDLK_G);
+}
+
+void openRenaming(Script & script, const Selecting & window, const char * place)
+{
+    window.press(SDLK_F2);
+    script.type(place);
+    script.settle();
+}
+
+void chooseCounter(Application & application, Script & script)
+{
+    script.click(script.middleOf(application.dialogs().document().QuerySelector(".setting[field=\"2\"] .opener")));
+    script.settle();
+    script.key(SDLK_DOWN);
+    script.key(SDLK_RETURN);
+    script.settle();
+}
+
+void checkRenaming(Application & application, Script & script, Report & report, const Selecting & window, const fs::path & folder)
+{
+    const auto text = [&](const char * selector) {
+        Rml::Element * element = application.dialogs().document().QuerySelector(selector);
+        return element && element->IsVisible(true) ? element->GetInnerRML() : std::string();
+    };
+    const auto name_of = [&](int position) { return core::toUtf8(window.fileAt(position).stem()); };
+    window.press(SDLK_HOME);
+    window.press(SDLK_C, SDL_KMOD_LCTRL);
+    core::apply(application.workspace(), {window.fileAt(1)}, {{{model::ParamId::shadows, 33.0f}}}, model::ParamId::shadows,
+        core::Actor::User, nullptr);
+    window.press(SDLK_A, SDL_KMOD_LCTRL);
+    window.press(SDLK_V, SDL_KMOD_LCTRL);
+    const std::string selected = window.positions();
+    openRenaming(script, window, "\u0150rs\u00E9g");
+    report.check("F2 for several photos explains names that cannot be made", !text(".dialog-problem").empty() &&
+        window.buttons().at(0)->IsClassSet("off"), text(".dialog-problem"));
+    chooseCounter(application, script);
+    const std::string first = text(".list-row .new");
+    report.check("the new names are shown before", first.contains("\u0150rs\u00E9g_1.") && fs::exists(folder / "a.CR2"), first);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    openRenaming(script, window, "\u0150rs\u00E9g");
+    chooseCounter(application, script);
+    script.key(SDLK_RETURN);
+    script.waitUntil([&] { return !fs::exists(folder / "a.CR2") && application.isSettled(); });
+    script.settle();
+    report.check("all photos get their names and stay selected", core::toUtf8(fs::path(first).stem()) == name_of(0) &&
+        name_of(3).ends_with("_4") && window.positions() == selected && !application.dialogs().isOpen(), window.notice());
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    script.waitUntil([&] { return application.isSettled(); });
+    const bool names_first = name_of(0) == "a" && name_of(3) == "d" && window.document(1).state()->tone.shadows != 33.0f;
+    const std::string notice = window.notice();
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    script.waitUntil([&] { return application.isSettled(); });
+    report.check("Ctrl+Z takes back first the names and then the settings", names_first && name_of(0) == "a" &&
+        window.document(1).state()->tone.shadows == 33.0f && window.positions() == selected, notice);
+    window.press(SDLK_Y, SDL_KMOD_LCTRL);
+    window.press(SDLK_Y, SDL_KMOD_LCTRL);
+    script.waitUntil([&] { return application.isSettled(); });
+    const bool repeated = name_of(0) != "a";
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    script.waitUntil([&] { return application.isSettled(); });
+    report.check("Ctrl+Y repeats both", repeated && name_of(0) == "a", window.notice());
 }
 
 void checkGroupFiles(Application & application, Script & script, Report & report, const Selecting & window, const fs::path & folder)
@@ -275,6 +337,31 @@ void checkManyPhotos(Application & application, Script & script, Report & report
     const double time = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     report.check("selecting 5,000 photos does not stall", application.gallery().selectedCount() == COUNT && time < 100.0,
         std::format("{:.0f} ms until it is on the screen", time));
+
+    script.key(SDLK_F2);
+    script.waitUntil([&] { return application.dialogs().document().QuerySelector(".list-row") != nullptr; }, 60000.0);
+    script.settle();
+    script.click(script.middleOf(application.dialogs().document().QuerySelector(".setting .switch")));
+    script.settle();
+    Rml::ElementDocument & dialog = application.dialogs().document();
+    script.click(script.middleOf(dialog.QuerySelector(".setting-text.long input")));
+    script.settle();
+    const auto typed = std::chrono::steady_clock::now();
+    const int before = application.framesDrawn();
+    script.type("x");
+    script.waitUntil([&] { return application.framesDrawn() > before; });
+    const double typing = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - typed).count();
+    const std::string first = dialog.QuerySelector(".list-row .new")->GetInnerRML();
+    for (int i = 0; i < 700; ++i)
+        script.key(SDLK_PAGEDOWN);
+    script.settle();
+    Rml::ElementList rows;
+    dialog.QuerySelectorAll(rows, ".list-row .new");
+    report.check("5,000 new names are shown after each key and can be scrolled", first == "x_0000.CR2" && !rows.empty() &&
+        rows.back()->GetInnerRML() == "x_4999.CR2" && rows.size() < 50 && typing < 100.0,
+        std::format("{:.0f} ms after a key", typing));
+    script.key(SDLK_ESCAPE);
+    script.settle();
 }
 }
 
@@ -300,6 +387,7 @@ void checkSelection(Application & application, Script & script, Report & report)
     const Selecting window(application, script);
     checkSelecting(application, script, report, window);
     checkSettings(application, script, report, window, has_other_camera);
+    checkRenaming(application, script, report, window, folder);
     checkGroupFiles(application, script, report, window, folder);
     checkManyPhotos(application, script, report, many);
     application.editor().dismissNotice();
@@ -338,6 +426,16 @@ void showSelection(Application & application, Script & script, const std::string
     script.rightClick(script.middleOf(application.ui().gallery().elementOf(window.gallery().current())));
     script.settle();
     save("selected_menu_" + name);
+    window.press(SDLK_ESCAPE);
+    openRenaming(script, window, "Balatonf\u00FCred");
+    save("rename_group_" + name);
+    window.press(SDLK_ESCAPE);
+    window.press(SDLK_A, SDL_KMOD_LCTRL);
+    openRenaming(script, window, "Balatonf\u00FCred");
+    save("rename_problems_" + name);
+    chooseCounter(application, script);
+    save("rename_counter_" + name);
+    window.press(SDLK_ESCAPE);
     window.press(SDLK_ESCAPE);
     window.press(SDLK_V, SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT);
     save("paste_dialog_" + name);

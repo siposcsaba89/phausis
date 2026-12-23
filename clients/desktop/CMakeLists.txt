@@ -139,6 +139,8 @@ endif()
 add_library(desktop_app STATIC
     src/app/application.cpp
     src/app/application.h
+    src/app/change_steps.cpp
+    src/app/change_steps.h
     src/app/crop_element.cpp
     src/app/crop_element.h
     src/app/curve_element.cpp
@@ -169,6 +171,8 @@ add_library(desktop_app STATIC
     src/app/photo_element.h
     src/app/picture_source.cpp
     src/app/picture_source.h
+    src/app/rename_dialog.cpp
+    src/app/rename_dialog.h
     src/app/resources.cpp
     src/app/resources.h
     src/app/settings_tasks.cpp

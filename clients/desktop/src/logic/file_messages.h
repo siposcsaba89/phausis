@@ -25,6 +25,9 @@ Message whyNotThisFolder(const model::Error & error);
 /// moved the photos or wrote the files.
 Message describeResult(const core::Job & job, const std::filesystem::path & folder = {});
 
+/// The same for a job that renamed photos, or gave them their old names back.
+Message describeRenaming(const core::Job & job, bool back);
+
 /// The dialog while a job runs.
 DialogContent describeProgress(const Texts & texts, const core::Job & job, std::function<void()> cancel);
 /// The first names of a list.
