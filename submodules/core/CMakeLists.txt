@@ -27,10 +27,12 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/export.h
     include/${PROJECT_NAME}/export_files.h
     include/${PROJECT_NAME}/file_system.h
+    include/${PROJECT_NAME}/gallery_history.h
     include/${PROJECT_NAME}/history.h
     include/${PROJECT_NAME}/jobs.h
     include/${PROJECT_NAME}/mark.h
     include/${PROJECT_NAME}/param_list.h
+    include/${PROJECT_NAME}/photo_changes.h
     include/${PROJECT_NAME}/photo_profiles.h
     include/${PROJECT_NAME}/value.h
     include/${PROJECT_NAME}/workers.h
@@ -53,11 +55,13 @@ add_library(${PROJECT_NAME} STATIC
     src/export.cpp
     src/export_files.cpp
     src/file_system.cpp
+    src/gallery_history.cpp
     src/history.cpp
     src/jobs.cpp
     src/main_queue.cpp
     src/main_queue.h
     src/param_list.cpp
+    src/photo_changes.cpp
     src/photo_profiles.cpp
     src/text.cpp
     src/text.h
@@ -115,6 +119,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_history.cpp
         tests/test_jobs.cpp
         tests/test_param_list.cpp
+        tests/test_photo_changes.cpp
         tests/test_photo_profiles.cpp
         tests/test_saving.cpp
         tests/test_threads.cpp

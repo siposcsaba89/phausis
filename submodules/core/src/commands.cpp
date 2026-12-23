@@ -32,20 +32,20 @@ void finish(Command & command, const Document & document, const model::Result<Co
         command.finish(std::unexpected(result.error()));
 }
 
-void move(Workspace & workspace, model::PhotoId photo, bool (Document::*step)(), CommandDone done)
+void move(Workspace & workspace, model::PhotoId photo, std::function<bool(Document &)> step, CommandDone done)
 {
-    workspace.submit({std::move(photo)}, [step](Command & command) {
+    workspace.submit({std::move(photo)}, [step = std::move(step)](Command & command) {
         Document & document = command.document();
         if (document.isReadOnly())
             return command.finish(readOnly());
-        const bool moved = (document.*step)();
+        const bool moved = step(document);
         command.finish(CommandResult{moved, document.revision()});
     }, std::move(done));
 }
 
-bool isSameCamera(const Document & a, const Document & b)
+bool isSameCamera(const CopiedSettings & copied, const Document & document)
 {
-    return a.info().metadata.make == b.info().metadata.make && a.info().metadata.model == b.info().metadata.model;
+    return copied.make == document.info().metadata.make && copied.model == document.info().metadata.model;
 }
 
 void copyWhiteBalance(const model::WhiteBalance & from, model::EditPatch & patch)
@@ -57,6 +57,37 @@ void copyWhiteBalance(const model::WhiteBalance & from, model::EditPatch & patch
     }
     else
         setValue(patch, ParamId::white_balance_mode, std::string(AS_SHOT));
+}
+
+void paste(Command & command, Document & target, const CopiedSettings & copied, Origin origin)
+{
+    const model::EditState & state = *copied.state;
+    model::EditPatch patch;
+    CommandResult result;
+    for (const ParamId id : copied.settings)
+    {
+        switch (id)
+        {
+        case ParamId::profile:
+            if (isSameCamera(copied, target) && target.profiles().find(state.profile))
+                setValue(patch, id, color::toString(state.profile));
+            else
+                result.skipped.push_back(id);
+            break;
+        case ParamId::white_balance_mode:
+        case ParamId::temperature:
+        case ParamId::tint: copyWhiteBalance(state.white_balance, patch); break;
+        case ParamId::exposure: setValue(patch, id, state.tone.exposure); break;
+        case ParamId::shadows: setValue(patch, id, state.tone.shadows); break;
+        case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
+        }
+    }
+    const auto applied = target.applyMeasured(patch, "Copy settings", origin.actor, origin.group);
+    if (!applied)
+        return command.finish(std::unexpected(applied.error()));
+    result.changed = *applied == CommitResult::Added;
+    result.revision = target.revision();
+    command.finish(std::move(result));
 }
 
 bool isShare(float value)
@@ -119,6 +150,22 @@ void redo(Workspace & workspace, model::PhotoId photo, CommandDone done)
     move(workspace, std::move(photo), &Document::redo, std::move(done));
 }
 
+void undoGroup(Workspace & workspace, model::PhotoId photo, GroupId group, CommandDone done)
+{
+    move(workspace, std::move(photo), [group](Document & document) {
+        return document.history().current().group == group && document.undo();
+    }, std::move(done));
+}
+
+void redoGroup(Workspace & workspace, model::PhotoId photo, GroupId group, CommandDone done)
+{
+    move(workspace, std::move(photo), [group](Document & document) {
+        const size_t next = document.history().position() + 1;
+        const std::vector<HistoryEntry> & entries = document.history().entries();
+        return next < entries.size() && entries[next].group == group && document.redo();
+    }, std::move(done));
+}
+
 void goTo(Workspace & workspace, model::PhotoId photo, size_t history_position, CommandDone done)
 {
     workspace.submit({std::move(photo)}, [history_position](Command & command) {
@@ -143,35 +190,20 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
     Origin origin, CommandDone done)
 {
     workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), origin](Command & command) {
-        const Document & source = command.document(0);
-        Document & target = command.document(1);
-        const model::EditState & state = *source.state();
-        model::EditPatch patch;
-        CommandResult result;
-        for (const ParamId id : settings)
-        {
-            switch (id)
-            {
-            case ParamId::profile:
-                if (isSameCamera(source, target) && target.profiles().find(state.profile))
-                    setValue(patch, id, color::toString(state.profile));
-                else
-                    result.skipped.push_back(id);
-                break;
-            case ParamId::white_balance_mode:
-            case ParamId::temperature:
-            case ParamId::tint: copyWhiteBalance(state.white_balance, patch); break;
-            case ParamId::exposure: setValue(patch, id, state.tone.exposure); break;
-            case ParamId::shadows: setValue(patch, id, state.tone.shadows); break;
-            case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
-            }
-        }
-        const auto applied = target.applyMeasured(patch, "Copy settings", origin.actor, origin.group);
-        if (!applied)
-            return command.finish(std::unexpected(applied.error()));
-        result.changed = *applied == CommitResult::Added;
-        result.revision = target.revision();
-        command.finish(std::move(result));
+        paste(command, command.document(1), takeSettings(command.document(0), settings), origin);
+    }, std::move(done));
+}
+
+CopiedSettings takeSettings(const Document & document, std::set<ParamId> settings)
+{
+    const model::Metadata & metadata = document.info().metadata;
+    return {document.state(), std::move(settings), metadata.make, metadata.model};
+}
+
+void pasteSettings(Workspace & workspace, model::PhotoId photo, CopiedSettings copied, Origin origin, CommandDone done)
+{
+    workspace.submit({std::move(photo)}, [copied = std::move(copied), origin](Command & command) {
+        paste(command, command.document(), copied, origin);
     }, std::move(done));
 }
 

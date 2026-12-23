@@ -1,6 +1,7 @@
 #include "core/command_list.h"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <format>
 #include <memory>
@@ -10,6 +11,7 @@
 #include "core/edit_rules.h"
 #include "core/export.h"
 #include "core/param_list.h"
+#include "core/photo_changes.h"
 #include "edit_format.h"
 #include "text.h"
 
@@ -49,13 +51,18 @@ CommandDone withChange(CallDone done)
     return withResult(std::move(done), changeToObject);
 }
 
+Value namesOf(const std::vector<model::ParamId> & settings)
+{
+    Value::List names;
+    for (const model::ParamId id : settings)
+        names.push_back(findParam(id)->name);
+    return names;
+}
+
 Value copyToValue(const CommandResult & result)
 {
-    Value::List skipped;
-    for (const model::ParamId id : result.skipped)
-        skipped.push_back(findParam(id)->name);
     Value::Object object = changeToObject(result);
-    object.push_back({"skipped", std::move(skipped)});
+    object.push_back({"skipped", namesOf(result.skipped)});
     return object;
 }
 
@@ -122,6 +129,18 @@ Value describeParam(const ParamInfo & info)
     if (const auto * names = std::get_if<std::vector<std::string_view>>(&info.limits))
         result.push_back({"allowed", Value::List(names->begin(), names->end())});
     return result;
+}
+
+Value groupToValue(GroupId group)
+{
+    return group == GroupId::None ? Value() : Value(toHex(static_cast<uint64_t>(group)));
+}
+
+GroupId toGroup(const std::string & text)
+{
+    uint64_t value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value, 16);
+    return error == std::errc() && end == text.data() + text.size() ? GroupId(value) : GroupId::None;
 }
 
 Value describePhoto(const Document & document)
@@ -195,7 +214,7 @@ Value describeHistory(const Document & document)
             {"position", entries.size()},
             {"label", safeText(entry.label, MAX_TEXT)},
             {"actor", toText(entry.actor)},
-            {"group", entry.group == GroupId::None ? Value() : Value(toHex(static_cast<uint64_t>(entry.group)))},
+            {"group", groupToValue(entry.group)},
         });
     return Value::Object{{"position", document.history().position()}, {"entries", std::move(entries)}};
 }
@@ -234,15 +253,26 @@ std::string_view nameOf(JobKind kind)
     switch (kind)
     {
     case JobKind::Export: return "export";
+    case JobKind::Change: return "change";
+    case JobKind::UndoGroup: return "undo_group";
+    case JobKind::RedoGroup: return "redo_group";
     }
     std::unreachable();
 }
 
-Value describeItem(const JobItem & item)
+Value describeItem(JobKind kind, const JobItem & item)
 {
     Value::Object result{{"photo", toUtf8(item.photo.path)}};
     if (!item.result)
         result.push_back({"state", "waiting"});
+    else if (*item.result && kind == JobKind::Change)
+    {
+        result.push_back({"state", "done"});
+        result.push_back({"changed", (*item.result)->changed});
+        result.push_back({"skipped", namesOf((*item.result)->skipped)});
+    }
+    else if (*item.result && kind != JobKind::Export)
+        result.push_back({"state", (*item.result)->changed ? "done" : "skipped"});
     else if (*item.result)
     {
         result.push_back({"state", "done"});
@@ -261,10 +291,11 @@ Value describeJob(const Job & job)
 {
     Value::List photos;
     for (const JobItem & item : job.items)
-        photos.push_back(describeItem(item));
+        photos.push_back(describeItem(job.kind, item));
     return Value::Object{
         {"job", job.number},
         {"kind", nameOf(job.kind)},
+        {"group", groupToValue(job.group)},
         {"state", !job.isFinished() ? "running" : job.cancelled ? "cancelled" : "finished"},
         {"finished", job.finishedItems()},
         {"total", job.items.size()},
@@ -321,6 +352,16 @@ ArgumentInfo jobArgument()
     return {"job", "Number of the job, from the command that started it", ArgumentType::Integer, true, 1.0};
 }
 
+ArgumentInfo manyPhotos()
+{
+    return photosArgument("photos", "Full paths of the photos");
+}
+
+ArgumentInfo groupArgument()
+{
+    return {"group", "The group from the job that made the change"};
+}
+
 ArgumentInfo onePhoto()
 {
     return photoArgument("photo", "Full path of the photo");
@@ -336,6 +377,21 @@ template <void (*step)(Workspace &, model::PhotoId, CommandDone)>
 void stepHandler(Workspace & workspace, const Value::Object & arguments, Origin, CallDone done)
 {
     step(workspace, Arguments(arguments).photo("photo"), withChange(std::move(done)));
+}
+
+void startChangeJob(Workspace & workspace, const Value::Object & arguments, Origin origin, PhotoChange change,
+    CallDone done)
+{
+    answerWithJob(workspace, [&workspace, photos = Arguments(arguments).photos("photos"), actor = origin.actor,
+        change = std::move(change)] { return startChange(workspace, photos, actor, change); }, std::move(done));
+}
+
+template <model::Result<uint64_t> (*start)(Workspace &, GroupId)>
+void groupHandler(Workspace & workspace, const Value::Object & arguments, Origin, CallDone done)
+{
+    answerWithJob(workspace, [&workspace, group = toGroup(Arguments(arguments).text("group"))] {
+        return start(workspace, group);
+    }, std::move(done));
 }
 
 std::vector<CommandInfo> describeAll()
@@ -424,6 +480,70 @@ std::vector<CommandInfo> describeAll()
                 copySettings(workspace, arguments.photo("from"), arguments.photo("to"), arguments.settings("settings"),
                     origin, withResult(std::move(done), copyToValue));
             }},
+        {"copy_settings_many", "Starts to copy the settings one photo has now to many photos and returns the job. See job_status. "
+            "The profile is skipped between different cameras. undo_group takes everything back.",
+            {photoArgument("from", "Full path of the photo to copy from"), manyPhotos(),
+             settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for all.")},
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
+                const Arguments arguments(values);
+                startCopy(workspace, arguments.photo("from"), arguments.photos("photos"), arguments.settings("settings"),
+                    origin.actor, [&workspace, done = std::move(done)](const model::Result<uint64_t> & job) {
+                        if (!done)
+                            return;
+                        if (job)
+                            done(describeJob(*workspace.jobs().find(*job)));
+                        else
+                            done(std::unexpected(safeError(job.error())));
+                    });
+            }, false, false, true},
+        {"set_params_many", "Starts to change the given settings of many photos, as set_params does for one, and returns the "
+            "job. See job_status. undo_group takes everything back.",
+            {manyPhotos(), patchArgument("params", "New values by name. A temperature or tint makes the white balance custom.")},
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
+                const model::EditPatch patch = Arguments(values).patch("params");
+                startChangeJob(workspace, values, origin,
+                    [patch](Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done) {
+                        apply(workspace, std::move(photo), patch, labelOf(patch), origin, std::move(done));
+                    }, std::move(done));
+            }, false, false, true},
+        {"reset_params_many", "Starts to set the given settings of many photos back to their defaults and returns the job. See "
+            "job_status. undo_group takes everything back.",
+            {manyPhotos(), settingsArgument("params", "Names of the settings")},
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
+                startChangeJob(workspace, values, origin, [settings = Arguments(values).settings("params")](
+                    Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done) {
+                        reset(workspace, std::move(photo), settings, origin, std::move(done));
+                    }, std::move(done));
+            }, false, false, true},
+        {"auto_white_balance_many", "Starts to set the white balance of many photos, each from an estimate of its own light, and "
+            "returns the job. See job_status. undo_group takes everything back.", {manyPhotos()},
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
+                startChangeJob(workspace, values, origin, autoWhiteBalance, std::move(done));
+            }, false, false, true},
+        {"rate_photos", "Starts to set the rating, the flag or both and returns the job. See job_status. This is no edit: the "
+            "picture and its history stay the same. undo_group takes everything back.",
+            {manyPhotos(),
+             {"rating", "Stars, 0 removes the rating", ArgumentType::Integer, false, 0.0, double(Mark::MAX_RATING)},
+             {"flag", "What the user decided about the photos", ArgumentType::Text, false, {}, {},
+              {toText(Flag::None), toText(Flag::Picked), toText(Flag::Rejected)}}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                MarkPatch patch;
+                if (arguments.has("rating"))
+                    patch.rating = static_cast<int>(arguments.integer("rating"));
+                if (arguments.has("flag"))
+                    for (const Flag flag : {Flag::None, Flag::Picked, Flag::Rejected})
+                        if (arguments.text("flag") == toText(flag))
+                            patch.flag = flag;
+                answerWithJob(workspace, [&workspace, photos = arguments.photos("photos"), patch] {
+                    return startMarking(workspace, photos, patch);
+                }, std::move(done));
+            }, false, false, true},
+        {"undo_group", "Starts to take back a change to many photos and returns the job. A photo that was changed since then is "
+            "skipped. It works until the program that made the change ends.", {groupArgument()}, groupHandler<startUndo>, false,
+            false, true},
+        {"redo_group", "Starts to repeat what undo_group took back and returns the job", {groupArgument()},
+            groupHandler<startRedo>, false, false, true},
         {"render_preview", "The photo with its current edit as a JPEG, with a histogram, the share of clipped pixels from 0 "
             "to 1, and the revision that commands with a position need",
             {onePhoto(), longestSide("Width or height in pixels, whichever is larger. A photo is never enlarged.", true),
@@ -441,7 +561,7 @@ std::vector<CommandInfo> describeAll()
             }, true},
         {"export_start", "Starts to write photos with their edits as JPEG files and returns the job. See job_status. A file "
             "with the same name is kept, and the new one gets a number.",
-            {photosArgument("photos", "Full paths of the photos"),
+            {manyPhotos(),
              {"folder", "Full path of an existing folder for the files", ArgumentType::Folder},
              longestSide("Largest width or height in pixels. Without it the size of the photo.", false),
              {"quality", "JPEG quality, 99 without it", ArgumentType::Integer, false, 1.0, 100.0},
@@ -464,7 +584,8 @@ std::vector<CommandInfo> describeAll()
                 answerWithJob(workspace, [job = static_cast<uint64_t>(Arguments(values).integer("job"))] { return job; },
                     std::move(done));
             }, true},
-        {"job_cancel", "Cancels a job. A file that is being written is finished, files that were written stay.",
+        {"job_cancel", "Cancels a job. A file that is being written is finished. Files that were written and photos that were changed "
+            "stay as they are.",
             {jobArgument()},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 answerWithJob(workspace, [&workspace, job = static_cast<uint64_t>(Arguments(values).integer("job"))] {

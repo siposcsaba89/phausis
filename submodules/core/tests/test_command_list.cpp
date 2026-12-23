@@ -119,7 +119,8 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
     EXPECT_EQ(names, (std::set<std::string_view>{"get_photo_info", "list_params", "get_edit", "set_params",
         "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "undo", "redo",
         "get_history", "go_to_history", "copy_settings", "list_photos", "render_preview", "export_start", "job_status", "job_cancel",
-        "auto_white_balance"}));
+        "auto_white_balance", "copy_settings_many", "set_params_many", "reset_params_many", "auto_white_balance_many",
+        "rate_photos", "undo_group", "redo_group"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
@@ -145,22 +146,40 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"list_photos", {{"folder", "D:/photos"}}},
         {"render_preview", {{"photo", PHOTO}, {"longest_side", 800}}},
         {"export_start", {{"photos", Value::List{PHOTO}}, {"folder", "D:/exports"}}},
+        {"copy_settings_many", {{"from", OTHER}, {"photos", Value::List{PHOTO}}, {"settings", Value::List{"exposure"}}}},
+        {"set_params_many", {{"photos", Value::List{PHOTO}}, {"params", Value::Object{{"exposure", 4}}}}},
+        {"reset_params_many", {{"photos", Value::List{PHOTO}}, {"params", Value::List{"exposure"}}}},
+        {"auto_white_balance_many", {{"photos", Value::List{PHOTO}}}},
+        {"rate_photos", {{"photos", Value::List{PHOTO}}, {"rating", 3}}},
         {"job_status", {{"job", 1}}},
         {"job_cancel", {{"job", 1}}},
     };
     for (const core::CommandInfo & command : core::commandList())
     {
         SCOPED_TRACE(command.name);
-        ASSERT_TRUE(examples.contains(command.name));
         const bool copies = command.name == "copy_settings";
         if (copies)
             setExposure(A, 3.0f);
+        if (command.name == "copy_settings_many")
+            setExposure(B, 2.0f);
+        Value::Object arguments;
+        if (command.name == "undo_group" || command.name == "redo_group")
+        {
+            setExposure(A, 5.0f);
+            const Value job = get("reset_params_many", {{"photos", Value::List{PHOTO}}, {"params", Value::List{"exposure"}}});
+            arguments = {{"group", *job.find("group")}};
+            if (command.name == "redo_group")
+                get("undo_group", arguments);
+        }
+        else
+            arguments = examples.at(command.name);
         const PhotoEdits before = editsOf(loaded(copies ? B : A));
-        const auto result = call(command.name, examples.at(command.name));
+        const auto result = call(command.name, arguments);
         ASSERT_TRUE(result) << result.error().message;
         const Value * changed = result->find("changed");
         const bool changes_edit = !command.read_only && !CHANGE_NO_EDIT.contains(command.name);
-        EXPECT_EQ(changed != nullptr, changes_edit);
+        EXPECT_EQ(changed != nullptr, changes_edit && !command.long_running);
+        EXPECT_EQ(result->find("job") != nullptr, command.long_running || command.name.starts_with("job_"));
         if (changed)
             EXPECT_EQ(*changed, Value(true));
         EXPECT_EQ(editsOf(loaded(copies ? B : A)) != before, changes_edit);
@@ -171,22 +190,27 @@ TEST_F(CommandList, SameScriptAsWithTheFunctionsGivesTheSameEdits)
 {
     const auto settle_all = [this] { settleAll(); };
     const auto revision_of = [this](const model::PhotoId & photo) { return loaded(photo).revision(); };
+    const auto group_of = [this](uint64_t job) { return workspace->jobs().find(job)->group; };
     FunctionClient functions(*workspace);
-    runParityScript(functions, settle_all, revision_of);
-    const PhotoEdits a = editsOf(loaded(A)), b = editsOf(loaded(B));
+    runParityScript(functions, settle_all, revision_of, group_of);
+    const PhotoEdits a = editsOf(loaded(A)), b = editsOf(loaded(B)), c = editsOf(loaded(C));
+    EXPECT_EQ(a.mark, (core::Mark{4, core::Flag::Picked}));
+    EXPECT_EQ(c.mark, a.mark);
     EXPECT_GT(a.history.size(), 2u);
     EXPECT_GT(b.history.size(), 2u);
 
     files->files.erase(editOf(A));
     files->files.erase(editOf(B));
+    files->files.erase(editOf(C));
     start();
     NamedClient named([this](const std::string & command, const Value::Object & arguments) {
         core::run(*workspace, command, arguments, Actor::Ai,
             [](const auto & result) { EXPECT_TRUE(result) << result.error().message; });
     });
-    runParityScript(named, settle_all, revision_of);
+    runParityScript(named, settle_all, revision_of, group_of);
     EXPECT_EQ(editsOf(loaded(A)), a);
     EXPECT_EQ(editsOf(loaded(B)), b);
+    EXPECT_EQ(editsOf(loaded(C)), c);
 
     std::set<std::string> changing;
     for (const core::CommandInfo & command : core::commandList())

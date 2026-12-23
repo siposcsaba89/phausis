@@ -22,12 +22,14 @@ namespace
 constexpr size_t WORKER_THREADS = 2;
 }
 
-Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake) :
-    m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake)))
+Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
+    std::shared_ptr<core::GalleryHistory> gallery) :
+    m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake), std::move(gallery)))
 {
 }
 
-core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake)
+core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
+    std::shared_ptr<core::GalleryHistory> gallery)
 {
     const fs::path profile_folder = programFolder() / "profiles";
     rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
@@ -43,6 +45,7 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
         .writer = std::make_shared<rawio::JpegFiles>(),
         .exports = std::make_shared<core::ExportFiles>(files, core::defaultExportList()),
         .analysis = std::make_shared<analysis::PhotoAnalysis>(source),
+        .gallery = std::move(gallery),
         .wake = std::move(wake)};
 }
 

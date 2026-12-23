@@ -19,7 +19,10 @@ class Jobs;
 
 enum class JobKind
 {
-    Export
+    Export,
+    Change, /// of the edits
+    UndoGroup,
+    RedoGroup
 };
 
 struct JobResult
