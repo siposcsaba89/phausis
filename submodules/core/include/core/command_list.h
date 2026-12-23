@@ -54,6 +54,7 @@ struct CommandInfo
     bool read_only = false;
     bool destructive = false; /// undo cannot bring back what it removes
     bool long_running = false;
+    bool needs_confirmation = false; /// a client offers it only when it can ask the user
 };
 
 /// Everything a client can do with photos, by name. Edit sessions are not in it, because they live inside one process.

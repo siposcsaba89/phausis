@@ -1,0 +1,26 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace core
+{
+struct LeftFile
+{
+    std::filesystem::path file; /// where it is
+    std::string reason;
+    bool failed = false; /// it should have gone with the photo
+};
+
+/// What a move, a rename or the recycle bin did with one photo.
+struct MovedFiles
+{
+    std::filesystem::path photo; /// its new path, empty in the recycle bin
+    /// Files that went with it: their new paths, or the old ones when they are in the recycle bin.
+    std::vector<std::filesystem::path> others = {};
+    std::vector<LeftFile> left = {}; /// files that seem to belong to the photo and stayed
+
+    bool isComplete() const; /// nothing failed
+};
+}

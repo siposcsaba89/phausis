@@ -31,6 +31,8 @@ public:
 
     void begin(GroupId group);
     void add(GroupId group, ChangedPhoto photo);
+    /// The photo has a new path now.
+    void rename(const model::PhotoId & from, const model::PhotoId & to);
     /// Null for a group of an earlier run or one that was forgotten.
     const std::vector<ChangedPhoto> * find(GroupId group) const;
 private:

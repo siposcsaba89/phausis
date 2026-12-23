@@ -1,0 +1,188 @@
+#include "core/jpeg_pairs.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <span>
+#include <string>
+#include <utility>
+#include "core/edit_files.h"
+
+namespace fs = std::filesystem;
+
+namespace core
+{
+namespace
+{
+/// The camera writes the two files one after the other.
+const std::chrono::seconds MAX_TIME_BETWEEN{5};
+const std::array<std::string_view, 27> RAW_EXTENSIONS = {".3fr", ".arw", ".cr2", ".cr3", ".crw", ".dcr", ".dng", ".erf",
+    ".gpr", ".iiq", ".kdc", ".mef", ".mos", ".mrw", ".nef", ".nrw", ".orf", ".pef", ".raf", ".raw", ".rw2", ".rwl",
+    ".sr2", ".srf", ".srw", ".x3f", ".fff"};
+
+using Text = fs::path::string_type;
+
+Text lowerCase(fs::path name)
+{
+    Text text = name.make_preferred().native();
+    for (auto & c : text)
+        if (c >= 'A' && c <= 'Z')
+            c = Text::value_type(c - 'A' + 'a');
+    return text;
+}
+
+bool hasExtension(const fs::path & name, std::span<const std::string_view> extensions)
+{
+    const Text extension = lowerCase(name.extension());
+    return std::ranges::any_of(extensions, [&](std::string_view known) { return fs::path(known).native() == extension; });
+}
+
+/// Cameras write nothing, a version or their own name. Programs for photos keep the other data of the camera.
+bool isFromCamera(const model::JpegInfo & jpeg)
+{
+    const std::string & software = jpeg.software;
+    return software.empty() || software.starts_with("Ver") || software.starts_with("Digital Camera") ||
+        software.starts_with("DIGITAL CAMERA") ||
+        (!jpeg.metadata.model.empty() && software.contains(jpeg.metadata.model));
+}
+
+std::chrono::nanoseconds distance(int64_t a, int64_t b)
+{
+    return std::chrono::abs(std::chrono::nanoseconds(fs::file_time_type::duration(a - b)));
+}
+}
+
+std::string_view describe(PairDoubt doubt)
+{
+    switch (doubt)
+    {
+    case PairDoubt::SeveralPhotos: return "several raw files have this name";
+    case PairDoubt::SeveralJpegs: return "several JPEG files have this name";
+    case PairDoubt::HasOwnFiles: return "another file belongs to this JPEG";
+    case PairDoubt::IsLink: return "one of the two files is only a link";
+    case PairDoubt::OtherFileTime: return "the two files were not written at the same time";
+    case PairDoubt::Exported: return "PixelLight has exported it";
+    case PairDoubt::ExportsUnknown: return "the list of exported files cannot be read";
+    case PairDoubt::OtherProgram: return "another program than the camera has written it";
+    case PairDoubt::JpegUnreadable: return "the JPEG cannot be read";
+    case PairDoubt::PhotoUnreadable: return "the raw file cannot be read";
+    case PairDoubt::NoCaptureData: return "one of the two files does not say when or with which camera it was taken";
+    case PairDoubt::OtherCaptureTime: return "the two photos were taken at different times";
+    case PairDoubt::OtherCamera: return "the two photos are from different cameras";
+    }
+    std::unreachable();
+}
+
+bool isJpegName(const fs::path & name)
+{
+    return hasExtension(name, std::array<std::string_view, 2>{".jpg", ".jpeg"});
+}
+
+bool isRawName(const fs::path & name)
+{
+    return hasExtension(name, RAW_EXTENSIONS);
+}
+
+bool isSameName(const fs::path & a, const fs::path & b)
+{
+    return lowerCase(a) == lowerCase(b);
+}
+
+JpegPairs::JpegPairs(std::shared_ptr<FileSystem> files, std::shared_ptr<model::PhotoSource> source,
+    std::shared_ptr<ExportFiles> exports) :
+    m_files(std::move(files)), m_source(std::move(source)), m_exports(std::move(exports))
+{
+}
+
+model::Result<std::vector<PairedJpeg>> JpegPairs::find(const fs::path & folder)
+{
+    auto names = m_files->fileNames(folder);
+    if (!names)
+        return std::unexpected(names.error());
+    std::ranges::sort(*names);
+    std::vector<PairedJpeg> result;
+    for (const fs::path & name : *names)
+        if (isPhotoName(name))
+            for (PairedJpeg & pair : findOf({folder / name}, *names))
+                if (!std::ranges::contains(result, pair.jpeg, &PairedJpeg::jpeg))
+                    result.push_back(std::move(pair));
+    return result;
+}
+
+std::vector<PairedJpeg> JpegPairs::findOf(const model::PhotoId & photo, const std::vector<fs::path> & names)
+{
+    std::vector<PairedJpeg> result;
+    for (const fs::path & name : names)
+    {
+        if (!isJpegName(name) || name.stem() != photo.path.stem())
+            continue;
+        PairedJpeg pair{photo.path.parent_path() / name, photo.path};
+        pair.size = m_files->size(pair.jpeg).value_or(0);
+        pair.doubt = doubt(pair, names);
+        result.push_back(std::move(pair));
+    }
+    return result;
+}
+
+model::Result<PairedJpeg> JpegPairs::check(const fs::path & jpeg)
+{
+    const auto names = m_files->fileNames(jpeg.parent_path());
+    if (!names)
+        return std::unexpected(names.error());
+    if (isJpegName(jpeg) && std::ranges::contains(*names, jpeg.filename()))
+        for (const fs::path & name : *names)
+            if (isPhotoName(name) && name.stem() == jpeg.stem())
+            {
+                PairedJpeg pair{jpeg, jpeg.parent_path() / name, m_files->size(jpeg).value_or(0)};
+                pair.doubt = doubt(pair, *names);
+                return pair;
+            }
+    return std::unexpected(model::Error{model::ErrorCode::NotFound,
+        toUtf8(jpeg) + " is not a JPEG with a raw file of the same name beside it"});
+}
+
+std::optional<PairDoubt> JpegPairs::doubt(const PairedJpeg & pair, const std::vector<fs::path> & names)
+{
+    const auto count = [&](bool (*has_kind)(const fs::path &)) {
+        return std::ranges::count_if(names, [&](const fs::path & name) {
+            return has_kind(name) && isSameName(name.stem(), pair.jpeg.stem());
+        });
+    };
+    if (count(isRawName) != 1)
+        return PairDoubt::SeveralPhotos;
+    if (count(isJpegName) != 1)
+        return PairDoubt::SeveralJpegs;
+    const Text start = lowerCase(fs::path(pair.jpeg.filename()) += ".");
+    if (std::ranges::any_of(names, [&](const fs::path & name) { return lowerCase(name).starts_with(start); }))
+        return PairDoubt::HasOwnFiles;
+    if (m_files->realPath(pair.jpeg) != pair.jpeg || m_files->realPath(pair.photo) != pair.photo)
+        return PairDoubt::IsLink;
+
+    const auto jpeg_time = m_files->modified(pair.jpeg), photo_time = m_files->modified(pair.photo);
+    if (!jpeg_time || !photo_time || distance(*jpeg_time, *photo_time) > MAX_TIME_BETWEEN)
+        return PairDoubt::OtherFileTime;
+    const auto exported = m_exports ? m_exports->wasExported(pair.jpeg) : false;
+    if (!m_exports || !exported)
+        return PairDoubt::ExportsUnknown;
+    if (*exported)
+        return PairDoubt::Exported;
+    const auto jpeg = m_source->readJpegInfo(pair.jpeg);
+    if (!jpeg)
+        return PairDoubt::JpegUnreadable;
+    if (jpeg->software.contains("PixelLight"))
+        return PairDoubt::Exported;
+    if (!isFromCamera(*jpeg))
+        return PairDoubt::OtherProgram;
+    const auto photo = m_source->readInfo({pair.photo});
+    if (!photo)
+        return PairDoubt::PhotoUnreadable;
+    const model::Metadata & a = jpeg->metadata, & b = photo->metadata;
+    if (!a.capture_time || !b.capture_time || a.model.empty() || b.model.empty())
+        return PairDoubt::NoCaptureData;
+    if (a.capture_time->local != b.capture_time->local)
+        return PairDoubt::OtherCaptureTime;
+    if (a.model != b.model)
+        return PairDoubt::OtherCamera;
+    return std::nullopt;
+}
+}

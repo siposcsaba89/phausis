@@ -19,6 +19,14 @@ void GalleryHistory::add(GroupId group, ChangedPhoto photo)
         it->photos.push_back(std::move(photo));
 }
 
+void GalleryHistory::rename(const model::PhotoId & from, const model::PhotoId & to)
+{
+    for (Group & group : m_groups)
+        for (ChangedPhoto & changed : group.photos)
+            if (changed.photo == from)
+                changed.photo = to;
+}
+
 const std::vector<ChangedPhoto> * GalleryHistory::find(GroupId group) const
 {
     const auto it = std::ranges::find(m_groups, group, &Group::id);

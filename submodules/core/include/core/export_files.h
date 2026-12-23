@@ -31,6 +31,8 @@ public:
     /// Returns the file it has written. When the name is taken it uses another one. The files in keep are not replaced.
     model::Result<std::filesystem::path> writeJpeg(model::ImageWriter & writer, const model::Image & image,
         const model::JpegOptions & options, const ExportTarget & target, const std::set<std::filesystem::path> & keep);
+    /// True for every path in the list, also when the file has changed since. Fails when the list is damaged.
+    model::Result<bool> wasExported(const std::filesystem::path & file);
 private:
     bool isOwn(const std::filesystem::path & file);
     void remember(const std::filesystem::path & file);

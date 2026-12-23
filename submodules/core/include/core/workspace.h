@@ -23,7 +23,9 @@
 #include "core/edit_files.h"
 #include "core/export_files.h"
 #include "core/gallery_history.h"
+#include "core/file_system.h"
 #include "core/jobs.h"
+#include "core/moved_files.h"
 #include "core/workers.h"
 
 namespace core
@@ -43,6 +45,7 @@ struct Services
     std::shared_ptr<model::ImageWriter> writer = {}; /// without it there is no export and no preview as a JPEG
     std::shared_ptr<ExportFiles> exports = {}; /// without it there is no export
     std::shared_ptr<model::Analysis> analysis = {}; /// optional
+    std::shared_ptr<FileSystem> disk = {}; /// without it no files can be moved
     std::shared_ptr<GalleryHistory> gallery = std::make_shared<GalleryHistory>();
     std::function<Time()> now = std::chrono::steady_clock::now;
     /// Tells the main loop to call runPending(). It comes from any thread and must only give a signal.
@@ -69,7 +72,9 @@ enum class EventType
     ExternalChange, /// another program has changed the saved edit
     SaveFailed, /// reported once, tried again until it succeeds
     SaveRecovered,
-    JobChanged /// progress or the end of a job
+    JobChanged, /// progress or the end of a job
+    PhotoMoved, /// or renamed: the photo is gone, and new_photo has its edits
+    PhotoRemoved /// to the recycle bin
 };
 
 struct Event
@@ -78,6 +83,7 @@ struct Event
     model::PhotoId photo;
     std::string message = {};
     uint64_t job = 0;
+    model::PhotoId new_photo = {};
 };
 
 struct CommandResult
@@ -119,6 +125,7 @@ private:
     std::function<void(Command &, std::any)> m_next;
     CommandDone m_done;
     bool m_running = false;
+    bool m_moves_files = false; /// a worker does it right now, so the command cannot end before
 };
 
 /// Owns the documents of all photos. Everything except post() belongs to the main thread. Completion functions and
@@ -135,6 +142,11 @@ public:
 
     /// The action runs when it is first in the queues of all photos and all are loaded.
     void submit(std::vector<model::PhotoId> photos, std::function<void(Command &)> action, CommandDone done);
+    /// Moves the files of a photo on a worker, after the commands before and with everything saved. When the work
+    /// succeeds the photo is gone, and its document and the later commands for it with it. Otherwise nothing may have
+    /// changed. Without a new photo it was removed.
+    void submitMove(model::PhotoId photo, std::optional<model::PhotoId> new_photo,
+        std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done);
     void post(std::function<void()> function);
     /// Returns a function for another thread. It passes its value to next on the main thread, or drops it when the
     /// workspace does not exist any more.
@@ -194,6 +206,15 @@ private:
         bool saving = false;
         std::optional<Time> save_at;
         std::optional<std::chrono::milliseconds> retry;
+        std::function<void(model::Result<void>)> after_save; /// when everything is saved or a save has failed
+        bool is_moving = false; /// then it accepts no edit session and is not saved
+    };
+
+    struct Move
+    {
+        std::optional<model::PhotoId> new_photo;
+        std::function<model::Result<MovedFiles>()> work;
+        MovedFiles result = {};
     };
 
     std::function<void(std::function<void()>)> poster() const;
@@ -206,6 +227,9 @@ private:
     void resume(uint64_t number, std::any value);
     void complete(const std::shared_ptr<Command> & command, model::Result<CommandResult> result);
     void cancelStuckCommands();
+    void startMove(Command & command, const std::shared_ptr<Move> & move);
+    void moveFiles(Command & command, const std::shared_ptr<Move> & move);
+    void filesMoved(Command & command, Move & move, model::Result<MovedFiles> result);
 
     void changed(const model::PhotoId & id, Photo & photo, DocumentChange change);
     void checkProfile(const model::PhotoId & id, Photo & photo);
@@ -216,7 +240,10 @@ private:
     void startDueSaves();
     void startSave(const model::PhotoId & id, Photo & photo);
     void saved(const model::PhotoId & id, uint64_t revision, Mark mark, model::Result<SaveResult> result);
+    void continueAfterSave(const model::PhotoId & id, Photo & photo, model::Result<void> result);
+    static bool isInUse(const Photo & photo);
     void releaseDocuments();
+    void release(std::map<model::PhotoId, Photo>::iterator photo);
 
     Services m_services;
     WorkspaceSettings m_settings;

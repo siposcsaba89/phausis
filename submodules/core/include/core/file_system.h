@@ -36,6 +36,15 @@ public:
     virtual model::Result<void> remove(const std::filesystem::path & file) = 0;
     virtual model::Result<void> createFolders(const std::filesystem::path & folder) = 0;
     virtual model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) = 0;
+    /// Leaves out links.
+    virtual model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder) = 0;
+    /// Only then can rename() move the file there.
+    virtual model::Result<bool> isSameDrive(const std::filesystem::path & file, const std::filesystem::path & folder) = 0;
+    /// Fails when the recycle bin would perhaps not keep the file.
+    virtual model::Result<void> canRecycle(const std::filesystem::path & file) = 0;
+    /// Moves the file to the recycle bin and never deletes it: after a failure it is still there. Returns a second name of
+    /// the file that could not be removed again, normally nothing.
+    virtual model::Result<std::filesystem::path> recycle(const std::filesystem::path & file) = 0;
 };
 
 class DiskFileSystem : public FileSystem
@@ -52,11 +61,18 @@ public:
     model::Result<void> remove(const std::filesystem::path & file) override;
     model::Result<void> createFolders(const std::filesystem::path & folder) override;
     model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) override;
+    model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder) override;
+    model::Result<bool> isSameDrive(const std::filesystem::path & file, const std::filesystem::path & folder) override;
+    model::Result<void> canRecycle(const std::filesystem::path & file) override;
+    model::Result<std::filesystem::path> recycle(const std::filesystem::path & file) override;
 };
 
 /// Writes a temporary file and then gives it the name, so a crash leaves the old or the new file. Fails with AccessDenied
 /// only when nothing can be written in the folder.
 model::Result<void> writeInOneStep(FileSystem & files, const std::filesystem::path & file, std::string_view data);
+
+/// The same for a file that must not exist yet. It is never replaced.
+model::Result<void> writeNewFile(FileSystem & files, const std::filesystem::path & file, std::string_view data);
 
 /// The folder for the data of all PixelLight programs of this user.
 std::filesystem::path applicationDataFolder();

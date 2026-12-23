@@ -1,0 +1,433 @@
+#include "core/file_changes.h"
+
+#include <algorithm>
+#include <deque>
+#include <format>
+#include <memory>
+#include <optional>
+#include <set>
+#include <utility>
+#include "core/edit_files.h"
+#include "exceptions.h"
+#include "file_names.h"
+
+namespace fs = std::filesystem;
+
+namespace core
+{
+bool MovedFiles::isComplete() const
+{
+    return std::ranges::none_of(left, &LeftFile::failed);
+}
+
+namespace
+{
+std::unexpected<model::Error> error(model::ErrorCode code, std::string message)
+{
+    return std::unexpected(model::Error{code, std::move(message)});
+}
+
+fs::path operator+(fs::path path, const fs::path & text)
+{
+    return path += text;
+}
+
+/// The files beside a photo that belong to it, except its edit.
+struct Companions
+{
+    std::vector<fs::path> names;
+    std::vector<LeftFile> left;
+};
+
+/// The work with the files, on a worker.
+class PhotoMover
+{
+public:
+    explicit PhotoMover(const Services & services) :
+        m_disk(services.disk), m_edits(services.files), m_pairs(services.disk, services.source, services.exports)
+    {
+    }
+
+    model::Result<MovedFiles> move(const model::PhotoId & photo, const model::PhotoId & new_photo);
+    model::Result<MovedFiles> recycle(const model::PhotoId & photo);
+    model::Result<MovedFiles> moveJpeg(const fs::path & jpeg, const fs::path & subfolder);
+private:
+    model::Result<void> checkPhoto(const model::PhotoId & photo);
+    model::Result<void> checkFolder(const fs::path & file, const fs::path & folder);
+    model::Result<void> checkFree(const fs::path & file);
+    model::Result<Companions> findCompanions(const model::PhotoId & photo);
+    bool hasMoved(const fs::path & from, const fs::path & to);
+
+    std::shared_ptr<FileSystem> m_disk;
+    std::shared_ptr<EditFiles> m_edits;
+    JpegPairs m_pairs;
+};
+
+model::Result<void> PhotoMover::checkPhoto(const model::PhotoId & photo)
+{
+    const auto real = m_disk->realPath(photo.path);
+    if (!real)
+        return std::unexpected(real.error());
+    if (*real != photo.path || !isPhotoName(photo.path.filename()))
+        return error(model::ErrorCode::Unsupported, toUtf8(photo.path) + " is not a photo or only a link to one");
+    return {};
+}
+
+model::Result<void> PhotoMover::checkFolder(const fs::path & file, const fs::path & folder)
+{
+    const auto real = m_disk->realPath(folder);
+    if (!real)
+        return std::unexpected(real.error());
+    if (*real != folder)
+        return error(model::ErrorCode::Unsupported, toUtf8(folder) + " is only a link to another folder");
+    const auto same_drive = m_disk->isSameDrive(file, folder);
+    if (!same_drive)
+        return std::unexpected(same_drive.error());
+    if (!*same_drive)
+        return error(model::ErrorCode::Unsupported, std::format("{} is on another drive. Files can be moved only on the "
+            "same drive.", toUtf8(folder)));
+    return {};
+}
+
+model::Result<void> PhotoMover::checkFree(const fs::path & file)
+{
+    if (m_disk->exists(file))
+        return error(model::ErrorCode::AlreadyExists, toUtf8(file) + " exists already, so nothing was moved");
+    return {};
+}
+
+model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & photo)
+{
+    const auto names = m_disk->fileNames(photo.path.parent_path());
+    if (!names)
+        return std::unexpected(names.error());
+    const fs::path folder = photo.path.parent_path(), own_name = photo.path.filename(), stem = photo.path.stem();
+    const bool is_shared = std::ranges::any_of(*names, [&](const fs::path & name) {
+        return name != own_name && isRawName(name) && isSameName(name.stem(), stem);
+    });
+    Companions result;
+    for (const PairedJpeg & pair : m_pairs.findOf(photo, *names))
+    {
+        if (pair.doubt)
+            result.left.push_back({pair.jpeg, std::format("it is perhaps not the JPEG of this photo: {}",
+                describe(*pair.doubt))});
+        else
+            result.names.push_back(pair.jpeg.filename());
+    }
+    for (const fs::path & name : *names)
+    {
+        if (!isSameName(name.extension(), ".xmp"))
+        {
+            if (isSameName(name.stem(), own_name) && !isSameName(name, own_name))
+                result.left.push_back({folder / name, "PixelLight does not know this kind of file"});
+        }
+        else if (isSameName(name.stem(), own_name))
+            result.names.push_back(name);
+        else if (isSameName(name.stem(), stem) && is_shared)
+            result.left.push_back({folder / name, "another raw file has the same name, so it can belong to that one"});
+        else if (isSameName(name.stem(), stem))
+            result.names.push_back(name);
+    }
+    return result;
+}
+
+/// Some network drives report a failure for a move they have made.
+bool PhotoMover::hasMoved(const fs::path & from, const fs::path & to)
+{
+    return !m_disk->exists(from) && m_disk->exists(to);
+}
+
+model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const model::PhotoId & new_photo)
+{
+    if (const auto checked = checkPhoto(photo); !checked)
+        return std::unexpected(checked.error());
+    const fs::path folder = photo.path.parent_path(), new_folder = new_photo.path.parent_path();
+    if (const auto checked = checkFolder(photo.path, new_folder); !checked)
+        return std::unexpected(checked.error());
+    auto companions = findCompanions(photo);
+    if (!companions)
+        return std::unexpected(companions.error());
+
+    std::vector<std::pair<fs::path, fs::path>> others;
+    for (const fs::path & name : companions->names)
+    {
+        const size_t kept = isSameName(name.stem(), photo.path.filename()) ? photo.path.filename().native().size() :
+            photo.path.stem().native().size();
+        const fs::path start = isSameName(name.stem(), photo.path.filename()) ? new_photo.path.filename() :
+            new_photo.path.stem();
+        others.emplace_back(folder / name, new_folder / (start + name.native().substr(kept)));
+    }
+    if (const auto checked = checkFree(new_photo.path); !checked)
+        return std::unexpected(checked.error());
+    for (const auto & [from, to] : others)
+        if (const auto checked = checkFree(to); !checked)
+            return std::unexpected(checked.error());
+
+    const auto copy = m_edits->copyForMove(photo, new_photo);
+    if (!copy)
+        return std::unexpected(copy.error());
+    const auto moved = withoutExceptions([&] { return m_disk->rename(photo.path, new_photo.path); });
+    if (!moved && !hasMoved(photo.path, new_photo.path))
+    {
+        if (const auto removed = m_edits->removeCopy(*copy); !removed)
+            return error(moved.error().code, std::format("{}. A copy of its edit was left at {}", moved.error().message,
+                toUtf8(copy->file)));
+        return std::unexpected(moved.error());
+    }
+
+    MovedFiles result{new_photo.path, {}, std::move(companions->left)};
+    if (!copy->file.empty())
+        result.others.push_back(copy->file);
+    const auto cleaned = withoutExceptions([&]() -> model::Result<void> {
+        for (const fs::path & file : m_edits->removeOriginals(*copy))
+            result.left.push_back({file, "the photo has a copy of this edit, but the old file could not be removed", true});
+        return {};
+    });
+    if (!cleaned)
+        for (const auto & original : copy->originals)
+            result.left.push_back({original.file, cleaned.error().message, true});
+    for (const auto & [from, to] : others)
+    {
+        const auto followed = withoutExceptions([&] { return m_disk->rename(from, to); });
+        if (followed || hasMoved(from, to))
+            result.others.push_back(to);
+        else
+            result.left.push_back({from, followed.error().message, true});
+    }
+    return result;
+}
+
+model::Result<MovedFiles> PhotoMover::recycle(const model::PhotoId & photo)
+{
+    if (const auto checked = checkPhoto(photo); !checked)
+        return std::unexpected(checked.error());
+    auto companions = findCompanions(photo);
+    if (!companions)
+        return std::unexpected(companions.error());
+    const auto edits = m_edits->filesOf(photo);
+    if (!edits)
+        return std::unexpected(edits.error());
+    std::vector<fs::path> files{photo.path};
+    files.insert(files.end(), edits->begin(), edits->end());
+    for (const fs::path & name : companions->names)
+        files.push_back(photo.path.parent_path() / name);
+    for (const fs::path & file : files)
+        if (const auto possible = m_disk->canRecycle(file); !possible)
+            return std::unexpected(possible.error());
+
+    MovedFiles result{{}, {}, std::move(companions->left)};
+    for (const fs::path & file : files)
+    {
+        const auto second_name = withoutExceptions([&] { return m_disk->recycle(file); });
+        if (!second_name && file == photo.path)
+            return std::unexpected(second_name.error());
+        if (!second_name)
+        {
+            result.left.push_back({file, second_name.error().message, true});
+            continue;
+        }
+        if (file != photo.path)
+            result.others.push_back(file);
+        if (!second_name->empty())
+            result.left.push_back({*second_name, "the file is in the recycle bin, but this second name of it could not be "
+                "removed", true});
+    }
+    return result;
+}
+
+model::Result<MovedFiles> PhotoMover::moveJpeg(const fs::path & jpeg, const fs::path & subfolder)
+{
+    const auto pair = m_pairs.check(jpeg);
+    if (!pair)
+        return std::unexpected(pair.error());
+    if (pair->doubt)
+        return error(model::ErrorCode::InvalidValue, std::format("{} stays where it is, because {}", toUtf8(jpeg),
+            describe(*pair->doubt)));
+    const fs::path folder = jpeg.parent_path() / subfolder, target = folder / jpeg.filename();
+    if (const auto created = m_disk->exists(folder) ? model::Result<void>() : m_disk->createFolders(folder); !created)
+        return std::unexpected(created.error());
+    if (const auto checked = checkFolder(jpeg, folder); !checked)
+        return std::unexpected(checked.error());
+    if (const auto checked = checkFree(target); !checked)
+        return std::unexpected(checked.error());
+    if (const auto moved = m_disk->rename(jpeg, target); !moved && !hasMoved(jpeg, target))
+        return std::unexpected(moved.error());
+    return MovedFiles{target};
+}
+
+model::Result<void> checkServices(const Services & services)
+{
+    if (!services.disk)
+        return error(model::ErrorCode::Unsupported, "this program cannot move files");
+    return {};
+}
+
+void movePhoto(Workspace & workspace, const model::PhotoId & photo, const model::PhotoId & new_photo, FilesMoved done)
+{
+    if (isSameName(photo.path, new_photo.path))
+        return workspace.submit({}, [path = photo.path](Command & command) {
+            command.finish(error(model::ErrorCode::AlreadyExists, std::format("{} has this place and name already, at most "
+                "with other upper and lower case", toUtf8(path))));
+        }, [done = std::move(done)](const model::Result<CommandResult> & result) {
+            if (done)
+                done(std::unexpected(result.error()));
+        });
+    workspace.submitMove(photo, new_photo, [mover = std::make_shared<PhotoMover>(workspace.services()), photo, new_photo] {
+        return mover->move(photo, new_photo);
+    }, std::move(done));
+}
+
+template <typename Move>
+uint64_t startJob(Workspace & workspace, JobKind kind, const std::vector<model::PhotoId> & photos, Move move)
+{
+    std::set<model::PhotoId> known;
+    std::vector<model::PhotoId> different;
+    for (const model::PhotoId & photo : photos)
+        if (known.insert(photo).second)
+            different.push_back(photo);
+    return workspace.jobs().start(kind, std::move(different), [move = std::move(move)](JobStep step) {
+        if (!step.startWriting())
+            return;
+        move(step.photo(), [step](model::Result<MovedFiles> result) mutable {
+            step.finish(std::move(result).transform([](MovedFiles && moved) {
+                return JobResult{moved.photo, true, {}, std::move(moved)};
+            }));
+        });
+    });
+}
+
+struct PairSearch
+{
+    std::deque<fs::path> folders;
+    bool with_subfolders = false;
+    JpegPairs pairs;
+    std::shared_ptr<FileSystem> disk;
+    PairedJpegs result = {};
+};
+
+struct FoundInFolder
+{
+    std::vector<PairedJpeg> pairs;
+    std::vector<fs::path> subfolders;
+};
+
+model::Result<FoundInFolder> searchFolder(PairSearch & search, const fs::path & folder)
+{
+    auto pairs = search.pairs.find(folder);
+    if (!pairs)
+        return std::unexpected(pairs.error());
+    FoundInFolder found{std::move(*pairs)};
+    if (!search.with_subfolders)
+        return found;
+    const auto names = search.disk->folderNames(folder);
+    if (!names)
+        return std::unexpected(names.error());
+    for (const fs::path & name : *names)
+        if (!name.native().starts_with('$')) // the recycle bin and other folders of Windows
+            found.subfolders.push_back(folder / name);
+    std::ranges::sort(found.subfolders);
+    return found;
+}
+
+/// One folder at a time, so that the worker can do other work in between and closing does not wait for the end.
+void searchNext(Workspace & workspace, Command & command, const std::shared_ptr<PairSearch> & search, bool is_first)
+{
+    if (search->folders.empty())
+        return command.finish(CommandResult());
+    const fs::path folder = std::move(search->folders.front());
+    search->folders.pop_front();
+    using Found = model::Result<FoundInFolder>;
+    workspace.services().workers->run(WorkKind::Load, [search, folder, resume = command.continueWith<Found>(
+        [&workspace, search, folder, is_first](Command & command, Found found) {
+            if (!found && is_first)
+                return command.finish(std::unexpected(found.error()));
+            if (!found)
+                search->result.unread_folders.push_back(folder);
+            else
+            {
+                std::ranges::move(found->pairs, std::back_inserter(search->result.pairs));
+                search->folders.insert(search->folders.begin(), found->subfolders.begin(), found->subfolders.end());
+            }
+            searchNext(workspace, command, search, false);
+        })] { resume(withoutExceptions([&] { return searchFolder(*search, folder); })); });
+}
+}
+
+void renamePhoto(Workspace & workspace, model::PhotoId photo, std::string name, FilesMoved done)
+{
+    const auto fail = [&](model::Error problem) {
+        workspace.submit({}, [problem = std::move(problem)](Command & command) { command.finish(std::unexpected(problem)); },
+            [done](const model::Result<CommandResult> & result) {
+                if (done)
+                    done(std::unexpected(result.error()));
+            });
+    };
+    if (const auto checked = checkServices(workspace.services()); !checked)
+        return fail(checked.error());
+    const fs::path extension = photo.path.extension();
+    const auto new_name = checkedName(name, toUtf8(extension));
+    if (!new_name)
+        return fail(new_name.error());
+    if (isSameName(fs::path(std::u8string(name.begin(), name.end())).extension(), extension))
+        return fail({model::ErrorCode::InvalidValue, "give the new name without the extension"});
+    const model::PhotoId new_photo{photo.path.parent_path() / *new_name};
+    movePhoto(workspace, photo, new_photo, std::move(done));
+}
+
+model::Result<uint64_t> startMoving(Workspace & workspace, std::vector<model::PhotoId> photos, fs::path folder)
+{
+    return checkServices(workspace.services()).transform([&] {
+        return startJob(workspace, JobKind::Move, photos,
+            [&workspace, folder = std::move(folder)](const model::PhotoId & photo, FilesMoved done) {
+                movePhoto(workspace, photo, {folder / photo.path.filename()}, std::move(done));
+            });
+    });
+}
+
+model::Result<uint64_t> startRecycling(Workspace & workspace, std::vector<model::PhotoId> photos)
+{
+    return checkServices(workspace.services()).transform([&] {
+        return startJob(workspace, JobKind::Recycle, photos, [&workspace](const model::PhotoId & photo, FilesMoved done) {
+            workspace.submitMove(photo, std::nullopt, [mover = std::make_shared<PhotoMover>(workspace.services()), photo] {
+                return mover->recycle(photo);
+            }, std::move(done));
+        });
+    });
+}
+
+void listPairedJpegs(Workspace & workspace, fs::path folder, bool with_subfolders,
+    std::function<void(model::Result<PairedJpegs>)> done)
+{
+    const Services & services = workspace.services();
+    const auto search = std::make_shared<PairSearch>(std::deque{std::move(folder)}, with_subfolders,
+        JpegPairs(services.disk, services.source, services.exports), services.disk);
+    workspace.submit({}, [&workspace, search](Command & command) {
+        if (const auto checked = checkServices(workspace.services()); !checked)
+            return command.finish(std::unexpected(checked.error()));
+        searchNext(workspace, command, search, true);
+    }, [search, done = std::move(done)](const model::Result<CommandResult> & result) {
+        if (done)
+            done(result.transform([&](const CommandResult &) { return std::move(search->result); }));
+    });
+}
+
+model::Result<uint64_t> startMovingJpegs(Workspace & workspace, std::vector<fs::path> jpegs, std::string subfolder)
+{
+    if (const auto checked = checkServices(workspace.services()); !checked)
+        return std::unexpected(checked.error());
+    const auto name = checkedName(subfolder);
+    if (!name)
+        return std::unexpected(name.error());
+    std::vector<model::PhotoId> files;
+    for (fs::path & jpeg : jpegs)
+        files.push_back({std::move(jpeg)});
+    return startJob(workspace, JobKind::MoveJpegs, files,
+        [&workspace, name = *name, mover = std::make_shared<PhotoMover>(workspace.services())](const model::PhotoId & jpeg,
+            FilesMoved done) {
+            workspace.services().workers->run(WorkKind::Save, [mover, jpeg = jpeg.path, name,
+                finish = workspace.onMainThread<model::Result<MovedFiles>>(std::move(done))] {
+                finish(withoutExceptions([&] { return mover->moveJpeg(jpeg, name); }));
+            });
+        });
+}
+}

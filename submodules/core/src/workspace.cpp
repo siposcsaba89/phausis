@@ -89,6 +89,17 @@ void Workspace::submit(std::vector<model::PhotoId> photos, std::function<void(Co
     m_queue->wake();
 }
 
+void Workspace::submitMove(model::PhotoId photo, std::optional<model::PhotoId> new_photo,
+    std::function<model::Result<MovedFiles>()> work, std::function<void(model::Result<MovedFiles>)> done)
+{
+    const auto move = std::make_shared<Move>(std::move(new_photo), std::move(work));
+    submit({std::move(photo)}, [this, move](Command & command) { startMove(command, move); },
+        [move, done = std::move(done)](const model::Result<CommandResult> & result) {
+            if (done)
+                done(result.transform([&](const CommandResult &) { return std::move(move->result); }));
+        });
+}
+
 void Workspace::post(std::function<void()> function)
 {
     m_queue->post(std::move(function));
@@ -134,7 +145,7 @@ std::optional<Time> Workspace::nextDeadline() const
 {
     std::optional<Time> result;
     for (const Photo & photo : m_photos | std::views::values)
-        if (photo.save_at && !photo.saving && (!result || *photo.save_at < *result))
+        if (photo.save_at && !photo.saving && !photo.is_moving && (!result || *photo.save_at < *result))
             result = photo.save_at;
     return result;
 }
@@ -155,6 +166,8 @@ model::Result<EditSession> Workspace::begin(const model::PhotoId & id, Action ac
     if (!find(id))
         return std::unexpected(model::Error{model::ErrorCode::NotFound,
             std::format("{} is not loaded", toUtf8(id.path))});
+    if (m_photos.at(id).is_moving)
+        return std::unexpected(model::Error{model::ErrorCode::Busy, std::format("{} is being moved", toUtf8(id.path))});
     Document & document = *m_photos.at(id).document;
     if (document.isReadOnly())
         return std::unexpected(model::Error{model::ErrorCode::ReadOnly,
@@ -341,6 +354,11 @@ void Workspace::complete(const std::shared_ptr<Command> & command, model::Result
             continue;
         Photo & photo = it->second;
         photo.last_used = m_next_number++;
+        if (command->m_running)
+        {
+            photo.is_moving = false;
+            photo.after_save = nullptr;
+        }
         std::erase(photo.queue, command);
         if (!photo.queue.empty())
             m_ready.push_back(photo.queue.front());
@@ -353,12 +371,73 @@ void Workspace::cancelStuckCommands()
 {
     std::vector<std::shared_ptr<Command>> stuck;
     for (const auto & command : m_commands | std::views::values)
-        if (command->m_running || std::ranges::any_of(command->m_photos,
-            [this](const model::PhotoId & id) { return !m_photos.at(id).document; }))
+        if (!command->m_moves_files && (command->m_running || std::ranges::any_of(command->m_photos,
+            [this](const model::PhotoId & id) { return !m_photos.at(id).document; })))
             stuck.push_back(command);
     for (const auto & command : stuck)
         complete(command, std::unexpected(closing()));
     std::erase_if(m_photos, [](const auto & item) { return !item.second.document; });
+}
+
+void Workspace::startMove(Command & command, const std::shared_ptr<Move> & move)
+{
+    const model::PhotoId & id = command.m_photos.front();
+    Photo & photo = m_photos.at(id);
+    if (photo.document->openSessions() > 0)
+        return command.finish(std::unexpected(model::Error{model::ErrorCode::Busy,
+            std::format("{} is being edited, finish that first", toUtf8(id.path))}));
+    photo.is_moving = true;
+    photo.after_save = command.continueWith<model::Result<void>>(
+        [this, move](Command & command, const model::Result<void> & saved) {
+            if (saved)
+                return moveFiles(command, move);
+            command.finish(std::unexpected(model::Error{saved.error().code,
+                std::format("the edits could not be saved, so the photo stays where it is: {}", saved.error().message)}));
+        });
+    if (!photo.saving)
+        continueAfterSave(id, photo, {});
+}
+
+void Workspace::moveFiles(Command & command, const std::shared_ptr<Move> & move)
+{
+    if (const auto known = move->new_photo ? m_photos.find(*move->new_photo) : m_photos.end(); known != m_photos.end())
+    {
+        if (isInUse(known->second))
+            return command.finish(std::unexpected(model::Error{model::ErrorCode::Busy,
+                std::format("{} is in use", toUtf8(known->first.path))}));
+        release(known);
+    }
+    command.m_moves_files = true;
+    m_services.workers->run(WorkKind::Save, [work = move->work, resume = command.continueWith<model::Result<MovedFiles>>(
+        [this, move](Command & command, model::Result<MovedFiles> result) {
+            filesMoved(command, *move, std::move(result));
+        })] { resume(withoutExceptions(work)); });
+}
+
+void Workspace::filesMoved(Command & command, Move & move, model::Result<MovedFiles> result)
+{
+    command.m_moves_files = false;
+    if (!result)
+        return command.finish(std::unexpected(result.error()));
+    const model::PhotoId id = command.m_photos.front();
+    move.result = std::move(*result);
+    const std::deque<std::shared_ptr<Command>> waiting = m_photos.at(id).queue;
+    release(m_photos.find(id));
+    m_services.renderer->forget(id);
+    std::string what = "was moved to the recycle bin";
+    if (move.new_photo)
+    {
+        m_services.renderer->forget(*move.new_photo);
+        m_services.gallery->rename(id, *move.new_photo);
+        what = "is now " + toUtf8(move.new_photo->path);
+    }
+    m_events.push_back({move.new_photo ? EventType::PhotoMoved : EventType::PhotoRemoved, id, {}, 0,
+        move.new_photo.value_or(model::PhotoId())});
+    m_queue->wake();
+    command.finish(CommandResult{true});
+    for (const auto & later : waiting)
+        complete(later, std::unexpected(model::Error{model::ErrorCode::NotFound,
+            std::format("{} {}", toUtf8(id.path), what)}));
 }
 
 void Workspace::changed(const model::PhotoId & id, Photo & photo, DocumentChange change)
@@ -414,7 +493,7 @@ void Workspace::startDueSaves()
 {
     const Time now = m_services.now();
     for (auto & [id, photo] : m_photos)
-        if (photo.save_at && *photo.save_at <= now && !photo.saving)
+        if (photo.save_at && *photo.save_at <= now && !photo.saving && !photo.is_moving)
             startSave(id, photo);
 }
 
@@ -438,7 +517,10 @@ void Workspace::startSave(const model::PhotoId & id, Photo & photo)
 
 void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, model::Result<SaveResult> result)
 {
-    Photo & photo = m_photos.at(id);
+    const auto known = m_photos.find(id);
+    if (known == m_photos.end())
+        return;
+    Photo & photo = known->second;
     photo.saving = false;
     if (!result)
     {
@@ -449,7 +531,7 @@ void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, m
             photo.save_at.reset();
         else if (!photo.save_at)
             photo.save_at = m_services.now() + *photo.retry;
-        return;
+        return continueAfterSave(id, photo, std::unexpected(result.error()));
     }
     if (result->problem)
         report(EventType::EditUnreadable, id, result->problem->message);
@@ -461,13 +543,13 @@ void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, m
             static_cast<void>(photo.document->setMark(external->mark));
         photo.save_at = m_services.now();
         if (external->history.empty())
-            return;
+            return continueAfterSave(id, photo, {});
         HistoryEntry & current = external->history[external->position];
         HistoryEntry change(current.state, Operation::ExternalChange);
         change.unknown_state_fields = std::move(current.unknown_state_fields);
         if (photo.document->addExternalChange(std::move(change)) == CommitResult::Added)
             report(EventType::ExternalChange, id);
-        return;
+        return continueAfterSave(id, photo, {});
     }
     photo.saved_revision = revision;
     photo.saved_mark = mark;
@@ -475,6 +557,28 @@ void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, m
         photo.save_at.reset();
     if (std::exchange(photo.retry, std::nullopt))
         report(EventType::SaveRecovered, id);
+    continueAfterSave(id, photo, {});
+}
+
+void Workspace::continueAfterSave(const model::PhotoId & id, Photo & photo, model::Result<void> result)
+{
+    if (!photo.after_save)
+        return;
+    if (result && (photo.save_at || isUnsaved(photo)))
+        return startSave(id, photo);
+    std::exchange(photo.after_save, nullptr)(std::move(result));
+}
+
+bool Workspace::isInUse(const Photo & photo)
+{
+    return !photo.document || !photo.queue.empty() || photo.document->openSessions() > 0 || photo.saving ||
+        isUnsaved(photo);
+}
+
+void Workspace::release(std::map<model::PhotoId, Photo>::iterator photo)
+{
+    m_next_revision = std::max(m_next_revision, photo->second.document->revision() + 1);
+    m_photos.erase(photo);
 }
 
 void Workspace::releaseDocuments()
@@ -487,15 +591,12 @@ void Workspace::releaseDocuments()
         for (auto it = m_photos.begin(); it != m_photos.end(); ++it)
         {
             const Photo & photo = it->second;
-            const bool in_use = !photo.document || !photo.queue.empty() || photo.document->openSessions() > 0 ||
-                photo.saving || isUnsaved(photo);
-            if (!in_use && (oldest == m_photos.end() || photo.last_used < oldest->second.last_used))
+            if (!isInUse(photo) && (oldest == m_photos.end() || photo.last_used < oldest->second.last_used))
                 oldest = it;
         }
         if (oldest == m_photos.end())
             return;
-        m_next_revision = std::max(m_next_revision, oldest->second.document->revision() + 1);
-        m_photos.erase(oldest);
+        release(oldest);
         --count;
     }
 }

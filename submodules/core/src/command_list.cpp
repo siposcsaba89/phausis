@@ -4,12 +4,14 @@
 #include <charconv>
 #include <chrono>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <utility>
 #include "arguments.h"
 #include "core/commands.h"
 #include "core/edit_rules.h"
 #include "core/export.h"
+#include "core/file_changes.h"
 #include "core/param_list.h"
 #include "core/photo_changes.h"
 #include "edit_format.h"
@@ -255,8 +257,54 @@ std::string_view nameOf(JobKind kind)
     case JobKind::Change: return "change";
     case JobKind::UndoGroup: return "undo_group";
     case JobKind::RedoGroup: return "redo_group";
+    case JobKind::Move: return "move";
+    case JobKind::Recycle: return "recycle";
+    case JobKind::MoveJpegs: return "move_jpegs";
     }
     std::unreachable();
+}
+
+Value::Object describeMoved(const MovedFiles & moved)
+{
+    Value::List others, left;
+    for (const std::filesystem::path & file : moved.others)
+        others.push_back(toUtf8(file));
+    for (const LeftFile & file : moved.left)
+        left.push_back(Value::Object{{"file", toUtf8(file.file)}, {"reason", safeText(file.reason, MAX_MESSAGE)},
+            {"failed", file.failed}});
+    return {{"state", moved.isComplete() ? "done" : "incomplete"},
+        {"file", moved.photo.empty() ? Value() : Value(toUtf8(moved.photo))}, {"others", std::move(others)},
+        {"left", std::move(left)}};
+}
+
+Value describeRenamed(MovedFiles moved)
+{
+    return describeMoved(moved);
+}
+
+Value describePairs(PairedJpegs found)
+{
+    Value::List sure, doubtful, unread;
+    uint64_t sure_size = 0, doubtful_size = 0;
+    for (const PairedJpeg & pair : found.pairs)
+    {
+        Value::Object item{{"jpeg", toUtf8(pair.jpeg)}, {"photo", toUtf8(pair.photo)}, {"size", pair.size}};
+        (pair.doubt ? doubtful_size : sure_size) += pair.size;
+        if (pair.doubt)
+            item.push_back({"reason", describe(*pair.doubt)});
+        (pair.doubt ? doubtful : sure).push_back(std::move(item));
+    }
+    for (const std::filesystem::path & folder : found.unread_folders)
+        unread.push_back(toUtf8(folder));
+    return Value::Object{
+        {"sure_count", sure.size()},
+        {"sure_size", sure_size},
+        {"doubtful_count", doubtful.size()},
+        {"doubtful_size", doubtful_size},
+        {"sure", std::move(sure)},
+        {"doubtful", std::move(doubtful)},
+        {"unread_folders", std::move(unread)},
+    };
 }
 
 Value describeItem(JobKind kind, const JobItem & item)
@@ -264,6 +312,8 @@ Value describeItem(JobKind kind, const JobItem & item)
     Value::Object result{{"photo", toUtf8(item.photo.path)}};
     if (!item.result)
         result.push_back({"state", "waiting"});
+    else if (*item.result && (kind == JobKind::Move || kind == JobKind::Recycle || kind == JobKind::MoveJpegs))
+        std::ranges::move(describeMoved((*item.result)->moved), std::back_inserter(result));
     else if (*item.result && kind == JobKind::Change)
     {
         result.push_back({"state", "done"});
@@ -590,6 +640,54 @@ std::vector<CommandInfo> describeAll()
                 options.replace = arguments.has("replace") && arguments.boolean("replace");
                 answerWithJob(workspace, [&workspace, photos = arguments.photos("photos"), options] {
                     return startExport(workspace, photos, options);
+                }, std::move(done));
+            }, false, true, true},
+        {"move_photos", "Starts to move photos to another folder on the same drive and returns the job. See job_status. The saved "
+            "edit, .xmp files and the JPEG of the camera go with a photo. Nothing is replaced: a photo stays when one of its "
+            "files exists there already. It cannot be undone.",
+            {manyPhotos(), {"folder", "Full path of an existing folder", ArgumentType::Folder}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                answerWithJob(workspace, [&workspace, photos = arguments.photos("photos"), folder = arguments.folder("folder")] {
+                    return startMoving(workspace, photos, folder);
+                }, std::move(done));
+            }, false, true, true},
+        {"rename_photo", "Gives a photo another name in its folder, together with its saved edit, .xmp files and the JPEG of the "
+            "camera. Nothing is replaced. It cannot be undone, but the photo can be renamed again.",
+            {onePhoto(), {"name", "New name without the extension"}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                renamePhoto(workspace, arguments.photo("photo"), arguments.text("name"),
+                    withValue(std::move(done), describeRenamed));
+            }, false, true},
+        {"recycle_photos", "Starts to move photos to the recycle bin and returns the job. See job_status. The saved edit, .xmp "
+            "files and the JPEG of the camera go with a photo. A photo that the recycle bin would not keep stays.",
+            {manyPhotos()},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                answerWithJob(workspace, [&workspace, photos = Arguments(values).photos("photos")] {
+                    return startRecycling(workspace, photos);
+                }, std::move(done));
+            }, false, true, true, true},
+        {"list_paired_jpegs", "JPEG files with the same name as a raw photo beside them, with their size in bytes. The sure ones "
+            "were written by the camera together with the photo, the doubtful ones have a reason.",
+            {{"folder", "Full path of the folder", ArgumentType::Folder},
+             {"subfolders", "Also look into the folders inside. Without it false.", ArgumentType::Boolean, false}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                listPairedJpegs(workspace, arguments.folder("folder"),
+                    arguments.has("subfolders") && arguments.boolean("subfolders"), withValue(std::move(done), describePairs));
+            }, true},
+        {"move_paired_jpegs", "Starts to move JPEG files of the camera to a folder beside them and returns the job. See "
+            "job_status. Each one is checked again, and doubtful ones stay.",
+            {photosArgument("jpegs", "Full paths of the sure files from list_paired_jpegs"),
+             {"subfolder", "Name of the folder, JPEG without it. It is made when it is missing.", ArgumentType::Text, false}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                std::vector<std::filesystem::path> jpegs;
+                for (model::PhotoId & jpeg : arguments.photos("jpegs"))
+                    jpegs.push_back(std::move(jpeg.path));
+                answerWithJob(workspace, [&workspace, jpegs, name = arguments.has("subfolder") ? arguments.text("subfolder") : "JPEG"] {
+                    return startMovingJpegs(workspace, jpegs, name);
                 }, std::move(done));
             }, false, true, true},
         {"job_status", "Progress of a job, with the result or error of each photo", {jobArgument()},

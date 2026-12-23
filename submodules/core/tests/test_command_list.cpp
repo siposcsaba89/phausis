@@ -10,7 +10,8 @@ using core::Value;
 
 const std::string PHOTO = "D:/photos/a.CR2", OTHER = "D:/photos/b.CR2";
 /// They change files or jobs, but no edit.
-const std::set<std::string_view> CHANGE_NO_EDIT = {"export_start", "job_cancel"};
+const std::set<std::string_view> CHANGE_NO_EDIT = {"export_start", "job_cancel", "move_photos", "rename_photo",
+    "recycle_photos", "move_paired_jpegs"};
 const double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 const double ENDLESS = std::numeric_limits<double>::infinity();
 
@@ -121,7 +122,8 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
         "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "set_crop", "undo", "redo",
         "get_history", "go_to_history", "copy_settings", "list_photos", "render_preview", "export_start", "job_status", "job_cancel",
         "auto_white_balance", "copy_settings_many", "set_params_many", "reset_params_many", "auto_white_balance_many",
-        "rate_photos", "undo_group", "redo_group"}));
+        "rate_photos", "undo_group", "redo_group", "move_photos", "rename_photo", "recycle_photos", "list_paired_jpegs",
+        "move_paired_jpegs"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
@@ -153,6 +155,11 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"reset_params_many", {{"photos", Value::List{PHOTO}}, {"params", Value::List{"exposure"}}}},
         {"auto_white_balance_many", {{"photos", Value::List{PHOTO}}}},
         {"rate_photos", {{"photos", Value::List{PHOTO}}, {"rating", 3}}},
+        {"move_photos", {{"photos", Value::List{"D:/photos/c.CR2"}}, {"folder", "D:/other"}}},
+        {"rename_photo", {{"photo", OTHER}, {"name", "x"}}},
+        {"recycle_photos", {{"photos", Value::List{"D:/photos/c.CR2"}}}},
+        {"list_paired_jpegs", {{"folder", "D:/photos"}, {"subfolders", true}}},
+        {"move_paired_jpegs", {{"jpegs", Value::List{"D:/photos/a.jpg"}}}},
         {"job_status", {{"job", 1}}},
         {"job_cancel", {{"job", 1}}},
     };

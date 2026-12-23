@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -48,6 +49,8 @@ public:
     {
         const std::lock_guard lock(mutex);
         ++writes;
+        if (fails())
+            return error(ErrorCode::IoFailure);
         if (read_only_folders.contains(file.parent_path()))
             return error(ErrorCode::AccessDenied);
         if (disk_full)
@@ -61,16 +64,20 @@ public:
         const std::lock_guard lock(mutex);
         if (crash_before_replace)
             throw std::runtime_error("crash");
-        return move(from, to);
+        return fails() ? error(ErrorCode::IoFailure) : move(from, to);
     }
     model::Result<void> rename(const fs::path & from, const fs::path & to) override
     {
         const std::lock_guard lock(mutex);
-        return files.contains(to) ? error(ErrorCode::IoFailure) : move(from, to);
+        if (fails())
+            return error(ErrorCode::IoFailure);
+        return files.contains(to) ? error(ErrorCode::AlreadyExists) : move(from, to);
     }
     model::Result<void> remove(const fs::path & file) override
     {
         const std::lock_guard lock(mutex);
+        if (fails())
+            return error(ErrorCode::IoFailure);
         if (read_only_folders.contains(file.parent_path()))
             return error(ErrorCode::AccessDenied);
         return files.erase(file) ? model::Result<void>() : error(ErrorCode::NotFound);
@@ -88,6 +95,35 @@ public:
                 result.push_back(path.filename());
         return result;
     }
+    model::Result<std::vector<fs::path>> folderNames(const fs::path & folder) override
+    {
+        const std::lock_guard lock(mutex);
+        std::set<fs::path> result;
+        for (const auto & [path, text] : files)
+            for (fs::path inside = path.parent_path(); inside.has_relative_path(); inside = inside.parent_path())
+                if (inside.parent_path() == folder)
+                    result.insert(inside.filename());
+        return std::vector(result.begin(), result.end());
+    }
+    model::Result<bool> isSameDrive(const fs::path & file, const fs::path & folder) override
+    {
+        return file.root_name() == folder.root_name();
+    }
+    model::Result<void> canRecycle(const fs::path & file) override
+    {
+        return not_recyclable.contains(file) ? error(ErrorCode::Unsupported) : model::Result<void>();
+    }
+    model::Result<fs::path> recycle(const fs::path & file) override
+    {
+        const std::lock_guard lock(mutex);
+        if (fails())
+            return error(ErrorCode::IoFailure);
+        const auto found = files.extract(file);
+        if (found.empty())
+            return error(ErrorCode::NotFound);
+        recycled[file] = found.mapped();
+        return fs::path();
+    }
 
     std::mutex mutex;
     std::map<fs::path, std::string> files;
@@ -97,7 +133,17 @@ public:
     bool disk_full = false;
     bool crash_before_replace = false;
     int writes = 0;
+    int changes = 0;
+    std::optional<int> fail_at; /// this change of the disk
+    bool fail_from_there = false; /// and all later ones, as after a crash
+    std::set<fs::path> not_recyclable;
+    std::map<fs::path, std::string> recycled;
 private:
+    bool fails()
+    {
+        const int change = changes++;
+        return fail_at && (change == *fail_at || (fail_from_there && change > *fail_at));
+    }
     static std::unexpected<model::Error> error(ErrorCode code)
     {
         return std::unexpected(model::Error{code, "fake"});

@@ -38,7 +38,6 @@ model::Result<Entry> describe(FileSystem & files, const fs::path & file)
     return Entry{toUtf8(file), *size, *time};
 }
 
-/// A damaged list counts as empty.
 model::Result<std::vector<Entry>> readList(FileSystem & files, const fs::path & list_file)
 {
     std::vector<Entry> result;
@@ -56,9 +55,14 @@ model::Result<std::vector<Entry>> readList(FileSystem & files, const fs::path & 
     }
     catch (const std::exception &)
     {
-        result.clear();
+        return std::unexpected(model::Error{model::ErrorCode::Corrupt, "the list of exported files is damaged"});
     }
     return result;
+}
+
+model::Result<std::vector<Entry>> emptyWhenDamaged(model::Result<std::vector<Entry>> list)
+{
+    return !list && list.error().code == model::ErrorCode::Corrupt ? std::vector<Entry>() : std::move(list);
 }
 
 std::string toText(const std::vector<Entry> & entries)
@@ -113,6 +117,14 @@ model::Result<fs::path> ExportFiles::writeJpeg(model::ImageWriter & writer, cons
     }
 }
 
+model::Result<bool> ExportFiles::wasExported(const fs::path & file)
+{
+    const std::lock_guard lock(m_mutex);
+    return readList(*m_files, m_list_file).transform([&](const std::vector<Entry> & entries) {
+        return std::ranges::contains(entries, toUtf8(fs::path(file).make_preferred()), &Entry::path);
+    });
+}
+
 bool ExportFiles::isOwn(const fs::path & file)
 {
     if (m_files->realPath(file) != file)
@@ -125,7 +137,7 @@ bool ExportFiles::isOwn(const fs::path & file)
 /// A file that cannot be remembered counts as foreign later, so this is no failure of the export.
 void ExportFiles::remember(const fs::path & file)
 {
-    auto entries = readList(*m_files, m_list_file);
+    auto entries = emptyWhenDamaged(readList(*m_files, m_list_file));
     const auto now = describe(*m_files, file);
     if (!entries || !now)
         return;

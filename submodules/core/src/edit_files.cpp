@@ -160,6 +160,65 @@ model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const Sa
     return result;
 }
 
+model::Result<EditCopy> EditFiles::copyForMove(const model::PhotoId & from, const model::PhotoId & to)
+{
+    const auto photo = fingerprint(from);
+    if (!photo)
+        return std::unexpected(model::Error{model::ErrorCode::IoFailure, toUtf8(from.path) + " cannot be read"});
+    const auto places = readPlaces(from, photo);
+    if (!places)
+        return std::unexpected(places.error());
+    const auto taken = readPlaces(to, photo);
+    if (!taken)
+        return std::unexpected(taken.error());
+    if (const auto & found = taken->current())
+        return std::unexpected(model::Error{model::ErrorCode::AlreadyExists,
+            std::format("there is already a saved edit for the new place: {}", toUtf8(found->path))});
+    const auto & current = places->current();
+    if (!current)
+        return EditCopy();
+
+    EditCopy copy{besidePhoto(to)};
+    for (const auto & found : {places->beside, places->fallback})
+        if (found)
+            copy.originals.push_back({found->path, found->text});
+    if (const auto written = writeNewFile(*m_files, copy.file, current->text); !written)
+        return std::unexpected(written.error());
+    const auto written = m_files->read(copy.file);
+    if (written && *written == current->text)
+        return copy;
+    static_cast<void>(removeCopy(copy));
+    return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the saved edit could not be copied"});
+}
+
+model::Result<void> EditFiles::removeCopy(const EditCopy & copy)
+{
+    return copy.file.empty() ? model::Result<void>() : m_files->remove(copy.file);
+}
+
+std::vector<fs::path> EditFiles::removeOriginals(const EditCopy & copy)
+{
+    std::vector<fs::path> left;
+    for (const auto & [file, text] : copy.originals)
+        if (m_files->read(file) != text || !m_files->remove(file))
+            left.push_back(file);
+    return left;
+}
+
+model::Result<std::vector<fs::path>> EditFiles::filesOf(const model::PhotoId & photo)
+{
+    const auto photo_fingerprint = fingerprint(photo);
+    if (!photo_fingerprint)
+        return std::unexpected(model::Error{model::ErrorCode::IoFailure, toUtf8(photo.path) + " cannot be read"});
+    return readPlaces(photo, photo_fingerprint).transform([](const Places & places) {
+        std::vector<fs::path> files;
+        for (const auto & found : {places.beside, places.fallback})
+            if (found)
+                files.push_back(found->path);
+        return files;
+    });
+}
+
 model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & folder)
 {
     auto names = m_files->fileNames(folder);

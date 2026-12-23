@@ -41,9 +41,18 @@ public:
     {
         return std::unexpected(model::Error{ErrorCode::Unsupported, "not needed"});
     }
+    model::Result<model::JpegInfo> readJpegInfo(const fs::path & jpeg) override
+    {
+        const std::lock_guard lock(mutex);
+        const auto it = jpegs.find(jpeg);
+        if (it == jpegs.end())
+            return std::unexpected(model::Error{ErrorCode::Corrupt, "no such JPEG"});
+        return it->second;
+    }
 
     std::mutex mutex;
     std::map<model::PhotoId, model::PhotoInfo> photos;
+    std::map<fs::path, model::JpegInfo> jpegs;
     std::map<model::PhotoId, int> reads;
     bool throws = false;
 };
@@ -186,6 +195,7 @@ protected:
         result.writer = writer;
         result.exports = std::make_shared<core::ExportFiles>(files, EXPORT_LIST);
         result.analysis = std::make_shared<FakeAnalysis>();
+        result.disk = files;
         result.now = [this] { return now; };
         return result;
     }

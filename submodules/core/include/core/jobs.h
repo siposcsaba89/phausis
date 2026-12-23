@@ -12,6 +12,7 @@
 #include <model/error.h>
 #include <model/photo.h>
 #include "core/history.h"
+#include "core/moved_files.h"
 
 namespace core
 {
@@ -22,7 +23,10 @@ enum class JobKind
     Export,
     Change, /// of the edits
     UndoGroup,
-    RedoGroup
+    RedoGroup,
+    Move, /// of photos
+    Recycle,
+    MoveJpegs /// the items are JPEG files instead of photos
 };
 
 struct JobResult
@@ -30,6 +34,7 @@ struct JobResult
     std::filesystem::path file; /// the one an export has written
     bool changed = false;
     std::vector<model::ParamId> skipped = {}; /// settings that could not be copied
+    MovedFiles moved = {}; /// after Move and Recycle
 };
 
 struct JobItem

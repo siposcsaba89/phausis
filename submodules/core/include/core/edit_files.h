@@ -57,6 +57,19 @@ struct ListedPhoto
     Mark mark = {};
 };
 
+/// Files with a saved edit that is on its way to another photo path.
+struct EditCopy
+{
+    struct Original
+    {
+        std::filesystem::path file;
+        std::string text;
+    };
+
+    std::filesystem::path file; /// the new one, empty when there is no saved edit
+    std::vector<Original> originals;
+};
+
 /// By its extension. False also for names that no command accepts.
 bool isPhotoName(const std::filesystem::path & name);
 /// The fallback folder of all PixelLight programs, so that they see the same edits.
@@ -75,6 +88,15 @@ public:
     /// The content is the one of the last load or save.
     model::Result<SaveResult> save(const model::PhotoId & photo, const SavedEdit & edit,
         const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content);
+    /// The first step of moving a photo, while its file is still in the old place: gives the new path a copy of the edit.
+    /// Fails with AlreadyExists when there is an edit for the new path.
+    model::Result<EditCopy> copyForMove(const model::PhotoId & from, const model::PhotoId & to);
+    /// When the photo stays.
+    model::Result<void> removeCopy(const EditCopy & copy);
+    /// When the photo has moved. Returns the files that are still there, because they have changed or cannot be removed.
+    std::vector<std::filesystem::path> removeOriginals(const EditCopy & copy);
+    /// All files with the edit of this photo.
+    model::Result<std::vector<std::filesystem::path>> filesOf(const model::PhotoId & photo);
     /// The photos directly in a folder, sorted by name. It changes no file, so an edit whose photo was renamed counts only
     /// after the photo was loaded.
     model::Result<std::vector<ListedPhoto>> listPhotos(const std::filesystem::path & folder);

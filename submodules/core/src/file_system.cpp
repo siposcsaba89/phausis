@@ -5,6 +5,7 @@
 #include <format>
 #include <system_error>
 #include <utility>
+#include "recycle_bin.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -32,6 +33,10 @@ std::unexpected<model::Error> failure(const char * action, const fs::path & file
         code = model::ErrorCode::NotFound;
     else if (error == std::errc::permission_denied || error == std::errc::read_only_file_system)
         code = model::ErrorCode::AccessDenied;
+    else if (error == std::errc::file_exists)
+        code = model::ErrorCode::AlreadyExists;
+    else if (error == std::errc::device_or_resource_busy)
+        code = model::ErrorCode::Busy;
     return std::unexpected(model::Error{code,
         std::format("cannot {} {} (system error {})", action, toUtf8(file), error.value())});
 }
@@ -91,6 +96,21 @@ private:
 bool move(const fs::path & from, const fs::path & to, bool replace)
 {
     return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0));
+}
+
+bool readDrive(const fs::path & path, uint64_t & drive)
+{
+    const HANDLE handle = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        return false;
+    BY_HANDLE_FILE_INFORMATION info;
+    const bool ok = GetFileInformationByHandle(handle, &info);
+    const DWORD error = GetLastError();
+    CloseHandle(handle);
+    SetLastError(error);
+    drive = info.dwVolumeSerialNumber;
+    return ok;
 }
 #else
 std::error_code lastError()
@@ -157,6 +177,14 @@ bool move(const fs::path & from, const fs::path & to, bool replace)
     if (folder.isOpen())
         folder.flush();
     return true;
+}
+
+bool readDrive(const fs::path & path, uint64_t & drive)
+{
+    struct stat info;
+    const bool ok = ::stat(path.c_str(), &info) == 0;
+    drive = ok ? uint64_t(info.st_dev) : 0;
+    return ok;
 }
 #endif
 }
@@ -264,6 +292,53 @@ model::Result<std::vector<fs::path>> DiskFileSystem::fileNames(const fs::path & 
         result.push_back(it->path().filename());
     if (error)
         return failure("read", folder, error);
+    return result;
+}
+
+model::Result<std::vector<fs::path>> DiskFileSystem::folderNames(const fs::path & folder)
+{
+    std::error_code error;
+    std::vector<fs::path> result;
+    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
+    {
+        std::error_code ignored;
+        if (it->symlink_status(ignored).type() == fs::file_type::directory)
+            result.push_back(it->path().filename());
+    }
+    if (error)
+        return failure("read", folder, error);
+    return result;
+}
+
+model::Result<bool> DiskFileSystem::isSameDrive(const fs::path & file, const fs::path & folder)
+{
+    uint64_t first = 0, second = 0;
+    if (!readDrive(file, first))
+        return failure("read", file, lastError());
+    if (!readDrive(folder, second))
+        return failure("read", folder, lastError());
+    return first == second && file.root_name() == folder.root_name();
+}
+
+model::Result<void> DiskFileSystem::canRecycle(const fs::path & file)
+{
+    return canRecycleFile(file);
+}
+
+model::Result<fs::path> DiskFileSystem::recycle(const fs::path & file)
+{
+    return recycleFile(file);
+}
+
+model::Result<void> writeNewFile(FileSystem & files, const fs::path & file, std::string_view data)
+{
+    fs::path temporary = file;
+    temporary += ".tmp";
+    auto result = files.write(temporary, data);
+    if (result)
+        result = files.rename(temporary, file);
+    if (!result)
+        static_cast<void>(files.remove(temporary));
     return result;
 }
 

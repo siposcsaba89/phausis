@@ -18,6 +18,7 @@ enum class ErrorCode
     AccessDenied,
     AlreadyExists,
     GpuFailure,
+    Busy, /// the photo or the file is in use, later it can succeed
     Replaced, /// a newer request for the same view took its place
     Cancelled
 };

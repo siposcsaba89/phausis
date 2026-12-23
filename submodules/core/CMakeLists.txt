@@ -27,11 +27,14 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/edit_session.h
     include/${PROJECT_NAME}/export.h
     include/${PROJECT_NAME}/export_files.h
+    include/${PROJECT_NAME}/file_changes.h
     include/${PROJECT_NAME}/file_system.h
     include/${PROJECT_NAME}/gallery_history.h
     include/${PROJECT_NAME}/history.h
     include/${PROJECT_NAME}/jobs.h
+    include/${PROJECT_NAME}/jpeg_pairs.h
     include/${PROJECT_NAME}/mark.h
+    include/${PROJECT_NAME}/moved_files.h
     include/${PROJECT_NAME}/param_list.h
     include/${PROJECT_NAME}/photo_changes.h
     include/${PROJECT_NAME}/photo_profiles.h
@@ -56,15 +59,21 @@ add_library(${PROJECT_NAME} STATIC
     src/exceptions.h
     src/export.cpp
     src/export_files.cpp
+    src/file_changes.cpp
+    src/file_names.cpp
+    src/file_names.h
     src/file_system.cpp
     src/gallery_history.cpp
     src/history.cpp
     src/jobs.cpp
+    src/jpeg_pairs.cpp
     src/main_queue.cpp
     src/main_queue.h
     src/param_list.cpp
     src/photo_changes.cpp
     src/photo_profiles.cpp
+    src/recycle_bin.h
+    $<IF:$<PLATFORM_ID:Windows>,src/recycle_bin_windows.cpp,src/recycle_bin_other.cpp>
     src/text.cpp
     src/text.h
     src/value.cpp
@@ -118,6 +127,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_edit_rules.cpp
         tests/test_edit_session.cpp
         tests/test_export.cpp
+        tests/test_file_changes.cpp
         tests/test_history.cpp
         tests/test_jobs.cpp
         tests/test_param_list.cpp

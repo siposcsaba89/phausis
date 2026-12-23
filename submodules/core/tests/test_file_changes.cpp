@@ -1,0 +1,417 @@
+#include <cstdlib>
+#include <fstream>
+#include <core/file_changes.h>
+#include <core/photo_changes.h>
+#include "workspace_support.h"
+
+namespace
+{
+using core::MovedFiles;
+using core::PairDoubt;
+
+const fs::path JPEG = "D:/photos/a.JPG";
+const model::PhotoId NEW{"D:/other/a.CR2"}, RENAMED{"D:/photos/beach.CR2"};
+const model::CaptureTime NOON{std::chrono::local_days(std::chrono::year(2020) / 5 / 17) + 12h};
+const int64_t SECOND = std::chrono::duration_cast<fs::file_time_type::duration>(1s).count();
+
+class FileChanges : public WorkspaceTest
+{
+protected:
+    FileChanges()
+    {
+        model::PhotoInfo info = photoInfo();
+        info.metadata.capture_time = NOON;
+        source->photos[NEW] = source->photos[RENAMED] = source->photos[A] = info;
+    }
+
+    void addJpeg(const fs::path & file = JPEG)
+    {
+        files->files[file] = "jpeg";
+        source->jpegs[file].metadata = source->photos[A].metadata;
+    }
+
+    void addEdit()
+    {
+        setExposure(A, 1.0f);
+        waitForSave();
+        ASSERT_TRUE(files->files.contains(editOf(A)));
+    }
+
+    model::Result<MovedFiles> rename(const std::string & name)
+    {
+        std::optional<model::Result<MovedFiles>> result;
+        core::renamePhoto(*workspace, A, name, [&](model::Result<MovedFiles> moved) { result = std::move(moved); });
+        settle();
+        return result.value();
+    }
+
+    model::Result<core::JobResult> finish(const model::Result<uint64_t> & job)
+    {
+        settle();
+        return workspace->jobs().find(job.value())->items.at(0).result.value();
+    }
+
+    model::Result<MovedFiles> move(const fs::path & folder = "D:/other")
+    {
+        return finish(core::startMoving(*workspace, {A}, folder)).transform([](const core::JobResult & result) { return result.moved; });
+    }
+
+    model::Result<MovedFiles> recycle()
+    {
+        return finish(core::startRecycling(*workspace, {A})).transform([](const core::JobResult & result) { return result.moved; });
+    }
+
+    void expectRefused(const std::function<model::Result<MovedFiles>()> & change, ErrorCode code)
+    {
+        const auto before = files->files;
+        const auto result = change();
+        ASSERT_FALSE(result);
+        EXPECT_EQ(result.error().code, code) << result.error().message;
+        EXPECT_EQ(files->files, before);
+        EXPECT_EQ(count(EventType::PhotoMoved), 0);
+    }
+
+    std::optional<PairDoubt> doubtOfA()
+    {
+        core::JpegPairs pairs(files, source, services().exports);
+        const auto found = pairs.find("D:/photos");
+        EXPECT_EQ(found->size(), 1u);
+        return found->at(0).doubt;
+    }
+};
+}
+
+TEST_F(FileChanges, MoveTakesEditSidecarsAndTheCamerasJpeg)
+{
+    addEdit();
+    addJpeg();
+    files->files["D:/photos/a.xmp"] = files->files["D:/photos/a.CR2.xmp"] = "xmp";
+    files->files["D:/photos/a.CR2.pp3"] = "pp3";
+    const uint64_t revision = loaded(A).revision();
+    const auto moved = move();
+    ASSERT_TRUE(moved) << moved.error().message;
+    EXPECT_EQ(moved->photo, NEW.path);
+    EXPECT_EQ(moved->others.size(), 4u);
+    ASSERT_EQ(moved->left.size(), 1u);
+    EXPECT_EQ(moved->left[0].file, "D:/photos/a.CR2.pp3");
+    EXPECT_TRUE(moved->isComplete());
+    for (const char * name : {"a.CR2", "a.CR2.pixellight.json", "a.JPG", "a.xmp", "a.CR2.xmp"})
+    {
+        EXPECT_TRUE(files->files.contains(fs::path("D:/other") / name)) << name;
+        EXPECT_FALSE(files->files.contains(fs::path("D:/photos") / name)) << name;
+    }
+    ASSERT_EQ(count(EventType::PhotoMoved), 1);
+    const auto event = std::ranges::find(events, EventType::PhotoMoved, &core::Event::type);
+    EXPECT_EQ(event->photo, A);
+    EXPECT_EQ(event->new_photo, NEW);
+    EXPECT_EQ(workspace->find(A), nullptr);
+    EXPECT_EQ(loaded(NEW).state()->tone.exposure, 1.0f);
+    EXPECT_GT(loaded(NEW).revision(), revision);
+}
+
+TEST_F(FileChanges, RenameKeepsTheEndings)
+{
+    addEdit();
+    addJpeg();
+    files->files["D:/photos/a.CR2.xmp"] = "xmp";
+    const auto renamed = rename("beach");
+    ASSERT_TRUE(renamed) << renamed.error().message;
+    EXPECT_EQ(renamed->photo, RENAMED.path);
+    for (const char * name : {"beach.CR2", "beach.CR2.pixellight.json", "beach.JPG", "beach.CR2.xmp"})
+        EXPECT_TRUE(files->files.contains(fs::path("D:/photos") / name)) << name;
+    EXPECT_EQ(loaded(RENAMED).state()->tone.exposure, 1.0f);
+}
+
+TEST_F(FileChanges, ACrashOrFailureAtAnyStepLosesNothing)
+{
+    addEdit();
+    addJpeg();
+    files->files["D:/photos/a.xmp"] = "xmp";
+    const auto before = files->files;
+    for (const bool crash : {true, false})
+        for (int step = 0; step < 6; ++step)
+        {
+            SCOPED_TRACE(std::format("{} {}", crash ? "crash" : "failure", step));
+            files->files = before;
+            events.clear();
+            start();
+            loaded(A);
+            files->changes = 0;
+            files->fail_at = step;
+            files->fail_from_there = crash;
+            const auto moved = move();
+            files->fail_at.reset();
+            const bool is_there = files->files.contains(NEW.path);
+            EXPECT_NE(is_there, files->files.contains(A.path));
+            EXPECT_EQ(is_there, moved.has_value());
+            EXPECT_EQ(is_there, step > 2);
+            if (moved)
+                EXPECT_FALSE(moved->isComplete());
+            else if (!crash)
+                EXPECT_EQ(files->files, before);
+            for (const char * name : {"a.JPG", "a.xmp"})
+                EXPECT_NE(files->files.contains(fs::path("D:/other") / name), files->files.contains(fs::path("D:/photos") / name));
+            start();
+            EXPECT_EQ(loaded(is_there ? NEW : A).state()->tone.exposure, 1.0f);
+        }
+}
+
+TEST_F(FileChanges, NothingIsReplaced)
+{
+    addEdit();
+    addJpeg();
+    for (const char * name : {"a.CR2", "a.JPG", "a.CR2.pixellight.json"})
+    {
+        SCOPED_TRACE(name);
+        files->files[fs::path("D:/other") / name] = "of somebody else";
+        expectRefused([&] { return move(); }, ErrorCode::AlreadyExists);
+        files->files.erase(fs::path("D:/other") / name);
+    }
+    expectRefused([&] { return move("E:/other"); }, ErrorCode::Unsupported);
+    expectRefused([&] { return rename("A"); }, ErrorCode::AlreadyExists);
+    expectRefused([&] { return rename("b"); }, ErrorCode::AlreadyExists);
+    EXPECT_EQ(workspace->find(A)->state()->tone.exposure, 1.0f);
+}
+
+TEST_F(FileChanges, NamesThatWouldMakeTrouble)
+{
+    for (const char * name : {"", ".", "..", "x.", "x ", " x", ".x", "a/b", "a\\b", "C:x", "x:stream", "x?", "x\ny", "nul", "COM1",
+             "lpt9.old", "Con .x", "COM\u00B9", "beach.cr2", "\xFF"})
+        expectRefused([&] { return rename(name); }, ErrorCode::InvalidValue);
+    expectRefused([&] { return rename(std::string(250, 'x')); }, ErrorCode::InvalidValue);
+    EXPECT_TRUE(rename("B\u00E1r 1.2 com1"));
+}
+
+TEST_F(FileChanges, OpenSessionMakesThePhotoBusy)
+{
+    loaded(A);
+    auto session = std::make_shared<core::EditSession>(workspace->begin(A, param::exposure, Actor::User).value());
+    expectRefused([&] { return move(); }, ErrorCode::Busy);
+    session->cancel();
+
+    ASSERT_TRUE(core::startMoving(*workspace, {A}, "D:/other"));
+    workspace->runPending();
+    ASSERT_EQ(workers->waiting.size(), 1u);
+    EXPECT_EQ(workspace->begin(A, param::exposure, Actor::User).error().code, ErrorCode::Busy);
+    Outcome late;
+    setExposure(A, 2.0f, late.done());
+    settle();
+    EXPECT_EQ(late.error(), ErrorCode::NotFound);
+    EXPECT_NE(late.result->error().message.find("other"), std::string::npos);
+    EXPECT_TRUE(files->files.contains(NEW.path));
+}
+
+TEST_F(FileChanges, WaitingEditsAreSavedFirst)
+{
+    setExposure(A, 1.0f);
+    ASSERT_TRUE(move());
+    EXPECT_EQ(loaded(NEW).state()->tone.exposure, 1.0f);
+    waitForSave();
+    EXPECT_FALSE(files->files.contains(editOf(A)));
+}
+
+TEST_F(FileChanges, WhenSavingFailsThePhotoStays)
+{
+    setExposure(A, 1.0f);
+    settle();
+    files->disk_full = true;
+    expectRefused([&] { return move(); }, ErrorCode::IoFailure);
+    files->disk_full = false;
+    now += 10s;
+    settle();
+    EXPECT_TRUE(files->files.contains(editOf(A))) << "it is tried again as usual";
+    EXPECT_TRUE(workspace->begin(A, param::exposure, Actor::User));
+}
+
+TEST_F(FileChanges, ClosingFinishesAMoveThatHasStarted)
+{
+    addEdit();
+    ASSERT_TRUE(core::startMoving(*workspace, {A, B}, "D:/other"));
+    workspace->runPending();
+    ASSERT_EQ(workers->waiting.size(), 1u);
+    workspace->close();
+    workspace->runPending();
+    EXPECT_FALSE(workspace->isClosed());
+    settle();
+    EXPECT_TRUE(workspace->isClosed());
+    EXPECT_TRUE(files->files.contains(NEW.path));
+    EXPECT_TRUE(files->files.contains(B.path));
+}
+
+TEST_F(FileChanges, FallbackEditMovesToThePhoto)
+{
+    files->read_only_folders.insert("D:/photos");
+    setExposure(A, 1.0f);
+    waitForSave();
+    ASSERT_FALSE(files->files.contains(editOf(A)));
+    files->read_only_folders.clear();
+    ASSERT_TRUE(move());
+    EXPECT_TRUE(files->files.contains(editOf(NEW)));
+    EXPECT_TRUE(std::ranges::none_of(files->files, [](const auto & file) { return file.first.parent_path() == FALLBACK; }));
+}
+
+TEST_F(FileChanges, GroupUndoReachesAMovedPhoto)
+{
+    const uint64_t job = core::startChange(*workspace, {A}, Actor::User,
+        [](core::Workspace & workspace, model::PhotoId photo, core::Origin origin, core::CommandDone done) {
+            core::apply(workspace, photo, {{{param::exposure, 2.0f}}}, param::exposure, origin, std::move(done));
+        });
+    settle();
+    const core::GroupId group = workspace->jobs().find(job)->group;
+    ASSERT_TRUE(move());
+    ASSERT_TRUE(core::startUndo(*workspace, group));
+    settle();
+    EXPECT_EQ(loaded(NEW).state()->tone.exposure, 0.0f);
+}
+
+TEST_F(FileChanges, SidecarOfTwoRawFilesStays)
+{
+    files->files["D:/photos/a.xmp"] = "xmp";
+    files->files["D:/photos/A.nef"] = "raw";
+    addJpeg();
+    const auto moved = move();
+    ASSERT_TRUE(moved);
+    EXPECT_TRUE(moved->others.empty());
+    EXPECT_EQ(moved->left.size(), 2u);
+    EXPECT_TRUE(files->files.contains("D:/photos/a.xmp"));
+    EXPECT_TRUE(files->files.contains(JPEG));
+}
+
+TEST_F(FileChanges, RecycleTakesEverythingOrNothing)
+{
+    addEdit();
+    addJpeg();
+    files->not_recyclable.insert(JPEG);
+    expectRefused([&] { return recycle(); }, ErrorCode::Unsupported);
+    files->not_recyclable.clear();
+    ASSERT_TRUE(recycle());
+    EXPECT_EQ(files->recycled.size(), 3u);
+    EXPECT_EQ(count(EventType::PhotoRemoved), 1);
+    EXPECT_EQ(workspace->find(A), nullptr);
+}
+
+TEST_F(FileChanges, EveryReasonForADoubtfulPair)
+{
+    addJpeg();
+    EXPECT_EQ(doubtOfA(), std::nullopt);
+    const auto with = [&](const fs::path & extra) {
+        files->files[extra] = "x";
+        const auto doubt = doubtOfA();
+        files->files.erase(extra);
+        return doubt;
+    };
+    EXPECT_EQ(with("D:/photos/A.rw2"), PairDoubt::SeveralPhotos);
+    EXPECT_EQ(with("D:/photos/A.jpeg"), PairDoubt::SeveralJpegs);
+    EXPECT_EQ(with("D:/photos/a.jpg.xmp"), PairDoubt::HasOwnFiles);
+    files->times[JPEG] = files->times[A.path] + 60 * SECOND;
+    EXPECT_EQ(doubtOfA(), PairDoubt::OtherFileTime);
+    files->times[JPEG] = files->times[A.path] + 3 * SECOND;
+    EXPECT_EQ(doubtOfA(), std::nullopt);
+
+    files->files[EXPORT_LIST] = R"({"files": [{"path": "D:\\photos\\a.JPG", "size": 1, "time": 2}]})";
+    EXPECT_EQ(doubtOfA(), PairDoubt::Exported);
+    files->files[EXPORT_LIST] = "{";
+    EXPECT_EQ(doubtOfA(), PairDoubt::ExportsUnknown);
+    files->files.erase(EXPORT_LIST);
+
+    model::JpegInfo & info = source->jpegs[JPEG];
+    const model::JpegInfo good = info;
+    info.software = "PixelLight";
+    EXPECT_EQ(doubtOfA(), PairDoubt::Exported);
+    info.software = "Digital Photo Professional";
+    EXPECT_EQ(doubtOfA(), PairDoubt::OtherProgram);
+    info.software = "Ver.1.02";
+    EXPECT_EQ(doubtOfA(), std::nullopt);
+    info = good;
+    info.metadata.capture_time.reset();
+    EXPECT_EQ(doubtOfA(), PairDoubt::NoCaptureData);
+    info.metadata.capture_time = {NOON.local + 1s};
+    EXPECT_EQ(doubtOfA(), PairDoubt::OtherCaptureTime);
+    info = good;
+    info.metadata.model = "Canon EOS R5";
+    EXPECT_EQ(doubtOfA(), PairDoubt::OtherCamera);
+    source->jpegs.clear();
+    EXPECT_EQ(doubtOfA(), PairDoubt::JpegUnreadable);
+    source->jpegs[JPEG] = good;
+    source->photos.erase(A);
+    EXPECT_EQ(doubtOfA(), PairDoubt::PhotoUnreadable);
+}
+
+TEST_F(FileChanges, JpegsAreListedAndCheckedAgainBeforeTheyMove)
+{
+    addJpeg();
+    files->files["D:/photos/2020/b.jpg"] = files->files["D:/photos/2020/b.CR2"] = "x";
+    std::optional<core::PairedJpegs> listed;
+    core::listPairedJpegs(*workspace, "D:/photos", true, [&](auto result) { listed = std::move(*result); });
+    settle();
+    ASSERT_EQ(listed->pairs.size(), 2u);
+    EXPECT_FALSE(listed->pairs[0].doubt);
+    EXPECT_TRUE(listed->pairs[1].doubt);
+
+    source->jpegs[JPEG].metadata.model = "changed";
+    EXPECT_FALSE(finish(core::startMovingJpegs(*workspace, {JPEG}, "JPEG")));
+    EXPECT_TRUE(files->files.contains(JPEG));
+    EXPECT_FALSE(core::startMovingJpegs(*workspace, {JPEG}, "../x"));
+    addJpeg();
+    files->files["D:/photos/JPEG/a.JPG"] = "older";
+    EXPECT_EQ(finish(core::startMovingJpegs(*workspace, {JPEG}, "JPEG")).error().code, ErrorCode::AlreadyExists);
+    files->files.erase("D:/photos/JPEG/a.JPG");
+    const auto moved = finish(core::startMovingJpegs(*workspace, {JPEG}, "JPEG"));
+    ASSERT_TRUE(moved) << moved.error().message;
+    EXPECT_TRUE(files->files.contains("D:/photos/JPEG/a.JPG"));
+}
+
+TEST_F(FileChanges, OnARealDisk)
+{
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / "pixellight file changes";
+    fs::remove_all(folder);
+    fs::create_directories(folder / "photos" / "other");
+    const model::PhotoId photo{folder / "photos" / fs::path(u8"k\u00E9p.CR2")};
+    const fs::path jpeg = fs::path(photo.path).replace_extension(".jpg");
+    std::ofstream(photo.path) << "raw";
+    std::ofstream(jpeg) << "jpeg";
+    std::ofstream(photo.path.native() + fs::path(".xmp").native()) << "xmp";
+    const auto disk = std::make_shared<core::DiskFileSystem>();
+    const model::PhotoId moved{folder / "photos" / "other" / photo.path.filename()}, renamed{folder / "photos" / "other" / "x.CR2"};
+    for (const model::PhotoId & id : {photo, moved, renamed})
+        source->photos[id] = source->photos[A];
+    source->jpegs[jpeg].metadata = source->jpegs[moved.path.parent_path() / jpeg.filename()].metadata =
+        source->photos[A].metadata;
+    core::Services parts = services();
+    parts.disk = disk;
+    parts.files = std::make_shared<core::EditFiles>(disk, folder / "data");
+    parts.exports = std::make_shared<core::ExportFiles>(disk, folder / "data" / "exports.json");
+    {
+        core::Workspace real(std::move(parts));
+        const auto settle_real = [&] {
+            real.runPending();
+            for (; !workers->waiting.empty(); real.runPending())
+                workers->runOne();
+        };
+        const auto job = [&](const fs::path & to, const model::PhotoId & id) {
+            const uint64_t number = core::startMoving(real, {id}, to).value();
+            settle_real();
+            return real.jobs().find(number)->items[0].result.value();
+        };
+        core::apply(real, photo, {{{param::exposure, 1.0f}}}, param::exposure, Actor::User, nullptr);
+        EXPECT_EQ(job(folder / "photos" / "missing", photo).error().code, ErrorCode::NotFound);
+        EXPECT_EQ(job(folder / "photos", photo).error().code, ErrorCode::AlreadyExists);
+        const auto result = job(folder / "photos" / "other", photo);
+        ASSERT_TRUE(result) << result.error().message;
+        EXPECT_EQ(result->moved.others.size(), 3u);
+        EXPECT_TRUE(result->moved.left.empty());
+        EXPECT_EQ(std::distance(fs::directory_iterator(folder / "photos"), {}), 1);
+        std::optional<model::Result<MovedFiles>> last;
+        core::renamePhoto(real, moved, "x", [&](auto result) { last = std::move(result); });
+        settle_real();
+        ASSERT_TRUE(*last) << last->error().message;
+        std::set<fs::path> names;
+        for (const auto & entry : fs::directory_iterator(folder / "photos" / "other"))
+            names.insert(entry.path().filename());
+        EXPECT_EQ(names, (std::set<fs::path>{"x.CR2", "x.CR2.pixellight.json", "x.CR2.xmp", "x.jpg"}));
+        core::load(real, renamed, nullptr);
+        settle_real();
+        EXPECT_EQ(real.find(renamed)->state()->tone.exposure, 1.0f);
+    }
+    fs::remove_all(folder);
+}

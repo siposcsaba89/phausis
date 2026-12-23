@@ -1,0 +1,59 @@
+#include "file_names.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstddef>
+#include <format>
+#include "text.h"
+
+namespace fs = std::filesystem;
+
+namespace core
+{
+namespace
+{
+const size_t MAX_LENGTH = 255;
+const std::string_view LONGEST_ENDING = ".pixellight.json.corrupt99";
+
+std::unexpected<model::Error> refuse(const std::string & reason)
+{
+    return std::unexpected(model::Error{model::ErrorCode::InvalidValue, "this name cannot be used: " + reason});
+}
+
+bool isReserved(std::string_view name)
+{
+    std::string start(name.substr(0, name.find('.')));
+    start.erase(start.find_last_not_of(' ') + 1);
+    std::ranges::transform(start, start.begin(), [](unsigned char c) { return char(std::toupper(c)); });
+    for (const std::string_view device : {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$"})
+        if (start == device)
+            return true;
+    const std::string_view number = std::string_view(start).substr(std::min<size_t>(3, start.size()));
+    const std::array<std::string_view, 13> numbers = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "\u00B9", "\u00B2",
+        "\u00B3"};
+    return (start.starts_with("COM") || start.starts_with("LPT")) && std::ranges::contains(numbers, number);
+}
+}
+
+model::Result<fs::path> checkedName(const std::string & name, std::string_view ending)
+{
+    if (name.empty())
+        return refuse("it is empty");
+    if (!isUtf8(name))
+        return refuse("it is not valid UTF-8");
+    if (std::ranges::any_of(name, [](unsigned char c) { return c < 0x20 || c == 0x7F; }))
+        return refuse("it has control characters");
+    if (name.find_first_of("<>:\"/\\|?*") != name.npos)
+        return refuse("the characters < > : \" / \\ | ? * are not allowed");
+    if (name.front() == ' ' || name.front() == '.' || name.back() == ' ' || name.back() == '.')
+        return refuse("it must not start or end with a space or a dot");
+    if (isReserved(name))
+        return refuse("the system uses it for a device");
+    const std::string whole = name + std::string(ending);
+    const fs::path path(std::u8string(whole.begin(), whole.end()));
+    if (path.native().size() + LONGEST_ENDING.size() > MAX_LENGTH)
+        return refuse("it is too long");
+    return path;
+}
+}
