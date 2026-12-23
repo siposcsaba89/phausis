@@ -5,10 +5,10 @@ namespace
 {
 struct JobsTest : testing::Test
 {
-    uint64_t start(std::vector<model::PhotoId> photos)
+    uint64_t start(std::vector<model::PhotoId> photos, core::JobOptions options = {})
     {
         return jobs.start(core::JobKind::Export, std::move(photos),
-            [this](core::JobStep step) { steps.push_back(std::move(step)); });
+            [this](core::JobStep step) { steps.push_back(std::move(step)); }, options);
     }
 
     int changes = 0;
@@ -49,4 +49,21 @@ TEST_F(JobsTest, CancelWaitsOnlyForAFileThatIsBeingWritten)
     EXPECT_TRUE(*jobs.find(writing)->items[0].result);
     EXPECT_EQ(jobs.find(writing)->items[1].result->error().code, ErrorCode::Cancelled);
     EXPECT_TRUE(jobs.find(start({{"d"}}))->cancelled);
+}
+
+TEST_F(JobsTest, SeveralPhotosAtOnce)
+{
+    const core::Job & job = *jobs.find(start({{"a"}, {"b"}, {"c"}, {"d"}}, {2}));
+    ASSERT_EQ(steps.size(), 2u);
+    ASSERT_TRUE(steps[0].startWriting() && steps[1].startWriting());
+    steps[1].finish(core::JobResult());
+    ASSERT_EQ(steps.size(), 3u);
+    EXPECT_EQ(steps[2].photo().path, "c");
+    ASSERT_TRUE(jobs.cancel(job.number));
+    EXPECT_FALSE(job.isFinished());
+    steps[0].finish(core::JobResult());
+    EXPECT_TRUE(job.isFinished());
+    EXPECT_EQ(steps.size(), 3u);
+    EXPECT_TRUE(*job.items[0].result && *job.items[1].result);
+    EXPECT_FALSE(*job.items[2].result || *job.items[3].result);
 }
