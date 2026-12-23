@@ -1,6 +1,6 @@
 # PixelLight architecture
 
-Status: draft 3, reviewed twice. Nothing described here is built yet unless the text says so.
+Status: draft 4. Steps 1 to 4 of section 9 are done, see [implementation-notes.md](implementation-notes.md). The rest is not built yet.
 
 ## 1. Goals and rules
 
@@ -41,11 +41,11 @@ color                 used by model and by everything above it
 |---|---|---|---|
 | `clients/*` | Presentation only | `core`, `model` | `plimgui` |
 | `core` | Commands, parameter list, documents, history, saved files, jobs | `model`, `color` | New |
-| `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the three interfaces. Data only. | `color` | New |
+| `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the three interfaces. Data only. | `color` | Done in step 4 |
 | `render` | Turns photo + `EditState` + request into an image | `model`, `color`, `gpu` | The kernel classes in `CVLight` |
 | `rawio` | Decoders, embedded previews, metadata, JPEG writing | `model`, `color`, `rawdecode`, DNG SDK, TurboJPEG | `CVLight/raw_light`, `img_io` |
 | `analysis` | Reads photos, returns facts. Never edits. | `model`, `color` | New |
-| `color` | White balance, matrices, `ProfileId`, profiles, looks, curves, `Geometry`. CPU only. | Eigen | `CVLight` |
+| `color` | White balance, matrices, `ProfileId`, profiles, looks, curves, sensor types, `Geometry`. CPU only. | Eigen | Done in step 4 |
 | `gpu` | Images, buffers, kernels, queues | OpenCL, later Vulkan | `napalm` |
 
 `core`, `render`, `rawio` and `analysis` never use each other. The program's `main` creates the implementations and hands them to
@@ -54,8 +54,6 @@ links only what is allowed.
 
 What must change in today's code:
 
-- `color`: remove `napalm` types. `updateCameraProfile` takes a context it never uses, and `MosaicInfo` stores a
-  `napalm::DataType`.
 - `rawio`: remove `napalm` and OpenCV types. Loading takes a context, previews return a `cv::Mat`, and the JPEG writer takes a
   GPU image.
 - The `plengine` command classes are dropped. They mix connections and parameters, and export has to reconnect the live ones.
@@ -72,8 +70,12 @@ coroutines are not used.
 - A copy of a photo starts without edits, unless its saved file is copied with it.
 - There is no "open" or "close" for clients. Documents and GPU images are loaded when needed and the least recently used ones
   are released under a memory limit. This suits MCP, where nothing announces the end of the work.
+- A document is **loaded** when its `PhotoInfo` and its saved edit have been read. It holds no pixels. Changing a setting needs none.
+- A document is not released while it has waiting commands, an open session or unsaved changes.
+- The renderer owns all pixel memory and keeps its own limit.
 - `PhotoInfo` holds what belongs to the photo and not to the edit: as-shot white balance, `gain`, `shadow_scale`, orientation
-  from the camera, sensor data, metadata.
+  from the camera, a description of the sensor, metadata with make, model and picture style, and the photo's own colour profiles.
+  There is always at least one, and it carries the calibration that camera looks need.
 
 ## 4. Edits
 
@@ -98,6 +100,9 @@ copying a style and AI suggestions are all patches, so an AI can suggest an expo
 
 The profile is copied only between photos of the same camera model. Otherwise it is skipped and reported.
 
+In a patch, the profile is a string made of its name and version. White balance copied from a photo in `AsShot` is the mode, not the
+calculated numbers. A patch that holds both `AsShot` and a temperature or tint is rejected.
+
 **Fixed sections, not a list of operations.** Raw development has one correct order, so settings are named and the renderer
 defines the order. Crop, lens correction, noise reduction and sharpening become new sections. Local adjustments will be one
 section that holds an ordered list. A general node graph is rejected: it makes copying, comparing and the AI interface harder.
@@ -117,9 +122,24 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 - `process_version` starts at 1 with the first public release. Until then results may change.
 - It is raised only when reference images differ visibly. The renderer keeps every released version, and a photo keeps its look
   until the user updates it. This has a lasting cost, so versions should be rare.
-- A `ProfileStore` in `color` finds the data for a `ProfileId`. Profiles embedded in a photo are added by `rawio` and named by their
-  content.
 - If a profile is missing, the photo opens with the default one and a visible warning, and the saved name is kept.
+
+### Profiles
+
+- A camera can have several profiles, for example one for each picture style. `ProfileStore` in `color` returns all of them for a
+  camera, each with its `ProfileId`, label, picture style and quality. The UI and `list_profiles` show the same list.
+- Name and version are fields in the profile file. A file without them, or with a pair that is already taken by different content,
+  is rejected with a message. The 11 shipped files get these fields in step 6, together with the new reader.
+- Profiles embedded in a photo stay in its `PhotoInfo`, named by their content, and are searched before the store.
+- A camera look needs the white balance calibration of the photo, so the store builds the final profile from the `ProfileId` and that
+  calibration.
+- The default is chosen in this order: a real profile embedded in the photo, as in DNG files; the profile for the picture style the
+  photo was taken with; the one marked as default for the camera; the approximate profile built from the photo's own data.
+- Every `EditState` holds a real `ProfileId`. For an unedited photo, entry 0 of the history holds the default. It is chosen when the
+  photo is loaded and again when the list of profiles changes. The first commit freezes entry 0, so a profile added later never
+  changes an edited photo, also not after undo.
+- The list of profiles never changes after it is created. Installing a profile makes a new list on the main thread, so other threads
+  can read theirs without a lock.
 
 ### Positions in the image
 
@@ -166,7 +186,12 @@ session.commit();
 
 - A session is a patch being built. It holds **only the values the client has set**, never calculated ones. The preview shows the
   current state plus those values.
-- `commit` applies the values to the current state and adds one history entry. `cancel` drops them.
+- `begin`, `set` and `cancel` need a loaded document and never wait. `commit` is a command and takes its place in the photo's queue.
+  It applies the values to the current state and adds one history entry. `cancel` drops them.
+- The preview is calculated again when the session or the current state changes.
+- `set` checks each value and converts it to the type of the parameter. Numbers that are not finite are rejected. Curve points are
+  sorted, and a curve needs at least two points with different x, or none.
+- Setting `AsShot` in a session removes temperature and tint from it, and the reverse.
 - A slider drag is one session. An AI call is a session that begins and ends within the call.
 - A session that ends without a commit is cancelled, also when its client disconnects.
 
@@ -179,8 +204,10 @@ folder is read-only, the file goes to the application data folder, under a name 
 - Only one class in `core` knows where edits are stored, so the place can change later without touching anything else.
 - Saving happens on a worker at most one second after a commit, and on exit. A crash can lose that last second, never the file:
   data is written to a temporary file, flushed, and swapped in.
-- A file that cannot be read is renamed to `.corrupt` and reported, never overwritten.
-- `format_version` describes the layout. A file from a newer PixelLight can be viewed but not changed.
+- A file that cannot be read is renamed to `.corrupt` and reported, never overwritten. The photo loads without edits. This is not a
+  load failure.
+- `format_version` describes the layout. A file from a newer PixelLight can be viewed but not changed: commands
+  that change the photo fail.
   Unknown fields are kept and written back.
 - The file on disk is checked when a photo is loaded and before each write. If another program changed it and there are no unsaved
   changes here, the version from disk is used with its history. Otherwise its state becomes a new entry "External change" with a
@@ -239,8 +266,10 @@ Later, together with the gallery: `copy_settings` to many photos, as a job that 
 ### Safety
 
 - Allowed folders come from the user's settings. Paths are resolved to their real location before the check.
-- Exports get a new name when the file exists. Replacing is possible only for files PixelLight wrote itself. For this, exports
-  are recorded in the saved file with size and time; a file changed since then counts as foreign.
+- Exports get a new name when the file exists. Replacing is possible only for files PixelLight wrote itself. For this, each export is
+  recorded with its full path, size and time in one list in the application data folder, never in the file next to the photo. An
+  export is not an edit, so exporting an unedited photo creates no file next to it. A file that changed since then, or is not in the
+  list, counts as foreign. Losing the list is therefore safe.
 - If deleting is added, it moves files to the recycle bin and needs confirmation by the user, for every client.
 - File names and metadata are untrusted text. They are returned as separate, length-limited fields.
 - Every change records who made it.
@@ -259,6 +288,8 @@ Later, together with the gallery: `copy_settings` to many photos, as a job that 
 struct RenderRequest {
     PhotoId photo;
     std::shared_ptr<const EditState> state;
+    std::shared_ptr<const color::CameraProfile> profile;
+    color::ColorTemperature white_balance;
     Rect region;
     Size output_size;
     OutputFormat format;
@@ -268,6 +299,9 @@ struct RenderRequest {
 ```
 
 - Preview, thumbnail, export and `render_preview` use the same call and the same code path.
+- The core finds the profile and turns `AsShot` into numbers before the request. The rules for missing profiles and as-shot white
+  balance then exist only once.
+- `main` gives the renderer the `PhotoSource` interface. From it the renderer reads `PhotoInfo` and sensor data.
 - Order: linearise and demosaic, geometry (lens, rotate, crop, resize), colour, tone, output. Geometry may share a kernel with
   colour, as it does today.
 - The demosaiced image is kept. Colour and tone always run. Tables are uploaded only when changed. More caching comes with the
@@ -317,6 +351,13 @@ the only backend until step 10. clspv or Slang for Vulkan is chosen then; the fi
 - Every command reports its result through a completion function on the main thread, either at once or later.
 - A command for a photo that is not loaded waits in that photo's queue while a worker loads it. Commands for one photo run in the
   order they arrive.
+- If the photo cannot be read, every waiting command of that photo completes with the load error. The next command tries to load it
+  again.
+- A command that needs pixels, such as the white balance picker, keeps its place until the result is there. Later commands for that
+  photo wait, the preview does not.
+- A command for two photos, such as `copy_settings`, joins both queues at the same moment and runs when it is first in both and both
+  are loaded. Because all commands join in one order, two of them can never block each other. If either photo fails to load, the
+  command leaves both queues, names that photo in its error, and changes nothing. The commands of the other photo continue.
 - The MCP server reads requests on its own thread and can have several running. Each answer is sent when its command completes.
 - States never change after creation, so they can be passed to other threads safely.
 - Results return to the main thread as events. Clients redraw only on an event or on input.
@@ -326,7 +367,7 @@ the only backend until step 10. clspv or Slang for Vulkan is chosen then; the fi
 ## 8. Errors and tests
 
 - Functions that can fail return a `std::expected` with an error code and a message. Exceptions from libraries are caught at the
-  module border. No library ends the program.
+  module border. No library ends the program. `color` returns only a message, and its caller adds the code.
 - After a GPU failure the context is rebuilt, images are loaded again from the raw file, and the request is repeated once. Then
   the error is reported. Edits are not affected.
 
@@ -345,8 +386,9 @@ Each step leaves a working program.
 2. **Reference images** from today's pipeline, including its known bugs. They are compared as float values with a tolerance, per
    graphics chip.
 3. **C++23** for all our targets, and removal of the CUDA backend and the old Qt app.
-4. **`color` and `model`** separated from today's code, without `napalm` types.
-5. **Core:** history, sessions, saved files, parameter and command lists, with tests that need no GPU.
+4. **`color`** separated from today's code, and the new module **`model`**, both without `napalm` types.
+5. **Core,** with tests that need no GPU, in three parts: edits, sessions and history; loading, queues and saved files; parameter and
+   command lists.
 6. **`rawio` and `render`** separated, still on OpenCL. Fix the known image bugs one at a time, each with new reference images.
 7. **Command line, then MCP server.** Full AI control is reached here.
 8. **ImGui app on the core.** The old `PixelLight` class disappears.

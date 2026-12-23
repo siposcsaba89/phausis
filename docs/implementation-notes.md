@@ -112,6 +112,26 @@ Open for later steps:
 - Opening a photo still takes a GPU context, and previews are still OpenCV images. This is the `rawio` work of step 6.
 - The interfaces in `model` are a first version. JPEG writing has no interface yet.
 
+## Step 5: changes to make first
+
+From the review of the step 4 code. The core cannot be built without the first five.
+
+1. `model/photo.h`: `Metadata` gets make, model and an optional picture style. `PhotoInfo` gets `std::vector<color::CameraProfile>
+   own_profiles` (never empty, each with two colour matrices and two temperatures) and `own_profile_is_approximate`.
+2. `color`: a `ProfileStore` interface that lists the profiles of a camera model (id, label, picture style, provisional, camera
+   default) and builds the final profile from a `ProfileId` and a calibration. One camera has several model names. Tests use a fake;
+   the reader for the files follows in step 6.
+3. `color`: `toString` and `parseProfileId`, separated at the last `@`, and one function for the as-shot temperature and tint. That
+   calculation exists today only in `pixel_light.cpp:429-435`. Decide what it returns for a file without an as-shot value.
+4. `model/render.h`: `RenderRequest` carries the final profile and the white balance numbers.
+5. `model/error.h`: codes for invalid value, stale revision, read-only, input/output failure and access denied.
+6. `model/edit.h`: `WhiteBalance::Custom` starts at 0 K, which leads to a division by zero in `ColorTemperature::xyWite`. Remove the
+   default values.
+
+For the saved file: write floats so that they read back exactly and stay short (0.7, not 0.699999988).
+
+`rawdecode` does not read the picture style yet; `tools/profile_fit/collect.py` shows how to find it. This belongs to step 6.
+
 ## Known bugs
 
 Found by reading the code. Not reproduced by running the app, unless the text says so.
@@ -152,6 +172,10 @@ Loading and GPU:
   (`color/src/curve.cpp`, end of `calculateLookUpTable`). There the table is also right only for the default width of 1025.
 - A DNG profile with two colour matrices but one forward matrix is read past the end of the list (`raw_light.cpp:737-753`,
   `color/src/profile.cpp`, `T_ForwardMatrices[1]`).
+- `updateCameraProfile` reads two colour matrices and two temperatures also when the profile has only one
+  (`color/src/profile.cpp:59-62, 77-78`).
+- `UserCameraProfile` keeps a plain pointer to its profile (`color/include/color/profile.h`), which must not outlive a list of profiles.
+- Two curve points with the same x divide by zero (`color/src/curve.cpp:285`).
 - With `CVLIGHT_DATA_COLLECTION=ON`, `viewer_check` stops with OpenCL error -5 when it creates an image. Reproduced, also with the code
   from before step 4.
 - `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
