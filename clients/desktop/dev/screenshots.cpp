@@ -20,6 +20,13 @@ void showGallery(Application & application, Script & script, const std::string &
     script.key(SDLK_RIGHT);
     script.move(script.middleOf(script.find(".cells .card:nth-child(4)")));
     save("gallery_" + name);
+    script.key(SDLK_I);
+    script.key(SDLK_RIGHT);
+    script.key(SDLK_DOWN);
+    script.settle();
+    save("info_" + name);
+    script.key(SDLK_I);
+    script.settle();
     Explorer & explorer = application.explorer();
     if (application.gallery().shown().size() > 3 && !explorer.tree().rows().empty())
     {
@@ -251,6 +258,10 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 520});
         save("gallery_small");
+        script.key(SDLK_I);
+        save("info_small");
+        script.key(SDLK_I);
+        script.settle();
         showFileDialogs(application, script, "small", save);
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();

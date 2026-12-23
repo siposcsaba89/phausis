@@ -259,6 +259,12 @@ bool Ui::createModel()
         section.RegisterMember("controls", &ControlSection::controls);
     }
     constructor.RegisterArray<std::vector<ControlSection>>();
+    if (auto row = constructor.RegisterStruct<InfoRow>())
+    {
+        row.RegisterMember("label", &InfoRow::label);
+        row.RegisterMember("value", &InfoRow::value);
+    }
+    constructor.RegisterArray<std::vector<InfoRow>>();
 
     constructor.Bind("has_photo", &m_content.has_photo);
     constructor.Bind("photo_name", &m_content.photo_name);
@@ -319,6 +325,11 @@ bool Ui::createModel()
             if (m_gallery)
                 m_gallery->setCellWidth(width.Get<float>());
         });
+    constructor.Bind("info_shown", &m_content.info_shown);
+    constructor.Bind("info_name", &m_content.info_name);
+    constructor.Bind("info_edited", &m_content.info_edited);
+    constructor.Bind("info_raw_jpeg", &m_content.info_raw_jpeg);
+    constructor.Bind("info_rows", &m_content.info_rows);
     constructor.Bind("hidden_jpegs", &m_content.hidden_jpegs);
     constructor.Bind("can_tidy", &m_content.can_tidy);
     constructor.Bind("can_make_folder", &m_content.can_make_folder);
@@ -554,6 +565,11 @@ void Ui::show(const WindowContent & content)
     take("has_previous", &WindowContent::has_previous);
     take("has_next", &WindowContent::has_next);
     take("search_text", &WindowContent::search_text);
+    take("info_shown", &WindowContent::info_shown);
+    take("info_name", &WindowContent::info_name);
+    take("info_edited", &WindowContent::info_edited);
+    take("info_raw_jpeg", &WindowContent::info_raw_jpeg);
+    take("info_rows", &WindowContent::info_rows);
     take("hidden_jpegs", &WindowContent::hidden_jpegs);
     take("can_tidy", &WindowContent::can_tidy);
     take("can_make_folder", &WindowContent::can_make_folder);

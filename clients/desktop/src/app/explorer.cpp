@@ -134,6 +134,12 @@ void Explorer::toggle()
     m_callbacks.on_change();
 }
 
+void Explorer::toggleInfo()
+{
+    m_settings.info_shown = !m_settings.info_shown;
+    m_callbacks.on_change();
+}
+
 void Explorer::toggleSubfolders()
 {
     m_settings.with_subfolders = !m_settings.with_subfolders;

@@ -165,6 +165,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     gallery.last_folder = fs::path(L"D:/k\u00e9pek");
     gallery.favourites = {allowed, folder / "secret"};
     gallery.sort_by_time = false;
+    gallery.info_shown = true;
     gallery.folders_width = 300.0f;
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.gallery = gallery;

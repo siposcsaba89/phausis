@@ -1138,3 +1138,14 @@ Not tested: a network drive, a removable drive, a full bin, Linux.
 - After tidying, a photo does not take the JPEG in the subfolder with it when it is moved, renamed or recycled.
 - Cancelling the search for JPEGs only ignores its result.
 - Dragging a photo onto a folder is left out: there is no undo for a move, and a single click opens a photo.
+
+## Work package C10: data of the photo
+
+`logic/photo_data.h` holds the data of one photo and describes the panel. The setting is `GallerySettings::info_shown`.
+
+- File name, time, file size, folder, RAW+JPG and edited come from the gallery. The rest comes from the header of the file, or from the document
+  when it is loaded. The catalogue does not keep these values.
+- The header is read when a photo has been selected for 150 ms, so the photos passed with a held arrow key are not read. A number shared with the
+  worker drops what is no longer wanted.
+- While a photo is being read, the labels of the one before stay without their values, so the panel does not jump.
+- The size in pixels is upright and without the user's crop.

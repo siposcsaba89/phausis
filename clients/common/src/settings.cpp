@@ -87,6 +87,7 @@ GallerySettings toGallery(const Json & json)
     read("folders_shown", gallery.folders_shown);
     read_number("folders_width", gallery.folders_width);
     read("with_subfolders", gallery.with_subfolders);
+    read("info_shown", gallery.info_shown);
     read_number("thumbnail_size", gallery.thumbnail_size);
     if (json.contains("sort_by"))
         gallery.sort_by_time = json["sort_by"] != "name";
@@ -105,6 +106,7 @@ void store(Json & json, const GallerySettings & gallery)
     json["folders_shown"] = gallery.folders_shown;
     json["folders_width"] = gallery.folders_width;
     json["with_subfolders"] = gallery.with_subfolders;
+    json["info_shown"] = gallery.info_shown;
     json["thumbnail_size"] = gallery.thumbnail_size;
     json["sort_by"] = gallery.sort_by_time ? "time" : "name";
     json["descending"] = gallery.descending;

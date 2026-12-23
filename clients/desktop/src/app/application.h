@@ -27,6 +27,7 @@
 #include "logic/gallery.h"
 #include "logic/key_commands.h"
 #include "logic/label_timer.h"
+#include "logic/photo_data.h"
 #include "logic/picture_place.h"
 #include "logic/picture_requests.h"
 #include "logic/view.h"
@@ -164,6 +165,7 @@ private:
     /// Does nothing when it is shown already.
     void showFolder(const std::filesystem::path & folder);
     void openLastFolder();
+    void updatePhotoData();
     void sortBy(SortBy by);
     void cancel();
     void closePopups();
@@ -228,6 +230,7 @@ private:
     common::EditorSettings m_saved_settings;
     std::vector<std::string> m_folded; /// also names that only another version knows
     std::unique_ptr<Gallery> m_gallery;
+    std::unique_ptr<PhotoData> m_photo_data;
     std::unique_ptr<Dialogs> m_dialogs;
     std::unique_ptr<FileTasks> m_files;
     std::optional<double> m_waiting_since;

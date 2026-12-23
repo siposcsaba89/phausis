@@ -48,6 +48,8 @@ add_library(desktop_logic STATIC
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
+    src/logic/photo_data.cpp
+    src/logic/photo_data.h
     src/logic/photo_listing.cpp
     src/logic/photo_listing.h
     src/logic/photo_order.cpp
@@ -254,6 +256,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_folders.cpp
         tests/test_gallery.cpp
         tests/test_histogram.cpp
+        tests/test_photo_data.cpp
         tests/test_texts.cpp
         tests/test_window_logic.cpp
     )

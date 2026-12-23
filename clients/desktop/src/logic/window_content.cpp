@@ -23,6 +23,7 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"sort_by_name", UiAction::SortByName},
     {"toggle_folders", UiAction::ToggleFolders},
     {"toggle_subfolders", UiAction::ToggleSubfolders},
+    {"toggle_info", UiAction::ToggleInfo},
     {"clear_search", UiAction::ClearSearch},
     {"undo", UiAction::Undo},
     {"redo", UiAction::Redo},

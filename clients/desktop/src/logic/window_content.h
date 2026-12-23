@@ -34,6 +34,7 @@ enum class UiAction
     SortByName,
     ToggleFolders,
     ToggleSubfolders,
+    ToggleInfo,
     ClearSearch,
     Undo,
     Redo,
@@ -67,6 +68,14 @@ struct CurveHandle
     bool selected = false;
 
     bool operator==(const CurveHandle &) const = default;
+};
+
+struct InfoRow
+{
+    std::string label;
+    std::string value;
+
+    bool operator==(const InfoRow &) const = default;
 };
 
 inline constexpr const char * LANGUAGE_MENU = "language";
@@ -126,6 +135,12 @@ struct WindowContent
     std::string position; /// of the photo in the gallery, "3 / 120"
     bool has_previous = false;
     bool has_next = false;
+
+    bool info_shown = false;
+    std::string info_name; /// of the selected photo, or empty
+    bool info_edited = false;
+    bool info_raw_jpeg = false;
+    std::vector<InfoRow> info_rows;
 
     std::string hidden_jpegs; /// how many are not shown, or empty
     bool can_tidy = false; /// some JPEGs can belong to the raw photos

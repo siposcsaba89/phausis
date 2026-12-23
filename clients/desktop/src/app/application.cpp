@@ -98,6 +98,7 @@ Application::~Application()
     m_pictures.reset();
     m_explorer.reset();
     m_tones.reset();
+    m_photo_data.reset();
     m_gallery.reset();
     m_curve.reset();
     m_crop.reset();
@@ -227,6 +228,7 @@ void Application::startCore(common::DataLock lock)
             .on_problem = [this](Message problem) { m_editor->showNotice(std::move(problem)); },
             .on_ready = m_wake_up.signal(),
             .watch = m_explorer->watch()});
+    m_photo_data = std::make_unique<PhotoData>(*m_workspace, [this] { m_reasons.add(DrawReason::Gallery); });
     m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
     startFileTasks();
     if (!m_program->profileProblems().empty())
@@ -374,7 +376,7 @@ bool Application::isSettled() const
         m_pictures->hasPicture() || !m_gallery->isIdle())
         return false;
     if (m_in_gallery)
-        return m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
+        return m_photo_data->isIdle() && m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
     return m_shown.number == m_requests.last() && !m_tones->isBusy() &&
         m_shown.photo_number == m_editor->photoNumber() && m_ui->context().GetNextUpdateDelay() > 0.1;
 }
@@ -400,7 +402,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             wait = std::max(wait, WAIT_STEP);
     }
     for (const std::optional<core::Time> & deadline : {m_workspace->nextDeadline(), m_gallery->nextDeadline(),
-             m_explorer->nextDeadline()})
+             m_explorer->nextDeadline(), m_photo_data->nextDeadline()})
         if (deadline)
             wait = std::min(wait, std::chrono::duration<double, std::milli>(*deadline -
                 std::chrono::steady_clock::now()).count());
@@ -417,6 +419,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     m_workspace->runPending();
     m_gallery->update();
     m_explorer->update();
+    updatePhotoData();
     if (paused || !m_running)
         return m_running;
     if (m_in_gallery && m_gallery->hasThumbnails())
@@ -495,6 +498,14 @@ void Application::openLastFolder()
                 openFolder(folder);
         });
     });
+}
+
+void Application::updatePhotoData()
+{
+    const int photo = m_gallery->selected();
+    const bool is_shown = m_in_gallery && m_explorer->settings().info_shown && m_gallery->positionOf(photo) >= 0;
+    m_photo_data->show(is_shown ? &m_gallery->photos()[size_t(photo)].stamp : nullptr);
+    m_photo_data->update();
 }
 
 void Application::openPhoto(int photo)
@@ -620,6 +631,9 @@ WindowContent Application::content() const
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.with_subfolders = m_explorer->settings().with_subfolders;
+    content.info_shown = m_explorer->settings().info_shown;
+    if (content.info_shown)
+        describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
     m_files->describe(content);
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
@@ -1096,6 +1110,10 @@ bool Application::run(KeyCommand command)
         if (m_in_gallery)
             m_explorer->toggle();
         break;
+    case KeyCommand::ToggleInfo:
+        if (m_in_gallery)
+            m_explorer->toggleInfo();
+        break;
     case KeyCommand::Left: openNeighbour(-1); break;
     case KeyCommand::Right: openNeighbour(1); break;
     case KeyCommand::Up:
@@ -1301,6 +1319,7 @@ void Application::act(UiAction action)
     case UiAction::SortByName: sortBy(SortBy::Name); break;
     case UiAction::ToggleFolders: m_explorer->toggle(); break;
     case UiAction::ToggleSubfolders: m_explorer->toggleSubfolders(); break;
+    case UiAction::ToggleInfo: m_explorer->toggleInfo(); break;
     case UiAction::ClearSearch: search({}); break;
     case UiAction::Undo: run(KeyCommand::Undo); break;
     case UiAction::Redo: run(KeyCommand::Redo); break;

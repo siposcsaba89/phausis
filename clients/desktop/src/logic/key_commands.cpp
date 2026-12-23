@@ -36,6 +36,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
     case 'z': return KeyCommand::ToggleZoom;
     case 'g': return KeyCommand::ShowGallery;
     case 'e': return KeyCommand::ShowEditor;
+    case 'i': return KeyCommand::ToggleInfo;
     case 'j': return KeyCommand::MarkClipping;
     case 'w': return KeyCommand::PickWhiteBalance;
     case 'c': return KeyCommand::Crop;

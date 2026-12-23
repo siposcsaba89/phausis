@@ -35,6 +35,7 @@
                 <input id="search" type="text" data-value="search_text" placeholder="[[topbar.search]]" data-event-keydown="search_key"/>
             </div>
             <button class="tool" data-event-click="act('open_folder')"><icon name="open"/><span class="label">[[topbar.open]]</span><div class="tip">[[topbar.open_tip]]</div></button>
+            <button class="tool bare info-button" data-class-on="info_shown" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>
         </div>
         <div class="tools" data-if="!in_gallery">
             <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint | rml}}</div></button>
@@ -269,6 +270,19 @@
             </div>
             <icon class="large" name="photo"/>
             <button id="language-button" data-class-on="open_menu == 'language'" data-event-click="toggle_menu('language')"><icon name="language"/><div class="tip">[[language.tip]]</div></button>
+        </div>
+    </div>
+</div>
+<div id="info" data-if="info_shown">
+    <p class="nothing" data-if="info_name == ''">[[info.nothing]]</p>
+    <p class="name" data-if="info_name != ''">{{info_name | rml}}</p>
+    <div class="states" data-if="info_edited || info_raw_jpeg">
+        <span data-if="info_raw_jpeg">[[gallery.raw_jpeg]]</span>
+        <span class="edited" data-if="info_edited"><icon name="edit"/>[[info.edited]]</span>
+    </div>
+    <div class="rows">
+        <div data-for="row : info_rows">
+            <div class="info-row"><span class="label">{{row.label}}</span><span class="value">{{row.value | rml}}</span></div>
         </div>
     </div>
 </div>
