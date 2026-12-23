@@ -119,6 +119,8 @@ std::string_view titleOf(core::JobKind kind)
     switch (kind)
     {
     case core::JobKind::Export: return "progress.exporting";
+    case core::JobKind::Import: return "progress.importing";
+    case core::JobKind::ReadCollection: return "progress.reading";
     case core::JobKind::Rename: return "progress.renaming";
     case core::JobKind::Recycle: return "progress.recycling";
     case core::JobKind::MoveJpegs: return "progress.jpegs";
@@ -314,7 +316,7 @@ std::string namesOf(const std::vector<model::PhotoId> & photos)
 
 std::string sizeText(const Texts & texts, uint64_t bytes)
 {
-    const double megabytes = double(bytes) / double(1 << 20);
+    const double megabytes = bytes == 0 ? 0.0 : std::max(double(bytes) / double(1 << 20), 0.1);
     if (megabytes < 1000.0)
         return texts("format.megabytes", {{"number", texts.number(megabytes, megabytes < 10.0 ? 1 : 0)}});
     return texts("format.gigabytes", {{"number", texts.number(megabytes / 1024.0, 1)}});

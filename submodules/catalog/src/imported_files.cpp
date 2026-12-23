@@ -43,6 +43,11 @@ public:
         });
     }
 
+    model::Result<size_t> count() override
+    {
+        return guarded([&] { return size_t(m_database->number("SELECT count(*) FROM files")); });
+    }
+
     model::Result<size_t> add(std::span<const core::ImportedFile> files) override
     {
         return change(files, [&](const core::ImportedFile & file) {

@@ -89,6 +89,19 @@
 .card.selected .circle, .card.selected .tick:hover .circle { border-color: var(--accent); background-color: var(--accent); }
 .card.selected .circle icon { color: #1d1206; visibility: visible; }
 
+#import-button .dot {
+    display: none;
+    position: absolute;
+    right: -2dp;
+    top: -2dp;
+    width: 8dp;
+    height: 8dp;
+    border: 2dp var(--bar);
+    border-radius: 6dp;
+    background-color: var(--accent);
+}
+#import-button.found .dot { display: block; }
+
 .search { display: flex; align-items: center; }
 .search icon {
     width: 14dp;
@@ -140,12 +153,21 @@
 .photos.narrower #selection .label { display: none; }
 .photos.narrower #selection icon { margin-right: 0; }
 .photos.narrowest .choosing .size { display: none; }
-@media (max-width: 1400dp) {
-    .search + .tool .label { display: none; }
-    .search + .tool icon { margin-right: 0; }
+@media (max-width: 1800dp) {
+    .search input { width: 160dp; }
+    .search ~ .tool:not(.export) .label { display: none; }
+    .search ~ .tool:not(.export) icon { margin-right: 0; }
+    .search ~ .tool:not(.export) { padding: 0 9dp; }
+}
+@media (max-width: 1500dp) {
+    .search ~ .tool .label { display: none; }
+    .search ~ .tool icon { margin-right: 0; }
+    .search ~ .tool { padding: 0 9dp; }
+}
+@media (max-width: 1320dp) {
+    .search input { width: 104dp; }
 }
 @media (max-width: 1250dp) {
-    .search input { width: 104dp; }
     .tool .label { display: none; }
     #export-button icon { margin-right: 0; }
     #export-button { padding: 0 9dp; }

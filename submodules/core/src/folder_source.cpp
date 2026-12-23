@@ -66,9 +66,16 @@ public:
     model::Result<void> read(const SourceFile & file, const DataSink & sink) override
     {
         m_cancelled = false;
-        return m_disk->stream(file.path, false, [&](std::string_view data) -> model::Result<void> {
-            return m_cancelled ? cancelled() : sink(data);
+        bool sink_failed = false;
+        const auto read = m_disk->stream(file.path, false, [&](std::string_view data) -> model::Result<void> {
+            const auto taken = m_cancelled ? cancelled() : sink(data);
+            sink_failed = !taken;
+            return taken;
         });
+        // Every other file would fail too.
+        if (!read && !sink_failed && !m_disk->listFiles(m_folder))
+            return std::unexpected(model::Error{model::ErrorCode::Disconnected, toUtf8(m_folder) + " is gone: " + read.error().message});
+        return read;
     }
 
     model::Result<bool> isSame(const SourceFile & file, const fs::path & copy, const CopyProgress & progress) override

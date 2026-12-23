@@ -65,12 +65,14 @@ private:
         bool has_switch = false;
         bool is_on = false;
         bool is_long = false;
+        std::string button;
 
         bool operator==(const Field &) const = default;
     };
     struct Content
     {
         std::string title;
+        bool is_wide = false;
         std::vector<std::string> lines;
         std::vector<Field> fields;
         std::string ending;
@@ -82,6 +84,8 @@ private:
         std::string space_above = "0dp";
         std::string space_below = "0dp";
         std::vector<DialogRow> list; /// the ones that are seen
+        int list_start = 0; /// the first of them
+        bool has_notes = false;
         std::vector<DialogButton> buttons;
         bool has_progress = false;
         std::string progress = "0%";
@@ -107,6 +111,8 @@ private:
     void press(size_t button);
     void choose(size_t item);
     void toggle(size_t field);
+    void pressField(size_t field);
+    void toggleRow(size_t seen_row);
     void moveInMenu(int step);
     Rml::ElementList buttons() const;
 
@@ -118,6 +124,7 @@ private:
     std::vector<MenuItem> m_items;
     DescribeDialog m_describe;
     std::vector<DialogField> m_fields; /// as described last
+    std::function<void(size_t)> m_toggle_row;
     std::function<void()> m_cancel;
     std::optional<std::string> m_input;
     model::Point m_place; /// of the context menu

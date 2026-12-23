@@ -203,6 +203,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         {
             showFileDialogs(application, script, name, save);
             showSelection(application, script, name, save);
+            showImport(application, script, name, save);
             showGallery(application, script, name, save);
             continue;
         }
@@ -270,6 +271,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.settle();
         showFileDialogs(application, script, "small", save);
         showSelection(application, script, "small", save);
+        showImport(application, script, "small", save);
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();
         save("languages_small");

@@ -57,6 +57,7 @@ enum class UiAction
     PickWhiteBalance,
     AutoWhiteBalance,
     Export,
+    Import,
     Minimise,
     Maximise,
     Close
@@ -148,6 +149,8 @@ struct WindowContent
     std::string hidden_jpegs; /// how many are not shown, or empty
     bool can_tidy = false; /// some JPEGs can belong to the raw photos
     bool can_make_folder = false;
+    std::string import_place; /// a camera or card that is connected, or empty
+    std::string import_tip;
 
     bool own_title_bar = false;
     bool maximised = false;

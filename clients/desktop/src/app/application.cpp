@@ -94,6 +94,7 @@ Application::~Application()
     // The renderer can wait for an image of the window, and both need the device.
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
+    m_import.reset();
     m_rename.reset();
     m_export.reset();
     m_files.reset();
@@ -200,7 +201,8 @@ model::Result<void> Application::start()
 
 void Application::startCore(common::DataLock lock)
 {
-    m_program = std::make_unique<common::Program>(std::move(lock), m_renderer, m_wake_up.signal());
+    m_program = std::make_unique<common::Program>(std::move(lock), m_renderer, m_wake_up.signal(),
+        std::make_shared<core::GalleryHistory>(), m_options.places ? m_options.places : core::systemImportPlaces());
     m_workspace = &m_program->workspace();
     for (const std::string & problem : m_program->profileProblems())
         std::fprintf(stderr, "%s\n", problem.c_str());
@@ -247,6 +249,7 @@ void Application::startCore(common::DataLock lock)
     startFileTasks();
     startExportDialog();
     startRenameDialog();
+    startImportDialog();
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
 }
@@ -417,7 +420,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             wait = std::max(wait, WAIT_STEP);
     }
     for (const std::optional<core::Time> & deadline : {m_workspace->nextDeadline(), m_gallery->nextDeadline(),
-             m_explorer->nextDeadline(), m_photo_data->nextDeadline(), m_progress->nextDeadline()})
+             m_explorer->nextDeadline(), m_photo_data->nextDeadline(), m_progress->nextDeadline(),
+             m_import->nextDeadline()})
         if (deadline)
             wait = std::min(wait, std::chrono::duration<double, std::milli>(*deadline -
                 std::chrono::steady_clock::now()).count());
@@ -435,6 +439,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     m_gallery->update();
     m_explorer->update();
     m_progress->update();
+    m_import->update();
     updatePhotoData();
     if (paused || !m_running)
         return m_running;
@@ -664,6 +669,9 @@ WindowContent Application::content() const
     if (content.info_shown)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
     m_files->describe(content);
+    content.import_place = m_import->foundPlace();
+    content.import_tip = content.import_place.empty() ? m_texts("topbar.import_tip") :
+        m_texts("topbar.import_from_tip", {{"name", content.import_place}});
     content.can_paste = m_settings->canPaste();
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
@@ -986,7 +994,10 @@ void Application::handle(SDL_Event & event)
         m_dialogs->closeMenu();
         m_reasons.add(DrawReason::WindowState);
         break;
-    case SDL_EVENT_WINDOW_FOCUS_GAINED: m_explorer->refreshDrives(); [[fallthrough]];
+    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        m_explorer->refreshDrives();
+        m_import->refreshPlaces();
+        [[fallthrough]];
     case SDL_EVENT_WINDOW_MAXIMIZED:
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: m_reasons.add(DrawReason::WindowState); break;
@@ -1186,6 +1197,7 @@ bool Application::run(KeyCommand command)
     case KeyCommand::TurnLeft: turn(-1); break;
     case KeyCommand::TurnRight: turn(1); break;
     case KeyCommand::Export: exportPhotos(m_files->chosenPhotos()); break;
+    case KeyCommand::Import: importPhotos(); break;
     case KeyCommand::Rename:
     case KeyCommand::Recycle:
     case KeyCommand::Menu:
@@ -1382,6 +1394,40 @@ void Application::startRenameDialog()
             }});
 }
 
+void Application::startImportDialog()
+{
+    core::DiskFileSystem disk;
+    const auto settings = common::readSettings(disk, settingsFile());
+    m_import = std::make_unique<ImportDialog>(*m_workspace, *m_dialogs, *m_progress,
+        settings ? settings->importing : common::ImportSettings(),
+        ImportDialog::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
+            .show_photos = [this](const core::Job & job, const std::filesystem::path & root) {
+                const bool with_subfolders = m_explorer->settings().with_subfolders;
+                const auto photos = importedPhotos(job, root, with_subfolders);
+                if (!photos)
+                    return;
+                m_paths_done = ++m_path_number;
+                showGallery();
+                m_gallery->showPhotos(photos->folder, with_subfolders, photos->photos);
+            },
+            .save = [this](const common::ImportSettings & now) {
+                core::DiskFileSystem disk;
+                const auto written = common::changeSettings(disk, settingsFile(), [&now](common::Settings & settings) {
+                    settings.importing = now;
+                    return model::Result<void>();
+                });
+                if (!written)
+                    std::fprintf(stderr, "%s\n", written.error().message.c_str());
+            }});
+}
+
+void Application::importPhotos()
+{
+    if (finishEdits())
+        m_import->ask();
+}
+
 void Application::askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen)
 {
     chooseFolder(m_window.get(), start, m_dialog_open, [later = m_editor->later(), chosen](const auto & answer) {
@@ -1483,6 +1529,7 @@ void Application::act(UiAction action)
     case UiAction::PickWhiteBalance: setTool(m_tool == Tool::Picker ? Tool::None : Tool::Picker); break;
     case UiAction::AutoWhiteBalance: m_editor->autoWhiteBalance(); break;
     case UiAction::Export: run(KeyCommand::Export); break;
+    case UiAction::Import: run(KeyCommand::Import); break;
     case UiAction::Minimise: SDL_MinimizeWindow(m_window.get()); break;
     case UiAction::Maximise:
         if (const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get()); flags & SDL_WINDOW_FULLSCREEN)
@@ -1713,6 +1760,11 @@ Explorer & Application::explorer()
 FileTasks & Application::files()
 {
     return *m_files;
+}
+
+ImportDialog & Application::importing()
+{
+    return *m_import;
 }
 
 ExportDialog & Application::exporting()

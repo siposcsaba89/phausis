@@ -70,6 +70,9 @@ TEST_F(ClientFiles, PathsMustLeadIntoAnAllowedFolder)
     expectDenied(folder / "Allowed Photos 2" / "b.CR2");
     expectDenied(folder / "secret" / "missing.CR2");
     expectDenied(allowed / "missing.CR2");
+    EXPECT_TRUE(check("list_new_photos", {{"source", "camera"}, {"folder", core::toUtf8(allowed)}}, {{allowed}}));
+    EXPECT_FALSE(check("list_new_photos", {{"source", core::toUtf8(folder / "secret")}, {"folder", core::toUtf8(allowed)}}, {{allowed}}));
+    EXPECT_FALSE(check("list_new_photos", {{"source", "camera"}, {"folder", core::toUtf8(folder / "secret")}}, {{allowed}}));
 }
 
 #ifdef _WIN32
@@ -156,12 +159,15 @@ TEST_F(ClientFiles, ExportSettingsAreKeptAndBadOnesIgnored)
     std::ofstream(file) << R"({"export": {"beside_photos": false, "longest_side": 5, "quality": 101, "format": "jpeg"}})";
     EXPECT_EQ(common::readSettings(disk, file)->exporting, common::ExportSettings());
     const common::ExportSettings wanted{.beside_photos = false, .folder = allowed, .longest_side = 2048, .quality = 90};
+    const common::ImportSettings importing{allowed, "{year}/{month}/{day}", core::PairChoice::Raw, true, true};
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.exporting = wanted;
+        settings.importing = importing;
         settings.renaming = {.has_date = false, .number = core::NumberPart::Counter};
         return {};
     }));
     EXPECT_EQ(common::readSettings(disk, file)->exporting, wanted);
+    EXPECT_EQ(common::readSettings(disk, file)->importing, importing);
     EXPECT_EQ(common::readSettings(disk, file)->renaming, (common::RenameSettings{false, core::NumberPart::Counter}));
     EXPECT_NE(disk.read(file, 10000)->find("format"), std::string::npos);
 }

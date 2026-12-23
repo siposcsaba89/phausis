@@ -32,6 +32,7 @@
 
 namespace core
 {
+class ImportPlaces;
 class MainQueue;
 class Workspace;
 
@@ -50,6 +51,7 @@ struct Services
     std::shared_ptr<FileSystem> disk = {}; /// without it no files can be moved
     std::shared_ptr<GalleryHistory> gallery = std::make_shared<GalleryHistory>();
     std::shared_ptr<ImportedStore> imported = {}; /// without it nothing can be imported
+    std::shared_ptr<ImportPlaces> places = {}; /// without it no cameras and cards are found
     /// Runs work that can hang. Nobody waits for it.
     std::function<void(std::function<void()>)> start_thread = [](std::function<void()> work) { std::thread(std::move(work)).detach(); };
     std::function<Time()> now = std::chrono::steady_clock::now;

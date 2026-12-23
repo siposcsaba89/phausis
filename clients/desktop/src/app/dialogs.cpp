@@ -58,6 +58,9 @@ bool Dialogs::start()
         row.RegisterMember("label", &DialogRow::label);
         row.RegisterMember("value", &DialogRow::value);
         row.RegisterMember("is_strong", &DialogRow::is_strong);
+        row.RegisterMember("note", &DialogRow::note);
+        row.RegisterMember("has_check", &DialogRow::has_check);
+        row.RegisterMember("is_on", &DialogRow::is_on);
     }
     constructor.RegisterArray<std::vector<DialogRow>>();
     if (auto field = constructor.RegisterStruct<Field>())
@@ -74,6 +77,7 @@ bool Dialogs::start()
         field.RegisterMember("has_switch", &Field::has_switch);
         field.RegisterMember("is_on", &Field::is_on);
         field.RegisterMember("is_long", &Field::is_long);
+        field.RegisterMember("button", &Field::button);
     }
     constructor.RegisterArray<std::vector<Field>>();
     if (auto button = constructor.RegisterStruct<DialogButton>())
@@ -93,6 +97,7 @@ bool Dialogs::start()
     }
     constructor.RegisterArray<std::vector<MenuItem>>();
     constructor.Bind("title", &m_content.title);
+    constructor.Bind("is_wide", &m_content.is_wide);
     constructor.Bind("lines", &m_content.lines);
     constructor.Bind("fields", &m_content.fields);
     constructor.Bind("ending", &m_content.ending);
@@ -104,6 +109,7 @@ bool Dialogs::start()
     constructor.Bind("space_above", &m_content.space_above);
     constructor.Bind("space_below", &m_content.space_below);
     constructor.Bind("list", &m_content.list);
+    constructor.Bind("has_notes", &m_content.has_notes);
     constructor.Bind("buttons", &m_content.buttons);
     constructor.Bind("has_progress", &m_content.has_progress);
     constructor.Bind("progress", &m_content.progress);
@@ -121,6 +127,8 @@ bool Dialogs::start()
     bind("press", &Dialogs::press);
     bind("choose", &Dialogs::choose);
     bind("toggle", &Dialogs::toggle);
+    bind("press_field", &Dialogs::pressField);
+    bind("toggle_row", &Dialogs::toggleRow);
     using Arguments = Rml::VariantList;
     constructor.BindEventCallback("open_field", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
         openField(size_t(arguments.front().Get<int>()), *event.GetCurrentElement());
@@ -206,6 +214,7 @@ void Dialogs::close()
     m_describe = nullptr;
     m_cancel = nullptr;
     m_fields.clear();
+    m_toggle_row = nullptr;
     ++m_number;
     m_document->Hide();
 }
@@ -266,6 +275,20 @@ void Dialogs::toggle(size_t field)
 {
     if (field < m_fields.size() && m_fields[field].toggle)
         m_fields[field].toggle(!m_fields[field].is_on);
+}
+
+void Dialogs::pressField(size_t field)
+{
+    if (field >= m_fields.size() || !m_fields[field].press)
+        return;
+    const std::function<void()> press = m_fields[field].press;
+    press();
+}
+
+void Dialogs::toggleRow(size_t row)
+{
+    if (row < m_content.list.size() && m_content.list[row].has_check && m_toggle_row)
+        m_toggle_row(size_t(m_content.list_start) + row);
 }
 
 Rml::ElementList Dialogs::buttons() const
@@ -348,7 +371,9 @@ void Dialogs::update()
         DialogContent described = m_describe(m_texts);
         m_cancel = std::move(described.cancel);
         m_fields = std::move(described.fields);
+        m_toggle_row = described.list ? described.list->toggle : nullptr;
         Content content{.title = std::move(described.title),
+            .is_wide = described.is_wide,
             .lines = std::move(described.lines),
             .fields = describe(m_fields),
             .ending = std::move(described.ending),
@@ -408,7 +433,8 @@ std::vector<Dialogs::Field> Dialogs::describe(const std::vector<DialogField> & f
     std::vector<Field> described;
     for (const DialogField & field : fields)
         described.push_back({field.label, field.note, field.choice, field.text, field.ending, field.number,
-            bool(field.list), bool(field.enter), bool(field.slide), bool(field.toggle), field.is_on, field.is_long});
+            bool(field.list), bool(field.enter), bool(field.slide), bool(field.toggle), field.is_on, field.is_long,
+            field.press ? field.button : std::string()});
     return described;
 }
 
@@ -424,8 +450,10 @@ void Dialogs::describe(const DialogList & list, Content & content) const
     content.list_height = height(std::min(list.most, VISIBLE_ROWS));
     content.space_above = height(first);
     content.space_below = height(list.count - last);
+    content.list_start = int(first);
     for (size_t i = first; i < last; ++i)
         content.list.push_back(list.row(i));
+    content.has_notes = std::ranges::any_of(content.list, [](const DialogRow & row) { return !row.note.empty(); });
 }
 
 void Dialogs::scrollList(int pages)

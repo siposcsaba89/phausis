@@ -90,13 +90,15 @@ model::Result<void> checkText(const ArgumentInfo & expected, const Value & value
         return invalid(name + " is not valid UTF-8");
     if (!expected.param && !expected.allowed.empty() && !std::ranges::contains(expected.allowed, *text))
         return invalid(std::format("{} must be one of: {}", name, join(expected.allowed)));
-    if (expected.type == ArgumentType::Text)
+    if (expected.type == ArgumentType::Text || (expected.type == ArgumentType::Source && isCameraSource(*text)))
         return {};
     if (std::ranges::any_of(*text, [](unsigned char c) { return c < 0x20; }))
         return invalid(name + " must not contain control characters");
     const std::filesystem::path path = toPath(*text);
     if (expected.type == ArgumentType::Folder && !path.is_absolute())
         return invalid(name + " must be the full path of a folder");
+    if (expected.type == ArgumentType::Source && !path.is_absolute())
+        return invalid(name + " must be camera, camera:NAME or the full path of a folder");
     if (expected.type == ArgumentType::Photo && (!path.is_absolute() || !path.has_filename()))
         return invalid(name + " must be the full path of a photo");
     return {};
@@ -115,6 +117,7 @@ model::Result<void> check(const ArgumentInfo & expected, const Value & value, co
         return std::holds_alternative<bool>(value.data) ? model::Result<void>() : invalid(name + " must be true or false");
     case ArgumentType::Text:
     case ArgumentType::Photo:
+    case ArgumentType::Source:
     case ArgumentType::Folder: return checkText(expected, value, name);
     case ArgumentType::List:
     {

@@ -40,6 +40,8 @@ public:
 
     /// All entries with this size.
     virtual model::Result<std::vector<ImportedFile>> find(uint64_t size) = 0;
+    /// Of all entries.
+    virtual model::Result<size_t> count() = 0;
     /// All or none, and on the disk when it returns. Of two entries with the same name, size and time the one of an import
     /// stays, otherwise the older one. Returns the number of entries that were written.
     virtual model::Result<size_t> add(std::span<const ImportedFile> files) = 0;

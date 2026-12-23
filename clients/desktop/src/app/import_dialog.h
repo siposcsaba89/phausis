@@ -1,0 +1,124 @@
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+#include <common/settings.h>
+#include <core/import_places.h>
+#include <core/photo_import.h>
+#include <core/workspace.h>
+#include "app/dialogs.h"
+#include "app/job_progress.h"
+#include "logic/dialog_content.h"
+#include "logic/import_messages.h"
+
+namespace desktop
+{
+/// Knows which cameras and cards are connected, asks what to import, starts it, and shows the progress and the result. Belongs to
+/// the main thread. It must end before all it was given.
+class ImportDialog
+{
+public:
+    struct Callbacks
+    {
+        std::function<void()> on_change;
+        /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.
+        std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
+        std::function<void(const core::Job &, const std::filesystem::path & root)> show_photos;
+        std::function<void(const common::ImportSettings &)> save;
+    };
+
+    ImportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress, common::ImportSettings settings,
+        Callbacks callbacks);
+    ~ImportDialog();
+    ImportDialog(const ImportDialog &) = delete;
+    ImportDialog & operator=(const ImportDialog &) = delete;
+
+    void ask();
+    /// The name of a connected camera or card, or empty.
+    std::string foundPlace() const;
+    /// Windows does not tell everything.
+    void refreshPlaces();
+    void update();
+    /// When update() must be called without another reason.
+    std::optional<core::Time> nextDeadline() const;
+    /// The list is complete and fits to the settings.
+    bool isReady() const;
+
+    /// As if the user had chosen it in the dialog of the system.
+    void useSource(const std::filesystem::path & folder);
+    void useFolder(const std::filesystem::path & folder);
+private:
+    struct Marked
+    {
+        core::ImportDays days;
+        std::vector<size_t> files; /// in the list
+        bool videos = false;
+    };
+    /// What the open dialog shows.
+    struct Question
+    {
+        uint64_t dialog = 0;
+        std::optional<core::ImportPlace> place;
+        std::shared_ptr<core::ImportSource> source;
+        std::shared_ptr<std::atomic<bool>> stop;
+        core::ImportCounts counts;
+        std::optional<core::ImportList> list; /// empty until it is complete
+        core::ImportTarget listed_for;
+        uint64_t list_number = 0;
+        bool is_working = false; /// with the list
+        Message list_problem;
+        std::optional<std::string> own_format;
+        core::ImportDays left_out;
+        bool leaves_out_unknown = false;
+        std::optional<Marked> marked;
+        bool is_answered = false;
+        Message problem;
+        Message news;
+    };
+
+    bool isAsking() const;
+    bool hasFormat() const;
+    core::ImportTarget target() const;
+    ImportChoice choice() const;
+    void takePlaces(const std::vector<core::ImportPlace> & places);
+    void choosePlace(core::ImportPlace place);
+    void readList();
+    void takeList(core::ImportList list);
+    /// After the user has changed where the photos go.
+    void followTarget();
+    void stopList();
+    void close();
+
+    DialogContent describe(const Texts & texts);
+    DialogField describeSource(const Texts & texts);
+    DialogField describeFormat(const Texts & texts);
+    DialogList describeDays(const Texts & texts) const;
+    std::vector<MenuItem> sources(const Texts & texts);
+    std::vector<MenuItem> filesToCopy(const Texts & texts);
+    std::vector<MenuItem> formats(const Texts & texts);
+    void toggleRow(size_t row);
+    void chooseFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
+    void mark(bool imported);
+    void readCollection();
+    void start();
+    void finish(const core::Job & job);
+
+    core::Workspace & m_workspace;
+    Dialogs & m_dialogs;
+    JobProgress & m_progress;
+    common::ImportSettings m_settings;
+    Callbacks m_callbacks;
+    std::vector<core::ImportPlace> m_places;
+    std::optional<core::Time> m_look_again;
+    Question m_question;
+    bool m_is_running = false;
+    std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
+    std::shared_ptr<void> m_watch;
+};
+}

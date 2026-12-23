@@ -43,6 +43,8 @@ add_library(desktop_logic STATIC
     src/logic/grid.h
     src/logic/histogram.cpp
     src/logic/histogram.h
+    src/logic/import_messages.cpp
+    src/logic/import_messages.h
     src/logic/key_commands.cpp
     src/logic/key_commands.h
     src/logic/messages.cpp
@@ -163,6 +165,8 @@ add_library(desktop_app STATIC
     src/app/histogram_element.h
     src/app/icon_element.cpp
     src/app/icon_element.h
+    src/app/import_dialog.cpp
+    src/app/import_dialog.h
     src/app/job_progress.cpp
     src/app/job_progress.h
     src/app/main_loop.cpp
@@ -234,6 +238,7 @@ if (BUILD_DESKTOP_DEV)
         dev/export_checks.cpp
         dev/file_checks.cpp
         dev/gallery_checks.cpp
+        dev/import_checks.cpp
         dev/measure.cpp
         dev/preview_renderer.cpp
         dev/preview_renderer.h
@@ -243,16 +248,18 @@ if (BUILD_DESKTOP_DEV)
         dev/script.h
         dev/selection_checks.cpp
     )
-    target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)
 
     add_executable(pixellight_dev dev/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
+    target_include_directories(pixellight_dev PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_link_libraries(pixellight_dev PRIVATE desktop_dev)
     add_dependencies(pixellight_dev desktop_files)
 
     # The validation layer of vcpkg corrupts the heap unless mimalloc is loaded at the start.
     find_package(mimalloc CONFIG REQUIRED)
     add_executable(pixellight_validated dev/main.cpp)
+    target_include_directories(pixellight_validated PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_link_libraries(pixellight_validated PRIVATE mimalloc desktop_dev)
     target_link_options(pixellight_validated PRIVATE /INCLUDE:mi_version)
     add_dependencies(pixellight_validated desktop_files)
@@ -271,6 +278,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_folders.cpp
         tests/test_gallery.cpp
         tests/test_histogram.cpp
+        tests/test_import.cpp
         tests/test_photo_data.cpp
         tests/test_selection.cpp
         tests/test_texts.cpp

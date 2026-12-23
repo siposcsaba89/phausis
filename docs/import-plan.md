@@ -1,7 +1,8 @@
 # Plan: import from the camera
 
-Written on 2026-12-23 after a review. I1 and I2 are built, with the MCP commands of I5. How it works and what differs from this plan is in
-[implementation-notes.md](implementation-notes.md), section "Work packages I1 and I2". Missing: the rest of I0, the dialog (I3), the camera (I4), videos (I5).
+Written on 2026-12-23 after a review. I1 to I5 are built. How it works and what differs from this plan is in
+[implementation-notes.md](implementation-notes.md), in the two sections about the import. Missing: the rest of I0, and a try of I4 with the real camera, because it
+was only tested with a simulated one.
 
 ## What the owner decided
 
@@ -46,6 +47,7 @@ Written on 2026-12-23 after a review. I1 and I2 are built, with the MCP commands
   the new photos, and sorting them out happens there.
 - Thumbnails from the device come later, because they depend on what the camera can do.
 - No window opens by itself when a camera is plugged in. The gallery shows a button with the number of new photos.
+  Built: the button only names the camera, because counting would open it without being asked.
 - When no camera is found, a hint says that Wi-Fi in the camera must be off.
 
 ## What the camera does
@@ -90,9 +92,9 @@ Not tried yet: a camera that switches itself off, and the same card in a reader.
 | I0 | Small read-only tool that tries the real camera: names, dates and ids after connecting again, speed, stopping a read, pulling out the cable, the same card in a reader |
 | I1 (done) | Entries for imported files, rule for known ones, folder format, reading the present collection |
 | I2 (done) | Source for a card or folder, copying, import job, command line |
-| I3 | Dialog with the days. From here a card in a reader works |
-| I4 | Source for the camera on the cable |
-| I5 | Videos. The MCP commands came with I2 |
+| I3 (done) | Dialog with the days. From here a card in a reader works |
+| I4 (done, not tried with the real camera) | Source for the camera on the cable |
+| I5 (done) | Videos. The MCP commands came with I2 |
 | Later | Thumbnails from the camera, renaming during the import, phones, Linux and macOS |
 
 I0 comes first, because its results can change the key and I4.

@@ -71,6 +71,10 @@ void checkExport(Application & application, Script & script, class Report & repo
 void checkGalleryExport(Application & application, Script & script, class Report & report);
 void showExport(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
+/// With a simulated camera.
+void checkImport(Application & application, Script & script, class Report & report);
+void showImport(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
 void showFileDialogs(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
 /// For a folder with some hundred photos.

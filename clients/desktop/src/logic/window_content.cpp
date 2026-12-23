@@ -46,6 +46,7 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"pick_white_balance", UiAction::PickWhiteBalance},
     {"auto_white_balance", UiAction::AutoWhiteBalance},
     {"export", UiAction::Export},
+    {"import", UiAction::Import},
     {"minimise", UiAction::Minimise},
     {"maximise", UiAction::Maximise},
     {"close", UiAction::Close},

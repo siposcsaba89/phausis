@@ -20,6 +20,7 @@ find_package(Threads REQUIRED)
 set(PUBLIC_HDRS
     include/${PROJECT_NAME}/action.h
     include/${PROJECT_NAME}/command_list.h
+    include/${PROJECT_NAME}/camera.h
     include/${PROJECT_NAME}/commands.h
     include/${PROJECT_NAME}/document.h
     include/${PROJECT_NAME}/edit_files.h
@@ -34,6 +35,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/history.h
     include/${PROJECT_NAME}/import_folders.h
     include/${PROJECT_NAME}/import_list.h
+    include/${PROJECT_NAME}/import_places.h
     include/${PROJECT_NAME}/import_source.h
     include/${PROJECT_NAME}/imported_store.h
     include/${PROJECT_NAME}/jobs.h
@@ -56,6 +58,9 @@ add_library(${PROJECT_NAME} STATIC
     src/action.cpp
     src/arguments.cpp
     src/arguments.h
+    src/camera_source.cpp
+    $<$<PLATFORM_ID:Windows>:src/camera_windows.cpp>
+    $<$<PLATFORM_ID:Windows>:src/camera_windows.h>
     src/command_list.cpp
     src/commands.cpp
     src/document.cpp
@@ -81,6 +86,8 @@ add_library(${PROJECT_NAME} STATIC
     src/import_commands.h
     src/import_folders.cpp
     src/import_list.cpp
+    src/import_places.cpp
+    $<IF:$<PLATFORM_ID:Windows>,src/import_places_windows.cpp,src/import_places_other.cpp>
     src/imported_store.cpp
     src/jobs.cpp
     src/jpeg_pairs.cpp
@@ -111,6 +118,9 @@ add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_link_libraries(${PROJECT_NAME}
     PUBLIC ::model ::color
     PRIVATE Threads::Threads $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
+if (WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE cfgmgr32 ole32 PortableDeviceGuids)
+endif()
 # A new ParamId must be handled everywhere.
 target_compile_options(${PROJECT_NAME} PRIVATE
     $<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Werror=switch>
@@ -147,6 +157,7 @@ if (BUILD_UNIT_TESTS)
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
     add_executable(core_tests
+        tests/test_camera.cpp
         tests/test_command_list.cpp
         tests/test_commands.cpp
         tests/test_document.cpp
@@ -167,6 +178,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_threads.cpp
         tests/test_workspace.cpp
     )
+    target_compile_definitions(core_tests PRIVATE CORE_SOURCES="${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(core_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main)
     set_target_properties(core_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(core_tests)

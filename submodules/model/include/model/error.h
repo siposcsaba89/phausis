@@ -21,7 +21,8 @@ enum class ErrorCode
     GpuFailure,
     Busy, /// the photo or the file is in use, later it can succeed
     Replaced, /// a newer request for the same view took its place
-    Cancelled
+    Cancelled,
+    Disconnected /// the camera or the card with the file is gone, and may come back
 };
 
 struct Error

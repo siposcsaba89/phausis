@@ -51,6 +51,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         case 'n': return press.shift ? KeyCommand::NewFolder : KeyCommand::None;
         case 'b': return KeyCommand::ToggleFolders;
         case 'e': return press.shift ? KeyCommand::None : KeyCommand::Export;
+        case 'i': return press.shift ? KeyCommand::None : KeyCommand::Import;
         case '0': return KeyCommand::ZoomFit;
         case '1': return KeyCommand::ZoomFull;
         default: return typing ? KeyCommand::None : clipboardCommand(press);

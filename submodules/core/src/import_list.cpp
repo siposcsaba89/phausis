@@ -1,7 +1,6 @@
 #include "core/import_list.h"
 
 #include <algorithm>
-#include <array>
 #include <map>
 #include <ranges>
 #include <string_view>
@@ -24,8 +23,6 @@ using Name = fs::path::string_type;
 const std::chrono::milliseconds BETWEEN_REPORTS{250};
 /// A JPEG with the name of a raw file, but from another time, is a photo of its own.
 const std::chrono::minutes SAME_PHOTO{1};
-const std::array<std::string_view, 13> VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mts", ".m2ts", ".m4v", ".mxf", ".mpg",
-    ".mpeg", ".3gp", ".mkv", ".wmv", ".crm"};
 
 std::unexpected<model::Error> error(model::ErrorCode code, std::string message)
 {
@@ -35,11 +32,6 @@ std::unexpected<model::Error> error(model::ErrorCode code, std::string message)
 std::unexpected<model::Error> cancelled()
 {
     return error(model::ErrorCode::Cancelled, "the reading was cancelled");
-}
-
-bool isVideoName(const fs::path & name)
-{
-    return std::ranges::any_of(VIDEO_EXTENSIONS, [&](std::string_view known) { return isSameName(name.extension(), known); });
 }
 
 Day dayOf(const SourceFile & file)
@@ -115,6 +107,8 @@ void findPhotos(std::vector<ListedImport> & files)
         const auto raw = raws.find({file.file.path.parent_path(), nameKey(file.file.path.stem())});
         if (raw == raws.end() || isApart(files[raw->second].file, file.file))
             continue;
+        if (file.is_video)
+            continue;
         file.photo = raw->second;
         file.day = files[raw->second].day;
     }
@@ -126,6 +120,7 @@ model::Result<void> evaluate(ImportList & list, TargetFolders * folders)
     std::vector<uint8_t> has_raw(list.files.size()), has_jpeg(list.files.size());
     for (const ListedImport & file : list.files)
         (file.is_raw ? has_raw : has_jpeg)[file.photo] = 1;
+    list.counts.videos = list.counts.known_videos = {};
     std::map<Day, ImportDay> days;
     for (ListedImport & file : list.files)
     {
@@ -141,6 +136,12 @@ model::Result<void> evaluate(ImportList & list, TargetFolders * folders)
             day.folder = (*folder)->path;
             file.is_in_folder = (*folder)->files.contains(key) || (!file.is_raw && (*folder)->tidied.contains(key));
         }
+        if (file.is_video)
+        {
+            (file.isKnown() ? day.known_videos : day.videos).add(file.file.size);
+            (file.isKnown() ? list.counts.known_videos : list.counts.videos).add(file.file.size);
+            continue;
+        }
         const bool is_pair = has_raw[file.photo] && has_jpeg[file.photo];
         (file.isKnown() ? day.known : !is_pair ? day.new_files.alone : file.is_raw ? day.new_files.raws : day.new_files.jpegs)
             .add(file.file.size);
@@ -153,12 +154,16 @@ model::Result<ImportList> readList(const Services & services, ImportSource & sou
     const std::atomic<bool> & stop, const std::function<void(ImportCounts)> & report)
 {
     ImportList list;
+    const auto remembered = services.imported->count();
+    if (!remembered)
+        return std::unexpected(remembered.error());
+    list.counts.remembered = *remembered;
     std::optional<model::Error> problem;
     auto next_report = std::chrono::steady_clock::now() + BETWEEN_REPORTS;
     auto unread = source.list([&](SourceFile file) {
-        const bool is_raw = isRawName(file.path);
-        if (!is_raw && !isJpegName(file.path))
-            (isVideoName(file.path) ? list.counts.videos : list.counts.others).add(file.size);
+        const bool is_raw = isRawName(file.path), is_video = !is_raw && isVideoName(file.path);
+        if (!is_raw && !is_video && !isJpegName(file.path))
+            list.counts.others.add(file.size);
         else
         {
             const auto entries = services.imported->find(file.size);
@@ -168,7 +173,7 @@ model::Result<ImportList> readList(const Services & services, ImportSource & sou
                 return false;
             }
             const bool is_known = isImported(toUtf8(file.path.filename()), file.time, *entries);
-            list.files.push_back({std::move(file), is_raw, is_known});
+            list.files.push_back({std::move(file), is_raw, is_video, is_known});
         }
         if (report && std::chrono::steady_clock::now() >= next_report)
         {
@@ -282,18 +287,18 @@ void changeTarget(Workspace & workspace, ImportList list, ImportTarget target,
         workspace.services().workers->run(WorkKind::Load, [disk = workspace.services().disk, shared, target, finish] {
             finish(withoutExceptions([&]() -> model::Result<ImportList> {
                 TargetFolders folders(disk, target);
-                return evaluate(*shared, &folders).transform([&] { return std::move(*shared); });
+                return evaluate(*shared, target.folder.empty() ? nullptr : &folders).transform([&] { return std::move(*shared); });
             }));
         });
     }, std::move(done));
 }
 
-void markDays(Workspace & workspace, const ImportList & list, const ImportDays & days, bool imported,
+void markDays(Workspace & workspace, const ImportList & list, const ImportDays & days, bool videos, bool imported,
     std::function<void(model::Result<size_t>)> done)
 {
     std::vector<ImportedFile> files;
     for (const ListedImport & file : list.files)
-        if (file.day && days.contains(*file.day) && !(imported && file.is_remembered))
+        if (file.day && days.contains(*file.day) && (videos || !file.is_video) && !(imported && file.is_remembered))
             files.push_back({toUtf8(file.file.path.filename()), file.file.size, file.file.time, {}, {}, ImportOrigin::Marked});
     submitFor<size_t>(workspace, [&workspace, files = std::move(files), imported](std::function<void(model::Result<size_t>)> finish) {
         workspace.services().workers->run(WorkKind::Save, [store = workspace.services().imported, files, imported, finish] {
@@ -311,9 +316,11 @@ std::vector<ImportPhoto> choosePhotos(const ImportList & list, const ImportSelec
     for (const ListedImport & file : list.files)
     {
         const bool is_pair = has_raw[file.photo] && has_jpeg[file.photo];
-        const bool is_chosen = !is_pair || selection.choice == PairChoice::Both || (selection.choice == PairChoice::Raw) == file.is_raw;
-        const bool has_day = !selection.days || (file.day && selection.days->contains(*file.day));
-        photos[file.photo].files.push_back({file.file, file.is_raw, is_chosen && has_day && (selection.again || !file.isKnown())});
+        const bool is_chosen = file.is_video ? selection.videos :
+            !is_pair || selection.choice == PairChoice::Both || (selection.choice == PairChoice::Raw) == file.is_raw;
+        const bool has_day = !selection.days || (file.day ? selection.days->contains(*file.day) : selection.without_day);
+        photos[file.photo].files.push_back({file.file, file.is_raw, file.is_video,
+            is_chosen && has_day && (selection.again || !file.isKnown())});
     }
     std::vector<ImportPhoto> result;
     for (ImportPhoto & photo : photos | std::views::values)

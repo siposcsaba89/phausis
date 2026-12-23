@@ -177,7 +177,8 @@ TEST_F(Import, ListsWhatIsNewForEachDay)
     addPair("IMG_1");
     addPair("IMG_2");
     add(DCIM / "IMG_3.JPG", "alone", NOON + 24h);
-    files->files["E:/DCIM/100CANON/MVI_4.MP4"] = "video";
+    files->files[DCIM / "MVI_4.MP4"] = "video";
+    files->times[DCIM / "MVI_4.MP4"] = NOON.time_since_epoch().count();
     files->files["E:/MISC/x.CTG"] = "?";
     files->files["E:/System Volume Information/x"] = "?";
     files->files[DAY_FOLDER / "IMG_2.CR2"] = files->files[DCIM / "IMG_2.CR2"];
@@ -197,13 +198,13 @@ TEST_F(Import, ListsWhatIsNewForEachDay)
     EXPECT_EQ(found->counts.others, (FileAmount{1, 1}));
 
     std::optional<model::Result<size_t>> marked;
-    core::markDays(*workspace, *found, {DAY}, true, [&](auto count) { marked = count; });
+    core::markDays(*workspace, *found, {DAY}, true, true, [&](auto count) { marked = count; });
     settle();
-    EXPECT_EQ(*marked, 4u);
+    EXPECT_EQ(*marked, 5u) << "also the video";
     EXPECT_EQ(list()->counts.newFiles().chosen(PairChoice::Both).files, 1u);
-    core::markDays(*workspace, *found, {DAY}, false, [&](auto count) { marked = count; });
+    core::markDays(*workspace, *found, {DAY}, true, false, [&](auto count) { marked = count; });
     settle();
-    EXPECT_EQ(*marked, 4u);
+    EXPECT_EQ(*marked, 5u);
     EXPECT_TRUE(imported->entries.empty());
 
     std::optional<model::Result<core::ImportList>> other;

@@ -45,6 +45,7 @@ struct PairedJpeg
 bool isJpegName(const std::filesystem::path & name);
 /// Also raw files of cameras that PixelLight cannot read.
 bool isRawName(const std::filesystem::path & name);
+bool isVideoName(const std::filesystem::path & name);
 /// Without regard to upper and lower case in ASCII, as Windows sees names.
 bool isSameName(const std::filesystem::path & a, const std::filesystem::path & b);
 
