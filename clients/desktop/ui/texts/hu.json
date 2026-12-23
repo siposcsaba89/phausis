@@ -46,7 +46,7 @@
     "editor.auto": "Auto",
     "editor.auto_tip": "Fehéregyensúly a fotó színei alapján",
 
-    "tools.adjust": "Beállítás",
+    "tools.adjust": "Kidolgozás",
     "tools.adjust_tip": "Fény, szín és tónusgörbe",
     "tools.crop": "Vágás",
     "tools.crop_tip": "Vágás, kiegyenesítés és forgatás (C)",
@@ -61,7 +61,7 @@
     "crop.right": "Jobbra",
     "crop.right_tip": "Forgatás jobbra (R)",
     "crop.reset": "Alaphelyzet",
-    "crop.reset_tip": "Újra a teljes fotó, kiegyenesítés és forgatás nélkül",
+    "crop.reset_tip": "Eredeti kép",
     "crop.cancel": "Mégse",
     "crop.cancel_tip": "Vissza a vágás előtti állapothoz (Esc)",
     "crop.done": "Kész",

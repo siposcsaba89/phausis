@@ -33,6 +33,7 @@ Update the state column when a package is merged.
 | C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | Done, merged |
 | C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
 | C11 | File functions in the window: collapse all, show in Explorer, new folder, RAW+JPG mark, number of JPEGs not shown, move, rename, recycle, tidy JPEGs | A8, C6, C9 | |
+| C12 | Rename several photos at once: a pattern with name, date and a counter, a preview of all new names, one undo for the group. Edits, camera JPEGs and `.xmp` files go along. Also as a command for the command line and MCP. | C6, C11 | |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 
