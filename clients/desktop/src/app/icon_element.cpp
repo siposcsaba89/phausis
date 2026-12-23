@@ -1,0 +1,164 @@
+#include "app/icon_element.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <vector>
+#include <RmlUi/Core/ComputedValues.h>
+#include <RmlUi/Core/Mesh.h>
+#include <RmlUi/Core/PropertyIdSet.h>
+#include <RmlUi/Core/RenderManager.h>
+
+namespace desktop
+{
+namespace
+{
+using Points = std::vector<Rml::Vector2f>;
+
+struct Line
+{
+    Points points;
+    bool closed = false;
+};
+
+struct Drawing
+{
+    std::string_view name;
+    float grid; /// the positions are 0 to this number
+    float width;
+    std::vector<Line> lines;
+};
+
+/// Angles in degrees, clockwise from the right.
+Points arc(Rml::Vector2f centre, float radius, float from, float to)
+{
+    constexpr int STEPS = 24;
+    Points points;
+    for (int i = 0; i <= STEPS; ++i)
+    {
+        const float angle = (from + (to - from) * float(i) / STEPS) * std::numbers::pi_v<float> / 180.0f;
+        points.push_back(centre + Rml::Vector2f(std::cos(angle), std::sin(angle)) * radius);
+    }
+    return points;
+}
+
+Points joined(std::initializer_list<Points> parts)
+{
+    Points result;
+    for (const Points & part : parts)
+        result.insert(result.end(), part.begin(), part.end());
+    return result;
+}
+
+const std::vector<Drawing> & drawings()
+{
+    static const std::vector<Drawing> all{
+        {"open", 16.0f, 1.3f, {{{{2, 13}, {2, 3.5f}, {6.2f, 3.5f}, {7.8f, 5.3f}, {14, 5.3f}, {14, 13}}, true}}},
+        {"undo", 16.0f, 1.3f,
+            {{joined({{{2.8f, 6.3f}}, arc({9.8f, 9.3f}, 3, -90, 90), {{6, 12.3f}}})},
+             {{{5.8f, 3.3f}, {2.8f, 6.3f}, {5.8f, 9.3f}}}}},
+        {"redo", 16.0f, 1.3f,
+            {{joined({{{13.2f, 6.3f}}, arc({6.2f, 9.3f}, 3, 270, 90), {{10, 12.3f}}})},
+             {{{10.2f, 3.3f}, {13.2f, 6.3f}, {10.2f, 9.3f}}}}},
+        {"reset", 16.0f, 1.3f, {{arc({8, 8.4f}, 5, -145, 150)}, {{{3.6f, 2.4f}, {3.9f, 5.6f}, {7.1f, 5.4f}}}}},
+        {"photo", 16.0f, 0.8f,
+            {{{{1.5f, 3}, {14.5f, 3}, {14.5f, 13}, {1.5f, 13}}, true},
+             {{{1.5f, 11.2f}, {5.6f, 7.2f}, {8.4f, 9.9f}, {10.4f, 8.2f}, {14.5f, 11.8f}}},
+             {arc({10.8f, 5.7f}, 1, 0, 345), true}}},
+        {"dismiss", 10.0f, 1.2f, {{{{1.5f, 1.5f}, {8.5f, 8.5f}}}, {{{8.5f, 1.5f}, {1.5f, 8.5f}}}}},
+        {"minimise", 10.0f, 1.0f, {{{{0, 5.5f}, {10, 5.5f}}}}},
+        {"maximise", 10.0f, 1.0f, {{{{0.5f, 0.5f}, {9.5f, 0.5f}, {9.5f, 9.5f}, {0.5f, 9.5f}}, true}}},
+        {"restore", 10.0f, 1.0f,
+            {{{{0.5f, 2.5f}, {7.5f, 2.5f}, {7.5f, 9.5f}, {0.5f, 9.5f}}, true},
+             {{{2.5f, 2.5f}, {2.5f, 0.5f}, {9.5f, 0.5f}, {9.5f, 7.5f}, {7.5f, 7.5f}}}}},
+        {"close", 10.0f, 1.0f, {{{{0.5f, 0.5f}, {9.5f, 9.5f}}}, {{{9.5f, 0.5f}, {0.5f, 9.5f}}}}},
+    };
+    return all;
+}
+
+/// Soft edges make the line smooth also without multisampling.
+void addLine(Rml::Mesh & mesh, const Line & line, float scale, float width, Rml::ColourbPremultiplied colour)
+{
+    const Rml::ColourbPremultiplied clear(0, 0, 0, 0);
+    const float inner = std::max(0.0f, width * 0.5f - 0.5f);
+    const float outer = width * 0.5f + 0.5f;
+    const int count = int(line.points.size());
+    const int base = int(mesh.vertices.size());
+    const auto direction = [&](int from) {
+        const Rml::Vector2f step = line.points[(from + 1) % count] - line.points[from % count];
+        return step.Normalise();
+    };
+    for (int i = 0; i < count; ++i)
+    {
+        const Rml::Vector2f before = i > 0 || line.closed ? direction(i + count - 1) : direction(0);
+        const Rml::Vector2f after = i + 1 < count || line.closed ? direction(i) : direction(count - 2);
+        const Rml::Vector2f middle = (before + after).Normalise();
+        const Rml::Vector2f normal(-middle.y, middle.x);
+        const float corner = std::max(0.4f, normal.DotProduct({-before.y, before.x}));
+        const Rml::Vector2f side = normal * (1.0f / corner);
+        const Rml::Vector2f point = line.points[i] * scale;
+        mesh.vertices.push_back({point - side * outer, clear, {}});
+        mesh.vertices.push_back({point - side * inner, colour, {}});
+        mesh.vertices.push_back({point + side * inner, colour, {}});
+        mesh.vertices.push_back({point + side * outer, clear, {}});
+    }
+    for (int i = 0; i < (line.closed ? count : count - 1); ++i)
+    {
+        const int from = base + i * 4;
+        const int to = base + (i + 1) % count * 4;
+        for (int band = 0; band < 3; ++band)
+            mesh.indices.insert(mesh.indices.end(), {from + band, from + band + 1, to + band + 1, from + band,
+                                                     to + band + 1, to + band});
+    }
+}
+
+const Drawing * find(std::string_view name)
+{
+    const auto it = std::ranges::find(drawings(), name, &Drawing::name);
+    return it == drawings().end() ? nullptr : &*it;
+}
+}
+
+RMLUI_RTTI_Define(IconElement)
+
+bool IconElement::isKnown(std::string_view name)
+{
+    return find(name);
+}
+
+void IconElement::OnResize()
+{
+    m_outdated = true;
+}
+
+void IconElement::OnPropertyChange(const Rml::PropertyIdSet & changed)
+{
+    Element::OnPropertyChange(changed);
+    if (changed.Contains(Rml::PropertyId::Color) || changed.Contains(Rml::PropertyId::Opacity))
+        m_outdated = true;
+}
+
+void IconElement::OnAttributeChange(const Rml::ElementAttributes & changed)
+{
+    Element::OnAttributeChange(changed);
+    m_outdated = true;
+}
+
+void IconElement::OnRender()
+{
+    if (m_outdated)
+    {
+        m_outdated = false;
+        Rml::Mesh mesh = m_geometry.Release(Rml::Geometry::ReleaseMode::ClearMesh);
+        if (const Drawing * drawing = find(GetAttribute<Rml::String>("name", "")))
+        {
+            const float scale = GetBox().GetSize().x / drawing->grid;
+            const auto colour = GetComputedValues().color().ToPremultiplied(GetComputedValues().opacity());
+            for (const Line & line : drawing->lines)
+                addLine(mesh, line, scale, drawing->width * scale, colour);
+        }
+        m_geometry = GetRenderManager()->MakeGeometry(std::move(mesh));
+    }
+    m_geometry.Render(GetAbsoluteOffset(Rml::BoxArea::Content).Round());
+}
+}

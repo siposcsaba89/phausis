@@ -1,0 +1,55 @@
+#pragma once
+
+#include <functional>
+#include <string>
+#include <vector>
+#include "app/application.h"
+#include "dev/preview_renderer.h"
+
+namespace desktop::dev
+{
+/// Uses the window like a person, with its own input events. The real mouse and keyboard are not touched.
+class Script
+{
+public:
+    static constexpr uint32_t DEVICE = 0xBEEF; /// for StartOptions::only_input_from
+
+    explicit Script(Application & application);
+
+    /// False when it takes longer than the limit.
+    bool waitUntil(const std::function<bool()> & reached, double limit_ms = 10000.0);
+    bool settle();
+    void runFor(double milliseconds);
+
+    void move(model::Point point, bool pressed = false);
+    void press(model::Point point);
+    void release(model::Point point);
+    void click(model::Point point);
+    void doubleClick(model::Point point);
+    void wheel(float steps, model::Point point);
+    void key(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
+    void keyDown(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
+    void keyUp(SDL_Keycode key);
+    void type(const char * text);
+
+    Rml::Element * find(const std::string & selector);
+    Rml::Element * control(const std::string & param);
+    model::Point middleOf(Rml::Element * element);
+    /// 0 to 1 of the rail.
+    model::Point onRail(const std::string & param, float position);
+    model::Point onThumb(const std::string & param);
+    std::string textOf(const std::string & param);
+    /// Selects the text of the field and types another one.
+    void enter(const std::string & param, const char * text);
+private:
+    void send(SDL_Event event);
+
+    Application & m_application;
+};
+
+/// Each returns the exit code.
+int runChecks(Application & application, Script & script, PreviewRenderer & renderer,
+    const std::filesystem::path & photos);
+int runMeasurements(Application & application, Script & script, PreviewRenderer & renderer);
+int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
+}

@@ -1,0 +1,172 @@
+#pragma once
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <SDL3/SDL.h>
+#include <core/workspace.h>
+#include "app/main_loop.h"
+#include "app/picture_source.h"
+#include "app/ui.h"
+#include "gpu/graphics.h"
+#include "logic/draw_reasons.h"
+#include "logic/editor.h"
+#include "logic/key_commands.h"
+#include "logic/picture_requests.h"
+#include "logic/view.h"
+#include "logic/window_content.h"
+#include "system/title_bar.h"
+
+namespace desktop
+{
+struct StartOptions
+{
+    std::optional<std::filesystem::path> photo;
+    bool native_title_bar = false;
+    bool log_frames = false; /// names the reason of each frame
+    gpu::GraphicsOptions graphics;
+
+    model::Size window; /// empty for a size that fits the screen
+    float scale = 0.0f; /// 0 for the one of the screen
+    bool hidden = false;
+    bool focus = true;
+    std::string badge; /// always visible over the photo
+    /// Input from other devices is ignored, so a script can run while somebody uses the computer.
+    std::optional<uint32_t> only_input_from;
+};
+
+struct Parts
+{
+    std::shared_ptr<model::Renderer> renderer;
+    /// Optional. Otherwise the pictures of the renderer come through memory.
+    std::function<std::unique_ptr<PictureSource>(gpu::Graphics &, std::function<void()> on_ready)> pictures;
+};
+
+/// The window and its main loop. It draws only when there is a reason.
+class Application final : private UiEvents
+{
+public:
+    /// Before it, SDL must have started.
+    static model::Result<std::unique_ptr<Application>> create(StartOptions options, Parts parts);
+    ~Application();
+    Application(const Application &) = delete;
+    Application & operator=(const Application &) = delete;
+
+    void run();
+    /// Waits for something to do and does it. False after the end.
+    bool step(std::chrono::duration<double, std::milli> longest_wait);
+    /// Saves the edits. False when the user wants to try again.
+    bool close();
+
+    void open(const std::filesystem::path & file);
+    void toggleFullScreen();
+    /// Nothing is loading, moving or waiting to be drawn.
+    bool isSettled() const;
+    /// Draws into an image instead of the window until it is called without a size.
+    void drawToImage(std::optional<model::Size> size, float scale = 1.0f);
+
+    SDL_Window * window() const;
+    Ui & ui();
+    Editor & editor();
+    const View & view() const;
+    gpu::Graphics & graphics();
+    const DrawReasons & reasons() const;
+    int framesDrawn() const;
+    /// Of the picture on the screen.
+    uint64_t shownPicture() const;
+    uint64_t requestedPicture() const;
+    double firstFrameTime() const; /// milliseconds since the start of the program
+    double firstPictureTime() const;
+private:
+    struct WindowCloser
+    {
+        void operator()(SDL_Window * window) const { SDL_DestroyWindow(window); }
+    };
+    struct ShownPicture
+    {
+        uint64_t number = 0;
+        uint64_t photo_number = 0;
+        std::optional<model::Rect> region; /// empty without a picture
+    };
+
+    Application(StartOptions options, Parts parts);
+    model::Result<void> start();
+    bool createWindow();
+    void startCore();
+
+    void act(UiAction action) override;
+    void pressSlider(const std::string & param, float pointer, float half_thumb) override;
+    void resetControl(const std::string & param) override;
+    void choose(const std::string & param, const std::string & choice) override;
+    void enterText(const std::string & param, const std::string & text) override;
+    void stepByKey(const std::string & param, int direction) override;
+    void finishKeys() override;
+    void pressPhoto(model::Point point) override;
+    void doubleClickPhoto(model::Point point) override;
+    void turnWheel(float steps, model::Point point) override;
+
+    static bool SDLCALL watchResize(void * self, SDL_Event * event);
+    void handle(SDL_Event & event);
+    bool isIgnored(const SDL_Event & event) const;
+    void handleKey(SDL_Event & event);
+    void handleMotion(SDL_Event & event);
+    bool run(KeyCommand command);
+    void cancel();
+    void chooseFile();
+    void stopPointer();
+
+    bool isPaused() const;
+    bool isMoving() const;
+    model::Size windowPixels() const;
+    float windowScale() const;
+    void refreshSize();
+    WindowContent content() const;
+    /// Brings the elements up to date and asks for the picture.
+    void prepare();
+    void paint();
+    void drawNow();
+    void requestPicture();
+    void takePicture();
+    void fail(const model::Error & error);
+
+    StartOptions m_options;
+    Parts m_parts;
+    std::unique_ptr<SDL_Window, WindowCloser> m_window;
+    WakeUp m_wake_up;
+    system::TitleBar m_title_bar;
+    bool m_own_title_bar = false;
+    std::unique_ptr<gpu::Graphics> m_graphics;
+    std::unique_ptr<Ui> m_ui;
+
+    std::shared_ptr<core::Workers> m_workers;
+    std::unique_ptr<core::Workspace> m_workspace;
+    std::unique_ptr<Editor> m_editor;
+    std::unique_ptr<PictureSource> m_pictures;
+
+    View m_view;
+    uint64_t m_view_photo = 0;
+    std::optional<model::Point> m_panning;
+    PictureRequests m_requests;
+    ShownPicture m_shown;
+    /// The dialog answers from another thread, perhaps after the end of the window.
+    std::shared_ptr<std::atomic<bool>> m_dialog_open = std::make_shared<std::atomic<bool>>(false);
+    std::optional<model::Size> m_image_size;
+    float m_image_scale = 1.0f;
+
+    DrawReasons m_reasons;
+    std::string m_frame_reasons;
+    bool m_prepared = false;
+    bool m_drawing = false;
+    double m_hold_until = 0.0;
+    double m_last_frame = 0.0;
+    int m_frames = 0;
+    double m_first_frame = 0.0;
+    double m_first_picture = 0.0;
+    bool m_running = true;
+};
+}

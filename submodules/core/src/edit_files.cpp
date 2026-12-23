@@ -1,6 +1,7 @@
 #include "core/edit_files.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 #include <utility>
 #include "edit_format.h"
@@ -37,6 +38,19 @@ bool isOfAnotherPhoto(const std::string & text, const PhotoFingerprint & fingerp
     return parsed && parsed->fingerprint && (parsed->fingerprint->size != fingerprint.size ||
         parsed->fingerprint->start_hash != fingerprint.start_hash);
 }
+}
+
+fs::path defaultEditFolder()
+{
+#ifdef _WIN32
+    const wchar_t * data = _wgetenv(L"LOCALAPPDATA");
+    const fs::path folder = data ? fs::path(data) : fs::temp_directory_path();
+#else
+    const char * data = std::getenv("XDG_DATA_HOME");
+    const char * home = std::getenv("HOME");
+    const fs::path folder = data ? fs::path(data) : home ? fs::path(home) / ".local" / "share" : fs::temp_directory_path();
+#endif
+    return folder / "PixelLight" / "edits";
 }
 
 EditFiles::EditFiles(std::shared_ptr<FileSystem> files, fs::path fallback_folder) :

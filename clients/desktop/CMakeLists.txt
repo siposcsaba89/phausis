@@ -1,0 +1,181 @@
+cmake_minimum_required(VERSION 3.23)
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
+project(desktop C CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
+set(CMAKE_MAP_IMPORTED_CONFIG_MINSIZEREL RelWithDebInfo Release "")
+set(CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO RelWithDebInfo Release "")
+
+option(BUILD_UNIT_TESTS "Build the unit tests that need no GPU, requires gtest" OFF)
+option(BUILD_DESKTOP_DEV "Build the window with a test renderer and its checks, requires mimalloc" OFF)
+
+set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+
+add_library(desktop_logic STATIC
+    src/logic/controls.cpp
+    src/logic/controls.h
+    src/logic/draw_reasons.cpp
+    src/logic/draw_reasons.h
+    src/logic/editor.cpp
+    src/logic/editor.h
+    src/logic/key_commands.cpp
+    src/logic/key_commands.h
+    src/logic/messages.cpp
+    src/logic/messages.h
+    src/logic/newest.h
+    src/logic/picture_requests.cpp
+    src/logic/picture_requests.h
+    src/logic/view.cpp
+    src/logic/view.h
+    src/logic/window_content.cpp
+    src/logic/window_content.h
+)
+target_include_directories(desktop_logic PUBLIC src)
+target_link_libraries(desktop_logic PUBLIC ::core ::model)
+
+find_package(RmlUi CONFIG REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
+find_package(volk CONFIG REQUIRED)
+find_path(VMA_INCLUDE_DIR vk_mem_alloc.h PATH_SUFFIXES vma REQUIRED)
+find_program(GLSLC glslc REQUIRED HINTS ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/shaderc)
+
+set(SHADER_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/shaders)
+file(MAKE_DIRECTORY ${SHADER_FOLDER})
+foreach(shader ui.vert colour.frag texture.frag gradient.frag)
+    add_custom_command(OUTPUT ${SHADER_FOLDER}/${shader}.inc
+        COMMAND ${GLSLC} -O -mfmt=c -o ${SHADER_FOLDER}/${shader}.inc ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}
+        DEPENDS shaders/${shader})
+    list(APPEND SHADER_FILES ${SHADER_FOLDER}/${shader}.inc)
+endforeach()
+
+add_library(desktop_gpu STATIC
+    src/gpu/device.cpp
+    src/gpu/device.h
+    src/gpu/graphics.cpp
+    src/gpu/graphics.h
+    src/gpu/memory.cpp
+    src/gpu/memory.h
+    src/gpu/picture_display.cpp
+    src/gpu/picture_display.h
+    src/gpu/screen.cpp
+    src/gpu/screen.h
+    src/gpu/shared_pictures.cpp
+    src/gpu/shared_pictures.h
+    src/gpu/ui_renderer.cpp
+    src/gpu/ui_renderer.h
+    src/gpu/vulkan.cpp
+    src/gpu/vulkan.h
+    src/system/system.h
+    src/system/title_bar.h
+    ${SHADER_FILES}
+)
+target_include_directories(desktop_gpu PUBLIC src PRIVATE ${SHADER_FOLDER})
+target_include_directories(desktop_gpu SYSTEM PUBLIC ${VMA_INCLUDE_DIR})
+target_link_libraries(desktop_gpu PUBLIC ::model volk::volk_headers RmlUi::RmlUi SDL3::SDL3)
+target_compile_definitions(desktop_gpu PUBLIC VK_NO_PROTOTYPES)
+if (WIN32)
+    target_sources(desktop_gpu PRIVATE src/system/system_windows.cpp)
+    target_compile_definitions(desktop_gpu PUBLIC VK_USE_PLATFORM_WIN32_KHR NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(desktop_gpu PUBLIC comctl32 dwmapi ole32 shell32 user32)
+else()
+    target_sources(desktop_gpu PRIVATE src/system/system_linux.cpp)
+    target_compile_definitions(desktop_gpu PUBLIC VK_USE_PLATFORM_WAYLAND_KHR VK_USE_PLATFORM_XLIB_KHR)
+endif()
+
+add_library(desktop_app STATIC
+    src/app/application.cpp
+    src/app/application.h
+    src/app/icon_element.cpp
+    src/app/icon_element.h
+    src/app/main_loop.cpp
+    src/app/main_loop.h
+    src/app/photo_element.cpp
+    src/app/photo_element.h
+    src/app/picture_source.cpp
+    src/app/picture_source.h
+    src/app/resources.cpp
+    src/app/resources.h
+    src/app/start.cpp
+    src/app/start.h
+    src/app/ui.cpp
+    src/app/ui.h
+    third_party/rmlui/RmlUi_Platform_SDL.cpp
+    third_party/rmlui/RmlUi_Platform_SDL.h
+)
+target_include_directories(desktop_app SYSTEM PUBLIC third_party/rmlui)
+target_compile_definitions(desktop_app PUBLIC RMLUI_SDL_VERSION_MAJOR=3)
+target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu ::rawio)
+
+set(PROGRAM_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
+set(LICENCES_FOLDER ${PROGRAM_FOLDER}/licences)
+set(COPY ${CMAKE_COMMAND} -E copy_if_different)
+set(LICENCE_COMMANDS)
+foreach(package rmlui freetype sdl3 volk vulkan-memory-allocator libjpeg-turbo dng-sdk nlohmann-json eigen3)
+    list(APPEND LICENCE_COMMANDS COMMAND ${COPY}
+        ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${package}/copyright ${LICENCES_FOLDER}/${package}.txt)
+endforeach()
+add_custom_target(desktop_files
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${LICENCES_FOLDER}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/ui ${PROGRAM_FOLDER}/ui
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts ${PROGRAM_FOLDER}/fonts
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/profiles ${PROGRAM_FOLDER}/profiles
+    COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/CREDITS.md ${PROGRAM_FOLDER}/CREDITS.md
+    COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/fonts/OFL.txt ${LICENCES_FOLDER}/inter.txt
+    ${LICENCE_COMMANDS}
+    VERBATIM)
+
+add_executable(pixellight WIN32 src/app/main.cpp)
+target_link_libraries(pixellight PRIVATE desktop_app ::render)
+add_dependencies(pixellight desktop_files)
+
+if (BUILD_DESKTOP_DEV)
+    add_library(desktop_dev STATIC
+        dev/checks.cpp
+        dev/foreign_writer.cpp
+        dev/foreign_writer.h
+        dev/measure.cpp
+        dev/preview_renderer.cpp
+        dev/preview_renderer.h
+        dev/screenshots.cpp
+        dev/script.cpp
+        dev/script.h
+        dev/shared_preview_pictures.cpp
+        dev/shared_preview_pictures.h
+    )
+    target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(desktop_dev PUBLIC desktop_app ::render)
+
+    add_executable(pixellight_dev dev/main.cpp)
+    target_link_libraries(pixellight_dev PRIVATE desktop_dev)
+    add_dependencies(pixellight_dev desktop_files)
+
+    # The validation layer of vcpkg corrupts the heap unless mimalloc is loaded at the start.
+    find_package(mimalloc CONFIG REQUIRED)
+    add_executable(pixellight_validated dev/main.cpp)
+    target_link_libraries(pixellight_validated PRIVATE mimalloc desktop_dev)
+    target_link_options(pixellight_validated PRIVATE /INCLUDE:mi_version)
+    add_dependencies(pixellight_validated desktop_files)
+endif()
+
+if (BUILD_UNIT_TESTS)
+    enable_testing()
+    find_package(GTest CONFIG REQUIRED)
+    include(GoogleTest)
+    add_executable(desktop_tests
+        tests/test_controls.cpp
+        tests/test_editor.cpp
+        tests/test_window_logic.cpp
+    )
+    target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)
+    target_link_libraries(desktop_tests PRIVATE desktop_logic GTest::gtest GTest::gtest_main)
+    gtest_discover_tests(desktop_tests)
+
+    if (BUILD_DESKTOP_DEV)
+        add_executable(desktop_window_tests tests/test_window.cpp)
+        target_compile_definitions(desktop_window_tests PRIVATE UI_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/ui")
+        target_link_libraries(desktop_window_tests PRIVATE desktop_dev GTest::gtest GTest::gtest_main)
+        gtest_discover_tests(desktop_window_tests)
+    endif()
+endif()

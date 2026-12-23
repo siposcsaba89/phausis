@@ -48,6 +48,9 @@ struct SaveResult
     std::optional<model::Error> problem; /// a file that cannot be read was in the way
 };
 
+/// The fallback folder of all PixelLight programs, so that they see the same edits.
+std::filesystem::path defaultEditFolder();
+
 /// The only class that knows where edits are stored. In the fallback folder, photos that had the same path at different
 /// times, as on a reused memory card, have a file each. Calls block, so they belong on a worker. There must be only one
 /// call for a photo at a time.

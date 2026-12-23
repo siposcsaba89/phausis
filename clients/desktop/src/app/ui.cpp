@@ -1,0 +1,410 @@
+#include "app/ui.h"
+
+#include <cstdio>
+#include <RmlUi/Core.h>
+#include <RmlUi/Core/ElementInstancer.h>
+#include <RmlUi/Core/Elements/ElementFormControl.h>
+#include "app/icon_element.h"
+#include "system/system.h"
+
+namespace desktop
+{
+namespace
+{
+constexpr const char * SHOWN = "shown"; /// the text a field got from us
+constexpr const char * PARAM = "param";
+
+std::string firstText(const Rml::VariantList & arguments, size_t index = 0)
+{
+    return index < arguments.size() ? arguments[index].Get<Rml::String>() : std::string();
+}
+
+Rml::Vector2f mouseOf(const Rml::Event & event)
+{
+    return {event.GetParameter("mouse_x", 0.0f), event.GetParameter("mouse_y", 0.0f)};
+}
+
+std::string valueOf(Rml::Element * field)
+{
+    return rmlui_dynamic_cast<Rml::ElementFormControl *>(field)->GetValue();
+}
+
+bool isChanged(Rml::Element * field)
+{
+    return valueOf(field) != field->GetAttribute<Rml::String>(SHOWN, "");
+}
+
+void setText(Rml::Element * field, const std::string & text)
+{
+    field->SetAttribute(SHOWN, text);
+    rmlui_dynamic_cast<Rml::ElementFormControl *>(field)->SetValue(text);
+}
+
+const char * nameOf(ControlKind kind)
+{
+    switch (kind)
+    {
+    case ControlKind::Slider: return "slider";
+    case ControlKind::Choice: return "choice";
+    case ControlKind::Text: break;
+    }
+    return "text";
+}
+}
+
+bool Ui::SystemInterface::LogMessage(Rml::Log::Type type, const Rml::String & message)
+{
+    if (type <= Rml::Log::LT_WARNING)
+    {
+        ++warnings;
+        std::fprintf(stderr, "RmlUi: %s\n", message.c_str());
+    }
+    return true;
+}
+
+model::Result<std::unique_ptr<Ui>> Ui::create(SDL_Window * window, gpu::UiRenderer & renderer,
+    const gpu::UiTexture & picture, UiEvents & events)
+{
+    std::unique_ptr<Ui> ui(new Ui(window, events));
+    if (const auto started = ui->start(renderer, picture); !started)
+        return std::unexpected(started.error());
+    return ui;
+}
+
+Ui::Ui(SDL_Window * window, UiEvents & events) :
+    m_window(window), m_events(events), m_system(window)
+{
+}
+
+Ui::~Ui()
+{
+    if (m_started)
+        Rml::Shutdown();
+}
+
+model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture & picture)
+{
+    const auto failed = [](const char * what) {
+        return std::unexpected(model::Error{model::ErrorCode::IoFailure, what});
+    };
+    Rml::SetSystemInterface(&m_system);
+    Rml::SetFileInterface(&m_files);
+    Rml::SetRenderInterface(&renderer);
+    Rml::SetTextInputHandler(&m_text_input);
+    m_started = Rml::Initialise();
+    if (!m_started)
+        return failed("the user interface did not start");
+
+    static Rml::ElementInstancerGeneric<IconElement> icons;
+    static Rml::ElementInstancerGeneric<PhotoElement> photos;
+    Rml::Factory::RegisterElementInstancer("icon", &icons);
+    Rml::Factory::RegisterElementInstancer("photo", &photos);
+    if (!loadFonts())
+        return failed("the folder \"fonts\" is missing or damaged");
+
+    m_context = Rml::CreateContext("main", {1, 1});
+    if (!m_context || !createModel())
+        return failed("the user interface did not start");
+    m_document = m_context->LoadDocument("ui/main.rml");
+    if (!m_document || !findElements(picture))
+        return failed("the folder \"ui\" is missing or damaged");
+    m_document->Show(Rml::ModalFlag::None, Rml::FocusFlag::Document);
+    return {};
+}
+
+bool Ui::loadFonts()
+{
+    const auto load = [this](const std::filesystem::path & regular, const std::filesystem::path & semi_bold) {
+        std::optional<std::string> regular_data = readFile(regular);
+        std::optional<std::string> semi_bold_data = readFile(semi_bold);
+        if (!regular_data || !semi_bold_data)
+            return false;
+        m_fonts = {std::move(*regular_data), std::move(*semi_bold_data)};
+        const auto add = [](const std::string & data, int weight, bool fallback) {
+            return Rml::LoadFontFace({reinterpret_cast<const Rml::byte *>(data.data()), data.size()}, "ui",
+                Rml::Style::FontStyle::Normal, Rml::Style::FontWeight(weight), fallback);
+        };
+        return add(m_fonts[0], 400, true) && add(m_fonts[1], 600, false);
+    };
+    const std::filesystem::path shipped = programFolder() / "fonts";
+    return load(system::systemFont(400), system::systemFont(600)) ||
+        load(shipped / "Inter-Regular.ttf", shipped / "Inter-SemiBold.ttf");
+}
+
+bool Ui::createModel()
+{
+    Rml::DataModelConstructor constructor = m_context->CreateDataModel("window");
+    if (!constructor)
+        return false;
+    constructor.RegisterScalar<ControlKind>([](const ControlKind & kind, Rml::Variant & text) {
+        text = Rml::String(nameOf(kind));
+    });
+    if (auto choice = constructor.RegisterStruct<ControlChoice>())
+    {
+        choice.RegisterMember("name", &ControlChoice::name);
+        choice.RegisterMember("label", &ControlChoice::label);
+        choice.RegisterMember("chosen", &ControlChoice::chosen);
+    }
+    constructor.RegisterArray<std::vector<ControlChoice>>();
+    if (auto control = constructor.RegisterStruct<Control>())
+    {
+        control.RegisterMember("name", &Control::name);
+        control.RegisterMember("label", &Control::label);
+        control.RegisterMember("kind", &Control::kind);
+        control.RegisterMember("text", &Control::text);
+        control.RegisterMember("position", &Control::position);
+        control.RegisterMember("fill_start", &Control::fill_start);
+        control.RegisterMember("fill_size", &Control::fill_size);
+        control.RegisterMember("changed", &Control::changed);
+        control.RegisterMember("choices", &Control::choices);
+    }
+    constructor.RegisterArray<std::vector<Control>>();
+    if (auto section = constructor.RegisterStruct<ControlSection>())
+    {
+        section.RegisterMember("title", &ControlSection::title);
+        section.RegisterMember("controls", &ControlSection::controls);
+    }
+    constructor.RegisterArray<std::vector<ControlSection>>();
+
+    constructor.Bind("has_photo", &m_content.has_photo);
+    constructor.Bind("photo_name", &m_content.photo_name);
+    constructor.Bind("photo_details", &m_content.photo_details);
+    constructor.Bind("opening", &m_content.opening);
+    constructor.Bind("save_text", &m_content.save_text);
+    constructor.Bind("save_problem", &m_content.save_problem);
+    constructor.Bind("undo_label", &m_content.undo_label);
+    constructor.Bind("redo_label", &m_content.redo_label);
+    constructor.Bind("can_change", &m_content.can_change);
+    constructor.Bind("sections", &m_content.sections);
+    constructor.Bind("notice", &m_content.notice);
+    constructor.Bind("zoom_text", &m_content.zoom_text);
+    constructor.Bind("zoom_fit", &m_content.zoom_fit);
+    constructor.Bind("zoom_full", &m_content.zoom_full);
+    constructor.Bind("badge", &m_content.badge);
+    constructor.Bind("own_title_bar", &m_content.own_title_bar);
+    constructor.Bind("maximised", &m_content.maximised);
+    constructor.Bind("active", &m_content.active);
+    constructor.Bind("maximise_hovered", &m_content.maximise_hovered);
+    constructor.Bind("maximise_pressed", &m_content.maximise_pressed);
+    bindEvents(constructor);
+    m_model = constructor.GetModelHandle();
+    return true;
+}
+
+void Ui::bindEvents(Rml::DataModelConstructor & constructor)
+{
+    using Arguments = Rml::VariantList;
+    const auto bind = [&](const char * name, std::function<void(Rml::Event &, const Arguments &)> function) {
+        constructor.BindEventCallback(name,
+            [function = std::move(function)](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
+                function(event, arguments);
+            });
+    };
+    bind("act", [this](Rml::Event &, const Arguments & arguments) {
+        if (const auto action = findAction(firstText(arguments)))
+            m_events.act(*action);
+    });
+    bind("press", [this](Rml::Event & event, const Arguments & arguments) { press(event, firstText(arguments)); });
+    bind("reset", [this](Rml::Event &, const Arguments & arguments) { m_events.resetControl(firstText(arguments)); });
+    bind("choose", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.choose(firstText(arguments), firstText(arguments, 1));
+    });
+    bind("leave_text", [this](Rml::Event & event, const Arguments & arguments) {
+        m_events.finishKeys();
+        Rml::Element * field = event.GetCurrentElement();
+        if (!isChanged(field))
+            return;
+        const std::string text = valueOf(field);
+        setText(field, "");
+        m_events.enterText(firstText(arguments), text);
+    });
+    bind("text_key", [this](Rml::Event & event, const Arguments & arguments) {
+        const int key = event.GetParameter("key_identifier", 0);
+        Rml::Element * field = event.GetCurrentElement();
+        if (key == Rml::Input::KI_RETURN || key == Rml::Input::KI_NUMPADENTER)
+            field->Blur();
+        else if (key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN)
+        {
+            if (isChanged(field))
+                field->Blur();
+            else
+                m_events.stepByKey(firstText(arguments), key == Rml::Input::KI_UP ? 1 : -1);
+            event.StopPropagation();
+        }
+    });
+    bind("text_key_up", [this](Rml::Event & event, const Arguments &) {
+        const int key = event.GetParameter("key_identifier", 0);
+        if (key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN)
+            m_events.finishKeys();
+    });
+    bind("press_photo", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("button", 0) == 0)
+            m_events.pressPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
+    });
+    bind("double_click_photo", [this](Rml::Event & event, const Arguments &) {
+        m_events.doubleClickPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
+    });
+    bind("wheel_photo", [this](Rml::Event & event, const Arguments &) {
+        m_events.turnWheel(-event.GetParameter("wheel_delta_y", 0.0f),
+            canvasPoint(mouseOf(event).x, mouseOf(event).y));
+        event.StopPropagation();
+    });
+}
+
+bool Ui::findElements(const gpu::UiTexture & picture)
+{
+    m_photo = rmlui_dynamic_cast<PhotoElement *>(m_document->GetElementById("photo"));
+    if (m_photo)
+        m_photo->attach(picture);
+    return m_photo;
+}
+
+void Ui::press(Rml::Event & event, const std::string & param)
+{
+    Rml::Element * rail = event.GetCurrentElement()->QuerySelector(".rail");
+    Rml::Element * thumb = event.GetCurrentElement()->QuerySelector(".thumb");
+    if (!rail || !thumb || event.GetParameter("button", 0) != 0)
+        return;
+    m_rail_start = rail->GetAbsoluteOffset(Rml::BoxArea::Content).x;
+    m_rail_width = std::max(1.0f, rail->GetBox().GetSize().x);
+    m_events.pressSlider(param, pointerOnSlider(mouseOf(event).x), thumb->GetBox().GetSize().x * 0.5f / m_rail_width);
+}
+
+Rml::Context & Ui::context()
+{
+    return *m_context;
+}
+
+void Ui::setSize(model::Size size, float scale)
+{
+    m_context->SetDimensions({size.width, size.height});
+    m_context->SetDensityIndependentPixelRatio(scale);
+}
+
+void Ui::show(const WindowContent & content)
+{
+    const auto take = [&](const char * name, auto member) {
+        if (m_content.*member == content.*member)
+            return;
+        m_content.*member = content.*member;
+        m_model.DirtyVariable(name);
+    };
+    take("has_photo", &WindowContent::has_photo);
+    take("photo_name", &WindowContent::photo_name);
+    take("photo_details", &WindowContent::photo_details);
+    take("opening", &WindowContent::opening);
+    take("save_text", &WindowContent::save_text);
+    take("save_problem", &WindowContent::save_problem);
+    take("undo_label", &WindowContent::undo_label);
+    take("redo_label", &WindowContent::redo_label);
+    take("can_change", &WindowContent::can_change);
+    take("sections", &WindowContent::sections);
+    take("notice", &WindowContent::notice);
+    take("zoom_text", &WindowContent::zoom_text);
+    take("zoom_fit", &WindowContent::zoom_fit);
+    take("zoom_full", &WindowContent::zoom_full);
+    take("badge", &WindowContent::badge);
+    take("own_title_bar", &WindowContent::own_title_bar);
+    take("maximised", &WindowContent::maximised);
+    take("active", &WindowContent::active);
+    take("maximise_hovered", &WindowContent::maximise_hovered);
+    take("maximise_pressed", &WindowContent::maximise_pressed);
+}
+
+void Ui::update()
+{
+    m_context->Update();
+    refreshTextFields();
+    m_context->Update();
+}
+
+void Ui::refreshTextFields()
+{
+    Rml::ElementList fields;
+    m_document->QuerySelectorAll(fields, "input.value");
+    for (Rml::Element * field : fields)
+    {
+        const std::string param = field->GetAttribute<Rml::String>(PARAM, "");
+        for (const ControlSection & section : m_content.sections)
+            for (const Control & control : section.controls)
+                if (control.name == param && field->GetAttribute<Rml::String>(SHOWN, "") != control.text &&
+                    (field != textField() || !isChanged(field)))
+                    setText(field, control.text);
+    }
+}
+
+model::Size Ui::canvasSize() const
+{
+    const Rml::Vector2f size = m_photo->GetBox().GetSize().Round();
+    return {int32_t(size.x), int32_t(size.y)};
+}
+
+model::Point Ui::canvasPoint(float x, float y) const
+{
+    const Rml::Vector2f point = Rml::Vector2f(x, y) - m_photo->position();
+    return {point.x, point.y};
+}
+
+void Ui::placePicture(std::optional<PixelRect> place)
+{
+    m_photo->place(place);
+    m_photo->SetClass("ready", place.has_value());
+}
+
+float Ui::pointerOnSlider(float x) const
+{
+    return (x - m_rail_start) / m_rail_width;
+}
+
+system::TitleBar::Area Ui::titleBarArea(int x, int y) const
+{
+    using Area = system::TitleBar::Area;
+    for (const Rml::Element * element = m_context->GetElementAtPoint({float(x), float(y)}); element;
+         element = element->GetParentNode())
+    {
+        if (element->GetId() == "maximise")
+            return Area::Maximise;
+        if (element->GetTagName() == "button")
+            return Area::Content;
+        if (element->GetId() == "topbar")
+            return Area::Drag;
+    }
+    return Area::Content;
+}
+
+Rml::Element * Ui::textField() const
+{
+    Rml::Element * focus = m_context->GetFocusElement();
+    return focus && focus->GetTagName() == "input" ? focus : nullptr;
+}
+
+bool Ui::isTyping() const
+{
+    return textField();
+}
+
+bool Ui::dropTypedText()
+{
+    Rml::Element * field = textField();
+    if (!field || !isChanged(field))
+        return false;
+    setText(field, field->GetAttribute<Rml::String>(SHOWN, ""));
+    return true;
+}
+
+void Ui::leaveTextField()
+{
+    if (Rml::Element * field = textField())
+        field->Blur();
+}
+
+void Ui::editText(const SDL_TextEditingEvent & event)
+{
+    m_text_input.HandleEdit(event);
+}
+
+int Ui::warnings() const
+{
+    return m_system.warnings;
+}
+}

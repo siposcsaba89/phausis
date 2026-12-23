@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <cmath>
-#include <cstdlib>
 #include <format>
 #include <future>
 #include <iostream>
@@ -20,16 +19,6 @@ namespace cli
 {
 namespace
 {
-std::filesystem::path applicationData()
-{
-#ifdef _WIN32
-    const wchar_t * folder = _wgetenv(L"LOCALAPPDATA");
-#else
-    const char * folder = std::getenv("XDG_DATA_HOME");
-#endif
-    return (folder ? std::filesystem::path(folder) : std::filesystem::temp_directory_path()) / "PixelLight" / "edits";
-}
-
 class Signal
 {
 public:
@@ -95,7 +84,7 @@ model::Result<void> renderPhoto(const Options & options, const std::filesystem::
     core::Workspace workspace({
         .source = source,
         .renderer = renderer,
-        .files = std::make_shared<core::EditFiles>(std::make_shared<core::DiskFileSystem>(), applicationData()),
+        .files = std::make_shared<core::EditFiles>(std::make_shared<core::DiskFileSystem>(), core::defaultEditFolder()),
         .workers = std::make_shared<core::WorkerThreads>(1),
         .profiles = profiles.store,
         .wake = [&signal] { signal.give(); }});

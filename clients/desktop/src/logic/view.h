@@ -1,0 +1,61 @@
+#pragma once
+
+#include <model/image.h>
+
+namespace desktop
+{
+struct PixelRect
+{
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+
+    bool operator==(const PixelRect &) const = default;
+};
+
+/// Which part of the photo is visible, and where. Belongs to the window and not to the edit.
+class View
+{
+public:
+    void setPhoto(model::Size size);
+    void setCanvas(model::Size size);
+    model::Size canvas() const;
+
+    double fitZoom() const;
+    double zoom() const; /// screen pixels for each pixel of the photo
+    bool isFit() const;
+    bool isMoving() const;
+    /// 0 fits the photo into the canvas. The point under the anchor stays where it is.
+    void zoomTo(double zoom, model::Point anchor);
+    void zoomBy(double factor, model::Point anchor);
+    void animate(double milliseconds);
+    void pan(float x, float y);
+
+    /// The visible part of the photo and its size on the screen, in whole pixels.
+    model::Rect region() const;
+    model::Size size() const;
+    /// Where a picture of any region belongs now.
+    PixelRect place(const model::Rect & region) const;
+private:
+    struct Axis
+    {
+        int length = 0; /// of the whole photo on the screen
+        int start = 0; /// first visible pixel
+        int visible = 0;
+        int offset = 0; /// on the canvas
+    };
+
+    Axis axis(int photo, int canvas, double centre) const;
+    void limitCentre();
+
+    model::Size m_photo;
+    model::Size m_canvas;
+    double m_zoom = 0.0;
+    double m_centre_x = 0.5;
+    double m_centre_y = 0.5;
+    double m_target = 0.0;
+    model::Point m_anchor;
+    bool m_moving = false;
+};
+}
