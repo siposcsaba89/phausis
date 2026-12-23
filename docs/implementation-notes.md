@@ -991,3 +991,29 @@ For C5 to C7:
 - `View::photoPoint` gives 0 to 1 of the picture on the screen. With a crop, `setWhiteBalanceFromPoint` uses the current geometry of the document, so
   the picker must not accept a click while the picture on the screen still has the old crop.
 - The panel shows one photo. Histogram, curve and picker need a rule for a selection of many.
+
+## Work package C9: languages
+
+The texts are in `clients/desktop/ui/texts/<code>.json`, one flat file per language. The class `Texts` reads all files of the folder. English is
+the source, and a text that is missing in another language is shown in English.
+
+To add a text:
+
+1. Add the key to `en.json` and `hu.json`. Texts with a count need `key.one` and `key.other` in English; Hungarian needs only `key.other`.
+2. In `main.rml` write `[[key]]`, also inside attributes. It is replaced by the escaped text before the document is loaded.
+3. In C++ use `texts("key", {{"name", value}})` with `{name}` in the text, or `texts.counted("key", count)`. Always translate whole
+   sentences. A notice is a `Message`, a function that makes the sentence when it is shown, so it follows a change of the language.
+4. File names and other foreign texts need `| rml` in a data binding, or `EncodeRml` before `SetText`.
+
+`desktop_tests` fails when a key is missing, unused, unknown, or has other placeholders than in English.
+
+To add a language: copy `en.json` to `<code>.json`, and translate it, including `language.name` and the `format.` and `month.` entries. The
+language is then in the menu. A language with more plural forms than one and other also needs a rule in `Texts::counted`.
+
+- Settings use `setting.<name>`, choices `choice.<setting>.<name>`, errors `error.<code>`, history steps `action.<name>`.
+- A change of the language loads the document again and gives it the open photo, the view, the selection and the scroll positions of the
+  gallery and the folders (`Application::changeLanguage`). The scroll position of the editor panel is not restored, because the button is only in the gallery.
+- The choice is `language` in the settings file; empty means the language of the system.
+- Names are sorted by the rules of the system's region, not of the chosen language, so the order does not change with the language.
+- `pixellight_dev.exe` runs in English; `--language hu` runs it in Hungarian. The language checks are part of `--check-gallery`.
+- Not tested: Linux (`collation_linux.cpp` was never compiled).

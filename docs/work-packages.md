@@ -26,7 +26,7 @@ Update the state column when a package is merged.
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Core, command line and MCP done. The window is missing. |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Ratings and flags done in core, command line and MCP. The window, catalogue and sorting are missing. |
 | C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
-| C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | |
+| C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | done; the owner still reviews the Hungarian texts |
 | C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
@@ -53,6 +53,7 @@ Decided for C9:
 - No `text-transform`, because RmlUi changes only ASCII letters.
 - One test checks that no key is missing or unused.
 - Sorting names puts accented letters in order.
+- The language button (a globe) is at the bottom right of the gallery. A switch works at once, also with a photo open.
 
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
 open window, Linux and macOS (cannot be tested here), AI models.
