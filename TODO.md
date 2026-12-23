@@ -78,9 +78,7 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 - `file_browser.cpp:65` and `save_file_dialog.cpp:31`: `ImGui::Text(path.c_str())` uses the path as a format string.
   A `%` in a file name breaks it. Use `ImGui::TextUnformatted`.
 - `PixelLight/editor_window.cpp` (old Qt app): the raw upload is asynchronous while the source buffer can go away.
-- napalm `cuda_img.cpp:44`: the OpenGL texture is created and never deleted.
 - `io_jpeg.cpp` uses the deprecated TurboJPEG 2.x API (about 40 warnings).
-- The CUDA fixes were made by reading the code and were never run on real data.
 
 ## Longer term
 - `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. ImGui has a Vulkan backend, so the

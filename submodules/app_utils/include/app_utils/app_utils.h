@@ -26,7 +26,7 @@ struct UserDirectories
 
 struct AppCfgData
 {
-    std::vector<DeviceConfig> device_config; /// storing opencl/cuda configuration of the application
+    std::vector<DeviceConfig> device_config; /// storing opencl configuration of the application
     std::string selected_platform = "default";
     UserDirectories user_directories; /// storing latest used directories
 };
