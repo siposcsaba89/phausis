@@ -54,7 +54,7 @@ std::string limitsOf(const ArgumentInfo & info)
 std::string describe(const Option & option)
 {
     const ArgumentInfo & info = *option.argument;
-    std::string text = std::format("  --{} {}", info.name, placeholder(info));
+    std::string text = std::format("  --{}{}", info.name, info.type == ArgumentType::Boolean ? "[=false]" : " " + placeholder(info));
     text += std::format("\n      {}", info.description);
     if (const std::string limits = limitsOf(info); !limits.empty())
         text += std::format(" ({})", limits);

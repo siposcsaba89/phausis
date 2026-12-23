@@ -77,6 +77,7 @@ body#dialogs {
 .setting-text.long input { flex: 1 1 0; min-width: 0; }
 .setting-text input:focus { border-color: var(--focus); }
 .setting-text span { display: block; margin-left: 8dp; }
+.setting-text.long span { display: none; }
 .setting-slider { display: flex; align-items: center; height: 30dp; }
 .setting-rail { flex: 1 1 0; }
 .setting-rail input { tab-index: auto; }

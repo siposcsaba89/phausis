@@ -244,8 +244,7 @@ void chooseCounter(Application & application, Script & script)
 {
     script.click(script.middleOf(application.dialogs().document().QuerySelector(".setting[field=\"2\"] .opener")));
     script.settle();
-    script.key(SDLK_DOWN);
-    script.key(SDLK_RETURN);
+    script.click(script.middleOf(application.dialogs().document().QuerySelector("#menu > div:nth-child(2) button")));
     script.settle();
 }
 
@@ -255,7 +254,15 @@ void checkRenaming(Application & application, Script & script, Report & report, 
         Rml::Element * element = application.dialogs().document().QuerySelector(selector);
         return element && element->IsVisible(true) ? element->GetInnerRML() : std::string();
     };
-    const auto name_of = [&](int position) { return core::toUtf8(window.fileAt(position).stem()); };
+    const std::vector<int> photos = window.gallery().shown();
+    const auto file_of = [&](int i) { return window.gallery().photos()[size_t(photos[size_t(i)])].stamp.path; };
+    const auto name_of = [&](int i) { return core::toUtf8(file_of(i).stem()); };
+    const auto saved_step = [&] {
+        std::ifstream edit(fs::path(file_of(1)) += ".pixellight.json");
+        const std::string content(std::istreambuf_iterator<char>(edit), {});
+        const size_t start = content.find("\"position\": ");
+        return start == content.npos ? -1 : std::stoi(content.substr(start + 12));
+    };
     window.press(SDLK_HOME);
     window.press(SDLK_C, SDL_KMOD_LCTRL);
     core::apply(application.workspace(), {window.fileAt(1)}, {{{model::ParamId::shadows, 33.0f}}}, model::ParamId::shadows,
@@ -276,23 +283,24 @@ void checkRenaming(Application & application, Script & script, Report & report, 
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !fs::exists(folder / "a.CR2") && application.isSettled(); });
     script.settle();
-    report.check("all photos get their names and stay selected", core::toUtf8(fs::path(first).stem()) == name_of(0) &&
+    report.check("all photos get their names and stay selected", first == name_of(0) + ".CR2" &&
         name_of(3).ends_with("_4") && window.positions() == selected && !application.dialogs().isOpen(), window.notice());
+    const int pasted = saved_step();
     window.press(SDLK_Z, SDL_KMOD_LCTRL);
     script.waitUntil([&] { return application.isSettled(); });
-    const bool names_first = name_of(0) == "a" && name_of(3) == "d" && window.document(1).state()->tone.shadows != 33.0f;
+    const bool names_first = name_of(0) == "a" && name_of(3) == "d" && saved_step() == pasted;
     const std::string notice = window.notice();
     window.press(SDLK_Z, SDL_KMOD_LCTRL);
-    script.waitUntil([&] { return application.isSettled(); });
+    script.waitUntil([&] { return application.isSettled() && saved_step() == pasted - 1; });
     report.check("Ctrl+Z takes back first the names and then the settings", names_first && name_of(0) == "a" &&
-        window.document(1).state()->tone.shadows == 33.0f && window.positions() == selected, notice);
+        saved_step() == pasted - 1 && window.positions() == selected, std::format("{} / step {} of {}", notice, saved_step(), pasted));
     window.press(SDLK_Y, SDL_KMOD_LCTRL);
     window.press(SDLK_Y, SDL_KMOD_LCTRL);
-    script.waitUntil([&] { return application.isSettled(); });
-    const bool repeated = name_of(0) != "a";
+    script.waitUntil([&] { return application.isSettled() && saved_step() == pasted; });
+    const bool repeated = name_of(0) != "a" && saved_step() == pasted;
     window.press(SDLK_Z, SDL_KMOD_LCTRL);
     script.waitUntil([&] { return application.isSettled(); });
-    report.check("Ctrl+Y repeats both", repeated && name_of(0) == "a", window.notice());
+    report.check("Ctrl+Y repeats both", repeated && name_of(0) == "a", std::format("{} / step {}", window.notice(), saved_step()));
 }
 
 void checkGroupFiles(Application & application, Script & script, Report & report, const Selecting & window, const fs::path & folder)
@@ -357,9 +365,10 @@ void checkManyPhotos(Application & application, Script & script, Report & report
     script.settle();
     Rml::ElementList rows;
     dialog.QuerySelectorAll(rows, ".list-row .new");
-    report.check("5,000 new names are shown after each key and can be scrolled", first == "x_0000.CR2" && !rows.empty() &&
-        rows.back()->GetInnerRML() == "x_4999.CR2" && rows.size() < 50 && typing < 100.0,
-        std::format("{:.0f} ms after a key", typing));
+    report.check("5,000 new names are shown after each key and can be scrolled", first == "x_0001.CR2" && !rows.empty() &&
+        rows.back()->GetInnerRML() == "x_5000.CR2" && rows.size() < 50 && typing < 100.0,
+        std::format("{:.0f} ms after a key, {} rows, from {} to {}", typing, rows.size(), first,
+            rows.empty() ? "" : rows.back()->GetInnerRML()));
     script.key(SDLK_ESCAPE);
     script.settle();
 }

@@ -296,6 +296,7 @@ Files, also as jobs where they take many:
 | Tool | Purpose |
 |---|---|
 | `move_photos`, `rename_photo` | With the edit, `.xmp` files and the JPEG of the camera |
+| `preview_rename_photos`, `rename_photos` | Many photos by a pattern of date, place and number. The first changes nothing. `undo_group` takes the names back |
 | `list_paired_jpegs`, `move_paired_jpegs` | JPEGs the camera wrote beside its raw files |
 | `create_folder`, `delete_empty_folder` | Over MCP only inside the allowed folders. A folder with content stays, hidden files count |
 | `recycle_photos` | Not over MCP, because nobody can confirm there. The command line needs `--yes` |

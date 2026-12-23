@@ -112,7 +112,7 @@
                         <button class="opener" data-event-click="open_list(control.name)"><span class="chosen">{{control.text | rml}}</span><icon name="down"/></button>
                     </div>
                     <div class="choices" data-if="control.kind == 'choice'">
-                        <button data-for="choice : control.choices" data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label | rml}}</button>
+                        <div data-for="choice : control.choices"><button data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label | rml}}</button></div>
                     </div>
                 </div>
                 <div class="slider" data-if="control.kind == 'slider'" data-event-mousedown="press(control.name)" data-event-dblclick="reset(control.name)">
