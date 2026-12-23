@@ -344,6 +344,7 @@
     "settings.not_copied": "A beállítások nem másolhatók: {name}. {reason}",
     "settings.nothing_copied": "Még nincsenek másolt beállítások. Válassz ki egy fotót, és nyomd meg a Ctrl+C billentyűket.",
     "settings.pasted.other": "A beállítások {count} fotóra átkerültek. Visszavonás: Ctrl+Z",
+    "settings.same.other": "{count} fotón már ezek a beállítások vannak.",
     "settings.were_reset.other": "{count} fotó beállításai alaphelyzetbe kerültek. Visszavonás: Ctrl+Z",
     "settings.undone.other": "A módosítás {count} fotón visszavonva. Ismét: Ctrl+Y",
     "settings.redone.other": "A módosítás {count} fotón megismételve.",

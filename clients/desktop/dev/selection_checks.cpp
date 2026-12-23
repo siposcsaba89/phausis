@@ -172,6 +172,9 @@ void checkSettings(Application & application, Script & script, Report & report, 
         report.check("the profile stays with its camera, and that is told", window.exposure(4) == EXPOSURE &&
             window.notice().contains("rofile"));
 
+    window.press(SDLK_V, SDL_KMOD_LCTRL);
+    report.check("pasting the same settings again changes nothing and says so", window.notice().contains("already"),
+        window.notice());
     editor.dismissNotice();
     core::apply(application.workspace(), {window.fileAt(2)}, {{{model::ParamId::shadows, 20.0f}}}, model::ParamId::shadows,
         core::Actor::User, nullptr);
@@ -314,6 +317,10 @@ void showSelection(Application & application, Script & script, const std::string
     window.press(SDLK_HOME);
     while (window.gallery().photos()[size_t(window.gallery().current())].stamp.size < 1'000'000)
         window.press(SDLK_RIGHT);
+    const int photo = window.gallery().current();
+    core::apply(application.workspace(), {window.gallery().photos()[size_t(photo)].stamp.path},
+        {{{model::ParamId::shadows, 20.0f}}}, model::ParamId::shadows, core::Actor::User, nullptr);
+    script.settle();
     window.press(SDLK_C, SDL_KMOD_LCTRL);
     save("copied_" + name);
     application.editor().dismissNotice();

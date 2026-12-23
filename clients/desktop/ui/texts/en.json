@@ -361,6 +361,8 @@
     "settings.nothing_copied": "No settings have been copied yet. Go to a photo and press Ctrl+C.",
     "settings.pasted.one": "The settings were pasted to {name}. Ctrl+Z takes them back.",
     "settings.pasted.other": "The settings were pasted to {count} photos. Ctrl+Z takes them back.",
+    "settings.same.one": "{name} already has these settings.",
+    "settings.same.other": "The {count} photos already have these settings.",
     "settings.were_reset.one": "The settings of {name} were reset. Ctrl+Z brings them back.",
     "settings.were_reset.other": "The settings of {count} photos were reset. Ctrl+Z brings them back.",
     "settings.undone.one": "The change of {name} was undone. Ctrl+Y repeats it.",
