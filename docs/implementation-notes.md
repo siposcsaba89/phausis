@@ -768,14 +768,7 @@ photos without these settings look the same.
 - `auto_white_balance` still looks at the whole photo.
 - Thumbnails of edited photos are rendered once more, because the new settings are part of their key.
 
-For the crop tool (C5):
-
-- `Geometry` of a second `EditState` without crop and angle, but with the same turn, gives the whole photo. Its `sensorToImage()` of the
-  `imageToSensor()` of the four corners places the frame on it.
-- `document.geometry().cropTo(part)` turns a dragged frame into the setting, also with parts below 0 or above 1 to make it larger. Set it in an
-  `EditSession`. The core then shrinks what reaches over the edge.
-- `Document::imageSize(state)` is the size for the preview of a session. `View::setPhotoSize()` keeps the zoom when it changes.
-- Empty corners cannot be shown: the renderer never reads outside the photo. The tool has to turn the frame or the finished picture itself.
+The crop tool of the window is described in work packages C5a and C5b.
 
 ## Work packages A2, A4 and A5
 
@@ -979,12 +972,45 @@ Help in the window:
   are made in `messages.cpp`.
 - Popups are children of the body, because a fixed position counts from the nearest positioned parent.
 
-For C5 to C7:
+For C6 and C7: the panel shows one photo. Histogram, curve and picker need a rule for a selection of many.
 
-- A modal tool in the photo works like `m_picking`: a press remembers the point, `stopPointer()` ends it, `cancel()` leaves it.
-- `View::photoPoint` gives 0 to 1 of the picture on the screen. With a crop, `setWhiteBalanceFromPoint` uses the current geometry of the document, so
-  the picker must not accept a click while the picture on the screen still has the old crop.
-- The panel shows one photo. Histogram, curve and picker need a rule for a selection of many.
+## Work packages C5a and C5b: panel, tools and crop
+
+### Sections
+
+- `SECTIONS` in `controls.cpp` is the list of sections in their order, with ids that never change. A setting that is in no section goes to "More",
+  which is hidden when empty. Crop, angle and turn belong to the crop tool and are left out.
+- `editor.folded` in the settings file holds the ids of the folded sections. Ids this version does not know are kept but do nothing.
+- A saved order can be added later as a second list of ids. Only `#curve` is written in `main.rml` by itself, because C++ looks for it when the document
+  is loaded. It is hidden by class, never by `data-for` or `data-if`.
+- `ToneSource` renders only while `isCurveVisible()` is true, so a folded curve costs nothing.
+
+### Tools
+
+`Tool` (none, picker, crop) lives in `Application`, because a change of the language loads the document again. `Application::setTool` is the only
+way to change it: it ends the tool before, closes the help and the label, and leaves a text field.
+
+### Crop tool
+
+| Part | Place | Content |
+|---|---|---|
+| `CropTool` | `src/logic` | Ratios, turns, reset, dragging, and the steps for Ctrl+Z inside the tool |
+| `crop_frame` | `src/logic` | Moves and resizes the frame inside the turned photo |
+| `picture_place` | `src/logic` | Where a picture belongs on the canvas, from the `Geometry` it was made with |
+| `CropElement` | `src/app` | Dark outside, handles, grid |
+
+- The renderer makes the whole photo once, with the turn but without crop and angle. The frame is upright and the window turns the finished picture
+  below it. Neither dragging the frame nor moving the angle renders again. A turned picture is a little softer than the final one.
+- Every picture is placed by its own geometry. A picture that is older than the crop therefore lies in the right place until the new one is there.
+- `Editor::beginTool` opens one edit session for several settings. Only the settings that were changed are in it, so a change from outside survives.
+  `Editor::load` and closing commit it. A change by a slider is still cancelled there.
+- Everything that leaves the tool commits, except Escape and Cancel. Escape during a drag only ends the drag.
+- The ratio is not saved, and starts as "Free". Trying several ratios starts from the last free frame each time, so the frame does not shrink.
+- "Reset" in the tool also takes back the angle and the turn. All changes of the tool are one step "Crop" in the history.
+- The histogram shows the whole photo while the tool is open. Zooming is off.
+- R and Shift+R turn the photo with and without the tool. Ctrl+[ was not possible: on a Hungarian keyboard it needs AltGr.
+- The white balance picker refuses a click while the picture on the screen has another geometry than the document.
+- A crop fits only its own photo, so copying settings to other photos (C6) must not include crop, angle and turn unless the user chooses them.
 
 ## Work package C9: languages
 
