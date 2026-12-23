@@ -472,14 +472,19 @@ const CommandInfo * findCommand(std::string_view name)
     return it == commandList().end() ? nullptr : &*it;
 }
 
-void run(Workspace & workspace, std::string_view command, const Value::Object & arguments, Origin origin, CallDone done)
+model::Result<void> checkCall(std::string_view command, const Value::Object & arguments)
 {
     const CommandInfo * info = findCommand(command);
-    const auto checked = info ? checkArguments(info->arguments, arguments) :
+    return info ? checkArguments(info->arguments, arguments) :
         std::unexpected(model::Error{model::ErrorCode::NotFound,
             std::format("there is no command {}", safeText(command, MAX_TEXT))});
+}
+
+void run(Workspace & workspace, std::string_view command, const Value::Object & arguments, Origin origin, CallDone done)
+{
+    const auto checked = checkCall(command, arguments);
     if (checked)
-        return info->handler(workspace, arguments, origin, std::move(done));
+        return findCommand(command)->handler(workspace, arguments, origin, std::move(done));
     workspace.submit({}, [error = checked.error()](Command & command) { command.finish(std::unexpected(error)); },
         withChange(std::move(done)));
 }
