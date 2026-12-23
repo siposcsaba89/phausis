@@ -54,10 +54,10 @@ body#dialogs {
 .dialog-field span { display: block; flex-shrink: 0; margin-left: 8dp; }
 .dialog-content .dialog-problem { color: var(--problem); }
 .dialog-row { display: flex; padding: 3dp 0; }
-.dialog-row.strong { margin-top: 6dp; color: var(--text); }
-.dialog-row:not(.strong) { padding-left: 14dp; font-size: 12dp; }
-.dialog-label { display: block; flex: 1 1 0; min-width: 0; }
-.dialog-value { display: block; flex-shrink: 0; margin-left: 16dp; text-align: right; }
+.dialog-label { display: block; flex: 1 1 0; min-width: 0; padding-left: 14dp; font-size: 12dp; }
+.dialog-label.strong { margin-top: 6dp; padding-left: 0; font-size: 13dp; color: var(--text); }
+.dialog-value { display: block; flex-shrink: 0; margin-left: 16dp; text-align: right; font-size: 12dp; }
+.dialog-value.strong { margin-top: 6dp; font-size: 13dp; color: var(--text); }
 .dialog-progress { height: 6dp; margin: 8dp 0 10dp 0; border-radius: 3dp; background-color: #3a3a40; overflow: hidden; }
 .dialog-progress div { height: 6dp; border-radius: 3dp; background-color: var(--accent); }
 .dialog-buttons {

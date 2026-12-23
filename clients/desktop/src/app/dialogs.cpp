@@ -6,7 +6,6 @@
 #include <RmlUi/Core/DataModelHandle.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <RmlUi/Core/Event.h>
-#include <RmlUi/Core/StringUtilities.h>
 #include "app/resources.h"
 #include "logic/popup.h"
 
@@ -46,9 +45,6 @@ bool Dialogs::start()
     Rml::DataModelConstructor constructor = m_context.CreateDataModel(MODEL);
     if (!constructor)
         return false;
-    constructor.RegisterTransformFunc("rml", [](const Rml::VariantList & arguments) {
-        return Rml::Variant(Rml::StringUtilities::EncodeRml(arguments.front().Get<Rml::String>()));
-    });
     constructor.RegisterArray<std::vector<std::string>>();
     if (auto row = constructor.RegisterStruct<DialogRow>())
     {

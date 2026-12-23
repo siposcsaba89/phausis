@@ -16,18 +16,22 @@
                 <span class="dim">{{ending | rml}}</span>
             </div>
             <p class="dialog-problem" data-if="problem != ''">{{problem | rml}}</p>
-            <div class="dialog-row" data-for="row : rows" data-class-strong="row.is_strong">
-                <span class="dialog-label">{{row.label | rml}}</span>
-                <span class="dialog-value">{{row.value | rml}}</span>
+            <div class="dialog-row" data-for="row : rows">
+                <span class="dialog-label" data-class-strong="row.is_strong">{{row.label | rml}}</span>
+                <span class="dialog-value" data-class-strong="row.is_strong">{{row.value | rml}}</span>
             </div>
             <div class="dialog-progress" data-if="has_progress"><div data-style-width="progress"/></div>
         </div>
         <div class="dialog-buttons">
-            <button class="tool" data-for="button, i : buttons" data-class-default="button.is_default" data-class-off="!button.is_enabled" data-event-click="press(i)">{{button.label | rml}}</button>
+            <div data-for="button, i : buttons">
+                <button class="tool" data-class-default="button.is_default" data-class-off="!button.is_enabled" data-event-click="press(i)">{{button.label | rml}}</button>
+            </div>
         </div>
     </div>
     <div id="menu" class="popup" data-if="is_menu">
-        <button data-for="item, i : items" data-class-group="item.starts_group" data-event-click="choose(i)"><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys}}</span></button>
+        <div data-for="item, i : items">
+            <button data-class-group="item.starts_group" data-event-click="choose(i)"><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys}}</span></button>
+        </div>
     </div>
 </div>
 </body>

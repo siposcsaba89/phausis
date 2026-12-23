@@ -22,8 +22,8 @@ constexpr model::Size WANTED_SIZE{1600, 900};
 constexpr model::Size SMALLEST_SIZE{820, 520};
 /// A picture that is ready within this time appears in the same frame as the control that changed it.
 constexpr double HOLD_TIME = 8.0;
-constexpr double LONGEST_FOLLOW = 500.0; /// milliseconds
-constexpr double FOLLOW_STEP = 5.0;
+constexpr double LONGEST_WAIT = 500.0; /// milliseconds
+constexpr double WAIT_STEP = 5.0;
 constexpr float WHEEL_ZOOM = 1.25f;
 constexpr float PICK_RADIUS = 5.0f; /// dp
 constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
@@ -382,8 +382,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             wait = std::min(wait, ui_due - now());
         }
         wait = std::min(wait, m_label.due() - now());
-        if (m_following_since)
-            wait = std::max(wait, FOLLOW_STEP);
+        if (m_waiting_since)
+            wait = std::max(wait, WAIT_STEP);
     }
     for (const std::optional<core::Time> & deadline : {m_workspace->nextDeadline(), m_gallery->nextDeadline(),
              m_explorer->nextDeadline()})
@@ -419,7 +419,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         m_reasons.add(DrawReason::Zoom);
     if (m_pictures->hasPicture() || m_tones->hasTones())
         m_reasons.add(DrawReason::Picture);
-    if (isWaitingForMove())
+    if (isWaitingForPhoto())
         return m_running;
     if (!m_prepared && m_reasons.any())
         prepare();
@@ -1178,16 +1178,17 @@ void Application::openContextMenu(const SDL_MouseButtonEvent & event)
     m_files->openMenu(m_ui->context().GetElementAtPoint({point.x, point.y}), point);
 }
 
-bool Application::isWaitingForMove()
+bool Application::isWaitingForPhoto()
 {
-    if (m_in_gallery || !m_editor->isFollowing())
+    const bool is_next_opening = m_view_photo != 0 && !m_editor->document() && !m_editor->opening().empty();
+    if (m_in_gallery || (!m_editor->isFollowing() && !is_next_opening))
     {
-        m_following_since.reset();
+        m_waiting_since.reset();
         return false;
     }
-    if (!m_following_since)
-        m_following_since = now();
-    return now() - *m_following_since < LONGEST_FOLLOW;
+    if (!m_waiting_since)
+        m_waiting_since = now();
+    return now() - *m_waiting_since < LONGEST_WAIT;
 }
 
 void Application::act(UiAction action)
@@ -1394,6 +1395,11 @@ Explorer & Application::explorer()
 FileTasks & Application::files()
 {
     return *m_files;
+}
+
+core::Workspace & Application::workspace()
+{
+    return *m_workspace;
 }
 
 Dialogs & Application::dialogs()

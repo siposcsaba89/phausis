@@ -499,6 +499,14 @@ void FileTasks::handle(const core::Event & event)
         if (is_open && (selected < 0 || m_gallery.photos()[size_t(selected)].stamp.path != event.new_photo.path))
             m_away = event.new_photo;
     }
+    if (event.type == core::EventType::PhotoRemoved && !m_callbacks.is_in_gallery() && !m_editor.document() &&
+        !m_editor.isFollowing() && m_editor.opening().empty())
+    {
+        if (m_gallery.positionOf(m_gallery.selected()) >= 0)
+            m_callbacks.open_photo(m_gallery.selected());
+        else
+            m_callbacks.show_gallery();
+    }
     if (event.type != core::EventType::JobChanged)
         return;
     const auto running = m_running.find(event.job);
@@ -519,14 +527,6 @@ void FileTasks::handle(const core::Event & event)
 
 void FileTasks::finish(const core::Job & job, const Running & running)
 {
-    if (job.kind == core::JobKind::Recycle && !m_callbacks.is_in_gallery() && !m_editor.document() &&
-        !m_editor.isFollowing() && m_editor.opening().empty())
-    {
-        if (m_gallery.positionOf(m_gallery.selected()) >= 0)
-            m_callbacks.open_photo(m_gallery.selected());
-        else
-            m_callbacks.show_gallery();
-    }
     tell(describeResult(job, running.folder));
 }
 

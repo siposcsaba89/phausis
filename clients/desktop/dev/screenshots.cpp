@@ -151,6 +151,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         application.drawToImage(size, scale);
         if (application.isInGallery() && application.gallery().folder())
         {
+            showFileDialogs(application, script, name, save);
             showGallery(application, script, name, save);
             continue;
         }
@@ -204,6 +205,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 520});
         save("gallery_small");
+        showFileDialogs(application, script, "small", save);
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();
         script.move(script.middleOf(script.find("#languages button:nth-child(2)")));

@@ -53,7 +53,7 @@ private:
         std::vector<DialogRow> rows;
         std::vector<DialogButton> buttons;
         bool has_progress = false;
-        std::string progress;
+        std::string progress = "0%";
         std::vector<MenuItem> items;
         bool is_menu = false;
         bool has_input = false;

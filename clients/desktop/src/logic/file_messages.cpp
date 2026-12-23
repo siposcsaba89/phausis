@@ -29,8 +29,10 @@ std::string_view reasonOf(model::ErrorCode code)
 
 std::string_view reasonOf(core::JobKind kind, model::ErrorCode code)
 {
-    if (code == model::ErrorCode::Unsupported)
-        return kind == core::JobKind::Recycle ? "error.not_recyclable" : "error.not_movable";
+    if (code == model::ErrorCode::Unsupported && kind == core::JobKind::Recycle)
+        return "error.not_recyclable";
+    if (code == model::ErrorCode::Unsupported && kind == core::JobKind::Move)
+        return "error.not_movable";
     if (code == model::ErrorCode::InvalidValue && kind == core::JobKind::MoveJpegs)
         return "error.jpeg_is_doubtful";
     return reasonOf(code);
@@ -91,7 +93,7 @@ std::string_view failureOf(core::JobKind kind)
 
 Message whyNotRenamed(const model::Error & error)
 {
-    return text(reasonOf(error.code));
+    return text(reasonOf(core::JobKind::Move, error.code));
 }
 
 Message whyNoNewFolder(const model::Error & error)

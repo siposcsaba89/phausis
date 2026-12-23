@@ -93,6 +93,21 @@ void Script::doubleClick(model::Point point)
     click(point);
 }
 
+void Script::rightClick(model::Point point)
+{
+    move(point);
+    for (const auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP})
+    {
+        SDL_Event event{};
+        event.type = type;
+        event.button.which = DEVICE;
+        event.button.button = SDL_BUTTON_RIGHT;
+        event.button.x = point.x / SDL_GetWindowPixelDensity(m_application.window());
+        event.button.y = point.y / SDL_GetWindowPixelDensity(m_application.window());
+        send(event);
+    }
+}
+
 void Script::wheel(float steps, model::Point point)
 {
     move(point);

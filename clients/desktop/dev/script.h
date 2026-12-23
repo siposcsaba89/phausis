@@ -26,6 +26,7 @@ public:
     void release(model::Point point);
     void click(model::Point point);
     void doubleClick(model::Point point);
+    void rightClick(model::Point point);
     void wheel(float steps, model::Point point);
     void key(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
     void keyDown(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
@@ -56,6 +57,10 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
 /// For a folder that can be changed. It should have a photo with "ősz" in its name and a damaged broken.CR2.
 int runGalleryChecks(Application & application, Script & script);
 void checkExplorer(Application & application, Script & script, class Report & report);
+/// Puts one file of a few bytes into the recycle bin.
+void checkFiles(Application & application, Script & script, class Report & report);
+void showFileDialogs(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
 /// For a folder with some hundred photos.
 int runScrollCheck(Application & application, Script & script);
 int runMeasurements(Application & application, Script & script);
