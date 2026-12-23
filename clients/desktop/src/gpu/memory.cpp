@@ -62,6 +62,7 @@ Image::Image(VkDevice device, VmaAllocator allocator, const VkImageCreateInfo & 
     check(vmaCreateImage(allocator, &info, &place, &m_image, &m_memory, nullptr), "creating an image");
     VkImageViewCreateInfo view = viewInfo(m_image, info.format);
     view.subresourceRange.aspectMask = aspect;
+    view.subresourceRange.levelCount = info.mipLevels;
     try
     {
         m_view = create<OwnedImageView>(device, vkCreateImageView, view, "creating an image view");

@@ -8,6 +8,7 @@ The window uses the work of others. The licence texts are in the folder `licence
 | RmlUi 6.3, and its files in `third_party/rmlui` | MIT | https://github.com/mikke89/RmlUi |
 | FreeType, used by RmlUi. Portions of this software are copyright The FreeType Project (www.freetype.org). All rights reserved. | FreeType Licence | https://freetype.org |
 | SDL 3 | zlib | https://libsdl.org |
+| SQLite | Public domain | https://sqlite.org |
 | volk | MIT | https://github.com/zeux/volk |
 | Vulkan Memory Allocator | MIT | https://gpuopen.com |
 

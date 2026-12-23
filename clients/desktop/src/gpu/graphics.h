@@ -9,6 +9,7 @@
 #include "gpu/device.h"
 #include "gpu/picture_display.h"
 #include "gpu/screen.h"
+#include "gpu/thumbnail_atlas.h"
 
 struct SDL_Window;
 
@@ -39,6 +40,7 @@ public:
     UiRenderer & renderer();
     Screen & screen();
     const UiTexture & picture() const;
+    ThumbnailAtlas & thumbnails();
     /// For the renderer. Null when the chip of the window cannot run the kernels.
     const std::shared_ptr<DisplayPictures> & display() const;
 private:
@@ -62,6 +64,7 @@ private:
     UiRenderer m_renderer;
     std::shared_ptr<DisplayPictures> m_display;
     PictureDisplay m_pictures;
+    ThumbnailAtlas m_thumbnails;
     Screen m_screen;
 };
 }

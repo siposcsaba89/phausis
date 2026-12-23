@@ -1,5 +1,6 @@
 #pragma once
 
+#include <span>
 #include <model/image_writer.h>
 
 namespace rawio
@@ -12,5 +13,6 @@ public:
         const model::JpegOptions & options) override;
     model::Result<void> writeJpeg(const model::Image & image, const std::filesystem::path & file,
         const model::JpegOptions & options, model::ExistingFile existing = model::ExistingFile::Keep) override;
+    model::Result<model::Image> decodeJpeg(std::span<const std::byte> jpeg) const;
 };
 }

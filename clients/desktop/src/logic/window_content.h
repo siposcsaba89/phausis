@@ -6,6 +6,7 @@
 #include <vector>
 #include "logic/controls.h"
 #include "logic/editor.h"
+#include "logic/gallery.h"
 #include "logic/view.h"
 
 namespace desktop
@@ -13,7 +14,15 @@ namespace desktop
 /// What the buttons of the window do. The style files use the names.
 enum class UiAction
 {
-    Open,
+    OpenFolder,
+    OpenPhoto,
+    ShowGallery,
+    ShowEditor,
+    Previous,
+    Next,
+    SortByTime,
+    SortByName,
+    ClearSearch,
     Undo,
     Redo,
     ResetAll,
@@ -46,6 +55,17 @@ struct WindowContent
     bool zoom_full = false;
     std::string badge;
 
+    bool in_gallery = false;
+    std::string folder_name; /// empty before the first folder
+    std::string photo_count;
+    std::string empty_gallery; /// why there are no photos: "folder", "photos", "found" or nothing
+    std::string search_text;
+    bool by_time = true;
+    bool descending = true;
+    std::string position; /// of the photo in the gallery, "3 / 120"
+    bool has_previous = false;
+    bool has_next = false;
+
     bool own_title_bar = false;
     bool maximised = false;
     bool active = true; /// has the keyboard
@@ -55,8 +75,8 @@ struct WindowContent
     bool operator==(const WindowContent &) const = default;
 };
 
-/// Fills in what comes from the photo and the view.
-WindowContent describeWindow(const Editor & editor, const View & view);
+/// Fills in what comes from the photo, the view and the gallery.
+WindowContent describeWindow(const Editor & editor, const View & view, const Gallery & gallery);
 /// Of the upright photo.
 model::Size photoSize(const core::Document & document);
 }

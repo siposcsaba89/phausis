@@ -1,0 +1,115 @@
+#pragma once
+
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <thread>
+#include <vector>
+#include <catalog/photo_cache.h>
+#include <color/geometry.h>
+#include <model/error.h>
+#include <model/image.h>
+#include <model/image_writer.h>
+#include <model/photo.h>
+#include <model/render.h>
+
+namespace desktop
+{
+struct ThumbnailServices
+{
+    std::shared_ptr<model::PhotoSource> source;
+    std::shared_ptr<model::Renderer> renderer;
+    std::shared_ptr<model::ImageWriter> writer;
+    std::function<model::Result<model::Image>(std::span<const std::byte>)> decode;
+    int image_version = 0; /// of the pictures the renderer makes
+    std::shared_ptr<catalog::PhotoCache> cache;
+};
+
+struct ThumbnailId
+{
+    uint64_t list = 0;
+    int photo = 0;
+    int version = 0;
+
+    bool operator==(const ThumbnailId &) const = default;
+};
+
+/// How an edited photo looks.
+struct EditLook
+{
+    std::string text; /// for the key in the cache
+    model::RenderRequest request;
+};
+
+struct ThumbnailJob
+{
+    ThumbnailId id;
+    catalog::FileStamp file;
+    std::shared_ptr<const EditLook> look; /// null for the preview stored in the file
+};
+
+/// Upright, with three colours.
+struct Thumbnail
+{
+    model::Image full;
+    model::Image half; /// for small cells
+};
+
+struct ThumbnailResult
+{
+    ThumbnailId id;
+    model::Result<Thumbnail> thumbnail;
+    bool has_no_preview = false; /// the photo itself can be read
+};
+
+struct FactsJob
+{
+    uint64_t list = 0;
+    int photo = 0;
+    catalog::FileStamp file;
+};
+
+struct FactsResult
+{
+    uint64_t list = 0;
+    int photo = 0;
+    catalog::PhotoFacts facts;
+};
+
+/// Reads, renders and stores thumbnails on its own threads. Belongs to the main thread.
+class ThumbnailLoader
+{
+public:
+    static constexpr int32_t SIZE = 320; /// of the longest side
+    static constexpr int32_t RENDERED_SIZE = SIZE * 4; /// then an area filter makes it smaller
+
+    /// The function is called from any thread when there are new results.
+    ThumbnailLoader(ThumbnailServices services, std::function<void()> on_ready);
+    /// Waits for the files that are being read.
+    ~ThumbnailLoader();
+    ThumbnailLoader(const ThumbnailLoader &) = delete;
+    ThumbnailLoader & operator=(const ThumbnailLoader &) = delete;
+
+    /// The most important first. They replace all jobs that have not started.
+    void want(std::vector<ThumbnailJob> jobs);
+    /// They wait until there are no thumbnails to load.
+    void readFacts(std::vector<FactsJob> jobs);
+    void forgetAll();
+
+    std::vector<ThumbnailResult> take(size_t limit);
+    std::vector<FactsResult> takeFacts();
+    bool hasThumbnails() const;
+    bool hasFacts() const;
+    /// Nothing is waiting, running or ready.
+    bool isIdle() const;
+private:
+    struct State;
+
+    std::shared_ptr<State> m_state; /// the renderer can answer after the end of the window
+    std::vector<std::jthread> m_threads;
+};
+}

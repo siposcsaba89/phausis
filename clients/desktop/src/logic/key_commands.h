@@ -9,12 +9,25 @@ enum class KeyCommand
     None,
     Undo,
     Redo,
-    Open,
+    OpenFolder,
+    OpenPhoto,
     Cancel,
     ZoomFit,
     ZoomFull,
     ToggleZoom,
-    FullScreen
+    FullScreen,
+    ShowGallery,
+    ShowEditor,
+    Search,
+    Left,
+    Right,
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    First,
+    Last,
+    Enter
 };
 
 struct KeyPress
@@ -22,7 +35,16 @@ struct KeyPress
     enum Special : uint32_t
     {
         Escape = 27,
-        F11 = 0x10000
+        Return = 13,
+        F11 = 0x10000,
+        Left,
+        Right,
+        Up,
+        Down,
+        PageUp,
+        PageDown,
+        Home,
+        End
     };
 
     uint32_t key = 0; /// the lower-case letter of the user's keyboard layout, or a Special

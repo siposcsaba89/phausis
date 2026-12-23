@@ -1,0 +1,173 @@
+#include "dev/script.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <format>
+#include <rawio/jpeg_files.h>
+#include "dev/report.h"
+
+namespace desktop::dev
+{
+namespace
+{
+double now()
+{
+    return double(SDL_GetTicksNS()) * 1e-6;
+}
+
+model::Point middleOfGrid(Script & script)
+{
+    return script.middleOf(script.find("#gallery"));
+}
+
+struct Scroll
+{
+    std::vector<double> frames;
+    int empty = 0;
+    int visible = 0;
+    int longest_empty = 0;
+};
+
+/// Four rows for each frame of 16 ms, like a strong turn of a free wheel.
+Scroll scrollThrough(Application & application, Script & script, float steps)
+{
+    Scroll result;
+    GalleryView & view = application.ui().gallery();
+    const model::Point middle = middleOfGrid(script);
+    for (int i = 0; i < 180; ++i)
+    {
+        script.wheel(steps, middle);
+        const double start = now();
+        const int before = application.framesDrawn();
+        application.step(std::chrono::duration<double, std::milli>(0.0));
+        if (application.framesDrawn() > before)
+            result.frames.push_back(now() - start);
+        const int empty = view.missing(application.gallery());
+        result.empty += empty;
+        result.visible += view.visible();
+        result.longest_empty = std::max(result.longest_empty, empty);
+        script.runFor(std::max(0.0, 16.0 - (now() - start)));
+    }
+    return result;
+}
+
+void print(const char * name, Scroll scroll)
+{
+    std::ranges::sort(scroll.frames);
+    const auto at = [&](size_t percent) { return scroll.frames[(scroll.frames.size() - 1) * percent / 100]; };
+    std::printf("%s: %zu frames, median %.1f ms, 95 %% %.1f ms, longest %.1f ms, %.1f %% of the visible cells empty, "
+        "at most %d\n", name, scroll.frames.size(), at(50), at(95), at(100),
+        100.0 * scroll.empty / std::max(1, scroll.visible), scroll.longest_empty);
+}
+}
+
+int runGalleryChecks(Application & application, Script & script)
+{
+    Report report;
+    Gallery & gallery = application.gallery();
+    Editor & editor = application.editor();
+    GalleryView & view = application.ui().gallery();
+    const auto scrollTop = [&] { return script.find("#gallery")->GetScrollTop(); };
+    const auto nameOfSelected = [&] {
+        return gallery.selected() < 0 ? std::string() :
+            core::toUtf8(gallery.photos()[size_t(gallery.selected())].stamp.path.filename());
+    };
+
+    script.settle();
+    report.check("a folder opens in the gallery", application.isInGallery() && !gallery.shown().empty(),
+        std::format("{} photos", gallery.shown().size()));
+    const auto unreadable = std::ranges::find_if(gallery.photos(), [](const GalleryPhoto & photo) {
+        return photo.stamp.path.filename() == "broken.CR2";
+    });
+    report.check("a file that cannot be read has a placeholder", unreadable == gallery.photos().end() ||
+        script.find(".card.unreadable .broken"));
+
+    SDL_SetWindowSize(application.window(), 700, 500);
+    SDL_SyncWindow(application.window());
+    script.settle();
+    script.key(SDLK_HOME);
+    script.settle();
+    report.check("Home selects the first photo", gallery.positionOf(gallery.selected()) == 0);
+    script.key(SDLK_RIGHT);
+    script.settle();
+    report.check("an arrow key moves the selection", gallery.positionOf(gallery.selected()) == 1);
+    script.key(SDLK_END);
+    script.settle();
+    const float top = scrollTop();
+    report.check("End scrolls to the last photo", top > 0.0f &&
+        gallery.positionOf(gallery.selected()) == int(gallery.shown().size()) - 1, std::format("at {} px", top));
+
+    while (gallery.selected() >= 0 && gallery.positionOf(gallery.selected()) > 0 &&
+        gallery.photos()[size_t(gallery.selected())].stamp.size < 1'000'000)
+        gallery.select(*gallery.neighbour(-1));
+    const int photo = gallery.selected();
+    script.key(SDLK_RETURN);
+    script.waitUntil([&] { return !application.isInGallery(); });
+    script.settle();
+    report.check("Enter opens it in the editor", !application.isInGallery() && editor.document() &&
+        editor.document()->photo().path == gallery.photos()[size_t(photo)].stamp.path, nameOfSelected());
+    const int version = gallery.photos()[size_t(photo)].version;
+    editor.reset(model::ParamId::exposure);
+    script.press(script.onThumb("exposure"));
+    script.move(script.onRail("exposure", 0.7f), true);
+    script.release(script.onRail("exposure", 0.7f));
+    script.settle();
+    script.key(SDLK_G);
+    script.settle();
+    report.check("G goes back to the same place", application.isInGallery() && std::abs(scrollTop() - top) < 1.0f,
+        std::format("at {} px", scrollTop()));
+    report.check("an edit makes a new thumbnail", gallery.photos()[size_t(photo)].version > version &&
+        gallery.photos()[size_t(photo)].is_edited && view.missing(gallery) == 0);
+    script.key(SDLK_E);
+    script.settle();
+    report.check("E goes to the editor", !application.isInGallery());
+    script.key(SDLK_LEFT);
+    script.waitUntil([&] { return gallery.selected() != photo; });
+    script.settle();
+    report.check("an arrow key opens the photo before it", gallery.selected() != photo && editor.document() &&
+        editor.document()->photo().path == gallery.photos()[size_t(gallery.selected())].stamp.path,
+        nameOfSelected());
+
+    script.key(SDLK_F, SDL_KMOD_LCTRL);
+    script.settle();
+    script.type(reinterpret_cast<const char *>(u8"\u0150SZ"));
+    script.settle();
+    report.check("a search with accents", gallery.shown().size() == 1, std::format("{} found", gallery.shown().size()));
+    script.key(SDLK_G);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    report.check("Escape shows all photos again", gallery.shown().size() == gallery.photos().size());
+
+    const uint64_t list = gallery.listNumber();
+    static const std::string dropped = core::toUtf8(*gallery.folder());
+    SDL_Event drop{};
+    drop.type = SDL_EVENT_DROP_FILE;
+    drop.drop.data = dropped.c_str();
+    SDL_PushEvent(&drop);
+    script.waitUntil([&] { return gallery.listNumber() != list; });
+    script.settle();
+    report.check("a dropped folder opens", gallery.listNumber() != list && !gallery.shown().empty());
+    report.check("the UI files have no problems", application.ui().warnings() == 0,
+        std::format("{} messages", application.ui().warnings()));
+    return report.finish();
+}
+
+int runScrollCheck(Application & application, Script & script)
+{
+    script.waitUntil([&] { return !application.gallery().isListing(); }, 60000.0);
+    script.waitUntil([&] { return application.isSettled(); }, 60000.0);
+    std::printf("%zu photos, %d visible, %zu cells\n", application.gallery().photos().size(),
+        application.ui().gallery().visible(), application.ui().gallery().cells());
+    script.key(SDLK_HOME);
+    script.waitUntil([&] { return application.isSettled(); }, 60000.0);
+    print("Down for the first time", scrollThrough(application, script, -3.0f));
+    script.waitUntil([&] { return application.isSettled(); }, 60000.0);
+    print("Up", scrollThrough(application, script, 3.0f));
+    script.waitUntil([&] { return application.isSettled(); }, 60000.0);
+    script.runFor(1000);
+    const int frames = application.framesDrawn();
+    script.runFor(10000);
+    std::printf("Idle for 10 s: %d frames\n", application.framesDrawn() - frames);
+    return 0;
+}
+}

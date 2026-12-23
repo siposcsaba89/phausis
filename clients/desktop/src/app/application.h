@@ -17,6 +17,7 @@
 #include "gpu/graphics.h"
 #include "logic/draw_reasons.h"
 #include "logic/editor.h"
+#include "logic/gallery.h"
 #include "logic/key_commands.h"
 #include "logic/picture_requests.h"
 #include "logic/view.h"
@@ -27,7 +28,8 @@ namespace desktop
 {
 struct StartOptions
 {
-    std::optional<std::filesystem::path> photo;
+    std::optional<std::filesystem::path> path; /// a photo or a folder
+    std::optional<std::filesystem::path> thumbnail_cache; /// instead of the one of the user
     bool native_title_bar = false;
     bool log_frames = false; /// names the reason of each frame
     gpu::GraphicsOptions graphics;
@@ -60,7 +62,11 @@ public:
     /// Saves the edits. False when the user wants to try again.
     bool close();
 
-    void open(const std::filesystem::path & file);
+    /// A photo or a folder. The last call wins.
+    void open(const std::filesystem::path & path);
+    void showGallery();
+    /// Opens the selected photo when there is none in the editor.
+    void showEditor();
     void toggleFullScreen();
     /// Nothing is loading, moving or waiting to be drawn.
     bool isSettled() const;
@@ -70,6 +76,8 @@ public:
     SDL_Window * window() const;
     Ui & ui();
     Editor & editor();
+    Gallery & gallery();
+    bool isInGallery() const;
     const View & view() const;
     gpu::Graphics & graphics();
     const DrawReasons & reasons() const;
@@ -106,15 +114,22 @@ private:
     void pressPhoto(model::Point point) override;
     void doubleClickPhoto(model::Point point) override;
     void turnWheel(float steps, model::Point point) override;
+    void openPhoto(int photo) override;
+    void search(const std::string & text) override;
+    void leaveSearch() override;
 
     static bool SDLCALL watchResize(void * self, SDL_Event * event);
     void handle(SDL_Event & event);
     bool isIgnored(const SDL_Event & event) const;
     void handleKey(SDL_Event & event);
     void handleMotion(SDL_Event & event);
+    KeyCommand commandFor(const SDL_KeyboardEvent & event) const;
     bool run(KeyCommand command);
+    bool moveInGallery(KeyCommand command);
+    void openNeighbour(int step);
+    void sortBy(SortBy by);
     void cancel();
-    void chooseFile();
+    void choosePath(bool folder);
     void stopPointer();
 
     bool isPaused() const;
@@ -144,7 +159,13 @@ private:
     std::unique_ptr<common::Program> m_program;
     core::Workspace * m_workspace = nullptr; /// of the program
     std::unique_ptr<Editor> m_editor;
+    std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PictureSource> m_pictures;
+
+    bool m_in_gallery = true;
+    bool m_show_opened = false; /// the editor appears with the photo that is being opened
+    uint64_t m_path_number = 0;
+    uint64_t m_paths_done = 0;
 
     View m_view;
     uint64_t m_view_photo = 0;

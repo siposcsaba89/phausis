@@ -74,6 +74,7 @@ std::string describe(const core::Event & event)
     case core::EventType::EditChanged:
     case core::EventType::ImageChanged:
     case core::EventType::ProfilesChanged:
+    case core::EventType::MarkChanged:
     case core::EventType::SaveFailed:
     case core::EventType::SaveRecovered:
     case core::EventType::JobChanged: break;

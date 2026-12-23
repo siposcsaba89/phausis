@@ -459,9 +459,9 @@ VkDescriptorSet UiRenderer::createPictureSet()
     return createSet(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER).set;
 }
 
-void UiRenderer::pointPictureSet(VkDescriptorSet set, VkImageView view)
+void UiRenderer::pointPictureSet(VkDescriptorSet set, VkImageView view, VkSampler sampler)
 {
-    const VkDescriptorImageInfo image{m_clamping, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    const VkDescriptorImageInfo image{sampler ? sampler : VkSampler(m_clamping), view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     const VkWriteDescriptorSet write{.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
         .dstSet = set,
         .descriptorCount = 1,

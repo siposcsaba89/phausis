@@ -14,7 +14,7 @@ bool readOption(StartOptions & options, std::string_view argument)
     else if (argument == "--validate")
         options.graphics.validation = true;
     else if (!argument.starts_with("--"))
-        options.photo = fromUtf8(argument);
+        options.path = fromUtf8(argument);
     else
         return false;
     return true;

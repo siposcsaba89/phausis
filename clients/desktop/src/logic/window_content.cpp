@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 #include <utility>
+#include <core/file_system.h>
 #include "logic/messages.h"
 
 namespace desktop
@@ -11,7 +12,15 @@ namespace desktop
 namespace
 {
 constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
-    {"open", UiAction::Open},
+    {"open_folder", UiAction::OpenFolder},
+    {"open_photo", UiAction::OpenPhoto},
+    {"show_gallery", UiAction::ShowGallery},
+    {"show_editor", UiAction::ShowEditor},
+    {"previous", UiAction::Previous},
+    {"next", UiAction::Next},
+    {"sort_by_time", UiAction::SortByTime},
+    {"sort_by_name", UiAction::SortByName},
+    {"clear_search", UiAction::ClearSearch},
     {"undo", UiAction::Undo},
     {"redo", UiAction::Redo},
     {"reset_all", UiAction::ResetAll},
@@ -35,6 +44,40 @@ std::string textOf(SaveState state)
     }
     return {};
 }
+
+std::string countText(size_t count)
+{
+    return std::format("{} photo{}", count, count == 1 ? "" : "s");
+}
+
+void describeGallery(WindowContent & content, const Gallery & gallery)
+{
+    content.search_text = gallery.searchText();
+    content.by_time = gallery.sorting().by == SortBy::Time;
+    content.descending = gallery.sorting().descending;
+    if (!gallery.folder())
+    {
+        content.empty_gallery = "folder";
+        return;
+    }
+    const size_t all = gallery.photos().size();
+    const size_t shown = gallery.shown().size();
+    const std::filesystem::path & folder = *gallery.folder();
+    content.folder_name = core::toUtf8(folder.has_filename() ? folder.filename() : folder);
+    if (gallery.isListing())
+        content.photo_count = countText(all) + ", searching\xE2\x80\xA6";
+    else
+        content.photo_count = gallery.searchText().empty() ? countText(all) :
+            std::format("{} of {}", shown, countText(all));
+    if (all == 0 && !gallery.isListing())
+        content.empty_gallery = "photos";
+    else if (all > 0 && shown == 0)
+        content.empty_gallery = "found";
+    if (const int position = gallery.positionOf(gallery.selected()); position >= 0)
+        content.position = std::format("{} / {}", position + 1, shown);
+    content.has_previous = gallery.neighbour(-1).has_value();
+    content.has_next = gallery.neighbour(1).has_value();
+}
 }
 
 std::optional<UiAction> findAction(std::string_view name)
@@ -50,9 +93,10 @@ model::Size photoSize(const core::Document & document)
     return document.imageSize();
 }
 
-WindowContent describeWindow(const Editor & editor, const View & view)
+WindowContent describeWindow(const Editor & editor, const View & view, const Gallery & gallery)
 {
     WindowContent content;
+    describeGallery(content, gallery);
     const core::Document * document = editor.document();
     const std::shared_ptr<const model::EditState> shown = editor.shownState();
     content.sections = describeControls(document, shown.get());
