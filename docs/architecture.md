@@ -150,7 +150,7 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 - Positions in commands are 0 to 1 of the whole upright, cropped image, also when the client rendered only a region of it.
 - Each state has a revision number, returned by `get_edit` and `render_preview`. A command with a position must pass it. If the
   crop or rotation has changed since, the command fails with "image changed, render again" and does not hit the wrong place.
-- One `Geometry` type in `color` converts between them.
+- One `Geometry` type in `color` converts between them. It also holds the distortion of the lens.
 - Painted masks are stored as files next to the saved edit and named by their content.
 
 ### Crop, angle and turn

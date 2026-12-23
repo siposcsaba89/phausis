@@ -1318,3 +1318,95 @@ Measured with a 24 MP photo at ISO 6400 on a GTX 1080:
 | One tile, which is the longest wait for the preview | 15 to 16 ms, the first and last step 23 ms |
 | New sharpening until the finished picture in the window | median 450 ms, longest 567 ms |
 | Exposure slider while the detail work runs, from input to the finished frame | median 33 ms, the same as without it |
+
+## Lens corrections: coloured edges and distortion (packages A11 and B12, part of A9)
+
+| File | Job |
+|---|---|
+| `color/lens.*` | `RadialScale` (a polynomial of the distance), `Fringes`, `Distortion`, and `fillFrame()` |
+| `rawio/lens_list.*` | Reads the Lensfun files with own code and finds a lens |
+| `rawio/dng_photo.cpp` | `readLens()` for the opcodes `WarpRectilinear` and `WarpRectilinear2` |
+| `render/src/fringe_measurement.*` | Finds the fringes on the edges of a photo |
+| `CVLight/kernels/hsv_map_correct.cl` | `readPhoto()` applies both |
+| `lenses/lensfun` | The data, unchanged. `.gitattributes` keeps its line ends |
+
+### How it works
+
+- The settings are `fringe_correction` and `distortion_correction`. Both are on for a photo without edits. Saved edits without them load with both off,
+  as with the detail settings. `get_photo_info` tells the source of the data (`file`, `lens_list`, `measured`), `render_preview` whether the fringes were corrected.
+- `readPhoto()` calculates the place of green on the sensor, first with the matrix of the geometry, then with the distortion. From there it gets the
+  places of red and blue. So the photo is resampled once, and a switch does not calculate the detail image again.
+- With a lens correction, photos that are not made smaller are read with Catmull-Rom, without one as before. With both off the reference images are bit-identical.
+- `fillFrame()` scales the straight picture so that it just fits into the frame of the sensor. There are no empty corners, the size of the image does not
+  change, and a crop is a part of the straight picture, so saved crops stay valid. Data that folds the picture is not used.
+- `Geometry::imageToSensor()` and `sensorToImage()` include the distortion, `imagePixelsToSensor()` does not. The window uses the second one only to place pictures
+  of the same photo over each other.
+- A lens is found when its name and the camera are in the list. Names are compared without spaces, signs, upper case and the maker. Between two focal lengths the
+  polynomials are mixed. An entry that was measured on a smaller sensor than the one of the camera is not used.
+- Without data the window shows "Not measurable" or "No data for this lens" in place of the switch.
+
+### The owner's lenses
+
+| Lens | Photos | Distortion | Fringes |
+|---|---|---|---|
+| EF-S18-55mm f/4-5.6 IS STM | 4639 | Lensfun | Lensfun |
+| EF70-300mm f/4-5.6 IS II USM | 874 | no data | measured |
+| EF50mm f/1.8 STM | 848 | Lensfun | Lensfun |
+| EF-S18-135mm f/3.5-5.6 IS STM | 63 | Lensfun | Lensfun |
+
+None of the DNG files of the owner has opcodes, so those are only tested with a file made by the test.
+
+### Measuring the fringes
+
+- It works on the mosaic, on the CPU, when the sensor data is read and no other source has data. In every second block of 48 x 48 pixels red and blue are compared with
+  green: colour = a * green + b + a * shift * slope of green. A second round starts from the result of the first.
+- The model is p0 * r + p1 * r^3 plus one shift for the whole colour. The shift matters: the parts of the 18-55 are not exactly in line, up to 0.7 pixels, with the
+  same sign in photos from 2019 to 2023. Without it many photos were refused, because their halves did not agree.
+- A photo is refused when it has too few blocks with edges, or when the left and right or the top and bottom half differ by more than 0.8 pixels.
+- On a made-up mosaic with a known shift the error is below 0.05 pixels. Photos with the same lens and focal length agree within about 0.2 pixels.
+- Of 80 random photos it worked for 24 of 25 with the 18-55, 9 of 10 with the 50 and 29 of 45 with the 70-300. The refused ones are mostly sky, birds and blurred backgrounds.
+- Only 75 % of the measured shift is applied (`SHARE_AFTER_DEMOSAICING`). Demosaicing takes fine detail of red and blue from green, where it is not shifted. With the
+  whole shift, finished pictures had too much correction: the best share was about 0.65 on fine and 0.85 on coarse edges. The value belongs to this demosaic.
+
+### Measured
+
+Average shift of red / blue over the frame in finished pictures, in pixels, on coarse edges. The colour matrix makes these numbers larger than the shift on the sensor. The
+same method measures and checks here, so the pictures were also compared by eye.
+
+| Photo | Without | Lensfun | Measured |
+|---|---|---|---|
+| 6382, 18 mm | 2.29 / 0.67 | 0.40 / 0.60 | 0.36 / 0.13 |
+| 6864, 18 mm | 1.99 / 0.67 | 0.40 / 0.61 | 0.19 / 0.09 |
+| 6320, 35 mm | 1.41 / 0.97 | 0.49 / 0.88 | 0.16 / 0.11 |
+| 9632, 35 mm | 1.22 / 0.44 | 0.24 / 0.37 | 0.06 / 0.02 |
+| 9603, 55 mm | 0.38 / 0.74 | 0.38 / 0.75 | 0.07 / 0.07 |
+| 7147, 70 mm | 0.91 / 0.93 | | 0.12 / 0.12 |
+| 8679, 300 mm | 0.67 / 1.05 | | 0.09 / 0.15 |
+| 9250, 300 mm | 0.57 / 0.68 | | 0.19 / 0.11 |
+
+Distortion at 18 mm: the edge of a box over 2400 pixels was up to 15.2 pixels away from a straight line, now 4.1.
+
+24 MP photo on a GTX 1080, median of 15:
+
+| What | Off | Both on |
+|---|---|---|
+| Picture of 1500 x 1000 | 3.4 ms | 3.9 ms |
+| Picture of 6000 x 4000 | 38 to 42 ms | 44 to 47 ms |
+
+The measurement adds 30 to 55 ms on the CPU when a photo without other data is read. The list of lenses takes about 50 ms once per program. On the GPU only a buffer with 41 numbers is
+larger, there is no new image.
+
+### Known limits
+
+- The colours are moved after the demosaic. On strong edges this is good, but in fine texture and noise single pixels get a little more false colour than
+  before. Moving red and blue before the demosaic would be better, but every switch would then calculate the demosaic and the detail again.
+- Clipped edges, purple fringes around very bright lights and fringes in front of or behind the focus are other effects and stay.
+- Cameras with a fixed lens are not in the way the list is searched. Shares along a circle in the opcodes of a DNG are ignored, and only its first warp is used.
+- Whether the fringes can be measured is known only after the sensor data was read, so `get_photo_info` says `measured` also for a photo that is refused later.
+- Vignetting is not built. The Lensfun files have data for it, also for the 70-300.
+
+### Too little graphics memory for the detail work
+
+`Gpu::improveDetail()` returns false when the memory is too small even for the smallest tiles or for the second image. The photo is then shown and exported without
+noise reduction and sharpening, `detail_skipped` is true in the results of `render_preview` and of an export, and the window says it once per photo. Tested with a
+simulated graphics chip, not with a really full one.
