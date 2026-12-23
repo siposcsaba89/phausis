@@ -1243,3 +1243,53 @@ before the demosaic, or at least know about this.
 
 Of the 199 reference images 15 are unchanged: all synthetic ones except the four demosaic patterns. `linear.npy` of each photo changed only by the
 black that is kept: in the two photos checked, cut at black it equals the old one within about one step.
+
+## Noise reduction and sharpening (second stage of the image quality work)
+
+Image version 10. With all of it off, the 199 reference images of the new demosaic are bit-identical. `detail_look_rgb8.npy` of each photo, 1000 x 1000
+pixels from its middle, is the only reference image with it on.
+
+| File | Job |
+|---|---|
+| `CVLight/detail.h`, `kernels/detail.cl`, `kernels/detail_dct.cl` | The work itself: `start()`, one `processTile()` for each tile, `finish()` |
+| `render/src/detail_settings.*` | From the settings of the user to strengths. All strengths are in one table over the ISO |
+| `render/src/noise_model.*` | Noise of the sensor, and what the demosaic makes of it |
+| `render/src/napalm_gpu.*` | `hasDetail()` and `improveDetail()`, which does one short step |
+| `render/src/scheduler.*` | Runs these steps before the first strip of a request that needs them |
+
+- A window request has `may_be_unfinished`. It is rendered at once, and when the detail work was missing, `RenderResult::finished` is false. Then the window
+  sends the same request without the flag. Until its first strip a newer request of the view can replace it; tiles that are done are kept unless the
+  detail settings changed.
+- Two photos cannot be in work at once: a step for another photo gives up the tiles of the first.
+- The tiles are written into a second 16-bit image, which holds the brightness, its root for the colours, and the colour differences. `finish()` turns
+  it into camera colours, then it replaces the old one. The result does not depend on the size of the tiles (1024 and 512 were bit-identical).
+- Tiles are 1024 pixels, 512 on graphics chips with shared or less than 4 GB of memory, and smaller again when the memory cannot be reserved.
+- The settings hold the mode and both strengths. Automatic always means 50 and 50, off 0 and 0. A change of a strength makes the mode custom, as with
+  the white balance. Up to 50 a strength mixes the filtered image with the original one, above it the filter expects more noise.
+- Sharpening always uses the clean brightness, also when the noise reduction is off, so it does not sharpen noise.
+- In a kernel macro, a parameter with the name `x` also replaces the `.x` of a vector in the macro.
+
+Compared with the Python prototype on crops of 400 x 400 pixels, before the strengths were changed and with every block in both passes (RMS of 255 after a gamma of 2.2):
+
+| Photo | Brightness | Colour |
+|---|---|---|
+| 9492, ISO 6400 | 0.08 | 0.53 |
+| 7595, ISO 6400 | 0.23 | 0.81 |
+| 1383, ISO 6400 | 0.11 | 0.46 |
+| 4354, ISO 1600 | 0.08 | 0.28 |
+| 8541, ISO 100 | 0.01 | 0.04 |
+
+The colour differs a little because the coarse levels work on a smaller image. After that the first pass was changed to use every second block, which
+saves about 80 ms and changes the result by 0.2 to 0.35.
+
+Changed against the prototype after one round of tuning: grain times 1.4 at ISO 1600, slightly more fine grain at ISO 6400, there also stronger limits for fine
+colours and weaker ones for coarse colours. Weaker limits for all colours brought colour noise back.
+
+Measured with a 24 MP photo at ISO 6400 on a GTX 1080:
+
+| What | Time |
+|---|---|
+| All detail work | 417 ms, 484 ms for the first photo of a program, about 0.5 s more when the kernels are not in the cache yet |
+| One tile, which is the longest wait for the preview | 15 to 16 ms, the first and last step 23 ms |
+| New sharpening until the finished picture in the window | median 450 ms, longest 567 ms |
+| Exposure slider while the detail work runs, from input to the finished frame | median 33 ms, the same as without it |
