@@ -19,9 +19,9 @@ Update the state column when a package is merged.
 | B4 | Pixel centres, then an area filter for small previews | B3 | |
 | B5 | Crop, straighten, turn by 90 degrees | B4 | |
 | C1 | Gallery: folder, reused grid, thumbnails with a cache, click to edit | S9, A1 | Done, merged |
-| C2 | Histogram with clipping, profile choice | S9 | |
-| C3 | Curve editor | C2 | |
-| C4 | White balance picker and automatic white balance in the window | B1, A7 | |
+| C2 | Histogram with clipping, profile choice | S9 | Done on `editor-tools` |
+| C3 | Curve editor | C2 | Done on `editor-tools` |
+| C4 | White balance picker and automatic white balance in the window | B1, A7 | Done on `editor-tools` |
 | C5 | Export dialog with progress, crop tool | A3, B5 | |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | |

@@ -823,3 +823,42 @@ previews can be read. Idle for 10 s: no frame.
 
 Missing: changes of the folder on the disk are not noticed, the last folder is not remembered (settings come with A2), and accents written as
 separate characters (file names from macOS) are not found by the search.
+
+## Work packages C2 to C4: histogram, curve and white balance
+
+| Part | Place | Content |
+|---|---|---|
+| `HistogramShape`, `HistogramElement` | `src/logic`, `src/app` | From `RenderStatistics` of the picture on the screen, so only the visible part of the photo counts |
+| Clipped areas (J) | `marked_texture.frag` | Marked while the window draws the picture: blue where a channel is 0, red where one is 255. No rendering |
+| `CurveTool`, `curve_points` | `src/logic` | Gestures and selection. The values go through an edit session, and the line comes from `color/curve.h` |
+| `ToneSource`, `curve_tones` | `src/app`, `src/logic` | Histogram behind the curve: a picture of about 300 px without the curve, only when the curve is visible and something else has changed |
+| `CurveBackground` | `CurveTool::background()` | Before, before + after, off. Not part of the edit and not remembered yet |
+| Picker (W), `Editor::autoWhiteBalance` | `Application`, `Editor` | The picker stays active until Escape, W or another photo. A drag of more than 4 dp moves the photo |
+
+How exact the histogram behind the curve is:
+
+- With a camera look the curve is applied to the finished display values, so the histogram shows what goes into it, apart from the small size and 8 bits.
+- Without a look the values are calculated back from 8-bit sRGB to linear ProPhoto. Colours outside sRGB are cut off, and the line of the finished
+  picture leaves out the matrix, so it is only close.
+
+Known limits:
+
+- Without a look (`approximate@1`, profiles of a DNG) the renderer replaces the standard tone curve by the points of the user. An empty curve is
+  therefore not a straight line there. The editor draws the standard curve and starts with 7 points on it, at most 4.8 of 255 away from it.
+  Better: apply the curve of the user after the standard one in `render_setup.cpp`. That changes pictures with such edits.
+- The share of clipped shadows is that of the worst channel, while the marks show pixels with any black channel.
+
+Help in the window:
+
+- Explanation: `<button class="help-button" topic="x" data-event-click="toggle_help">?</button>` beside a title, and `<div data-if="help == 'x'">` with
+  the text in `#help` in `main.rml`. No C++ is needed.
+- Label of a control: a child `<div class="tip">Whole sentence</div>`. `LabelTimer` wakes the main loop once, after 0.6 s. Sentences with names in them
+  are made in `messages.cpp`.
+- Popups are children of the body, because a fixed position counts from the nearest positioned parent.
+
+For C5 to C7:
+
+- A modal tool in the photo works like `m_picking`: a press remembers the point, `stopPointer()` ends it, `cancel()` leaves it.
+- `View::photoPoint` gives 0 to 1 of the picture on the screen. With a crop, `setWhiteBalanceFromPoint` uses the current geometry of the document, so
+  the picker must not accept a click while the picture on the screen still has the old crop.
+- The panel shows one photo. Histogram, curve and picker need a rule for a selection of many.
