@@ -43,6 +43,29 @@ std::string couldNotChange(const model::Error & error)
     }
 }
 
+std::string couldNotPickWhite(const model::Error & error)
+{
+    switch (error.code)
+    {
+    case model::ErrorCode::ReadOnly: return couldNotChange(error);
+    case model::ErrorCode::StaleRevision: return "The photo has just changed. Please click again.";
+    case model::ErrorCode::InvalidValue:
+        return "The white balance cannot be measured here. Click something grey or white that is not too dark.";
+    default: return "The white balance could not be measured.";
+    }
+}
+
+std::string couldNotFindWhite(const model::Error & error)
+{
+    switch (error.code)
+    {
+    case model::ErrorCode::ReadOnly: return couldNotChange(error);
+    case model::ErrorCode::InvalidValue:
+        return "No white balance could be found for this photo. Pick something grey or white in it instead.";
+    default: return "The white balance could not be measured.";
+    }
+}
+
 std::string couldNotShow(const model::Error & error)
 {
     if (error.code == model::ErrorCode::Unsupported)

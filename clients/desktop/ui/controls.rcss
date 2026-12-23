@@ -206,7 +206,8 @@ histogram {
 
 .heading { display: flex; align-items: center; margin-bottom: 4dp; }
 .section .heading h2 { margin-bottom: 0; }
-.heading .quiet { margin: 0 -8dp 0 auto; }
+.heading > .quiet, .actions { margin: 0 -8dp 0 auto; }
+.panel.off .actions, .panel.no-photo .actions { pointer-events: none; opacity: 0.45; }
 .background { height: auto; flex-wrap: wrap; margin-bottom: 14dp; }
 .background label { font-size: 12dp; color: var(--text-dim); }
 

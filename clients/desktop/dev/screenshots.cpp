@@ -72,6 +72,13 @@ void showPhotoTools(Script & script, const std::string & name, const Save & save
     script.move(script.middleOf(script.find(".zoombar .step:not(.off)")));
     script.runFor(900);
     save("label_" + name);
+    script.key(SDLK_W);
+    script.move(script.middleOf(script.find("#photo")));
+    save("picker_" + name);
+    script.move(script.middleOf(script.find(".white-balance .pick")));
+    script.runFor(900);
+    save("picker_label_" + name);
+    script.key(SDLK_ESCAPE);
     script.click(script.middleOf(script.find(".background button:nth-child(1)")));
     script.settle();
     script.key(SDLK_Z, SDL_KMOD_LCTRL);

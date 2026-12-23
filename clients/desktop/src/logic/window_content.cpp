@@ -29,6 +29,8 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"zoom_fit", UiAction::ZoomFit},
     {"zoom_full", UiAction::ZoomFull},
     {"mark_clipping", UiAction::MarkClipping},
+    {"pick_white_balance", UiAction::PickWhiteBalance},
+    {"auto_white_balance", UiAction::AutoWhiteBalance},
     {"minimise", UiAction::Minimise},
     {"maximise", UiAction::Maximise},
     {"close", UiAction::Close},
@@ -153,6 +155,7 @@ WindowContent describeWindow(const Editor & editor, const View & view, const Gal
     const SaveState save_state = editor.saveState();
     content.save_text = textOf(save_state);
     content.save_problem = save_state == SaveState::Failed;
+    content.measuring = editor.isMeasuring();
     content.can_change = save_state != SaveState::ViewOnly;
     content.undo_label = editor.undoLabel();
     content.redo_label = editor.redoLabel();

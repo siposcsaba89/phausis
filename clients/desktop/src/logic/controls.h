@@ -50,6 +50,7 @@ struct ControlSection
 {
     std::string title;
     std::vector<Control> controls;
+    bool has_white_balance = false;
 
     bool operator==(const ControlSection &) const = default;
 };

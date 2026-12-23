@@ -31,6 +31,8 @@ enum class UiAction
     ZoomFit,
     ZoomFull,
     MarkClipping,
+    PickWhiteBalance,
+    AutoWhiteBalance,
     Minimise,
     Maximise,
     Close
@@ -75,6 +77,8 @@ struct WindowContent
     bool clips_shadows = false;
     bool clips_highlights = false;
     bool marks_clipping = false;
+    bool picking = false; /// a click in the photo sets the white balance
+    bool measuring = false;
     std::string notice;
     std::string zoom_text;
     bool zoom_fit = true;

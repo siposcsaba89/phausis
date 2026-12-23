@@ -119,6 +119,7 @@ std::vector<ControlSection> describeControls(const core::Document * document, co
         if (section == sections.end())
             section = sections.insert(sections.end(), ControlSection{std::string(title), {}});
         section->controls.push_back(describe(info, document, shown));
+        section->has_white_balance |= info.id == model::ParamId::white_balance_mode;
     };
     for (const Placement & placement : PLACEMENTS)
         if (const core::ParamInfo * info = core::findParam(placement.id))

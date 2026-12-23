@@ -58,6 +58,11 @@ public:
     void commitChange();
 
     void set(model::ParamId id, model::ParamValue value);
+    /// The point is 0 to 1 of the picture with this revision, the radius a share of the width of the sensor.
+    void pickWhiteBalance(uint64_t revision, model::Point point, float radius);
+    void autoWhiteBalance();
+    /// The automatic white balance of this photo is being calculated.
+    bool isMeasuring() const;
     void reset(model::ParamId id);
     void resetAll();
     /// During a change they only cancel it.
@@ -88,7 +93,7 @@ private:
     void failOpen(const model::Error & error);
     void handle(const core::Event & event);
     /// Reports errors only.
-    core::CommandDone report();
+    core::CommandDone report(std::string (*describe_error)(const model::Error &));
 
     core::Workspace & m_workspace;
     std::shared_ptr<core::Workers> m_workers;
@@ -104,6 +109,8 @@ private:
 
     std::optional<Change> m_change;
     std::shared_ptr<core::EditSession> m_committing;
+
+    std::optional<model::PhotoId> m_measuring;
 
     std::string m_notice;
     std::optional<model::PhotoId> m_save_failed;

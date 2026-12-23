@@ -96,6 +96,7 @@ photo {
     transition: opacity 0.18s cubic-out;
 }
 photo.ready { opacity: 1; }
+.canvas.picking photo { cursor: cross; }
 
 .empty {
     position: absolute;

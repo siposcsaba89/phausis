@@ -273,6 +273,49 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.settle();
     report.check("a double-click fits the photo", application.view().isFit());
 
+    if (!test_renderer)
+    {
+        const auto temperature = [&] { return script.textOf("temperature"); };
+        const std::string old_temperature = temperature();
+        const size_t before_pick = history();
+        script.key(SDLK_W);
+        script.settle();
+        report.check("W starts the picker", application.isPicking() && script.find("#pick-hint")->IsVisible());
+        script.click(middle);
+        script.waitUntil([&] { return history() != before_pick; });
+        script.settle();
+        const std::string picked = temperature();
+        report.check("a click in the photo sets the white balance once", history() == before_pick + 1 &&
+            picked != old_temperature && undo_label() == "White balance" && application.isPicking(), picked);
+        script.runFor(600);
+        script.key(SDLK_1, SDL_KMOD_LCTRL);
+        script.settle();
+        const model::Rect before_move = application.view().region();
+        script.press(middle);
+        script.move({middle.x + 90.0f, middle.y}, true);
+        script.move({middle.x + 150.0f, middle.y}, true);
+        script.release({middle.x + 150.0f, middle.y});
+        script.settle();
+        report.check("the photo can be moved while picking", history() == before_pick + 1 &&
+            application.view().region().x < before_move.x);
+        script.key(SDLK_0, SDL_KMOD_LCTRL);
+        script.key(SDLK_ESCAPE);
+        script.settle();
+        script.click(middle);
+        script.settle();
+        report.check("Escape ends the picker", !application.isPicking() && history() == before_pick + 1);
+        script.find(".white-balance .auto")->ScrollIntoView();
+        script.settle();
+        script.click(script.middleOf(script.find(".white-balance .auto")));
+        script.waitUntil([&] { return history() != before_pick + 1; });
+        script.settle();
+        report.check("the automatic white balance is one entry", history() == before_pick + 2 &&
+            undo_label() == "White balance" && temperature() != picked && !editor.isMeasuring(), temperature());
+        script.key(SDLK_Z, SDL_KMOD_LCTRL);
+        script.settle();
+        report.check("undo brings the picked one back", temperature() == picked);
+    }
+
     application.open(folder / "IMG_7253.CR2");
     application.open(folder / "IMG_7784.CR2");
     application.open(folder / "IMG_7253.CR2");

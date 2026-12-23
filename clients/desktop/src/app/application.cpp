@@ -20,6 +20,8 @@ constexpr model::Size SMALLEST_SIZE{820, 520};
 /// A picture that is ready within this time appears in the same frame as the control that changed it.
 constexpr double HOLD_TIME = 8.0;
 constexpr float WHEEL_ZOOM = 1.25f;
+constexpr float PICK_RADIUS = 5.0f; /// dp
+constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
 constexpr double NEVER = std::numeric_limits<double>::infinity();
 
 double now()
@@ -355,6 +357,7 @@ void Application::showGallery()
     if (m_in_gallery)
         return;
     m_help.clear();
+    setPicking(false);
     m_editor->finishKeys();
     m_ui->leaveTextField();
     m_in_gallery = true;
@@ -439,6 +442,7 @@ WindowContent Application::content() const
     content.open_menu = m_open_menu;
     content.help = m_help;
     content.marks_clipping = m_marks_clipping;
+    content.picking = m_picking;
     if (m_statistics)
         describeClipping(content, *m_statistics);
     content.in_gallery = m_in_gallery;
@@ -467,6 +471,7 @@ void Application::prepare()
         if (std::exchange(m_show_opened, false))
             m_in_gallery = false;
         m_panning.reset();
+        setPicking(false);
         m_ui->placePicture(std::nullopt);
         m_open_menu.clear();
         m_statistics.reset();
@@ -509,7 +514,7 @@ void Application::requestPicture()
     const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
     if (!number)
         return;
-    m_pictures->request({*number, m_editor->photoNumber(), std::move(request)});
+    m_pictures->request({*number, m_editor->photoNumber(), document->revision(), std::move(request)});
     m_hold_until = now() + HOLD_TIME;
 }
 
@@ -563,6 +568,7 @@ void Application::takePicture()
         else
         {
             m_shown.region = finished->region;
+            m_shown.revision = finished->revision;
             m_statistics = finished->statistics;
             m_ui->showHistogram(m_statistics.transform(shapeOf));
             showTones();
@@ -661,7 +667,11 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_MOUSE_MOTION: handleMotion(event); break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (event.button.button == SDL_BUTTON_LEFT)
+        {
+            if (m_pick)
+                pickWhiteBalance(*m_pick);
             stopPointer();
+        }
         [[fallthrough]];
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_WHEEL:
@@ -751,9 +761,11 @@ void Application::handleMotion(SDL_Event & event)
         m_curve->move(m_ui->pointerOnCurve(pointer.x, pointer.y));
     else if (m_editor->isChanging())
         m_editor->moveSlider(m_ui->pointerOnSlider(pointer.x));
-    if (m_panning)
+    const model::Point point = m_ui->canvasPoint(pointer.x, pointer.y);
+    if (m_pick && std::hypot(point.x - m_pick->x, point.y - m_pick->y) > CLICK_DISTANCE * windowScale())
+        m_pick.reset();
+    if (m_panning && !m_pick)
     {
-        const model::Point point = m_ui->canvasPoint(pointer.x, pointer.y);
         m_view.pan(point.x - m_panning->x, point.y - m_panning->y);
         m_panning = point;
         m_reasons.add(DrawReason::Zoom);
@@ -769,6 +781,27 @@ void Application::stopPointer()
     if (m_panning)
         m_reasons.add(DrawReason::Zoom);
     m_panning.reset();
+    m_pick.reset();
+}
+
+void Application::setPicking(bool picking)
+{
+    const core::Document * document = m_editor->document();
+    m_picking = picking && document && !document->isReadOnly();
+    m_pick.reset();
+}
+
+void Application::pickWhiteBalance(model::Point point)
+{
+    const core::Document * document = m_editor->document();
+    const std::optional<model::Point> on_photo = m_view.photoPoint(point);
+    if (!document || !on_photo || !m_shown.region || m_shown.photo_number != m_editor->photoNumber())
+        return;
+    if (!document->isSameImage(m_shown.revision))
+        m_requests.repeat();
+    const double radius = PICK_RADIUS * windowScale() / m_view.zoom() /
+        document->info().sensor.linearization.active_area.w;
+    m_editor->pickWhiteBalance(m_shown.revision, *on_photo, float(std::min(radius, 1.0)));
 }
 
 bool Application::run(KeyCommand command)
@@ -808,6 +841,7 @@ bool Application::run(KeyCommand command)
     case KeyCommand::ToggleZoom: m_view.zoomTo(m_view.isFit() ? 1.0 : 0.0, middle); break;
     case KeyCommand::FullScreen: toggleFullScreen(); break;
     case KeyCommand::MarkClipping: act(UiAction::MarkClipping); break;
+    case KeyCommand::PickWhiteBalance: act(UiAction::PickWhiteBalance); break;
     }
     return true;
 }
@@ -838,7 +872,8 @@ bool Application::moveInGallery(KeyCommand command)
     case KeyCommand::ZoomFit:
     case KeyCommand::ZoomFull:
     case KeyCommand::ToggleZoom:
-    case KeyCommand::MarkClipping: return true;
+    case KeyCommand::MarkClipping:
+    case KeyCommand::PickWhiteBalance: return true;
     default: return false;
     }
 }
@@ -851,6 +886,8 @@ void Application::cancel()
         m_help.clear();
     else if (!m_open_menu.empty())
         m_open_menu.clear();
+    else if (m_picking)
+        setPicking(false);
     else if (!m_in_gallery && m_curve->selected())
         m_curve->deselect();
     else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
@@ -934,6 +971,8 @@ void Application::act(UiAction action)
         m_marks_clipping = !m_marks_clipping;
         m_graphics->markClipping(m_marks_clipping);
         break;
+    case UiAction::PickWhiteBalance: setPicking(!m_picking); break;
+    case UiAction::AutoWhiteBalance: m_editor->autoWhiteBalance(); break;
     case UiAction::Minimise: SDL_MinimizeWindow(m_window.get()); break;
     case UiAction::Maximise:
         if (const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get()); flags & SDL_WINDOW_FULLSCREEN)
@@ -1050,10 +1089,14 @@ void Application::pressPhoto(model::Point point)
 {
     if (!m_view.isFit())
         m_panning = point;
+    if (m_picking)
+        m_pick = point;
 }
 
 void Application::doubleClickPhoto(model::Point point)
 {
+    if (m_picking)
+        return;
     m_panning.reset();
     if (m_editor->document())
         m_view.zoomTo(m_view.isFit() ? 1.0 : 0.0, point);
@@ -1088,6 +1131,11 @@ CurveTool & Application::curve()
 Gallery & Application::gallery()
 {
     return *m_gallery;
+}
+
+bool Application::isPicking() const
+{
+    return m_picking;
 }
 
 bool Application::isInGallery() const

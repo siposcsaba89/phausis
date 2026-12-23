@@ -131,6 +131,14 @@ PixelRect View::place(const model::Rect & region) const
     return {x, y, width, height};
 }
 
+std::optional<model::Point> View::photoPoint(model::Point canvas_point) const
+{
+    const PixelRect photo = place({0.0f, 0.0f, 1.0f, 1.0f});
+    const model::Point point{(canvas_point.x - photo.x) / photo.width, (canvas_point.y - photo.y) / photo.height};
+    const auto is_inside = [](float share) { return share >= 0.0f && share <= 1.0f; };
+    return is_inside(point.x) && is_inside(point.y) ? std::optional(point) : std::nullopt;
+}
+
 View::Axis View::axis(int photo, int canvas, double centre) const
 {
     Axis result;

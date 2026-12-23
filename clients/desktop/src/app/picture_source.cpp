@@ -21,11 +21,11 @@ void PictureSource::request(PictureRequest request)
     request.render.for_window = true;
     const model::Rect region = request.render.region;
     m_renderer->render(std::move(request.render), [results = m_results, number = request.number,
-        photo_number = request.photo_number, region](model::Result<model::RenderResult> result) {
+        photo_number = request.photo_number, revision = request.revision, region](model::Result<model::RenderResult> result) {
         if (!result && (result.error().code == model::ErrorCode::Replaced ||
                         result.error().code == model::ErrorCode::Cancelled))
             return;
-        FinishedPicture finished{number, photo_number, region, {}, {}};
+        FinishedPicture finished{number, photo_number, revision, region, {}, {}};
         if (result && result->display_image)
             finished.picture = std::static_pointer_cast<gpu::DisplayPicture>(result->display_image);
         else if (result)

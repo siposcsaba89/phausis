@@ -186,6 +186,7 @@ bool Ui::createModel()
     if (auto section = constructor.RegisterStruct<ControlSection>())
     {
         section.RegisterMember("title", &ControlSection::title);
+        section.RegisterMember("has_white_balance", &ControlSection::has_white_balance);
         section.RegisterMember("controls", &ControlSection::controls);
     }
     constructor.RegisterArray<std::vector<ControlSection>>();
@@ -214,6 +215,8 @@ bool Ui::createModel()
     constructor.Bind("clips_shadows", &m_content.clips_shadows);
     constructor.Bind("clips_highlights", &m_content.clips_highlights);
     constructor.Bind("marks_clipping", &m_content.marks_clipping);
+    constructor.Bind("picking", &m_content.picking);
+    constructor.Bind("measuring", &m_content.measuring);
     constructor.Bind("notice", &m_content.notice);
     constructor.Bind("zoom_text", &m_content.zoom_text);
     constructor.Bind("zoom_fit", &m_content.zoom_fit);
@@ -420,6 +423,8 @@ void Ui::show(const WindowContent & content)
     take("clips_shadows", &WindowContent::clips_shadows);
     take("clips_highlights", &WindowContent::clips_highlights);
     take("marks_clipping", &WindowContent::marks_clipping);
+    take("picking", &WindowContent::picking);
+    take("measuring", &WindowContent::measuring);
     take("notice", &WindowContent::notice);
     take("zoom_text", &WindowContent::zoom_text);
     take("zoom_fit", &WindowContent::zoom_fit);

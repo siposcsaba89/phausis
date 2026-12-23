@@ -49,7 +49,7 @@
 
 <div id="content">
 <div id="editor" class="view" data-class-active="!in_gallery">
-    <div class="canvas">
+    <div class="canvas" data-class-picking="picking">
         <div class="frame">
             <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
         </div>
@@ -61,6 +61,7 @@
         </div>
         <div class="badges">
             <div class="badge" data-if="badge != ''">{{badge}}</div>
+            <div class="badge" id="pick-hint" data-if="picking">Click something grey or white. Esc to finish.</div>
             <div class="badge" data-if="opening != ''">Opening {{opening}}</div>
         </div>
         <div class="zoombar" data-if="has_photo">
@@ -85,8 +86,14 @@
             </div>
         </div>
         <div class="settings">
-        <div class="section" data-for="section : sections">
-            <h2 data-if="section.title != ''">{{section.title}}</h2>
+        <div class="section" data-for="section : sections" data-class-white-balance="section.has_white_balance">
+            <div class="heading" data-if="section.title != ''">
+                <h2>{{section.title}}</h2>
+                <div class="actions" data-if="section.has_white_balance">
+                    <button class="quiet pick" data-class-on="picking" data-event-click="act('pick_white_balance')"><icon name="pipette"/>Pick<div class="tip">Click something grey or white in the photo (W)</div></button>
+                    <button class="quiet auto" data-class-off="measuring" data-event-click="act('auto_white_balance')">Auto<div class="tip">Find the white balance from the colours of the photo</div></button>
+                </div>
+            </div>
             <div class="control" data-for="control : section.controls" data-attr-param="control.name" data-class-changed="control.changed">
                 <div class="row">
                     <label data-event-dblclick="reset(control.name)">{{control.label}}</label>

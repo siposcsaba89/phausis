@@ -82,6 +82,7 @@ public:
     CurveTool & curve();
     Gallery & gallery();
     bool isInGallery() const;
+    bool isPicking() const;
     const View & view() const;
     gpu::Graphics & graphics();
     const DrawReasons & reasons() const;
@@ -100,6 +101,7 @@ private:
     {
         uint64_t number = 0;
         uint64_t photo_number = 0;
+        uint64_t revision = 0;
         std::optional<model::Rect> region; /// empty without a picture
     };
 
@@ -145,6 +147,8 @@ private:
     void hideLabel();
     void choosePath(bool folder);
     void stopPointer();
+    void setPicking(bool picking);
+    void pickWhiteBalance(model::Point point);
 
     bool isPaused() const;
     bool isMoving() const;
@@ -193,6 +197,8 @@ private:
     ShownPicture m_shown;
     std::optional<model::RenderStatistics> m_statistics; /// of the picture on the screen
     bool m_marks_clipping = false;
+    bool m_picking = false; /// the white balance
+    std::optional<model::Point> m_pick; /// the pressed point, until the pointer moves away from it
     std::string m_open_menu;
     std::string m_help;
     LabelTimer m_label;
