@@ -8,3 +8,4 @@ vcpkg/
 .claude/settings.local.json
 __pycache__/
 /reference/
+/reference_vulkan/

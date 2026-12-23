@@ -6,7 +6,7 @@
 #include <CVLight/histogram.h>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
-#include "open_cl_gpu.h"
+#include "napalm_gpu.h"
 #include "scheduler.h"
 
 #include <cstdio>
@@ -427,7 +427,7 @@ int main(int argc, char ** argv)
         const napalm::ContextOptions options{
             .device = napalm::DeviceId{std::atoi(argv[1]), std::atoi(argv[2])}, .cache_folder = {}};
         std::unique_ptr<napalm::Context, void (*)(napalm::Context *)> ctx(
-            napalm::createContext("OpenCL", options), [](napalm::Context * c) { napalm::destroyContext(c); });
+            napalm::createContext("Vulkan", options), [](napalm::Context * c) { napalm::destroyContext(c); });
         const napalm::DeviceInfo & device = ctx->getDevice();
         std::cout << "Selected platform vendor: " << device.platform_vendor << " " << device.platform_version << "\n"
                   << "Selected device name: " << device.name << std::endl;
@@ -442,7 +442,7 @@ int main(int argc, char ** argv)
         StageImages stages;
         const auto source = std::make_shared<rawio::PhotoFiles>();
         render::Scheduler renderer(source, [&] {
-            return std::make_unique<render::OpenClGpu>(options, std::bind_front(&StageImages::add, &stages));
+            return std::make_unique<render::NapalmGpu>(options, std::bind_front(&StageImages::add, &stages));
         }, PHOTO_MEMORY);
         for (int i = 5; i < argc; i += 2)
         {

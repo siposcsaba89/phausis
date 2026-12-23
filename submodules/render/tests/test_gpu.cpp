@@ -10,7 +10,7 @@
 #include <Psapi.h>
 #endif
 #include <render/gpu_renderer.h>
-#include "open_cl_gpu.h"
+#include "napalm_gpu.h"
 #include "request_support.h"
 #include "scheduler.h"
 
@@ -129,7 +129,7 @@ public:
     }
 private:
     std::atomic<int> & m_calls;
-    render::OpenClGpu m_gpu;
+    render::NapalmGpu m_gpu;
 };
 
 #ifdef _WIN32
@@ -145,7 +145,7 @@ size_t privateMemory()
 TEST(GpuStrips, AreIdenticalToOnePiece)
 {
     const auto source = testSource();
-    render::OpenClGpu gpu(NO_CACHE);
+    render::NapalmGpu gpu(NO_CACHE);
     const auto photo = load(gpu, *source, PHOTO);
     for (const Priority priority : {Priority::VisiblePreview, Priority::Export})
     {
@@ -176,7 +176,7 @@ TEST(GpuStrips, SchedulerGivesTheSameImage)
     const auto full = fullRequest(PHOTO, {3000, 2000}, Priority::Export, OutputFormat::Rgb16);
     std::vector<std::byte> whole;
     {
-        render::OpenClGpu gpu(NO_CACHE);
+        render::NapalmGpu gpu(NO_CACHE);
         whole = renderInStrips(gpu, *load(gpu, *source, PHOTO), render::prepareRender(full, {SENSOR}), 2000).pixels;
     }
     render::GpuRenderer renderer(source);
@@ -288,7 +288,7 @@ TEST(GpuFailure, IsRepairedWithTheSameImage)
 
 TEST(GpuFailure, TooLargeImageIsAnError)
 {
-    render::OpenClGpu gpu(NO_CACHE);
+    render::NapalmGpu gpu(NO_CACHE);
     const int32_t too_wide = gpu.maxImageSize().width + 1;
     const model::PhotoInfo info = testInfo(too_wide, 1);
     const std::vector<std::byte> samples(size_t(too_wide) * 2);

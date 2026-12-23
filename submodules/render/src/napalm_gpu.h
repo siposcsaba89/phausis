@@ -26,11 +26,11 @@ enum class Stage
 /// Shows the images between the stages to the tool for the reference images. The row is where the strip starts.
 using StageListener = std::function<void(Stage stage, const napalm::Img & image, int32_t first_row)>;
 
-class OpenClGpu : public Gpu
+class NapalmGpu : public Gpu
 {
 public:
-    explicit OpenClGpu(napalm::ContextOptions options, StageListener listener = {});
-    ~OpenClGpu() override;
+    explicit NapalmGpu(napalm::ContextOptions options, StageListener listener = {});
+    ~NapalmGpu() override;
 
     model::Size maxImageSize() const override;
     std::unique_ptr<GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override;

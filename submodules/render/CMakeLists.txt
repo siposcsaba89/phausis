@@ -32,8 +32,8 @@ add_library(${PROJECT_NAME} STATIC
     src/checks.h
     src/gpu.h
     src/gpu_renderer.cpp
-    src/open_cl_gpu.cpp
-    src/open_cl_gpu.h
+    src/napalm_gpu.cpp
+    src/napalm_gpu.h
     src/probe_area.cpp
     src/probe_area.h
     src/render_setup.cpp
