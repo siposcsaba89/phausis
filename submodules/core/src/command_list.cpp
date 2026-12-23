@@ -649,7 +649,7 @@ std::vector<CommandInfo> describeAll()
                 }, std::move(done));
             }, false, true, true},
         {"move_photos", "Starts to move photos to another folder on the same drive and returns the job. See job_status. The saved "
-            "edit, .xmp files and the JPEG of the camera go with a photo. Nothing is replaced: a photo stays when one of its "
+            "edit, .xmp files and the JPEG of the camera, also one in the subfolder JPEG, go with a photo. Nothing is replaced: a photo stays when one of its "
             "files exists there already. It cannot be undone.",
             {manyPhotos(), {"folder", "Full path of an existing folder", ArgumentType::Folder}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
@@ -659,7 +659,7 @@ std::vector<CommandInfo> describeAll()
                 }, std::move(done));
             }, false, true, true},
         {"rename_photo", "Gives a photo another name in its folder, together with its saved edit, .xmp files and the JPEG of the "
-            "camera. Nothing is replaced. It cannot be undone, but the photo can be renamed again.",
+            "camera, also one in the subfolder JPEG. Nothing is replaced. It cannot be undone, but the photo can be renamed again.",
             {onePhoto(), {"name", "New name without the extension"}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 const Arguments arguments(values);
@@ -667,7 +667,7 @@ std::vector<CommandInfo> describeAll()
                     withValue(std::move(done), describeRenamed));
             }, false, true},
         {"recycle_photos", "Starts to move photos to the recycle bin and returns the job. See job_status. The saved edit, .xmp "
-            "files and the JPEG of the camera go with a photo. A photo that the recycle bin would not keep stays.",
+            "files and the JPEG of the camera, also one in the subfolder JPEG, go with a photo. A photo that the recycle bin would not keep stays.",
             {manyPhotos()},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 answerWithJob(workspace, [&workspace, photos = Arguments(values).photos("photos")] {

@@ -71,6 +71,12 @@ protected:
         EXPECT_EQ(count(EventType::PhotoMoved), 0);
     }
 
+    void expectRefusedNow(const std::function<model::Result<MovedFiles>()> & change, ErrorCode code)
+    {
+        events.clear();
+        expectRefused(change, code);
+    }
+
     std::optional<PairDoubt> doubtOfA()
     {
         core::JpegPairs pairs(files, source, services().exports);
@@ -248,6 +254,84 @@ TEST_F(FileChanges, FallbackEditMovesToThePhoto)
     ASSERT_TRUE(move());
     EXPECT_TRUE(files->files.contains(editOf(NEW)));
     EXPECT_TRUE(std::ranges::none_of(files->files, [](const auto & file) { return file.first.parent_path() == FALLBACK; }));
+}
+
+TEST_F(FileChanges, TheTidiedJpegFollows)
+{
+    const fs::path tidied = "D:/photos/JPEG/a.JPG";
+    const auto expectAt = [&](const fs::path & jpeg) {
+        const auto found = std::ranges::find_if(files->files, [](const auto & file) { return core::isJpegName(file.first); });
+        ASSERT_NE(found, files->files.end());
+        EXPECT_EQ(found->first, jpeg);
+    };
+    addJpeg(tidied);
+    ASSERT_TRUE(rename("beach"));
+    expectAt("D:/photos/JPEG/beach.JPG");
+    addPhoto(A, source->photos[A]);
+    files->times[A.path] = 0;
+    files->files.erase("D:/photos/JPEG/beach.JPG");
+
+    addJpeg(tidied);
+    ASSERT_TRUE(move());
+    expectAt("D:/other/JPEG/a.JPG");
+    EXPECT_TRUE(files->folders.contains("D:/other/JPEG"));
+    files->files.erase("D:/other/JPEG/a.JPG");
+    files->files.erase(NEW.path);
+
+    addPhoto(A, source->photos[A]);
+    addJpeg(tidied);
+    ASSERT_TRUE(move("D:/photos/JPEG"));
+    expectAt(tidied);
+    files->files.erase("D:/photos/JPEG/a.CR2");
+
+    addPhoto(A, source->photos[A]);
+    files->not_recyclable.insert(tidied);
+    expectRefusedNow([&] { return recycle(); }, ErrorCode::Unsupported);
+    files->not_recyclable.clear();
+    ASSERT_TRUE(recycle());
+    EXPECT_TRUE(files->recycled.contains(tidied));
+}
+
+TEST_F(FileChanges, ADoubtfulTidiedJpegStays)
+{
+    const fs::path tidied = "D:/photos/JPEG/a.JPG";
+    addJpeg(tidied);
+    const auto left = [&](const fs::path & extra) {
+        files->files[extra] = "x";
+        const auto names = files->fileNames("D:/photos").value();
+        core::JpegPairs pairs(files, source, services().exports);
+        const auto found = pairs.findWithTidied(A, names).value();
+        files->files.erase(extra);
+        return found.back().doubt;
+    };
+    EXPECT_EQ(left("D:/photos/b.txt"), std::nullopt);
+    EXPECT_EQ(left("D:/photos/a.jpg"), PairDoubt::SeveralJpegs);
+    EXPECT_EQ(left("D:/photos/JPEG/a.CR2"), PairDoubt::SeveralPhotos);
+    EXPECT_EQ(left("D:/photos/JPEG/a.JPG.xmp"), PairDoubt::HasOwnFiles);
+    EXPECT_EQ(left("D:/photos/JPEG/a.xmp"), PairDoubt::HasOwnFiles);
+
+    source->jpegs[tidied].software = "PixelLight";
+    const auto moved = move();
+    ASSERT_TRUE(moved);
+    ASSERT_EQ(moved->left.size(), 1u);
+    EXPECT_EQ(moved->left[0].file, tidied);
+    EXPECT_FALSE(moved->left[0].failed);
+    EXPECT_TRUE(files->files.contains(tidied));
+}
+
+TEST_F(FileChanges, PhotosInTheJpegFolderKeepTheirOwnJpeg)
+{
+    const model::PhotoId inside{"D:/photos/JPEG/a.CR2"};
+    const fs::path jpeg = "D:/photos/JPEG/a.JPG";
+    addPhoto(inside, source->photos[A]);
+    addJpeg(jpeg);
+    core::JpegPairs pairs(files, source, services().exports);
+    const auto doubt = [&] {
+        return pairs.findWithTidied(inside, files->fileNames("D:/photos/JPEG").value()).value().at(0).doubt;
+    };
+    EXPECT_EQ(doubt(), PairDoubt::SeveralPhotos);
+    files->files.erase(A.path);
+    EXPECT_EQ(doubt(), std::nullopt);
 }
 
 TEST_F(FileChanges, APhotoThatCannotBeReadMovesWithItsEdit)

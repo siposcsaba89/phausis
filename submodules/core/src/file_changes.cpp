@@ -35,8 +35,15 @@ fs::path operator+(fs::path path, const fs::path & text)
 /// The files beside a photo that belong to it, except its edit.
 struct Companions
 {
-    std::vector<fs::path> names;
+    std::vector<fs::path> files;
     std::vector<LeftFile> left;
+};
+
+/// Where the companions of a photo go.
+struct NewPlaces
+{
+    std::vector<std::pair<fs::path, fs::path>> files;
+    fs::path new_subfolder; /// must be made for the JPEG, or empty
 };
 
 const std::string_view UNREADABLE_EDIT = ".pixellight.json.corrupt";
@@ -71,6 +78,8 @@ private:
     model::Result<void> checkFolder(const fs::path & file, const fs::path & folder);
     model::Result<void> checkFree(const fs::path & file);
     model::Result<Companions> findCompanions(const model::PhotoId & photo);
+    model::Result<NewPlaces> findPlaces(const std::vector<fs::path> & files, const model::PhotoId & photo,
+        const model::PhotoId & new_photo);
     bool hasMoved(const fs::path & from, const fs::path & to);
 
     std::shared_ptr<FileSystem> m_disk;
@@ -121,30 +130,68 @@ model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & phot
         return name != own_name && isRawName(name) && isSameName(name.stem(), stem);
     });
     Companions result;
-    for (const PairedJpeg & pair : m_pairs.findOf(photo, *names))
+    const auto pairs = m_pairs.findWithTidied(photo, *names);
+    if (!pairs)
+        return std::unexpected(pairs.error());
+    for (const PairedJpeg & pair : *pairs)
     {
         if (pair.doubt)
             result.left.push_back({pair.jpeg, std::format("it is perhaps not the JPEG of this photo: {}",
                 describe(*pair.doubt))});
         else
-            result.names.push_back(pair.jpeg.filename());
+            result.files.push_back(pair.jpeg);
     }
     for (const fs::path & name : *names)
     {
         if (startsWith(name, own_name + UNREADABLE_EDIT))
-            result.names.push_back(name);
+            result.files.push_back(folder / name);
         else if (!isSameName(name.extension(), ".xmp"))
         {
             if (isSameName(name.stem(), own_name) && !isSameName(name, own_name))
                 result.left.push_back({folder / name, "PixelLight does not know this kind of file"});
         }
         else if (isSameName(name.stem(), own_name))
-            result.names.push_back(name);
+            result.files.push_back(folder / name);
         else if (isSameName(name.stem(), stem) && is_shared)
             result.left.push_back({folder / name, "another raw file has the same name, so it can belong to that one"});
         else if (isSameName(name.stem(), stem))
-            result.names.push_back(name);
+            result.files.push_back(folder / name);
     }
+    return result;
+}
+
+model::Result<NewPlaces> PhotoMover::findPlaces(const std::vector<fs::path> & files, const model::PhotoId & photo,
+    const model::PhotoId & new_photo)
+{
+    const fs::path folder = photo.path.parent_path(), new_folder = new_photo.path.parent_path();
+    NewPlaces result;
+    fs::path subfolder;
+    for (const fs::path & file : files)
+    {
+        if (file.parent_path() == new_folder && folder != new_folder) // a photo that moves to its tidied JPEG
+            continue;
+        if (file.parent_path() != folder && subfolder.empty())
+        {
+            auto found = findJpegSubfolder(*m_disk, new_folder);
+            if (!found)
+                return std::unexpected(found.error());
+            subfolder = found->empty() ? new_folder / JPEG_SUBFOLDER : std::move(*found);
+            if (found->empty())
+                result.new_subfolder = subfolder;
+        }
+        const fs::path name = file.filename();
+        const bool has_whole_name = startsWith(name, photo.path.filename() + ".");
+        const fs::path start = has_whole_name ? photo.path.filename() : photo.path.stem();
+        const fs::path new_start = has_whole_name ? new_photo.path.filename() : new_photo.path.stem();
+        result.files.emplace_back(file, (file.parent_path() == folder ? new_folder : subfolder) /
+            (new_start + name.native().substr(start.native().size())));
+    }
+    for (const fs::path & place : {new_photo.path, result.new_subfolder})
+        if (const auto checked = place.empty() ? model::Result<void>() : checkFree(place); !checked)
+            return std::unexpected(checked.error());
+    for (const auto & [from, to] : result.files)
+        if (const auto checked = checkFree(to); !checked)
+            return std::unexpected(checked.error());
     return result;
 }
 
@@ -158,26 +205,15 @@ model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const m
 {
     if (const auto checked = checkPhoto(photo); !checked)
         return std::unexpected(checked.error());
-    const fs::path folder = photo.path.parent_path(), new_folder = new_photo.path.parent_path();
-    if (const auto checked = checkFolder(photo.path, new_folder); !checked)
+    if (const auto checked = checkFolder(photo.path, new_photo.path.parent_path()); !checked)
         return std::unexpected(checked.error());
     auto companions = findCompanions(photo);
     if (!companions)
         return std::unexpected(companions.error());
 
-    std::vector<std::pair<fs::path, fs::path>> others;
-    for (const fs::path & name : companions->names)
-    {
-        const bool has_whole_name = startsWith(name, photo.path.filename() + ".");
-        const fs::path start = has_whole_name ? photo.path.filename() : photo.path.stem();
-        const fs::path new_start = has_whole_name ? new_photo.path.filename() : new_photo.path.stem();
-        others.emplace_back(folder / name, new_folder / (new_start + name.native().substr(start.native().size())));
-    }
-    if (const auto checked = checkFree(new_photo.path); !checked)
-        return std::unexpected(checked.error());
-    for (const auto & [from, to] : others)
-        if (const auto checked = checkFree(to); !checked)
-            return std::unexpected(checked.error());
+    const auto places = findPlaces(companions->files, photo, new_photo);
+    if (!places)
+        return std::unexpected(places.error());
 
     const auto copy = m_edits->copyForMove(photo, new_photo);
     if (!copy)
@@ -203,7 +239,9 @@ model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const m
     if (!cleaned)
         for (const auto & original : copy->originals)
             result.left.push_back({original.file, cleaned.error().message, true});
-    for (const auto & [from, to] : others)
+    if (!places->new_subfolder.empty())
+        static_cast<void>(withoutExceptions([&] { return m_disk->createFolder(places->new_subfolder); }));
+    for (const auto & [from, to] : places->files)
     {
         const auto followed = withoutExceptions([&] { return m_disk->rename(from, to); });
         if (followed || hasMoved(from, to))
@@ -226,8 +264,7 @@ model::Result<MovedFiles> PhotoMover::recycle(const model::PhotoId & photo)
         return std::unexpected(edits.error());
     std::vector<fs::path> files{photo.path};
     files.append_range(edits->files);
-    for (const fs::path & name : companions->names)
-        files.push_back(photo.path.parent_path() / name);
+    files.append_range(companions->files);
     for (const fs::path & file : files)
         if (const auto possible = m_disk->canRecycle(file); !possible)
             return std::unexpected(possible.error());

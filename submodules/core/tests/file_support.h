@@ -89,6 +89,8 @@ public:
     model::Result<void> createFolder(const fs::path & folder) override
     {
         const std::lock_guard lock(mutex);
+        if (fails())
+            return error(ErrorCode::IoFailure);
         return folders.insert(folder).second ? model::Result<void>() : error(ErrorCode::AlreadyExists);
     }
     model::Result<void> removeEmptyFolder(const fs::path & folder) override

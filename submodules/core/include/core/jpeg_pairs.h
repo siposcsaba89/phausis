@@ -48,6 +48,11 @@ bool isRawName(const std::filesystem::path & name);
 /// Without regard to upper and lower case in ASCII, as Windows sees names.
 bool isSameName(const std::filesystem::path & a, const std::filesystem::path & b);
 
+/// The usual name of the folder for tidied JPEGs, beside their photos.
+inline constexpr std::string_view JPEG_SUBFOLDER = "JPEG";
+/// The folder with this name in another one, in upper or lower case. Empty when there is none or only a link.
+model::Result<std::filesystem::path> findJpegSubfolder(FileSystem & files, const std::filesystem::path & folder);
+
 /// Finds JPEGs with the same name as a photo beside them. Calls block, so they belong on a worker, and only read.
 class JpegPairs
 {
@@ -59,10 +64,18 @@ public:
     model::Result<std::vector<PairedJpeg>> find(const std::filesystem::path & folder);
     /// The names are all those in the folder of the photo.
     std::vector<PairedJpeg> findOf(const model::PhotoId & photo, const std::vector<std::filesystem::path> & names);
+    /// Also those in the subfolder for JPEGs. A name that is there twice is doubtful, also when one of the two raw files or
+    /// JPEGs is in the subfolder.
+    model::Result<std::vector<PairedJpeg>> findWithTidied(const model::PhotoId & photo,
+        const std::vector<std::filesystem::path> & names);
     /// NotFound when there is no photo with this name beside the JPEG.
     model::Result<PairedJpeg> check(const std::filesystem::path & jpeg);
 private:
-    std::optional<PairDoubt> doubt(const PairedJpeg & pair, const std::vector<std::filesystem::path> & names);
+    /// The names beside the JPEG, and all that could belong to it or the photo.
+    std::optional<PairDoubt> doubt(const PairedJpeg & pair, const std::vector<std::filesystem::path> & names,
+        const std::vector<std::filesystem::path> & all_names);
+    std::vector<PairedJpeg> pairsIn(const std::filesystem::path & folder, const model::PhotoId & photo,
+        const std::vector<std::filesystem::path> & names, const std::vector<std::filesystem::path> & all_names);
 
     std::shared_ptr<FileSystem> m_files;
     std::shared_ptr<model::PhotoSource> m_source;
