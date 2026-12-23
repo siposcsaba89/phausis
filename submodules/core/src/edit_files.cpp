@@ -1,0 +1,233 @@
+#include "core/edit_files.h"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+#include "edit_format.h"
+
+namespace fs = std::filesystem;
+
+namespace core
+{
+namespace
+{
+const std::string_view SUFFIX = ".pixellight.json";
+const size_t FINGERPRINT_BYTES = 64 * 1024;
+
+fs::path withSuffix(fs::path path, std::string_view suffix)
+{
+    return path += suffix;
+}
+
+model::Error unreadable(const fs::path & path, const std::string & reason, const model::Result<fs::path> & moved)
+{
+    return {model::ErrorCode::Corrupt, std::format("the saved edit {} cannot be read ({}); {}", toUtf8(path), reason,
+        moved ? "it was renamed to " + toUtf8(moved->filename()) : moved.error().message)};
+}
+
+model::Error savedByNewerVersion(const fs::path & path)
+{
+    return {model::ErrorCode::ReadOnly,
+        std::format("{} was saved by a newer version and can only be viewed", toUtf8(path))};
+}
+}
+
+EditFiles::EditFiles(std::shared_ptr<FileSystem> files, fs::path fallback_folder) :
+    m_files(std::move(files)), m_fallback_folder(std::move(fallback_folder))
+{
+}
+
+model::Result<LoadedEdit> EditFiles::load(const model::PhotoId & photo)
+{
+    LoadedEdit result;
+    result.fingerprint = fingerprint(photo);
+    const auto places = readPlaces(photo);
+    if (!places)
+        return std::unexpected(places.error());
+    std::optional<Found> found = places->current();
+    if (!found && result.fingerprint)
+        found = takeFromRenamedPhoto(photo, *result.fingerprint);
+    if (!found)
+        return result;
+
+    const auto & [path, text] = *found;
+    auto parsed = parseEdit(text);
+    if (!parsed)
+    {
+        result.problem = unreadable(path, parsed.error().message, moveAside(path));
+        return result;
+    }
+    result.content = hashOf(text);
+    result.edit = std::move(parsed->edit);
+    result.read_only = parsed->newer;
+    if (parsed->newer)
+        result.problem = savedByNewerVersion(path);
+    return result;
+}
+
+model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const SavedEdit & edit,
+    const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content)
+{
+    SaveResult result;
+    const auto places = readPlaces(photo);
+    if (!places)
+        return std::unexpected(places.error());
+
+    bool may_write_beside = true;
+    for (const std::optional<Found> * found : {&places->beside, &places->fallback})
+    {
+        if (!*found)
+            continue;
+        const auto & [path, text] = **found;
+        auto parsed = parseEdit(text);
+        if (!parsed)
+        {
+            const auto moved = moveAside(path);
+            if (!moved && found == &places->fallback)
+                return std::unexpected(moved.error());
+            may_write_beside = may_write_beside && moved;
+            result.problem = unreadable(path, parsed.error().message, moved);
+        }
+        else if (parsed->newer)
+            return std::unexpected(savedByNewerVersion(path));
+        else if (found == &places->current() && hashOf(text) != content)
+        {
+            result.content = hashOf(text);
+            result.external_change = std::move(parsed->edit);
+        }
+    }
+    if (result.external_change)
+        return result;
+
+    const fs::path beside = besidePhoto(photo), fallback = inFallbackFolder(photo);
+    if (may_write_beside)
+    {
+        const std::string text = toText(edit, fingerprint);
+        const auto written = write(beside, text);
+        if (written)
+        {
+            if (places->fallback)
+                static_cast<void>(m_files->remove(fallback));
+            result.content = hashOf(text);
+            return result;
+        }
+        if (written.error().code != model::ErrorCode::AccessDenied)
+            return std::unexpected(written.error());
+    }
+    const std::string text = toText(edit, fingerprint,
+        places->beside ? std::optional(hashOf(places->beside->text)) : std::nullopt);
+    if (const auto created = m_files->createFolders(m_fallback_folder); !created)
+        return std::unexpected(created.error());
+    if (const auto written = write(fallback, text); !written)
+        return std::unexpected(written.error());
+    result.content = hashOf(text);
+    return result;
+}
+
+fs::path EditFiles::besidePhoto(const model::PhotoId & photo) const
+{
+    return withSuffix(photo.path, SUFFIX);
+}
+
+fs::path EditFiles::inFallbackFolder(const model::PhotoId & photo) const
+{
+    const std::u8string full_path = photo.path.generic_u8string();
+    const uint64_t hash = hashOf({reinterpret_cast<const char *>(full_path.data()), full_path.size()});
+    return m_fallback_folder / withSuffix(photo.path.filename(), std::format(".{}{}", toHex(hash), SUFFIX));
+}
+
+std::optional<PhotoFingerprint> EditFiles::fingerprint(const model::PhotoId & photo)
+{
+    const auto size = m_files->size(photo.path);
+    const auto start = m_files->read(photo.path, FINGERPRINT_BYTES);
+    if (!size || !start)
+        return std::nullopt;
+    return PhotoFingerprint{toUtf8(photo.path.filename()), *size, hashOf(*start)};
+}
+
+model::Result<std::optional<EditFiles::Found>> EditFiles::read(const fs::path & path)
+{
+    auto text = m_files->read(path);
+    if (text)
+        return Found{path, std::move(*text)};
+    if (text.error().code == model::ErrorCode::NotFound)
+        return std::nullopt;
+    return std::unexpected(text.error());
+}
+
+model::Result<EditFiles::Places> EditFiles::readPlaces(const model::PhotoId & photo)
+{
+    auto beside = read(besidePhoto(photo));
+    if (!beside)
+        return std::unexpected(beside.error());
+    auto fallback = read(inFallbackFolder(photo));
+    if (!fallback)
+        return std::unexpected(fallback.error());
+    return Places{std::move(*beside), std::move(*fallback)};
+}
+
+const std::optional<EditFiles::Found> & EditFiles::Places::current() const
+{
+    if (!beside || !fallback)
+        return beside ? beside : fallback;
+    const auto parsed = parseEdit(fallback->text);
+    return !parsed || parsed->replaces == hashOf(beside->text) ? fallback : beside;
+}
+
+std::optional<EditFiles::Found> EditFiles::takeFromRenamedPhoto(const model::PhotoId & photo,
+    const PhotoFingerprint & fingerprint)
+{
+    const fs::path folder = photo.path.parent_path(), target = besidePhoto(photo);
+    auto names = m_files->fileNames(folder);
+    if (!names)
+        return std::nullopt;
+    std::ranges::sort(*names);
+    for (const fs::path & name : *names)
+    {
+        if (!name.native().ends_with(fs::path(SUFFIX).native()))
+            continue;
+        const fs::path of_photo = fs::path(name).replace_extension().replace_extension();
+        if (std::ranges::binary_search(*names, of_photo) || m_files->exists(folder / of_photo))
+            continue;
+        auto found = read(folder / name);
+        if (!found || !*found)
+            continue;
+        const auto parsed = parseEdit((*found)->text);
+        if (!parsed || !parsed->fingerprint || parsed->fingerprint->size != fingerprint.size ||
+            parsed->fingerprint->start_hash != fingerprint.start_hash)
+            continue;
+        const std::string & old_name = parsed->fingerprint->name;
+        if (m_files->exists(folder / fs::path(std::u8string(old_name.begin(), old_name.end())).filename()))
+            continue;
+        if (!m_files->rename(folder / name, target) && !m_files->exists(folder / name))
+            continue;
+        return std::move(*found);
+    }
+    return std::nullopt;
+}
+
+model::Result<fs::path> EditFiles::moveAside(const fs::path & path)
+{
+    fs::path target = withSuffix(path, ".corrupt");
+    for (int i = 2; m_files->exists(target); ++i)
+        target = withSuffix(path, std::format(".corrupt{}", i));
+    if (const auto renamed = m_files->rename(path, target); !renamed)
+        return std::unexpected(renamed.error());
+    return target;
+}
+
+model::Result<void> EditFiles::write(const fs::path & path, const std::string & text)
+{
+    const fs::path temporary = withSuffix(path, ".tmp");
+    auto result = m_files->write(temporary, text);
+    if (result)
+    {
+        result = m_files->replace(temporary, path);
+        if (!result)
+            result.error().code = model::ErrorCode::IoFailure;
+    }
+    if (!result)
+        static_cast<void>(m_files->remove(temporary));
+    return result;
+}
+}

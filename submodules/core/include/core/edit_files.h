@@ -1,0 +1,89 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+#include <model/error.h>
+#include <model/photo.h>
+#include "core/file_system.h"
+#include "core/history.h"
+
+namespace core
+{
+struct SavedEdit
+{
+    std::vector<HistoryEntry> history;
+    size_t position = 0;
+    std::string unknown_fields; /// as in HistoryEntry
+};
+
+/// Finds the edit again after a rename.
+struct PhotoFingerprint
+{
+    std::string name;
+    uint64_t size = 0;
+    uint64_t start_hash = 0; /// of the first 64 KB
+
+    bool operator==(const PhotoFingerprint &) const = default;
+};
+
+struct LoadedEdit
+{
+    std::optional<SavedEdit> edit;
+    std::optional<uint64_t> content; /// identifies what was on the disk, empty without a file
+    std::optional<PhotoFingerprint> fingerprint;
+    bool read_only = false; /// saved by a newer version
+    std::optional<model::Error> problem; /// the edit could not be read
+};
+
+struct SaveResult
+{
+    uint64_t content = 0;
+    /// Another program has changed the file. Then nothing was written.
+    std::optional<SavedEdit> external_change;
+    std::optional<model::Error> problem; /// a file that cannot be read was in the way
+};
+
+/// The only class that knows where edits are stored. Calls block, so they belong on a worker. There must be only one
+/// call for a photo at a time.
+class EditFiles
+{
+public:
+    /// The fallback folder holds the edits of photos in folders that are read-only.
+    EditFiles(std::shared_ptr<FileSystem> files, std::filesystem::path fallback_folder);
+
+    model::Result<LoadedEdit> load(const model::PhotoId & photo);
+    /// The content is the one of the last load or save.
+    model::Result<SaveResult> save(const model::PhotoId & photo, const SavedEdit & edit,
+        const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content);
+private:
+    struct Found
+    {
+        std::filesystem::path path;
+        std::string text;
+    };
+    struct Places
+    {
+        std::optional<Found> beside;
+        std::optional<Found> fallback;
+
+        const std::optional<Found> & current() const;
+    };
+
+    std::filesystem::path besidePhoto(const model::PhotoId & photo) const;
+    std::filesystem::path inFallbackFolder(const model::PhotoId & photo) const;
+    std::optional<PhotoFingerprint> fingerprint(const model::PhotoId & photo);
+    model::Result<std::optional<Found>> read(const std::filesystem::path & path);
+    model::Result<Places> readPlaces(const model::PhotoId & photo);
+    std::optional<Found> takeFromRenamedPhoto(const model::PhotoId & photo, const PhotoFingerprint & fingerprint);
+    model::Result<std::filesystem::path> moveAside(const std::filesystem::path & path);
+    model::Result<void> write(const std::filesystem::path & path, const std::string & text);
+
+    std::shared_ptr<FileSystem> m_files;
+    std::filesystem::path m_fallback_folder;
+};
+}

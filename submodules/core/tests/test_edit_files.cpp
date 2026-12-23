@@ -1,0 +1,413 @@
+#include "file_support.h"
+#include <cmath>
+#include <cstring>
+#include <fstream>
+#include <random>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
+namespace
+{
+std::shared_ptr<const model::EditState> state(float exposure)
+{
+    model::EditState result;
+    result.profile = STANDARD.id;
+    result.tone.exposure = exposure;
+    return std::make_shared<const model::EditState>(result);
+}
+
+core::SavedEdit edit(float exposure = 0.7f)
+{
+    return {{{state(0.0f), "Original"}, {state(exposure), "Exposure", Actor::User}}, 1};
+}
+
+class EditFiles : public testing::Test
+{
+protected:
+    EditFiles()
+    {
+        files->files[A.path] = "pixels a";
+        files->files[B.path] = "pixels b";
+    }
+
+    core::LoadedEdit load(const model::PhotoId & photo)
+    {
+        return edits.load(photo).value();
+    }
+
+    core::SaveResult save(const model::PhotoId & photo, const core::SavedEdit & edit)
+    {
+        const core::LoadedEdit before = load(photo);
+        return edits.save(photo, edit, before.fingerprint, before.content).value();
+    }
+
+    float exposure(const model::PhotoId & photo)
+    {
+        const auto loaded = load(photo).edit;
+        return loaded ? loaded->history[loaded->position].state->tone.exposure : 0.0f;
+    }
+
+    std::shared_ptr<FakeFiles> files = std::make_shared<FakeFiles>();
+    core::EditFiles edits{files, FALLBACK};
+};
+
+class EditFilesOnDisk : public testing::Test
+{
+protected:
+    EditFilesOnDisk()
+    {
+#ifdef _WIN32
+        const int process = _getpid();
+#else
+        const int process = getpid();
+#endif
+        folder = fs::temp_directory_path() / fs::path(u8"PixelLight tesztképek őű " + number(process));
+        fs::create_directories(folder / "photos");
+        photo.path = folder / "photos" / fs::path(u8"Árvíztűrő kép 1.CR2");
+        writeFile(photo.path, std::string(100000, 'x'));
+    }
+    ~EditFilesOnDisk() override
+    {
+        fs::remove_all(folder);
+    }
+
+    static std::u8string number(int value)
+    {
+        const std::string text = std::to_string(value);
+        return {text.begin(), text.end()};
+    }
+    static void writeFile(const fs::path & path, const std::string & text)
+    {
+        std::ofstream(path, std::ios::binary) << text;
+    }
+    std::set<fs::path> names() const
+    {
+        std::set<fs::path> result;
+        for (const auto & entry : fs::directory_iterator(folder / "photos"))
+            result.insert(entry.path().filename());
+        return result;
+    }
+
+    fs::path folder;
+    model::PhotoId photo;
+    core::EditFiles edits{std::make_shared<core::DiskFileSystem>(), {}};
+};
+}
+
+TEST_F(EditFiles, RoundTripOfEverything)
+{
+    model::EditState full;
+    full.process_version = 3;
+    full.profile = {"me@home", 12};
+    full.white_balance.custom.emplace(4321.123f, -0.1f);
+    full.tone = {0.7f, -33.3f, {{{0.0f, 0.1f}, {0.33333334f, 0.4f}, {1.0f, 0.9f}}}};
+    core::SavedEdit original = edit();
+    original.history.push_back({std::make_shared<const model::EditState>(full), "Árvíz \"quoted\"\n", Actor::Ai,
+                                core::GroupId(0xfedcba9876543210u)});
+    original.history.push_back({state(1.5f), "", Actor::Program});
+    original.position = 2;
+    save(A, original);
+
+    const core::LoadedEdit loaded = load(A);
+    ASSERT_TRUE(loaded.edit);
+    EXPECT_EQ(loaded.edit->position, 2u);
+    ASSERT_EQ(loaded.edit->history.size(), original.history.size());
+    for (size_t i = 0; i < original.history.size(); ++i)
+    {
+        const core::HistoryEntry & a = loaded.edit->history[i], & b = original.history[i];
+        EXPECT_EQ(*a.state, *b.state);
+        EXPECT_EQ(a.label, b.label);
+        EXPECT_EQ(a.actor, b.actor);
+        EXPECT_EQ(a.group, b.group);
+    }
+    EXPECT_FALSE(loaded.problem);
+    EXPECT_FALSE(loaded.read_only);
+}
+
+TEST_F(EditFiles, FloatsReadBackExactlyAndStayShort)
+{
+    save(A, edit(0.7f));
+    EXPECT_NE(files->files[editOf(A)].find("\"exposure\":0.7,"), std::string::npos) << files->files[editOf(A)];
+
+    std::mt19937 random(1);
+    core::SavedEdit many = edit();
+    std::vector<float> values = {0.1f, -0.0f, 1e-45f, 3.4028235e38f, 16777216.0f, 1.0f / 3.0f};
+    while (values.size() < 5000)
+    {
+        const uint32_t bits = random();
+        float value;
+        std::memcpy(&value, &bits, sizeof value);
+        if (std::isfinite(value))
+            values.push_back(value);
+    }
+    for (const float value : values)
+        many.history.push_back({state(value), ""});
+    save(A, many);
+    const auto loaded = load(A).edit.value();
+    for (size_t i = 0; i < values.size(); ++i)
+    {
+        const float read = loaded.history[i + 2].state->tone.exposure;
+        ASSERT_EQ(std::memcmp(&read, &values[i], sizeof read), 0) << values[i];
+    }
+    const std::string & text = files->files[editOf(A)];
+    for (size_t at = text.find("\"exposure\":"); at != std::string::npos; at = text.find("\"exposure\":", at + 1))
+    {
+        const std::string number = text.substr(at + 11, text.find(',', at) - at - 11);
+        const size_t digits = std::ranges::count_if(number.substr(0, number.find('e')),
+                                                    [](char c) { return c >= '0' && c <= '9'; });
+        if (number.find('e') != std::string::npos)
+        {
+            ASSERT_LE(digits, 9u) << number;
+        }
+    }
+}
+
+TEST_F(EditFiles, UnknownFieldsAreKept)
+{
+    const std::string text = R"({"format_version": 1, "position": 1, "rating": {"stars": 5, "x": 0.1}, "history": [
+        {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
+        {"label": "Crop", "actor": "user", "time": 12345678901234567,
+         "state": {"profile": "Standard look@1", "exposure": 1, "crop": [0.1, 0.2]}}]})";
+    files->files[editOf(A)] = text;
+    core::SavedEdit loaded = load(A).edit.value();
+    EXPECT_EQ(loaded.history[1].state->tone.exposure, 1.0f);
+    EXPECT_EQ(loaded.history[1].state->tone.shadows, 5.0f);
+    save(A, loaded);
+    const std::string & written = files->files[editOf(A)];
+    for (const char * part : {R"("rating": {"stars":5,"x":0.1})", R"("time":12345678901234567)", R"("crop":[0.1,0.2])"})
+        EXPECT_NE(written.find(part), std::string::npos) << part << " in " << written;
+}
+
+TEST_F(EditFiles, UnreadableEditIsRenamedAndNeverOverwritten)
+{
+    const std::string entry = R"({"label": "", "actor": "user", "state": {"profile": "a@1")";
+    const std::string bad[] = {
+        "", "{", "[]", "null", "{}", R"({"format_version": 0})", R"({"format_version": "1"})",
+        R"({"format_version": 1, "position": 0, "history": []})",
+        R"({"format_version": 1, "position": 1, "history": [)" + entry + "}}]}",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "exposure": "1"}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "exposure": 1e300}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "tone_curve": [[0.5, 1], [0.5, 0]]}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "white_balance_mode": "custom"}}]})",
+        R"({"format_version": 1, "position": 0, "history": [)" + entry + R"(, "white_balance_mode": "auto"}}]})",
+    };
+    fs::path aside = editOf(A) += ".corrupt";
+    int number = 1;
+    for (const std::string & text : bad)
+    {
+        files->files[editOf(A)] = text;
+        const core::LoadedEdit loaded = load(A);
+        EXPECT_FALSE(loaded.edit) << text;
+        ASSERT_TRUE(loaded.problem) << text;
+        EXPECT_EQ(loaded.problem->code, ErrorCode::Corrupt);
+        EXPECT_FALSE(files->files.contains(editOf(A)));
+        const fs::path expected = number == 1 ? aside : fs::path(aside) += std::to_string(number);
+        ASSERT_TRUE(files->files.contains(expected)) << expected;
+        EXPECT_EQ(files->files[expected], text);
+        ++number;
+    }
+}
+
+TEST_F(EditFiles, NewerFormatCanOnlyBeViewed)
+{
+    save(A, edit());
+    std::string & text = files->files[editOf(A)];
+    text.replace(text.find("\"format_version\": 1"), 19, "\"format_version\": 2");
+    const std::string before = text;
+    const core::LoadedEdit loaded = load(A);
+    EXPECT_TRUE(loaded.read_only);
+    EXPECT_EQ(loaded.edit->history[1].state->tone.exposure, 0.7f);
+    EXPECT_EQ(edits.save(A, edit(1.0f), {}, loaded.content).error().code, ErrorCode::ReadOnly);
+    EXPECT_EQ(files->files[editOf(A)], before);
+
+    files->files[editOf(B)] = R"({"format_version": 7, "layers": []})";
+    const core::LoadedEdit other_layout = load(B);
+    EXPECT_TRUE(other_layout.read_only);
+    EXPECT_FALSE(other_layout.edit);
+    EXPECT_TRUE(files->files.contains(editOf(B)));
+}
+
+TEST_F(EditFiles, FileThatCannotBeOpenedIsAFailedLoad)
+{
+    save(A, edit());
+    files->unreadable.insert(editOf(A));
+    EXPECT_EQ(edits.load(A).error().code, ErrorCode::IoFailure);
+    EXPECT_TRUE(files->files.contains(editOf(A)));
+}
+
+TEST_F(EditFiles, CrashBetweenWritingAndReplacingKeepsTheOldFile)
+{
+    save(A, edit(1.0f));
+    files->crash_before_replace = true;
+    EXPECT_THROW(save(A, edit(2.0f)), std::runtime_error);
+    files->crash_before_replace = false;
+    EXPECT_TRUE(files->files.contains(editOf(A) += ".tmp"));
+    EXPECT_EQ(exposure(A), 1.0f);
+    save(A, edit(3.0f));
+    EXPECT_EQ(exposure(A), 3.0f);
+    EXPECT_FALSE(files->files.contains(editOf(A) += ".tmp"));
+}
+
+TEST_F(EditFiles, ReadOnlyFolderUsesTheFallbackFolder)
+{
+    const model::PhotoId same_name{"D:/other/a.CR2"};
+    files->files[same_name.path] = "pixels";
+    files->read_only_folders = {"D:/photos", "D:/other"};
+    save(A, edit(1.0f));
+    save(same_name, edit(2.0f));
+    EXPECT_FALSE(files->files.contains(editOf(A)));
+    EXPECT_EQ(files->fileNames(FALLBACK)->size(), 2u);
+    EXPECT_EQ(exposure(A), 1.0f);
+    EXPECT_EQ(exposure(same_name), 2.0f);
+
+    files->read_only_folders.clear();
+    save(A, edit(3.0f));
+    EXPECT_TRUE(files->files.contains(editOf(A)));
+    EXPECT_EQ(files->fileNames(FALLBACK)->size(), 1u);
+    EXPECT_EQ(exposure(A), 3.0f);
+}
+
+TEST_F(EditFiles, FallbackIsUsedUntilTheFileBesideThePhotoChanges)
+{
+    save(A, edit(1.0f));
+    files->read_only_folders = {"D:/photos"};
+    save(A, edit(2.0f));
+    EXPECT_EQ(exposure(A), 2.0f);
+    save(A, edit(3.0f));
+    EXPECT_EQ(exposure(A), 3.0f);
+
+    files->read_only_folders.clear();
+    std::string & beside = files->files[editOf(A)];
+    beside.replace(beside.find("\"exposure\":1.0"), 14, "\"exposure\":4.0");
+    EXPECT_EQ(exposure(A), 4.0f);
+}
+
+TEST_F(EditFiles, UnreadableEditInAReadOnlyFolderStaysAndTheFallbackIsUsed)
+{
+    files->files[editOf(A)] = "broken";
+    files->read_only_folders = {"D:/photos"};
+    EXPECT_TRUE(load(A).problem);
+    EXPECT_TRUE(edits.save(A, edit(2.0f), {}, {})->problem);
+    EXPECT_EQ(files->files[editOf(A)], "broken");
+    EXPECT_EQ(exposure(A), 2.0f);
+    EXPECT_FALSE(load(A).problem);
+}
+
+TEST_F(EditFiles, FailureOtherThanAReadOnlyFolderDoesNotUseTheFallback)
+{
+    files->disk_full = true;
+    EXPECT_EQ(edits.save(A, edit(), {}, {}).error().code, ErrorCode::IoFailure);
+    EXPECT_TRUE(files->fileNames(FALLBACK)->empty());
+}
+
+TEST_F(EditFiles, EditIsFoundAgainAfterARename)
+{
+    save(A, edit(1.0f));
+    ASSERT_TRUE(files->rename(A.path, C.path));
+    EXPECT_EQ(exposure(C), 1.0f);
+    EXPECT_FALSE(files->files.contains(editOf(A)));
+    EXPECT_EQ(exposure(C), 1.0f);
+    EXPECT_EQ(exposure(B), 0.0f);
+
+    save(C, edit(2.0f));
+    EXPECT_NE(files->files[editOf(C)].find("\"photo_name\": \"c.CR2\""), std::string::npos);
+}
+
+TEST_F(EditFiles, RenamedPhotoInAReadOnlyFolder)
+{
+    save(A, edit(1.0f));
+    ASSERT_TRUE(files->rename(A.path, C.path));
+    files->read_only_folders = {"D:/photos"};
+    const core::LoadedEdit loaded = load(C);
+    ASSERT_TRUE(loaded.edit);
+    EXPECT_FALSE(edits.save(C, edit(2.0f), loaded.fingerprint, loaded.content)->external_change);
+    EXPECT_EQ(exposure(C), 2.0f);
+    EXPECT_TRUE(files->files.contains(editOf(A)));
+}
+
+TEST_F(EditFiles, CopyOfAPhotoStartsWithoutEditsUnlessItsFileIsCopiedToo)
+{
+    save(A, edit(1.0f));
+    files->files[C.path] = files->files[A.path];
+    EXPECT_FALSE(load(C).edit);
+    EXPECT_EQ(exposure(A), 1.0f);
+    files->files[editOf(C)] = files->files[editOf(A)];
+    EXPECT_EQ(exposure(C), 1.0f);
+    save(C, edit(2.0f));
+    EXPECT_EQ(exposure(A), 1.0f);
+    EXPECT_EQ(exposure(C), 2.0f);
+}
+
+TEST_F(EditFiles, OnlyTheSameContentIsARename)
+{
+    save(A, edit(1.0f));
+    files->files.erase(A.path);
+    EXPECT_FALSE(load(B).edit);
+    files->files[C.path] = "pixels c";
+    EXPECT_FALSE(load(C).edit);
+    EXPECT_TRUE(files->files.contains(editOf(A)));
+}
+
+TEST_F(EditFilesOnDisk, SavesLoadsAndLeavesNoOtherFile)
+{
+    const core::LoadedEdit before = edits.load(photo).value();
+    EXPECT_FALSE(before.edit);
+    ASSERT_TRUE(before.fingerprint);
+    EXPECT_EQ(before.fingerprint->size, 100000u);
+    EXPECT_EQ(names().size(), 1u);
+
+    const auto first = edits.save(photo, edit(1.0f), before.fingerprint, before.content);
+    ASSERT_TRUE(first) << first.error().message;
+    ASSERT_TRUE(edits.save(photo, edit(2.0f), before.fingerprint, first->content));
+    EXPECT_EQ(names(), (std::set<fs::path>{photo.path.filename(), editOf(photo).filename()}));
+    const core::LoadedEdit after = edits.load(photo).value();
+    EXPECT_EQ(after.edit->history[1].state->tone.exposure, 2.0f);
+}
+
+TEST_F(EditFilesOnDisk, FindsARenamedPhotoAndMovesACorruptFile)
+{
+    const auto fingerprint = edits.load(photo)->fingerprint;
+    ASSERT_TRUE(edits.save(photo, edit(1.0f), fingerprint, {}));
+    const model::PhotoId renamed{folder / "photos" / fs::path(u8"új név ő.CR2")};
+    fs::rename(photo.path, renamed.path);
+    EXPECT_EQ(edits.load(renamed)->edit->history[1].state->tone.exposure, 1.0f);
+    EXPECT_EQ(names(), (std::set<fs::path>{renamed.path.filename(), editOf(renamed).filename()}));
+
+    writeFile(editOf(renamed), "{ broken");
+    EXPECT_TRUE(edits.load(renamed)->problem);
+    EXPECT_EQ(names(), (std::set<fs::path>{renamed.path.filename(), (editOf(renamed) += ".corrupt").filename()}));
+}
+
+TEST_F(EditFilesOnDisk, FileSystemReportsTheReason)
+{
+    core::DiskFileSystem disk;
+    const fs::path missing = folder / "missing" / "a.json";
+    EXPECT_EQ(disk.read(missing, 10).error().code, ErrorCode::NotFound);
+    EXPECT_EQ(disk.size(missing).error().code, ErrorCode::NotFound);
+    EXPECT_EQ(disk.write(missing, "x").error().code, ErrorCode::NotFound);
+    EXPECT_EQ(disk.remove(missing).error().code, ErrorCode::NotFound);
+    EXPECT_FALSE(fs::exists(missing.parent_path()));
+    EXPECT_EQ(disk.read(photo.path, 10)->size(), 10u);
+    writeFile(folder / "other", "other");
+    EXPECT_FALSE(disk.rename(folder / "other", photo.path));
+    EXPECT_EQ(disk.read(photo.path, 200000)->size(), 100000u);
+}
+
+#ifdef _WIN32
+TEST_F(EditFilesOnDisk, FolderWithoutWritePermissionUsesTheFallbackFolder)
+{
+    const std::wstring photos = L"\"" + (folder / "photos").native() + L"\"";
+    ASSERT_EQ(_wsystem((L"icacls " + photos + L" /deny *S-1-1-0:(WD,AD) >nul").c_str()), 0);
+    core::EditFiles with_fallback{std::make_shared<core::DiskFileSystem>(), folder / "new" / "edits"};
+    const auto saved = with_fallback.save(photo, edit(1.0f), {}, {});
+    const auto loaded = with_fallback.load(photo);
+    const size_t count = names().size();
+    ASSERT_EQ(_wsystem((L"icacls " + photos + L" /remove:d *S-1-1-0 >nul").c_str()), 0);
+    ASSERT_TRUE(saved) << saved.error().message;
+    EXPECT_EQ(count, 1u);
+    EXPECT_EQ(loaded->edit->history[1].state->tone.exposure, 1.0f);
+}
+#endif
