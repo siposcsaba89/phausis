@@ -21,7 +21,8 @@ void PictureSource::request(PictureRequest request)
     request.render.for_window = true;
     const model::Rect region = request.render.region;
     m_renderer->render(std::move(request.render), [results = m_results, number = request.number,
-        photo_number = request.photo_number, geometry = request.geometry, region](model::Result<model::RenderResult> result) {
+        photo_number = request.photo_number, geometry = request.geometry, region,
+        wants_fringes = request.render.state->lens.fringes](model::Result<model::RenderResult> result) {
         if (!result && (result.error().code == model::ErrorCode::Replaced ||
                         result.error().code == model::ErrorCode::Cancelled))
             return;
@@ -37,6 +38,7 @@ void PictureSource::request(PictureRequest request)
             finished.statistics = result->statistics;
             finished.has_detail = result->finished;
             finished.detail_skipped = result->detail_skipped;
+            finished.fringes_missing = wants_fringes && !result->fringes_corrected;
             results->in_memory = !result->display_image;
         }
         if (results->newest.put(number, std::move(finished)))

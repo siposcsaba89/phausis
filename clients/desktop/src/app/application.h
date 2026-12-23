@@ -274,6 +274,7 @@ private:
     std::optional<ImageView> m_crop_view; /// while the crop tool is open
     model::Size m_crop_picture;
     std::optional<model::RenderStatistics> m_statistics; /// of the picture on the screen
+    bool m_fringes_missing = false; /// it has its fringes, although they should be corrected
     bool m_marks_clipping = false;
     Tool m_tool = Tool::None;
     std::optional<model::Point> m_pick; /// the pressed point, until the pointer moves away from it

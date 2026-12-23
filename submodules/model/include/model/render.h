@@ -62,6 +62,7 @@ struct RenderResult
     std::shared_ptr<DisplayImage> display_image;
     bool finished = true; /// false: a later request gives a better picture, see RenderRequest::may_be_unfinished
     bool detail_skipped = false; /// too little graphics memory for the noise reduction and the sharpening it should have
+    std::optional<LensDataSource> fringes_corrected; /// from which data. Empty when the photo is shown with its fringes
 };
 
 /// Calls return at once. The completion runs exactly once, on any thread.

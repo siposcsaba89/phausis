@@ -18,7 +18,6 @@
 #include <common/program.h>
 #include <common/real_paths.h>
 #include <common/settings.h>
-#include <rawio/photo_files.h>
 #include <render/gpu_renderer.h>
 #include "call.h"
 #include "help.h"
@@ -121,7 +120,7 @@ class Session
 {
 public:
     Session(common::DataLock lock) :
-        m_program(std::move(lock), std::make_shared<render::GpuRenderer>(std::make_shared<rawio::PhotoFiles>()),
+        m_program(std::move(lock), std::make_shared<render::GpuRenderer>(common::openPhotoFiles()),
             [signal = m_signal] { signal->give(); })
     {
         for (const std::string & problem : m_program.profileProblems())

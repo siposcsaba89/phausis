@@ -24,12 +24,30 @@ auto readPhoto(const model::PhotoId & photo, const DngSdk & sdk, Native native, 
 }
 }
 
-PhotoFiles::PhotoFiles() : m_dng_sdk(std::make_unique<DngSdk>()) {}
+PhotoFiles::PhotoFiles(std::shared_ptr<const LensList> lenses) :
+    m_dng_sdk(std::make_unique<DngSdk>()), m_lenses(std::move(lenses))
+{
+}
 PhotoFiles::~PhotoFiles() = default;
 
 model::Result<model::PhotoInfo> PhotoFiles::readInfo(const model::PhotoId & photo)
 {
-    return readPhoto(photo, *m_dng_sdk, nativeInfo, dngInfo);
+    model::Result<model::PhotoInfo> info = readPhoto(photo, *m_dng_sdk, nativeInfo, dngInfo);
+    if (!info || !m_lenses)
+        return info;
+    const color::Rect2i & area = info->sensor.linearization.active_area;
+    const model::LensInfo known = m_lenses->find(info->metadata, {area.w, area.h});
+    if (!info->lens.distortion)
+    {
+        info->lens.distortion = known.distortion;
+        info->lens.distortion_source = known.distortion_source;
+    }
+    if (!info->lens.fringes)
+    {
+        info->lens.fringes = known.fringes;
+        info->lens.fringes_source = known.fringes_source;
+    }
+    return info;
 }
 
 model::Result<std::vector<std::byte>> PhotoFiles::readSensorData(const model::PhotoId & photo)

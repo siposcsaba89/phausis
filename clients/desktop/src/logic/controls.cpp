@@ -27,6 +27,7 @@ const std::vector<Section> SECTIONS{
     {CURVE_SECTION, "setting.tone_curve", {model::ParamId::tone_curve}},
     {"detail", "section.detail", {model::ParamId::noise_reduction, model::ParamId::brightness_noise,
         model::ParamId::colour_noise, model::ParamId::sharpening}},
+    {"lens", "section.lens", {model::ParamId::fringe_correction}},
     {"more", "section.more", {}},
 };
 
@@ -89,7 +90,7 @@ Control describeControl(const Texts & texts, const core::ParamInfo & info, const
     const auto * names = std::get_if<std::vector<std::string_view>>(&info.limits);
     if (range)
         control.kind = ControlKind::Slider;
-    else if (names)
+    else if (names || info.type == core::ParamType::Switch)
         control.kind = ControlKind::Choice;
     else if (info.type == core::ParamType::Profile)
         control.kind = ControlKind::Menu;
@@ -112,6 +113,9 @@ Control describeControl(const Texts & texts, const core::ParamInfo & info, const
             control.choices.push_back({std::string(name),
                 texts.find(std::format("choice.{}.{}", info.name, name)).value_or(labelOfName(name)),
                 value && *value == model::ParamValue(std::string(name))});
+    else if (info.type == core::ParamType::Switch)
+        control.choices = {{std::string(SWITCH_OFF), texts("choice.switch.off"), value && !std::get<bool>(*value)},
+            {std::string(SWITCH_ON), texts("choice.switch.on"), value && std::get<bool>(*value)}};
     else if (range && value)
     {
         const float number = std::get<float>(*value);
@@ -156,6 +160,18 @@ std::vector<ControlSection> describeControls(const Texts & texts, const core::Do
         result.push_back(std::move(shown_section));
     }
     return result;
+}
+
+void showAsMissing(std::vector<ControlSection> & sections, model::ParamId id, std::string text)
+{
+    for (ControlSection & section : sections)
+        for (Control & control : section.controls)
+            if (control.name == core::findParam(id)->name)
+            {
+                control.kind = ControlKind::Text;
+                control.text = std::move(text);
+                return;
+            }
 }
 
 const core::NumberRange * rangeOf(const core::ParamInfo & info)

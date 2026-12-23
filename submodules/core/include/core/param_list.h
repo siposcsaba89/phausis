@@ -19,7 +19,8 @@ enum class ParamType
     Name, /// one of the allowed names
     Profile, /// name@version of a profile the photo can use
     Curve,
-    Crop
+    Crop,
+    Switch
 };
 
 enum class Scale

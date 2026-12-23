@@ -5,6 +5,7 @@
 #include <new>
 #include <utility>
 #include "checks.h"
+#include "fringe_measurement.h"
 #include "probe_area.h"
 
 namespace render
@@ -341,6 +342,8 @@ std::optional<model::Error> Scheduler::renderStrip(RenderWork & work, const Phot
         if (work.request.priority == model::Priority::VisiblePreview)
             work.result.statistics.emplace();
         work.setup = setup;
+        if (setup.fringes)
+            work.result.fringes_corrected = photo.info.lens.fringes_source;
     }
     const size_t row_bytes = image.size.width * pixelSize(image.format);
     const Strip strip = m_strips.next(image.size, work.next_row,
@@ -556,6 +559,11 @@ model::Result<Scheduler::SensorData> Scheduler::readPhoto(const model::PhotoId &
             return std::unexpected(samples.error());
         if (samples->size() != sampleBytes(info->sensor))
             return std::unexpected(model::Error{model::ErrorCode::Corrupt, "the sensor data has the wrong size"});
+        if (!info->lens.fringes)
+        {
+            info->lens.fringes = measureFringes(info->sensor, *samples);
+            info->lens.fringes_source = model::LensDataSource::Measured;
+        }
         return SensorData{std::move(*info), std::move(*samples)};
     }
     catch (const std::bad_alloc &)

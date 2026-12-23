@@ -16,6 +16,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/conversion.h
     include/${PROJECT_NAME}/curve.h
     include/${PROJECT_NAME}/geometry.h
+    include/${PROJECT_NAME}/lens.h
     include/${PROJECT_NAME}/profile.h
     include/${PROJECT_NAME}/profile_store.h
     include/${PROJECT_NAME}/sensor.h
@@ -29,6 +30,7 @@ add_library(${PROJECT_NAME} STATIC
     src/conversion.cpp
     src/curve.cpp
     src/geometry.cpp
+    src/lens.cpp
     src/profile.cpp
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})

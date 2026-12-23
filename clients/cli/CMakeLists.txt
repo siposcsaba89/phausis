@@ -31,10 +31,13 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
     FOLDER clients)
 
 set(PROFILES ${CMAKE_CURRENT_SOURCE_DIR}/../../profiles)
+set(LENSES ${CMAKE_CURRENT_SOURCE_DIR}/../../lenses)
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROFILES} $<TARGET_FILE_DIR:${PROJECT_NAME}>/profiles)
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROFILES} $<TARGET_FILE_DIR:${PROJECT_NAME}>/profiles
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${LENSES} $<TARGET_FILE_DIR:${PROJECT_NAME}>/lenses)
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
 install(DIRECTORY ${PROFILES} DESTINATION bin FILES_MATCHING PATTERN "*.json")
+install(DIRECTORY ${LENSES} DESTINATION bin)
 
 if (BUILD_UNIT_TESTS)
     enable_testing()

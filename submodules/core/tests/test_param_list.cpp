@@ -24,6 +24,7 @@ model::ParamValue otherValue(const core::ParamInfo & info, const model::ParamVal
         break;
     case core::ParamType::Profile: return color::toString(NEUTRAL.id);
     case core::ParamType::Curve: return CURVE;
+    case core::ParamType::Switch: return !std::get<bool>(now);
     case core::ParamType::Crop: return color::Crop{0.1f, 0.25f, 0.33333334f, 0.7f};
     }
     ADD_FAILURE() << info.name << " has no other value";
@@ -175,17 +176,19 @@ TEST_F(ParamList, NoiseReductionFitsItsTwoValues)
     EXPECT_EQ(other.error(), ErrorCode::InvalidValue);
 }
 
-TEST_F(ParamList, EditsFromBeforeTheDetailSettingsKeepTheirLook)
+TEST_F(ParamList, EditsFromBeforeTheDetailAndLensSettingsKeepTheirLook)
 {
     files->files[editOf(A)] = R"({"format_version": 1, "position": 1, "history": [
         {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1"}},
         {"label": "Exposure", "actor": "user", "state": {"profile": "Standard look@1", "exposure": 1.0}}]})";
     EXPECT_EQ(state().detail, (model::Detail{model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f}));
+    EXPECT_EQ(state().lens, model::LensCorrections{false});
     std::set<model::ParamId> all;
     for (const core::ParamInfo & info : core::paramList())
         all.insert(info.id);
     reset(all);
     EXPECT_EQ(state().detail, model::Detail());
+    EXPECT_EQ(state().lens, model::LensCorrections());
 }
 
 TEST_F(ParamList, TheValueASettingHasIsAlwaysAccepted)

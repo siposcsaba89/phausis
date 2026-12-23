@@ -23,6 +23,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 
 set(PUBLIC_HDRS
     include/${PROJECT_NAME}/jpeg_files.h
+    include/${PROJECT_NAME}/lens_list.h
     include/${PROJECT_NAME}/photo_files.h
     include/${PROJECT_NAME}/profile_files.h
 )
@@ -48,6 +49,7 @@ add_library(${PROJECT_NAME} STATIC
     src/jpeg.cpp
     src/jpeg.h
     src/jpeg_files.cpp
+    src/lens_list.cpp
     src/native_photo.cpp
     src/native_photo.h
     src/photo_files.cpp
@@ -95,11 +97,13 @@ if (BUILD_UNIT_TESTS)
         tests/test_damaged_files.cpp
         tests/test_dng_files.cpp
         tests/test_jpeg_files.cpp
+        tests/test_lens_data.cpp
         tests/test_native_files.cpp
         tests/test_profile_files.cpp
         tests/test_threads.cpp
     )
-    target_compile_definitions(rawio_tests PRIVATE SHIPPED_PROFILES="${CMAKE_CURRENT_SOURCE_DIR}/../../profiles")
+    target_compile_definitions(rawio_tests PRIVATE SHIPPED_PROFILES="${CMAKE_CURRENT_SOURCE_DIR}/../../profiles"
+        SHIPPED_LENSES="${CMAKE_CURRENT_SOURCE_DIR}/../../lenses/lensfun")
     target_link_libraries(rawio_tests PRIVATE ::${PROJECT_NAME} nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main)
     set_target_properties(rawio_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(rawio_tests)

@@ -25,7 +25,6 @@
 #include <core/file_system.h>
 #include <mcp/line_reader.h>
 #include <mcp/server.h>
-#include <rawio/photo_files.h>
 #include <render/gpu_renderer.h>
 
 namespace
@@ -148,7 +147,7 @@ model::Result<std::shared_ptr<core::Workspace>> openProgram(const std::shared_pt
     if (!lock)
         return std::unexpected(lock.error());
     const auto program = std::make_shared<common::Program>(std::move(*lock),
-        std::make_shared<render::GpuRenderer>(std::make_shared<rawio::PhotoFiles>()), [inbox] { inbox->wake(); }, gallery);
+        std::make_shared<render::GpuRenderer>(common::openPhotoFiles()), [inbox] { inbox->wake(); }, gallery);
     for (const std::string & problem : program->profileProblems())
         std::fprintf(stderr, "%s\n", problem.c_str());
     return std::shared_ptr<core::Workspace>(program, &program->workspace());

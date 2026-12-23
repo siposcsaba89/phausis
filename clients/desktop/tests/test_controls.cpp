@@ -35,7 +35,7 @@ TEST(Controls, EverySettingOutsideTheCropToolHasOneControl)
         ASSERT_NE(control, controls.end()) << param.name;
         EXPECT_EQ(control->label, param.label);
         EXPECT_EQ(control->kind == ControlKind::Slider, param.type == core::ParamType::Number) << param.name;
-        EXPECT_EQ(control->kind == ControlKind::Choice, param.type == core::ParamType::Name) << param.name;
+        EXPECT_EQ(control->kind == ControlKind::Choice, param.type == core::ParamType::Name || param.type == core::ParamType::Switch) << param.name;
         EXPECT_FALSE(control->changed) << param.name;
     }
 }
@@ -53,7 +53,7 @@ TEST(Controls, OnlyKnownSectionsWithATitleFold)
         EXPECT_EQ(section.folded, section.id == "light");
         EXPECT_EQ(section.changed, section.id == "light");
     }
-    EXPECT_EQ(ids, (std::vector<std::string>{"profile", "light", "colour", "curve", "detail"}));
+    EXPECT_EQ(ids, (std::vector<std::string>{"profile", "light", "colour", "curve", "detail", "lens"}));
 }
 
 TEST(SliderScale, ReachesBothEndsAndComesBack)

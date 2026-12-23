@@ -653,6 +653,8 @@ WindowContent Application::content() const
     describeCrop(content, m_texts, *m_editor, *m_crop);
     if (m_statistics)
         describeClipping(content, m_texts, *m_statistics);
+    if (m_fringes_missing)
+        showAsMissing(content.sections, model::ParamId::fringe_correction, m_texts("lens.not_measurable"));
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.with_subfolders = m_explorer->settings().with_subfolders;
@@ -694,6 +696,7 @@ void Application::prepare()
         m_ui->placePicture({});
         m_dialogs->closeMenu();
         m_statistics.reset();
+        m_fringes_missing = false;
         m_ui->showHistogram(std::nullopt);
         m_help.clear();
         m_curve_inputs.reset();
@@ -812,6 +815,7 @@ void Application::takePicture()
             m_shown.region = finished->region;
             m_shown.geometry = finished->geometry;
             m_statistics = finished->statistics;
+            m_fringes_missing = finished->fringes_missing;
             m_ui->showHistogram(m_statistics.transform(shapeOf));
             showTones();
             if (finished->detail_skipped && std::exchange(m_told_detail_skipped, finished->photo_number) != finished->photo_number)
@@ -1506,7 +1510,7 @@ void Application::resetControl(const std::string & param)
 void Application::choose(const std::string & param, const std::string & choice)
 {
     if (const auto id = idOf(param))
-        m_editor->set(*id, choice);
+        m_editor->set(*id, core::findParam(*id)->type == core::ParamType::Switch ? model::ParamValue(choice == SWITCH_ON) : choice);
 }
 
 void Application::toggleHelp(const std::string & topic)

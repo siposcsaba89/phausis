@@ -34,6 +34,8 @@ add_library(${PROJECT_NAME} STATIC
     src/checks.h
     src/detail_settings.cpp
     src/detail_settings.h
+    src/fringe_measurement.cpp
+    src/fringe_measurement.h
     src/gpu.h
     src/gpu_renderer.cpp
     src/napalm_gpu.cpp

@@ -500,6 +500,50 @@ TEST(GpuGeometry, EveryPixelComesFromItsPlaceOnTheSensor)
     EXPECT_EQ(halvings({{0.25f, 0.25f, 0.5f, 0.5f}, 10.0f, 90}, 64), 0);
 }
 
+TEST(GpuGeometry, TheLensMovesEachColourToItsPlaceOnTheSensor)
+{
+    const model::Size size{128, 96};
+    std::vector<uint16_t> colours;
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), uint16_t(x * 500 + 250), 0});
+    std::vector<float> result;
+    render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
+        if (stage != render::Stage::Colour)
+            return;
+        result.resize(size_t(image.img_size.x) * image.img_size.y * 4);
+        image.read(result.data());
+    });
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    const color::Fringes fringes{.centre = {0.45, 0.55}, .unit = 48.0, .red = {{1.01, 0.0, 0.02}},
+        .blue = {{0.99, 0.01}}, .red_offset = {0.4, -0.3}, .blue_offset = {-0.5, 0.2}};
+    for (const model::Size output : {size, model::Size{64, 48}})
+    {
+        render::RenderSetup setup = render::prepareRender(request(PHOTO, output), testInfo(size.width, size.height));
+        setup.fringes = fringes;
+        setup.camera_white = {1.0f, 1.0f, 1.0f};
+        setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+        setup.white = 1.0f;
+        setup.black = 0.0f;
+        renderInStrips(gpu, *photo, setup, output.height);
+        float worst = 0.0f;
+        for (int32_t y = 8; y < output.height - 8; ++y)
+            for (int32_t x = 8; x < output.width - 8; ++x)
+            {
+                const Eigen::Vector2d green((x + 0.5) * size.width / output.width, (y + 0.5) * size.height / output.height);
+                const Eigen::Vector2d centre = fringes.centre.cwiseProduct(Eigen::Vector2d(size.width, size.height));
+                const double distance = (green - centre).norm() / fringes.unit;
+                const Eigen::Vector2d red = centre + (green - centre) * fringes.red.at(distance) + fringes.red_offset;
+                const Eigen::Vector2d blue = centre + (green - centre) * fringes.blue.at(distance) + fringes.blue_offset;
+                const float * colour = &result[(size_t(y) * output.width + x) * 4];
+                worst = std::max({worst, std::abs(colour[0] * 65535.0f / 500.0f - float(red.x())),
+                    std::abs(colour[1] * 65535.0f / 500.0f - float(green.y())),
+                    std::abs(colour[2] * 65535.0f / 500.0f - float(blue.x()))});
+            }
+        EXPECT_LT(worst, 0.06f) << output.width;
+    }
+}
+
 TEST(GpuStatistics, CountEveryPixel)
 {
     render::GpuRenderer renderer(testSource());
