@@ -7,6 +7,7 @@
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
 #include "app/icon_element.h"
+#include "app/stars_element.h"
 #include "system/system.h"
 
 namespace desktop
@@ -146,6 +147,8 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer)
 
     static Rml::ElementInstancerGeneric<IconElement> icons;
     static Rml::ElementInstancerGeneric<PhotoElement> photos;
+    static Rml::ElementInstancerGeneric<StarsElement> stars;
+    Rml::Factory::RegisterElementInstancer("stars", &stars);
     Rml::Factory::RegisterElementInstancer("icon", &icons);
     Rml::Factory::RegisterElementInstancer("photo", &photos);
     static Rml::ElementInstancerGeneric<ThumbnailElement> thumbnail_elements;
@@ -306,11 +309,27 @@ bool Ui::createModel()
     constructor.Bind("folder_name", &m_content.folder_name);
     constructor.Bind("photo_count", &m_content.photo_count);
     constructor.Bind("empty_gallery", &m_content.empty_gallery);
-    constructor.Bind("by_time", &m_content.by_time);
+    constructor.Bind("sort_name", &m_content.sort_name);
     constructor.Bind("descending", &m_content.descending);
+    constructor.Bind("sorts_by_sharpness", &m_content.sorts_by_sharpness);
+    constructor.Bind("sharpness_text", &m_content.sharpness_text);
+    constructor.Bind("is_measuring_sharpness", &m_content.is_measuring_sharpness);
+    constructor.Bind("shows_all", &m_content.shows_all);
+    constructor.Bind("filter_rating", &m_content.filter_rating);
+    constructor.Bind("filter_picked", &m_content.filter_picked);
+    constructor.Bind("filter_unflagged", &m_content.filter_unflagged);
+    constructor.Bind("filter_rejected", &m_content.filter_rejected);
+    constructor.Bind("filter_edited", &m_content.filter_edited);
+    constructor.Bind("has_edited_filter", &m_content.has_edited_filter);
+    constructor.Bind("filter_more", &m_content.filter_more);
+    constructor.Bind("has_more_filter", &m_content.has_more_filter);
+    constructor.Bind("is_filtered", &m_content.is_filtered);
     constructor.Bind("folders_shown", &m_content.folders_shown);
     constructor.Bind("with_subfolders", &m_content.with_subfolders);
     constructor.Bind("position", &m_content.position);
+    constructor.Bind("rating", &m_content.rating);
+    constructor.Bind("is_picked", &m_content.is_picked);
+    constructor.Bind("is_rejected", &m_content.is_rejected);
     constructor.Bind("has_previous", &m_content.has_previous);
     constructor.Bind("has_next", &m_content.has_next);
     constructor.BindFunc("search_text", [this](Rml::Variant & text) { text = m_content.search_text; },
@@ -413,6 +432,14 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         event.StopPropagation();
     });
     bind("files", [this](Rml::Event &, const Arguments & arguments) { m_events.runFileAction(firstText(arguments)); });
+    bind("click_star", [this](Rml::Event & event, const Arguments &) {
+        if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
+            m_events.clickStar(stars->starAt(mouseOf(event).x));
+    });
+    bind("click_filter_star", [this](Rml::Event & event, const Arguments &) {
+        if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
+            m_events.clickFilterStar(stars->starAt(mouseOf(event).x));
+    });
     bind("press_curve", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressCurve(pointerOnCurve(mouseOf(event).x, mouseOf(event).y));
@@ -454,8 +481,9 @@ bool Ui::findElements(Rml::ElementDocument & document)
     if (m_gallery)
         m_gallery->moveTo(*gallery);
     else
-        m_gallery = std::make_unique<GalleryView>(*gallery, m_thumbnails, m_texts,
-            [this](int index, PhotoClick click) { m_events.clickPhoto(index, click); });
+        m_gallery = std::make_unique<GalleryView>(*gallery, m_thumbnails, m_texts, GalleryView::Callbacks{
+            .on_click = [this](int index, PhotoClick click) { m_events.clickPhoto(index, click); },
+            .on_star = [this](int index, int star) { m_events.clickStar(index, star); }});
     m_model.DirtyVariable("cell_size");
     m_photo = photo;
     m_photo->attach(m_picture);
@@ -554,11 +582,27 @@ void Ui::show(const WindowContent & content)
     take("folder_name", &WindowContent::folder_name);
     take("photo_count", &WindowContent::photo_count);
     take("empty_gallery", &WindowContent::empty_gallery);
-    take("by_time", &WindowContent::by_time);
+    take("sort_name", &WindowContent::sort_name);
     take("descending", &WindowContent::descending);
+    take("sorts_by_sharpness", &WindowContent::sorts_by_sharpness);
+    take("sharpness_text", &WindowContent::sharpness_text);
+    take("is_measuring_sharpness", &WindowContent::is_measuring_sharpness);
+    take("shows_all", &WindowContent::shows_all);
+    take("filter_rating", &WindowContent::filter_rating);
+    take("filter_picked", &WindowContent::filter_picked);
+    take("filter_unflagged", &WindowContent::filter_unflagged);
+    take("filter_rejected", &WindowContent::filter_rejected);
+    take("filter_edited", &WindowContent::filter_edited);
+    take("has_edited_filter", &WindowContent::has_edited_filter);
+    take("filter_more", &WindowContent::filter_more);
+    take("has_more_filter", &WindowContent::has_more_filter);
+    take("is_filtered", &WindowContent::is_filtered);
     take("folders_shown", &WindowContent::folders_shown);
     take("with_subfolders", &WindowContent::with_subfolders);
     take("position", &WindowContent::position);
+    take("rating", &WindowContent::rating);
+    take("is_picked", &WindowContent::is_picked);
+    take("is_rejected", &WindowContent::is_rejected);
     take("has_previous", &WindowContent::has_previous);
     take("has_next", &WindowContent::has_next);
     take("search_text", &WindowContent::search_text);

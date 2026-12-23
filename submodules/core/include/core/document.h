@@ -46,6 +46,8 @@ public:
     uint64_t revision() const;
     /// Also true when all changes were undone.
     bool hasEdit() const;
+    /// It looks different from the unedited photo.
+    bool isEdited() const;
     const Mark & mark() const;
     /// False when crop, angle or turn have changed since, so positions in the image of that revision are not valid now.
     bool isSameImage(uint64_t revision) const;

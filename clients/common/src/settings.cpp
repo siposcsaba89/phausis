@@ -117,6 +117,9 @@ ImportSettings toImporting(const Json & json)
     return settings;
 }
 
+constexpr std::pair<core::SortBy, const char *> ORDERS[] = {{core::SortBy::Time, "time"}, {core::SortBy::Name, "name"},
+    {core::SortBy::Rating, "rating"}, {core::SortBy::Sharpness, "sharpness"}};
+
 GallerySettings toGallery(const Json & json)
 {
     GallerySettings gallery;
@@ -144,7 +147,9 @@ GallerySettings toGallery(const Json & json)
     read("info_shown", gallery.info_shown);
     read_number("thumbnail_size", gallery.thumbnail_size);
     if (json.contains("sort_by"))
-        gallery.sort_by_time = json["sort_by"] != "name";
+        for (const auto & [order, name] : ORDERS)
+            if (json["sort_by"] == name)
+                gallery.sort_by = order;
     read("descending", gallery.descending);
     return gallery;
 }
@@ -162,7 +167,9 @@ void store(Json & json, const GallerySettings & gallery)
     json["with_subfolders"] = gallery.with_subfolders;
     json["info_shown"] = gallery.info_shown;
     json["thumbnail_size"] = gallery.thumbnail_size;
-    json["sort_by"] = gallery.sort_by_time ? "time" : "name";
+    for (const auto & [order, name] : ORDERS)
+        if (gallery.sort_by == order)
+            json["sort_by"] = name;
     json["descending"] = gallery.descending;
 }
 

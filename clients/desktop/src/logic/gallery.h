@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <core/photo_filter.h>
 #include <core/workspace.h>
 #include "logic/drive_threads.h"
 #include "logic/photo_listing.h"
@@ -27,6 +28,8 @@ struct GalleryPhoto : ListedFile
     using ListedFile::ListedFile;
 
     bool is_edited = false;
+    std::optional<core::PhotoDetails> details; /// empty until they are known
+    bool is_measured = false; /// the sharpness, perhaps in vain
     int version = 1; /// of its look, grows with every edit
     bool has_no_preview = false; /// then it is rendered like an edited one
     std::shared_ptr<const EditLook> look; /// empty until the edit was loaded
@@ -62,13 +65,17 @@ public:
     void includeSubfolders(bool with_subfolders);
     /// Makes the photo of the editor the current one. If it is not in the gallery, its folder is opened.
     void follow(const model::PhotoId & photo);
+    /// Shows the photos of all folders in the catalogue, or the folder again. Keeps the search and the selection.
+    void showAll(bool all);
     void search(const std::string & text);
+    void filter(const core::PhotoFilter & filter);
     void sort(const PhotoSort & sort);
 
-    /// Null before the first folder.
+    /// Null before the first folder. It stays while all photos are shown.
     const std::optional<std::filesystem::path> & folder() const;
     /// Its real path, empty until it is known.
     const std::filesystem::path & root() const;
+    bool showsAll() const;
     bool hasSubfolders() const;
     bool isListing() const;
     /// The folder could not be opened.
@@ -90,7 +97,14 @@ public:
     /// The place among the shown photos, or -1.
     int positionOf(int photo) const;
     const std::string & searchText() const;
+    const core::PhotoFilter & filter() const;
     const PhotoSort & sorting() const;
+    /// For the sharpness that was calculated for a photo.
+    void setSharpness(const std::filesystem::path & photo, std::optional<float> sharpness);
+    /// The shown photos without one.
+    std::vector<model::PhotoId> unmeasured() const;
+    /// Photos whose data is still being read. No filter for it finds them.
+    size_t unknownCount() const;
 
     /// The one photo that is meant when there can be only one, or -1. It can be a photo that the search hides.
     int current() const;
@@ -123,15 +137,23 @@ public:
 private:
     struct Scan;
 
+    /// Forgets all photos and starts another list.
+    void clear();
     void open(const std::filesystem::path & folder, bool with_subfolders);
+    void openAll();
+    void addRoot(uint64_t list, const PhotoListing & listing, const std::vector<ListedPlace> & places);
+    void keepSelection();
     void add(uint64_t list, const PhotoListing & listing);
-    void append(const core::ListedPhoto & listed, const catalog::FileStamp & file);
-    void replace(int photo, const catalog::FileStamp & file);
-    void rename(int photo, const core::ListedPhoto & listed, const catalog::FileStamp & file);
+    void append(const core::CataloguedPhoto & listed);
+    void replace(int photo, const core::CataloguedPhoto & listed);
+    void rename(int photo, const core::ListedPhoto & listed);
+    /// Reads them from the photo when they are not known.
+    void setFacts(int photo, const core::KnownPhotoFacts & facts);
+    void setDetails(int photo, const std::optional<core::PhotoDetails> & details);
     void remove(const std::vector<int> & photos);
     void readFacts(int photo);
     void finishListing(uint64_t list, const std::optional<model::Error> & error);
-    void noteChanges(uint64_t list, const std::vector<ListedPlace> & places);
+    void noteChanges(uint64_t list, const std::vector<ListedPlace> & places, const std::vector<std::filesystem::path> & edited = {});
     void listChanges();
     void noteJpegs(const PhotoListing & listing);
     /// PixelLight itself has moved the photo or put it into the recycle bin, and the disk tells the same later.
@@ -140,6 +162,9 @@ private:
     /// True when the failed photo is read again later.
     bool tryLater(int photo);
     void reorder();
+    /// Something about the photos has changed. Many changes lead to one new order.
+    void reorderSoon(std::chrono::milliseconds pause);
+    bool isFiltered(int photo) const;
     void handle(const core::Event & event);
     void refresh(const core::Document & document);
     void loadLook(int photo);
@@ -157,9 +182,12 @@ private:
     uint64_t m_list = 0;
     bool m_listing = false;
     bool m_with_subfolders = true;
+    bool m_shows_all = false;
+    size_t m_waiting_roots = 0; /// drives whose photos are not added yet
     bool m_is_failed = false;
     std::shared_ptr<void> m_watch;
     std::vector<ListedPlace> m_changed; /// not listed again yet
+    std::unordered_set<std::filesystem::path::string_type> m_edited; /// their saved edit has changed on the disk
     bool m_listing_changes = false;
     bool m_is_list_outdated = false; /// the one that is being read
     std::map<std::filesystem::path, size_t> m_lone_jpegs; /// by folder
@@ -173,7 +201,11 @@ private:
     uint64_t m_order_number = 0;
     uint64_t m_view_number = 0;
     std::string m_search;
+    core::PhotoFilter m_filter;
     PhotoSort m_sort;
+    core::Time m_ordered_at = {};
+    core::Time m_facts_at = {}; /// then the next ones are taken
+    std::optional<core::Time> m_reorder_at;
     PhotoSelection m_selection;
     std::optional<model::PhotoId> m_to_visit; /// as soon as it is listed
     std::unordered_set<std::filesystem::path::string_type> m_to_select;

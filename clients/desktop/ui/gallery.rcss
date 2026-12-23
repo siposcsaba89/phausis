@@ -1,3 +1,26 @@
+#filters {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6dp 10dp;
+    padding: 7dp 18dp;
+    border-bottom: 1dp var(--line);
+    font-size: 12dp;
+}
+#filters > * { flex-shrink: 0; }
+#filters .choices button { position: relative; }
+#filters stars { width: 85dp; height: 17dp; color: var(--text-dim); }
+#filters stars.on, #filters stars:hover { color: var(--accent); }
+#filters .flags { display: flex; gap: 2dp; }
+#filters .flags button, #filters #clear-filter { width: 26dp; height: 24dp; line-height: 24dp; padding: 0; border-radius: 6dp; text-align: center; color: var(--text-dim); }
+#filters .flags button:hover, #filters #clear-filter:hover { background-color: var(--raised); color: var(--text); }
+#filters .flags button.on { background-color: var(--raised); color: var(--accent); }
+#filters .flags icon { width: 14dp; height: 14dp; position: relative; top: -1dp; }
+#filters #clear-filter icon { width: 10dp; height: 10dp; margin-right: 0; }
+#filters .opener { color: var(--text-soft); max-width: 220dp; box-sizing: border-box; }
+#filters .opener .chosen, .sorting .opener .chosen { flex: 0 1 auto; white-space: nowrap; text-overflow: ellipsis; }
+#filters .opener.on { color: var(--accent); }
 #gallery {
     flex: 1 1 0;
     min-height: 0;
@@ -71,6 +94,27 @@
 .card .name { margin-top: 5dp; font-weight: 600; }
 .card .time { color: var(--text-dim); }
 
+.card stars { width: 75dp; height: 15dp; margin: 3dp 0 0 -1dp; visibility: hidden; }
+.card.rated stars, .card:hover stars, .card.current stars { visibility: visible; }
+.card stars:hover { color: var(--accent); }
+.card .flag {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 22dp;
+    height: 22dp;
+    line-height: 20dp;
+    border-radius: 11dp;
+    text-align: center;
+    background-color: #101011d8;
+}
+.card .flag icon { display: none; width: 13dp; height: 13dp; }
+.card.picked .flag, .card.rejected .flag { display: block; }
+.card.picked .flag .picked, .card.rejected .flag .rejected { display: inline-block; }
+.card .rejected { color: var(--problem); }
+.card.rejected.loaded thumbnail { opacity: 0.35; }
+
 .card .tick { display: none; position: absolute; left: 0; top: 0; width: 34dp; height: 34dp; }
 .card:hover .tick, .several .card.selected .tick { display: block; }
 .card .circle {
@@ -138,7 +182,9 @@
 }
 .footer > div { flex-shrink: 0; }
 .sorting { display: flex; align-items: center; gap: 10dp; }
-.sorting .choices icon { width: 8dp; height: 8dp; margin-left: 5dp; position: relative; top: -1dp; }
+.sorting .direction { width: 24dp; height: 24dp; line-height: 24dp; margin-left: -6dp; border-radius: 6dp; text-align: center; color: var(--text-soft); }
+.sorting .direction:hover { background-color: var(--raised); color: var(--text); }
+.sorting .direction icon { width: 9dp; height: 9dp; position: relative; top: -1dp; }
 .size { display: flex; align-items: center; }
 #selection { display: flex; align-items: center; gap: 4dp; }
 #selection .strong { margin-right: 8dp; white-space: nowrap; }
@@ -153,6 +199,13 @@
 .photos.narrower #selection .label { display: none; }
 .photos.narrower #selection icon { margin-right: 0; }
 .photos.narrowest .choosing .size { display: none; }
+.photos.narrowest .sorting .dim { display: none; }
+.photos.narrowest #filters { padding: 7dp 10dp; column-gap: 4dp; }
+.photos.narrowest .footer { padding: 0 12dp; }
+.photos.narrowest .sorting { gap: 6dp; }
+.photos.narrowest .size icon[name="photo"]:not(.large) { display: none; }
+.photos.narrowest .size-slider { width: 56dp; }
+.photos.narrowest #filters .opener { max-width: 140dp; }
 @media (max-width: 1800dp) {
     .search input { width: 160dp; }
     .search ~ .tool:not(.export) .label { display: none; }
@@ -215,6 +268,13 @@
 #info .several { margin-bottom: 10dp; font-weight: 600; color: var(--accent); }
 #info .nothing { color: var(--text-dim); }
 #info .name { font-size: 15dp; line-height: 20dp; font-weight: 600; word-break: break-word; }
+#info .marks { display: flex; align-items: center; margin-top: 8dp; }
+#info .marks stars { width: 100dp; height: 20dp; margin: 0 8dp 0 -2dp; }
+#info .marks button { width: 26dp; height: 24dp; line-height: 24dp; padding: 0; border-radius: 6dp; text-align: center; color: var(--text-dim); }
+#info .marks button:hover { color: var(--text); }
+#info .marks button.on { background-color: #ffffff18; color: var(--text); }
+#info .marks .reject.on { color: var(--problem); }
+#info .marks icon { width: 14dp; height: 14dp; position: relative; top: -1dp; }
 #info .states { display: flex; flex-wrap: wrap; gap: 6dp; margin-top: 8dp; }
 #info .states span {
     display: block;

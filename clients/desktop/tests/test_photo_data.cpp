@@ -68,7 +68,7 @@ TEST(CaptureTexts, AreWrittenAsOnACamera)
     EXPECT_EQ(shutterText(hungarian, 0.3), "0,3 s");
     EXPECT_EQ(shutterText(hungarian, 1.3), "1,3 s");
     EXPECT_EQ(shutterText(ENGLISH, 30.0), "30 s");
-    EXPECT_EQ(cameraName({.make = "Canon", .model = "Canon EOS 77D"}), "Canon EOS 77D");
-    EXPECT_EQ(cameraName({.make = "OLYMPUS CORPORATION", .model = "E-M10"}), "OLYMPUS E-M10");
-    EXPECT_EQ(cameraName({}), "");
+    EXPECT_EQ(core::cameraName({.make = "Canon", .model = "Canon EOS 77D"}), "Canon EOS 77D");
+    EXPECT_EQ(core::cameraName({.make = "OLYMPUS CORPORATION", .model = "E-M10"}), "OLYMPUS E-M10");
+    EXPECT_EQ(core::cameraName({}), "");
 }

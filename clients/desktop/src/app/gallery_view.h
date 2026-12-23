@@ -9,6 +9,7 @@
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementText.h>
 #include <RmlUi/Core/EventListener.h>
+#include "app/stars_element.h"
 #include "app/thumbnail_element.h"
 #include "gpu/thumbnail_atlas.h"
 #include "logic/gallery.h"
@@ -34,9 +35,14 @@ public:
     static constexpr float SMALLEST_CELL = 140.0f; /// at 100 %
     static constexpr float LARGEST_CELL = 380.0f;
 
+    struct Callbacks
+    {
+        std::function<void(int, PhotoClick)> on_click;
+        std::function<void(int, int)> on_star; /// the photo and 1 to 5
+    };
+
     /// The first child of .cells is the pattern for all cells.
-    GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts,
-        std::function<void(int, PhotoClick)> on_click);
+    GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts, Callbacks callbacks);
     ~GalleryView() override;
 
     /// To the elements of another document. The thumbnails and the scroll position stay.
@@ -75,6 +81,8 @@ private:
         ThumbnailElement * picture = nullptr;
         Rml::ElementText * name = nullptr;
         Rml::ElementText * time = nullptr;
+        StarsElement * stars = nullptr;
+        int rating = 0;
         int position = -1;
         int photo = -1;
         std::optional<gpu::ThumbnailAtlas::Place> shown;
@@ -103,7 +111,7 @@ private:
     Rml::ElementPtr m_pattern;
     gpu::ThumbnailAtlas & m_atlas;
     const Texts & m_texts;
-    std::function<void(int, PhotoClick)> m_on_click;
+    Callbacks m_callbacks;
 
     float m_cell_width = 208.0f;
     Grid m_grid;

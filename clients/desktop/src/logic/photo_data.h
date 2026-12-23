@@ -60,6 +60,5 @@ private:
 
 /// Such as 1/250 s.
 std::string shutterText(const Texts & texts, double seconds);
-std::string cameraName(const model::Metadata & metadata);
 void describePhotoData(WindowContent & content, const Texts & texts, const Gallery & gallery, const PhotoData & data);
 }

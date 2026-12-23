@@ -16,8 +16,11 @@ void showGallery(Application & application, Script & script, const std::string &
 {
     if (application.gallery().shown().empty())
         return save("no_photos_" + name);
-    script.key(SDLK_HOME);
-    script.key(SDLK_RIGHT);
+    for (const SDL_Keycode key : {SDLK_HOME, SDLK_4, SDLK_P, SDLK_RIGHT, SDLK_X, SDLK_RIGHT, SDLK_2, SDLK_LEFT})
+    {
+        script.key(key);
+        script.settle();
+    }
     script.move(script.middleOf(script.find(".cells .card:nth-child(4)")));
     save("gallery_" + name);
     script.key(SDLK_I);
@@ -78,6 +81,38 @@ void showGallery(Application & application, Script & script, const std::string &
     script.waitUntil([&] { return !application.isInGallery(); });
     save("opened_" + name);
     script.key(SDLK_G);
+    script.settle();
+}
+
+void showFilters(Application & application, Script & script, const std::string & name, const Save & save)
+{
+    const auto open = [&](const char * selector) {
+        script.click(script.middleOf(script.find(selector)));
+        script.settle();
+    };
+    const auto choose = [&](int item) {
+        script.click(script.middleOf(application.dialogs().document().QuerySelector(
+            "#menu div:nth-child(" + std::to_string(item) + ") button")));
+        script.settle();
+    };
+    open("#sort-list");
+    save("sorting_" + name);
+    choose(4);
+    save("sharpness_" + name);
+    script.click(script.middleOf(script.find(".help-button[topic=\"sharpness\"]")));
+    script.runFor(300);
+    save("help_sharpness_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    open("#sort-list");
+    choose(1);
+    open("#filter-more");
+    save("filter_more_" + name);
+    choose(1);
+    save("filter_cameras_" + name);
+    choose(2);
+    save("filtered_" + name);
+    script.click(script.middleOf(script.find("#clear-filter")));
     script.settle();
 }
 
@@ -201,6 +236,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         application.drawToImage(size, scale);
         if (application.isInGallery() && application.gallery().folder())
         {
+            showFilters(application, script, name, save);
             showFileDialogs(application, script, name, save);
             showSelection(application, script, name, save);
             showImport(application, script, name, save);
@@ -269,6 +305,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         save("info_small");
         script.key(SDLK_I);
         script.settle();
+        showFilters(application, script, "small", save);
         showFileDialogs(application, script, "small", save);
         showSelection(application, script, "small", save);
         showImport(application, script, "small", save);

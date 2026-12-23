@@ -25,6 +25,7 @@ struct DevOptions
     bool scroll = false;
     bool show_window = false;
     std::optional<std::filesystem::path> checks;
+    std::optional<std::filesystem::path> catalogue;
     std::optional<std::filesystem::path> screenshots;
 };
 
@@ -49,6 +50,10 @@ DevOptions readOptions(int count, char ** arguments)
             options.start.thumbnail_cache = fromUtf8(arguments[++i]);
         else if (next && argument == "--settings")
             options.start.settings_file = fromUtf8(arguments[++i]);
+        else if (next && argument == "--measure-catalogue")
+            options.catalogue = fromUtf8(arguments[++i]);
+        else if (next && argument == "--catalogue")
+            options.start.catalogue = fromUtf8(arguments[++i]);
         else if (next && argument == "--language")
             options.start.language = arguments[++i];
         else if (next && argument == "--delay")
@@ -88,6 +93,13 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     options.start.hidden = !options.show_window && !options.measure && !options.scroll;
     if (options.start.language.empty())
         options.start.language = Texts::ENGLISH;
+    if (!options.start.catalogue)
+    {
+        options.start.catalogue = core::applicationDataFolder() / "catalogue of the checks.db";
+        std::error_code ignored;
+        for (const char * suffix : {"", "-wal", "-shm"})
+            std::filesystem::remove(std::filesystem::path(*options.start.catalogue) += suffix, ignored);
+    }
     if (!options.start.settings_file)
     {
         options.start.settings_file = core::applicationDataFolder() / "settings of the checks.json";
@@ -104,6 +116,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     dev::Script script(application);
     script.settle();
     int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
+        options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
         options.gallery ? dev::runGalleryChecks(application, script) :
         options.scroll ? dev::runScrollCheck(application, script) :
         options.measure ? dev::runMeasurements(application, script) :
@@ -144,7 +157,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    if (options.checks || options.measure || options.gallery || options.scroll || options.screenshots)
+    if (options.checks || options.catalogue || options.measure || options.gallery || options.scroll || options.screenshots)
         return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
     return runDesktop(std::move(options.start), std::move(create_renderer));
 }

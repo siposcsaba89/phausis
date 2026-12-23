@@ -1,10 +1,15 @@
 #include "core/workers.h"
 
 #include <utility>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+#endif
 
 namespace core
 {
-WorkerThreads::WorkerThreads(size_t count)
+WorkerThreads::WorkerThreads(size_t count, bool has_low_priority) : m_has_low_priority(has_low_priority)
 {
     for (size_t i = 0; i < count; ++i)
         m_threads.emplace_back([this] { loop(); });
@@ -31,6 +36,10 @@ void WorkerThreads::run(WorkKind kind, std::function<void()> work)
 
 void WorkerThreads::loop()
 {
+#ifdef _WIN32
+    if (m_has_low_priority)
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+#endif
     std::unique_lock lock(m_mutex);
     for (;;)
     {

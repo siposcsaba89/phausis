@@ -28,6 +28,7 @@
 #include "core/imported_store.h"
 #include "core/jobs.h"
 #include "core/moved_files.h"
+#include "core/photo_catalogue.h"
 #include "core/workers.h"
 
 namespace core
@@ -51,6 +52,8 @@ struct Services
     std::shared_ptr<FileSystem> disk = {}; /// without it no files can be moved
     std::shared_ptr<GalleryHistory> gallery = std::make_shared<GalleryHistory>();
     std::shared_ptr<ImportedStore> imported = {}; /// without it nothing can be imported
+    std::shared_ptr<PhotoCatalogue> catalogue = {}; /// optional
+    std::shared_ptr<Workers> background = {}; /// for long work nobody waits for. Without it the others do it, one after another
     std::shared_ptr<ImportPlaces> places = {}; /// without it no cameras and cards are found
     /// Runs work that can hang. Nobody waits for it.
     std::function<void(std::function<void()>)> start_thread = [](std::function<void()> work) { std::thread(std::move(work)).detach(); };

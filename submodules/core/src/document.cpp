@@ -86,6 +86,11 @@ uint64_t Document::revision() const
     return m_revision;
 }
 
+bool Document::isEdited() const
+{
+    return *state() != *m_history.entries().front().state;
+}
+
 bool Document::hasEdit() const
 {
     return m_was_edited || m_history.entries().size() > 1;

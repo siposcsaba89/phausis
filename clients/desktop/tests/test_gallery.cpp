@@ -69,6 +69,17 @@ TEST(PhotoOrder, ByTimeAndByName)
     EXPECT_EQ(orderOf(files, {SortBy::Name, false}, ""), (std::vector{2, 3, 1, 0}));
 }
 
+TEST(PhotoOrder, PhotosWithoutASharpnessAreAlwaysLast)
+{
+    std::vector<ListedFile> files{file(u8"a.CR2", 1), file(u8"b.CR2", 2), file(u8"c.CR2", 3)};
+    files[0].sharpness = 5.0f;
+    files[2].sharpness = 9.0f;
+    files[1].mark.rating = 2;
+    EXPECT_EQ(orderOf(files, {SortBy::Sharpness, true}, ""), (std::vector{2, 0, 1}));
+    EXPECT_EQ(orderOf(files, {SortBy::Sharpness, false}, ""), (std::vector{0, 2, 1}));
+    EXPECT_EQ(orderOf(files, {SortBy::Rating, true}, "", [](int photo) { return photo != 0; }), (std::vector{1, 2}));
+}
+
 TEST(PhotoOrder, AccentedLettersAreNextToTheirBase)
 {
     const std::vector<ListedFile> files{file(u8"z.CR2"), file(u8"\u00E1g.CR2"), file(u8"\u0151sz.CR2"), file(u8"P.CR2"),
@@ -113,4 +124,7 @@ TEST(Keys, LettersBelongToTheSearchFieldWhileTyping)
     EXPECT_EQ(keyCommand({.key = 'g'}, false), KeyCommand::ShowGallery);
     EXPECT_EQ(keyCommand({.key = 'g'}, true), KeyCommand::None);
     EXPECT_EQ(keyCommand({.key = KeyPress::Left}, true), KeyCommand::None);
+    EXPECT_EQ(keyCommand({.key = '5'}, true), KeyCommand::None);
+    EXPECT_EQ(keyCommand({.key = '5'}, false), KeyCommand::Rate5);
+    EXPECT_EQ(keyCommand({.key = '0', .control = true}, false), KeyCommand::ZoomFit);
 }

@@ -53,8 +53,11 @@ struct SaveResult
 struct ListedPhoto
 {
     model::PhotoId photo;
-    bool has_edit = false;
+    bool has_edit = false; /// or had one that was taken back
     Mark mark = {};
+    bool is_edited = false; /// it looks different from the unedited photo
+    uint64_t size = 0; /// of the file, 0 when it cannot be read
+    int64_t time = 0; /// when it was written, see FileSystem::modified()
 };
 
 /// Files with a saved edit that is on its way to another photo path.

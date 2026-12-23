@@ -446,7 +446,12 @@ void Workspace::moveFiles(Command & command, const std::shared_ptr<Move> & move)
     m_services.workers->run(WorkKind::Save, [work = move->work, resume = command.continueWith<model::Result<MovedFiles>>(
         [this, move](Command & command, model::Result<MovedFiles> result) {
             filesMoved(command, *move, std::move(result));
-        })] { resume(withoutExceptions(work)); });
+        }), catalogue = m_services.catalogue, photo = command.m_photos.front(), new_photo = move->new_photo] {
+        auto result = withoutExceptions(work);
+        if (catalogue && result && !result->is_copy)
+            catalogue->move(photo.path, new_photo.value_or(model::PhotoId()).path);
+        resume(std::move(result));
+    });
 }
 
 void Workspace::filesMoved(Command & command, Move & move, model::Result<MovedFiles> result)
@@ -547,8 +552,10 @@ void Workspace::startSave(const model::PhotoId & id, Photo & photo)
         edit.history = document.history().entries();
     m_services.workers->run(WorkKind::Save, [this, id, queue = m_queue, files = m_services.files,
         edit = std::move(edit), fingerprint = photo.fingerprint, content = photo.saved_content,
-        revision = document.revision()] {
+        revision = document.revision(), is_edited = document.isEdited(), catalogue = m_services.catalogue] {
         auto result = withoutExceptions([&] { return files->save(id, edit, fingerprint, content); });
+        if (catalogue && result && !result->external_change)
+            catalogue->storeEdit(id, !edit.history.empty(), is_edited, edit.mark);
         queue->post([this, id, revision, mark = edit.mark, result = std::move(result)]() mutable {
             saved(id, revision, mark, std::move(result));
         });

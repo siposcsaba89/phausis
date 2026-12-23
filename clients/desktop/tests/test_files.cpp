@@ -110,10 +110,10 @@ TEST(JpegMarks, ComeFromNamesOnly)
         std::ofstream(folder / name) << "x";
     core::EditFiles files(std::make_shared<core::DiskFileSystem>(), folder / "data");
     PhotoListing listing{.root = folder};
-    listPhotos(files, {folder, true}, listing, [] { return true; }, [] {});
+    listPhotos(files, nullptr, {folder, true}, listing, [] { return true; }, [] {});
     ASSERT_EQ(listing.photos.size(), 2u);
     for (size_t i = 0; i < 2; ++i)
-        EXPECT_EQ(listing.have_jpeg[i], listing.photos[i].photo.path.filename() == "a.CR2");
+        EXPECT_EQ(listing.have_jpeg[i], listing.photos[i].photo.photo.path.filename() == "a.CR2");
     size_t alone = 0;
     for (const auto & [_, count] : listing.lone_jpegs)
         alone += count;

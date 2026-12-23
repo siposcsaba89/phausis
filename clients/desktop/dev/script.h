@@ -67,6 +67,11 @@ void checkFiles(Application & application, Script & script, class Report & repor
 void checkSelection(Application & application, Script & script, class Report & report);
 void showSelection(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
+/// Makes a folder of its own.
+/// Only reads. Shows how long a folder takes with a new or an old catalogue.
+int measureCatalogue(Application & application, Script & script, const std::filesystem::path & folder);
+void checkFilterBar(Application & application, Script & script, class Report & report);
+void checkMarks(Application & application, Script & script, class Report & report);
 void checkExport(Application & application, Script & script, class Report & report, const std::filesystem::path & photo);
 void checkGalleryExport(Application & application, Script & script, class Report & report);
 void showExport(Application & application, Script & script, const std::string & name,

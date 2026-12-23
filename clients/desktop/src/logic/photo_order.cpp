@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <tuple>
+#include <utility>
 #include <SDL3/SDL_stdinc.h>
 #include <core/file_system.h>
 #include "system/collation.h"
@@ -57,23 +58,37 @@ bool isFound(const std::string & name, const std::string & query)
     return query.empty() || SDL_strcasestr(name.c_str(), query.c_str());
 }
 
-std::vector<int> orderOf(std::span<const ListedFile * const> files, const PhotoSort & sort, const std::string & query)
+std::vector<int> orderOf(std::span<const ListedFile * const> files, const PhotoSort & sort, const std::string & query,
+    const IsWanted & is_wanted)
 {
     struct Entry
     {
+        std::optional<double> value;
         std::chrono::local_seconds time;
         const ListedFile * file;
         int index;
     };
+    const auto value_of = [&](const ListedFile & file) -> std::optional<double> {
+        switch (sort.by)
+        {
+        case SortBy::Time:
+        case SortBy::Name: return 0.0;
+        case SortBy::Rating: return file.mark.rating;
+        case SortBy::Sharpness: return file.sharpness;
+        }
+        std::unreachable();
+    };
     std::vector<Entry> found;
     for (size_t i = 0; i < files.size(); ++i)
-        if (isFound(files[i]->name, query))
-            found.push_back({sort.by == SortBy::Time ? files[i]->time() : std::chrono::local_seconds(), files[i], int(i)});
+        if ((!is_wanted || is_wanted(int(i))) && isFound(files[i]->name, query))
+            found.push_back({value_of(*files[i]), sort.by == SortBy::Name ? std::chrono::local_seconds() : files[i]->time(), files[i], int(i)});
     std::ranges::sort(found, [&](const Entry & a, const Entry & b) {
+        if (a.value.has_value() != b.value.has_value())
+            return a.value.has_value();
         const Entry & first = sort.descending ? b : a;
         const Entry & second = sort.descending ? a : b;
-        return std::tie(first.time, first.file->sort_name, first.file->stamp.path) <
-            std::tie(second.time, second.file->sort_name, second.file->stamp.path);
+        return std::tie(first.value, first.time, first.file->sort_name, first.file->stamp.path) <
+            std::tie(second.value, second.time, second.file->sort_name, second.file->stamp.path);
     });
     std::vector<int> result;
     result.reserve(found.size());

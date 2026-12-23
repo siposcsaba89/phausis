@@ -155,6 +155,8 @@ add_library(desktop_app STATIC
     src/app/export_dialog.h
     src/app/file_tasks.cpp
     src/app/file_tasks.h
+    src/app/filter_tasks.cpp
+    src/app/filter_tasks.h
     src/app/folder_dialog.cpp
     src/app/folder_dialog.h
     src/app/folder_view.cpp
@@ -171,6 +173,8 @@ add_library(desktop_app STATIC
     src/app/job_progress.h
     src/app/main_loop.cpp
     src/app/main_loop.h
+    src/app/mark_tasks.cpp
+    src/app/mark_tasks.h
     src/app/photo_element.cpp
     src/app/photo_element.h
     src/app/picture_source.cpp
@@ -182,9 +186,13 @@ add_library(desktop_app STATIC
     src/app/settings_tasks.cpp
     src/app/settings_tasks.h
     src/app/shapes.cpp
+    src/app/sharpness_tasks.cpp
+    src/app/sharpness_tasks.h
     src/app/shapes.h
     src/app/start.cpp
     src/app/start.h
+    src/app/stars_element.cpp
+    src/app/stars_element.h
     src/app/thumbnail_element.cpp
     src/app/thumbnail_element.h
     src/app/tone_source.cpp
@@ -239,6 +247,9 @@ if (BUILD_DESKTOP_DEV)
         dev/file_checks.cpp
         dev/gallery_checks.cpp
         dev/import_checks.cpp
+        dev/catalogue_measure.cpp
+        dev/filter_checks.cpp
+        dev/mark_checks.cpp
         dev/measure.cpp
         dev/preview_renderer.cpp
         dev/preview_renderer.h

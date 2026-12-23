@@ -52,7 +52,16 @@ enum class KeyCommand
     Menu,
     Export,
     Import,
-    NewFolder
+    NewFolder,
+    Rate0, /// takes the stars away
+    Rate1,
+    Rate2,
+    Rate3,
+    Rate4,
+    Rate5,
+    Pick,
+    Reject,
+    Unflag
 };
 
 struct KeyPress

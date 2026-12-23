@@ -34,12 +34,6 @@ std::optional<CaptureData> readData(model::PhotoSource & source, const model::Ph
     return std::nullopt;
 }
 
-bool startsWith(std::string_view text, std::string_view start)
-{
-    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c; };
-    return text.size() >= start.size() && std::ranges::equal(text.substr(0, start.size()), start, {}, lower, lower);
-}
-
 std::string shortNumber(const Texts & texts, double value)
 {
     const double rounded = std::round(value * 10.0) / 10.0;
@@ -131,14 +125,6 @@ std::string shutterText(const Texts & texts, double seconds)
     return texts("format.seconds", {{"number", seconds < 10.0 ? shortNumber(texts, seconds) : texts.number(seconds, 0)}});
 }
 
-std::string cameraName(const model::Metadata & metadata)
-{
-    const std::string maker = metadata.make.substr(0, metadata.make.find(' '));
-    if (metadata.model.empty() || startsWith(metadata.model, maker))
-        return metadata.model;
-    return maker + " " + metadata.model;
-}
-
 void describePhotoData(WindowContent & content, const Texts & texts, const Gallery & gallery, const PhotoData & data)
 {
     if (gallery.positionOf(gallery.current()) < 0)
@@ -148,6 +134,12 @@ void describePhotoData(WindowContent & content, const Texts & texts, const Galle
     content.info_name = photo.name;
     content.info_edited = photo.is_edited;
     content.info_raw_jpeg = photo.has_jpeg;
+    if (content.in_gallery)
+    {
+        content.rating = photo.mark.rating;
+        content.is_picked = photo.mark.flag == core::Flag::Picked;
+        content.is_rejected = photo.mark.flag == core::Flag::Rejected;
+    }
     const auto add = [&](std::string_view label, std::string value) {
         if (!value.empty())
             content.info_rows.push_back({texts(label), std::move(value)});
@@ -165,7 +157,7 @@ void describePhotoData(WindowContent & content, const Texts & texts, const Galle
     if (const std::optional<CaptureData> & read = data.data())
     {
         const model::Metadata & metadata = read->metadata;
-        addRead("info.camera", cameraName(metadata));
+        addRead("info.camera", core::cameraName(metadata));
         addRead("info.lens", metadata.lens);
         if (metadata.focal_length)
             addRead("info.focal_length", text("format.millimetres", *metadata.focal_length));

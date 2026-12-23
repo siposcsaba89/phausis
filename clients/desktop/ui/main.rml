@@ -72,6 +72,10 @@
             <div class="badge" data-if="opening != ''">{{opening | rml}}</div>
         </div>
         <div class="zoombar" data-if="has_photo">
+            <stars id="stars" data-attr-rating="rating" data-class-rated="rating > 0" data-class-off="!can_change" data-event-click="click_star"><div class="tip">[[editor.stars_tip]]</div></stars>
+            <button class="step pick" data-class-on="is_picked" data-class-off="!can_change" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
+            <button class="step reject" data-class-on="is_rejected" data-class-off="!can_change" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+            <div class="divider"/>
             <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
             <span class="position">{{position}}</span>
             <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
@@ -217,6 +221,21 @@
 </div>
 <div id="folders-edge" data-class-closed="!folders_shown"><div class="line"/></div>
 <div class="photos">
+    <div id="filters" data-if="empty_gallery != 'folder'">
+        <div class="choices">
+            <button data-class-on="!shows_all" data-event-click="act('show_folder')">[[filter.folder]]<div class="tip">[[filter.folder_tip]]</div></button>
+            <button id="show-all" data-class-on="shows_all" data-event-click="act('show_all')">[[gallery.all_photos]]<div class="tip">[[filter.all_photos_tip]]</div></button>
+        </div>
+        <stars data-attr-rating="filter_rating" data-class-on="filter_rating > 0" data-event-click="click_filter_star"><div class="tip">[[filter.stars_tip]]</div></stars>
+        <div class="flags">
+            <button class="picked" data-class-on="filter_picked" data-event-click="act('filter_picked')"><icon name="flag"/><div class="tip">[[filter.picked_tip]]</div></button>
+            <button class="unflagged" data-class-on="filter_unflagged" data-event-click="act('filter_unflagged')"><icon name="no_flag"/><div class="tip">[[filter.unflagged_tip]]</div></button>
+            <button class="rejected" data-class-on="filter_rejected" data-event-click="act('filter_rejected')"><icon name="reject"/><div class="tip">[[filter.rejected_tip]]</div></button>
+        </div>
+        <button id="filter-edited" class="opener" data-class-on="has_edited_filter" data-event-click="open_list('filter_edited')"><span class="chosen">{{filter_edited}}</span><icon name="down"/></button>
+        <button id="filter-more" class="opener" data-class-on="has_more_filter" data-event-click="open_list('filter_more')"><span class="chosen">{{filter_more | rml}}</span><icon name="down"/></button>
+        <button id="clear-filter" class="quiet" data-if="is_filtered" data-event-click="act('clear_filter')"><icon name="dismiss"/><div class="tip">[[filter.clear_tip]]</div></button>
+    </div>
     <div id="gallery">
         <div class="cells">
             <div class="card">
@@ -224,11 +243,13 @@
                     <thumbnail/>
                     <div class="broken"><icon name="broken"/><p>[[gallery.unreadable]]</p></div>
                     <div class="mark"><icon name="edit"/></div>
+                    <div class="flag"><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div>
                     <div class="raw-jpeg">[[gallery.raw_jpeg]]</div>
                     <div class="tick"><div class="circle"><icon name="check"/></div><div class="tip">[[gallery.select_tip]]</div></div>
                 </div>
                 <div class="name"/>
                 <div class="time"/>
+                <stars/>
             </div>
         </div>
     </div>
@@ -256,13 +277,17 @@
         <span>{{hidden_jpegs}}</span>
         <button class="quiet" id="tidy" data-if="can_tidy" data-event-click="files('tidy_jpegs')">[[menu.tidy]]</button>
     </div>
+    <div class="jpegs" id="sharpness" data-if="empty_gallery != 'folder' &amp;&amp; sharpness_text != ''">
+        <span>{{sharpness_text}}</span>
+        <button class="quiet" data-if="is_measuring_sharpness" data-event-click="act('stop_measuring')">[[gallery.stop]]</button>
+        <button class="quiet" data-if="!is_measuring_sharpness" data-event-click="act('measure_sharpness')">[[gallery.measure]]</button>
+    </div>
     <div class="footer" data-class-choosing="selection != ''">
         <div class="sorting">
             <span class="dim">[[gallery.sort]]</span>
-            <div class="choices">
-                <button data-class-on="by_time" data-event-click="act('sort_by_time')">[[gallery.sort_time]]<icon name="down" data-if="by_time &amp;&amp; descending"/><icon name="up" data-if="by_time &amp;&amp; !descending"/></button>
-                <button data-class-on="!by_time" data-event-click="act('sort_by_name')">[[gallery.sort_name]]<icon name="down" data-if="!by_time &amp;&amp; descending"/><icon name="up" data-if="!by_time &amp;&amp; !descending"/></button>
-            </div>
+            <button id="sort-list" class="opener" data-event-click="open_list('sort')"><span class="chosen">{{sort_name}}</span><icon name="down"/></button>
+            <button class="direction" data-event-click="act('reverse_order')"><icon name="down" data-if="descending"/><icon name="up" data-if="!descending"/><div class="tip">[[gallery.reverse_tip]]</div></button>
+            <button class="help-button" topic="sharpness" data-if="sorts_by_sharpness" data-event-click="toggle_help">?<div class="tip">[[help.sharpness_tip]]</div></button>
         </div>
         <div id="selection" data-if="selection != ''">
             <span class="strong">{{selection}}</span>
@@ -286,6 +311,11 @@
     <p class="several" data-if="selection != ''">{{selection}}</p>
     <p class="nothing" data-if="info_name == ''">[[info.nothing]]</p>
     <p class="name" data-if="info_name != ''">{{info_name | rml}}</p>
+    <div class="marks" data-if="info_name != ''">
+        <stars data-attr-rating="rating" data-class-rated="rating > 0" data-event-click="click_star"/>
+        <button class="step pick" data-class-on="is_picked" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
+        <button class="step reject" data-class-on="is_rejected" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+    </div>
     <div class="states" data-if="info_edited || info_raw_jpeg">
         <span data-if="info_raw_jpeg">[[gallery.raw_jpeg]]</span>
         <span class="edited" data-if="info_edited"><icon name="edit"/>[[info.edited]]</span>
@@ -311,6 +341,11 @@
         <p data-if="curve_background != 'off'">[[help.curve_before]]</p>
         <p data-if="curve_shows_after">[[help.curve_after]]</p>
         <p>[[help.curve_points]]</p>
+    </div>
+    <div data-if="help == 'sharpness'">
+        <p class="strong">[[help.sharpness_title]]</p>
+        <p>[[help.sharpness_use]]</p>
+        <p>[[help.sharpness_limits]]</p>
     </div>
     <div data-if="help == 'histogram'">
         <p class="strong">[[help.histogram_title]]</p>

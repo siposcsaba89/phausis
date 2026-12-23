@@ -38,12 +38,14 @@ public:
         Query(Database & database, const char * sql);
 
         Query & bind(int64_t value);
+        Query & bind(double value);
         Query & bind(const std::string & text);
         Query & bind(std::span<const std::byte> bytes);
         Query & bindNothing();
         /// False when there are no more rows.
         bool next();
         int64_t number(int column) const;
+        double real(int column) const;
         bool isNothing(int column) const;
         std::vector<std::byte> bytes(int column) const;
         std::string text(int column) const;

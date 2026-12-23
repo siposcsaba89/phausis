@@ -45,7 +45,7 @@ color                 used by model and by everything above it
 | `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the interfaces. Data only. | `color` | Done in step 4 |
 | `render` | Turns photo + `EditState` + request into an image | `model`, `color`, `gpu` | Done in step 7. The kernels are still in `CVLight` |
 | `rawio` | Decoders, embedded previews, metadata, profile files, JPEG writing | `model`, `color`, `rawdecode`, DNG SDK, TurboJPEG, nlohmann-json | Done in step 7 |
-| `catalog` | Cache for thumbnails and photo facts, small image helpers for them. The list of imported files | `core` (interface `ImportedStore`), `model`, `color`, SQLite | Done in packages C1 and I1 |
+| `catalog` | Cache for thumbnails, small image helpers for them. The searchable catalogue of photos. The list of imported files | `core` (interfaces `ImportedStore`, `PhotoCatalogue`), `model`, `color`, SQLite | Done in packages C1 and I1 |
 | `analysis` | Reads photos, returns facts. Never edits. | `model`, `color` | New |
 | `color` | White balance, matrices, `ProfileId`, profiles, looks, curves, sensor types, `Geometry`. CPU only. | Eigen | Done in step 4 |
 | `gpu` | Images, buffers, kernels, queues | Vulkan | `napalm`. Done in step 9 |
@@ -241,7 +241,7 @@ has a file there under the same path, as on a reused memory card, the name also 
 - The rating (0 to 5) and the flag are fields of this file, next to the history and not in it. A file with a rating and an empty history
   is no edit.
 
-The JSON file is the truth. A later SQLite catalogue holds ratings, search data and thumbnails, and can be rebuilt from the files.
+The JSON file is the truth. The SQLite catalogue holds ratings, search data and sharpness, the thumbnails are in a file of their own. Both can be rebuilt from the files.
 
 ## 5. Commands and parameters
 
@@ -275,6 +275,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | Tool | Purpose |
 |---|---|
 | `list_photos`, `get_photo_info` | Find |
+| `find_photos` | Search by rating, flag, edited, camera, lens, ISO, day and name, in a folder or in everything known, in pages |
 | `list_params`, `get_edit`, `set_params`, `reset_params` | All simple settings, including white balance |
 | `set_tone_curve`, `set_profile`, `list_profiles` | Settings that are not single values |
 | `set_white_balance_from_point`, `auto_white_balance` | Same as the picker and the button |
@@ -290,6 +291,7 @@ For many photos, each a job that reports failures per photo:
 |---|---|
 | `copy_settings_many`, `set_params_many`, `reset_params_many`, `auto_white_balance_many` | The same change to many photos, as one group |
 | `rate_photos` | Rating and flag |
+| `measure_sharpness` | Sharpness for sorting in `find_photos` |
 | `undo_group`, `redo_group` | One step back or forward on the photos of a group |
 
 Files, also as jobs where they take many:

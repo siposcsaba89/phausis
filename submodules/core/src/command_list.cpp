@@ -18,6 +18,7 @@
 #include "core/photo_names.h"
 #include "edit_format.h"
 #include "import_commands.h"
+#include "search_commands.h"
 #include "text.h"
 
 namespace core
@@ -253,9 +254,9 @@ Value describeHistory(const Document & document)
 Value describePhotos(std::vector<ListedPhoto> listed)
 {
     Value::List photos;
-    for (const auto & [photo, has_edit, mark] : listed)
-        photos.push_back(Value::Object{{"photo", toUtf8(photo.path)}, {"has_edit", has_edit}, {"rating", mark.rating},
-            {"flag", toText(mark.flag)}});
+    for (const ListedPhoto & photo : listed)
+        photos.push_back(Value::Object{{"photo", toUtf8(photo.photo.path)}, {"has_edit", photo.has_edit},
+            {"rating", photo.mark.rating}, {"flag", toText(photo.mark.flag)}});
     return Value::Object{{"photos", std::move(photos)}};
 }
 
@@ -295,6 +296,7 @@ std::string_view nameOf(JobKind kind)
     case JobKind::MoveJpegs: return "move_jpegs";
     case JobKind::Import: return "import";
     case JobKind::ReadCollection: return "read_collection";
+    case JobKind::Measure: return "measure_sharpness";
     }
     std::unreachable();
 }
@@ -394,6 +396,9 @@ Value describeItem(JobKind kind, const JobItem & item)
         result.append_range(Value::Object{{"state", "done"}, {"files", found.files}, {"added", found.added},
             {"unreadable", found.unreadable}, {"unread_folders", std::move(unread)}});
     }
+    else if (*item.result && kind == JobKind::Measure)
+        result.append_range(Value::Object{{"state", "done"},
+            {"sharpness", (*item.result)->sharpness ? Value(shortDouble(*(*item.result)->sharpness)) : Value()}});
     else if (*item.result && kind != JobKind::Export)
         result.push_back({"state", (*item.result)->changed ? "done" : "skipped"});
     else if (*item.result)
@@ -860,6 +865,7 @@ const std::vector<CommandInfo> & commandList()
 {
     static const std::vector<CommandInfo> list = [] {
         std::vector<CommandInfo> all = describeAll();
+        all.append_range(searchCommands());
         all.append_range(importCommands());
         return all;
     }();

@@ -28,7 +28,7 @@ public:
 class WorkerThreads : public Workers
 {
 public:
-    explicit WorkerThreads(size_t count);
+    explicit WorkerThreads(size_t count, bool has_low_priority = false);
     /// Waits for running work and drops waiting work.
     ~WorkerThreads() override;
 
@@ -36,6 +36,7 @@ public:
 private:
     void loop();
 
+    const bool m_has_low_priority;
     std::mutex m_mutex;
     std::condition_variable m_changed;
     std::deque<std::function<void()>> m_saves;

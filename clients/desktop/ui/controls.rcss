@@ -23,7 +23,10 @@ button.tool:active { background-color: #232327; }
 button.tool.bare { padding: 0 9dp; }
 button.tool.bare icon { margin-right: 0; color: var(--text); }
 button.bare icon, .window-buttons icon, .notice icon { position: relative; top: -1dp; }
-button.off { pointer-events: none; opacity: 0.4; }
+button.off, stars.off { pointer-events: none; opacity: 0.4; }
+stars { display: block; flex-shrink: 0; color: var(--text-soft); cursor: pointer; transition: color 0.12s cubic-out; }
+stars.rated, .rated stars { color: var(--text); }
+stars:hover { color: var(--accent); }
 
 .tip { display: none; }
 .popup {

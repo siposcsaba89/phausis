@@ -207,7 +207,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     script.rightClick(script.middleOf(window.card(0)));
     script.settle();
-    const bool for_all = window.positions() == "01" && window.buttons().size() == 10;
+    const bool for_all = window.positions() == "01" && window.buttons().size() == 14;
     script.click(script.middleOf(window.buttons()[4]));
     script.settle();
     report.check("the menu resets all selected photos", for_all && window.exposure(0) == 0.0f &&
@@ -232,7 +232,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
     script.settle();
     const bool pasted = window.exposure(3) == EXPOSURE && window.steps(3) == steps + 1;
     window.press(SDLK_Z, SDL_KMOD_LCTRL);
-    report.check("in the editor the menu pastes to the open photo and Ctrl+Z is its own undo", items == 9 && pasted &&
+    report.check("in the editor the menu pastes to the open photo and Ctrl+Z is its own undo", items == 13 && pasted &&
         window.exposure(3) == 0.0f && window.exposure(1) == EXPOSURE);
     window.press(SDLK_G);
 }

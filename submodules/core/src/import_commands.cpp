@@ -1,7 +1,6 @@
 #include "import_commands.h"
 
 #include <algorithm>
-#include <charconv>
 #include <format>
 #include <optional>
 #include <string>
@@ -9,6 +8,7 @@
 #include "arguments.h"
 #include "core/import_list.h"
 #include "core/import_places.h"
+#include "core/photo_filter.h"
 #include "core/photo_import.h"
 #include "text.h"
 
@@ -81,29 +81,12 @@ PairChoice choiceOf(const Arguments & arguments)
     return choice == "raw" ? PairChoice::Raw : choice == "jpeg" ? PairChoice::Jpeg : PairChoice::Both;
 }
 
-std::optional<std::chrono::year_month_day> toDay(const std::string & text)
-{
-    const auto number = [&](size_t start, size_t count) {
-        int value = -1;
-        const char * end = text.data() + start + count;
-        const auto [stopped, error] = std::from_chars(text.data() + start, end, value);
-        return error == std::errc() && stopped == end ? value : -1;
-    };
-    if (text.size() != 10 || text[4] != '-' || text[7] != '-')
-        return std::nullopt;
-    const int year = number(0, 4), month = number(5, 2), day = number(8, 2);
-    if (year < 0 || month < 0 || day < 0)
-        return std::nullopt;
-    const std::chrono::year_month_day result{std::chrono::year(year), std::chrono::month(unsigned(month)), std::chrono::day(unsigned(day))};
-    return result.ok() ? std::optional(result) : std::nullopt;
-}
-
 model::Result<ImportDays> daysOf(const Value::Object & values)
 {
     ImportDays days;
     for (const Value & item : std::get<Value::List>(find(values, "days")->data))
     {
-        const auto day = toDay(std::get<std::string>(item.data));
+        const auto day = parseDay(std::get<std::string>(item.data));
         if (!day)
             return invalid("days must be written as 2020-08-01");
         days.insert(*day);

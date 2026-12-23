@@ -30,8 +30,17 @@ enum class UiAction
     ShowEditor,
     Previous,
     Next,
-    SortByTime,
-    SortByName,
+    TogglePick,
+    ToggleReject,
+    ReverseOrder,
+    MeasureSharpness,
+    StopMeasuring,
+    ShowFolder,
+    ShowAll,
+    FilterPicked,
+    FilterUnflagged,
+    FilterRejected,
+    ClearFilter,
     ToggleFolders,
     ToggleSubfolders,
     ToggleInfo,
@@ -119,6 +128,9 @@ struct WindowContent
     bool measuring = false;
     std::string notice;
     std::string zoom_text;
+    int rating = 0; /// of the open photo, or of the current one in the gallery
+    bool is_picked = false;
+    bool is_rejected = false;
     bool zoom_fit = true;
     bool zoom_full = false;
     std::string badge;
@@ -129,8 +141,21 @@ struct WindowContent
     std::string empty_gallery; /// why there are no photos: "folder", "photos", "found" or nothing
     std::string search_text;
     std::string not_found;
-    bool by_time = true;
+    std::string sort_name;
     bool descending = true;
+    bool sorts_by_sharpness = false;
+    std::string sharpness_text; /// how much is calculated, or empty when nothing is missing
+    bool is_measuring_sharpness = false;
+    bool shows_all = false; /// photos of all known folders
+    int filter_rating = 0;
+    bool filter_picked = false;
+    bool filter_unflagged = false;
+    bool filter_rejected = false;
+    std::string filter_edited; /// what the button says
+    bool has_edited_filter = false;
+    std::string filter_more;
+    bool has_more_filter = false; /// one that has no place of its own
+    bool is_filtered = false;
     bool folders_shown = true;
     bool with_subfolders = true;
     std::string position; /// of the photo in the gallery, "3 / 120"

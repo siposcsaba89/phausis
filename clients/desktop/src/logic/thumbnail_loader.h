@@ -27,6 +27,7 @@ struct ThumbnailServices
     std::function<model::Result<model::Image>(std::span<const std::byte>)> decode;
     int image_version = 0; /// of the pictures the renderer makes
     std::shared_ptr<catalog::PhotoCache> cache;
+    std::shared_ptr<core::PhotoCatalogue> catalogue = {}; /// optional
 };
 
 struct ThumbnailId
@@ -77,7 +78,7 @@ struct FactsResult
 {
     uint64_t list = 0;
     int photo = 0;
-    catalog::PhotoFacts facts;
+    std::optional<core::PhotoDetails> details; /// empty when the photo cannot be read
 };
 
 /// Reads, renders and stores thumbnails on its own threads. Belongs to the main thread.
@@ -98,6 +99,7 @@ public:
     void want(std::vector<ThumbnailJob> jobs);
     /// They wait until there are no thumbnails to load.
     void readFacts(std::vector<FactsJob> jobs);
+    /// Only one signal comes for all facts that wait for this.
     void forgetAll();
 
     std::vector<ThumbnailResult> take(size_t limit);
