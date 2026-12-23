@@ -29,6 +29,7 @@ enum class UiAction
     DismissNotice,
     ZoomFit,
     ZoomFull,
+    MarkClipping,
     Minimise,
     Maximise,
     Close
@@ -49,6 +50,12 @@ struct WindowContent
     std::string redo_label;
     bool can_change = false;
     std::vector<ControlSection> sections;
+    std::string open_menu; /// the name of its setting, or empty
+    std::string shadows_text; /// share of clipped pixels, empty when it is not known
+    std::string highlights_text;
+    bool clips_shadows = false;
+    bool clips_highlights = false;
+    bool marks_clipping = false;
     std::string notice;
     std::string zoom_text;
     bool zoom_fit = true;
@@ -77,6 +84,7 @@ struct WindowContent
 
 /// Fills in what comes from the photo, the view and the gallery.
 WindowContent describeWindow(const Editor & editor, const View & view, const Gallery & gallery);
+void describeClipping(WindowContent & content, const model::RenderStatistics & statistics);
 /// Of the upright photo.
 model::Size photoSize(const core::Document & document);
 }

@@ -84,6 +84,11 @@ model::Result<void> Graphics::show(Picture picture)
     });
 }
 
+void Graphics::markClipping(bool mark)
+{
+    m_pictures.markClipping(mark);
+}
+
 Instance & Graphics::instance()
 {
     return m_instance;

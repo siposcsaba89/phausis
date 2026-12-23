@@ -25,7 +25,7 @@ void PictureSource::request(PictureRequest request)
         if (!result && (result.error().code == model::ErrorCode::Replaced ||
                         result.error().code == model::ErrorCode::Cancelled))
             return;
-        FinishedPicture finished{number, photo_number, region, {}};
+        FinishedPicture finished{number, photo_number, region, {}, {}};
         if (result && result->display_image)
             finished.picture = std::static_pointer_cast<gpu::DisplayPicture>(result->display_image);
         else if (result)
@@ -33,7 +33,10 @@ void PictureSource::request(PictureRequest request)
         else
             finished.picture = std::unexpected(result.error());
         if (result)
+        {
+            finished.statistics = result->statistics;
             results->in_memory = !result->display_image;
+        }
         if (results->newest.put(number, std::move(finished)))
             results->on_ready();
     });

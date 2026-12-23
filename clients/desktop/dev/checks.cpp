@@ -1,5 +1,6 @@
 #include "dev/script.h"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <core/param_list.h>
@@ -130,10 +131,40 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         std::format("{} EV", exposure()));
     script.key(SDLK_ESCAPE);
 
-    Rml::Element * custom = script.control("white_balance_mode")->QuerySelector("button:nth-child(2)");
+    Rml::Element * custom = script.control("white_balance_mode")->QuerySelector(".choices button:nth-child(2)");
     script.click(script.middleOf(custom));
     script.settle();
     report.check("a choice", custom->IsClassSet("on") && undo_label() == "White balance", undo_label());
+
+    const size_t before_profile = history();
+    const color::ProfileId first_profile = editor.shownState()->profile;
+    script.click(script.middleOf(script.control("profile")->QuerySelector(".opener")));
+    script.settle();
+    Rml::ElementList profiles;
+    script.control("profile")->QuerySelectorAll(profiles, ".list button");
+    std::erase_if(profiles, [](Rml::Element * item) { return !item->IsVisible(); });
+    const auto other = std::ranges::find_if(profiles, [](Rml::Element * item) { return !item->IsClassSet("on"); });
+    report.check("the menu marks one profile", profiles.size() == editor.document()->profiles().list().size() &&
+        std::ranges::count_if(profiles, [](Rml::Element * item) { return item->IsClassSet("on"); }) == 1);
+    if (other != profiles.end())
+    {
+        script.click(script.middleOf(*other));
+        script.settle();
+        report.check("another profile is one entry in the history", editor.shownState()->profile != first_profile &&
+            history() == before_profile + 1 && undo_label() == "Profile" && !script.find(".menu.open"));
+        script.key(SDLK_Z, SDL_KMOD_LCTRL);
+        script.settle();
+        report.check("undo brings the first profile back", editor.shownState()->profile == first_profile);
+    }
+    script.key(SDLK_J);
+    script.settle();
+    report.check("J marks clipped areas", application.graphics().picture().marks_clipping);
+    script.key(SDLK_J);
+    script.settle();
+    const int before_rest = application.framesDrawn();
+    script.runFor(2000);
+    report.check("nothing is drawn at rest", application.framesDrawn() == before_rest,
+        std::format("{} frames", application.framesDrawn() - before_rest));
 
     const model::Point middle{float(application.view().canvas().width) * 0.5f + 20.0f,
                               float(application.view().canvas().height) * 0.5f + 70.0f};

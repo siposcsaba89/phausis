@@ -23,6 +23,7 @@ public:
     void show(std::shared_ptr<DisplayPicture> picture);
     /// The same object for all pictures, without a set before the first one.
     const UiTexture & texture() const;
+    void markClipping(bool mark);
 
     /// Before the render pass that draws the picture.
     void record(VkCommandBuffer commands);

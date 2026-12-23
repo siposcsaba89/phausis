@@ -46,6 +46,7 @@ const char * nameOf(ControlKind kind)
     {
     case ControlKind::Slider: return "slider";
     case ControlKind::Choice: return "choice";
+    case ControlKind::Menu: return "menu";
     case ControlKind::Text: break;
     }
     return "text";
@@ -102,6 +103,8 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer, const gpu::UiTexture &
     Rml::Factory::RegisterElementInstancer("icon", &icons);
     Rml::Factory::RegisterElementInstancer("photo", &photos);
     static Rml::ElementInstancerGeneric<ThumbnailElement> thumbnail_elements;
+    static Rml::ElementInstancerGeneric<HistogramElement> histograms;
+    Rml::Factory::RegisterElementInstancer("histogram", &histograms);
     Rml::Factory::RegisterElementInstancer("thumbnail", &thumbnail_elements);
     if (!loadFonts())
         return failed("the folder \"fonts\" is missing or damaged");
@@ -148,6 +151,8 @@ bool Ui::createModel()
         choice.RegisterMember("name", &ControlChoice::name);
         choice.RegisterMember("label", &ControlChoice::label);
         choice.RegisterMember("chosen", &ControlChoice::chosen);
+        choice.RegisterMember("note", &ControlChoice::note);
+        choice.RegisterMember("missing", &ControlChoice::missing);
     }
     constructor.RegisterArray<std::vector<ControlChoice>>();
     if (auto control = constructor.RegisterStruct<Control>())
@@ -160,6 +165,7 @@ bool Ui::createModel()
         control.RegisterMember("fill_start", &Control::fill_start);
         control.RegisterMember("fill_size", &Control::fill_size);
         control.RegisterMember("changed", &Control::changed);
+        control.RegisterMember("missing", &Control::missing);
         control.RegisterMember("choices", &Control::choices);
     }
     constructor.RegisterArray<std::vector<Control>>();
@@ -180,6 +186,12 @@ bool Ui::createModel()
     constructor.Bind("redo_label", &m_content.redo_label);
     constructor.Bind("can_change", &m_content.can_change);
     constructor.Bind("sections", &m_content.sections);
+    constructor.Bind("open_menu", &m_content.open_menu);
+    constructor.Bind("shadows_text", &m_content.shadows_text);
+    constructor.Bind("highlights_text", &m_content.highlights_text);
+    constructor.Bind("clips_shadows", &m_content.clips_shadows);
+    constructor.Bind("clips_highlights", &m_content.clips_highlights);
+    constructor.Bind("marks_clipping", &m_content.marks_clipping);
     constructor.Bind("notice", &m_content.notice);
     constructor.Bind("zoom_text", &m_content.zoom_text);
     constructor.Bind("zoom_fit", &m_content.zoom_fit);
@@ -231,6 +243,9 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     bind("reset", [this](Rml::Event &, const Arguments & arguments) { m_events.resetControl(firstText(arguments)); });
     bind("choose", [this](Rml::Event &, const Arguments & arguments) {
         m_events.choose(firstText(arguments), firstText(arguments, 1));
+    });
+    bind("toggle_menu", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.toggleMenu(firstText(arguments));
     });
     bind("leave_text", [this](Rml::Event & event, const Arguments & arguments) {
         m_events.finishKeys();
@@ -292,7 +307,8 @@ bool Ui::findElements(const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thum
     m_photo = rmlui_dynamic_cast<PhotoElement *>(m_document->GetElementById("photo"));
     if (m_photo)
         m_photo->attach(picture);
-    return m_photo;
+    m_histogram = rmlui_dynamic_cast<HistogramElement *>(m_document->GetElementById("histogram"));
+    return m_photo && m_histogram;
 }
 
 void Ui::press(Rml::Event & event, const std::string & param)
@@ -335,6 +351,12 @@ void Ui::show(const WindowContent & content)
     take("redo_label", &WindowContent::redo_label);
     take("can_change", &WindowContent::can_change);
     take("sections", &WindowContent::sections);
+    take("open_menu", &WindowContent::open_menu);
+    take("shadows_text", &WindowContent::shadows_text);
+    take("highlights_text", &WindowContent::highlights_text);
+    take("clips_shadows", &WindowContent::clips_shadows);
+    take("clips_highlights", &WindowContent::clips_highlights);
+    take("marks_clipping", &WindowContent::marks_clipping);
     take("notice", &WindowContent::notice);
     take("zoom_text", &WindowContent::zoom_text);
     take("zoom_fit", &WindowContent::zoom_fit);
@@ -403,6 +425,11 @@ model::Point Ui::canvasPoint(float x, float y) const
     return {point.x, point.y};
 }
 
+void Ui::showHistogram(const std::optional<HistogramShape> & shape)
+{
+    m_histogram->show(shape);
+}
+
 void Ui::placePicture(std::optional<PixelRect> place)
 {
     m_photo->place(place);
@@ -439,6 +466,12 @@ Rml::Element * Ui::textField() const
 bool Ui::isTyping() const
 {
     return textField();
+}
+
+bool Ui::isInMenu() const
+{
+    const Rml::Element * hovered = m_context->GetHoverElement();
+    return hovered && hovered->Closest(".menu");
 }
 
 bool Ui::isOnButton() const

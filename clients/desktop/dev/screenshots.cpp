@@ -31,6 +31,22 @@ void showGallery(Application & application, Script & script, const std::string &
     script.key(SDLK_G);
     script.settle();
 }
+
+void showPhotoTools(Script & script, const std::string & name, const Save & save)
+{
+    script.key(SDLK_J);
+    script.move(script.middleOf(script.find(".clipping button")));
+    script.runFor(900);
+    save("clipped_" + name);
+    script.key(SDLK_J);
+    script.click(script.middleOf(script.find(".control[param=\"profile\"] .opener")));
+    script.settle();
+    script.move(script.middleOf(script.find(".control[param=\"profile\"] .list button:last-child")));
+    script.runFor(300);
+    save("profiles_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+}
 }
 
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder)
@@ -82,8 +98,17 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         save(std::string("zoomed_") + name);
         script.key(SDLK_ESCAPE);
         script.key(SDLK_0, SDL_KMOD_LCTRL);
+        showPhotoTools(script, name, save);
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
         script.settle();
+    }
+    if (photo)
+    {
+        application.drawToImage(model::Size{820, 520});
+        save("photo_small");
+        script.wheel(-20, script.middleOf(script.find("#histogram")));
+        script.runFor(600);
+        save("photo_small_scrolled");
     }
     if (application.gallery().folder() && application.isInGallery())
     {

@@ -10,6 +10,7 @@
 #include <model/error.h>
 #include <model/image.h>
 #include "app/gallery_view.h"
+#include "app/histogram_element.h"
 #include "app/photo_element.h"
 #include "app/resources.h"
 #include "logic/window_content.h"
@@ -26,6 +27,8 @@ public:
     virtual void pressSlider(const std::string & param, float pointer, float half_thumb) = 0;
     virtual void resetControl(const std::string & param) = 0;
     virtual void choose(const std::string & param, const std::string & choice) = 0;
+    /// Opens the menu of a setting or closes it.
+    virtual void toggleMenu(const std::string & param) = 0;
     virtual void enterText(const std::string & param, const std::string & text) = 0;
     virtual void stepByKey(const std::string & param, int direction) = 0;
     virtual void finishKeys() = 0;
@@ -62,12 +65,14 @@ public:
 
     model::Size canvasSize() const;
     model::Point canvasPoint(float x, float y) const;
+    void showHistogram(const std::optional<HistogramShape> & shape);
     void placePicture(std::optional<PixelRect> place);
     /// Of the slider that was pressed last.
     float pointerOnSlider(float x) const;
     system::TitleBar::Area titleBarArea(int x, int y) const;
 
     bool isTyping() const;
+    bool isInMenu() const; /// the pointer
     /// The keyboard was used to go to a button, so Enter belongs to it.
     bool isOnButton() const;
     /// Brings back the value when the text was changed but not entered. False when there was nothing to do.
@@ -110,6 +115,7 @@ private:
     Rml::Context * m_context = nullptr;
     Rml::ElementDocument * m_document = nullptr;
     PhotoElement * m_photo = nullptr;
+    HistogramElement * m_histogram = nullptr;
     std::unique_ptr<GalleryView> m_gallery;
     Rml::DataModelHandle m_model;
     WindowContent m_content;

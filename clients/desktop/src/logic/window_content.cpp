@@ -5,6 +5,7 @@
 #include <format>
 #include <utility>
 #include <core/file_system.h>
+#include "logic/histogram.h"
 #include "logic/messages.h"
 
 namespace desktop
@@ -27,6 +28,7 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"dismiss_notice", UiAction::DismissNotice},
     {"zoom_fit", UiAction::ZoomFit},
     {"zoom_full", UiAction::ZoomFull},
+    {"mark_clipping", UiAction::MarkClipping},
     {"minimise", UiAction::Minimise},
     {"maximise", UiAction::Maximise},
     {"close", UiAction::Close},
@@ -86,6 +88,15 @@ std::optional<UiAction> findAction(std::string_view name)
         if (action_name == name)
             return action;
     return std::nullopt;
+}
+
+void describeClipping(WindowContent & content, const model::RenderStatistics & statistics)
+{
+    const float shadows = blackShare(statistics);
+    content.shadows_text = shareText(shadows);
+    content.highlights_text = shareText(statistics.clipped_share);
+    content.clips_shadows = shadows > 0.0f;
+    content.clips_highlights = statistics.clipped_share > 0.0f;
 }
 
 model::Size photoSize(const core::Document & document)

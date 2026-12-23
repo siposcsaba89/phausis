@@ -24,6 +24,7 @@ struct FinishedPicture
     uint64_t photo_number = 0;
     model::Rect region;
     model::Result<gpu::Picture> picture;
+    std::optional<model::RenderStatistics> statistics;
 };
 
 /// The pictures of the renderer, as images of the graphics chip or as pixels in memory. Belongs to the main thread and

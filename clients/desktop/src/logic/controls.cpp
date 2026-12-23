@@ -20,6 +20,7 @@ constexpr std::string_view OTHER_SECTION = "More";
 
 /// Only the order on the screen. A setting that is not listed appears in the last section.
 constexpr Placement PLACEMENTS[] = {
+    {model::ParamId::profile, ""},
     {model::ParamId::exposure, "Light"},
     {model::ParamId::shadows, "Light"},
     {model::ParamId::white_balance_mode, "Colour"},
@@ -49,6 +50,23 @@ std::string textOf(const core::Document & document, const model::ParamValue & va
     return *name;
 }
 
+void addProfiles(Control & control, const core::Document & document, const std::string & current)
+{
+    const auto profiles = document.profiles().list();
+    control.missing = !std::ranges::contains(profiles, current,
+        [](const color::ProfileInfo & profile) { return color::toString(profile.id); });
+    if (control.missing)
+        control.choices.push_back({.name = current, .label = current, .chosen = true, .note = "Missing",
+            .missing = true});
+    for (const color::ProfileInfo & profile : profiles)
+    {
+        const std::string name = color::toString(profile.id);
+        control.choices.push_back({.name = name, .label = profile.label, .chosen = name == current,
+            .note = profile.id == document.profiles().defaultId() ? "Standard" :
+                profile.provisional ? "Provisional" : ""});
+    }
+}
+
 Control describe(const core::ParamInfo & info, const core::Document * document, const model::EditState * shown)
 {
     Control control{.name = std::string(info.name), .label = std::string(info.label)};
@@ -58,6 +76,8 @@ Control describe(const core::ParamInfo & info, const core::Document * document, 
         control.kind = ControlKind::Slider;
     else if (names)
         control.kind = ControlKind::Choice;
+    else if (info.type == core::ParamType::Profile)
+        control.kind = ControlKind::Menu;
 
     std::optional<model::ParamValue> value;
     std::optional<model::ParamValue> standard;
@@ -85,6 +105,8 @@ Control describe(const core::ParamInfo & info, const core::Document * document, 
     }
     else if (value)
         control.text = textOf(*document, *value);
+    if (control.kind == ControlKind::Menu && value)
+        addProfiles(control, *document, std::get<std::string>(*value));
     return control;
 }
 }

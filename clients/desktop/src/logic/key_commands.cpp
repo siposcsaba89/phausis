@@ -30,6 +30,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
     case 'z': return KeyCommand::ToggleZoom;
     case 'g': return KeyCommand::ShowGallery;
     case 'e': return KeyCommand::ShowEditor;
+    case 'j': return KeyCommand::MarkClipping;
     case KeyPress::Return: return KeyCommand::Enter;
     case KeyPress::Left: return KeyCommand::Left;
     case KeyPress::Right: return KeyCommand::Right;

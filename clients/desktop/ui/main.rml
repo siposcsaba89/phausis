@@ -75,13 +75,27 @@
     </div>
 
     <div class="panel" data-class-off="!can_change" data-class-no-photo="!has_photo">
+        <div class="section">
+            <histogram id="histogram"/>
+            <div class="clipping">
+                <span class="share shadows" data-class-on="clips_shadows">{{shadows_text}}</span>
+                <button class="quiet" data-class-on="marks_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>Clipping<div class="tip"><span>Mark clipped areas in the photo (J)</span></div></button>
+                <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}</span>
+            </div>
+        </div>
         <div class="section" data-for="section : sections">
-            <h2>{{section.title}}</h2>
+            <h2 data-if="section.title != ''">{{section.title}}</h2>
             <div class="control" data-for="control : section.controls" data-attr-param="control.name" data-class-changed="control.changed">
                 <div class="row">
                     <label data-event-dblclick="reset(control.name)">{{control.label}}</label>
                     <input class="value" type="text" data-if="control.kind == 'slider'" data-attr-param="control.name" data-event-blur="leave_text(control.name)" data-event-keydown="text_key(control.name)" data-event-keyup="text_key_up"/>
                     <span class="value" data-if="control.kind == 'text'">{{control.text}}</span>
+                    <div class="menu" data-if="control.kind == 'menu'" data-class-open="open_menu == control.name" data-class-missing="control.missing">
+                        <button class="opener" data-event-click="toggle_menu(control.name)"><span class="chosen">{{control.text}}</span><icon name="down"/></button>
+                        <div class="list">
+                            <button data-for="choice : control.choices" data-class-on="choice.chosen" data-class-missing="choice.missing" data-event-click="choose(control.name, choice.name)"><icon name="check"/><span class="name">{{choice.label}}</span><span class="note">{{choice.note}}</span></button>
+                        </div>
+                    </div>
                     <div class="choices" data-if="control.kind == 'choice'">
                         <button data-for="choice : control.choices" data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label}}</button>
                     </div>

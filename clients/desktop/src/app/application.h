@@ -108,6 +108,7 @@ private:
     void pressSlider(const std::string & param, float pointer, float half_thumb) override;
     void resetControl(const std::string & param) override;
     void choose(const std::string & param, const std::string & choice) override;
+    void toggleMenu(const std::string & param) override;
     void enterText(const std::string & param, const std::string & text) override;
     void stepByKey(const std::string & param, int direction) override;
     void finishKeys() override;
@@ -172,6 +173,9 @@ private:
     std::optional<model::Point> m_panning;
     PictureRequests m_requests;
     ShownPicture m_shown;
+    std::optional<model::RenderStatistics> m_statistics; /// of the picture on the screen
+    bool m_marks_clipping = false;
+    std::string m_open_menu;
     /// The dialog answers from another thread, perhaps after the end of the window.
     std::shared_ptr<std::atomic<bool>> m_dialog_open = std::make_shared<std::atomic<bool>>(false);
     std::optional<model::Size> m_image_size;

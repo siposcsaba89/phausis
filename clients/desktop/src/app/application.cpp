@@ -424,6 +424,10 @@ WindowContent Application::content() const
     WindowContent content = describeWindow(*m_editor, m_view, *m_gallery);
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
+    content.open_menu = m_open_menu;
+    content.marks_clipping = m_marks_clipping;
+    if (m_statistics)
+        describeClipping(content, *m_statistics);
     content.in_gallery = m_in_gallery;
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
@@ -451,6 +455,9 @@ void Application::prepare()
             m_in_gallery = false;
         m_panning.reset();
         m_ui->placePicture(std::nullopt);
+        m_open_menu.clear();
+        m_statistics.reset();
+        m_ui->showHistogram(std::nullopt);
     }
     m_ui->show(content());
     m_ui->update();
@@ -508,6 +515,9 @@ void Application::takePicture()
         else
         {
             m_shown.region = finished->region;
+            m_statistics = finished->statistics;
+            m_ui->showHistogram(m_statistics.transform(shapeOf));
+            m_ui->show(content());
             if (m_first_picture == 0.0)
                 m_first_picture = system::millisecondsSinceStart();
         }
@@ -604,6 +614,9 @@ void Application::handle(SDL_Event & event)
             stopPointer();
         [[fallthrough]];
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !m_ui->isInMenu())
+            m_open_menu.clear();
+        [[fallthrough]];
     case SDL_EVENT_MOUSE_WHEEL:
     case SDL_EVENT_WINDOW_MOUSE_LEAVE:
     case SDL_EVENT_FINGER_DOWN:
@@ -723,6 +736,7 @@ bool Application::run(KeyCommand command)
     case KeyCommand::ZoomFull: m_view.zoomTo(1.0, middle); break;
     case KeyCommand::ToggleZoom: m_view.zoomTo(m_view.isFit() ? 1.0 : 0.0, middle); break;
     case KeyCommand::FullScreen: toggleFullScreen(); break;
+    case KeyCommand::MarkClipping: act(UiAction::MarkClipping); break;
     }
     return true;
 }
@@ -752,7 +766,8 @@ bool Application::moveInGallery(KeyCommand command)
     case KeyCommand::Redo:
     case KeyCommand::ZoomFit:
     case KeyCommand::ZoomFull:
-    case KeyCommand::ToggleZoom: return true;
+    case KeyCommand::ToggleZoom:
+    case KeyCommand::MarkClipping: return true;
     default: return false;
     }
 }
@@ -761,6 +776,8 @@ void Application::cancel()
 {
     if (m_editor->isChanging())
         m_editor->cancelChange();
+    else if (!m_open_menu.empty())
+        m_open_menu.clear();
     else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
     {
         search({});
@@ -838,6 +855,10 @@ void Application::act(UiAction action)
     case UiAction::DismissNotice: m_editor->dismissNotice(); break;
     case UiAction::ZoomFit: run(KeyCommand::ZoomFit); break;
     case UiAction::ZoomFull: run(KeyCommand::ZoomFull); break;
+    case UiAction::MarkClipping:
+        m_marks_clipping = !m_marks_clipping;
+        m_graphics->markClipping(m_marks_clipping);
+        break;
     case UiAction::Minimise: SDL_MinimizeWindow(m_window.get()); break;
     case UiAction::Maximise:
         if (const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get()); flags & SDL_WINDOW_FULLSCREEN)
@@ -867,6 +888,12 @@ void Application::choose(const std::string & param, const std::string & choice)
 {
     if (const auto id = idOf(param))
         m_editor->set(*id, choice);
+    m_open_menu.clear();
+}
+
+void Application::toggleMenu(const std::string & param)
+{
+    m_open_menu = m_open_menu == param ? std::string() : param;
 }
 
 void Application::enterText(const std::string & param, const std::string & text)
