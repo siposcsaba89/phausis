@@ -229,7 +229,7 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
                             model::OutputFormat format, model::Priority priority, const model::Rect & region = {}) {
         model::EditState state;
         state.detail = {model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f, false};
-        state.lens = {false, false};
+        state.lens = {false, false, false};
         edit.apply(state);
         model::RenderRequest request;
         request.photo = {photo};
@@ -396,8 +396,8 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     ImgPtr colours = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, size, colour_values.data());
     BufferPtr matrix = makeBuffer<float>(ctx, {1.3f, -0.2f, 0.05f, 0.1f, 1.0f, -0.05f, 0.02f, -0.15f, 1.2f});
     BufferPtr white = makeBuffer<float>(ctx, {1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f});
-    BufferPtr same_size = makeBuffer<float>(ctx, {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f});
-    BufferPtr smaller = makeBuffer<float>(ctx, {2.3f, 0.0f, 3.0f, 0.0f, 2.3f, 1.5f, 0.0f, 0.0f, 1.0f});
+    BufferPtr same_size = makeBuffer<float>(ctx, {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f});
+    BufferPtr smaller = makeBuffer<float>(ctx, {2.3f, 0.0f, 3.0f, 0.0f, 2.3f, 1.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f});
     ImgPtr flat_table = testTable(ctx, random, 24, 9, 1);
     ImgPtr deep_table = testTable(ctx, random, 12, 5, 4);
     ImgPtr stage = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, F32, size);

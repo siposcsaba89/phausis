@@ -24,12 +24,22 @@ private:
         double focal_length = 0.0;
         std::vector<color::RadialScale> scales; /// one of the distortion, or of red and blue
     };
+    struct Shade /// how much light is left with these settings
+    {
+        double focal_length = 0.0;
+        double aperture = 0.0;
+        double distance = 0.0; /// to the subject, in metres
+        color::RadialScale light;
+    };
     struct Calibration
     {
         double crop_factor = 1.0;
         double aspect_ratio = 1.5;
         std::vector<Setting> distortion;
         std::vector<Setting> fringes;
+        std::vector<Shade> vignetting;
+
+        std::optional<color::RadialScale> lightAt(double focal_length, double aperture) const;
     };
 
     void read() const;

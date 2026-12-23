@@ -579,6 +579,48 @@ TEST(GpuGeometry, TheLensMovesEachColourToItsPlaceOnTheSensor)
     }
 }
 
+TEST(GpuGeometry, DarkCornersGetTheirLightBackAndWhiteStaysWhite)
+{
+    const model::Size size{128, 96};
+    const color::Vignetting vignetting{.centre = {0.5, 0.45}, .unit = 80.0, .light = {{1.0, 0.0, -0.4, 0.0, -0.1}}};
+    const Eigen::Vector2d middle = vignetting.centre.cwiseProduct(Eigen::Vector2d(size.width, size.height));
+    std::vector<uint16_t> colours;
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+        {
+            const double light = vignetting.light.at((Eigen::Vector2d(x + 0.5, y + 0.5) - middle).norm() / vignetting.unit);
+            for (const double value : {0.4 * light, 0.3 * light, 0.2 * light, 0.0})
+                colours.push_back(uint16_t(std::lround(y < 48 ? 65535.0 * value : 65535.0)));
+        }
+    std::vector<float> result;
+    render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
+        if (stage != render::Stage::Colour)
+            return;
+        result.resize(size_t(image.img_size.x) * image.img_size.y * 4);
+        image.read(result.data());
+    });
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    for (const bool keeps_hue : {false, true})
+        for (const model::Size output : {size, model::Size{64, 48}, model::Size{32, 24}})
+        {
+            render::RenderSetup setup = render::prepareRender(request(PHOTO, output), testInfo(size.width, size.height));
+            setup.vignetting = vignetting;
+            setup.keeps_hue = keeps_hue;
+            setup.camera_white = {1.0f, 1.0f, 1.0f};
+            setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+            setup.white = 1.0f;
+            setup.black = 0.0f;
+            renderInStrips(gpu, *photo, setup, output.height);
+            const std::array<float, 3> usual{0.4f, 0.3f, 0.2f};
+            float worst = 0.0f;
+            for (int32_t y = 0; y < output.height; ++y)
+                for (int32_t x = 0; x < output.width; ++x)
+                    for (size_t i = 0; i < 3; ++i)
+                        worst = std::max(worst, std::abs(result[(size_t(y) * output.width + x) * 4 + i] - (y < output.height / 2 ? usual[i] : 1.0f)));
+            EXPECT_LT(worst, 1e-3f) << output.width;
+        }
+}
+
 TEST(GpuStatistics, CountEveryPixel)
 {
     render::GpuRenderer renderer(testSource());

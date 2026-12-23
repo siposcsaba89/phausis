@@ -107,6 +107,7 @@
     "setting.highlight_repair": "Repair highlights",
     "setting.fringe_correction": "Colour fringes",
     "setting.distortion_correction": "Distortion",
+    "setting.vignetting_correction": "Dark corners",
     "setting.crop": "Crop",
     "setting.angle": "Straighten",
     "setting.turn": "Turn",

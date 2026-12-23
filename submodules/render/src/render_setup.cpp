@@ -97,6 +97,8 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     setup.halvings = halvingsFor(setup.output_to_sensor);
     if (request.state->lens.fringes)
         setup.fringes = photo.lens.fringes;
+    if (request.state->lens.vignetting)
+        setup.vignetting = photo.lens.vignetting;
     setup.camera_to_pro_photo = toRows(user.T_RGB_Cam);
     setup.camera_white = {user.camera_white.x(), user.camera_white.y(), user.camera_white.z()};
     setup.keeps_hue = request.state->detail.highlights;

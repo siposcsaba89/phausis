@@ -33,6 +33,7 @@ struct RenderSetup
     int32_t halvings = 0; /// how often to halve the photo first, so that few of its pixels are read for each output pixel
     std::optional<color::Distortion> distortion;
     std::optional<color::Fringes> fringes;
+    std::optional<color::Vignetting> vignetting;
     Matrix camera_to_pro_photo{};
     std::array<float, 3> camera_white{1.0f, 1.0f, 1.0f}; /// what the matrix turns into white
     bool keeps_hue = false; /// of colours above white, instead of clipping each channel

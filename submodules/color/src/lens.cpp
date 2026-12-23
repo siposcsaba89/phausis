@@ -48,6 +48,17 @@ Eigen::Vector2d Distortion::toStraight(const Eigen::Vector2d & sensor, const Eig
     return middle + from_middle;
 }
 
+bool Vignetting::isUsable(const Eigen::Vector2i & sensor_size) const
+{
+    const int STEPS = 64;
+    const double LEAST_LIGHT = 0.05, MOST_LIGHT = 1.5;
+    const double farthest = centre.cwiseMax(Eigen::Vector2d::Ones() - centre).cwiseProduct(sensor_size.cast<double>()).norm() / unit;
+    for (int step = 0; step <= STEPS; ++step)
+        if (const double left = light.at(farthest * step / STEPS); !(left > LEAST_LIGHT && left < MOST_LIGHT))
+            return false;
+    return true;
+}
+
 std::optional<Distortion> fillFrame(const Distortion & distortion, const Eigen::Vector2i & sensor_size)
 {
     const double LARGEST_CHANGE = 1.5;

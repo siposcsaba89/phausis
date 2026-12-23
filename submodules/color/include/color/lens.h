@@ -49,4 +49,17 @@ struct Fringes
 
     bool operator==(const Fringes &) const = default;
 };
+
+/// How much light the lens leaves towards the corners.
+struct Vignetting
+{
+    Eigen::Vector2d centre{0.5, 0.5}; /// 0 to 1 of the active area of the sensor
+    double unit = 1.0; /// the distance 1, in pixels of the sensor
+    RadialScale light; /// 1 where nothing is lost
+
+    /// Whether the light is a plausible share of the full one everywhere on the sensor.
+    bool isUsable(const Eigen::Vector2i & sensor_size) const;
+
+    bool operator==(const Vignetting &) const = default;
+};
 }

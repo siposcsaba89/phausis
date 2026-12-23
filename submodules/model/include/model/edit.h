@@ -60,6 +60,7 @@ struct LensCorrections
 {
     bool fringes = true;
     bool distortion = true;
+    bool vignetting = true;
 
     bool operator==(const LensCorrections &) const = default;
 };
@@ -93,6 +94,7 @@ enum class ParamId
     highlight_repair,
     fringe_correction,
     distortion_correction,
+    vignetting_correction,
     crop,
     angle,
     turn

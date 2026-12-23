@@ -655,8 +655,13 @@ WindowContent Application::content() const
         describeClipping(content, m_texts, *m_statistics);
     if (m_fringes_missing)
         showAsMissing(content.sections, model::ParamId::fringe_correction, m_texts("lens.not_measurable"));
-    if (const core::Document * document = m_editor->document(); document && !document->info().lens.distortion)
-        showAsMissing(content.sections, model::ParamId::distortion_correction, m_texts("lens.no_data"));
+    if (const core::Document * document = m_editor->document())
+    {
+        if (!document->info().lens.distortion)
+            showAsMissing(content.sections, model::ParamId::distortion_correction, m_texts("lens.no_data"));
+        if (!document->info().lens.vignetting)
+            showAsMissing(content.sections, model::ParamId::vignetting_correction, m_texts("lens.no_data"));
+    }
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.with_subfolders = m_explorer->settings().with_subfolders;

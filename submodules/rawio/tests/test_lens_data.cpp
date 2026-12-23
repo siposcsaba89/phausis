@@ -8,7 +8,8 @@ namespace
 const Eigen::Vector2i SENSOR(6000, 4000);
 const double UNIT = 2000.0 * 1.0003; /// half of the short side for the crop factor of the camera
 
-model::LensInfo shipped(const std::string & lens, double focal_length, const std::string & camera = "Canon EOS 77D")
+model::LensInfo shipped(const std::string & lens, double focal_length, const std::string & camera = "Canon EOS 77D",
+    std::optional<double> aperture = {})
 {
     static const rawio::LensList list(SHIPPED_LENSES);
     model::Metadata metadata;
@@ -16,6 +17,7 @@ model::LensInfo shipped(const std::string & lens, double focal_length, const std
     metadata.model = camera;
     metadata.lens = lens;
     metadata.focal_length = focal_length;
+    metadata.aperture = aperture;
     return list.find(metadata, SENSOR);
 }
 
@@ -53,6 +55,23 @@ TEST(LensData, ALensMeasuredOnALargerSensorHasALargerUnit)
     EXPECT_NEAR(info.fringes->unit, UNIT * 1.613, 4.0);
 }
 
+TEST(LensData, TheLightInTheCornersDependsOnFocalLengthAndAperture)
+{
+    const auto light = [](double focal_length, std::optional<double> aperture) {
+        return shipped("EF-S18-135mm f/3.5-5.6 IS STM", focal_length, "Canon EOS 77D", aperture).vignetting;
+    };
+    const auto known = light(18.0, 3.5);
+    ASSERT_TRUE(known);
+    EXPECT_NEAR(known->unit, std::hypot(3000.0, 2000.0), 2.0);
+    EXPECT_NEAR(known->light.at(1.0), 0.3849, 1e-9);
+    const auto between = light(20.0, 3.7);
+    ASSERT_TRUE(between);
+    EXPECT_NEAR(between->light.at(1.0), 0.4523398939, 1e-8) << "calculated by a second program";
+    EXPECT_NEAR(light(60.0, 8.0)->light.at(1.0), 0.8895829459, 1e-8);
+    EXPECT_FALSE(light(18.0, {}));
+    EXPECT_FALSE(shipped("EF-S18-55mm f/4-5.6 IS STM", 18.0, "Canon EOS 77D", 4.0).vignetting);
+}
+
 TEST(LensData, NothingIsKnownAboutOtherLensesAndCameras)
 {
     EXPECT_FALSE(shipped("EF70-300mm f/4-5.6 IS II USM", 300.0).fringes);
@@ -77,7 +96,7 @@ TEST(LensData, DamagedFilesAreLeftOut)
 TEST(LensData, TheOpcodesOfADngAreUsed)
 {
     Bytes opcodes;
-    putBig32(opcodes, 1);
+    putBig32(opcodes, 2);
     putBig32(opcodes, 1); // WarpRectilinear
     putBig32(opcodes, 0x01030000);
     putBig32(opcodes, 1);
@@ -88,6 +107,12 @@ TEST(LensData, TheOpcodesOfADngAreUsed)
             putNumber(opcodes, term);
     putNumber(opcodes, 0.5);
     putNumber(opcodes, 0.5);
+    putBig32(opcodes, 3); // FixVignetteRadial
+    putBig32(opcodes, 0x01030000);
+    putBig32(opcodes, 1);
+    putBig32(opcodes, 7 * 8);
+    for (const double value : {0.6, 0.3, 0.0, 0.0, 0.1, 0.5, 0.5})
+        putNumber(opcodes, value);
     TemporaryFolder folder;
     const model::PhotoId photo{folder.write("a.dng", makeDng(testSamples(), [&](Directory & root) {
         root.bytes(0xC74E, opcodes, 7);
@@ -100,4 +125,8 @@ TEST(LensData, TheOpcodesOfADngAreUsed)
     EXPECT_NEAR(info->lens.fringes->red.at(0.7), 1.001, 1e-6);
     EXPECT_NEAR(info->lens.fringes->blue.at(0.7), 0.999, 1e-6);
     ASSERT_TRUE(info->lens.distortion);
+    ASSERT_TRUE(info->lens.vignetting);
+    EXPECT_NEAR(info->lens.vignetting->unit, std::hypot(30.0, 22.0), 1e-6);
+    EXPECT_NEAR(info->lens.vignetting->light.at(1.0), 0.5, 1e-3);
+    EXPECT_NEAR(info->lens.vignetting->light.at(0.5), 1.0 / (1.0 + 0.6 / 4 + 0.3 / 16 + 0.1 / 1024), 1e-3);
 }

@@ -93,9 +93,10 @@ std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRe
     const float scale = std::ldexp(1.0f, -setup.halvings);
     for (size_t i = 0; i < 6; ++i)
         numbers[i] *= scale;
-    const bool is_corrected = setup.distortion || setup.fringes;
-    numbers.push_back(is_corrected ? 1.0f : 0.0f);
-    if (!is_corrected)
+    const bool is_moved = setup.distortion || setup.fringes;
+    numbers.push_back(is_moved ? 1.0f : 0.0f);
+    numbers.push_back(setup.vignetting ? 1.0f : 0.0f);
+    if (!is_moved && !setup.vignetting)
         return numbers;
     const auto append_centre = [&](const Eigen::Vector2d & centre, double unit) {
         numbers.push_back(float(centre.x() * sensor.x) * scale);
@@ -114,6 +115,9 @@ std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRe
     append_centre(fringes.centre, fringes.unit);
     append_colour(fringes.red, fringes.red_offset);
     append_colour(fringes.blue, fringes.blue_offset);
+    const color::Vignetting vignetting = setup.vignetting.value_or(color::Vignetting{});
+    append_centre(vignetting.centre, vignetting.unit);
+    appendChange(numbers, vignetting.light);
     return numbers;
 }
 

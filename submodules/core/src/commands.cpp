@@ -104,6 +104,7 @@ void paste(Command & command, Document & target, const CopiedSettings & copied, 
         case ParamId::highlight_repair:
         case ParamId::fringe_correction:
         case ParamId::distortion_correction:
+        case ParamId::vignetting_correction:
         case ParamId::crop:
         case ParamId::angle:
         case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;

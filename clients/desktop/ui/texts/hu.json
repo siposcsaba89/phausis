@@ -107,6 +107,7 @@
     "setting.highlight_repair": "Csúcsfények javítása",
     "setting.fringe_correction": "Színes szélek",
     "setting.distortion_correction": "Torzítás",
+    "setting.vignetting_correction": "Sötét sarkok",
     "setting.crop": "Vágás",
     "setting.angle": "Kiegyenesítés",
     "setting.turn": "Forgatás",
