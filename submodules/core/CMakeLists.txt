@@ -29,6 +29,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/file_system.h
     include/${PROJECT_NAME}/history.h
     include/${PROJECT_NAME}/jobs.h
+    include/${PROJECT_NAME}/mark.h
     include/${PROJECT_NAME}/param_list.h
     include/${PROJECT_NAME}/photo_profiles.h
     include/${PROJECT_NAME}/value.h

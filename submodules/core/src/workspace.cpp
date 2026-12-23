@@ -274,11 +274,13 @@ void Workspace::loaded(const model::PhotoId & id, uint64_t load_number, model::R
     std::optional<History> history;
     if (edit.edit)
     {
-        history.emplace(std::move(edit.edit->history), edit.edit->position);
+        if (!edit.edit->history.empty())
+            history.emplace(std::move(edit.edit->history), edit.edit->position);
+        photo.saved_mark = edit.edit->mark;
         photo.unknown_fields = std::move(edit.edit->unknown_fields);
     }
     auto document = Document::create(id, std::move(result->info), m_services.profiles, std::move(history),
-        m_next_revision);
+        m_next_revision, photo.saved_mark);
     if (!document)
         return failLoad(id, document.error());
 
@@ -361,7 +363,12 @@ void Workspace::cancelStuckCommands()
 
 void Workspace::changed(const model::PhotoId & id, Photo & photo, DocumentChange change)
 {
-    report(change == DocumentChange::Edit ? EventType::EditChanged : EventType::ImageChanged, id);
+    switch (change)
+    {
+    case DocumentChange::Edit: report(EventType::EditChanged, id); break;
+    case DocumentChange::Image: report(EventType::ImageChanged, id); break;
+    case DocumentChange::Mark: report(EventType::MarkChanged, id); break;
+    }
     checkProfile(id, photo);
     if (!isUnsaved(photo))
         return;
@@ -397,8 +404,10 @@ void Workspace::deliverEvents()
 
 bool Workspace::isUnsaved(const Photo & photo)
 {
-    return photo.document && !photo.document->isReadOnly() && photo.document->history().entries().size() > 1 &&
-        photo.document->revision() != photo.saved_revision;
+    if (!photo.document || photo.document->isReadOnly())
+        return false;
+    return photo.document->mark() != photo.saved_mark ||
+        (photo.document->history().entries().size() > 1 && photo.document->revision() != photo.saved_revision);
 }
 
 void Workspace::startDueSaves()
@@ -413,18 +422,21 @@ void Workspace::startSave(const model::PhotoId & id, Photo & photo)
 {
     photo.saving = true;
     photo.save_at.reset();
-    const History & history = photo.document->history();
+    const Document & document = *photo.document;
+    SavedEdit edit{{}, document.history().position(), document.mark(), photo.unknown_fields};
+    if (document.hasEdit())
+        edit.history = document.history().entries();
     m_services.workers->run(WorkKind::Save, [this, id, queue = m_queue, files = m_services.files,
-        edit = SavedEdit{history.entries(), history.position(), photo.unknown_fields}, fingerprint = photo.fingerprint,
-        content = photo.saved_content, revision = photo.document->revision()] {
+        edit = std::move(edit), fingerprint = photo.fingerprint, content = photo.saved_content,
+        revision = document.revision()] {
         auto result = withoutExceptions([&] { return files->save(id, edit, fingerprint, content); });
-        queue->post([this, id, revision, result = std::move(result)]() mutable {
-            saved(id, revision, std::move(result));
+        queue->post([this, id, revision, mark = edit.mark, result = std::move(result)]() mutable {
+            saved(id, revision, mark, std::move(result));
         });
     });
 }
 
-void Workspace::saved(const model::PhotoId & id, uint64_t revision, model::Result<SaveResult> result)
+void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, model::Result<SaveResult> result)
 {
     Photo & photo = m_photos.at(id);
     photo.saving = false;
@@ -444,15 +456,20 @@ void Workspace::saved(const model::PhotoId & id, uint64_t revision, model::Resul
     photo.saved_content = result->content;
     if (auto & external = result->external_change)
     {
-        HistoryEntry & current = external->history[external->position];
         photo.unknown_fields = std::move(external->unknown_fields);
+        if (std::exchange(photo.saved_mark, external->mark) == photo.document->mark())
+            static_cast<void>(photo.document->setMark(external->mark));
         photo.save_at = m_services.now();
+        if (external->history.empty())
+            return;
+        HistoryEntry & current = external->history[external->position];
         if (photo.document->addExternalChange({current.state, "External change", Actor::Program, GroupId::None, {},
             current.unknown_state_fields}) == CommitResult::Added)
             report(EventType::ExternalChange, id);
         return;
     }
     photo.saved_revision = revision;
+    photo.saved_mark = mark;
     if (!isUnsaved(photo))
         photo.save_at.reset();
     if (std::exchange(photo.retry, std::nullopt))

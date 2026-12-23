@@ -80,6 +80,7 @@ std::string_view problemOf(core::EventType type)
     case core::EventType::SaveRecovered: return "the edit could be saved now";
     case core::EventType::EditChanged:
     case core::EventType::ImageChanged:
+    case core::EventType::MarkChanged:
     case core::EventType::ProfilesChanged:
     case core::EventType::JobChanged: return {};
     }

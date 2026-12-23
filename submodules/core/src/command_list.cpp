@@ -143,6 +143,8 @@ Value describePhoto(const Document & document)
         {"shutter_seconds", numberOrNull(metadata.shutter_seconds)},
         {"aperture", numberOrNull(metadata.aperture)},
         {"focal_length", numberOrNull(metadata.focal_length)},
+        {"rating", document.mark().rating},
+        {"flag", toText(document.mark().flag)},
     };
 }
 
@@ -201,8 +203,9 @@ Value describeHistory(const Document & document)
 Value describePhotos(std::vector<ListedPhoto> listed)
 {
     Value::List photos;
-    for (const auto & [photo, has_edit] : listed)
-        photos.push_back(Value::Object{{"photo", toUtf8(photo.path)}, {"has_edit", has_edit}});
+    for (const auto & [photo, has_edit, mark] : listed)
+        photos.push_back(Value::Object{{"photo", toUtf8(photo.path)}, {"has_edit", has_edit}, {"rating", mark.rating},
+            {"flag", toText(mark.flag)}});
     return Value::Object{{"photos", std::move(photos)}};
 }
 
@@ -338,12 +341,12 @@ void stepHandler(Workspace & workspace, const Value::Object & arguments, Origin,
 std::vector<CommandInfo> describeAll()
 {
     return {
-        {"list_photos", "The raw photos directly in a folder, sorted by name, and whether each has a saved edit",
+        {"list_photos", "The raw photos directly in a folder, sorted by name, with their rating and flag, and whether each has a saved edit",
             {{"folder", "Full path of the folder", ArgumentType::Folder}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 listPhotos(workspace, Arguments(values).folder("folder"), withValue(std::move(done), describePhotos));
             }, true},
-        {"get_photo_info", "Size of the upright image, camera, lens, picture style, capture time and exposure of a photo", {onePhoto()}, readHandler<describePhoto>, true},
+        {"get_photo_info", "Size of the upright image, camera, lens, picture style, capture time, exposure, rating and flag of a photo", {onePhoto()}, readHandler<describePhoto>, true},
         {"list_params", "All settings with their type, limits and default", {},
             [](Workspace & workspace, const Value::Object &, Origin, CallDone done) {
                 workspace.submit({}, [](Command & command) { command.finish(CommandResult()); },

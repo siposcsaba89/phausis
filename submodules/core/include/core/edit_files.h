@@ -11,14 +11,16 @@
 #include <model/photo.h>
 #include "core/file_system.h"
 #include "core/history.h"
+#include "core/mark.h"
 
 namespace core
 {
 struct SavedEdit
 {
-    std::vector<HistoryEntry> history;
+    std::vector<HistoryEntry> history; /// empty when the photo has a mark but no edit
     size_t position = 0;
-    std::string unknown_fields; /// as in HistoryEntry
+    Mark mark = {};
+    std::string unknown_fields = {}; /// as in HistoryEntry
 };
 
 /// Finds the edit again after a rename.
@@ -52,6 +54,7 @@ struct ListedPhoto
 {
     model::PhotoId photo;
     bool has_edit = false;
+    Mark mark = {};
 };
 
 /// The fallback folder of all PixelLight programs, so that they see the same edits.

@@ -59,6 +59,7 @@ enum class EventType
 {
     EditChanged,
     ImageChanged, /// the same edit looks different
+    MarkChanged, /// the rating or the flag
     ProfilesChanged, /// the list of profiles
     ProfileMissing, /// the default profile is shown instead
     EditUnreadable,
@@ -187,6 +188,7 @@ private:
         std::optional<PhotoFingerprint> fingerprint;
         std::optional<uint64_t> saved_content;
         uint64_t saved_revision = 0;
+        Mark saved_mark;
         bool saving = false;
         std::optional<Time> save_at;
         std::optional<std::chrono::milliseconds> retry;
@@ -211,7 +213,7 @@ private:
     static bool isUnsaved(const Photo & photo);
     void startDueSaves();
     void startSave(const model::PhotoId & id, Photo & photo);
-    void saved(const model::PhotoId & id, uint64_t revision, model::Result<SaveResult> result);
+    void saved(const model::PhotoId & id, uint64_t revision, Mark mark, model::Result<SaveResult> result);
     void releaseDocuments();
 
     Services m_services;

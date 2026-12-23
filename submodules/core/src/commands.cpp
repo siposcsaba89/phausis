@@ -267,9 +267,15 @@ void listPhotos(Workspace & workspace, std::filesystem::path folder,
     using Listed = model::Result<std::vector<ListedPhoto>>;
     const auto photos = std::make_shared<std::vector<ListedPhoto>>();
     workspace.submit({}, [&workspace, folder = std::move(folder), photos](Command & command) {
-        const auto finish = [photos](Command & command, Listed listed) {
+        const auto finish = [&workspace, photos](Command & command, Listed listed) {
             if (!listed)
                 return command.finish(std::unexpected(listed.error()));
+            for (ListedPhoto & photo : *listed)
+                if (const Document * document = workspace.find(photo.photo))
+                {
+                    photo.has_edit = document->hasEdit();
+                    photo.mark = document->mark();
+                }
             *photos = std::move(*listed);
             command.finish(CommandResult());
         };

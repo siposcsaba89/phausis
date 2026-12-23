@@ -27,6 +27,12 @@ const std::array<std::pair<Actor, std::string_view>, 3> ACTORS = {{
     {Actor::Ai, "ai"},
 }};
 
+const std::array<std::pair<Flag, std::string_view>, 3> FLAGS = {{
+    {Flag::None, "none"},
+    {Flag::Picked, "picked"},
+    {Flag::Rejected, "rejected"},
+}};
+
 void require(bool condition, const std::string & message)
 {
     if (!condition)
@@ -200,17 +206,37 @@ HistoryEntry toEntry(const Json & json)
     return entry;
 }
 
+Mark toMark(const Json & json)
+{
+    Mark mark;
+    if (json.contains("rating"))
+    {
+        require(json["rating"].is_number_unsigned() && json["rating"] <= Mark::MAX_RATING, "the rating is not valid");
+        mark.rating = json["rating"].get<int>();
+    }
+    if (json.contains("flag"))
+    {
+        const std::string name = json["flag"].get<std::string>();
+        const auto flag = std::ranges::find(FLAGS, name, [](const auto & f) { return f.second; });
+        require(flag != FLAGS.end(), "unknown flag");
+        mark.flag = flag->first;
+    }
+    return mark;
+}
+
 SavedEdit toEdit(const Json & json)
 {
     SavedEdit edit;
     require(json.at("history").is_array(), "history must be a list");
     for (const Json & entry : json["history"])
         edit.history.push_back(toEntry(entry));
+    require(!edit.history.empty() || json.contains("rating"), "the history is empty");
     require(json.at("position").is_number_unsigned(), "position must be a whole number");
     edit.position = json["position"].get<size_t>();
-    require(edit.position < edit.history.size(), "position is not in the history");
+    require(edit.position < std::max<size_t>(edit.history.size(), 1), "position is not in the history");
+    edit.mark = toMark(json);
     edit.unknown_fields = unknownFields(json, {"format_version", "photo_name", "photo_size", "photo_hash", "replaces",
-        "position", "history"});
+        "rating", "flag", "position", "history"});
     return edit;
 }
 
@@ -237,6 +263,10 @@ std::string toText(const SavedEdit & edit, const std::optional<PhotoFingerprint>
     }
     if (replaces)
         json["replaces"] = toHex(*replaces);
+    if (edit.mark.rating != 0 || edit.history.empty())
+        json["rating"] = edit.mark.rating;
+    if (edit.mark.flag != Flag::None)
+        json["flag"] = toText(edit.mark.flag);
     json["position"] = edit.position;
     if (!edit.unknown_fields.empty())
         json.update(Json::parse(edit.unknown_fields));
@@ -275,6 +305,11 @@ model::Result<ParsedEdit> parseEdit(std::string_view text)
 std::string_view toText(Actor actor)
 {
     return std::ranges::find(ACTORS, actor, &std::pair<Actor, std::string_view>::first)->second;
+}
+
+std::string_view toText(Flag flag)
+{
+    return std::ranges::find(FLAGS, flag, &std::pair<Flag, std::string_view>::first)->second;
 }
 
 uint64_t hashOf(std::string_view data)
