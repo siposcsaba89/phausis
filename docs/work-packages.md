@@ -11,8 +11,8 @@ Update the state column when a package is merged.
 | A3 | Commands `list_photos`, `render_preview`, `export_start`, `job_status`, `job_cancel`; export record | A1 | |
 | A4 | Full command line generated from the command list | A2, A3 | |
 | A5 | MCP server on stdio, written by us with nlohmann-json | A2, A3 | |
-| A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | |
-| A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | |
+| A6 | Metadata (time, ISO, shutter, aperture, focal length); colour profile and EXIF in exported JPEGs | | Built on branch `photo-facts` |
+| A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Built on branch `photo-facts`, without the command |
 | B1 | Orientation, done once in `Geometry` | S9 | |
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | |
 | B3 | Clipping to camera white before the matrix | B2 | |

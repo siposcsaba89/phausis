@@ -575,3 +575,32 @@ against the camera JPEG, with only the exposure fitted per photo.
 - `multi_fit.py --looks` labels photos without an entry in `ATTRIBUTION.json` as CC0 from raw.pixls.us. This is wrong for own photos
   and must be corrected before such a profile is published.
 - `multi_fit.py --looks` fails when the listed files are in subfolders. Copy them into one folder first.
+
+## Work packages A6 and A7
+
+### A6: metadata, colour profile and EXIF
+
+- `model::Metadata` (now in `model/metadata.h`) has `capture_time`, `iso`, `shutter_seconds`, `aperture` and `focal_length`, each optional.
+  The time is the clock of the camera, with the UTC offset if the file has one. Values that make no sense count as missing.
+- `JpegOptions` has `srgb_profile` and `metadata`. Without them the encoder runs as before.
+- The sRGB profile is calculated in `rawio/src/icc_profile.cpp`: ICC version 2, 2512 bytes. LittleCMS sees no difference from its own sRGB.
+- EXIF holds camera, lens, time, ISO, shutter, aperture, focal length, image size, orientation 1 and the software name, and never a position
+  or a serial number. The caller must turn the image upright first (package B1). Text is cut to 200 characters, and characters outside ASCII become `?`.
+- Checked on 33 files: 22 CR2 and DNG of the 77D against `tifffile`, 5 ARW and 6 ORF from raw.pixls.us against the lists of tags published there.
+  All values are equal. The lists do not show the UTC offset of three of these files, so there it is not confirmed.
+
+### A7: `analysis`
+
+`analysis::PhotoAnalysis` implements `model::Analysis`. It decodes the raw file and then needs about 0.1 s for 24 megapixels.
+
+- `estimated_neutral` is a camera colour like `PhotoInfo::as_shot_neutral`, so `color::asShotWhiteBalance` turns it into temperature and tint.
+  Each possible light gets votes from the blocks that would be grey in it, times how usual that light is. It is empty for photos that are too dark.
+- Compared with the white balance stored by the camera, which is not always right, on 400 random photos of the 77D: median 1.1 degrees, 90 % below 3.3.
+  One fixed value for all photos gives 2.4 and 6.5. The settings were chosen on one half; the last one was also looked at on the other half.
+- Strongly coloured light is corrected only in part: a lamp of 3100 K was read as 3500 K, and photos at dusk come out bluer than from the camera.
+- `sharpness` compares changes between neighbours with changes over four cells, without noise, and takes the mean of the best 1 % of all blocks.
+  Contrast and exposure cancel out. The 77D gives about 9 to 45.
+- Added blur of 1.5 cells (3 pixels) lowers the median of 40 photos from 21 to 10. Noise as at ISO 1600 lowers it to 19 and keeps the order
+  (rank correlation 0.93). At ISO 6400 it falls to 14, so noisy photos are rated too low rather than too high.
+- The score depends on the subject: grass and cloth score higher than flowers or birds in the sky. It is most useful within one series.
+- `tests` use calculated scenes. The numbers above come from tools outside git.
