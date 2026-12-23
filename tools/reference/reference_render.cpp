@@ -374,6 +374,7 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     const std::vector<uint16_t> colour_values = testColours(random, w, h);
     ImgPtr colours = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, size, colour_values.data());
     BufferPtr matrix = makeBuffer<float>(ctx, {1.3f, -0.2f, 0.05f, 0.1f, 1.0f, -0.05f, 0.02f, -0.15f, 1.2f});
+    BufferPtr white = makeBuffer<float>(ctx, {1.0f, 1.0f, 1.0f});
     BufferPtr same_size = makeBuffer<float>(ctx, {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f});
     BufferPtr smaller = makeBuffer<float>(ctx, {2.3f, 0.0f, 3.0f, 0.0f, 2.3f, 1.5f, 0.0f, 0.0f, 1.0f});
     ImgPtr flat_table = testTable(ctx, random, 24, 9, 1);
@@ -381,7 +382,7 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     ImgPtr stage = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, F32, size);
     cvl::HSVCorrection colour(ctx);
     const auto correct = [&](const char * name, napalm::Buffer * position, const napalm::Img * map, const napalm::Img * look) {
-        colour(colours.get(), stage.get(), matrix.get(), position, map, 0.8f, 0.01f, 0.01f, look);
+        colour(colours.get(), stage.get(), matrix.get(), white.get(), position, map, 0.8f, 0.01f, 0.01f, look);
         saveImage<float>(out + name + ".npy", *stage, 4, 3);
     };
     correct("colour_map_and_look", same_size.get(), flat_table.get(), deep_table.get());

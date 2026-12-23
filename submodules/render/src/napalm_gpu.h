@@ -94,6 +94,7 @@ private:
 
     UploadedBuffer m_output_to_sensor;
     UploadedBuffer m_camera_to_pro_photo;
+    UploadedBuffer m_camera_white;
     UploadedTable m_hue_sat_map;
     UploadedTable m_look_table;
     UploadedCurve m_look_curve;

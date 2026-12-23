@@ -132,6 +132,7 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
 {
     upload(m_output_to_sensor, setup.output_to_sensor);
     upload(m_camera_to_pro_photo, setup.camera_to_pro_photo);
+    upload(m_camera_white, setup.camera_white);
     upload(m_hue_sat_map, setup.hue_sat_map);
     upload(m_look_table, setup.look_table);
     upload(m_look_curve, setup.look_curve);
@@ -140,8 +141,9 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
 
     Stages & images = stages(setup.output_size.width, strip.rows);
-    m_colour(&imageOf(photo), images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_output_to_sensor.buffer.get(),
-        m_hue_sat_map.image.get(), setup.white, setup.black, setup.black, m_look_table.image.get(), 0, strip.first_row);
+    m_colour(&imageOf(photo), images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_camera_white.buffer.get(),
+        m_output_to_sensor.buffer.get(), m_hue_sat_map.image.get(), setup.white, setup.black, setup.black, m_look_table.image.get(),
+        0, strip.first_row);
     show(Stage::Colour, *images.colour, strip.first_row);
     if (m_look_curve.image)
         m_tone.applyLook(images.colour.get(), images.tone.get(), setup.exposure, m_look_curve.image.get(),

@@ -74,6 +74,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
 
     setup.output_to_sensor = outputToSensor(request, model::geometryOf(photo, *request.state));
     setup.camera_to_pro_photo = toRows(user.T_RGB_Cam);
+    setup.camera_white = {user.camera_white.x(), user.camera_white.y(), user.camera_white.z()};
     if (!profile.hue_sat_map.empty())
         setup.hue_sat_map = toTable(user.hue_sat_map_I);
     setup.white = user.white();

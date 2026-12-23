@@ -195,6 +195,33 @@ TEST(RenderSetup, FullSizeTakesEveryPixelOnceInAllOrientations)
     }
 }
 
+TEST(RenderSetup, BlownOutSensorIsNeutralInEveryWhiteBalance)
+{
+    const auto profile = testProfile();
+    Eigen::Matrix3f forward;
+    forward << 0.60f, 0.25f, 0.1142f, 0.25f, 0.80f, -0.05f, 0.02f, -0.15f, 0.9551f;
+    profile->T_ForwardMatrices = {forward, forward};
+    for (const float temperature : {1700.0f, 2850.0f, 5000.0f, 9000.0f, 50000.0f})
+    {
+        for (const float tint : {-100.0f, 0.0f, 100.0f})
+        {
+            auto custom = request(A);
+            custom.profile = profile;
+            custom.white_balance = {temperature, tint};
+            const render::RenderSetup setup = render::prepareRender(custom, PHOTO);
+            EXPECT_NEAR(std::ranges::max(setup.camera_white), 1.0f, 1e-6f);
+            EXPECT_GT(std::ranges::min(setup.camera_white), 0.0f);
+            for (int row = 0; row < 3; ++row)
+            {
+                float channel = 0.0f;
+                for (int column = 0; column < 3; ++column)
+                    channel += setup.camera_to_pro_photo[row * 3 + column] * setup.camera_white[column];
+                EXPECT_NEAR(channel, 1.0f, 1e-3f) << temperature << " K, tint " << tint;
+            }
+        }
+    }
+}
+
 TEST(RenderSetup, ChoosesTheToneCurve)
 {
     auto plain = request(A);

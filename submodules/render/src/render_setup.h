@@ -31,6 +31,7 @@ struct RenderSetup
 
     Matrix output_to_sensor{};
     Matrix camera_to_pro_photo{};
+    std::array<float, 3> camera_white{1.0f, 1.0f, 1.0f}; /// what the matrix turns into white
     std::optional<HueSatTable> hue_sat_map;
     float white = 1.0f;
     float black = 0.0f;
