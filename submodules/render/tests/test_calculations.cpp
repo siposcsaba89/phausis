@@ -194,13 +194,6 @@ TEST(RenderSetup, FullSizeTakesEveryPixelOnceInAllOrientations)
     }
 }
 
-TEST(RenderSetup, OnlyExportsUseIntegerStages)
-{
-    for (const Priority priority : {Priority::VisiblePreview, Priority::VisibleThumbnail, Priority::Analysis})
-        EXPECT_EQ(render::prepareRender(request(A, {60, 40}, priority), PHOTO).stage_format, render::StageFormat::Float32);
-    EXPECT_EQ(render::prepareRender(request(A, {60, 40}, Priority::Export), PHOTO).stage_format, render::StageFormat::UInt16);
-}
-
 TEST(RenderSetup, ChoosesTheToneCurve)
 {
     auto plain = request(A);

@@ -23,20 +23,11 @@ struct HueSatTable
     bool operator==(const HueSatTable &) const = default;
 };
 
-/// The exports of today use 16-bit integers between the stages, the previews 32-bit float. Both give slightly different
-/// images. Step 11 replaces them with 16-bit float.
-enum class StageFormat
-{
-    Float32,
-    UInt16
-};
-
 /// What the kernels need for one image.
 struct RenderSetup
 {
     model::Size output_size;
     model::OutputFormat format = model::OutputFormat::Rgba8;
-    StageFormat stage_format = StageFormat::Float32;
 
     Matrix output_to_sensor{};
     Matrix camera_to_pro_photo{};

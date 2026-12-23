@@ -71,7 +71,6 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     RenderSetup setup;
     setup.output_size = request.output_size;
     setup.format = request.format;
-    setup.stage_format = request.priority == model::Priority::Export ? StageFormat::UInt16 : StageFormat::Float32;
 
     setup.output_to_sensor = outputToSensor(request, model::geometryOf(photo, *request.state));
     setup.camera_to_pro_photo = toRows(user.T_RGB_Cam);
