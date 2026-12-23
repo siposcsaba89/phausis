@@ -70,17 +70,14 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 - Two very dark Canon photos got 0.2 to 0.4 Delta E worse with the camera look than with the built-in colours.
 
 ### 5. Viewer
-- Nobody has clicked through the new Profile panel by hand. It was only driven by `tools/look_checks`.
 - Show profile credits and licences inside the app (`fitted_from` in each JSON file).
 - Native file dialogs, for example nativefiledialog-extended.
 
 ## Known bugs, not fixed
-- `file_browser.cpp:65` and `save_file_dialog.cpp:31`: `ImGui::Text(path.c_str())` uses the path as a format string.
-  A `%` in a file name breaks it. Use `ImGui::TextUnformatted`.
 - `io_jpeg.cpp` uses the deprecated TurboJPEG 2.x API (about 40 warnings).
 
 ## Longer term
-- `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. See steps 9 and 10
+- `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. See steps 6 and 12
   in `docs/architecture.md`; the final UI library is RmlUi.
 - A generic preset in `CMakePresets.json` that reads tool paths from environment variables.
 - Open a pull request to `master`. CVLight has to be merged first.
@@ -103,10 +100,9 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 
 ## Check tools
 - `tools/look_checks`: configure with `-DCMAKE_PROJECT_plengine_INCLUDE=<repo>/tools/look_checks/look_checks.cmake`, then
-  build `render_check` and `viewer_check`. Run everything from an empty folder, because kernel caches are written there.
+  build `render_check`. Run everything from an empty folder, because kernel caches are written there.
   - `compare_python.py <render_check.exe> <platform> <device> <look.json>...` compares the GPU with the Python model.
   - `render_check <platform> <device> out <profiles dir or -> <raw files>...` renders files into `out/`. Run it once
     with the profiles folder and once with `-`, then `compare_jpeg.py <count> <sheet.png>` scores both against the
     camera JPEG.
-  - `viewer_check <raw files>...` drives the real viewer window and saves screenshots.
 - Remove the hook afterwards with `cmake -UCMAKE_PROJECT_plengine_INCLUDE build/clang-cl`.

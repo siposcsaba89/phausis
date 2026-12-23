@@ -7,21 +7,8 @@
         "boost-property-tree",
         "boost-foreach",
         "glew",        
-        "glfw3",
         "gtest",
         "nlohmann-json",
-        {
-            "name" : "imgui",
-            "features" : [
-                "glfw-binding",
-                "opengl3-binding",
-                "dx11-binding",
-                "dx12-binding",
-                "vulkan-binding",
-                "docking-experimental",
-                "freetype"
-            ]
-        },
         "opencl",
         {
             "name": "libjpeg-turbo",

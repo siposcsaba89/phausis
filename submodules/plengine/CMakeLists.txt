@@ -89,8 +89,4 @@ install(FILES
     DESTINATION include/${PROJECT_NAME}/${PROJECT_NAME})
 
 
-option(BUILD_EXAMPLES "Build ${PROJECT_NAME} examples!" OFF)
-if (BUILD_EXAMPLES)
-    add_subdirectory(examples/plimgui)
-endif()
     

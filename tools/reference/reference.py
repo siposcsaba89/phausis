@@ -24,7 +24,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-PROFILES = os.path.join(ROOT, "submodules", "plengine", "examples", "plimgui", "profiles")
+PROFILES = os.path.join(ROOT, "profiles")
 REPOSITORIES = (".", "submodules/CVLight", "submodules/napalm")
 MAX_DIFFERENCE = 0.002
 MAX_DIFFERENCE_8BIT = 1.01 / 255
