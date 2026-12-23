@@ -6,6 +6,7 @@ namespace color
 {
 
 // Table from Wyszecki & Stiles, "Color Science", second edition, page 228.
+// The book prints 0.24702 at 325, which breaks the row. The value of the black body is 0.24792.
 
 struct ruvt
 {
@@ -36,7 +37,7 @@ static const ruvt temp_table[] =
     { 250.0f, 0.225110f, 0.334390f, -1.4512f },
     { 275.0f, 0.232470f, 0.339040f, -1.7298f },
     { 300.0f, 0.240100f, 0.343080f, -2.0637f },
-    { 325.0f, 0.247020f, 0.346550f, -2.4681f },
+    { 325.0f, 0.247920f, 0.346550f, -2.4681f },
     { 350.0f, 0.255910f, 0.349510f, -2.9641f },
     { 375.0f, 0.264000f, 0.352000f, -3.5814f },
     { 400.0f, 0.272180f, 0.354070f, -4.3633f },

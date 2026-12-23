@@ -154,8 +154,9 @@ inline void addProfileCases(Cases & cases, const std::string & name, const code:
         update(u, profile);
         cases.emplace_back(name + " at " + std::to_string(int(temperature)) + " K", userValues(u, forward, map));
     }
+    // none near 3100 K, where the old table of temperatures had a wrong entry
     const std::vector<Eigen::Vector3f> neutrals = {
-        {0.72f, 1.0f, 0.38f}, {0.56f, 1.0f, 0.55f}, {0.47f, 1.0f, 0.68f}, {0.41f, 1.0f, 0.79f}};
+        {0.56f, 1.0f, 0.55f}, {0.47f, 1.0f, 0.68f}, {0.41f, 1.0f, 0.79f}};
     for (size_t i = 0; i < neutrals.size(); ++i)
     {
         code::UserCameraProfile u = user();
