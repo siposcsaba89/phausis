@@ -221,3 +221,85 @@ TEST(Document, RendererGetsTheFinalProfileAndNumbers)
     EXPECT_EQ(custom.white_balance.tint(), 5.0f);
     EXPECT_EQ(custom.profile, as_shot.profile);
 }
+
+TEST(Document, ListenerIsToldWhatChanged)
+{
+    using core::DocumentChange;
+    const auto photo = document();
+    std::vector<DocumentChange> changes;
+    photo->setListener([&](DocumentChange change) { changes.push_back(change); });
+    change(*photo, param::exposure, 1.0f);
+    change(*photo, param::exposure, 1.0f);
+    photo->undo();
+    photo->undo();
+    photo->redo();
+    EXPECT_TRUE(photo->goTo(1));
+    EXPECT_TRUE(photo->goTo(0));
+    EXPECT_EQ(changes, std::vector(4, DocumentChange::Edit));
+
+    changes.clear();
+    photo->setProfileStore(store());
+    EXPECT_TRUE(changes.empty());
+    auto other = std::make_shared<FakeStore>();
+    other->add(STANDARD, cameraProfile({0.6f, 1.0f, 0.6f}));
+    photo->setProfileStore(other);
+    EXPECT_EQ(changes, std::vector{DocumentChange::Image});
+}
+
+TEST(Document, OpenSessionIsDrawnAgainAfterEveryNewProfileList)
+{
+    const auto photo = document();
+    int changes = 0;
+    photo->setListener([&](core::DocumentChange) { ++changes; });
+    core::EditSession session = photo->begin("Profile", Actor::User);
+    ASSERT_TRUE(session.set(param::profile, "Neutral look@1"));
+    photo->setProfileStore(store({STANDARD}));
+    EXPECT_EQ(changes, 1);
+}
+
+TEST(Document, ReadOnlyEditsCannotBeChanged)
+{
+    const auto photo = document();
+    change(*photo, param::exposure, 1.0f);
+    change(*photo, param::exposure, 2.0f);
+    photo->undo();
+    core::EditSession session = photo->begin("Exposure", Actor::User);
+    ASSERT_TRUE(session.set(param::exposure, 3.0f));
+    photo->setReadOnly(true);
+    EXPECT_EQ(photo->apply({{{param::exposure, 3.0f}}}, "Exposure", Actor::User).error().code, ErrorCode::ReadOnly);
+    EXPECT_EQ(photo->goTo(0).error().code, ErrorCode::ReadOnly);
+    EXPECT_FALSE(photo->undo());
+    EXPECT_FALSE(photo->redo());
+    EXPECT_EQ(session.commit().error().code, ErrorCode::ReadOnly);
+    EXPECT_FALSE(session.isOpen());
+    EXPECT_EQ(photo->state()->tone.exposure, 1.0f);
+}
+
+TEST(Document, ContinuesARestoredHistory)
+{
+    const auto before = document();
+    change(*before, param::exposure, 1.0f);
+    change(*before, param::exposure, 2.0f);
+    std::vector<core::HistoryEntry> entries = before->history().entries();
+    entries[1].unknown_state_fields = R"({"crop":1})";
+    const auto photo = core::Document::create(before->photo(), photoInfo(), store(), core::History(entries, 1), 50)
+        .value();
+    EXPECT_EQ(photo->state()->tone.exposure, 1.0f);
+    EXPECT_EQ(photo->revision(), 50u);
+    EXPECT_FALSE(photo->isSameImage(49));
+    change(*photo, param::shadows, 7.0f);
+    EXPECT_TRUE(photo->isSameImage(50));
+    EXPECT_TRUE(photo->isSameImage(51));
+    EXPECT_FALSE(photo->isSameImage(52));
+    EXPECT_EQ(exposures(*photo), (std::vector<float>{0.0f, 1.0f, 1.0f}));
+    EXPECT_EQ(photo->history().current().unknown_state_fields, entries[1].unknown_state_fields);
+}
+
+TEST(Document, MeasuredValuesCanBeOutsideTheRanges)
+{
+    const auto photo = document();
+    const model::EditPatch patch{{{param::temperature, 60000.0f}, {param::tint, 150.0f}}};
+    EXPECT_EQ(photo->apply(patch, "White balance", Actor::User).error().code, ErrorCode::InvalidValue);
+    EXPECT_TRUE(photo->applyMeasured(patch, "White balance", Actor::User));
+    EXPECT_EQ(photo->state()->white_balance.custom, (Custom{60000.0f, 150.0f}));
+}

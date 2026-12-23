@@ -87,22 +87,12 @@ model::Result<ParamValue> checkProfile(const ParamRule & rule, const ParamValue 
     return color::toString(*id);
 }
 
-model::Result<ParamValue> checkCurve(const ParamRule & rule, const ParamValue & value)
+model::Result<ParamValue> checkCurveValue(const ParamRule & rule, const ParamValue & value)
 {
-    const color::ToneCurve * given = std::get_if<color::ToneCurve>(&value);
-    if (!given)
+    const color::ToneCurve * curve = std::get_if<color::ToneCurve>(&value);
+    if (!curve)
         return invalid(std::format("{} must be a curve", rule.name));
-    color::ToneCurve curve = *given;
-    for (const Eigen::Vector2f & point : curve.points)
-        if (!point.allFinite() || point.minCoeff() < 0.0f || point.maxCoeff() > 1.0f)
-            return invalid("the points of a curve must be from 0 to 1");
-    if (curve.points.size() == 1)
-        return invalid("a curve needs at least two points, or none");
-    std::ranges::sort(curve.points, {}, [](const Eigen::Vector2f & point) { return point.x(); });
-    for (size_t i = 1; i < curve.points.size(); ++i)
-        if (curve.points[i].x() - curve.points[i - 1].x() < MIN_CURVE_STEP)
-            return invalid("two points of a curve have the same x");
-    return curve;
+    return checkCurve(*curve);
 }
 
 bool isAsShot(const model::EditPatch & patch)
@@ -128,9 +118,23 @@ model::Result<ParamValue> checkValue(ParamId id, const ParamValue & value, const
     case ParamType::Number: return checkNumber(*rule, value);
     case ParamType::Name: return checkName(*rule, value);
     case ParamType::Profile: return checkProfile(*rule, value, profiles);
-    case ParamType::Curve: return checkCurve(*rule, value);
+    case ParamType::Curve: return checkCurveValue(*rule, value);
     }
     std::unreachable();
+}
+
+model::Result<color::ToneCurve> checkCurve(color::ToneCurve curve)
+{
+    for (const Eigen::Vector2f & point : curve.points)
+        if (!point.allFinite() || point.minCoeff() < 0.0f || point.maxCoeff() > 1.0f)
+            return invalid("the points of a curve must be from 0 to 1");
+    if (curve.points.size() == 1)
+        return invalid("a curve needs at least two points, or none");
+    std::ranges::sort(curve.points, {}, [](const Eigen::Vector2f & point) { return point.x(); });
+    for (size_t i = 1; i < curve.points.size(); ++i)
+        if (curve.points[i].x() - curve.points[i - 1].x() < MIN_CURVE_STEP)
+            return invalid("two points of a curve have the same x");
+    return curve;
 }
 
 model::Result<model::EditPatch> checkPatch(const model::EditPatch & patch, const PhotoProfiles & profiles)

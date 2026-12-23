@@ -30,6 +30,9 @@ struct HistoryEntry
     std::string label;
     Actor actor = Actor::Program;
     GroupId group = GroupId::None; /// shared by the entries one change added to several photos
+    /// What a saved file holds beyond the fields of this version, as JSON text. Empty: nothing.
+    std::string unknown_fields = {};
+    std::string unknown_state_fields = {};
 };
 
 class History
@@ -38,6 +41,8 @@ public:
     static constexpr size_t MAX_EDITS = 100; /// not counting entry 0
 
     explicit History(std::shared_ptr<const model::EditState> original);
+    /// The position must be the one of an entry.
+    History(std::vector<HistoryEntry> entries, size_t position);
 
     const std::vector<HistoryEntry> & entries() const;
     size_t position() const;

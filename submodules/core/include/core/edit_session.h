@@ -4,6 +4,7 @@
 #include <string>
 #include <model/edit.h>
 #include <model/error.h>
+#include <model/photo.h>
 #include "core/history.h"
 #include "core/photo_profiles.h"
 
@@ -27,6 +28,8 @@ public:
     void cancel();
 
     bool isOpen() const;
+    /// The session must be open.
+    const model::PhotoId & photo() const;
     /// Only the values that were set.
     const model::EditPatch & patch() const;
     /// The current state plus the patch, null after the end. The same object until one of them changes.

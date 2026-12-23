@@ -1,5 +1,6 @@
 #include "core/history.h"
 
+#include <cassert>
 #include <format>
 #include <random>
 #include <utility>
@@ -20,6 +21,12 @@ History::History(std::shared_ptr<const model::EditState> original)
     m_entries.push_back({std::move(original), "Original"});
 }
 
+History::History(std::vector<HistoryEntry> entries, size_t position) :
+    m_entries(std::move(entries)), m_position(position)
+{
+    assert(m_position < m_entries.size());
+}
+
 const std::vector<HistoryEntry> & History::entries() const
 {
     return m_entries;
@@ -37,12 +44,12 @@ const HistoryEntry & History::current() const
 
 bool History::add(HistoryEntry entry)
 {
-    if (*entry.state == *current().state)
+    if (*entry.state == *current().state && entry.unknown_state_fields == current().unknown_state_fields)
         return false;
     m_entries.resize(m_position + 1);
     m_entries.push_back(std::move(entry));
     if (m_entries.size() > MAX_EDITS + 1)
-        m_entries.erase(m_entries.begin() + 1);
+        m_entries.erase(m_entries.begin() + 1, m_entries.end() - MAX_EDITS);
     m_position = m_entries.size() - 1;
     return true;
 }

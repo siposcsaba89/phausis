@@ -41,7 +41,7 @@ model::Result<CommitResult> EditSession::commit()
 {
     if (!isOpen())
         return ended();
-    const CommitResult result = m_document->add({preview(), std::move(m_label), m_actor, m_group});
+    const auto result = m_document->add({preview(), std::move(m_label), m_actor, m_group});
     cancel();
     return result;
 }
@@ -58,6 +58,11 @@ void EditSession::cancel()
 bool EditSession::isOpen() const
 {
     return m_document != nullptr;
+}
+
+const model::PhotoId & EditSession::photo() const
+{
+    return m_document->photo();
 }
 
 const model::EditPatch & EditSession::patch() const
