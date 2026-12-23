@@ -15,7 +15,8 @@ class DataLock
 {
 public:
     /// Gives AccessDenied with ALREADY_RUNNING while another process holds it.
-    static model::Result<DataLock> take(const std::filesystem::path & folder = core::applicationDataFolder());
+    static model::Result<DataLock> take(const std::filesystem::path & folder = core::applicationDataFolder(),
+        const char * file_name = "pixellight.lock");
 private:
     explicit DataLock(std::shared_ptr<void> file);
 

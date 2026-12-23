@@ -1,23 +1,44 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
+#include <optional>
 #include <vector>
 #include <core/file_system.h>
 #include <model/error.h>
 
 namespace common
 {
+/// What the window remembers of the gallery.
+struct GallerySettings
+{
+    std::optional<std::filesystem::path> last_folder;
+    std::vector<std::filesystem::path> favourites;
+    std::vector<std::filesystem::path> recent; /// the last one first
+    bool folders_shown = true;
+    float folders_width = 240.0f; /// at 100 %
+    bool with_subfolders = true;
+    float thumbnail_size = 208.0f;
+    bool sort_by_time = true;
+    bool descending = true;
+
+    bool operator==(const GallerySettings &) const = default;
+};
+
 struct Settings
 {
     /// Real paths of the folders that AI programs can use through MCP. Empty: none.
     std::vector<std::filesystem::path> mcp_folders;
+    GallerySettings gallery = {};
 };
 
 /// The settings of all PixelLight programs of this user.
 std::filesystem::path defaultSettingsFile();
-/// A missing file gives the defaults, a damaged one an error.
+/// A missing file gives the defaults, a damaged one an error. In the part of the gallery, a value that cannot be used
+/// gives its default.
 model::Result<Settings> readSettings(core::FileSystem & files, const std::filesystem::path & file);
-/// Keeps what other versions have stored in the file.
-model::Result<void> writeSettings(core::FileSystem & files, const std::filesystem::path & file,
-    const Settings & settings);
+/// Reads, changes and writes the settings while no other program does. Keeps what other versions have stored in the file.
+/// Nothing is written when the function returns an error.
+model::Result<Settings> changeSettings(core::FileSystem & files, const std::filesystem::path & file,
+    const std::function<model::Result<void>(Settings &)> & change);
 }
