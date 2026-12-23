@@ -96,10 +96,10 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 - Names such as "Velvia" or "Picture Style" as product names. Avoid them.
 
 ## Check tools
-- `tools/look_checks`: configure with `-DCMAKE_PROJECT_plengine_INCLUDE=<repo>/tools/look_checks/look_checks.cmake`, then
-  build `render_check`. Run everything from an empty folder, because kernel caches are written there.
-  - `compare_python.py <render_check.exe> <platform> <device> <look.json>...` compares the GPU with the Python model.
-  - `render_check <platform> <device> out <profiles dir or -> <raw files>...` renders files into `out/`. Run it once
+- `tools/look_checks`: configure with `-DCMAKE_PROJECT_render_INCLUDE=<repo>/tools/look_checks/look_checks.cmake`, then
+  build `render_check`. Run everything from an empty folder, because it writes temporary files there.
+  - `compare_python.py <render_check.exe> <look.json>...` compares the GPU with the Python model.
+  - `render_check out <profiles dir or -> <raw files>...` renders files into `out/`. Run it once
     with the profiles folder and once with `-`, then `compare_jpeg.py <count> <sheet.png>` scores both against the
     camera JPEG.
-- Remove the hook afterwards with `cmake -UCMAKE_PROJECT_plengine_INCLUDE build/clang-cl`.
+- Remove the hook afterwards with `cmake -UCMAKE_PROJECT_render_INCLUDE build/clang-cl`.

@@ -101,6 +101,16 @@ std::unique_ptr<GpuPhoto> OpenClGpu::load(const model::SensorInfo & sensor, std:
     return photo;
 }
 
+std::unique_ptr<GpuPhoto> OpenClGpu::loadDemosaiced(model::Size size, std::span<const uint16_t> colours)
+{
+    if (colours.size() != size_t(size.width) * size.height * 4)
+        throw napalm::Error("wrong number of colour values");
+    auto photo = std::make_unique<OpenClPhoto>();
+    photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, size.width, size.height);
+    photo->image->write(colours.data());
+    return photo;
+}
+
 void OpenClGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     std::span<std::byte> pixels, StripStatistics * statistics)
 {

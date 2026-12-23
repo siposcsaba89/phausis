@@ -2,7 +2,7 @@ import sys,json,subprocess,os,numpy as np
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,os.path.join(ROOT,'profile_fit'))
 import profile_fit as pf, colour_stage
 from hsm import HueSatMap
-exe,plat,dev=sys.argv[1:4]; S=os.getcwd(); n=128
+exe=sys.argv[1]; S=os.getcwd(); n=128
 rng=np.random.default_rng(0); neutral=np.array([.5,1,.6])
 def model(L,x,e):
     pp=np.clip((x@np.array(L["matrix_cam_wb_to_srgb"]).T)@pf.S2P.T,0,1)
@@ -16,12 +16,12 @@ def model(L,x,e):
         s=L["colour_stage"]; q=np.r_[(np.array(s["chroma_matrix_cb_cr"])-np.eye(2)).ravel(),np.log(s["saturation"]["gain"])]; d=colour_stage.apply(d,q)
     return np.clip(d,0,1)
 bad=0
-for f in sys.argv[4:]:
+for f in sys.argv[2:]:
     L=json.load(open(f))
     x=rng.random((n*n,3))**2; x[:2000]=x[:2000,:1]; x[2000:2100]=1; x=x*np.where(rng.random((n*n,1))<.2,1.4,1); x=np.minimum(x,1/neutral)
     np.c_[x*neutral,np.ones(n*n)].astype('f4').tofile(S+'/syn_in.f32')
     for e in (0,1.0,-1.5):
-        out=subprocess.run([exe,plat,dev,'syn',f,L["cameras"][-1],S+'/syn_in.f32',S+'/syn_out.f32',str(n),str(e)],capture_output=True,text=True,cwd=S)
+        out=subprocess.run([exe,'syn',f,L["cameras"][-1],S+'/syn_in.f32',S+'/syn_out.f32',str(n),str(e)],capture_output=True,text=True,cwd=S)
         if out.returncode: print(f,out.returncode,out.stdout[-300:],out.stderr[-300:]); bad=1; break
         g=np.fromfile(S+'/syn_out.f32','f4').reshape(-1,4)[:,:3]; d=np.abs(g-model(L,x,e))*255
         w=np.argsort(-d.max(1))[:4] if '-v' in os.environ.get('SYNV','') else []

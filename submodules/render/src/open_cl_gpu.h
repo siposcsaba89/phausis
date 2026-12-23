@@ -34,6 +34,8 @@ public:
 
     model::Size maxImageSize() const override;
     std::unique_ptr<GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override;
+    /// RGBA values. For the tool that compares the colour steps with the Python model.
+    std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
         StripStatistics * statistics) override;
     std::vector<Eigen::Vector3f> read(const GpuPhoto & photo, const PixelRect & area) override;

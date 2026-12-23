@@ -1,96 +1,160 @@
-#include <CVLight/cv_light.h>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <future>
+#include <stdexcept>
+#include <string>
+#include <vector>
 #include <color/camera_look.h>
+#include <color/conversion.h>
 #include <opencv2/opencv.hpp>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
-#include <color/conversion.h>
-#include <fstream>
-#include <plengine/debayer.h>
-#include <plengine/hsv_correction.h>
-#include <plengine/tone_mapping.h>
-#include <cstdio>
-#include <cstdlib>
-#include <iostream>
-using namespace pl;
-static rawio::ProfileFiles readProfiles(const std::filesystem::path & path)
+#include <render/gpu_renderer.h>
+#include "open_cl_gpu.h"
+
+namespace
+{
+const int WIDTH = 1200;
+
+rawio::ProfileFiles readProfiles(const std::filesystem::path & path)
 {
     auto files = rawio::readProfileFiles({&path, 1});
-    for (const std::string & problem : files.problems) printf("%s\n", problem.c_str());
+    for (const std::string & problem : files.problems)
+        printf("%s\n", problem.c_str());
     return files;
 }
-static bool findLook(const color::ProfileStore & profiles, const std::string & camera, const color::CameraProfile & base, color::CameraProfile & look)
+
+bool findLook(const color::ProfileStore & profiles, const std::string & camera, color::CameraProfile & profile)
 {
     for (const color::ProfileInfo & info : profiles.list(camera))
-        if (info.camera_default)
-            if (auto found = profiles.build(info.id, base)) { look = *found; return true; }
+    {
+        if (!info.camera_default)
+            continue;
+        if (auto found = profiles.build(info.id, profile))
+        {
+            profile = *found;
+            return true;
+        }
+    }
     return false;
 }
-static int synthetic(napalm::Context * ctx, char ** v)
+
+model::RenderRequest makeRequest(const color::CameraProfile & profile, const std::optional<Eigen::Vector3f> & neutral, model::Size size)
 {
-    const int n = atoi(v[8]);
-    color::CameraProfile base, prof; Eigen::Vector3f neutral(0.5f, 1.0f, 0.6f);
-    base.calibration_temperatures = {3000.f, 6500.f};
-    for (float t : base.calibration_temperatures) base.T_ColorMatrices.push_back(color::colorMatrixFromForward(color::forwardMatrixFromSrgb(Eigen::Matrix3f::Identity()), t, neutral));
-    if (!findLook(*readProfiles(v[4]).store, v[5], base, prof)) { puts("look not loaded"); return 3; }
-    color::UserCameraProfile u; u.color_params.gain = 1; u.color_params.shadow_scale = 1; u.color_params.exposure = float(atof(v[9]));
-    u.updateCameraProfile(prof, neutral);
-    std::cout << "white " << u.camera_white.transpose() << std::endl;
-    std::vector<float> data(n * n * 4); std::ifstream(v[6], std::ios::binary).read((char*)data.data(), data.size() * 4);
-    cmd::ImgOperand a, b, o;
-    for (auto * q : {&a, &b, &o}) q->d_img.reset(ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT), napalm::ImgRegion(n, n), napalm::MEM_FLAG_READ_WRITE));
-    a.d_img->write(data.data(), napalm::SYNC_MODE_BLOCKING);
-    cmd::HSVCorrection h(*ctx); cmd::ToneMapping t(*ctx);
-    h.getParams().initRawMatrices(*ctx, Eigen::Matrix3f::Identity(), prof); t.getParams().init(*ctx);
-    h.setInOut(&a, &b); t.setInOut(&b, &o); h.getParams().update(*ctx, prof, u); t.getParams().update(*ctx, u);
-    h.execute(); ctx->finish(0); t.execute(); ctx->finish(0);
-    o.d_img->read(data.data(), napalm::SYNC_MODE_BLOCKING);
-    std::ofstream(v[7], std::ios::binary).write((char*)data.data(), data.size() * 4);
+    model::RenderRequest request;
+    request.state = std::make_shared<const model::EditState>();
+    request.profile = std::make_shared<const color::CameraProfile>(profile);
+    request.white_balance = color::asShotWhiteBalance(neutral, profile);
+    request.output_size = size;
+    request.format = model::OutputFormat::Rgb16;
+    return request;
+}
+
+/// Camera colours from a file go through the colour and tone steps.
+int renderColours(char ** v)
+{
+    const int n = atoi(v[6]);
+    const size_t count = size_t(n) * n;
+    const Eigen::Vector3f neutral(0.5f, 1.0f, 0.6f);
+    color::CameraProfile profile;
+    profile.calibration_temperatures = {3000.0f, 6500.0f};
+    for (const float t : profile.calibration_temperatures)
+        profile.T_ColorMatrices.push_back(
+            color::colorMatrixFromForward(color::forwardMatrixFromSrgb(Eigen::Matrix3f::Identity()), t, neutral));
+    if (!findLook(*readProfiles(v[2]).store, v[3], profile))
+        throw std::runtime_error("look not loaded");
+
+    std::vector<float> values(count * 4);
+    std::ifstream(v[4], std::ios::binary).read(reinterpret_cast<char *>(values.data()), values.size() * sizeof(float));
+    std::vector<uint16_t> colours(values.size());
+    for (size_t i = 0; i < values.size(); ++i)
+        colours[i] = uint16_t(values[i] * 65535.0f + 0.5f);
+
+    model::RenderRequest request = makeRequest(profile, neutral, {n, n});
+    model::EditState state;
+    state.tone.exposure = float(atof(v[7]));
+    request.state = std::make_shared<const model::EditState>(state);
+
+    render::OpenClGpu gpu({});
+    const auto photo = gpu.loadDemosaiced({n, n}, colours);
+    std::vector<uint16_t> pixels(count * 3);
+    gpu.render(*photo, render::prepareRender(request, {{n, n}}), {0, n}, std::as_writable_bytes(std::span(pixels)), nullptr);
+    for (size_t i = 0; i < count; ++i)
+    {
+        for (size_t c = 0; c < 3; ++c)
+            values[i * 4 + c] = pixels[i * 3 + c] / 65535.0f;
+        values[i * 4 + 3] = 1.0f;
+    }
+    std::ofstream(v[5], std::ios::binary).write(reinterpret_cast<const char *>(values.data()), values.size() * sizeof(float));
     return 0;
 }
+
+void renderPhoto(model::Renderer & renderer, model::PhotoSource & photos, const color::ProfileStore & profiles,
+    const model::PhotoId & photo, const std::string & out)
+{
+    const auto info = photos.readInfo(photo);
+    if (!info)
+        throw std::runtime_error(info.error().message);
+    color::CameraProfile profile = info->own_profiles[0];
+    findLook(profiles, info->metadata.model, profile);
+
+    const color::Rect2i & area = info->sensor.linearization.active_area;
+    model::RenderRequest request = makeRequest(profile, info->as_shot_neutral, {WIDTH, WIDTH * area.h / area.w});
+    request.photo = photo;
+    std::promise<model::Result<model::RenderResult>> promise;
+    renderer.render(request, [&](model::Result<model::RenderResult> result) { promise.set_value(std::move(result)); });
+    auto result = promise.get_future().get();
+    if (!result)
+        throw std::runtime_error(result.error().message);
+
+    cv::Mat image(result->image.size.height, WIDTH, CV_16UC3, result->image.pixels.data()), bgr;
+    const cv::Scalar mean = cv::mean(image) / 65535.0;
+    image.convertTo(bgr, CV_8U, 1.0 / 257.0);
+    cv::cvtColor(bgr, bgr, cv::COLOR_RGB2BGR);
+    cv::imwrite(out + "_render.png", bgr);
+
+    auto preview = photos.readPreview(photo, 800);
+    if (preview)
+    {
+        cv::cvtColor(cv::Mat(preview->size.height, preview->size.width, CV_8UC3, preview->pixels.data()), bgr, cv::COLOR_RGB2BGR);
+        cv::imwrite(out + "_camera.png", bgr);
+    }
+
+    color::UserCameraProfile user;
+    user.color_params.color_temprature = request.white_balance;
+    user.updateCameraProfile(profile);
+    const Eigen::Vector3f white = user.T_PCS_Cam * info->as_shot_neutral.value_or(user.camera_white);
+    printf("%s: %s\n  %s pattern %d, as shot %.0f K tint %.1f, white->PCS %.4f %.4f %.4f, mean %.3f %.3f %.3f\n", profile.name.c_str(),
+        photo.path.string().c_str(), info->metadata.model.c_str(), int(info->sensor.mosaic.pattern), request.white_balance.temperature(),
+        request.white_balance.tint(), white[0] / white[1], 1.0f, white[2] / white[1], mean[0], mean[1], mean[2]);
+}
+}
+
 int main(int c, char ** v)
 {
-    napalm::Context * ctx = napalm::createContext("OpenCL", {.device = napalm::DeviceId{atoi(v[1]), atoi(v[2])}});
-    if (std::string(v[3]) == "syn") return synthetic(ctx, v);
-    const std::string looks = v[4];
-    const rawio::ProfileFiles profiles = looks == "-" ? rawio::readProfileFiles({}) : readProfiles(looks);
-    rawio::PhotoFiles photos;
-    for (int a = 5; a < c; ++a)
+    try
     {
-        const auto info = photos.readInfo({v[a]});
-        const auto samples = photos.readSensorData({v[a]});
-        if (!info || !samples) { printf("%s\n", (info ? samples.error() : info.error()).message.c_str()); continue; }
-        std::string base = std::string(v[3]) + "/" + std::to_string(a - 5) + (looks == "-" ? "b" : "l");
-        auto preview = photos.readPreview({v[a]}, 800);
-        cv::Mat prev; if (preview) prev = cv::Mat(preview->size.height, preview->size.width, CV_8UC3, preview->pixels.data());
-        const model::SensorInfo & r = info->sensor;
-        color::CameraProfile prof = info->own_profiles[0], look; if (findLook(*profiles.store, info->metadata.model, prof, look)) prof = look; printf("%s: ", prof.name.c_str());
-        color::UserCameraProfile u;
-        u.color_params.color_temprature = color::asShotWhiteBalance(info->as_shot_neutral, prof);
-        u.color_params.gain = info->gain; u.color_params.shadow_scale = info->shadow_scale;
-        u.updateCameraProfile(prof);
-        Eigen::Vector3f w = u.T_PCS_Cam * info->as_shot_neutral.value_or(u.camera_white);
-        cmd::ImgOperand raw, rgb, p0, p1; auto & aa = r.linearization.active_area;
-        const int ow = 1200, oh = ow * aa.h / aa.w;
-        const auto F = cvl::toNapalm(r.mosaic.data_format);
-        raw.d_img.reset(ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R, F), napalm::ImgRegion(r.size.width, r.size.height), napalm::MEM_FLAG_READ_WRITE));
-        raw.d_img->write(samples->data(), napalm::SYNC_MODE_BLOCKING);
-        std::unique_ptr<napalm::Img> lin(ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_R, F), napalm::ImgRegion(aa.w, aa.h), napalm::MEM_FLAG_READ_WRITE));
-        rgb.d_img.reset(ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, F), napalm::ImgRegion(aa.w, aa.h), napalm::MEM_FLAG_READ_WRITE));
-        for (auto * q : {&p0, &p1}) q->d_img.reset(ctx->createImg(napalm::ImgFormat(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT), napalm::ImgRegion(ow, oh), napalm::MEM_FLAG_READ_WRITE));
-        cmd::Debayer d(*ctx); cmd::HSVCorrection h(*ctx); cmd::ToneMapping t(*ctx);
-        Eigen::Matrix3f T = Eigen::Matrix3f::Identity(); T(0, 0) = float(aa.w) / ow; T(1, 1) = float(aa.h) / oh;
-        h.getParams().initRawMatrices(*ctx, T, prof);
-        d.getParams().init(*ctx, r.linearization, r.mosaic); t.getParams().init(*ctx);
-        d.setInOut(&raw, &rgb); h.setInOut(&rgb, &p0); t.setInOut(&p0, &p1); d.setLinearizedImage(lin.get());
-        d.execute(); ctx->finish(0);
-        h.getParams().update(*ctx, prof, u); t.getParams().update(*ctx, u);
-        h.execute(); ctx->finish(0); t.execute(); ctx->finish(0);
-        cv::Mat out(oh, ow, CV_32FC4); p1.d_img->read(out.data, napalm::SYNC_MODE_BLOCKING);
-        cv::Mat o8; out.convertTo(o8, CV_8UC4, 255); cv::cvtColor(o8, o8, cv::COLOR_RGBA2BGR); cv::imwrite(base + "_render.png", o8);
-        cv::Scalar m = cv::mean(out);
-        if (!prev.empty()) { cv::cvtColor(prev, prev, cv::COLOR_RGB2BGR); cv::imwrite(base + "_camera.png", prev); }
-        printf("%s\n  %s pattern %d, preview %dx%d, as shot %.0f K tint %.1f, white->PCS %.4f %.4f %.4f, mean %.3f %.3f %.3f\n", v[a], info->metadata.model.c_str(), int(r.mosaic.pattern), prev.cols, prev.rows,
-            u.color_params.color_temprature.temperature(), u.color_params.color_temprature.tint(), w[0]/w[1], 1.f, w[2]/w[1], m[0], m[1], m[2]);
+        if (c == 8 && std::string(v[1]) == "syn")
+            return renderColours(v);
+        if (c < 4)
+        {
+            puts("render_check <out dir> <profiles dir or -> <raw files>...\n"
+                 "render_check syn <look.json> <camera> <in.f32> <out.f32> <n> <exposure>");
+            return 2;
+        }
+        const std::string looks = v[2];
+        const rawio::ProfileFiles profiles = looks == "-" ? rawio::readProfileFiles({}) : readProfiles(looks);
+        const auto photos = std::make_shared<rawio::PhotoFiles>();
+        render::GpuRenderer renderer(photos);
+        for (int a = 3; a < c; ++a)
+            renderPhoto(renderer, *photos, *profiles.store, {v[a]}, std::string(v[1]) + "/" + std::to_string(a - 3) + (looks == "-" ? "b" : "l"));
+        return 0;
     }
-    fflush(stdout);
+    catch (const std::exception & e)
+    {
+        printf("%s\n", e.what());
+        return 3;
+    }
 }
