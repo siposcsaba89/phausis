@@ -335,8 +335,24 @@ stages use 16-bit float, and the preview output 8 bits. Reference images against
   `VkImage` with its layout. The renderer finishes writing before it hands the image over.
 - The CUDA backend is removed. It was never run on real data.
 
-Order of backends: today's OpenCL, then Vulkan, then Metal if MoltenVK is not good enough. Kernels stay in OpenCL C. OpenCL is
-the only backend for the kernels until step 12. clspv or Slang for Vulkan is chosen then; the first experiment showed that clspv is workable.
+Order of backends: today's OpenCL, then Vulkan (step 9), then Metal if MoltenVK is not good enough.
+
+Vulkan is a second backend inside `napalm`, so `render` stays mostly the same and both backends can be compared on the same photo.
+OpenCL is removed when Vulkan gives matching pictures at a good speed. What the backend needs:
+
+- `napalm` accepts a device made by somebody else, because the window and the kernels must use the same one. Without a window it creates its own.
+- An image can be handed out as a `VkImage`. The OpenGL sharing is removed.
+- Programs are loaded from SPIR-V.
+- A kernel knows for each argument whether it is a buffer, an image or a number, and whether it is written. From this `napalm` places
+  the barriers, which OpenCL did for us.
+- The drawing code of the window stays outside `napalm`. They share only the device, the lock around its queue and the finished image.
+
+Kernels stay in OpenCL C and are compiled by clspv when PixelLight is developed, never on the user's computer. The SPIR-V files are
+in the repository, so building PixelLight does not need clspv, and a test finds files that are older than their source. A kernel is
+ported to Slang only if clspv gives trouble with it: a crash, a wrong picture or poor speed on one of the graphics makers.
+
+Rules for the kernels: no 16-bit float arithmetic, because many graphics chips lack it (images stored as 16-bit float are fine). 8 and
+16-bit buffers and integers are optional in Vulkan, and so are groups of 256. They are checked at the start, and a missing one is a clear error.
 
 ### Way to the screen
 
@@ -347,7 +363,11 @@ Until the kernels run on Vulkan, the preview reaches the screen in the first of 
 3. **A copy of the finished preview,** smaller while a slider moves and sharp when it is released.
 
 That a copy fits into one screen refresh is no reason to use it: it costs energy on every update, and the time is needed for more
-processing steps, faster screens and HDR. Step 12 makes all three unnecessary. If many small computers cannot share, step 12 moves forward.
+processing steps, faster screens and HDR. Step 9 makes all three unnecessary. It comes right after the first window, because sharing
+cannot be relied on: AMD's Windows drivers do not list the OpenCL extensions for it, and Intel's list only a part of them.
+
+The finished image is handed over like this: the render thread waits until OpenCL is done and only then gives the image to the window.
+Three images take turns, and a newer request replaces one that has not started. With semaphores a slow kernel would hold up the whole window.
 
 ### User interface
 
@@ -360,8 +380,8 @@ The final app uses RmlUi with SDL 3, both from vcpkg. Layout and style are RML a
 - The gallery creates elements and textures only for visible items and a few rows around them, and reuses them while scrolling.
 - We write ourselves: gallery grid, curve editor, histogram, menus, resizable panels, and undo in text fields. New controls and the
   drawing backend live in our code. Small fixes to RmlUi itself are patches in our own vcpkg port and are offered to the project.
-- RmlUi's Vulkan backend creates its own device. It is changed to accept ours, first in the experiment of step 6.
-  RmlUi has no Metal backend.
+- RmlUi's own Vulkan renderer creates its own device, and in version 6.3 it draws no gradients. We use our own small renderer from the
+  experiment of step 6. It has no `box-shadow`, filters or masks, so the style sheets do not use them. RmlUi has no Metal backend.
 - The top bar is also the title bar: photo name, Gallery/Edit switch, search and window buttons. The window keeps its normal system
   frame, so moving, snapping, resizing and the shadow stay with the system. The code for each system is in one file of the client.
   Where it is missing, or when the user asks for it, the app shows the normal title bar.
@@ -425,15 +445,15 @@ it is done, so nothing is built only to bridge the time.
    command lists.
 6. **ImGui app removed, and an experiment for the way to the screen.** OpenCL writes an image that Vulkan shows without a copy
    (`cl_khr_external_memory`, `cl_khr_external_semaphore`), with RmlUi drawing on our Vulkan device. The experiment lists what RmlUi's
-   Vulkan backend cannot draw. It and the test program of 2026-12-23 must also run on a computer with integrated graphics.
-   If a small computer cannot share the image, the other ways of "Way to the screen" are measured there before going back to OpenGL.
+   Vulkan backend cannot draw. Other graphics chips are tested later, with the real app.
 7. **`rawio` and `render`** separated, still on OpenCL, with a small command line that renders a photo. The pictures do not change.
 8. **RmlUi app, first part:** own title bar, one photo, sliders made from the parameter list, undo and saving.
-9. **Full command line, then MCP server.** From here on, each new editing function must work in the window and in MCP.
-10. **Editor complete:** curve, histogram, profiles, picker, zoom, export. The known image bugs are fixed one at a time, each with new
+9. **Kernels on Vulkan,** as a second backend in `napalm`, compared with the reference images and with OpenCL. Then OpenCL and the
+   sharing are removed.
+10. **Full command line, then MCP server.** From here on, each new editing function must work in the window and in MCP.
+11. **Editor complete:** curve, histogram, profiles, picker, zoom, export. The known image bugs are fixed one at a time, each with new
     reference images.
-11. **Gallery,** with copy style to many photos, group undo and batch export.
-12. **Kernels on Vulkan,** then the sharing with OpenCL is removed.
+12. **Gallery,** with copy style to many photos, group undo and batch export.
 13. **Catalogue, blur detection, Linux, macOS, AI models.**
 
 ## 10. Decisions
@@ -446,7 +466,8 @@ it is done, so nothing is built only to bridge the time.
 | Core and GPU | Interfaces in a separate `model` module | Core is tested without a GPU |
 | Threads | Core on the main thread | Less code, no locks |
 | UI | RmlUi, MIT, only in the client | Small, modern look, control over window and GPU. Replaceable. |
-| Kernels | OpenCL C; clspv or Slang for Vulkan is chosen in step 12 | Keeps tested code |
+| Kernels | OpenCL C, compiled by clspv for Vulkan; Slang only where clspv gives trouble | Keeps tested code, one change at a time |
+| Vulkan for the kernels | Right after the first window | One image for kernels and display on every graphics maker |
 | Truth of edits | JSON file next to the photo | Safe to move and back up |
 | Order of the clients | Thin window first, then command line and MCP | The way to the screen is the largest risk |
 

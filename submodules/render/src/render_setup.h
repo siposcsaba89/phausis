@@ -23,7 +23,7 @@ struct HueSatTable
 };
 
 /// The exports of today use 16-bit integers between the stages, the previews 32-bit float. Both give slightly different
-/// images. Step 10 replaces them with 16-bit float.
+/// images. Step 11 replaces them with 16-bit float.
 enum class StageFormat
 {
     Float32,

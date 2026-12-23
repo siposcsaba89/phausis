@@ -16,7 +16,7 @@ Steps are numbered as in section 9 of the architecture.
 | 5. Core, part 2: loading, queues, saved files | Done on 2026-12-23. All 179 reference images are bit-identical, 183 tests need no GPU. |
 | 5. Core, part 3: parameter and command lists | Done on 2026-12-23. All 179 reference images are bit-identical, 212 tests need no GPU. |
 | 6. ImGui app removed | Done on 2026-12-23. All 179 reference images are bit-identical. |
-| 6. Way to the screen: experiment | Not started. Needs a computer with Intel or AMD graphics. |
+| 6. Way to the screen: experiment | Done on 2026-12-23 on the GeForce GTX 1080: sharing works. Other graphics chips are tested later. |
 | 7. `rawio` | Done on 2026-12-23. All 179 reference images are bit-identical, 259 tests need no GPU. |
 | 7. `render` and a small command line | Done on 2026-12-23. All 179 reference images are bit-identical, 309 tests need no GPU, 10 need one. |
 | 8. RmlUi app, and later steps | Not started |
@@ -29,7 +29,9 @@ Steps are numbered as in section 9 of the architecture.
 - MCP must offer every editing function the UI has.
 - Computers without Vulkan do not need support.
 - OpenCL C is preferred over GLSL.
-- OpenCL stays the only backend for the kernels until step 12. The choice between clspv and Slang for Vulkan is made then.
+- The kernels move to Vulkan right after the first window (step 9), compiled by clspv. Slang only for a kernel that gives trouble.
+- The preview is not copied through main memory where this can be avoided, because a copy costs energy and time needed later.
+- Tests on other graphics chips come later and do not hold up the window. The owner expects sharing to work there.
 - Before other work on speed: responsive on small computers and low energy use.
 - RmlUi instead of Qt Quick for the final app, after trying a test program.
 - The ImGui app was removed before the new window exists. Nothing is built that the final app does not keep.
@@ -339,7 +341,7 @@ Decided while building, because the architecture leaves it open:
 - `region` is a part of the image that `render()` returns for the whole region. Today that is the sensor without its border. When crop and
   rotation exist, it is a part of the cropped, upright image.
 - `Priority::Export` uses 16-bit integers between the stages and everything else 32-bit float, as before. The two give slightly different
-  pictures. Step 10 should end this.
+  pictures. Step 11 should end this.
 - A probe has the priority of a visible preview, and its radius is a share of the width of the sensor. Only pixels inside the image count.
 - A pixel counts as clipped when a channel is shown as 255 after rounding to 8 bits.
 - An output side has at most 65535 pixels and an image at most 268 million. An unknown `process_version` gives `Unsupported`.
@@ -385,7 +387,7 @@ For the next parts:
 - `napalm::ContextOptions` is the place for the extra options of a shared context. OpenCL and Vulkan must use the same device, and
   `RendererOptions` cannot name one yet.
 - A client passes results to its main thread with `Workspace::post()`.
-- Photos lie as the sensor saw them until step 10. The picker of the core already converts from the upright image, so on a rotated photo the window
+- Photos lie as the sensor saw them until step 11. The picker of the core already converts from the upright image, so on a rotated photo the window
   must not use it as it is, or the wrong place is measured.
 - The place of the edits that cannot be saved next to the photo is chosen in `clients/cli` (`PixelLight/edits`). All clients must use the same one.
 
@@ -429,10 +431,35 @@ ever needed.
 
 `submodules/plengine/examples` and `viewer_check` are removed. The last commit with them is `f94b6ee`. The camera profiles moved to
 `profiles/`. Worth keeping from it: shared images are released first, then the compute context, then the window with its graphics context.
-napalm's OpenGL sharing has no user in this repository now. It stays until the experiment has decided the way to the screen.
+napalm's OpenGL sharing has no user in this repository now. It is removed in step 9.
 
 The owner's computer (GTX 1080, driver 582.66) lists `cl_khr_external_memory_win32` and `cl_khr_external_semaphore_win32`, with opaque
-Win32 handles for images. No image has been shared yet.
+Win32 handles for images.
+
+## Step 6: way to the screen
+
+`D:\Projects\vulkan_display_test` shows an image written by OpenCL in a Vulkan window without a copy, with RmlUi around it. It is not part
+of this repository. Its README has all results and lessons. Measured on a GeForce GTX 1080 with driver 582.66:
+
+| Test | Result |
+|---|---|
+| Sharing, 36 cases from 1 x 1 to 6000 x 4000 | every pixel right |
+| Slider to finished frame, 1600 x 900 / 3840 x 2160 | median 1.5 / 3.8 ms |
+| The same at 3840 x 2160 with a copy through main memory | median 8.3 ms |
+| Unfinished pictures on the screen | 0 of about 60 read back |
+
+- The copy is written and tested. It stays as the last way for computers that cannot share, until step 9.
+- The device of OpenCL and Vulkan is matched by the device UUID only. NVIDIA's OpenCL returns a wrong driver UUID.
+- The SDL 3 of vcpkg has no Vulkan support. The surface is created from the window handle.
+- Not explained: two early runs drew about 50 frames in 30 s without input, six later ones 1 or 2. Check this in the real app.
+
+What drivers list for OpenCL on Windows, from public reports at opencl.gpuinfo.org (a sample, not measured by us):
+
+| Maker | Sharing with Vulkan |
+|---|---|
+| NVIDIA | all needed extensions |
+| Intel | the base extension, but not the one for Windows handles. The source of Intel's driver accepts such a handle anyway. |
+| AMD | none of them, in three full reports. OpenCL can share with Direct3D 11 there. |
 
 ## Known bugs
 
