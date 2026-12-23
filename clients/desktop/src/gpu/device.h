@@ -1,22 +1,18 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <vector>
+#include <napalm/vulkan/device.h>
 #include "gpu/memory.h"
 
 namespace desktop::gpu
 {
-/// The same graphics chip has the same number in Vulkan and OpenCL.
-using DeviceUuid = std::array<uint8_t, 16>;
-
 struct DeviceInfo
 {
     static constexpr uint32_t NO_FAMILY = UINT32_MAX;
@@ -26,14 +22,15 @@ struct DeviceInfo
     std::string driver;
     VkPhysicalDeviceType type = VK_PHYSICAL_DEVICE_TYPE_OTHER;
     uint32_t version = 0;
-    DeviceUuid uuid{};
+    bool runs_kernels = false;
+    uint32_t kernel_family = NO_FAMILY; /// can be the same as family
     uint32_t family = NO_FAMILY; /// can draw and show pictures in the window
     std::set<std::string> extensions;
 };
 
 bool isUsable(const DeviceInfo & device);
-/// The chip of the renderer if it can show pictures, otherwise the fastest kind. Null when none can.
-const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, const std::optional<DeviceUuid> & renderer);
+/// The fastest kind that can show pictures, and one that also runs the kernels first. Null when there is none.
+const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices);
 
 struct ValidationLog
 {
@@ -63,7 +60,8 @@ private:
     std::shared_ptr<ValidationLog> m_log = std::make_shared<ValidationLog>();
 };
 
-/// Every use of the queue goes through this class, so several threads can share it.
+/// Every use of the queue goes through this class, so several threads can share it. The kernels have their own queue when
+/// the chip has a family for them, otherwise they share this one.
 class Device
 {
 public:
@@ -75,6 +73,7 @@ public:
     operator VkDevice() const { return m_device; }
     const DeviceInfo & info() const;
     VmaAllocator allocator() const;
+    const napalm::vulkan::SharedDevice & forKernels() const;
 
     /// Returns a number for wait().
     uint64_t submit(VkSubmitInfo info);
@@ -84,13 +83,13 @@ public:
     void waitForAll();
     /// Runs the commands and waits for them.
     void run(const std::function<void(VkCommandBuffer)> & record);
-    uint32_t memoryType(uint32_t allowed, VkMemoryPropertyFlags wanted) const;
 private:
     DeviceInfo m_info;
     VkDevice m_device = nullptr;
     VkQueue m_queue = nullptr;
     VmaAllocator m_allocator = nullptr;
     std::mutex m_queue_mutex;
+    napalm::vulkan::SharedDevice m_for_kernels;
     VkSemaphore m_timeline = nullptr;
     uint64_t m_last = 0;
 };

@@ -12,7 +12,7 @@
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
 #include <render/gpu_renderer.h>
-#include "open_cl_gpu.h"
+#include "napalm_gpu.h"
 
 namespace
 {
@@ -77,7 +77,7 @@ int renderColours(char ** v)
     state.tone.exposure = float(atof(v[7]));
     request.state = std::make_shared<const model::EditState>(state);
 
-    render::OpenClGpu gpu({});
+    render::NapalmGpu gpu({});
     const auto photo = gpu.loadDemosaiced({n, n}, colours);
     std::vector<uint16_t> pixels(count * 3);
     gpu.render(*photo, render::prepareRender(request, {{n, n}}), {0, n}, std::as_writable_bytes(std::span(pixels)), nullptr);

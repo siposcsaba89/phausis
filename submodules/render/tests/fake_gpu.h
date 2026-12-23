@@ -67,6 +67,14 @@ public:
         return std::make_unique<Photo>(m_state, name, sensor.size);
     }
 
+    void render(const render::GpuPhoto &, const render::RenderSetup & setup, const render::Strip & strip,
+        const render::WindowImage &, render::StripStatistics * statistics) override
+    {
+        m_state.add("window " + std::to_string(strip.first_row));
+        if (statistics)
+            statistics->histogram[1][7] = uint32_t(strip.rows) * setup.output_size.width;
+    }
+
     void render(const render::GpuPhoto & photo, const render::RenderSetup & setup, const render::Strip & strip,
         std::span<std::byte> pixels, render::StripStatistics * statistics) override
     {

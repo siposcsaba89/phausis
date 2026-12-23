@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,12 @@ struct Info
     std::string model;
     std::string lens; /// empty when unknown
     std::string picture_style; /// empty when unknown
+    std::string capture_time; /// "2020:12:31 23:59:59" when valid, not checked
+    std::string utc_offset; /// "+01:00" when valid, not checked
+    std::optional<int64_t> iso; /// this and the next three are not checked either
+    std::optional<double> shutter_seconds;
+    std::optional<double> aperture;
+    std::optional<double> focal_length;
     int32_t width = 0;
     int32_t height = 0;
     int32_t orientation = 1; /// EXIF orientation

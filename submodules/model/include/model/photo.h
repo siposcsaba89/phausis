@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
-#include <string>
 #include <vector>
 #include <Eigen/Dense>
 #include <color/geometry.h>
@@ -12,6 +11,7 @@
 #include <color/sensor.h>
 #include "model/error.h"
 #include "model/image.h"
+#include "model/metadata.h"
 
 namespace model
 {
@@ -20,14 +20,6 @@ struct PhotoId
     std::filesystem::path path; /// full real path
 
     auto operator<=>(const PhotoId &) const = default;
-};
-
-struct Metadata
-{
-    std::string make;
-    std::string model;
-    std::optional<std::string> picture_style;
-    std::string lens;
 };
 
 struct SensorInfo

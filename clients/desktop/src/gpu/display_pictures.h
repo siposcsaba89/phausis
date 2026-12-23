@@ -1,0 +1,75 @@
+#pragma once
+
+#include <array>
+#include <condition_variable>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <model/image.h>
+#include <render/display.h>
+#include "gpu/device.h"
+#include "gpu/memory.h"
+
+namespace desktop::gpu
+{
+class DisplayPicture;
+
+/// Images that the renderer writes and the window shows without a copy. Three take turns: one is on the screen, one is
+/// ready and one is being written.
+class DisplayPictures final : public render::Display, public std::enable_shared_from_this<DisplayPictures>
+{
+public:
+    static constexpr int COUNT = 3;
+    static constexpr VkFormat FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
+
+    explicit DisplayPictures(Device & device);
+
+    const napalm::vulkan::SharedDevice & device() const override;
+    /// Returns null after stop(). The image belongs to the writer until the result is dropped or shown.
+    std::shared_ptr<render::WindowImage> take(model::Size size) override;
+    void stop();
+private:
+    friend class DisplayPicture;
+
+    struct Slot
+    {
+        model::Size size;
+        uint64_t generation = 0;
+        bool free = true;
+        uint64_t last_use = 0;
+        Image image;
+    };
+
+    void resize(Slot & slot, model::Size size);
+    void giveBack(int index, uint64_t last_use);
+
+    Device & m_device;
+    std::mutex m_mutex;
+    std::condition_variable m_changed;
+    bool m_stopped = false;
+    uint64_t m_generation = 0;
+    std::array<Slot, COUNT> m_slots;
+};
+
+/// One of the images, until this object is dropped.
+class DisplayPicture final : public render::WindowImage
+{
+public:
+    DisplayPicture(std::shared_ptr<DisplayPictures> owner, int index);
+    ~DisplayPicture() override;
+    DisplayPicture(const DisplayPicture &) = delete;
+    DisplayPicture & operator=(const DisplayPicture &) = delete;
+
+    /// An image with the same index and generation is the same one.
+    int index() const;
+    uint64_t generation() const;
+    VkImage image() const override;
+    VkImageView view() const;
+    /// The image is free when the commands with this number have finished.
+    void usedUntil(uint64_t number);
+private:
+    const std::shared_ptr<DisplayPictures> m_owner;
+    const int m_index;
+    uint64_t m_last_use = 0;
+};
+}

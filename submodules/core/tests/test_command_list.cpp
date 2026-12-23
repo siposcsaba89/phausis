@@ -118,7 +118,8 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
     }
     EXPECT_EQ(names, (std::set<std::string_view>{"get_photo_info", "list_params", "get_edit", "set_params",
         "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "undo", "redo",
-        "get_history", "go_to_history", "copy_settings", "list_photos", "render_preview", "export_start", "job_status", "job_cancel"}));
+        "get_history", "go_to_history", "copy_settings", "list_photos", "render_preview", "export_start", "job_status", "job_cancel",
+        "auto_white_balance"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
@@ -135,6 +136,7 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"list_profiles", {{"photo", PHOTO}}},
         {"set_white_balance_from_point",
             {{"photo", PHOTO}, {"revision", revision()}, {"x", 0.5}, {"y", 0.5}, {"radius", 0.01}}},
+        {"auto_white_balance", {{"photo", PHOTO}}},
         {"undo", {{"photo", PHOTO}}},
         {"redo", {{"photo", PHOTO}}},
         {"get_history", {{"photo", PHOTO}}},

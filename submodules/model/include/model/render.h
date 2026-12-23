@@ -27,6 +27,13 @@ enum class ViewId : uint64_t
 {
 };
 
+/// A picture that stays in the memory of the graphics chip. Only the window that shows it knows the real type.
+class DisplayImage
+{
+public:
+    virtual ~DisplayImage() = default;
+};
+
 struct RenderRequest
 {
     PhotoId photo;
@@ -38,6 +45,7 @@ struct RenderRequest
     OutputFormat format = OutputFormat::Rgba8;
     Priority priority = Priority::VisiblePreview;
     std::optional<ViewId> view; /// a new request replaces a waiting one with the same view
+    bool for_window = false; /// the result can be a DisplayImage instead of pixels
 };
 
 struct RenderStatistics
@@ -48,8 +56,9 @@ struct RenderStatistics
 
 struct RenderResult
 {
-    Image image;
+    Image image; /// without pixels when there is a display_image
     std::optional<RenderStatistics> statistics; /// only for previews
+    std::shared_ptr<DisplayImage> display_image;
 };
 
 /// Calls return at once. The completion runs exactly once, on any thread.

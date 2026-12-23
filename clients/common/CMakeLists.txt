@@ -25,7 +25,7 @@ add_library(${PROJECT_NAME} STATIC
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_link_libraries(${PROJECT_NAME}
     PUBLIC ::core ::model nlohmann_json::nlohmann_json
-    PRIVATE ::rawio)
+    PRIVATE ::analysis ::rawio)
 if (WIN32)
     target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()

@@ -10,8 +10,8 @@ PictureDisplay::PictureDisplay(Device & device, UiRenderer & renderer) :
 {
     for (Copy & copy : m_copies)
         copy.set = m_renderer.createPictureSet();
-    for (Shared & shared : m_shared)
-        shared.set = m_renderer.createPictureSet();
+    for (DisplaySet & display : m_display_sets)
+        display.set = m_renderer.createPictureSet();
 }
 
 void PictureDisplay::show(const model::Image & picture)
@@ -41,12 +41,12 @@ void PictureDisplay::show(const model::Image & picture)
     std::memcpy(copy->staging.data(), picture.pixels.data(), bytes);
     copy->staging.flush();
     m_next_copy = copy;
-    m_next_shared.reset();
+    m_next.reset();
 }
 
-void PictureDisplay::show(std::shared_ptr<SharedPicture> picture)
+void PictureDisplay::show(std::shared_ptr<DisplayPicture> picture)
 {
-    m_next_shared = std::move(picture);
+    m_next = std::move(picture);
     m_next_copy = nullptr;
 }
 
@@ -59,26 +59,26 @@ void PictureDisplay::record(VkCommandBuffer commands)
 {
     if (m_next_copy)
     {
-        leaveShared(commands);
+        m_shown.reset();
         recordCopy(commands, *m_next_copy);
         m_shown_copy = std::exchange(m_next_copy, nullptr);
         m_texture.set = m_shown_copy->set;
     }
-    else if (m_next_shared)
+    else if (m_next)
     {
-        leaveShared(commands);
         m_shown_copy = nullptr;
-        m_shown_shared = std::move(m_next_shared);
-        imageBarrier(commands, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-            imageBarrier(m_shown_shared->image(), VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                0, VK_ACCESS_SHADER_READ_BIT, VK_QUEUE_FAMILY_EXTERNAL, m_device.info().family));
-        Shared & shared = m_shared[m_shown_shared->index()];
-        if (shared.generation != m_shown_shared->generation())
+        m_shown = std::move(m_next);
+        // the kernels ran on another queue, but they have finished
+        imageBarrier(commands, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+            imageBarrier(m_shown->image(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT));
+        DisplaySet & display = m_display_sets[m_shown->index()];
+        if (display.generation != m_shown->generation())
         {
-            m_renderer.pointPictureSet(shared.set, m_shown_shared->view());
-            shared.generation = m_shown_shared->generation();
+            m_renderer.pointPictureSet(display.set, m_shown->view());
+            display.generation = m_shown->generation();
         }
-        m_texture.set = shared.set;
+        m_texture.set = display.set;
     }
 }
 
@@ -95,22 +95,11 @@ void PictureDisplay::recordCopy(VkCommandBuffer commands, Copy & copy)
             VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT));
 }
 
-void PictureDisplay::leaveShared(VkCommandBuffer commands)
-{
-    if (!m_shown_shared)
-        return;
-    imageBarrier(commands, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-        imageBarrier(m_shown_shared->image(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, 0, 0,
-            m_device.info().family, VK_QUEUE_FAMILY_EXTERNAL));
-    m_leaving = std::move(m_shown_shared);
-}
-
 void PictureDisplay::frameSubmitted(uint64_t number)
 {
     if (m_shown_copy)
         m_shown_copy->last_use = number;
-    if (m_leaving)
-        m_leaving->usedUntil(number);
-    m_leaving.reset();
+    if (m_shown)
+        m_shown->usedUntil(number);
 }
 }

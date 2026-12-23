@@ -198,6 +198,27 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
     }, std::move(done));
 }
 
+void autoWhiteBalance(Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done)
+{
+    using Facts = model::Result<model::PhotoFacts>;
+    workspace.submit({photo}, [=, &workspace](Command & command) {
+        if (!workspace.services().analysis)
+            return command.finish(error(model::ErrorCode::Unsupported, "this program cannot analyse photos"));
+        if (command.document().isReadOnly())
+            return command.finish(readOnly());
+        const auto resume = command.continueWith<Facts>([origin](Command & command, Facts facts) {
+            if (!facts)
+                return command.finish(std::unexpected(facts.error()));
+            if (!facts->estimated_neutral)
+                return command.finish(error(model::ErrorCode::InvalidValue, "the photo is too dark to find its white balance"));
+            applyNeutral(command, *facts->estimated_neutral, origin);
+        });
+        workspace.services().workers->run(WorkKind::Load, [photo, resume, analysis = workspace.services().analysis] {
+            resume(withoutExceptions([&] { return analysis->analyse(photo); }));
+        });
+    }, std::move(done));
+}
+
 void renderPreview(Workspace & workspace, model::PhotoId photo, PreviewOptions options,
     std::function<void(model::Result<Preview>)> done)
 {

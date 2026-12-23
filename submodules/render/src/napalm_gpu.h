@@ -26,17 +26,19 @@ enum class Stage
 /// Shows the images between the stages to the tool for the reference images. The row is where the strip starts.
 using StageListener = std::function<void(Stage stage, const napalm::Img & image, int32_t first_row)>;
 
-class OpenClGpu : public Gpu
+class NapalmGpu : public Gpu
 {
 public:
-    explicit OpenClGpu(napalm::ContextOptions options, StageListener listener = {});
-    ~OpenClGpu() override;
+    explicit NapalmGpu(napalm::ContextOptions options, StageListener listener = {});
+    ~NapalmGpu() override;
 
     model::Size maxImageSize() const override;
     std::unique_ptr<GpuPhoto> load(const model::SensorInfo & sensor, std::span<const std::byte> samples) override;
     /// RGBA values. For the tool that compares the colour steps with the Python model.
     std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
+        StripStatistics * statistics) override;
+    void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, const WindowImage & target,
         StripStatistics * statistics) override;
     std::vector<Eigen::Vector3f> read(const GpuPhoto & photo, const PixelRect & area) override;
     const napalm::DeviceInfo & device() const;
@@ -74,6 +76,8 @@ private:
     };
 
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
+    /// The finished strip is in m_pixels.
+    void calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, StripStatistics * statistics);
     Stages & stages(StageFormat format, int32_t width, int32_t rows);
     void upload(UploadedTable & target, const std::optional<HueSatTable> & table);
     void upload(UploadedCurve & target, const std::vector<float> & curve);

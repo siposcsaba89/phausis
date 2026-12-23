@@ -1,6 +1,7 @@
 #include "common/program.h"
 
 #include <utility>
+#include <analysis/photo_analysis.h>
 #include <core/edit_files.h>
 #include <core/export_files.h>
 #include <core/file_system.h>
@@ -32,14 +33,16 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
     rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
     m_profile_problems = std::move(profiles.problems);
     const auto files = std::make_shared<core::DiskFileSystem>();
+    const auto source = std::make_shared<rawio::PhotoFiles>();
     return {
-        .source = std::make_shared<rawio::PhotoFiles>(),
+        .source = source,
         .renderer = std::move(renderer),
         .files = std::make_shared<core::EditFiles>(files, core::defaultEditFolder()),
         .workers = std::make_shared<core::WorkerThreads>(WORKER_THREADS),
         .profiles = std::move(profiles.store),
         .writer = std::make_shared<rawio::JpegFiles>(),
         .exports = std::make_shared<core::ExportFiles>(files, core::defaultExportList()),
+        .analysis = std::make_shared<analysis::PhotoAnalysis>(source),
         .wake = std::move(wake)};
 }
 

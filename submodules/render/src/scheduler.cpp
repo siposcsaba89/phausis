@@ -26,8 +26,10 @@ size_t bytesOnGpu(const model::SensorInfo & sensor)
 }
 }
 
-Scheduler::Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory) :
-    m_source(std::move(source)), m_create_gpu(std::move(create_gpu)), m_photo_memory(photo_memory)
+Scheduler::Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory,
+    std::shared_ptr<Display> display) :
+    m_source(std::move(source)), m_create_gpu(std::move(create_gpu)), m_photo_memory(photo_memory),
+    m_display(std::move(display))
 {
     m_reader_for_all = std::jthread([this] { runReader(false); });
     m_reader_for_visible = std::jthread([this] { runReader(true); });
@@ -225,7 +227,7 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
             if (work->request.output_size.width > gpu().maxImageSize().width)
                 error = {model::ErrorCode::InvalidValue, "the image is too wide for the graphics device"};
             else
-                renderStrip(*work, photo);
+                error = renderStrip(*work, photo);
         }
         else
         {
@@ -264,26 +266,39 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
     freeMemory(lock, 0);
 }
 
-void Scheduler::renderStrip(RenderWork & work, const Photo & photo)
+std::optional<model::Error> Scheduler::renderStrip(RenderWork & work, const Photo & photo)
 {
     model::Image & image = work.result.image;
     if (!work.setup)
     {
-        work.setup = prepareRender(work.request, photo.values);
-        image.size = work.setup->output_size;
-        image.format = work.setup->format;
-        image.pixels.resize(size_t(image.size.width) * image.size.height * pixelSize(image.format));
+        const RenderSetup setup = prepareRender(work.request, photo.values);
+        image.size = setup.output_size;
+        image.format = setup.format;
+        if (m_display && work.request.for_window && image.format == model::OutputFormat::Rgba8)
+        {
+            work.window_image = m_display->take(image.size);
+            if (!work.window_image)
+                return model::Error{model::ErrorCode::Cancelled, "the window was closed"};
+            work.result.display_image = work.window_image;
+        }
+        else
+            image.pixels.resize(size_t(image.size.width) * image.size.height * pixelSize(image.format));
         if (work.request.priority == model::Priority::VisiblePreview)
             work.result.statistics.emplace();
+        work.setup = setup;
     }
     const size_t row_bytes = image.size.width * pixelSize(image.format);
     const Strip strip = m_strips.next(image.size, work.next_row,
         work.request.priority == model::Priority::VisiblePreview);
-    const std::span<std::byte> pixels = std::span(image.pixels).subspan(strip.first_row * row_bytes, strip.rows * row_bytes);
 
     StripStatistics part;
+    StripStatistics * statistics = work.result.statistics ? &part : nullptr;
     const auto start = std::chrono::steady_clock::now();
-    gpu().render(*photo.image, *work.setup, strip, pixels, work.result.statistics ? &part : nullptr);
+    if (work.window_image)
+        gpu().render(*photo.image, *work.setup, strip, *work.window_image, statistics);
+    else
+        gpu().render(*photo.image, *work.setup, strip,
+            std::span(image.pixels).subspan(strip.first_row * row_bytes, strip.rows * row_bytes), statistics);
     m_strips.measured(image.size, strip, std::chrono::steady_clock::now() - start);
 
     work.next_row += strip.rows;
@@ -296,6 +311,7 @@ void Scheduler::renderStrip(RenderWork & work, const Photo & photo)
         work.result.statistics->clipped_share =
             float(double(work.clipped) / (double(image.size.width) * image.size.height));
     }
+    return std::nullopt;
 }
 
 /// Photos that a request needs and the visible photo stay.

@@ -12,6 +12,8 @@ int main(int count, char ** arguments)
     for (int i = 1; i < count; ++i)
         if (!desktop::readOption(options, arguments[i]))
             std::fprintf(stderr, "Unknown option: %s\n", arguments[i]);
-    return desktop::runDesktop(std::move(options), {
-        .renderer = std::make_shared<render::GpuRenderer>(std::make_shared<rawio::PhotoFiles>())});
+    return desktop::runDesktop(std::move(options), [](desktop::gpu::Graphics & graphics) {
+        return std::make_shared<render::GpuRenderer>(std::make_shared<rawio::PhotoFiles>(),
+            render::RendererOptions{.display = graphics.display()});
+    });
 }

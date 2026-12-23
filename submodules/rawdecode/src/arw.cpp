@@ -275,8 +275,9 @@ std::unique_ptr<Format> openArw(Reader & reader, Info & info)
     if (ifd0.has(0x8769))
     {
         const auto exif = [&]() { return Ifd(reader, uint64_t(ifd0.value(0x8769))); };
-        info.lens = optionalText([&]() { return exif().text(0xA434); });
-        info.picture_style = optionalText([&]() { return readPictureStyle(reader, exif()); });
+        optionalTag([&]() { readCapture(info, exif()); });
+        info.lens = optionalTag([&]() { return exif().text(0xA434); });
+        info.picture_style = optionalTag([&]() { return readPictureStyle(reader, exif()); });
     }
 
     if (ifd0.has(0x0201) && ifd0.has(0x0202))

@@ -22,6 +22,7 @@ public:
     virtual void setProfile(const model::PhotoId & photo, const std::string & profile) = 0;
     virtual void setWhiteBalanceFromPoint(const model::PhotoId & photo, uint64_t revision, model::Point point,
         float radius) = 0;
+    virtual void autoWhiteBalance(const model::PhotoId & photo) = 0;
     virtual void undo(const model::PhotoId & photo) = 0;
     virtual void redo(const model::PhotoId & photo) = 0;
     virtual void goToHistory(const model::PhotoId & photo, size_t position) = 0;
@@ -54,6 +55,10 @@ public:
         float radius) override
     {
         core::setWhiteBalanceFromPoint(m_workspace, photo, revision, point, radius, Actor::Ai, done());
+    }
+    void autoWhiteBalance(const model::PhotoId & photo) override
+    {
+        core::autoWhiteBalance(m_workspace, photo, Actor::Ai, done());
     }
     void undo(const model::PhotoId & photo) override
     {
@@ -131,6 +136,10 @@ public:
         send("set_white_balance_from_point", {{"photo", path(photo)}, {"revision", revision}, {"x", point.x},
                                               {"y", point.y}, {"radius", radius}});
     }
+    void autoWhiteBalance(const model::PhotoId & photo) override
+    {
+        send("auto_white_balance", {{"photo", path(photo)}});
+    }
     void undo(const model::PhotoId & photo) override
     {
         send("undo", {{"photo", path(photo)}});
@@ -194,6 +203,7 @@ inline void runParityScript(Client & client, const std::function<void()> & settl
     client.setParams(A, {{{param::white_balance_mode, "as_shot"}, {param::exposure, 2.0f}}});
     client.goToHistory(A, 1);
     client.redo(A);
+    client.autoWhiteBalance(B);
     settle();
 }
 

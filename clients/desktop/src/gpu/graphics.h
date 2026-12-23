@@ -2,7 +2,6 @@
 
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <variant>
 #include <model/error.h>
@@ -17,11 +16,10 @@ namespace desktop::gpu
 {
 struct GraphicsOptions
 {
-    std::optional<DeviceUuid> renderer; /// the chip the picture is calculated on
     bool validation = false;
 };
 
-using Picture = std::variant<model::Image, std::shared_ptr<SharedPicture>>;
+using Picture = std::variant<model::Image, std::shared_ptr<DisplayPicture>>;
 
 /// Everything Vulkan does for one window. The errors have the code GpuFailure.
 class Graphics
@@ -41,8 +39,8 @@ public:
     UiRenderer & renderer();
     Screen & screen();
     const UiTexture & picture() const;
-    /// Null when this computer cannot share images.
-    const std::shared_ptr<SharedPictures> & sharedPictures() const;
+    /// For the renderer. Null when the chip of the window cannot run the kernels.
+    const std::shared_ptr<DisplayPictures> & display() const;
 private:
     class Surface
     {
@@ -62,7 +60,7 @@ private:
     Device m_device;
     VkFormat m_format;
     UiRenderer m_renderer;
-    std::shared_ptr<SharedPictures> m_shared;
+    std::shared_ptr<DisplayPictures> m_display;
     PictureDisplay m_pictures;
     Screen m_screen;
 };

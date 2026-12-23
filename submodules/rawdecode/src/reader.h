@@ -69,6 +69,8 @@ public:
     int64_t value(uint16_t tag) const { return values(tag)[0]; }
     int64_t value(uint16_t tag, int64_t fallback) const { return has(tag) ? value(tag) : fallback; }
     std::string text(uint16_t tag) const;
+    /// An unsigned fraction.
+    double fraction(uint16_t tag) const;
     uint64_t dataOffset(uint16_t tag) const;
     std::vector<uint8_t> bytes(uint16_t tag, size_t min_count) const;
     uint32_t next() const { return m_next; }

@@ -110,6 +110,15 @@ private:
     std::shared_ptr<core::FileSystem> m_files;
 };
 
+class FakeAnalysis : public model::Analysis
+{
+public:
+    model::Result<model::PhotoFacts> analyse(const model::PhotoId &) override
+    {
+        return model::PhotoFacts{Eigen::Vector3f(0.5f, 1.0f, 0.6f), 20.0f};
+    }
+};
+
 /// Runs the work when the test asks for it, in any order.
 class ManualWorkers : public core::Workers
 {
@@ -176,6 +185,7 @@ protected:
         result.profiles = store();
         result.writer = writer;
         result.exports = std::make_shared<core::ExportFiles>(files, EXPORT_LIST);
+        result.analysis = std::make_shared<FakeAnalysis>();
         result.now = [this] { return now; };
         return result;
     }

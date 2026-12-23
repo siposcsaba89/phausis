@@ -10,6 +10,7 @@
 #include <model/image.h>
 #include <model/photo.h>
 #include <model/render.h>
+#include "render/display.h"
 #include "render_setup.h"
 
 namespace render
@@ -55,6 +56,9 @@ public:
     /// Writes the packed rows of the strip. The statistics can be null.
     virtual void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
         std::span<std::byte> pixels, StripStatistics * statistics) = 0;
+    /// The strips have to come from top to bottom. The format is Rgba8.
+    virtual void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
+        const WindowImage & target, StripStatistics * statistics) = 0;
     /// Linear camera colours, 0 to 1.
     virtual std::vector<Eigen::Vector3f> read(const GpuPhoto & photo, const PixelRect & area) = 0;
 };

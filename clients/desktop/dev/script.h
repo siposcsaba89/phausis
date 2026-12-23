@@ -48,8 +48,9 @@ private:
 };
 
 /// Each returns the exit code.
-int runChecks(Application & application, Script & script, PreviewRenderer & renderer,
+/// The test renderer can be null, then the check that needs a slow renderer is left out.
+int runChecks(Application & application, Script & script, PreviewRenderer * test_renderer,
     const std::filesystem::path & photos);
-int runMeasurements(Application & application, Script & script, PreviewRenderer & renderer);
+int runMeasurements(Application & application, Script & script);
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
 }

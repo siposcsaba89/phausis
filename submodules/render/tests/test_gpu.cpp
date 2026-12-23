@@ -10,7 +10,7 @@
 #include <Psapi.h>
 #endif
 #include <render/gpu_renderer.h>
-#include "open_cl_gpu.h"
+#include "napalm_gpu.h"
 #include "request_support.h"
 #include "scheduler.h"
 
@@ -123,13 +123,18 @@ public:
             throw napalm::Error("lost on purpose");
         m_gpu.render(photo, setup, strip, pixels, statistics);
     }
+    void render(const render::GpuPhoto &, const render::RenderSetup &, const render::Strip &,
+        const render::WindowImage &, render::StripStatistics *) override
+    {
+        throw std::logic_error("there is no window");
+    }
     std::vector<Eigen::Vector3f> read(const render::GpuPhoto & photo, const render::PixelRect & area) override
     {
         return m_gpu.read(photo, area);
     }
 private:
     std::atomic<int> & m_calls;
-    render::OpenClGpu m_gpu;
+    render::NapalmGpu m_gpu;
 };
 
 #ifdef _WIN32
@@ -145,7 +150,7 @@ size_t privateMemory()
 TEST(GpuStrips, AreIdenticalToOnePiece)
 {
     const auto source = testSource();
-    render::OpenClGpu gpu(NO_CACHE);
+    render::NapalmGpu gpu(NO_CACHE);
     const auto photo = load(gpu, *source, PHOTO);
     for (const Priority priority : {Priority::VisiblePreview, Priority::Export})
     {
@@ -176,7 +181,7 @@ TEST(GpuStrips, SchedulerGivesTheSameImage)
     const auto full = fullRequest(PHOTO, {3000, 2000}, Priority::Export, OutputFormat::Rgb16);
     std::vector<std::byte> whole;
     {
-        render::OpenClGpu gpu(NO_CACHE);
+        render::NapalmGpu gpu(NO_CACHE);
         whole = renderInStrips(gpu, *load(gpu, *source, PHOTO), render::prepareRender(full, {SENSOR}), 2000).pixels;
     }
     render::GpuRenderer renderer(source);
@@ -228,7 +233,7 @@ TEST(GpuStatistics, CountEveryPixel)
     ASSERT_TRUE(clipped.succeeded());
     for (ImageAnswer * answer : {&usual, &clipped})
     {
-        const auto & [image, statistics] = *answer->get();
+        const auto & [image, statistics, display_image] = *answer->get();
         ASSERT_TRUE(statistics);
         std::vector<uint16_t> values(image.pixels.size() / 2);
         std::memcpy(values.data(), image.pixels.data(), image.pixels.size());
@@ -288,7 +293,7 @@ TEST(GpuFailure, IsRepairedWithTheSameImage)
 
 TEST(GpuFailure, TooLargeImageIsAnError)
 {
-    render::OpenClGpu gpu(NO_CACHE);
+    render::NapalmGpu gpu(NO_CACHE);
     const int32_t too_wide = gpu.maxImageSize().width + 1;
     const model::PhotoInfo info = testInfo(too_wide, 1);
     const std::vector<std::byte> samples(size_t(too_wide) * 2);
@@ -324,14 +329,16 @@ TEST(GpuRendererMemory, DoesNotGrowWhenCreatedAgain)
         renderer.render(fullRequest(PHOTO, {1200, 800}, Priority::VisiblePreview, OutputFormat::Rgba8), answer.done());
         ASSERT_TRUE(answer.succeeded());
     };
-    for (int i = 0; i < 10; ++i)
-        once();
-    const size_t before = privateMemory();
-    for (int i = 0; i < 20; ++i)
-        once();
-    const size_t after = privateMemory();
-    RecordProperty("grown_kb_per_renderer", int((double(after) - double(before)) / 1024 / 20));
-    EXPECT_LT(double(after) - double(before), 20.0 * (1 << 20)) << "one image and one photo need more than 1 MB each time";
+    // the driver keeps some memory at first, but a leak grows in every round
+    double growth = std::numeric_limits<double>::max();
+    for (int round = 0; round < 4; ++round)
+    {
+        const double before = double(privateMemory());
+        for (int i = 0; i < 10; ++i)
+            once();
+        growth = std::min(growth, double(privateMemory()) - before);
+    }
+    EXPECT_LT(growth, 10.0 * (1 << 20)) << "one image and one photo need more than 1 MB each time";
 #else
     GTEST_SKIP() << "memory is only measured on Windows";
 #endif

@@ -39,7 +39,7 @@ void writeDamagedFiles(const std::filesystem::path & photo, const std::filesyste
 }
 }
 
-int runChecks(Application & application, Script & script, PreviewRenderer & renderer,
+int runChecks(Application & application, Script & script, PreviewRenderer * test_renderer,
     const std::filesystem::path & photos)
 {
     using namespace std::chrono_literals;
@@ -241,21 +241,24 @@ int runChecks(Application & application, Script & script, PreviewRenderer & rend
     SDL_SyncWindow(window);
     report.check("the change appears after that", script.settle() && exposure() == 0.0f);
 
-    renderer.setDelay(250ms);
-    script.press(script.onThumb("exposure"));
-    const int first_frame = application.framesDrawn();
-    const int first_picture = renderer.finished();
-    for (int i = 1; i <= 60; ++i)
+    if (test_renderer)
     {
-        script.move(script.onRail("exposure", 0.5f + 0.002f * float(i)), true);
-        script.runFor(16);
+        test_renderer->setDelay(250ms);
+        script.press(script.onThumb("exposure"));
+        const int first_frame = application.framesDrawn();
+        const int first_picture = test_renderer->finished();
+        for (int i = 1; i <= 60; ++i)
+        {
+            script.move(script.onRail("exposure", 0.5f + 0.002f * float(i)), true);
+            script.runFor(16);
+        }
+        const int frames = application.framesDrawn() - first_frame;
+        const int pictures = test_renderer->finished() - first_picture;
+        script.release(script.onRail("exposure", 0.62f));
+        script.settle();
+        report.check("a slow renderer does not stop the window", frames > 40 && pictures < 10,
+            std::format("{} frames with {} pictures", frames, pictures));
     }
-    const int frames = application.framesDrawn() - first_frame;
-    const int pictures = renderer.finished() - first_picture;
-    script.release(script.onRail("exposure", 0.62f));
-    script.settle();
-    report.check("a slow renderer does not stop the window", frames > 40 && pictures < 10,
-        std::format("{} frames with {} pictures", frames, pictures));
     report.check("the last request is shown", application.shownPicture() == application.requestedPicture());
     application.open(folder / "IMG_7253.CR2");
     script.runFor(60);

@@ -42,15 +42,19 @@ void write(Workspace & workspace, const ExportOptions & options, const Keep & ke
 void exportPhoto(Workspace & workspace, const ExportOptions & options, const Keep & keep, JobStep step)
 {
     const auto request = std::make_shared<model::RenderRequest>();
-    workspace.submit({step.photo()}, [request, longest_side = options.longest_side](Command & command) {
+    const auto metadata = std::make_shared<model::Metadata>();
+    workspace.submit({step.photo()}, [request, metadata, longest_side = options.longest_side](Command & command) {
         const Document & document = command.document();
         *request = document.imageRequest({}, longest_side, model::Priority::Export);
+        *metadata = document.info().metadata;
         command.finish(CommandResult{false, document.revision()});
-    }, [&workspace, options, keep, step, request](const model::Result<CommandResult> & loaded) mutable {
+    }, [&workspace, options = ExportOptions(options), keep, step, request, metadata](const model::Result<CommandResult> & loaded) mutable {
         if (!loaded)
             return step.finish(std::unexpected(loaded.error()));
         if (!step.isWanted())
             return;
+        options.jpeg.srgb_profile = true;
+        options.jpeg.metadata = *metadata;
         workspace.renderer().render(std::move(*request), workspace.onMainThread<Rendered>(
             [&workspace, options, keep, step](Rendered rendered) {
                 write(workspace, options, keep, step, std::move(rendered));

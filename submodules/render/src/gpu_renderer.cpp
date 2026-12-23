@@ -1,7 +1,8 @@
 #include "render/gpu_renderer.h"
 
 #include <utility>
-#include "open_cl_gpu.h"
+#include "napalm_gpu.h"
+#include "render/display.h"
 #include "scheduler.h"
 
 namespace render
@@ -19,8 +20,11 @@ GpuRenderer::GpuRenderer(std::shared_ptr<model::PhotoSource> source, RendererOpt
 {
     napalm::ContextOptions context;
     context.cache_folder = options.kernel_cache ? std::move(*options.kernel_cache) : defaultKernelCache();
+    if (options.display)
+        context.vulkan_device = &options.display->device();
     m_scheduler = std::make_unique<Scheduler>(std::move(source),
-        [context = std::move(context)] { return std::make_unique<OpenClGpu>(context); }, options.photo_memory);
+        [context = std::move(context)] { return std::make_unique<NapalmGpu>(context); }, options.photo_memory,
+        std::move(options.display));
 }
 
 GpuRenderer::~GpuRenderer() = default;

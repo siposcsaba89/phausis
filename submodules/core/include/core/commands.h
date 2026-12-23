@@ -51,6 +51,8 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
 /// The point is on the upright image of the given revision, the radius is a share of the width of the sensor.
 void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
     float radius, Origin origin, CommandDone done);
+/// From an estimate of the light in the photo.
+void autoWhiteBalance(Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done);
 /// The next commands for the photo wait for it.
 void renderPreview(Workspace & workspace, model::PhotoId photo, PreviewOptions options,
     std::function<void(model::Result<Preview>)> done);

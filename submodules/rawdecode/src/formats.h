@@ -21,11 +21,12 @@ void checkGeometry(const Info & info);
 void setWhiteBalance(Info & info, double r, double g, double b);
 void addPreset(Info & info, float temperature, double r, double g, double b);
 void setMakerMatrix(Info & info, const std::vector<int64_t> & m);
+void readCapture(Info & info, const Ifd & exif);
 void addPreview(Info & info, Reader & reader, uint64_t offset, uint64_t size);
 
 /// For descriptive tags: a damaged one counts as missing.
 template <typename F>
-std::string optionalText(F read)
+auto optionalTag(F read) -> decltype(read())
 {
     try
     {
@@ -35,7 +36,7 @@ std::string optionalText(F read)
     {
         if (e.status() == Status::ReadFailed)
             throw;
-        return {};
+        return decltype(read())();
     }
 }
 

@@ -161,10 +161,11 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
 
     readColorData(notes, info);
     checkGeometry(info);
-    info.lens = optionalText([&]() { return exif.text(0xA434); });
+    readCapture(info, exif);
+    info.lens = optionalTag([&]() { return exif.text(0xA434); });
     if (info.lens.empty())
-        info.lens = optionalText([&]() { return notes.text(0x0095); });
-    info.picture_style = optionalText([&]() { return styleName(notes.values(0x00A0, 11)[10]); });
+        info.lens = optionalTag([&]() { return notes.text(0x0095); });
+    info.picture_style = optionalTag([&]() { return styleName(notes.values(0x00A0, 11)[10]); });
     /// Each sample takes at least one bit, so a smaller stream cannot hold the image.
     if (cr2->size * 8 < uint64_t(info.width) * uint64_t(info.height))
         throw Error(Status::Corrupt, "truncated file");

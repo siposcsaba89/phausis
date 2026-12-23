@@ -1,6 +1,7 @@
 #include "core/command_list.h"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <memory>
 #include <utility>
@@ -127,6 +128,7 @@ Value describePhoto(const Document & document)
 {
     const model::Metadata & metadata = document.info().metadata;
     const model::Size size = document.imageSize();
+    const auto numberOrNull = [](const auto & value) { return value ? Value(*value) : Value(); };
     return Value::Object{
         {"name", safeText(toUtf8(document.photo().path.filename()), MAX_TEXT)},
         {"width", size.width},
@@ -135,6 +137,12 @@ Value describePhoto(const Document & document)
         {"model", safeText(metadata.model, MAX_TEXT)},
         {"lens", safeText(metadata.lens, MAX_TEXT)},
         {"picture_style", metadata.picture_style ? Value(safeText(*metadata.picture_style, MAX_TEXT)) : Value()},
+        {"capture_time", metadata.capture_time ? Value(std::format("{:%Y-%m-%dT%H:%M:%S}", metadata.capture_time->local)) :
+            Value()},
+        {"iso", numberOrNull(metadata.iso)},
+        {"shutter_seconds", numberOrNull(metadata.shutter_seconds)},
+        {"aperture", numberOrNull(metadata.aperture)},
+        {"focal_length", numberOrNull(metadata.focal_length)},
     };
 }
 
@@ -335,7 +343,7 @@ std::vector<CommandInfo> describeAll()
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 listPhotos(workspace, Arguments(values).folder("folder"), withValue(std::move(done), describePhotos));
             }, true},
-        {"get_photo_info", "Size of the upright image, camera, lens and picture style of a photo", {onePhoto()}, readHandler<describePhoto>, true},
+        {"get_photo_info", "Size of the upright image, camera, lens, picture style, capture time and exposure of a photo", {onePhoto()}, readHandler<describePhoto>, true},
         {"list_params", "All settings with their type, limits and default", {},
             [](Workspace & workspace, const Value::Object &, Origin, CallDone done) {
                 workspace.submit({}, [](Command & command) { command.finish(CommandResult()); },
@@ -387,6 +395,10 @@ std::vector<CommandInfo> describeAll()
                 setWhiteBalanceFromPoint(workspace, arguments.photo("photo"),
                     static_cast<uint64_t>(arguments.integer("revision")), {arguments.number("x"), arguments.number("y")},
                     arguments.number("radius"), origin, withChange(std::move(done)));
+            }},
+        {"auto_white_balance", "Sets the white balance from an estimate of the light in the photo", {onePhoto()},
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
+                autoWhiteBalance(workspace, Arguments(values).photo("photo"), origin, withChange(std::move(done)));
             }},
         {"undo", "Takes back the last change of a photo", {onePhoto()}, stepHandler<undo>},
         {"redo", "Repeats the change that was taken back", {onePhoto()}, stepHandler<redo>},

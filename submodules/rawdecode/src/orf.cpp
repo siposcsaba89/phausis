@@ -202,10 +202,11 @@ std::unique_ptr<Format> openOrf(Reader & reader, Info & info)
     info.crop.height = int32_t(proc.value(0x0615));
     checkGeometry(info);
     const auto part = [&](uint16_t tag) { return Ifd(reader, maker + uint64_t(notes.value(tag)), int64_t(maker)); };
-    info.lens = optionalText([&]() { return exif.text(0xA434); });
+    readCapture(info, exif);
+    info.lens = optionalTag([&]() { return exif.text(0xA434); });
     if (info.lens.empty())
-        info.lens = optionalText([&]() { return part(0x2010).text(0x0203); });
-    info.picture_style = optionalText([&]() { return modeName(part(0x2020).values(0x0520)[0]); });
+        info.lens = optionalTag([&]() { return part(0x2010).text(0x0203); });
+    info.picture_style = optionalTag([&]() { return modeName(part(0x2020).values(0x0520)[0]); });
 
     if (notes.has(0x2020))
     {

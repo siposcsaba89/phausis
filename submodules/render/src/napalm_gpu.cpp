@@ -1,4 +1,4 @@
-#include "open_cl_gpu.h"
+#include "napalm_gpu.h"
 
 #include <algorithm>
 #include <utility>
@@ -11,14 +11,14 @@ namespace
 /// The demosaic step needs both.
 const napalm::DeviceRequirements REQUIREMENTS{16200, 256};
 
-struct OpenClPhoto : GpuPhoto
+struct NapalmPhoto : GpuPhoto
 {
     std::unique_ptr<napalm::Img> image;
 };
 
 const napalm::Img & imageOf(const GpuPhoto & photo)
 {
-    return *static_cast<const OpenClPhoto &>(photo).image;
+    return *static_cast<const NapalmPhoto &>(photo).image;
 }
 
 napalm::ContextOptions withRequirements(napalm::ContextOptions options)
@@ -51,8 +51,8 @@ std::vector<Eigen::Vector3f> toColours(const napalm::Img & image, const PixelRec
 }
 }
 
-OpenClGpu::OpenClGpu(napalm::ContextOptions options, StageListener listener) :
-    m_context(napalm::createContext("OpenCL", withRequirements(std::move(options)))),
+NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener) :
+    m_context(napalm::createContext("Vulkan", withRequirements(std::move(options)))),
     m_listener(std::move(listener)),
     m_demosaic(*m_context),
     m_colour(*m_context),
@@ -63,19 +63,19 @@ OpenClGpu::OpenClGpu(napalm::ContextOptions options, StageListener listener) :
 {
 }
 
-OpenClGpu::~OpenClGpu() = default;
+NapalmGpu::~NapalmGpu() = default;
 
-model::Size OpenClGpu::maxImageSize() const
+model::Size NapalmGpu::maxImageSize() const
 {
     return {device().max_image_width, device().max_image_height};
 }
 
-const napalm::DeviceInfo & OpenClGpu::device() const
+const napalm::DeviceInfo & NapalmGpu::device() const
 {
     return m_context->getDevice();
 }
 
-std::unique_ptr<GpuPhoto> OpenClGpu::load(const model::SensorInfo & sensor, std::span<const std::byte> samples)
+std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::SensorInfo & sensor, std::span<const std::byte> samples)
 {
     const color::LinearizationInfo & levels = sensor.linearization;
     const napalm::DataType type = cvl::toNapalm(sensor.mosaic.data_format);
@@ -93,7 +93,7 @@ std::unique_ptr<GpuPhoto> OpenClGpu::load(const model::SensorInfo & sensor, std:
     m_demosaic.linearize(mosaic.get(), linear.get(), levels, table.get());
     show(Stage::Linear, *linear);
 
-    auto photo = std::make_unique<OpenClPhoto>();
+    auto photo = std::make_unique<NapalmPhoto>();
     photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, type, width, height);
     m_demosaic.demosaic(linear.get(), photo->image.get(), sensor.mosaic);
     m_context->finish(0);
@@ -101,18 +101,34 @@ std::unique_ptr<GpuPhoto> OpenClGpu::load(const model::SensorInfo & sensor, std:
     return photo;
 }
 
-std::unique_ptr<GpuPhoto> OpenClGpu::loadDemosaiced(model::Size size, std::span<const uint16_t> colours)
+std::unique_ptr<GpuPhoto> NapalmGpu::loadDemosaiced(model::Size size, std::span<const uint16_t> colours)
 {
     if (colours.size() != size_t(size.width) * size.height * 4)
         throw napalm::Error("wrong number of colour values");
-    auto photo = std::make_unique<OpenClPhoto>();
+    auto photo = std::make_unique<NapalmPhoto>();
     photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, size.width, size.height);
     photo->image->write(colours.data());
     return photo;
 }
 
-void OpenClGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
+void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     std::span<std::byte> pixels, StripStatistics * statistics)
+{
+    calculate(photo, setup, strip, statistics);
+    m_pixels->read(pixels.data(), 0, pixels.size());
+}
+
+void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
+    const WindowImage & target, StripStatistics * statistics)
+{
+    calculate(photo, setup, strip, statistics);
+    napalm::vulkan::copyToImage(*m_context, *m_pixels, target.image(),
+        napalm::ImgRegion(setup.output_size.width, setup.output_size.height), strip.first_row, strip.rows);
+    m_context->finish(0);
+}
+
+void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
+    StripStatistics * statistics)
 {
     upload(m_output_to_sensor, setup.output_to_sensor);
     upload(m_camera_to_pro_photo, setup.camera_to_pro_photo);
@@ -135,10 +151,11 @@ void OpenClGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
             m_pro_photo_to_output.buffer.get());
     show(Stage::Tone, *images.tone, strip.first_row);
 
-    if (!m_pixels || m_pixels->buff_size < pixels.size())
+    const size_t bytes = size_t(setup.output_size.width) * strip.rows * pixelSize(setup.format);
+    if (!m_pixels || m_pixels->buff_size < bytes)
     {
         m_pixels.reset();
-        m_pixels.reset(m_context->createBuffer(pixels.size()));
+        m_pixels.reset(m_context->createBuffer(bytes));
     }
     m_convert.convertToBuffer(*images.tone, *m_pixels, conversion(setup.format));
     if (statistics)
@@ -150,10 +167,9 @@ void OpenClGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
         m_histogram.getHistogram()->read(statistics->histogram.data(), 0, sizeof(statistics->histogram));
         m_clipped->read(&statistics->clipped);
     }
-    m_pixels->read(pixels.data(), 0, pixels.size());
 }
 
-std::vector<Eigen::Vector3f> OpenClGpu::read(const GpuPhoto & photo, const PixelRect & area)
+std::vector<Eigen::Vector3f> NapalmGpu::read(const GpuPhoto & photo, const PixelRect & area)
 {
     const napalm::Img & image = imageOf(photo);
     if (image.format.data_type == napalm::DATA_TYPE_UNORM_INT8)
@@ -161,13 +177,13 @@ std::vector<Eigen::Vector3f> OpenClGpu::read(const GpuPhoto & photo, const Pixel
     return toColours<uint16_t>(image, area, 65535.0f);
 }
 
-OpenClGpu::ImgPtr OpenClGpu::createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width,
+NapalmGpu::ImgPtr NapalmGpu::createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width,
     int32_t height) const
 {
     return ImgPtr(m_context->createImg(napalm::ImgFormat(channels, type), napalm::ImgRegion(width, height)));
 }
 
-OpenClGpu::Stages & OpenClGpu::stages(StageFormat format, int32_t width, int32_t rows)
+NapalmGpu::Stages & NapalmGpu::stages(StageFormat format, int32_t width, int32_t rows)
 {
     Stages & images = m_stages[size_t(format)];
     if (!images.tone || images.tone->img_size != napalm::ImgRegion(width, rows))
@@ -180,7 +196,7 @@ OpenClGpu::Stages & OpenClGpu::stages(StageFormat format, int32_t width, int32_t
     return images;
 }
 
-void OpenClGpu::upload(UploadedTable & target, const std::optional<HueSatTable> & table)
+void NapalmGpu::upload(UploadedTable & target, const std::optional<HueSatTable> & table)
 {
     if (target.values == table)
         return;
@@ -195,7 +211,7 @@ void OpenClGpu::upload(UploadedTable & target, const std::optional<HueSatTable> 
     target.values = table;
 }
 
-void OpenClGpu::upload(UploadedCurve & target, const std::vector<float> & curve)
+void NapalmGpu::upload(UploadedCurve & target, const std::vector<float> & curve)
 {
     if (target.values == curve)
         return;
@@ -210,7 +226,7 @@ void OpenClGpu::upload(UploadedCurve & target, const std::vector<float> & curve)
     target.values = curve;
 }
 
-void OpenClGpu::upload(UploadedBuffer & target, std::span<const float> values)
+void NapalmGpu::upload(UploadedBuffer & target, std::span<const float> values)
 {
     if (std::ranges::equal(target.values, values))
         return;
@@ -223,7 +239,7 @@ void OpenClGpu::upload(UploadedBuffer & target, std::span<const float> values)
     target.values.assign(values.begin(), values.end());
 }
 
-void OpenClGpu::show(Stage stage, const napalm::Img & image, int32_t first_row) const
+void NapalmGpu::show(Stage stage, const napalm::Img & image, int32_t first_row) const
 {
     if (!m_listener)
         return;
