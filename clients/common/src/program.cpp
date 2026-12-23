@@ -1,0 +1,106 @@
+#include "common/program.h"
+
+#include <utility>
+#include <core/edit_files.h>
+#include <core/export_files.h>
+#include <core/file_system.h>
+#include <core/workers.h>
+#include <rawio/jpeg_files.h>
+#include <rawio/photo_files.h>
+#include <rawio/profile_files.h>
+#ifdef _WIN32
+#include <Windows.h>
+#endif
+
+namespace fs = std::filesystem;
+
+namespace common
+{
+namespace
+{
+constexpr size_t WORKER_THREADS = 2;
+}
+
+Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake) :
+    m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake)))
+{
+}
+
+core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake)
+{
+    const fs::path profile_folder = programFolder() / "profiles";
+    rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
+    m_profile_problems = std::move(profiles.problems);
+    const auto files = std::make_shared<core::DiskFileSystem>();
+    return {
+        .source = std::make_shared<rawio::PhotoFiles>(),
+        .renderer = std::move(renderer),
+        .files = std::make_shared<core::EditFiles>(files, core::defaultEditFolder()),
+        .workers = std::make_shared<core::WorkerThreads>(WORKER_THREADS),
+        .profiles = std::move(profiles.store),
+        .writer = std::make_shared<rawio::JpegFiles>(),
+        .exports = std::make_shared<core::ExportFiles>(files, core::defaultExportList()),
+        .wake = std::move(wake)};
+}
+
+core::Workspace & Program::workspace()
+{
+    return m_workspace;
+}
+
+const std::vector<std::string> & Program::profileProblems() const
+{
+    return m_profile_problems;
+}
+
+fs::path programFolder()
+{
+#ifdef _WIN32
+    std::wstring file(32768, L'\0');
+    file.resize(GetModuleFileNameW(nullptr, file.data(), DWORD(file.size())));
+    return fs::path(file).parent_path();
+#else
+    std::error_code error;
+    return fs::weakly_canonical("/proc/self/exe", error).parent_path();
+#endif
+}
+
+std::string_view problemOf(core::EventType type)
+{
+    switch (type)
+    {
+    case core::EventType::ProfileMissing: return "the colour profile of the edit is missing, the default one is used";
+    case core::EventType::EditUnreadable: return "the saved edit could not be read";
+    case core::EventType::EditReadOnly: return "the edit was saved by a newer PixelLight and can only be viewed";
+    case core::EventType::ExternalChange: return "another program has changed the saved edit";
+    case core::EventType::SaveFailed: return "the edit could not be saved";
+    case core::EventType::SaveRecovered: return "the edit could be saved now";
+    case core::EventType::EditChanged:
+    case core::EventType::ImageChanged:
+    case core::EventType::ProfilesChanged:
+    case core::EventType::JobChanged: return {};
+    }
+    std::unreachable();
+}
+
+std::string_view nameOf(model::ErrorCode code)
+{
+    switch (code)
+    {
+    case model::ErrorCode::NotFound: return "not_found";
+    case model::ErrorCode::Unsupported: return "unsupported";
+    case model::ErrorCode::Corrupt: return "corrupt";
+    case model::ErrorCode::ProfileMissing: return "profile_missing";
+    case model::ErrorCode::InvalidValue: return "invalid_value";
+    case model::ErrorCode::StaleRevision: return "stale_revision";
+    case model::ErrorCode::ReadOnly: return "read_only";
+    case model::ErrorCode::IoFailure: return "io_failure";
+    case model::ErrorCode::AccessDenied: return "access_denied";
+    case model::ErrorCode::AlreadyExists: return "already_exists";
+    case model::ErrorCode::GpuFailure: return "gpu_failure";
+    case model::ErrorCode::Replaced: return "replaced";
+    case model::ErrorCode::Cancelled: return "cancelled";
+    }
+    std::unreachable();
+}
+}
