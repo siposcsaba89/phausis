@@ -9,7 +9,7 @@ that today holds the demosaiced photo, and the halves are made from it. Colour, 
 
 - The small preview, the 100 % view and the export read the same pixels, so they agree without a second, weaker effect.
 - Moving a slider for light or colour does not repeat the detail work. Changing a detail setting starts again from the demosaic.
-- Only the making of this image needs tiles with a margin (64 pixels for five levels).
+- Only the making of this image needs tiles with a margin (about 150 pixels by count, because the colour step uses the cleaned brightness).
 - A photo is first shown without the detail work, then replaced by the finished picture.
 - The memory use on the GPU does not grow.
 
@@ -17,7 +17,9 @@ that today holds the demosaiced photo, and the halves are made from it. Colour, 
 
 - After the demosaic, in camera RGB, split into brightness and two colour differences with the as-shot multipliers. So the image does not depend
   on the white balance of the user.
-- Edge-avoiding wavelet with four or five levels, own code. Colour noise is smoothed strongly, brightness with soft thresholds.
+- Brightness: plain wavelet with five levels on the square root of the linear brightness, its strength follows the local energy. Colour:
+  edge-avoiding wavelet guided by the cleaned brightness. Own code.
+- Values below black stay until the noise is reduced. Today `linearize.cl` cuts them to 0, so the stored image needs an offset.
 - The strength follows the noise of the sensor: `NoiseProfile` of a DNG, else a table for camera and ISO measured once, else a general curve.
 - Settings: mode (automatic or own values), brightness, colour. Automatic: colour always, brightness only from about ISO 800.
 - Estimate: 50 to 100 ms for 24 MP on a GTX 1080, 0.5 to 2 s on integrated graphics, once for each photo and change of a detail setting.
@@ -25,6 +27,14 @@ that today holds the demosaiced photo, and the halves are made from it. Colour, 
 An AI version may come later. It also runs once per photo, only when the user asks for it, and its result takes the
 place of the normal noise reduction in the detail image. It can take minutes, so unlike the detail image its result
 is stored on disk, with the version of the model.
+
+### Result of the prototype (P1, 2026-12-23)
+
+Tried on crops of eight photos of the 77D, ISO 100, 3200 and 6400, against the JPEG of the camera. Colour noise was at or below the JPEG in nearly
+all, fine detail about equal or better where it was measured. Brightness noise was about equal at ISO 6400; at ISO 3200 one photo was better and one
+(1369) worse, so P1 did not pass there. Open: single dark specks in skin and dark areas, to be solved in B9. Not tried: other cameras, ISO 200 to
+1600, whole photos, strongly brightened shadows, the speed on a GPU. Formulas, values and pictures are in `D:\Projects\noise_test` (`report.md`,
+`nr2.py`, `core.py`, `cmp.py`), outside git because of the private photos.
 
 ## Sharpening
 

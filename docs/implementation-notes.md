@@ -86,7 +86,8 @@ python tools/reference/reference.py compare <reference_render.exe> <photo folder
 - Python needs numpy and pillow. The photo folder is the one that contains the paths in `photos.txt`.
 - `compare` renders again and ends with exit code 1 when an image is outside the tolerance. It writes pictures of the differences
   to `reference/<chip>_failed`. A run takes about 20 seconds, or 50 when many images fail.
-- One set is 179 images and 3.8 GB. `/reference/` is not in git: keep a copy, because it can only be made again from the old code.
+- One set is 179 images and 3.8 GB. `/reference/` is not in git and comes from the old OpenCL code. It was needed to prove that Vulkan gives the
+  same pictures. Since the image fixes, comparisons use `reference_vulkan/`, which can be made again from a commit that is known to be good.
   `manifest.json` in each set records the driver, the commits, and hashes of the photos and profiles.
 - Eight 77D photos are rendered: linearised, demosaiced, twelve previews of 900 x 600 (two profiles, six edits), and the full-size
   export as 16 and 8 bits. The export is stored before JPEG compression.
