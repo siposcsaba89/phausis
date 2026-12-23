@@ -352,12 +352,7 @@ napalm changed for this: errors are thrown as `napalm::Error`, the best usable d
 driver, options and source, and all work goes through `OpenCLContext::submit()`. It refuses images larger than the device allows, because the
 NVIDIA driver accepts them and then resets the graphics device.
 
-The small command line is `clients/cli`. It never changes the settings of an edit or replaces an image. Loading can still rename the file of an
-edit, as described in step 5, part 2:
-
-```
-pixellight-cli PHOTO OUTPUT.jpg --width 1500 --profile "Canon EOS 77D Auto@1" --set exposure=0.5
-```
+The small command line of this step was replaced, see "Work packages A2, A4 and A5".
 
 Measured on a GeForce GTX 1080 with one CR2 of 6000 x 4000, on a computer that others used at the same time. Medians of 9 to 60 runs, in three
 rounds:
@@ -446,7 +441,6 @@ Open:
 
 - Profile and tone curve are shown as text only. Gallery, histogram and export are missing.
 - A double-click on the rail beside the thumb leaves two entries in the history: the jump and the reset.
-- Two PixelLight programs can change the same photo at the same time.
 - Lost graphics device: the edits are saved and the program closes. It does not start the device again. Never tried.
 - The program has no icon of its own.
 - Not tested: other graphics chips, two screens with different scaling, touch, the message box when saving fails at the end.
@@ -629,3 +623,81 @@ Decided while building, because the architecture leaves it open:
 For package B1: the renderer returns photos as the sensor saw them, so previews, exports and `region` are not upright yet, and
 `set_white_balance_from_point` measures the wrong place on a rotated photo. When the renderer turns photos, `Document::renderedSize()` must return
 `imageSize()`. Without that change rotated photos would be stretched.
+
+## Work packages A2, A4 and A5
+
+The window, the command line and the MCP server now start the core in one place. The last two offer every command of the command list and name
+none of them again.
+
+| Folder | Job |
+|---|---|
+| `clients/common` | `Program` builds the services and the workspace. `DataLock`, the settings file, the check of paths, `Value` to JSON and back |
+| `clients/cli` | `pixellight-cli`. `call.h` turns words into arguments, `help.h` writes the help, both from the command list |
+| `clients/mcp` | The library `mcp` with the protocol, without streams and threads, and the program `pixellight-mcp` around it |
+
+All programs keep their files in `%LOCALAPPDATA%\PixelLight`: `settings.json`, `pixellight.lock`, `exports.json`, the folder `edits` and the
+kernels. For a trial, start them with another `LOCALAPPDATA`. Then the owner's files are not touched.
+
+### Command line
+
+```
+pixellight-cli --help
+pixellight-cli set_params IMG_1.CR2 --exposure 0.5 --white_balance_mode as_shot
+pixellight-cli render_preview IMG_1.CR2 1200 --output preview.jpg
+pixellight-cli export_start IMG_1.CR2 IMG_2.CR2 --folder out --longest_side 2000
+pixellight-cli get_edit IMG_1.CR2 --json
+```
+
+- Values without an option fill the required arguments in their order; a list takes all that are left. `-` and `_` in names are the same.
+- `export_start` replaces the old `PHOTO OUTPUT.jpg --set ...`. It exports the saved edit. Rendering with other settings without
+  saving them does not exist any more, and `--profiles` neither.
+- Exit codes: 0 done, 1 failed (also when one photo of a job failed), 2 wrong use, 3 PixelLight runs in another process. The result goes to
+  the standard output, everything else to the error output.
+- Jobs live inside one process, so `export_start` waits for the end, and `job_status` and `job_cancel` never find a job here.
+
+### MCP server
+
+First the user allows a folder. This works also while the server runs:
+
+```
+pixellight-cli mcp_allow "D:\Photos\2026"
+pixellight-cli mcp_folders
+pixellight-cli mcp_remove "D:\Photos\2026"
+```
+
+Then the AI program gets the server in its configuration. For most clients this is a JSON file like this one:
+
+```json
+{
+  "mcpServers": {
+    "pixellight": { "command": "D:\\Projects\\PixelLight\\build\\clang-cl\\clients\\mcp\\Release\\pixellight-mcp.exe" }
+  }
+}
+```
+
+The client starts the server, which needs no arguments. The folder `profiles` must be next to it, which the build does. It speaks version
+2026-07-28 without a handshake, and 2025-11-25 and 2025-06-18 after `initialize`.
+
+- The tools are the commands of the core with the same names. The commands for the allowed folders are only in the command line.
+- The limits of settings are in the description of an argument and not in its schema. After the white balance picker a value can be outside,
+  and a client that checks the schema could not send it back.
+- `render_preview` returns the picture, all numbers as structured content, and the same as text without the histogram.
+- Errors of a tool are JSON with `code` and `message`. An error about a path also lists the allowed folders. It does not tell whether a file
+  outside exists. Problems with saving are added to the next answer as `problems`.
+- Every photo and folder is turned into its real path before the check, so links, "..", short names and upper case lead to one name.
+  Paths on another computer are refused without looking, unless an allowed folder is on it, because looking alone sends the user's name there.
+- Limits: 1 MB for a message, 64 calls at the same time, 8 MB for a picture.
+- A cancelled call gets no answer. A change that was already waiting is still made; an export it started is cancelled.
+- When the input closes, the server finishes the file it is writing, cancels the rest, saves and ends.
+
+### One owner
+
+`DataLock` locks a file, so it also ends after a crash. The window holds it while it is open, the command line during a command. The MCP server
+takes it with the first call and gives it back after two minutes without a call or a running job, because AI programs can keep their servers
+running all day, and the window could never be opened. Photos and graphics memory are released with it, and job numbers start again. Without the
+lock the window shows a message, the command line ends with code 3, and the MCP server answers with an error and tries again at the next call.
+
+Tried with real photos and the real renderer (OpenCL, GTX 1080): listing, settings, white balance from a point, preview, undo, redo, export,
+the lock in both directions with the real window, the release after two minutes, and closing the input during an export.
+
+Not tested: a real AI program as client, Ctrl+C during an export, a full disk, allowed folders on another computer, Linux and macOS.
