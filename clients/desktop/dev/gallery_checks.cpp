@@ -86,6 +86,38 @@ void checkTitleBar(Application & application, Script & script, Report & report, 
     script.settle();
 }
 
+void checkSelectionBar(Application & application, Script & script, Report & report, const std::string & name)
+{
+    const auto leftOf = [&](const char * selector) {
+        return script.find(selector)->GetAbsoluteOffset(Rml::BoxArea::Border).x;
+    };
+    const auto rightOf = [&](const char * selector) {
+        return leftOf(selector) + script.find(selector)->GetBox().GetSize(Rml::BoxArea::Border).x;
+    };
+    const auto isShown = [&](const char * selector) { return script.find(selector)->IsVisible(true); };
+    script.key(SDLK_A, SDL_KMOD_LCTRL);
+    std::string problems;
+    for (const bool with_info : {false, true})
+    {
+        for (int width = 820; width <= 1640; width += 20)
+        {
+            SDL_SetWindowSize(application.window(), width, 500);
+            SDL_SyncWindow(application.window());
+            script.settle();
+            const float start = isShown(".sorting") ? rightOf(".sorting") : leftOf(".footer");
+            const float end = isShown(".size") ? leftOf(".size") : rightOf(".footer");
+            if (!isShown("#selection") || leftOf("#selection") < start || rightOf("#selection .clear") > end ||
+                (isShown(".size") && rightOf(".size") > rightOf(".footer")))
+                problems += std::format("{}{} ", width, with_info ? " with the photo data" : "");
+        }
+        application.explorer().toggleInfo();
+        script.settle();
+    }
+    report.check("the bar for the selected photos has room, " + name, problems.empty(), problems);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+}
+
 void checkLanguages(Application & application, Script & script, Report & report)
 {
     Gallery & gallery = application.gallery();
@@ -127,6 +159,7 @@ void checkLanguages(Application & application, Script & script, Report & report)
     report.check("another language keeps the place", top > 0.0f && is_same() && hungarian != english,
         std::format("{}, at {} and {} px", hungarian, script.find("#gallery")->GetScrollTop(),
             script.find("#tree")->GetScrollTop()));
+    checkSelectionBar(application, script, report, "in Hungarian");
     checkTitleBar(application, script, report, "gallery in Hungarian");
     script.key(SDLK_E);
     script.waitUntil([&] { return !application.isInGallery(); });
@@ -144,6 +177,7 @@ void checkLanguages(Application & application, Script & script, Report & report)
     script.settle();
     choose(2);
     report.check("and back to English", placeholder() == english);
+    checkSelectionBar(application, script, report, "in English");
     checkTitleBar(application, script, report, "gallery in English");
 }
 

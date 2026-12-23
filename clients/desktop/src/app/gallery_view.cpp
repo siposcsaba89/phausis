@@ -15,6 +15,10 @@ namespace
 {
 constexpr float GAP = 12.0f;
 constexpr float TEXT_HEIGHT = 40.0f;
+/// The bar for the selected photos gives up these parts of the footer when the gallery is narrower, in dp.
+constexpr float WITH_SORTING = 1040.0f;
+constexpr float WITH_LABELS = 840.0f;
+constexpr float WITH_SIZE = 560.0f;
 constexpr int ROWS_AROUND = 1;
 constexpr int ROWS_AHEAD = 8;
 constexpr int ROWS_BEHIND = 3;
@@ -162,6 +166,11 @@ bool GalleryView::sync(Gallery & gallery)
         m_view_number = gallery.viewNumber();
 
     m_viewport->SetClass("several", gallery.selectedCount() > 1);
+    const float width = m_viewport->GetOffsetWidth() / Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport);
+    Rml::Element & photos = *m_viewport->GetParentNode();
+    photos.SetClass("narrow", width < WITH_SORTING);
+    photos.SetClass("narrower", width < WITH_LABELS);
+    photos.SetClass("narrowest", width < WITH_SIZE);
     m_viewport->SetClass("fits", m_viewport->GetScrollHeight() <= page + 0.5f);
 
     const float start = m_top - topPadding();

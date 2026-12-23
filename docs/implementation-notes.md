@@ -1205,7 +1205,8 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 
 - A plain click opens a photo, as before. Opening a selected photo keeps the selection, so that it can be edited, copied and pasted to the others.
   Opening another photo or an arrow key without Shift ends the selection. Photos that are filtered out or gone leave it.
-- The bar is in the footer, so the photos do not move. In a narrow window it takes the place of the sorting and of the size of the pictures.
+- The bar is in the footer, so the photos do not move. When the gallery is narrow, it takes the place of the sorting
+  and of the size of the pictures and loses its labels. That goes by the width of the gallery, because the panels beside it also take room.
 - Ctrl+C keeps the settings as they are at that moment, with `takeSettings()`. Later changes of the photo do not matter. They are lost when the
   program ends.
 - Ctrl+V pastes all but crop, angle and turn. The dialog starts with the same choice each time.
