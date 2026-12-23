@@ -53,6 +53,30 @@ body#dialogs {
 }
 .dialog-field input:focus { border-color: var(--focus); }
 .dialog-field span { display: block; flex-shrink: 0; margin-left: 8dp; }
+.setting { display: flex; margin: 6dp 0 12dp 0; }
+.setting-label { display: block; flex-shrink: 0; width: 112dp; padding-right: 12dp; line-height: 30dp; color: var(--text); }
+.setting-value { flex: 1 1 0; min-width: 0; }
+.setting .opener { height: 28dp; line-height: 28dp; color: var(--text); }
+.setting .opener .chosen { text-align: left; }
+.setting-text { display: flex; align-items: center; margin-top: 6dp; }
+.setting-text input {
+    width: 72dp;
+    height: 18dp;
+    line-height: 18dp;
+    padding: 5dp 10dp;
+    border: 1dp #3a3a40;
+    border-radius: 7dp;
+    background-color: #0f0f10;
+    color: var(--text);
+}
+.setting-text input:focus { border-color: var(--focus); }
+.setting-text span { display: block; margin-left: 8dp; }
+.setting-slider { display: flex; align-items: center; height: 30dp; }
+.setting-rail { flex: 1 1 0; }
+.setting-rail input { tab-index: auto; }
+.setting-rail input:focus-visible sliderbar { background-color: var(--accent); }
+.setting-slider .number { display: block; width: 36dp; text-align: right; color: var(--text); }
+.dialog-content .setting-note { margin: 5dp 0 0 0; font-size: 12dp; line-height: 16dp; color: var(--text-dim); }
 .dialog-content .dialog-problem { color: var(--problem); }
 .dialog-row { display: flex; padding: 3dp 0; }
 .dialog-label { display: block; flex: 1 1 0; min-width: 0; padding-left: 14dp; font-size: 12dp; }

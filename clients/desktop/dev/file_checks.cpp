@@ -187,7 +187,7 @@ void checkPhotos(Application & application, Script & script, Report & report, co
     script.rightClick(script.middleOf(application.ui().gallery().elementOf(photo)));
     script.settle();
     report.check("a right click on a photo selects it and opens its menu", application.dialogs().isMenu() &&
-        gallery.selected() == photo && popup.buttons().size() == 5);
+        gallery.selected() == photo && popup.buttons().size() == 6);
     script.click({5.0f, float(application.graphics().screen().size().height) - 60.0f});
     script.settle();
     report.check("a click beside the menu closes it", !popup.isOpen() && application.isInGallery());

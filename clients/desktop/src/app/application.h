@@ -14,6 +14,7 @@
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/explorer.h"
+#include "app/export_dialog.h"
 #include "app/file_tasks.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
@@ -94,6 +95,7 @@ public:
     Gallery & gallery();
     Explorer & explorer();
     FileTasks & files();
+    ExportDialog & exporting();
     core::Workspace & workspace();
     Dialogs & dialogs();
     bool isInGallery() const;
@@ -181,6 +183,11 @@ private:
     void changeLanguage();
     void choosePath(bool folder);
     void startFileTasks();
+    void startExportDialog();
+    /// Asks with the dialog of the system.
+    void askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
+    /// Edits that are not finished are kept.
+    void exportPhotos(const FileTasks::Photos & photos);
     void openContextMenu(const SDL_MouseButtonEvent & event);
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
@@ -234,6 +241,7 @@ private:
     std::unique_ptr<PhotoData> m_photo_data;
     std::unique_ptr<Dialogs> m_dialogs;
     std::unique_ptr<FileTasks> m_files;
+    std::unique_ptr<ExportDialog> m_export;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureSource> m_pictures;
     std::unique_ptr<ToneSource> m_tones;

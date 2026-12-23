@@ -37,6 +37,7 @@ public:
         std::function<void()> show_gallery;
         std::function<void(const std::filesystem::path &)> show_folder;
         std::function<bool()> is_in_gallery;
+        std::function<void(const Photos &)> export_photos;
     };
 
     FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, Gallery & gallery, Explorer & explorer,
@@ -58,6 +59,9 @@ public:
     std::optional<int> neighbour(int step) const;
     void photoOpened();
 
+    /// The selected photo of the gallery, or the open one.
+    Photos chosenPhotos() const;
+    void showInExplorer(const std::filesystem::path & path, bool is_folder);
     void askName(const model::PhotoId & photo);
     void askTarget(const Photos & photos);
     void move(const Photos & photos, const std::filesystem::path & folder);
@@ -74,14 +78,11 @@ private:
         uint64_t dialog = 0; /// with the progress, or 0
     };
 
-    /// The selected photo of the gallery, or the open one.
-    Photos chosenPhotos() const;
     std::optional<std::filesystem::path> chosenFolder() const;
     bool isInTree() const;
     void openMenuByKey();
     void showPhotoMenu(model::Point place);
     void showFolderMenu(const FolderRow & row, model::Point place);
-    void showInExplorer(const std::filesystem::path & path, bool is_folder);
     void startMove(const Photos & photos, const std::filesystem::path & folder);
     void showPairs(core::PairedJpegs found);
     void track(const model::Result<uint64_t> & job, const std::filesystem::path & folder = {});

@@ -26,7 +26,7 @@ Update the state column when a package is merged.
 | C4 | White balance picker and automatic white balance in the window | B1, A7 | Done, merged |
 | C5a | Editor panel: sections that fold, row of tools | C2-C4 | Done, merged |
 | C5b | Crop tool: frame, ratios, straighten, turn | B5, C5a | Done, merged |
-| C5c | Export dialog with progress. Uses the dialog of C11. First one shared drop-down list for profile, language and file format | A3, C11 | |
+| C5c | Export dialog with progress. Uses the dialog of C11. First one shared drop-down list for profile, language and file format | A3, C11 | Done. The core writes JPEG only |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Core, command line and MCP done. The window is missing. |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Ratings and flags done in core, command line and MCP. The window, catalogue and sorting are missing. |
 | C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |

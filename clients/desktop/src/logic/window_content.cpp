@@ -42,6 +42,7 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"finish_crop", UiAction::FinishCrop},
     {"pick_white_balance", UiAction::PickWhiteBalance},
     {"auto_white_balance", UiAction::AutoWhiteBalance},
+    {"export", UiAction::Export},
     {"minimise", UiAction::Minimise},
     {"maximise", UiAction::Maximise},
     {"close", UiAction::Close},

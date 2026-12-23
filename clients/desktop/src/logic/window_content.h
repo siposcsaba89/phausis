@@ -53,6 +53,7 @@ enum class UiAction
     FinishCrop,
     PickWhiteBalance,
     AutoWhiteBalance,
+    Export,
     Minimise,
     Maximise,
     Close

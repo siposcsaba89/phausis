@@ -228,6 +228,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         save(std::string("zoomed_") + name);
         script.key(SDLK_ESCAPE);
         script.key(SDLK_0, SDL_KMOD_LCTRL);
+        showExport(application, script, name, save);
         showPhotoTools(script, name, save);
         showCropTool(script, name, save);
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
@@ -237,6 +238,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 520});
         save("photo_small");
+        showExport(application, script, "small", save);
         showCropTool(script, "small", save);
         script.wheel(-20, script.onThumb("exposure"));
         script.runFor(600);

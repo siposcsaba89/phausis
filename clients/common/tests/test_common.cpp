@@ -149,6 +149,21 @@ TEST_F(ClientFiles, SettingsKeepWhatTheyDoNotKnow)
     EXPECT_EQ(*disk.read(file, 10), "{");
 }
 
+TEST_F(ClientFiles, ExportSettingsAreKeptAndBadOnesIgnored)
+{
+    const fs::path file = folder / "data" / "settings.json";
+    fs::create_directories(file.parent_path());
+    std::ofstream(file) << R"({"export": {"beside_photos": false, "longest_side": 5, "quality": 101, "format": "jpeg"}})";
+    EXPECT_EQ(common::readSettings(disk, file)->exporting, common::ExportSettings());
+    const common::ExportSettings wanted{.beside_photos = false, .folder = allowed, .longest_side = 2048, .quality = 90};
+    ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
+        settings.exporting = wanted;
+        return {};
+    }));
+    EXPECT_EQ(common::readSettings(disk, file)->exporting, wanted);
+    EXPECT_NE(disk.read(file, 10000)->find("format"), std::string::npos);
+}
+
 TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
 {
     const fs::path file = folder / "data" / "settings.json";

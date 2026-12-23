@@ -63,6 +63,25 @@ EditorSettings toEditor(const Json & json)
     return editor;
 }
 
+ExportSettings toExport(const Json & json)
+{
+    ExportSettings settings;
+    const auto number = [&](const char * name, int smallest, int largest) -> std::optional<int> {
+        if (!json.contains(name) || !json[name].is_number_integer())
+            return std::nullopt;
+        const auto value = json[name].get<int64_t>();
+        return value < smallest || value > largest ? std::nullopt : std::optional(int(value));
+    };
+    if (json.contains("beside_photos") && json["beside_photos"].is_boolean())
+        settings.beside_photos = json["beside_photos"].get<bool>();
+    if (json.contains("folder") && json["folder"].is_string())
+        settings.folder = toPath(json["folder"]);
+    settings.beside_photos |= !settings.folder;
+    settings.longest_side = number("longest_side", 16, 65535);
+    settings.quality = number("quality", 1, 100).value_or(settings.quality);
+    return settings;
+}
+
 GallerySettings toGallery(const Json & json)
 {
     GallerySettings gallery;
@@ -112,6 +131,17 @@ void store(Json & json, const GallerySettings & gallery)
     json["descending"] = gallery.descending;
 }
 
+void store(Json & json, const ExportSettings & settings)
+{
+    if (!json.is_object())
+        json = Json::object();
+    json["beside_photos"] = settings.beside_photos;
+    if (settings.folder)
+        json["folder"] = core::toUtf8(*settings.folder);
+    json["longest_side"] = settings.longest_side ? Json(*settings.longest_side) : Json();
+    json["quality"] = settings.quality;
+}
+
 model::Result<Settings> toSettings(const Json & json, const fs::path & file)
 {
     const Json folders = json.value("mcp", Json::object()).value("allowed_folders", Json());
@@ -128,6 +158,8 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
         settings.gallery = toGallery(json["gallery"]);
     if (json.contains("editor") && json["editor"].is_object())
         settings.editor = toEditor(json["editor"]);
+    if (json.contains("export") && json["export"].is_object())
+        settings.exporting = toExport(json["export"]);
     if (json.contains("language") && json["language"].is_string())
         settings.language = json["language"].get<std::string>();
     return settings;
@@ -187,6 +219,8 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         editor["curve_background"] = settings->editor.curve_background;
         editor["folded"] = settings->editor.folded;
     }
+    if (settings->exporting != old.exporting)
+        store((*json)["export"], settings->exporting);
     if (settings->language != old.language)
         (*json)["language"] = settings->language;
     if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)

@@ -36,18 +36,30 @@ struct EditorSettings
     bool operator==(const EditorSettings &) const = default;
 };
 
+/// What the export dialog of the window remembers.
+struct ExportSettings
+{
+    bool beside_photos = true; /// in a subfolder there, or else in the folder below
+    std::optional<std::filesystem::path> folder; /// the last one the user has chosen
+    std::optional<int> longest_side; /// empty: the size of the photo
+    int quality = 99;
+
+    bool operator==(const ExportSettings &) const = default;
+};
+
 struct Settings
 {
     /// Real paths of the folders that AI programs can use through MCP. Empty: none.
     std::vector<std::filesystem::path> mcp_folders;
     GallerySettings gallery = {};
     EditorSettings editor = {};
+    ExportSettings exporting = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
 };
 
 /// The settings of all PixelLight programs of this user.
 std::filesystem::path defaultSettingsFile();
-/// A missing file gives the defaults, a damaged one an error. In the part of the gallery, a value that cannot be used
+/// A missing file gives the defaults, a damaged one an error. In the parts of the window, a value that cannot be used
 /// gives its default.
 model::Result<Settings> readSettings(core::FileSystem & files, const std::filesystem::path & file);
 /// Reads, changes and writes the settings while no other program does. Keeps what other versions have stored in the file.

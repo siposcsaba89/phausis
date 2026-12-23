@@ -11,6 +11,17 @@
         <div class="dialog-title">{{title | rml}}</div>
         <div class="dialog-content">
             <p data-for="line : lines">{{line | rml}}</p>
+            <div data-for="field, i : fields">
+                <div class="setting" data-attr-field="i">
+                    <span class="setting-label">{{field.label | rml}}</span>
+                    <div class="setting-value">
+                        <button class="opener" data-if="field.has_list" data-event-click="open_field(i)"><span class="chosen">{{field.choice | rml}}</span><icon name="down"/></button>
+                        <div class="setting-text" data-if="field.has_text"><input class="text" type="text" maxlength="9" data-value="field.text" data-event-change="enter(i)"/><span class="dim">{{field.ending | rml}}</span></div>
+                        <div class="setting-slider" data-if="field.has_slider"><div class="setting-rail range"><div class="rail"/><input type="range" step="1" min="0" max="100" data-value="field.number" data-event-change="slide(i)"/></div><span class="number">{{field.number}}</span></div>
+                        <p class="setting-note" data-if="field.note != ''">{{field.note | rml}}</p>
+                    </div>
+                </div>
+            </div>
             <div class="dialog-field" data-if="has_input">
                 <input id="answer" type="text"/>
                 <span class="dim" data-if="ending != ''">{{ending | rml}}</span>

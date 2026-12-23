@@ -460,6 +460,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         application.shownPicture() == application.requestedPicture());
 
     checkCrop(application, script, report, folder / "IMG_7784.CR2", folder / "IMG_7253.CR2");
+    checkExport(application, script, report, folder / "IMG_7784.CR2");
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     script.wheel(2, middle);

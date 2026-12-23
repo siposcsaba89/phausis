@@ -264,6 +264,7 @@ int runGalleryChecks(Application & application, Script & script)
     checkLanguages(application, script, report);
     checkExplorer(application, script, report);
     checkFiles(application, script, report);
+    checkGalleryExport(application, script, report);
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     return report.finish();

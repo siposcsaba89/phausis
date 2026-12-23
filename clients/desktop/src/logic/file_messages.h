@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 #include <core/file_changes.h>
@@ -20,9 +21,15 @@ Message couldNotMove(const model::Error & error);
 Message isOnOtherDrive(const std::filesystem::path & folder);
 /// Files that should have gone with the photo. Empty when there are none.
 Message leftBehind(const std::vector<core::LeftFile> & left);
-/// What a finished job of moving, recycling or tidying did. Empty when the user sees it anyway. The folder is where it
-/// moved the photos.
+Message whyNotThisFolder(const model::Error & error);
+/// What a finished job of moving, recycling, tidying or exporting did. Empty when the user sees it anyway. The folder is where it
+/// moved the photos or wrote the files.
 Message describeResult(const core::Job & job, const std::filesystem::path & folder = {});
+
+/// The dialog while a job runs.
+DialogContent describeProgress(const Texts & texts, const core::Job & job, std::function<void()> cancel);
+/// The first names of a list.
+std::string namesOf(const std::vector<model::PhotoId> & photos);
 
 std::string sizeText(const Texts & texts, uint64_t bytes);
 /// The JPEGs that are surely from the camera.

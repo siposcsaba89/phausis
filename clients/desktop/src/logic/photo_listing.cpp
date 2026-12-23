@@ -43,7 +43,8 @@ void noteJpegs(const fs::path & folder, PhotoListing & listing)
     std::unordered_multiset<Name> raws;
     if (!jpegs.empty())
         raws = stemsIn(folder, core::isRawName);
-    if (!jpegs.empty() && folder != listing.root && core::isSameName(folder.filename(), JPEG_FOLDER))
+    if (!jpegs.empty() && folder != listing.root && (core::isSameName(folder.filename(), JPEG_FOLDER) ||
+            core::isSameName(folder.filename(), EXPORT_FOLDER)))
         raws.merge(stemsIn(folder.parent_path(), core::isRawName));
     listing.lone_jpegs.push_back({folder, size_t(std::ranges::count_if(jpegs, [&](const Name & jpeg) {
         return !raws.contains(jpeg);

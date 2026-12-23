@@ -57,6 +57,19 @@ bool Dialogs::start()
         row.RegisterMember("is_strong", &DialogRow::is_strong);
     }
     constructor.RegisterArray<std::vector<DialogRow>>();
+    if (auto field = constructor.RegisterStruct<Field>())
+    {
+        field.RegisterMember("label", &Field::label);
+        field.RegisterMember("note", &Field::note);
+        field.RegisterMember("choice", &Field::choice);
+        field.RegisterMember("text", &Field::text);
+        field.RegisterMember("ending", &Field::ending);
+        field.RegisterMember("number", &Field::number);
+        field.RegisterMember("has_list", &Field::has_list);
+        field.RegisterMember("has_text", &Field::has_text);
+        field.RegisterMember("has_slider", &Field::has_slider);
+    }
+    constructor.RegisterArray<std::vector<Field>>();
     if (auto button = constructor.RegisterStruct<DialogButton>())
     {
         button.RegisterMember("label", &DialogButton::label);
@@ -75,6 +88,7 @@ bool Dialogs::start()
     constructor.RegisterArray<std::vector<MenuItem>>();
     constructor.Bind("title", &m_content.title);
     constructor.Bind("lines", &m_content.lines);
+    constructor.Bind("fields", &m_content.fields);
     constructor.Bind("ending", &m_content.ending);
     constructor.Bind("problem", &m_content.problem);
     constructor.Bind("rows", &m_content.rows);
@@ -94,6 +108,20 @@ bool Dialogs::start()
     };
     bind("press", &Dialogs::press);
     bind("choose", &Dialogs::choose);
+    using Arguments = Rml::VariantList;
+    constructor.BindEventCallback("open_field", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
+        openField(size_t(arguments.front().Get<int>()), *event.GetCurrentElement());
+    });
+    constructor.BindEventCallback("enter", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
+        const size_t field = size_t(arguments.front().Get<int>());
+        if (field < m_fields.size() && m_fields[field].enter)
+            m_fields[field].enter(event.GetParameter<Rml::String>("value", ""));
+    });
+    constructor.BindEventCallback("slide", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
+        const size_t field = size_t(arguments.front().Get<int>());
+        if (field < m_fields.size() && m_fields[field].slide)
+            m_fields[field].slide(int(std::lround(event.GetParameter("value", 0.0f))));
+    });
     constructor.BindEventCallback("press_outside", [this](Rml::DataModelHandle, Rml::Event & event, const Rml::VariantList &) {
         if (event.GetTargetElement() == event.GetCurrentElement())
             closeMenu();
@@ -134,6 +162,7 @@ void Dialogs::showList(Rml::Element & control, std::vector<MenuItem> items)
     openMenu(std::move(items));
     m_is_list = true;
     m_control = control.GetObserverPtr();
+    m_opened_by_key = control.IsPseudoClassSet("focus-visible");
     control.SetClass(OPEN, true);
 }
 
@@ -149,7 +178,7 @@ void Dialogs::closeMenu()
     if (m_control)
     {
         m_control->SetClass(OPEN, false);
-        m_control->Focus();
+        m_control->Focus(m_opened_by_key);
         m_control.reset();
     }
 }
@@ -163,6 +192,7 @@ void Dialogs::close()
     m_dialog_is_new = false;
     m_describe = nullptr;
     m_cancel = nullptr;
+    m_fields.clear();
     ++m_number;
     m_document->Hide();
 }
@@ -250,7 +280,8 @@ bool Dialogs::pressKey(const SDL_KeyboardEvent & event)
     if (m_dialog_is_new || m_menu_is_new)
         update();
     Rml::Element * focus = m_context.GetFocusElement();
-    const bool on_button = focus && focus->GetTagName() == "button";
+    // After a click on a list Enter still belongs to the default button.
+    const bool on_button = focus && focus->GetTagName() == "button" && focus->IsPseudoClassSet("focus-visible");
     switch (event.key)
     {
     case SDLK_ESCAPE:
@@ -292,8 +323,10 @@ void Dialogs::update()
     {
         DialogContent described = m_describe(m_texts);
         m_cancel = std::move(described.cancel);
+        m_fields = std::move(described.fields);
         Content content{.title = std::move(described.title),
             .lines = std::move(described.lines),
+            .fields = describe(m_fields),
             .ending = std::move(described.ending),
             .problem = std::move(described.problem),
             .rows = std::move(described.rows),
@@ -303,8 +336,17 @@ void Dialogs::update()
             .has_input = m_input.has_value()};
         if (m_dialog_is_new || content != m_content)
         {
+            size_t new_text = 0;
+            while (new_text < content.fields.size() && !(content.fields[new_text].has_text && !m_dialog_is_new &&
+                new_text < m_content.fields.size() && !m_content.fields[new_text].has_text))
+                ++new_text;
             m_content = std::move(content);
             m_model.DirtyAllVariables();
+            if (new_text < m_content.fields.size())
+            {
+                m_context.Update();
+                textOf(new_text)->Focus();
+            }
         }
         else
             m_content.buttons = std::move(content.buttons);
@@ -332,6 +374,26 @@ void Dialogs::show()
     pullToFront();
     m_document->Show(Rml::ModalFlag::Modal, Rml::FocusFlag::Document);
     m_context.Update();
+}
+
+std::vector<Dialogs::Field> Dialogs::describe(const std::vector<DialogField> & fields)
+{
+    std::vector<Field> described;
+    for (const DialogField & field : fields)
+        described.push_back({field.label, field.note, field.choice, field.text, field.ending, field.number,
+            bool(field.list), bool(field.enter), bool(field.slide)});
+    return described;
+}
+
+Rml::Element * Dialogs::textOf(size_t field) const
+{
+    return m_document->QuerySelector(std::format(".setting[field=\"{}\"] input.text", field));
+}
+
+void Dialogs::openField(size_t field, Rml::Element & button)
+{
+    if (field < m_fields.size() && m_fields[field].list)
+        showList(button, m_fields[field].list());
 }
 
 void Dialogs::focusFirst()

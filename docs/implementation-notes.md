@@ -1149,3 +1149,23 @@ Not tested: a network drive, a removable drive, a full bin, Linux.
   worker drops what is no longer wanted.
 - While a photo is being read, the labels of the one before stay without their values, so the panel does not jump.
 - The size in pixels is upright and without the user's crop.
+
+## Work package C5c: export dialog
+
+| File | Job |
+|---|---|
+| `app/export_dialog.h` | Asks, starts `core::startExport()`, shows the progress and the result. `ask()` takes a list of photos |
+| `app/dialogs.h` | `DialogField`: a setting in a dialog, with a list, a text or a slider from 0 to 100. `showList()`: the drop-down list of any button |
+| `common/settings.h` | `ExportSettings` |
+| `dev/export_checks.cpp` | The simulated checks of `--check` and `--check-gallery` |
+
+- There is one drop-down list, also for the profile and the language. It is in the document of the dialogs, so it can lie over a dialog. Closing it
+  does not change `Dialogs::number()`.
+- The suggested folder is the subfolder "Export" beside the first photo, so an export never meets the JPEG of the camera. It is created only when the
+  export starts. JPEGs in it are not counted as JPEGs that are not shown, unless they have a number in their name.
+- The core never replaces a foreign file. "Replace earlier exports" is not remembered, the user chooses it each time.
+- The settings are saved when an export starts, not when the dialog is cancelled.
+- An open crop is committed before the dialog opens. The export is a command of the document, so it comes after all edits made before.
+- In a dialog, Enter opens a list only when the keyboard has gone there. After a click on the list Enter belongs to the default button.
+- `data-attr-min` on a range input changes its value while the elements are being made, and the wrong value arrives as if the user had entered it.
+  So the limits of the slider are fixed.

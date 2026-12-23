@@ -51,10 +51,25 @@ public:
     void pullToFront();
     Rml::ElementDocument & document();
 private:
+    struct Field
+    {
+        std::string label;
+        std::string note;
+        std::string choice;
+        std::string text;
+        std::string ending;
+        int number = 0;
+        bool has_list = false;
+        bool has_text = false;
+        bool has_slider = false;
+
+        bool operator==(const Field &) const = default;
+    };
     struct Content
     {
         std::string title;
         std::vector<std::string> lines;
+        std::vector<Field> fields;
         std::string ending;
         std::string problem;
         std::vector<DialogRow> rows;
@@ -70,6 +85,10 @@ private:
     bool start();
     void openMenu(std::vector<MenuItem> items);
     void show();
+    static std::vector<Field> describe(const std::vector<DialogField> & fields);
+    /// The text field of a setting, or null.
+    Rml::Element * textOf(size_t field) const;
+    void openField(size_t field, Rml::Element & button);
     void focusFirst();
     void focusItem(Rml::Element & item);
     void measureMenu();
@@ -86,6 +105,7 @@ private:
     Content m_content;
     std::vector<MenuItem> m_items;
     DescribeDialog m_describe;
+    std::vector<DialogField> m_fields; /// as described last
     std::function<void()> m_cancel;
     std::optional<std::string> m_input;
     model::Point m_place; /// of the context menu
@@ -94,6 +114,7 @@ private:
     bool m_is_dialog = false;
     bool m_is_menu = false;
     bool m_is_list = false; /// the menu
+    bool m_opened_by_key = false;
     bool m_dialog_is_new = false;
     bool m_menu_is_new = false;
     uint64_t m_number = 0;

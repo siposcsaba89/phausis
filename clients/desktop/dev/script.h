@@ -63,6 +63,10 @@ void checkCrop(Application & application, Script & script, class Report & report
 void checkExplorer(Application & application, Script & script, class Report & report);
 /// Puts one file of a few bytes into the recycle bin.
 void checkFiles(Application & application, Script & script, class Report & report);
+void checkExport(Application & application, Script & script, class Report & report, const std::filesystem::path & photo);
+void checkGalleryExport(Application & application, Script & script, class Report & report);
+void showExport(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
 void showFileDialogs(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
 /// For a folder with some hundred photos.

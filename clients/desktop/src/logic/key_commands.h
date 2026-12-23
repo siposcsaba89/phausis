@@ -38,6 +38,7 @@ enum class KeyCommand
     Rename,
     Recycle,
     Menu,
+    Export,
     NewFolder
 };
 
