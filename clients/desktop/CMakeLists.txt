@@ -54,6 +54,8 @@ add_library(desktop_logic STATIC
     src/logic/photo_listing.h
     src/logic/photo_order.cpp
     src/logic/photo_order.h
+    src/logic/photo_selection.cpp
+    src/logic/photo_selection.h
     src/logic/picture_place.cpp
     src/logic/picture_place.h
     src/logic/picture_requests.cpp
@@ -159,6 +161,8 @@ add_library(desktop_app STATIC
     src/app/histogram_element.h
     src/app/icon_element.cpp
     src/app/icon_element.h
+    src/app/job_progress.cpp
+    src/app/job_progress.h
     src/app/main_loop.cpp
     src/app/main_loop.h
     src/app/photo_element.cpp
@@ -167,6 +171,8 @@ add_library(desktop_app STATIC
     src/app/picture_source.h
     src/app/resources.cpp
     src/app/resources.h
+    src/app/settings_tasks.cpp
+    src/app/settings_tasks.h
     src/app/shapes.cpp
     src/app/shapes.h
     src/app/start.cpp
@@ -230,6 +236,7 @@ if (BUILD_DESKTOP_DEV)
         dev/screenshots.cpp
         dev/script.cpp
         dev/script.h
+        dev/selection_checks.cpp
     )
     target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)
@@ -260,6 +267,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_gallery.cpp
         tests/test_histogram.cpp
         tests/test_photo_data.cpp
+        tests/test_selection.cpp
         tests/test_texts.cpp
         tests/test_window_logic.cpp
     )

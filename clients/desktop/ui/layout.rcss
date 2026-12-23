@@ -143,6 +143,8 @@ photo.ready { opacity: 1; }
     border: 1dp #f2a65a66;
     background-color: #1c1c1ff4;
 }
+.notice.in-gallery { bottom: 82dp; }
+.notice.beside { left: 258dp; }
 .notice p { flex: 1 1 auto; min-width: 0; }
 .notice button {
     width: 22dp;

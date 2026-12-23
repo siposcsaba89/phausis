@@ -202,6 +202,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         if (application.isInGallery() && application.gallery().folder())
         {
             showFileDialogs(application, script, name, save);
+            showSelection(application, script, name, save);
             showGallery(application, script, name, save);
             continue;
         }
@@ -228,6 +229,10 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         save(std::string("zoomed_") + name);
         script.key(SDLK_ESCAPE);
         script.key(SDLK_0, SDL_KMOD_LCTRL);
+        script.rightClick(script.middleOf(script.find("#photo")));
+        script.settle();
+        save("menu_editor_" + std::string(name));
+        script.key(SDLK_ESCAPE);
         showExport(application, script, name, save);
         showPhotoTools(script, name, save);
         showCropTool(script, name, save);
@@ -264,6 +269,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.key(SDLK_I);
         script.settle();
         showFileDialogs(application, script, "small", save);
+        showSelection(application, script, "small", save);
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();
         save("languages_small");

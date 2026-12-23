@@ -16,8 +16,10 @@
 #include "app/explorer.h"
 #include "app/export_dialog.h"
 #include "app/file_tasks.h"
+#include "app/job_progress.h"
 #include "app/main_loop.h"
 #include "app/picture_source.h"
+#include "app/settings_tasks.h"
 #include "app/tone_source.h"
 #include "app/ui.h"
 #include "gpu/graphics.h"
@@ -78,7 +80,7 @@ public:
     /// A photo or a folder. The last call wins.
     void open(const std::filesystem::path & path);
     void showGallery();
-    /// Opens the selected photo when there is none in the editor.
+    /// Opens the current photo when there is none in the editor.
     void showEditor();
     void toggleFullScreen();
     /// Nothing is loading, moving or waiting to be drawn.
@@ -148,7 +150,7 @@ private:
     void pressCrop(model::Point point) override;
     void chooseCropRatio(const std::string & name) override;
     void turnWheel(float steps, model::Point point) override;
-    void openPhoto(int photo) override;
+    void clickPhoto(int photo, PhotoClick click) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
     void runFileAction(const std::string & name) override;
@@ -161,6 +163,7 @@ private:
     KeyCommand commandFor(const SDL_KeyboardEvent & event) const;
     bool run(KeyCommand command);
     bool moveInGallery(KeyCommand command);
+    void openPhoto(int photo);
     void openNeighbour(int step);
     void openFolder(const std::filesystem::path & folder);
     /// Does nothing when it is shown already.
@@ -186,8 +189,10 @@ private:
     void startExportDialog();
     /// Asks with the dialog of the system.
     void askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
-    /// Edits that are not finished are kept.
+    /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
+    bool finishEdits();
     void exportPhotos(const FileTasks::Photos & photos);
+    void changeSettings(SettingsAction action, const FileTasks::Photos & photos);
     void openContextMenu(const SDL_MouseButtonEvent & event);
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
@@ -240,6 +245,8 @@ private:
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PhotoData> m_photo_data;
     std::unique_ptr<Dialogs> m_dialogs;
+    std::unique_ptr<JobProgress> m_progress;
+    std::unique_ptr<SettingsTasks> m_settings;
     std::unique_ptr<FileTasks> m_files;
     std::unique_ptr<ExportDialog> m_export;
     std::optional<double> m_waiting_since;

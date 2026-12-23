@@ -179,7 +179,7 @@ void checkPhotos(Application & application, Script & script, Report & report, co
     const int photo = photoAt(gallery, a);
     const size_t count = gallery.count();
     const auto is_same = [&](const fs::path & file) {
-        return photoAt(gallery, file) == photo && gallery.selected() == photo && gallery.count() == count &&
+        return photoAt(gallery, file) == photo && gallery.current() == photo && gallery.count() == count &&
             application.ui().gallery().missing(gallery) == 0;
     };
     gallery.select(gallery.shown().back());
@@ -187,7 +187,7 @@ void checkPhotos(Application & application, Script & script, Report & report, co
     script.rightClick(script.middleOf(application.ui().gallery().elementOf(photo)));
     script.settle();
     report.check("a right click on a photo selects it and opens its menu", application.dialogs().isMenu() &&
-        gallery.selected() == photo && popup.buttons().size() == 6);
+        gallery.current() == photo && popup.buttons().size() == 10);
     script.click({5.0f, float(application.graphics().screen().size().height) - 60.0f});
     script.settle();
     report.check("a click beside the menu closes it", !popup.isOpen() && application.isInGallery());
@@ -234,7 +234,7 @@ void checkPhotos(Application & application, Script & script, Report & report, co
     application.files().move({{folder / "b.CR2"}}, folder / "target");
     script.waitUntil([&] { return fs::exists(folder / "target" / "b.CR2") && editor.document(); });
     script.settle();
-    const int next = gallery.selected();
+    const int next = gallery.current();
     report.check("a photo that leaves the gallery stays open and the next one is selected", editor.document() &&
         editor.document()->photo().path == folder / "target" / "b.CR2" && next >= 0 &&
         photoAt(gallery, folder / "b.CR2") < 0);
@@ -264,7 +264,7 @@ void checkPhotos(Application & application, Script & script, Report & report, co
     script.settle();
     report.check("after a removed photo the next one opens", editor.document() && editor.document()->photo().path != open &&
         !application.isInGallery() && editor.document()->photo().path ==
-        gallery.photos()[size_t(gallery.selected())].stamp.path);
+        gallery.photos()[size_t(gallery.current())].stamp.path);
     script.key(SDLK_G);
     script.settle();
     application.explorer().toggleSubfolders();
@@ -329,7 +329,7 @@ void checkRecycleBin(Application & application, Script & script, Report & report
     const bool gone = script.waitUntil([&] { return !fs::exists(small) && photoAt(gallery, small) < 0; });
     script.runFor(1500);
     report.check("the button moves the photo to the recycle bin and another one is selected", gone &&
-        gallery.count() == count - 1 && gallery.positionOf(gallery.selected()) >= 0, noticeOf(application));
+        gallery.count() == count - 1 && gallery.positionOf(gallery.current()) >= 0, noticeOf(application));
 }
 
 void checkJpegs(Application & application, Script & script, Report & report, const fs::path & folder)
@@ -409,7 +409,7 @@ void showFileDialogs(Application & application, Script & script, const std::stri
     script.key(SDLK_ESCAPE);
     script.key(SDLK_HOME);
     script.settle();
-    script.rightClick(script.middleOf(application.ui().gallery().elementOf(gallery.selected())));
+    script.rightClick(script.middleOf(application.ui().gallery().elementOf(gallery.current())));
     script.settle();
     save("menu_photo_" + name);
     close();

@@ -95,7 +95,8 @@ Gallery::~Gallery()
 
 void Gallery::openFolder(const fs::path & folder, bool with_subfolders)
 {
-    m_to_select.reset();
+    m_to_visit.reset();
+    m_to_select.clear();
     open(folder, with_subfolders);
 }
 
@@ -103,9 +104,12 @@ void Gallery::includeSubfolders(bool with_subfolders)
 {
     if (!m_folder || with_subfolders == m_with_subfolders)
         return;
-    m_to_select.reset();
-    if (m_selected >= 0)
-        m_to_select = model::PhotoId{m_photos[size_t(m_selected)].stamp.path};
+    m_to_visit.reset();
+    if (current() >= 0)
+        m_to_visit = model::PhotoId{m_photos[size_t(current())].stamp.path};
+    m_to_select.clear();
+    for (const int photo : selection())
+        m_to_select.insert(m_photos[size_t(photo)].stamp.path.native());
     open(fs::path(*m_folder), with_subfolders);
 }
 
@@ -113,10 +117,11 @@ void Gallery::follow(const model::PhotoId & photo)
 {
     if (const auto known = m_by_path.find(photo.path.native());
         known != m_by_path.end() && !m_photos[size_t(known->second)].is_gone)
-        return select(known->second);
-    if (m_listing && m_to_select == photo)
+        return visit(known->second);
+    if (m_listing && m_to_visit == photo)
         return;
-    m_to_select = photo;
+    m_to_visit = photo;
+    m_to_select.clear();
     open(photo.path.parent_path(), false);
 }
 
@@ -140,7 +145,7 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
     m_photos.clear();
     m_by_path.clear();
     m_search.clear();
-    m_selected = -1;
+    m_selection = {};
     m_wanted.clear();
     m_loading.clear();
     m_failed.clear();
@@ -221,10 +226,12 @@ void Gallery::append(const core::ListedPhoto & listed, const catalog::FileStamp 
     photo.is_edited = listed.has_edit;
     m_by_path[file.path.native()] = index;
     readFacts(index);
-    if (m_to_select && m_to_select->path == file.path)
+    if (m_to_select.erase(file.path.native()) > 0)
+        m_selection.add(index);
+    if (m_to_visit && m_to_visit->path == file.path)
     {
-        m_selected = index;
-        m_to_select.reset();
+        m_selection.visit(index);
+        m_to_visit.reset();
     }
     if (const core::Document * document = m_workspace.find(listed.photo))
         refresh(*document);
@@ -235,7 +242,8 @@ void Gallery::finishListing(uint64_t list, const std::optional<model::Error> & e
     if (list != m_list)
         return;
     m_listing = false;
-    m_to_select.reset();
+    m_to_visit.reset();
+    m_to_select.clear();
     m_is_failed = error.has_value();
     if (m_is_failed)
         m_callbacks.on_problem(couldNotOpenFolder(*m_folder, *error));
@@ -384,18 +392,7 @@ void Gallery::remove(const std::vector<int> & photos)
         std::erase(m_wanted, index);
         ++m_gone;
     }
-    if (m_selected < 0 || !m_photos[size_t(m_selected)].is_gone)
-        return;
-    const int position = positionOf(m_selected);
-    m_selected = -1;
-    if (position < 0)
-        return;
-    const auto is_there = [this](int photo) { return !m_photos[size_t(photo)].is_gone; };
-    const auto place = m_shown.begin() + position;
-    if (const auto next = std::find_if(place, m_shown.end(), is_there); next != m_shown.end())
-        m_selected = *next;
-    else if (const auto last = std::find_if(std::reverse_iterator(place), m_shown.rend(), is_there); last != m_shown.rend())
-        m_selected = *last;
+    m_selection.remove([this](int photo) { return m_photos[size_t(photo)].is_gone; }, m_shown);
 }
 
 void Gallery::readFacts(int index)
@@ -440,6 +437,7 @@ void Gallery::reorder()
     m_positions.assign(m_photos.size(), -1);
     for (size_t i = 0; i < m_shown.size(); ++i)
         m_positions[size_t(m_shown[i])] = int(i);
+    m_selection.keep(m_shown);
     ++m_order_number;
 }
 
@@ -526,22 +524,65 @@ const PhotoSort & Gallery::sorting() const
     return m_sort;
 }
 
-int Gallery::selected() const
+int Gallery::current() const
 {
-    return m_selected;
+    return m_selection.current();
+}
+
+bool Gallery::isSelected(int photo) const
+{
+    return m_selection.contains(photo);
+}
+
+size_t Gallery::selectedCount() const
+{
+    return m_selection.count();
+}
+
+std::vector<int> Gallery::selection() const
+{
+    std::vector<int> photos;
+    std::ranges::copy_if(m_shown, std::back_inserter(photos), [this](int photo) { return isSelected(photo); });
+    return photos;
 }
 
 void Gallery::select(int photo)
 {
-    if (photo == m_selected)
-        return;
-    m_selected = photo;
+    const bool changes = photo != current() || selectedCount() > 1;
+    m_selection.choose(photo);
+    if (changes)
+        m_callbacks.on_change();
+}
+
+void Gallery::visit(int photo)
+{
+    const bool changes = photo != current();
+    m_selection.visit(photo);
+    if (changes)
+        m_callbacks.on_change();
+}
+
+void Gallery::toggle(int photo)
+{
+    m_selection.toggle(photo, m_shown);
+    m_callbacks.on_change();
+}
+
+void Gallery::selectTo(int photo, bool keeps_others)
+{
+    m_selection.extendTo(photo, m_shown, keeps_others);
+    m_callbacks.on_change();
+}
+
+void Gallery::selectAll()
+{
+    m_selection.chooseAll(m_shown);
     m_callbacks.on_change();
 }
 
 std::optional<int> Gallery::neighbour(int step) const
 {
-    const int position = positionOf(m_selected);
+    const int position = positionOf(current());
     if (position < 0 || position + step < 0 || position + step >= int(m_shown.size()))
         return std::nullopt;
     return m_shown[size_t(position + step)];

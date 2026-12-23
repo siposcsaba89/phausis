@@ -24,7 +24,7 @@ public:
     void move(model::Point point, bool pressed = false);
     void press(model::Point point);
     void release(model::Point point);
-    void click(model::Point point);
+    void click(model::Point point, SDL_Keymod modifiers = SDL_KMOD_NONE);
     void doubleClick(model::Point point);
     void rightClick(model::Point point);
     void wheel(float steps, model::Point point);
@@ -63,6 +63,10 @@ void checkCrop(Application & application, Script & script, class Report & report
 void checkExplorer(Application & application, Script & script, class Report & report);
 /// Puts one file of a few bytes into the recycle bin.
 void checkFiles(Application & application, Script & script, class Report & report);
+/// The folder is made for it. It has photos of two cameras if there is one.
+void checkSelection(Application & application, Script & script, class Report & report);
+void showSelection(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
 void checkExport(Application & application, Script & script, class Report & report, const std::filesystem::path & photo);
 void checkGalleryExport(Application & application, Script & script, class Report & report);
 void showExport(Application & application, Script & script, const std::string & name,

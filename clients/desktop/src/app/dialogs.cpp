@@ -68,6 +68,8 @@ bool Dialogs::start()
         field.RegisterMember("has_list", &Field::has_list);
         field.RegisterMember("has_text", &Field::has_text);
         field.RegisterMember("has_slider", &Field::has_slider);
+        field.RegisterMember("has_switch", &Field::has_switch);
+        field.RegisterMember("is_on", &Field::is_on);
     }
     constructor.RegisterArray<std::vector<Field>>();
     if (auto button = constructor.RegisterStruct<DialogButton>())
@@ -108,6 +110,7 @@ bool Dialogs::start()
     };
     bind("press", &Dialogs::press);
     bind("choose", &Dialogs::choose);
+    bind("toggle", &Dialogs::toggle);
     using Arguments = Rml::VariantList;
     constructor.BindEventCallback("open_field", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
         openField(size_t(arguments.front().Get<int>()), *event.GetCurrentElement());
@@ -249,6 +252,12 @@ void Dialogs::choose(size_t item)
     action();
 }
 
+void Dialogs::toggle(size_t field)
+{
+    if (field < m_fields.size() && m_fields[field].toggle)
+        m_fields[field].toggle(!m_fields[field].is_on);
+}
+
 Rml::ElementList Dialogs::buttons() const
 {
     Rml::ElementList elements;
@@ -381,7 +390,7 @@ std::vector<Dialogs::Field> Dialogs::describe(const std::vector<DialogField> & f
     std::vector<Field> described;
     for (const DialogField & field : fields)
         described.push_back({field.label, field.note, field.choice, field.text, field.ending, field.number,
-            bool(field.list), bool(field.enter), bool(field.slide)});
+            bool(field.list), bool(field.enter), bool(field.slide), bool(field.toggle), field.is_on});
     return described;
 }
 

@@ -223,6 +223,7 @@
                     <div class="broken"><icon name="broken"/><p>[[gallery.unreadable]]</p></div>
                     <div class="mark"><icon name="edit"/></div>
                     <div class="raw-jpeg">[[gallery.raw_jpeg]]</div>
+                    <div class="tick"><div class="circle"><icon name="check"/></div><div class="tip">[[gallery.select_tip]]</div></div>
                 </div>
                 <div class="name"/>
                 <div class="time"/>
@@ -252,13 +253,20 @@
         <span>{{hidden_jpegs}}</span>
         <button class="quiet" id="tidy" data-if="can_tidy" data-event-click="files('tidy_jpegs')">[[menu.tidy]]</button>
     </div>
-    <div class="footer">
+    <div class="footer" data-class-choosing="selection != ''">
         <div class="sorting">
             <span class="dim">[[gallery.sort]]</span>
             <div class="choices">
                 <button data-class-on="by_time" data-event-click="act('sort_by_time')">[[gallery.sort_time]]<icon name="down" data-if="by_time &amp;&amp; descending"/><icon name="up" data-if="by_time &amp;&amp; !descending"/></button>
                 <button data-class-on="!by_time" data-event-click="act('sort_by_name')">[[gallery.sort_name]]<icon name="down" data-if="!by_time &amp;&amp; descending"/><icon name="up" data-if="!by_time &amp;&amp; !descending"/></button>
             </div>
+        </div>
+        <div id="selection" data-if="selection != ''">
+            <span class="strong">{{selection}}</span>
+            <button class="quiet" data-event-click="act('copy_settings')"><icon name="copy"/><span class="label">[[menu.copy_settings]]</span><div class="tip">[[selection.copy_tip]]</div></button>
+            <button class="quiet" data-class-off="!can_paste" data-event-click="act('paste_settings')"><icon name="paste"/><span class="label">[[menu.paste_settings]]</span><div class="tip">[[selection.paste_tip]]</div></button>
+            <button class="quiet" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
+            <button class="quiet clear" data-event-click="act('clear_selection')"><icon name="dismiss"/><div class="tip">[[selection.clear_tip]]</div></button>
         </div>
         <div class="size">
             <icon name="photo"/>
@@ -272,6 +280,7 @@
     </div>
 </div>
 <div id="info" data-if="info_shown">
+    <p class="several" data-if="selection != ''">{{selection}}</p>
     <p class="nothing" data-if="info_name == ''">[[info.nothing]]</p>
     <p class="name" data-if="info_name != ''">{{info_name | rml}}</p>
     <div class="states" data-if="info_edited || info_raw_jpeg">
@@ -285,7 +294,7 @@
     </div>
 </div>
 </div>
-<div class="notice" data-if="notice != ''">
+<div class="notice" data-if="notice != ''" data-class-in-gallery="in_gallery" data-class-beside="in_gallery &amp;&amp; folders_shown">
     <p>{{notice | rml}}</p>
     <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/><div class="tip">[[notice.dismiss_tip]]</div></button>
 </div>

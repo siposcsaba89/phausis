@@ -36,6 +36,9 @@ enum class UiAction
     ToggleSubfolders,
     ToggleInfo,
     ClearSearch,
+    CopySettings,
+    PasteSettings,
+    ClearSelection,
     Undo,
     Redo,
     ResetAll,
@@ -133,8 +136,11 @@ struct WindowContent
     bool has_previous = false;
     bool has_next = false;
 
+    std::string selection; /// how many photos are selected, when there are several
+    bool can_paste = false; /// settings
+
     bool info_shown = false;
-    std::string info_name; /// of the selected photo, or empty
+    std::string info_name; /// of the current photo, or empty
     bool info_edited = false;
     bool info_raw_jpeg = false;
     std::vector<InfoRow> info_rows;

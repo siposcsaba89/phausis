@@ -2,6 +2,34 @@
 
 namespace desktop
 {
+namespace
+{
+KeyCommand clipboardCommand(const KeyPress & press)
+{
+    if (press.key == 'v')
+        return press.shift ? KeyCommand::ChooseSettings : KeyCommand::PasteSettings;
+    if (press.shift)
+        return KeyCommand::None;
+    return press.key == 'a' ? KeyCommand::SelectAll : press.key == 'c' ? KeyCommand::CopySettings : KeyCommand::None;
+}
+
+KeyCommand selectingCommand(uint32_t key)
+{
+    switch (key)
+    {
+    case KeyPress::Left: return KeyCommand::SelectLeft;
+    case KeyPress::Right: return KeyCommand::SelectRight;
+    case KeyPress::Up: return KeyCommand::SelectUp;
+    case KeyPress::Down: return KeyCommand::SelectDown;
+    case KeyPress::PageUp: return KeyCommand::SelectPageUp;
+    case KeyPress::PageDown: return KeyCommand::SelectPageDown;
+    case KeyPress::Home: return KeyCommand::SelectFirst;
+    case KeyPress::End: return KeyCommand::SelectLast;
+    default: return KeyCommand::None;
+    }
+}
+}
+
 KeyCommand keyCommand(const KeyPress & press, bool typing)
 {
     if (press.key == KeyPress::Escape)
@@ -25,13 +53,15 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
         case 'e': return press.shift ? KeyCommand::None : KeyCommand::Export;
         case '0': return KeyCommand::ZoomFit;
         case '1': return KeyCommand::ZoomFull;
-        default: return KeyCommand::None;
+        default: return typing ? KeyCommand::None : clipboardCommand(press);
         }
     }
     if (!typing && press.key == 'r')
         return press.shift ? KeyCommand::TurnLeft : KeyCommand::TurnRight;
-    if (typing || press.shift)
+    if (typing)
         return KeyCommand::None;
+    if (press.shift)
+        return selectingCommand(press.key);
     switch (press.key)
     {
     case 'z': return KeyCommand::ToggleZoom;

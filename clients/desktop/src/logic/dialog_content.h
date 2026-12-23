@@ -53,6 +53,8 @@ struct DialogField
     std::function<void(const std::string &)> enter = {};
     int number = 0; /// of the slider, 0 to 100
     std::function<void(int)> slide = {};
+    bool is_on = false; /// the switch
+    std::function<void(bool)> toggle = {};
 };
 
 /// One question or one task. Only the title and a button are always there.

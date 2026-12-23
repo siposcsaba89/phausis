@@ -1,5 +1,7 @@
 #include "logic/messages.h"
 
+#include <algorithm>
+#include <vector>
 #include <core/file_system.h>
 #include "logic/controls.h"
 
@@ -18,6 +20,7 @@ std::string_view reasonOf(model::ErrorCode code)
     case model::ErrorCode::IoFailure: return "error.io_failure";
     case model::ErrorCode::GpuFailure: return "error.gpu_failure";
     case model::ErrorCode::Busy: return "error.busy";
+    case model::ErrorCode::ReadOnly: return "error.read_only";
     default: return "error.unknown";
     }
 }
@@ -36,6 +39,18 @@ Message withName(std::string_view key, const std::string & name)
 std::string fileName(const model::PhotoId & photo)
 {
     return core::toUtf8(photo.path.filename());
+}
+
+Message joined(std::vector<Message> sentences)
+{
+    if (sentences.empty())
+        return {};
+    return [sentences = std::move(sentences)](const Texts & texts) {
+        std::string result;
+        for (const Message & sentence : sentences)
+            result += (result.empty() ? "" : " ") + sentence(texts);
+        return result;
+    };
 }
 
 Message simple(std::string_view key)
@@ -88,6 +103,68 @@ Message couldNotFindWhite(const model::Error & error)
     case model::ErrorCode::InvalidValue: return simple("notice.no_white_found");
     default: return simple("notice.white_not_measured");
     }
+}
+
+Message settingsCopied(const std::string & file_name)
+{
+    return withName("settings.copied", file_name);
+}
+
+Message couldNotCopy(const std::string & file_name, const model::Error & error)
+{
+    return [file_name, reason = reasonOf(error.code)](const Texts & texts) {
+        return texts("settings.not_copied", {{"name", file_name}, {"reason", texts(reason)}});
+    };
+}
+
+Message describeChange(const core::Job & job, std::string_view success)
+{
+    struct Group
+    {
+        size_t count = 0;
+        std::string name; /// of the first photo
+
+        void add(const model::PhotoId & photo)
+        {
+            if (++count == 1)
+                name = fileName(photo);
+        }
+    };
+    const bool is_step = job.kind == core::JobKind::UndoGroup || job.kind == core::JobKind::RedoGroup;
+    Group done, left_out, without_profile, failed;
+    std::string_view reason;
+    for (const core::JobItem & item : job.items)
+    {
+        if (!item.result)
+            continue;
+        if (*item.result)
+        {
+            (is_step && !(*item.result)->changed ? left_out : done).add(item.photo);
+            if (std::ranges::contains((*item.result)->skipped, model::ParamId::profile))
+                without_profile.add(item.photo);
+        }
+        else if (const model::ErrorCode code = item.result->error().code; code != model::ErrorCode::Cancelled)
+        {
+            failed.add(item.photo);
+            if (failed.count == 1)
+                reason = reasonOf(code);
+        }
+    }
+    std::vector<Message> sentences;
+    const auto add = [&](std::string_view key, const Group & group) {
+        if (group.count > 0 && !key.empty())
+            sentences.push_back([key, group](const Texts & texts) {
+                return texts.counted(key, group.count, {{"name", group.name}});
+            });
+    };
+    add(success, done);
+    add("settings.changed_since", left_out);
+    add("settings.profile_left_out", without_profile);
+    if (failed.count > 0)
+        sentences.push_back([failed, reason](const Texts & texts) {
+            return texts.counted("settings.not_changed", failed.count, {{"name", failed.name}, {"reason", texts(reason)}});
+        });
+    return joined(std::move(sentences));
 }
 
 Message couldNotShow(const model::Error & error)

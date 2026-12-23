@@ -90,13 +90,13 @@ void checkExplorer(Application & application, Script & script, Report & report)
 
     gallery.select(photo_named("a.CR2"));
     const uint64_t list = gallery.listNumber();
-    const int photo = gallery.selected();
+    const int photo = gallery.current();
     const int version = gallery.photos()[size_t(photo)].version;
     fs::rename(folder / "a.CR2", folder / "renamed.CR2");
     script.waitUntil([&] { return photo_named("renamed.CR2") >= 0; });
     script.settle();
     report.check("a renamed photo stays selected and keeps its thumbnail", gallery.listNumber() == list &&
-        gallery.selected() == photo && photo_named("renamed.CR2") == photo &&
+        gallery.current() == photo && photo_named("renamed.CR2") == photo &&
         gallery.photos()[size_t(photo)].version == version && application.ui().gallery().missing(gallery) == 0);
 
     std::ifstream in(source, std::ios::binary);
@@ -115,7 +115,7 @@ void checkExplorer(Application & application, Script & script, Report & report)
     report.check("and gets its thumbnail at the end", script.waitUntil([&] {
         const int slow = photo_named("slow.CR2");
         return slow >= 0 && !gallery.photos()[size_t(slow)].is_failed && !gallery.photos()[size_t(slow)].is_arriving;
-    }) && gallery.selected() == photo);
+    }) && gallery.current() == photo);
 
     script.settle();
     script.runFor(1500);

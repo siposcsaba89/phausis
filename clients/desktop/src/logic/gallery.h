@@ -10,11 +10,13 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <core/workspace.h>
 #include "logic/drive_threads.h"
 #include "logic/photo_listing.h"
 #include "logic/photo_order.h"
+#include "logic/photo_selection.h"
 #include "logic/texts.h"
 #include "logic/thumbnail_loader.h"
 
@@ -56,7 +58,7 @@ public:
     void openFolder(const std::filesystem::path & folder, bool with_subfolders = true);
     /// Reads the folder again and keeps the selection.
     void includeSubfolders(bool with_subfolders);
-    /// Selects the photo of the editor. If it is not in the gallery, its folder is opened.
+    /// Makes the photo of the editor the current one. If it is not in the gallery, its folder is opened.
     void follow(const model::PhotoId & photo);
     void search(const std::string & text);
     void sort(const PhotoSort & sort);
@@ -88,10 +90,22 @@ public:
     const std::string & searchText() const;
     const PhotoSort & sorting() const;
 
-    /// -1 without a selection. It can be a photo that the search hides.
-    int selected() const;
+    /// The one photo that is meant when there can be only one, or -1. It can be a photo that the search hides.
+    int current() const;
+    /// The current photo is always one of them.
+    bool isSelected(int photo) const;
+    size_t selectedCount() const;
+    /// In the order they are shown.
+    std::vector<int> selection() const;
+    /// Only this one.
     void select(int photo);
-    /// Of the selected photo, among the shown ones. Empty at the end.
+    /// Makes it the current one. The others stay selected when it is one of them.
+    void visit(int photo);
+    void toggle(int photo);
+    /// Selects all from the photo that was chosen last.
+    void selectTo(int photo, bool keeps_others);
+    void selectAll();
+    /// Of the current photo, among the shown ones. Empty at the end.
     std::optional<int> neighbour(int step) const;
 
     /// The photos without a thumbnail that are needed now, the most important first. All others are dropped.
@@ -158,8 +172,9 @@ private:
     uint64_t m_view_number = 0;
     std::string m_search;
     PhotoSort m_sort;
-    int m_selected = -1;
-    std::optional<model::PhotoId> m_to_select;
+    PhotoSelection m_selection;
+    std::optional<model::PhotoId> m_to_visit; /// as soon as it is listed
+    std::unordered_set<std::filesystem::path::string_type> m_to_select;
 
     std::vector<int> m_wanted;
     std::set<int> m_loading;

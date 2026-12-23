@@ -25,6 +25,9 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"toggle_subfolders", UiAction::ToggleSubfolders},
     {"toggle_info", UiAction::ToggleInfo},
     {"clear_search", UiAction::ClearSearch},
+    {"copy_settings", UiAction::CopySettings},
+    {"paste_settings", UiAction::PasteSettings},
+    {"clear_selection", UiAction::ClearSelection},
     {"undo", UiAction::Undo},
     {"redo", UiAction::Redo},
     {"reset_all", UiAction::ResetAll},
@@ -105,8 +108,10 @@ void describeGallery(WindowContent & content, const Texts & texts, const Gallery
         content.empty_gallery = "found";
         content.not_found = texts("gallery.not_found", {{"text", gallery.searchText()}});
     }
-    if (const int position = gallery.positionOf(gallery.selected()); position >= 0)
+    if (const int position = gallery.positionOf(gallery.current()); position >= 0)
         content.position = std::format("{} / {}", texts.count(uint64_t(position) + 1), texts.count(shown));
+    if (gallery.selectedCount() > 1)
+        content.selection = texts.counted("gallery.selected", gallery.selectedCount());
     content.has_previous = gallery.neighbour(-1).has_value();
     content.has_next = gallery.neighbour(1).has_value();
 }
