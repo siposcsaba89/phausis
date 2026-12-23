@@ -60,8 +60,9 @@ What must change in today's code:
   GPU image.
 - The `plengine` command classes are dropped. They mix connections and parameters, and export has to reconnect the live ones.
 
-All our own targets move to C++20 in one step, so that no header is compiled under two standards. The main gain is the
-automatic `operator==`, which cannot forget a new field. Modules and coroutines are not used.
+All our own targets use C++23, moved in one step so that no header is compiled under two standards. The main gains are the
+automatic `operator==`, which cannot forget a new field, and `std::expected` for functions that can fail (section 8). Modules and
+coroutines are not used.
 
 ## 3. Photos
 
@@ -324,7 +325,7 @@ the only backend until step 10. clspv or Slang for Vulkan is chosen then; the fi
 
 ## 8. Errors and tests
 
-- Functions that can fail return a result with an error code and a message. Exceptions from libraries are caught at the module
+- Functions that can fail return a `std::expected` with an error code and a message. Exceptions from libraries are caught at the module
   border. No library ends the program.
 - After a GPU failure the context is rebuilt, images are loaded again from the raw file, and the request is repeated once. Then
   the error is reported. Edits are not affected.
@@ -343,7 +344,7 @@ Each step leaves a working program.
 1. **Experiment:** compile the kernels with clspv. This decides only the kernel language and does not hold up the next steps.
 2. **Reference images** from today's pipeline, including its known bugs. They are compared as float values with a tolerance, per
    graphics chip.
-3. **C++20** for all our targets, and removal of the CUDA backend and the old Qt app.
+3. **C++23** for all our targets, and removal of the CUDA backend and the old Qt app.
 4. **`color` and `model`** separated from today's code, without `napalm` types.
 5. **Core:** history, sessions, saved files, parameter and command lists, with tests that need no GPU.
 6. **`rawio` and `render`** separated, still on OpenCL. Fix the known image bugs one at a time, each with new reference images.
