@@ -65,6 +65,16 @@ TEST_F(Export, JobWritesEveryPhotoItCanReadAndNoEditFile)
     EXPECT_GE(count(EventType::JobChanged), 4);
 }
 
+TEST_F(Export, TiffIsMadeFromSixteenBits)
+{
+    files->files[FOLDER / "a.tif"] = "foreign";
+    call("export_start", {{"photos", Value::List{"D:/photos/a.CR2"}}, {"folder", "D:/exports/"}, {"longest_side", 300},
+        {"format", "tiff"}});
+    EXPECT_EQ(files->files.at(FOLDER / "a (2).tif"), "300x200 16 bits sRGB, metadata");
+    EXPECT_EQ(files->files.at(FOLDER / "a.tif"), "foreign");
+    EXPECT_FALSE(files->files.contains(FOLDER / "a.jpg"));
+}
+
 TEST_F(Export, OnlyUnchangedOwnFilesAreReplaced)
 {
     using Names = std::vector<fs::path>;
@@ -120,12 +130,12 @@ TEST_F(Export, DiskKeepsForeignFilesAndReplacesOwnOnes)
     core::ExportFiles exports(disk, folder / "data" / "exports.json");
     for (int i = 0; i < 2; ++i)
     {
-        const auto written = exports.writeJpeg(disk_writer, {}, {}, {folder, "a", true}, {});
+        const auto written = exports.write(disk_writer, {}, {}, {folder, "a", true}, {});
         ASSERT_TRUE(written) << written.error().message;
         EXPECT_EQ(written->filename(), "a (2).jpg");
     }
     EXPECT_EQ(disk->read(folder / "a.jpg", 100).value(), "foreign");
-    EXPECT_FALSE(exports.writeJpeg(disk_writer, {}, {}, {folder / "missing", "a"}, {}));
+    EXPECT_FALSE(exports.write(disk_writer, {}, {}, {folder / "missing", "a"}, {}));
     fs::remove_all(folder);
 }
 

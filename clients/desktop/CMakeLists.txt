@@ -221,7 +221,7 @@ set(PROGRAM_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
 set(LICENCES_FOLDER ${PROGRAM_FOLDER}/licences)
 set(COPY ${CMAKE_COMMAND} -E copy_if_different)
 set(LICENCE_COMMANDS)
-foreach(package rmlui freetype sdl3 volk vulkan-memory-allocator libjpeg-turbo sqlite3 dng-sdk nlohmann-json eigen3)
+foreach(package rmlui freetype sdl3 volk vulkan-memory-allocator libjpeg-turbo zlib sqlite3 dng-sdk nlohmann-json eigen3)
     list(APPEND LICENCE_COMMANDS COMMAND ${COPY}
         ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${package}/copyright ${LICENCES_FOLDER}/${package}.txt)
 endforeach()

@@ -4,6 +4,7 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <variant>
 #include <model/error.h>
 #include <model/image.h>
 #include <model/image_writer.h>
@@ -11,6 +12,9 @@
 
 namespace core
 {
+/// The kind of the file and how it is written.
+using ImageOptions = std::variant<model::JpegOptions, model::TiffOptions>;
+
 struct ExportTarget
 {
     std::filesystem::path folder;
@@ -29,8 +33,8 @@ public:
     ExportFiles(std::shared_ptr<FileSystem> files, std::filesystem::path list_file);
 
     /// Returns the file it has written. When the name is taken it uses another one. The files in keep are not replaced.
-    model::Result<std::filesystem::path> writeJpeg(model::ImageWriter & writer, const model::Image & image,
-        const model::JpegOptions & options, const ExportTarget & target, const std::set<std::filesystem::path> & keep);
+    model::Result<std::filesystem::path> write(model::ImageWriter & writer, const model::Image & image,
+        const ImageOptions & options, const ExportTarget & target, const std::set<std::filesystem::path> & keep);
     /// True for every path in the list, also when the file has changed since. Fails when the list is damaged.
     model::Result<bool> wasExported(const std::filesystem::path & file);
 private:

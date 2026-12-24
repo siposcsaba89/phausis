@@ -20,6 +20,7 @@ endif()
 find_package(dng_sdk REQUIRED)
 find_package(libjpeg-turbo CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(ZLIB REQUIRED)
 
 set(PUBLIC_HDRS
     include/${PROJECT_NAME}/jpeg_files.h
@@ -55,11 +56,15 @@ add_library(${PROJECT_NAME} STATIC
     src/photo_files.cpp
     src/preview_choice.h
     src/profile_files.cpp
+    src/tiff.cpp
+    src/tiff.h
+    src/tiff_directory.cpp
+    src/tiff_directory.h
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_link_libraries(${PROJECT_NAME}
     PUBLIC ::model ::color
-    PRIVATE ::rawdecode adobe::dng_sdk
+    PRIVATE ::rawdecode adobe::dng_sdk ZLIB::ZLIB
         $<IF:$<TARGET_EXISTS:libjpeg-turbo::turbojpeg>,libjpeg-turbo::turbojpeg,libjpeg-turbo::turbojpeg-static>
         $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
 set_target_properties(${PROJECT_NAME} PROPERTIES
@@ -101,10 +106,11 @@ if (BUILD_UNIT_TESTS)
         tests/test_native_files.cpp
         tests/test_profile_files.cpp
         tests/test_threads.cpp
+        tests/test_tiff_files.cpp
     )
     target_compile_definitions(rawio_tests PRIVATE SHIPPED_PROFILES="${CMAKE_CURRENT_SOURCE_DIR}/../../profiles"
         SHIPPED_LENSES="${CMAKE_CURRENT_SOURCE_DIR}/../../lenses/lensfun")
-    target_link_libraries(rawio_tests PRIVATE ::${PROJECT_NAME} nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main)
+    target_link_libraries(rawio_tests PRIVATE ::${PROJECT_NAME} nlohmann_json::nlohmann_json ZLIB::ZLIB GTest::gtest GTest::gtest_main)
     set_target_properties(rawio_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(rawio_tests)
 endif()

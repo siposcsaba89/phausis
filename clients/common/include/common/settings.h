@@ -40,13 +40,20 @@ struct EditorSettings
     bool operator==(const EditorSettings &) const = default;
 };
 
+enum class ExportFormat
+{
+    Jpeg,
+    Tiff
+};
+
 /// What the export dialog of the window remembers.
 struct ExportSettings
 {
     bool beside_photos = true; /// in a subfolder there, or else in the folder below
     std::optional<std::filesystem::path> folder; /// the last one the user has chosen
     std::optional<int> longest_side; /// empty: the size of the photo
-    int quality = 99;
+    ExportFormat format = ExportFormat::Jpeg;
+    int quality = 99; /// only of a JPEG
 
     bool operator==(const ExportSettings &) const = default;
 };
