@@ -2,6 +2,7 @@
 
 #include <array>
 #include <functional>
+#include <random>
 #include <rawio/jpeg_files.h>
 #include "tiff_builder.h"
 
@@ -545,12 +546,12 @@ inline Bytes makePef(const std::vector<uint16_t> & samples, const std::string & 
     return file;
 }
 
-/// Bayer, or the pattern of X-Trans.
-inline Bytes makeRaf(const std::vector<uint16_t> & samples, bool is_xtrans = false)
-{
-    const auto put16Big = [](Bytes & out, uint32_t value) { out.insert(out.end(), {uint8_t(value >> 8), uint8_t(value)}); };
-    const auto put32Big = [&](Bytes & out, uint32_t value) { put16Big(out, value >> 16); put16Big(out, value & 0xFFFF); };
+inline void put16Big(Bytes & out, uint32_t value) { out.insert(out.end(), {uint8_t(value >> 8), uint8_t(value)}); }
+inline void put32Big(Bytes & out, uint32_t value) { put16Big(out, value >> 16); put16Big(out, value & 0xFFFF); }
 
+/// Bayer, or the pattern of X-Trans.
+inline Bytes wrapRaf(const Bytes & samples, model::Size size, bool is_xtrans)
+{
     Bytes tiff = {'I', 'I', 42, 0, 0, 0, 0, 0};
     Directory exif;
     addCapture(exif);
@@ -572,7 +573,7 @@ inline Bytes makeRaf(const std::vector<uint16_t> & samples, bool is_xtrans = fal
     };
     put32Big(records, is_xtrans ? 5 : 4);
     addWords(0x0110, 2, 3);
-    addWords(0x0111, 42, 56);
+    addWords(0x0111, uint32_t(size.height - 6), uint32_t(size.width - 8));
     addWords(0x9650, uint32_t(-72) & 0xFFFF, 100);
     addWords(0x0130, is_xtrans ? 0x0C0C : 0x0A0B, is_xtrans ? 0x0C0C : 0x0908);
     if (is_xtrans)
@@ -588,13 +589,12 @@ inline Bytes makeRaf(const std::vector<uint16_t> & samples, bool is_xtrans = fal
     outer.longs(0xF000, {tags_at}).appendTo(sensor);
     Directory tags;
     const uint32_t samples_at = 512;
-    tags.longs(0xF001, {uint32_t(RAW_WIDTH)}).longs(0xF002, {uint32_t(RAW_HEIGHT)}).longs(0xF003, {14})
-        .longs(0xF007, {samples_at}).longs(0xF008, {uint32_t(samples.size() * 2)})
+    tags.longs(0xF001, {uint32_t(size.width)}).longs(0xF002, {uint32_t(size.height)}).longs(0xF003, {14})
+        .longs(0xF007, {samples_at}).longs(0xF008, {uint32_t(samples.size())})
         .longs(0xF00A, std::vector<uint32_t>(is_xtrans ? 36 : 4, 600))
         .longs(0xF00C, {200, 260, 600, 17, 200, 400, 300, 21}).longs(0xF00E, {200, 400, 300}).appendTo(sensor);
     sensor.resize(samples_at);
-    for (const uint16_t sample : samples)
-        put16(sensor, sample);
+    sensor.insert(sensor.end(), samples.begin(), samples.end());
 
     const std::string start = "FUJIFILMCCD-RAW 0201FF129301X-A5";
     Bytes file(start.begin(), start.end());
@@ -610,6 +610,40 @@ inline Bytes makeRaf(const std::vector<uint16_t> & samples, bool is_xtrans = fal
     for (const Bytes * part : {&jpeg, &records, &sensor})
         file.insert(file.end(), part->begin(), part->end());
     return file;
+}
+
+inline Bytes makeRaf(const std::vector<uint16_t> & samples, bool is_xtrans = false)
+{
+    Bytes words;
+    for (const uint16_t sample : samples)
+        put16(words, sample);
+    return wrapRaf(words, {RAW_WIDTH, RAW_HEIGHT}, is_xtrans);
+}
+
+const model::Size COMPRESSED_RAF_SIZE{792, 36};
+
+/// Random bits are a valid picture. With more ones than zeros no number is too large.
+inline Bytes makeCompressedRaf(bool is_lossy, bool is_xtrans)
+{
+    const uint32_t stripes = 2, bands = 6, stripe_size = 40960;
+    Bytes data = {'I', 'S', uint8_t(!is_lossy), uint8_t(is_xtrans ? 16 : 0), 14};
+    for (const uint32_t value : {uint32_t(COMPRESSED_RAF_SIZE.height), stripes * 768, uint32_t(COMPRESSED_RAF_SIZE.width), 768u})
+        put16Big(data, value);
+    data.push_back(uint8_t(stripes));
+    put16Big(data, bands);
+    for (uint32_t i = 0; i < stripes; ++i)
+        put32Big(data, stripe_size);
+    data.resize(32);
+    if (is_lossy)
+        for (const uint8_t step : {0, 1, 1, 3, 9, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 0, 255, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+            data.push_back(step);
+    std::mt19937 random(20261224);
+    for (uint32_t i = 0; i < stripes * stripe_size; ++i)
+    {
+        const uint32_t bits = uint32_t(random());
+        data.push_back(uint8_t(bits | bits >> 8));
+    }
+    return wrapRaf(data, COMPRESSED_RAF_SIZE, is_xtrans);
 }
 
 inline Bytes makeDng(const std::vector<uint16_t> & samples, const ChangeTags & change = [](Directory &) {}, int bits = 16)
