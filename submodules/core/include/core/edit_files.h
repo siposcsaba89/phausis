@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -60,6 +61,10 @@ struct ListedPhoto
     int64_t time = 0; /// when it was written, see FileSystem::modified()
 };
 
+/// The names of saved edits without their photo beside them, in each folder that was read. Reading a large folder only once for
+/// many photos saves much time. An edit that is missing here stays where it is, and is found when its photo is loaded.
+using LostEdits = std::map<std::filesystem::path, std::vector<std::filesystem::path>>;
+
 /// Files with a saved edit that is on its way to another photo path.
 struct EditCopy
 {
@@ -101,10 +106,10 @@ public:
     model::Result<SaveResult> save(const model::PhotoId & photo, const SavedEdit & edit,
         const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content);
     /// What copyForMove() would do. Fails with AlreadyExists when there is an edit for the new path.
-    model::Result<EditCopy> planMove(const model::PhotoId & from, const model::PhotoId & to);
+    model::Result<EditCopy> planMove(const model::PhotoId & from, const model::PhotoId & to, LostEdits * lost_edits = nullptr);
     /// The first step of moving a photo, while its file is still in the old place: gives the new path a copy of the edit,
     /// also of one that cannot be read. Neither function needs the image of the photo.
-    model::Result<EditCopy> copyForMove(const model::PhotoId & from, const model::PhotoId & to);
+    model::Result<EditCopy> copyForMove(const model::PhotoId & from, const model::PhotoId & to, LostEdits * lost_edits = nullptr);
     /// When the photo stays.
     model::Result<void> removeCopy(const EditCopy & copy);
     /// When the photo has moved. Returns the files that are still there, because they have changed or cannot be removed.
@@ -142,10 +147,12 @@ private:
     std::filesystem::path inFallbackFolder(const model::PhotoId & photo, const PhotoFingerprint & fingerprint) const;
     model::Result<PhotoFingerprint> readFingerprint(const model::PhotoId & photo);
     std::optional<PhotoFingerprint> fingerprint(const model::PhotoId & photo);
-    model::Result<OwnEdits> ownEdits(const model::PhotoId & photo, const PhotoFingerprint & fingerprint);
+    model::Result<OwnEdits> ownEdits(const model::PhotoId & photo, const PhotoFingerprint & fingerprint, LostEdits * lost_edits = nullptr);
     model::Result<std::optional<Found>> read(const std::filesystem::path & path);
     model::Result<Places> readPlaces(const model::PhotoId & photo, const std::optional<PhotoFingerprint> & fingerprint);
-    std::optional<Found> takeFromRenamedPhoto(const model::PhotoId & photo, const PhotoFingerprint & fingerprint);
+    std::optional<Found> takeFromRenamedPhoto(const model::PhotoId & photo, const PhotoFingerprint & fingerprint,
+        LostEdits * lost_edits = nullptr);
+    model::Result<std::vector<std::filesystem::path>> findLostEdits(const std::filesystem::path & folder);
     model::Result<std::filesystem::path> moveAside(const std::filesystem::path & path);
 
     std::shared_ptr<FileSystem> m_files;

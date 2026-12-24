@@ -184,12 +184,12 @@ model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const Sa
     return result;
 }
 
-model::Result<EditCopy> EditFiles::planMove(const model::PhotoId & from, const model::PhotoId & to)
+model::Result<EditCopy> EditFiles::planMove(const model::PhotoId & from, const model::PhotoId & to, LostEdits * lost_edits)
 {
     const auto photo = readFingerprint(from);
     if (!photo)
         return std::unexpected(photo.error());
-    auto own = ownEdits(from, *photo);
+    auto own = ownEdits(from, *photo, lost_edits);
     if (!own)
         return std::unexpected(own.error());
     const auto taken = readPlaces(to, *photo);
@@ -208,9 +208,9 @@ model::Result<EditCopy> EditFiles::planMove(const model::PhotoId & from, const m
     return copy;
 }
 
-model::Result<EditCopy> EditFiles::copyForMove(const model::PhotoId & from, const model::PhotoId & to)
+model::Result<EditCopy> EditFiles::copyForMove(const model::PhotoId & from, const model::PhotoId & to, LostEdits * lost_edits)
 {
-    auto copy = planMove(from, to);
+    auto copy = planMove(from, to, lost_edits);
     if (!copy || copy->file.empty())
         return copy;
     const std::string & text = copy->originals.front().text;
@@ -339,7 +339,8 @@ std::optional<PhotoFingerprint> EditFiles::fingerprint(const model::PhotoId & ph
     return result ? std::optional(std::move(*result)) : std::nullopt;
 }
 
-model::Result<EditFiles::OwnEdits> EditFiles::ownEdits(const model::PhotoId & photo, const PhotoFingerprint & fingerprint)
+model::Result<EditFiles::OwnEdits> EditFiles::ownEdits(const model::PhotoId & photo, const PhotoFingerprint & fingerprint,
+    LostEdits * lost_edits)
 {
     auto places = readPlaces(photo, fingerprint);
     if (!places)
@@ -362,7 +363,7 @@ model::Result<EditFiles::OwnEdits> EditFiles::ownEdits(const model::PhotoId & ph
             result.files.push_back(std::move(**found));
     if (!result.files.empty())
         return result;
-    if (auto found = takeFromRenamedPhoto(photo, fingerprint))
+    if (auto found = takeFromRenamedPhoto(photo, fingerprint, lost_edits))
     {
         if (m_files->exists(besidePhoto(photo)))
             found->path = besidePhoto(photo);
@@ -411,20 +412,37 @@ const std::optional<EditFiles::Found> & EditFiles::Places::current() const
     return !parsed || parsed->replaces == hashOf(beside->text) ? fallback : beside;
 }
 
-std::optional<EditFiles::Found> EditFiles::takeFromRenamedPhoto(const model::PhotoId & photo,
-    const PhotoFingerprint & fingerprint)
+model::Result<std::vector<fs::path>> EditFiles::findLostEdits(const fs::path & folder)
 {
-    const fs::path folder = photo.path.parent_path(), target = besidePhoto(photo);
     auto names = m_files->fileNames(folder);
     if (!names)
-        return std::nullopt;
+        return std::unexpected(names.error());
     std::ranges::sort(*names);
+    const fs::path suffix(SUFFIX);
+    std::vector<fs::path> lost;
     for (const fs::path & name : *names)
+        if (name.native().ends_with(suffix.native()) &&
+            !std::ranges::binary_search(*names, fs::path(name).replace_extension().replace_extension()))
+            lost.push_back(name);
+    return lost;
+}
+
+std::optional<EditFiles::Found> EditFiles::takeFromRenamedPhoto(const model::PhotoId & photo,
+    const PhotoFingerprint & fingerprint, LostEdits * lost_edits)
+{
+    const fs::path folder = photo.path.parent_path(), target = besidePhoto(photo);
+    LostEdits only_now;
+    LostEdits & known = lost_edits ? *lost_edits : only_now;
+    if (!known.contains(folder))
     {
-        if (!name.native().ends_with(fs::path(SUFFIX).native()))
-            continue;
-        const fs::path of_photo = fs::path(name).replace_extension().replace_extension();
-        if (std::ranges::binary_search(*names, of_photo) || m_files->exists(folder / of_photo))
+        auto lost = findLostEdits(folder);
+        if (!lost)
+            return std::nullopt;
+        known.emplace(folder, std::move(*lost));
+    }
+    for (const fs::path & name : known.at(folder))
+    {
+        if (m_files->exists(folder / fs::path(name).replace_extension().replace_extension()))
             continue;
         auto found = read(folder / name);
         if (!found || !*found)

@@ -80,9 +80,12 @@ public:
     virtual model::Result<void> createFolder(const std::filesystem::path & folder) = 0;
     /// Never removes content: a folder with anything in it, also hidden files, gives NotEmpty. A link gives Unsupported.
     virtual model::Result<void> removeEmptyFolder(const std::filesystem::path & folder) = 0;
-    virtual model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) = 0;
-    /// Leaves out links.
-    virtual model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder) = 0;
+    /// With a start only the names that begin with it, in upper or lower case. That takes no longer in a large folder.
+    virtual model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder,
+        const std::filesystem::path & start = {}) = 0;
+    /// The same for folders. Leaves out links.
+    virtual model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder,
+        const std::filesystem::path & start = {}) = 0;
     /// Files and folders with their data, without links.
     virtual model::Result<std::vector<ListedFile>> listFiles(const std::filesystem::path & folder) = 0;
     /// Reads from start to end. From the drive means not from the memory of the system.
@@ -129,8 +132,10 @@ public:
     model::Result<void> createFolders(const std::filesystem::path & folder) override;
     model::Result<void> createFolder(const std::filesystem::path & folder) override;
     model::Result<void> removeEmptyFolder(const std::filesystem::path & folder) override;
-    model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder) override;
-    model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder) override;
+    model::Result<std::vector<std::filesystem::path>> fileNames(const std::filesystem::path & folder,
+        const std::filesystem::path & start = {}) override;
+    model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder,
+        const std::filesystem::path & start = {}) override;
     model::Result<std::vector<ListedFile>> listFiles(const std::filesystem::path & folder) override;
     model::Result<void> stream(const std::filesystem::path & file, bool from_drive, const DataSink & sink) override;
     model::Result<std::unique_ptr<NewFile>> createFile(const std::filesystem::path & file) override;

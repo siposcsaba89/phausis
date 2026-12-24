@@ -70,6 +70,11 @@ public:
     /// graphics memory for it. Settings that are off always work. A result with the other settings stays when there is
     /// enough memory for both. They can be null.
     virtual bool improveDetail(GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) = 0;
+    /// Whether the noise reduction with these settings is kept, so that improveDetail() only sharpens and is done after one
+    /// short step.
+    virtual bool canSharpen(const GpuPhoto & photo, const DetailSettings & settings) const = 0;
+    /// Graphics memory for that.
+    virtual size_t keptBytes(const GpuPhoto & photo) const = 0;
     /// Writes the packed rows of the strip. The statistics can be null.
     virtual void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
         std::span<std::byte> pixels, StripStatistics * statistics) = 0;

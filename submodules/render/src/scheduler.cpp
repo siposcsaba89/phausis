@@ -36,12 +36,6 @@ bool isThumbnail(const model::RenderRequest & request)
 {
     return request.priority == model::Priority::VisibleThumbnail;
 }
-
-/// Without waiting for the detail work.
-bool isShownAsItIs(const model::RenderRequest & request)
-{
-    return request.may_be_unfinished || isThumbnail(request);
-}
 }
 
 Scheduler::Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory,
@@ -177,7 +171,7 @@ void Scheduler::dropUnneededDetail(Lock & lock)
         if (hasUnneededDetail(id, photo))
         {
             photo.has_two_details = false;
-            photo.bytes = bytesOnGpu(photo.info.sensor);
+            photo.bytes = memoryOf(photo);
             const std::optional<DetailSettings> needed = m_comparison->photo == id ? std::optional(m_comparison->edited) : std::nullopt;
             lock.unlock();
             if (needed)
@@ -274,9 +268,20 @@ bool Scheduler::needsDetail(const Job & job, const Photo & photo) const
     const RenderWork * work = std::get_if<RenderWork>(&job.work);
     if (!work)
         return false;
-    const DetailSettings wanted = possibleDetail(*work, photo);
-    return isShownAsItIs(work->request) ? !m_gpu->hasHighlights(*photo.image, wanted.highlights) :
-        !m_gpu->hasDetail(*photo.image, wanted);
+    if (canBeUnfinished(*work, photo))
+        return !m_gpu->hasHighlights(*photo.image, possibleDetail(*work, photo).highlights);
+    return !m_gpu->hasDetail(*photo.image, possibleDetail(*work, photo));
+}
+
+/// A preview waits when only the sharpening is missing, because that is one short step.
+bool Scheduler::canBeUnfinished(const RenderWork & work, const Photo & photo) const
+{
+    return isThumbnail(work.request) || (work.request.may_be_unfinished && !m_gpu->canSharpen(*photo.image, possibleDetail(work, photo)));
+}
+
+size_t Scheduler::memoryOf(const Photo & photo) const
+{
+    return bytesOnGpu(photo.info.sensor, photo.has_two_details) + m_gpu->keptBytes(*photo.image);
 }
 
 DetailSettings Scheduler::possibleDetail(const RenderWork & work, const Photo & photo)
@@ -363,7 +368,7 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
             {
                 const DetailSettings wanted = possibleDetail(*work, photo);
                 photo.too_large_for_detail |= !gpu().improveDetail(*photo.image,
-                    isShownAsItIs(work->request) ? wanted.withoutDetail() : wanted, other);
+                    canBeUnfinished(*work, photo) ? wanted.withoutDetail() : wanted, other);
             }
             else if (work->request.output_size.width > gpu().maxImageSize().width)
                 error = {model::ErrorCode::InvalidValue, "the image is too wide for the graphics device"};
@@ -409,7 +414,7 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
     else if (only_detail)
     {
         photo.has_two_details = gpu().hasTwoDetails(*photo.image);
-        photo.bytes = bytesOnGpu(photo.info.sensor, photo.has_two_details);
+        photo.bytes = memoryOf(photo);
         freeMemory(lock, 0);
         return;
     }

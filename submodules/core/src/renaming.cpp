@@ -232,8 +232,9 @@ private:
         });
     }
 
-    void rename(const RenameStep & step, std::function<void(model::Result<RenamedFiles>)> done)
+    void rename(RenameStep step, std::function<void(model::Result<RenamedFiles>)> done)
     {
+        step.lost_edits = m_lost_edits;
         renameFiles(m_workspace, step, [self = shared_from_this(), done = std::move(done)](model::Result<RenamedFiles> renamed) {
             done(std::move(renamed));
         });
@@ -265,6 +266,7 @@ private:
     std::vector<Move> m_moves;
     std::vector<JobStep> m_steps;
     size_t m_next = 0;
+    std::shared_ptr<LostEdits> m_lost_edits = std::make_shared<LostEdits>();
     model::Error m_problem{model::ErrorCode::IoFailure, {}};
 };
 

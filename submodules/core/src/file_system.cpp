@@ -10,6 +10,7 @@
 #include <system_error>
 #include <thread>
 #include <utility>
+#include "file_names.h"
 #include "recycle_bin.h"
 
 #ifdef _WIN32
@@ -183,6 +184,37 @@ std::optional<std::chrono::local_seconds> toCameraClock(const FILETIME & time, b
     if (!ok)
         return std::nullopt;
     return std::chrono::local_seconds(std::chrono::seconds(toNumber(local) / 10'000'000 - UNIX_START));
+}
+
+struct NameInFolder
+{
+    fs::path name;
+    bool is_folder = false; /// and no link
+};
+
+/// The system looks them up in its index of the folder and does not read all names.
+model::Result<std::vector<NameInFolder>> namesWithStart(const fs::path & folder, const fs::path & start)
+{
+    WIN32_FIND_DATAW found;
+    const HANDLE search = FindFirstFileExW(((folder / start) += L"*").c_str(), FindExInfoBasic, &found, FindExSearchNameMatch,
+        nullptr, 0);
+    if (search == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_NOT_FOUND)
+        return {};
+    if (search == INVALID_HANDLE_VALUE)
+        return failure("read", folder, lastError());
+    std::vector<NameInFolder> result;
+    do
+    {
+        const bool is_link = found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT && IsReparseTagNameSurrogate(found.dwReserved0);
+        result.push_back({found.cFileName, !is_link && found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY});
+    }
+    while (FindNextFileW(search, &found));
+    const DWORD error = GetLastError();
+    FindClose(search);
+    SetLastError(error);
+    if (error != ERROR_NO_MORE_FILES)
+        return failure("read", folder, lastError());
+    return result;
 }
 
 model::Result<std::vector<ListedFile>> readFolder(const fs::path & folder)
@@ -456,6 +488,24 @@ bool move(const fs::path & from, const fs::path & to, bool replace)
     return true;
 }
 
+struct NameInFolder
+{
+    fs::path name;
+    bool is_folder = false; /// and no link
+};
+
+model::Result<std::vector<NameInFolder>> namesWithStart(const fs::path & folder, const fs::path & start)
+{
+    std::error_code error, ignored;
+    std::vector<NameInFolder> result;
+    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
+        if (fs::path name = it->path().filename(); nameKey(name).starts_with(nameKey(start)))
+            result.push_back({std::move(name), it->symlink_status(ignored).type() == fs::file_type::directory});
+    if (error)
+        return failure("read", folder, error);
+    return result;
+}
+
 model::Result<std::vector<ListedFile>> readFolder(const fs::path & folder)
 {
     std::error_code error;
@@ -647,10 +697,16 @@ model::Result<void> DiskFileSystem::removeEmptyFolder(const fs::path & folder)
     return {};
 }
 
-model::Result<std::vector<fs::path>> DiskFileSystem::fileNames(const fs::path & folder)
+model::Result<std::vector<fs::path>> DiskFileSystem::fileNames(const fs::path & folder, const fs::path & start)
 {
     std::error_code error;
     std::vector<fs::path> result;
+    if (!start.empty())
+        return namesWithStart(folder, start).transform([&](std::vector<NameInFolder> && names) {
+            for (NameInFolder & found : names)
+                result.push_back(std::move(found.name));
+            return std::move(result);
+        });
     for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
         result.push_back(it->path().filename());
     if (error)
@@ -658,10 +714,17 @@ model::Result<std::vector<fs::path>> DiskFileSystem::fileNames(const fs::path & 
     return result;
 }
 
-model::Result<std::vector<fs::path>> DiskFileSystem::folderNames(const fs::path & folder)
+model::Result<std::vector<fs::path>> DiskFileSystem::folderNames(const fs::path & folder, const fs::path & start)
 {
     std::error_code error;
     std::vector<fs::path> result;
+    if (!start.empty())
+        return namesWithStart(folder, start).transform([&](std::vector<NameInFolder> && names) {
+            for (NameInFolder & found : names)
+                if (found.is_folder)
+                    result.push_back(std::move(found.name));
+            return std::move(result);
+        });
     for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
     {
         std::error_code ignored;

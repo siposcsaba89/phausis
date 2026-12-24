@@ -1,9 +1,11 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <model/error.h>
 #include <model/photo.h>
+#include "core/edit_files.h"
 #include "core/file_system.h"
 #include "core/moved_files.h"
 #include "core/workspace.h"
@@ -19,6 +21,8 @@ struct RenameStep
     std::optional<model::PhotoId> by_way_of = {};
     /// Size and time of the photo. When they are others, it stays with StaleRevision.
     std::optional<FileStamp> expected = {};
+    /// The same for all steps of a job, which run one after the other. Null for a single photo.
+    std::shared_ptr<LostEdits> lost_edits = {};
 };
 
 struct RenamedFiles

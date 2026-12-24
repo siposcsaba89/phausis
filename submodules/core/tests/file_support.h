@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cwctype>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -15,6 +16,11 @@
 #include "test_support.h"
 
 namespace fs = std::filesystem;
+
+inline bool startsWith(const fs::path & name, const fs::path & start)
+{
+    return std::ranges::starts_with(name.native(), start.native(), {}, ::towlower, ::towlower);
+}
 
 class FakeFiles : public core::FileSystem
 {
@@ -104,22 +110,22 @@ public:
                 return error(ErrorCode::NotEmpty);
         return folders.erase(folder) ? model::Result<void>() : error(ErrorCode::NotFound);
     }
-    model::Result<std::vector<fs::path>> fileNames(const fs::path & folder) override
+    model::Result<std::vector<fs::path>> fileNames(const fs::path & folder, const fs::path & start = {}) override
     {
         const std::lock_guard lock(mutex);
         std::vector<fs::path> result;
         for (const auto & [path, text] : files)
-            if (path.parent_path() == folder)
+            if (path.parent_path() == folder && startsWith(path.filename(), start))
                 result.push_back(path.filename());
         return result;
     }
-    model::Result<std::vector<fs::path>> folderNames(const fs::path & folder) override
+    model::Result<std::vector<fs::path>> folderNames(const fs::path & folder, const fs::path & start = {}) override
     {
         const std::lock_guard lock(mutex);
         std::set<fs::path> result;
         for (const auto & [path, text] : files)
             for (fs::path inside = path.parent_path(); inside.has_relative_path(); inside = inside.parent_path())
-                if (inside.parent_path() == folder)
+                if (inside.parent_path() == folder && startsWith(inside.filename(), start))
                     result.insert(inside.filename());
         return std::vector(result.begin(), result.end());
     }

@@ -160,6 +160,29 @@ TEST_F(PhotoNames, NamesCanBeSwappedAndChangeOnlyTheirCase)
     EXPECT_FALSE(files->files.contains(photo("őrség_7.CR2").path));
 }
 
+TEST_F(PhotoNames, EditsOfPhotosRenamedByOthersGoAlong)
+{
+    for (const char * name : {"a1.CR2", "a2.CR2", "a3.CR2"})
+        add(name);
+    setExposure(photo("a2.CR2"), 1.0f);
+    setExposure(photo("a3.CR2"), 2.0f);
+    waitForSave();
+    start();
+    const std::string second = files->files.at(photo("a2.CR2.pixellight.json").path);
+    const std::string third = files->files.at(photo("a3.CR2.pixellight.json").path);
+    for (const char * name : {"2.CR2", "3.CR2"})
+    {
+        auto file = files->files.extract(photo(std::string("a") + name).path);
+        add(std::string("b") + name);
+        files->files[photo(std::string("b") + name).path] = file.mapped();
+    }
+    group.erase(group.begin() + 1, group.begin() + 3);
+    rename({.place = "x"});
+    EXPECT_EQ(files->files[photo("2020-08-01_x_2.CR2.pixellight.json").path], second);
+    EXPECT_EQ(files->files[photo("2020-08-01_x_3.CR2.pixellight.json").path], third);
+    EXPECT_FALSE(files->files.contains(photo("a2.CR2.pixellight.json").path));
+}
+
 TEST_F(PhotoNames, AFailureAtAnyStepLosesNothingAndTheOthersGoOn)
 {
     for (int step = 0; step < 12; ++step)

@@ -1199,7 +1199,13 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - Undo skips a photo that was changed, renamed or moved since, and reports one whose old name is taken. A changed edit does not matter.
 - Renaming one photo keeps its own dialog and has no undo.
 - `DialogList` in `dialog_content.h` is a list of any length in a dialog. Only the rows in view exist, so 5,000 names are no slower than 20.
-- Every photo reads the names in its folder again before its files are touched. 1,000 photos in one folder took 4 s, and 5,000 took 75 s.
+- Every photo reads the names in its folder again before its files are touched, but only those that begin with its own name
+  (`FileSystem::fileNames()` with a start). Windows looks them up in its index. Before, each photo read and compared all names of the folder.
+- Edits whose photo another program has renamed are looked for once for each job (`LostEdits`) and not for each photo. Each one found is checked again
+  before it is taken. One that appears while the job runs stays where it is and is found when its photo is loaded.
+- 5,000 photos of 70 KB with 1,000 edits and 1,000 `.xmp` files in one folder: 107 s before, 12 s now, and the same for the undo. The rest is needed: 4 s
+  to read the starts of the photos and the edits, 3 s for moves that are on the disk when they return, 1 s for writing edits. The order of the steps for each photo is the same.
+  The program was killed at five moments of such a job: each photo had its own edit and `.xmp`, at most one `.tmp` file was left, and the next job went through.
 - `--check-gallery` needs a copy that keeps the times of the files (`cp -a`), because JPEGs are matched by time.
 - `--part 1/3` runs a third of `--check-gallery`. The three parts and `--check` can run at the same time, in about 50 s instead of 155 s, when each has its own
   copy of the folder and its own `LOCALAPPDATA`. A check that needs the state another one leaves belongs in the same group in `runGalleryChecks()`.
@@ -1424,6 +1430,11 @@ pixels from its middle, is the only reference image with it on.
 - The settings hold the mode and both strengths. Automatic always means 50 and 50, off 0 and 0. A change of a strength makes the mode custom, as with
   the white balance. Up to 50 a strength mixes the filtered image with the original one, above it the filter expects more noise.
 - Sharpening always uses the clean brightness, also when the noise reduction is off, so it does not sharpen noise.
+- After the first change of the sharpening, what the noise reduction has made stays in graphics memory (`cvl::Detail::Kept`, 20 bytes per pixel, 480 MB for 24 MP).
+  Each further sharpening is one short step, and previews show it at once. The pictures are the same bit for bit. 32 bits are needed for that: the
+  finished 16-bit image cannot be sharpened again.
+- It is only kept when everything together needs at most a quarter of the graphics memory: 24 MP from 4 GB, 45 MP from about 7 GB. Otherwise, and when the memory cannot
+  be reserved, all the work is repeated as before. Other noise settings drop it, and so does the next photo.
 - In a kernel macro, a parameter with the name `x` also replaces the `.x` of a vector in the macro.
 
 Compared with the Python prototype on crops of 400 x 400 pixels, before the strengths were changed and with every block in both passes (RMS of 255 after a gamma of 2.2):
@@ -1450,6 +1461,16 @@ Measured with a 24 MP photo at ISO 6400 on a GTX 1080:
 | One tile, which is the longest wait for the preview | 15 to 16 ms, the first and last step 23 ms |
 | New sharpening until the finished picture in the window | median 450 ms, longest 567 ms |
 | Exposure slider while the detail work runs, from input to the finished frame | median 33 ms, the same as without it |
+
+Sharpening slider with the noise reduction kept, measured through `GpuRenderer` without the window, with 24 MP photos at ISO 100, 1600 and 6400 on the same card:
+
+| | Before | Now |
+|---|---|---|
+| Finished picture at 100 % (1800 x 1200) and at fit (1500 x 1000) | 360 ms | 21 and 18 ms |
+| The first change after opening or after other noise settings | 360 ms | 400 ms |
+| Graphics memory of the program after it, and the highest while it works | 351 and 794 MB | 823 and 1059 MB |
+
+270 pictures (30 settings of three photos, at fit, 100 % and as a 16-bit export) are byte-identical to those before the change, with and without the kept noise reduction.
 
 The kernels were made faster after these measurements. Tiles, first and last step of three photos in the CLI: 467 ms before, 312 ms after. The export of
 the three photos differs in at most 0.023 % of the JPEG values, by up to 5 steps, because rounding decides a few limits the other way.

@@ -100,7 +100,7 @@ bool isJpegSubfolder(const fs::path & name)
 
 model::Result<fs::path> findJpegSubfolder(FileSystem & files, const fs::path & folder)
 {
-    return files.folderNames(folder).transform([&](std::vector<fs::path> && names) {
+    return files.folderNames(folder, "JP").transform([&](std::vector<fs::path> && names) {
         std::erase_if(names, [](const fs::path & name) { return !isJpegSubfolder(name); });
         const auto distance = [](const fs::path & name) {
             return name == JPEG_SUBFOLDER ? 0 : isSameName(name, JPEG_SUBFOLDER) ? 1 : 2;
@@ -110,13 +110,13 @@ model::Result<fs::path> findJpegSubfolder(FileSystem & files, const fs::path & f
 }
 
 model::Result<RawNames> RawNames::read(FileSystem & files, const fs::path & folder, const std::vector<fs::path> & names,
-    bool with_exports)
+    bool with_exports, const fs::path & start)
 {
     RawNames result;
     result.add(folder, names);
     if (!isJpegSubfolder(folder.filename()) && !(with_exports && isSameName(folder.filename(), EXPORT_SUBFOLDER)))
         return result;
-    return files.fileNames(folder.parent_path()).transform([&](const std::vector<fs::path> & around) {
+    return files.fileNames(folder.parent_path(), start).transform([&](const std::vector<fs::path> & around) {
         result.add(folder.parent_path(), around);
         return std::move(result);
     });
@@ -141,10 +141,10 @@ const fs::path * RawNames::of(const fs::path & jpeg) const
 
 model::Result<void> checkLoneJpeg(FileSystem & files, const fs::path & jpeg)
 {
-    const auto names = files.fileNames(jpeg.parent_path());
+    const auto names = files.fileNames(jpeg.parent_path(), jpeg.stem());
     if (!names)
         return std::unexpected(names.error());
-    const auto raws = RawNames::read(files, jpeg.parent_path(), *names);
+    const auto raws = RawNames::read(files, jpeg.parent_path(), *names, false, jpeg.stem());
     if (!raws)
         return std::unexpected(raws.error());
     if (const fs::path * raw = raws->of(jpeg))
@@ -186,14 +186,14 @@ model::Result<std::vector<PairedJpeg>> JpegPairs::findWithTidied(const model::Ph
     const auto subfolder = findJpegSubfolder(*m_files, folder);
     if (!subfolder)
         return std::unexpected(subfolder.error());
-    const auto tidied = subfolder->empty() ? std::vector<fs::path>() : m_files->fileNames(*subfolder);
+    const auto tidied = subfolder->empty() ? std::vector<fs::path>() : m_files->fileNames(*subfolder, photo.path.stem());
     if (!tidied)
         return std::unexpected(tidied.error());
     std::vector<fs::path> all_names = names;
     all_names.append_range(*tidied);
     if (isJpegSubfolder(folder.filename()))
     {
-        const auto around = m_files->fileNames(folder.parent_path());
+        const auto around = m_files->fileNames(folder.parent_path(), photo.path.stem());
         if (!around)
             return std::unexpected(around.error());
         std::ranges::copy_if(*around, std::back_inserter(all_names), isRawName);

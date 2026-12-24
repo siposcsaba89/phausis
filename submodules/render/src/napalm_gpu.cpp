@@ -59,6 +59,15 @@ struct NapalmPhoto : GpuPhoto, DetailResult
     std::optional<DetailResult> other; /// of the other side of a comparison
     bool too_large_for_two = false;
 
+    /// Only after the first change of the sharpening, because it needs much memory.
+    struct ReducedNoise
+    {
+        DetailSettings settings; /// with any sharpening
+        cvl::Detail::Kept kept;
+    };
+    std::optional<ReducedNoise> reduced_noise;
+    bool too_large_to_keep = false;
+
     model::PhotoInfo info;
     std::unique_ptr<napalm::Img> linear; /// null for a photo without raw data
     float highest_value = 0.0f; /// of the sensor, 1 in the linear image
@@ -68,8 +77,14 @@ struct NapalmPhoto : GpuPhoto, DetailResult
     {
         uint64_t id = 0;
         DetailSettings settings;
-        std::unique_ptr<napalm::Img> image;
+        std::unique_ptr<napalm::Img> image; /// null when the reduced noise is kept
+        std::optional<cvl::Detail::Kept> kept = {};
         int32_t next_tile = 0;
+
+        bool suits(const DetailSettings & wanted) const
+        {
+            return kept ? settings.differsOnlyInSharpening(wanted) : settings == wanted;
+        }
     };
     std::optional<Work> work;
 
@@ -238,6 +253,17 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
     return photo;
 }
 
+void NapalmGpu::prepareImage(NapalmPhoto & photo, const DetailSettings & settings, const DetailSettings * other)
+{
+    if (other)
+        replaceImage(photo, createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, photo.image->img_size.x,
+            photo.image->img_size.y), other);
+    photo.finished_halves = 0;
+    photo.light_base.reset();
+    photo.repaired.clear();
+    photo.detail = {.highlights = !settings.highlights}; // it is not ready when the next step fails
+}
+
 void NapalmGpu::demosaic(NapalmPhoto & photo, bool with_highlights)
 {
     if (with_highlights)
@@ -246,9 +272,6 @@ void NapalmGpu::demosaic(NapalmPhoto & photo, bool with_highlights)
         m_demosaic.demosaic(photo.linear.get(), photo.image.get(), photo.info.sensor.mosaic,
             {.black = photo.black(), .white = photo.white(), .brightest = photo.white(), .multipliers = demosaicMultipliers(photo.info)});
     m_context->finish(0);
-    photo.finished_halves = 0;
-    photo.light_base.reset();
-    photo.repaired.clear();
     photo.detail = {.highlights = with_highlights};
 }
 
@@ -302,6 +325,29 @@ bool NapalmGpu::hasRoomForTwo(const NapalmPhoto & photo) const
     return !photo.too_large_for_two && 2 * result + pixels * 2 + pixels * 8 + MEMORY_FOR_TILES <= m_memory / 2;
 }
 
+/// Much less than half, because it only saves time.
+bool NapalmGpu::hasRoomToKeep(const NapalmPhoto & photo, bool has_two_details) const
+{
+    const uint64_t pixels = uint64_t(photo.image->img_size.x) * photo.image->img_size.y;
+    const uint64_t result = pixels * 8 + pixels * 8 / 3;
+    const uint64_t results = has_two_details ? 2 * result + pixels * 8 : result;
+    return !photo.too_large_to_keep &&
+        results + pixels * 2 + pixels * cvl::Detail::Kept::BYTES + MEMORY_FOR_TILES <= m_memory / 4;
+}
+
+bool NapalmGpu::canSharpen(const GpuPhoto & photo, const DetailSettings & settings) const
+{
+    const auto & reduced = static_cast<const NapalmPhoto &>(photo).reduced_noise;
+    return reduced && reduced->settings.differsOnlyInSharpening(settings);
+}
+
+size_t NapalmGpu::keptBytes(const GpuPhoto & photo) const
+{
+    const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
+    const bool is_kept = known.reduced_noise || (known.work && known.work->kept);
+    return is_kept ? size_t(known.image->img_size.x) * known.image->img_size.y * cvl::Detail::Kept::BYTES : 0;
+}
+
 void NapalmGpu::replaceImage(NapalmPhoto & photo, ImgPtr image, const DetailSettings * other)
 {
     DetailResult old = std::exchange(static_cast<DetailResult &>(photo), DetailResult{.image = std::move(image)});
@@ -319,6 +365,8 @@ bool NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & setting
 {
     NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
     const DetailSettings * kept = other && hasRoomForTwo(photo) ? other : nullptr;
+    if (photo.reduced_noise && !hasRoomToKeep(photo, kept))
+        photo.reduced_noise.reset();
     try
     {
         takeDetailStep(photo, settings, kept);
@@ -326,10 +374,17 @@ bool NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & setting
     }
     catch (const napalm::Error & error)
     {
-        if (!isOutOfMemory(error) || (settings.isOff() && !kept))
+        const bool keeps_noise = keptBytes(photo) > 0;
+        if (!isOutOfMemory(error) || (settings.isOff() && !kept && !keeps_noise))
             throw;
         photo.work.reset();
         m_detail.releaseMemory();
+        if (keeps_noise)
+        {
+            photo.reduced_noise.reset();
+            photo.too_large_to_keep = true;
+            return true;
+        }
         if (!kept)
             return false;
         photo.other.reset();
@@ -346,33 +401,60 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
     if (settings.isOff())
     {
         photo.work.reset();
-        if (other)
-        {
-            replaceImage(photo, createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16,
-                photo.image->img_size.x, photo.image->img_size.y), other);
-            photo.detail.highlights = !settings.highlights; // it is not ready when the next step fails
-        }
+        prepareImage(photo, settings, other);
         demosaic(photo, settings.highlights);
         return;
     }
-    if (!photo.work || photo.work->id != m_detail_work || photo.work->settings != settings)
+    if (canSharpen(photo, settings))
+    {
+        photo.work.reset();
+        prepareImage(photo, settings, other);
+        m_detail.sharpen(photo.reduced_noise->kept, detailValues(settings, isoOf(photo.info)).sharpening, *photo.image);
+        m_context->finish(0);
+        photo.detail = settings;
+        return;
+    }
+    if (!photo.work || photo.work->id != m_detail_work || !photo.work->suits(settings))
     {
         ImgPtr image = photo.work ? std::move(photo.work->image) : nullptr;
         photo.work.reset();
+        photo.reduced_noise.reset();
+        const auto only_sharpens = [&](const DetailResult & result) {
+            return !result.detail.isOff() && result.detail.differsOnlyInSharpening(settings);
+        };
+        const bool keeps = (only_sharpens(photo) || (photo.other && only_sharpens(*photo.other))) && hasRoomToKeep(photo, other);
+        if (keeps)
+            image.reset();
         startDetail(photo.info, settings);
         if (settings.highlights)
             m_detail.repairHighlights(m_highlights, clippedPhoto(photo));
-        if (!image)
+        photo.work = NapalmPhoto::Work{++m_detail_work, settings};
+        if (keeps)
+        {
+            cvl::Detail::Kept & kept = photo.work->kept.emplace();
+            kept = m_detail.reserveKept();
+        }
+        else if (!image)
             image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, photo.image->img_size.x, photo.image->img_size.y);
-        photo.work = NapalmPhoto::Work{++m_detail_work, settings, std::move(image)};
+        photo.work->image = std::move(image);
         m_context->finish(0);
         return;
     }
     NapalmPhoto::Work & work = *photo.work;
     if (work.next_tile < m_detail.tileCount())
     {
-        m_detail.processTile(work.next_tile++, *photo.linear, photo.black(), photo.white(), mosaic, m_demosaic, *work.image);
+        const auto process = [&](auto & output) {
+            m_detail.processTile(work.next_tile++, *photo.linear, photo.black(), photo.white(), mosaic, m_demosaic, output);
+        };
+        work.kept ? process(*work.kept) : process(*work.image);
         m_context->finish(0);
+        return;
+    }
+    if (work.kept)
+    {
+        m_detail.finish(*work.kept);
+        photo.reduced_noise = {work.settings, std::move(*work.kept)};
+        photo.work.reset();
         return;
     }
     m_detail.finish(*work.image);

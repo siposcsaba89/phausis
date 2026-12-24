@@ -50,6 +50,8 @@ public:
     bool hasTwoDetails(const GpuPhoto & photo) const override;
     void dropOtherDetail(GpuPhoto & photo) override;
     bool improveDetail(GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) override;
+    bool canSharpen(const GpuPhoto & photo, const DetailSettings & settings) const override;
+    size_t keptBytes(const GpuPhoto & photo) const override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
         StripStatistics * statistics) override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, const WindowImage & target,
@@ -99,8 +101,11 @@ private:
 
     void takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings, const DetailSettings * other);
     bool hasRoomForTwo(const NapalmPhoto & photo) const;
+    bool hasRoomToKeep(const NapalmPhoto & photo, bool has_two_details) const;
     /// The new image is the one that is shown. The old one stays when it is the best one for the other settings.
     void replaceImage(NapalmPhoto & photo, ImgPtr image, const DetailSettings * other);
+    /// The image is about to be written again. When the one before is needed for the other settings, it gets a new one.
+    void prepareImage(NapalmPhoto & photo, const DetailSettings & settings, const DetailSettings * other);
     void demosaic(NapalmPhoto & photo, bool with_highlights);
     cvl::Highlights::Photo clippedPhoto(NapalmPhoto & photo);
     const cvl::DetailNoise & noiseOf(const model::PhotoInfo & info);
