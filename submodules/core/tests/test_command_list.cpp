@@ -12,7 +12,8 @@ const std::string PHOTO = "D:/photos/a.CR2", OTHER = "D:/photos/b.CR2";
 /// They change files or jobs, but no edit.
 const std::set<std::string_view> CHANGE_NO_EDIT = {"export_start", "job_cancel", "move_photos", "rename_photo",
     "rename_photos", "recycle_photos", "move_paired_jpegs", "create_folder", "delete_empty_folder",
-    "import_photos", "read_collection", "mark_days_imported", "measure_sharpness", "save_preset", "rename_preset", "delete_preset"};
+    "import_photos", "read_collection", "mark_days_imported", "measure_sharpness", "save_preset", "rename_preset", "delete_preset",
+    "use_look", "rename_look", "delete_look", "import_look", "export_look", "learn_look"};
 const double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 const double ENDLESS = std::numeric_limits<double>::infinity();
 
@@ -128,7 +129,9 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
         "rename_photos", "recycle_photos", "list_paired_jpegs",
         "move_paired_jpegs", "create_folder", "delete_empty_folder", "list_import_sources", "list_new_photos", "preview_new_photos", "import_photos",
         "read_collection", "mark_days_imported", "find_photos", "measure_sharpness", "list_presets", "save_preset", "apply_preset", "apply_preset_many",
-        "rename_preset", "delete_preset"}));
+        "rename_preset", "delete_preset",
+        "list_looks", "use_look", "rename_look", "delete_look", "import_look", "export_look", "learn_look",
+        "check_look_photos"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
@@ -188,9 +191,18 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"apply_preset_many", {{"photos", Value::List{PHOTO}}, {"name", "Soft"}}},
         {"rename_preset", {{"name", "Soft"}, {"new_name", "Hard"}}},
         {"delete_preset", {{"name", "Hard"}}},
+        {"list_looks", {}},
+        {"use_look", {{"id", "Mine #0@1"}}},
+        {"rename_look", {{"id", "Mine #0@1"}, {"label", "Soft"}}},
+        {"delete_look", {{"id", "Mine #0@1"}}},
+        {"import_look", {{"file", "D:/photos/look.json"}}},
+        {"export_look", {{"id", "Mine #0@1"}, {"folder", "D:/other"}}},
+        {"check_look_photos", {{"photos", Value::List{PHOTO}}}},
+        {"learn_look", {{"photos", Value::List{PHOTO}}}},
         {"job_status", {{"job", 1}}},
         {"job_cancel", {{"job", 1}}},
     };
+    ASSERT_TRUE(looks->add({.cameras = {"Canon EOS 77D"}}));
     for (const core::CommandInfo & command : core::commandList())
     {
         SCOPED_TRACE(command.name);

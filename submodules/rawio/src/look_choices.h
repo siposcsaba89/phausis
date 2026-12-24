@@ -1,0 +1,36 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <vector>
+#include <color/profile.h>
+
+namespace rawio
+{
+struct LookChoice
+{
+    std::string camera;
+    std::string picture_style;
+    color::ProfileId id;
+};
+
+struct LookLabel
+{
+    color::ProfileId id;
+    std::string label;
+};
+
+/// What the user has decided about looks. It has a file of its own, so that the files of the looks never change.
+struct LookChoices
+{
+    std::vector<LookChoice> in_use;
+    std::vector<LookLabel> labels;
+
+    /// Returns false when there was nothing about this look.
+    bool forget(const color::ProfileId & id);
+};
+
+/// These functions throw a Failure. A missing file is empty, a damaged one gives InvalidValue.
+LookChoices readChoices(const std::filesystem::path & file);
+void writeChoices(const std::filesystem::path & file, const LookChoices & choices);
+}

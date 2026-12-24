@@ -83,7 +83,8 @@ TEST(ProfileFiles, NeutralLookOfThe77DIsForPhotosInThatStyle)
     ASSERT_NE(neutral, listed.end());
     EXPECT_FALSE(neutral->camera_default);
     EXPECT_EQ(neutral->picture_style, "Neutral");
-    EXPECT_TRUE(files.store->build(neutral->id, testCamera()));
+    EXPECT_EQ(color::contentId(files.store->build(neutral->id, testCamera()).value()).name,
+        "embedded-4c83482fdc63334e");
 }
 
 TEST(ProfileFiles, WrongFilesAreLeftOutWithAMessage)

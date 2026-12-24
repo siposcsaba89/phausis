@@ -20,6 +20,8 @@
 namespace core
 {
 class Jobs;
+struct LearnedLook;
+struct CheckedLookPhotos;
 
 enum class JobKind
 {
@@ -33,7 +35,9 @@ enum class JobKind
     MoveJpegs, /// the items are JPEG files instead of photos
     Import, /// the items are files on the source
     ReadCollection, /// one item, the folder
-    Measure /// the sharpness
+    Measure, /// the sharpness
+    LearnLook, /// of a camera, one item, the folder of the photos
+    CheckLookPhotos /// the same without learning
 };
 
 /// What reading the present photos of the user has found.
@@ -56,6 +60,8 @@ struct JobResult
     CollectionResult collection = {}; /// after ReadCollection
     std::optional<float> sharpness = {}; /// after Measure
     bool detail_skipped = false; /// by an export, see model::RenderResult
+    std::shared_ptr<const LearnedLook> learned = {}; /// after LearnLook, never null
+    std::shared_ptr<const CheckedLookPhotos> checked = {}; /// after CheckLookPhotos, never null
 };
 
 struct JobItem

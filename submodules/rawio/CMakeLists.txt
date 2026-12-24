@@ -28,6 +28,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/lens_list.h
     include/${PROJECT_NAME}/photo_files.h
     include/${PROJECT_NAME}/profile_files.h
+    include/${PROJECT_NAME}/user_look_files.h
 )
 
 add_library(${PROJECT_NAME} STATIC
@@ -55,15 +56,25 @@ add_library(${PROJECT_NAME} STATIC
     src/jpeg_photo.cpp
     src/jpeg_photo.h
     src/lens_list.cpp
+    src/look_choices.cpp
+    src/look_choices.h
+    src/look_reader.cpp
+    src/look_reader.h
+    src/look_store.cpp
+    src/look_store.h
+    src/look_writer.cpp
+    src/look_writer.h
     src/native_photo.cpp
     src/native_photo.h
     src/photo_files.cpp
     src/preview_choice.h
     src/profile_files.cpp
+    src/profile_list.h
     src/tiff.cpp
     src/tiff.h
     src/tiff_directory.cpp
     src/tiff_directory.h
+    src/user_look_files.cpp
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_link_libraries(${PROJECT_NAME}
@@ -112,6 +123,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_profile_files.cpp
         tests/test_threads.cpp
         tests/test_tiff_files.cpp
+        tests/test_user_look_files.cpp
     )
     target_compile_definitions(rawio_tests PRIVATE SHIPPED_PROFILES="${CMAKE_CURRENT_SOURCE_DIR}/../../profiles"
         SHIPPED_LENSES="${CMAKE_CURRENT_SOURCE_DIR}/../../lenses/lensfun")

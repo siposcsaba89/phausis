@@ -16,6 +16,7 @@
 #include <core/presets.h>
 #include <core/workspace.h>
 #include "file_support.h"
+#include "look_support.h"
 
 using core::CommandResult;
 using core::EventType;
@@ -287,6 +288,8 @@ protected:
         result.disk = files;
         result.imported = imported;
         result.places = places;
+        result.looks = looks;
+        result.look_fitter = fitter;
         result.presets = std::make_shared<core::PresetFiles>(files, PRESETS);
         result.start_thread = [this](std::function<void()> work) { workers->run(core::WorkKind::Load, std::move(work)); };
         result.now = [this] { return now; };
@@ -341,6 +344,8 @@ protected:
     std::shared_ptr<FakeWriter> writer = std::make_shared<FakeWriter>(files);
     std::shared_ptr<FakeImportedStore> imported = std::make_shared<FakeImportedStore>();
     std::shared_ptr<core::ImportPlaces> places;
+    std::shared_ptr<FakeLooks> looks = std::make_shared<FakeLooks>();
+    std::shared_ptr<FakeFitter> fitter = std::make_shared<FakeFitter>();
     std::shared_ptr<WaitingRenderer> renderer = std::make_shared<WaitingRenderer>();
     std::shared_ptr<ManualWorkers> workers = std::make_shared<ManualWorkers>();
     core::Time now{};

@@ -317,10 +317,6 @@ a rising first curve (`--repaired`).
 in work.
 
 **Open for the other packages**
-- P8: `color::checkLook` for each file. Round as the Python tool does (matrix 5 digits, curve 7 and 6).
-- P10: `LookReport::look` is empty when refused, and `refusal` is a message for the log, not for the window.
-- Commands (P10): `LookGroup::chosen`, `cameras` and `picture_style` go into the `LookRequest` as they are. The names in `same_cameras` come from the caller, for
-  example the `cameras` of a shipped look.
 - Window (P11): texts for `LookGap` and the new values of `SkipReason`, and a hint when `may_have_tone_options` is set.
 - P13: `ColourStage`, `ToneCurve` and `LookProblem` do not know a HueSatMap.
 
@@ -357,3 +353,21 @@ For Nikon and Pentax nothing else in the file repeats the colour space. The colo
 
 No scene is repeated any more (18 before). The errors belong to different sets of scenes; the larger set has more unusual light, its worst scene has 5.0. All three are "good".
 The time grows because twice as many scenes are fitted and tested.
+
+## 12. Storage and commands (P8 and P10), done on 2026-12-24
+
+- `model/look_library.h` is the interface, `rawio::UserLookFiles` the implementation. `core/looks.h` has the functions for the window and the job,
+  `look_commands.cpp` the commands.
+- The name of a look of the user must end with " #" and 8 random hex digits. An imported file without them gets them, and a file copied by hand into the
+  folder is left out. So it can never meet a look of the program, also not one of a later version.
+- `choices.json` also holds changed labels, so the files of looks never change. A damaged one is kept under another name, one of a newer version is not touched.
+- Using a look of the program takes back the choice of the user. A look without a known style cannot be used.
+- Importing keeps only known fields, and forgets old choices for the same id. Looks of the program cannot be renamed, deleted or exported.
+- `learn_look {folder | photos, subfolders?, camera?, picture_style?}` takes the group of the survey that fits, or the suggested one. The style "unknown"
+  stands for photos that do not tell it. Without fitting photos the look is refused.
+- `check_look_photos {folder | photos, subfolders?}` is a job too, because a slow drive with many photos takes long.
+- `ProfileStore::sameCameras()` gives the names of one camera, only from looks of the program.
+- `core::runParallel()` gives the threads to the fitter. The calling worker works too and never waits for a free one.
+- One run over 727 photos of the 77D: the check needs 1.4 s. Learning needs 49 s, with 40 photos chosen, 38 scenes used, error 1.4 (the shipped look has 1.5).
+
+**Open for P11:** `JobStep` reports only the share, not `LookStep` and the counts for the line of text. `file_messages.cpp` has no text for these jobs yet.

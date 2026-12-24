@@ -44,7 +44,7 @@ add_library(${PROJECT_NAME} STATIC
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_link_libraries(${PROJECT_NAME}
     PUBLIC clients_log ::core ::model nlohmann_json::nlohmann_json
-    PRIVATE ::analysis ::catalog ::rawio ZLIB::ZLIB)
+    PRIVATE ::analysis ::catalog ::lookfit ::rawio ZLIB::ZLIB)
 if (WIN32)
     target_sources(${PROJECT_NAME} PRIVATE src/computer_windows.cpp)
     target_link_libraries(${PROJECT_NAME} PRIVATE ole32 shell32)
