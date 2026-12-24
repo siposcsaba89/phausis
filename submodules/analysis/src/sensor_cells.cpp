@@ -70,11 +70,13 @@ SensorCells build(const model::SensorInfo & sensor, const std::byte * samples)
             const CellColours<SIDE> & kind = kinds[size_t((y & 1) * 2 + (x & 1))];
             std::array<float, size_t(SIDE * SIDE)> values;
             Eigen::Vector3f sum = Eigen::Vector3f::Zero();
-            for (int32_t i = 0; i < SIDE * SIDE; ++i)
-            {
-                values[size_t(i)] = levels[rows[size_t(i / SIDE) * area.w + size_t(x) * SIDE + i % SIDE]];
-                sum[kind.colours[size_t(i)]] += values[size_t(i)];
-            }
+            const Sample * sample = rows.data() + size_t(x) * SIDE;
+            for (size_t row = 0, i = 0; row < SIDE; ++row, sample += area.w)
+                for (size_t column = 0; column < SIDE; ++column, ++i)
+                {
+                    values[i] = levels[sample[column]];
+                    sum[kind.colours[i]] += values[i];
+                }
             sum = sum.cwiseQuotient(kind.counts);
             *green++ = sum[1];
             const int32_t block_x = x / SensorCells::BLOCK_SIDE;
