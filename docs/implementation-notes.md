@@ -1207,6 +1207,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - `--check-gallery` needs a copy that keeps the times of the files (`cp -a`), because JPEGs are matched by time.
 - `--part 1/3` runs a third of `--check-gallery`. The three parts and `--check` can run at the same time, in about 50 s instead of 155 s, when each has its own
   copy of the folder and its own `LOCALAPPDATA`. A check that needs the state another one leaves belongs in the same group in `runGalleryChecks()`.
+  Put each copy into a parent folder of its own: the folder panel shows what is beside the copy, so "a selection draws nothing" fails when another run changes that.
 
 ## Work package C10: data of the photo
 
