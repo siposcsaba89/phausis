@@ -60,11 +60,50 @@ It has to be a Windows computer with these. The paths are at the top of the work
 | Visual Studio with the C++ tools and a Windows SDK | `E:\tools\VisualStudio\VisualStudio2026` |
 | LLVM with clang-cl and lld-link | `E:\tools\llvm` |
 | Ninja | `E:\tools\bin` |
-| vcpkg with the packages of `vcpkg.json` and its feature `tests` already installed for `x64-windows` | `E:\vcpkg` |
+| vcpkg, a full git clone. Nothing has to be installed in it | `E:\vcpkg` |
+| The binary cache of vcpkg | `E:\vcpkg_cache` |
+| A folder for the working files of vcpkg. The workflow makes it | `E:\vcpkg_release` |
 | Inno Setup 7.1.1 | `E:\tools\innosetup-7.1.1` |
 | GitHub CLI. It needs no login | `E:\tools\gh` |
 | CMake, Git, PowerShell 7 and the .NET SDK 8, all in `PATH` | |
-| About 3 GB of free space in the folder of the runner | |
+| About 4 GB of free space in the folder of the runner, and 4 GB on the drive of `E:\vcpkg_release` when libraries have to be built | |
+
+### Libraries
+
+A release is built from the library versions written in the repository, not from what is installed in `E:\vcpkg`. `vcpkg.json` lists the libraries and
+the two `baseline` commits in `vcpkg-configuration.json` fix the version of every one, including those they need themselves. One is a commit of vcpkg,
+the other a commit of our own ports (dng-sdk and xmp-toolkit-sdk).
+
+The workflow uses the triplet `x64-windows-release`, which has no debug libraries. Development builds use `x64-windows` from the classic `E:\vcpkg`, so
+they can have other versions than a release. Keep them the same: see "Updating the libraries".
+
+The libraries are installed into the build folder of the run. They come from the binary cache if they were built before with the same version, port
+files, triplet and compiler. Otherwise vcpkg builds them from source, which took 10 minutes with 5 jobs for all of them.
+
+**What the clone in `E:\vcpkg` still decides.** vcpkg takes the ports from its own copy in `E:\vcpkg_release\registries`. Every run
+updates that copy from GitHub, so it needs the internet, but not much is downloaded after the first time. The clone gives the program
+`vcpkg.exe`, the triplets and the shared build scripts:
+
+- If the clone is older than the baseline, its program and scripts may not suit the newer ports. The step "Check vcpkg" then stops the
+  workflow and says so.
+- If you update the clone, the library versions of a release stay the same. But new scripts, a new `vcpkg.exe`, or a new Visual Studio, CMake or PowerShell can
+  change the key of the cache. The next release then builds some or all libraries again, once, with the new tools.
+
+**Updating the libraries.**
+
+1. Update `E:\vcpkg` with `git pull` and `bootstrap-vcpkg.bat`, and the installed packages with `vcpkg upgrade` and our own ports as
+   `--overlay-ports`. It first only shows what it would build. Read that, because other projects use this clone too and a large library can fill
+   the drive, then repeat it with `--no-dry-run`. Build PixelLight and try it.
+2. Write the commit that `git -C E:\vcpkg rev-parse HEAD` shows into `vcpkg-configuration.json` as the baseline of the default registry.
+3. If our own ports changed, push them, with their entry in `versions/`, and write that commit into the other baseline.
+4. See what a release would use, in the folder of PixelLight. This installs nothing:
+
+       $env:X_VCPKG_REGISTRIES_CACHE = 'E:/vcpkg_release/registries'   # exists after the first release
+       E:\vcpkg\vcpkg.exe install --dry-run --x-feature=tests --triplet x64-windows-release --host-triplet x64-windows-release --x-install-root=build/plan
+
+   The list doesn't say what comes from the cache. With `--only-binarycaching` in place of `--dry-run` vcpkg installs into `build/plan`, but stops instead of building.
+
+The cache is never cleaned by itself. Old files in `E:\vcpkg_cache` can be deleted: what is missing is built again. `E:\vcpkg_release` can be deleted too.
 
 ### Installing it
 
