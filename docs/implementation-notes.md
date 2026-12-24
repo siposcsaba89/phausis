@@ -1641,12 +1641,38 @@ Design, constants, times and weak points: `light-colour-plan.md`.
   the corrections as they were when it was made. Lens distortion counts as an edit.
 - `m_before` belongs to the window only. A new revision, a running change, a tool, another photo, the gallery and Escape end it (`updateBefore()`).
 - The finished picture of the other side is kept (`m_kept`) and shown again when exactly the same is asked for (`PictureSource::reuse()`). This costs one more
-  picture of the window's size on the graphics card (`DisplayPictures::COUNT` is 4), not a second photo. Zooming or moving the picture drops it.
+  picture of the window's size on the graphics card (`DisplayPictures::USUAL_COUNT` is 4), not a second photo. Zooming or moving the picture drops it.
 - The detail result exists once per photo. When the two sides differ in noise reduction, sharpening or fringes, the first switch calculates it, and so does
   the first new picture after going back, for example after zooming. Without shared pictures (a fallback for some graphics chips) nothing is kept.
 - Measured with 24 MP on a GTX 1080, window 1600 x 900, from the key to the finished frame: same detail settings 7 to 9 ms the first time, then 4 to 6 ms;
   other noise reduction 400 ms the first time, with a preview at once, then 4 to 5 ms.
-- A split view is left out: it needs two states in one picture and two detail results of one photo in graphics memory.
+
+## Comparison slider (package C15)
+
+- Shift+Y or the second button. `Comparison` (`src/app/comparison.h`) has a picture source for each side; `CompareLine` (`src/logic`) keeps the line as a share
+  of the visible part of the photo, so it stands still while the photo moves under it. A double-click on the line puts it in the middle.
+- Moving the line draws the two finished pictures again, each with a scissor at the same column (`PhotoElement::split()`). Nothing is rendered.
+- Both sides change together: a new pair is shown when both pictures have the same region and geometry. Until then the old pair moves with the photo. The next
+  pair is asked for only when the last one arrived, so a long drag still shows new pictures. There are up to six pictures of the window's size
+  (`DisplayPictures::COUNT`); those above four are released afterwards.
+- Editing goes on with the slider, and only the edited side is rendered, unless the edit changes the geometry. The histogram belongs to the edited side, the
+  clipping marks are on both. The crop tool, the picker, another photo, the gallery, Escape and Y end it. Y shows the whole photo before the edits.
+- Two detail results: `Renderer::compare()` names both states. When they differ in detail work, `NapalmPhoto` keeps a second `DetailResult` until the
+  comparison ends, if the photo with both needs at most half of the graphics memory (`hasRoomForTwo()`). It counts for the memory budget of the photos.
+  Otherwise, or when the memory runs out, there is one result, and it is calculated again once per stop of the photo and not in between.
+- A renderer with a device of its own (graphics chips that cannot share pictures) crashed at the start: napalm loads the Vulkan functions again for its own
+  instance, without those for windows. `Instance::shareFunctionsWithKernels()` lets napalm load first. `--copy-pictures` runs this path.
+- `--measure-comparison` measures, `--graphics-memory <MB>` gives the renderer less memory. The checks (`dev/comparison_checks.cpp`) are part of `--check`.
+
+| 24 MP, GTX 1080, 1600 x 900, 100 %, median | Same detail settings | Different | Different, one result only |
+|---|---|---|---|
+| Start, both sides visible | 8 to 11 ms | 11 to 15 ms, sharp after 380 ms | 570 ms |
+| Moving the line | 2 to 4 ms | 2 to 3 ms | the same |
+| Moving the photo, both new sides | 7 to 8 ms | 7 to 8 ms | 11 ms, longest 32 ms |
+| One step of the wheel with 200 ms of animation and all detail work | 315 ms | 315 ms | 740 ms |
+| Exposure edit | 7 to 9 ms | 7 to 8 ms | 9 ms, once 440 ms |
+
+Graphics memory of the program: 505 MB with the photo, 692 MB with the second result, 934 MB at the peak while calculating, 504 MB after ending.
 
 ## Presets (package C14)
 
