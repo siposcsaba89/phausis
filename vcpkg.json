@@ -10,7 +10,6 @@
             "features": [ "turbojpeg" ]
         },
         "dng-sdk",
-        "opencv4",
         "rmlui",
         "sdl3",
         "sqlite3",
