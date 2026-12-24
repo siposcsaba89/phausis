@@ -41,8 +41,10 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/imported_store.h
     include/${PROJECT_NAME}/jobs.h
     include/${PROJECT_NAME}/jpeg_pairs.h
+    include/${PROJECT_NAME}/looks.h
     include/${PROJECT_NAME}/mark.h
     include/${PROJECT_NAME}/moved_files.h
+    include/${PROJECT_NAME}/parallel.h
     include/${PROJECT_NAME}/param_list.h
     include/${PROJECT_NAME}/photo_import.h
     include/${PROJECT_NAME}/photo_catalogue.h
@@ -111,8 +113,15 @@ add_library(${PROJECT_NAME} STATIC
     src/jpeg_pairs.cpp
     src/jpeg_preview.cpp
     src/jpeg_preview.h
+    src/learn_look.cpp
+    src/look_commands.cpp
+    src/look_commands.h
+    src/look_request.cpp
+    src/look_request.h
+    src/looks.cpp
     src/main_queue.cpp
     src/main_queue.h
+    src/parallel.cpp
     src/param_list.cpp
     src/photo_catalogue.cpp
     src/photo_changes.cpp
@@ -205,6 +214,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_import.cpp
         tests/test_jobs.cpp
         tests/test_jpeg_photos.cpp
+        tests/test_looks.cpp
         tests/test_param_list.cpp
         tests/test_photo_changes.cpp
         tests/test_photo_names.cpp

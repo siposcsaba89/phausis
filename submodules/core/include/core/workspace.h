@@ -18,6 +18,8 @@
 #include <model/edit.h>
 #include <model/error.h>
 #include <model/image_writer.h>
+#include <model/look_fit.h>
+#include <model/look_library.h>
 #include <model/photo.h>
 #include <model/render.h>
 #include "core/document.h"
@@ -54,6 +56,8 @@ struct Services
     std::shared_ptr<FileSystem> disk = {}; /// without it no files can be moved
     std::shared_ptr<GalleryHistory> gallery = std::make_shared<GalleryHistory>();
     std::shared_ptr<PresetFiles> presets = {}; /// without it there are none
+    std::shared_ptr<model::LookLibrary> looks = {}; /// without it there are only the profiles above
+    std::shared_ptr<model::LookFitter> look_fitter = {}; /// without it no look can be learned
     std::shared_ptr<ImportedStore> imported = {}; /// without it nothing can be imported
     std::shared_ptr<PhotoCatalogue> catalogue = {}; /// optional
     std::shared_ptr<Workers> background = {}; /// for long work nobody waits for. Without it the others do it, one after another

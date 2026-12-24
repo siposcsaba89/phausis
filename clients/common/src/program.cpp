@@ -9,12 +9,15 @@
 #include <core/edit_files.h>
 #include <core/export_files.h>
 #include <core/file_system.h>
+#include <core/looks.h>
+#include <core/parallel.h>
 #include <core/presets.h>
 #include <core/workers.h>
 #include <log/log.h>
+#include <lookfit/camera_look_fitter.h>
 #include <rawio/jpeg_files.h>
 #include <rawio/photo_files.h>
-#include <rawio/profile_files.h>
+#include <rawio/user_look_files.h>
 #include "work_log.h"
 #ifdef _WIN32
 #include <Windows.h>
@@ -33,6 +36,23 @@ const std::shared_ptr<const rawio::LensList> & lensList()
     static const auto lenses = std::make_shared<const rawio::LensList>(programFolder() / "lenses" / "lensfun");
     return lenses;
 }
+
+std::shared_ptr<rawio::UserLookFiles> openLooks(std::shared_ptr<core::FileSystem> files)
+{
+    return std::make_shared<rawio::UserLookFiles>(programFolder() / "profiles", core::defaultLookFolder(),
+        [files = std::move(files)](const fs::path & file) {
+            return files->canRecycle(file).and_then([&] { return files->recycle(file); }).transform([](const fs::path &) {});
+        });
+}
+
+/// The photos are read by the workers in the background. The pool is not kept alive, because it cannot end on its own thread.
+std::shared_ptr<model::LookFitter> makeLookFitter(std::shared_ptr<model::PhotoSource> source, core::Workers & background, size_t threads)
+{
+    return std::make_shared<lookfit::CameraLookFitter>(std::move(source),
+        [&background, helpers = threads - 1](size_t count, const std::function<void(size_t)> & function) {
+            core::runParallel(background, helpers, count, function);
+        });
+}
 }
 
 Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
@@ -50,27 +70,30 @@ Program::~Program() = default;
 core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
     std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places, std::optional<fs::path> catalogue)
 {
-    const fs::path profile_folder = programFolder() / "profiles";
-    rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
-    m_profile_problems = std::move(profiles.problems);
     const auto files = std::make_shared<core::DiskFileSystem>();
     const auto source = openPhotoFiles();
+    const auto looks = openLooks(files);
+    m_profile_problems = looks->programProblems();
+    const size_t background_threads = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u);
+    const auto background = std::make_shared<core::WorkerThreads>(background_threads, true);
     return {
         .source = source,
         .renderer = std::move(renderer),
         .files = std::make_shared<core::EditFiles>(files, core::defaultEditFolder()),
         .workers = std::make_shared<core::WorkerThreads>(WORKER_THREADS),
-        .profiles = std::move(profiles.store),
+        .profiles = looks->store(),
         .writer = std::make_shared<rawio::JpegFiles>(),
         .exports = std::make_shared<core::ExportFiles>(files, core::defaultExportList()),
         .analysis = std::make_shared<analysis::PhotoAnalysis>(source),
         .disk = files,
         .gallery = std::move(gallery),
         .presets = std::make_shared<core::PresetFiles>(files, core::defaultPresetFolder()),
+        .looks = looks,
+        .look_fitter = makeLookFitter(source, *background, background_threads),
         .imported = catalog::openImportedFiles(catalog::defaultImportedFile()),
         .catalogue = catalog::openCatalogue(catalogue.value_or(catalog::defaultCatalogueFile()),
             [](const std::string & problem) { logging::warning("{}", problem); }),
-        .background = std::make_shared<core::WorkerThreads>(std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u), true),
+        .background = background,
         .places = std::move(places),
         .wake = std::move(wake)};
 }

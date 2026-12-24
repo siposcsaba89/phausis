@@ -8,6 +8,7 @@
 #include "file_commands.h"
 #include "import_commands.h"
 #include "job_commands.h"
+#include "look_commands.h"
 #include "photo_commands.h"
 #include "preset_commands.h"
 #include "search_commands.h"
@@ -27,6 +28,7 @@ const std::vector<CommandInfo> & commandList()
         all.append_range(jobCommands());
         all.append_range(spotCommands());
         all.append_range(presetCommands());
+        all.append_range(lookCommands());
         all.append_range(searchCommands());
         all.append_range(importCommands());
         return all;
