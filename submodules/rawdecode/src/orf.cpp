@@ -1,5 +1,7 @@
+#include "bits.h"
 #include "formats.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -10,39 +12,9 @@ namespace
 {
 const size_t STREAM_HEADER = 7;
 const uint64_t MIN_BITS_PER_PIXEL = 6;
+const uint64_t MOST_MISSING_BITS = 64;
+const int MOST_ZEROS = 12;
 const int MAX_12BIT = 4095;
-
-class BitReader
-{
-public:
-    BitReader(const uint8_t * data, size_t size) : m_p(data), m_end(data + size) {}
-
-    uint32_t bits(int n)
-    {
-        if (n == 0)
-            return 0;
-        while (m_count < n)
-        {
-            uint8_t b = 0;
-            if (m_p < m_end)
-                b = *m_p++;
-            else
-                ++m_missing;
-            m_acc = m_acc << 8 | b;
-            m_count += 8;
-        }
-        m_count -= n;
-        return uint32_t(m_acc >> m_count) & ((1u << n) - 1u);
-    }
-    bool overrun() const { return m_missing > 8; }
-
-private:
-    const uint8_t * m_p;
-    const uint8_t * m_end;
-    uint64_t m_acc = 0;
-    int m_count = 0;
-    int m_missing = 0;
-};
 
 struct Context
 {
@@ -59,9 +31,10 @@ int predict(const uint16_t * row, const uint16_t * up, int x)
         return up[x];
     const int west = row[x - 2], north = up[x], north_west = up[x - 2];
     const int dw = std::abs(west - north_west), dn = std::abs(north - north_west);
-    if ((west < north_west && north_west < north) || (north < north_west && north_west < west))
-        return (dw > 32 || dn > 32) ? west + north - north_west : (west + north) >> 1;
-    return dw > dn ? west : north;
+    const int between = std::max(dw, dn) > 32 ? west + north - north_west : (west + north) >> 1;
+    const int nearest = dw > dn ? west : north;
+    const bool is_between = std::min(west, north) < north_west && north_west < std::max(west, north);
+    return is_between ? between : nearest;
 }
 
 class Orf : public Format
@@ -75,7 +48,8 @@ public:
     void decode(Reader & reader, uint16_t * mosaic) const override
     {
         const std::vector<uint8_t> data = reader.read(offset, size);
-        BitReader in(data.data() + STREAM_HEADER, data.size() - STREAM_HEADER);
+        BitReader<BitOrder::HighFirst> in(std::span(data).subspan(STREAM_HEADER));
+        const auto is_truncated = [&] { return in.missingBits() > MOST_MISSING_BITS; };
         for (int32_t y = 0; y < height; ++y)
         {
             Context contexts[2];
@@ -85,30 +59,33 @@ public:
             {
                 Context & c = contexts[x & 1];
                 const int extra = c.calm < 3 ? 2 : 0;
-                int n = 2 + extra;
-                while (c.magnitude >> (n + extra))
-                    ++n;
+                const int n = std::max(2 + extra, int(std::bit_width(unsigned(c.magnitude))) - extra);
                 if (n > 16)
                     throw Error(Status::Corrupt, "invalid ORF bit stream");
 
-                const bool negative = in.bits(1) != 0;
-                const int low = int(in.bits(2));
-                int high = 0;
-                while (high < 12 && in.bits(1) == 0)
-                    ++high;
-                if (high == 12)
-                    high = int(in.bits(16 - n) >> 1);
-                c.magnitude = high << n | int(in.bits(n));
+                /// The sign, the two lowest bits of the value, zeros up to a one, and the magnitude. Never more than 31 bits.
+                const uint32_t code = in.peek(32);
+                const bool negative = code >> 31 != 0;
+                const int low = int(code >> 29 & 3);
+                int high = std::min(std::countl_zero(code << 3), MOST_ZEROS);
+                int used = 3 + std::min(high + 1, MOST_ZEROS);
+                if (high == MOST_ZEROS)
+                {
+                    high = int(uint64_t(code << used) >> (16 + n) >> 1);
+                    used += 16 - n;
+                }
+                c.magnitude = high << n | int(code << used >> (32 - n));
+                in.skip(used + n);
                 const int diff = (negative ? ~c.magnitude : c.magnitude) + c.trend;
                 c.trend = (diff * 3 + c.trend) >> 5;
                 c.calm = c.magnitude > 16 ? 0 : c.calm + 1;
 
                 const int value = predict(row, up, x) + (diff * 4 | low);
                 if (value < 0 || value > MAX_12BIT)
-                    throw Error(Status::Corrupt, in.overrun() ? "truncated ORF bit stream" : "invalid ORF bit stream");
+                    throw Error(Status::Corrupt, is_truncated() ? "truncated ORF bit stream" : "invalid ORF bit stream");
                 row[x] = uint16_t(value);
             }
-            if (in.overrun())
+            if (is_truncated())
                 throw Error(Status::Corrupt, "truncated ORF bit stream");
         }
     }

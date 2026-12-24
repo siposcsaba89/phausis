@@ -1,5 +1,6 @@
 #include "formats.h"
 #include "lossless_jpeg.h"
+#include "unpack.h"
 
 #include <algorithm>
 #include <cstring>
@@ -66,9 +67,7 @@ public:
         const std::vector<uint8_t> data = reader.read(offset, size);
         if (curve.empty())
         {
-            const size_t count = size_t(width) * size_t(height);
-            for (size_t i = 0; i < count; ++i)
-                mosaic[i] = u16(&data[i * 2]);
+            unpackWords(data.data(), ByteOrder::Little, {mosaic, size_t(width) * size_t(height)});
             return;
         }
         const uint8_t * block = data.data();

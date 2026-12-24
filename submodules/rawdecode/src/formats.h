@@ -2,6 +2,9 @@
 
 #include "reader.h"
 
+#include <span>
+#include <string_view>
+
 namespace rawdecode
 {
 
@@ -12,13 +15,17 @@ public:
     virtual void decode(Reader & reader, uint16_t * mosaic) const = 0;
 };
 
-/// Return null if the file is of another type; throw Error if it is recognised but unusable.
-std::unique_ptr<Format> openArw(Reader & reader, Info & info);
-std::unique_ptr<Format> openCr2(Reader & reader, Info & info);
-std::unique_ptr<Format> openCr3(Reader & reader, Info & info);
-std::unique_ptr<Format> openNef(Reader & reader, Info & info);
-std::unique_ptr<Format> openOrf(Reader & reader, Info & info);
+struct FormatType
+{
+    std::string_view extensions; /// in lower case, separated by spaces
+    /// Returns null if the file is of another type; throws Error if it is recognised but unusable.
+    std::unique_ptr<Format> (*open)(Reader & reader, Info & info);
+};
 
+/// In the order in which a file is tried.
+std::span<const FormatType> formatTypes();
+
+void setBayerPattern(Info & info, const std::array<uint8_t, 4> & pattern);
 void checkGeometry(const Info & info);
 void setWhiteBalance(Info & info, double r, double g, double b);
 void addPreset(Info & info, float temperature, double r, double g, double b);

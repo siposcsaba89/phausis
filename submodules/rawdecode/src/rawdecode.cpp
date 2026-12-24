@@ -15,6 +15,17 @@ bool isStartOfFrame(uint8_t marker)
 {
     return marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
 }
+
+void checkPattern(const Info & info)
+{
+    const auto sites = std::span(info.cfa).first(info.cfa_size == 6 ? 36 : 4);
+    const auto count = [&](uint8_t colour) { return std::ranges::count(sites, colour); };
+    const std::array counts{count(0), count(1), count(2)};
+    const bool is_bayer = info.cfa_size == 2 && counts == std::array<ptrdiff_t, 3>{1, 2, 1};
+    const bool is_xtrans = info.cfa_size == 6 && counts == std::array<ptrdiff_t, 3>{8, 20, 8};
+    if (!is_bayer && !is_xtrans)
+        throw Error(Status::Unsupported, "not an RGB Bayer or X-Trans sensor");
+}
 }
 
 const char * toString(Status status)
@@ -32,6 +43,12 @@ const char * toString(Status status)
     return "unknown";
 }
 
+void setBayerPattern(Info & info, const std::array<uint8_t, 4> & pattern)
+{
+    info.cfa_size = 2;
+    std::ranges::copy(pattern, info.cfa.begin());
+}
+
 void checkGeometry(const Info & info)
 {
     if (info.width < 32 || info.height < 32 || info.width > MAX_SIDE || info.height > MAX_SIDE)
@@ -40,15 +57,7 @@ void checkGeometry(const Info & info)
     if (c.x < 0 || c.y < 0 || c.width < 2 || c.height < 2 ||
         c.width > info.width - c.x || c.height > info.height - c.y)
         throw Error(Status::Corrupt, "invalid crop");
-    int counts[3] = {0, 0, 0};
-    for (uint8_t c2 : info.cfa)
-    {
-        if (c2 > 2)
-            throw Error(Status::Unsupported, "not an RGB Bayer sensor");
-        ++counts[c2];
-    }
-    if (counts[0] != 1 || counts[1] != 2 || counts[2] != 1)
-        throw Error(Status::Unsupported, "not an RGB Bayer sensor");
+    checkPattern(info);
     for (float b : info.black)
         if (!(b >= 0.0f && b < info.white))
             throw Error(Status::Corrupt, "invalid black or white level");
@@ -139,6 +148,14 @@ void addPreview(Info & info, Reader & reader, uint64_t offset, uint64_t size)
     }
 }
 
+std::string extensions()
+{
+    std::string all;
+    for (const FormatType & type : formatTypes())
+        all.append(all.empty() ? "" : " ").append(type.extensions);
+    return all;
+}
+
 struct RawFile::Impl
 {
     std::unique_ptr<Reader> reader;
@@ -181,9 +198,9 @@ Status RawFile::open(const std::filesystem::path & path)
         d.reader.reset(new FileReader(path));
         if (d.reader->size() >= 8)
         {
-            for (const auto open_format : {openOrf, openCr2, openCr3, openNef, openArw})
+            for (const FormatType & type : formatTypes())
                 if (!d.format)
-                    d.format = open_format(*d.reader, d.info);
+                    d.format = type.open(*d.reader, d.info);
         }
         if (!d.format)
             throw Error(Status::NotRecognised, toString(Status::NotRecognised));

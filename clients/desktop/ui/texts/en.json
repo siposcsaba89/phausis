@@ -203,7 +203,7 @@
     "gallery.open_folder": "Open folder",
     "gallery.open_photo": "Open photo",
     "gallery.no_photos": "No photos in this folder",
-    "gallery.no_photos_files": "PixelLight opens CR2, CR3, NEF, ARW, ORF and DNG files, and shows JPEGs.",
+    "gallery.no_photos_files": "PixelLight opens {formats} and DNG files, and shows JPEGs.",
     "gallery.no_photos_subfolders": "Photos in its subfolders are not included.",
     "gallery.open_other_folder": "Open another folder",
     "gallery.not_found": "No file name contains “{text}”",

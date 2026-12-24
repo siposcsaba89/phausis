@@ -45,8 +45,8 @@ public:
     std::optional<std::string> find(std::string_view key) const;
     /// Chooses between key.one and key.other, and fills in {count}.
     std::string counted(std::string_view key, uint64_t count, Values values = {}) const;
-    /// Replaces each [[key]] by its text.
-    std::string translateRml(std::string_view rml) const;
+    /// Replaces each [[key]] by its text with the values.
+    std::string translateRml(std::string_view rml, Values values = {}) const;
 
     std::string number(double value, int decimals, bool with_plus = false) const;
     /// Large numbers are grouped.

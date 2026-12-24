@@ -24,6 +24,9 @@ enum class Status
 
 const char * toString(Status status);
 
+/// Of all files that can be read, such as ".orf .cr2".
+std::string extensions();
+
 struct Rect
 {
     int32_t x = 0;
@@ -62,10 +65,13 @@ struct Info
     int32_t height = 0;
     int32_t orientation = 1; /// EXIF orientation
     Rect crop;
-    std::array<uint8_t, 4> cfa{{0, 1, 1, 2}}; /// 0 red, 1 green, 2 blue; row-major 2x2 from the mosaic origin
+    int32_t cfa_size = 2; /// 2 for Bayer, 6 for X-Trans
+    std::array<uint8_t, 36> cfa{{0, 1, 1, 2}}; /// 0 red, 1 green, 2 blue; row-major cfa_size x cfa_size from the mosaic origin
     std::array<float, 4> black{{0, 0, 0, 0}};
     float white = 0.0f;
+    float baseline_exposure = 0.0f; /// in stops, by which the camera wants the photo to be brighter
     std::array<float, 3> wb_gain{{1, 1, 1}}; /// as shot, green = 1
+    bool approximate_colours = false; /// the matrix is a guess, because the camera is not known
     bool has_maker_matrix = false;
     std::array<float, 9> maker_matrix{{1, 0, 0, 0, 1, 0, 0, 0, 1}}; /// white-balanced camera RGB to linear sRGB, row-major
     /// XYZ in daylight (D65) to camera RGB, row-major. Only for cameras without presets.

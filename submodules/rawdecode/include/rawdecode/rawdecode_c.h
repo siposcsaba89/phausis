@@ -24,15 +24,19 @@ typedef struct rawdecode_info
     int32_t height;
     int32_t orientation;
     int32_t crop[4];
-    int32_t cfa[4];
+    int32_t cfa_size;
+    int32_t cfa[36];
     float black[4];
     float white;
+    float baseline_exposure;
     float wb_gain[3];
     int32_t has_maker_matrix;
     float maker_matrix[9];
 } rawdecode_info;
 
-/* Functions return 0 on success, otherwise a rawdecode::Status value. */
+/* Of all files that can be read, such as ".orf .cr2". */
+RAWDECODE_C_API const char * rawdecode_extensions(void);
+/* The others return 0 on success, otherwise a rawdecode::Status value. */
 RAWDECODE_C_API int rawdecode_open(const char * path, rawdecode_file ** file);
 RAWDECODE_C_API int rawdecode_get_info(const rawdecode_file * file, rawdecode_info * info);
 RAWDECODE_C_API int rawdecode_decode(rawdecode_file * file, uint16_t * mosaic);
