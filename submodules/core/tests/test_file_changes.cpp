@@ -774,11 +774,9 @@ TEST_F(ToAnotherDrive, OnARealDisk)
     public:
         model::Result<bool> isSameDrive(const fs::path &, const fs::path &) override { return false; }
     };
-    const fs::path folder = fs::canonical(fs::temp_directory_path()) / "pixellight two drives";
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_two_drives_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count());
     const fs::perms writing = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
-    std::error_code ignored;
-    fs::permissions(folder / "card" / "c.CR2", writing, fs::perm_options::add, ignored);
-    fs::remove_all(folder);
     fs::create_directories(folder / "card" / "JPEG");
     fs::create_directories(folder / "other");
     const std::string large(3'000'000, 'x');
@@ -822,8 +820,8 @@ TEST_F(ToAnotherDrive, OnARealDisk)
 
 TEST_F(FileChanges, OnARealDisk)
 {
-    const fs::path folder = fs::canonical(fs::temp_directory_path()) / "pixellight file changes";
-    fs::remove_all(folder);
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_file_changes_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder / "photos" / "other");
     const model::PhotoId photo{folder / "photos" / fs::path(u8"k\u00E9p.CR2")};
     const fs::path jpeg = fs::path(photo.path).replace_extension(".jpg");
