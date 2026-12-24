@@ -37,30 +37,38 @@ std::string pixels(const Texts & texts, int size)
 }
 }
 
-ExportDialog::ExportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress,
-    common::ExportSettings settings, Callbacks callbacks) :
-    m_workspace(workspace),
-    m_dialogs(dialogs),
-    m_progress(progress),
-    m_settings(std::move(settings)),
-    m_callbacks(std::move(callbacks))
+ExportDialog::ExportDialog(const Shared & shared) :
+    m_shared(shared),
+    m_workspace(shared.workspace),
+    m_dialogs(shared.dialogs),
+    m_progress(shared.progress),
+    m_settings(shared.settings.now().exporting)
 {
+}
+
+void ExportDialog::addActions(Actions & actions)
+{
+    actions.add("export", {.run = [this] { ask(m_shared.chosenPhotos()); },
+        .is_enabled = [this] {
+            const Gallery & gallery = m_shared.gallery;
+            return m_shared.is_in_gallery() ? gallery.positionOf(gallery.current()) >= 0 : m_shared.editor.document() != nullptr;
+        }});
 }
 
 void ExportDialog::ask(std::vector<model::PhotoId> photos)
 {
-    if (photos.empty() || m_is_running)
+    if (!m_shared.finish_edits() || photos.empty() || m_is_running)
         return;
     const size_t all = photos.size();
     photos = withoutJpegs(std::move(photos));
     if (photos.empty())
-        return m_callbacks.tell(simple("export.only_jpegs"));
+        return m_shared.tell(simple("export.only_jpegs"));
     const size_t left_out = all - photos.size();
     m_question = {.photos = std::move(photos), .left_out = left_out};
     if (m_settings.longest_side && !std::ranges::contains(SIZES, *m_settings.longest_side))
         m_question.other_size = std::to_string(*m_settings.longest_side);
     m_dialogs.show([this](const Texts & texts) { return describe(texts); });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 fs::path ExportDialog::target() const
@@ -74,7 +82,7 @@ void ExportDialog::useFolder(const fs::path & folder)
     m_settings.folder = folder;
     m_settings.beside_photos = false;
     m_question.problem = nullptr;
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 DialogContent ExportDialog::describe(const Texts & texts)
@@ -144,7 +152,7 @@ std::vector<MenuItem> ExportDialog::folders(const Texts & texts)
     items.push_back({.label = texts("export.choose_folder"),
         .action = [this] {
             const fs::path start = m_settings.beside_photos ? m_question.photos.front().path.parent_path() : target();
-            m_callbacks.choose_folder(start, [this, alive = std::weak_ptr(m_alive), number = m_dialogs.number()](
+            m_shared.choose_folder(start, [this, alive = std::weak_ptr(m_alive), number = m_dialogs.number()](
                 const fs::path & folder) {
                 if (alive.lock() && m_dialogs.number() == number)
                     useFolder(folder);
@@ -198,7 +206,7 @@ void ExportDialog::refuse(Message problem)
 {
     m_question.is_answered = false;
     m_question.problem = std::move(problem);
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void ExportDialog::answer()
@@ -231,12 +239,12 @@ void ExportDialog::answer()
         const model::Result<void> made = makes_folder ? disk->createFolders(folder) : model::Result<void>();
         answered(made ? disk->realPath(folder) : std::unexpected(made.error()));
     });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void ExportDialog::start(const fs::path & folder)
 {
-    m_callbacks.save(m_settings);
+    m_shared.settings.change([this](common::Settings & settings) { settings.exporting = m_settings; });
     m_folder = target();
     const core::ImageOptions image = m_settings.format == common::ExportFormat::Tiff ?
         core::ImageOptions(model::TiffOptions{}) : model::JpegOptions{.quality = m_settings.quality};
@@ -268,7 +276,7 @@ void ExportDialog::finish(const core::Job & job)
         if (file)
             content.buttons.push_back({.label = texts("menu.show_in_explorer"), .action = [this, file] {
                 m_dialogs.close();
-                m_callbacks.show_file(*file);
+                m_shared.showInExplorer(*file, false);
             }});
         content.buttons.push_back({.label = texts("button.close"), .action = close, .is_default = true});
         return content;

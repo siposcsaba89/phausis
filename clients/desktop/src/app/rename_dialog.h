@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <cstddef>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -13,27 +12,17 @@
 #include <core/workspace.h>
 #include "app/change_steps.h"
 #include "app/dialogs.h"
+#include "app/part.h"
 #include "logic/dialog_content.h"
 
 namespace desktop
 {
-/// Asks for the pattern of the new names of several photos, shows all of them, and renames the photos. Belongs to the main
-/// thread. It must end before all it was given.
-class RenameDialog
+/// Asks for the pattern of the new names of several photos, shows all of them, and renames the photos.
+class RenameDialog final : public Part
 {
 public:
-    struct Callbacks
-    {
-        std::function<void()> on_change;
-        std::function<void(Message)> tell;
-        std::function<void(const common::RenameSettings &)> save;
-    };
-
-    RenameDialog(core::Workspace & workspace, Dialogs & dialogs, ChangeSteps & steps, common::RenameSettings settings,
-        Callbacks callbacks);
-    ~RenameDialog();
-    RenameDialog(const RenameDialog &) = delete;
-    RenameDialog & operator=(const RenameDialog &) = delete;
+    explicit RenameDialog(const Shared & shared);
+    ~RenameDialog() override;
 
     /// A new counter follows the order of the photos.
     void ask(std::vector<core::PhotoToName> photos);
@@ -68,11 +57,11 @@ private:
     std::string problems(const Texts & texts) const;
     void start();
 
+    const Shared & m_shared;
     core::Workspace & m_workspace;
     Dialogs & m_dialogs;
     ChangeSteps & m_steps;
     common::RenameSettings m_settings;
-    Callbacks m_callbacks;
     Question m_question;
     std::shared_ptr<std::atomic<bool>> m_stop; /// of the reading
 };

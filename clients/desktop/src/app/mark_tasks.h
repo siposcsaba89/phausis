@@ -1,28 +1,29 @@
 #pragma once
 
-#include <functional>
-#include <vector>
 #include <core/photo_changes.h>
 #include <core/workspace.h>
-#include "app/change_steps.h"
-#include "logic/texts.h"
+#include "app/part.h"
 
 namespace desktop
 {
 /// Gives photos stars and flags. Also those given in the editor are taken back in the gallery, because they are no part
-/// of the edit. Belongs to the main thread. It must end before all it was given.
-class MarkTasks
+/// of the edit.
+class MarkTasks final : public Part
 {
 public:
-    using Photos = std::vector<model::PhotoId>;
+    using Photos = Shared::Photos;
 
-    MarkTasks(core::Workspace & workspace, ChangeSteps & steps);
-    MarkTasks(const MarkTasks &) = delete;
-    MarkTasks & operator=(const MarkTasks &) = delete;
+    explicit MarkTasks(const Shared & shared);
 
+    void addActions(Actions & actions) override;
+    /// 1 to 5, of a photo of the gallery or of all selected ones when it is one of them. The last star again takes all away.
+    void clickStar(int photo, int star);
+    /// Of the open photo, or of the current one in the gallery.
+    void clickStar(int star);
     void set(const Photos & photos, const core::MarkPatch & patch);
 private:
-    core::Workspace & m_workspace;
-    ChangeSteps & m_steps;
+    core::Flag shownFlag() const;
+
+    const Shared & m_shared;
 };
 }

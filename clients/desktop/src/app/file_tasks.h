@@ -14,7 +14,12 @@
 #include "app/change_steps.h"
 #include "app/dialogs.h"
 #include "app/explorer.h"
+#include "app/export_dialog.h"
 #include "app/job_progress.h"
+#include "app/mark_tasks.h"
+#include "app/part.h"
+#include "app/preset_tasks.h"
+#include "app/rename_dialog.h"
 #include "app/settings_tasks.h"
 #include "app/ui.h"
 #include "logic/actions.h"
@@ -24,53 +29,42 @@
 
 namespace desktop
 {
-/// Everything the user can do with files and folders: asks what is needed, starts it and tells how it ended. Belongs to
-/// the main thread. It must end before all it was given.
-class FileTasks
+/// Everything the user can do with files and folders: asks what is needed, starts it and tells how it ended.
+class FileTasks final : public Part
 {
 public:
-    using Photos = std::vector<model::PhotoId>;
+    using Photos = Shared::Photos;
 
+    /// The other parts in the menu of a photo.
+    struct Others
+    {
+        ExportDialog & exporting;
+        RenameDialog & renaming;
+        SettingsTasks & settings;
+        PresetTasks & presets;
+        MarkTasks & marks;
+    };
     struct Callbacks
     {
-        std::function<void()> on_change;
-        /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.
-        std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
         std::function<void(int)> open_photo;
         std::function<void()> show_gallery;
         std::function<void(const std::filesystem::path &)> show_folder;
-        std::function<bool()> is_in_gallery;
-        std::function<void(const Photos &)> export_photos;
-        std::function<void(std::vector<core::PhotoToName>)> rename_photos; /// several
-        std::function<void(SettingsAction, const Photos &)> change_settings;
-        std::function<bool()> can_paste; /// settings
-        std::function<void(model::Point)> show_presets;
-        std::function<void(const Photos &, const core::MarkPatch &)> mark_photos;
         std::function<void()> leave_crop;
     };
 
-    FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, ChangeSteps & steps,
-        Gallery & gallery, Explorer & explorer, Editor & editor, Callbacks callbacks);
-    ~FileTasks();
-    FileTasks(const FileTasks &) = delete;
-    FileTasks & operator=(const FileTasks &) = delete;
+    FileTasks(const Shared & shared, Others others, Callbacks callbacks);
+    ~FileTasks() override;
 
-    void addActions(Actions & actions);
+    void addActions(Actions & actions) override;
     /// For what is there. The place is in pixels.
     void openMenu(Rml::Element * element, model::Point place);
     void openMenuByKey();
-    /// Fills in what the window shows of the files.
-    void describe(WindowContent & content) const;
+    void describe(WindowContent & content) const override;
     /// The photo for the arrow keys of the editor. After the open photo has left the gallery, the next one is the one that
     /// took its place.
     std::optional<int> neighbour(int step) const;
     void photoOpened();
 
-    /// The selected photos of the gallery, or the open one.
-    Photos chosenPhotos() const;
-    /// The current one of them, or nothing.
-    Photos currentPhoto() const;
-    void showInExplorer(const std::filesystem::path & path, bool is_folder);
     void askName(const model::PhotoId & photo);
     /// Of the selected photos.
     void askNames();
@@ -114,6 +108,8 @@ private:
         };
     }
 
+    const Shared & m_shared;
+    Others m_others;
     core::Workspace & m_workspace;
     Ui & m_ui;
     Dialogs & m_dialogs;

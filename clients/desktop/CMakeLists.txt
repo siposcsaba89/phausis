@@ -196,6 +196,8 @@ add_library(desktop_app STATIC
     src/app/folder_view.h
     src/app/gallery_view.cpp
     src/app/gallery_view.h
+    src/app/help_tasks.cpp
+    src/app/help_tasks.h
     src/app/histogram_element.cpp
     src/app/histogram_element.h
     src/app/icon_element.cpp
@@ -208,6 +210,10 @@ add_library(desktop_app STATIC
     src/app/job_progress.h
     src/app/jpeg_pictures.cpp
     src/app/jpeg_pictures.h
+    src/app/key_press.cpp
+    src/app/key_press.h
+    src/app/language_tasks.cpp
+    src/app/language_tasks.h
     src/app/main_loop.cpp
     src/app/main_loop.h
     src/app/map_view.cpp
@@ -216,6 +222,10 @@ add_library(desktop_app STATIC
     src/app/mark_tasks.h
     src/app/next_photo.cpp
     src/app/next_photo.h
+    src/app/panel_tasks.cpp
+    src/app/panel_tasks.h
+    src/app/part.cpp
+    src/app/part.h
     src/app/photo_element.cpp
     src/app/photo_element.h
     src/app/picture_flow.cpp

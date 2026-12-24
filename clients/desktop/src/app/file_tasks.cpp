@@ -7,7 +7,6 @@
 #include <core/folder_changes.h>
 #include "logic/file_messages.h"
 #include "logic/messages.h"
-#include "system/file_browser.h"
 
 namespace fs = std::filesystem;
 
@@ -40,18 +39,19 @@ struct FileTasks::Question
     bool is_answered = false;
 };
 
-FileTasks::FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, ChangeSteps & steps,
-    Gallery & gallery, Explorer & explorer, Editor & editor, Callbacks callbacks) :
-    m_workspace(workspace),
-    m_ui(ui),
-    m_dialogs(dialogs),
-    m_progress(progress),
-    m_steps(steps),
-    m_gallery(gallery),
-    m_explorer(explorer),
-    m_editor(editor),
+FileTasks::FileTasks(const Shared & shared, Others others, Callbacks callbacks) :
+    m_shared(shared),
+    m_others(others),
+    m_workspace(shared.workspace),
+    m_ui(shared.ui),
+    m_dialogs(shared.dialogs),
+    m_progress(shared.progress),
+    m_steps(shared.steps),
+    m_gallery(shared.gallery),
+    m_explorer(shared.explorer),
+    m_editor(shared.editor),
     m_callbacks(std::move(callbacks)),
-    m_subscription(workspace.subscribe([this](const core::Event & event) { handle(event); }))
+    m_subscription(m_workspace.subscribe([this](const core::Event & event) { handle(event); }))
 {
 }
 
@@ -71,27 +71,6 @@ std::function<void()> FileTasks::closing()
     return [this] { m_dialogs.close(); };
 }
 
-FileTasks::Photos FileTasks::chosenPhotos() const
-{
-    if (!m_callbacks.is_in_gallery())
-        return currentPhoto();
-    Photos photos;
-    for (const int photo : m_gallery.selection())
-        photos.push_back({m_gallery.photos()[size_t(photo)].stamp.path});
-    return photos;
-}
-
-FileTasks::Photos FileTasks::currentPhoto() const
-{
-    if (m_callbacks.is_in_gallery())
-    {
-        const int photo = m_gallery.current();
-        return m_gallery.positionOf(photo) < 0 ? Photos() : Photos{{m_gallery.photos()[size_t(photo)].stamp.path}};
-    }
-    const core::Document * document = m_editor.document();
-    return document && m_editor.opening().empty() ? Photos{document->photo()} : Photos();
-}
-
 std::optional<fs::path> FileTasks::chosenFolder() const
 {
     const FolderTree & tree = m_explorer.tree();
@@ -102,14 +81,14 @@ std::optional<fs::path> FileTasks::chosenFolder() const
 
 bool FileTasks::isInTree() const
 {
-    return m_callbacks.is_in_gallery() && m_explorer.settings().folders_shown && m_explorer.view().hasFocus();
+    return m_shared.is_in_gallery() && m_explorer.settings().folders_shown && m_explorer.view().hasFocus();
 }
 
 void FileTasks::addActions(Actions & actions)
 {
     const auto add = [&](Action action, void (FileTasks::*task)(), std::function<bool()> is_enabled = nullptr) {
         actions.add(action, {.run = [this, task] {
-            if (!m_callbacks.is_in_gallery())
+            if (!m_shared.is_in_gallery())
                 m_callbacks.leave_crop();
             m_editor.finishKeys();
             (this->*task)();
@@ -124,7 +103,7 @@ void FileTasks::addActions(Actions & actions)
 
 void FileTasks::rename()
 {
-    const Photos photos = m_editor.isChanging() || isInTree() ? Photos() : chosenPhotos();
+    const Photos photos = m_editor.isChanging() || isInTree() ? Photos() : m_shared.chosenPhotos();
     if (photos.size() == 1)
         askName(photos.front());
     else if (!photos.empty())
@@ -137,27 +116,27 @@ void FileTasks::recycle()
         return deleteFolder(*chosenFolder());
     if (m_editor.isChanging() || isInTree())
         return;
-    if (const Photos photos = chosenPhotos(); !photos.empty())
+    if (const Photos photos = m_shared.chosenPhotos(); !photos.empty())
         askToRecycle(photos);
 }
 
 void FileTasks::makeFolder()
 {
-    if (const auto folder = chosenFolder(); folder && m_callbacks.is_in_gallery())
+    if (const auto folder = chosenFolder(); folder && m_shared.is_in_gallery())
         askFolderName(*folder);
 }
 
 void FileTasks::collapseFolders()
 {
     m_explorer.tree().collapse();
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void FileTasks::openMenu(Rml::Element * element, model::Point place)
 {
     if (m_editor.isChanging())
         return;
-    if (!m_callbacks.is_in_gallery())
+    if (!m_shared.is_in_gallery())
     {
         if (element && element->GetId() == "photo")
             showPhotoMenu(place);
@@ -191,7 +170,7 @@ void FileTasks::openMenuByKey()
             showFolderMenu(m_explorer.tree().rows()[size_t(row)], middleOf(*element));
         return;
     }
-    Rml::Element * element = m_callbacks.is_in_gallery() ? m_ui.gallery().elementOf(m_gallery.current()) :
+    Rml::Element * element = m_shared.is_in_gallery() ? m_ui.gallery().elementOf(m_gallery.current()) :
         m_ui.document().GetElementById("photo");
     if (element)
         showPhotoMenu(middleOf(*element));
@@ -200,48 +179,48 @@ void FileTasks::openMenuByKey()
 void FileTasks::showPhotoMenu(model::Point place)
 {
     m_editor.finishKeys();
-    const Photos photos = chosenPhotos();
+    const Photos photos = m_shared.chosenPhotos();
     if (photos.empty() || m_editor.isChanging())
         return;
     const Texts & texts = m_ui.texts();
     std::vector<MenuItem> items;
-    if (m_callbacks.is_in_gallery())
+    if (m_shared.is_in_gallery())
         items.push_back({.label = texts("menu.open"),
             .action = [this, photo = m_gallery.current(), list = m_gallery.listNumber()] {
                 if (list == m_gallery.listNumber())
                     m_callbacks.open_photo(photo);
             },
             .keys = texts("menu.key_enter")});
-    const Photos current = currentPhoto();
+    const Photos current = m_shared.currentPhoto();
     const auto settings = [&](std::string_view label, SettingsAction action, const Photos & of, const char * keys, bool is_enabled) {
         items.push_back({.label = texts(label),
-            .action = [this, action, of] { m_callbacks.change_settings(action, of); },
+            .action = [this, action, of] { m_others.settings.run(action, of); },
             .keys = keys,
             .starts_group = action == SettingsAction::Copy && !items.empty(),
             .is_enabled = is_enabled});
     };
     const bool has_raw = !withoutJpegs(photos).empty();
-    const bool can_paste = has_raw && m_callbacks.can_paste();
+    const bool can_paste = has_raw && m_others.settings.canPaste();
     settings("menu.copy_settings", SettingsAction::Copy, current, "Ctrl+C", !withoutJpegs(current).empty());
     settings("menu.paste_settings", SettingsAction::Paste, photos, "Ctrl+V", can_paste);
     settings("menu.choose_settings", SettingsAction::Choose, photos, "Ctrl+Shift+V", can_paste);
     settings("menu.reset_settings", SettingsAction::Reset, photos, "", has_raw);
-    items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_callbacks.show_presets(place); },
+    items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_others.presets.showMenu(place); },
         .is_enabled = has_raw});
     items.push_back({.label = texts("menu.stars"), .action = [this, photos, place] { showRatingMenu(photos, place); },
         .keys = "0\u20135", .starts_group = true});
     const auto flag = [&](std::string_view label, core::Flag value, const char * key) {
         items.push_back({.label = texts(label),
-            .action = [this, photos, value] { m_callbacks.mark_photos(photos, {.flag = value}); },
+            .action = [this, photos, value] { m_others.marks.set(photos, {.flag = value}); },
             .keys = key});
     };
     flag("menu.pick", core::Flag::Picked, "P");
     flag("menu.reject", core::Flag::Rejected, "X");
     flag("menu.no_flag", core::Flag::None, "U");
-    items.push_back({.label = texts("menu.export"), .action = [this, photos] { m_callbacks.export_photos(photos); },
+    items.push_back({.label = texts("menu.export"), .action = [this, photos] { m_others.exporting.ask(photos); },
         .keys = "Ctrl+E", .starts_group = true, .is_enabled = has_raw});
     items.push_back({.label = texts("menu.show_in_explorer"),
-        .action = [this, current] { showInExplorer(current.front().path, false); }});
+        .action = [this, current] { m_shared.showInExplorer(current.front().path, false); }});
     items.push_back({.label = texts("menu.rename"), 
         .action = [this, current, is_group = photos.size() > 1] { is_group ? askNames() : askName(current.front()); },
         .keys = "F2",
@@ -252,7 +231,7 @@ void FileTasks::showPhotoMenu(model::Point place)
         .keys = texts("menu.key_delete"),
         .starts_group = true});
     m_dialogs.showMenu(std::move(items), place);
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void FileTasks::showRatingMenu(const Photos & photos, model::Point place)
@@ -260,10 +239,10 @@ void FileTasks::showRatingMenu(const Photos & photos, model::Point place)
     std::vector<MenuItem> items;
     for (int rating = core::Mark::MAX_RATING; rating >= 0; --rating)
         items.push_back({.label = rating > 0 ? m_ui.texts().counted("menu.rate", uint64_t(rating)) : m_ui.texts()("menu.no_stars"),
-            .action = [this, photos, rating] { m_callbacks.mark_photos(photos, {.rating = rating}); },
+            .action = [this, photos, rating] { m_others.marks.set(photos, {.rating = rating}); },
             .keys = std::to_string(rating)});
     m_dialogs.showMenu(std::move(items), place);
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
@@ -275,11 +254,11 @@ void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
     });
     std::vector<MenuItem> items{
         {.label = texts("menu.new_folder"), .action = [this, folder] { askFolderName(folder); }, .keys = "Ctrl+Shift+N"},
-        {.label = texts("menu.show_in_explorer"), .action = [this, folder] { showInExplorer(folder, true); }},
+        {.label = texts("menu.show_in_explorer"), .action = [this, folder] { m_shared.showInExplorer(folder, true); }},
         {.label = texts(is_favourite ? "menu.remove_favourite" : "menu.add_favourite"),
             .action = [this, folder] {
                 m_explorer.tree().toggleFavourite(folder);
-                m_callbacks.on_change();
+                m_shared.redraw();
             }}};
     if (row.is_shown)
         items.push_back({.label = texts("menu.tidy"), .action = [this] { tidyJpegs(); }});
@@ -290,14 +269,7 @@ void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
             .keys = texts("menu.key_delete"),
             .starts_group = true});
     m_dialogs.showMenu(std::move(items), place);
-    m_callbacks.on_change();
-}
-
-void FileTasks::showInExplorer(const fs::path & path, bool is_folder)
-{
-    m_workspace.services().workers->run(core::WorkKind::Load, [path, is_folder] {
-        is_folder ? system::showFolder(path) : system::showFile(path);
-    });
+    m_shared.redraw();
 }
 
 void FileTasks::askName(const model::PhotoId & photo)
@@ -330,7 +302,7 @@ void FileTasks::askName(const model::PhotoId & photo)
             m_steps.end();
         });
         m_steps.add([this, photo, name, renamed] { core::renamePhoto(m_workspace, photo, name, renamed); });
-        m_callbacks.on_change();
+        m_shared.redraw();
     };
     m_dialogs.show([this, question, rename, is_jpeg = core::isJpegName(photo.path),
         extension = core::toUtf8(photo.path.extension())](const Texts & texts) {
@@ -343,7 +315,7 @@ void FileTasks::askName(const model::PhotoId & photo)
                 {.label = texts("button.cancel"), .action = closing()}},
             .cancel = closing()};
     }, old_name);
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void FileTasks::askNames()
@@ -354,12 +326,12 @@ void FileTasks::askNames()
         const GalleryPhoto & photo = m_gallery.photos()[size_t(index)];
         photos.push_back({{photo.stamp.path}, photo.capture_time});
     }
-    m_callbacks.rename_photos(std::move(photos));
+    m_others.renaming.ask(std::move(photos));
 }
 
 void FileTasks::askTarget(const Photos & photos)
 {
-    m_callbacks.choose_folder(photos.front().path.parent_path(), ifAlive([this, photos](const fs::path & folder) {
+    m_shared.choose_folder(photos.front().path.parent_path(), ifAlive([this, photos](const fs::path & folder) {
         move(photos, folder);
     }));
 }
@@ -376,7 +348,7 @@ void FileTasks::move(const Photos & photos, const fs::path & folder)
             tell(couldNotMove(target.folder.error()));
         else
             startMove(photos, *target.folder, target.is_other_drive);
-        m_callbacks.on_change();
+        m_shared.redraw();
     }));
     m_workspace.services().workers->run(core::WorkKind::Load, [disk = m_workspace.services().disk, photos, folder, answer] {
         Target target{disk->realPath(folder)};
@@ -410,7 +382,7 @@ void FileTasks::askToRecycle(const Photos & photos)
                 {.label = texts("button.cancel"), .action = closing(), .is_default = true}},
             .cancel = closing()};
     });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void FileTasks::askFolderName(const fs::path & parent)
@@ -434,9 +406,9 @@ void FileTasks::askFolderName(const fs::path & parent)
                 question->problem = whyNoNewFolder(folder.error());
             else
                 tell(whyNoNewFolder(folder.error()));
-            m_callbacks.on_change();
+            m_shared.redraw();
         }));
-        m_callbacks.on_change();
+        m_shared.redraw();
     };
     m_dialogs.show([this, question, create, place = core::toUtf8(parent)](const Texts & texts) {
         return DialogContent{.title = texts("new_folder.title"),
@@ -447,7 +419,7 @@ void FileTasks::askFolderName(const fs::path & parent)
                 {.label = texts("button.cancel"), .action = closing()}},
             .cancel = closing()};
     }, std::string());
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void FileTasks::deleteFolder(const fs::path & folder)
@@ -456,12 +428,12 @@ void FileTasks::deleteFolder(const fs::path & folder)
         if (deleted)
         {
             m_explorer.forget(folder);
-            if (m_gallery.folder() && isInside(*m_gallery.folder(), folder) && m_callbacks.is_in_gallery())
+            if (m_gallery.folder() && isInside(*m_gallery.folder(), folder) && m_shared.is_in_gallery())
                 m_callbacks.show_folder(folder.parent_path());
         }
         else
             tell(couldNotDeleteFolder(folder, deleted.error()));
-        m_callbacks.on_change();
+        m_shared.redraw();
     }));
 }
 
@@ -485,7 +457,7 @@ void FileTasks::tidyJpegs()
         m_dialogs.close();
         tell(couldNotOpenFolder(folder, found.error()));
     }));
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void FileTasks::showPairs(core::PairedJpegs found)
@@ -507,7 +479,7 @@ void FileTasks::showPairs(core::PairedJpegs found)
             .is_default = true});
         return content;
     });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void FileTasks::track(const model::Result<uint64_t> & started, Target target)
@@ -522,7 +494,7 @@ void FileTasks::track(const model::Result<uint64_t> & started, Target target)
 
 void FileTasks::handle(const core::Event & event)
 {
-    if (event.type == core::EventType::PhotoMoved && !m_callbacks.is_in_gallery())
+    if (event.type == core::EventType::PhotoMoved && !m_shared.is_in_gallery())
     {
         const int selected = m_gallery.current();
         const core::Document * document = m_editor.document();
@@ -530,7 +502,7 @@ void FileTasks::handle(const core::Event & event)
         if (is_open && (selected < 0 || m_gallery.photos()[size_t(selected)].stamp.path != event.new_photo.path))
             m_away = event.new_photo;
     }
-    if (event.type == core::EventType::PhotoRemoved && !m_callbacks.is_in_gallery() && !m_editor.document() &&
+    if (event.type == core::EventType::PhotoRemoved && !m_shared.is_in_gallery() && !m_editor.document() &&
         !m_editor.isFollowing() && m_editor.opening().empty())
     {
         if (m_gallery.positionOf(m_gallery.current()) >= 0)
@@ -558,7 +530,7 @@ void FileTasks::describe(WindowContent & content) const
     if (const size_t count = m_gallery.hiddenJpegs(); count > 0)
         content.hidden_jpegs = texts.counted("gallery.jpegs_hidden", count);
     content.can_tidy = m_gallery.hasPairedJpegs();
-    if (m_away && !m_callbacks.is_in_gallery())
+    if (m_away && !m_shared.is_in_gallery())
         content.position.clear();
 }
 }

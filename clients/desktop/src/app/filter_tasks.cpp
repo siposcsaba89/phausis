@@ -54,8 +54,8 @@ std::string rangeText(const std::string & from, const std::string & to)
 }
 }
 
-FilterTasks::FilterTasks(Gallery & gallery, Dialogs & dialogs, const Texts & texts, std::function<void(SortBy)> choose_order) :
-    m_gallery(gallery), m_dialogs(dialogs), m_texts(texts), m_choose_order(std::move(choose_order))
+FilterTasks::FilterTasks(const Shared & shared, SharpnessTasks & sharpness) :
+    m_gallery(shared.gallery), m_dialogs(shared.dialogs), m_texts(shared.texts), m_sharpness(sharpness)
 {
 }
 
@@ -95,24 +95,46 @@ void FilterTasks::addActions(Actions & actions)
     actions.add("filter_unflagged", flag(core::Flag::None));
     actions.add("filter_rejected", flag(core::Flag::Rejected));
     actions.add("clear_filter", {[this] { clear(); }});
+    actions.add("clear_search", {[this] {
+        m_gallery.search({});
+        clear();
+    }});
+    actions.add("reverse_order", {[this] { m_gallery.sort({m_gallery.sorting().by, !m_gallery.sorting().descending}); }});
     actions.add("show_folder", {.run = [this] { m_gallery.showAll(false); }, .is_on = [this] { return !m_gallery.showsAll(); }});
     actions.add("show_all", {.run = [this] { m_gallery.showAll(true); }, .is_on = [this] { return m_gallery.showsAll(); }});
+}
+
+bool FilterTasks::openList(std::string_view name, Rml::Element & button)
+{
+    std::vector<MenuItem> items = itemsOf(name, button);
+    if (items.empty())
+        return false;
+    m_dialogs.showList(button, std::move(items));
+    return true;
+}
+
+void FilterTasks::sortBy(SortBy by)
+{
+    if (by != m_gallery.sorting().by)
+        m_gallery.sort({by, by != SortBy::Name});
+    if (by == SortBy::Sharpness)
+        m_sharpness.start();
 }
 
 std::vector<MenuItem> FilterTasks::itemsOf(std::string_view list, Rml::Element & button)
 {
     std::vector<MenuItem> items;
-    if (list == EDITED_LIST)
+    if (list == "filter_edited")
         for (const auto & [label, value] : std::initializer_list<std::pair<std::string_view, std::optional<bool>>>{
                  {"filter.all", std::nullopt}, {"filter.only_edited", true}, {"filter.not_edited", false}})
             items.push_back({.label = m_texts(label),
                 .action = [this, value] { change([value](core::PhotoFilter & filter) { filter.is_edited = value; }); },
                 .is_chosen = m_gallery.filter().is_edited == value});
-    else if (list == MORE_LIST)
+    else if (list == "filter_more")
         items = moreItems(button);
-    else if (list == SORT_LIST)
+    else if (list == "sort")
         for (const auto & [order, label] : ORDERS)
-            items.push_back({.label = m_texts(label), .action = [this, order] { m_choose_order(order); },
+            items.push_back({.label = m_texts(label), .action = [this, order] { sortBy(order); },
                 .is_chosen = m_gallery.sorting().by == order});
     return items;
 }

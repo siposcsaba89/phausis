@@ -352,7 +352,7 @@ void checkGroupFiles(Application & application, Script & script, Report & report
         window.positions() == "01");
     const fs::path first = window.fileAt(0), second = window.fileAt(1);
     const int next = window.at(2);
-    application.files().move(application.files().chosenPhotos(), folder / "target");
+    application.files().move(application.shared().chosenPhotos(), folder / "target");
     report.check("moving works for several photos, and the next one is current", script.waitUntil([&] {
         return fs::exists(folder / "target" / first.filename()) && fs::exists(folder / "target" / second.filename()) &&
             !application.dialogs().isOpen() && application.gallery().count() == 3;

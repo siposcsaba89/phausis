@@ -15,42 +15,30 @@
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/job_progress.h"
+#include "app/part.h"
 #include "logic/dialog_content.h"
 #include "logic/import_messages.h"
 #include "logic/import_photos.h"
 
 namespace desktop
 {
-/// Knows which cameras and cards are connected, asks what to import, starts it, and shows the progress and the result. Belongs to
-/// the main thread. It must end before all it was given.
-class ImportDialog
+/// Knows which cameras and cards are connected, asks what to import, starts it, and shows the progress and the result.
+class ImportDialog final : public Part
 {
 public:
-    struct Callbacks
-    {
-        std::function<void()> on_change;
-        /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.
-        std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
-        std::function<void(const core::Job &, const std::filesystem::path & root)> show_photos;
-        std::function<void(const common::ImportSettings &)> save;
-        /// Any thread.
-        std::function<model::Result<Thumbnail>(model::StoredThumbnail)> prepare = {};
-    };
+    using ShowPhotos = std::function<void(const core::Job &, const std::filesystem::path & root)>;
 
-    ImportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress, common::ImportSettings settings,
-        Callbacks callbacks);
-    ~ImportDialog();
-    ImportDialog(const ImportDialog &) = delete;
-    ImportDialog & operator=(const ImportDialog &) = delete;
+    ImportDialog(const Shared & shared, ShowPhotos show_photos);
+    ~ImportDialog() override;
 
+    void addActions(Actions & actions) override;
+    void describe(WindowContent & content) const override;
+    void handle(const SDL_Event & event) override;
+    void update() override;
+    std::optional<core::Time> nextDeadline() const override;
     void ask();
-    /// The name of a connected camera or card, or empty.
-    std::string foundPlace() const;
     /// Windows does not tell everything.
     void refreshPlaces();
-    void update();
-    /// When update() must be called without another reason.
-    std::optional<core::Time> nextDeadline() const;
     /// The list is complete and fits to the settings.
     bool isReady() const;
 
@@ -124,11 +112,12 @@ private:
     void start();
     void finish(const core::Job & job);
 
+    const Shared & m_shared;
     core::Workspace & m_workspace;
     Dialogs & m_dialogs;
     JobProgress & m_progress;
     common::ImportSettings m_settings;
-    Callbacks m_callbacks;
+    ShowPhotos m_show_photos;
     std::vector<core::ImportPlace> m_places;
     std::optional<core::Time> m_look_again;
     Question m_question;

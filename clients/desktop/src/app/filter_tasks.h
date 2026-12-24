@@ -9,6 +9,8 @@
 #include <RmlUi/Core/Element.h>
 #include <core/photo_filter.h>
 #include "app/dialogs.h"
+#include "app/part.h"
+#include "app/sharpness_tasks.h"
 #include "logic/actions.h"
 #include "logic/dialog_content.h"
 #include "logic/gallery.h"
@@ -17,29 +19,23 @@
 
 namespace desktop
 {
-/// The bar above the gallery that chooses which photos are shown, and the list for their order. Belongs to the main
-/// thread. It must end before all it was given.
-class FilterTasks
+/// The bar above the gallery that chooses which photos are shown, and the list for their order.
+class FilterTasks final : public Part
 {
 public:
-    static constexpr std::string_view EDITED_LIST = "filter_edited";
-    static constexpr std::string_view MORE_LIST = "filter_more";
-    static constexpr std::string_view SORT_LIST = "sort";
+    /// The order by sharpness starts the calculation of what is missing.
+    FilterTasks(const Shared & shared, SharpnessTasks & sharpness);
 
-    /// The function gets the order the user has chosen.
-    FilterTasks(Gallery & gallery, Dialogs & dialogs, const Texts & texts, std::function<void(SortBy)> choose_order);
-    FilterTasks(const FilterTasks &) = delete;
-    FilterTasks & operator=(const FilterTasks &) = delete;
-
-    void addActions(Actions & actions);
-    /// The items of a list of the bar, or nothing when it has another name.
-    std::vector<MenuItem> itemsOf(std::string_view list, Rml::Element & button);
+    void addActions(Actions & actions) override;
+    bool openList(std::string_view name, Rml::Element & button) override;
     /// The same number again shows all.
     void chooseRating(int stars);
     void toggleFlag(core::Flag flag);
     void clear();
-    void describe(WindowContent & content) const;
+    void describe(WindowContent & content) const override;
 private:
+    std::vector<MenuItem> itemsOf(std::string_view list, Rml::Element & button);
+    void sortBy(SortBy by);
     template <typename Change>
     void change(Change change);
     std::vector<MenuItem> moreItems(Rml::Element & button);
@@ -59,6 +55,6 @@ private:
     Gallery & m_gallery;
     Dialogs & m_dialogs;
     const Texts & m_texts;
-    std::function<void(SortBy)> m_choose_order;
+    SharpnessTasks & m_sharpness;
 };
 }

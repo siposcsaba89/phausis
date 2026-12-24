@@ -1,0 +1,76 @@
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string_view>
+#include <vector>
+#include <RmlUi/Core/Element.h>
+#include <SDL3/SDL_events.h>
+#include <common/settings_store.h>
+#include <core/workspace.h>
+#include "logic/actions.h"
+#include "logic/texts.h"
+#include "logic/window_content.h"
+
+namespace desktop
+{
+class ChangeSteps;
+class Dialogs;
+class Explorer;
+class JobProgress;
+class Ui;
+
+/// What the parts of the window use together.
+struct Shared
+{
+    using Photos = std::vector<model::PhotoId>;
+
+    /// The selected photos of the gallery, or the open one.
+    Photos chosenPhotos() const;
+    /// The current one of them, or nothing.
+    Photos currentPhoto() const;
+    void showInExplorer(const std::filesystem::path & path, bool is_folder) const;
+
+    core::Workspace & workspace;
+    common::SettingsStore & settings;
+    const Texts & texts;
+    const Actions & actions;
+    Ui & ui;
+    Dialogs & dialogs;
+    JobProgress & progress;
+    ChangeSteps & steps;
+    Editor & editor;
+    Gallery & gallery;
+    Explorer & explorer;
+    std::function<void()> redraw;
+    std::function<void(Message)> tell;
+    std::function<bool()> is_in_gallery;
+    /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
+    std::function<bool()> finish_edits;
+    /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.
+    std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
+    /// Before the next frame, for texts that are in the RML file.
+    std::function<void()> reload_window;
+};
+
+/// A feature of the window. Application::startParts() makes it, and the rest it registers itself. Belongs to the main thread.
+/// It ends before all it was given.
+class Part
+{
+public:
+    Part() = default;
+    virtual ~Part() = default;
+    Part(const Part &) = delete;
+    Part & operator=(const Part &) = delete;
+
+    virtual void addActions(Actions &) {}
+    virtual void describe(WindowContent &) const {}
+    /// Opens the drop-down list of a button. False when it belongs to another part.
+    virtual bool openList(std::string_view, Rml::Element &) { return false; }
+    virtual void handle(const SDL_Event &) {}
+    virtual void update() {}
+    /// When update() must be called without another reason.
+    virtual std::optional<core::Time> nextDeadline() const { return std::nullopt; }
+};
+}

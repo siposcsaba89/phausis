@@ -12,13 +12,14 @@
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
 #include <render/lens_measurement.h>
-#include "app/folder_dialog.h"
+#include "app/help_tasks.h"
+#include "app/key_press.h"
+#include "app/language_tasks.h"
 #include "app/resources.h"
 #include "app/screen_notes.h"
 #include "logic/history_list.h"
 #include "logic/log_error.h"
 #include "logic/messages.h"
-#include "logic/photo_formats.h"
 #include "system/system.h"
 
 namespace desktop
@@ -65,35 +66,6 @@ private:
     double m_start = now();
 };
 
-uint32_t specialKey(SDL_Keycode key)
-{
-    switch (key)
-    {
-    case SDLK_F11: return KeyPress::F11;
-    case SDLK_KP_ENTER: return KeyPress::Return;
-    case SDLK_LEFT: return KeyPress::Left;
-    case SDLK_RIGHT: return KeyPress::Right;
-    case SDLK_UP: return KeyPress::Up;
-    case SDLK_DOWN: return KeyPress::Down;
-    case SDLK_PAGEUP: return KeyPress::PageUp;
-    case SDLK_PAGEDOWN: return KeyPress::PageDown;
-    case SDLK_HOME: return KeyPress::Home;
-    case SDLK_END: return KeyPress::End;
-    case SDLK_F1: return KeyPress::F1;
-    case SDLK_F2: return KeyPress::F2;
-    case SDLK_F10: return KeyPress::F10;
-    case SDLK_APPLICATION: return KeyPress::Menu;
-    case SDLK_DELETE: return KeyPress::Delete;
-    case SDLK_KP_0: return '0';
-    case SDLK_KP_1: return '1';
-    case SDLK_KP_2: return '2';
-    case SDLK_KP_3: return '3';
-    case SDLK_KP_4: return '4';
-    case SDLK_KP_5: return '5';
-    default: return key;
-    }
-}
-
 std::optional<model::ParamId> idOf(const std::string & param)
 {
     const core::ParamInfo * info = core::findParam(param);
@@ -122,18 +94,9 @@ Application::~Application()
     // The renderer can wait for an image of the window, and both need the device.
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
-    m_report.reset();
-    m_screen_colours.reset();
-    m_import.reset();
-    m_rename.reset();
-    m_export.reset();
-    m_files.reset();
-    m_marks.reset();
-    m_filters.reset();
+    while (!m_parts.empty())
+        m_parts.pop_back();
     m_idle_thumbnails.reset();
-    m_sharpness.reset();
-    m_presets.reset();
-    m_settings.reset();
     m_steps.reset();
     m_progress.reset();
     m_dialogs.reset();
@@ -182,12 +145,10 @@ model::Result<void> Application::start()
     if (!texts)
         return std::unexpected(texts.error());
     m_texts = std::move(*texts);
-    core::DiskFileSystem disk;
-    if (const auto settings = common::readSettings(disk, settingsFile()))
-        m_chosen_language = settings->language;
-    if (!m_options.language.empty())
-        m_chosen_language = m_options.language;
-    m_texts.choose(language());
+    m_settings = std::make_unique<common::SettingsStore>(m_options.settings_file.value_or(common::defaultSettingsFile()));
+    if (m_options.language.empty())
+        m_options.language = m_settings->now().language;
+    m_texts.choose(bestLanguage(m_texts, m_options.language));
     logging::fact("Language of the window: " + m_texts.language());
 
     auto lock = common::DataLock::take();
@@ -266,7 +227,7 @@ void Application::startCore(common::DataLock lock)
 
     m_editor = std::make_unique<Editor>(*m_workspace, m_workspace->services().workers,
         [this] { m_reasons.add(DrawReason::Edit); });
-    m_explorer = std::make_unique<Explorer>(*m_workspace, settingsFile(), m_texts,
+    m_explorer = std::make_unique<Explorer>(*m_workspace, *m_settings, m_texts,
         Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .on_folders = [this] {
                 if (m_in_gallery && m_explorer->settings().folders_shown)
@@ -278,19 +239,6 @@ void Application::startCore(common::DataLock lock)
     m_crop = std::make_unique<CropTool>(*m_editor);
     m_spots = std::make_unique<SpotTool>(*m_editor);
     m_photo_tools = {&m_no_tool, m_picker.get(), m_crop.get(), m_spots.get(), &m_map};
-    core::DiskFileSystem disk;
-    if (const auto settings = common::readSettings(disk, settingsFile()))
-    {
-        if (const auto background = findCurveBackground(settings->editor.curve_background))
-            m_curve->setBackground(*background);
-        if (const auto area = findCountedArea(settings->editor.histogram_area))
-            m_counts.setArea(*area);
-        m_map.turnOn(settings->editor.map_shown);
-        if (settings->editor.folded)
-            m_folded = *settings->editor.folded;
-        m_section_order = settings->editor.section_order;
-    }
-    m_saved_settings = editorSettings();
     const auto jpegs = std::make_shared<rawio::JpegFiles>();
     m_gallery = std::make_unique<Gallery>(*m_workspace, ThumbnailServices{
         .source = m_workspace->services().source,
@@ -312,28 +260,57 @@ void Application::startCore(common::DataLock lock)
     m_steps = std::make_unique<ChangeSteps>(*m_workspace, *m_progress,
         ChangeSteps::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .tell = [this](Message message) { m_editor->showNotice(std::move(message)); }});
-    m_settings = std::make_unique<SettingsTasks>(*m_workspace, *m_dialogs, *m_steps,
-        SettingsTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
-            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
-            .is_in_gallery = [this] { return m_in_gallery; }});
-    m_presets = std::make_unique<PresetTasks>(*m_workspace, *m_dialogs, *m_settings, m_texts,
-        PresetTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
-            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); }});
-    m_marks = std::make_unique<MarkTasks>(*m_workspace, *m_steps);
-    m_filters = std::make_unique<FilterTasks>(*m_gallery, *m_dialogs, m_texts, [this](SortBy by) { sortBy(by); });
-    m_sharpness = std::make_unique<SharpnessTasks>(*m_workspace, *m_gallery, [this] { m_reasons.add(DrawReason::Gallery); });
     m_idle_thumbnails = std::make_unique<IdleThumbnails>(*m_gallery);
-    startFileTasks();
-    startExportDialog();
-    startRenameDialog();
-    startImportDialog();
-    startReports();
-    m_screen_colours = std::make_unique<ScreenColourTasks>(m_window.get(), *m_graphics, *m_dialogs,
-        ScreenColourTasks::Options{settingsFile(), m_options.screen_choice, m_options.read_screen,
-            [this] { m_reasons.add(DrawReason::WindowState); }});
+    m_shared.reset(new Shared{.workspace = *m_workspace,
+        .settings = *m_settings,
+        .texts = m_texts,
+        .actions = m_actions,
+        .ui = *m_ui,
+        .dialogs = *m_dialogs,
+        .progress = *m_progress,
+        .steps = *m_steps,
+        .editor = *m_editor,
+        .gallery = *m_gallery,
+        .explorer = *m_explorer,
+        .redraw = [this] { m_reasons.add(DrawReason::Gallery); },
+        .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
+        .is_in_gallery = [this] { return m_in_gallery; },
+        .finish_edits = [this] { return finishEdits(); },
+        .choose_folder = [this](const auto & start, auto chosen) {
+            chooseFolder(m_window.get(), start, m_dialog_open, answerLater(std::move(chosen)));
+        },
+        .reload_window = [this] {
+            m_window_is_outdated = true;
+            m_reasons.add(DrawReason::Key);
+        }});
+    startParts();
     addActions();
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
+}
+
+void Application::startParts()
+{
+    m_panel = &addPart<PanelTasks>(*m_curve, m_counts, m_map);
+    addPart<LanguageTasks>(m_texts, m_options.language);
+    addPart<HelpTasks>();
+    auto & settings = addPart<SettingsTasks>();
+    auto & presets = addPart<PresetTasks>(settings);
+    m_marks = &addPart<MarkTasks>();
+    auto & sharpness = addPart<SharpnessTasks>();
+    m_filters = &addPart<FilterTasks>(sharpness);
+    m_export = &addPart<ExportDialog>();
+    auto & renaming = addPart<RenameDialog>();
+    m_files = &addPart<FileTasks>(FileTasks::Others{*m_export, renaming, settings, presets, *m_marks},
+        FileTasks::Callbacks{.open_photo = [this](int photo) { openPhoto(photo); },
+            .show_gallery = [this] { showGallery(); },
+            .show_folder = [this](const std::filesystem::path & folder) { openFolder(folder); },
+            .leave_crop = [this] { leaveCrop(); }});
+    m_import = &addPart<ImportDialog>([this](const core::Job & job, const std::filesystem::path & root) {
+        showImported(job, root);
+    });
+    m_report = &addPart<ReportTasks>(m_options.report_folder);
+    addPart<ScreenColourTasks>(m_window.get(), *m_graphics, m_options.screen_choice, m_options.read_screen);
 }
 
 void Application::run()
@@ -346,75 +323,12 @@ void Application::run()
     }
 }
 
-std::filesystem::path Application::settingsFile() const
+void Application::reloadWindow()
 {
-    return m_options.settings_file.value_or(common::defaultSettingsFile());
-}
-
-common::EditorSettings Application::editorSettings() const
-{
-    return {.curve_background = std::string(nameOf(m_curve->background())), .folded = m_folded,
-        .section_order = m_section_order, .histogram_area = std::string(nameOf(m_counts.area())), .map_shown = m_map.isOn()};
-}
-
-void Application::saveEditorSettings()
-{
-    const common::EditorSettings now = editorSettings();
-    if (now == m_saved_settings)
-        return;
-    core::DiskFileSystem disk;
-    const auto written = common::changeSettings(disk, settingsFile(), [&now](common::Settings & settings) {
-        settings.editor = now;
-        return model::Result<void>();
-    });
-    if (written)
-        m_saved_settings = now;
-    else
-        logError("The settings were not saved", written.error());
-}
-
-std::string Application::language() const
-{
-    std::vector<std::string> codes{m_chosen_language};
-    int count = 0;
-    SDL_Locale ** locales = SDL_GetPreferredLocales(&count);
-    for (int i = 0; i < count; ++i)
-        codes.push_back(locales[i]->country ? std::format("{}-{}", locales[i]->language, locales[i]->country) :
-            locales[i]->language);
-    SDL_free(locales);
-    return m_texts.bestOf(codes);
-}
-
-void Application::chooseLanguage(const std::string & code)
-{
-    if (code == m_chosen_language)
-        return;
-    m_chosen_language = code;
-    m_language_is_outdated = true;
-    m_reasons.add(DrawReason::Key);
-    core::DiskFileSystem disk;
-    const auto written = common::changeSettings(disk, settingsFile(), [&](common::Settings & settings) {
-        settings.language = code;
-        return model::Result<void>();
-    });
-    if (!written)
-        logError("The settings were not saved", written.error());
-}
-
-void Application::changeLanguage()
-{
-    m_language_is_outdated = false;
-    const std::string old = m_texts.language();
-    const std::string wanted = language();
-    if (wanted == old)
-        return;
-    m_texts.choose(wanted);
+    m_window_is_outdated = false;
     m_label.dismiss();
     if (!m_ui->reload())
-    {
-        m_texts.choose(old);
         return;
-    }
     m_explorer->moveTo(m_ui->document());
     m_dialogs->pullToFront();
     m_flow->showAgain();
@@ -427,7 +341,7 @@ bool Application::close()
     m_editor->cancelChange();
     m_ui->leaveTextField();
     m_explorer->save();
-    saveEditorSettings();
+    m_panel->save();
     m_workspace->close();
     m_workspace->waitUntilClosed();
     const std::vector<model::PhotoId> unsaved = m_workspace->unsavedPhotos();
@@ -512,9 +426,11 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     std::vector<std::optional<core::Time>> deadlines{m_workspace->nextDeadline(), m_gallery->nextDeadline(),
              m_explorer->nextDeadline(), m_photo_data->nextDeadline(), m_progress->nextDeadline(),
-             m_import->nextDeadline(), m_idle_thumbnails->nextDeadline(), m_resting_photo->nextDeadline()};
+             m_idle_thumbnails->nextDeadline(), m_resting_photo->nextDeadline()};
     for (const PhotoTool * tool : m_photo_tools)
         deadlines.push_back(tool->nextDeadline());
+    for (const auto & part : m_parts)
+        deadlines.push_back(part->nextDeadline());
     for (const std::optional<core::Time> & deadline : deadlines)
         if (deadline)
             wait = std::min(wait, std::chrono::duration<double, std::milli>(*deadline -
@@ -532,10 +448,10 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     const SlowNote note("Bringing the window up to date");
     m_workspace->runPending();
     m_gallery->update();
-    m_sharpness->update();
     m_explorer->update();
     m_progress->update();
-    m_import->update();
+    for (const auto & part : m_parts)
+        part->update();
     for (PhotoTool * tool : m_photo_tools)
         tool->update();
     updatePhotoData();
@@ -649,20 +565,12 @@ void Application::clickPhoto(int photo, PhotoClick click)
 
 void Application::clickStar(int photo, int star)
 {
-    if (m_gallery->positionOf(photo) < 0)
-        return;
-    const GalleryPhoto & clicked = m_gallery->photos()[size_t(photo)];
-    const FileTasks::Photos photos = m_gallery->isSelected(photo) ? m_files->chosenPhotos() :
-        FileTasks::Photos{{clicked.stamp.path}};
-    markPhotos(photos, {.rating = star == clicked.mark.rating ? 0 : star});
+    m_marks->clickStar(photo, star);
 }
 
 void Application::clickStar(int star)
 {
-    if (m_in_gallery)
-        return clickStar(m_gallery->current(), star);
-    if (const core::Document * document = m_editor->document())
-        markPhotos(m_files->currentPhoto(), {.rating = star == document->mark().rating ? 0 : star});
+    m_marks->clickStar(star);
 }
 
 void Application::clickFilterStar(int star)
@@ -733,12 +641,15 @@ void Application::leaveSearch()
         m_ui->gallery().move(*m_gallery, GridMove::First);
 }
 
-void Application::sortBy(SortBy by)
+void Application::showImported(const core::Job & job, const std::filesystem::path & root)
 {
-    if (by != m_gallery->sorting().by)
-        m_gallery->sort({by, by != SortBy::Name});
-    if (by == SortBy::Sharpness)
-        m_sharpness->start();
+    const bool with_subfolders = m_explorer->settings().with_subfolders;
+    const auto photos = importedPhotos(job, root, with_subfolders);
+    if (!photos)
+        return;
+    m_paths_done = ++m_path_number;
+    showGallery();
+    m_gallery->showPhotos(photos->folder, with_subfolders, photos->photos);
 }
 
 model::Size Application::windowPixels() const
@@ -784,7 +695,7 @@ void Application::drawToImage(std::optional<model::Size> size, float scale)
 
 WindowContent Application::content() const
 {
-    WindowContent content = describeWindow(m_texts, *m_editor, m_view, *m_gallery, m_folded, m_section_order);
+    WindowContent content = describeWindow(m_texts, *m_editor, m_view, *m_gallery, m_panel->folded(), m_panel->order());
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
     describeCurve(content, m_texts, *m_curve);
@@ -812,12 +723,8 @@ WindowContent Application::content() const
     content.info_shown = m_explorer->settings().info_shown;
     if (m_in_gallery ? content.info_shown : content.is_jpeg)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
-    m_files->describe(content);
-    m_filters->describe(content);
-    m_sharpness->describe(content, m_texts);
-    content.import_place = m_import->foundPlace();
-    content.import_tip = content.import_place.empty() ? m_texts("topbar.import_tip") :
-        m_texts("topbar.import_from_tip", {{"name", content.import_place}});
+    for (const auto & part : m_parts)
+        part->describe(content);
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
     content.active = m_image_size || flags & SDL_WINDOW_INPUT_FOCUS;
@@ -833,8 +740,8 @@ void Application::prepare()
     m_view.animate(m_last_frame > 0.0 ? start - m_last_frame : 0.0);
     m_last_frame = start;
     m_frame_reasons = m_reasons.take();
-    if (m_language_is_outdated)
-        changeLanguage();
+    if (m_window_is_outdated)
+        reloadWindow();
     if (m_view_photo != m_editor->photoNumber())
     {
         m_view_photo = m_editor->photoNumber();
@@ -983,7 +890,8 @@ void Application::handle(SDL_Event & event)
         return;
     const SlowNote note("Handling an input");
     m_idle_thumbnails->pause();
-    m_screen_colours->handle(event);
+    for (const auto & part : m_parts)
+        part->handle(event);
     switch (event.type)
     {
     case SDL_EVENT_QUIT:
@@ -1039,10 +947,6 @@ void Application::handle(SDL_Event & event)
         refreshSize();
         m_reasons.add(DrawReason::WindowSize);
         break;
-    case SDL_EVENT_LOCALE_CHANGED:
-        m_language_is_outdated = true;
-        m_reasons.add(DrawReason::WindowState);
-        break;
     case SDL_EVENT_WINDOW_EXPOSED: m_reasons.add(DrawReason::WindowExposed); break;
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
         m_title_bar.restorePlacement();
@@ -1057,7 +961,6 @@ void Application::handle(SDL_Event & event)
         break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
         m_explorer->refreshDrives();
-        m_import->refreshPlaces();
         [[fallthrough]];
     case SDL_EVENT_WINDOW_MAXIMIZED:
     case SDL_EVENT_WINDOW_RESTORED:
@@ -1086,10 +989,7 @@ void Application::handleKey(SDL_Event & event)
 
 std::optional<Action> Application::actionFor(const SDL_KeyboardEvent & event) const
 {
-    const KeyPress press{.key = specialKey(event.key),
-        .control = (event.mod & SDL_KMOD_CTRL) != 0,
-        .shift = (event.mod & SDL_KMOD_SHIFT) != 0,
-        .alt = (event.mod & SDL_KMOD_ALT) != 0};
+    const KeyPress press = keyPressOf(event);
     const std::optional<Action> action = Action::find(press, m_in_gallery ? Scope::Gallery : Scope::Editor, m_ui->isTyping());
     if (!action)
         return action;
@@ -1208,25 +1108,11 @@ void Application::pickWhiteBalance(model::Point point)
     m_editor->pickWhiteBalance(document->revision(), *on_photo, float(std::min(radius, 1.0)));
 }
 
-void Application::openManual()
-{
-    const std::filesystem::path folder = programFolder() / "manual";
-    for (const std::string & language : {m_texts.language(), std::string(Texts::ENGLISH)})
-        if (std::error_code ignored; std::filesystem::exists(folder / (language + ".html"), ignored) &&
-            SDL_OpenURL(fileUrl(folder / (language + ".html")).c_str()))
-            return;
-    m_editor->showNotice(simple("notice.no_manual"));
-}
-
 void Application::addActions()
 {
     using Behaviour = Actions::Behaviour;
-    const auto has_photo = [this] { return m_editor->document() != nullptr; };
     m_actions.add("open_folder", {[this] { choosePath(true); }});
     m_actions.add("open_photo", {[this] { choosePath(false); }});
-    m_actions.add("import", {[this] { importPhotos(); }});
-    m_actions.add("export", {.run = [this] { exportPhotos(m_files->chosenPhotos()); },
-        .is_enabled = [this, has_photo] { return m_in_gallery ? m_gallery->positionOf(m_gallery->current()) >= 0 : has_photo(); }});
     m_actions.add("show_gallery", {.run = [this] { showGallery(); }, .is_on = [this] { return m_in_gallery; }});
     m_actions.add("show_editor", {.run = [this] { showEditor(); }, .is_on = [this] { return !m_in_gallery; }});
     m_actions.add("undo", {.run = [this] { undo(); },
@@ -1237,81 +1123,19 @@ void Application::addActions()
     m_actions.add("cancel", {[this] { cancel(); }});
     m_actions.add("dismiss_notice", {[this] { m_editor->dismissNotice(); }});
     m_actions.add("full_screen", {[this] { toggleFullScreen(); }});
-    m_actions.add("open_manual", {[this] { openManual(); }});
-    m_actions.add("problem_report", {[this] {
-        if (finishEdits())
-            m_report->ask();
-    }});
     m_actions.add("minimise", {[this] { SDL_MinimizeWindow(m_window.get()); }});
     m_actions.add("maximise", {[this] { toggleMaximised(); }});
     m_actions.add("close", {[this] { m_running = false; }});
-
-    m_actions.add("copy_settings", {[this] { changeSettings(SettingsAction::Copy, m_files->currentPhoto()); }});
-    m_actions.add("paste_settings", {.run = [this] { changeSettings(SettingsAction::Paste, m_files->chosenPhotos()); },
-        .is_enabled = [this] { return m_settings->canPaste(); }});
-    m_actions.add("choose_settings", {[this] { changeSettings(SettingsAction::Choose, m_files->chosenPhotos()); }});
-    const auto mark = [this](core::MarkPatch patch) {
-        return Behaviour{[this, patch] { markPhotos(m_files->chosenPhotos(), patch); }};
-    };
-    m_actions.add("rate_0", mark({.rating = 0}));
-    m_actions.add("rate_1", mark({.rating = 1}));
-    m_actions.add("rate_2", mark({.rating = 2}));
-    m_actions.add("rate_3", mark({.rating = 3}));
-    m_actions.add("rate_4", mark({.rating = 4}));
-    m_actions.add("rate_5", mark({.rating = 5}));
-    m_actions.add("pick", mark({.flag = core::Flag::Picked}));
-    m_actions.add("reject", mark({.flag = core::Flag::Rejected}));
-    m_actions.add("unflag", mark({.flag = core::Flag::None}));
-    const auto toggle = [this, has_photo](core::Flag flag) {
-        return Behaviour{.run = [this, flag] { toggleFlag(flag); },
-            .is_on = [this, flag] { return shownFlag() == flag; },
-            .is_enabled = [this, has_photo] { return has_photo() && m_editor->saveState() != SaveState::ViewOnly; }};
-    };
-    m_actions.add("toggle_pick", toggle(core::Flag::Picked));
-    m_actions.add("toggle_reject", toggle(core::Flag::Rejected));
 
     m_actions.add("search", {[this] {
         showGallery();
         prepare();
         m_ui->focusSearch();
     }});
-    m_actions.add("clear_search", {[this] {
-        search({});
-        m_filters->clear();
-    }});
-    m_actions.add("reverse_order", {[this] { m_gallery->sort({m_gallery->sorting().by, !m_gallery->sorting().descending}); }});
     m_actions.add("open_selected", {[this] {
         if (!m_explorer->openRow() && m_gallery->positionOf(m_gallery->current()) >= 0)
             openPhoto(m_gallery->current());
     }});
-    const auto go = [this](GridMove direction) {
-        return Behaviour{[this, direction] {
-            if (!m_explorer->move(direction))
-                m_ui->gallery().move(*m_gallery, direction);
-        }};
-    };
-    m_actions.add("go_left", go(GridMove::Left));
-    m_actions.add("go_right", go(GridMove::Right));
-    m_actions.add("go_up", go(GridMove::Up));
-    m_actions.add("go_down", go(GridMove::Down));
-    m_actions.add("go_page_up", go(GridMove::PageUp));
-    m_actions.add("go_page_down", go(GridMove::PageDown));
-    m_actions.add("go_first", go(GridMove::First));
-    m_actions.add("go_last", go(GridMove::Last));
-    const auto select = [this](GridMove direction) {
-        return Behaviour{[this, direction] { m_ui->gallery().move(*m_gallery, direction, true); }};
-    };
-    m_actions.add("select_left", select(GridMove::Left));
-    m_actions.add("select_right", select(GridMove::Right));
-    m_actions.add("select_up", select(GridMove::Up));
-    m_actions.add("select_down", select(GridMove::Down));
-    m_actions.add("select_page_up", select(GridMove::PageUp));
-    m_actions.add("select_page_down", select(GridMove::PageDown));
-    m_actions.add("select_first", select(GridMove::First));
-    m_actions.add("select_last", select(GridMove::Last));
-    m_actions.add("select_all", {[this] { m_gallery->selectAll(); }});
-    m_actions.add("clear_selection", {[this] { m_gallery->select(m_gallery->current()); }});
-
     const auto open = [this](int step) {
         return Behaviour{.run = [this, step] { openNeighbour(step); },
             .is_enabled = [this, step] { return m_files->neighbour(step).has_value(); }};
@@ -1375,11 +1199,9 @@ void Application::addActions()
     m_actions.add("finish_crop", {[this] { leaveCrop(); }});
 
     m_explorer->addActions(m_actions);
-    m_filters->addActions(m_actions);
-    m_sharpness->addActions(m_actions);
-    m_files->addActions(m_actions);
     m_actions.add("menu", {[this] { openMenuByKey(); }});
-    m_screen_colours->addActions(m_actions);
+    for (const auto & part : m_parts)
+        part->addActions(m_actions);
 }
 
 void Application::undo()
@@ -1480,171 +1302,29 @@ void Application::toggleMaximised()
         SDL_MaximizeWindow(m_window.get());
 }
 
-void Application::choosePath(bool folder)
+PathAnswer Application::answerLater(std::function<void(std::filesystem::path)> chosen)
 {
-    using Later = std::function<void(std::function<void(Editor &)>)>;
-    struct Answer
-    {
-        Application * application;
-        Later later;
-        std::shared_ptr<std::atomic<bool>> open;
-        std::string photos;
-        std::string all_files;
-        std::string extensions = openedExtensions();
-        std::array<SDL_DialogFileFilter, 2> filters{};
-    };
-    if (m_dialog_open->exchange(true))
-        return;
-    const auto answered = [](void * data, const char * const * files, int) {
-        const std::unique_ptr<Answer> answer(static_cast<Answer *>(data));
-        answer->open->store(false);
-        if (!files)
-            answer->later([error = std::string(SDL_GetError())](Editor & editor) {
-                logging::warning("The dialog for files did not open: {}", error);
-                editor.showNotice(simple("notice.no_file_dialog"));
-            });
-        else if (*files)
-            answer->later([application = answer->application, path = fromUtf8(*files)](Editor &) {
-                application->open(path);
-            });
-    };
-    const std::string start = m_gallery->folder() ? core::toUtf8(*m_gallery->folder()) : std::string();
-    const char * const location = start.empty() ? nullptr : start.c_str();
-    const auto answer = new Answer{this, m_editor->later(), m_dialog_open, m_texts("dialog.photos"),
-        m_texts("dialog.all_files")};
-    answer->filters = {{{answer->photos.c_str(), answer->extensions.c_str()}, {answer->all_files.c_str(), "*"}}};
-    if (folder)
-        SDL_ShowOpenFolderDialog(answered, answer, m_window.get(), location, false);
-    else
-        SDL_ShowOpenFileDialog(answered, answer, m_window.get(), answer->filters.data(),
-            int(answer->filters.size()), location, false);
-}
-
-void Application::startFileTasks()
-{
-    m_files = std::make_unique<FileTasks>(*m_workspace, *m_ui, *m_dialogs, *m_progress, *m_steps, *m_gallery, *m_explorer,
-        *m_editor, FileTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
-            .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
-            .open_photo = [this](int photo) { openPhoto(photo); },
-            .show_gallery = [this] { showGallery(); },
-            .show_folder = [this](const std::filesystem::path & folder) { openFolder(folder); },
-            .is_in_gallery = [this] { return m_in_gallery; },
-            .export_photos = [this](const FileTasks::Photos & photos) { exportPhotos(photos); },
-            .rename_photos = [this](std::vector<core::PhotoToName> photos) { m_rename->ask(std::move(photos)); },
-            .change_settings = [this](SettingsAction action, const FileTasks::Photos & photos) {
-                changeSettings(action, photos);
-            },
-            .can_paste = [this] { return m_settings->canPaste(); },
-            .show_presets = [this](model::Point place) {
-                if (finishEdits())
-                    m_presets->showMenu(place, m_files->chosenPhotos(), m_files->currentPhoto());
-            },
-            .mark_photos = [this](const FileTasks::Photos & photos, const core::MarkPatch & patch) {
-                markPhotos(photos, patch);
-            },
-            .leave_crop = [this] { leaveCrop(); }});
-}
-
-void Application::startExportDialog()
-{
-    core::DiskFileSystem disk;
-    const auto settings = common::readSettings(disk, settingsFile());
-    m_export = std::make_unique<ExportDialog>(*m_workspace, *m_dialogs, *m_progress,
-        settings ? settings->exporting : common::ExportSettings(),
-        ExportDialog::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Edit); },
-            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
-            .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
-            .show_file = [this](const std::filesystem::path & file) { m_files->showInExplorer(file, false); },
-            .save = [this](const common::ExportSettings & now) {
-                core::DiskFileSystem disk;
-                const auto written = common::changeSettings(disk, settingsFile(), [&now](common::Settings & settings) {
-                    settings.exporting = now;
-                    return model::Result<void>();
-                });
-                if (!written)
-                    logError("The settings were not saved", written.error());
-            }});
-}
-
-void Application::startRenameDialog()
-{
-    core::DiskFileSystem disk;
-    const auto settings = common::readSettings(disk, settingsFile());
-    m_rename = std::make_unique<RenameDialog>(*m_workspace, *m_dialogs, *m_steps,
-        settings ? settings->renaming : common::RenameSettings(),
-        RenameDialog::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Edit); },
-            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
-            .save = [this](const common::RenameSettings & now) {
-                core::DiskFileSystem disk;
-                const auto written = common::changeSettings(disk, settingsFile(), [&now](common::Settings & settings) {
-                    settings.renaming = now;
-                    return model::Result<void>();
-                });
-                if (!written)
-                    logError("The settings were not saved", written.error());
-            }});
-}
-
-void Application::startImportDialog()
-{
-    core::DiskFileSystem disk;
-    const auto settings = common::readSettings(disk, settingsFile());
-    m_import = std::make_unique<ImportDialog>(*m_workspace, *m_dialogs, *m_progress,
-        settings ? settings->importing : common::ImportSettings(),
-        ImportDialog::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
-            .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
-            .show_photos = [this](const core::Job & job, const std::filesystem::path & root) {
-                const bool with_subfolders = m_explorer->settings().with_subfolders;
-                const auto photos = importedPhotos(job, root, with_subfolders);
-                if (!photos)
-                    return;
-                m_paths_done = ++m_path_number;
-                showGallery();
-                m_gallery->showPhotos(photos->folder, with_subfolders, photos->photos);
-            },
-            .save = [this](const common::ImportSettings & now) {
-                core::DiskFileSystem disk;
-                const auto written = common::changeSettings(disk, settingsFile(), [&now](common::Settings & settings) {
-                    settings.importing = now;
-                    return model::Result<void>();
-                });
-                if (!written)
-                    logError("The settings were not saved", written.error());
-            },
-            .prepare = prepared});
-}
-
-void Application::startReports()
-{
-    m_report = std::make_unique<ReportTasks>(*m_workspace, *m_dialogs, ReportTasks::Options{.settings_file = settingsFile(),
-        .folder = m_options.report_folder.value_or(common::desktopFolder()),
-        .on_change = [this] { m_reasons.add(DrawReason::WindowState); },
-        .show_file = [this](const std::filesystem::path & file) {
-            if (!m_options.report_folder)
-                m_files->showInExplorer(file, false);
-        },
-        .photo = [this]() -> std::optional<model::PhotoId> {
-            const FileTasks::Photos photos = m_files->currentPhoto();
-            return photos.empty() ? std::nullopt : std::optional(photos.front());
-        }});
-}
-
-void Application::importPhotos()
-{
-    if (finishEdits())
-        m_import->ask();
-}
-
-void Application::askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen)
-{
-    chooseFolder(m_window.get(), start, m_dialog_open, [later = m_editor->later(), chosen](const auto & answer) {
+    return [later = m_editor->later(), chosen = std::move(chosen)](const auto & answer) {
         later([answer, chosen](Editor & editor) {
             if (!answer)
+            {
+                logError("The dialog for files did not open", answer.error());
                 editor.showNotice(simple("notice.no_file_dialog"));
+            }
             else if (*answer)
                 chosen(**answer);
         });
-    });
+    };
+}
+
+void Application::choosePath(bool folder)
+{
+    const std::filesystem::path start = m_gallery->folder().value_or(std::filesystem::path());
+    PathAnswer answer = answerLater([this](const std::filesystem::path & path) { open(path); });
+    if (folder)
+        chooseFolder(m_window.get(), start, m_dialog_open, std::move(answer));
+    else
+        choosePhoto(m_window.get(), start, m_dialog_open, m_texts("dialog.photos"), m_texts("dialog.all_files"), std::move(answer));
 }
 
 bool Application::finishEdits()
@@ -1652,37 +1332,6 @@ bool Application::finishEdits()
     leaveControls();
     leaveCrop();
     return !m_editor->isChanging();
-}
-
-void Application::exportPhotos(const FileTasks::Photos & photos)
-{
-    if (finishEdits())
-        m_export->ask(photos);
-}
-
-void Application::changeSettings(SettingsAction action, const FileTasks::Photos & photos)
-{
-    if (finishEdits())
-        m_settings->run(action, photos);
-}
-
-void Application::markPhotos(const FileTasks::Photos & photos, const core::MarkPatch & patch)
-{
-    if (!m_editor->isChanging())
-        m_marks->set(photos, patch);
-}
-
-void Application::toggleFlag(core::Flag flag)
-{
-    markPhotos(m_files->chosenPhotos(), {.flag = shownFlag() == flag ? core::Flag::None : flag});
-}
-
-core::Flag Application::shownFlag() const
-{
-    if (m_in_gallery)
-        return m_gallery->positionOf(m_gallery->current()) < 0 ? core::Flag::None :
-            m_gallery->photos()[size_t(m_gallery->current())].mark.flag;
-    return m_editor->document() ? m_editor->document()->mark().flag : core::Flag::None;
 }
 
 void Application::openContextMenu(const SDL_MouseButtonEvent & event)
@@ -1712,8 +1361,7 @@ void Application::openMenuByKey()
 
 bool Application::showSectionMenu(Rml::Element * element, model::Point place)
 {
-    std::vector<MenuItem> items = sectionMenu(m_texts, standardOrder(), m_section_order, m_ui->sectionOfTitle(element),
-        [this](SectionOrder order) { m_section_order = std::move(order); });
+    std::vector<MenuItem> items = m_panel->menuOf(element);
     if (items.empty() || m_editor->isChanging())
         return false;
     leaveControls();
@@ -1766,8 +1414,7 @@ void Application::toggleHelp(const std::string & topic)
 void Application::toggleSection(const std::string & id)
 {
     leaveControls();
-    if (std::erase(m_folded, id) == 0)
-        m_folded.push_back(id);
+    m_panel->toggleSection(id);
 }
 
 void Application::leaveControls()
@@ -1800,35 +1447,19 @@ void Application::hideLabel()
 void Application::openList(const std::string & name, Rml::Element & button)
 {
     m_help.clear();
-    if (name == PRESET_LIST)
+    const core::ParamInfo * info = core::findParam(name);
+    if (!info)
     {
-        if (finishEdits())
-            m_presets->showList(button, m_files->chosenPhotos(), m_files->currentPhoto());
+        for (const auto & part : m_parts)
+            if (part->openList(name, button))
+                return;
         return;
     }
     std::vector<MenuItem> items;
-    if (name == LANGUAGE_LIST)
-    {
-        const auto add = [&](const std::string & code, const std::string & label) {
-            items.push_back({.label = label, .action = [this, code] { chooseLanguage(code); },
-                .is_chosen = code == m_chosen_language});
-        };
-        add("", m_texts("language.system"));
-        for (const Language & language : m_texts.languages())
-            add(language.code, language.name);
-    }
-    else if (name == HELP_LIST)
-        items = {{.label = m_texts("help.manual"), .action = [this] { act("open_manual"); }, .keys = "F1"},
-            {.label = m_texts("help.report"), .action = [this] { act("problem_report"); }}};
-    else if (const core::ParamInfo * info = core::findParam(name))
-    {
-        const Control control = describeControl(m_texts, *info, m_editor->document(), m_editor->shownState().get());
-        for (const ControlChoice & choice : control.choices)
-            items.push_back({.label = choice.label, .action = [this, name, choice] { choose(name, choice.name); },
-                .keys = choice.note, .is_chosen = choice.chosen, .is_enabled = !choice.missing});
-    }
-    else
-        items = m_filters->itemsOf(name, button);
+    const Control control = describeControl(m_texts, *info, m_editor->document(), m_editor->shownState().get());
+    for (const ControlChoice & choice : control.choices)
+        items.push_back({.label = choice.label, .action = [this, name, choice] { choose(name, choice.name); },
+            .keys = choice.note, .is_chosen = choice.chosen, .is_enabled = !choice.missing});
     if (!items.empty())
         m_dialogs->showList(button, std::move(items));
 }
@@ -1931,135 +1562,5 @@ void Application::turnWheel(float steps, model::Point point)
         return;
     if (m_editor->document())
         m_view.zoomBy(std::pow(WHEEL_ZOOM, steps), point);
-}
-
-SDL_Window * Application::window() const
-{
-    return m_window.get();
-}
-
-Ui & Application::ui()
-{
-    return *m_ui;
-}
-
-const Texts & Application::texts() const
-{
-    return m_texts;
-}
-
-Editor & Application::editor()
-{
-    return *m_editor;
-}
-
-CurveTool & Application::curve()
-{
-    return *m_curve;
-}
-
-CropTool & Application::crop()
-{
-    return *m_crop;
-}
-
-SpotTool & Application::spots()
-{
-    return *m_spots;
-}
-
-const Comparison & Application::comparison() const
-{
-    return m_flow->comparison();
-}
-
-Gallery & Application::gallery()
-{
-    return *m_gallery;
-}
-
-Explorer & Application::explorer()
-{
-    return *m_explorer;
-}
-
-FileTasks & Application::files()
-{
-    return *m_files;
-}
-
-ImportDialog & Application::importing()
-{
-    return *m_import;
-}
-
-ExportDialog & Application::exporting()
-{
-    return *m_export;
-}
-
-core::Workspace & Application::workspace()
-{
-    return *m_workspace;
-}
-
-Dialogs & Application::dialogs()
-{
-    return *m_dialogs;
-}
-
-Tool Application::tool() const
-{
-    return m_tool;
-}
-
-bool Application::isInGallery() const
-{
-    return m_in_gallery;
-}
-
-const View & Application::view() const
-{
-    return m_view;
-}
-
-gpu::Graphics & Application::graphics()
-{
-    return *m_graphics;
-}
-
-const Actions & Application::actions() const
-{
-    return m_actions;
-}
-
-const DrawReasons & Application::reasons() const
-{
-    return m_reasons;
-}
-
-int Application::framesDrawn() const
-{
-    return m_frames;
-}
-
-uint64_t Application::shownPicture() const
-{
-    return m_flow->shownPicture();
-}
-
-uint64_t Application::requestedPicture() const
-{
-    return m_flow->requestedPicture();
-}
-
-double Application::firstFrameTime() const
-{
-    return m_first_frame;
-}
-
-double Application::firstPictureTime() const
-{
-    return m_flow->firstPictureTime();
 }
 }
