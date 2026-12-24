@@ -213,7 +213,7 @@
     .search ~ .tool:not(.export) icon { margin-right: 0; }
     .search ~ .tool:not(.export) { padding: 0 9dp; }
 }
-@media (max-width: 1500dp) {
+@media (max-width: 1560dp) {
     .search ~ .tool .label { display: none; }
     .search ~ .tool icon { margin-right: 0; }
     .search ~ .tool { padding: 0 9dp; }
