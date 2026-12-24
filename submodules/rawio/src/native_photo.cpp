@@ -121,12 +121,6 @@ color::CameraProfile makeProfile(const rawdecode::Info & info)
     profile.total_baseline_exposure = info.baseline_exposure;
     return profile;
 }
-
-void checkPattern(const rawdecode::Info & info)
-{
-    if (info.cfa_size != 2)
-        throw Failure(model::ErrorCode::Unsupported, "photos of X-Trans sensors are not supported yet");
-}
 }
 
 std::optional<rawdecode::RawFile> openNative(const std::filesystem::path & path)
@@ -142,7 +136,6 @@ std::optional<rawdecode::RawFile> openNative(const std::filesystem::path & path)
 model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
 {
     const rawdecode::Info & raw = file.info();
-    checkPattern(raw);
     model::PhotoInfo info;
     info.as_shot_neutral = neutralFromGain(raw.wb_gain);
     info.own_profiles.push_back(makeProfile(raw));
@@ -178,7 +171,6 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
 
 std::vector<std::byte> nativeSamples(rawdecode::RawFile & file)
 {
-    checkPattern(file.info());
     std::vector<std::byte> samples(size_t(file.info().width) * size_t(file.info().height) * sizeof(uint16_t));
     check(file, file.decode(reinterpret_cast<uint16_t *>(samples.data())));
     return samples;

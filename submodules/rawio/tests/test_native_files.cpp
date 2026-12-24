@@ -182,7 +182,7 @@ TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
     }
 }
 
-TEST_F(NativeFiles, RafIsReadAndXTransOnlyShowsItsPreview)
+TEST_F(NativeFiles, RafIsReadWithBothMosaics)
 {
     const auto photo = save("a.RAF", makeRaf(testSamples()));
     const auto info = photos.readInfo(photo);
@@ -198,8 +198,10 @@ TEST_F(NativeFiles, RafIsReadAndXTransOnlyShowsItsPreview)
     EXPECT_EQ(std::memcmp(samples->data(), testSamples().data(), samples->size()), 0);
 
     const auto xtrans = save("b.RAF", makeRaf(testSamples(), true));
-    EXPECT_EQ(photos.readInfo(xtrans).error().code, ErrorCode::Unsupported);
-    EXPECT_EQ(photos.readSensorData(xtrans).error().code, ErrorCode::Unsupported);
+    const auto xtrans_info = photos.readInfo(xtrans);
+    ASSERT_TRUE(xtrans_info) << xtrans_info.error().message;
+    EXPECT_EQ(xtrans_info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_XTRANS);
+    EXPECT_TRUE(photos.readSensorData(xtrans));
     expectSize(photos.readPreview(xtrans, 0), {40, 30});
 }
 
