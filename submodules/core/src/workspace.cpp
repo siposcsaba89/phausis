@@ -243,8 +243,7 @@ void Workspace::close()
     m_closing = true;
     m_jobs.close();
     for (Photo & photo : m_photos | std::views::values)
-        if (isUnsaved(photo))
-            photo.save_at = m_services.now();
+        photo.save_at = isUnsaved(photo) ? std::optional(m_services.now()) : std::nullopt;
     m_queue->wake();
 }
 
@@ -602,6 +601,8 @@ void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, m
     photo.saved_mark = mark;
     if (!isUnsaved(photo))
         photo.save_at.reset();
+    else if (!photo.save_at)
+        photo.save_at = m_services.now();
     if (std::exchange(photo.retry, std::nullopt))
         report(EventType::SaveRecovered, id);
     continueAfterSave(id, photo, {});
