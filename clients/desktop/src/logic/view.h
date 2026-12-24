@@ -34,6 +34,8 @@ public:
     void zoomBy(double factor, model::Point anchor);
     void animate(double milliseconds);
     void pan(float x, float y);
+    /// This point of the photo, 0 to 1, comes as near to the middle as possible.
+    void centreOn(model::Point point);
 
     /// The visible part of the photo and its size on the screen, in whole pixels.
     model::Rect region() const;

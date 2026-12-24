@@ -16,11 +16,11 @@ class DisplayPicture;
 
 /// Images that the renderer writes and the window shows without a copy. They take turns: one is on the screen, one is
 /// ready, one is being written, and one can be kept for the comparison of before and after. Side by side, both sides need two
-/// of them, one waits for the other side and one is being written. With fewer images the writer could wait forever.
+/// of them, one waits for the other side and one is being written. The small whole photo needs two more. With fewer images the writer could wait forever.
 class DisplayPictures final : public render::Display, public std::enable_shared_from_this<DisplayPictures>
 {
 public:
-    static constexpr int COUNT = 6;
+    static constexpr int COUNT = 8;
     static constexpr int USUAL_COUNT = 4;
     static constexpr VkFormat FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
 

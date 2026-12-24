@@ -115,18 +115,19 @@ void Ui::SystemInterface::SetMouseCursor(const Rml::String & name)
 }
 
 model::Result<std::unique_ptr<Ui>> Ui::create(SDL_Window * window, gpu::UiRenderer & renderer,
-    const gpu::UiTexture & picture, const gpu::UiTexture & picture_before, gpu::ThumbnailAtlas & thumbnails,
-    const Texts & texts, UiEvents & events)
+    const gpu::UiTexture & picture, const gpu::UiTexture & picture_before, const gpu::UiTexture & picture_map,
+    gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events)
 {
-    std::unique_ptr<Ui> ui(new Ui(window, picture, picture_before, thumbnails, texts, events));
+    std::unique_ptr<Ui> ui(new Ui(window, picture, picture_before, picture_map, thumbnails, texts, events));
     if (const auto started = ui->start(renderer); !started)
         return std::unexpected(started.error());
     return ui;
 }
 
 Ui::Ui(SDL_Window * window, const gpu::UiTexture & picture, const gpu::UiTexture & picture_before,
-    gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events) :
-    m_window(window), m_picture(picture), m_picture_before(picture_before), m_thumbnails(thumbnails), m_texts(texts), m_events(events), m_system(window)
+    const gpu::UiTexture & picture_map, gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events) :
+    m_window(window), m_picture(picture), m_picture_before(picture_before), m_picture_map(picture_map),
+    m_thumbnails(thumbnails), m_texts(texts), m_events(events), m_system(window)
 {
 }
 
@@ -408,10 +409,10 @@ bool Ui::findElements(Rml::ElementDocument & document)
     auto * curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
     auto * crop = rmlui_dynamic_cast<CropElement *>(document.GetElementById("crop"));
     auto * spots = rmlui_dynamic_cast<SpotElement *>(document.GetElementById("spots"));
-    Rml::Element * label = document.GetElementById("label");
+    Rml::Element * label = document.GetElementById("label"), * map = document.GetElementById("map");
     Rml::Element * canvas = photo ? photo->Closest(".canvas") : nullptr;
     if (!gallery || !gallery->QuerySelector(".cells") || !document.GetElementById("tree") || !photo || !histogram ||
-        !curve || !crop || !spots || !label || !canvas || !document.GetElementById("compare-line") ||
+        !curve || !crop || !spots || !label || !map || !canvas || !document.GetElementById("compare-line") ||
         !document.GetElementById("side-before") || !document.GetElementById("side-after"))
         return false;
     if (m_gallery)
@@ -423,6 +424,7 @@ bool Ui::findElements(Rml::ElementDocument & document)
     m_model.DirtyVariable("cell_size");
     m_photo = photo;
     m_photo->attach(m_picture, m_picture_before);
+    m_map = std::make_unique<MapView>(*map, m_picture_map, m_picture);
     m_canvas = canvas;
     m_split.reset();
     m_histogram = histogram;
@@ -577,6 +579,11 @@ void Ui::refreshTextFields()
         for (const ControlSection & section : m_content.sections)
             std::ranges::for_each(section.controls, refresh);
     }
+}
+
+MapView & Ui::map()
+{
+    return *m_map;
 }
 
 GalleryView & Ui::gallery()

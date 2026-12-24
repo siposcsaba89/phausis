@@ -22,7 +22,9 @@ std::shared_ptr<render::WindowImage> DisplayPictures::take(model::Size size)
         std::unique_lock lock(m_mutex);
         auto free = m_slots.end();
         m_changed.wait(lock, [&] {
-            free = std::ranges::find(m_slots, true, &Slot::free);
+            free = std::ranges::find_if(m_slots, [&](const Slot & slot) { return slot.free && slot.size == size; });
+            if (free == m_slots.end())
+                free = std::ranges::find(m_slots, true, &Slot::free);
             return m_stopped || free != m_slots.end();
         });
         if (m_stopped)

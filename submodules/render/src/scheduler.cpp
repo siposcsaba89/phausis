@@ -457,7 +457,7 @@ std::optional<model::Error> Scheduler::renderStrip(RenderWork & work, const Phot
         }
         else
             image.pixels.resize(size_t(image.size.width) * image.size.height * pixelSize(image.format));
-        if (work.request.priority == model::Priority::VisiblePreview)
+        if (work.request.priority == model::Priority::VisiblePreview || work.request.for_window)
             work.result.statistics.emplace();
         work.setup = setup;
         if (setup.fringes)

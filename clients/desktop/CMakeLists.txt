@@ -54,6 +54,10 @@ add_library(desktop_logic STATIC
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
+    src/logic/overview_map.cpp
+    src/logic/overview_map.h
+    src/logic/photo_counts.cpp
+    src/logic/photo_counts.h
     src/logic/photo_data.cpp
     src/logic/photo_data.h
     src/logic/photo_listing.cpp
@@ -191,6 +195,8 @@ add_library(desktop_app STATIC
     src/app/jpeg_pictures.h
     src/app/main_loop.cpp
     src/app/main_loop.h
+    src/app/map_view.cpp
+    src/app/map_view.h
     src/app/mark_tasks.cpp
     src/app/mark_tasks.h
     src/app/photo_element.cpp
@@ -227,6 +233,8 @@ add_library(desktop_app STATIC
     src/app/tone_source.h
     src/app/ui.cpp
     src/app/ui.h
+    src/app/whole_picture.cpp
+    src/app/whole_picture.h
     src/system/file_browser.h
     src/system/folders.h
     src/system/screen_colours.h
@@ -284,6 +292,7 @@ if (BUILD_DESKTOP_DEV)
         dev/jpeg_checks.cpp
         dev/mark_checks.cpp
         dev/measure.cpp
+        dev/overview_checks.cpp
         dev/preset_checks.cpp
         dev/preview_renderer.cpp
         dev/preview_renderer.h
@@ -326,6 +335,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_gallery.cpp
         tests/test_histogram.cpp
         tests/test_import.cpp
+        tests/test_overview_map.cpp
         tests/test_photo_data.cpp
         tests/test_screen_colours.cpp
         tests/test_selection.cpp

@@ -164,7 +164,8 @@ model::Result<void> Application::start()
         return std::unexpected(graphics.error());
     m_graphics = std::move(*graphics);
     auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(gpu::PictureSide::Edited),
-        m_graphics->picture(gpu::PictureSide::Before), m_graphics->thumbnails(), m_texts, *this);
+        m_graphics->picture(gpu::PictureSide::Before), m_graphics->picture(gpu::PictureSide::Map), m_graphics->thumbnails(),
+        m_texts, *this);
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
@@ -202,12 +203,13 @@ model::Result<void> Application::start()
 void Application::startPictures()
 {
     m_flow = std::make_unique<PictureFlow>(PictureFlow::Parts{m_renderer, m_workspace->services().source, *m_graphics, *m_ui,
-        *m_editor, m_view, *m_crop, *m_spots, *m_curve},
+        *m_editor, m_view, *m_crop, *m_spots, *m_curve, m_counts, m_map},
         PictureFlow::Callbacks{.on_ready = m_wake_up.signal(),
             .on_change = [this](DrawReason reason) { m_reasons.add(reason); },
             .on_shown = [this] { m_ui->show(content()); },
             .fail = [this](const model::Error & error) { fail(error); },
             .scale = [this] { return windowScale(); }});
+    m_flow->addActions(m_actions);
 }
 
 void Application::startCore(common::DataLock lock)
@@ -228,12 +230,15 @@ void Application::startCore(common::DataLock lock)
     m_picker = std::make_unique<PickerTool>([this](model::Point point) { pickWhiteBalance(point); });
     m_crop = std::make_unique<CropTool>(*m_editor);
     m_spots = std::make_unique<SpotTool>(*m_editor);
-    m_photo_tools = {&m_no_tool, m_picker.get(), m_crop.get(), m_spots.get()};
+    m_photo_tools = {&m_no_tool, m_picker.get(), m_crop.get(), m_spots.get(), &m_map};
     core::DiskFileSystem disk;
     if (const auto settings = common::readSettings(disk, settingsFile()))
     {
         if (const auto background = findCurveBackground(settings->editor.curve_background))
             m_curve->setBackground(*background);
+        if (const auto area = findCountedArea(settings->editor.histogram_area))
+            m_counts.setArea(*area);
+        m_map.turnOn(settings->editor.map_shown);
         m_folded = settings->editor.folded;
     }
     m_saved_settings = editorSettings();
@@ -297,7 +302,8 @@ std::filesystem::path Application::settingsFile() const
 
 common::EditorSettings Application::editorSettings() const
 {
-    return {.curve_background = std::string(nameOf(m_curve->background())), .folded = m_folded};
+    return {.curve_background = std::string(nameOf(m_curve->background())), .folded = m_folded,
+        .histogram_area = std::string(nameOf(m_counts.area())), .map_shown = m_map.isOn()};
 }
 
 void Application::saveEditorSettings()
@@ -409,7 +415,12 @@ bool Application::isPaused() const
 
 bool Application::isMoving() const
 {
-    return m_editor->isChanging() || m_view.isMoving() || m_panning;
+    return m_editor->isChanging() || m_view.isMoving() || isPanning();
+}
+
+bool Application::isPanning() const
+{
+    return m_panning || m_map.isDragging();
 }
 
 bool Application::isSettled() const
@@ -484,7 +495,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     if (m_view.isMoving())
         m_reasons.add(DrawReason::Zoom);
-    if (m_flow->hasNewPicture() || m_flow->hasTones())
+    if (m_flow->hasNewPicture() || m_flow->hasSmallPictures())
         m_reasons.add(DrawReason::Picture);
     if (isWaitingForPhoto())
         return m_running;
@@ -713,8 +724,8 @@ WindowContent Application::content() const
     describeCrop(content, m_texts, *m_editor, *m_crop);
     if (m_editor->document())
         content.spot_count = m_texts.counted("spots.count", m_editor->shownState()->spots.size());
-    if (const auto & statistics = m_flow->statistics())
-        describeClipping(content, m_texts, *statistics);
+    if (const auto & counts = m_counts.current())
+        describeClipping(content, m_texts, *counts);
     if (m_flow->isMissingFringes())
         showAsMissing(content.sections, model::ParamId::fringe_correction, m_texts("lens.not_measurable"));
     if (const core::Document * document = m_editor->document())
@@ -795,8 +806,8 @@ void Application::prepare()
         m_ui->show(content());
         m_ui->update();
     }
-    m_hold_until = m_flow->requestPicture(m_tool, m_panning.has_value()) ? now() + HOLD_TIME : 0.0;
-    m_flow->requestTones(m_panning.has_value());
+    m_hold_until = m_flow->requestPicture(m_tool, isPanning()) ? now() + HOLD_TIME : 0.0;
+    m_flow->requestSmallPictures(m_tool, isPanning());
 }
 
 bool Application::isOnlyShown() const
@@ -832,7 +843,7 @@ void Application::paint()
     m_drawing = true;
     m_prepared = false;
     m_flow->takePicture();
-    m_flow->takeTones();
+    m_flow->takeSmallPictures();
     m_ui->context().Update();
     const auto drawn = m_graphics->draw(windowPixels(), [this] { m_ui->context().Render(); });
     m_drawing = false;
@@ -1397,8 +1408,8 @@ void Application::choosePath(bool folder)
 
 void Application::startFileTasks()
 {
-    m_files = std::make_unique<FileTasks>(*m_workspace, *m_ui, *m_dialogs, *m_progress, *m_gallery, *m_explorer, *m_editor,
-        FileTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+    m_files = std::make_unique<FileTasks>(*m_workspace, *m_ui, *m_dialogs, *m_progress, *m_steps, *m_gallery, *m_explorer,
+        *m_editor, FileTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
             .open_photo = [this](int photo) { openPhoto(photo); },
             .show_gallery = [this] { showGallery(); },
@@ -1728,7 +1739,7 @@ void Application::removeCurvePoint()
 
 void Application::pressPhoto(model::Point point)
 {
-    if (photoTool().press(point))
+    if ((m_tool != Tool::Crop && m_map.press(point)) || photoTool().press(point))
         return;
     if (!m_view.isFit())
         m_panning = point;

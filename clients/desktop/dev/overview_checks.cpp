@@ -1,0 +1,81 @@
+#include "dev/script.h"
+
+#include <cmath>
+#include <format>
+#include "dev/report.h"
+
+namespace desktop::dev
+{
+void checkCounts(Application & application, Script & script, Report & report)
+{
+    const auto shares = [&] {
+        return script.find(".clipping .shadows")->GetInnerRML() + script.find(".clipping .highlights")->GetInnerRML();
+    };
+    const model::Rect all;
+    application.editor().resetAll();
+    application.editor().set(model::ParamId::exposure, 1.0f);
+    script.key(SDLK_0, SDL_KMOD_LCTRL);
+    script.settle();
+    const std::string fitted = shares();
+    script.key(SDLK_1, SDL_KMOD_LCTRL);
+    script.settle();
+    report.check("zooming keeps the numbers of the whole photo", application.view().region() != all && shares() == fitted, fitted);
+    application.editor().set(model::ParamId::exposure, 2.0f);
+    script.settle();
+    const std::string edited = shares();
+    script.key(SDLK_0, SDL_KMOD_LCTRL);
+    script.settle();
+    report.check("an edit changes them while zoomed in, and zooming out does not", edited != fitted && shares() == edited, edited);
+    script.key(SDLK_1, SDL_KMOD_LCTRL);
+    script.settle();
+    script.click(script.middleOf(script.find("histogram .area")));
+    script.settle();
+    const std::string part = shares();
+    script.click(script.middleOf(script.find("histogram .area")));
+    script.settle();
+    report.check("the switch in the histogram counts the visible part", part != edited && shares() == edited, part);
+    script.key(SDLK_0, SDL_KMOD_LCTRL);
+    application.editor().resetAll();
+    script.settle();
+}
+
+void checkMap(Application & application, Script & script, Report & report)
+{
+    const View & view = application.view();
+    const auto isShown = [&] { return script.find("#map")->IsVisible(true); };
+    const auto at = [&](float x, float y) {
+        const Rml::Vector2f corner = script.find("#map")->GetAbsoluteOffset(Rml::BoxArea::Content);
+        const Rml::Vector2f size = script.find("#map")->GetBox().GetSize();
+        return model::Point{corner.x + size.x * x, corner.y + size.y * y};
+    };
+    script.key(SDLK_0, SDL_KMOD_LCTRL);
+    script.settle();
+    const bool was_hidden = !isShown();
+    script.key(SDLK_1, SDL_KMOD_LCTRL);
+    script.settle();
+    report.check("the map is there only while the photo is zoomed in", was_hidden && isShown());
+    script.press(at(0.75f, 0.75f));
+    script.settle();
+    const model::Rect pressed = view.region();
+    script.move(at(0.0f, 0.0f), true);
+    script.runFor(50);
+    script.release(at(0.0f, 0.0f));
+    script.settle();
+    report.check("a press and a drag in it move the view", std::abs(pressed.x + pressed.width * 0.5f - 0.75f) < 0.02f &&
+        view.region().x == 0.0f && view.region().y == 0.0f, std::format("{:.3f}", pressed.x + pressed.width * 0.5f));
+    script.key(SDLK_C);
+    script.settle();
+    const bool in_crop = isShown();
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    const bool after_crop = isShown();
+    script.key(SDLK_M);
+    script.settle();
+    const bool turned_off = !isShown();
+    script.click(script.middleOf(script.find(".zoombar .map")));
+    script.settle();
+    report.check("the crop tool and M hide it", !in_crop && after_crop && turned_off && isShown());
+    script.key(SDLK_0, SDL_KMOD_LCTRL);
+    script.settle();
+}
+}

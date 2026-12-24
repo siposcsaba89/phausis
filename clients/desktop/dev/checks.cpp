@@ -494,6 +494,9 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     checkCrop(application, script, report, folder / "IMG_7784.CR2", folder / "IMG_7253.CR2");
     if (!test_renderer)
         checkBefore(application, script, report);
+    if (!test_renderer)
+        checkCounts(application, script, report);
+    checkMap(application, script, report);
     checkComparison(application, script, report);
     checkSpots(application, script, report);
     checkPresets(application, script, report);

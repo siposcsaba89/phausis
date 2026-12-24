@@ -170,7 +170,23 @@ histogram {
     height: 92dp;
     border-radius: 6dp;
     background-color: #121213;
+    position: relative;
 }
+histogram .area {
+    position: absolute;
+    left: 4dp;
+    top: 4dp;
+    height: 18dp;
+    line-height: 18dp;
+    padding: 0 7dp;
+    border-radius: 5dp;
+    background-color: #00000080;
+    font-size: 11dp;
+    color: var(--text-soft);
+}
+histogram .area:hover { background-color: var(--raised); color: var(--text); }
+histogram .area.on { color: var(--accent); }
+.no-photo histogram .area { display: none; }
 .clipping {
     display: flex;
     align-items: center;

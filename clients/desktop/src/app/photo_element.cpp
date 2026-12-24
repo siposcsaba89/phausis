@@ -35,6 +35,13 @@ void PhotoElement::place(PictureOutline outline)
     m_outdated = true;
 }
 
+void PhotoElement::average(int points, model::Point pixel)
+{
+    m_outdated |= m_points != points || m_pixel != pixel;
+    m_points = points;
+    m_pixel = pixel;
+}
+
 Rml::Vector2f PhotoElement::position()
 {
     return GetAbsoluteOffset(Rml::BoxArea::Content).Round();
@@ -55,11 +62,18 @@ void PhotoElement::OnRender()
     {
         m_outdated = false;
         Rml::Mesh mesh = m_geometry.Release(Rml::Geometry::ReleaseMode::ClearMesh);
-        const auto colour = Rml::Colourb(255, 255, 255).ToPremultiplied(GetComputedValues().opacity());
-        for (const PicturePoint & point : m_outline)
-            mesh.vertices.push_back({{point.canvas.x, point.canvas.y}, colour, {point.texture.x, point.texture.y}});
-        for (int i = 2; i < int(m_outline.size()); ++i)
-            mesh.indices.insert(mesh.indices.end(), {0, i - 1, i});
+        const auto offset = [this](int i) { return (float(i) + 0.5f) / float(m_points) - 0.5f; };
+        for (int layer = 0; layer < m_points * m_points; ++layer)
+        {
+            // each layer over the ones below it leaves the average of all
+            const auto colour = Rml::Colourb(255, 255, 255).ToPremultiplied(GetComputedValues().opacity() / float(layer + 1));
+            const float right = offset(layer % m_points) * m_pixel.x, down = offset(layer / m_points) * m_pixel.y;
+            const int first = int(mesh.vertices.size());
+            for (const PicturePoint & point : m_outline)
+                mesh.vertices.push_back({{point.canvas.x, point.canvas.y}, colour, {point.texture.x + right, point.texture.y + down}});
+            for (int i = 2; i < int(m_outline.size()); ++i)
+                mesh.indices.insert(mesh.indices.end(), {first, first + i - 1, first + i});
+        }
         m_geometry = GetRenderManager()->MakeGeometry(std::move(mesh));
     }
     if (!m_column)

@@ -37,6 +37,8 @@ struct EditorSettings
 {
     std::string curve_background; /// a name of the window. Empty: the default
     std::vector<std::string> folded; /// sections of the panel
+    std::string histogram_area; /// a name of the window. Empty: the default
+    bool map_shown = true; /// the small whole photo while zoomed in
 
     bool operator==(const EditorSettings &) const = default;
 };

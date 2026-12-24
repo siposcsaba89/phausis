@@ -11,6 +11,7 @@
 #include <core/photo_changes.h>
 #include <core/photo_names.h>
 #include <core/workspace.h>
+#include "app/change_steps.h"
 #include "app/dialogs.h"
 #include "app/explorer.h"
 #include "app/job_progress.h"
@@ -48,8 +49,8 @@ public:
         std::function<void()> leave_crop;
     };
 
-    FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, Gallery & gallery,
-        Explorer & explorer, Editor & editor, Callbacks callbacks);
+    FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, ChangeSteps & steps,
+        Gallery & gallery, Explorer & explorer, Editor & editor, Callbacks callbacks);
     ~FileTasks();
     FileTasks(const FileTasks &) = delete;
     FileTasks & operator=(const FileTasks &) = delete;
@@ -117,6 +118,7 @@ private:
     Ui & m_ui;
     Dialogs & m_dialogs;
     JobProgress & m_progress;
+    ChangeSteps & m_steps;
     Gallery & m_gallery;
     Explorer & m_explorer;
     Editor & m_editor;

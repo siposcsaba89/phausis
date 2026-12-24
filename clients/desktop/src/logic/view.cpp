@@ -115,6 +115,15 @@ void View::pan(float x, float y)
     limitCentre();
 }
 
+void View::centreOn(model::Point point)
+{
+    if (isFit() || m_moving)
+        return;
+    m_centre_x = point.x;
+    m_centre_y = point.y;
+    limitCentre();
+}
+
 model::Rect View::region() const
 {
     const Axis x = axis(m_photo.width, m_canvas.width, m_centre_x);

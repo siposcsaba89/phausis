@@ -14,6 +14,7 @@
 #include "app/curve_element.h"
 #include "app/gallery_view.h"
 #include "app/histogram_element.h"
+#include "app/map_view.h"
 #include "app/photo_element.h"
 #include "app/resources.h"
 #include "app/spot_element.h"
@@ -79,8 +80,8 @@ class Ui
 {
 public:
     static model::Result<std::unique_ptr<Ui>> create(SDL_Window * window, gpu::UiRenderer & renderer,
-        const gpu::UiTexture & picture, const gpu::UiTexture & picture_before, gpu::ThumbnailAtlas & thumbnails,
-        const Texts & texts, UiEvents & events);
+        const gpu::UiTexture & picture, const gpu::UiTexture & picture_before, const gpu::UiTexture & picture_map,
+        gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events);
     ~Ui();
     Ui(const Ui &) = delete;
     Ui & operator=(const Ui &) = delete;
@@ -101,6 +102,7 @@ public:
     void hideLabel();
 
     GalleryView & gallery();
+    MapView & map();
     Rml::ElementDocument & document();
     const Texts & texts() const;
     void focusSearch();
@@ -162,7 +164,7 @@ private:
     };
 
     Ui(SDL_Window * window, const gpu::UiTexture & picture, const gpu::UiTexture & picture_before,
-        gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events);
+        const gpu::UiTexture & picture_map, gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events);
     model::Result<void> start(gpu::UiRenderer & renderer);
     bool loadFonts();
     bool createModel();
@@ -181,6 +183,7 @@ private:
     SDL_Window * m_window;
     const gpu::UiTexture & m_picture;
     const gpu::UiTexture & m_picture_before;
+    const gpu::UiTexture & m_picture_map;
     gpu::ThumbnailAtlas & m_thumbnails;
     const Texts & m_texts;
     UiEvents & m_events;
@@ -202,6 +205,7 @@ private:
     Rml::Element * m_label = nullptr;
     Rml::ObserverPtr<Rml::Element> m_labelled; /// empty while no label is shown
     std::unique_ptr<GalleryView> m_gallery;
+    std::unique_ptr<MapView> m_map;
     Rml::DataModelHandle m_model;
     WindowContent m_content;
     float m_rail_start = 0.0f;

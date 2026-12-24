@@ -16,7 +16,8 @@ namespace desktop::gpu
 enum class PictureSide
 {
     Edited,
-    Before
+    Before,
+    Map /// the small whole photo
 };
 
 /// Brings the newest picture of each side into the user interface: from memory, as an image that the renderer has written,
@@ -85,7 +86,7 @@ private:
 
     Device & m_device;
     UiRenderer & m_renderer;
-    std::array<Side, 2> m_sides;
+    std::array<Side, 3> m_sides;
     std::array<DisplaySet, DisplayPictures::COUNT> m_display_sets;
     OwnedSampler m_sampler; /// for photos
     std::array<PhotoSet, COUNT> m_photo_sets;

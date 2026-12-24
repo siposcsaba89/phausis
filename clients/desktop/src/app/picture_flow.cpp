@@ -17,23 +17,36 @@ constexpr float LINE_MARGIN = 17.0f; /// dp; the handle of the comparison stays 
 
 PictureFlow::PictureFlow(Parts parts, Callbacks callbacks) :
     m_graphics(parts.graphics), m_ui(parts.ui), m_editor(parts.editor), m_view(parts.view), m_crop(parts.crop),
-    m_spots(parts.spots), m_curve(parts.curve), m_callbacks(std::move(callbacks)),
+    m_spots(parts.spots), m_curve(parts.curve), m_counts(parts.counts), m_map(parts.map),
+    m_callbacks(std::move(callbacks)),
     m_pictures(parts.renderer, m_callbacks.on_ready),
     m_jpegs(m_graphics.device(), std::move(parts.source), m_pictures.answers()),
     m_tones(parts.renderer, m_callbacks.on_ready),
+    m_whole(parts.renderer, m_callbacks.on_ready),
     m_comparison(parts.renderer, m_pictures, m_callbacks.on_ready)
 {
+}
+
+void PictureFlow::addActions(Actions & actions)
+{
+    actions.add("count_visible", {.run = [this] {
+            m_counts.toggleArea();
+            showCounts();
+        },
+        .is_on = [this] { return m_counts.area() == CountedArea::VisiblePart; }});
+    actions.add("toggle_map", {.run = [this] { m_map.turnOn(!m_map.isOn()); },
+        .is_on = [this] { return m_map.isOn(); },
+        .is_enabled = [this] { return m_view.region() != model::Rect(); }});
 }
 
 void PictureFlow::startPhoto()
 {
     leavePhoto();
-    m_statistics.reset();
+    m_counts.clear();
     m_fringes_missing = false;
     m_curve_inputs.reset();
     m_ui.placePicture({});
-    m_ui.showHistogram(std::nullopt);
-    showTones();
+    showCounts();
 }
 
 void PictureFlow::leavePhoto()
@@ -155,20 +168,48 @@ bool PictureFlow::requestJpeg(const core::Document & document)
     return true;
 }
 
-void PictureFlow::requestTones(bool is_dragged)
+void PictureFlow::requestSmallPictures(Tool tool, bool is_dragged)
 {
     const core::Document * document = m_editor.document();
-    if (!document || document->isOnlyShown() || m_view.isMoving() || is_dragged || !showsBefore(m_curve.background()) ||
-        !m_ui.isCurveVisible())
+    if (!document || document->isOnlyShown())
         return;
-    model::RenderRequest request = document->renderRequest(pictureState());
-    request.region = m_view.region();
-    request.output_size = m_view.size();
+    requestTones(*document, is_dragged);
+    if (tool != Tool::Crop && m_view.region() != model::Rect())
+        requestWhole(*document);
+}
+
+void PictureFlow::requestTones(const core::Document & document, bool is_dragged)
+{
+    if (m_view.isMoving() || is_dragged || !showsBefore(m_curve.background()) || !m_ui.isCurveVisible())
+        return;
+    const bool counts_whole = m_counts.area() == CountedArea::WholePhoto;
+    model::RenderRequest request = document.renderRequest(pictureState());
+    request.region = counts_whole ? model::Rect() : m_view.region();
+    request.output_size = counts_whole ? document.imageSize(*request.state) : m_view.size();
     m_tones.request(m_editor.photoNumber(), std::move(request));
 }
 
-void PictureFlow::takeTones()
+void PictureFlow::requestWhole(const core::Document & document)
 {
+    model::RenderRequest look = document.renderRequest(pictureState());
+    const model::Size photo = document.imageSize(*look.state);
+    const bool is_rough = m_editor.isChanging();
+    if (m_counts.needsWhole(look, is_rough) || (m_map.isOn() && !m_whole.hasNewest(m_editor.photoNumber(), look, is_rough)))
+        m_whole.request(m_editor.photoNumber(), m_image_geometry, photo, std::move(look), is_rough);
+}
+
+void PictureFlow::takeSmallPictures()
+{
+    if (auto whole = m_whole.take(); whole && whole->photo_number == m_editor.photoNumber() && whole->picture)
+    {
+        if (whole->statistics)
+            m_counts.addSmall(whole->render, *whole->statistics, WholePicture::isRough(whole->render));
+        showCounts();
+        m_callbacks.on_shown();
+        if (const auto shown = m_graphics.show(std::move(*whole->picture), gpu::PictureSide::Map); !shown)
+            m_editor.showNotice(couldNotShow(shown.error()));
+        placeMap();
+    }
     if (const auto tones = m_tones.take(); tones && tones->photo_number == m_editor.photoNumber())
     {
         m_curve_inputs = tones->line;
@@ -176,12 +217,18 @@ void PictureFlow::takeTones()
     }
 }
 
+void PictureFlow::showCounts()
+{
+    m_ui.showHistogram(m_counts.current().transform(shapeOf));
+    showTones();
+}
+
 void PictureFlow::showTones()
 {
     const CurveBackground background = m_curve.background();
     std::optional<HistogramLine> after;
-    if (showsAfter(background) && m_statistics)
-        after = lineOf(*m_statistics);
+    if (showsAfter(background) && m_counts.current())
+        after = lineOf(*m_counts.current());
     m_ui.showTones(showsBefore(background) ? m_curve_inputs : std::nullopt, after);
 }
 
@@ -265,11 +312,10 @@ bool PictureFlow::showPicture(FinishedPicture & picture, gpu::PictureSide side)
     m_shown.geometry = picture.geometry;
     if (is_edited)
     {
-        m_statistics = picture.statistics;
+        m_counts.addShown(picture.render, picture.statistics);
         if (!m_before)
             m_fringes_missing = picture.fringes_missing;
-        m_ui.showHistogram(m_statistics.transform(shapeOf));
-        showTones();
+        showCounts();
     }
     if (picture.detail_skipped && std::exchange(m_told_detail_skipped, picture.photo_number) != picture.photo_number)
         m_editor.showNotice(detailSkipped());
@@ -282,11 +328,27 @@ bool PictureFlow::showPicture(FinishedPicture & picture, gpu::PictureSide side)
 void PictureFlow::placePicture()
 {
     m_ui.placePicture(pictureOutline());
+    placeMap();
     if (!m_comparison.isShown())
         return m_ui.splitPicture(std::nullopt);
     CompareLine & line = m_comparison.line();
     line.setRoom(visiblePart(m_view.place({}), m_view.canvas()), LINE_MARGIN * m_callbacks.scale());
     m_ui.splitPicture(Ui::Split{line.room(), line.position(), line.isDragging()});
+}
+
+void PictureFlow::placeMap()
+{
+    m_map.setScale(m_callbacks.scale());
+    const std::optional<PixelRect> place = m_crop_view ? std::nullopt : m_map.place();
+    const core::Document * document = m_editor.document();
+    const bool is_jpeg = document && document->isOnlyShown();
+    const WholePicture::Newest * small = m_whole.newest(m_editor.photoNumber());
+    if (!place || (is_jpeg ? !showsPhoto() : !small))
+        return m_ui.map().show(std::nullopt);
+    const PixelRect inside{0.0f, 0.0f, place->width, place->height};
+    m_ui.map().show(MapView::Content{*place, m_map.frame(),
+        is_jpeg ? outlineOf(inside) : outlineOf(small->geometry, model::Rect(), viewIn(m_image_geometry, inside), true),
+        is_jpeg ? model::Size() : small->render.output_size});
 }
 
 std::shared_ptr<const model::EditState> PictureFlow::pictureState() const
@@ -370,15 +432,14 @@ PictureOutline PictureFlow::pictureOutline() const
     return outlineOf(m_shown.geometry, *m_shown.region, viewIn(m_image_geometry, m_view.place({})), true);
 }
 
-bool PictureFlow::hasTones() const
+bool PictureFlow::hasSmallPictures() const
 {
-    return m_tones.hasTones();
+    return m_tones.hasTones() || m_whole.hasPicture();
 }
 
 void PictureFlow::showAgain()
 {
-    m_ui.showHistogram(m_statistics.transform(shapeOf));
-    showTones();
+    showCounts();
     placePicture();
 }
 
@@ -394,7 +455,7 @@ bool PictureFlow::isWaiting() const
 
 bool PictureFlow::showsLastRequest() const
 {
-    return m_shown.number == m_requests.last() && !m_tones.isBusy() && !(m_comparison.isOn() && m_comparison.isBusy()) &&
+    return m_shown.number == m_requests.last() && !m_tones.isBusy() && !m_whole.isBusy() && !(m_comparison.isOn() && m_comparison.isBusy()) &&
         m_shown.photo_number == m_editor.photoNumber();
 }
 
@@ -416,11 +477,6 @@ Comparison & PictureFlow::comparison()
 const Comparison & PictureFlow::comparison() const
 {
     return m_comparison;
-}
-
-const std::optional<model::RenderStatistics> & PictureFlow::statistics() const
-{
-    return m_statistics;
 }
 
 bool PictureFlow::isMissingFringes() const

@@ -21,6 +21,9 @@ public:
     void attach(const gpu::UiTexture & edited, const gpu::UiTexture & before);
     /// Relative to the element. Nothing is drawn without corners.
     void place(PictureOutline outline);
+    /// Averages this many points in each direction for a pixel, for a texture that is drawn much smaller than it is. The size
+    /// of a pixel is a share of the texture.
+    void average(int points, model::Point pixel);
     /// Left of this column is the photo before its edits. Nothing: the whole photo has its edits.
     void split(std::optional<int> column);
     Rml::Vector2f position();
@@ -33,6 +36,8 @@ private:
     std::optional<int> m_column;
     Rml::Geometry m_geometry;
     PictureOutline m_outline;
+    int m_points = 1;
+    model::Point m_pixel;
     bool m_outdated = true;
 };
 }

@@ -63,6 +63,11 @@
             <spots id="spots"/>
             <div class="badge side" id="side-before">[[editor.side_before]]</div>
             <div class="badge side" id="side-after">[[editor.side_after]]</div>
+            <div id="map" data-event-mousedown="press_photo" data-event-mousescroll="wheel_photo">
+                <photo class="ready"/>
+                <div class="edge"/>
+                <div class="visible"><div/></div>
+            </div>
             <div id="compare-line" data-event-mousedown="press_compare_line" data-event-dblclick="centre_compare_line" data-event-mousescroll="wheel_photo">
                 <div class="stroke"/>
                 <div class="handle"><icon name="split_handle"/></div>
@@ -95,6 +100,7 @@
             <button data-class-on="on_zoom_fit" data-event-click="act('zoom_fit')">[[editor.fit]]</button>
             <button class="full" data-class-on="on_zoom_full" data-event-click="act('zoom_full')">100%</button>
             <span class="zoom-value">{{zoom_text}}</span>
+            <button class="step map" data-class-on="on_toggle_map" data-class-off="!enabled_toggle_map" data-event-click="act('toggle_map')"><icon name="map"/><div class="tip">[[editor.map_tip]]</div></button>
         </div>
     </div>
 
@@ -109,7 +115,9 @@
             </div>
         </div>
         <div class="section scope">
-            <histogram id="histogram"/>
+            <histogram id="histogram">
+                <button class="area" data-class-on="on_count_visible" data-event-click="act('count_visible')"><span data-if="!on_count_visible">[[editor.whole_photo]]</span><span data-if="on_count_visible">[[editor.visible_part]]</span><div class="tip">[[editor.area_tip]]</div></button>
+            </histogram>
             <div class="clipping">
                 <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
                 <button class="quiet" data-class-on="on_mark_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>[[editor.clipping]]<div class="tip">[[editor.clipping_tip]]</div></button>
@@ -386,6 +394,7 @@
     <div data-if="help == 'histogram'">
         <p class="strong">[[help.histogram_title]]</p>
         <p>[[help.histogram_use]]</p>
+        <p>[[help.histogram_area]]</p>
         <p>[[help.histogram_clipping]]</p>
     </div>
 </div>

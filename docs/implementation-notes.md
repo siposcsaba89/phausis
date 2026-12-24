@@ -978,7 +978,7 @@ Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.
 
 | Part | Place | Content |
 |---|---|---|
-| `HistogramShape`, `HistogramElement` | `src/logic`, `src/app` | From `RenderStatistics` of the picture on the screen, so only the visible part of the photo counts |
+| `HistogramShape`, `HistogramElement` | `src/logic`, `src/app` | From `RenderStatistics` of the whole photo or of its visible part, see "Whole photo" below |
 | Clipped areas (J) | `marked_texture.frag` | Marked while the window draws the picture: blue where a channel is 0, red where one is 255. No rendering |
 | `CurveTool`, `curve_points` | `src/logic` | Gestures and selection. The values go through an edit session, and the line comes from `color/curve.h` |
 | `ToneSource`, `curve_tones` | `src/app`, `src/logic` | Histogram behind the curve: a picture of about 300 px without the curve, only when the curve is visible and something else has changed |
@@ -987,6 +987,39 @@ Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.
 
 The curve is applied to the finished display values of every photo (see B6), so the histogram behind it shows what goes into it, apart from the
 small size and 8 bits.
+
+Whole photo (package C19):
+
+- `PhotoCounts` (`logic/photo_counts.h`) keeps the counts of the whole photo and of the visible part and knows which look of the photo was counted. The
+  switch is the action `count_visible`; the settings remember it as `editor.histogram_area`. The histogram behind the curve follows it.
+- A fitted photo is counted from the picture on the screen. While zoomed in, `WholePicture` (`app/whole_picture.h`) asks for a small picture, only when this
+  look was not counted yet: after an edit, or when the photo was never fitted. It has the priority of a thumbnail, so the picture on the screen is always first.
+- Its longest side is 1200 pixels, about that of the fitted photo in a window of 1600 x 900. While a slider moves it is 600.
+- In the crop tool the photo outside the frame counts too, as before.
+- A request `for_window` has statistics now, whatever its priority is.
+
+Clipped share on the GTX 1080 by the longest side of the picture, and the time with counting:
+
+| Photo | All pixels | 1200 | 600 | 300 |
+|---|---|---|---|---|
+| Sky, +1 EV, white | 64.16 % | 62.83 % | 62.29 % | 61.40 % |
+| Small light sources, white | 0.066 % | 0.066 % | 0.066 % | 0.060 % |
+| Single bright pixels, +1 EV, white | 0.037 % | 0.003 % | 0 | 0 |
+| Noise in the shadows, black | 2.70 % | 0.13 % | 0.02 % | 0 |
+| Time | 50 to 88 ms | 2.3 to 3.9 ms | 0.7 to 1.1 ms | 0.4 to 0.6 ms |
+
+Clipped areas are not lost, single pixels are, in the fitted picture as well. The visible part at 100 % counts every pixel. While dragging a slider at 100 %
+the counting adds up to 0.3 ms to the exposure and about 2 ms to the shadows (median 6.5 and 7.8 ms from the input to the frame).
+
+Overview map (package C20):
+
+- `OverviewMap` (`logic/overview_map.h`) is a `PhotoTool`: where the map and its frame are, and what the pointer does in it. `MapView` (`app/map_view.h`) draws
+  it. The button in the zoom bar and M are the action `toggle_map`; the settings remember it as `editor.map_shown`.
+- It shows the small picture of `WholePicture` as the third side of `PictureDisplay`, without a copy through main memory. With the map, a small picture is also
+  rendered once at the first zoom after edits in the fitted view. A JPEG has no small picture; the map draws its texture again.
+- `PhotoElement::average()` draws the picture several times with small offsets, because one point for each pixel flickers when 1200 pixels become 200.
+- It costs a slider nothing more while the histogram shows the whole photo. With the visible part it adds up to 0.8 ms to the exposure and about 2 ms to the shadows.
+- Escape ends a drag in the map but does not move the view back. The clipping marks (J) are visible in the map too.
 
 Known limits:
 
@@ -1209,7 +1242,8 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
   again repairs it. What can remain of the photo that was just being renamed is in the section on A8. The undo of the group is lost.
 - Undo skips a photo that was changed, renamed or moved since, and reports one whose old name is taken. A changed edit does not matter.
 - Renaming one photo keeps its own dialog. In the core it makes a group of one photo, so `undo_group` and `redo_group` work with the `group` in the
-  answer of `rename_photo`, with the same rules. The window does not offer it yet: it has to give `MovedFiles::group` to `ChangeSteps::remember()`.
+  answer of `rename_photo`, with the same rules. In the window it is one step of `ChangeSteps`, so Ctrl+Z in the gallery takes it back, also when it was
+  renamed in the editor. There Ctrl+Z belongs to the edits.
 - `DialogList` in `dialog_content.h` is a list of any length in a dialog. Only the rows in view exist, so 5,000 names are no slower than 20.
 - Every photo reads the names in its folder again before its files are touched, but only those that begin with its own name
   (`FileSystem::fileNames()` with a start). Windows looks them up in its index. Before, each photo read and compared all names of the folder.

@@ -39,7 +39,7 @@ class PictureSource
 public:
     /// The function is called from any thread when a picture is ready.
     PictureSource(std::shared_ptr<model::Renderer> renderer, std::function<void()> on_ready,
-        model::ViewId view = model::ViewId{1});
+        model::ViewId view = model::ViewId{1}, model::Priority priority = model::Priority::VisiblePreview);
 
     void request(PictureRequest request);
     /// A finished picture from before answers a new request, whose number it has.
@@ -61,6 +61,7 @@ private:
 
     std::shared_ptr<model::Renderer> m_renderer;
     model::ViewId m_view;
+    model::Priority m_priority;
     std::shared_ptr<Results> m_results; /// a completion can come after the end of the window
 };
 }

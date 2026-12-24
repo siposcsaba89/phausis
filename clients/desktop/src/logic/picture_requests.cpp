@@ -33,13 +33,17 @@ uint64_t PictureRequests::last() const
     return m_last;
 }
 
-bool asksForSame(const model::RenderRequest & request, const model::RenderRequest & other)
+bool haveSameLook(const model::RenderRequest & request, const model::RenderRequest & other)
 {
     return request.profile == other.profile &&
         request.white_balance.temperature() == other.white_balance.temperature() &&
         request.white_balance.tint() == other.white_balance.tint() &&
-        (request.state == other.state || *request.state == *other.state) &&
-        request.region == other.region && request.output_size == other.output_size;
+        (request.state == other.state || *request.state == *other.state);
+}
+
+bool asksForSame(const model::RenderRequest & request, const model::RenderRequest & other)
+{
+    return request.region == other.region && request.output_size == other.output_size && haveSameLook(request, other);
 }
 
 model::Size pictureSize(model::Size visible, bool copied, bool moving)
