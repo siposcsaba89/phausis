@@ -102,8 +102,8 @@ struct FinishedCopy
 class Importer
 {
 public:
-    explicit Importer(Import & import) :
-        m_import(import), m_disk(import.services.disk), m_folder(import.options.target.folder)
+    Importer(Import & import, ImportSource & source) :
+        m_import(import), m_source(source), m_disk(import.services.disk), m_folder(import.options.target.folder)
     {
     }
 
@@ -185,7 +185,7 @@ private:
         uint64_t hash = HASH_START, size = 0;
         const auto share = [&](uint64_t done) { return float(double(done) / double(std::max<uint64_t>(file.size, 1)) / 2.0); };
         model::Result<void> written;
-        const auto read = m_import.source->read(file, [&](std::string_view data) -> model::Result<void> {
+        const auto read = m_source.read(file, [&](std::string_view data) -> model::Result<void> {
             if (*m_import.stop)
                 return written = cancelled();
             hash = hashOf(data, hash);
@@ -218,7 +218,7 @@ private:
         const auto different = [&] {
             return error(model::ErrorCode::IoFailure, std::format("the copy of {} was not the same as the original", toUtf8(file.path)));
         };
-        const auto same = m_import.source->isSame(file, copy, progress);
+        const auto same = m_source.isSame(file, copy, progress);
         if (same)
             return *same ? model::Result<bool>(true) : different();
         if (same.error().code != model::ErrorCode::Unsupported)
@@ -380,6 +380,7 @@ private:
     }
 
     Import & m_import;
+    ImportSource & m_source;
     std::shared_ptr<FileSystem> m_disk;
     fs::path m_folder;
     std::vector<fs::path> m_names_at_start;
@@ -437,16 +438,16 @@ model::Result<uint64_t> startJob(Workspace & workspace, const std::shared_ptr<Im
     });
     import->finish = workspace.onMainThread<std::pair<size_t, model::Result<JobResult>>>(
         [steps](std::pair<size_t, model::Result<JobResult>> result) { (*steps)[result.first].finish(std::move(result.second)); });
-    startSourceWork(workspace.services(), {import->source, import->stop, [import] {
+    startSourceWork(workspace.services(), {import->source, import->stop, [import](ImportSource & source) {
         static_cast<void>(withoutExceptions([&]() -> model::Result<void> {
-            Importer(*import).run();
+            Importer(*import, source).run();
             return {};
         }));
-    }, [import, count] {
+    }, [import, count](const model::Error & problem) {
         const std::lock_guard lock(import->naming);
         import->is_given_up = true;
         for (size_t i = 0; i < count; ++i)
-            import->finish({i, error(model::ErrorCode::Cancelled, "the job was cancelled, but the source does not answer any more")});
+            import->finish({i, std::unexpected(problem)});
     }});
     return number;
 }
@@ -563,9 +564,10 @@ model::Result<uint64_t> startReadingCollection(Workspace & workspace, fs::path f
             [step](model::Result<JobResult> result) mutable { step.finish(std::move(result)); });
         const auto report = workspace.onMainThread<float>([step](float progress) mutable { step.report(progress); });
         const auto stop = step.stopFlag();
-        startSourceWork(workspace.services(), {source, stop, [services = forImport(workspace.services()), source, stop, finish, report] {
-            finish(withoutExceptions([&] { return readCollection(services, *source, *stop, report); }));
-        }, [finish] { finish(cancelled()); }});
+        startSourceWork(workspace.services(), {source, stop, [services = forImport(workspace.services()), stop, finish, report](
+            ImportSource & source) {
+            finish(withoutExceptions([&] { return readCollection(services, source, *stop, report); }));
+        }, [finish](const model::Error & problem) { finish(std::unexpected(problem)); }});
     });
 }
 }

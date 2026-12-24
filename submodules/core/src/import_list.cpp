@@ -310,12 +310,13 @@ void listImport(Workspace & workspace, std::shared_ptr<ImportSource> source, Imp
     submitFor<ImportList>(workspace, [&workspace, source = std::move(source), target = std::move(target), stop = std::move(stop),
         progress = std::move(progress)](std::function<void(model::Result<ImportList>)> finish) {
         const auto report = progress ? workspace.onMainThread<ImportCounts>(progress) : nullptr;
-        startSourceWork(workspace.services(), {source, stop, [services = forImport(workspace.services()), source, target, stop, report, finish] {
+        startSourceWork(workspace.services(), {source, stop, [services = forImport(workspace.services()), target, stop, report, finish](
+            ImportSource & source) {
             finish(withoutExceptions([&]() -> model::Result<ImportList> {
                 TargetFolders folders(services, target);
-                return readList(services, *source, target.folder.empty() ? nullptr : &folders, *stop, report);
+                return readList(services, source, target.folder.empty() ? nullptr : &folders, *stop, report);
             }));
-        }, [finish] { finish(cancelled()); }});
+        }, [finish](const model::Error & problem) { finish(std::unexpected(problem)); }});
     }, std::move(done));
 }
 

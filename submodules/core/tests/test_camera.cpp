@@ -67,6 +67,26 @@ protected:
         return *workspace->jobs().find(job.value().value());
     }
 
+    void limitSilence()
+    {
+        core::Services with_limit = services();
+        with_limit.longest_silence = 600ms;
+        workspace = std::make_unique<core::Workspace>(std::move(with_limit), core::WorkspaceSettings());
+    }
+
+    /// Everything on threads of its own, as in the program.
+    void runUntil(const std::function<bool()> & finished)
+    {
+        const auto start = std::chrono::steady_clock::now();
+        while (!finished() && std::chrono::steady_clock::now() < start + 20s)
+        {
+            workspace->runPending();
+            for (; !workers->waiting.empty(); workers->waiting.pop_front())
+                threads.emplace_back(std::move(workers->waiting.front()));
+            std::this_thread::sleep_for(5ms);
+        }
+    }
+
     std::vector<std::string> copied() const
     {
         std::vector<std::string> result;
@@ -85,6 +105,7 @@ protected:
 
     std::shared_ptr<SimulatedCamera> camera = std::make_shared<SimulatedCamera>();
     std::shared_ptr<SimulatedPlaces> cameras = std::make_shared<SimulatedPlaces>();
+    std::vector<std::jthread> threads;
 };
 
 std::string sourceText(const std::string & name)
@@ -309,19 +330,11 @@ TEST_F(CameraTest, PreviewsAreGivenUpOnlyWhenTheCameraIsSilent)
     camera->thumbnail_time = 200ms;
     const fs::path folder = "Canon EOS 77D/SD/DCIM/100CANON";
     std::vector<model::Result<std::vector<core::ImportPreview>>> answers;
-    std::vector<std::jthread> threads;
+    limitSilence();
     const auto read = [&] {
         core::readImportPreviews(*workspace, connect(), {folder / "IMG_0001.CR2", folder / "IMG_0002.CR2", folder / "IMG_0003.CR2",
-            folder / "IMG_0004.CR2"}, [&](auto answer) { answers.push_back(std::move(answer)); }, 600ms);
-        for (; !workers->waiting.empty(); workers->waiting.pop_front())
-            threads.emplace_back(std::move(workers->waiting.front()));
-        const size_t expected = answers.size() + 1;
-        const auto start = std::chrono::steady_clock::now();
-        while (answers.size() < expected && std::chrono::steady_clock::now() < start + 10s)
-        {
-            workspace->runPending();
-            std::this_thread::sleep_for(5ms);
-        }
+            folder / "IMG_0004.CR2"}, [&](auto answer) { answers.push_back(std::move(answer)); });
+        runUntil([&, expected = answers.size() + 1] { return answers.size() == expected; });
     };
     read();
     ASSERT_EQ(answers.size(), 1u);
@@ -338,6 +351,53 @@ TEST_F(CameraTest, PreviewsAreGivenUpOnlyWhenTheCameraIsSilent)
     workspace->runPending();
     ASSERT_EQ(answers.size(), 2u) << "exactly one answer, also when the camera comes back";
     EXPECT_EQ(answers[1].error().code, ErrorCode::Disconnected);
+}
+
+TEST_F(CameraTest, ImportEndsWhenTheCameraIsSilentAndKeepsWhatIsComplete)
+{
+    limitSilence();
+    std::optional<model::Result<Value>> answer;
+    const auto call = [&](const char * command) {
+        answer.reset();
+        core::run(*workspace, command, {{"source", "camera"}, {"folder", "D:/pictures"}}, Actor::Ai,
+            [&](model::Result<Value> result) { answer = std::move(result); });
+        runUntil([&] { return answer.has_value(); });
+    };
+    camera->hangs = true;
+    for (const char * command : {"list_new_photos", "import_photos"})
+    {
+        call(command);
+        ASSERT_TRUE(answer);
+        EXPECT_EQ(answer->error().code, ErrorCode::Disconnected) << command;
+    }
+    camera->hangs = false;
+
+    const auto originals = camera->contents;
+    std::atomic<bool> goes_on = false;
+    camera->block = 200;
+    camera->before_read = [&](const std::string & file, size_t position) {
+        std::this_thread::sleep_for(150ms);
+        while (file == name(3) && position > 0 && !goes_on)
+            std::this_thread::sleep_for(5ms);
+    };
+    files->in_the_middle = [](const fs::path &) { std::this_thread::sleep_for(900ms); };
+    call("import_photos");
+    ASSERT_TRUE(answer && *answer);
+    const core::Job & job = *workspace->jobs().find(uint64_t(std::get<int64_t>(answer->value().find("job")->data)));
+    runUntil([&] { return job.isFinished(); });
+    ASSERT_TRUE(job.isFinished());
+    goes_on = true;
+    threads.clear();
+    workspace->runPending();
+    for (size_t i = 0; i < 4; ++i)
+    {
+        EXPECT_EQ(job.items[i].result->has_value(), i < 2) << "slow bytes and a slow target are no silence";
+        if (i >= 2)
+            EXPECT_EQ(job.items[i].result->error().code, ErrorCode::Disconnected);
+    }
+    EXPECT_EQ(copied(), (std::vector<std::string>{"IMG_0001.CR2", "IMG_0002.CR2"}));
+    EXPECT_EQ(imported->entries.size(), 2u);
+    EXPECT_EQ(camera->contents, originals);
 }
 
 /// The photos on the camera are perhaps the only ones, so the code that talks to it must not even be able to change them.
