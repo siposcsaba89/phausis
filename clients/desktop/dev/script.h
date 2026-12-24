@@ -126,6 +126,8 @@ int measureSlider(Application & application, Script & script);
 /// Goes to the next photos, then waits in the gallery for more than two minutes. For a photo in a folder with ten. With a
 /// folder it only opens the first photo.
 int measureBrowsing(Application & application, Script & script);
+/// Eight photos forward and back, then quick keys and 20 s at rest. For the first photo in a folder with ten.
+int measureNextPhoto(Application & application, Script & script);
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
 /// For the user manual, from the photos that tools/manual_pictures.py prepares.
 int takeManualPictures(Application & application, Script & script, const std::filesystem::path & folder);

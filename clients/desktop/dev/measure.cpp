@@ -104,6 +104,29 @@ void changeDetail(Application & application, Script & script)
     }
     print("Exposure during the detail work", moved);
 }
+
+/// From the key to the first and to the finished picture of the next photo.
+bool goThrough(Application & application, Script & script, SDL_Keycode key, int photos)
+{
+    std::vector<double> first, finished;
+    for (int i = 0; i < photos; ++i)
+    {
+        script.runFor(1500);
+        const uint64_t asked = application.requestedPicture();
+        const double start = now();
+        script.key(key);
+        if (!script.waitUntil([&] { return application.shownPicture() > asked; }))
+            break;
+        first.push_back(now() - start);
+        script.settle();
+        finished.push_back(now() - start);
+    }
+    if (first.empty())
+        return false;
+    print("Next photo, from the key to the first picture", first);
+    print("Next photo, from the key to the finished picture", finished);
+    return true;
+}
 }
 
 int runMeasurements(Application & application, Script & script)
@@ -152,10 +175,50 @@ int measureSlider(Application & application, Script & script)
     return 0;
 }
 
+int measureNextPhoto(Application & application, Script & script)
+{
+    constexpr int PHOTOS = 8, QUICK = 5;
+    const auto position = [&] { return application.gallery().positionOf(application.gallery().current()); };
+    const auto printMemory = [] { std::printf("Private memory %.0f MB\n", double(system::privateMemory()) / MEGABYTE); };
+    if (!script.settle() || application.isInGallery())
+        return 1;
+    for (const SDL_Keycode key : {SDLK_RIGHT, SDLK_LEFT})
+        if (!goThrough(application, script, key, PHOTOS))
+            return 1;
+    script.runFor(1500);
+    printMemory();
+
+    std::vector<double> times;
+    for (const SDL_Keycode key : {SDLK_RIGHT, SDLK_LEFT, SDLK_RIGHT})
+    {
+        const int before = position();
+        for (int i = 0; i < QUICK; ++i)
+        {
+            script.key(key);
+            script.runFor(100);
+        }
+        const double start = now();
+        script.settle();
+        times.push_back(now() - start);
+        std::printf("%d quick keys went %d photos\n", QUICK, std::abs(position() - before));
+        script.runFor(1500);
+    }
+    print("After the quick keys, to the finished picture", times);
+    printMemory();
+
+    const int frames = application.framesDrawn();
+    int steps = 0;
+    std::printf("At rest\n");
+    std::fflush(stdout);
+    for (const double end = now() + 20'000.0; now() < end; ++steps)
+        application.step(std::chrono::duration<double, std::milli>(end - now()));
+    std::printf("20 s at rest: %d steps, %d frames\n", steps, application.framesDrawn() - frames);
+    std::fflush(stdout);
+    return 0;
+}
+
 int measureBrowsing(Application & application, Script & script)
 {
-    constexpr int PHOTOS = 8;
-    std::vector<double> first, finished;
     if (!script.settle())
         return 1;
     if (application.isInGallery())
@@ -168,22 +231,8 @@ int measureBrowsing(Application & application, Script & script)
         std::printf("First photo of this start, until its first picture %.1f ms\n", now() - start);
         return 0;
     }
-    for (int i = 0; i < PHOTOS; ++i)
-    {
-        script.runFor(1500);
-        const uint64_t asked = application.requestedPicture();
-        const double start = now();
-        script.key(SDLK_RIGHT);
-        if (!script.waitUntil([&] { return application.shownPicture() > asked; }))
-            break;
-        first.push_back(now() - start);
-        script.settle();
-        finished.push_back(now() - start);
-    }
-    if (first.empty())
+    if (!goThrough(application, script, SDLK_RIGHT, 8))
         return 1;
-    print("Next photo, from the key to the first picture", first);
-    print("Next photo, from the key to the finished picture", finished);
 
     application.showGallery();
     script.settle();

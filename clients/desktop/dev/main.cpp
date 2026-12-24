@@ -28,6 +28,7 @@ struct DevOptions
     bool compare = false;
     bool spots = false;
     bool browse = false;
+    bool next = false;
     bool slider = false;
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
@@ -65,6 +66,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.spots = true;
         else if (argument == "--measure-slider")
             options.slider = true;
+        else if (argument == "--measure-next-photo")
+            options.next = true;
         else if (argument == "--measure-browsing")
             options.browse = true;
         else if (argument == "--copy-pictures")
@@ -211,6 +214,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.spots ? dev::measureSpots(application, script) :
         options.slider ? dev::measureSlider(application, script) :
         options.browse ? dev::measureBrowsing(application, script) :
+        options.next ? dev::measureNextPhoto(application, script) :
         options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
         options.manual_pictures ? dev::takeManualPictures(application, script, *options.manual_pictures) :
         dev::runScreenshots(application, script, *options.screenshots);
@@ -256,7 +260,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    if (options.checks || options.panel || options.catalogue || options.measure || options.compare || options.spots || options.browse || options.slider ||
+    if (options.checks || options.panel || options.catalogue || options.measure || options.compare || options.spots || options.browse || options.next || options.slider ||
         options.gallery || options.report || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));
