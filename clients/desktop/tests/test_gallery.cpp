@@ -127,4 +127,7 @@ TEST(Keys, LettersBelongToTheSearchFieldWhileTyping)
     EXPECT_EQ(keyCommand({.key = '5'}, true), KeyCommand::None);
     EXPECT_EQ(keyCommand({.key = '5'}, false), KeyCommand::Rate5);
     EXPECT_EQ(keyCommand({.key = '0', .control = true}, false), KeyCommand::ZoomFit);
+    EXPECT_EQ(keyCommand({.key = 'y'}, false), KeyCommand::ShowBefore);
+    EXPECT_EQ(keyCommand({.key = '\\'}, false), KeyCommand::ShowBefore);
+    EXPECT_EQ(keyCommand({.key = 'y'}, true), KeyCommand::None);
 }
