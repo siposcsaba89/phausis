@@ -19,7 +19,6 @@ env:
   VCPKG: E:/vcpkg
   INNO_SETUP: E:\tools\innosetup-7.1.1
   GH: E:\tools\gh\gh.exe
-  PUBLISHER: ''
 
 defaults:
   run:
@@ -39,9 +38,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The checkout only has access to this repository. CVLight comes with the git login of the Windows account of the runner.
       - name: Get the submodules
+        timeout-minutes: 10
         env:
-          # The name of the secret with read access to the CVLight repository. Without it the git login of the runner is used.
+          # Optional: the name of a secret with a token that may read CVLight, for a runner without that git login.
           CVLIGHT_TOKEN: ${{ secrets.CVLIGHT_TOKEN }}
           GIT_TERMINAL_PROMPT: 0
           GCM_INTERACTIVE: never
@@ -55,6 +56,9 @@ jobs:
           }
           git submodule sync
           git submodule update --init --force
+          if ($LASTEXITCODE -ne 0) {
+              throw 'Could not get the submodules. Either the Windows account of the runner has no git login for CVLight, or a commit was not pushed. See docs/release.md.'
+          }
 
       - name: Find the version
         id: version
@@ -89,8 +93,7 @@ jobs:
             -DBUILD_DESKTOP=ON ^
             -DBUILD_UNIT_TESTS=ON ^
             -DBUILD_EXAMPLES=OFF ^
-            "-DPIXELLIGHT_VERSION=%VERSION%" ^
-            "-DPIXELLIGHT_PUBLISHER=%PUBLISHER%"
+            "-DPIXELLIGHT_VERSION=%VERSION%"
 
       - name: Build
         shell: cmd

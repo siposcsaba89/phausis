@@ -66,13 +66,14 @@ It has to be a Windows computer with these. The paths are at the top of the work
    runner on Windows gets.
 4. It also asks whether to run as a service. For a private computer answer **no**.
 
-**Started by hand (recommended).** Run `run.cmd` when you make a release and close it afterwards. Nothing can run on your computer at other
-times. While it runs, the workflow has the same rights as you, so it can read your files.
+**Started by hand, with your own Windows account (recommended).** Run `run.cmd` when you make a release and close it afterwards. It uses
+your git login for `CVLight`, and nothing can run on your computer at other times. While it runs, the workflow has the same rights as you,
+so it can read your files.
 
-**As a service.** It always waits for work and needs administrator rights to install. By default it uses the account `NETWORK SERVICE`,
-which sees fewer of your files, but it also doesn't have your git login or the `PATH` of your user.
+**As a service.** It always waits for work and needs administrator rights to install. By default it uses the account `NETWORK SERVICE`.
+That account sees fewer of your files, but it has neither your git login for `CVLight` nor the `PATH` of your user, so it needs the secret below.
 
-The safest is a separate Windows account without administrator rights that starts the runner by hand.
+A separate Windows account without administrator rights, also started by hand, protects your files best. It needs its own git login or the secret.
 
 ### Keeping it safe
 
@@ -81,14 +82,18 @@ The safest is a separate Windows account without administrator rights that start
 - If the repository becomes public, remove the runner first.
 - The actions of others are fixed to one commit. When you update one, copy the commit of the new version from its own repository.
 
-## The secret
+## Access to CVLight
 
-`CVLight` is on Azure DevOps, so the runner needs access to it. In GitHub open Settings, Secrets and variables, Actions, and make the secret
-`CVLIGHT_TOKEN` with a personal access token of Azure DevOps. It needs only the scope Code (Read), for the one organization.
+`CVLight` is on Azure DevOps. Normally no secret is needed: git on this computer already has a login for it, and a runner started by hand with
+your account uses it. To check it, run in PowerShell in the folder of PixelLight:
 
-- If you already have such a secret under another name, change the name in the step "Get the submodules". It is only there.
-- Tokens for all organizations ("global") are being switched off by Azure DevOps, at the latest on 27 January 2027. If yours is one of those, make a new one.
-- Without the secret the runner uses the git login of the Windows account it runs with. It must have opened CVLight once before.
+    git ls-remote https://siposcsaba89.visualstudio.com/DefaultCollection/_git/CVLight
+
+If the login has expired, a window asks for it there. The workflow never shows a window: it stops with "Could not get the submodules".
+
+Only a runner with another account needs a secret. Make a personal access token in Azure DevOps with only the scope Code (Read) for this one
+organization. Put it in GitHub under Settings, Secrets and variables, Actions, with the name `CVLIGHT_TOKEN`. The workflow uses this name in one
+place, the step "Get the submodules".
 
 ## The installer
 
@@ -118,12 +123,21 @@ Use an empty folder: everything in it goes into the installer. If CMake doesn't 
 | Hungarian | Included | Included | Included |
 | Cost for commercial use | Free by its licence. The authors ask commercial users with more than 5000 USD of yearly revenue to buy a licence, but don't require it | Free | A maintenance fee for its releases from 10,000 USD of yearly revenue |
 
+## Publisher and licences
+
+The publisher is Csaba Sipos. The name is in `cmake/program_version.cmake`, and the installer takes it from the program. It is also in the headers
+of `crx.cpp`, `nikon_compressed.cpp` and `camera_matrices.cpp`, because their licence, the CDDL, wants whoever changed them to be named. The source of these
+three files is installed in `licences\libraw-source`.
+
+`release/COPYRIGHT.txt` is installed with the programs. It reserves all rights in PixelLight itself, and says that the parts of others keep their licences.
+
 ## Open decisions
 
-1. **Publisher name.** It appears in the installer, in the list of installed programs and in the properties of the programs. Set `PUBLISHER` at the top of the workflow.
-   It is left out while empty.
-2. **Name in the files from LibRaw.** `crx.cpp`, `nikon_compressed.cpp` and `camera_matrices.cpp` in `submodules/rawdecode/src` say "Changed for
-   PixelLight in 2026". Their licence, the CDDL, wants the one who made the changes to be named (section 3.3). The source of the three files is
-   installed in `licences\libraw-source`.
-3. **Licence of PixelLight.** There is none yet, and the installer shows none. Without one, nobody has a clear right to use or copy the program.
-4. **Signing.** Whether to buy a certificate.
+1. **Licence of PixelLight.** With "All rights reserved" nobody has written permission to use the program, not even testers. Decide this before the
+   first public release, and then change `release/COPYRIGHT.txt`.
+2. **Licence of the DNG SDK, before the first release.** Adobe's SDK has its own agreement beside the patent licence that is already included. Adobe's page can't be
+   downloaded by a program. Open https://www.adobe.com/support/downloads/dng/dng_sdk_eula_mac.html, save the text as `release/dng-sdk-licence.txt`,
+   and add it to the row of the SDK in `CREDITS.md`. It is then installed as `licences\dng-sdk-licence.txt`. Read these points in it: the notices of Adobe have to
+   be kept, the names and logos of Adobe may not advertise the program, and whoever distributes the SDK in a commercial product has to
+   protect Adobe from claims that come from it.
+3. **Signing.** Whether to buy a certificate.
