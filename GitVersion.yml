@@ -1,0 +1,25 @@
+workflow: GitHubFlow/v1
+next-version: 1.0.0
+mode: ContinuousDelivery
+label: beta
+increment: Minor
+commit-message-incrementing: Disabled
+strategies:
+  - ConfiguredNextVersion
+  - TaggedCommit
+branches:
+  main:
+    label: beta
+    increment: Minor
+  unknown:
+    mode: ContinuousDelivery
+    label: beta
+    increment: Minor
+    regex: .+
+    source-branches: []
+  release:
+    regex: ^$
+  feature:
+    regex: ^$
+  pull-request:
+    regex: ^$
