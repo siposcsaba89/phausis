@@ -7,7 +7,6 @@
 #include <format>
 #include <limits>
 #include <core/file_system.h>
-#include <model/geometry.h>
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
 #include "app/folder_dialog.h"
@@ -28,9 +27,6 @@ constexpr double WAIT_STEP = 5.0;
 constexpr float WHEEL_ZOOM = 1.25f;
 constexpr float PICK_RADIUS = 5.0f; /// dp
 constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
-constexpr float CROP_MARGIN = 14.0f; /// dp around the photo, for the handles
-constexpr float CROP_REACH = 12.0f; /// dp
-constexpr float LINE_MARGIN = 17.0f; /// dp; the handle of the comparison stays on the photo
 constexpr double NEVER = std::numeric_limits<double>::infinity();
 
 double now()
@@ -106,11 +102,8 @@ Application::~Application()
     m_steps.reset();
     m_progress.reset();
     m_dialogs.reset();
-    m_comparison.reset();
-    m_jpegs.reset();
-    m_pictures.reset();
+    m_flow.reset();
     m_explorer.reset();
-    m_tones.reset();
     m_photo_data.reset();
     m_gallery.reset();
     m_curve.reset();
@@ -178,10 +171,7 @@ model::Result<void> Application::start()
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
     m_renderer = m_create_renderer(*m_graphics);
     startCore(std::move(*lock));
-    m_pictures = std::make_unique<PictureSource>(m_renderer, m_wake_up.signal());
-    m_comparison = std::make_unique<Comparison>(m_renderer, *m_pictures, m_wake_up.signal());
-    m_jpegs = std::make_unique<JpegPictures>(m_graphics->device(), m_workspace->services().source, m_pictures->answers());
-    m_tones = std::make_unique<ToneSource>(m_renderer, m_wake_up.signal());
+    startPictures();
 
     if (!m_options.native_title_bar)
         m_own_title_bar = m_title_bar.install(m_window.get(),
@@ -205,6 +195,17 @@ model::Result<void> Application::start()
     if (!m_options.hidden)
         SDL_ShowWindow(m_window.get());
     return {};
+}
+
+void Application::startPictures()
+{
+    m_flow = std::make_unique<PictureFlow>(PictureFlow::Parts{m_renderer, m_workspace->services().source, *m_graphics, *m_ui,
+        *m_editor, m_view, *m_crop, *m_curve},
+        PictureFlow::Callbacks{.on_ready = m_wake_up.signal(),
+            .on_change = [this](DrawReason reason) { m_reasons.add(reason); },
+            .on_shown = [this] { m_ui->show(content()); },
+            .fail = [this](const model::Error & error) { fail(error); },
+            .scale = [this] { return windowScale(); }});
 }
 
 void Application::startCore(common::DataLock lock)
@@ -351,9 +352,7 @@ void Application::changeLanguage()
     }
     m_explorer->moveTo(m_ui->document());
     m_dialogs->pullToFront();
-    m_ui->showHistogram(m_statistics.transform(shapeOf));
-    showTones();
-    placePicture();
+    m_flow->showAgain();
 }
 
 bool Application::close()
@@ -408,12 +407,11 @@ bool Application::isMoving() const
 bool Application::isSettled() const
 {
     if (!m_editor->opening().empty() || m_paths_done != m_path_number || isMoving() || m_reasons.any() || m_prepared ||
-        m_pictures->hasPicture() || m_late_picture || m_pair_is_outdated || !m_gallery->isIdle() || !m_steps->isIdle())
+        m_flow->isWaiting() || !m_gallery->isIdle() || !m_steps->isIdle())
         return false;
     if (m_in_gallery)
         return m_photo_data->isIdle() && m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
-    return m_shown.number == m_requests.last() && !m_tones->isBusy() && !(m_comparison->isOn() && m_comparison->isBusy()) &&
-        m_shown.photo_number == m_editor->photoNumber() && m_ui->context().GetNextUpdateDelay() > 0.1;
+    return m_flow->showsLastRequest() && m_ui->context().GetNextUpdateDelay() > 0.1;
 }
 
 bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
@@ -473,13 +471,13 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     if (m_view.isMoving())
         m_reasons.add(DrawReason::Zoom);
-    if (hasNewPicture() || m_tones->hasTones())
+    if (m_flow->hasNewPicture() || m_flow->hasTones())
         m_reasons.add(DrawReason::Picture);
     if (isWaitingForPhoto())
         return m_running;
     if (!m_prepared && m_reasons.any())
         prepare();
-    if (m_prepared && (hasNewPicture() || now() >= m_hold_until))
+    if (m_prepared && (m_flow->hasNewPicture() || now() >= m_hold_until))
         paint();
     return m_running;
 }
@@ -615,9 +613,7 @@ void Application::showGallery()
     finishKeys();
     m_ui->leaveTextField();
     m_in_gallery = true;
-    stopComparison();
-    m_before.reset();
-    m_kept.reset();
+    m_flow->leavePhoto();
     m_reasons.add(DrawReason::Gallery);
 }
 
@@ -699,12 +695,12 @@ WindowContent Application::content() const
     content.badge = m_options.badge;
     describeCurve(content, m_texts, *m_curve);
     content.help = m_help;
-    content.shows_before = m_before.has_value();
+    content.shows_before = m_flow->isUnedited();
     content.tool = m_tool;
     describeCrop(content, m_texts, *m_editor, *m_crop);
-    if (m_statistics)
-        describeClipping(content, m_texts, *m_statistics);
-    if (m_fringes_missing)
+    if (const auto & statistics = m_flow->statistics())
+        describeClipping(content, m_texts, *statistics);
+    if (m_flow->isMissingFringes())
         showAsMissing(content.sections, model::ParamId::fringe_correction, m_texts("lens.not_measurable"));
     if (const core::Document * document = m_editor->document())
     {
@@ -745,9 +741,7 @@ void Application::prepare()
     if (m_view_photo != m_editor->photoNumber())
     {
         m_view_photo = m_editor->photoNumber();
-        stopComparison();
-        m_before.reset();
-        m_kept.reset();
+        m_flow->startPhoto();
         m_files->photoOpened();
         if (const core::Document * document = m_editor->document())
         {
@@ -759,16 +753,10 @@ void Application::prepare()
         m_panning.reset();
         m_ui->dropTypedText();
         setTool(Tool::None);
-        m_ui->placePicture({});
         m_dialogs->closeMenu();
-        m_statistics.reset();
-        m_fringes_missing = false;
-        m_ui->showHistogram(std::nullopt);
         m_help.clear();
-        m_curve_inputs.reset();
-        showTones();
     }
-    updateBefore();
+    m_flow->updateBefore(m_in_gallery, m_tool);
     if (m_tool == Tool::Crop && !m_crop->isOpen()) // its photo was moved meanwhile
         setTool(Tool::None);
     m_explorer->prepare();
@@ -792,260 +780,8 @@ void Application::prepare()
         m_ui->show(content());
         m_ui->update();
     }
-    requestPicture();
-    requestTones();
-}
-
-void Application::requestPicture()
-{
-    m_hold_until = 0.0;
-    const core::Document * document = m_editor->document();
-    if (!document || m_view.canvas().width <= 0 || m_view.canvas().height <= 0)
-        return;
-    if (document->isOnlyShown())
-        return requestJpeg(*document);
-    std::shared_ptr<const model::EditState> state = pictureState();
-    m_image_geometry = model::geometryOf(document->info(), *state);
-    m_crop_view.reset();
-    if (m_tool == Tool::Crop)
-    {
-        m_crop->setCanvas(m_view.canvas(), CROP_MARGIN * windowScale(), CROP_REACH * windowScale());
-        m_crop_view = m_crop->view();
-        m_ui->showCrop(m_crop->frame(), m_crop->isDragging() || m_editor->isChanging());
-        model::EditState whole = *state;
-        whole.framing = wholePhoto(m_image_geometry).framing;
-        state = std::make_shared<const model::EditState>(std::move(whole));
-        if (!m_editor->isChanging() || m_crop_picture == model::Size())
-            m_crop_picture = m_crop->pictureSize();
-    }
-    else
-        m_view.setPhotoSize(document->imageSize(*state));
-    model::RenderRequest request = document->renderRequest(state);
-    request.region = m_crop_view ? model::Rect() : m_view.region();
-    request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures->copies(), isMoving());
-    const bool toggled = std::exchange(m_before_toggled, false);
-    if (m_comparison->isOn())
-        return requestPair(*document, std::move(request));
-    const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
-    if (!number)
-        return;
-    request.may_be_unfinished = true;
-    m_asked = {*number, m_editor->photoNumber(), model::geometryOf(document->info(), *state), std::move(request)};
-    m_hold_until = now() + HOLD_TIME;
-    if (m_kept && asksForSame(m_kept->render, m_asked.render))
-    {
-        m_kept->number = *number;
-        m_pictures->reuse(std::move(*std::exchange(m_kept, m_on_screen)));
-        return;
-    }
-    if (toggled)
-        m_kept = m_on_screen;
-    else if (m_kept && (m_kept->render.region != m_asked.render.region ||
-        m_kept->render.output_size != m_asked.render.output_size))
-        m_kept.reset();
-    m_pictures->request(m_asked);
-}
-
-void Application::requestPair(const core::Document & document, model::RenderRequest edited)
-{
-    m_comparison->collect();
-    if (m_comparison->isWaiting())
-    {
-        m_pair_is_outdated = true;
-        return;
-    }
-    m_pair_is_outdated = false;
-    model::RenderRequest before = document.renderRequest(stateBefore());
-    before.region = edited.region;
-    before.output_size = pictureSize(m_view.size(), m_pictures->copies(), m_view.isMoving() || m_panning);
-    m_comparison->prepare(edited, before);
-    const auto ask = [&](gpu::PictureSide side, PictureRequests & requests, model::RenderRequest request) {
-        const std::optional<uint64_t> number = requests.next(m_editor->photoNumber(), request);
-        if (!number)
-            return;
-        request.may_be_unfinished = true;
-        PictureRequest asked{*number, m_editor->photoNumber(), m_image_geometry, std::move(request)};
-        if (side == gpu::PictureSide::Edited)
-            m_asked = asked;
-        m_hold_until = now() + HOLD_TIME;
-        for (const auto & known : {m_on_screen, m_kept})
-            if (known && known->photo_number == asked.photo_number && asksForSame(known->render, asked.render))
-            {
-                FinishedPicture picture = *known;
-                picture.number = *number;
-                return m_comparison->put(side, std::move(picture));
-            }
-        m_comparison->request(side, std::move(asked));
-    };
-    ask(gpu::PictureSide::Edited, m_requests, std::move(edited));
-    ask(gpu::PictureSide::Before, m_comparison->requestsBefore(), std::move(before));
-    m_on_screen.reset();
-    m_kept.reset();
-}
-
-void Application::requestJpeg(const core::Document & document)
-{
-    m_image_geometry = document.geometry();
-    m_crop_view.reset();
-    model::RenderRequest request = document.renderRequest(document.state());
-    request.output_size = document.imageSize();
-    const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
-    if (!number)
-        return;
-    request.output_size = m_view.size();
-    request.may_be_unfinished = true;
-    m_asked = {*number, m_editor->photoNumber(), document.geometry(), std::move(request)};
-    m_hold_until = now() + HOLD_TIME;
-    m_jpegs->request(m_asked, document.photo(), document.info());
-}
-
-void Application::requestTones()
-{
-    const core::Document * document = m_editor->document();
-    if (!document || document->isOnlyShown() || m_view.isMoving() || m_panning || !showsBefore(m_curve->background()) ||
-        !m_ui->isCurveVisible())
-        return;
-    model::RenderRequest request = document->renderRequest(pictureState());
-    request.region = m_view.region();
-    request.output_size = m_view.size();
-    m_tones->request(m_editor->photoNumber(), std::move(request));
-}
-
-void Application::takeTones()
-{
-    if (const auto tones = m_tones->take(); tones && tones->photo_number == m_editor->photoNumber())
-    {
-        m_curve_inputs = tones->line;
-        showTones();
-    }
-}
-
-void Application::showTones()
-{
-    const CurveBackground background = m_curve->background();
-    std::optional<HistogramLine> after;
-    if (showsAfter(background) && m_statistics)
-        after = lineOf(*m_statistics);
-    m_ui->showTones(showsBefore(background) ? m_curve_inputs : std::nullopt, after);
-}
-
-bool Application::hasNewPicture()
-{
-    if (!m_comparison->isOn())
-        return m_pictures->hasPicture() || m_late_picture;
-    m_comparison->collect();
-    return m_comparison->isReady();
-}
-
-void Application::takePicture()
-{
-    if (m_comparison->isOn())
-        takePair();
-    else
-    {
-        std::optional<FinishedPicture> finished = m_pictures->take();
-        std::optional<FinishedPicture> late = std::exchange(m_late_picture, std::nullopt);
-        if (!finished)
-            finished = std::move(late);
-        if (finished && finished->photo_number == m_editor->photoNumber())
-        {
-            const bool can_be_kept = finished->picture &&
-                std::holds_alternative<std::shared_ptr<gpu::DisplayPicture>>(*finished->picture);
-            m_on_screen = can_be_kept ? finished : std::nullopt;
-            if (showPicture(*finished, gpu::PictureSide::Edited) && !finished->has_detail &&
-                finished->number == m_requests.last())
-            {
-                m_asked.number = m_requests.nextFinished();
-                m_asked.render.may_be_unfinished = false;
-                if (const core::Document * document = m_editor->document(); document && document->isOnlyShown())
-                    m_jpegs->request(m_asked, document->photo(), document->info());
-                else
-                    m_pictures->request(m_asked);
-            }
-        }
-    }
-    placePicture();
-}
-
-void Application::takePair()
-{
-    if (!m_comparison->isReady())
-        return;
-    Comparison::Pair pair = m_comparison->take();
-    for (auto * picture : {&pair.edited, &pair.before})
-    {
-        const bool is_edited = picture == &pair.edited;
-        const gpu::PictureSide side = is_edited ? gpu::PictureSide::Edited : gpu::PictureSide::Before;
-        if (!*picture)
-            continue;
-        if (!showPicture(**picture, side))
-            return stopComparison();
-        PictureRequests & requests = is_edited ? m_requests : m_comparison->requestsBefore();
-        if (!(*picture)->has_detail && (*picture)->number == requests.last())
-            m_comparison->finish(side, requests);
-    }
-    if (m_pair_is_outdated)
-        m_reasons.add(DrawReason::Zoom);
-}
-
-bool Application::showPicture(FinishedPicture & picture, gpu::PictureSide side)
-{
-    const bool is_edited = side == gpu::PictureSide::Edited;
-    if (m_shown.photo_number != picture.photo_number)
-        m_shown.region.reset();
-    if (is_edited)
-        m_shown.number = picture.number;
-    m_shown.photo_number = picture.photo_number;
-    const model::Result<void> shown = picture.picture ? m_graphics->show(std::move(*picture.picture), side) :
-        std::unexpected(picture.picture.error());
-    if (!shown)
-    {
-        std::fprintf(stderr, "Picture %llu: %s\n", static_cast<unsigned long long>(picture.number),
-            shown.error().message.c_str());
-        m_editor->showNotice(couldNotShow(shown.error()));
-        return false;
-    }
-    m_shown.region = picture.render.region;
-    m_shown.geometry = picture.geometry;
-    if (is_edited)
-    {
-        m_statistics = picture.statistics;
-        if (!m_before)
-            m_fringes_missing = picture.fringes_missing;
-        m_ui->showHistogram(m_statistics.transform(shapeOf));
-        showTones();
-    }
-    if (picture.detail_skipped && std::exchange(m_told_detail_skipped, picture.photo_number) != picture.photo_number)
-        m_editor->showNotice(detailSkipped());
-    m_ui->show(content());
-    if (m_first_picture == 0.0)
-        m_first_picture = system::millisecondsSinceStart();
-    return true;
-}
-
-void Application::placePicture()
-{
-    m_ui->placePicture(pictureOutline());
-    if (!m_comparison->isShown())
-        return m_ui->splitPicture(std::nullopt);
-    CompareLine & line = m_comparison->line();
-    line.setRoom(visiblePart(m_view.place({}), m_view.canvas()), LINE_MARGIN * windowScale());
-    m_ui->splitPicture(Ui::Split{line.room(), line.position(), line.isDragging()});
-}
-
-std::shared_ptr<const model::EditState> Application::pictureState() const
-{
-    return m_before ? m_before->state : m_editor->shownState();
-}
-
-std::shared_ptr<const model::EditState> Application::stateBefore() const
-{
-    const core::Document * document = m_editor->document();
-    if (!document)
-        return nullptr;
-    model::EditState state = *document->history().entries().front().state;
-    state.framing = m_editor->shownState()->framing;
-    return std::make_shared<const model::EditState>(std::move(state));
+    m_hold_until = m_flow->requestPicture(m_tool, m_panning.has_value()) ? now() + HOLD_TIME : 0.0;
+    m_flow->requestTones(m_panning.has_value());
 }
 
 bool Application::isOnlyShown() const
@@ -1054,26 +790,14 @@ bool Application::isOnlyShown() const
     return !m_in_gallery && document && document->isOnlyShown();
 }
 
-bool Application::isEdited() const
-{
-    const std::shared_ptr<const model::EditState> before = stateBefore();
-    return before && *before != *m_editor->shownState();
-}
-
 void Application::toggleBefore()
 {
     if (isOnlyShown())
         return m_editor->showNotice(simple("notice.jpeg_only_shown"));
     leaveControls();
-    stopComparison();
-    if (m_before)
-        m_before.reset();
-    else if (const auto state = stateBefore(); state && *state != *m_editor->shownState())
-    {
+    m_flow->toggleBefore();
+    if (m_flow->isUnedited())
         setTool(Tool::None);
-        m_before = Before{state, m_editor->document()->revision()};
-    }
-    m_before_toggled = true;
 }
 
 void Application::toggleComparison()
@@ -1081,53 +805,9 @@ void Application::toggleComparison()
     if (isOnlyShown())
         return m_editor->showNotice(simple("notice.jpeg_only_shown"));
     leaveControls();
-    if (m_comparison->isOn())
-        return stopComparison();
-    const auto state = stateBefore();
-    if (!state || *state == *m_editor->shownState())
-        return;
-    setTool(Tool::None);
-    m_before.reset();
-    m_comparison->start(m_requests.last());
-    m_requests.askAgain();
-}
-
-void Application::stopComparison()
-{
-    if (!m_comparison->isOn())
-        return;
-    Comparison::Left left = m_comparison->stop();
-    m_on_screen = std::move(left.edited);
-    m_kept = std::move(left.before);
-    m_late_picture = std::move(left.late);
-    m_pair_is_outdated = false;
-    if (const auto hidden = m_graphics->hideBefore(); !hidden)
-        fail(hidden.error());
-    m_reasons.add(DrawReason::Picture);
-}
-
-void Application::updateBefore()
-{
-    const core::Document * document = m_editor->document();
-    if (m_in_gallery || !document || m_tool != Tool::None)
-        stopComparison();
-    if (m_before && (m_in_gallery || !document || document->revision() != m_before->revision || m_editor->isChanging() ||
-        m_tool != Tool::None))
-    {
-        m_before.reset();
-        m_before_toggled = true;
-    }
-}
-
-PictureOutline Application::pictureOutline() const
-{
-    if (!m_shown.region || m_shown.photo_number != m_editor->photoNumber())
-        return {};
-    if (m_crop_view)
-        return outlineOf(m_shown.geometry, *m_shown.region, *m_crop_view, false);
-    if (m_shown.geometry == m_image_geometry)
-        return outlineOf(m_view.place(*m_shown.region));
-    return outlineOf(m_shown.geometry, *m_shown.region, viewIn(m_image_geometry, m_view.place({})), true);
+    m_flow->toggleComparison();
+    if (m_flow->comparison().isOn())
+        setTool(Tool::None);
 }
 
 void Application::paint()
@@ -1136,8 +816,8 @@ void Application::paint()
         return;
     m_drawing = true;
     m_prepared = false;
-    takePicture();
-    takeTones();
+    m_flow->takePicture();
+    m_flow->takeTones();
     m_ui->context().Update();
     const auto drawn = m_graphics->draw(windowPixels(), [this] { m_ui->context().Render(); });
     m_drawing = false;
@@ -1335,7 +1015,7 @@ void Application::handleMotion(SDL_Event & event)
         m_crop->move(point);
     else if (m_tool == Tool::Crop && event.motion.state == 0)
         m_ui->showCropPointer(m_crop->partAt(point));
-    if (m_comparison->line().move(point.x))
+    if (m_flow->comparison().line().move(point.x))
         m_reasons.add(DrawReason::Pointer);
     if (m_pick && std::hypot(point.x - m_pick->x, point.y - m_pick->y) > CLICK_DISTANCE * windowScale())
         m_pick.reset();
@@ -1346,7 +1026,7 @@ void Application::handleMotion(SDL_Event & event)
         m_reasons.add(DrawReason::Zoom);
     }
     const bool drags_ui = event.motion.state != 0 && !isMoving() && !m_curve->isDragging() && !m_crop->isDragging() &&
-        !m_comparison->line().isDragging();
+        !m_flow->comparison().line().isDragging();
     if (before != m_ui->context().GetHoverElement() || drags_ui)
         m_reasons.add(DrawReason::Pointer);
 }
@@ -1356,7 +1036,7 @@ void Application::stopPointer()
     m_curve->release();
     m_editor->releaseSlider();
     m_crop->release();
-    m_comparison->line().release();
+    m_flow->comparison().line().release();
     if (m_panning)
         m_reasons.add(DrawReason::Zoom);
     m_panning.reset();
@@ -1381,7 +1061,7 @@ void Application::setTool(Tool tool, bool keep_crop)
         m_ui->leavePanel();
     if (m_tool == Tool::Crop)
         keep_crop ? m_crop->commit() : m_crop->cancel();
-    m_crop_picture = {};
+    m_flow->startTool();
     m_tool = tool == Tool::Crop && !m_crop->start() ? Tool::None : tool;
 }
 
@@ -1403,9 +1083,9 @@ void Application::pickWhiteBalance(model::Point point)
 {
     const core::Document * document = m_editor->document();
     const std::optional<model::Point> on_photo = m_view.photoPoint(point);
-    if (!document || !on_photo || !m_shown.region || m_shown.photo_number != m_editor->photoNumber())
+    if (!document || !on_photo || !m_flow->showsPhoto())
         return;
-    if (m_shown.geometry != document->geometry() || m_image_geometry != document->geometry())
+    if (!m_flow->hasGeometry(document->geometry()))
         return m_editor->showNotice(simple("notice.photo_has_changed"));
     const double radius = PICK_RADIUS * windowScale() / m_view.zoom() /
         document->info().sensor.linearization.active_area.w;
@@ -1519,14 +1199,14 @@ void Application::addActions()
             if (m_tool != Tool::Crop)
                 toggleBefore();
         },
-        .is_on = [this] { return m_before.has_value(); },
-        .is_enabled = [this] { return isEdited(); }});
+        .is_on = [this] { return m_flow->isUnedited(); },
+        .is_enabled = [this] { return m_flow->isEdited(); }});
     m_actions.add("compare", {.run = [this] {
             if (m_tool != Tool::Crop)
                 toggleComparison();
         },
-        .is_on = [this] { return m_comparison->isOn(); },
-        .is_enabled = [this] { return m_comparison->isOn() || isEdited(); }});
+        .is_on = [this] { return m_flow->comparison().isOn(); },
+        .is_enabled = [this] { return m_flow->comparison().isOn() || m_flow->isEdited(); }});
 
     const auto can_change = [this] { return m_editor->document() && m_editor->document()->checkEditable(); };
     m_actions.add("reset_all", {.run = [this] {
@@ -1592,10 +1272,10 @@ void Application::cancel()
         m_editor->cancelChange();
     else if (!m_help.empty())
         m_help.clear();
-    else if (!m_in_gallery && m_before)
+    else if (!m_in_gallery && m_flow->isUnedited())
         toggleBefore();
-    else if (m_comparison->isOn())
-        stopComparison();
+    else if (m_flow->comparison().isOn())
+        m_flow->stopComparison();
     else if (m_tool == Tool::Picker)
         setTool(Tool::None);
     else if (m_tool == Tool::Crop && !m_ui->isTyping())
@@ -1903,7 +1583,7 @@ void Application::chooseCurveBackground(const std::string & name)
 {
     if (const auto background = findCurveBackground(name))
         m_curve->setBackground(*background);
-    showTones();
+    m_flow->showTones();
 }
 
 void Application::closePopups()
@@ -2018,12 +1698,12 @@ void Application::pressPhoto(model::Point point)
 
 void Application::pressCompareLine(model::Point point)
 {
-    m_comparison->line().press(point.x);
+    m_flow->comparison().line().press(point.x);
 }
 
 void Application::centreCompareLine()
 {
-    m_comparison->line().centre();
+    m_flow->comparison().line().centre();
 }
 
 void Application::pressCrop(model::Point point)
@@ -2084,7 +1764,7 @@ CropTool & Application::crop()
 
 const Comparison & Application::comparison() const
 {
-    return *m_comparison;
+    return m_flow->comparison();
 }
 
 Gallery & Application::gallery()
@@ -2159,12 +1839,12 @@ int Application::framesDrawn() const
 
 uint64_t Application::shownPicture() const
 {
-    return m_shown.number;
+    return m_flow->shownPicture();
 }
 
 uint64_t Application::requestedPicture() const
 {
-    return m_requests.last();
+    return m_flow->requestedPicture();
 }
 
 double Application::firstFrameTime() const
@@ -2174,6 +1854,6 @@ double Application::firstFrameTime() const
 
 double Application::firstPictureTime() const
 {
-    return m_first_picture;
+    return m_flow->firstPictureTime();
 }
 }

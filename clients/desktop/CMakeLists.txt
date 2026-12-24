@@ -189,6 +189,8 @@ add_library(desktop_app STATIC
     src/app/mark_tasks.h
     src/app/photo_element.cpp
     src/app/photo_element.h
+    src/app/picture_flow.cpp
+    src/app/picture_flow.h
     src/app/picture_source.cpp
     src/app/picture_source.h
     src/app/preset_tasks.cpp
