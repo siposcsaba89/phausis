@@ -89,6 +89,41 @@ const rawdecode::WhiteBalancePreset & nearestPreset(const std::vector<rawdecode:
         });
 }
 
+/// The file tells where a place on the sensor goes. The renderer needs the opposite.
+std::optional<color::Distortion> straighten(const rawdecode::LensDistortion & lens, const Eigen::Vector2i & sensor_size)
+{
+    const int STEPS = 128, HALVINGS = 40;
+    const auto to_straight = [&](double r) {
+        const double square = r * r;
+        return lens.scale * r * (1.0 + square * (lens.terms[0] + square * (lens.terms[1] + square * lens.terms[2])));
+    };
+    const double corner = sensor_size.cast<double>().norm() / 2.0 / lens.unit;
+    for (int step = 1; step <= STEPS; ++step)
+        if (!(to_straight(corner * step / STEPS) > to_straight(corner * (step - 1) / STEPS)))
+            return std::nullopt;
+
+    const double straight_corner = to_straight(corner);
+    std::vector<double> scales{1.0 / lens.scale};
+    for (int step = 1; step <= STEPS; ++step)
+    {
+        const double wanted = straight_corner * step / STEPS;
+        double low = 0.0, high = corner;
+        for (int i = 0; i < HALVINGS; ++i)
+        {
+            const double middle = (low + high) / 2.0;
+            (to_straight(middle) < wanted ? low : high) = middle;
+        }
+        scales.push_back(high / wanted);
+    }
+    const color::Distortion as_in_camera{.unit = straight_corner * lens.unit, .scale = color::fitRadialScale(scales)};
+    const std::optional<color::Distortion> filled = color::fillFrame(as_in_camera, sensor_size);
+    if (!filled)
+        return std::nullopt;
+    /// The camera often cuts more than needed, because the corners of the sensor lie outside of the picture of the lens.
+    const bool is_inside = filled->scale.coefficients[0] >= as_in_camera.scale.coefficients[0];
+    return is_inside ? as_in_camera : filled;
+}
+
 color::CameraProfile makeProfile(const rawdecode::Info & info)
 {
     color::CameraProfile profile;
@@ -149,6 +184,9 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
     levels.active_area = color::Rect2i(raw.crop.x, raw.crop.y, raw.crop.width, raw.crop.height);
     levels.black_level = std::accumulate(raw.black.begin(), raw.black.end(), 0.0f) / raw.black.size();
     levels.white_level = raw.white;
+
+    if (raw.distortion)
+        info.lens.distortion = straighten(*raw.distortion, {raw.crop.width, raw.crop.height});
 
     info.metadata.make = raw.make;
     info.metadata.model = raw.model;

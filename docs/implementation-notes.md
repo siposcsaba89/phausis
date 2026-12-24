@@ -1869,7 +1869,7 @@ new cameras have to be added by hand, which is the price of this way.
 | Read | Not read, with a message |
 |---|---|
 | CR3: lossless and C-RAW, also the 1.6x crop | CR3 with an unknown layout of the colour data |
-| NEF: lossless, both kinds of lossy, packed and plain, 12 and 14 bits | NEF with High Efficiency (Z 8, Z 9, Z f, Z6 III), small raw, "striped packed", unknown cameras that do not store the black level (D1, D100), NRW and Coolpix |
+| NEF: lossless, both kinds of lossy, packed and plain, 12 and 14 bits | NEF with High Efficiency (Z 8, Z 9, Z f, Z6 III), small raw, "striped packed", unknown cameras that do not store the black level (D1), D1X, NRW and Coolpix 5700 |
 
 - `camera_matrices.cpp` has the exact names of the cameras. One that is not in it gets approximate colours (see "PEF, older ORF and approximate colours").
   To add one, add its line. There are no fitted looks for these cameras yet, so the profile is "Built-in".
@@ -1891,6 +1891,20 @@ Checked with 61 CC0 files from raw.pixls.us (31 CR3 of 21 cameras, 30 raw files 
 
 The tests in the repository make small NEF files. There is no test file for a readable CR3, because that needs an encoder for CRX.
 Not seen in any sample: CR3 with several rows of tiles.
+
+### Old Nikon cameras
+
+D100, D1H, Coolpix A, Coolpix 8400 and 8800. What is special was found with dcraw 9.28 and ExifTool's tag tables:
+
+- **D100:** "compressed" files are really 10 samples in 16 bytes. The file names a width of 3034, but the rows hold 3040.
+- **8400 and 8800:** the even rows come first, then the odd ones.
+- **D1H:** the maker notes are a directory without a header.
+- **White balance:** tag 0x000C, or 0x0097 in version 0100 (D100), or 0x0014 (Coolpix). **Black:** 0, as in all older bodies.
+- **Matrices:** the table of dcraw. They are in a list of their own, so the approximate colours of unknown Nikon cameras stay as they were.
+- The size of the picture is that of the camera's JPEG (`PICTURE_SIZES`), because these files hold only small ones.
+
+Refused with a message: D1X (pixels twice as tall as wide) and Coolpix 5700 (cyan, magenta, yellow and green filters).
+The 5 CC0 files that open are identical with LibRaw 0.22.2, and their pictures have the framing and the turn of the camera's JPEG.
 
 ## More Canon cameras with CR2
 
@@ -2036,6 +2050,23 @@ Written from `docs/formats/raf-compressed.md` alone, without seeing another deco
 
 ## Panasonic RW2 and Leica RWL (packages A1, A5, A6)
 
+### Distortion
+
+Tag 0x0119 has 16 signed words: checksums in 0, 1, 14 and 15, "on" in the lowest four bits of 7, a scale in 5, three terms in 8, 4 and 11, and in 12 the unit,
+half of the diagonal of the sensor in pixels. A place at the distance r on the sensor belongs at (r + a r^3 + b r^5 + c r^7) / (1 + scale) in the straight picture.
+ExifTool lists the words, but no formula. The formula, its direction and the unit were proved by measuring how far details are from their place in the JPEG of the camera.
+
+- `rw2.cpp` reads the words into `Info::distortion`, `straighten()` in `native_photo.cpp` turns them round for `color::Distortion`. The renderer did not change.
+- It comes before the data of Lensfun, and has the zoom of the camera, so the picture has the framing of the JPEG. `fillFrame()` alone shows up to 8 % more, but at the
+  wide end of the FZ1000 the corners of that are black, because the lens does not light them. It is used when the zoom of the camera would leave the sensor.
+- The checksums are not checked. Values that fold the picture are not used.
+- **Measured** on 25 CC0 files with exports of 1500 pixels: bend 3 to more than 20 pixels before for wide lenses, now below 0.3 up to 750 pixels from the middle (0.8 on the FZ1000,
+  whose photo has few details there). The zoom differs by at most 0.05 %.
+- For the TZ60, TZ80 and TZ96 the polynomial misses the exact value by up to 6 pixels of 4896 in the outermost corner. Calculated, not seen in a photo.
+- Image version 15. Edited photos with Lensfun data for a Panasonic lens look slightly different now.
+
+### The files
+
 RawFormat 4 was written after dcraw 9.28, 5, 6 and 8 from `docs/formats/rw2-5-6.md` and `rw2-8.md` alone, without seeing another decoder.
 
 | File in `rawdecode/src` | Job |
@@ -2050,7 +2081,7 @@ RawFormat 4 was written after dcraw 9.28, 5, 6 and 8 from `docs/formats/rw2-5-6.
   not used: the GM1S says 2111, but its photo reaches 3335.
 - **Crop:** the borders 0x04 to 0x07. The aspect ratio set in the camera (0x2F to 0x32) is ignored, as for RAF: the JPEG in the file shows the whole area in all 25 headers that have another ratio.
 - **Presets:** the file names only the light. 3200, 5200, 5850 and 6600 K for tungsten, daylight, cloudy and shade are medians from 115 headers with the matrices of the cameras.
-- **Not read:** the lens correction in tag 0x0119. Compact cameras have no lens name for Lensfun, so their photos stay bent and dark in the corners (FZ1000, V-Lux 4).
+- **Distortion:** tag 0x0119, see below. No tag for dark corners is known, and compact cameras have no lens name for Lensfun, so their corners stay as dark as the lens makes them.
 - **Refused:** format 8 with a curve, with low bits left out or with rows of stripes below each other (high resolution of the S1R II), because no file was there to prove them.
 - In formats 4 and 6 the covered edge on the right can hold any numbers in good files. Only numbers in the picture that are too large mean damage.
 

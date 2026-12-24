@@ -12,8 +12,9 @@
  * licences/CDDL-1.0.txt of the module rawdecode.
  *
  * Changed for PixelLight in 2026 by Csaba Sipos: only cameras whose raw files tell no matrix, with their full names. The
- * matrices of the first part of PENTAX are not from LibRaw, but from DNG files that those cameras have written. The Canon
- * 77D, 800D and 700D are left out, because the camera looks for them were made with the matrix in native_photo.cpp of rawio.
+ * matrices of the first part of PENTAX are not from LibRaw, but from DNG files that those cameras have written. OLD_NIKON is
+ * from the table of dcraw.c 9.28, whose code is free for all uses. The Canon 77D, 800D and 700D are left out, because the camera
+ * looks for them were made with the matrix in native_photo.cpp of rawio.
  */
 #include "camera_matrices.h"
 
@@ -241,6 +242,15 @@ const CameraMatrix NIKON[] = {
     {"NIKON Z fc", 0, {11640, -4829, -1079, -5107, 13006, 2325, -972, 1711, 7380}},
     {"NIKON Z f", 0, {11607, -4491, -977, -4522, 12460, 2304, -458, 1519, 7616}},
     {"NIKON ZR", 0, {11206, -4286, -941, -4879, 12847, 2251, -745, 1654, 7374}},
+};
+
+/// Not used to guess the colours of an unknown camera.
+const CameraMatrix OLD_NIKON[] = {
+    {"NIKON D100", 0, {5902, -933, -782, -8983, 16719, 2354, -1402, 1455, 6464}},
+    {"NIKON D1H", 0, {7577, -2166, -926, -7454, 15592, 1934, -2377, 2808, 8606}},
+    {"COOLPIX A", 0, {8198, -2239, -724, -4871, 12389, 2798, -1043, 2050, 7181}},
+    {"E8400", 0, {7842, -2320, -992, -8154, 15718, 2599, -1098, 1342, 7560}},
+    {"E8800", 0, {7971, -2314, -913, -8451, 15762, 2894, -1442, 1520, 7610}},
 };
 
 const CameraMatrix OLYMPUS[] = {
@@ -574,6 +584,7 @@ const CameraMatrix FUJIFILM[] = {
 const MakerMatrices MAKERS[] = {
     {"canon", CANON},
     {"nikon", NIKON},
+    {"nikon", OLD_NIKON},
     {"olympus", OLYMPUS},
     {"om digital", OLYMPUS},
     {"pentax", PENTAX},

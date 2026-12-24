@@ -17,6 +17,7 @@ namespace
 const int64_t UNCOMPRESSED = 1;
 const int64_t NIKON = 34713;
 const size_t MAX_DIRECTORIES = 16;
+const size_t GROUP_PIXELS = 10, GROUP_BYTES = 16;
 const int32_t MOST_BORDER = 128; /// that the camera leaves out of its JPEG, on both sides together
 
 enum NikonCompression
@@ -31,7 +32,22 @@ enum class Packing
     Compressed,
     Words, /// 16 bits
     HighBitsFirst, /// packed without gaps
+    Groups, /// 10 samples of 12 bits and an empty byte, high bits first
     LowBitsFirst /// packed, and the rows may have a multiple of 16 bytes
+};
+
+/// Of cameras whose files hold no JPEG of the same size.
+struct PictureSize
+{
+    std::string_view model;
+    int32_t width;
+    int32_t height;
+};
+const PictureSize PICTURE_SIZES[] = {
+    {"NIKON D100", 3008, 2000},
+    {"NIKON D1H", 2000, 1312},
+    {"E8400", 3264, 2448},
+    {"E8800", 3264, 2448},
 };
 
 struct Strip
@@ -50,6 +66,7 @@ public:
     ByteOrder order = ByteOrder::Little;
     int32_t rows_per_strip = 0;
     size_t row_size = 0; /// when it is not compressed
+    bool is_interlaced = false; /// first the even rows, then the odd ones
     std::vector<Strip> strips;
     NikonTable table;
 
@@ -65,15 +82,31 @@ public:
             for (int32_t y = 0; y < rows; ++y)
             {
                 const std::span in = std::span(data).subspan(size_t(y) * row_size, row_size);
-                const std::span out(mosaic + size_t(first + y) * size_t(width), size_t(width));
+                const std::span out(mosaic + size_t(rowOf(first + y)) * size_t(width), size_t(width));
                 if (packing == Packing::Words)
                     unpackWords(in.data(), order, out);
+                else if (packing == Packing::Groups)
+                    unpackGroups(in, out);
                 else if (packing == Packing::LowBitsFirst)
                     unpackBits<BitOrder::LowFirst>(in, bits, out);
                 else
                     unpackBits<BitOrder::HighFirst>(in, bits, out);
             }
         }
+    }
+
+private:
+    int32_t rowOf(int32_t stored) const
+    {
+        const int32_t even_rows = (height + 1) / 2;
+        if (!is_interlaced)
+            return stored;
+        return stored < even_rows ? stored * 2 : (stored - even_rows) * 2 + 1;
+    }
+    static void unpackGroups(std::span<const uint8_t> in, std::span<uint16_t> out)
+    {
+        for (size_t i = 0; i < out.size() / GROUP_PIXELS; ++i)
+            unpackBits<BitOrder::HighFirst>(in.subspan(i * GROUP_BYTES, GROUP_BYTES), 12, out.subspan(i * GROUP_PIXELS, GROUP_PIXELS));
     }
 };
 
@@ -110,7 +143,18 @@ void readStrips(const Ifd & raw, Nef & nef, Reader & reader)
     }
 }
 
-void readPacking(const Ifd & raw, const Ifd & notes, Nef & nef, Reader & reader)
+/// The file of the D100 names a width that leaves out the end of the last group.
+void widenToGroups(const Ifd & raw, Nef & nef, Info & info)
+{
+    const int64_t groups = (int64_t(nef.width) + GROUP_PIXELS - 1) / GROUP_PIXELS;
+    if (raw.value(0x0103) != NIKON || nef.bits != 12 || raw.value(0x0117) != groups * int64_t(GROUP_BYTES) * nef.height)
+        return;
+    nef.packing = Packing::Groups;
+    nef.width = info.width = int32_t(groups * GROUP_PIXELS);
+    nef.row_size = size_t(groups) * GROUP_BYTES;
+}
+
+void readPacking(const Ifd & raw, const Ifd & notes, bool is_bridge_camera, Nef & nef, Reader & reader)
 {
     const int64_t compression = raw.value(0x0103);
     const std::optional<int> kind = compressionKind(notes);
@@ -124,6 +168,8 @@ void readPacking(const Ifd & raw, const Ifd & notes, Nef & nef, Reader & reader)
         throwUnsupported("unknown compression " + std::to_string(compression) + " of a NEF");
     if (kind == HIGH_EFFICIENCY || kind == HIGH_EFFICIENCY_STAR)
         throwUnsupported("NEF with the compression High Efficiency is not supported");
+    if (nef.packing == Packing::Groups)
+        return;
     if (kind == SMALL || size == width * rows * 3)
         throwUnsupported("NEF in a reduced size (small raw) is not supported");
     if (size == width * rows * 2)
@@ -138,6 +184,7 @@ void readPacking(const Ifd & raw, const Ifd & notes, Nef & nef, Reader & reader)
     {
         nef.packing = compression == NIKON ? Packing::LowBitsFirst : Packing::HighBitsFirst;
         nef.row_size = size_t(size / rows);
+        nef.is_interlaced = is_bridge_camera && compression == UNCOMPRESSED;
         return;
     }
     const std::vector<uint8_t> start = reader.read(nef.strips[0].offset, std::min<uint64_t>(size, 4));
@@ -173,6 +220,12 @@ Rect pictureArea(const Info & info, const Ifd & notes)
             border_y = y;
         }
     }
+    for (const PictureSize & size : PICTURE_SIZES)
+        if (size.model == info.model && size.width <= info.width && size.height <= info.height)
+        {
+            border_x = info.width - size.width;
+            border_y = info.height - size.height;
+        }
     /// The unused columns of some cameras are all on the right.
     const auto before = [](int32_t border) { return std::min(border / 2, 8) & ~1; };
     return {before(border_x), before(border_y), info.width - border_x, info.height - border_y};
@@ -212,13 +265,66 @@ std::string styleName(const Ifd & notes)
     return name;
 }
 
-Ifd openNotes(Reader & reader, const Ifd & exif)
+struct Notes
+{
+    Ifd tags;
+    uint64_t base; /// where their offsets count from
+};
+
+/// The oldest cameras write a directory without a header, with the offsets of the file.
+Notes openNotes(Reader & reader, const Ifd & exif)
 {
     const uint64_t offset = exif.dataOffset(0x927C);
     const std::vector<uint8_t> start = reader.read(offset, 10);
-    if (!std::equal(start.begin(), start.begin() + 6, "Nikon\0"))
+    if (std::equal(start.begin(), start.begin() + 6, "Nikon\0"))
+        return {Ifd::atHeader(reader, offset + 10), offset + 10};
+    const uint16_t version = 0x0001;
+    if (u16(&start[2], exif.byteOrder()) != version)
         throwUnsupported("unknown maker notes of a NEF");
-    return Ifd::atHeader(reader, offset + 10);
+    return {Ifd(reader, offset, 0, exif.byteOrder()), 0};
+}
+
+/// A small picture for files that have no other.
+void addPreviewOfNotes(Info & info, Reader & reader, const Notes & notes)
+{
+    optionalTag([&]() {
+        const Ifd small(reader, notes.base + uint64_t(notes.tags.value(0x0011)), int64_t(notes.base), notes.tags.byteOrder());
+        addPreview(info, reader, notes.base + uint64_t(small.value(0x0201)), uint64_t(small.value(0x0202)));
+        return true;
+    });
+}
+
+void readWhiteBalance(Info & info, const Ifd & notes)
+{
+    if (notes.has(0x000C))
+    {
+        const std::vector<double> balance = notes.fractions(0x000C, 4);
+        return setWhiteBalance(info, balance[0], (balance[2] + balance[3]) / 2.0, balance[1]);
+    }
+    const uint16_t of_d100 = 0x0097, of_coolpix = 0x0014;
+    if (notes.has(of_d100))
+    {
+        const std::vector<uint8_t> data = notes.bytes(of_d100, 80);
+        const auto number = [&](size_t at) { return double(u16(&data[at], notes.byteOrder())); };
+        if (std::equal(data.begin(), data.begin() + 4, "0100"))
+            return setWhiteBalance(info, number(72), (number(76) + number(78)) / 2.0, number(74));
+    }
+    if (notes.has(of_coolpix) && notes.count(of_coolpix) == 2560)
+    {
+        const std::vector<uint8_t> data = notes.bytes(of_coolpix, 2560);
+        return setWhiteBalance(info, u16(&data[1248], ByteOrder::Big), 256.0, u16(&data[1250], ByteOrder::Big));
+    }
+    throwUnsupported("no white balance in this NEF");
+}
+
+void readIso(Info & info, const Ifd & notes)
+{
+    if (info.iso.value_or(0) != 0)
+        return;
+    if (const auto iso = optionalTag([&]() { return notes.bytes(0x0025, 1); }); !iso.empty() && iso[0])
+        info.iso = uint32_t(std::lround(100.0 * std::exp2(iso[0] / 12.0 - 5.0)));
+    else if (const auto old = optionalTag([&]() { return notes.values(0x0002, 2); }); !old.empty() && old[1])
+        info.iso = old[1];
 }
 }
 
@@ -235,8 +341,10 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
     info.make = ifd0.text(0x010F);
     info.model = ifd0.text(0x0110);
     info.orientation = int32_t(ifd0.value(0x0112, 1));
-    if (info.model.starts_with("COOLPIX"))
+    if (info.model.starts_with("COOLPIX") && info.model != "COOLPIX A")
         throwUnsupported("raw files of Nikon Coolpix cameras are not supported");
+    if (info.model == "NIKON D1X")
+        throwUnsupported("the pixels of the NIKON D1X are not square, which is not supported");
 
     std::optional<Ifd> raw;
     const std::vector<int64_t> directories = ifd0.values(0x014A);
@@ -251,7 +359,10 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
     if (!raw)
         throwUnsupported("no sensor data in this NEF");
     const Ifd exif(reader, uint64_t(ifd0.value(0x8769)), 0, order);
-    const Ifd notes = openNotes(reader, exif);
+    const Notes opened = openNotes(reader, exif);
+    const Ifd & notes = opened.tags;
+    if (info.previews.empty())
+        addPreviewOfNotes(info, reader, opened);
 
     auto nef = std::make_unique<Nef>();
     const auto side = [&](uint16_t tag) { return int32_t(std::clamp<int64_t>(raw->value(tag), 0, 1 << 20)); };
@@ -263,11 +374,15 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
     const std::vector<int64_t> colours = raw->values(0x828E, 4);
     for (size_t i = 0; i < 4; ++i)
         info.cfa[i] = uint8_t(std::clamp<int64_t>(colours[i], 0, 3));
+    if (std::ranges::max(colours) > 2)
+        throwUnsupported("the colour filters of the " + info.model + " are not red, green and blue");
     info.white = float((1 << nef->bits) - 1);
     info.crop = {0, 0, info.width, info.height};
+    widenToGroups(*raw, *nef, info);
     checkGeometry(info);
     readStrips(*raw, *nef, reader);
-    readPacking(*raw, notes, *nef, reader);
+    const bool is_bridge_camera = info.model.starts_with("E8");
+    readPacking(*raw, notes, is_bridge_camera, *nef, reader);
 
     const CameraMatrix * listed = findCameraMatrix(info.model);
     if (notes.has(0x003D))
@@ -278,10 +393,7 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
     }
     else if (!listed)
         throwUnsupported("the black level of the " + info.model + " is not known");
-    if (!notes.has(0x000C))
-        throwUnsupported("no white balance in this NEF");
-    const std::vector<double> balance = notes.fractions(0x000C, 4);
-    setWhiteBalance(info, balance[0], (balance[2] + balance[3]) / 2.0, balance[1]);
+    readWhiteBalance(info, notes);
     setListedMatrix(info);
     if (listed && listed->white)
         info.white = float(listed->white);
@@ -289,9 +401,7 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
     checkGeometry(info);
 
     readCapture(info, exif);
-    if (info.iso.value_or(0) == 0)
-        if (const auto iso = optionalTag([&]() { return notes.bytes(0x0025, 1); }); !iso.empty() && iso[0])
-            info.iso = uint32_t(std::lround(100.0 * std::exp2(iso[0] / 12.0 - 5.0)));
+    readIso(info, notes);
     info.lens = lensName(exif, notes);
     info.picture_style = optionalTag([&]() { return styleName(notes); });
     const uint16_t active_d_lighting = 0x0022;
