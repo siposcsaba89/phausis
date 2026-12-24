@@ -1,0 +1,35 @@
+set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(RAWDECODE ${REPOSITORY}/submodules/rawdecode/src)
+set(PROGRAMS pixellight cli pixellight-mcp)
+
+file(TO_CMAKE_PATH "$ENV{VCINSTALLDIR}" visual_c)
+file(GLOB crt_folders "${visual_c}/Redist/MSVC/*/x64/Microsoft.VC*.CRT")
+list(SORT crt_folders COMPARE NATURAL)
+if (crt_folders)
+    list(GET crt_folders -1 crt_folder)
+endif()
+set(PIXELLIGHT_MSVC_RUNTIME "${crt_folder}" CACHE PATH "Folder Microsoft.VC*.CRT in the redistributable folder of Visual Studio")
+
+foreach(program ${PROGRAMS})
+    install(TARGETS ${program} RUNTIME DESTINATION . COMPONENT release)
+    list(APPEND PROGRAM_FILES "$<TARGET_FILE_NAME:${program}>")
+endforeach()
+install(DIRECTORY ${REPOSITORY}/clients/desktop/ui ${REPOSITORY}/clients/desktop/fonts ${REPOSITORY}/lenses
+    ${desktop_BINARY_DIR}/$<CONFIG>/licences DESTINATION . COMPONENT release)
+install(DIRECTORY ${REPOSITORY}/profiles DESTINATION . COMPONENT release FILES_MATCHING PATTERN "*.json")
+install(FILES ${REPOSITORY}/clients/desktop/CREDITS.md connect-ai-programs.txt DESTINATION . COMPONENT release)
+install(FILES
+        libraw-source/README.txt
+        ${RAWDECODE}/camera_matrices.cpp
+        ${RAWDECODE}/camera_matrices.h
+        ${RAWDECODE}/crx.cpp
+        ${RAWDECODE}/crx.h
+        ${RAWDECODE}/nikon_compressed.cpp
+        ${RAWDECODE}/nikon_compressed.h
+        ${RAWDECODE}/reader.h
+    DESTINATION licences/libraw-source COMPONENT release)
+install(CODE "
+    set(PROGRAM_FILES \"${PROGRAM_FILES}\")
+    set(LIBRARY_FOLDER \"${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin\")
+    set(MSVC_RUNTIME \"${PIXELLIGHT_MSVC_RUNTIME}\")" COMPONENT release)
+install(SCRIPT finish_folder.cmake COMPONENT release)
