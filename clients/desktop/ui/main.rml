@@ -69,6 +69,7 @@
         <div class="badges">
             <div class="badge" data-if="badge != ''">{{badge | rml}}</div>
             <div class="badge" id="pick-hint" data-if="tool == 'picker'">[[editor.pick_hint]]</div>
+            <div class="badge before" data-if="shows_before">[[editor.before]]</div>
             <div class="badge" data-if="opening != ''">{{opening | rml}}</div>
         </div>
         <div class="zoombar" data-if="has_photo">
@@ -79,6 +80,8 @@
             <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
             <span class="position">{{position}}</span>
             <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
+            <div class="divider"/>
+            <button class="step compare" data-class-on="shows_before" data-class-off="!can_show_before" data-event-click="act('show_before')"><icon name="compare"/><div class="tip">[[editor.before_tip]]</div></button>
             <div class="divider"/>
             <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">[[editor.fit]]</button>
             <button class="full" data-class-on="zoom_full" data-event-click="act('zoom_full')">100%</button>

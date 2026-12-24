@@ -12,16 +12,8 @@ constexpr double LARGEST_MOVING_COPY = 1.0e6;
 
 std::optional<uint64_t> PictureRequests::next(uint64_t photo_number, const model::RenderRequest & request)
 {
-    if (m_asked && m_asked->photo_number == photo_number)
-    {
-        const model::RenderRequest & asked = m_asked->request;
-        const bool same_look = asked.profile == request.profile &&
-            asked.white_balance.temperature() == request.white_balance.temperature() &&
-            asked.white_balance.tint() == request.white_balance.tint() &&
-            (asked.state == request.state || *asked.state == *request.state);
-        if (same_look && asked.region == request.region && asked.output_size == request.output_size)
-            return std::nullopt;
-    }
+    if (m_asked && m_asked->photo_number == photo_number && asksForSame(m_asked->request, request))
+        return std::nullopt;
     m_asked = Asked{photo_number, request};
     return ++m_last;
 }
@@ -34,6 +26,15 @@ uint64_t PictureRequests::nextFinished()
 uint64_t PictureRequests::last() const
 {
     return m_last;
+}
+
+bool asksForSame(const model::RenderRequest & request, const model::RenderRequest & other)
+{
+    return request.profile == other.profile &&
+        request.white_balance.temperature() == other.white_balance.temperature() &&
+        request.white_balance.tint() == other.white_balance.tint() &&
+        (request.state == other.state || *request.state == *other.state) &&
+        request.region == other.region && request.output_size == other.output_size;
 }
 
 model::Size pictureSize(model::Size visible, bool copied, bool moving)

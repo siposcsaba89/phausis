@@ -41,6 +41,8 @@
     "editor.fit": "Fit",
     "editor.clipping": "Clipping",
     "editor.clipping_tip": "Mark clipped areas in the photo (J)",
+    "editor.before": "Before the edits",
+    "editor.before_tip": "Compare with the photo before the edits (Y)",
     "editor.pick": "Pick",
     "editor.pick_tip": "Click something grey or white in the photo (W)",
     "editor.auto": "Auto",

@@ -26,6 +26,9 @@ private:
     std::optional<Asked> m_asked;
 };
 
+/// The same part of the photo in the same size with the same settings.
+bool asksForSame(const model::RenderRequest & request, const model::RenderRequest & other);
+
 /// A picture that has to be copied to the graphics chip is smaller while something moves.
 model::Size pictureSize(model::Size visible, bool copied, bool moving);
 }

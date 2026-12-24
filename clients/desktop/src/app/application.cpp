@@ -611,6 +611,8 @@ void Application::showGallery()
     finishKeys();
     m_ui->leaveTextField();
     m_in_gallery = true;
+    m_before.reset();
+    m_kept.reset();
     m_reasons.add(DrawReason::Gallery);
 }
 
@@ -693,6 +695,9 @@ WindowContent Application::content() const
     describeCurve(content, m_texts, *m_curve);
     content.help = m_help;
     content.marks_clipping = m_marks_clipping;
+    content.shows_before = m_before.has_value();
+    const std::shared_ptr<const model::EditState> before = stateBefore();
+    content.can_show_before = before && *before != *m_editor->shownState();
     content.tool = m_tool;
     describeCrop(content, m_texts, *m_editor, *m_crop);
     if (m_statistics)
@@ -738,6 +743,8 @@ void Application::prepare()
     if (m_view_photo != m_editor->photoNumber())
     {
         m_view_photo = m_editor->photoNumber();
+        m_before.reset();
+        m_kept.reset();
         m_files->photoOpened();
         if (const core::Document * document = m_editor->document())
         {
@@ -758,6 +765,7 @@ void Application::prepare()
         m_curve_inputs.reset();
         showTones();
     }
+    updateBefore();
     if (m_tool == Tool::Crop && !m_crop->isOpen()) // its photo was moved meanwhile
         setTool(Tool::None);
     m_explorer->prepare();
@@ -791,7 +799,7 @@ void Application::requestPicture()
     const core::Document * document = m_editor->document();
     if (!document || m_view.canvas().width <= 0 || m_view.canvas().height <= 0)
         return;
-    std::shared_ptr<const model::EditState> state = m_editor->shownState();
+    std::shared_ptr<const model::EditState> state = pictureState();
     m_image_geometry = model::geometryOf(document->info(), *state);
     m_crop_view.reset();
     if (m_tool == Tool::Crop)
@@ -810,13 +818,25 @@ void Application::requestPicture()
     model::RenderRequest request = document->renderRequest(state);
     request.region = m_crop_view ? model::Rect() : m_view.region();
     request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures->copies(), isMoving());
+    const bool toggled = std::exchange(m_before_toggled, false);
     const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
     if (!number)
         return;
     request.may_be_unfinished = true;
     m_asked = {*number, m_editor->photoNumber(), model::geometryOf(document->info(), *state), std::move(request)};
-    m_pictures->request(m_asked);
     m_hold_until = now() + HOLD_TIME;
+    if (m_kept && asksForSame(m_kept->render, m_asked.render))
+    {
+        m_kept->number = *number;
+        m_pictures->reuse(std::move(*std::exchange(m_kept, m_on_screen)));
+        return;
+    }
+    if (toggled)
+        m_kept = m_on_screen;
+    else if (m_kept && (m_kept->render.region != m_asked.render.region ||
+        m_kept->render.output_size != m_asked.render.output_size))
+        m_kept.reset();
+    m_pictures->request(m_asked);
 }
 
 void Application::requestTones()
@@ -825,7 +845,7 @@ void Application::requestTones()
     if (!document || m_view.isMoving() || m_panning || !showsBefore(m_curve->background()) ||
         !m_ui->isCurveVisible())
         return;
-    model::RenderRequest request = document->renderRequest(m_editor->shownState());
+    model::RenderRequest request = document->renderRequest(pictureState());
     request.region = m_view.region();
     request.output_size = m_view.size();
     m_tones->request(m_editor->photoNumber(), std::move(request));
@@ -858,6 +878,9 @@ void Application::takePicture()
             m_shown.region.reset();
         m_shown.number = finished->number;
         m_shown.photo_number = finished->photo_number;
+        const bool can_be_kept = finished->picture &&
+            std::holds_alternative<std::shared_ptr<gpu::DisplayPicture>>(*finished->picture);
+        m_on_screen = can_be_kept ? finished : std::nullopt;
         model::Result<void> shown = finished->picture ? m_graphics->show(std::move(*finished->picture)) :
             std::unexpected(finished->picture.error());
         if (!shown)
@@ -868,10 +891,11 @@ void Application::takePicture()
         }
         else
         {
-            m_shown.region = finished->region;
+            m_shown.region = finished->render.region;
             m_shown.geometry = finished->geometry;
             m_statistics = finished->statistics;
-            m_fringes_missing = finished->fringes_missing;
+            if (!m_before)
+                m_fringes_missing = finished->fringes_missing;
             m_ui->showHistogram(m_statistics.transform(shapeOf));
             showTones();
             if (finished->detail_skipped && std::exchange(m_told_detail_skipped, finished->photo_number) != finished->photo_number)
@@ -888,6 +912,45 @@ void Application::takePicture()
         }
     }
     m_ui->placePicture(pictureOutline());
+}
+
+std::shared_ptr<const model::EditState> Application::pictureState() const
+{
+    return m_before ? m_before->state : m_editor->shownState();
+}
+
+std::shared_ptr<const model::EditState> Application::stateBefore() const
+{
+    const core::Document * document = m_editor->document();
+    if (!document)
+        return nullptr;
+    model::EditState state = *document->history().entries().front().state;
+    state.framing = m_editor->shownState()->framing;
+    return std::make_shared<const model::EditState>(std::move(state));
+}
+
+void Application::toggleBefore()
+{
+    leaveControls();
+    if (m_before)
+        m_before.reset();
+    else if (const auto state = stateBefore(); state && *state != *m_editor->shownState())
+    {
+        setTool(Tool::None);
+        m_before = Before{state, m_editor->document()->revision()};
+    }
+    m_before_toggled = true;
+}
+
+void Application::updateBefore()
+{
+    const core::Document * document = m_editor->document();
+    if (m_before && (m_in_gallery || !document || document->revision() != m_before->revision || m_editor->isChanging() ||
+        m_tool != Tool::None))
+    {
+        m_before.reset();
+        m_before_toggled = true;
+    }
 }
 
 PictureOutline Application::pictureOutline() const
@@ -1239,6 +1302,7 @@ bool Application::run(KeyCommand command)
     case KeyCommand::ToggleZoom: m_view.zoomTo(m_view.isFit() ? 1.0 : 0.0, middle); break;
     case KeyCommand::FullScreen: toggleFullScreen(); break;
     case KeyCommand::MarkClipping: act(UiAction::MarkClipping); break;
+    case KeyCommand::ShowBefore: act(UiAction::ShowBefore); break;
     case KeyCommand::PickWhiteBalance: act(UiAction::PickWhiteBalance); break;
     case KeyCommand::Crop: setTool(m_tool == Tool::Crop ? Tool::None : Tool::Crop); break;
     case KeyCommand::TurnLeft: turn(-1); break;
@@ -1309,6 +1373,7 @@ bool Application::moveInGallery(KeyCommand command)
     case KeyCommand::ZoomFull:
     case KeyCommand::ToggleZoom:
     case KeyCommand::MarkClipping:
+    case KeyCommand::ShowBefore:
     case KeyCommand::PickWhiteBalance:
     case KeyCommand::Crop:
     case KeyCommand::TurnLeft:
@@ -1325,6 +1390,8 @@ void Application::cancel()
         m_editor->cancelChange();
     else if (!m_help.empty())
         m_help.clear();
+    else if (!m_in_gallery && m_before)
+        toggleBefore();
     else if (m_tool == Tool::Picker)
         setTool(Tool::None);
     else if (m_tool == Tool::Crop && !m_ui->isTyping())
@@ -1607,6 +1674,10 @@ void Application::act(UiAction action)
     case UiAction::MarkClipping:
         m_marks_clipping = !m_marks_clipping;
         m_graphics->markClipping(m_marks_clipping);
+        break;
+    case UiAction::ShowBefore:
+        if (m_tool != Tool::Crop)
+            toggleBefore();
         break;
     case UiAction::Adjust: setTool(Tool::None); break;
     case UiAction::Crop: setTool(Tool::Crop); break;

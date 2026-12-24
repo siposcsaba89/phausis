@@ -41,6 +41,8 @@
     "editor.fit": "Illesztés",
     "editor.clipping": "Bebukás, kiégés",
     "editor.clipping_tip": "A bebukott és kiégett részek jelölése a fotón (J)",
+    "editor.before": "Módosítások előtt",
+    "editor.before_tip": "Összehasonlítás a módosítások előtti fotóval (Y)",
     "editor.pick": "Pipetta",
     "editor.pick_tip": "Kattints egy szürke vagy fehér részre a fotón (W)",
     "editor.auto": "Auto",
