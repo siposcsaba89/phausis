@@ -14,6 +14,9 @@ std::vector<CommandInfo> importCommands();
 /// For the commands of all files.
 model::Error safeError(const model::Error & error);
 Value describeJob(const Job & job);
+CommandDone withChange(CallDone done);
+/// Answers with what the function returns for the photo.
+void answerWithPhoto(Workspace & workspace, model::PhotoId photo, Value (*describe)(const Document &), CallDone done);
 /// For commands that copy settings.
 CommandDone withCopied(CallDone done);
 /// The action returns the number of the job to describe.

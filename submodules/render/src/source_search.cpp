@@ -23,7 +23,7 @@ constexpr float RADII_IN_RANGE = 6.0f;
 constexpr float CELLS_IN_RADIUS = 6.0f;
 constexpr size_t REFINED = 6;
 constexpr size_t MOST_COMPARED = 256;
-constexpr float SHIFT_WEIGHT = 0.1f; /// another brightness can be corrected
+constexpr float SHIFT_WEIGHT = 0.5f; /// another brightness can be corrected
 constexpr float CENTRE_WEIGHT = 2.0f; /// something in the middle of the source, such as another dust spot
 constexpr float DISTANCE_WEIGHT = 1e-6f;
 

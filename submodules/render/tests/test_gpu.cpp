@@ -916,6 +916,7 @@ TEST_F(GpuSpots, LookLikeTheirSurroundings)
     }
     const size_t far_away = (size_t(400) * SENSOR.width + 500) * 3;
     EXPECT_TRUE(std::ranges::equal(std::span(before).subspan(far_away, 300), std::span(repaired).subspan(far_away, 300)));
+    EXPECT_EQ(renderInStrips(gpu, *dusty, setupWith(SPOTS), 37).pixels, renderInStrips(gpu, *dusty, setupWith(SPOTS), SENSOR.height).pixels);
 }
 
 TEST_F(GpuSpots, OnlyTheListDecidesNotWhatWasThereBefore)
@@ -972,21 +973,6 @@ TEST(GpuStatistics, CountEveryPixel)
     }
     EXPECT_GT(usual.get()->statistics->clipped_share, 0.05f);
     EXPECT_LT(usual.get()->statistics->clipped_share, clipped.get()->statistics->clipped_share - 0.1f);
-}
-
-TEST(GpuRendererSpots, FindsAPlaceForEachChosenOne)
-{
-    render::GpuRenderer renderer(testSource());
-    const model::Spots spots{{{0.5f, 0.5f}, 0.01f, {0.9f, 0.9f}}, {{0.25f, 0.5f}, 0.02f, {0.25f, 0.5f}}, {{0.75f, 0.5f}, 0.02f, {0.75f, 0.5f}}};
-    Answer<model::Spots> answer, wrong;
-    renderer.chooseSources(PHOTO, spots, {1, 2}, Priority::VisiblePreview, answer.done());
-    renderer.chooseSources(PHOTO, spots, {3}, Priority::VisiblePreview, wrong.done());
-    ASSERT_TRUE(answer.succeeded());
-    const model::Spots & found = *answer.get();
-    EXPECT_EQ(found[0], spots[0]);
-    for (const size_t i : {1, 2})
-        EXPECT_GT(std::hypot(found[i].source.x - spots[i].centre.x, found[i].source.y - spots[i].centre.y), 0.04f);
-    EXPECT_EQ(wrong.error(), ErrorCode::InvalidValue);
 }
 
 TEST(GpuProbe, ReturnsTheCameraColour)

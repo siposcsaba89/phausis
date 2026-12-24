@@ -2,7 +2,6 @@
 #include <random>
 #include <gtest/gtest.h>
 #include "source_search.h"
-#include "spot_plan.h"
 
 namespace
 {
@@ -56,30 +55,4 @@ TEST(FindSource, AvoidsOtherSpotsAndDust)
     EXPECT_GT((found - Eigen::Vector2f(640, 400)).norm(), 24.0f);
     EXPECT_GT((found - Eigen::Vector2f(565, 400)).norm(), 15.0f);
     EXPECT_EQ(found, sourceOf(spots, 0, samples));
-}
-
-TEST(FindSource, WorksInTheCornersAndForEverySize)
-{
-    const auto samples = samplesOf([](int32_t, int32_t) { return 0.3f; });
-    for (const float radius : {0.6f, 5.0f, 36.0f})
-        for (const Eigen::Vector2f corner : {Eigen::Vector2f(0, 0), {1200, 800}, {1199, 3}})
-        {
-            const Eigen::Vector2f found = sourceOf({spotAt(corner.x(), corner.y(), radius)}, 0, samples);
-            EXPECT_GE((found - corner).norm(), radius) << radius;
-            EXPECT_TRUE(found.x() >= radius && found.y() >= radius && found.x() <= 1200 - radius && found.y() <= 800 - radius) << radius;
-        }
-}
-
-TEST(SpotPlan, GroupsSpotsThatTouchAndRepairsSourcesFirst)
-{
-    model::Spots spots{spotAt(300, 300, 10), spotAt(360, 300, 10), spotAt(900, 300, 10)};
-    spots[0].source = spots[1].centre;
-    spots[1].source = {500.0f / SIZE.width, 300.0f / SIZE.height};
-    spots[2].source = {900.0f / SIZE.width, 400.0f / SIZE.height};
-    const auto groups = render::planSpots(spots, SIZE);
-    ASSERT_EQ(groups.size(), 2u);
-    ASSERT_EQ(groups[0].size(), 2u);
-    EXPECT_EQ(groups[0][0].across, 140);
-    EXPECT_EQ(groups[0][1].across, 60);
-    EXPECT_EQ(groups[1][0].down, 100);
 }

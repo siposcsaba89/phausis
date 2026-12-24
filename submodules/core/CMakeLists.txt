@@ -120,8 +120,10 @@ add_library(${PROJECT_NAME} STATIC
     src/search_commands.cpp
     src/search_commands.h
     src/source_thread.cpp
-    src/spots.cpp
     src/source_thread.h
+    src/spot_commands.cpp
+    src/spot_commands.h
+    src/spots.cpp
     src/temporary_copies.cpp
     src/temporary_copies.h
     src/text.cpp

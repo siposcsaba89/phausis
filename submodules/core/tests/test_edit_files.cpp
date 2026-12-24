@@ -106,6 +106,7 @@ TEST_F(EditFiles, RoundTripOfEverything)
     full.white_balance.custom.emplace(4321.123f, -0.1f);
     full.tone = {0.7f, -33.3f, {{{0.0f, 0.1f}, {0.33333334f, 0.4f}, {1.0f, 0.9f}}}};
     full.detail = {model::NoiseReduction::Custom, 20.0f, 70.5f, 0.0f};
+    full.spots = {{{0.123456f, 0.9f}, 0.0071f, {0.2f, 0.8f}}, {{0.0f, 1.0f}, 0.03f, {0.5f, 0.5f}, true}};
     core::SavedEdit original = edit();
     original.history.push_back({std::make_shared<const model::EditState>(full), Operation::CopySettings, Actor::Ai,
                                 core::GroupId(0xfedcba9876543210u)});
@@ -202,6 +203,7 @@ TEST_F(EditFiles, ShadowsWithoutBlacksIsTheOldBlackPoint)
         EXPECT_EQ(tone(1).shadows, 0.0f);
         EXPECT_EQ(tone(3).shadows, 40.0f);
         EXPECT_EQ(tone(3).blacks, -20.0f);
+        EXPECT_TRUE(loaded.history[3].state->spots.empty());
         save(A, loaded);
     }
 }

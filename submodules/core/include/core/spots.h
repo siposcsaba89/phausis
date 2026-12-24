@@ -12,7 +12,7 @@
 
 namespace core
 {
-/// Positions are on the upright image of a revision, a radius is a share of the width of the sensor.
+/// Positions are on the upright image of a revision, or on the current one without a revision. A radius is a share of the width of the sensor.
 struct SpotChange
 {
     std::optional<model::Point> centre = {};
@@ -26,11 +26,11 @@ model::Spot movedSpot(model::Spot spot, model::Point centre, model::Size photo);
 model::Spot withSource(model::Spot spot, model::Point source, model::Size photo);
 
 /// The new spot is the last one. Without a source the program finds one.
-void addSpot(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point centre, float radius,
+void addSpot(Workspace & workspace, model::PhotoId photo, std::optional<uint64_t> revision, model::Point centre, float radius,
     std::optional<model::Point> source, Origin origin, CommandDone done);
-void changeSpot(Workspace & workspace, model::PhotoId photo, uint64_t revision, size_t index, SpotChange change, Origin origin,
+void changeSpot(Workspace & workspace, model::PhotoId photo, std::optional<uint64_t> revision, size_t index, SpotChange change, Origin origin,
     CommandDone done);
-void removeSpot(Workspace & workspace, model::PhotoId photo, uint64_t revision, size_t index, Origin origin, CommandDone done);
+void removeSpot(Workspace & workspace, model::PhotoId photo, std::optional<uint64_t> revision, size_t index, Origin origin, CommandDone done);
 /// As commit(), but finds the source of this spot first when it is not one that the user chose.
 void commitSpot(Workspace & workspace, std::shared_ptr<EditSession> session, size_t index, CommandDone done);
 }

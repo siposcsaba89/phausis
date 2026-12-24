@@ -181,9 +181,8 @@ model::Spots toSpots(const Value & value)
     for (const Value & spot : std::get<Value::List>(value.data))
     {
         const auto number = [&](const char * name) { return toFloat(*toNumber(*spot.find(name))); };
-        const Value * own_source = spot.find("own_source");
         spots.push_back({{number("x"), number("y")}, number("radius"), {number("source_x"), number("source_y")},
-            !own_source || std::get<bool>(own_source->data)});
+            std::get<bool>(spot.find("own_source")->data)});
     }
     return spots;
 }
@@ -194,7 +193,7 @@ ArgumentInfo spotArgument()
     for (const char * name : {"x", "y", "radius", "source_x", "source_y"})
         spot.content.push_back({name, "", ArgumentType::Number, true, 0.0, 1.0});
     spot.content[2].description = "Share of the width";
-    spot.content.push_back({"own_source", "Whether the user chose the source. Without it true.", ArgumentType::Boolean, false});
+    spot.content.push_back({"own_source", "Whether the user chose the source", ArgumentType::Boolean});
     return spot;
 }
 

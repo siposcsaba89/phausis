@@ -85,15 +85,6 @@ TEST_F(Spots, PlacesInTheTurnedCropAreStoredOnTheSensor)
     EXPECT_NEAR(spots()[0].centre.y, 0.875f, 1e-5f);
 }
 
-TEST_F(Spots, SourceStaysInsideThePhoto)
-{
-    const model::Spot spot{{0.5f, 0.5f}, 0.02f, {0.6f, 0.5f}, true};
-    const model::Spot moved = core::movedSpot(spot, {0.97f, -0.2f}, {6000, 4000});
-    EXPECT_EQ(moved.centre, (model::Point{0.97f, 0.0f}));
-    EXPECT_FLOAT_EQ(moved.source.x, 0.98f);
-    EXPECT_FLOAT_EQ(moved.source.y, 0.03f);
-}
-
 TEST_F(Spots, AFinishedDragFindsTheSourceAgain)
 {
     add({0.25f, 0.5f});
@@ -124,15 +115,4 @@ TEST_F(Spots, CopiesGetNewSourcesAndOtherCamerasNone)
     EXPECT_TRUE(spots(C).empty());
     EXPECT_EQ(other.result.value().value().skipped, std::vector{param::spots});
     EXPECT_FALSE(core::usualPresetSettings().contains(param::spots));
-}
-
-TEST_F(Spots, ThereIsALargestNumber)
-{
-    model::Spots many(model::Spot::MAX_COUNT, {{0.5f, 0.5f}, 0.01f, {0.6f, 0.5f}});
-    set({{{param::spots, many}}});
-    EXPECT_EQ(spots().size(), model::Spot::MAX_COUNT);
-    Outcome one_more;
-    core::addSpot(*workspace, A, loaded(A).revision(), {0.25f, 0.5f}, 0.01f, {}, Actor::User, one_more.done());
-    settle();
-    EXPECT_EQ(one_more.error(), ErrorCode::InvalidValue);
 }

@@ -39,20 +39,20 @@ model::Point onSensor(const Document & document, model::Point point)
     return {std::clamp(place.x(), 0.0f, 1.0f), std::clamp(place.y(), 0.0f, 1.0f)};
 }
 
-model::Result<void> checkImage(const Document & document, uint64_t revision)
+model::Result<void> checkImage(const Document & document, std::optional<uint64_t> revision)
 {
     if (document.isReadOnly())
         return error(model::ErrorCode::ReadOnly, "the edits of this photo can only be viewed");
-    if (!document.isSameImage(revision))
+    if (revision && !document.isSameImage(*revision))
         return error(model::ErrorCode::StaleRevision, "the image has changed, render it again");
     return {};
 }
 
-model::Result<void> checkIndex(const Document & document, uint64_t revision, size_t index)
+model::Result<void> checkIndex(const Document & document, std::optional<uint64_t> revision, size_t index)
 {
     if (const auto checked = checkImage(document, revision); !checked)
         return checked;
-    if (!document.hasSameSpots(revision))
+    if (revision && !document.hasSameSpots(*revision))
         return error(model::ErrorCode::StaleRevision, "the spots have changed, list them again");
     if (index >= document.state()->spots.size())
         return error(model::ErrorCode::NotFound, std::format("there is no spot {}", index));
@@ -103,7 +103,7 @@ model::Spot movedSpot(model::Spot spot, model::Point centre, model::Size photo)
     return withSource(spot, source, photo);
 }
 
-void addSpot(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point centre, float radius,
+void addSpot(Workspace & workspace, model::PhotoId photo, std::optional<uint64_t> revision, model::Point centre, float radius,
     std::optional<model::Point> source, Origin origin, CommandDone done)
 {
     workspace.submit({std::move(photo)}, [=, &workspace](Command & command) {
@@ -124,7 +124,7 @@ void addSpot(Workspace & workspace, model::PhotoId photo, uint64_t revision, mod
     }, std::move(done));
 }
 
-void changeSpot(Workspace & workspace, model::PhotoId photo, uint64_t revision, size_t index, SpotChange change, Origin origin,
+void changeSpot(Workspace & workspace, model::PhotoId photo, std::optional<uint64_t> revision, size_t index, SpotChange change, Origin origin,
     CommandDone done)
 {
     workspace.submit({std::move(photo)}, [=, &workspace](Command & command) {
@@ -160,7 +160,7 @@ void changeSpot(Workspace & workspace, model::PhotoId photo, uint64_t revision, 
     }, std::move(done));
 }
 
-void removeSpot(Workspace & workspace, model::PhotoId photo, uint64_t revision, size_t index, Origin origin, CommandDone done)
+void removeSpot(Workspace & workspace, model::PhotoId photo, std::optional<uint64_t> revision, size_t index, Origin origin, CommandDone done)
 {
     workspace.submit({std::move(photo)}, [=](Command & command) {
         const Document & document = command.document();
