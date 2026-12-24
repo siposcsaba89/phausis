@@ -64,11 +64,28 @@ struct JobResult
     std::shared_ptr<const CheckedLookPhotos> checked = {}; /// after CheckLookPhotos, never null
 };
 
+enum class JobActivity
+{
+    None,
+    SurveyPhotos,
+    ComparePhotos,
+    CalculateLook
+};
+
+/// What work with several steps does right now.
+struct JobStage
+{
+    JobActivity activity = JobActivity::None;
+    size_t done = 0; /// of this step
+    size_t total = 0;
+};
+
 struct JobItem
 {
     model::PhotoId photo;
     std::optional<model::Result<JobResult>> result = {}; /// empty until the photo is done
     float progress = 0.0f; /// 0 to 1, only for work that takes long for a single photo
+    JobStage stage = {};
 };
 
 struct Job
@@ -95,7 +112,7 @@ public:
     bool startWriting();
     /// Becomes true with a cancel. For work on another thread that can stop in the middle.
     std::shared_ptr<const std::atomic<bool>> stopFlag() const;
-    void report(float progress);
+    void report(float progress, JobStage stage = {});
     /// Changes JobOptions::at_once for the photos that wait.
     void setAtOnce(size_t photos);
     /// Makes room for the next photo. Only the first call counts, and none after a cancel.

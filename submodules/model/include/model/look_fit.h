@@ -60,6 +60,7 @@ enum class LookRating
 struct LookRequest
 {
     static constexpr size_t MAX_PHOTOS = 40;
+    static constexpr size_t MIN_SCENES = 3;
 
     std::vector<PhotoId> photos;
     std::vector<std::string> cameras; /// every name of the camera, as in Metadata::model

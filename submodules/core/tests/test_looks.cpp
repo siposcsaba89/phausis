@@ -85,6 +85,8 @@ TEST_F(Looks, LearningReportsAndSavesWithoutUsing)
     EXPECT_EQ(fitter->request.picture_style, "Neutral");
     EXPECT_EQ(looks->looks.at(0).cameras, fitter->request.cameras);
     EXPECT_TRUE(fitter->request.present_look);
+    const core::JobStage stage = item(std::get<int64_t>(job->find("job")->data)).stage;
+    EXPECT_TRUE(stage.activity == core::JobActivity::ComparePhotos && stage.done == 1 && stage.total == 2);
     EXPECT_EQ(looks->looks.size(), 1u);
     EXPECT_EQ(loaded(A).state()->profile, NEUTRAL.id);
 

@@ -15,6 +15,23 @@ namespace
 constexpr float SURVEY_SHARE = 0.1f;
 constexpr float SMALLEST_STEP = 0.01f;
 
+struct LookNews
+{
+    float share;
+    JobStage stage;
+};
+
+JobActivity activityOf(model::LookStep step)
+{
+    switch (step)
+    {
+    case model::LookStep::SurveyPhotos: return JobActivity::SurveyPhotos;
+    case model::LookStep::ComparePhotos: return JobActivity::ComparePhotos;
+    case model::LookStep::CalculateLook: return JobActivity::CalculateLook;
+    }
+    std::unreachable();
+}
+
 /// What the work on another thread needs. It must not hold the workers, because they cannot end on their own thread.
 struct LookWork
 {
@@ -23,16 +40,17 @@ struct LookWork
     std::shared_ptr<FileSystem> disk;
     LookPhotos photos;
     std::shared_ptr<const std::atomic<bool>> stop;
-    std::function<void(float)> report;
+    std::function<void(LookNews)> report;
 
     /// Leaves out steps that nobody sees, because there can be thousands of photos.
     model::LookProgressFunction progress(float begin, float share) const
     {
         return [this, begin, share, last = -1.0f](const model::LookProgress & progress) mutable {
-            if (progress.share < last + SMALLEST_STEP && progress.share < 1.0f)
+            const bool is_counted_alone = progress.total <= model::LookRequest::MAX_PHOTOS;
+            if (!is_counted_alone && progress.share < last + SMALLEST_STEP && progress.share < 1.0f)
                 return;
             last = progress.share;
-            report(begin + share * progress.share);
+            report({begin + share * progress.share, {activityOf(progress.step), progress.done, progress.total}});
         };
     }
 };
@@ -59,7 +77,10 @@ model::Result<LearnedLook> learn(const LookWork & work, const LookWish & wish)
         model::LookRequest request{group->chosen, group->cameras, group->picture_style};
         const auto present = work.looks->store()->list(group->cameras.front());
         if (const auto * start = color::findStartProfile(present, group->picture_style))
+        {
+            learned.present = *start;
             request.present_look = work.looks->find(start->id);
+        }
         auto report = work.fitter->fit(request, *work.stop, work.progress(SURVEY_SHARE, 1.0f - SURVEY_SHARE));
         if (!report)
             return std::unexpected(report.error());
@@ -71,11 +92,12 @@ model::Result<LearnedLook> learn(const LookWork & work, const LookWish & wish)
     return learned;
 }
 
-void saveLook(Workspace & workspace, JobStep step, LearnedLook learned)
+void saveLook(Workspace & workspace, JobStep step, LearnedLook learned, std::string label)
 {
     if (!step.startWriting())
         return;
-    model::NewLook look{*learned.report.look, learned.group->cameras, int32_t(learned.report.scenes.size()), learned.report.error.mean};
+    model::NewLook look{*learned.report.look, learned.group->cameras, int32_t(learned.report.scenes.size()), learned.report.error.mean,
+        std::move(label)};
     const std::shared_ptr<model::LookLibrary> looks = workspace.services().looks;
     const auto saved = workspace.onMainThread<model::Result<model::SavedLook>>(
         [&workspace, looks, step, learned = std::move(learned)](model::Result<model::SavedLook> result) mutable {
@@ -112,7 +134,7 @@ model::Result<uint64_t> startJob(Workspace & workspace, JobKind kind, LookPhotos
             else
                 step.finish(std::unexpected(result.error()));
         });
-        const auto report = workspace.onMainThread<float>([step](float share) mutable { step.report(share); });
+        const auto report = workspace.onMainThread<LookNews>([step](LookNews news) mutable { step.report(news.share, news.stage); });
         const auto & workers = services.background ? services.background : services.workers;
         workers->run(WorkKind::Load, [work, finish,
             data = LookWork{services.look_fitter, services.looks, services.disk, photos, step.stopFlag(), report}] {
@@ -134,10 +156,10 @@ model::Result<uint64_t> startCheckingLookPhotos(Workspace & workspace, LookPhoto
 model::Result<uint64_t> startLearningLook(Workspace & workspace, LookPhotos photos, LookWish wish)
 {
     return startJob<LearnedLook>(workspace, JobKind::LearnLook, std::move(photos),
-        [wish = std::move(wish)](const LookWork & work) { return learn(work, wish); },
-        [&workspace](JobStep step, LearnedLook learned) {
+        [wish](const LookWork & work) { return learn(work, wish); },
+        [&workspace, label = wish.label](JobStep step, LearnedLook learned) {
             if (learned.report.look)
-                saveLook(workspace, std::move(step), std::move(learned));
+                saveLook(workspace, std::move(step), std::move(learned), label);
             else
                 step.finish(JobResult{.learned = std::make_shared<const LearnedLook>(std::move(learned))});
         });

@@ -38,6 +38,7 @@ struct NewLook
     std::vector<std::string> cameras; /// every name of the camera, the usual one first
     int32_t scenes = 0;
     float error = 0.0f;
+    std::string label = {}; /// without it a usual one in English
 };
 
 /// The looks of the program and those of the user. The files of the user never change and are never replaced. Calls

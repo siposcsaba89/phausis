@@ -9,7 +9,7 @@ namespace core
 {
 namespace
 {
-const size_t MIN_SCENES = 3;
+const size_t MIN_SCENES = model::LookRequest::MIN_SCENES;
 
 model::Result<void> addPhotos(FileSystem & disk, const fs::path & folder, bool with_subfolders, const std::atomic<bool> & stop,
     std::vector<model::PhotoId> & photos)

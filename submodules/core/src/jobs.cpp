@@ -56,11 +56,12 @@ std::shared_ptr<const std::atomic<bool>> JobStep::stopFlag() const
     return running ? running->stop : std::make_shared<std::atomic<bool>>(true);
 }
 
-void JobStep::report(float progress)
+void JobStep::report(float progress, JobStage stage)
 {
     if (Jobs::Running * running = m_jobs->findStep(*this))
     {
         running->job.items[m_index].progress = progress;
+        running->job.items[m_index].stage = stage;
         m_jobs->m_on_change(m_job);
     }
 }

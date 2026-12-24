@@ -41,6 +41,7 @@ struct LookWish
 {
     std::optional<std::string> camera; /// as in Metadata::model
     std::optional<std::string> picture_style; /// or UNKNOWN_STYLE for photos in which it is not known
+    std::string label = {}; /// of the look. Without it a usual one in English
 };
 
 struct CheckedLookPhotos
@@ -53,6 +54,7 @@ struct LearnedLook
 {
     size_t found = 0;
     std::optional<model::LookGroup> group; /// it was learned from. Empty when no photos fit
+    std::optional<color::ProfileInfo> present; /// the look that its photos start with now
     model::LookReport report; /// with the photos that the choice has left out
     std::optional<model::SavedLook> saved; /// empty when refused
 };
