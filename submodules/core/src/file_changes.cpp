@@ -124,6 +124,7 @@ public:
     model::Result<MovedFiles> moveJpeg(const fs::path & jpeg, const fs::path & subfolder);
 private:
     model::Result<void> checkPhoto(const model::PhotoId & photo);
+    model::Result<void> checkNewPlace(const model::PhotoId & new_photo);
     model::Result<void> checkFolder(const fs::path & folder);
     model::Result<void> checkSameDrive(const fs::path & file, const fs::path & folder);
     model::Result<void> checkSpace(uint64_t size, const fs::path & folder);
@@ -143,9 +144,23 @@ model::Result<void> PhotoMover::checkPhoto(const model::PhotoId & photo)
     const auto real = m_disk->realPath(photo.path);
     if (!real)
         return std::unexpected(real.error());
-    if (*real != photo.path || !isPhotoName(photo.path.filename()))
+    const bool is_jpeg = isJpegPhotoName(photo.path.filename());
+    if (*real != photo.path || (!is_jpeg && !isPhotoName(photo.path.filename())))
         return error(model::ErrorCode::Unsupported, toUtf8(photo.path) + " is not a photo or only a link to one");
-    return {};
+    return is_jpeg ? checkLoneJpeg(*m_disk, photo.path) : model::Result<void>();
+}
+
+/// A JPEG must not look like the one of another photo in its new place.
+model::Result<void> PhotoMover::checkNewPlace(const model::PhotoId & new_photo)
+{
+    if (const auto checked = checkFolder(new_photo.path.parent_path()); !checked)
+        return checked;
+    if (!isJpegName(new_photo.path))
+        return {};
+    return checkLoneJpeg(*m_disk, new_photo.path).transform_error([](model::Error problem) {
+        return problem.code != model::ErrorCode::InvalidValue ? problem :
+            model::Error{model::ErrorCode::AlreadyExists, "in the new place, " + problem.message};
+    });
 }
 
 model::Result<void> PhotoMover::checkFolder(const fs::path & folder)
@@ -192,11 +207,13 @@ model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & phot
     if (!names)
         return std::unexpected(names.error());
     const fs::path folder = photo.path.parent_path(), own_name = photo.path.filename(), stem = photo.path.stem();
+    const bool is_jpeg = isJpegName(own_name);
     const bool is_shared = std::ranges::any_of(*names, [&](const fs::path & name) {
-        return name != own_name && isRawName(name) && isSameName(name.stem(), stem);
+        return name != own_name && (isRawName(name) || (is_jpeg && !isSameName(name.extension(), ".xmp"))) &&
+            isSameName(name.stem(), stem);
     });
     Companions result;
-    const auto pairs = m_pairs.findWithTidied(photo, *names);
+    const auto pairs = is_jpeg ? std::vector<PairedJpeg>() : m_pairs.findWithTidied(photo, *names);
     if (!pairs)
         return std::unexpected(pairs.error());
     for (const PairedJpeg & pair : *pairs)
@@ -219,7 +236,7 @@ model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & phot
         else if (isSameName(name.stem(), own_name))
             result.files.push_back(folder / name);
         else if (isSameName(name.stem(), stem) && is_shared)
-            result.left.push_back({folder / name, "another raw file has the same name, so it can belong to that one"});
+            result.left.push_back({folder / name, "another photo has the same name, so it can belong to that one"});
         else if (isSameName(name.stem(), stem))
             result.files.push_back(folder / name);
     }
@@ -271,7 +288,7 @@ model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const m
 {
     if (const auto checked = checkPhoto(photo); !checked)
         return std::unexpected(checked.error());
-    if (const auto checked = checkFolder(new_photo.path.parent_path()); !checked)
+    if (const auto checked = checkNewPlace(new_photo); !checked)
         return std::unexpected(checked.error());
     if (const auto checked = checkSameDrive(photo.path, new_photo.path.parent_path()); !checked)
         return std::unexpected(checked.error());
@@ -353,7 +370,7 @@ model::Result<std::shared_ptr<DriveMove>> PhotoMover::copyToDrive(const model::P
     const fs::path folder = new_photo.path.parent_path();
     if (const auto checked = checkPhoto(photo); !checked)
         return std::unexpected(checked.error());
-    if (const auto checked = checkFolder(folder); !checked)
+    if (const auto checked = checkNewPlace(new_photo); !checked)
         return std::unexpected(checked.error());
     const auto same_drive = m_disk->isSameDrive(photo.path, folder);
     if (!same_drive)
@@ -408,6 +425,8 @@ model::Result<std::shared_ptr<DriveMove>> PhotoMover::copyToDrive(const model::P
 model::Result<MovedFiles> PhotoMover::finishDriveMove(DriveMove & move)
 {
     if (const auto checked = checkPhoto(move.photo); !checked)
+        return std::unexpected(checked.error());
+    if (const auto checked = checkNewPlace(move.new_photo); !checked)
         return std::unexpected(checked.error());
     auto companions = findCompanions(move.photo);
     if (!companions)

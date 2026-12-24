@@ -17,7 +17,7 @@ namespace core
 {
 /// As EditFiles::listPhotos(), and tells the catalogue. Without a catalogue nothing more is known about the photos.
 model::Result<std::vector<CataloguedPhoto>> listFolder(EditFiles & files, PhotoCatalogue * catalogue,
-    const std::filesystem::path & folder);
+    const std::filesystem::path & folder, bool is_inside);
 
 enum class SortBy
 {

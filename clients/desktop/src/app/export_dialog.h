@@ -24,6 +24,7 @@ public:
     struct Callbacks
     {
         std::function<void()> on_change;
+        std::function<void(Message)> tell;
         /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.
         std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
         std::function<void(const std::filesystem::path &)> show_file;
@@ -43,6 +44,7 @@ private:
     struct Question
     {
         std::vector<model::PhotoId> photos;
+        size_t left_out = 0; /// JPEGs
         std::optional<std::string> other_size; /// the text, when none of the sizes in the list is chosen
         bool replaces = false;
         bool is_answered = false;

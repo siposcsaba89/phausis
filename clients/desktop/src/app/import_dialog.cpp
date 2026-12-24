@@ -4,6 +4,7 @@
 #include <array>
 #include <utility>
 #include <core/file_system.h>
+#include <core/jpeg_pairs.h>
 #include <core/import_source.h>
 #include "logic/file_messages.h"
 #include "logic/folder_tree.h"
@@ -316,7 +317,7 @@ DialogContent ImportDialog::describe(const Texts & texts)
         }});
     fields.push_back(describeFormat(texts));
     if (m_settings.files != core::PairChoice::Raw)
-        fields.push_back({.label = texts("import.jpegs_in_subfolder", {{"folder", JPEG_FOLDER}}),
+        fields.push_back({.label = texts("import.jpegs_in_subfolder", {{"folder", std::string(core::JPEG_SUBFOLDER)}}),
             .is_on = m_settings.jpegs_in_subfolder, .toggle = [this](bool on) { m_settings.jpegs_in_subfolder = on; }});
     fields.push_back({.label = texts("import.videos"), .is_on = m_settings.videos,
         .toggle = [this](bool on) { m_settings.videos = on; }});

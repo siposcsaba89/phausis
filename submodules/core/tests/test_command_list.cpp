@@ -502,6 +502,40 @@ TEST_F(CommandList, TextFromFilesIsLimitedAndCleaned)
     EXPECT_LT(failed.error().message.size(), 1010u);
 }
 
+TEST_F(CommandList, AJpegIsOnlyShown)
+{
+    const model::PhotoId photo{"D:/photos/lone.JPG"};
+    model::PhotoInfo info = photoInfo();
+    info.is_finished = true;
+    info.sensor.size = {4, 2};
+    info.sensor.linearization.active_area = color::Rect2i(0, 0, 4, 2);
+    info.orientation = color::Orientation::Rotate90;
+    addPhoto(photo, info);
+    source->pictures[photo] = {{4, 2}, model::OutputFormat::Rgb8, std::vector(4 * 2 * 3, std::byte(255))};
+    const Value::Object arguments{{"photo", "D:/photos/lone.JPG"}};
+    for (const Value & described : {get("get_photo_info", arguments), list(*get("list_photos", {{"folder", "D:/photos"}}).find("photos")).back(),
+             list(*get("find_photos", {{"folder", "D:/photos"}, {"kind", "jpeg"}}).find("photos")).back()})
+    {
+        EXPECT_EQ(*described.find("kind"), Value("jpeg"));
+        EXPECT_EQ(*described.find("editable"), Value(false));
+    }
+    EXPECT_EQ(*get("get_photo_info").find("editable"), Value(true));
+
+    const Value preview = get("render_preview", {{"photo", "D:/photos/lone.JPG"}, {"longest_side", 800}, {"region",
+        Value::Object{{"x", 0.0}, {"y", 0.5}, {"width", 1.0}, {"height", 0.5}}}});
+    EXPECT_EQ(*preview.find("width"), Value(2));
+    EXPECT_EQ(*preview.find("height"), Value(2));
+    EXPECT_EQ(*preview.find("clipped_share"), Value(1.0f));
+    EXPECT_TRUE(renderer->requests.empty());
+
+    for (const char * command : {"get_edit", "get_history", "list_profiles", "undo", "redo", "auto_white_balance"})
+    {
+        const auto result = call(command, arguments);
+        ASSERT_FALSE(result) << command;
+        EXPECT_NE(result.error().message.find("JPEG"), std::string::npos) << result.error().message;
+    }
+}
+
 TEST_F(CommandList, ProfilesHaveTheirIdForSetProfile)
 {
     const Value result = get("list_profiles");

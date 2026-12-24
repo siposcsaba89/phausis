@@ -60,7 +60,7 @@ coroutines are not used.
 
 ## 3. Photos
 
-- A photo is identified by its full real path. RAW and JPEG files with the same name are two photos.
+- A photo is identified by its full real path. A JPEG is a photo only when no raw file has its name. It can be viewed, rated and moved, but not edited.
 - The saved file also holds the photo's name, size and a hash of its first 64 KB. They are used only to find the edit again after a
   rename: when a photo has no edit, and an edit in the same folder matches it and names a file that no longer exists.
 - Moving or renaming a photo ends the old photo and makes a new one. An event with both paths links them (`PhotoMoved`). A document never
@@ -274,8 +274,8 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 
 | Tool | Purpose |
 |---|---|
-| `list_folders`, `list_photos`, `get_photo_info` | Find |
-| `find_photos` | Search by rating, flag, edited, camera, lens, ISO, day and name, in a folder or in everything known, in pages |
+| `list_folders`, `list_photos`, `get_photo_info` | Find. `kind` tells raw photos from JPEGs, which commands that edit refuse |
+| `find_photos` | Search by rating, flag, edited, camera, lens, ISO, day, kind and name, in a folder or in everything known, in pages |
 | `list_params`, `get_edit`, `set_params`, `reset_params` | All simple settings, including white balance |
 | `set_tone_curve`, `set_profile`, `list_profiles` | Settings that are not single values |
 | `set_white_balance_from_point`, `auto_white_balance` | Same as the picker and the button |

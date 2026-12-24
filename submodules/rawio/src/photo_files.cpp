@@ -5,6 +5,7 @@
 #include "exif_reader.h"
 #include "failure.h"
 #include "jpeg.h"
+#include "jpeg_photo.h"
 #include "native_photo.h"
 
 namespace rawio
@@ -36,6 +37,8 @@ PhotoFiles::~PhotoFiles() = default;
 
 model::Result<model::PhotoInfo> PhotoFiles::readInfo(const model::PhotoId & photo)
 {
+    if (model::isJpegName(photo.path))
+        return guarded(photo.path, [&] { return jpegInfo(*openForReading(photo.path)); });
     model::Result<model::PhotoInfo> info = readPhoto(photo, *m_dng_sdk, nativeInfo, dngInfo);
     if (!info || !m_lenses)
         return info;
@@ -66,6 +69,8 @@ model::Result<std::vector<std::byte>> PhotoFiles::readSensorData(const model::Ph
 
 model::Result<model::Image> PhotoFiles::readPreview(const model::PhotoId & photo, int32_t preferred_width)
 {
+    if (model::isJpegName(photo.path))
+        return guarded(photo.path, [&] { return jpegPicture(*openForReading(photo.path), preferred_width); });
     return readPhoto(photo, *m_dng_sdk,
         [&](rawdecode::RawFile & raw) { return nativePreview(raw, preferred_width); },
         [&](FilePtr file) { return dngPreview(std::move(file), preferred_width); });

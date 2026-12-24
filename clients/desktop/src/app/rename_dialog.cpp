@@ -256,7 +256,7 @@ void RenameDialog::start()
         const model::Result<uint64_t> job = core::startRenaming(m_workspace, names);
         if (!job)
         {
-            m_callbacks.tell(whyNotRenamed(job.error()));
+            m_callbacks.tell(whyNotRenamed({}, job.error()));
             return m_steps.end();
         }
         m_steps.follow(*job, [this](const core::Job & job) {

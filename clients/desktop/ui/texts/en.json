@@ -161,8 +161,8 @@
     "gallery.empty_hint": "Drop a folder or a photo here, or choose one.",
     "gallery.open_folder": "Open folder",
     "gallery.open_photo": "Open photo",
-    "gallery.no_photos": "No raw photos in this folder",
-    "gallery.no_photos_files": "PixelLight reads CR2, ARW, ORF and DNG files.",
+    "gallery.no_photos": "No photos in this folder",
+    "gallery.no_photos_files": "PixelLight opens CR2, CR3, NEF, ARW, ORF and DNG files, and shows JPEGs.",
     "gallery.no_photos_subfolders": "Photos in its subfolders are not included.",
     "gallery.open_other_folder": "Open another folder",
     "gallery.not_found": "No file name contains “{text}”",
@@ -296,7 +296,7 @@
     "format.millimetres": "{number} mm",
     "format.pixels": "{width} × {height}",
 
-    "dialog.raw_photos": "Raw photos",
+    "dialog.photos": "Photos",
     "dialog.all_files": "All files",
 
     "error.not_found": "The file does not exist.",
@@ -619,5 +619,23 @@
     "preset.gone": "The preset or the photo does not exist any more.",
     "button.save": "Save",
     "button.replace": "Replace",
-    "button.delete": "Delete"
+    "button.delete": "Delete",
+
+    "gallery.jpeg": "JPG",
+    "jpeg.title": "This photo is a JPEG",
+    "jpeg.explanation": "You can view it here, give it stars and flags, and move or rename it. Only raw photos can be edited, because they keep everything the camera has recorded.",
+    "notice.jpeg_only_shown": "JPEGs can be viewed and rated, but only raw photos can be edited.",
+    "error.jpeg_only_shown": "It is a JPEG, and only raw photos can be edited.",
+    "error.jpeg_of_raw": "It belongs to the raw photo with the same name. Open that one instead.",
+    "error.jpeg_name_taken": "There is already a file or a raw photo with this name.",
+    "settings.jpegs_left_out.one": "{name} is a JPEG and was left out.",
+    "settings.jpegs_left_out.other": "{count} JPEGs were left out, because only raw photos can be edited.",
+    "export.only_jpegs": "JPEGs are finished photos already, so there is nothing to export.",
+    "export.jpegs_left_out.one": "{count} JPEG is left out, because it is a finished photo already.",
+    "export.jpegs_left_out.other": "{count} JPEGs are left out, because they are finished photos already.",
+    "rename.jpeg": "Its stars and flag stay with it.",
+    "recycle.jpegs": "The stars and flags go along. You can restore everything from the recycle bin.",
+    "filter.kind": "File type",
+    "filter.only_raw": "Only raw photos",
+    "filter.only_jpeg": "Only JPEGs"
 }

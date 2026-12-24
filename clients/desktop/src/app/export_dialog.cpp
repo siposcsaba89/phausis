@@ -5,8 +5,10 @@
 #include <utility>
 #include <core/export.h>
 #include <core/file_system.h>
+#include <core/jpeg_pairs.h>
 #include "logic/file_messages.h"
 #include "logic/folder_tree.h"
+#include "logic/messages.h"
 #include "logic/photo_listing.h"
 
 namespace fs = std::filesystem;
@@ -49,7 +51,12 @@ void ExportDialog::ask(std::vector<model::PhotoId> photos)
 {
     if (photos.empty() || m_is_running)
         return;
-    m_question = {.photos = std::move(photos)};
+    const size_t all = photos.size();
+    photos = withoutJpegs(std::move(photos));
+    if (photos.empty())
+        return m_callbacks.tell(simple("export.only_jpegs"));
+    const size_t left_out = all - photos.size();
+    m_question = {.photos = std::move(photos), .left_out = left_out};
     if (m_settings.longest_side && !std::ranges::contains(SIZES, *m_settings.longest_side))
         m_question.other_size = std::to_string(*m_settings.longest_side);
     m_dialogs.show([this](const Texts & texts) { return describe(texts); });
@@ -58,7 +65,7 @@ void ExportDialog::ask(std::vector<model::PhotoId> photos)
 
 fs::path ExportDialog::target() const
 {
-    return m_settings.beside_photos || !m_settings.folder ? m_question.photos.front().path.parent_path() / EXPORT_FOLDER :
+    return m_settings.beside_photos || !m_settings.folder ? m_question.photos.front().path.parent_path() / core::EXPORT_SUBFOLDER :
         *m_settings.folder;
 }
 
@@ -76,7 +83,7 @@ DialogContent ExportDialog::describe(const Texts & texts)
     const bool replaces = m_question.replaces;
     DialogField folder{.label = texts("export.folder"),
         .note = core::toUtf8(target()),
-        .choice = m_settings.beside_photos ? texts("export.beside_photos", {{"folder", EXPORT_FOLDER}}) :
+        .choice = m_settings.beside_photos ? texts("export.beside_photos", {{"folder", std::string(core::EXPORT_SUBFOLDER)}}) :
             folderLabel(*m_settings.folder),
         .list = [this, &texts] { return folders(texts); }};
     DialogField size{.label = texts("export.size"),
@@ -110,8 +117,11 @@ DialogContent ExportDialog::describe(const Texts & texts)
     if (!is_tiff)
         fields.push_back(std::move(quality));
     fields.push_back(std::move(existing));
+    std::vector<std::string> lines{namesOf(m_question.photos)};
+    if (m_question.left_out > 0)
+        lines.push_back(texts.counted("export.jpegs_left_out", m_question.left_out));
     return DialogContent{.title = texts.counted("export.title", m_question.photos.size()),
-        .lines = {namesOf(m_question.photos)},
+        .lines = std::move(lines),
         .fields = std::move(fields),
         .problem = m_question.problem ? m_question.problem(texts) : std::string(),
         .buttons = {{.label = texts("button.export"), .action = [this] { answer(); }, .is_default = true,
@@ -122,7 +132,7 @@ DialogContent ExportDialog::describe(const Texts & texts)
 
 std::vector<MenuItem> ExportDialog::folders(const Texts & texts)
 {
-    std::vector<MenuItem> items{{.label = texts("export.beside_photos", {{"folder", EXPORT_FOLDER}}),
+    std::vector<MenuItem> items{{.label = texts("export.beside_photos", {{"folder", std::string(core::EXPORT_SUBFOLDER)}}),
         .action = [this] {
             m_settings.beside_photos = true;
             m_question.problem = nullptr;

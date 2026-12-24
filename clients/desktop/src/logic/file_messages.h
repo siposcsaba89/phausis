@@ -14,7 +14,7 @@
 namespace desktop
 {
 /// Sentences about files and folders for the user.
-Message whyNotRenamed(const model::Error & error);
+Message whyNotRenamed(const std::filesystem::path & photo, const model::Error & error);
 Message whyNoNewFolder(const model::Error & error);
 Message couldNotDeleteFolder(const std::filesystem::path & folder, const model::Error & error);
 Message couldNotMove(const model::Error & error);

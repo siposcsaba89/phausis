@@ -112,10 +112,22 @@ std::vector<MenuItem> FilterTasks::moreItems(Rml::Element & button)
         items.push_back({.label = m_texts(label), .action = [this, &button, list = std::move(list)] { m_dialogs.showList(button, list()); },
             .keys = std::move(value), .is_chosen = is_chosen});
     };
+    add("filter.kind", kindText(), [this] { return kindItems(); });
     add("info.camera", filter.camera, [this] { return nameItems(&core::PhotoDetails::camera, &core::PhotoFilter::camera); });
     add("info.lens", filter.lens, [this] { return nameItems(&core::PhotoDetails::lens, &core::PhotoFilter::lens); });
     add("info.iso", isoText(), [this] { return isoItems(); });
     add("filter.day", dayText(), [this] { return dayItems(); });
+    return items;
+}
+
+std::vector<MenuItem> FilterTasks::kindItems()
+{
+    std::vector<MenuItem> items;
+    for (const auto & [label, value] : std::initializer_list<std::pair<std::string_view, std::optional<bool>>>{
+             {"filter.all", std::nullopt}, {"filter.only_raw", false}, {"filter.only_jpeg", true}})
+        items.push_back({.label = m_texts(label),
+            .action = [this, value] { change([value](core::PhotoFilter & filter) { filter.is_jpeg = value; }); },
+            .is_chosen = m_gallery.filter().is_jpeg == value});
     return items;
 }
 
@@ -237,6 +249,12 @@ void FilterTasks::askRange(std::string title, std::string note, std::string from
     });
 }
 
+std::string FilterTasks::kindText() const
+{
+    const std::optional<bool> is_jpeg = m_gallery.filter().is_jpeg;
+    return is_jpeg ? m_texts(*is_jpeg ? "filter.only_jpeg" : "filter.only_raw") : std::string();
+}
+
 std::string FilterTasks::isoText() const
 {
     const core::PhotoFilter & filter = m_gallery.filter();
@@ -273,7 +291,7 @@ void FilterTasks::describe(WindowContent & content) const
     content.filter_edited = m_texts(filter.is_edited.value_or(true) ? "filter.edited" : "filter.not_edited");
     std::string more;
     const std::string iso = isoText().empty() ? std::string() : std::format("{} {}", m_texts("info.iso"), isoText());
-    for (const std::string & value : {filter.camera, filter.lens, iso, dayText()})
+    for (const std::string & value : {kindText(), filter.camera, filter.lens, iso, dayText()})
         if (!value.empty())
             more += (more.empty() ? "" : " \u00B7 ") + value;
     content.has_more_filter = !more.empty();

@@ -181,9 +181,9 @@ model::Result<EditSession> Workspace::begin(const model::PhotoId & id, Action ac
     if (m_photos.at(id).is_moving)
         return std::unexpected(model::Error{model::ErrorCode::Busy, std::format("{} is being moved", toUtf8(id.path))});
     Document & document = *m_photos.at(id).document;
-    if (document.isReadOnly())
-        return std::unexpected(model::Error{model::ErrorCode::ReadOnly,
-            std::format("{} can only be viewed", toUtf8(id.path))});
+    if (const auto editable = document.checkEditable(); !editable)
+        return std::unexpected(model::Error{editable.error().code,
+            std::format("{}: {}", toUtf8(id.path), editable.error().message)});
     return document.begin(action, actor, group);
 }
 

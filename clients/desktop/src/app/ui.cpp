@@ -352,6 +352,9 @@ bool Ui::createModel()
     constructor.Bind("info_name", &m_content.info_name);
     constructor.Bind("info_edited", &m_content.info_edited);
     constructor.Bind("info_raw_jpeg", &m_content.info_raw_jpeg);
+    constructor.Bind("info_jpeg", &m_content.info_jpeg);
+    constructor.Bind("is_jpeg", &m_content.is_jpeg);
+    constructor.Bind("can_mark", &m_content.can_mark);
     constructor.Bind("info_rows", &m_content.info_rows);
     constructor.Bind("hidden_jpegs", &m_content.hidden_jpegs);
     constructor.Bind("import_place", &m_content.import_place);
@@ -628,6 +631,9 @@ void Ui::show(const WindowContent & content)
     take("info_name", &WindowContent::info_name);
     take("info_edited", &WindowContent::info_edited);
     take("info_raw_jpeg", &WindowContent::info_raw_jpeg);
+    take("info_jpeg", &WindowContent::info_jpeg);
+    take("is_jpeg", &WindowContent::is_jpeg);
+    take("can_mark", &WindowContent::can_mark);
     take("info_rows", &WindowContent::info_rows);
     take("hidden_jpegs", &WindowContent::hidden_jpegs);
     take("import_place", &WindowContent::import_place);

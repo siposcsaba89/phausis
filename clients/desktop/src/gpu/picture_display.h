@@ -7,6 +7,7 @@
 #include <vector>
 #include <model/image.h>
 #include "gpu/display_pictures.h"
+#include "gpu/photo_texture.h"
 #include "gpu/ui_renderer.h"
 
 namespace desktop::gpu
@@ -18,8 +19,8 @@ enum class PictureSide
     Before
 };
 
-/// Brings the newest picture of each side into the user interface, either from memory or as an image that the renderer has written. Belongs to
-/// the main thread. Throws Failure.
+/// Brings the newest picture of each side into the user interface: from memory, as an image that the renderer has written,
+/// or as a whole photo. Belongs to the main thread. Throws Failure.
 class PictureDisplay
 {
 public:
@@ -28,6 +29,7 @@ public:
     /// Copies 8-bit RGBA pixels.
     void show(const model::Image & picture, PictureSide side);
     void show(std::shared_ptr<DisplayPicture> picture, PictureSide side);
+    void show(std::shared_ptr<PhotoTexture> photo, PictureSide side);
     /// Gives its memory back.
     void hide(PictureSide side);
     /// The same object for all pictures of the side, without a set before the first one.
@@ -54,6 +56,12 @@ private:
         uint64_t generation = 0;
     };
 
+    struct PhotoSet
+    {
+        VkDescriptorSet set = nullptr;
+        uint64_t last_use = 0;
+    };
+
     struct Side
     {
         UiTexture texture;
@@ -62,15 +70,24 @@ private:
         Copy * next_copy = nullptr;
         std::shared_ptr<DisplayPicture> shown;
         std::shared_ptr<DisplayPicture> next;
+        PhotoSet * shown_set = nullptr;
+        std::shared_ptr<PhotoTexture> shown_photo;
+        std::shared_ptr<PhotoTexture> next_photo;
     };
 
     Side & sideOf(PictureSide side);
     void record(VkCommandBuffer commands, Side & side);
     void recordCopy(VkCommandBuffer commands, Copy & copy);
 
+    void showPhoto(Side & side, std::shared_ptr<PhotoTexture> photo);
+    /// It ends when the chip has finished the frames that show it.
+    void dropPhoto(Side & side);
+
     Device & m_device;
     UiRenderer & m_renderer;
     std::array<Side, 2> m_sides;
     std::array<DisplaySet, DisplayPictures::COUNT> m_display_sets;
+    OwnedSampler m_sampler; /// for photos
+    std::array<PhotoSet, COUNT> m_photo_sets;
 };
 }

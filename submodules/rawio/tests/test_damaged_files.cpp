@@ -99,7 +99,7 @@ TEST(OtherFiles, GiveTheRightError)
     EXPECT_EQ(code(folder.path), ErrorCode::Unsupported);
     EXPECT_EQ(code(folder.write("empty.CR2", Bytes{})), ErrorCode::Corrupt);
     EXPECT_EQ(code(folder.write("text.txt", std::string("This is only a text."))), ErrorCode::Unsupported);
-    EXPECT_EQ(code(folder.write("a.jpg", testJpeg(40, 30))), ErrorCode::Unsupported);
+    EXPECT_EQ(photos.readSensorData({folder.write("a.jpg", testJpeg(40, 30))}).error().code, ErrorCode::Unsupported);
 
     const std::string canon("\0\0\0\x18" "ftypcrx \0\0\0\1crx isom", 24);
     EXPECT_EQ(code(folder.write("a.CR3", canon)), ErrorCode::Corrupt);

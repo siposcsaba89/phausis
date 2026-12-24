@@ -211,7 +211,7 @@ void savePreset(Workspace & workspace, model::PhotoId photo, std::string name, s
 {
     runOnPresets(workspace, {std::move(photo)}, [=](Command & command) {
         return [name, replace, taken = takeSettings(command.document(), settings)](PresetFiles & presets) {
-            return presets.save(name, taken, replace);
+            return taken.and_then([&](const CopiedSettings & copied) { return presets.save(name, copied, replace); });
         };
     }, nullptr, withoutResult(std::move(done)));
 }

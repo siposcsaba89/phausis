@@ -114,6 +114,7 @@ Application::~Application()
     m_progress.reset();
     m_dialogs.reset();
     m_comparison.reset();
+    m_jpegs.reset();
     m_pictures.reset();
     m_explorer.reset();
     m_tones.reset();
@@ -186,6 +187,7 @@ model::Result<void> Application::start()
     startCore(std::move(*lock));
     m_pictures = std::make_unique<PictureSource>(m_renderer, m_wake_up.signal());
     m_comparison = std::make_unique<Comparison>(m_renderer, *m_pictures, m_wake_up.signal());
+    m_jpegs = std::make_unique<JpegPictures>(m_graphics->device(), m_workspace->services().source, m_pictures->answers());
     m_tones = std::make_unique<ToneSource>(m_renderer, m_wake_up.signal());
 
     if (!m_options.native_title_bar)
@@ -546,7 +548,8 @@ void Application::openLastFolder()
 void Application::updatePhotoData()
 {
     const int photo = m_gallery->current();
-    const bool is_shown = m_in_gallery && m_explorer->settings().info_shown && m_gallery->positionOf(photo) >= 0;
+    const bool is_wanted = m_in_gallery ? m_explorer->settings().info_shown : isOnlyShown();
+    const bool is_shown = is_wanted && m_gallery->positionOf(photo) >= 0;
     m_photo_data->show(is_shown ? &m_gallery->photos()[size_t(photo)].stamp : nullptr);
     m_photo_data->update();
 }
@@ -724,7 +727,7 @@ WindowContent Application::content() const
     content.folders_shown = m_explorer->settings().folders_shown;
     content.with_subfolders = m_explorer->settings().with_subfolders;
     content.info_shown = m_explorer->settings().info_shown;
-    if (content.info_shown)
+    if (m_in_gallery ? content.info_shown : content.is_jpeg)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
     m_files->describe(content);
     m_filters->describe(content);
@@ -809,6 +812,8 @@ void Application::requestPicture()
     const core::Document * document = m_editor->document();
     if (!document || m_view.canvas().width <= 0 || m_view.canvas().height <= 0)
         return;
+    if (document->isOnlyShown())
+        return requestJpeg(*document);
     std::shared_ptr<const model::EditState> state = pictureState();
     m_image_geometry = model::geometryOf(document->info(), *state);
     m_crop_view.reset();
@@ -888,10 +893,26 @@ void Application::requestPair(const core::Document & document, model::RenderRequ
     m_kept.reset();
 }
 
+void Application::requestJpeg(const core::Document & document)
+{
+    m_image_geometry = document.geometry();
+    m_crop_view.reset();
+    model::RenderRequest request = document.renderRequest(document.state());
+    request.output_size = document.imageSize();
+    const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
+    if (!number)
+        return;
+    request.output_size = m_view.size();
+    request.may_be_unfinished = true;
+    m_asked = {*number, m_editor->photoNumber(), document.geometry(), std::move(request)};
+    m_hold_until = now() + HOLD_TIME;
+    m_jpegs->request(m_asked, document.photo(), document.info());
+}
+
 void Application::requestTones()
 {
     const core::Document * document = m_editor->document();
-    if (!document || m_view.isMoving() || m_panning || !showsBefore(m_curve->background()) ||
+    if (!document || document->isOnlyShown() || m_view.isMoving() || m_panning || !showsBefore(m_curve->background()) ||
         !m_ui->isCurveVisible())
         return;
     model::RenderRequest request = document->renderRequest(pictureState());
@@ -946,7 +967,10 @@ void Application::takePicture()
             {
                 m_asked.number = m_requests.nextFinished();
                 m_asked.render.may_be_unfinished = false;
-                m_pictures->request(m_asked);
+                if (const core::Document * document = m_editor->document(); document && document->isOnlyShown())
+                    m_jpegs->request(m_asked, document->photo(), document->info());
+                else
+                    m_pictures->request(m_asked);
             }
         }
     }
@@ -1034,8 +1058,16 @@ std::shared_ptr<const model::EditState> Application::stateBefore() const
     return std::make_shared<const model::EditState>(std::move(state));
 }
 
+bool Application::isOnlyShown() const
+{
+    const core::Document * document = m_editor->document();
+    return !m_in_gallery && document && document->isOnlyShown();
+}
+
 void Application::toggleBefore()
 {
+    if (isOnlyShown())
+        return m_editor->showNotice(simple("notice.jpeg_only_shown"));
     leaveControls();
     stopComparison();
     if (m_before)
@@ -1050,6 +1082,8 @@ void Application::toggleBefore()
 
 void Application::toggleComparison()
 {
+    if (isOnlyShown())
+        return m_editor->showNotice(simple("notice.jpeg_only_shown"));
     leaveControls();
     if (m_comparison->isOn())
         return stopComparison();
@@ -1337,7 +1371,9 @@ void Application::stopPointer()
 void Application::setTool(Tool tool, bool keep_crop)
 {
     const core::Document * document = m_editor->document();
-    if (m_in_gallery || !document || document->isReadOnly())
+    if (tool != Tool::None && isOnlyShown())
+        m_editor->showNotice(simple("notice.jpeg_only_shown"));
+    if (m_in_gallery || !document || !document->checkEditable())
         tool = Tool::None;
     m_pick.reset();
     if (tool == m_tool)
@@ -1576,7 +1612,7 @@ void Application::choosePath(bool folder)
         Application * application;
         Later later;
         std::shared_ptr<std::atomic<bool>> open;
-        std::string raw_photos;
+        std::string photos;
         std::string all_files;
         std::array<SDL_DialogFileFilter, 2> filters{};
     };
@@ -1597,9 +1633,9 @@ void Application::choosePath(bool folder)
     };
     const std::string start = m_gallery->folder() ? core::toUtf8(*m_gallery->folder()) : std::string();
     const char * const location = start.empty() ? nullptr : start.c_str();
-    const auto answer = new Answer{this, m_editor->later(), m_dialog_open, m_texts("dialog.raw_photos"),
+    const auto answer = new Answer{this, m_editor->later(), m_dialog_open, m_texts("dialog.photos"),
         m_texts("dialog.all_files")};
-    answer->filters = {{{answer->raw_photos.c_str(), "cr2;cr3;nef;arw;orf;dng"}, {answer->all_files.c_str(), "*"}}};
+    answer->filters = {{{answer->photos.c_str(), "cr2;cr3;nef;arw;orf;dng;jpg;jpeg"}, {answer->all_files.c_str(), "*"}}};
     if (folder)
         SDL_ShowOpenFolderDialog(answered, answer, m_window.get(), location, false);
     else
@@ -1638,6 +1674,7 @@ void Application::startExportDialog()
     m_export = std::make_unique<ExportDialog>(*m_workspace, *m_dialogs, *m_progress,
         settings ? settings->exporting : common::ExportSettings(),
         ExportDialog::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Edit); },
+            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
             .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
             .show_file = [this](const std::filesystem::path & file) { m_files->showInExplorer(file, false); },
             .save = [this](const common::ExportSettings & now) {

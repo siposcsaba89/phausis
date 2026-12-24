@@ -7,6 +7,7 @@
 #include <system_error>
 #include <unordered_map>
 #include <unordered_set>
+#include <core/file_system.h>
 #include <core/jpeg_pairs.h>
 #include <core/photo_search.h>
 
@@ -27,37 +28,32 @@ Name stemOf(const fs::path & file)
     return stem;
 }
 
-std::unordered_multiset<Name> stemsIn(const fs::path & folder, bool (*has_kind)(const fs::path &))
-{
-    std::unordered_multiset<Name> stems;
-    std::error_code error;
-    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
-        if (has_kind(it->path()))
-            stems.insert(stemOf(it->path()));
-    return stems;
-}
-
 /// Only by the names, no file is opened.
 void noteJpegs(const fs::path & folder, PhotoListing & listing)
 {
-    const std::unordered_multiset<Name> jpegs = stemsIn(folder, core::isJpegName);
+    core::DiskFileSystem disk;
+    std::vector<fs::path> names = disk.fileNames(folder).value_or(std::vector<fs::path>());
+    const auto raws = core::RawNames::read(disk, folder, names, folder != listing.root);
+    std::erase_if(names, [](const fs::path & name) { return !core::isJpegName(name); });
+    std::unordered_set<Name> jpegs;
+    for (const fs::path & name : names)
+        jpegs.insert(stemOf(name));
     for (size_t i = listing.have_jpeg.size(); i < listing.photos.size(); ++i)
-        listing.have_jpeg.push_back(jpegs.contains(stemOf(listing.photos[i].photo.photo.path)));
-    std::unordered_multiset<Name> raws;
-    if (!jpegs.empty())
-        raws = stemsIn(folder, core::isRawName);
-    if (!jpegs.empty() && folder != listing.root && (core::isJpegSubfolder(folder.filename()) ||
-            core::isSameName(folder.filename(), EXPORT_FOLDER)))
-        raws.merge(stemsIn(folder.parent_path(), core::isRawName));
-    listing.lone_jpegs.push_back({folder, size_t(std::ranges::count_if(jpegs, [&](const Name & jpeg) {
-        return !raws.contains(jpeg);
-    }))});
+    {
+        const fs::path & photo = listing.photos[i].photo.photo.path;
+        listing.have_jpeg.push_back(!core::isJpegName(photo) && jpegs.contains(stemOf(photo)));
+    }
+    const auto is_hidden = [&](const fs::path & name) {
+        const fs::path * raw = raws ? raws->of(name) : nullptr;
+        return raw && (!core::isPhotoName(raw->filename()) || (raw->parent_path() != folder && folder == listing.root));
+    };
+    listing.hidden_jpegs.push_back({folder, size_t(std::ranges::count_if(names, is_hidden))});
 }
 
 std::optional<model::Error> addFolder(core::EditFiles & files, core::PhotoCatalogue * catalogue, const fs::path & folder,
     PhotoListing & listing)
 {
-    auto listed = core::listFolder(files, catalogue, folder);
+    auto listed = core::listFolder(files, catalogue, folder, folder != listing.root);
     if (!listed)
         return listed.error();
     std::ranges::move(*listed, std::back_inserter(listing.photos));
@@ -96,6 +92,19 @@ std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPla
         if (core::isPhotoName(file.filename()) || core::isJpegName(file.filename()))
             addPlace(places, {file.parent_path(), false});
     return places;
+}
+
+void addJpegFolders(std::vector<ListedPlace> & places)
+{
+    core::DiskFileSystem disk;
+    std::vector<ListedPlace> inside;
+    for (const ListedPlace & place : places)
+        if (!place.with_subfolders)
+            for (const fs::path & name : disk.folderNames(place.folder).value_or(std::vector<fs::path>()))
+                if (core::isJpegSubfolder(name) || core::isSameName(name, core::EXPORT_SUBFOLDER))
+                    inside.push_back({place.folder / name, false});
+    for (ListedPlace & place : inside)
+        addPlace(places, std::move(place));
 }
 
 std::vector<fs::path> editedPhotosOf(const FolderChanges & changes)
@@ -138,6 +147,12 @@ ListingEnd listPhotos(core::EditFiles & files, core::PhotoCatalogue * catalogue,
     if (catalogue && is_complete)
         catalogue->keepFolders(place.folder, existing);
     return {std::nullopt, is_complete};
+}
+
+std::vector<model::PhotoId> withoutJpegs(std::vector<model::PhotoId> photos)
+{
+    std::erase_if(photos, [](const model::PhotoId & photo) { return model::isJpegName(photo.path); });
+    return photos;
 }
 
 ListChanges compareLists(std::span<const KnownPhoto> known, std::span<const catalog::FileStamp> listed)

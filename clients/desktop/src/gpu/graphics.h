@@ -21,7 +21,7 @@ struct GraphicsOptions
     bool shares_pictures = true; /// false is for tests: as if the chip of the window could not run the kernels
 };
 
-using Picture = std::variant<model::Image, std::shared_ptr<DisplayPicture>>;
+using Picture = std::variant<model::Image, std::shared_ptr<DisplayPicture>, std::shared_ptr<PhotoTexture>>;
 
 /// Everything Vulkan does for one window. The errors have the code GpuFailure.
 class Graphics

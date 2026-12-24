@@ -47,9 +47,13 @@ add_library(${PROJECT_NAME} STATIC
     src/file_writer.h
     src/icc_profile.cpp
     src/icc_profile.h
+    src/icc_reader.cpp
+    src/icc_reader.h
     src/jpeg.cpp
     src/jpeg.h
     src/jpeg_files.cpp
+    src/jpeg_photo.cpp
+    src/jpeg_photo.h
     src/lens_list.cpp
     src/native_photo.cpp
     src/native_photo.h
@@ -102,6 +106,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_damaged_files.cpp
         tests/test_dng_files.cpp
         tests/test_jpeg_files.cpp
+        tests/test_jpeg_photos.cpp
         tests/test_lens_data.cpp
         tests/test_native_files.cpp
         tests/test_profile_files.cpp
@@ -110,7 +115,9 @@ if (BUILD_UNIT_TESTS)
     )
     target_compile_definitions(rawio_tests PRIVATE SHIPPED_PROFILES="${CMAKE_CURRENT_SOURCE_DIR}/../../profiles"
         SHIPPED_LENSES="${CMAKE_CURRENT_SOURCE_DIR}/../../lenses/lensfun")
-    target_link_libraries(rawio_tests PRIVATE ::${PROJECT_NAME} nlohmann_json::nlohmann_json ZLIB::ZLIB GTest::gtest GTest::gtest_main)
+    target_link_libraries(rawio_tests PRIVATE ::${PROJECT_NAME} nlohmann_json::nlohmann_json ZLIB::ZLIB
+        $<IF:$<TARGET_EXISTS:libjpeg-turbo::turbojpeg>,libjpeg-turbo::turbojpeg,libjpeg-turbo::turbojpeg-static>
+        GTest::gtest GTest::gtest_main)
     set_target_properties(rawio_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(rawio_tests)
 endif()

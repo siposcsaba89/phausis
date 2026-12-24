@@ -5,6 +5,7 @@
 #include <color/conversion.h>
 #include "core/edit_rules.h"
 #include "exceptions.h"
+#include "jpeg_preview.h"
 
 namespace core
 {
@@ -25,11 +26,6 @@ std::unexpected<model::Error> stale()
     return error(model::ErrorCode::StaleRevision, "the image has changed, render it again");
 }
 
-std::unexpected<model::Error> readOnly()
-{
-    return error(model::ErrorCode::ReadOnly, "the edits of this photo can only be viewed");
-}
-
 void finish(Command & command, const Document & document, const model::Result<CommitResult> & result)
 {
     if (result)
@@ -42,8 +38,8 @@ void move(Workspace & workspace, model::PhotoId photo, std::function<bool(Docume
 {
     workspace.submit({std::move(photo)}, [step = std::move(step)](Command & command) {
         Document & document = command.document();
-        if (document.isReadOnly())
-            return command.finish(readOnly());
+        if (const auto editable = document.checkEditable(); !editable)
+            return command.finish(std::unexpected(editable.error()));
         const bool moved = step(document);
         command.finish(CommandResult{moved, document.revision()});
     }, std::move(done));
@@ -175,14 +171,19 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
     Origin origin, CommandDone done)
 {
     workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), origin](Command & command) {
-        pasteSettings(command, command.document(1), takeSettings(command.document(0), settings), origin);
+        const auto copied = takeSettings(command.document(0), settings);
+        if (!copied)
+            return command.finish(std::unexpected(copied.error()));
+        pasteSettings(command, command.document(1), *copied, origin);
     }, std::move(done));
 }
 
-CopiedSettings takeSettings(const Document & document, std::set<ParamId> settings)
+model::Result<CopiedSettings> takeSettings(const Document & document, std::set<ParamId> settings)
 {
+    if (document.isOnlyShown())
+        return std::unexpected(document.checkEditable().error());
     const model::Metadata & metadata = document.info().metadata;
-    return {document.state(), std::move(settings), metadata.make, metadata.model};
+    return CopiedSettings{document.state(), std::move(settings), metadata.make, metadata.model};
 }
 
 void pasteSettings(Command & command, Document & target, const CopiedSettings & copied, Origin origin)
@@ -247,8 +248,8 @@ void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint6
 {
     workspace.submit({photo}, [=, &workspace](Command & command) {
         const Document & document = command.document();
-        if (document.isReadOnly())
-            return command.finish(readOnly());
+        if (const auto editable = document.checkEditable(); !editable)
+            return command.finish(std::unexpected(editable.error()));
         if (!document.isSameImage(revision))
             return command.finish(stale());
         if (!isShare(point.x) || !isShare(point.y) || !isShare(radius) || radius == 0.0f)
@@ -270,6 +271,8 @@ void setCrop(Workspace & workspace, model::PhotoId photo, uint64_t revision, mod
 {
     workspace.submit({std::move(photo)}, [=](Command & command) {
         Document & document = command.document();
+        if (const auto editable = document.checkEditable(); !editable)
+            return command.finish(std::unexpected(editable.error()));
         if (!document.isSameImage(revision))
             return command.finish(stale());
         if (!isShare(part.x) || !isShare(part.y) || !(part.width > 0.0f) || !(part.height > 0.0f) ||
@@ -287,8 +290,8 @@ void autoWhiteBalance(Workspace & workspace, model::PhotoId photo, Origin origin
     workspace.submit({photo}, [=, &workspace](Command & command) {
         if (!workspace.services().analysis)
             return command.finish(error(model::ErrorCode::Unsupported, "this program cannot analyse photos"));
-        if (command.document().isReadOnly())
-            return command.finish(readOnly());
+        if (const auto editable = command.document().checkEditable(); !editable)
+            return command.finish(std::unexpected(editable.error()));
         const auto resume = command.continueWith<Facts>([origin](Command & command, Facts facts) {
             if (!facts)
                 return command.finish(std::unexpected(facts.error()));
@@ -331,6 +334,13 @@ void renderPreview(Workspace & workspace, model::PhotoId photo, PreviewOptions o
                 resume(withoutExceptions([&] { return writer->encodeJpeg((*rendered)->image, {PREVIEW_QUALITY}); }));
             });
         };
+        if (document.isOnlyShown())
+            return workspace.services().workers->run(WorkKind::Load, [photo = document.photo(), info = document.info(), options,
+                source = workspace.services().source, resume = command.continueWith<Rendered>(encode)] {
+                resume(std::make_shared<model::Result<model::RenderResult>>(withoutExceptions([&] {
+                    return readJpegPart(*source, photo, info, options.region, options.longest_side);
+                })));
+            });
         workspace.renderer().render(
             document.imageRequest(options.region, options.longest_side, model::Priority::VisiblePreview),
             [resume = command.continueWith<Rendered>(encode)](model::Result<model::RenderResult> result) {

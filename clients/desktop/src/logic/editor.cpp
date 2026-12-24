@@ -350,7 +350,7 @@ void Editor::redo()
 const core::HistoryEntry * Editor::undoStep() const
 {
     const core::Document * photo = document();
-    if (!photo || photo->isReadOnly() || photo->history().position() == 0)
+    if (!photo || !photo->checkEditable() || photo->history().position() == 0)
         return nullptr;
     return &photo->history().current();
 }
@@ -358,7 +358,7 @@ const core::HistoryEntry * Editor::undoStep() const
 const core::HistoryEntry * Editor::redoStep() const
 {
     const core::Document * photo = document();
-    if (!photo || photo->isReadOnly() || photo->history().position() + 1 >= photo->history().entries().size())
+    if (!photo || !photo->checkEditable() || photo->history().position() + 1 >= photo->history().entries().size())
         return nullptr;
     return &photo->history().entries()[photo->history().position() + 1];
 }

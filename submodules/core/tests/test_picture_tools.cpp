@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
-#include <catalog/thumbnail.h>
+#include <core/picture_tools.h>
 
-using namespace catalog;
+using namespace core;
 
 namespace
 {

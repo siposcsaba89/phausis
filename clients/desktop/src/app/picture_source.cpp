@@ -48,6 +48,15 @@ void PictureSource::reuse(FinishedPicture picture)
     m_results->newest.put(number, std::move(picture));
 }
 
+std::function<void(FinishedPicture)> PictureSource::answers() const
+{
+    return [results = std::weak_ptr(m_results)](FinishedPicture picture) {
+        const uint64_t number = picture.number;
+        if (const auto open = results.lock(); open && open->newest.put(number, std::move(picture)))
+            open->on_ready();
+    };
+}
+
 std::optional<FinishedPicture> PictureSource::take()
 {
     return m_results->newest.take();

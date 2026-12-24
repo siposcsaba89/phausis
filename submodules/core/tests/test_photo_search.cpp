@@ -47,8 +47,8 @@ TEST(PhotoFilters, APhotoMustFitEverything)
 {
     PhotoDetails details{.camera = "Canon EOS 6D", .lens = "EF50", .iso = 800};
     details.capture_time = std::chrono::local_days(std::chrono::year(2020) / 8 / 1) + std::chrono::hours(23);
-    const Mark mark{3, Flag::Picked};
-    const auto fits = [&](const PhotoFilter & filter) { return filter.matches(mark, true, &details); };
+    const core::ListedPhoto photo{.photo = {"D:/photos/a.CR2"}, .mark = {3, Flag::Picked}, .is_edited = true};
+    const auto fits = [&](const PhotoFilter & filter) { return filter.matches(photo, &details); };
     EXPECT_TRUE(fits({}));
     EXPECT_TRUE(fits({.min_rating = 3, .max_rating = 3, .flags = {Flag::None, Flag::Picked}, .is_edited = true, .camera = "Canon EOS 6D",
         .lens = "EF50", .min_iso = 800, .max_iso = 800, .from = parseDay("2020-08-01"), .to = parseDay("2020-08-01")}));
@@ -57,7 +57,7 @@ TEST(PhotoFilters, APhotoMustFitEverything)
     EXPECT_FALSE(fits({.is_edited = false}));
     EXPECT_FALSE(fits({.min_iso = 801}));
     EXPECT_FALSE(fits({.to = parseDay("2020-07-31")}));
-    EXPECT_FALSE((PhotoFilter{.min_iso = 100}.matches(mark, true, nullptr)));
-    EXPECT_TRUE((PhotoFilter{.min_rating = 1}.matches(mark, true, nullptr)));
+    EXPECT_FALSE((PhotoFilter{.min_iso = 100}.matches(photo, nullptr)));
+    EXPECT_TRUE((PhotoFilter{.min_rating = 1}.matches(photo, nullptr)));
     EXPECT_FALSE(parseDay("2020-02-30"));
 }

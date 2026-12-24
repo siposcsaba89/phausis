@@ -12,6 +12,9 @@ namespace rawio
 namespace
 {
 const int64_t MAX_PIXELS = int64_t(1) << 28;
+/// Damaged and hostile files must not take minutes or all the memory.
+const int MAX_SCANS = 500;
+const int MAX_MEGABYTES = 1024;
 
 struct Destroy
 {
@@ -41,16 +44,36 @@ int pixelFormat(model::OutputFormat format)
     default: throw Failure(model::ErrorCode::InvalidValue, "a JPEG needs an image with 8 bits per colour");
     }
 }
+
+/// Adobe stores the inks inverted, and other programs follow it. In place, because the image can be large.
+void inksToRgb(std::vector<std::byte> & pixels)
+{
+    const size_t count = pixels.size() / 4;
+    for (size_t i = 0; i < count; ++i)
+        for (size_t c = 0, black = size_t(pixels[i * 4 + 3]); c < 3; ++c)
+            pixels[i * 3 + c] = std::byte((size_t(pixels[i * 4 + c]) * black + 127) / 255);
+    pixels.resize(count * 3);
+}
 }
 
-model::Image decodeJpeg(std::span<const uint8_t> jpeg, int32_t preferred_width)
+model::Image decodeJpeg(std::span<const uint8_t> jpeg, int32_t preferred_width, std::vector<uint8_t> * profile)
 {
     const Handle handle = makeHandle(TJINIT_DECOMPRESS);
     const auto check = [&](int result) {
         if (result != 0 && tj3GetErrorCode(handle.get()) != TJERR_WARNING)
             throw Failure(model::ErrorCode::Corrupt, std::string("the preview is damaged: ") + tj3GetErrorStr(handle.get()));
     };
+    tj3Set(handle.get(), TJPARAM_SCANLIMIT, MAX_SCANS);
+    tj3Set(handle.get(), TJPARAM_MAXMEMORY, MAX_MEGABYTES);
     check(tj3DecompressHeader(handle.get(), jpeg.data(), jpeg.size()));
+    if (profile)
+    {
+        unsigned char * data = nullptr;
+        size_t size = 0;
+        tj3GetICCProfile(handle.get(), &data, &size);
+        const std::unique_ptr<unsigned char, Free> owner(data);
+        profile->assign(data, data + (data ? size : 0));
+    }
     model::Image image;
     image.size = {tj3Get(handle.get(), TJPARAM_JPEGWIDTH), tj3Get(handle.get(), TJPARAM_JPEGHEIGHT)};
     if (image.size.width <= 0 || image.size.height <= 0 || int64_t(image.size.width) * image.size.height > MAX_PIXELS)
@@ -62,9 +85,13 @@ model::Image decodeJpeg(std::span<const uint8_t> jpeg, int32_t preferred_width)
     check(tj3SetScalingFactor(handle.get(), scale));
     image.size = {TJSCALED(image.size.width, scale), TJSCALED(image.size.height, scale)};
     image.format = model::OutputFormat::Rgb8;
-    image.pixels.resize(size_t(image.size.width) * image.size.height * 3);
+    const int colours = tj3Get(handle.get(), TJPARAM_COLORSPACE);
+    const int format = colours == TJCS_CMYK || colours == TJCS_YCCK ? TJPF_CMYK : TJPF_RGB;
+    image.pixels.resize(size_t(image.size.width) * image.size.height * tjPixelSize[format]);
     check(tj3Decompress8(handle.get(), jpeg.data(), jpeg.size(), reinterpret_cast<unsigned char *>(image.pixels.data()), 0,
-        TJPF_RGB));
+        format));
+    if (format == TJPF_CMYK)
+        inksToRgb(image.pixels);
     return image;
 }
 

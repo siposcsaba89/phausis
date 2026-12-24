@@ -5,7 +5,7 @@
 #include <mutex>
 #include <utility>
 #include <SDL3/SDL_thread.h>
-#include <catalog/thumbnail.h>
+#include <core/picture_tools.h>
 
 namespace desktop
 {
@@ -32,14 +32,14 @@ auto withoutExceptions(Function function) -> decltype(function())
 
 Thumbnail withHalf(model::Image image)
 {
-    model::Image half = catalog::halved(image);
+    model::Image half = core::halved(image);
     return {std::move(image), std::move(half)};
 }
 
 model::Result<Thumbnail> prepared(model::StoredThumbnail stored)
 {
     return withoutExceptions([&]() -> model::Result<Thumbnail> {
-        return withHalf(catalog::upright(catalog::reduced(catalog::withoutBars(std::move(stored.image)), ThumbnailLoader::SIZE),
+        return withHalf(core::upright(core::reduced(core::withoutBars(std::move(stored.image)), ThumbnailLoader::SIZE),
             stored.orientation));
     });
 }
@@ -108,7 +108,7 @@ struct ThumbnailLoader::State
 
     model::Result<Thumbnail> keep(const std::string & key, model::Image image) const
     {
-        image = catalog::reduced(std::move(image), SIZE);
+        image = core::reduced(std::move(image), SIZE);
         if (const auto jpeg = services.writer->encodeJpeg(image, {.quality = JPEG_QUALITY}))
             services.cache->storeThumbnail(key, *jpeg);
         return withHalf(std::move(image));
@@ -143,10 +143,10 @@ struct ThumbnailLoader::State
             auto preview = services.source->readPreview({job.file.path}, SIZE);
             if (!preview)
             {
-                has_no_preview = true;
+                has_no_preview = !model::isJpegName(job.file.path);
                 return std::unexpected(preview.error());
             }
-            return keep(key, catalog::upright(catalog::reduced(std::move(*preview), SIZE), info->orientation));
+            return keep(key, core::upright(core::reduced(std::move(*preview), SIZE), info->orientation));
         });
         finish(job, std::move(thumbnail), has_no_preview);
     }

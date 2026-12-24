@@ -62,7 +62,8 @@ void redoGroup(Workspace & workspace, model::PhotoId photo, GroupId group, Comma
 /// Any of the three white balance settings stands for all of them. The profile is skipped between different cameras.
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<model::ParamId> settings,
     Origin origin, CommandDone done);
-CopiedSettings takeSettings(const Document & document, std::set<model::ParamId> settings);
+/// Fails for a JPEG, which has none.
+model::Result<CopiedSettings> takeSettings(const Document & document, std::set<model::ParamId> settings);
 /// The second half of copySettings().
 void pasteSettings(Workspace & workspace, model::PhotoId photo, CopiedSettings copied, Origin origin, CommandDone done);
 /// For a command that has the document already. It finishes the command.

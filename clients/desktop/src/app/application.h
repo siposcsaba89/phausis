@@ -23,6 +23,7 @@
 #include "app/filter_tasks.h"
 #include "app/mark_tasks.h"
 #include "app/sharpness_tasks.h"
+#include "app/jpeg_pictures.h"
 #include "app/picture_source.h"
 #include "app/preset_tasks.h"
 #include "app/rename_dialog.h"
@@ -244,10 +245,13 @@ private:
     void requestPicture();
     /// While the photo is compared. The request is for the edited side.
     void requestPair(const core::Document & document, model::RenderRequest edited);
+    void requestJpeg(const core::Document & document);
     /// Of the picture, not of the controls.
     std::shared_ptr<const model::EditState> pictureState() const;
     /// The photo as it was at first, with the crop it has now. Null without a photo.
     std::shared_ptr<const model::EditState> stateBefore() const;
+    /// The editor shows a JPEG.
+    bool isOnlyShown() const;
     void toggleBefore();
     /// Every change goes back to the photo with its edits.
     void updateBefore();
@@ -303,6 +307,7 @@ private:
     std::unique_ptr<ImportDialog> m_import;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureSource> m_pictures;
+    std::unique_ptr<JpegPictures> m_jpegs;
     std::unique_ptr<ToneSource> m_tones;
 
     bool m_in_gallery = true;

@@ -111,4 +111,9 @@ TEST(ChangeMessages, SayWhatWasLeftOut)
     job.kind = core::JobKind::UndoGroup;
     EXPECT_EQ(describeChange(job, "settings.undone")(ENGLISH), "The change of a.CR2 was undone. Ctrl+Y repeats it. b.CR2 was "
         "changed since then and stays as it is.");
+    const model::Error only_shown{model::ErrorCode::Unsupported, ""};
+    job.kind = core::JobKind::Change;
+    job.items = {{{"a.CR2"}, core::JobResult{.changed = true}}, {{"b.JPG"}, std::unexpected(only_shown)}};
+    EXPECT_EQ(describeChange(job, "settings.pasted")(ENGLISH), "The settings were pasted to a.CR2. Ctrl+Z takes them back. "
+        "b.JPG is a JPEG and was left out.");
 }

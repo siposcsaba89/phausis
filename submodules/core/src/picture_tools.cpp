@@ -1,11 +1,11 @@
-#include "catalog/thumbnail.h"
+#include "core/picture_tools.h"
 
 #include <algorithm>
 #include <cmath>
 #include <span>
 #include <vector>
 
-namespace catalog
+namespace core
 {
 namespace
 {
@@ -76,16 +76,20 @@ model::Image upright(model::Image image, color::Orientation orientation)
     const color::Geometry geometry{{image.size.width, image.size.height}, orientation};
     const Eigen::Vector2i size = geometry.imageSize();
     model::Image result{{size.x(), size.y()}, image.format, std::vector<std::byte>(image.pixels.size())};
+    const auto placeOf = [&](int32_t x, int32_t y) {
+        const Eigen::Vector2f place = geometry.imageToSensor({(float(x) + 0.5f) / float(size.x()),
+                                                              (float(y) + 0.5f) / float(size.y())});
+        const int32_t column = std::clamp(int32_t(place.x() * float(image.size.width)), 0, image.size.width - 1);
+        const int32_t row = std::clamp(int32_t(place.y() * float(image.size.height)), 0, image.size.height - 1);
+        return (std::ptrdiff_t(row) * image.size.width + column) * std::ptrdiff_t(CHANNELS);
+    };
+    const std::ptrdiff_t start = placeOf(0, 0);
+    const std::ptrdiff_t right = size.x() > 1 ? placeOf(1, 0) - start : 0;
+    const std::ptrdiff_t down = size.y() > 1 ? placeOf(0, 1) - start : 0;
     std::byte * out = result.pixels.data();
     for (int32_t y = 0; y < size.y(); ++y)
         for (int32_t x = 0; x < size.x(); ++x)
-        {
-            const Eigen::Vector2f place = geometry.imageToSensor({(float(x) + 0.5f) / float(size.x()),
-                                                                  (float(y) + 0.5f) / float(size.y())});
-            const int32_t column = std::clamp(int32_t(place.x() * float(image.size.width)), 0, image.size.width - 1);
-            const int32_t row = std::clamp(int32_t(place.y() * float(image.size.height)), 0, image.size.height - 1);
-            out = std::copy_n(image.pixels.data() + (size_t(row) * image.size.width + column) * CHANNELS, CHANNELS, out);
-        }
+            out = std::copy_n(image.pixels.data() + start + y * down + x * right, CHANNELS, out);
     return result;
 }
 

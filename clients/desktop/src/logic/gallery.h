@@ -38,6 +38,9 @@ struct GalleryPhoto : ListedFile
     bool is_failed = false; /// the last try to read it
     bool is_arriving = false; /// perhaps it is still being copied, so it is read again some times
     int tries = 0;
+
+    /// Without a raw file, so it can only be viewed.
+    bool isJpeg() const { return model::isJpegName(stamp.path); }
 };
 
 /// The photos of a folder in the order they are shown, and their thumbnails. Photos are named by an index that stays the
@@ -84,8 +87,8 @@ public:
     const std::vector<GalleryPhoto> & photos() const;
     /// Without those that are gone.
     size_t count() const;
-    /// JPEGs in the folder that have no raw file with their name. They are not shown.
-    size_t loneJpegs() const;
+    /// JPEGs that the user cannot see: the filter leaves them out, or they belong to a raw file that is not shown.
+    size_t hiddenJpegs() const;
     bool hasPairedJpegs() const;
     const std::vector<int> & shown() const;
     /// Another one for each opened folder.
@@ -101,7 +104,7 @@ public:
     const PhotoSort & sorting() const;
     /// For the sharpness that was calculated for a photo.
     void setSharpness(const std::filesystem::path & photo, std::optional<float> sharpness);
-    /// The shown photos without one.
+    /// The shown raw photos without one.
     std::vector<model::PhotoId> unmeasured() const;
     /// Photos whose data is still being read. No filter for it finds them.
     size_t unknownCount() const;
@@ -190,7 +193,7 @@ private:
     std::unordered_set<std::filesystem::path::string_type> m_edited; /// their saved edit has changed on the disk
     bool m_listing_changes = false;
     bool m_is_list_outdated = false; /// the one that is being read
-    std::map<std::filesystem::path, size_t> m_lone_jpegs; /// by folder
+    std::map<std::filesystem::path, size_t> m_hidden_jpegs; /// by folder
     std::map<int, core::Time> m_try_later;
     size_t m_gone = 0;
     size_t m_unknown_times = 0;

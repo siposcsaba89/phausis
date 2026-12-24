@@ -84,10 +84,18 @@ CommandDone withCopied(CallDone done)
 namespace
 {
 
-void read(Workspace & workspace, model::PhotoId photo, Value (*describe)(const Document &), CallDone done)
+enum class Kinds
+{
+    All,
+    Editable
+};
+
+void read(Workspace & workspace, model::PhotoId photo, Value (*describe)(const Document &), Kinds kinds, CallDone done)
 {
     const auto value = std::make_shared<Value>();
-    workspace.submit({std::move(photo)}, [describe, value](Command & command) {
+    workspace.submit({std::move(photo)}, [describe, kinds, value](Command & command) {
+        if (kinds == Kinds::Editable && command.document().isOnlyShown())
+            return command.finish(std::unexpected(command.document().checkEditable().error()));
         *value = describe(command.document());
         command.finish(CommandResult{false, command.document().revision()});
     }, withResult(std::move(done), [value](const CommandResult &) { return std::move(*value); }));
@@ -183,17 +191,20 @@ Value describeLens(const model::LensInfo & lens)
 
 Value describePhoto(const Document & document)
 {
+    const bool is_jpeg = document.isOnlyShown();
     const model::Metadata & metadata = document.info().metadata;
     const model::Size size = document.imageSize();
     const auto numberOrNull = [](const auto & value) { return value ? Value(*value) : Value(); };
     return Value::Object{
         {"name", safeText(toUtf8(document.photo().path.filename()), MAX_TEXT)},
+        {"kind", kindOf(document.photo())},
+        {"editable", !is_jpeg},
         {"width", size.width},
         {"height", size.height},
         {"make", safeText(metadata.make, MAX_TEXT)},
         {"model", safeText(metadata.model, MAX_TEXT)},
         {"lens", safeText(metadata.lens, MAX_TEXT)},
-        {"lens_corrections", describeLens(document.info().lens)},
+        {"lens_corrections", is_jpeg ? Value() : describeLens(document.info().lens)},
         {"picture_style", metadata.picture_style ? Value(safeText(*metadata.picture_style, MAX_TEXT)) : Value()},
         {"capture_time", metadata.capture_time ? Value(std::format("{:%Y-%m-%dT%H:%M:%S}", metadata.capture_time->local)) :
             Value()},
@@ -271,8 +282,8 @@ Value describePhotos(std::vector<ListedPhoto> listed)
 {
     Value::List photos;
     for (const ListedPhoto & photo : listed)
-        photos.push_back(Value::Object{{"photo", toUtf8(photo.photo.path)}, {"has_edit", photo.has_edit},
-            {"rating", photo.mark.rating}, {"flag", toText(photo.mark.flag)}});
+        photos.push_back(Value::Object{{"photo", toUtf8(photo.photo.path)}, {"kind", kindOf(photo.photo)},
+            {"editable", !isJpegName(photo.photo.path)}, {"has_edit", photo.has_edit}, {"rating", photo.mark.rating}, {"flag", toText(photo.mark.flag)}});
     return Value::Object{{"photos", std::move(photos)}};
 }
 
@@ -525,10 +536,10 @@ ArgumentInfo onePhoto()
     return photoArgument("photo", "Full path of the photo");
 }
 
-template <Value (*describe)(const Document &)>
+template <Value (*describe)(const Document &), Kinds kinds = Kinds::Editable>
 void readHandler(Workspace & workspace, const Value::Object & arguments, Origin, CallDone done)
 {
-    read(workspace, Arguments(arguments).photo("photo"), describe, std::move(done));
+    read(workspace, Arguments(arguments).photo("photo"), describe, kinds, std::move(done));
 }
 
 template <void (*step)(Workspace &, model::PhotoId, CommandDone)>
@@ -580,12 +591,14 @@ void groupHandler(Workspace & workspace, const Value::Object & arguments, Origin
 std::vector<CommandInfo> describeAll()
 {
     return {
-        {"list_photos", "The raw photos directly in a folder, sorted by name, with their rating and flag, and whether each has a saved edit",
+        {"list_photos", "The photos directly in a folder, sorted by name, with their rating and flag, and whether each has a saved edit. "
+            "kind is raw, or jpeg for a JPEG without a raw file, which can be viewed, rated, moved and renamed but not edited or exported (editable is false).",
             {{"folder", "Full path of the folder", ArgumentType::Folder}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 listPhotos(workspace, Arguments(values).folder("folder"), withValue(std::move(done), describePhotos));
             }, true},
-        {"get_photo_info", "Size of the finished image with its crop, camera, lens, picture style, capture time, exposure, rating and flag of a photo", {onePhoto()}, readHandler<describePhoto>, true},
+        {"get_photo_info", "Size of the finished image with its crop, camera, lens, picture style, capture time, exposure, rating and flag of a photo. "
+            "kind is raw or jpeg, and only a raw photo is editable.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
         {"list_params", "All settings with their type, limits and default", {},
             [](Workspace & workspace, const Value::Object &, Origin, CallDone done) {
                 workspace.submit({}, [](Command & command) { command.finish(CommandResult()); },
@@ -744,7 +757,7 @@ std::vector<CommandInfo> describeAll()
         {"render_preview", "The photo with its current edit as a JPEG, with a histogram, the share of clipped pixels from 0 "
             "to 1, and the revision that commands with a position need. detail_skipped: the graphics memory is too small "
             "for the noise reduction and the sharpening. fringe_correction: where its data comes from, null when it is off or "
-            "could not be measured in this photo",
+            "could not be measured in this photo. A JPEG without a raw file is shown as it is.",
             {onePhoto(), longestSide("Width or height in pixels, whichever is larger. A photo is never enlarged.", true),
              regionArgument()},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {

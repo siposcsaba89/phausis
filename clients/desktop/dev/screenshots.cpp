@@ -121,7 +121,7 @@ void showFilters(Application & application, Script & script, const std::string &
     choose(1);
     open("#filter-more");
     save("filter_more_" + name);
-    choose(1);
+    choose(2);
     save("filter_cameras_" + name);
     choose(2);
     save("filtered_" + name);
@@ -307,6 +307,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         application.drawToImage(size, scale);
         if (application.isInGallery() && application.gallery().folder())
         {
+            showJpeg(application, script, name, save);
             showFilters(application, script, name, save);
             showFileDialogs(application, script, name, save);
             showSelection(application, script, name, save);

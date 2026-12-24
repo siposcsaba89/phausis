@@ -14,10 +14,6 @@
 
 namespace desktop
 {
-/// Where the JPEGs of the camera go when the user tidies them.
-inline constexpr const char * JPEG_FOLDER = "JPEG";
-inline constexpr const char * EXPORT_FOLDER = "Export";
-
 /// What happened in a watched folder. The paths start with the one that is watched.
 struct FolderChanges
 {
@@ -51,15 +47,17 @@ struct ListedPlace
 void addPlace(std::vector<ListedPlace> & places, ListedPlace place);
 /// Where photos can have changed. Other files change nothing.
 std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPlace & watched);
+/// The folders for JPEGs inside those places, because a raw file decides which JPEGs there are photos of their own.
+void addJpegFolders(std::vector<ListedPlace> & places);
 /// The photos whose saved edit was written or removed.
 std::vector<std::filesystem::path> editedPhotosOf(const FolderChanges & changes);
 
 struct PhotoListing
 {
     std::vector<core::CataloguedPhoto> photos;
-    std::vector<bool> have_jpeg; /// a JPEG with the same name is beside the photo
-    /// JPEGs without a raw file of the same name, for each folder that was read.
-    std::vector<std::pair<std::filesystem::path, size_t>> lone_jpegs;
+    std::vector<bool> have_jpeg; /// a JPEG with the same name is beside the raw photo
+    /// JPEGs of raw files that are not listed, for each folder that was read.
+    std::vector<std::pair<std::filesystem::path, size_t>> hidden_jpegs;
     std::filesystem::path root; /// in a folder "JPEG" or "jpg" below it, the raw files are in the folder around
 };
 
@@ -89,6 +87,9 @@ struct ListChanges
 
     bool operator==(const ListChanges &) const = default;
 };
+
+/// JPEGs can only be viewed, so nothing that edits or exports gets them.
+std::vector<model::PhotoId> withoutJpegs(std::vector<model::PhotoId> photos);
 
 /// A file that is gone and a new one with the same size and time are one file with a new name or folder.
 ListChanges compareLists(std::span<const KnownPhoto> known, std::span<const catalog::FileStamp> listed);

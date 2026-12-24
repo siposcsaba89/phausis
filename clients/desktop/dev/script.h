@@ -85,6 +85,9 @@ void showSelection(Application & application, Script & script, const std::string
 /// Only reads. Shows how long a folder takes with a new or an old catalogue.
 int measureCatalogue(Application & application, Script & script, const std::filesystem::path & folder);
 void checkFilterBar(Application & application, Script & script, class Report & report);
+void checkJpegPhotos(Application & application, Script & script, class Report & report);
+void showJpeg(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
 void checkMarks(Application & application, Script & script, class Report & report);
 void checkExport(Application & application, Script & script, class Report & report, const std::filesystem::path & photo);
 void checkGalleryExport(Application & application, Script & script, class Report & report);

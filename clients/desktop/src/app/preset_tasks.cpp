@@ -4,6 +4,7 @@
 #include <set>
 #include <utility>
 #include "logic/messages.h"
+#include "logic/photo_listing.h"
 
 namespace desktop
 {
@@ -68,11 +69,11 @@ std::vector<MenuItem> PresetTasks::itemsOf(const core::PresetList & list, const 
     for (const core::CopiedSettings & preset : list.presets)
         items.push_back({.label = preset.preset,
             .action = [this, photos, preset] { m_settings.use(photos, preset, "preset.applied"); },
-            .is_enabled = !photos.empty()});
+            .is_enabled = !withoutJpegs(photos).empty()});
     if (list.presets.empty())
         items.push_back({.label = m_texts("preset.none"), .action = [] {}, .is_enabled = false});
     items.push_back({.label = m_texts("preset.save"), .action = [this, current] { askToSave(current.front()); },
-        .starts_group = true, .is_enabled = !current.empty()});
+        .starts_group = true, .is_enabled = !withoutJpegs(current).empty()});
     if (!list.presets.empty())
         items.push_back({.label = m_texts("preset.manage"), .action = [this] { manage(); }});
     return items;

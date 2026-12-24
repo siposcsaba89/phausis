@@ -28,8 +28,10 @@ std::string_view reasonOf(model::ErrorCode code)
     }
 }
 
-std::string_view reasonOf(core::JobKind kind, model::ErrorCode code)
+std::string_view reasonOf(core::JobKind kind, model::ErrorCode code, const fs::path & photo = {})
 {
+    if (code == model::ErrorCode::AlreadyExists && kind == core::JobKind::Move && model::isJpegName(photo))
+        return "error.jpeg_name_taken";
     if (code == model::ErrorCode::Unsupported && kind == core::JobKind::Recycle)
         return "error.not_recyclable";
     if (code == model::ErrorCode::Unsupported && kind == core::JobKind::Move)
@@ -132,9 +134,9 @@ std::string_view titleOf(core::JobKind kind)
 }
 }
 
-Message whyNotRenamed(const model::Error & error)
+Message whyNotRenamed(const fs::path & photo, const model::Error & error)
 {
-    return text(reasonOf(core::JobKind::Move, error.code));
+    return text(reasonOf(core::JobKind::Move, error.code, photo));
 }
 
 Message whyNoNewFolder(const model::Error & error)
@@ -211,7 +213,7 @@ Message describeResult(const core::Job & job, const fs::path & folder)
         else if (result.error().code != model::ErrorCode::Cancelled && ++failed == 1)
         {
             failed_name = name;
-            reason = reasonOf(job.kind, result.error().code);
+            reason = reasonOf(job.kind, result.error().code, item.photo.path);
         }
     }
     std::vector<Message> sentences;
@@ -268,7 +270,7 @@ Message describeRenaming(const core::Job & job, bool back)
         {
             failed.add(item.photo.path);
             if (failed.count == 1)
-                reason = reasonOf(core::JobKind::Move, result.error().code);
+                reason = reasonOf(core::JobKind::Move, result.error().code, item.photo.path);
         }
     }
     std::vector<Message> sentences;
