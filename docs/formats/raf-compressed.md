@@ -29,7 +29,8 @@ Section 9 says what was proved with real files, and with which.
    0xF000, whose value is the offset of a second directory.
 3. In the second directory: 0xF001 width, 0xF002 height, 0xF003 bits, 0xF007 offset of the pixel data, 0xF008 its length in bytes. All offsets inside
    the TIFF count from the start of the sensor block. The offset of the pixel data was 2048 in all files seen.
-4. No tag tells whether the data is compressed. Compressed data starts with the header of section 3. Accept it only when **all** checks of section 3
+4. No tag of the TIFF tells whether the data is compressed. The RAF header does: the four bytes at 108 are 0 for uncompressed, 2 for lossless and 3 for lossy
+   data in all files seen (24 files of 19 cameras). Compressed data starts with the header of section 3. Accept it only when **all** checks of section 3
    hold, since uncompressed samples could have the same first two bytes. Uncompressed data also has at least width x height x bits / 8 bytes.
 
 ## 3. Header, table of stripes, table of steps
@@ -304,6 +305,20 @@ SHA-256 of the raw pictures (rows from top to bottom, whole raw width, two bytes
 | 4495 | 901ad4417bd29286a3c698737c8b17789c89ec34944bf16d4f4c4a5e2dc11b02 |
 | 4503 | 105510527dbdd169e6eb943e2c6d13181a04f280ec79ce756ded86c12a0f01cd |
 
+**Later the same day** the decoder of `rawdecode` was written from this note, without seeing another one. The four files above and these seven are identical with LibRaw 0.22.2. No rule had
+to be corrected:
+
+| Number | Camera | Kind | Stripes |
+|---|---|---|---|
+| 865 | X-T2 | X-Trans, 14 bits, lossless | 8 |
+| 6122, 6123 | X-T5 | X-Trans, 14 bits, lossless and lossy | 11 |
+| 7302 | X100VI | X-Trans, 14 bits, lossy | 11 |
+| 8771 | X-T30 III | X-Trans, 14 bits, lossy | 9 |
+| 1435 | GFX 50S | Bayer, 14 bits, lossless | 12 |
+| 5004 | GFX50S II | Bayer, 14 bits, lossy | 12 |
+
+So are four synthetic files of 2 stripes with random bits, one for each kind (`makeCompressedRaf()` in the tests of `rawio`).
+
 **A first check for a new decoder.** Raw rows 0 to 4 of number 2783 are black, so its first stripe starts with codes whose q is 0. The first ten codes belong to these places, and
 read this many low bits n: G1 places 0, 2, 4, 6, 8: 8, 7, 7, 6, 6. R1 place 1: 8. G1 place 1: 7. G1 place 10: 6. R1 place 3: 7. G1 place 3: 6. Raw row 5 is the first with a
 picture; it starts with 2233 2268 3331 2275 2229 3353.
@@ -311,9 +326,7 @@ picture; it starts with 2233 2268 3331 2275 2229 3353.
 **Not proved:**
 
 - **12 bits.** No such file is known. The numbers for 12 bits follow from the formulas, and RawSpeed refuses such files. Suggestion: refuse them too until one appears.
-- Bayer with 14 bits (GFX 50S, GFX 50R and others). It has nothing of its own: the Bayer order is proved with 16 bits, and the numbers for 14 bits with X-Trans.
-- The 40-megapixel X-Trans bodies (X-T5, X-H2 and others) and the oldest ones with compression (X-Pro2, X-T2): not tried.
-- A step byte above 184, and pictures with fewer than 9 stripes.
+- A step byte above 184 in a real file. A synthetic one with 255 is identical.
 - Another colour filter at the corner of the raw picture.
 
 ## 10. For a fast and safe decoder

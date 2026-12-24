@@ -267,8 +267,8 @@ After P0 three lines of work can run in parallel (three working folders): A, B a
 | A7 | Cheap gaps | `orf.cpp` (packings, old maker note), extension `.ori`, matrix lines for 5 bodies | E-1 10, E-300 13, C5060 7, XZ-2 18, one ORI | identical; the five bodies open |
 | B1 | RAF container, metadata, uncompressed (Bayer and X-Trans), RawExposureBias | `raf.cpp` | X-A5 41, X100 19, GFX 50S 111 (or skip: X-T100 41), X-T1 32, X-E1 25, X-T3 53 | identical incl. the 6 x 6 table and crop; Bayer files open in the app; SuperCCD/EXR are refused with a clear message |
 | B2 | Note for Fuji compressed, lossless and lossy (**done 2026-12-24**, four files proved) | `docs/formats/raf-compressed.md` | - | as A4 |
-| B3 | Fuji lossless from the note, stripes on threads | `raf_compressed.cpp` | X-T2 22, X-T3 26, X-T5 41, GFX 50S 48 | identical, 26 MP in under 0.4 s |
-| B4 | Fuji lossy | `raf_compressed.cpp` | X-T30 III 20, X-H2S 20, X100VI 28, GFX100S 61 | identical |
+| B3 | Fuji lossless from the note, stripes on threads (**done 2026-12-24**) | `raf_*.cpp`, `raf_*.h` | X-T2 22, X-T3 26, X-T5 41, GFX 50S 48 | identical, 26 MP in under 0.4 s |
+| B4 | Fuji lossy (**done 2026-12-24**, with B3) | the same | X-T30 III 20, X-H2S 20, X100VI 28, GFX100S 61 | identical |
 | X1 | Mosaic description through the layers | `color/sensor.h`, new `color/mosaic.h`, `native_photo.cpp`, `checks.cpp`, `noise_model.cpp`, `fringe_measurement.cpp` (refuse), `analysis/sensor_cells.cpp`, `source_search.cpp` | synthetic | Bayer reference images bit-identical; unit test of `colourAt()` and of 3 x 3 cells |
 | X2 | Demosaic prototype in Python and the gate of 4.2 | `tools/xtrans/prototype.py` (new) | X-T1 32, X-T3 53, X-H2S 56, one ISO 6400 | crops beside LibRaw 3-pass, a written verdict |
 | X3 | Kernel and its use, tiles with shifted table | new `demosaic_xtrans.cl`, `rgb_linearize.cpp`, `detail.cpp`, `napalm_gpu.cpp` | same | kernel against prototype within 8 of 65535; Bayer bit-identical; time measured once |

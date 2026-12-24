@@ -1982,7 +1982,7 @@ Checked on 2026-12-24 against LibRaw 0.22.2, with 29 new CC0 files: samples, siz
 - **Colour filter:** record 0x130, two bits for each place, or the 6 x 6 table in record 0x131, which is stored backwards.
 - **Brightness:** `baseline_exposure` is minus the RawExposureBias (record 0x9650). The JPEGs of the cameras confirm the sign.
 - **White level:** not in the file, so all bits, and `highestValue()` corrects it. EXIF, turn and preview are those of the JPEG in the file.
-- **Refused, each with its own message:** lossless and lossy compression, EXR (a second sensor block) and Super CCD (a turned mosaic).
+- **Refused, each with its own message:** EXR (a second sensor block) and Super CCD (a turned mosaic).
 
 Checked on 2026-12-24 against LibRaw 0.22.2, with CC0 files. Samples, colour filter, size, turn, black level and white balance are identical in all 13:
 
@@ -1993,6 +1993,26 @@ Checked on 2026-12-24 against LibRaw 0.22.2, with CC0 files. Samples, colour fil
 
 Of 37 more files only the start was read. **Not tested with a whole file:** the GFX bodies with 16 bits, and the 12-bit packing of the X-A10, FinePix S1 and SL1000.
 The crop for other aspect ratios and the lens data in the file (0xF00B, 0xF00F, 0xF010) are not used.
+
+## Compressed RAF (packages B3 and B4)
+
+Written from `docs/formats/raf-compressed.md` alone, without seeing another decoder. Lossless and lossy, Bayer and X-Trans, 14 and 16 bits.
+
+| File in `rawdecode/src` | Job |
+|---|---|
+| `raf_compressed.*` | The header and its checks, the tables, one task for each stripe |
+| `raf_stripe.*` | One stripe: order of the places, prediction, choice of the counter |
+| `raf_coder.h` | Steps, counters and reading one number |
+| `raf_layout.*` | Colour filter, lines and where their places are in the picture |
+| `parallel.h` | `forEachInParallel()`. `crx.cpp` keeps its own, because it is derived from LibRaw |
+
+- X-Trans samples are read by `rawdecode`. `checkPattern()` in `native_photo.cpp` decides whether such a photo can be edited, and the preview works.
+- **Refused:** 12 bits and other colour filters, because no file was there to prove them, and a RAF header that names a compression without its valid header.
+- Checked on 2026-12-24 with LibRaw 0.22.2: 11 CC0 files are identical (X-T2, X-T3, X-T5, X-T30 III, X-H2S, X100VI, GFX 50S, GFX50S II, GFX100S; six of them lossy).
+- **Time** with reading the file from the cache of Windows, on 32 threads: 26 MP 0.10 s, 40 MP 0.14 s, 102 MP 0.24 to 0.32 s. On 4: 0.20 s for 26 MP, 0.75 s for 102 MP. On 1: 0.5 s and 1.9 s.
+- **Damage** with AddressSanitizer and UBSan: 2100 copies of 6 files, no crash, no report, none longer than 10 s. `damage.py` rarely hits the sensor block behind the large JPEG, so
+  most of the copies had damage in the header, the tables and the stripes, also long runs of 0 and 255.
+- The test files are random bits (`makeCompressedRaf()`), so no encoder is needed. Their checksums come from LibRaw.
 
 ## X-Trans: description of the mosaic (package X1)
 
