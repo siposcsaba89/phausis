@@ -151,6 +151,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "zoom_full", .key = {'1', With::ControlAnyShift}, .while_typing = true},
     {.name = "toggle_zoom", .key = {'z'}, .scope = Scope::Editor},
     {.name = "mark_clipping", .key = {'j'}, .scope = Scope::Editor},
+    {.name = "count_visible"},
     {.name = "show_before", .key = {'y'}, .other_key = {'\\'}, .scope = Scope::Editor},
     {.name = "compare", .key = {'y', With::Shift}, .scope = Scope::Editor},
     {.name = "reset_all"},

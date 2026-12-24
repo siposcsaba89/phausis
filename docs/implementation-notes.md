@@ -978,7 +978,7 @@ Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.
 
 | Part | Place | Content |
 |---|---|---|
-| `HistogramShape`, `HistogramElement` | `src/logic`, `src/app` | From `RenderStatistics` of the picture on the screen, so only the visible part of the photo counts |
+| `HistogramShape`, `HistogramElement` | `src/logic`, `src/app` | From `RenderStatistics` of the whole photo or of its visible part, see "Whole photo" below |
 | Clipped areas (J) | `marked_texture.frag` | Marked while the window draws the picture: blue where a channel is 0, red where one is 255. No rendering |
 | `CurveTool`, `curve_points` | `src/logic` | Gestures and selection. The values go through an edit session, and the line comes from `color/curve.h` |
 | `ToneSource`, `curve_tones` | `src/app`, `src/logic` | Histogram behind the curve: a picture of about 300 px without the curve, only when the curve is visible and something else has changed |
@@ -987,6 +987,29 @@ Not tested: thousands of photos, and a list of 5,000 small files on a slow disk.
 
 The curve is applied to the finished display values of every photo (see B6), so the histogram behind it shows what goes into it, apart from the
 small size and 8 bits.
+
+Whole photo (package C19):
+
+- `PhotoCounts` (`logic/photo_counts.h`) keeps the counts of the whole photo and of the visible part and knows which look of the photo was counted. The
+  switch is the action `count_visible`; the settings remember it as `editor.histogram_area`. The histogram behind the curve follows it.
+- A fitted photo is counted from the picture on the screen. While zoomed in, `WholePicture` (`app/whole_picture.h`) asks for a small picture, only when this
+  look was not counted yet: after an edit, or when the photo was never fitted. It has the priority of a thumbnail, so the picture on the screen is always first.
+- Its longest side is 1200 pixels, about that of the fitted photo in a window of 1600 x 900. While a slider moves it is 600.
+- In the crop tool the photo outside the frame counts too, as before.
+- A request `for_window` has statistics now, whatever its priority is.
+
+Clipped share on the GTX 1080 by the longest side of the picture, and the time with counting:
+
+| Photo | All pixels | 1200 | 600 | 300 |
+|---|---|---|---|---|
+| Sky, +1 EV, white | 64.16 % | 62.83 % | 62.29 % | 61.40 % |
+| Small light sources, white | 0.066 % | 0.066 % | 0.066 % | 0.060 % |
+| Single bright pixels, +1 EV, white | 0.037 % | 0.003 % | 0 | 0 |
+| Noise in the shadows, black | 2.70 % | 0.13 % | 0.02 % | 0 |
+| Time | 50 to 88 ms | 2.3 to 3.9 ms | 0.7 to 1.1 ms | 0.4 to 0.6 ms |
+
+Clipped areas are not lost, single pixels are, in the fitted picture as well. The visible part at 100 % counts every pixel. While dragging a slider at 100 %
+the counting adds up to 0.3 ms to the exposure and about 2 ms to the shadows (median 6.5 and 7.8 ms from the input to the frame).
 
 Known limits:
 

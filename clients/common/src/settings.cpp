@@ -57,6 +57,8 @@ EditorSettings toEditor(const Json & json)
     EditorSettings editor;
     if (json.contains("curve_background") && json["curve_background"].is_string())
         editor.curve_background = json["curve_background"].get<std::string>();
+    if (json.contains("histogram_area") && json["histogram_area"].is_string())
+        editor.histogram_area = json["histogram_area"].get<std::string>();
     if (json.contains("folded") && json["folded"].is_array())
         for (const Json & section : json["folded"])
             if (section.is_string())
@@ -291,6 +293,7 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
             editor = Json::object();
         editor["curve_background"] = settings->editor.curve_background;
         editor["folded"] = settings->editor.folded;
+        editor["histogram_area"] = settings->editor.histogram_area;
     }
     if (settings->exporting != old.exporting)
         store((*json)["export"], settings->exporting);

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <gtest/gtest.h>
 #include <logic/histogram.h>
+#include <logic/photo_counts.h>
 #include "text_support.h"
 
 using namespace desktop;
@@ -35,6 +36,47 @@ TEST(Histogram, HasTheSameShapeForEverySizeOfThePicture)
     const HistogramShape large = shapeOf(hills(1000));
     for (size_t i = 0; i < HistogramShape::POINTS; ++i)
         EXPECT_NEAR(small.heights[2][i], large.heights[2][i], 1e-5f);
+}
+
+TEST(PhotoCounts, ZoomingKeepsTheNumbersOfTheWholePhoto)
+{
+    const auto look = [](float exposure, model::Rect region) {
+        model::EditState state;
+        state.tone.exposure = exposure;
+        model::RenderRequest request;
+        request.state = std::make_shared<const model::EditState>(state);
+        request.region = region;
+        return request;
+    };
+    const auto counted = [](uint32_t pixels) {
+        model::RenderStatistics statistics;
+        statistics.histogram[0][100] = pixels;
+        return statistics;
+    };
+    const model::Rect part{0.2f, 0.2f, 0.5f, 0.5f};
+    PhotoCounts counts;
+    const auto shown = [&] { return counts.current() ? counts.current()->histogram[0][100] : 0; };
+    EXPECT_TRUE(counts.needsWhole(look(0.0f, part), true));
+    counts.addShown(look(0.0f, {}), counted(1));
+    counts.addShown(look(0.0f, {}), counted(2));
+    EXPECT_EQ(shown(), 2u);
+    counts.addShown(look(0.0f, part), counted(3));
+    counts.addSmall(look(0.0f, {}), counted(4), false);
+    EXPECT_EQ(shown(), 2u);
+    EXPECT_FALSE(counts.needsWhole(look(0.0f, part), false));
+
+    EXPECT_TRUE(counts.needsWhole(look(1.0f, part), true));
+    counts.addSmall(look(1.0f, {}), counted(9), true);
+    EXPECT_FALSE(counts.needsWhole(look(1.0f, part), true));
+    EXPECT_TRUE(counts.needsWhole(look(1.0f, part), false));
+    counts.addSmall(look(1.0f, {}), counted(5), false);
+    counts.addShown(look(1.0f, {}), counted(6));
+    EXPECT_EQ(shown(), 5u);
+    counts.toggleArea();
+    EXPECT_EQ(shown(), 6u);
+    EXPECT_FALSE(counts.needsWhole(look(2.0f, part), false));
+    counts.clear();
+    EXPECT_FALSE(counts.current());
 }
 
 TEST(Histogram, ShareOfBlackPixels)

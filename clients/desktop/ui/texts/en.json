@@ -41,6 +41,9 @@
     "editor.fit": "Fit",
     "editor.clipping": "Clipping",
     "editor.clipping_tip": "Mark clipped areas in the photo (J)",
+    "editor.whole_photo": "Whole photo",
+    "editor.visible_part": "Visible part",
+    "editor.area_tip": "Switch between the whole photo and the part you see",
     "editor.before": "Before the edits",
     "editor.before_tip": "Compare with the photo before the edits (Y)",
     "editor.side_before": "Before",
@@ -101,6 +104,7 @@
     "help.histogram_tip": "Explain the histogram",
     "help.histogram_title": "Histogram",
     "help.histogram_use": "Shows how much of the finished picture has each brightness, for red, green and blue. Left is dark, right is bright.",
+    "help.histogram_area": "The histogram and the numbers below it show the whole cropped photo, also while you are zoomed in. The button in the corner switches to the part you see. In the whole photo, spots of a few pixels can be missing from the numbers. When they matter, look at the visible part at 100%.",
     "help.histogram_clipping": "The numbers show how much of the picture has a colour at its darkest or brightest limit, where detail is lost. Clipping marks these places in the photo: blue is too dark, red is too bright.",
 
     "section.light": "Light",

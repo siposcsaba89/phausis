@@ -59,7 +59,7 @@ struct RenderStatistics
 struct RenderResult
 {
     Image image; /// without pixels when there is a display_image
-    std::optional<RenderStatistics> statistics; /// only for previews
+    std::optional<RenderStatistics> statistics; /// only for visible previews and requests for_window
     std::shared_ptr<DisplayImage> display_image;
     bool finished = true; /// false: a later request gives a better picture, see RenderRequest::may_be_unfinished
     bool detail_skipped = false; /// too little graphics memory for the noise reduction and the sharpening it should have

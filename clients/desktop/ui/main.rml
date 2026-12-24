@@ -109,7 +109,9 @@
             </div>
         </div>
         <div class="section scope">
-            <histogram id="histogram"/>
+            <histogram id="histogram">
+                <button class="area" data-class-on="on_count_visible" data-event-click="act('count_visible')"><span data-if="!on_count_visible">[[editor.whole_photo]]</span><span data-if="on_count_visible">[[editor.visible_part]]</span><div class="tip">[[editor.area_tip]]</div></button>
+            </histogram>
             <div class="clipping">
                 <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
                 <button class="quiet" data-class-on="on_mark_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>[[editor.clipping]]<div class="tip">[[editor.clipping_tip]]</div></button>
@@ -385,6 +387,7 @@
     <div data-if="help == 'histogram'">
         <p class="strong">[[help.histogram_title]]</p>
         <p>[[help.histogram_use]]</p>
+        <p>[[help.histogram_area]]</p>
         <p>[[help.histogram_clipping]]</p>
     </div>
 </div>

@@ -28,6 +28,8 @@ private:
     std::optional<Asked> m_asked;
 };
 
+/// The same settings, whatever part of the photo it is.
+bool haveSameLook(const model::RenderRequest & request, const model::RenderRequest & other);
 /// The same part of the photo in the same size with the same settings.
 bool asksForSame(const model::RenderRequest & request, const model::RenderRequest & other);
 

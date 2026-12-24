@@ -54,6 +54,8 @@ add_library(desktop_logic STATIC
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
+    src/logic/photo_counts.cpp
+    src/logic/photo_counts.h
     src/logic/photo_data.cpp
     src/logic/photo_data.h
     src/logic/photo_listing.cpp
@@ -223,6 +225,8 @@ add_library(desktop_app STATIC
     src/app/tone_source.h
     src/app/ui.cpp
     src/app/ui.h
+    src/app/whole_picture.cpp
+    src/app/whole_picture.h
     src/system/file_browser.h
     src/system/folders.h
     third_party/rmlui/RmlUi_Platform_SDL.cpp
@@ -278,6 +282,7 @@ if (BUILD_DESKTOP_DEV)
         dev/jpeg_checks.cpp
         dev/mark_checks.cpp
         dev/measure.cpp
+        dev/overview_checks.cpp
         dev/preset_checks.cpp
         dev/preview_renderer.cpp
         dev/preview_renderer.h

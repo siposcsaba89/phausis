@@ -9,11 +9,14 @@
 #include "app/picture_source.h"
 #include "app/tone_source.h"
 #include "app/ui.h"
+#include "app/whole_picture.h"
 #include "gpu/graphics.h"
+#include "logic/actions.h"
 #include "logic/crop_tool.h"
 #include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
 #include "logic/editor.h"
+#include "logic/photo_counts.h"
 #include "logic/picture_place.h"
 #include "logic/picture_requests.h"
 #include "logic/spot_tool.h"
@@ -23,7 +26,7 @@
 namespace desktop
 {
 /// Brings the open photo onto the screen: asks for the pictures the window needs and shows the finished ones, also the photo
-/// before its edits, both sides of a comparison, JPEGs, and the tones behind the curve. Belongs to the main thread. It must
+/// before its edits, both sides of a comparison, JPEGs, the tones behind the curve and the histogram. Belongs to the main thread. It must
 /// end before all it was given.
 class PictureFlow
 {
@@ -39,6 +42,7 @@ public:
         CropTool & crop;
         SpotTool & spots;
         CurveTool & curve;
+        PhotoCounts & counts;
     };
     struct Callbacks
     {
@@ -53,6 +57,7 @@ public:
     PictureFlow(const PictureFlow &) = delete;
     PictureFlow & operator=(const PictureFlow &) = delete;
 
+    void addActions(Actions & actions);
     /// Another photo is open, or none.
     void startPhoto();
     /// The photo has its edits again and nothing beside it.
@@ -61,11 +66,12 @@ public:
     void startTool();
     /// True when a new picture can be there soon. The photo can be dragged by the pointer.
     bool requestPicture(Tool tool, bool is_dragged);
-    void requestTones(bool is_dragged);
+    /// For the tones of the curve and the numbers of the whole photo.
+    void requestSmallPictures(Tool tool, bool is_dragged);
     bool hasNewPicture();
-    bool hasTones() const;
+    bool hasSmallPictures() const;
     void takePicture();
-    void takeTones();
+    void takeSmallPictures();
     void showTones();
     void placePicture();
     /// After the elements were replaced.
@@ -90,8 +96,6 @@ public:
     bool hasGeometry(const color::Geometry & geometry) const;
     Comparison & comparison();
     const Comparison & comparison() const;
-    /// Of the picture on the screen.
-    const std::optional<model::RenderStatistics> & statistics() const;
     /// It has its fringes, although they should be corrected.
     bool isMissingFringes() const;
     uint64_t shownPicture() const;
@@ -115,6 +119,9 @@ private:
     /// While the photo is compared. The request is for the edited side.
     bool requestPair(const core::Document & document, model::RenderRequest edited, bool is_dragged);
     bool requestJpeg(const core::Document & document);
+    void requestTones(const core::Document & document, bool is_dragged);
+    void requestWhole(const core::Document & document);
+    void showCounts();
     /// Of the picture, not of the controls.
     std::shared_ptr<const model::EditState> pictureState() const;
     /// The photo as it was at first, with the crop it has now. Null without a photo.
@@ -131,11 +138,13 @@ private:
     CropTool & m_crop;
     SpotTool & m_spots;
     CurveTool & m_curve;
+    PhotoCounts & m_counts;
     Callbacks m_callbacks;
 
     PictureSource m_pictures;
     JpegPictures m_jpegs;
     ToneSource m_tones;
+    WholePicture m_whole;
     Comparison m_comparison;
 
     PictureRequests m_requests;
@@ -151,7 +160,6 @@ private:
     color::Geometry m_image_geometry; /// of the image that belongs into the view
     std::optional<ImageView> m_crop_view; /// while the crop tool is open
     model::Size m_crop_picture;
-    std::optional<model::RenderStatistics> m_statistics; /// of the picture on the screen
     bool m_fringes_missing = false;
     std::optional<HistogramLine> m_curve_inputs;
     double m_first_picture = 0.0;

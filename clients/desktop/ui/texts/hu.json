@@ -41,6 +41,9 @@
     "editor.fit": "Illesztés",
     "editor.clipping": "Bebukás, kiégés",
     "editor.clipping_tip": "A bebukott és kiégett részek jelölése a fotón (J)",
+    "editor.whole_photo": "Teljes fotó",
+    "editor.visible_part": "Látható rész",
+    "editor.area_tip": "Váltás a teljes fotó és a látható rész között",
     "editor.before": "Előtte",
     "editor.before_tip": "Összehasonlítás a módosítások előtti fotóval (Y)",
     "editor.side_before": "Előtte",
@@ -100,6 +103,7 @@
     "help.histogram_tip": "A hisztogram magyarázata",
     "help.histogram_title": "Hisztogram",
     "help.histogram_use": "Azt mutatja, hogy a kész kép mekkora része esik az egyes fényerőkre, külön a vörös, a zöld és a kék színben. Balra vannak a sötét, jobbra a világos részek.",
+    "help.histogram_area": "A hisztogram és az alatta lévő számok nagyításkor is a teljes, megvágott fotót mutatják. A sarokban lévő gombbal a látható részre válthatsz. A teljes fotónál a pár képpontos foltok kimaradhatnak a számokból. Ha ezek fontosak, nézd meg a látható részt 100%-on.",
     "help.histogram_clipping": "A számok azt mutatják, hogy a kép mekkora részén éri el valamelyik szín a legsötétebb vagy a legvilágosabb határt, ahol a részletek elvesznek. A „Bebukás, kiégés” gomb megjelöli ezeket a helyeket a fotón: a kék túl sötét, a piros túl világos.",
 
     "section.light": "Fény",

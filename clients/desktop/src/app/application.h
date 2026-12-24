@@ -36,6 +36,7 @@
 #include "logic/editor.h"
 #include "logic/gallery.h"
 #include "logic/label_timer.h"
+#include "logic/photo_counts.h"
 #include "logic/photo_data.h"
 #include "logic/picker_tool.h"
 #include "logic/view.h"
@@ -289,6 +290,7 @@ private:
     uint64_t m_paths_done = 0;
 
     View m_view;
+    PhotoCounts m_counts;
     uint64_t m_view_photo = 0;
     std::optional<model::Point> m_panning;
     DriveThreads m_drives;

@@ -3,8 +3,8 @@
 namespace desktop
 {
 PictureSource::PictureSource(std::shared_ptr<model::Renderer> renderer, std::function<void()> on_ready,
-    model::ViewId view) :
-    m_renderer(std::move(renderer)), m_view(view), m_results(std::make_shared<Results>())
+    model::ViewId view, model::Priority priority) :
+    m_renderer(std::move(renderer)), m_view(view), m_priority(priority), m_results(std::make_shared<Results>())
 {
     m_results->on_ready = std::move(on_ready);
 }
@@ -12,7 +12,7 @@ PictureSource::PictureSource(std::shared_ptr<model::Renderer> renderer, std::fun
 void PictureSource::request(PictureRequest request)
 {
     request.render.format = model::OutputFormat::Rgba8;
-    request.render.priority = model::Priority::VisiblePreview;
+    request.render.priority = m_priority;
     request.render.view = m_view;
     request.render.for_window = true;
     model::RenderRequest asked = request.render;

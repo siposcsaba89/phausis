@@ -201,12 +201,13 @@ model::Result<void> Application::start()
 void Application::startPictures()
 {
     m_flow = std::make_unique<PictureFlow>(PictureFlow::Parts{m_renderer, m_workspace->services().source, *m_graphics, *m_ui,
-        *m_editor, m_view, *m_crop, *m_spots, *m_curve},
+        *m_editor, m_view, *m_crop, *m_spots, *m_curve, m_counts},
         PictureFlow::Callbacks{.on_ready = m_wake_up.signal(),
             .on_change = [this](DrawReason reason) { m_reasons.add(reason); },
             .on_shown = [this] { m_ui->show(content()); },
             .fail = [this](const model::Error & error) { fail(error); },
             .scale = [this] { return windowScale(); }});
+    m_flow->addActions(m_actions);
 }
 
 void Application::startCore(common::DataLock lock)
@@ -233,6 +234,8 @@ void Application::startCore(common::DataLock lock)
     {
         if (const auto background = findCurveBackground(settings->editor.curve_background))
             m_curve->setBackground(*background);
+        if (const auto area = findCountedArea(settings->editor.histogram_area))
+            m_counts.setArea(*area);
         m_folded = settings->editor.folded;
     }
     m_saved_settings = editorSettings();
@@ -293,7 +296,8 @@ std::filesystem::path Application::settingsFile() const
 
 common::EditorSettings Application::editorSettings() const
 {
-    return {.curve_background = std::string(nameOf(m_curve->background())), .folded = m_folded};
+    return {.curve_background = std::string(nameOf(m_curve->background())), .folded = m_folded,
+        .histogram_area = std::string(nameOf(m_counts.area()))};
 }
 
 void Application::saveEditorSettings()
@@ -480,7 +484,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     if (m_view.isMoving())
         m_reasons.add(DrawReason::Zoom);
-    if (m_flow->hasNewPicture() || m_flow->hasTones())
+    if (m_flow->hasNewPicture() || m_flow->hasSmallPictures())
         m_reasons.add(DrawReason::Picture);
     if (isWaitingForPhoto())
         return m_running;
@@ -709,8 +713,8 @@ WindowContent Application::content() const
     describeCrop(content, m_texts, *m_editor, *m_crop);
     if (m_editor->document())
         content.spot_count = m_texts.counted("spots.count", m_editor->shownState()->spots.size());
-    if (const auto & statistics = m_flow->statistics())
-        describeClipping(content, m_texts, *statistics);
+    if (const auto & counts = m_counts.current())
+        describeClipping(content, m_texts, *counts);
     if (m_flow->isMissingFringes())
         showAsMissing(content.sections, model::ParamId::fringe_correction, m_texts("lens.not_measurable"));
     if (const core::Document * document = m_editor->document())
@@ -792,7 +796,7 @@ void Application::prepare()
         m_ui->update();
     }
     m_hold_until = m_flow->requestPicture(m_tool, m_panning.has_value()) ? now() + HOLD_TIME : 0.0;
-    m_flow->requestTones(m_panning.has_value());
+    m_flow->requestSmallPictures(m_tool, m_panning.has_value());
 }
 
 bool Application::isOnlyShown() const
@@ -828,7 +832,7 @@ void Application::paint()
     m_drawing = true;
     m_prepared = false;
     m_flow->takePicture();
-    m_flow->takeTones();
+    m_flow->takeSmallPictures();
     m_ui->context().Update();
     const auto drawn = m_graphics->draw(windowPixels(), [this] { m_ui->context().Render(); });
     m_drawing = false;
