@@ -593,6 +593,34 @@ TEST_F(SchedulerTest, TooLittleMemoryIsNotRepeated)
     EXPECT_EQ(gpu.created, 1);
 }
 
+TEST_F(SchedulerTest, ReplacedRequestIsAnsweredOnceWhenItsDetailHasTooLittleMemory)
+{
+    gpu.has_detail_work = true;
+    gpu.on_step = [&](const std::string & step) {
+        if (step != "detail A")
+            return;
+        reached.release();
+        gate.acquire();
+        throw std::bad_alloc();
+    };
+    std::atomic<int> calls = 0;
+    ImageAnswer old, newest;
+    auto sharpened = withView(request(A), 1);
+    auto state = std::make_shared<model::EditState>();
+    state->detail.sharpening = 60.0f;
+    sharpened.state = state;
+    renderer->render(sharpened, [&, done = old.done()](model::Result<model::RenderResult> result) {
+        ++calls;
+        done(std::move(result));
+    });
+    reached.acquire();
+    renderer->render(withView(request(B), 1), newest.done());
+    gate.release();
+    EXPECT_TRUE(newest.succeeded());
+    EXPECT_EQ(old.error(), ErrorCode::Replaced);
+    EXPECT_EQ(calls, 1);
+}
+
 TEST_F(SchedulerTest, KeepsPhotosUpToTheLimit)
 {
     start(PHOTO_BYTES * 2);

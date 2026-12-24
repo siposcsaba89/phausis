@@ -118,7 +118,7 @@ FilesOfFolder listFolder(FileSystem & disk, const fs::path & folder)
 struct Reading
 {
     NameFacts facts;
-    std::shared_ptr<Workers> workers;
+    Workers * workers = nullptr; /// not an owner: the last one must not be a worker, which would wait for itself
     std::shared_ptr<FileSystem> disk;
     std::shared_ptr<model::PhotoSource> source;
     std::shared_ptr<const std::atomic<bool>> stop;
@@ -272,7 +272,7 @@ void readNameFacts(Workspace & workspace, std::vector<PhotoToName> photos, bool 
 {
     const Services & services = workspace.services();
     const auto reading = std::make_shared<Reading>();
-    reading->workers = services.workers;
+    reading->workers = services.workers.get();
     reading->disk = services.disk;
     reading->source = services.source;
     reading->stop = std::move(stop);

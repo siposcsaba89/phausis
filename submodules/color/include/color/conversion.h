@@ -9,9 +9,6 @@ const Eigen::Vector2f D50_white_xy(0.3457f, 0.3585f);
 Eigen::Vector2f XYZ2xy(const Eigen::Vector3f & XYZ);
 Eigen::Vector3f xy2XYZ(const Eigen::Vector2f & xy);
 
-Eigen::Vector3f rgb2hsv(const Eigen::Vector3f & rgb);
-Eigen::Vector3f hsv2rgb(const Eigen::Vector3f & hsv);
-
 /// pcs - d50 white color soace
 /// create transformation matrix T_Matrix_PCS, transform color by the given matrix from D50 white 
 Eigen::Matrix3f T_Matrix_PCS(const Eigen::Matrix3f & T_color_mat);

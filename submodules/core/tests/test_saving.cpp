@@ -1,3 +1,4 @@
+#include <core/photo_changes.h>
 #include "workspace_support.h"
 
 namespace
@@ -258,6 +259,34 @@ TEST_F(Saving, CloseReportsAFailureAndCanBeRepeated)
     settle();
     EXPECT_TRUE(workspace->isClosed());
     EXPECT_TRUE(workspace->unsavedPhotos().empty());
+}
+
+TEST_F(Saving, CloseDoesNotWaitForAStarThatWasTakenBack)
+{
+    enum class Before { TheSave, TheRetry, TheEndOfTheSave };
+    for (const Before moment : {Before::TheSave, Before::TheRetry, Before::TheEndOfTheSave})
+    {
+        SCOPED_TRACE(int(moment));
+        start();
+        core::startMarking(*workspace, {A}, {.rating = 3}).value();
+        settle();
+        files->disk_full = moment == Before::TheRetry;
+        if (moment == Before::TheRetry)
+            waitForSave();
+        if (moment == Before::TheEndOfTheSave)
+        {
+            now += 1s;
+            workspace->runPending();
+        }
+        core::startMarking(*workspace, {A}, {.rating = 0}).value();
+        workspace->runPending();
+        workspace->close();
+        settle();
+        EXPECT_TRUE(workspace->isClosed()) << "waitUntilClosed() would never return";
+        files->disk_full = false;
+        start();
+        EXPECT_EQ(loaded(A).mark().rating, 0);
+    }
 }
 
 TEST_F(Saving, CrashWhileSavingIsRetriedAndLeavesTheOldFile)

@@ -451,8 +451,8 @@
     "files.renamed.other": "{count} fotó átnevezve. Visszavonás: Ctrl+Z",
     "files.old_names.one": "{name} visszakapta a régi nevét. Ismét: Ctrl+Y",
     "files.old_names.other": "{count} fotó visszakapta a régi nevét. Ismét: Ctrl+Y",
-    "files.other_name.one": "Egy név közben foglalt lett, ezért a fotó új neve: {name}.",
-    "files.other_name.other": "{count} név közben foglalt lett, ezért ezek a fotók más nevet kaptak, például: {name}.",
+    "files.other_name.one": "Egy fotó nem kaphatta meg az új nevét, most ez a neve: {name}.",
+    "files.other_name.other": "{count} fotó nem kaphatta meg az új nevét, most más nevük van, például: {name}.",
     "files.not_renamed.one": "{name} nem nevezhető át. {reason}",
     "files.not_renamed.other": "{count} fotó nem nevezhető át. {name}: {reason}",
 

@@ -1,6 +1,7 @@
 #include "workspace_support.h"
 #include <atomic>
 #include <core/export.h>
+#include <core/photo_names.h>
 #include <latch>
 #include <semaphore>
 #include <thread>
@@ -151,6 +152,29 @@ TEST_F(Threads, DestroyingWhileLoadsAndProbesRun)
     for (const Outcome & outcome : outcomes)
         EXPECT_EQ(outcome.calls, 1);
     EXPECT_EQ(picker.calls, 1);
+}
+
+TEST_F(Threads, WorkThatGoesOnDoesNotKeepTheWorkers)
+{
+    const fs::path unread = "D:/photos/unread.CR2";
+    files->files[unread] = "pixels";
+    std::latch reading(1), go(1);
+    source->metadata_of = [&](const fs::path &) -> std::optional<model::Metadata> {
+        reading.count_down();
+        go.wait();
+        return std::nullopt;
+    };
+    core::readNameFacts(*workspace, {{{unread}}}, true, nullptr, nullptr, nullptr);
+    workspace->runPending();
+    reading.wait();
+    workspace.reset();
+    const std::weak_ptr<core::WorkerThreads> workers_left = pool;
+    std::jthread later([&] {
+        std::this_thread::sleep_for(20ms);
+        go.count_down();
+    });
+    pool.reset();
+    EXPECT_TRUE(workers_left.expired()) << "a worker would have to wait for itself";
 }
 
 TEST(WorkerThreads, SavesOvertakeWaitingLoads)

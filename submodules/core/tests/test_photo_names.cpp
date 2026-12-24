@@ -213,6 +213,38 @@ TEST_F(PhotoNames, AFailureAtAnyStepLosesNothingAndTheOthersGoOn)
     }
 }
 
+TEST_F(PhotoNames, EditsFollowAPhotoThatKeepsTheNameInBetween)
+{
+    int kept = 0;
+    for (int step = 0; step < 10; ++step)
+    {
+        SCOPED_TRACE(step);
+        group.clear();
+        files->files.clear();
+        add("őrség_7.CR2");
+        start();
+        setExposure(group[0].photo, 1.0f);
+        waitForSave();
+        const auto names = plan({.has_date = false, .place = "Őrség"});
+        files->changes = 0;
+        files->fail_at = step;
+        files->fail_from_there = true;
+        const auto result = *run(core::startRenaming(*workspace, names).value()).items[0].result;
+        files->fail_at.reset();
+        const model::PhotoId now{result ? result->file : group[0].photo.path};
+        ASSERT_TRUE(files->files.contains(now.path)) << "the job tells where the photo is";
+        if (!core::toUtf8(now.path).contains("~"))
+            continue;
+        ++kept;
+        EXPECT_TRUE(result->moved.has_other_name);
+        ASSERT_EQ(count(EventType::PhotoMoved), kept);
+        EXPECT_EQ(std::ranges::find(events, EventType::PhotoMoved, &core::Event::type)->new_photo, now);
+        source->photos[now] = photoInfo();
+        EXPECT_EQ(loaded(now).state()->tone.exposure, 1.0f);
+    }
+    EXPECT_GT(kept, 0);
+}
+
 TEST_F(PhotoNames, CancelAndClosingLeaveNoPhotoBetweenTwoNames)
 {
     for (const char * name : {"2.CR2", "1.CR2", "4.CR2", "3.CR2"})

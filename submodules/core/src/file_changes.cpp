@@ -355,10 +355,10 @@ model::Result<RenamedFiles> PhotoMover::rename(const RenameStep & step)
     auto second = move(*step.by_way_of, step.new_photo, step.lost_edits.get());
     if (!second)
     {
-        model::Error problem = second.error();
-        if (!move(*step.by_way_of, step.photo, step.lost_edits.get()))
-            problem.message += std::format(". The photo is now {}", toUtf8(step.by_way_of->path));
-        return std::unexpected(std::move(problem));
+        if (move(*step.by_way_of, step.photo, step.lost_edits.get()))
+            return std::unexpected(second.error());
+        first->has_other_name = true;
+        return RenamedFiles{std::move(*first), *stamp};
     }
     second->left.insert(second->left.begin(), first->left.begin(), first->left.end());
     return RenamedFiles{std::move(*second), *stamp};

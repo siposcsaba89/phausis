@@ -16,10 +16,16 @@ they were only tested with a simulated one.
 - One entry per file, not per photo, so a JPEG can be imported later than its raw.
 - A file is known when the size is equal, and the name is equal or the capture time is within 2 seconds. The second case finds renamed files.
   Built: the second case only counts for entries that come from reading the collection, because only there files are renamed.
-  With an equal name but times more than a day apart it is another photo, because the numbers of the camera start again after 9999.
+  With an equal name the times must be equal too, or whole hours up to a day apart, because a card in a reader shows its times shifted in
+  another time zone or in winter. Before, any two times within a day were enough. Uncompressed raws all have the same size, so that hid the
+  photos of a second camera with the same numbers. For videos a day is still enough: their time can be the start or the end.
+  The content is not compared: the stored hash is the one of the whole file, so every doubtful file would have to be read to its end. A known
+  photo that is offered again does no harm, because the import finds the same file in the folder.
 - The camera and a hash of the finished copy are stored too. The serial number is not part of the key, because the one the USB connection
   gives is not the one in the EXIF data.
-- A file with the same name and size in the target folder counts as imported. This also covers a crash before the entry was written.
+- A file with the same name, size and time in the target folder counts as imported. Other programs change the times of files (of 300 raws of
+  the collection 220 have no file time that fits), so then the time in the photo on the disk counts. Nothing is read from the source for this.
+  It also covers a crash before the entry was written.
 - Entries stay when the photo is renamed, moved or deleted. Importing again is possible.
 - First use: the present collection can be read once. Whole days can be marked as imported, because deleted photos cannot be known.
 
@@ -84,6 +90,9 @@ Not tried yet: a camera that switches itself off, and the same card in a reader.
 - `core`: the interface `ImportSource`, the job, the folder format, the interface `ImportedStore`. The Windows part is one file, like the recycle bin.
 - `catalog`: `ImportedStore` with SQLite, in the data folder and not in the cache, because it cannot be made again.
 - Calls to the device can hang. They run on a thread of their own that can be given up, so cancelling and closing the program always work.
+  A source that sends no file and no block for 30 s is given up like one that was disconnected, because over MCP and the command line nobody
+  watches it. Only the time in which the source owes an answer counts, not writing or checking a copy. Reading a card again to compare it
+  with the copy has no limit, because nobody knows which of the two drives is slow.
 
 ## Packages
 

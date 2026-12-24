@@ -295,6 +295,11 @@ bool Scheduler::isNeeded(const model::PhotoId & photo) const
     return std::ranges::find(m_jobs, photo, &Job::photo) != m_jobs.end();
 }
 
+bool Scheduler::isWaiting(const JobPtr & job) const
+{
+    return std::ranges::contains(m_jobs, job);
+}
+
 void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
 {
     const RenderWork * request = std::get_if<RenderWork>(&job->work);
@@ -408,7 +413,10 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
 
     lock.lock();
     if (error)
-        finish(job, *error);
+    {
+        if (isWaiting(job))
+            finish(job, *error);
+    }
     else if (!failure.empty())
         return failed(lock, job, failure);
     else if (only_detail)
@@ -553,8 +561,7 @@ void Scheduler::failed(Lock & lock, const JobPtr & job, const std::string & mess
         if (SourceWork * search = std::get_if<SourceWork>(&other->work))
             search->next = 0;
     }
-    const bool is_waiting = std::ranges::find(m_jobs, job) != m_jobs.end(); // it can be replaced during an upload
-    if (is_waiting && ++job->failures >= MAX_FAILURES)
+    if (isWaiting(job) && ++job->failures >= MAX_FAILURES)
         finish(job, {model::ErrorCode::GpuFailure, "the graphics device reported an error: " + message});
     lock.unlock();
     lost.clear();

@@ -34,7 +34,7 @@ protected:
 
     void moveTo(std::optional<model::PhotoId> photo)
     {
-        workspace->submitMove(old, photo, [] { return core::MovedFiles(); }, [](const auto &) {});
+        workspace->submitMove(old, photo, [photo] { return core::MovedFiles{photo.value_or(model::PhotoId()).path}; }, [](const auto &) {});
         settle();
     }
 

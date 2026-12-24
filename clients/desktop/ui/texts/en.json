@@ -479,8 +479,8 @@
     "files.renamed.other": "{count} photos were renamed. Ctrl+Z takes it back.",
     "files.old_names.one": "{name} has its old name again. Ctrl+Y repeats it.",
     "files.old_names.other": "{count} photos have their old names again. Ctrl+Y repeats it.",
-    "files.other_name.one": "A name was taken in the meantime, so the photo is now {name}.",
-    "files.other_name.other": "{count} names were taken in the meantime, so these photos got others, such as {name}.",
+    "files.other_name.one": "A photo could not get its new name and is now {name}.",
+    "files.other_name.other": "{count} photos could not get their new names and have others now, such as {name}.",
     "files.not_renamed.one": "{name} could not be renamed. {reason}",
     "files.not_renamed.other": "{count} photos could not be renamed. {name}: {reason}",
 

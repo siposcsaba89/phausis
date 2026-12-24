@@ -24,7 +24,7 @@ struct MovedFiles
     /// The photo is on another drive with all its files, but the originals could not be deleted and are in left. Both are
     /// photos of their own now, each with its edit.
     bool is_copy = false;
-    /// It should have got a name that is in use now, and its old one is too.
+    /// It could get neither the wanted name nor its old one, because they are in use now or the disk did not allow it.
     bool has_other_name = false;
     GroupId group = GroupId::None; /// takes back a renamePhoto(), see startUndo()
 

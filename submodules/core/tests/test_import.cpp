@@ -144,7 +144,9 @@ TEST(ImportRule, KnowsFilesByNameOrTime)
         const ImportedFile entry{"IMG_0001.CR2", 100, entry_time, "", "", origin};
         return core::isImported(name, time, {&entry, 1});
     };
-    EXPECT_TRUE(known("img_0001.cr2", NOON + 3h, ImportOrigin::Import));
+    EXPECT_TRUE(known("img_0001.cr2", NOON - 2s, ImportOrigin::Import));
+    EXPECT_TRUE(known("IMG_0001.CR2", NOON + 3h, ImportOrigin::Import)) << "the same card in another time zone";
+    EXPECT_FALSE(known("IMG_0001.CR2", NOON + 10min, ImportOrigin::Import)) << "from another camera";
     EXPECT_TRUE(known("IMG_0001.CR2", {}, ImportOrigin::Import));
     EXPECT_FALSE(known("IMG_0001.CR2", NOON + 25h, ImportOrigin::Import)) << "the numbers started again";
     EXPECT_TRUE(known("IMG_0002.CR2", NOON - 2s, ImportOrigin::Collection)) << "it was renamed";
@@ -303,6 +305,24 @@ TEST_F(Import, CopiesPairsToTheirDaysAndRemembersThem)
         std::erase_if(files->files, [](const auto & file) { return file.first.root_name() == "D:"; });
         imported->entries.clear();
     }
+}
+
+TEST_F(Import, ASecondCameraWithTheSameNumbersIsNotHidden)
+{
+    add(DCIM / "IMG_1.CR2", "one");
+    run();
+    files->files.erase(DCIM / "IMG_1.CR2");
+    const std::string second = add(DCIM / "IMG_1.CR2", "two", NOON + 10min);
+    ASSERT_EQ(second.size(), files->files[DAY_FOLDER / "IMG_1.CR2"].size());
+    for (const bool is_remembered : {true, false})
+    {
+        if (!is_remembered)
+            imported->entries.clear();
+        EXPECT_EQ(list()->counts.newFiles().alone.files, 1u);
+    }
+    run();
+    EXPECT_EQ(files->files[DAY_FOLDER / "IMG_1 (2).CR2"], second);
+    EXPECT_TRUE(run().items.empty());
 }
 
 TEST_F(Import, NeverReplacesAFile)

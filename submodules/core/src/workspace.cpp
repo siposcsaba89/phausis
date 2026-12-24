@@ -243,8 +243,7 @@ void Workspace::close()
     m_closing = true;
     m_jobs.close();
     for (Photo & photo : m_photos | std::views::values)
-        if (isUnsaved(photo))
-            photo.save_at = m_services.now();
+        photo.save_at = isUnsaved(photo) ? std::optional(m_services.now()) : std::nullopt;
     m_queue->wake();
 }
 
@@ -446,10 +445,10 @@ void Workspace::moveFiles(Command & command, const std::shared_ptr<Move> & move)
     m_services.workers->run(WorkKind::Save, [work = move->work, resume = command.continueWith<model::Result<MovedFiles>>(
         [this, move](Command & command, model::Result<MovedFiles> result) {
             filesMoved(command, *move, std::move(result));
-        }), catalogue = m_services.catalogue, photo = command.m_photos.front(), new_photo = move->new_photo] {
+        }), catalogue = m_services.catalogue, photo = command.m_photos.front()] {
         auto result = withoutExceptions(work);
         if (catalogue && result && !result->is_copy)
-            catalogue->move(photo.path, new_photo.value_or(model::PhotoId()).path);
+            catalogue->move(photo.path, result->photo);
         resume(std::move(result));
     });
 }
@@ -470,14 +469,14 @@ void Workspace::filesMoved(Command & command, Move & move, model::Result<MovedFi
     release(m_photos.find(id));
     m_services.renderer->forget(id);
     std::string what = "was moved to the recycle bin";
+    const model::PhotoId new_photo{move.result.photo};
     if (move.new_photo)
     {
-        m_services.renderer->forget(*move.new_photo);
-        m_services.gallery->rename(id, *move.new_photo);
-        what = "is now " + toUtf8(move.new_photo->path);
+        m_services.renderer->forget(new_photo);
+        m_services.gallery->rename(id, new_photo);
+        what = "is now " + toUtf8(new_photo.path);
     }
-    m_events.push_back({move.new_photo ? EventType::PhotoMoved : EventType::PhotoRemoved, id, {}, 0,
-        move.new_photo.value_or(model::PhotoId())});
+    m_events.push_back({move.new_photo ? EventType::PhotoMoved : EventType::PhotoRemoved, id, {}, 0, new_photo});
     m_queue->wake();
     command.finish(CommandResult{true});
     for (const auto & later : waiting)
@@ -602,6 +601,8 @@ void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, m
     photo.saved_mark = mark;
     if (!isUnsaved(photo))
         photo.save_at.reset();
+    else if (!photo.save_at)
+        photo.save_at = m_services.now();
     if (std::exchange(photo.retry, std::nullopt))
         report(EventType::SaveRecovered, id);
     continueAfterSave(id, photo, {});

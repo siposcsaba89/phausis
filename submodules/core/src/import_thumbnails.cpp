@@ -26,11 +26,11 @@ struct ImportThumbnails::State
     std::function<void(bool)> on_free;
     bool is_closed = false; /// only for the main thread
 
-    void run()
+    void run(ImportSource & source)
     {
         while (const auto next = takeNext())
         {
-            auto thumbnail = withoutExceptions([&] { return read(next->files); });
+            auto thumbnail = withoutExceptions([&] { return read(source, next->files); });
             if (*stop)
                 continue;
             {
@@ -54,12 +54,12 @@ struct ImportThumbnails::State
         return next;
     }
 
-    model::Result<model::StoredThumbnail> read(const std::vector<SourceFile> & files)
+    model::Result<model::StoredThumbnail> read(ImportSource & source, const std::vector<SourceFile> & files)
     {
         model::Result<model::StoredThumbnail> thumbnail = std::unexpected(model::Error{model::ErrorCode::NotFound, "no file"});
         for (const SourceFile & file : files)
             if (!thumbnail && !*stop)
-                thumbnail = source->readThumbnail(file);
+                thumbnail = source.readThumbnail(file);
         return thumbnail;
     }
 
@@ -107,8 +107,9 @@ void ImportThumbnails::want(std::vector<Wanted> photos)
         m_state->is_running = true;
         run = ++m_state->run_number;
     }
-    startSourceWork(m_workspace.services(), {m_state->source, m_state->stop, [state = m_state] { state->run(); },
-        [state = m_state, run] { state->answer(run, false); }, [state = m_state, run] { state->answer(run, true); }});
+    startSourceWork(m_workspace.services(), {m_state->source, m_state->stop, [state = m_state](ImportSource & source) { state->run(source); },
+        [state = m_state, run](const model::Error &) { state->answer(run, false); }, [state = m_state, run] { state->answer(run, true); },
+        false});
 }
 
 void ImportThumbnails::taken(size_t photo)

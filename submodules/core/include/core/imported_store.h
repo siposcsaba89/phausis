@@ -49,7 +49,11 @@ public:
     virtual model::Result<size_t> removeMarked(std::span<const ImportedFile> files) = 0;
 };
 
-/// The entries are those with the size of the file.
+/// Whole hours apart is the same too: a card in a reader shows its times shifted in another time zone or in winter. Uncompressed
+/// raws of two cameras can have the same name, size and day, so nothing else is.
+bool isSameTime(std::chrono::local_seconds a, std::chrono::local_seconds b);
+
+/// The entries are those with the size of the file. The time of a video can be its start or its end, so there a day is enough.
 bool isImported(const std::string & name, std::optional<std::chrono::local_seconds> time,
     std::span<const ImportedFile> entries);
 }

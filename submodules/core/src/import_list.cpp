@@ -10,6 +10,7 @@
 #include "core/jpeg_pairs.h"
 #include "exceptions.h"
 #include "file_names.h"
+#include "photo_data.h"
 #include "source_thread.h"
 
 namespace fs = std::filesystem;
@@ -47,20 +48,32 @@ bool isApart(const SourceFile & a, const SourceFile & b)
     return a.time && b.time && std::chrono::abs(*a.time - *b.time) > SAME_PHOTO;
 }
 
-/// The names and sizes in the folder of a day.
+struct FolderFile
+{
+    fs::path path;
+    uint64_t size = 0;
+    std::vector<std::chrono::local_seconds> times;
+    bool is_read = false; /// then the times contain the one in the photo
+};
+using FilesByName = std::map<Name, FolderFile>;
+
+/// The files in the folder of a day.
 struct TargetFolder
 {
     fs::path path;
-    std::set<std::pair<Name, uint64_t>> files;
-    std::set<std::pair<Name, uint64_t>> tidied; /// in the subfolder for JPEGs
+    FilesByName files;
+    FilesByName tidied; /// in the subfolder for JPEGs
 };
 
 class TargetFolders
 {
 public:
-    TargetFolders(std::shared_ptr<FileSystem> disk, ImportTarget target) : m_disk(std::move(disk)), m_target(std::move(target)) {}
+    TargetFolders(const Services & services, ImportTarget target) :
+        m_disk(services.disk), m_photos(services.source), m_target(std::move(target))
+    {
+    }
 
-    model::Result<const TargetFolder *> at(const std::chrono::year_month_day & day)
+    model::Result<TargetFolder *> at(const std::chrono::year_month_day & day)
     {
         if (const auto known = m_folders.find(day); known != m_folders.end())
             return &known->second;
@@ -76,19 +89,46 @@ public:
                 return std::unexpected(read.error());
         return &m_folders.emplace(day, std::move(folder)).first->second;
     }
+
+    /// Other programs change the times of a file, so then the photo itself is asked.
+    bool contains(FilesByName & files, const ListedImport & wanted)
+    {
+        const auto found = files.find(nameKey(wanted.file.path.filename()));
+        if (found == files.end() || found->second.size != wanted.file.size)
+            return false;
+        FolderFile & file = found->second;
+        const auto matches = [&] {
+            return std::ranges::any_of(file.times, [&](std::chrono::local_seconds time) {
+                return wanted.file.time && isSameTime(time, *wanted.file.time);
+            });
+        };
+        if (wanted.is_video || matches())
+            return true;
+        if (!std::exchange(file.is_read, true))
+            if (const auto data = readPhotoData(*m_photos, file.path, wanted.is_raw); data && data->time)
+                file.times.push_back(*data->time);
+        return matches();
+    }
 private:
-    model::Result<void> readNames(const fs::path & folder, std::set<std::pair<Name, uint64_t>> & names)
+    model::Result<void> readNames(const fs::path & folder, FilesByName & names)
     {
         const auto files = m_disk->listFiles(folder);
         if (!files && files.error().code != model::ErrorCode::NotFound)
             return std::unexpected(files.error());
         for (const ListedFile & file : files.value_or(std::vector<ListedFile>()))
             if (!file.is_folder)
-                names.emplace(nameKey(file.name), file.size);
+            {
+                FolderFile & known = names[nameKey(file.name)];
+                known = {folder / file.name, file.size};
+                for (const auto & time : {file.created, file.modified})
+                    if (time)
+                        known.times.push_back(*time);
+            }
         return {};
     }
 
     std::shared_ptr<FileSystem> m_disk;
+    std::shared_ptr<model::PhotoSource> m_photos;
     ImportTarget m_target;
     std::map<std::chrono::year_month_day, TargetFolder> m_folders;
 };
@@ -133,9 +173,9 @@ model::Result<void> evaluate(ImportList & list, TargetFolders * folders)
             const auto folder = folders->at(*file.day);
             if (!folder)
                 return std::unexpected(folder.error());
-            const std::pair key(nameKey(file.file.path.filename()), file.file.size);
             day.folder = (*folder)->path;
-            file.is_in_folder = (*folder)->files.contains(key) || (!file.is_raw && (*folder)->tidied.contains(key));
+            file.is_in_folder = folders->contains((*folder)->files, file) ||
+                (!file.is_raw && folders->contains((*folder)->tidied, file));
         }
         if (file.is_video)
         {
@@ -270,12 +310,13 @@ void listImport(Workspace & workspace, std::shared_ptr<ImportSource> source, Imp
     submitFor<ImportList>(workspace, [&workspace, source = std::move(source), target = std::move(target), stop = std::move(stop),
         progress = std::move(progress)](std::function<void(model::Result<ImportList>)> finish) {
         const auto report = progress ? workspace.onMainThread<ImportCounts>(progress) : nullptr;
-        startSourceWork(workspace.services(), {source, stop, [services = forImport(workspace.services()), source, target, stop, report, finish] {
+        startSourceWork(workspace.services(), {source, stop, [services = forImport(workspace.services()), target, stop, report, finish](
+            ImportSource & source) {
             finish(withoutExceptions([&]() -> model::Result<ImportList> {
-                TargetFolders folders(services.disk, target);
-                return readList(services, *source, target.folder.empty() ? nullptr : &folders, *stop, report);
+                TargetFolders folders(services, target);
+                return readList(services, source, target.folder.empty() ? nullptr : &folders, *stop, report);
             }));
-        }, [finish] { finish(cancelled()); }});
+        }, [finish](const model::Error & problem) { finish(std::unexpected(problem)); }});
     }, std::move(done));
 }
 
@@ -285,9 +326,9 @@ void changeTarget(Workspace & workspace, ImportList list, ImportTarget target,
     const auto shared = std::make_shared<ImportList>(std::move(list));
     submitFor<ImportList>(workspace, [&workspace, shared, target = std::move(target)](
         std::function<void(model::Result<ImportList>)> finish) {
-        workspace.services().workers->run(WorkKind::Load, [disk = workspace.services().disk, shared, target, finish] {
+        workspace.services().workers->run(WorkKind::Load, [services = forImport(workspace.services()), shared, target, finish] {
             finish(withoutExceptions([&]() -> model::Result<ImportList> {
-                TargetFolders folders(disk, target);
+                TargetFolders folders(services, target);
                 return evaluate(*shared, target.folder.empty() ? nullptr : &folders).transform([&] { return std::move(*shared); });
             }));
         });

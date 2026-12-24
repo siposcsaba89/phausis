@@ -76,10 +76,15 @@ model::Result<std::vector<ImportPreview>> readPreviews(ImportSource & source, co
 void readImportPreviews(Workspace & workspace, std::shared_ptr<ImportSource> source, std::vector<fs::path> files,
     std::function<void(model::Result<std::vector<ImportPreview>>)> done)
 {
-    const auto finish = workspace.onMainThread<model::Result<std::vector<ImportPreview>>>(std::move(done));
-    startSourceWork(workspace.services(), {source, std::make_shared<std::atomic<bool>>(false),
-        [source, files = std::move(files), writer = workspace.services().writer, finish] {
-            finish(withoutExceptions([&] { return readPreviews(*source, files, *writer); }));
-        }, [] {}});
+    using Previews = model::Result<std::vector<ImportPreview>>;
+    const auto is_answered = std::make_shared<bool>(false);
+    const auto finish = workspace.onMainThread<Previews>([done = std::move(done), is_answered](Previews previews) {
+        if (!std::exchange(*is_answered, true))
+            done(std::move(previews));
+    });
+    startSourceWork(workspace.services(), {.source = source, .stop = std::make_shared<std::atomic<bool>>(false),
+        .work = [files = std::move(files), writer = workspace.services().writer, finish](ImportSource & source) {
+            finish(withoutExceptions([&] { return readPreviews(source, files, *writer); }));
+        }, .give_up = [finish](const model::Error & problem) { finish(std::unexpected(problem)); }});
 }
 }

@@ -60,6 +60,8 @@ struct Services
     std::shared_ptr<ImportPlaces> places = {}; /// without it no cameras and cards are found
     /// Runs work that can hang. Nobody waits for it.
     std::function<void(std::function<void()>)> start_thread = [](std::function<void()> work) { std::thread(std::move(work)).detach(); };
+    /// After so long without a file or a block a camera or card is given up as Disconnected.
+    std::chrono::milliseconds longest_silence{30000};
     std::function<Time()> now = std::chrono::steady_clock::now;
     /// Tells the main loop to call runPending(). It comes from any thread and must only give a signal.
     std::function<void()> wake = {};
