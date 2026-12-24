@@ -241,7 +241,10 @@ void checkPhotos(Application & application, Script & script, Report & report, co
     script.waitUntil([&] { return editor.document() && editor.document()->photo().path == folder / "b.CR2"; });
     script.settle();
     application.files().move({{folder / "b.CR2"}}, folder / "target");
-    script.waitUntil([&] { return fs::exists(folder / "target" / "b.CR2") && editor.document(); });
+    script.waitUntil([&] {
+        return editor.document() && editor.document()->photo().path == folder / "target" / "b.CR2" &&
+            photoAt(gallery, folder / "b.CR2") < 0;
+    });
     script.settle();
     const int next = gallery.current();
     report.check("a photo that leaves the gallery stays open and the next one is selected", editor.document() &&
