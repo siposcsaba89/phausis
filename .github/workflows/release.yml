@@ -3,13 +3,19 @@ name: Release
 # This runs on a private computer. Never let it start from pull_request or any other event a stranger can cause.
 on:
   push:
-    tags: ['v*']
+    branches: [master]
   workflow_dispatch:
+    inputs:
+      final:
+        description: 'Final version, without beta (only from master)'
+        type: boolean
+        default: false
 
 permissions: {}
 
+# A new push replaces the one that waits, but never stops the one that has started.
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -25,17 +31,62 @@ defaults:
     shell: pwsh
 
 jobs:
-  build:
+  version:
     runs-on: [self-hosted, windows, x64]
-    timeout-minutes: 120
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINAL: ${{ inputs.final }}
+        run: |
+          $release = $env:GITHUB_REF -eq 'refs/heads/master'
+          $build = $true
+          if ($env:FINAL -eq 'true' -and -not $release) { throw 'A final version can only be made from master' }
+
+          dotnet tool restore
+          $kind = $env:FINAL -eq 'true' ? 'MajorMinorPatch' : 'SemVer'
+          $version = dotnet dotnet-gitversion /nofetch /nonormalize /showvariable $kind
+          if ($LASTEXITCODE -ne 0) { throw "GitVersion failed: $version" }
+          $result = "Version $version"
+
+          if ($release) {
+              $newest = & $env:GH api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha
+              if ($LASTEXITCODE -ne 0) { throw 'Could not ask GitHub for the newest commit of master' }
+              if ($newest -ne $env:GITHUB_SHA) {
+                  $build = $release = $false
+                  $result = 'Nothing to do: master has a newer commit, which has its own run'
+              } elseif (git tag --list "v$version") {
+                  $build = $release = $false
+                  $result = "Nothing to do: $version is already released"
+              }
+          }
+          "version=$version", "build=$("$build".ToLower())", "release=$("$release".ToLower())" >> $env:GITHUB_OUTPUT
+          $result >> $env:GITHUB_STEP_SUMMARY
+          $result
+
+  build:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
           persist-credentials: false
 
       # The checkout only has access to this repository. CVLight comes with the git login of the Windows account of the runner.
@@ -60,22 +111,10 @@ jobs:
               throw 'Could not get the submodules. Either the Windows account of the runner has no git login for CVLight, or a commit was not pushed. See docs/release.md.'
           }
 
-      - name: Find the version
-        id: version
-        run: |
-          dotnet tool restore
-          $version = dotnet dotnet-gitversion /nofetch /nonormalize /showvariable SemVer
-          if ($LASTEXITCODE -ne 0) { throw "GitVersion failed: $version" }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
-              throw "The tag is $env:GITHUB_REF_NAME, but the version is $version"
-          }
-          "version=$version" >> $env:GITHUB_OUTPUT
-          "Version $version" >> $env:GITHUB_STEP_SUMMARY
-
       - name: Configure
         shell: cmd
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           call "%VISUAL_STUDIO%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           cmake -S . -B build/release -G "Ninja Multi-Config" ^
@@ -133,8 +172,8 @@ jobs:
           retention-days: 90
 
   publish:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true'
     runs-on: [self-hosted, windows, x64]
     timeout-minutes: 15
     permissions:
@@ -148,8 +187,8 @@ jobs:
       - name: Make the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          $options = @('--repo', $env:GITHUB_REPOSITORY, '--verify-tag', '--title', "PixelLight $env:VERSION", '--generate-notes')
+          $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "PixelLight $env:VERSION", '--generate-notes')
           if ($env:VERSION -like '*-*') { $options += '--prerelease' }
-          & $env:GH release create $env:GITHUB_REF_NAME (Get-ChildItem installer -File).FullName @options
+          & $env:GH release create "v$env:VERSION" (Get-ChildItem installer -File).FullName @options

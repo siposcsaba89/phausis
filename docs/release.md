@@ -2,44 +2,52 @@
 
 A release is made on your own computer by a GitHub Actions runner. The workflow is in `.github/workflows/release.yml`.
 
+## Branches
+
+| Branch | For | What happens on GitHub | Version |
+|---|---|---|---|
+| `devel`, and every other branch | Daily work | Nothing | `1.0.0-alpha.N`, N counts the commits |
+| `master` | Finished work that comes from `devel` | Every push makes a release | `1.0.0-beta.1`, `1.0.0-beta.2` and so on |
+
 ## Making a release
 
-1. Push the branch, and the branches of the submodules `napalm` and `CVLight` too. The runner downloads all three.
-2. Start the runner if it isn't running (see below).
-3. Tag the commit and push the tag:
+1. Push `devel`, and the branches of the submodules `napalm` and `CVLight` too. The runner downloads all three.
+2. Bring the work to `master` and push it. This is what starts the release:
 
-       git tag v1.0.0-beta.1
-       git push origin v1.0.0-beta.1
+       git switch master
+       git merge --ff-only devel
+       git push
+       git switch devel
 
-4. The workflow builds, runs the tests that need no graphics card, makes the installer and publishes a GitHub release with it and its
-   SHA-256 file. A version with a `-` in it, such as `1.0.0-beta.1`, becomes a prerelease.
-5. Download the installer from the release and try it once before you tell anybody.
+3. Start the runner if it isn't running (see below).
+4. The workflow builds, runs the tests that need no graphics card and makes the installer. Only if all of this worked, it makes the tag, such as
+   `v1.0.0-beta.2`, and a GitHub prerelease with the installer and its SHA-256 file. Never make these tags yourself.
+5. Download the installer from the release and try it once before you tell anybody. `git fetch --tags` brings the tag to your computer.
 
-If the workflow fails, repair the cause, delete the tag (`git push --delete origin v1.0.0-beta.1` and `git tag -d v1.0.0-beta.1`)
-and tag again. Don't move a tag whose release somebody may already have.
+If something fails, there is no tag and no release. Repair it and push again, or choose "Re-run all jobs" if the cause was not in the code. The number isn't lost.
+A second run on a commit that is already released ends at once with the message "Nothing to do".
 
-**To try it without a release**, start the workflow by hand: Actions, Release, Run workflow. The installer is then only a file attached
-to the run, for 30 days. GitHub shows this button only when the workflow is also on the default branch, so not before `master` has it.
-If you choose a tag there instead of a branch, a release is made.
+**Waiting for the runner.** A push waits in GitHub until the runner is started, but at most 24 hours. Then GitHub cancels it. In that case open the
+run in Actions and choose "Re-run all jobs". If you push several times before the runner starts, only the newest commit is built. An
+older run then says "Nothing to do", or GitHub shows it as cancelled. A run that has started is never stopped by a new push.
+
+**An installer without a release.** Choose Actions, Release, Run workflow, and a branch other than `master`. The installer is then only a file attached to
+the run, for 30 days. GitHub shows this button only after the workflow has reached `master`.
 
 ## Version numbers
 
-GitVersion works them out from git. Its settings are in `GitVersion.yml`.
+GitVersion works them out from the branch and the tags. Its settings are in `GitVersion.yml`.
 
-| Commit | Version |
-|---|---|
-| Before the first tag | `1.0.0-beta.N`, N is the number of commits |
-| Tagged `v1.0.0-beta.1` | `1.0.0-beta.1` |
-| 3 commits later, on any branch | `1.0.0-beta.4` |
-| Tagged `v1.0.0` | `1.0.0` |
-| 1 commit later | `1.1.0-beta.1` |
+**1.0.0 and later.** When a beta is good enough, choose Actions, Release, Run workflow, the branch `master`, and tick "Final version". This builds the newest
+commit of `master` again as `1.0.0` and releases it as a normal release. From then on the versions are `1.1.0-alpha.N` on `devel` and
+`1.1.0-beta.1` with the next push to `master`, without changing anything. For another number, such as 2.0.0, change `next-version`.
 
-For another number, such as 2.0.0, change `next-version`. To see the version of a commit, run in PowerShell:
+To see the version of a commit, run in PowerShell:
 
     dotnet tool restore
     dotnet dotnet-gitversion /showvariable SemVer
 
-A normal build doesn't ask GitVersion. It is called `0.0.0-dev`, unless CMake gets `-DPIXELLIGHT_VERSION=1.0.0-beta.4`.
+A normal build doesn't ask GitVersion. It is called `0.0.0-dev`, unless CMake gets `-DPIXELLIGHT_VERSION=1.0.0-alpha.4`.
 
 GitVersion stays at 6.8.2, because version 7 needs .NET 10.
 
@@ -56,7 +64,7 @@ It has to be a Windows computer with these. The paths are at the top of the work
 | Inno Setup 7.1.1 | `E:\tools\innosetup-7.1.1` |
 | GitHub CLI. It needs no login | `E:\tools\gh` |
 | CMake, Git, PowerShell 7 and the .NET SDK 8, all in `PATH` | |
-| About @SPACE@ free space in the folder of the runner | |
+| About 3 GB of free space in the folder of the runner | |
 
 ### Installing it
 
@@ -77,7 +85,7 @@ A separate Windows account without administrator rights, also started by hand, p
 
 ### Keeping it safe
 
-- Whoever can push a tag or a workflow file to the repository can run programs on this computer. Give write access only to people you trust.
+- Whoever can push to the repository can run programs on this computer. Give write access only to people you trust.
 - Never add `pull_request` to a workflow that uses this runner.
 - If the repository becomes public, remove the runner first.
 - The actions of others are fixed to one commit. When you update one, copy the commit of the new version from its own repository.
