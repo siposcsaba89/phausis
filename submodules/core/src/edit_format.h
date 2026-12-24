@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include "core/commands.h"
 #include "core/edit_files.h"
 
 namespace core
@@ -22,6 +23,11 @@ struct ParsedEdit
 std::string toText(const SavedEdit & edit, const std::optional<PhotoFingerprint> & fingerprint,
     std::optional<uint64_t> replaces = std::nullopt);
 model::Result<ParsedEdit> parseEdit(std::string_view text);
+
+/// Of a preset. Without its name, because it is the one of the file.
+std::string toText(const CopiedSettings & preset);
+/// Unsupported when a newer version has saved it.
+model::Result<CopiedSettings> parsePreset(std::string_view text);
 
 std::string_view toText(Actor actor);
 std::string_view toText(Flag flag);

@@ -46,6 +46,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/photo_import.h
     include/${PROJECT_NAME}/photo_catalogue.h
     include/${PROJECT_NAME}/photo_changes.h
+    include/${PROJECT_NAME}/presets.h
     include/${PROJECT_NAME}/photo_filter.h
     include/${PROJECT_NAME}/photo_search.h
     include/${PROJECT_NAME}/photo_names.h
@@ -106,6 +107,9 @@ add_library(${PROJECT_NAME} STATIC
     src/photo_names.cpp
     src/photo_profiles.cpp
     src/photo_search.cpp
+    src/preset_commands.cpp
+    src/preset_commands.h
+    src/presets.cpp
     src/recycle_bin.h
     $<IF:$<PLATFORM_ID:Windows>,src/recycle_bin_windows.cpp,src/recycle_bin_other.cpp>
     src/rename_steps.h
@@ -183,6 +187,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_photo_names.cpp
         tests/test_photo_profiles.cpp
         tests/test_photo_search.cpp
+        tests/test_presets.cpp
         tests/test_saving.cpp
         tests/test_threads.cpp
         tests/test_workspace.cpp

@@ -143,7 +143,8 @@ bool isAllowed(model::ParamId id, std::string_view name)
     return std::ranges::contains(std::get<std::vector<std::string_view>>(findParam(id)->limits), name);
 }
 
-model::EditState toState(const Json & json)
+/// Fields that are missing in an edit have the meaning they had before they existed. In a preset they are only missing.
+model::EditState toState(const Json & json, bool is_preset = false)
 {
     using model::ParamId;
     const auto find = [&](ParamId id) {
@@ -157,10 +158,13 @@ model::EditState toState(const Json & json)
         state.process_version = json["process_version"].get<int32_t>();
     }
     const Json * profile = find(ParamId::profile);
-    require(profile, "the profile is missing");
-    const auto profile_id = color::parseProfileId(profile->get<std::string>());
-    require(profile_id.has_value(), profile_id ? "" : profile_id.error());
-    state.profile = *profile_id;
+    require(profile || is_preset, "the profile is missing");
+    if (profile)
+    {
+        const auto profile_id = color::parseProfileId(profile->get<std::string>());
+        require(profile_id.has_value(), profile_id ? "" : profile_id.error());
+        state.profile = *profile_id;
+    }
     const Json * mode_name = find(ParamId::white_balance_mode);
     const std::string mode = mode_name ? mode_name->get<std::string>() : std::string(AS_SHOT);
     require(mode == AS_SHOT || mode == CUSTOM, "unknown white balance mode");
@@ -181,7 +185,7 @@ model::EditState toState(const Json & json)
     read(ParamId::contrast, state.tone.contrast);
     read(ParamId::highlights, state.tone.highlights);
     read(ParamId::whites, state.tone.whites);
-    if (find(ParamId::blacks))
+    if (is_preset || find(ParamId::blacks))
     {
         read(ParamId::blacks, state.tone.blacks);
         read(ParamId::shadows, state.tone.shadows);
@@ -380,6 +384,66 @@ model::Result<ParsedEdit> parseEdit(std::string_view text)
             return std::unexpected(model::Error{model::ErrorCode::Corrupt, error.what()});
     }
     return result;
+}
+
+std::string toText(const CopiedSettings & preset)
+{
+    using enum model::ParamId;
+    const auto has = [&](model::ParamId id) {
+        for (const auto & whole : {std::set{white_balance_mode, temperature, tint}, std::set{noise_reduction, brightness_noise, colour_noise}})
+            if (whole.contains(id))
+                return std::ranges::any_of(whole, [&](model::ParamId part) { return preset.settings.contains(part); });
+        return preset.settings.contains(id);
+    };
+    std::string text = std::format("{{\n  \"format_version\": {},\n", FORMAT_VERSION);
+    if (has(profile))
+        text += std::format("  \"camera_make\": {},\n  \"camera_model\": {},\n", dump(preset.make), dump(preset.model));
+    text += "  \"settings\": {";
+    bool is_first = true;
+    for (const ParamInfo & info : paramList())
+        if (const auto value = has(info.id) ? storedValue(*preset.state, info.id) : std::nullopt)
+        {
+            text += std::format("{}\n    {}: {}", is_first ? "" : ",", dump(info.name), toText(*value));
+            is_first = false;
+        }
+    return text + "\n  }\n}\n";
+}
+
+model::Result<CopiedSettings> parsePreset(std::string_view text)
+{
+    try
+    {
+        const Json json = Json::parse(text);
+        const Json & version = json.at("format_version");
+        require(version.is_number_integer() && version >= 1, "format_version is not valid");
+        if (version > FORMAT_VERSION)
+            return std::unexpected(model::Error{model::ErrorCode::Unsupported, "a newer version has saved this preset"});
+        const Json & settings = json.at("settings");
+        require(settings.is_object(), "settings must be an object");
+        CopiedSettings preset;
+        preset.state = std::make_shared<const model::EditState>(toState(settings, true));
+        preset.make = json.value("camera_make", "");
+        preset.model = json.value("camera_model", "");
+        for (const ParamInfo & info : paramList())
+        {
+            if (!settings.contains(info.name))
+                continue;
+            preset.settings.insert(info.id);
+            // a white balance taken from a photo can be outside its range
+            const auto * range = info.default_rule == DefaultRule::AsShot ? nullptr : std::get_if<NumberRange>(&info.limits);
+            const auto value = storedValue(*preset.state, info.id);
+            require(value.has_value(), std::format("{} needs another mode", info.name));
+            if (range)
+                require(std::get<float>(*value) >= range->min && std::get<float>(*value) <= range->max,
+                    std::format("{} is outside its range", info.name));
+        }
+        require(!preset.settings.empty(), "there is no setting this version knows");
+        return preset;
+    }
+    catch (const std::exception & error)
+    {
+        return std::unexpected(model::Error{model::ErrorCode::Corrupt, error.what()});
+    }
 }
 
 std::string_view toText(Actor actor)

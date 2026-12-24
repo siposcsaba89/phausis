@@ -7,6 +7,11 @@
 
 namespace core
 {
+namespace
+{
+constexpr std::string_view PRESET = "Preset: ";
+}
+
 GroupId randomGroupId()
 {
     std::random_device random;
@@ -19,6 +24,16 @@ GroupId randomGroupId()
 HistoryEntry::HistoryEntry(std::shared_ptr<const model::EditState> state, Action action, Actor actor, GroupId group) :
     state(std::move(state)), action(action), label(labelOf(action)), actor(actor), group(group)
 {
+}
+
+std::string presetLabel(std::string_view name)
+{
+    return std::string(PRESET).append(name);
+}
+
+std::string_view presetOf(std::string_view label)
+{
+    return label.starts_with(PRESET) ? label.substr(PRESET.size()) : std::string_view();
 }
 
 History::History(std::shared_ptr<const model::EditState> original)

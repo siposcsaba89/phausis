@@ -18,6 +18,7 @@
 #include "core/photo_names.h"
 #include "edit_format.h"
 #include "import_commands.h"
+#include "preset_commands.h"
 #include "search_commands.h"
 #include "text.h"
 
@@ -69,12 +70,19 @@ Value namesOf(const std::vector<model::ParamId> & settings)
     return names;
 }
 
-Value copyToValue(const CommandResult & result)
-{
-    Value::Object object = changeToObject(result);
-    object.push_back({"skipped", namesOf(result.skipped)});
-    return object;
 }
+
+CommandDone withCopied(CallDone done)
+{
+    return withResult(std::move(done), [](const CommandResult & result) {
+        Value::Object object = changeToObject(result);
+        object.push_back({"skipped", namesOf(result.skipped)});
+        return object;
+    });
+}
+
+namespace
+{
 
 void read(Workspace & workspace, model::PhotoId photo, Value (*describe)(const Document &), CallDone done)
 {
@@ -667,7 +675,7 @@ std::vector<CommandInfo> describeAll()
             [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
                 copySettings(workspace, arguments.photo("from"), arguments.photo("to"), arguments.settings("settings"),
-                    origin, withResult(std::move(done), copyToValue));
+                    origin, withCopied(std::move(done)));
             }},
         {"copy_settings_many", "Starts to copy the settings one photo has now to many photos and returns the job. See job_status. "
             "The profile is skipped between different cameras. undo_group takes everything back.",
@@ -879,6 +887,7 @@ const std::vector<CommandInfo> & commandList()
 {
     static const std::vector<CommandInfo> list = [] {
         std::vector<CommandInfo> all = describeAll();
+        all.append_range(presetCommands());
         all.append_range(searchCommands());
         all.append_range(importCommands());
         return all;

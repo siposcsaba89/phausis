@@ -71,7 +71,7 @@ public:
         GroupId group = GroupId::None);
     /// For values taken from a photo. They can be outside the ranges for clients.
     model::Result<CommitResult> applyMeasured(const model::EditPatch & patch, Action action, Actor actor,
-        GroupId group = GroupId::None);
+        GroupId group = GroupId::None, std::optional<std::string> label = {});
     CommitResult addExternalChange(HistoryEntry entry);
     bool undo();
     bool redo();
