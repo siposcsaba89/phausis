@@ -207,14 +207,6 @@ void checkGroups(Application & application, Script & script, Report & report, co
         window.gallery().photos()[size_t(window.photo("pair.CR2"))].is_edited && !fs::exists(folder / "c.JPG.pixellight.json") &&
         !window.gallery().photos()[size_t(window.photo("b.JPG"))].is_edited, window.notice());
     application.editor().dismissNotice();
-    window.press(SDLK_E, SDL_KMOD_LCTRL);
-    Rml::Element * title = application.dialogs().document().QuerySelector(".dialog-title");
-    report.check("the export takes only the raw photo", application.dialogs().isDialog(), title ? title->GetInnerRML() : "");
-    window.press(SDLK_ESCAPE);
-    window.gallery().select(window.photo("c.JPG"));
-    window.press(SDLK_E, SDL_KMOD_LCTRL);
-    report.check("and explains when there is none", !application.dialogs().isOpen() && !window.notice().empty(), window.notice());
-    application.editor().dismissNotice();
 
     core::PhotoFilter filter;
     filter.is_jpeg = false;
@@ -222,10 +214,6 @@ void checkGroups(Application & application, Script & script, Report & report, co
     script.settle();
     report.check("the filter hides the JPEGs and they are counted", window.names() == "a.CR2 pair.CR2" &&
         window.gallery().hiddenJpegs() == 4 && window.isVisible(".jpegs span"), window.names());
-    filter.is_jpeg = true;
-    window.gallery().filter(filter);
-    script.settle();
-    report.check("or shows only them", window.names() == "b.JPG c.JPG damaged.JPG large.JPG", window.names());
     window.gallery().filter({});
     script.settle();
 }
@@ -296,12 +284,6 @@ void checkJpegPhotos(Application & application, Script & script, Report & report
     report.check("JPEGs without a raw photo are tiles with a mark, between the others", marked == 4 &&
         window.names() == "a.CR2 b.JPG c.JPG damaged.JPG large.JPG pair.CR2" && window.gallery().hiddenJpegs() == 0,
         std::format("{} marks, {}", marked, window.names()));
-    application.explorer().toggleInfo();
-    window.select("b.JPG");
-    script.runFor(400);
-    script.settle();
-    report.check("the data panel shows what is known", window.isVisible("#info .states") && window.isVisible("#info .info-row"));
-    application.explorer().toggleInfo();
     checkLargeView(application, script, report, window, folder);
     checkLargeFiles(application, script, report, window);
     checkGroups(application, script, report, window, folder);

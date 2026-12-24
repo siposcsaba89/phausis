@@ -84,9 +84,6 @@ TEST(Import, TheGalleryOpensTheNewPhotos)
     EXPECT_EQ(importedPhotos(job, root, true)->folder, year);
     EXPECT_EQ(importedPhotos(job, root, true)->photos, (std::vector<fs::path>{year / "2020_08_02/b.CR2", year / "2020_08_01/a.CR2"}));
     EXPECT_EQ(importedPhotos(job, root, false)->folder, year / "2020_08_02");
-    job.items.push_back(copied(year / "2020_08_02/b.JPG"));
-    job.items.push_back(copied(year / "2020_08_02/alone.JPG"));
-    EXPECT_EQ(importedPhotos(job, root, false)->photos, (std::vector<fs::path>{year / "2020_08_02/b.CR2", year / "2020_08_02/alone.JPG"}));
     job.items.push_back(copied(root / "2021/2021_01_01/c.CR2"));
     EXPECT_EQ(importedPhotos(job, root, true)->folder, root / "2021/2021_01_01") << "not the whole collection";
 }

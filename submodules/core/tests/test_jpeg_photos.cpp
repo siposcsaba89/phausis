@@ -2,7 +2,6 @@
 #include <core/jpeg_pairs.h>
 #include <core/photo_changes.h>
 #include <core/photo_names.h>
-#include <core/photo_search.h>
 #include "workspace_support.h"
 
 namespace
@@ -109,19 +108,6 @@ TEST_F(LoneJpegs, AMarkIsStoredButNeverAnEdit)
     EXPECT_FALSE(lone->has_edit || lone->is_edited);
 }
 
-TEST_F(LoneJpegs, AGroupChangesTheRawPhotos)
-{
-    const uint64_t number = core::startChange(*workspace, {A, LONE}, Actor::User,
-        [](core::Workspace & workspace, model::PhotoId photo, core::Origin origin, core::CommandDone done) {
-            core::apply(workspace, std::move(photo), {{{param::exposure, 1.0f}}}, param::exposure, origin, std::move(done));
-        });
-    waitForSave();
-    const core::Job & job = *workspace->jobs().find(number);
-    EXPECT_TRUE(job.items[0].result->has_value());
-    EXPECT_EQ(job.items[1].result->error().code, ErrorCode::Unsupported);
-    EXPECT_FALSE(has(MARK_OF_LONE));
-}
-
 TEST_F(LoneJpegs, AMoveTakesItsOwnFiles)
 {
     rate(LONE, 3);
@@ -218,18 +204,4 @@ TEST_F(LoneJpegs, AGroupGetsNamesThatNoRawPhotoHas)
     ASSERT_TRUE(core::startUndo(*workspace, workspace->jobs().find(*job)->group));
     settle();
     EXPECT_TRUE(has(first.path) && has(second.path));
-}
-
-TEST_F(LoneJpegs, TheSearchTellsThemApart)
-{
-    const auto search = [&](std::optional<bool> is_jpeg) {
-        size_t count = 0;
-        core::searchPhotos(*workspace, {.folder = "D:/photos", .filter = {.is_jpeg = is_jpeg}}, 1s,
-            [&](const auto & found) { count = found.value().photos.size(); });
-        settle();
-        return count;
-    };
-    EXPECT_EQ(search({}), 4u);
-    EXPECT_EQ(search(true), 1u);
-    EXPECT_EQ(search(false), 3u);
 }

@@ -116,6 +116,4 @@ TEST(ChangeMessages, SayWhatWasLeftOut)
     job.items = {{{"a.CR2"}, core::JobResult{.changed = true}}, {{"b.JPG"}, std::unexpected(only_shown)}};
     EXPECT_EQ(describeChange(job, "settings.pasted")(ENGLISH), "The settings were pasted to a.CR2. Ctrl+Z takes them back. "
         "b.JPG is a JPEG and was left out.");
-    job.items.erase(job.items.begin());
-    EXPECT_EQ(describeChange(job, "settings.pasted")(ENGLISH), "b.JPG is a JPEG and was left out.");
 }

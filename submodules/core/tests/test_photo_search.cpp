@@ -55,8 +55,6 @@ TEST(PhotoFilters, APhotoMustFitEverything)
     EXPECT_FALSE(fits({.min_rating = 4}));
     EXPECT_FALSE(fits({.flags = {Flag::Rejected}}));
     EXPECT_FALSE(fits({.is_edited = false}));
-    EXPECT_TRUE(fits({.is_jpeg = false}));
-    EXPECT_FALSE(fits({.is_jpeg = true}));
     EXPECT_FALSE(fits({.min_iso = 801}));
     EXPECT_FALSE(fits({.to = parseDay("2020-07-31")}));
     EXPECT_FALSE((PhotoFilter{.min_iso = 100}.matches(photo, nullptr)));

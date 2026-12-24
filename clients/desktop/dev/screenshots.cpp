@@ -121,7 +121,7 @@ void showFilters(Application & application, Script & script, const std::string &
     choose(1);
     open("#filter-more");
     save("filter_more_" + name);
-    choose(1);
+    choose(2);
     save("filter_cameras_" + name);
     choose(2);
     save("filtered_" + name);

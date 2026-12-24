@@ -89,7 +89,7 @@ void checkFilters(Application & application, Script & script, Report & report, c
         window.names().empty() && is_told, stars + " / " + rejected + " / " + window.names());
     window.click("#clear-filter");
     const std::string all = window.names();
-    window.choose("#filter-more", {0, 1});
+    window.choose("#filter-more", {1, 1});
     const std::string camera = window.gallery().filter().camera, by_camera = window.names();
     window.choose("#filter-edited", {1});
     report.check("the filter by camera, together with edited", all == "abcd" && !camera.empty() && by_camera == "abcd" &&
