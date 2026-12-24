@@ -573,7 +573,7 @@ inline Bytes makeRaf(const std::vector<uint16_t> & samples, bool is_xtrans = fal
     put32Big(records, is_xtrans ? 5 : 4);
     addWords(0x0110, 2, 3);
     addWords(0x0111, 42, 56);
-    addWords(0x9650, uint32_t(-72) & 0xFFFF, 100);
+    addWords(0x9650, uint32_t(-172) & 0xFFFF, 100);
     addWords(0x0130, is_xtrans ? 0x0C0C : 0x0A0B, is_xtrans ? 0x0C0C : 0x0908);
     if (is_xtrans)
     {

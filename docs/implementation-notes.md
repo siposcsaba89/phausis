@@ -1979,7 +1979,7 @@ Checked on 2026-12-24 against LibRaw 0.22.2, with 29 new CC0 files: samples, siz
 
 - **Packing:** words of 16 bits, or 12 and 14 bits packed. The tag 0xF006 tells the order: 1 is words of 32 bits that are turned, with the high bits first, 0 is low bits first.
 - **Colour filter:** record 0x130, two bits for each place, or the 6 x 6 table in record 0x131, which is stored backwards.
-- **Brightness:** `baseline_exposure` is minus the RawExposureBias (record 0x9650). The JPEGs of the cameras confirm the sign.
+- **Brightness:** `baseline_exposure` comes from the RawExposureBias (record 0x9650), counted from -0.72, see "Brightness of RAF".
 - **White level:** not in the file, so all bits, and `highestValue()` corrects it. EXIF, turn and preview are those of the JPEG in the file.
 - **Refused, each with its own message:** lossless and lossy compression, EXR (a second sensor block) and Super CCD (a turned mosaic).
 
@@ -1992,6 +1992,28 @@ Checked on 2026-12-24 against LibRaw 0.22.2, with CC0 files. Samples, colour fil
 
 Of 37 more files only the start was read. **Not tested with a whole file:** the GFX bodies with 16 bits, and the 12-bit packing of the X-A10, FinePix S1 and SL1000.
 The crop for other aspect ratios and the lens data in the file (0xF00B, 0xF00F, 0xF010) are not used.
+
+### Brightness of RAF
+
+`baseline_exposure` is -0.72 minus the RawExposureBias. Before, it was minus the bias, and photos were too bright, with white skies.
+
+**What the bias holds**, from the starts of 45 files of 37 models with this record: a fixed value of the body, exactly -1 for DR200 and -2 for DR400, and a shift for raised ISO (X70 at 6400: -1.67, X-T10 at 4000: -1.05, X-H1 at 800: -0.30)
+or for the ISO below the normal range (X-T30 at 100: +1). The fixed value is -0.72 for most bodies, -0.49 for GFX, -0.58 for X20, X30 and XQ1, and 0 for X-A3 and later X-A, X-T100, X-T200, XF10 and FinePix.
+
+**Measured** with `tools/raw_check/brightness.py`: our export with default settings against the JPEG of the camera, median difference of the middle tones in stops, positive when ours is brighter.
+
+| Photos | Median | Middle half |
+|---|---|---|
+| 62 photos of other makers with the built-in profile | -0.34 | -0.57 to +0.30 |
+| 19 RAF before | +0.80 | +0.36 to +0.86 |
+| 19 RAF now | -0.09 | -0.54 to +0.03 |
+
+By maker, Nikon, Canon and most Sony are darker than their JPEG (about -0.4), Pentax and old Olympus brighter (about +0.5).
+
+- **One number for all bodies.** With the fixed value of each body as the normal one, the bodies with 0 would be 0.3 stops too bright instead of 0.55 too dark, but this needs a list of models. The darker side is the safer one.
+- **Darkest now:** X70 at ISO 6400 (-1.0), X-A3 with DR200 (-0.9), X-A5, X-T100, X100 and X-H2S (about -0.55). With DR200 the camera also lifts the shadows, which we don't do.
+- **Brightest now:** X-Pro1 (+0.5).
+- DR400 was only seen in files that do not open (XF1), so it follows from the rule and is not measured.
 
 ## X-Trans: description of the mosaic (package X1)
 
@@ -2073,8 +2095,6 @@ Noise at ISO 4000 (X-T10) and 6400 (X70) is fine grain without maze or worms. No
 
 Worse than the JPEG of the camera:
 
-- **Too bright.** Files with a RawExposureBias of -0.72 are 0.6 to 0.9 stops brighter than their JPEG, so bright skies become white. The Bayer X-A1 does the same, so it is not the demosaic. With -1.72 the
-  difference is 0.2 to 0.3 stops. `baseline_exposure` of RAF should be looked at again.
 - Twigs in front of a bright sky keep blue and purple fringes of the lens (X-H1). The fringes are not measured for X-Trans, and the numbers in the file are not used.
 - Very saturated blue becomes violet, and orange glass that is clipped becomes pink or white (X-T10). There is no camera look for Fujifilm yet.
 

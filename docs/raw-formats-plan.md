@@ -52,7 +52,7 @@ Done: P0 (see "More raw formats" in `docs/implementation-notes.md`). The decisio
   (36 values for X-Trans, 4 for Bayer), 0xF00E white balance, 0xF00B/F/10 distortion, fringes, dark corners.
 - **Meta container:** 0x100 sensor size, 0x110 crop origin (top first), 0x111 crop size, 0x130 layout bits (one says "turned by 45 degrees"),
   0x131 the 6 x 6 X-Trans table (stored backwards), 0x2FF0 white balance (green, red, green, blue), 0x2100 to 0x2410 presets,
-  0x9650 RawExposureBias (must be used: DR200/DR400 photos are 1 to 2 stops dark without it), 0xC000 old place of sizes and levels.
+  0x9650 RawExposureBias (must be used: DR200/DR400 photos are 1 to 2 stops dark without it; it counts from -0.72, not from 0), 0xC000 old place of sizes and levels.
 - **White level:** not stored. Start with all bits set, `highestValue()` corrects it. **Orientation and capture data:** EXIF of the JPEG.
 - **Preview:** the JPEG of the header (full size or 1920). **Matrix:** none in the file.
 - **Pixel data and what it opens** (79 models; sensor kind from my knowledge of the bodies, compression from label and bits per pixel):

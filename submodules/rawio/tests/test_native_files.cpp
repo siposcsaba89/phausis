@@ -191,7 +191,7 @@ TEST_F(NativeFiles, RafIsReadWithBothMosaics)
     EXPECT_EQ(info->orientation, color::Orientation::Rotate90);
     EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_GRBG);
     expectArea(info->sensor.linearization.active_area, 3, 2, 56, 42);
-    EXPECT_FLOAT_EQ(info->own_profiles[0].total_baseline_exposure, 0.72f);
+    EXPECT_FLOAT_EQ(info->own_profiles[0].total_baseline_exposure, 1.0f);
     EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);
     const auto samples = photos.readSensorData(photo);
     ASSERT_TRUE(samples) << samples.error().message;
