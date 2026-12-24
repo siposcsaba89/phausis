@@ -153,6 +153,20 @@ place, the step "Get the submodules".
   certificate changes this. Until then people can compare the file with the SHA-256 in the release.
 - The pdb files, needed to read a crash, are attached to the run of the workflow for 90 days and not to the release.
 
+### Opening a crash file
+
+A problem report of a tester has crash files, `.dmp`, in its folder `logs`. The last line of the `.log` with the same name says what happened. To see where:
+
+1. Read the version in the first line of the log. Get the `pdb` files and the installer of exactly this version. Every build has other addresses.
+2. Put the `.dmp`, the `.exe` and `.dll` files of the installed program and the `.pdb` files into one folder.
+3. Open the `.dmp` in Visual Studio and choose "Debug with Native Only". The first time, allow the symbols of Microsoft. The call stack shows
+   the functions and lines. Or with LLVM, which needs a `python3.dll` in `PATH`:
+
+       lldb -o "settings set target.exec-search-paths C:/crash" -o "target create --core C:/crash/NAME.dmp" -o "bt all"
+
+A dump holds the stacks of all threads, and no photos. A stop without a dump was a power cut, the Task Manager, or an error for which Windows ends a
+program at once, such as a damaged heap.
+
 To make one without GitHub, build with `BUILD_DESKTOP` on, then:
 
     cmake --install build/clang-cl --config Release --component release --prefix D:/Projects/PixelLight/build/PixelLight

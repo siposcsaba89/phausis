@@ -2067,3 +2067,32 @@ the program. F1 and the button with the question mark open the page in the langu
 - `dev/manual_pictures.cpp` says what is on each picture. The numbers are in the pages, in percent of the picture: check them when buttons have moved.
 - The lists of cameras were checked with the program on 2026-12-24: the headers of 77 CC0 files of other CR2, ARW and ORF cameras, and five of them completely
   (EOS 6D, 80D, 1100D, ILCE-6000, E-M10). The CR2 cameras were done again later that day, see "More Canon cameras with CR2".
+
+## Log, crash files and problem report
+
+Decided by the owner: spdlog. It is used through its headers with `std::format`, so the programs need neither spdlog.dll nor fmt.dll. Only
+`clients/log/src/log.cpp` includes it, everything else uses `log/log.h`.
+
+**Log.** `%LOCALAPPDATA%\PixelLight\logs\date_time_program_process.log`, one file for each start, the last 10 of each program. After 1 MB the older half moves
+to `.1.log`, and the new half starts with the data of the computer again. Every line goes to the system at once, so there is no timer and no thread, and a
+crash loses nothing. For that reason nothing may be logged for each frame or each step of a slider.
+- Paths are written with `logging::quoted()` and folders with `quotedFolder()`. The problem report finds the end of a path by the quotes, and by the separator
+  that the last name is a folder.
+- The functions for messages to the user (`couldNotOpen()` and so on) log the technical reason, so a new message needs no second call.
+- `common::WorkLog` writes all jobs of a workspace: number of files, failures, duration.
+- Not in the log: positions, serial numbers, contents of edits.
+
+**Crash.** The crashed program starts itself once more with `--write-crash-file`, and this healthy process writes the dump. The command line is made at the start.
+When that fails, the crashed process writes the dump itself. Dumps have the stacks of all threads, usually 50 KB, and about 1 MB after a stack overflow. The last 5 are kept.
+A program that Windows ends at once (`__fastfail`, a damaged heap) leaves no dump.
+
+**Unexpected end.** A normal end writes a last line. A log of the window without it, that no process has open, means a crash, a power cut or the Task
+Manager. The next window tells it once and adds a line to that log. Logging off counts as a normal end (`WM_ENDSESSION`). For the command line and MCP only
+crashes count, because it is usual to stop them.
+
+**Problem report.** `common::writeProblemReport()`, used by the window and by `pixellight-cli problem_report`. It is not an MCP tool: the tools are the commands of
+the core, and the report has data of the computer that the user should give away, not an AI program. `PrivateNames` replaces every absolute folder, also unknown ones,
+with `<photos1>` and so on, and the names of the user and the computer. Dumps and an added photo go in as they are.
+
+`pixellight_dev --crash read|throw|worker|stack|abort|kill` crashes on purpose, and `--check-report` with the same data folder then checks the notice and writes a
+report into `desktop` of the data folder.
