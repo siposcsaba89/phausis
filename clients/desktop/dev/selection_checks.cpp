@@ -453,7 +453,8 @@ void showSelection(Application & application, Script & script, const std::string
     window.press(SDLK_C, SDL_KMOD_LCTRL);
     save("copied_" + name);
     application.editor().dismissNotice();
-    script.move(window.tick(window.gallery().positionOf(window.gallery().current()) + 1));
+    script.move(window.tick(std::min(window.gallery().positionOf(window.gallery().current()) + 1,
+        int(window.gallery().shown().size()) - 1)));
     script.runFor(900);
     save("select_hover_" + name);
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);

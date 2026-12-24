@@ -1946,3 +1946,10 @@ compares every pixel with the calculated number and writes the pictures. It also
 | 3840 x 2160 | 1.06 ms | 1.10 ms |
 
 Never tried on a real screen: HDR or Auto Color Management on, a second monitor, an assigned profile.
+
+## Small leftovers
+
+- After a folder opens, the cells of the gallery show the old one until the next frame. A click that came in the same moment used a photo that was gone, which
+  could crash. `Application::clickPhoto()` and `clickStar()` ask `Gallery::positionOf()` first, which gives -1 for every number that does not exist.
+- `--screenshots` works with one photo and with none. `--check-gallery` needs at least one raw photo and says so. `Script::middleOf()` writes a line
+  when its element is missing, instead of crashing.

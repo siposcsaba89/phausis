@@ -329,6 +329,12 @@ void checkGrid(Application & application, Script & script, Report & report)
     script.waitUntil([&] { return gallery.listNumber() != list; });
     script.settle();
     report.check("a dropped folder opens", gallery.listNumber() != list && !gallery.shown().empty());
+
+    const model::Point card = script.middleOf(view.elementOf(gallery.shown().front()));
+    gallery.openFolder(std::filesystem::path(*gallery.folder()));
+    script.doubleClick(card); // the photos are gone, but this is not drawn yet
+    script.settle();
+    report.check("a click on a photo while another folder opens does nothing", application.isInGallery() && gallery.current() < 0);
 }
 
 void checkOnePhoto(Application & application, Script & script, Report & report)
@@ -344,6 +350,11 @@ int runGalleryChecks(Application & application, Script & script, Part part)
     static constexpr std::array CHECKS{checkOnePhoto, checkExplorer, checkFiles, checkGalleryExport,
         checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos};
     Report report;
+    if (std::ranges::none_of(application.gallery().photos(), [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; }))
+    {
+        report.check("the folder has a photo for the checks", false);
+        return report.finish();
+    }
     if (application.explorer().settings().info_shown)
         application.explorer().toggleInfo();
     SDL_SetWindowSize(application.window(), 700, 500);

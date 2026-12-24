@@ -305,17 +305,22 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     };
     const std::optional<std::filesystem::path> photo = application.editor().document() ?
         std::optional(application.editor().document()->photo().path) : std::nullopt;
+    const bool has_photos = std::ranges::any_of(application.gallery().photos(),
+        [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; });
     for (const auto & [name, size, scale] : {std::tuple("100", model::Size{1600, 900}, 1.0f),
                                              std::tuple("200", model::Size{3200, 1800}, 2.0f)})
     {
         application.drawToImage(size, scale);
         if (application.isInGallery() && application.gallery().folder())
         {
-            showJpeg(application, script, name, save);
-            showFilters(application, script, name, save);
-            showFileDialogs(application, script, name, save);
-            showSelection(application, script, name, save);
-            showImport(application, script, name, save);
+            if (has_photos)
+            {
+                showJpeg(application, script, name, save);
+                showFilters(application, script, name, save);
+                showFileDialogs(application, script, name, save);
+                showSelection(application, script, name, save);
+                showImport(application, script, name, save);
+            }
             showGallery(application, script, name, save);
             continue;
         }
@@ -391,10 +396,13 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         save("info_small");
         script.key(SDLK_I);
         script.settle();
-        showFilters(application, script, "small", save);
-        showFileDialogs(application, script, "small", save);
-        showSelection(application, script, "small", save);
-        showImport(application, script, "small", save);
+        if (has_photos)
+        {
+            showFilters(application, script, "small", save);
+            showFileDialogs(application, script, "small", save);
+            showSelection(application, script, "small", save);
+            showImport(application, script, "small", save);
+        }
         script.click(script.middleOf(script.find("#language-button")));
         script.settle();
         save("languages_small");

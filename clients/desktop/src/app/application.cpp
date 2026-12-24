@@ -561,6 +561,8 @@ void Application::updatePhotoData()
 
 void Application::clickPhoto(int photo, PhotoClick click)
 {
+    if (m_gallery->positionOf(photo) < 0) // the cells still show the folder before
+        return;
     switch (click)
     {
     case PhotoClick::Select: m_gallery->visit(photo); break;
@@ -573,6 +575,8 @@ void Application::clickPhoto(int photo, PhotoClick click)
 
 void Application::clickStar(int photo, int star)
 {
+    if (m_gallery->positionOf(photo) < 0)
+        return;
     const GalleryPhoto & clicked = m_gallery->photos()[size_t(photo)];
     const FileTasks::Photos photos = m_gallery->isSelected(photo) ? m_files->chosenPhotos() :
         FileTasks::Photos{{clicked.stamp.path}};
@@ -1534,13 +1538,7 @@ void Application::markPhotos(const FileTasks::Photos & photos, const core::MarkP
 
 void Application::toggleFlag(core::Flag flag)
 {
-    if (m_in_gallery)
-    {
-        const core::Mark & mark = m_gallery->photos()[size_t(m_gallery->current())].mark;
-        return markPhotos(m_files->chosenPhotos(), {.flag = mark.flag == flag ? core::Flag::None : flag});
-    }
-    if (const core::Document * document = m_editor->document())
-        markPhotos(m_files->currentPhoto(), {.flag = document->mark().flag == flag ? core::Flag::None : flag});
+    markPhotos(m_files->chosenPhotos(), {.flag = shownFlag() == flag ? core::Flag::None : flag});
 }
 
 core::Flag Application::shownFlag() const

@@ -741,7 +741,7 @@ uint64_t Gallery::viewNumber() const
 
 int Gallery::positionOf(int photo) const
 {
-    return photo < 0 ? -1 : m_positions[size_t(photo)];
+    return photo < 0 || size_t(photo) >= m_positions.size() ? -1 : m_positions[size_t(photo)];
 }
 
 const std::string & Gallery::searchText() const
