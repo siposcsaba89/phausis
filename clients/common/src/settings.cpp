@@ -224,6 +224,17 @@ void store(Json & json, const ImportSettings & settings)
     json["videos"] = settings.videos;
 }
 
+void store(Json & json, const decltype(Settings::keys) & old, const decltype(Settings::keys) & keys)
+{
+    if (!json.is_object())
+        json = Json::object();
+    for (const auto & [action, before] : old)
+        if (!keys.contains(action))
+            json.erase(action);
+    for (const auto & [action, names] : keys)
+        json[action] = names;
+}
+
 model::Result<Settings> toSettings(const Json & json, const fs::path & file)
 {
     const Json folders = json.value("mcp", Json::object()).value("allowed_folders", Json());
@@ -252,6 +263,10 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
         for (const auto & [screen, choice] : json["screen_colours"].items())
             if (choice.is_string())
                 settings.screen_colours[screen] = choice.get<std::string>();
+    if (json.contains("keys") && json["keys"].is_object())
+        for (const auto & [action, keys] : json["keys"].items())
+            if (keys.is_array())
+                settings.keys[action] = toNames(keys);
     return settings;
 }
 
@@ -323,6 +338,8 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         (*json)["language"] = settings->language;
     if (settings->screen_colours != old.screen_colours)
         (*json)["screen_colours"] = settings->screen_colours;
+    if (settings->keys != old.keys)
+        store((*json)["keys"], old.keys, settings->keys);
     if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)
         return std::unexpected(written.error());
     return settings;

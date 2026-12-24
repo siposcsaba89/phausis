@@ -70,7 +70,7 @@ void checkTitleBar(Application & application, Script & script, Report & report, 
         return leftOf(selector) + script.find(selector)->GetBox().GetSize(Rml::BoxArea::Border).x;
     };
     std::string problems;
-    for (int width = 820; width <= 1640; width += 20)
+    for (int width = 820; width <= 2060; width += 20)
     {
         SDL_SetWindowSize(application.window(), width, 500);
         SDL_SyncWindow(application.window());
@@ -369,7 +369,7 @@ void checkOnePhoto(Application & application, Script & script, Report & report)
 int runGalleryChecks(Application & application, Script & script, Part part)
 {
     static constexpr std::array CHECKS{checkOnePhoto, checkExplorer, checkFiles, checkGalleryExport,
-        checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos};
+        checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos, checkSettings};
     Report report;
     if (std::ranges::none_of(application.gallery().photos(), [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; }))
     {

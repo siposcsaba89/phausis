@@ -27,10 +27,6 @@
 
 namespace desktop
 {
-inline constexpr const char * LANGUAGE_LIST = "language";
-inline constexpr const char * HELP_LIST = "help";
-inline constexpr const char * PRESET_LIST = "presets";
-
 /// What the user does with the elements of the window.
 class UiEvents
 {
@@ -40,7 +36,7 @@ public:
     virtual void pressSlider(const std::string & param, float pointer, float half_thumb) = 0;
     virtual void resetControl(const std::string & param) = 0;
     virtual void choose(const std::string & param, const std::string & choice) = 0;
-    /// The drop-down list of a button: the name of a setting, or one of the names above.
+    /// The drop-down list of a button: the name of a setting, or a name that one of the parts knows.
     virtual void openList(const std::string & name, Rml::Element & button) = 0;
     /// Opens an explanation or closes it.
     virtual void toggleHelp(const std::string & topic) = 0;

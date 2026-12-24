@@ -1,33 +1,11 @@
 #include <fstream>
-#include <map>
 #include <regex>
 #include <set>
 #include <sstream>
 #include <gtest/gtest.h>
-#include "logic/actions.h"
+#include "logic/key_texts.h"
 
 using namespace desktop;
-
-namespace
-{
-std::string textOf(uint32_t key)
-{
-    static const std::map<uint32_t, std::string> SPECIAL{{KeyPress::Escape, "Esc"}, {KeyPress::Return, "Enter"},
-        {KeyPress::F1, "F1"}, {KeyPress::F2, "F2"}, {KeyPress::F10, "F10"}, {KeyPress::F11, "F11"}, {KeyPress::Left, "←"},
-        {KeyPress::Right, "→"}, {KeyPress::Up, "↑"}, {KeyPress::Down, "↓"}, {KeyPress::PageUp, "Page Up"},
-        {KeyPress::PageDown, "Page Down"}, {KeyPress::Home, "Home"}, {KeyPress::End, "End"}, {KeyPress::Menu, "Menu"},
-        {KeyPress::Delete, "Delete"}};
-    const auto found = SPECIAL.find(key);
-    return found != SPECIAL.end() ? found->second : std::string(1, char(std::toupper(int(key))));
-}
-
-std::string textOf(const Key & key)
-{
-    const bool control = key.with == With::Control || key.with == With::ControlShift || key.with == With::ControlAnyShift;
-    const bool shift = key.with == With::Shift || key.with == With::ControlShift;
-    return std::string(control ? "Ctrl+" : "") + (shift ? "Shift+" : "") + textOf(key.key);
-}
-}
 
 TEST(Manual, HasEveryKeyOnce)
 {

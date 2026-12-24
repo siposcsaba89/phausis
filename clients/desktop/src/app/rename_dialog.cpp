@@ -49,13 +49,12 @@ std::string_view textOf(core::NameProblem problem)
 }
 }
 
-RenameDialog::RenameDialog(core::Workspace & workspace, Dialogs & dialogs, ChangeSteps & steps,
-    common::RenameSettings settings, Callbacks callbacks) :
-    m_workspace(workspace),
-    m_dialogs(dialogs),
-    m_steps(steps),
-    m_settings(settings),
-    m_callbacks(std::move(callbacks))
+RenameDialog::RenameDialog(const Shared & shared) :
+    m_shared(shared),
+    m_workspace(shared.workspace),
+    m_dialogs(shared.dialogs),
+    m_steps(shared.steps),
+    m_settings(shared.settings.now().renaming)
 {
 }
 
@@ -72,7 +71,7 @@ void RenameDialog::ask(std::vector<core::PhotoToName> photos)
     m_question = {.photos = std::move(photos)};
     m_dialogs.show([this](const Texts & texts) { return describe(texts); });
     read();
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void RenameDialog::stopReading()
@@ -93,7 +92,7 @@ void RenameDialog::read()
             if (*stop)
                 return;
             m_question.read = std::max(m_question.read, count);
-            m_callbacks.on_change();
+            m_shared.redraw();
         }, [this, stop = m_stop](model::Result<core::NameFacts> facts) {
             if (*stop || !facts)
                 return;
@@ -106,7 +105,7 @@ void RenameDialog::read()
 
 void RenameDialog::plan()
 {
-    m_callbacks.on_change();
+    m_shared.redraw();
     if (!m_question.facts)
         return;
     if (m_settings.has_date && !m_question.facts->has_times)
@@ -251,12 +250,12 @@ void RenameDialog::start()
     std::erase_if(names, [](const core::PlannedName & name) { return !name.isChange(); });
     m_question = {};
     m_dialogs.close();
-    m_callbacks.save(m_settings);
+    m_shared.settings.change([this](common::Settings & settings) { settings.renaming = m_settings; });
     m_steps.add([this, names = std::move(names)] {
         const model::Result<uint64_t> job = core::startRenaming(m_workspace, names);
         if (!job)
         {
-            m_callbacks.tell(whyNotRenamed({}, job.error()));
+            m_shared.tell(whyNotRenamed({}, job.error()));
             return m_steps.end();
         }
         m_steps.follow(*job, [this](const core::Job & job) {

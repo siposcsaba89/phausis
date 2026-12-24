@@ -26,15 +26,6 @@ fs::path driveOf(const fs::path & folder)
 }
 }
 
-/// The newest settings, so it does not matter which writer comes last.
-struct Explorer::SavedSettings
-{
-    fs::path file;
-    std::mutex mutex;
-    common::GallerySettings settings;
-    std::mutex writing;
-};
-
 /// The folders with a row, and those around the favourites and the last folders. The thread of the watcher asks, so that changes elsewhere wake nobody.
 struct Explorer::Rows
 {
@@ -42,7 +33,7 @@ struct Explorer::Rows
     std::unordered_set<fs::path::string_type> folders;
 };
 
-Explorer::Explorer(core::Workspace & workspace, fs::path settings_file, const Texts & texts, Callbacks callbacks) :
+Explorer::Explorer(core::Workspace & workspace, common::SettingsStore & store, const Texts & texts, Callbacks callbacks) :
     m_workspace(workspace),
     m_texts(texts),
     m_callbacks(std::move(callbacks)),
@@ -50,17 +41,12 @@ Explorer::Explorer(core::Workspace & workspace, fs::path settings_file, const Te
         if (alive.lock())
             function();
     })),
-    m_saved(std::make_shared<SavedSettings>()),
+    m_store(store),
+    m_settings(store.now().gallery),
+    m_noted(m_settings),
     m_tree([this](const fs::path & folder) { load(folder); }),
     m_rows(std::make_shared<Rows>())
 {
-    core::DiskFileSystem disk;
-    m_saved->file = std::move(settings_file);
-    if (const auto settings = common::readSettings(disk, m_saved->file))
-        m_settings = settings->gallery;
-    else
-        logError("The settings were not read", settings.error());
-    m_saved->settings = m_settings;
     m_tree.setFavourites(m_settings.favourites);
     m_tree.setRecent(m_settings.recent);
     for (const std::vector<fs::path> & folders : {m_settings.favourites, m_settings.recent})
@@ -302,6 +288,34 @@ void Explorer::addActions(Actions & actions)
     actions.add("toggle_folders", {.run = [this] { toggle(); }, .is_on = [this] { return m_settings.folders_shown; }});
     actions.add("toggle_subfolders", {.run = [this] { toggleSubfolders(); }, .is_on = [this] { return m_settings.with_subfolders; }});
     actions.add("toggle_info", {.run = [this] { toggleInfo(); }, .is_on = [this] { return m_settings.info_shown; }});
+
+    const auto go = [this](GridMove direction) {
+        return Actions::Behaviour{[this, direction] {
+            if (!move(direction))
+                m_grid->move(*m_gallery, direction);
+        }};
+    };
+    actions.add("go_left", go(GridMove::Left));
+    actions.add("go_right", go(GridMove::Right));
+    actions.add("go_up", go(GridMove::Up));
+    actions.add("go_down", go(GridMove::Down));
+    actions.add("go_page_up", go(GridMove::PageUp));
+    actions.add("go_page_down", go(GridMove::PageDown));
+    actions.add("go_first", go(GridMove::First));
+    actions.add("go_last", go(GridMove::Last));
+    const auto select = [this](GridMove direction) {
+        return Actions::Behaviour{[this, direction] { m_grid->move(*m_gallery, direction, true); }};
+    };
+    actions.add("select_left", select(GridMove::Left));
+    actions.add("select_right", select(GridMove::Right));
+    actions.add("select_up", select(GridMove::Up));
+    actions.add("select_down", select(GridMove::Down));
+    actions.add("select_page_up", select(GridMove::PageUp));
+    actions.add("select_page_down", select(GridMove::PageDown));
+    actions.add("select_first", select(GridMove::First));
+    actions.add("select_last", select(GridMove::Last));
+    actions.add("select_all", {[this] { m_gallery->selectAll(); }});
+    actions.add("clear_selection", {[this] { m_gallery->select(m_gallery->current()); }});
 }
 
 bool Explorer::hasKeyboard() const
@@ -378,34 +392,17 @@ void Explorer::update()
     }
 
     const core::Time now = std::chrono::steady_clock::now();
+    if (m_noted != m_settings)
     {
-        const std::lock_guard lock(m_saved->mutex);
-        if (m_saved->settings != m_settings)
-        {
-            m_saved->settings = m_settings;
-            m_save_at = now + SAVE_DELAY;
-        }
+        m_noted = m_settings;
+        m_save_at = now + SAVE_DELAY;
     }
     if (m_save_at && *m_save_at <= now)
     {
         m_save_at.reset();
-        m_workspace.services().workers->run(core::WorkKind::Save, writeSettings());
+        m_store.changeLater([gallery = m_settings](common::Settings & settings) { settings.gallery = gallery; },
+            [this](std::function<void()> write) { m_workspace.services().workers->run(core::WorkKind::Save, std::move(write)); });
     }
-}
-
-std::function<void()> Explorer::writeSettings() const
-{
-    return [saved = m_saved] {
-        core::DiskFileSystem disk;
-        const std::lock_guard lock(saved->writing);
-        const auto written = common::changeSettings(disk, saved->file, [&](common::Settings & settings) {
-            const std::lock_guard lock_settings(saved->mutex);
-            settings.gallery = saved->settings;
-            return model::Result<void>();
-        });
-        if (!written)
-            logError("The settings were not saved", written.error());
-    };
 }
 
 std::optional<core::Time> Explorer::nextDeadline() const
@@ -417,7 +414,7 @@ void Explorer::save()
 {
     update();
     if (std::exchange(m_save_at, std::nullopt))
-        writeSettings()();
+        m_store.change([this](common::Settings & settings) { settings.gallery = m_settings; });
 }
 
 void Explorer::prepare()

@@ -53,8 +53,14 @@ add_library(desktop_logic STATIC
     src/logic/import_messages.h
     src/logic/import_photos.cpp
     src/logic/import_photos.h
+    src/logic/key_table.cpp
+    src/logic/key_table.h
+    src/logic/key_texts.cpp
+    src/logic/key_texts.h
     src/logic/log_error.cpp
     src/logic/log_error.h
+    src/logic/look_credits.cpp
+    src/logic/look_credits.h
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
@@ -196,6 +202,8 @@ add_library(desktop_app STATIC
     src/app/folder_view.h
     src/app/gallery_view.cpp
     src/app/gallery_view.h
+    src/app/help_tasks.cpp
+    src/app/help_tasks.h
     src/app/histogram_element.cpp
     src/app/histogram_element.h
     src/app/icon_element.cpp
@@ -208,6 +216,12 @@ add_library(desktop_app STATIC
     src/app/job_progress.h
     src/app/jpeg_pictures.cpp
     src/app/jpeg_pictures.h
+    src/app/key_press.cpp
+    src/app/key_press.h
+    src/app/key_page.cpp
+    src/app/key_page.h
+    src/app/language_tasks.cpp
+    src/app/language_tasks.h
     src/app/main_loop.cpp
     src/app/main_loop.h
     src/app/map_view.cpp
@@ -216,6 +230,10 @@ add_library(desktop_app STATIC
     src/app/mark_tasks.h
     src/app/next_photo.cpp
     src/app/next_photo.h
+    src/app/panel_tasks.cpp
+    src/app/panel_tasks.h
+    src/app/part.cpp
+    src/app/part.h
     src/app/photo_element.cpp
     src/app/photo_element.h
     src/app/picture_flow.cpp
@@ -238,6 +256,8 @@ add_library(desktop_app STATIC
     src/app/screen_notes.h
     src/app/settings_tasks.cpp
     src/app/settings_tasks.h
+    src/app/settings_window.cpp
+    src/app/settings_window.h
     src/app/shapes.cpp
     src/app/sharpness_tasks.cpp
     src/app/sharpness_tasks.h
@@ -334,6 +354,7 @@ if (BUILD_DESKTOP_DEV)
         dev/report_checks.cpp
         dev/screen_colour_checks.cpp
         dev/screenshots.cpp
+        dev/settings_checks.cpp
         dev/spot_checks.cpp
         dev/script.cpp
         dev/script.h
@@ -370,6 +391,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_gallery.cpp
         tests/test_histogram.cpp
         tests/test_history_list.cpp
+    tests/test_key_table.cpp
         tests/test_import.cpp
         tests/test_manual.cpp
         tests/test_overview_map.cpp

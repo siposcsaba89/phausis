@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,30 +11,18 @@
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/job_progress.h"
+#include "app/part.h"
 #include "logic/dialog_content.h"
 
 namespace desktop
 {
-/// Asks how photos are exported, starts it, and shows the progress and the result. Belongs to the main thread. It must end
-/// before all it was given.
-class ExportDialog
+/// Asks how photos are exported, starts it, and shows the progress and the result.
+class ExportDialog final : public Part
 {
 public:
-    struct Callbacks
-    {
-        std::function<void()> on_change;
-        std::function<void(Message)> tell;
-        /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.
-        std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
-        std::function<void(const std::filesystem::path &)> show_file;
-        std::function<void(const common::ExportSettings &)> save;
-    };
+    explicit ExportDialog(const Shared & shared);
 
-    ExportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress, common::ExportSettings settings,
-        Callbacks callbacks);
-    ExportDialog(const ExportDialog &) = delete;
-    ExportDialog & operator=(const ExportDialog &) = delete;
-
+    void addActions(Actions & actions) override;
     void ask(std::vector<model::PhotoId> photos);
     /// As if the user had chosen it in the dialog of the system.
     void useFolder(const std::filesystem::path & folder);
@@ -62,11 +49,11 @@ private:
     void refuse(Message problem);
     void finish(const core::Job & job);
 
+    const Shared & m_shared;
     core::Workspace & m_workspace;
     Dialogs & m_dialogs;
     JobProgress & m_progress;
     common::ExportSettings m_settings;
-    Callbacks m_callbacks;
     Question m_question;
     std::filesystem::path m_folder; /// of the running job
     bool m_is_running = false;

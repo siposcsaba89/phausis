@@ -9,32 +9,33 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 #include <SDL3/SDL.h>
 #include <common/program.h>
-#include <common/settings.h>
+#include <common/settings_store.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/explorer.h"
 #include "app/export_dialog.h"
 #include "app/file_tasks.h"
+#include "app/filter_tasks.h"
+#include "app/folder_dialog.h"
 #include "app/idle_thumbnails.h"
 #include "app/import_dialog.h"
 #include "app/job_progress.h"
 #include "app/main_loop.h"
-#include "app/filter_tasks.h"
 #include "app/mark_tasks.h"
 #include "app/next_photo.h"
-#include "app/sharpness_tasks.h"
+#include "app/panel_tasks.h"
+#include "app/part.h"
 #include "app/picture_flow.h"
-#include "app/preset_tasks.h"
-#include "app/rename_dialog.h"
 #include "app/report_tasks.h"
 #include "app/resting_photo.h"
 #include "app/screen_colour_tasks.h"
-#include "app/settings_tasks.h"
 #include "app/ui.h"
 #include "gpu/graphics.h"
-#include "logic/actions.h"
+#include "logic/key_table.h"
 #include "logic/crop_tool.h"
 #include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
@@ -107,33 +108,34 @@ public:
     /// Draws into an image instead of the window until it is called without a size.
     void drawToImage(std::optional<model::Size> size, float scale = 1.0f);
 
-    SDL_Window * window() const;
-    Ui & ui();
-    const Texts & texts() const;
-    Editor & editor();
-    CurveTool & curve();
-    CropTool & crop();
-    SpotTool & spots();
-    const Comparison & comparison() const;
-    Gallery & gallery();
-    Explorer & explorer();
-    FileTasks & files();
-    ExportDialog & exporting();
-    ImportDialog & importing();
-    core::Workspace & workspace();
-    Dialogs & dialogs();
-    bool isInGallery() const;
-    Tool tool() const;
-    const View & view() const;
-    gpu::Graphics & graphics();
-    const Actions & actions() const;
-    const DrawReasons & reasons() const;
-    int framesDrawn() const;
+    SDL_Window * window() const { return m_window.get(); }
+    Ui & ui() { return *m_ui; }
+    const Texts & texts() const { return m_texts; }
+    Editor & editor() { return *m_editor; }
+    CurveTool & curve() { return *m_curve; }
+    CropTool & crop() { return *m_crop; }
+    SpotTool & spots() { return *m_spots; }
+    const Comparison & comparison() const { return m_flow->comparison(); }
+    Gallery & gallery() { return *m_gallery; }
+    Explorer & explorer() { return *m_explorer; }
+    FileTasks & files() { return *m_files; }
+    ExportDialog & exporting() { return *m_export; }
+    ImportDialog & importing() { return *m_import; }
+    core::Workspace & workspace() { return *m_workspace; }
+    Dialogs & dialogs() { return *m_dialogs; }
+    const Shared & shared() const { return *m_shared; }
+    bool isInGallery() const { return m_in_gallery; }
+    Tool tool() const { return m_tool; }
+    const View & view() const { return m_view; }
+    gpu::Graphics & graphics() { return *m_graphics; }
+    const Actions & actions() const { return m_actions; }
+    const DrawReasons & reasons() const { return m_reasons; }
+    int framesDrawn() const { return m_frames; }
     /// Of the picture on the screen.
-    uint64_t shownPicture() const;
-    uint64_t requestedPicture() const;
-    double firstFrameTime() const; /// milliseconds since the start of the program
-    double firstPictureTime() const;
+    uint64_t shownPicture() const { return m_flow->shownPicture(); }
+    uint64_t requestedPicture() const { return m_flow->requestedPicture(); }
+    double firstFrameTime() const { return m_first_frame; } /// milliseconds since the start of the program
+    double firstPictureTime() const { return m_flow->firstPictureTime(); }
 private:
     struct WindowCloser
     {
@@ -145,6 +147,16 @@ private:
     bool createWindow();
     void startCore(common::DataLock lock);
     void startPictures();
+    /// A new feature needs one line here.
+    void startParts();
+    template <typename Feature, typename... Arguments>
+    Feature & addPart(Arguments &&... arguments)
+    {
+        auto part = std::make_unique<Feature>(*m_shared, std::forward<Arguments>(arguments)...);
+        Feature & feature = *part;
+        m_parts.push_back(std::move(part));
+        return feature;
+    }
 
     void act(Action action) override;
     void pressSlider(const std::string & param, float pointer, float half_thumb) override;
@@ -181,7 +193,6 @@ private:
     void handleKey(SDL_Event & event);
     void handleMotion(SDL_Event & event);
     std::optional<Action> actionFor(const SDL_KeyboardEvent & event) const;
-    void openManual();
     void addActions();
     void undo();
     void redo();
@@ -195,7 +206,7 @@ private:
     void showFolder(const std::filesystem::path & folder);
     void openLastFolder();
     void updatePhotoData();
-    void sortBy(SortBy by);
+    void showImported(const core::Job & job, const std::filesystem::path & root);
     void cancel();
     void closePopups();
     /// Before controls disappear.
@@ -204,33 +215,16 @@ private:
     bool showSectionMenu(Rml::Element * element, model::Point place);
     void openMenuByKey();
     void hideLabel();
-    std::filesystem::path settingsFile() const;
-    common::EditorSettings editorSettings() const;
-    void saveEditorSettings();
-    /// Of the choice of the user, or of the system.
-    std::string language() const;
-    /// Empty for the language of the system.
-    void chooseLanguage(const std::string & code);
-    void changeLanguage();
+    /// Reads the RML file again, with other texts.
+    void reloadWindow();
+    /// Also when another program has changed them.
+    void takeKeys();
     void toggleMaximised();
     void choosePath(bool folder);
-    void startFileTasks();
-    void startExportDialog();
-    void startRenameDialog();
-    void startImportDialog();
-    void startReports();
-    void importPhotos();
-    /// Asks with the dialog of the system.
-    void askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
+    /// The function is called with the answer on the main thread, or never when the user chooses nothing.
+    PathAnswer answerLater(std::function<void(std::filesystem::path)> chosen);
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
     bool finishEdits();
-    void exportPhotos(const FileTasks::Photos & photos);
-    void changeSettings(SettingsAction action, const FileTasks::Photos & photos);
-    void markPhotos(const FileTasks::Photos & photos, const core::MarkPatch & patch);
-    /// The flag, or none when the open photo has it already.
-    void toggleFlag(core::Flag flag);
-    /// Of the open photo, or of the current one in the gallery.
-    core::Flag shownFlag() const;
     void openContextMenu(const SDL_MouseButtonEvent & event);
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
@@ -270,10 +264,11 @@ private:
     bool m_own_title_bar = false;
     std::unique_ptr<gpu::Graphics> m_graphics;
     Texts m_texts;
-    std::string m_chosen_language; /// empty: the one of the system
-    bool m_language_is_outdated = false;
+    std::unique_ptr<common::SettingsStore> m_settings;
+    bool m_window_is_outdated = false;
     std::unique_ptr<Ui> m_ui;
     Actions m_actions;
+    KeyTable m_keys;
 
     std::unique_ptr<common::Program> m_program;
     core::Workspace * m_workspace = nullptr; /// of the program
@@ -285,26 +280,21 @@ private:
     std::unique_ptr<CropTool> m_crop;
     std::unique_ptr<SpotTool> m_spots;
     std::array<PhotoTool *, 5> m_photo_tools{}; /// in the order of Tool, and the map
-    common::EditorSettings m_saved_settings;
-    std::vector<std::string> m_folded{"curve", "lens"}; /// also names that only another version knows
-    SectionOrder m_section_order; /// as it was saved, empty for the standard one
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PhotoData> m_photo_data;
     std::unique_ptr<Dialogs> m_dialogs;
     std::unique_ptr<JobProgress> m_progress;
     std::unique_ptr<ChangeSteps> m_steps;
-    std::unique_ptr<SettingsTasks> m_settings;
-    std::unique_ptr<PresetTasks> m_presets;
-    std::unique_ptr<MarkTasks> m_marks;
-    std::unique_ptr<FilterTasks> m_filters;
-    std::unique_ptr<SharpnessTasks> m_sharpness;
     std::unique_ptr<IdleThumbnails> m_idle_thumbnails;
-    std::unique_ptr<FileTasks> m_files;
-    std::unique_ptr<ExportDialog> m_export;
-    std::unique_ptr<RenameDialog> m_rename;
-    std::unique_ptr<ImportDialog> m_import;
-    std::unique_ptr<ScreenColourTasks> m_screen_colours;
-    std::unique_ptr<ReportTasks> m_report;
+    std::unique_ptr<Shared> m_shared;
+    std::vector<std::unique_ptr<Part>> m_parts;
+    PanelTasks * m_panel = nullptr; /// this and the next ones are parts
+    MarkTasks * m_marks = nullptr;
+    FilterTasks * m_filters = nullptr;
+    ExportDialog * m_export = nullptr;
+    FileTasks * m_files = nullptr;
+    ImportDialog * m_import = nullptr;
+    ReportTasks * m_report = nullptr;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureFlow> m_flow;
     std::unique_ptr<RestingPhoto> m_resting_photo;

@@ -7,15 +7,19 @@
 </head>
 <body id="dialogs" data-model="dialogs">
 <div id="layer" data-if="is_dialog">
-    <div id="dialog" data-class-wide="is_wide">
+    <div id="dialog" data-class-wide="is_wide" data-class-paged="tabs.size &gt; 0" data-class-listed="has_list">
         <div class="dialog-title">{{title | rml}}</div>
+        <div class="dialog-tabs" data-if="tabs.size &gt; 0">
+            <button data-for="tab, i : tabs" data-class-on="tab.is_on" data-event-click="open_tab(i)">{{tab.label | rml}}</button>
+        </div>
         <div class="dialog-content">
             <div class="dialog-side">
             <p data-for="line : lines">{{line | rml}}</p>
             <div data-for="field, i : fields">
-                <div class="setting" data-class-short="field.has_switch" data-attr-field="i">
+                <div class="setting" data-class-short="field.has_switch" data-class-plain="field.value != ''" data-attr-field="i">
                     <span class="setting-label">{{field.label | rml}}</span>
                     <div class="setting-value">
+                        <span class="setting-plain" data-if="field.value != ''">{{field.value | rml}}</span>
                         <button class="opener" data-if="field.has_list" data-event-click="open_field(i)"><span class="chosen">{{field.choice | rml}}</span><icon name="down"/></button>
                         <div class="setting-text" data-if="field.has_text" data-class-long="field.is_long"><input class="text" type="text" maxlength="200" data-value="field.text" data-event-change="enter(i)"/><span class="dim">{{field.ending | rml}}</span></div>
                         <div class="setting-slider" data-if="field.has_slider"><div class="setting-rail range"><div class="rail"/><input type="range" step="1" min="0" max="100" data-value="field.number" data-event-change="slide(i)"/></div><span class="number">{{field.number}}</span></div>
@@ -31,7 +35,7 @@
             </div>
             <p class="dialog-problem" data-if="problem != ''">{{problem | rml}}</p>
             </div>
-            <div class="dialog-side">
+            <div class="dialog-side results">
             <div class="dialog-row" data-for="row : rows">
                 <span class="dialog-label" data-class-strong="row.is_strong">{{row.label | rml}}</span>
                 <span class="dialog-value" data-class-strong="row.is_strong">{{row.value | rml}}</span>
@@ -40,7 +44,7 @@
                 <p class="list-title" data-if="list_title != ''">{{list_title | rml}}</p>
                 <div id="list" data-class-notes="has_notes" data-style-height="list_height">
                     <div data-style-height="space_above"/>
-                    <div data-for="row, i : list"><div class="list-row" data-class-problem="row.is_strong" data-class-checkable="row.has_check" data-class-on="row.is_on" data-class-partly="row.is_partly" data-class-foldable="row.can_open" data-class-unfolded="row.is_open" data-class-wide="row.note == ''" data-event-click="press_row(i)"><div class="fold" data-if="has_tiles"><icon class="closed" name="next"/><icon class="opened" name="down"/></div><div class="check-area" data-if="has_checks" data-event-click="toggle_row(i)"><div class="check"><icon name="check"/><div class="dash"/></div></div><span class="old">{{row.label | rml}}</span><span class="new">{{row.value | rml}}</span><span class="note" data-if="has_notes">{{row.note | rml}}</span></div><div data-style-height="row.space"/></div>
+                    <div data-for="row, i : list"><div class="list-row" data-class-problem="row.is_strong" data-class-checkable="row.has_check" data-class-on="row.is_on" data-class-partly="row.is_partly" data-class-foldable="row.can_open" data-class-unfolded="row.is_open" data-class-wide="row.note == ''" data-class-heading="row.is_heading" data-class-current="row.is_current" data-class-changed="row.is_changed" data-event-click="press_row(i)"><div class="fold" data-if="has_tiles"><icon class="closed" name="next"/><icon class="opened" name="down"/></div><div class="check-area" data-if="has_checks" data-event-click="toggle_row(i)"><div class="check"><icon name="check"/><div class="dash"/></div></div><span class="old">{{row.label | rml}}</span><span class="new">{{row.value | rml}}</span><span class="note" data-if="has_notes">{{row.note | rml}}</span></div><div data-style-height="row.space"/></div>
                     <div data-style-height="space_below"/>
                     <div id="tiles"><div class="tile"><div class="tile-picture"><thumbnail/><icon class="nothing" name="photo"/><div class="tile-mark"/><div class="tile-note"/><div class="check"><icon name="check"/></div></div><div class="name"/></div></div>
                 </div>

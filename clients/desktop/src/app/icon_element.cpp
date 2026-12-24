@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numbers>
 #include <optional>
+#include <utility>
 #include <vector>
 #include <RmlUi/Core/ComputedValues.h>
 #include <RmlUi/Core/Mesh.h>
@@ -42,6 +43,20 @@ Points arc(Rml::Vector2f centre, float radius, float from, float to)
         const float angle = (from + (to - from) * float(i) / STEPS) * std::numbers::pi_v<float> / 180.0f;
         points.push_back(centre + Rml::Vector2f(std::cos(angle), std::sin(angle)) * radius);
     }
+    return points;
+}
+
+Points gearPoints(Rml::Vector2f centre, float outer, float inner)
+{
+    constexpr int TEETH = 8;
+    constexpr std::pair<float, bool> CORNERS[] = {{-14.0f, false}, {-9.0f, true}, {9.0f, true}, {14.0f, false}};
+    Points points;
+    for (int tooth = 0; tooth < TEETH; ++tooth)
+        for (const auto & [offset, is_outer] : CORNERS)
+        {
+            const float angle = (360.0f / TEETH * float(tooth) + offset) * std::numbers::pi_v<float> / 180.0f;
+            points.push_back(centre + Rml::Vector2f(std::cos(angle), std::sin(angle)) * (is_outer ? outer : inner));
+        }
     return points;
 }
 
@@ -138,6 +153,7 @@ const std::vector<Drawing> & drawings()
             {{{{1.6f, 2.8f}, {14.4f, 2.8f}, {14.4f, 11}, {1.6f, 11}}, true}, {{{8, 11}, {8, 13.6f}}}, {{{5, 13.6f}, {11, 13.6f}}}}},
         {"info", 16.0f, 1.3f,
             {{arc({8, 8}, 6.2f, 0, 345), true}, {{{8, 7.2f}, {8, 11.4f}}}, {{{8, 4.5f}, {8, 5.8f}}}}},
+        {"settings", 16.0f, 1.3f, {{arc({8, 8}, 2.1f, 0, 345), true}, {gearPoints({8, 8}, 6.4f, 4.9f), true}}},
         {"help", 16.0f, 1.3f,
             {{arc({8, 8}, 6.2f, 0, 345), true}, {joined({arc({8, 6.5f}, 1.9f, 180, 430), {{8, 9.7f}}})}, {{{8, 11.2f}, {8, 11.9f}}}}},
         {"export", 16.0f, 1.3f,

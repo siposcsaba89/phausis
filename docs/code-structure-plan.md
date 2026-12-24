@@ -23,7 +23,7 @@ Each step is merged alone.
 | 2 | States of buttons come from this table; one list of window fields for binding and comparing | Done |
 | 3 | `app/picture_flow`: requests, shown pictures, before, comparison and tones move out of `Application` | Done |
 | 4 | `logic/photo_tool`: one interface for crop, picker and spots | Done |
-| 5 | `app/part.h` with shared services, so `Application` goes through a list of parts | Before the next function of the gallery |
+| 5 | `app/part.h` with shared services, so `Application` goes through a list of parts | Done, see below |
 | 6 | Done. `command_list.cpp` only puts the lists together. The commands are in `photo_`, `edit_`, `job_` and `file_commands.cpp`, the shared helpers in `command_support.h` | |
 | 7 | Done. The entry of a plain number or switch in `param_list.cpp` names its field, and reading, writing, copying, saving and loading use it. White balance, curve, noise reduction, crop, turn, spots and the old meaning of shadows have their own code | |
 
@@ -46,11 +46,27 @@ its texts. Before, it also needed two enumerations, two lists of names, up to th
 A new tool of the editor needs: a class in `logic/` that derives from `PhotoTool`, a value in `Tool` and its name in `ui.cpp`, two lines in `startCore()`, its
 actions, and when it draws something its element and two lines in `PictureFlow::requestPicture()`. Pressing, moving, releasing, clicks, the wheel, the cursor, Escape and timers need no more lines.
 
+A new feature of the window needs: a class of its own in `app/` that derives from `Part` (`app/part.h`), and one line in `Application::startParts()`. The part
+gets `Shared` (workspace, settings, texts, dialogs, editor, gallery ...) and registers its actions, describes its fields of the window, opens the lists of its
+buttons, hears the events of the system and says when it wants to be updated. `Application` goes through the list of parts and doesn't know the features.
+Before, it also needed a member, its construction with callbacks, its destruction in the right order and lines in up to six functions.
+
+The settings file is read and changed only through `common::SettingsStore`. A change goes into the file as it is then, so the window and the MCP server keep
+each other's changes. `subscribe()` is for parts that must hear of a change.
+
+A setting for the first page of the settings window needs no line there: the part returns a field from `Part::settings()`. An action that the user can give
+another key has an `area` in `ACTIONS` and its name as `action_name.*` in the texts. Texts and menus never contain a key: `{hint.undo}` and `{key.undo}` in a
+text, and `Shared::keyOf()` in a menu, give the present one.
+
+Done differently in step 5: the picture flow, the pointer tools and the explorer are no parts. They were there before the list, others need them, and the order
+of their ends matters. Opening photos, zoom, the tools and the menu stay in `Application`, too.
+
 Not worth it: plugins that register themselves, an event bus, a split of `main.rml` or of the texts, a layer for other platforms now.
 
 ## Rules for new features
 
-1. A feature adds its own files. In `application.cpp`, `ui.cpp` and `command_list.cpp` it adds only lines that register it.
+1. A feature adds its own files. In `application.cpp` it adds one line in `startParts()`, in `ui.cpp` and `command_list.cpp` only lines
+   that register it.
 2. Buttons and keys go into the table of actions. The feature adds what they do in its `addActions()`.
 3. The behaviour of a tool is a class in `logic/`. `app/` only connects RmlUi and SDL.
 4. Pointer handling goes through `PhotoTool`, not through another condition in `Application`.

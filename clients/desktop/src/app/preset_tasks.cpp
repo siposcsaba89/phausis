@@ -18,13 +18,8 @@ struct PresetTasks::Question
     bool is_answered = false;
 };
 
-PresetTasks::PresetTasks(core::Workspace & workspace, Dialogs & dialogs, SettingsTasks & settings, const Texts & texts,
-    Callbacks callbacks) :
-    m_workspace(workspace),
-    m_dialogs(dialogs),
-    m_settings(settings),
-    m_texts(texts),
-    m_callbacks(std::move(callbacks))
+PresetTasks::PresetTasks(const Shared & shared, SettingsTasks & settings) :
+    m_shared(shared), m_workspace(shared.workspace), m_dialogs(shared.dialogs), m_settings(settings)
 {
 }
 
@@ -38,30 +33,36 @@ void PresetTasks::read(std::function<void(const core::PresetList &)> use)
     core::listPresets(m_workspace, ifAlive([this, use = std::move(use), number = m_dialogs.number()](
         const model::Result<core::PresetList> & list) {
         if (!list)
-            m_callbacks.tell(presetsUnreadable(list.error()));
+            m_shared.tell(presetsUnreadable(list.error()));
         else if (m_dialogs.number() == number && !m_dialogs.isOpen())
         {
             if (!list->unreadable.empty())
-                m_callbacks.tell(presetsLeftOut(list->unreadable));
+                m_shared.tell(presetsLeftOut(list->unreadable));
             use(*list);
         }
-        m_callbacks.on_change();
+        m_shared.redraw();
     }));
 }
 
-void PresetTasks::showList(Rml::Element & button, const Photos & photos, const Photos & current)
+bool PresetTasks::openList(std::string_view name, Rml::Element & button)
 {
-    read([this, button = ElementPointer(button), photos, current](const core::PresetList & list) {
-        if (button.get())
-            m_dialogs.showList(*button.get(), itemsOf(list, photos, current));
-    });
+    if (name != "presets")
+        return false;
+    if (m_shared.finish_edits())
+        read([this, button = ElementPointer(button), photos = m_shared.chosenPhotos(), current = m_shared.currentPhoto()](
+            const core::PresetList & list) {
+            if (button.get())
+                m_dialogs.showList(*button.get(), itemsOf(list, photos, current));
+        });
+    return true;
 }
 
-void PresetTasks::showMenu(model::Point place, const Photos & photos, const Photos & current)
+void PresetTasks::showMenu(model::Point place)
 {
-    read([this, place, photos, current](const core::PresetList & list) {
-        m_dialogs.showMenu(itemsOf(list, photos, current), place);
-    });
+    if (m_shared.finish_edits())
+        read([this, place, photos = m_shared.chosenPhotos(), current = m_shared.currentPhoto()](const core::PresetList & list) {
+            m_dialogs.showMenu(itemsOf(list, photos, current), place);
+        });
 }
 
 std::vector<MenuItem> PresetTasks::itemsOf(const core::PresetList & list, const Photos & photos, const Photos & current)
@@ -72,11 +73,11 @@ std::vector<MenuItem> PresetTasks::itemsOf(const core::PresetList & list, const 
             .action = [this, photos, preset] { m_settings.use(photos, preset, "preset.applied"); },
             .is_enabled = !withoutJpegs(photos).empty()});
     if (list.presets.empty())
-        items.push_back({.label = m_texts("preset.none"), .action = [] {}, .is_enabled = false});
-    items.push_back({.label = m_texts("preset.save"), .action = [this, current] { askToSave(current.front()); },
+        items.push_back({.label = m_shared.texts("preset.none"), .action = [] {}, .is_enabled = false});
+    items.push_back({.label = m_shared.texts("preset.save"), .action = [this, current] { askToSave(current.front()); },
         .starts_group = true, .is_enabled = !withoutJpegs(current).empty()});
     if (!list.presets.empty())
-        items.push_back({.label = m_texts("preset.manage"), .action = [this] { manage(); }});
+        items.push_back({.label = m_shared.texts("preset.manage"), .action = [this] { manage(); }});
     return items;
 }
 
@@ -96,14 +97,14 @@ void PresetTasks::askToSave(const model::PhotoId & photo)
                 if (saved && is_open)
                     m_dialogs.close();
                 if (saved)
-                    m_callbacks.tell(presetSaved(question->name));
+                    m_shared.tell(presetSaved(question->name));
                 else if (is_open)
                     question->problem = whyNoPreset(saved.error());
                 else
-                    m_callbacks.tell(whyNoPreset(saved.error()));
-                m_callbacks.on_change();
+                    m_shared.tell(whyNoPreset(saved.error()));
+                m_shared.redraw();
             }));
-        m_callbacks.on_change();
+        m_shared.redraw();
     };
     m_dialogs.show([this, question, save, photo](const Texts & texts) {
         DialogContent content{.title = texts("preset.save_title"),
@@ -126,7 +127,7 @@ void PresetTasks::askToSave(const model::PhotoId & photo)
             std::shared_ptr<std::set<model::ParamId>>(question, &question->settings), false));
         return content;
     });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void PresetTasks::manage()
@@ -147,8 +148,8 @@ void PresetTasks::manage()
                 content.fields.push_back({.label = name, .note = is_readable ? std::string() : texts("preset.unreadable"),
                     .choice = texts("preset.change"), .list = [this, name] {
                     return std::vector<MenuItem>{
-                        {.label = m_texts("menu.rename"), .action = [this, name] { askName(name); }},
-                        {.label = m_texts("preset.delete"), .action = [this, name] { askToDelete(name); }}};
+                        {.label = m_shared.texts("menu.rename"), .action = [this, name] { askName(name); }},
+                        {.label = m_shared.texts("preset.delete"), .action = [this, name] { askToDelete(name); }}};
                 }});
             return content;
         });
@@ -174,10 +175,10 @@ void PresetTasks::askName(const std::string & name)
             else if (!renamed && is_open)
                 question->problem = whyNoPreset(renamed.error());
             else if (!renamed)
-                m_callbacks.tell(whyNoPreset(renamed.error()));
-            m_callbacks.on_change();
+                m_shared.tell(whyNoPreset(renamed.error()));
+            m_shared.redraw();
         }));
-        m_callbacks.on_change();
+        m_shared.redraw();
     };
     const auto cancel = [this] {
         m_dialogs.close();
@@ -191,7 +192,7 @@ void PresetTasks::askName(const std::string & name)
                 {.label = texts("button.cancel"), .action = cancel}},
             .cancel = cancel};
     }, name);
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void PresetTasks::askToDelete(const std::string & name)
@@ -204,9 +205,9 @@ void PresetTasks::askToDelete(const std::string & name)
         m_dialogs.close();
         core::deletePreset(m_workspace, name, ifAlive([this](const model::Result<void> & deleted) {
             if (!deleted)
-                m_callbacks.tell(whyNoPreset(deleted.error()));
+                m_shared.tell(whyNoPreset(deleted.error()));
             manage();
-            m_callbacks.on_change();
+            m_shared.redraw();
         }));
     };
     m_dialogs.show([name, remove, cancel](const Texts & texts) {
@@ -216,6 +217,6 @@ void PresetTasks::askToDelete(const std::string & name)
                 {.label = texts("button.cancel"), .action = cancel, .is_default = true}},
             .cancel = cancel};
     });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 }

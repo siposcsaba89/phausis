@@ -9,7 +9,7 @@
 #include <string>
 #include <unordered_set>
 #include <vector>
-#include <common/settings.h>
+#include <common/settings_store.h>
 #include <core/workspace.h>
 #include "app/folder_view.h"
 #include "app/gallery_view.h"
@@ -33,7 +33,7 @@ public:
         std::function<void(const std::filesystem::path &)> show; /// the user wants to see a folder
     };
 
-    Explorer(core::Workspace & workspace, std::filesystem::path settings_file, const Texts & texts, Callbacks callbacks);
+    Explorer(core::Workspace & workspace, common::SettingsStore & store, const Texts & texts, Callbacks callbacks);
     ~Explorer();
     Explorer(const Explorer &) = delete;
     Explorer & operator=(const Explorer &) = delete;
@@ -78,7 +78,6 @@ private:
     {
         std::optional<bool> is_ready;
     };
-    struct SavedSettings;
     struct Rows;
 
     void createView(Rml::ElementDocument & document);
@@ -91,15 +90,15 @@ private:
     void showDrives();
     void takeChanges(const FolderChanges & changes);
     void noteFolder();
-    std::function<void()> writeSettings() const;
 
     core::Workspace & m_workspace;
     const Texts & m_texts;
     Callbacks m_callbacks;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::function<void(std::function<void()>)> m_post; /// for other threads
-    std::shared_ptr<SavedSettings> m_saved;
+    common::SettingsStore & m_store;
     common::GallerySettings m_settings;
+    common::GallerySettings m_noted; /// as they are saved now or at the time below
     std::optional<core::Time> m_save_at;
 
     Gallery * m_gallery = nullptr;

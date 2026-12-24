@@ -94,6 +94,10 @@ struct Settings
     ImportSettings importing = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
     std::map<std::string, std::string> screen_colours = {}; /// the choice of the user for a screen, by names of the window
+    /// The changed keys of an action of the window, such as ctrl+shift+z. An empty list: it has none.
+    std::map<std::string, std::vector<std::string>> keys = {};
+
+    bool operator==(const Settings &) const = default;
 };
 
 /// The settings of all PixelLight programs of this user.

@@ -1,6 +1,6 @@
 #include <memory>
 #include <gtest/gtest.h>
-#include <logic/actions.h>
+#include <logic/key_table.h>
 #include <logic/compare_line.h>
 #include <logic/newest.h>
 #include <logic/picture_requests.h>
@@ -11,7 +11,7 @@ namespace
 {
 std::string_view actionFor(const KeyPress & press, Scope scope, bool typing = false)
 {
-    const std::optional<Action> action = Action::find(press, scope, typing);
+    const std::optional<Action> action = KeyTable().find(press, scope, typing);
     return action ? action->info().name : std::string_view();
 }
 }

@@ -9,36 +9,28 @@
 #include <core/presets.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
+#include "app/part.h"
 #include "app/settings_tasks.h"
 #include "logic/texts.h"
 
 namespace desktop
 {
-/// The list of presets, and the dialogs that save, rename and delete them. Belongs to the main thread. It must end before
-/// all it was given.
-class PresetTasks
+/// The list of presets, and the dialogs that save, rename and delete them.
+class PresetTasks final : public Part
 {
 public:
     using Photos = SettingsTasks::Photos;
 
-    struct Callbacks
-    {
-        std::function<void()> on_change;
-        std::function<void(Message)> tell;
-    };
+    PresetTasks(const Shared & shared, SettingsTasks & settings);
 
-    PresetTasks(core::Workspace & workspace, Dialogs & dialogs, SettingsTasks & settings, const Texts & texts, Callbacks callbacks);
-    PresetTasks(const PresetTasks &) = delete;
-    PresetTasks & operator=(const PresetTasks &) = delete;
-
-    /// A preset of the list goes to the photos, a new one comes from the current one of them.
-    void showList(Rml::Element & button, const Photos & photos, const Photos & current);
-    void showMenu(model::Point place, const Photos & photos, const Photos & current);
+    bool openList(std::string_view name, Rml::Element & button) override;
+    void showMenu(model::Point place);
 private:
     struct Question;
 
     /// Reads the presets. The function is left out when something else was opened meanwhile.
     void read(std::function<void(const core::PresetList &)> use);
+    /// A preset of the list goes to the photos, a new one comes from the current one of them.
     std::vector<MenuItem> itemsOf(const core::PresetList & list, const Photos & photos, const Photos & current);
     void askToSave(const model::PhotoId & photo);
     void manage();
@@ -54,11 +46,10 @@ private:
         };
     }
 
+    const Shared & m_shared;
     core::Workspace & m_workspace;
     Dialogs & m_dialogs;
     SettingsTasks & m_settings;
-    const Texts & m_texts;
-    Callbacks m_callbacks;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 };
 }

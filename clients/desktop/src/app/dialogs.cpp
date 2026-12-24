@@ -6,6 +6,7 @@
 #include <RmlUi/Core/DataModelHandle.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <RmlUi/Core/Event.h>
+#include "app/key_press.h"
 #include "app/resources.h"
 #include "logic/popup.h"
 
@@ -70,6 +71,9 @@ bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
         row.RegisterMember("is_partly", &DialogRow::is_partly);
         row.RegisterMember("can_open", &DialogRow::can_open);
         row.RegisterMember("is_open", &DialogRow::is_open);
+        row.RegisterMember("is_heading", &DialogRow::is_heading);
+        row.RegisterMember("is_current", &DialogRow::is_current);
+        row.RegisterMember("is_changed", &DialogRow::is_changed);
         row.RegisterMember("space", &DialogRow::space);
     }
     constructor.RegisterArray<std::vector<DialogRow>>();
@@ -77,6 +81,7 @@ bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
     {
         field.RegisterMember("label", &Field::label);
         field.RegisterMember("note", &Field::note);
+        field.RegisterMember("value", &Field::value);
         field.RegisterMember("choice", &Field::choice);
         field.RegisterMember("text", &Field::text);
         field.RegisterMember("ending", &Field::ending);
@@ -97,6 +102,12 @@ bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
         button.RegisterMember("is_enabled", &DialogButton::is_enabled);
     }
     constructor.RegisterArray<std::vector<DialogButton>>();
+    if (auto tab = constructor.RegisterStruct<DialogTab>())
+    {
+        tab.RegisterMember("label", &DialogTab::label);
+        tab.RegisterMember("is_on", &DialogTab::is_on);
+    }
+    constructor.RegisterArray<std::vector<DialogTab>>();
     if (auto item = constructor.RegisterStruct<MenuItem>())
     {
         item.RegisterMember("label", &MenuItem::label);
@@ -123,6 +134,7 @@ bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
     constructor.Bind("has_notes", &m_content.has_notes);
     constructor.Bind("has_checks", &m_content.has_checks);
     constructor.Bind("has_tiles", &m_content.has_tiles);
+    constructor.Bind("tabs", &m_content.tabs);
     constructor.Bind("buttons", &m_content.buttons);
     constructor.Bind("has_progress", &m_content.has_progress);
     constructor.Bind("progress", &m_content.progress);
@@ -138,6 +150,7 @@ bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
             });
     };
     bind("press", &Dialogs::press);
+    bind("open_tab", &Dialogs::openTab);
     bind("choose", &Dialogs::choose);
     bind("toggle", &Dialogs::toggle);
     bind("press_field", &Dialogs::pressField);
@@ -245,6 +258,8 @@ void Dialogs::close()
     m_fields.clear();
     m_toggle_row = nullptr;
     m_open_row = nullptr;
+    m_move_row = nullptr;
+    m_catch_key = nullptr;
     dropPictures();
     ++m_number;
     m_document->Hide();
@@ -290,6 +305,14 @@ void Dialogs::press(size_t button)
     if (!m_describe || button >= m_content.buttons.size() || !m_content.buttons[button].is_enabled)
         return;
     const std::function<void()> action = m_content.buttons[button].action;
+    action();
+}
+
+void Dialogs::openTab(size_t tab)
+{
+    if (tab >= m_content.tabs.size())
+        return;
+    const std::function<void()> action = m_content.tabs[tab].action;
     action();
 }
 
@@ -376,6 +399,8 @@ bool Dialogs::pressKey(const SDL_KeyboardEvent & event)
 {
     if (m_dialog_is_new || m_menu_is_new)
         update();
+    if (const auto catch_key = m_catch_key; catch_key && !m_is_menu && catch_key(keyPressOf(event)))
+        return true;
     Rml::Element * focus = m_context.GetFocusElement();
     // After a click on a list Enter still belongs to the default button.
     const bool on_button = focus && focus->GetTagName() == "button" && focus->IsPseudoClassSet("focus-visible");
@@ -393,6 +418,11 @@ bool Dialogs::pressKey(const SDL_KeyboardEvent & event)
             return true;
         if (on_button)
             focus->Click();
+        else if (!m_is_menu && m_move_row && m_current_row)
+        {
+            if (const std::function<void(size_t)> open = m_open_row)
+                open(*m_current_row);
+        }
         else if (const auto button = std::ranges::find_if(m_content.buttons, &DialogButton::is_default);
                  !m_is_menu && button != m_content.buttons.end())
             press(size_t(button - m_content.buttons.begin()));
@@ -402,6 +432,12 @@ bool Dialogs::pressKey(const SDL_KeyboardEvent & event)
     if (!m_is_menu && m_content.has_list && (event.key == SDLK_PAGEUP || event.key == SDLK_PAGEDOWN))
     {
         scrollList(event.key == SDLK_PAGEUP ? -1 : 1);
+        return true;
+    }
+    if (!m_is_menu && m_move_row && (event.key == SDLK_UP || event.key == SDLK_DOWN))
+    {
+        const std::function<void(int)> move = m_move_row;
+        move(event.key == SDLK_UP ? -1 : 1);
         return true;
     }
     if (!m_is_menu)
@@ -428,6 +464,19 @@ void Dialogs::update()
         m_fields = std::move(described.fields);
         m_toggle_row = described.list ? described.list->toggle : nullptr;
         m_open_row = described.list ? described.list->open : nullptr;
+        m_move_row = described.list ? described.list->move : nullptr;
+        if (described.catch_key && !m_catch_key)
+            m_document->Focus();
+        m_catch_key = std::move(described.catch_key);
+        const bool is_other_page = described.tabs != m_content.tabs;
+        if (is_other_page)
+            m_document->GetElementById("list")->SetScrollTop(0.0f);
+        if (const auto current = described.list ? described.list->current : std::nullopt; current != m_current_row)
+        {
+            m_current_row = current;
+            if (current && !is_other_page)
+                scrollToRow(*current);
+        }
         m_blocks.clear();
         Content content{.title = std::move(described.title),
             .is_wide = described.is_wide,
@@ -439,7 +488,8 @@ void Dialogs::update()
             .buttons = std::move(described.buttons),
             .has_progress = described.progress.has_value(),
             .progress = std::format("{:.2f}%", described.progress.value_or(0.0f) * 100.0f),
-            .has_input = m_input.has_value()};
+            .has_input = m_input.has_value(),
+            .tabs = std::move(described.tabs)};
         if (described.list)
             describe(*described.list, content);
         if (m_dialog_is_new || content != m_content)
@@ -457,7 +507,10 @@ void Dialogs::update()
             }
         }
         else
+        {
             m_content.buttons = std::move(content.buttons);
+            m_content.tabs = std::move(content.tabs);
+        }
         if (m_content.has_tiles && !m_dialog_is_new)
         {
             Rml::Element * list = m_document->GetElementById("list");
@@ -496,7 +549,7 @@ std::vector<Dialogs::Field> Dialogs::describe(const std::vector<DialogField> & f
 {
     std::vector<Field> described;
     for (const DialogField & field : fields)
-        described.push_back({field.label, field.note, field.choice, field.text, field.ending, field.number,
+        described.push_back({field.label, field.note, field.value, field.choice, field.text, field.ending, field.number,
             bool(field.list), bool(field.enter), bool(field.slide), bool(field.toggle), field.is_on, field.is_long,
             field.press ? field.button : std::string()});
     return described;
@@ -520,12 +573,13 @@ void Dialogs::describe(const DialogList & list, Content & content)
     Rml::Element & element = *m_document->GetElementById("list");
     const float dp = m_context.GetDensityIndependentPixelRatio(), row_height = rowHeight();
     const float width = element.GetBox().GetSize(Rml::BoxArea::Padding).x - TILES_MARGIN * dp;
-    const size_t most = list.is_tall ? roomForRows(content) : std::min(list.most, VISIBLE_ROWS);
+    const bool fills_page = !content.tabs.empty();
+    const size_t most = fills_page ? MOST_ROWS : list.is_tall ? roomForRows(content) : std::min(list.most, VISIBLE_ROWS);
     const float start = (m_dialog_is_new ? 0.0f : element.GetScrollTop()) - float(SPARE_ROWS) * row_height;
     const float end = start + float(std::max(most, VISIBLE_ROWS) + 2 * SPARE_ROWS) * row_height;
     content.has_list = true;
     content.list_title = list.title;
-    content.list_height = std::to_string(most * ROW_HEIGHT) + "dp";
+    content.list_height = fills_page ? "0dp" : std::to_string(most * ROW_HEIGHT) + "dp"; // the page gives it the rest
     content.has_tiles = bool(list.tiles);
     float top = 0.0f, above = 0.0f, below = 0.0f;
     for (size_t i = 0; i < list.count; ++i)
@@ -544,6 +598,7 @@ void Dialogs::describe(const DialogList & list, Content & content)
                 content.list_start = int(i);
             content.list.push_back(list.row(i));
             content.list.back().space = height(space);
+            content.list.back().is_current = list.current == i;
             if (tiles > 0)
                 m_blocks.push_back({i, top + row_height + grid.gap, grid});
         }
@@ -559,6 +614,18 @@ void Dialogs::scrollList(int pages)
 {
     Rml::Element * list = m_document->GetElementById("list");
     list->SetScrollTop(list->GetScrollTop() + float(pages) * list->GetClientHeight());
+}
+
+void Dialogs::scrollToRow(size_t row)
+{
+    Rml::Element * list = m_document->GetElementById("list");
+    const float height = rowHeight(), top = float(row) * height;
+    const float highest = top + height - list->GetClientHeight();
+    const float lowest = row > 1 ? top : 0.0f; // with the heading of the first row
+    if (list->GetScrollTop() > lowest)
+        list->SetScrollTop(lowest);
+    else if (list->GetScrollTop() < highest)
+        list->SetScrollTop(highest);
 }
 
 Rml::Element * Dialogs::textOf(size_t field) const

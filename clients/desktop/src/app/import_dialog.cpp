@@ -39,13 +39,13 @@ bool isSame(const core::ImportTarget & a, const core::ImportTarget & b)
 
 }
 
-ImportDialog::ImportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress, common::ImportSettings settings,
-    Callbacks callbacks) :
-    m_workspace(workspace),
-    m_dialogs(dialogs),
-    m_progress(progress),
-    m_settings(std::move(settings)),
-    m_callbacks(std::move(callbacks))
+ImportDialog::ImportDialog(const Shared & shared, ShowPhotos show_photos) :
+    m_shared(shared),
+    m_workspace(shared.workspace),
+    m_dialogs(shared.dialogs),
+    m_progress(shared.progress),
+    m_settings(shared.settings.now().importing),
+    m_show_photos(std::move(show_photos))
 {
     if (!m_workspace.services().places)
         return;
@@ -66,9 +66,22 @@ ImportDialog::~ImportDialog()
     stopList();
 }
 
-std::string ImportDialog::foundPlace() const
+void ImportDialog::addActions(Actions & actions)
 {
-    return m_places.empty() ? std::string() : m_places.front().name;
+    actions.add("import", {[this] { ask(); }});
+}
+
+void ImportDialog::describe(WindowContent & content) const
+{
+    content.import_place = m_places.empty() ? std::string() : m_places.front().name;
+    content.import_tip = content.import_place.empty() ? m_shared.texts("topbar.import_tip") :
+        m_shared.texts("topbar.import_from_tip", {{"name", content.import_place}});
+}
+
+void ImportDialog::handle(const SDL_Event & event)
+{
+    if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
+        refreshPlaces();
 }
 
 void ImportDialog::refreshPlaces()
@@ -156,7 +169,7 @@ void ImportDialog::ask()
     if (!m_places.empty())
         choosePlace(m_places.front());
     refreshPlaces();
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void ImportDialog::takePlaces(const std::vector<core::ImportPlace> & places)
@@ -177,7 +190,7 @@ void ImportDialog::takePlaces(const std::vector<core::ImportPlace> & places)
         if (!m_question.place && !m_places.empty())
             choosePlace(m_places.front());
     }
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void ImportDialog::choosePlace(core::ImportPlace place)
@@ -230,7 +243,7 @@ void ImportDialog::readList()
             if (!is_wanted())
                 return;
             m_question.counts = std::move(counts);
-            m_callbacks.on_change();
+            m_shared.redraw();
         },
         [this, is_wanted](model::Result<core::ImportList> list) {
             if (!is_wanted())
@@ -243,9 +256,9 @@ void ImportDialog::readList()
                 m_question.counts = {};
                 m_question.list_problem = whyNotListed(list.error());
             }
-            m_callbacks.on_change();
+            m_shared.redraw();
         });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void ImportDialog::takeList(core::ImportList list)
@@ -271,7 +284,7 @@ void ImportDialog::followTarget()
             takeList(std::move(*list));
         else
             m_question.problem = whyNotStarted(list.error());
-        m_callbacks.on_change();
+        m_shared.redraw();
     });
 }
 
@@ -280,7 +293,7 @@ void ImportDialog::useFolder(const fs::path & folder)
     m_settings.folder = folder;
     m_question.problem = nullptr;
     followTarget();
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void ImportDialog::close()
@@ -461,7 +474,7 @@ void ImportDialog::openRow(size_t row)
 
 void ImportDialog::readThumbnails()
 {
-    if (!m_question.list || !m_question.photos || !m_question.source || m_question.is_answered || !m_callbacks.prepare)
+    if (!m_question.list || !m_question.photos || !m_question.source || m_question.is_answered)
         return;
     if (!m_question.thumbnails)
     {
@@ -471,8 +484,8 @@ void ImportDialog::readThumbnails()
                 takeThumbnail(found.first, std::move(found.second));
         });
         m_question.thumbnails = std::make_unique<core::ImportThumbnails>(m_workspace, m_question.source,
-            [take, prepare = m_callbacks.prepare](size_t photo, model::Result<model::StoredThumbnail> stored) {
-                take({photo, std::move(stored).and_then(prepare)});
+            [take](size_t photo, model::Result<model::StoredThumbnail> stored) {
+                take({photo, std::move(stored).and_then(prepared)});
             });
     }
     std::vector<core::ImportThumbnails::Wanted> wanted;
@@ -491,7 +504,7 @@ void ImportDialog::takeThumbnail(size_t photo, model::Result<Thumbnail> thumbnai
     if (m_question.thumbnails)
         m_question.thumbnails->taken(photo);
     m_dialogs.addPicture(photo, thumbnail ? std::optional(std::move(*thumbnail)) : std::nullopt);
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 std::vector<MenuItem> ImportDialog::sources(const Texts & texts)
@@ -542,7 +555,7 @@ std::vector<MenuItem> ImportDialog::formats(const Texts & texts)
 
 void ImportDialog::chooseFolder(const fs::path & start, std::function<void(fs::path)> chosen)
 {
-    m_callbacks.choose_folder(start, [this, alive = std::weak_ptr(m_alive), number = m_dialogs.number(), chosen](const fs::path & folder) {
+    m_shared.choose_folder(start, [this, alive = std::weak_ptr(m_alive), number = m_dialogs.number(), chosen](const fs::path & folder) {
         if (alive.lock() && m_dialogs.number() == number && !m_question.is_answered)
             chosen(folder);
     });
@@ -578,9 +591,9 @@ void ImportDialog::mark(bool imported)
                 m_question.marked.reset();
             m_question.listed_for = {.folder = {}, .format = {}};
             followTarget();
-            m_callbacks.on_change();
+            m_shared.redraw();
         });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void ImportDialog::readCollection()
@@ -591,9 +604,9 @@ void ImportDialog::readCollection()
         if (!started)
         {
             m_question.problem = whyNotRead(started.error());
-            return m_callbacks.on_change();
+            return m_shared.redraw();
         }
-        m_callbacks.save(m_settings);
+        m_shared.settings.change([this](common::Settings & settings) { settings.importing = m_settings; });
         const std::optional<core::ImportPlace> place = m_question.place;
         stopList();
         m_is_running = true;
@@ -618,7 +631,7 @@ void ImportDialog::start()
     updateChoice();
     m_question.is_answered = true;
     m_question.problem = nullptr;
-    m_callbacks.on_change();
+    m_shared.redraw();
     if (!m_question.thumbnails)
         return copy();
     m_question.thumbnails->finish([this, alive = std::weak_ptr(m_alive), number = m_question.list_number](bool is_free) {
@@ -629,7 +642,7 @@ void ImportDialog::start()
         m_question.is_answered = false;
         stopList();
         m_question.list_problem = whyNotListed({model::ErrorCode::Disconnected, "the source does not answer"});
-        m_callbacks.on_change();
+        m_shared.redraw();
     });
 }
 
@@ -647,20 +660,20 @@ void ImportDialog::copy()
                 m_question.is_answered = false;
                 m_question.problem = whyNotStarted(job.error());
                 readThumbnails();
-                return m_callbacks.on_change();
+                return m_shared.redraw();
             }
-            m_callbacks.save(m_settings);
+            m_shared.settings.change([this](common::Settings & settings) { settings.importing = m_settings; });
             m_is_running = true;
             m_progress.follow(*job, [this](const core::Job & ended) { finish(ended); }, {.hint = "import.running_hint"});
         });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void ImportDialog::finish(const core::Job & job)
 {
     m_is_running = false;
     stopList();
-    m_callbacks.show_photos(job, *m_settings.folder);
+    m_show_photos(job, *m_settings.folder);
     const auto close = [this] { m_dialogs.close(); };
     m_dialogs.show([this, job, close](const Texts & texts) {
         DialogContent content = describeImport(texts, job);
@@ -670,6 +683,6 @@ void ImportDialog::finish(const core::Job & job)
             content.buttons.push_back({.label = texts("import.go_on"), .action = [this] { ask(); }});
         return content;
     });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 }

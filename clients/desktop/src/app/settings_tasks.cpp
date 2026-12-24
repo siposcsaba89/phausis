@@ -63,12 +63,20 @@ std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<st
     return fields;
 }
 
-SettingsTasks::SettingsTasks(core::Workspace & workspace, Dialogs & dialogs, ChangeSteps & steps, Callbacks callbacks) :
-    m_workspace(workspace),
-    m_dialogs(dialogs),
-    m_steps(steps),
-    m_callbacks(std::move(callbacks))
+SettingsTasks::SettingsTasks(const Shared & shared) :
+    m_shared(shared),
+    m_workspace(shared.workspace),
+    m_dialogs(shared.dialogs),
+    m_steps(shared.steps)
 {
+}
+
+void SettingsTasks::addActions(Actions & actions)
+{
+    actions.add("copy_settings", {[this] { run(SettingsAction::Copy, m_shared.currentPhoto()); }});
+    actions.add("paste_settings", {.run = [this] { run(SettingsAction::Paste, m_shared.chosenPhotos()); },
+        .is_enabled = [this] { return canPaste(); }});
+    actions.add("choose_settings", {[this] { run(SettingsAction::Choose, m_shared.chosenPhotos()); }});
 }
 
 bool SettingsTasks::canPaste() const
@@ -79,12 +87,12 @@ bool SettingsTasks::canPaste() const
 void SettingsTasks::tell(Message message)
 {
     if (message)
-        m_callbacks.tell(std::move(message));
+        m_shared.tell(std::move(message));
 }
 
 void SettingsTasks::run(SettingsAction action, const Photos & photos)
 {
-    if (photos.empty())
+    if (!m_shared.finish_edits() || photos.empty())
         return;
     switch (action)
     {
@@ -174,12 +182,12 @@ void SettingsTasks::ask(const Photos & photos)
         content.fields = settingSwitches(texts, chosen);
         return content;
     });
-    m_callbacks.on_change();
+    m_shared.redraw();
 }
 
 void SettingsTasks::change(const Photos & photos, core::PhotoChange change, std::string_view success)
 {
-    const bool in_gallery = m_callbacks.is_in_gallery();
+    const bool in_gallery = m_shared.is_in_gallery();
     const uint64_t number = core::startChange(m_workspace, photos, core::Actor::User, std::move(change));
     m_steps.follow(number, [this, success, in_gallery](const core::Job & job) {
         const bool changed = std::ranges::any_of(job.items, [](const core::JobItem & item) {

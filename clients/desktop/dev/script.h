@@ -115,6 +115,9 @@ void showImport(Application & application, Script & script, const std::string & 
     const std::function<void(const std::string &)> & save);
 void showFileDialogs(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
+void checkSettings(Application & application, Script & script, class Report & report);
+void showSettings(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
 /// For a folder with some hundred photos.
 int runScrollCheck(Application & application, Script & script, bool prepares);
 /// Compares pictures with and without the conversion, measures both, and shows what is known about the real screen. The window

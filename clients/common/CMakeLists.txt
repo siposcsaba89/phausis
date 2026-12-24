@@ -21,6 +21,7 @@ add_library(${PROJECT_NAME} STATIC
     include/common/program.h
     include/common/real_paths.h
     include/common/settings.h
+    include/common/settings_store.h
     include/common/start_log.h
     include/common/version.h
     src/data_lock.cpp
@@ -30,6 +31,7 @@ add_library(${PROJECT_NAME} STATIC
     src/program.cpp
     src/real_paths.cpp
     src/settings.cpp
+    src/settings_store.cpp
     src/start_log.cpp
     src/wide_text.cpp
     src/wide_text.h
@@ -56,7 +58,7 @@ if (BUILD_UNIT_TESTS)
     enable_testing()
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
-    add_executable(common_tests tests/test_common.cpp tests/test_private_names.cpp)
+    add_executable(common_tests tests/test_common.cpp tests/test_private_names.cpp tests/test_settings_store.cpp)
     target_link_libraries(common_tests PRIVATE ${PROJECT_NAME} GTest::gtest GTest::gtest_main)
     if (WIN32)
         target_compile_definitions(common_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

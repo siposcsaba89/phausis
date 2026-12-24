@@ -1,6 +1,5 @@
 #pragma once
 
-#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -12,6 +11,7 @@
 #include <core/workspace.h>
 #include "app/change_steps.h"
 #include "app/dialogs.h"
+#include "app/part.h"
 #include "logic/texts.h"
 
 namespace desktop
@@ -28,23 +28,15 @@ enum class SettingsAction
 std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<std::set<model::ParamId>> chosen,
     bool with_spots = true);
 
-/// Copies, pastes and resets the settings of photos. Belongs to the main thread. It must end before all it was given.
-class SettingsTasks
+/// Copies, pastes and resets the settings of photos.
+class SettingsTasks final : public Part
 {
 public:
-    using Photos = std::vector<model::PhotoId>;
+    using Photos = Shared::Photos;
 
-    struct Callbacks
-    {
-        std::function<void()> on_change;
-        std::function<void(Message)> tell;
-        std::function<bool()> is_in_gallery;
-    };
+    explicit SettingsTasks(const Shared & shared);
 
-    SettingsTasks(core::Workspace & workspace, Dialogs & dialogs, ChangeSteps & steps, Callbacks callbacks);
-    SettingsTasks(const SettingsTasks &) = delete;
-    SettingsTasks & operator=(const SettingsTasks &) = delete;
-
+    void addActions(Actions & actions) override;
     void run(SettingsAction action, const Photos & photos);
     /// Gives the photos these settings. The key is of the sentence about it.
     void use(const Photos & photos, core::CopiedSettings settings, std::string_view success);
@@ -64,10 +56,10 @@ private:
     void change(const Photos & photos, core::PhotoChange change, std::string_view success);
     void tell(Message message);
 
+    const Shared & m_shared;
     core::Workspace & m_workspace;
     Dialogs & m_dialogs;
     ChangeSteps & m_steps;
-    Callbacks m_callbacks;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::optional<Copied> m_copied;
 };

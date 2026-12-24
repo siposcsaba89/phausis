@@ -55,6 +55,9 @@ std::set<std::string> usedKeys()
                 if (name.find_first_not_of("0123456789") != std::string_view::npos)
                     keys.insert("choice." + std::string(info.name) + "." + std::string(name));
     }
+    for (size_t i = 0; i < Action::COUNT; ++i)
+        if (KeyTable::canChange(Action::at(i)))
+            keys.insert("action_name." + std::string(Action::at(i).info().name));
     for (int i = 0; i <= int(core::Operation::ExternalChange); ++i)
         keys.insert("action." + core::nameOf(core::Operation(i)));
     return keys;
@@ -80,6 +83,8 @@ TEST(TextFiles, HaveEveryTextOnceAndNoOther)
     for (const auto & [key, text] : english)
     {
         known.insert(baseOf(key));
+        for (const std::string & action : findAll(text, R"(\{(?:hint|key)\.(\w+)\})"))
+            EXPECT_TRUE(action == "stars" || (Action::find(action) && KeyTable::canChange(*Action::find(action)))) << key;
         EXPECT_TRUE(used.contains(baseOf(key))) << key << " is not used";
     }
     for (const std::string & key : used)
@@ -94,7 +99,7 @@ TEST(TextFiles, HaveEveryTextOnceAndNoOther)
             translated.insert(baseOf(key));
             const auto original = english.contains(key) ? english.find(key) : english.find(baseOf(key) + ".other");
             ASSERT_NE(original, english.end()) << language.code << " has the unknown text " << key;
-            const std::string places = R"(\{(\w+)\})";
+            const std::string places = R"(\{([\w.]+)\})";
             EXPECT_EQ(findAll(text, places), findAll(original->second, places)) << language.code << ": " << key;
         }
         for (const std::string & key : known)

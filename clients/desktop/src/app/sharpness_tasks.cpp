@@ -5,8 +5,8 @@
 
 namespace desktop
 {
-SharpnessTasks::SharpnessTasks(core::Workspace & workspace, Gallery & gallery, std::function<void()> on_change) :
-    m_workspace(workspace), m_gallery(gallery), m_on_change(std::move(on_change))
+SharpnessTasks::SharpnessTasks(const Shared & shared) :
+    m_shared(shared), m_workspace(shared.workspace), m_gallery(shared.gallery)
 {
     m_subscription = m_workspace.subscribe([this](const core::Event & event) {
         if (event.type != core::EventType::JobChanged || event.job != m_job)
@@ -14,7 +14,7 @@ SharpnessTasks::SharpnessTasks(core::Workspace & workspace, Gallery & gallery, s
         const core::Job * job = m_workspace.jobs().find(m_job);
         if (!job || job->isFinished())
             m_job = 0;
-        m_on_change();
+        m_shared.redraw();
     });
 }
 
@@ -46,7 +46,7 @@ void SharpnessTasks::start()
         m_gallery.setSharpness(file.path, sharpness);
     });
     m_job = job.value_or(0);
-    m_on_change();
+    m_shared.redraw();
 }
 
 void SharpnessTasks::stop()
@@ -66,8 +66,9 @@ void SharpnessTasks::update()
         stop();
 }
 
-void SharpnessTasks::describe(WindowContent & content, const Texts & texts) const
+void SharpnessTasks::describe(WindowContent & content) const
 {
+    const Texts & texts = m_shared.texts;
     content.sorts_by_sharpness = m_gallery.sorting().by == SortBy::Sharpness;
     if (!content.sorts_by_sharpness || !m_gallery.folder())
         return;

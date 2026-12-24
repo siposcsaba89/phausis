@@ -6,17 +6,29 @@
 
 namespace desktop
 {
-ReportTasks::ReportTasks(core::Workspace & workspace, Dialogs & dialogs, Options options) :
-    m_workspace(workspace), m_dialogs(dialogs), m_options(std::move(options))
+ReportTasks::ReportTasks(const Shared & shared, std::optional<std::filesystem::path> folder) :
+    m_shared(shared), m_dialogs(shared.dialogs), m_folder(std::move(folder))
 {
+}
+
+void ReportTasks::addActions(Actions & actions)
+{
+    actions.add("problem_report", {[this] {
+        if (m_shared.finish_edits())
+            ask();
+    }});
 }
 
 void ReportTasks::ask()
 {
     if (m_state.step != Step::Writing)
-        m_state = {.files = common::findReportFiles(m_options.settings_file), .photo = m_options.photo()};
+    {
+        const Shared::Photos photos = m_shared.currentPhoto();
+        m_state = {.files = common::findReportFiles(m_shared.settings.file()),
+            .photo = photos.empty() ? std::nullopt : std::optional(photos.front())};
+    }
     m_dialogs.show([this](const Texts & texts) { return m_state.step == Step::Done ? describeDone(texts) : describe(texts); });
-    m_options.on_change();
+    m_shared.redraw();
 }
 
 void ReportTasks::offerAfterCrash()
@@ -29,7 +41,7 @@ void ReportTasks::offerAfterCrash()
                 {.label = texts("report.not_now"), .action = close}},
             .cancel = close};
     });
-    m_options.on_change();
+    m_shared.redraw();
 }
 
 DialogContent ReportTasks::describe(const Texts & texts)
@@ -48,7 +60,7 @@ DialogContent ReportTasks::describe(const Texts & texts)
     if (m_state.files.crash_files > 0)
         content.lines.push_back(texts("report.memory"));
     if (m_state.files.has_settings)
-        content.rows.push_back({texts("report.settings"), core::toUtf8(m_options.settings_file.filename())});
+        content.rows.push_back({texts("report.settings"), core::toUtf8(m_shared.settings.file().filename())});
     content.rows.push_back({texts("report.computer"), texts("report.computer_parts")});
     if (m_state.photo)
         content.fields = {{.label = texts("report.photo", {{"name", core::toUtf8(m_state.photo->path.filename())}}),
@@ -72,14 +84,14 @@ void ReportTasks::write()
         return;
     m_state.step = Step::Writing;
     m_state.has_failed = false;
-    const common::ReportOptions options{.settings_file = m_options.settings_file, .folder = m_options.folder,
+    const common::ReportOptions options{.settings_file = m_shared.settings.file(), .folder = m_folder.value_or(common::desktopFolder()),
         .photo = m_state.with_photo ? m_state.photo : std::nullopt};
-    auto done = m_workspace.onMainThread<model::Result<std::filesystem::path>>(
+    auto done = m_shared.workspace.onMainThread<model::Result<std::filesystem::path>>(
         [this, alive = std::weak_ptr(m_alive)](const model::Result<std::filesystem::path> & report) {
             if (alive.lock())
                 finish(report);
         });
-    m_workspace.services().workers->run(core::WorkKind::Load, [options, done = std::move(done)] {
+    m_shared.workspace.services().workers->run(core::WorkKind::Load, [options, done = std::move(done)] {
         done(common::writeProblemReport(options));
     });
 }
@@ -91,10 +103,11 @@ void ReportTasks::finish(const model::Result<std::filesystem::path> & report)
     if (report)
     {
         m_state.report = *report;
-        m_options.show_file(*report);
+        if (!m_folder)
+            m_shared.showInExplorer(*report, false);
     }
     else
         logError("The problem report was not written", report.error());
-    m_options.on_change();
+    m_shared.redraw();
 }
 }
