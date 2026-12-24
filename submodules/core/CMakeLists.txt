@@ -69,10 +69,14 @@ add_library(${PROJECT_NAME} STATIC
     $<$<PLATFORM_ID:Windows>:src/camera_windows.cpp>
     $<$<PLATFORM_ID:Windows>:src/camera_windows.h>
     src/command_list.cpp
+    src/command_support.cpp
+    src/command_support.h
     src/commands.cpp
     src/document.cpp
     src/drive_copy.cpp
     src/drive_copy.h
+    src/edit_commands.cpp
+    src/edit_commands.h
     src/edit_files.cpp
     src/edit_format.cpp
     src/edit_format.h
@@ -82,6 +86,8 @@ add_library(${PROJECT_NAME} STATIC
     src/export.cpp
     src/export_files.cpp
     src/file_changes.cpp
+    src/file_commands.cpp
+    src/file_commands.h
     src/file_names.cpp
     src/file_names.h
     src/file_system.cpp
@@ -97,6 +103,8 @@ add_library(${PROJECT_NAME} STATIC
     $<IF:$<PLATFORM_ID:Windows>,src/import_places_windows.cpp,src/import_places_other.cpp>
     src/import_thumbnails.cpp
     src/imported_store.cpp
+    src/job_commands.cpp
+    src/job_commands.h
     src/jobs.cpp
     src/jpeg_pairs.cpp
     src/jpeg_preview.cpp
@@ -106,6 +114,8 @@ add_library(${PROJECT_NAME} STATIC
     src/param_list.cpp
     src/photo_catalogue.cpp
     src/photo_changes.cpp
+    src/photo_commands.cpp
+    src/photo_commands.h
     src/photo_data.cpp
     src/photo_data.h
     src/photo_filter.cpp

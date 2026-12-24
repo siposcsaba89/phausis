@@ -7,12 +7,13 @@
 #include <set>
 #include <string>
 #include <utility>
-#include "arguments.h"
+#include "command_support.h"
 #include "core/import_list.h"
 #include "core/import_places.h"
 #include "core/photo_filter.h"
 #include "core/photo_import.h"
 #include "file_names.h"
+#include "job_commands.h"
 #include "text.h"
 
 namespace fs = std::filesystem;

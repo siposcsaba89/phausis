@@ -5,10 +5,9 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include "arguments.h"
+#include "command_support.h"
 #include "core/document.h"
 #include "core/spots.h"
-#include "import_commands.h"
 #include "text.h"
 
 namespace core
@@ -91,11 +90,6 @@ void changeSpotHandler(Workspace & workspace, const Value::Object & values, Orig
 void listSpots(Workspace & workspace, const Value::Object & values, Origin, CallDone done)
 {
     answerWithPhoto(workspace, Arguments(values).photo("photo"), describeSpots, std::move(done));
-}
-
-ArgumentInfo onePhoto()
-{
-    return photoArgument("photo", "Full path of the photo");
 }
 }
 
