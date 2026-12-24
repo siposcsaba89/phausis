@@ -35,14 +35,17 @@ int printReasons(const DrawReasons & reasons, const std::vector<int> & before)
 }
 
 /// From the input event until the graphics chip has finished the frame with the picture.
-std::vector<double> drag(Application & application, Script & script, const char * param)
+std::vector<double> drag(Application & application, Script & script, const char * param, int steps = 200, double pause = 0.0)
 {
     std::vector<double> times;
+    script.scrollTo(param);
     script.press(script.onThumb(param));
     script.waitUntil([&] { return application.editor().isChanging(); });
-    for (int i = 0; i < 200; ++i)
+    int frames = 0;
+    for (int i = 0; i < steps; ++i)
     {
         const uint64_t asked = application.requestedPicture();
+        const int drawn = application.framesDrawn();
         const model::Point point = script.onRail(param, 0.5f + 0.1f * float(i % 50 + 1) / 50.0f);
         const double start = now();
         script.move(point, true);
@@ -50,7 +53,11 @@ std::vector<double> drag(Application & application, Script & script, const char 
             application.shownPicture() == application.requestedPicture(); }, 1000.0);
         application.graphics().screen().waitForFrame();
         times.push_back(now() - start);
+        frames += application.framesDrawn() - drawn;
+        if (pause > 0.0)
+            script.runFor(pause);
     }
+    std::printf("%.2f frames for each step\n", double(frames) / steps);
     script.key(SDLK_ESCAPE);
     script.release(script.onThumb(param));
     script.settle();
@@ -61,6 +68,7 @@ std::vector<double> drag(Application & application, Script & script, const char 
 void changeDetail(Application & application, Script & script)
 {
     std::vector<double> finished, moved;
+    script.scrollTo("sharpening");
     const auto isShown = [&] { return application.shownPicture() == application.requestedPicture(); };
     for (int i = 0; i < 10; ++i)
     {
@@ -74,7 +82,11 @@ void changeDetail(Application & application, Script & script)
     print("Sharpening, from input to the finished picture", finished);
     for (int i = 0; i < 10; ++i)
     {
+        script.scrollTo("sharpening");
+        const uint64_t before = application.requestedPicture();
         script.click(script.onRail("sharpening", 0.3f + 0.05f * float(i)));
+        script.waitUntil([&] { return application.requestedPicture() > before; }, 1000.0);
+        script.scrollTo("exposure");
         script.press(script.onThumb("exposure"));
         for (int step = 0; step < 10; ++step)
         {
@@ -117,6 +129,7 @@ int runMeasurements(Application & application, Script & script)
 
     print("Exposure, from input to finished frame, includes the wait for the compositor",
         drag(application, script, "exposure"));
+    print("The same with a pause after each step", drag(application, script, "exposure", 40, 500.0));
     changeDetail(application, script);
     application.drawToImage(model::Size{1600, 900});
     script.settle();
@@ -127,6 +140,45 @@ int runMeasurements(Application & application, Script & script)
     application.drawToImage(std::nullopt);
     script.settle();
     std::printf("Private memory at the end %.0f MB\n", double(system::privateMemory()) / MEGABYTE);
+    return 0;
+}
+
+int measureBrowsing(Application & application, Script & script)
+{
+    constexpr int PHOTOS = 8;
+    std::vector<double> first, finished;
+    if (!script.settle())
+        return 1;
+    for (int i = 0; i < PHOTOS; ++i)
+    {
+        script.runFor(1500);
+        const uint64_t asked = application.requestedPicture();
+        const double start = now();
+        script.key(SDLK_RIGHT);
+        if (!script.waitUntil([&] { return application.shownPicture() > asked; }))
+            break;
+        first.push_back(now() - start);
+        script.settle();
+        finished.push_back(now() - start);
+    }
+    if (first.empty())
+        return 1;
+    print("Next photo, from the key to the first picture", first);
+    print("Next photo, from the key to the finished picture", finished);
+
+    application.showGallery();
+    script.settle();
+    const int frames = application.framesDrawn();
+    int steps = 0;
+    std::printf("In the gallery\n");
+    std::fflush(stdout);
+    for (const double end = now() + 135'000.0; now() < end; ++steps)
+        application.step(std::chrono::duration<double, std::milli>(end - now()));
+    std::printf("135 s in the gallery: %d steps, %d frames\n", steps, application.framesDrawn() - frames);
+    const double start = now();
+    application.showEditor();
+    script.waitUntil([&] { return !application.isInGallery() && application.isSettled(); });
+    std::printf("Back to the finished picture %.1f ms\n", now() - start);
     return 0;
 }
 }

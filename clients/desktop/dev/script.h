@@ -36,6 +36,8 @@ public:
     Rml::Element * find(const std::string & selector);
     Rml::Element * control(const std::string & param);
     model::Point middleOf(Rml::Element * element);
+    /// Before the pointer is used on it, because the panel can be longer than the window.
+    void scrollTo(const std::string & param);
     /// 0 to 1 of the rail.
     model::Point onRail(const std::string & param, float position);
     model::Point onThumb(const std::string & param);
@@ -112,5 +114,7 @@ int runScrollCheck(Application & application, Script & script, bool prepares);
 /// must have been started with the given screen, which can change. The folder gets the pictures.
 int runScreenColourCheck(Application & application, Script & script, ScreenColours & screen, const std::filesystem::path & folder);
 int runMeasurements(Application & application, Script & script);
+/// Goes to the next photos, then waits in the gallery for more than two minutes. For a folder with ten photos.
+int measureBrowsing(Application & application, Script & script);
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
 }
