@@ -405,7 +405,7 @@ How it is divided:
 |---|---|
 | `src/logic` | Controls from the parameter list, the change in progress, zoom, reasons to draw. No window, no GPU |
 | `src/gpu` | Device, swapchain, our RmlUi renderer, the images the renderer writes into, or a picture from memory |
-| `src/app` | RmlUi elements, main loop, `PictureSource` |
+| `src/app` | RmlUi elements, main loop, `PictureFlow` |
 | `src/system` | One file for Windows and one for Linux. The Linux file was never compiled. |
 | `ui` | Layout and style. They name no setting; the style may add colours to a rail. |
 | `dev` | Test renderer and checks. Not part of `pixellight.exe` |
@@ -417,6 +417,15 @@ How it is divided:
 - Class names in RCSS are global: a class `empty` on the panel once got the layout of the empty canvas. No check found that.
 
 How the preview reaches the window is described in step 9.
+
+Actions, values and pictures:
+
+- `ACTIONS` in `logic/actions.h` has every action of a button or a key: name, keys, scope, whether it works while typing and repeats. `Action("name")` with
+  an unknown name does not compile. The parts of the window add what an action does with `Actions::add()`; `--check` finds one that nobody has added.
+- For a button, RML has `act('name')`, `on_name` and `enabled_name`. They exist for every action without more code.
+- Every other value of `WindowContent` that RML uses is in `forEachField()` below the struct. `Ui::show()` marks only values that have changed.
+- `PictureFlow` (`app/picture_flow.h`) asks for pictures and shows them, also before, the comparison, JPEGs and the tones of the curve. `Application` tells it
+  the tool and whether the photo is dragged, and decides when a frame is drawn.
 
 Measured before step 9 with the test renderer on the GTX 1080, before the change of the font. The shared images are removed since:
 
@@ -1632,9 +1641,9 @@ Design, constants, times and weak points: `light-colour-plan.md`.
 ## Before and after (package C13)
 
 - The key is Y, a toggle. `\` of Lightroom needs AltGr+Q on a Hungarian keyboard; it works where the layout has it as a key of its own.
-- "Before" is the first entry of the history with the crop, angle and turn of now (`Application::stateBefore()`). An old edit is therefore compared with
+- "Before" is the first entry of the history with the crop, angle and turn of now (`PictureFlow::stateBefore()`). An old edit is therefore compared with
   the corrections as they were when it was made. Lens distortion counts as an edit.
-- `m_before` belongs to the window only. A new revision, a running change, a tool, another photo, the gallery and Escape end it (`updateBefore()`).
+- `PictureFlow::m_before` belongs to the window only. A new revision, a running change, a tool, another photo, the gallery and Escape end it (`updateBefore()`).
 - The finished picture of the other side is kept (`m_kept`) and shown again when exactly the same is asked for (`PictureSource::reuse()`). This costs one more
   picture of the window's size on the graphics card (`DisplayPictures::USUAL_COUNT` is 4), not a second photo. Zooming or moving the picture drops it.
 - The detail result exists once per photo. When the two sides differ in noise reduction, sharpening or fringes, the first switch calculates it, and so does
