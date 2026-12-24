@@ -60,7 +60,7 @@ It has to be a Windows computer with these. The paths are at the top of the work
 | Visual Studio with the C++ tools and a Windows SDK | `E:\tools\VisualStudio\VisualStudio2026` |
 | LLVM with clang-cl and lld-link | `E:\tools\llvm` |
 | Ninja | `E:\tools\bin` |
-| vcpkg with the packages of `vcpkg.json` already installed for `x64-windows` | `E:\vcpkg` |
+| vcpkg with the packages of `vcpkg.json` and its feature `tests` already installed for `x64-windows` | `E:\vcpkg` |
 | Inno Setup 7.1.1 | `E:\tools\innosetup-7.1.1` |
 | GitHub CLI. It needs no login | `E:\tools\gh` |
 | CMake, Git, PowerShell 7 and the .NET SDK 8, all in `PATH` | |
