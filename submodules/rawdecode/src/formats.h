@@ -26,6 +26,8 @@ struct FormatType
 std::span<const FormatType> formatTypes();
 
 void setBayerPattern(Info & info, const std::array<uint8_t, 4> & pattern);
+/// From the EXIF. False when it is not there.
+bool readBayerPattern(Info & info, const Ifd & exif);
 void checkGeometry(const Info & info);
 void setWhiteBalance(Info & info, double r, double g, double b);
 void addPreset(Info & info, float temperature, double r, double g, double b);

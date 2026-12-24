@@ -490,6 +490,57 @@ inline Bytes makeNef(const std::vector<uint16_t> & samples, NefKind kind, const 
     return file;
 }
 
+/// The first directory has the raw image, the second a JPEG preview.
+inline Bytes makePef(const std::vector<uint16_t> & samples, const std::string & model = "PENTAX K-5")
+{
+    const int code_bits = 4;
+    BitWriter bits(false);
+    for (int i = 0; i < RAW_WIDTH * RAW_HEIGHT; ++i)
+    {
+        const int prediction = i % RAW_WIDTH >= 2 ? samples[i - 2] : i >= 2 * RAW_WIDTH ? samples[i - 2 * RAW_WIDTH] : 0;
+        const int difference = samples[i] - prediction;
+        int length = 0;
+        while (std::abs(difference) >> length)
+            ++length;
+        bits.write(uint32_t(length), code_bits);
+        bits.write(uint32_t(difference < 0 ? difference + (1 << length) - 1 : difference), length);
+    }
+    Bytes file = {'I', 'I', 42, 0, 0, 0, 0, 0};
+    const Bytes stream = bits.finish();
+    const uint32_t stream_at = append(file, stream);
+    const Bytes preview = testJpeg(40, 30);
+    const uint32_t preview_at = append(file, preview);
+
+    Bytes codes = {3, 0};
+    codes.resize(14);
+    for (uint32_t length = 0; length < 15; ++length)
+        put16(codes, length << (12 - code_bits));
+    codes.insert(codes.end(), 15, uint8_t(code_bits));
+    Bytes balances = {2, 0};
+    for (const uint32_t value : {53190u - 2850u, 0u, 10000u, 20000u, 53190u - 6250u, 0u, 18000u, 11000u})
+        put16(balances, value);
+    Directory notes;
+    notes.shorts(0x0038, {4, 2}).shorts(0x0039, {56, 42}).shorts(0x004F, {1}).shorts(0x0200, {600, 600, 600, 600})
+        .shorts(0x0201, {16384, 8192, 8192, 12288}).bytes(0x0220, codes, 7).bytes(0x0221, balances, 7);
+    const uint32_t maker = append(file, Bytes{'A', 'O', 'C', 0, 'I', 'I'});
+    notes.appendTo(file);
+
+    Directory exif;
+    addCapture(exif);
+    exif.bytes(0x927C, Bytes(8), 7).bytes(0xA302, {2, 0, 2, 0, 2, 1, 1, 0}, 7);
+    const uint32_t exif_at = exif.appendTo(file);
+    patchTag(file, exif_at, 0x927C, maker);
+    Directory second;
+    second.longs(0x0201, {preview_at}).longs(0x0202, {uint32_t(preview.size())});
+    const uint32_t second_at = second.appendTo(file);
+    Directory root;
+    root.text(0x010F, "PENTAX").text(0x0110, model).shorts(0x0112, {1})
+        .longs(0x0100, {uint32_t(RAW_WIDTH)}).longs(0x0101, {uint32_t(RAW_HEIGHT)}).shorts(0x0102, {14}).shorts(0x0103, {65535})
+        .longs(0x0111, {stream_at}).longs(0x0117, {uint32_t(stream.size())}).longs(0x8769, {exif_at});
+    patch32(file, 4, root.appendTo(file, second_at));
+    return file;
+}
+
 inline Bytes makeDng(const std::vector<uint16_t> & samples, const ChangeTags & change = [](Directory &) {}, int bits = 16)
 {
     Bytes file = {'I', 'I', 42, 0, 0, 0, 0, 0};

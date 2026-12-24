@@ -165,7 +165,7 @@ TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
     using namespace std::chrono;
     for (const auto & photo : {save("a.CR2", makeCr2(testSamples())), save("a.ORF", makeOrf(testSamples(300, 700))),
              save("a.ARW", makeArw(testSamples(), ArwKind::Uncompressed)), save("a.dng", makeDng(testSamples())),
-             save("a.NEF", makeNef(testSamples(), NefKind::Compressed))})
+             save("a.NEF", makeNef(testSamples(), NefKind::Compressed)), save("a.PEF", makePef(testSamples()))})
     {
         SCOPED_TRACE(photo.path.extension().string());
         const auto info = photos.readInfo(photo);

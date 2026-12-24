@@ -8,6 +8,7 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info);
 std::unique_ptr<Format> openCr3(Reader & reader, Info & info);
 std::unique_ptr<Format> openNef(Reader & reader, Info & info);
 std::unique_ptr<Format> openOrf(Reader & reader, Info & info);
+std::unique_ptr<Format> openPef(Reader & reader, Info & info);
 
 std::span<const FormatType> formatTypes()
 {
@@ -17,6 +18,7 @@ std::span<const FormatType> formatTypes()
         {".cr3", openCr3},
         {".nef", openNef},
         {".arw", openArw},
+        {".pef", openPef},
     };
     return types;
 }

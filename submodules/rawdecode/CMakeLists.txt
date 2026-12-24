@@ -34,6 +34,7 @@ add_library(${PROJECT_NAME} STATIC
     src/nikon_compressed.cpp
     src/nikon_compressed.h
     src/orf.cpp
+    src/pef.cpp
     src/rawdecode.cpp
     src/reader.cpp
     src/reader.h
