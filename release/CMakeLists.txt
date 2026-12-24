@@ -10,6 +10,9 @@ if (crt_folders)
 endif()
 set(PIXELLIGHT_MSVC_RUNTIME "${crt_folder}" CACHE PATH "Folder Microsoft.VC*.CRT in the redistributable folder of Visual Studio")
 
+cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH compiler_folder)
+find_program(LLVM_OBJDUMP llvm-objdump HINTS ${compiler_folder})
+
 foreach(program ${PROGRAMS})
     install(TARGETS ${program} RUNTIME DESTINATION . COMPONENT release)
     list(APPEND PROGRAM_FILES "$<TARGET_FILE_NAME:${program}>")
@@ -32,5 +35,6 @@ install(FILES dng-sdk-licence.txt DESTINATION licences COMPONENT release OPTIONA
 install(CODE "
     set(PROGRAM_FILES \"${PROGRAM_FILES}\")
     set(LIBRARY_FOLDER \"${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin\")
-    set(MSVC_RUNTIME \"${PIXELLIGHT_MSVC_RUNTIME}\")" COMPONENT release)
+    set(MSVC_RUNTIME \"${PIXELLIGHT_MSVC_RUNTIME}\")
+    set(LLVM_OBJDUMP \"${LLVM_OBJDUMP}\")" COMPONENT release)
 install(SCRIPT finish_folder.cmake COMPONENT release)
