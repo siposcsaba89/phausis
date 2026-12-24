@@ -60,6 +60,12 @@
         <div class="frame">
             <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
             <crop id="crop" data-event-mousedown="press_crop"/>
+            <div class="badge side" id="side-before">[[editor.side_before]]</div>
+            <div class="badge side" id="side-after">[[editor.side_after]]</div>
+            <div id="compare-line" data-event-mousedown="press_compare_line" data-event-dblclick="centre_compare_line" data-event-mousescroll="wheel_photo">
+                <div class="stroke"/>
+                <div class="handle"><icon name="split_handle"/></div>
+            </div>
         </div>
         <div class="empty" data-if="!has_photo &amp;&amp; opening == ''">
             <icon name="photo"/>
@@ -83,6 +89,7 @@
             <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
             <div class="divider"/>
             <button class="step compare" data-class-on="shows_before" data-class-off="!can_show_before" data-event-click="act('show_before')"><icon name="compare"/><div class="tip">[[editor.before_tip]]</div></button>
+            <button class="step split" data-class-on="compares" data-class-off="!can_show_before &amp;&amp; !compares" data-event-click="act('compare')"><icon name="split"/><div class="tip">[[editor.compare_tip]]</div></button>
             <div class="divider"/>
             <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">[[editor.fit]]</button>
             <button class="full" data-class-on="zoom_full" data-event-click="act('zoom_full')">100%</button>

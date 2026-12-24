@@ -57,11 +57,13 @@ Graphics::Graphics(SDL_Window * window, const GraphicsOptions & options) :
     m_device(m_instance, chooseFor(m_instance, m_surface)),
     m_format(Screen::chooseFormat(m_device.info().handle, m_surface)),
     m_renderer(m_device, m_format),
-    m_display(m_device.info().runs_kernels ? std::make_shared<DisplayPictures>(m_device) : nullptr),
+    m_display(m_device.info().runs_kernels && options.shares_pictures ? std::make_shared<DisplayPictures>(m_device) : nullptr),
     m_pictures(m_device, m_renderer),
     m_thumbnails(m_device, m_renderer),
     m_screen(m_device, m_surface, m_format, m_renderer, m_pictures)
 {
+    if (!m_display)
+        m_instance.shareFunctionsWithKernels();
 }
 
 Graphics::~Graphics()
@@ -77,10 +79,19 @@ model::Result<bool> Graphics::draw(model::Size window, const std::function<void(
     });
 }
 
-model::Result<void> Graphics::show(Picture picture)
+model::Result<void> Graphics::show(Picture picture, PictureSide side)
 {
     return withoutExceptions([&] {
-        std::visit([this](auto && content) { m_pictures.show(std::move(content)); }, std::move(picture));
+        std::visit([&](auto && content) { m_pictures.show(std::move(content), side); }, std::move(picture));
+    });
+}
+
+model::Result<void> Graphics::hideBefore()
+{
+    return withoutExceptions([&] {
+        m_pictures.hide(PictureSide::Before);
+        if (m_display)
+            m_display->trim();
     });
 }
 
@@ -109,9 +120,9 @@ Screen & Graphics::screen()
     return m_screen;
 }
 
-const UiTexture & Graphics::picture() const
+const UiTexture & Graphics::picture(PictureSide side) const
 {
-    return m_pictures.texture();
+    return m_pictures.texture(side);
 }
 
 ThumbnailAtlas & Graphics::thumbnails()

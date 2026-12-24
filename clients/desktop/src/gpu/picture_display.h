@@ -11,7 +11,14 @@
 
 namespace desktop::gpu
 {
-/// Brings the newest picture of the photo into the user interface, either from memory or as an image that the renderer has written. Belongs to
+/// The photo has a second picture only while it is compared side by side.
+enum class PictureSide
+{
+    Edited,
+    Before
+};
+
+/// Brings the newest picture of each side into the user interface, either from memory or as an image that the renderer has written. Belongs to
 /// the main thread. Throws Failure.
 class PictureDisplay
 {
@@ -19,10 +26,12 @@ public:
     PictureDisplay(Device & device, UiRenderer & renderer);
 
     /// Copies 8-bit RGBA pixels.
-    void show(const model::Image & picture);
-    void show(std::shared_ptr<DisplayPicture> picture);
-    /// The same object for all pictures, without a set before the first one.
-    const UiTexture & texture() const;
+    void show(const model::Image & picture, PictureSide side);
+    void show(std::shared_ptr<DisplayPicture> picture, PictureSide side);
+    /// Gives its memory back.
+    void hide(PictureSide side);
+    /// The same object for all pictures of the side, without a set before the first one.
+    const UiTexture & texture(PictureSide side) const;
     void markClipping(bool mark);
 
     /// Before the render pass that draws the picture.
@@ -45,16 +54,23 @@ private:
         uint64_t generation = 0;
     };
 
+    struct Side
+    {
+        UiTexture texture;
+        std::array<Copy, COUNT> copies;
+        Copy * shown_copy = nullptr;
+        Copy * next_copy = nullptr;
+        std::shared_ptr<DisplayPicture> shown;
+        std::shared_ptr<DisplayPicture> next;
+    };
+
+    Side & sideOf(PictureSide side);
+    void record(VkCommandBuffer commands, Side & side);
     void recordCopy(VkCommandBuffer commands, Copy & copy);
 
     Device & m_device;
     UiRenderer & m_renderer;
-    UiTexture m_texture;
-    std::array<Copy, COUNT> m_copies;
+    std::array<Side, 2> m_sides;
     std::array<DisplaySet, DisplayPictures::COUNT> m_display_sets;
-    Copy * m_shown_copy = nullptr;
-    Copy * m_next_copy = nullptr;
-    std::shared_ptr<DisplayPicture> m_shown;
-    std::shared_ptr<DisplayPicture> m_next;
 };
 }

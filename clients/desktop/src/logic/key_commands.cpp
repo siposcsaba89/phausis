@@ -62,7 +62,7 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
     if (typing)
         return KeyCommand::None;
     if (press.shift)
-        return selectingCommand(press.key);
+        return press.key == 'y' ? KeyCommand::Compare : selectingCommand(press.key);
     switch (press.key)
     {
     case 'z': return KeyCommand::ToggleZoom;

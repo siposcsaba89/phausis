@@ -44,6 +44,8 @@ public:
     void render(model::RenderRequest request, RenderDone done) override;
     void probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done) override;
     void forget(const model::PhotoId & photo) override;
+    void compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
+        std::shared_ptr<const model::EditState> before) override;
 private:
     struct RenderWork
     {
@@ -97,6 +99,15 @@ private:
         uint64_t last_used = 0;
         bool too_large_for_detail = false; /// its detail work did not fit into the graphics memory
         bool outdated = false; /// another file can have this path now
+        bool has_two_details = false; /// for a comparison
+    };
+
+    /// Two pictures of one photo that the window shows side by side.
+    struct Comparison
+    {
+        model::PhotoId photo;
+        DetailSettings edited;
+        DetailSettings before; /// the same after its end
     };
 
     using Lock = std::unique_lock<std::mutex>;
@@ -108,6 +119,10 @@ private:
     /// Before this request can go on. Only the render thread may ask, for a photo on the GPU.
     bool needsDetail(const Job & job, const Photo & photo) const;
     static DetailSettings possibleDetail(const RenderWork & work, const Photo & photo);
+    /// Of the other side, when the photo is compared and the sides differ.
+    std::optional<DetailSettings> comparedDetail(const RenderWork & work, const Photo & photo) const;
+    bool hasUnneededDetail(const model::PhotoId & id, const Photo & photo) const;
+    void dropUnneededDetail(Lock & lock);
     bool isNeeded(const model::PhotoId & photo) const;
     void upload(Lock & lock, const JobPtr & job, Photo & photo);
     void work(Lock & lock, const JobPtr & job, Photo & photo);
@@ -141,6 +156,7 @@ private:
     std::vector<std::function<void()>> m_finished;
     std::map<model::PhotoId, Photo> m_photos;
     std::optional<model::PhotoId> m_visible_photo;
+    std::optional<Comparison> m_comparison;
 
     std::unique_ptr<Gpu> m_gpu; /// this and the next members belong to the render thread
     bool m_gpu_was_prepared = false;

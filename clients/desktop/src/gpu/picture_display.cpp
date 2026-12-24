@@ -8,26 +8,28 @@ namespace desktop::gpu
 PictureDisplay::PictureDisplay(Device & device, UiRenderer & renderer) :
     m_device(device), m_renderer(renderer)
 {
-    for (Copy & copy : m_copies)
-        copy.set = m_renderer.createPictureSet();
+    for (Side & side : m_sides)
+        for (Copy & copy : side.copies)
+            copy.set = m_renderer.createPictureSet();
     for (DisplaySet & display : m_display_sets)
         display.set = m_renderer.createPictureSet();
 }
 
-void PictureDisplay::show(const model::Image & picture)
+void PictureDisplay::show(const model::Image & picture, PictureSide wanted)
 {
     const size_t bytes = size_t(picture.size.width) * size_t(picture.size.height) * 4;
     if (picture.format != model::OutputFormat::Rgba8 || bytes == 0 || picture.pixels.size() != bytes)
         throw Failure("the picture has an unexpected format");
-    Copy * copy = m_next_copy;
+    Side & side = sideOf(wanted);
+    Copy * copy = side.next_copy;
     if (!copy)
     {
-        for (Copy & candidate : m_copies)
-            if (&candidate != m_shown_copy && (!copy || candidate.last_use < copy->last_use))
+        for (Copy & candidate : side.copies)
+            if (&candidate != side.shown_copy && (!copy || candidate.last_use < copy->last_use))
                 copy = &candidate;
         m_device.wait(copy->last_use);
     }
-    m_next_copy = nullptr;
+    side.next_copy = nullptr;
     if (copy->size != picture.size)
     {
         copy->size = {};
@@ -40,50 +42,79 @@ void PictureDisplay::show(const model::Image & picture)
     }
     std::memcpy(copy->staging.data(), picture.pixels.data(), bytes);
     copy->staging.flush();
-    m_next_copy = copy;
-    m_next.reset();
+    side.next_copy = copy;
+    side.next.reset();
 }
 
-void PictureDisplay::show(std::shared_ptr<DisplayPicture> picture)
+void PictureDisplay::show(std::shared_ptr<DisplayPicture> picture, PictureSide side)
 {
-    m_next = std::move(picture);
-    m_next_copy = nullptr;
+    sideOf(side).next = std::move(picture);
+    sideOf(side).next_copy = nullptr;
 }
 
-const UiTexture & PictureDisplay::texture() const
+void PictureDisplay::hide(PictureSide hidden)
 {
-    return m_texture;
+    Side & side = sideOf(hidden);
+    side.shown.reset();
+    side.next.reset();
+    side.shown_copy = side.next_copy = nullptr;
+    side.texture.set = nullptr;
+    for (Copy & copy : side.copies)
+        if (copy.size != model::Size())
+        {
+            m_device.wait(copy.last_use);
+            copy.size = {};
+            copy.image = {};
+            copy.staging = {};
+        }
+}
+
+const UiTexture & PictureDisplay::texture(PictureSide side) const
+{
+    return m_sides[size_t(side)].texture;
 }
 
 void PictureDisplay::markClipping(bool mark)
 {
-    m_texture.marks_clipping = mark;
+    for (Side & side : m_sides)
+        side.texture.marks_clipping = mark;
+}
+
+PictureDisplay::Side & PictureDisplay::sideOf(PictureSide side)
+{
+    return m_sides[size_t(side)];
 }
 
 void PictureDisplay::record(VkCommandBuffer commands)
 {
-    if (m_next_copy)
+    for (Side & side : m_sides)
+        record(commands, side);
+}
+
+void PictureDisplay::record(VkCommandBuffer commands, Side & side)
+{
+    if (side.next_copy)
     {
-        m_shown.reset();
-        recordCopy(commands, *m_next_copy);
-        m_shown_copy = std::exchange(m_next_copy, nullptr);
-        m_texture.set = m_shown_copy->set;
+        side.shown.reset();
+        recordCopy(commands, *side.next_copy);
+        side.shown_copy = std::exchange(side.next_copy, nullptr);
+        side.texture.set = side.shown_copy->set;
     }
-    else if (m_next)
+    else if (side.next)
     {
-        m_shown_copy = nullptr;
-        m_shown = std::move(m_next);
+        side.shown_copy = nullptr;
+        side.shown = std::move(side.next);
         // the kernels ran on another queue, but they have finished
         imageBarrier(commands, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-            imageBarrier(m_shown->image(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            imageBarrier(side.shown->image(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT));
-        DisplaySet & display = m_display_sets[m_shown->index()];
-        if (display.generation != m_shown->generation())
+        DisplaySet & display = m_display_sets[side.shown->index()];
+        if (display.generation != side.shown->generation())
         {
-            m_renderer.pointPictureSet(display.set, m_shown->view());
-            display.generation = m_shown->generation();
+            m_renderer.pointPictureSet(display.set, side.shown->view());
+            display.generation = side.shown->generation();
         }
-        m_texture.set = display.set;
+        side.texture.set = display.set;
     }
 }
 
@@ -102,9 +133,12 @@ void PictureDisplay::recordCopy(VkCommandBuffer commands, Copy & copy)
 
 void PictureDisplay::frameSubmitted(uint64_t number)
 {
-    if (m_shown_copy)
-        m_shown_copy->last_use = number;
-    if (m_shown)
-        m_shown->usedUntil(number);
+    for (Side & side : m_sides)
+    {
+        if (side.shown_copy)
+            side.shown_copy->last_use = number;
+        if (side.shown)
+            side.shown->usedUntil(number);
+    }
 }
 }

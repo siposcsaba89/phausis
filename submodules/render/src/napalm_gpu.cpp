@@ -17,7 +17,8 @@ const napalm::DeviceRequirements REQUIREMENTS{16200, 256};
 
 const int32_t LARGE_TILE = 1024;
 const int32_t SMALLEST_TILE = 256;
-const uint64_t MEMORY_FOR_LARGE_TILES = uint64_t(4) << 30; /// the tiles need about 200 MB
+const uint64_t MEMORY_FOR_LARGE_TILES = uint64_t(4) << 30;
+const uint64_t MEMORY_FOR_TILES = uint64_t(200) << 20; /// about, for the large ones
 const size_t MAX_KNOWN_NOISE = 64;
 
 bool isOutOfMemory(const napalm::Error & error)
@@ -26,17 +27,25 @@ bool isOutOfMemory(const napalm::Error & error)
 }
 }
 
-struct NapalmPhoto : GpuPhoto
+/// The photo with one setting of the detail work.
+struct DetailResult
 {
     std::unique_ptr<napalm::Img> image;
     mutable std::vector<std::unique_ptr<napalm::Img>> halves; /// each half as wide and high as the one before
     mutable size_t finished_halves = 0;
     mutable std::unique_ptr<napalm::Img> light_base; /// of the image, null until highlights or shadows need it
     mutable std::array<float, 4> halves_white{}; /// the colours in the halves are clipped to it, see clipToWhite()
+    DetailSettings detail; /// of the image
+};
+
+/// It is the result that is shown.
+struct NapalmPhoto : GpuPhoto, DetailResult
+{
+    std::optional<DetailResult> other; /// of the other side of a comparison
+    bool too_large_for_two = false;
 
     model::PhotoInfo info;
     std::unique_ptr<napalm::Img> linear; /// null for a photo without raw data
-    DetailSettings detail; /// of the image
     float highest_value = 0.0f; /// of the sensor, 1 in the linear image
     std::unique_ptr<napalm::Buffer> bright_colours; /// null until highlights are rebuilt
 
@@ -70,6 +79,12 @@ cvl::Highlights::Photo NapalmPhoto::clipped() const
 
 namespace
 {
+/// 2: it has these settings, 1: at least its highlights are right.
+int suits(const DetailResult & result, const DetailSettings & settings)
+{
+    return result.detail == settings ? 2 : result.detail.highlights == settings.highlights ? 1 : 0;
+}
+
 const napalm::Img & imageOf(const GpuPhoto & photo)
 {
     return *static_cast<const NapalmPhoto &>(photo).image;
@@ -146,8 +161,9 @@ std::vector<Eigen::Vector3f> toColours(const napalm::Img & image, const PixelRec
 }
 }
 
-NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener) :
+NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener, std::optional<uint64_t> memory) :
     m_context(napalm::createContext("Vulkan", withRequirements(std::move(options)))),
+    m_memory(memory.value_or(m_context->getDevice().global_memory)),
     m_listener(std::move(listener)),
     m_demosaic(*m_context),
     m_highlights(*m_context),
@@ -229,39 +245,96 @@ cvl::Highlights::Photo NapalmGpu::clippedPhoto(NapalmPhoto & photo)
 bool NapalmGpu::hasHighlights(const GpuPhoto & photo, bool rebuilt) const
 {
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
-    return !known.linear || known.detail.highlights == rebuilt;
+    return !known.linear || known.detail.highlights == rebuilt || (known.other && known.other->detail.highlights == rebuilt);
 }
 
 bool NapalmGpu::hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const
 {
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
-    return !known.linear || known.detail == settings;
+    return !known.linear || known.detail == settings || (known.other && known.other->detail == settings);
 }
 
-bool NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & settings)
+void NapalmGpu::chooseDetail(GpuPhoto & changed, const DetailSettings & settings, const DetailSettings * other)
 {
     NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
+    if (!photo.other)
+        return;
+    const int shown = suits(photo, settings), hidden = suits(*photo.other, settings);
+    if (hidden > shown || (hidden == shown && other && photo.detail == *other))
+        std::swap(static_cast<DetailResult &>(photo), *photo.other);
+}
+
+bool NapalmGpu::hasTwoDetails(const GpuPhoto & photo) const
+{
+    return static_cast<const NapalmPhoto &>(photo).other.has_value();
+}
+
+void NapalmGpu::dropOtherDetail(GpuPhoto & changed)
+{
+    NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
+    photo.other.reset();
+    photo.too_large_for_two = false;
+}
+
+/// Two results with their halves, the linear image, the image in work and its tiles. Half of the memory is left for the
+/// window and other programs.
+bool NapalmGpu::hasRoomForTwo(const NapalmPhoto & photo) const
+{
+    const uint64_t pixels = uint64_t(photo.image->img_size.x) * photo.image->img_size.y;
+    const uint64_t result = pixels * 8 + pixels * 8 / 3;
+    return !photo.too_large_for_two && 2 * result + pixels * 2 + pixels * 8 + MEMORY_FOR_TILES <= m_memory / 2;
+}
+
+void NapalmGpu::replaceImage(NapalmPhoto & photo, ImgPtr image, const DetailSettings * other)
+{
+    DetailResult old = std::exchange(static_cast<DetailResult &>(photo), DetailResult{.image = std::move(image)});
+    if (!other)
+        photo.other.reset();
+    else if (!photo.other || suits(old, *other) > suits(*photo.other, *other))
+    {
+        photo.other = std::move(old);
+        return;
+    }
+    photo.halves = std::move(old.halves);
+}
+
+bool NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & settings, const DetailSettings * other)
+{
+    NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
+    const DetailSettings * kept = other && hasRoomForTwo(photo) ? other : nullptr;
     try
     {
-        takeDetailStep(photo, settings);
+        takeDetailStep(photo, settings, kept);
         return true;
     }
     catch (const napalm::Error & error)
     {
-        if (settings.isOff() || !isOutOfMemory(error))
+        if (!isOutOfMemory(error) || (settings.isOff() && !kept))
             throw;
         photo.work.reset();
         m_detail.releaseMemory();
-        return false;
+        if (!kept)
+            return false;
+        photo.other.reset();
+        photo.too_large_for_two = true;
+        return true;
     }
 }
 
-void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings)
+void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings, const DetailSettings * other)
 {
     const color::MosaicInfo & mosaic = photo.info.sensor.mosaic;
+    if (!other)
+        photo.other.reset();
     if (settings.isOff())
     {
         photo.work.reset();
+        if (other)
+        {
+            replaceImage(photo, createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16,
+                photo.image->img_size.x, photo.image->img_size.y), other);
+            photo.detail.highlights = !settings.highlights; // it is not ready when the next step fails
+        }
         demosaic(photo, settings.highlights);
         return;
     }
@@ -287,9 +360,7 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
     }
     m_detail.finish(*work.image);
     m_context->finish(0);
-    photo.image = std::move(work.image);
-    photo.finished_halves = 0;
-    photo.light_base.reset();
+    replaceImage(photo, std::move(work.image), other);
     photo.detail = settings;
     photo.work.reset();
     m_detail.releaseMemory();
@@ -325,7 +396,7 @@ void NapalmGpu::startDetail(const model::PhotoInfo & info, const DetailSettings 
     const cvl::DetailNoise & noise = noiseOf(info);
     const cvl::DetailValues values = detailValues(settings, isoOf(info));
     const color::Rect2i & area = info.sensor.linearization.active_area;
-    const bool is_small = device().shares_memory_with_cpu || device().global_memory < MEMORY_FOR_LARGE_TILES;
+    const bool is_small = device().shares_memory_with_cpu || m_memory < MEMORY_FOR_LARGE_TILES;
     for (int32_t tile = is_small ? LARGE_TILE / 2 : LARGE_TILE;; tile /= 2)
     {
         try

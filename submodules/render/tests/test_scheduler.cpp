@@ -329,6 +329,47 @@ TEST_F(SchedulerTest, HighlightsAreRightEvenInUnfinishedPictures)
     EXPECT_EQ(stepsAfter(count), (std::vector<std::string>{"detail A", "render A 0", "detail A", "render A 0"}));
 }
 
+TEST_F(SchedulerTest, ComparedPhotoKeepsTheDetailOfBothSides)
+{
+    gpu.has_detail_work = true;
+    const auto sharpened = [](float sharpening) {
+        auto wanted = request(A);
+        auto state = std::make_shared<model::EditState>(*wanted.state);
+        state->detail.sharpening = sharpening;
+        wanted.state = state;
+        return wanted;
+    };
+    const auto edited = sharpened(60.0f), before = sharpened(30.0f), next = sharpened(70.0f);
+    const auto detailSteps = [&](const model::RenderRequest & wanted) {
+        const size_t count = gpu.steps().size();
+        ImageAnswer answer;
+        renderer->render(wanted, answer.done());
+        EXPECT_TRUE(answer.succeeded());
+        EXPECT_TRUE(answer.get()->finished);
+        return std::ranges::count(stepsAfter(count), "detail A");
+    };
+    renderer->compare(A, edited.state, before.state);
+    EXPECT_EQ(detailSteps(edited), 3);
+    EXPECT_EQ(detailSteps(before), 3);
+    EXPECT_EQ(detailSteps(edited), 0);
+    EXPECT_EQ(detailSteps(before), 0);
+    renderer->compare(A, next.state, before.state);
+    EXPECT_EQ(detailSteps(next), 3);
+    EXPECT_EQ(detailSteps(before), 0);
+    EXPECT_EQ(std::ranges::count(gpu.steps(), "drop"), 0);
+
+    renderer->compare(A, next.state, nullptr);
+    EXPECT_EQ(detailSteps(next), 0);
+    EXPECT_EQ(std::ranges::count(gpu.steps(), "drop"), 1);
+    EXPECT_EQ(detailSteps(before), 3);
+
+    gpu.has_memory_for_two = false;
+    renderer->compare(A, edited.state, before.state);
+    EXPECT_EQ(detailSteps(edited), 3);
+    EXPECT_EQ(detailSteps(before), 3);
+    EXPECT_EQ(detailSteps(before), 0);
+}
+
 TEST_F(SchedulerTest, NewSettingsReplaceARequestDuringItsDetailWork)
 {
     gpu.has_detail_work = true;

@@ -34,7 +34,8 @@ struct NapalmPhoto;
 class NapalmGpu : public Gpu
 {
 public:
-    explicit NapalmGpu(napalm::ContextOptions options, StageListener listener = {});
+    /// The memory is for tests. Not set: what the device has.
+    explicit NapalmGpu(napalm::ContextOptions options, StageListener listener = {}, std::optional<uint64_t> memory = {});
     ~NapalmGpu() override;
 
     model::Size maxImageSize() const override;
@@ -43,7 +44,10 @@ public:
     /// RGBA values. For the tool that compares the colour steps with the Python model.
     std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
     bool hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const override;
-    bool improveDetail(GpuPhoto & photo, const DetailSettings & settings) override;
+    void chooseDetail(GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) override;
+    bool hasTwoDetails(const GpuPhoto & photo) const override;
+    void dropOtherDetail(GpuPhoto & photo) override;
+    bool improveDetail(GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
         StripStatistics * statistics) override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, const WindowImage & target,
@@ -90,7 +94,10 @@ private:
         cvl::DetailNoise noise;
     };
 
-    void takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings);
+    void takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings, const DetailSettings * other);
+    bool hasRoomForTwo(const NapalmPhoto & photo) const;
+    /// The new image is the one that is shown. The old one stays when it is the best one for the other settings.
+    void replaceImage(NapalmPhoto & photo, ImgPtr image, const DetailSettings * other);
     void demosaic(NapalmPhoto & photo, bool with_highlights);
     cvl::Highlights::Photo clippedPhoto(NapalmPhoto & photo);
     const cvl::DetailNoise & noiseOf(const model::PhotoInfo & info);
@@ -108,6 +115,7 @@ private:
     void show(Stage stage, const napalm::Img & image, int32_t first_row = 0) const;
 
     std::unique_ptr<napalm::Context, DestroyContext> m_context;
+    const uint64_t m_memory;
     StageListener m_listener;
     cvl::RGBLinearize m_demosaic;
     cvl::Highlights m_highlights;

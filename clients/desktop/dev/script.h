@@ -68,6 +68,11 @@ void checkCrop(Application & application, Script & script, class Report & report
     const std::filesystem::path & other);
 /// Both need an open photo.
 void checkBefore(Application & application, Script & script, class Report & report);
+/// Also with a renderer whose pictures come through main memory.
+void checkComparison(Application & application, Script & script, class Report & report);
+void showComparison(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
+int measureComparison(Application & application, Script & script);
 void checkPresets(Application & application, Script & script, class Report & report);
 void checkExplorer(Application & application, Script & script, class Report & report);
 /// Puts one file of a few bytes into the recycle bin.

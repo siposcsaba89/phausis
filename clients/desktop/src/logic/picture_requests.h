@@ -14,6 +14,8 @@ public:
     std::optional<uint64_t> next(uint64_t photo_number, const model::RenderRequest & request);
     /// The number of a request for the same picture with its detail work.
     uint64_t nextFinished();
+    /// The next request counts as another picture in any case.
+    void askAgain();
     uint64_t last() const;
 private:
     struct Asked
