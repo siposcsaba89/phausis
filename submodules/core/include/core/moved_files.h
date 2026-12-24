@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include "core/history.h"
 
 namespace core
 {
@@ -25,6 +26,7 @@ struct MovedFiles
     bool is_copy = false;
     /// It should have got a name that is in use now, and its old one is too.
     bool has_other_name = false;
+    GroupId group = GroupId::None; /// takes back a renamePhoto(), see startUndo()
 
     bool isComplete() const; /// nothing failed
 };

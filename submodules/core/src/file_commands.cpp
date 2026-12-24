@@ -24,7 +24,9 @@ Value describeFolders(std::vector<std::filesystem::path> listed)
 
 Value describeRenamed(MovedFiles moved)
 {
-    return describeMoved(moved);
+    Value::Object result = describeMoved(moved);
+    result.push_back({"group", groupToValue(moved.group)});
+    return result;
 }
 
 Value describeNames(const std::vector<PlannedName> & plan)
@@ -128,7 +130,7 @@ std::vector<CommandInfo> fileCommands()
                 }, std::move(done));
             }, false, true, true},
         {"rename_photo", "Gives a photo another name in its folder, together with its saved edit, .xmp files and the JPEG of the "
-            "camera, also one in the subfolder JPEG. Nothing is replaced. It cannot be undone, but the photo can be renamed again.",
+            "camera, also one in the subfolder JPEG. Nothing is replaced. undo_group takes it back with the group of the result.",
             {onePhoto(), {"name", "New name without the extension"}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 const Arguments arguments(values);

@@ -534,16 +534,26 @@ model::Result<void> checkServices(const Services & services)
     return {};
 }
 
-void movePhoto(Workspace & workspace, const model::PhotoId & photo, const model::PhotoId & new_photo, FilesMoved done)
+/// The error arrives as from every other command.
+void refuse(Workspace & workspace, model::Error problem, FilesMoved done)
 {
-    if (isSameName(photo.path, new_photo.path))
-        return workspace.submit({}, [path = photo.path](Command & command) {
-            command.finish(error(model::ErrorCode::AlreadyExists, std::format("{} has this place and name already, at most "
-                "with other upper and lower case", toUtf8(path))));
-        }, [done = std::move(done)](const model::Result<CommandResult> & result) {
+    workspace.submit({}, [problem = std::move(problem)](Command & command) { command.finish(std::unexpected(problem)); },
+        [done = std::move(done)](const model::Result<CommandResult> & result) {
             if (done)
                 done(std::unexpected(result.error()));
         });
+}
+
+model::Error hasNameAlready(const model::PhotoId & photo)
+{
+    return {model::ErrorCode::AlreadyExists, std::format("{} has this place and name already, at most with other upper and "
+        "lower case", toUtf8(photo.path))};
+}
+
+void movePhoto(Workspace & workspace, const model::PhotoId & photo, const model::PhotoId & new_photo, FilesMoved done)
+{
+    if (isSameName(photo.path, new_photo.path))
+        return refuse(workspace, hasNameAlready(photo), std::move(done));
     workspace.submitMove(photo, new_photo, [mover = std::make_shared<PhotoMover>(workspace.services()), photo, new_photo] {
         return mover->move(photo, new_photo);
     }, std::move(done));
@@ -676,18 +686,12 @@ void renameFiles(Workspace & workspace, const RenameStep & step, std::function<v
             });
         }, [stamp, done = std::move(done)](model::Result<MovedFiles> result) {
             done(std::move(result).transform([&](MovedFiles && files) { return RenamedFiles{std::move(files), *stamp}; }));
-        }, true);
+        }, step.runs_while_closing);
 }
 
 void renamePhoto(Workspace & workspace, model::PhotoId photo, std::string name, FilesMoved done)
 {
-    const auto fail = [&](model::Error problem) {
-        workspace.submit({}, [problem = std::move(problem)](Command & command) { command.finish(std::unexpected(problem)); },
-            [done](const model::Result<CommandResult> & result) {
-                if (done)
-                    done(std::unexpected(result.error()));
-            });
-    };
+    const auto fail = [&](model::Error problem) { refuse(workspace, std::move(problem), std::move(done)); };
     if (const auto checked = checkServices(workspace.services()); !checked)
         return fail(checked.error());
     const fs::path extension = photo.path.extension();
@@ -697,7 +701,20 @@ void renamePhoto(Workspace & workspace, model::PhotoId photo, std::string name, 
     if (isSameName(fs::path(std::u8string(name.begin(), name.end())).extension(), extension))
         return fail({model::ErrorCode::InvalidValue, "give the new name without the extension"});
     const model::PhotoId new_photo{photo.path.parent_path() / *new_name};
-    movePhoto(workspace, photo, new_photo, std::move(done));
+    if (isSameName(photo.path, new_photo.path))
+        return fail(hasNameAlready(photo));
+    renameFiles(workspace, {.photo = photo, .new_photo = new_photo, .runs_while_closing = false},
+        [gallery = workspace.services().gallery, photo, new_photo, done = std::move(done)](model::Result<RenamedFiles> renamed) {
+            if (renamed)
+            {
+                const GroupId group = randomGroupId();
+                gallery->begin(group);
+                gallery->add(group, {new_photo, {}, NameChange{photo, new_photo, renamed->stamp}});
+                renamed->files.group = group;
+            }
+            if (done)
+                done(std::move(renamed).transform([](RenamedFiles && files) { return std::move(files.files); }));
+        });
 }
 
 model::Result<uint64_t> startMoving(Workspace & workspace, std::vector<model::PhotoId> photos, fs::path folder)
