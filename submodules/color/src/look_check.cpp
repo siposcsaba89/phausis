@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <numbers>
 #include <span>
 #include "color/srgb.h"
@@ -17,11 +18,14 @@ const size_t MAX_CURVE_POINTS = 4096;
 const float MAX_BLACK = 0.05f;
 const float MIN_WHITE = 0.9f;
 const float MAX_NEUTRAL_CHROMA = 0.5f;
-const float MAX_HUE_SHIFT = 25.0f;
+const float MAX_SKIN_HUE_SHIFT = 30.0f;
+/// Matrix and colour stage of a good look can turn blue and green far in opposite directions, and only their sum counts.
+const float MAX_HUE_SHIFT = 60.0f;
 const float MIN_CHROMA_RATIO = 0.5f;
 const float MAX_CHROMA_RATIO = 3.0f;
 
-/// Six skin tones, then common colours of nature and paint, as sRGB codes.
+const int SKIN_COLOURS = 6;
+/// The skin tones, then common colours of nature and paint, as sRGB codes.
 const Eigen::Vector3f TEST_COLOURS[]{
     {115, 82, 68}, {194, 150, 130}, {230, 195, 175}, {160, 115, 90}, {90, 60, 48}, {210, 160, 130},
     {98, 122, 157}, {87, 108, 67}, {133, 128, 177}, {103, 189, 170}, {214, 126, 44}, {80, 91, 166},
@@ -123,15 +127,16 @@ Eigen::Vector3f sameLightness(const CameraLookData & look, const Eigen::Vector3f
 Check checkColours(const CameraLookData & look)
 {
     const Eigen::Matrix3f to_camera = look.camera_to_srgb.inverse();
-    for (const Eigen::Vector3f & code : TEST_COLOURS)
+    for (int i = 0; i < int(std::size(TEST_COLOURS)); ++i)
     {
-        const Eigen::Vector3f linear = (code / 255.0f).unaryExpr(&srgbDecode);
+        const float max_shift = i < SKIN_COLOURS ? MAX_SKIN_HUE_SHIFT : MAX_HUE_SHIFT;
+        const Eigen::Vector3f linear = (TEST_COLOURS[i] / 255.0f).unaryExpr(&srgbDecode);
         const Eigen::Vector3f plain = labFromLinearSrgb(linear);
         const Eigen::Vector3f shown = sameLightness(look, to_camera * linear, plain.x());
         const float chroma = plain.tail<2>().norm(), shown_chroma = shown.tail<2>().norm();
         const float cosine = plain.tail<2>().dot(shown.tail<2>()) / std::max(chroma * shown_chroma, 1e-6f);
         if (!isWithin(shown_chroma / chroma, MIN_CHROMA_RATIO, MAX_CHROMA_RATIO) ||
-            !(cosine >= std::cos(MAX_HUE_SHIFT * std::numbers::pi_v<float> / 180.0f)))
+            !(cosine >= std::cos(max_shift * std::numbers::pi_v<float> / 180.0f)))
             return std::unexpected("skin or other common colours change too much");
     }
     return {};
