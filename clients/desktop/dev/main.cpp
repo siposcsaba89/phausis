@@ -59,9 +59,9 @@ DevOptions readOptions(int count, char ** arguments)
         else if (next && argument == "--delay")
             options.delay = std::atoi(arguments[++i]);
         else if (next && argument == "--check")
-            options.checks = fromUtf8(arguments[++i]);
+            options.checks = fullPath(arguments[++i]);
         else if (next && argument == "--screenshots")
-            options.screenshots = fromUtf8(arguments[++i]);
+            options.screenshots = fullPath(arguments[++i]);
         else if (next && argument == "--scale")
             options.start.scale = float(std::atof(arguments[++i]));
         else if (next && argument == "--size")
