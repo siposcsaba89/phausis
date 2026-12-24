@@ -18,18 +18,18 @@ struct Section
     std::vector<model::ParamId> settings;
 };
 
-/// The order on the screen. Settings that are not listed appear in the last section.
+/// The standard order on the screen. Settings that are not listed appear in the last section.
 const std::vector<Section> SECTIONS{
     {"profile", "", {model::ParamId::profile}},
+    {"white_balance", "setting.white_balance_mode",
+        {model::ParamId::white_balance_mode, model::ParamId::temperature, model::ParamId::tint}},
     {"light", "section.light", {model::ParamId::exposure, model::ParamId::contrast, model::ParamId::highlights,
         model::ParamId::shadows, model::ParamId::whites, model::ParamId::blacks, model::ParamId::highlight_repair}},
-    {"colour", "section.colour",
-        {model::ParamId::white_balance_mode, model::ParamId::temperature, model::ParamId::tint, model::ParamId::vibrance,
-            model::ParamId::saturation}},
     {CURVE_SECTION, "setting.tone_curve", {model::ParamId::tone_curve}},
-    {"detail", "section.detail", {model::ParamId::noise_reduction, model::ParamId::brightness_noise,
-        model::ParamId::colour_noise, model::ParamId::sharpening}},
-    {"lens", "section.lens", 
+    {"colour", "section.colour", {model::ParamId::vibrance, model::ParamId::saturation}},
+    {"detail", "section.detail", {model::ParamId::sharpening, model::ParamId::noise_reduction, model::ParamId::brightness_noise,
+        model::ParamId::colour_noise}},
+    {"lens", "section.lens",
         {model::ParamId::fringe_correction, model::ParamId::distortion_correction, model::ParamId::vignetting_correction}},
     {"more", "section.more", {}},
 };
@@ -40,6 +40,16 @@ bool isListed(model::ParamId id)
 {
     return std::ranges::contains(TOOL_SETTINGS, id) ||
         std::ranges::any_of(SECTIONS, [id](const Section & section) { return std::ranges::contains(section.settings, id); });
+}
+
+std::vector<model::ParamId> settingsOf(const Section & section)
+{
+    std::vector<model::ParamId> settings = section.settings;
+    if (&section == &SECTIONS.back())
+        for (const core::ParamInfo & info : core::paramList())
+            if (!isListed(info.id))
+                settings.push_back(info.id);
+    return settings;
 }
 
 std::string labelOfName(std::string_view name)
@@ -135,30 +145,44 @@ Control describeControl(const Texts & texts, const core::ParamInfo & info, const
     return control;
 }
 
+SectionOrder standardOrder()
+{
+    SectionOrder ids;
+    for (const Section & section : SECTIONS)
+        ids.emplace_back(section.id);
+    return ids;
+}
+
+std::vector<model::ParamId> settingsInOrder()
+{
+    std::vector<model::ParamId> settings;
+    for (const Section & section : SECTIONS)
+        settings.append_range(settingsOf(section));
+    settings.append_range(TOOL_SETTINGS);
+    return settings;
+}
+
 std::vector<ControlSection> describeControls(const Texts & texts, const core::Document * document,
-    const model::EditState * shown, const std::vector<std::string> & folded)
+    const model::EditState * shown, const std::vector<std::string> & folded, const SectionOrder & order)
 {
     std::vector<ControlSection> result;
-    for (const Section & section : SECTIONS)
+    for (const std::string & id : arrangeSections(standardOrder(), order))
     {
-        std::vector<model::ParamId> settings = section.settings;
-        if (&section == &SECTIONS.back())
-            for (const core::ParamInfo & info : core::paramList())
-                if (!isListed(info.id))
-                    settings.push_back(info.id);
+        const Section & section = *std::ranges::find(SECTIONS, id, &Section::id);
+        const std::vector<model::ParamId> settings = settingsOf(section);
         if (settings.empty())
             continue;
-        ControlSection shown_section{.id = std::string(section.id)};
+        ControlSection shown_section{.id = id};
         if (!section.title.empty())
         {
             shown_section.title = texts(section.title);
             shown_section.folded = std::ranges::contains(folded, section.id);
         }
-        for (const model::ParamId id : settings)
+        for (const model::ParamId setting : settings)
         {
-            shown_section.controls.push_back(describeControl(texts, *core::findParam(id), document, shown));
+            shown_section.controls.push_back(describeControl(texts, *core::findParam(setting), document, shown));
             shown_section.changed |= shown_section.controls.back().changed;
-            shown_section.has_white_balance |= id == model::ParamId::white_balance_mode;
+            shown_section.has_white_balance |= setting == model::ParamId::white_balance_mode;
         }
         result.push_back(std::move(shown_section));
     }

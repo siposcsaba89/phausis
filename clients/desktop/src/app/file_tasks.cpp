@@ -117,7 +117,6 @@ void FileTasks::addActions(Actions & actions)
     };
     add("rename", &FileTasks::rename);
     add("recycle", &FileTasks::recycle);
-    add("menu", &FileTasks::openMenuByKey);
     add("new_folder", &FileTasks::makeFolder, [this] { return chosenFolder().has_value(); });
     actions.add("collapse_folders", {[this] { collapseFolders(); }});
     actions.add("tidy_jpegs", {[this] { tidyJpegs(); }});

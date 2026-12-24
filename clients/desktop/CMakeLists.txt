@@ -78,6 +78,8 @@ add_library(desktop_logic STATIC
     src/logic/popup.h
     src/logic/screen_matrix.cpp
     src/logic/screen_matrix.h
+    src/logic/section_order.cpp
+    src/logic/section_order.h
     src/logic/spot_tool.cpp
     src/logic/spot_tool.h
     src/logic/texts.cpp
@@ -345,6 +347,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_overview_map.cpp
         tests/test_photo_data.cpp
         tests/test_screen_colours.cpp
+        tests/test_section_order.cpp
         tests/test_selection.cpp
         tests/test_texts.cpp
         tests/test_window_logic.cpp

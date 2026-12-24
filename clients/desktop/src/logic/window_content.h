@@ -56,8 +56,9 @@ struct WindowContent
     bool can_change = false;
     bool can_mark = false;
     bool is_jpeg = false; /// the open photo, which can only be viewed
-    std::vector<ControlSection> sections; /// without the curve, which has a place of its own
+    std::vector<ControlSection> sections; /// above the curve, which is an element of its own
     ControlSection curve_section; /// without its control
+    std::vector<ControlSection> sections_below;
     Control curve;
     std::vector<CurveHandle> curve_handles;
     std::string curve_background;
@@ -140,6 +141,7 @@ void forEachField(Visitor visit)
     visit("redo_hint", &WindowContent::redo_hint);
     visit("can_change", &WindowContent::can_change);
     visit("sections", &WindowContent::sections);
+    visit("sections_below", &WindowContent::sections_below);
     visit("curve", &WindowContent::curve);
     visit("curve_section", &WindowContent::curve_section);
     visit("curve_input", &WindowContent::curve_input);
@@ -198,9 +200,11 @@ void forEachField(Visitor visit)
     visit("maximise_pressed", &WindowContent::maximise_pressed);
 }
 
-/// Fills in what comes from the photo, the view and the gallery.
+/// Fills in what comes from the photo, the view and the gallery. All sections are in one list.
 WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery,
-    const std::vector<std::string> & folded);
+    const std::vector<std::string> & folded, const SectionOrder & order);
+/// Takes the curve and the sections below it out of the list.
+void splitSections(WindowContent & content);
 void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool);
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
 /// The steps of the crop tool replace those of the photo while it is open.

@@ -6,6 +6,7 @@
 #include <vector>
 #include <core/document.h>
 #include <core/param_list.h>
+#include "logic/section_order.h"
 #include "logic/texts.h"
 
 namespace desktop
@@ -64,10 +65,15 @@ struct ControlSection
     bool operator==(const ControlSection &) const = default;
 };
 
+SectionOrder standardOrder();
+/// Every setting in the standard order of the panel, those of the tools at the end.
+std::vector<model::ParamId> settingsInOrder();
+
 /// Every setting of the core except those of the tools, in the order on the screen. Without a document the controls
 /// have no values. Unknown names in the list of folded sections are ignored.
 std::vector<ControlSection> describeControls(const Texts & texts, const core::Document * document,
-    const model::EditState * shown, const std::vector<std::string> & folded = {});
+    const model::EditState * shown, const std::vector<std::string> & folded = {},
+    const SectionOrder & order = {});
 
 Control describeControl(const Texts & texts, const core::ParamInfo & info, const core::Document * document,
     const model::EditState * shown);

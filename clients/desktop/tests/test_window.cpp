@@ -82,7 +82,7 @@ TEST(ChooseDevice, PrefersTheOneThatRunsTheKernels)
 
 TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
 {
-    const std::string rml = readUi("main.rml");
+    const std::string rml = readUi("main.rml") + readUi("section.rml");
     const std::set<std::string> actions = findAll(rml, R"(act\('(\w+)'\))");
     EXPECT_GE(actions.size(), 48u);
     for (const std::string & action : actions)

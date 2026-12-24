@@ -53,5 +53,5 @@ TEST(Controls, OnlyKnownSectionsWithATitleFold)
         EXPECT_EQ(section.folded, section.id == "light");
         EXPECT_EQ(section.changed, section.id == "light");
     }
-    EXPECT_EQ(ids, (std::vector<std::string>{"profile", "light", "colour", "curve", "detail", "lens"}));
+    EXPECT_EQ(ids, (std::vector<std::string>{"profile", "white_balance", "light", "curve", "colour", "detail", "lens"}));
 }

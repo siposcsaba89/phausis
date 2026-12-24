@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include "logic/controls.h"
 #include "logic/messages.h"
 #include "logic/photo_listing.h"
 
@@ -49,10 +50,10 @@ bool isPartOfOther(model::ParamId id)
 std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<std::set<model::ParamId>> chosen, bool with_spots)
 {
     std::vector<DialogField> fields;
-    for (const core::ParamInfo & info : core::paramList())
-        if (!isPartOfOther(info.id) && (with_spots || info.id != model::ParamId::spots))
-            fields.push_back({.label = settingLabel(texts, info), .is_on = chosen->contains(info.id),
-                .toggle = [chosen, id = info.id](bool is_on) {
+    for (const model::ParamId id : settingsInOrder())
+        if (!isPartOfOther(id) && (with_spots || id != model::ParamId::spots))
+            fields.push_back({.label = settingLabel(texts, *core::findParam(id)), .is_on = chosen->contains(id),
+                .toggle = [chosen, id](bool is_on) {
                     const auto set = [&](model::ParamId setting) {
                         is_on ? void(chosen->insert(setting)) : void(chosen->erase(setting));
                     };

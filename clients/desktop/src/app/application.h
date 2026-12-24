@@ -192,6 +192,9 @@ private:
     void closePopups();
     /// Before controls disappear.
     void leaveControls();
+    /// False when it is not the title of a section that can be moved.
+    bool showSectionMenu(Rml::Element * element, model::Point place);
+    void openMenuByKey();
     void hideLabel();
     std::filesystem::path settingsFile() const;
     common::EditorSettings editorSettings() const;
@@ -274,7 +277,8 @@ private:
     std::unique_ptr<SpotTool> m_spots;
     std::array<PhotoTool *, 5> m_photo_tools{}; /// in the order of Tool, and the map
     common::EditorSettings m_saved_settings;
-    std::vector<std::string> m_folded; /// also names that only another version knows
+    std::vector<std::string> m_folded{"curve", "lens"}; /// also names that only another version knows
+    SectionOrder m_section_order; /// as it was saved, empty for the standard one
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PhotoData> m_photo_data;
     std::unique_ptr<Dialogs> m_dialogs;

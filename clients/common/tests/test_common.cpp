@@ -199,8 +199,8 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     gallery.folders_width = 300.0f;
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.gallery = gallery;
-        settings.editor = {.curve_background = "off", .folded = {"light", "from a newer version"},
-            .histogram_area = "visible_part", .map_shown = false};
+        settings.editor = {.curve_background = "off", .folded = std::vector<std::string>{"light", "from a newer version"},
+            .section_order = {"curve", "light"}, .histogram_area = "visible_part", .map_shown = false};
         settings.language = "hu";
         return {};
     }));
@@ -208,6 +208,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     EXPECT_EQ(read->gallery, gallery);
     EXPECT_EQ(read->editor.curve_background, "off");
     EXPECT_EQ(read->editor.folded, (std::vector<std::string>{"light", "from a newer version"}));
+    EXPECT_EQ(read->editor.section_order, (std::vector<std::string>{"curve", "light"}));
     EXPECT_EQ(read->editor.histogram_area, "visible_part");
     EXPECT_FALSE(read->editor.map_shown);
     EXPECT_EQ(read->language, "hu");

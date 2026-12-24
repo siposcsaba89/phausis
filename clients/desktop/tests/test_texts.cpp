@@ -39,6 +39,7 @@ std::set<std::string> findAll(const std::string & text, const std::string & patt
 std::set<std::string> usedKeys()
 {
     std::set<std::string> keys = findAll(read(FOLDER / "ui" / "main.rml"), R"(\[\[([^\]]*)\]\])");
+    keys.merge(findAll(read(FOLDER / "ui" / "section.rml"), R"rx('([^']*)' \| text)rx"));
     for (const char * folder : {"app", "logic"})
         for (const fs::directory_entry & file : fs::directory_iterator(FOLDER / "src" / folder))
             keys.merge(findAll(read(file.path()), R"rx("([a-z_]+(?:\.[a-z0-9_]+)+)")rx"));

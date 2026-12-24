@@ -240,7 +240,9 @@ void Application::startCore(common::DataLock lock)
         if (const auto area = findCountedArea(settings->editor.histogram_area))
             m_counts.setArea(*area);
         m_map.turnOn(settings->editor.map_shown);
-        m_folded = settings->editor.folded;
+        if (settings->editor.folded)
+            m_folded = *settings->editor.folded;
+        m_section_order = settings->editor.section_order;
     }
     m_saved_settings = editorSettings();
     const auto jpegs = std::make_shared<rawio::JpegFiles>();
@@ -305,7 +307,7 @@ std::filesystem::path Application::settingsFile() const
 common::EditorSettings Application::editorSettings() const
 {
     return {.curve_background = std::string(nameOf(m_curve->background())), .folded = m_folded,
-        .histogram_area = std::string(nameOf(m_counts.area())), .map_shown = m_map.isOn()};
+        .section_order = m_section_order, .histogram_area = std::string(nameOf(m_counts.area())), .map_shown = m_map.isOn()};
 }
 
 void Application::saveEditorSettings()
@@ -721,7 +723,7 @@ void Application::drawToImage(std::optional<model::Size> size, float scale)
 
 WindowContent Application::content() const
 {
-    WindowContent content = describeWindow(m_texts, *m_editor, m_view, *m_gallery, m_folded);
+    WindowContent content = describeWindow(m_texts, *m_editor, m_view, *m_gallery, m_folded, m_section_order);
     const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get());
     content.badge = m_options.badge;
     describeCurve(content, m_texts, *m_curve);
@@ -742,6 +744,7 @@ WindowContent Application::content() const
         if (!document->info().lens.vignetting)
             showAsMissing(content.sections, model::ParamId::vignetting_correction, m_texts("lens.no_data"));
     }
+    splitSections(content);
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.with_subfolders = m_explorer->settings().with_subfolders;
@@ -1291,6 +1294,7 @@ void Application::addActions()
     m_filters->addActions(m_actions);
     m_sharpness->addActions(m_actions);
     m_files->addActions(m_actions);
+    m_actions.add("menu", {[this] { openMenuByKey(); }});
     m_screen_colours->addActions(m_actions);
 }
 
@@ -1570,7 +1574,34 @@ void Application::openContextMenu(const SDL_MouseButtonEvent & event)
         return;
     const float density = SDL_GetWindowPixelDensity(m_window.get());
     const model::Point point{event.x * density, event.y * density};
-    m_files->openMenu(m_ui->context().GetElementAtPoint({point.x, point.y}), point);
+    Rml::Element * element = m_ui->context().GetElementAtPoint({point.x, point.y});
+    if (!showSectionMenu(element, point))
+        m_files->openMenu(element, point);
+}
+
+void Application::openMenuByKey()
+{
+    if (Rml::Element * focus = m_ui->context().GetFocusElement())
+    {
+        const Rml::Vector2f middle = focus->GetAbsoluteOffset(Rml::BoxArea::Border) +
+            focus->GetBox().GetSize(Rml::BoxArea::Border) * 0.5f;
+        if (showSectionMenu(focus, {middle.x, middle.y}))
+            return;
+    }
+    leaveCrop();
+    m_editor->finishKeys();
+    m_files->openMenuByKey();
+}
+
+bool Application::showSectionMenu(Rml::Element * element, model::Point place)
+{
+    std::vector<MenuItem> items = sectionMenu(m_texts, standardOrder(), m_section_order, m_ui->sectionOfTitle(element),
+        [this](SectionOrder order) { m_section_order = std::move(order); });
+    if (items.empty() || m_editor->isChanging())
+        return false;
+    leaveControls();
+    m_dialogs->showMenu(std::move(items), place);
+    return true;
 }
 
 bool Application::isWaitingForPhoto()

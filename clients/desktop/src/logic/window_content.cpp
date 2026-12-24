@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <utility>
 #include <core/file_system.h>
 #include "logic/histogram.h"
@@ -31,15 +32,6 @@ std::string textOf(const Texts & texts, SaveState state)
     case SaveState::ViewOnly: return texts("save.view_only");
     }
     return {};
-}
-
-void takeCurve(WindowContent & content)
-{
-    const auto section = std::ranges::find(content.sections, CURVE_SECTION, &ControlSection::id);
-    content.curve = std::move(section->controls.front());
-    section->controls.clear();
-    content.curve_section = std::move(*section);
-    content.sections.erase(section);
 }
 
 void describeGallery(WindowContent & content, const Texts & texts, const Gallery & gallery)
@@ -76,6 +68,16 @@ void describeGallery(WindowContent & content, const Texts & texts, const Gallery
     if (gallery.selectedCount() > 1)
         content.selection = texts.counted("gallery.selected", gallery.selectedCount());
 }
+}
+
+void splitSections(WindowContent & content)
+{
+    const auto section = std::ranges::find(content.sections, CURVE_SECTION, &ControlSection::id);
+    content.curve = std::move(section->controls.front());
+    section->controls.clear();
+    content.curve_section = std::move(*section);
+    content.sections_below.assign(std::make_move_iterator(section + 1), std::make_move_iterator(content.sections.end()));
+    content.sections.erase(section, content.sections.end());
 }
 
 void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool)
@@ -133,15 +135,14 @@ model::Size photoSize(const core::Document & document)
 }
 
 WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery,
-    const std::vector<std::string> & folded)
+    const std::vector<std::string> & folded, const SectionOrder & order)
 {
     WindowContent content;
     describeGallery(content, texts, gallery);
     const core::Document * document = editor.document();
     const std::shared_ptr<const model::EditState> shown = editor.shownState();
     const bool is_jpeg = document && document->isOnlyShown();
-    content.sections = describeControls(texts, is_jpeg ? nullptr : document, is_jpeg ? nullptr : shown.get(), folded);
-    takeCurve(content);
+    content.sections = describeControls(texts, is_jpeg ? nullptr : document, is_jpeg ? nullptr : shown.get(), folded, order);
     if (!editor.opening().empty())
         content.opening = texts("editor.opening", {{"name", editor.opening()}});
     if (const Message notice = editor.notice())

@@ -58,6 +58,7 @@ public:
     void addActions(Actions & actions);
     /// For what is there. The place is in pixels.
     void openMenu(Rml::Element * element, model::Point place);
+    void openMenuByKey();
     /// Fills in what the window shows of the files.
     void describe(WindowContent & content) const;
     /// The photo for the arrow keys of the editor. After the open photo has left the gallery, the next one is the one that
@@ -94,7 +95,6 @@ private:
     void recycle();
     void makeFolder();
     void collapseFolders();
-    void openMenuByKey();
     void showPhotoMenu(model::Point place);
     void showRatingMenu(const Photos & photos, model::Point place);
     void showFolderMenu(const FolderRow & row, model::Point place);

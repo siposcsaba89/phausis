@@ -114,6 +114,8 @@ public:
     void showTones(const std::optional<HistogramLine> & before, const std::optional<HistogramLine> & after);
     /// At least a part of it has not been scrolled away, folded or hidden.
     bool isCurveVisible() const;
+    /// The section whose title has this element, or empty.
+    std::string sectionOfTitle(Rml::Element * element) const;
     CurvePointer pointerOnCurve(float x, float y) const;
     void placePicture(PictureOutline outline);
     struct Split

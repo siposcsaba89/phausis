@@ -18,6 +18,7 @@ constexpr const char * MAIN_FILE = "ui/main.rml";
 constexpr const char * SHOWN = "shown"; /// the text a field got from us
 constexpr const char * PARAM = "param";
 constexpr const char * TOPIC = "topic"; /// of a help button and of its text
+constexpr const char * SECTION = "section";
 constexpr const char * TIP = "tip"; /// the class of the hidden text for the label of a control
 
 constexpr const char * ON = "on_"; /// before the name of an action, for its button
@@ -232,6 +233,9 @@ bool Ui::createModel()
         return false;
     constructor.RegisterTransformFunc("rml", [](const Rml::VariantList & arguments) {
         return Rml::Variant(Rml::StringUtilities::EncodeRml(firstText(arguments)));
+    });
+    constructor.RegisterTransformFunc("text", [this](const Rml::VariantList & arguments) {
+        return Rml::Variant(m_texts(firstText(arguments)));
     });
     constructor.RegisterScalar<ControlKind>([](const ControlKind & kind, Rml::Variant & text) {
         text = Rml::String(nameOf(kind));
@@ -576,8 +580,9 @@ void Ui::refreshTextFields()
                 setText(field, control.text);
         };
         refresh(m_content.angle);
-        for (const ControlSection & section : m_content.sections)
-            std::ranges::for_each(section.controls, refresh);
+        for (const auto * sections : {&m_content.sections, &m_content.sections_below})
+            for (const ControlSection & section : *sections)
+                std::ranges::for_each(section.controls, refresh);
     }
 }
 
@@ -641,6 +646,14 @@ bool Ui::isCurveVisible() const
     const float top = settings->GetAbsoluteOffset(Rml::BoxArea::Border).y;
     const float curve_top = m_curve->GetAbsoluteOffset(Rml::BoxArea::Border).y;
     return curve_top < top + settings->GetBox().GetSize().y && curve_top + m_curve->GetBox().GetSize().y > top;
+}
+
+std::string Ui::sectionOfTitle(Rml::Element * element) const
+{
+    for (; element; element = element->GetParentNode())
+        if (element->Matches(".settings .heading"))
+            return element->GetParentNode()->GetAttribute<Rml::String>(SECTION, "");
+    return {};
 }
 
 CurvePointer Ui::pointerOnCurve(float x, float y) const

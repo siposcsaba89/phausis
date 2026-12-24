@@ -71,7 +71,7 @@
     "editor.auto_tip": "Fehéregyensúly a fotó színei alapján",
 
     "tools.adjust": "Kidolgozás",
-    "tools.adjust_tip": "Fény, szín és tónusgörbe",
+    "tools.adjust_tip": "Fehéregyensúly, fény, tónusgörbe és szín",
     "tools.crop": "Vágás",
     "tools.crop_tip": "Vágás, kiegyenesítés és forgatás (C)",
     "tools.spots": "Foltok",
@@ -218,6 +218,9 @@
     "menu.remove_favourite": "Eltávolítás a kedvencekből",
     "menu.tidy": "JPEG-ek elkülönítése…",
     "menu.collapse": "Összes összecsukása",
+    "menu.move_up": "Fel",
+    "menu.move_down": "Le",
+    "menu.original_order": "Eredeti sorrend",
     "menu.delete_folder": "Üres mappa törlése",
     "menu.key_enter": "Enter",
     "menu.key_delete": "Del",

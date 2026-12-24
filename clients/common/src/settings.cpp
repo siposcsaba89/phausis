@@ -52,6 +52,15 @@ Json toJson(const std::vector<fs::path> & paths)
     return json;
 }
 
+std::vector<std::string> toNames(const Json & json)
+{
+    std::vector<std::string> names;
+    for (const Json & name : json)
+        if (name.is_string())
+            names.push_back(name.get<std::string>());
+    return names;
+}
+
 EditorSettings toEditor(const Json & json)
 {
     EditorSettings editor;
@@ -62,9 +71,9 @@ EditorSettings toEditor(const Json & json)
     if (json.contains("map_shown") && json["map_shown"].is_boolean())
         editor.map_shown = json["map_shown"].get<bool>();
     if (json.contains("folded") && json["folded"].is_array())
-        for (const Json & section : json["folded"])
-            if (section.is_string())
-                editor.folded.push_back(section.get<std::string>());
+        editor.folded = toNames(json["folded"]);
+    if (json.contains("section_order") && json["section_order"].is_array())
+        editor.section_order = toNames(json["section_order"]);
     return editor;
 }
 
@@ -298,7 +307,9 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         if (!editor.is_object())
             editor = Json::object();
         editor["curve_background"] = settings->editor.curve_background;
-        editor["folded"] = settings->editor.folded;
+        if (settings->editor.folded)
+            editor["folded"] = *settings->editor.folded;
+        editor["section_order"] = settings->editor.section_order;
         editor["histogram_area"] = settings->editor.histogram_area;
         editor["map_shown"] = settings->editor.map_shown;
     }

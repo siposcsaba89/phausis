@@ -71,7 +71,7 @@
     "editor.auto_tip": "Find the white balance from the colours of the photo",
 
     "tools.adjust": "Adjust",
-    "tools.adjust_tip": "Light, colour and tone curve",
+    "tools.adjust_tip": "White balance, light, tone curve and colour",
     "tools.crop": "Crop",
     "tools.crop_tip": "Crop, straighten and turn the photo (C)",
     "tools.spots": "Spots",
@@ -222,6 +222,9 @@
     "menu.remove_favourite": "Remove from favourites",
     "menu.tidy": "Tidy camera JPEGs…",
     "menu.collapse": "Collapse all",
+    "menu.move_up": "Move up",
+    "menu.move_down": "Move down",
+    "menu.original_order": "Original order",
     "menu.delete_folder": "Delete empty folder",
     "menu.key_enter": "Enter",
     "menu.key_delete": "Del",
