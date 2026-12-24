@@ -83,7 +83,7 @@ struct ListedImport
     bool is_raw = false;
     bool is_video = false;
     bool is_remembered = false; /// there is an entry for it
-    bool is_in_folder = false; /// a file with this name and size is in the folder of its day
+    bool is_in_folder = false; /// a file with this name, size and time is in the folder of its day
     size_t photo = 0; /// the same for a raw file and its JPEG
     std::optional<std::chrono::year_month_day> day = {}; /// the one of the raw file
 
