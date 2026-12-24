@@ -46,6 +46,7 @@ Update the state column when a package is merged.
 | C19 | Histogram of the whole photo by default, a switch in it for the visible part. The clipping numbers follow the switch. The whole photo is counted only after an edit, not after zooming or moving. Check that small clipped spots are not lost in the small picture. The help text says what is counted | Structure steps 1 to 4 | Done |
 | C20 | Overview map while zoomed in: the small whole photo with a frame for the visible part, click or drag moves the view, can be hidden. Uses the same small picture as C19 | C19 | Done |
 | C21 | Colours of the screen: wide screens and monitor profiles, with the choice automatic, standard or wide. Packages M1 to M3 of [colour-output-plan.md](colour-output-plan.md). Files in Display P3 (W1, W2) only if the owner wants them | Structure steps 1 to 4 | M1 and M2 done, M3 open |
+| C22 | Settings window with a button in the title bar, for gallery and editor. General: language, colours of the screen, and what else is chosen only once. Keys: all actions by area with their keys, from the table in `logic/actions.h`, searchable; then changing a key, with a warning when it is taken, and back to the default. The hints on the buttons show the changed key. No second list of keys anywhere | C21, after the review of 2026-12-24 | Planned |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 
