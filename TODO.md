@@ -1,17 +1,19 @@
 # TODO
 
-State of the work on branch `fix/clang-cl-build-and-bugs` (main repo and `submodules/CVLight`),
-December 2026. The napalm changes are already on its `master`. Read "Setting up another machine" first.
+State of the work on branch `devel`, December 2026. Read "Setting up another machine" first.
 
 ## Setting up another machine
 
-1. Clone, check out `fix/clang-cl-build-and-bugs`, then run `git submodule update --init --recursive`. CVLight is on Azure DevOps and needs its own login.
+1. Clone, check out `devel`, then run `git submodule update --init --recursive`. CVLight is on Azure DevOps and needs its own login.
 2. Clone `https://github.com/siposcsaba89/vcpkg_custom_ports`. Its dng-sdk port (1.7.0#1) contains the patch needed
-   for libjxl 0.9 and later. `vcpkg-configuration.json` (manifest mode) deliberately still points to the unpatched
-   port, because its vcpkg baseline has libjxl 0.8.2. Move both baselines together if manifest mode is ever used.
+   for libjxl 0.9 and later. Manifest mode gets these ports by itself and doesn't need the clone.
 3. Install the packages listed in `vcpkg.json` in classic mode (not manifest mode), triplet `x64-windows`, with
    `vcpkg_custom_ports/ports` as overlay for dng-sdk and xmp-toolkit-sdk. The feature `tests` lists what
    `BUILD_UNIT_TESTS` needs, `development` what `BUILD_DESKTOP_DEV` needs. The program itself needs neither.
+   Classic mode gives whatever versions vcpkg has now. Releases use manifest mode with the versions of
+   `vcpkg-configuration.json` (see "Libraries" in `docs/release.md`). To use it for development too, skip this step and set
+   `VCPKG_MANIFEST_MODE=ON` and `VCPKG_MANIFEST_FEATURES=tests;development` in step 4, in a new build folder. The libraries are then
+   installed into that folder.
 4. Create `CMakeUserPresets.json`. It is not in git because its paths are machine specific. The working one uses:
    - generator `Ninja Multi-Config`, binary dir `build/clang-cl`
    - toolchain file `<vcpkg>/scripts/buildsystems/vcpkg.cmake`
