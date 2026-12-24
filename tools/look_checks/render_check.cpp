@@ -8,8 +8,8 @@
 #include <vector>
 #include <color/camera_look.h>
 #include <color/conversion.h>
+#include <core/picture_tools.h>
 #include <model/geometry.h>
-#include <opencv2/opencv.hpp>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
 #include <render/gpu_renderer.h>
@@ -76,6 +76,7 @@ int renderColours(char ** v)
     model::RenderRequest request = makeRequest(profile, neutral, {n, n});
     model::EditState state;
     state.tone.exposure = float(atof(v[7]));
+    state.detail.highlights = false;
     request.state = std::make_shared<const model::EditState>(state);
 
     render::NapalmGpu gpu({});
@@ -94,6 +95,22 @@ int renderColours(char ** v)
     return 0;
 }
 
+void savePicture(const model::Image & image, const std::string & file)
+{
+    std::ofstream out(file, std::ios::binary);
+    out << "P6\n" << image.size.width << " " << image.size.height << "\n255\n";
+    out.write(reinterpret_cast<const char *>(image.pixels.data()), std::streamsize(image.pixels.size()));
+    if (!out)
+        throw std::runtime_error("cannot write " + file);
+}
+
+Eigen::Vector3d meanColour(const model::Image & image)
+{
+    using Pixels = Eigen::Matrix<uint8_t, 3, Eigen::Dynamic>;
+    const Eigen::Map<const Pixels> pixels(reinterpret_cast<const uint8_t *>(image.pixels.data()), 3, Eigen::Index(image.pixels.size() / 3));
+    return pixels.cast<double>().rowwise().mean() / 255.0;
+}
+
 void renderPhoto(model::Renderer & renderer, model::PhotoSource & photos, const color::ProfileStore & profiles,
     const model::PhotoId & photo, const std::string & out)
 {
@@ -106,31 +123,18 @@ void renderPhoto(model::Renderer & renderer, model::PhotoSource & photos, const 
     const Eigen::Vector2i size = model::geometryOf(*info, {}).imageSize();
     model::RenderRequest request = makeRequest(profile, info->as_shot_neutral, {WIDTH, WIDTH * size.y() / size.x()});
     request.photo = photo;
+    request.format = model::OutputFormat::Rgb8;
     std::promise<model::Result<model::RenderResult>> promise;
     renderer.render(request, [&](model::Result<model::RenderResult> result) { promise.set_value(std::move(result)); });
     auto result = promise.get_future().get();
     if (!result)
         throw std::runtime_error(result.error().message);
 
-    cv::Mat image(result->image.size.height, WIDTH, CV_16UC3, result->image.pixels.data()), bgr;
-    const cv::Scalar mean = cv::mean(image) / 65535.0;
-    image.convertTo(bgr, CV_8U, 1.0 / 257.0);
-    cv::cvtColor(bgr, bgr, cv::COLOR_RGB2BGR);
-    cv::imwrite(out + "_render.png", bgr);
+    const Eigen::Vector3d mean = meanColour(result->image);
+    savePicture(result->image, out + "_render.ppm");
 
-    auto preview = photos.readPreview(photo, 800);
-    if (preview)
-    {
-        cv::cvtColor(cv::Mat(preview->size.height, preview->size.width, CV_8UC3, preview->pixels.data()), bgr, cv::COLOR_RGB2BGR);
-        switch (info->orientation)
-        {
-        case color::Orientation::Rotate90: cv::rotate(bgr, bgr, cv::ROTATE_90_CLOCKWISE); break;
-        case color::Orientation::Rotate180: cv::rotate(bgr, bgr, cv::ROTATE_180); break;
-        case color::Orientation::Rotate270: cv::rotate(bgr, bgr, cv::ROTATE_90_COUNTERCLOCKWISE); break;
-        default: break;
-        }
-        cv::imwrite(out + "_camera.png", bgr);
-    }
+    if (auto preview = photos.readPreview(photo, 800))
+        savePicture(core::upright(std::move(*preview), info->orientation), out + "_camera.ppm");
 
     color::UserCameraProfile user;
     user.color_params.color_temprature = request.white_balance;

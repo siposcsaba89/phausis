@@ -603,12 +603,10 @@ Loading and GPU:
   (`color/src/profile.cpp:59-62, 77-78`). Profiles from `rawio` always have two.
 - `UserCameraProfile` keeps a plain pointer to its profile (`color/include/color/profile.h`), which must not outlive a list of profiles.
 - `calculateLookUpTable` divides by zero for two curve points with the same x. The core and the renderer refuse such curves.
-- `CVLight` cannot be configured with `BUILD_TESTING=ON` here: its old test needs Boost.Test, which is not in `vcpkg.json`.
 - After a real reset of the graphics driver, the renderer cannot recover on the device of the window, which is lost too: the window saves and closes.
   Not tried with Vulkan. With OpenCL no new context could be created in the same process.
 - When another photo appears at the same path, as on a changed memory card, the renderer shows the old one while it is in its cache.
 - Two photos side by side that need more than 256 MB together are loaded again in turns.
-- `app_utils` has no user any more.
 
 ## Profile fitting with the owner's photos
 

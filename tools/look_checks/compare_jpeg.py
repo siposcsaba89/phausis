@@ -2,7 +2,7 @@ import os,sys,numpy as np; sys.path.insert(0,os.path.join(os.path.dirname(os.pat
 from PIL import Image,ImageOps
 n=int(sys.argv[1]); rows=[]
 for i in range(n):
-    I=[Image.open(f'out/{i}{k}').convert('RGB') for k in ('l_camera.png','b_render.png','l_render.png')]
+    I=[Image.open(f'out/{i}{k}').convert('RGB') for k in ('l_camera.ppm','b_render.ppm','l_render.ppm')]
     if I[0].size[0]*I[1].size[1]*1.0/(I[0].size[1]*I[1].size[0])>1.04 or I[0].size[0]*I[1].size[1]/(I[0].size[1]*I[1].size[0])<0.96: I[0]=ImageOps.fit(I[0],I[1].size)
     s=(400,int(400*I[1].size[1]/I[1].size[0])); I=[x.resize(s,Image.BOX) for x in I]; a=[np.asarray(x.resize((100,s[1]//4),Image.BOX),float)/255 for x in I]
     d=[pf.delta_e76(pf.srgb_decode(a[0].reshape(-1,3)),pf.srgb_decode(b.reshape(-1,3))) for b in a[1:]]

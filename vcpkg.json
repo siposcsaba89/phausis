@@ -2,11 +2,6 @@
     "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
     "dependencies": [
         "eigen3",
-        "boost-program-options",
-        "boost-filesystem",
-        "boost-property-tree",
-        "boost-foreach",
-        "gtest",
         "nlohmann-json",
         "spirv-headers",
         {
@@ -14,7 +9,6 @@
             "features": [ "turbojpeg" ]
         },
         "dng-sdk",
-        "opencv4",
         "rmlui",
         "sdl3",
         "sqlite3",
@@ -23,5 +17,15 @@
         "vulkan-memory-allocator",
         "shaderc",
         "zlib"
-    ]
+    ],
+    "features": {
+        "tests": {
+            "description": "For BUILD_UNIT_TESTS",
+            "dependencies": [ "gtest" ]
+        },
+        "development": {
+            "description": "For BUILD_DESKTOP_DEV",
+            "dependencies": [ "mimalloc", "vulkan-validationlayers" ]
+        }
+    }
 }

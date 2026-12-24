@@ -18,7 +18,7 @@ def model(L,x,e):
 bad=0
 for f in sys.argv[2:]:
     L=json.load(open(f))
-    x=rng.random((n*n,3))**2; x[:2000]=x[:2000,:1]; x[2000:2100]=1; x=x*np.where(rng.random((n*n,1))<.2,1.4,1); x=np.minimum(x,1/neutral)
+    x=rng.random((n*n,3))**2; x[:2000]=x[:2000,:1]; x[2000:2100]=1; x=x*np.where(rng.random((n*n,1))<.2,1.4,1); x=np.minimum(x,1)
     np.c_[x*neutral,np.ones(n*n)].astype('f4').tofile(S+'/syn_in.f32')
     for e in (0,1.0,-1.5):
         out=subprocess.run([exe,'syn',f,L["cameras"][-1],S+'/syn_in.f32',S+'/syn_out.f32',str(n),str(e)],capture_output=True,text=True,cwd=S)
