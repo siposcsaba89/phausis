@@ -56,7 +56,7 @@
 <li>Stars, flag and data of the photo</li>
 <li>Order of the photos</li>
 <li>Import from a camera or card</li>
-<li>This manual (<kbd>F1</kbd>)</li>
+<li>Help: this manual (<kbd>F1</kbd>) and the <a href="#report">problem report</a></li>
 </ol>
 </figure>
 
@@ -268,11 +268,14 @@
 <h3>PixelLight doesn’t start</h3>
 <p>PixelLight needs 64-bit Windows 10 or 11 and a graphics card or chip with Vulkan. If a window says “PixelLight cannot start”, install the newest driver from the site of its maker (NVIDIA, AMD or Intel) and restart the computer. So far PixelLight has been tested only on an NVIDIA GeForce GTX 1080. If an AI program has just used PixelLight, close it and wait two minutes.</p>
 <h3>A photo doesn’t open</h3>
-<p>See whether your camera is in the list <a href="#cameras">above</a>. If it is, and other photos of it open, the file is probably damaged: copy it from the card again. If none of them open, tell the person you got PixelLight from, and mention the camera.</p>
+<p>See whether your camera is in the list <a href="#cameras">above</a>. If it is, and other photos of it open, the file is probably damaged: copy it from the card again. If none of them open, make a problem report with the photo, see below.</p>
 <h3>The camera doesn’t appear in the import</h3>
 <p>Is it switched on, with its Wi-Fi off? Close other programs that use the camera, such as EOS Utility. If that doesn’t help, put the card into a card reader.</p>
 <h3>Photos look less sharp than expected</h3>
 <p>With little graphics memory, PixelLight shows large photos without sharpening and noise reduction, and tells you so. Close other programs that use the graphics card.</p>
+<h3 id="report">Making a problem report</h3>
+<p>Did something go wrong, or did PixelLight close by itself? Click the <b>?</b> button at the top right, then <b>Problem report…</b>. PixelLight writes one ZIP file to the desktop. It contains notes of what the program did in its last starts, crash files if there are any, the settings, and data of the computer such as the graphics card. Your name, the name of the computer and your folders are replaced in the texts, but file names stay. Crash files can contain small parts of the program’s memory. If a certain photo makes trouble, you can add it too.</p>
+<p>Nothing is sent. Look into the file if you like, then send it to the person you got PixelLight from, and write what you were doing when the problem came.</p>
 <h3>Where the settings are</h3>
 <p>In <code>%LOCALAPPDATA%\PixelLight</code>. Type this into the address line of Explorer. If you delete <code>settings.json</code> while PixelLight is closed, it starts with its original settings. Don’t delete the folders <code>edits</code> and <code>presets</code>.</p>
 

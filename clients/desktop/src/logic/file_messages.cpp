@@ -4,6 +4,8 @@
 #include <map>
 #include <utility>
 #include <core/file_system.h>
+#include <log/log.h>
+#include "logic/log_error.h"
 #include "logic/messages.h"
 
 namespace fs = std::filesystem;
@@ -136,11 +138,13 @@ std::string_view titleOf(core::JobKind kind)
 
 Message whyNotRenamed(const fs::path & photo, const model::Error & error)
 {
+    logError("Not renamed or moved", error);
     return text(reasonOf(core::JobKind::Move, error.code, photo));
 }
 
 Message whyNoNewFolder(const model::Error & error)
 {
+    logError("The folder was not made or renamed", error);
     switch (error.code)
     {
     case model::ErrorCode::AlreadyExists: return text("error.folder_exists");
@@ -151,6 +155,7 @@ Message whyNoNewFolder(const model::Error & error)
 
 Message couldNotDeleteFolder(const fs::path & folder, const model::Error & error)
 {
+    logError("Folder " + logging::quotedFolder(folder) + " was not deleted", error);
     std::string_view reason = reasonOf(error.code);
     switch (error.code)
     {
@@ -167,12 +172,14 @@ Message couldNotDeleteFolder(const fs::path & folder, const model::Error & error
 
 Message couldNotMove(const model::Error & error)
 {
+    logError("The move was not started", error);
     return withReason("files.move_not_started", error.code == model::ErrorCode::NotFound ? "error.folder_not_found" :
         reasonOf(core::JobKind::Move, error.code));
 }
 
 Message whyNotThisFolder(const model::Error & error)
 {
+    logError("The export was not started", error);
     return withReason("export.folder_problem", error.code == model::ErrorCode::NotFound ? "error.folder_not_found" :
         reasonOf(core::JobKind::Export, error.code));
 }

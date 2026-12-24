@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
+#include <log/log.h>
 #include "app/icon_element.h"
 #include "app/stars_element.h"
 #include "system/system.h"
@@ -90,7 +90,7 @@ bool Ui::SystemInterface::LogMessage(Rml::Log::Type type, const Rml::String & me
     if (type <= Rml::Log::LT_WARNING)
     {
         ++warnings;
-        std::fprintf(stderr, "RmlUi: %s\n", message.c_str());
+        logging::warning("RmlUi: {}", message);
     }
     return true;
 }

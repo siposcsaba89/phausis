@@ -2,13 +2,13 @@
 
 #include <algorithm>
 #include <charconv>
-#include <cstdio>
 #include <format>
 #include <fstream>
 #include <span>
 #include <system_error>
 #include <nlohmann/json.hpp>
 #include <core/file_system.h>
+#include <log/log.h>
 
 namespace fs = std::filesystem;
 
@@ -66,7 +66,7 @@ model::Result<Texts> Texts::load(const fs::path & folder)
         const nlohmann::json json = nlohmann::json::parse(stream, nullptr, false);
         if (!json.is_object() || !std::ranges::all_of(json, [](const auto & text) { return text.is_string(); }))
         {
-            std::fprintf(stderr, "The language file %s is damaged\n", core::toUtf8(it->path()).c_str());
+            logging::warning("The language file {} is damaged", logging::quoted(it->path()));
             continue;
         }
         texts.m_languages[core::toUtf8(it->path().stem())] = json.get<Table>();

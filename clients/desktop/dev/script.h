@@ -68,6 +68,8 @@ struct Part
     size_t count = 1;
 };
 int runGalleryChecks(Application & application, Script & script, Part part);
+/// After a run that crashed, with the same data folder. A photo can be open.
+int runReportCheck(Application & application, Script & script);
 void checkCrop(Application & application, Script & script, class Report & report, const std::filesystem::path & photo,
     const std::filesystem::path & other);
 /// Needs an open photo.

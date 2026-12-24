@@ -1,12 +1,14 @@
 #include "logic/thumbnail_loader.h"
 
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <unordered_set>
 #include <utility>
 #include <SDL3/SDL_thread.h>
 #include <core/picture_tools.h>
+#include <log/log.h>
 
 namespace desktop
 {
@@ -15,6 +17,7 @@ namespace
 constexpr int JPEG_QUALITY = 88;
 /// The renderer holds a whole photo in graphics memory for each.
 constexpr int MOST_RENDERING = 2;
+constexpr int MOST_NOTES = 50; /// about photos without a thumbnail
 
 template <typename Function>
 auto withoutExceptions(Function function) -> decltype(function())
@@ -69,6 +72,7 @@ struct ThumbnailLoader::State
     std::vector<ThumbnailId> running;
     int rendering = 0;
     int reading_facts = 0;
+    std::atomic<int> notes = 0;
     std::vector<ThumbnailResult> results;
     std::vector<FactsResult> facts;
 
@@ -142,6 +146,8 @@ struct ThumbnailLoader::State
 
         bool has_no_preview = false;
         auto thumbnail = readStored(job.file, key, has_no_preview);
+        if (!thumbnail && ++notes <= MOST_NOTES)
+            logging::warning("{} has no thumbnail: {}", logging::quoted(job.file.path), thumbnail.error().message);
         finish(job, std::move(thumbnail), has_no_preview);
     }
 

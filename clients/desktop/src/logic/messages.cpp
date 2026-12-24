@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <vector>
 #include <core/file_system.h>
+#include <log/log.h>
 #include "logic/controls.h"
+#include "logic/log_error.h"
 
 namespace desktop
 {
@@ -60,6 +62,7 @@ Message simple(std::string_view key)
 
 Message couldNotOpen(const std::string & file_name, const model::Error & error)
 {
+    logError("\"" + file_name + "\" was not opened", error);
     return [file_name, reason = error.code == model::ErrorCode::InvalidValue ? "error.jpeg_of_raw" : reasonOf(error.code)](const Texts & texts) {
         return texts("notice.not_opened", {{"name", file_name}, {"reason", texts(reason)}});
     };
@@ -67,6 +70,7 @@ Message couldNotOpen(const std::string & file_name, const model::Error & error)
 
 Message couldNotOpenFolder(const std::filesystem::path & folder, const model::Error & error)
 {
+    logError("Folder " + logging::quotedFolder(folder) + " was not opened", error);
     const std::string_view reason = error.code == model::ErrorCode::NotFound ? "error.folder_not_found" :
         error.code == model::ErrorCode::AccessDenied ? "error.access_denied" : "error.folder_unreadable";
     return [folder = core::toUtf8(folder), reason](const Texts & texts) {
@@ -76,6 +80,7 @@ Message couldNotOpenFolder(const std::filesystem::path & folder, const model::Er
 
 Message couldNotChange(const model::Error & error)
 {
+    logError("The settings were not changed", error);
     switch (error.code)
     {
     case model::ErrorCode::ReadOnly: return simple("notice.read_only");
@@ -87,6 +92,7 @@ Message couldNotChange(const model::Error & error)
 
 Message couldNotPickWhite(const model::Error & error)
 {
+    logError("The white balance was not picked", error);
     switch (error.code)
     {
     case model::ErrorCode::Unsupported:
@@ -99,6 +105,7 @@ Message couldNotPickWhite(const model::Error & error)
 
 Message couldNotFindWhite(const model::Error & error)
 {
+    logError("The white balance was not found", error);
     switch (error.code)
     {
     case model::ErrorCode::Unsupported:
@@ -115,6 +122,7 @@ Message settingsCopied(const std::string & file_name)
 
 Message couldNotCopy(const std::string & file_name, const model::Error & error)
 {
+    logError("The settings of \"" + file_name + "\" were not copied", error);
     return [file_name, reason = error.code == model::ErrorCode::Unsupported ? "error.jpeg_only_shown" : reasonOf(error.code)](
         const Texts & texts) {
         return texts("settings.not_copied", {{"name", file_name}, {"reason", texts(reason)}});
@@ -184,6 +192,7 @@ Message presetSaved(const std::string & name)
 
 Message presetsUnreadable(const model::Error & error)
 {
+    logError("The presets were not read", error);
     return withReason("preset.not_read", reasonOf(error.code));
 }
 
@@ -198,6 +207,7 @@ Message presetsLeftOut(const std::vector<core::UnreadablePreset> & presets)
 
 Message whyNoPreset(const model::Error & error)
 {
+    logError("The preset was not changed", error);
     switch (error.code)
     {
     case model::ErrorCode::AlreadyExists: return simple("preset.taken");
@@ -210,6 +220,7 @@ Message whyNoPreset(const model::Error & error)
 
 Message couldNotShow(const model::Error & error)
 {
+    logError("The picture was not shown", error);
     if (error.code == model::ErrorCode::Unsupported)
         return simple("notice.picture_not_supported");
     return withReason("notice.picture_not_shown", reasonOf(error.code));

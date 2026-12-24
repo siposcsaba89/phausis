@@ -27,6 +27,7 @@
 namespace desktop
 {
 inline constexpr const char * LANGUAGE_LIST = "language";
+inline constexpr const char * HELP_LIST = "help";
 inline constexpr const char * PRESET_LIST = "presets";
 
 /// What the user does with the elements of the window.

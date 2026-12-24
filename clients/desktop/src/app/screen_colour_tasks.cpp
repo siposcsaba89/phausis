@@ -1,9 +1,10 @@
 #include "app/screen_colour_tasks.h"
 
-#include <cstdio>
 #include <utility>
 #include <common/settings.h>
 #include <core/file_system.h>
+#include <log/log.h>
+#include "logic/log_error.h"
 
 namespace desktop
 {
@@ -17,6 +18,19 @@ struct ChoiceTexts
 };
 constexpr ChoiceTexts CHOICES[] = {{ScreenChoice::Automatic, "screen.automatic", "screen.automatic_note"},
     {ScreenChoice::Standard, "screen.standard", "screen.standard_note"}, {ScreenChoice::Wide, "screen.wide", "screen.wide_note"}};
+
+const char * nameOf(ScreenSource source)
+{
+    switch (source)
+    {
+    case ScreenSource::Standard: break;
+    case ScreenSource::Managed: return "Windows";
+    case ScreenSource::Profile: return "a profile";
+    case ScreenSource::OwnData: return "the data of the screen";
+    case ScreenSource::Assumed: return "an assumption";
+    }
+    return "sRGB";
+}
 
 std::string textOf(const Texts & texts, ScreenSource source, const ScreenColours & screen)
 {
@@ -88,18 +102,21 @@ void ScreenColourTasks::choose(ScreenChoice choice)
         return model::Result<void>();
     });
     if (!written)
-        std::fprintf(stderr, "%s\n", written.error().message.c_str());
+        logError("The settings were not saved", written.error());
 }
 
 void ScreenColourTasks::apply()
 {
-    const std::optional<ScreenMatrix> matrix = chooseConversion(m_screen, choice()).matrix;
+    const ScreenConversion conversion = chooseConversion(m_screen, choice());
+    logging::info("Colours of the screen: choice {}, from {}{}", nameOf(choice()), nameOf(conversion.source),
+        conversion.matrix ? ", converted" : "");
+    const std::optional<ScreenMatrix> & matrix = conversion.matrix;
     if (matrix == m_matrix)
         return;
     if (const auto done = m_graphics.convertColours(matrix); done)
         m_matrix = matrix;
     else
-        std::fprintf(stderr, "%s\n", done.error().message.c_str());
+        logError("The colours cannot be converted for this screen", done.error());
 }
 
 void ScreenColourTasks::ask()

@@ -3,14 +3,18 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <format>
 #include <limits>
+#include <common/start_log.h>
 #include <core/file_system.h>
+#include <log/log.h>
+#include <log/log_files.h>
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
 #include "app/folder_dialog.h"
 #include "app/resources.h"
+#include "app/screen_notes.h"
+#include "logic/log_error.h"
 #include "logic/messages.h"
 #include "system/system.h"
 
@@ -26,6 +30,7 @@ constexpr double HOLD_SHARE = 0.72;
 constexpr float USUAL_REFRESH_RATE = 60.0f;
 constexpr double LONGEST_WAIT = 500.0; /// milliseconds
 constexpr double WAIT_STEP = 5.0;
+constexpr double SLOW = 500.0; /// milliseconds in which the window does not answer
 constexpr float WHEEL_ZOOM = 1.25f;
 constexpr float PICK_RADIUS = 5.0f; /// dp
 constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
@@ -41,6 +46,21 @@ double holdTime(SDL_Window * window)
     const SDL_DisplayMode * mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
     return HOLD_SHARE * 1000.0 / std::max(mode ? mode->refresh_rate : 0.0f, USUAL_REFRESH_RATE);
 }
+
+/// Writes into the log what made the window wait.
+class SlowNote
+{
+public:
+    explicit SlowNote(const char * what) : m_what(what) {}
+    ~SlowNote()
+    {
+        if (const double time = now() - m_start; time > SLOW)
+            logging::warning("{} took {:.0f} ms", m_what, time);
+    }
+private:
+    const char * m_what;
+    double m_start = now();
+};
 
 uint32_t specialKey(SDL_Keycode key)
 {
@@ -99,6 +119,7 @@ Application::~Application()
     // The renderer can wait for an image of the window, and both need the device.
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
+    m_report.reset();
     m_screen_colours.reset();
     m_import.reset();
     m_rename.reset();
@@ -147,6 +168,7 @@ bool Application::createWindow()
     SDL_SetWindowMinimumSize(m_window.get(), std::min(size.width, int(SMALLEST_SIZE.width * scale)),
         std::min(size.height, int(SMALLEST_SIZE.height * scale)));
     system::useDarkFrame(m_window.get());
+    system::onEndOfSession(m_window.get(), logging::finish);
     return true;
 }
 
@@ -162,6 +184,7 @@ model::Result<void> Application::start()
     if (!m_options.language.empty())
         m_chosen_language = m_options.language;
     m_texts.choose(language());
+    logging::fact("Language of the window: " + m_texts.language());
 
     auto lock = common::DataLock::take();
     if (!lock)
@@ -174,6 +197,7 @@ model::Result<void> Application::start()
     if (!graphics)
         return std::unexpected(graphics.error());
     m_graphics = std::move(*graphics);
+    noteScreens(m_window.get());
     auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(gpu::PictureSide::Edited),
         m_graphics->picture(gpu::PictureSide::Before), m_graphics->picture(gpu::PictureSide::Map), m_graphics->thumbnails(),
         m_texts, *this);
@@ -205,6 +229,8 @@ model::Result<void> Application::start()
     refreshSize();
     SDL_AddEventWatch(watchResize, this);
     m_reasons.add(DrawReason::Start);
+    if (m_options.offers_report && !logging::takeUnexpectedEnds(common::logFolder()).empty())
+        m_report->offerAfterCrash();
     drawNow();
     if (!m_options.hidden)
         SDL_ShowWindow(m_window.get());
@@ -230,8 +256,6 @@ void Application::startCore(common::DataLock lock)
         std::make_shared<core::GalleryHistory>(), m_options.places ? m_options.places : core::systemImportPlaces(),
         m_options.catalogue);
     m_workspace = &m_program->workspace();
-    for (const std::string & problem : m_program->profileProblems())
-        std::fprintf(stderr, "%s\n", problem.c_str());
 
     m_editor = std::make_unique<Editor>(*m_workspace, m_workspace->services().workers,
         [this] { m_reasons.add(DrawReason::Edit); });
@@ -268,7 +292,7 @@ void Application::startCore(common::DataLock lock)
         .decode = [jpegs](std::span<const std::byte> jpeg) { return jpegs->decodeJpeg(jpeg); },
         .image_version = render::IMAGE_VERSION,
         .cache = catalog::openPhotoCache(m_options.thumbnail_cache.value_or(catalog::defaultPhotoCacheFile()),
-            {.report = [](const std::string & problem) { std::fprintf(stderr, "%s\n", problem.c_str()); }}),
+            {.report = [](const std::string & problem) { logging::warning("{}", problem); }}),
         .catalogue = m_workspace->services().catalogue},
         Gallery::Callbacks{
             .on_change = [this] { m_reasons.add(DrawReason::Gallery); },
@@ -296,6 +320,7 @@ void Application::startCore(common::DataLock lock)
     startExportDialog();
     startRenameDialog();
     startImportDialog();
+    startReports();
     m_screen_colours = std::make_unique<ScreenColourTasks>(m_window.get(), *m_graphics, *m_dialogs,
         ScreenColourTasks::Options{settingsFile(), m_options.screen_choice, m_options.read_screen,
             [this] { m_reasons.add(DrawReason::WindowState); }});
@@ -338,7 +363,7 @@ void Application::saveEditorSettings()
     if (written)
         m_saved_settings = now;
     else
-        std::fprintf(stderr, "%s\n", written.error().message.c_str());
+        logError("The settings were not saved", written.error());
 }
 
 std::string Application::language() const
@@ -366,7 +391,7 @@ void Application::chooseLanguage(const std::string & code)
         return model::Result<void>();
     });
     if (!written)
-        std::fprintf(stderr, "%s\n", written.error().message.c_str());
+        logError("The settings were not saved", written.error());
 }
 
 void Application::changeLanguage()
@@ -401,6 +426,8 @@ bool Application::close()
     const std::vector<model::PhotoId> unsaved = m_workspace->unsavedPhotos();
     if (unsaved.empty())
         return true;
+    for (const model::PhotoId & photo : unsaved)
+        logging::error("The edit of {} is not saved", logging::quoted(photo.path));
 
     const std::string text = unsaved.size() == 1 ?
         m_texts("close.unsaved_photo", {{"name", fileName(unsaved.front())}}) :
@@ -420,7 +447,7 @@ bool Application::close()
 
 void Application::fail(const model::Error & error)
 {
-    std::fprintf(stderr, "%s\n", error.message.c_str());
+    logging::error("The window cannot draw any more: {}", error.message);
     m_running = false;
     if (!m_options.only_input_from)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PixelLight",
@@ -491,6 +518,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             handle(event);
         while (SDL_PollEvent(&event));
     }
+    const SlowNote note("Bringing the window up to date");
     m_workspace->runPending();
     m_gallery->update();
     m_sharpness->update();
@@ -885,11 +913,12 @@ void Application::paint()
     if (m_first_frame == 0.0)
     {
         m_first_frame = system::millisecondsSinceStart();
+        logging::info("First frame after {:.0f} ms", m_first_frame);
         if (m_in_gallery) // a photo that is opened at once needs it now, and must not wait for a low priority
             m_workspace->services().background->run(core::WorkKind::Load, common::readLensData);
     }
     if (m_options.log_frames)
-        std::fprintf(stderr, "Frame %d: %s\n", m_frames, m_frame_reasons.c_str());
+        logging::info("Frame {}: {}", m_frames, m_frame_reasons);
 }
 
 void Application::drawNow()
@@ -938,6 +967,7 @@ void Application::handle(SDL_Event & event)
         return;
     if (m_wake_up.take(event))
         return;
+    const SlowNote note("Handling an input");
     m_idle_thumbnails->pause();
     m_screen_colours->handle(event);
     switch (event.type)
@@ -1193,6 +1223,10 @@ void Application::addActions()
     m_actions.add("dismiss_notice", {[this] { m_editor->dismissNotice(); }});
     m_actions.add("full_screen", {[this] { toggleFullScreen(); }});
     m_actions.add("open_manual", {[this] { openManual(); }});
+    m_actions.add("problem_report", {[this] {
+        if (finishEdits())
+            m_report->ask();
+    }});
     m_actions.add("minimise", {[this] { SDL_MinimizeWindow(m_window.get()); }});
     m_actions.add("maximise", {[this] { toggleMaximised(); }});
     m_actions.add("close", {[this] { m_running = false; }});
@@ -1433,7 +1467,7 @@ void Application::choosePath(bool folder)
         answer->open->store(false);
         if (!files)
             answer->later([error = std::string(SDL_GetError())](Editor & editor) {
-                std::fprintf(stderr, "File dialog: %s\n", error.c_str());
+                logging::warning("The dialog for files did not open: {}", error);
                 editor.showNotice(simple("notice.no_file_dialog"));
             });
         else if (*files)
@@ -1495,7 +1529,7 @@ void Application::startExportDialog()
                     return model::Result<void>();
                 });
                 if (!written)
-                    std::fprintf(stderr, "%s\n", written.error().message.c_str());
+                    logError("The settings were not saved", written.error());
             }});
 }
 
@@ -1514,7 +1548,7 @@ void Application::startRenameDialog()
                     return model::Result<void>();
                 });
                 if (!written)
-                    std::fprintf(stderr, "%s\n", written.error().message.c_str());
+                    logError("The settings were not saved", written.error());
             }});
 }
 
@@ -1542,9 +1576,24 @@ void Application::startImportDialog()
                     return model::Result<void>();
                 });
                 if (!written)
-                    std::fprintf(stderr, "%s\n", written.error().message.c_str());
+                    logError("The settings were not saved", written.error());
             },
             .prepare = prepared});
+}
+
+void Application::startReports()
+{
+    m_report = std::make_unique<ReportTasks>(*m_workspace, *m_dialogs, ReportTasks::Options{.settings_file = settingsFile(),
+        .folder = m_options.report_folder.value_or(common::desktopFolder()),
+        .on_change = [this] { m_reasons.add(DrawReason::WindowState); },
+        .show_file = [this](const std::filesystem::path & file) {
+            if (!m_options.report_folder)
+                m_files->showInExplorer(file, false);
+        },
+        .photo = [this]() -> std::optional<model::PhotoId> {
+            const FileTasks::Photos photos = m_files->currentPhoto();
+            return photos.empty() ? std::nullopt : std::optional(photos.front());
+        }});
 }
 
 void Application::importPhotos()
@@ -1735,6 +1784,9 @@ void Application::openList(const std::string & name, Rml::Element & button)
         for (const Language & language : m_texts.languages())
             add(language.code, language.name);
     }
+    else if (name == HELP_LIST)
+        items = {{.label = m_texts("help.manual"), .action = [this] { act("open_manual"); }, .keys = "F1"},
+            {.label = m_texts("help.report"), .action = [this] { act("problem_report"); }}};
     else if (const core::ParamInfo * info = core::findParam(name))
     {
         const Control control = describeControl(m_texts, *info, m_editor->document(), m_editor->shownState().get());

@@ -1,7 +1,7 @@
 #include "logic/editor.h"
 
 #include <algorithm>
-#include <cstdio>
+#include <chrono>
 #include <mutex>
 #include <set>
 #include <system_error>
@@ -10,11 +10,25 @@
 #include <core/edit_rules.h>
 #include <core/file_system.h>
 #include <core/spots.h>
+#include <log/log.h>
 #include "logic/controls.h"
 #include "logic/messages.h"
+#include "logic/window_content.h"
 
 namespace desktop
 {
+namespace
+{
+void noteOpened(const core::Document & document, std::chrono::steady_clock::time_point start)
+{
+    const model::PhotoInfo & info = document.info();
+    const model::Size size = photoSize(document);
+    logging::info("Photo {} opened: {}, {} x {}, {:.0f} ms", logging::quoted(document.photo().path), info.metadata.model,
+        size.width, size.height,
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+}
+}
+
 struct Editor::Link
 {
     std::mutex mutex;
@@ -85,7 +99,7 @@ std::function<void(std::function<void(Editor &)>)> Editor::later()
 void Editor::load(uint64_t number, const model::PhotoId & photo)
 {
     m_loading = photo;
-    core::load(m_workspace, photo, [link = m_link, number, photo](const auto & result) {
+    core::load(m_workspace, photo, [link = m_link, number, photo, start = std::chrono::steady_clock::now()](const auto & result) {
         if (!link->editor || number != link->editor->m_open_number)
             return;
         Editor & editor = *link->editor;
@@ -100,13 +114,13 @@ void Editor::load(uint64_t number, const model::PhotoId & photo)
         ++editor.m_photo_number;
         editor.m_loading.reset();
         editor.m_opening.clear();
+        noteOpened(*editor.document(), start);
         editor.m_on_change();
     });
 }
 
 void Editor::failOpen(const model::Error & error)
 {
-    std::fprintf(stderr, "%s\n", error.message.c_str());
     m_notice = couldNotOpen(m_opening, error);
     m_opening.clear();
     m_loading.reset();
@@ -546,7 +560,6 @@ core::CommandDone Editor::report(Message (*describe_error)(const model::Error &)
         if (!result && result.error().code != model::ErrorCode::Cancelled &&
             (for_every_photo || link->editor->m_photo == photo))
         {
-            std::fprintf(stderr, "%s\n", result.error().message.c_str());
             link->editor->showNotice(describe_error(result.error()));
         }
         else

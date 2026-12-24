@@ -27,6 +27,7 @@
 #include "app/picture_flow.h"
 #include "app/preset_tasks.h"
 #include "app/rename_dialog.h"
+#include "app/report_tasks.h"
 #include "app/resting_photo.h"
 #include "app/screen_colour_tasks.h"
 #include "app/settings_tasks.h"
@@ -59,6 +60,8 @@ struct StartOptions
     std::string language; /// a code such as hu. Empty: the choice of the user
     bool native_title_bar = false;
     bool log_frames = false; /// names the reason of each frame
+    bool offers_report = false; /// when the program ended unexpectedly the last time
+    std::optional<std::filesystem::path> report_folder; /// for problem reports, instead of the desktop. Explorer does not show it
     gpu::GraphicsOptions graphics;
     std::optional<ScreenChoice> screen_choice; /// instead of the one of the user
     ReadScreen read_screen = system::screenColours;
@@ -212,6 +215,7 @@ private:
     void startExportDialog();
     void startRenameDialog();
     void startImportDialog();
+    void startReports();
     void importPhotos();
     /// Asks with the dialog of the system.
     void askFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
@@ -297,6 +301,7 @@ private:
     std::unique_ptr<RenameDialog> m_rename;
     std::unique_ptr<ImportDialog> m_import;
     std::unique_ptr<ScreenColourTasks> m_screen_colours;
+    std::unique_ptr<ReportTasks> m_report;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureFlow> m_flow;
     std::unique_ptr<RestingPhoto> m_resting_photo;

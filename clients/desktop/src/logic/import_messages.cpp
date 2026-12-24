@@ -7,6 +7,7 @@
 #include <core/jpeg_pairs.h>
 #include "logic/file_messages.h"
 #include "logic/folder_tree.h"
+#include "logic/log_error.h"
 #include "logic/messages.h"
 #include "logic/photo_listing.h"
 
@@ -112,11 +113,13 @@ std::vector<DialogRow> describeCounts(const Texts & texts, const core::ImportCou
 
 Message whyNotListed(const model::Error & error)
 {
+    logError("The source of new photos was not listed", error);
     return withReason("import.not_listed", error.code == model::ErrorCode::IoFailure ? "error.source" : reasonOf(error.code));
 }
 
 Message whyNotStarted(const model::Error & error)
 {
+    logError("The import was not started", error);
     switch (error.code)
     {
     case model::ErrorCode::InvalidValue: return simple("import.inside_source");
@@ -128,6 +131,7 @@ Message whyNotStarted(const model::Error & error)
 
 Message whyNotRead(const model::Error & error)
 {
+    logError("The collection was not read", error);
     return withReason("import.not_read", error.code == model::ErrorCode::IoFailure ? "error.folder_unreadable" : reasonOf(error.code));
 }
 

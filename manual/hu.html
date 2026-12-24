@@ -56,7 +56,7 @@
 <li>A fotó csillagai, jelölése és adatai</li>
 <li>A fotók sorrendje</li>
 <li>Importálás fényképezőgépről vagy kártyáról</li>
-<li>Ez az útmutató (<kbd>F1</kbd>)</li>
+<li>Súgó: ez az útmutató (<kbd>F1</kbd>) és a <a href="#report">hibajelentés</a></li>
 </ol>
 </figure>
 
@@ -268,11 +268,14 @@
 <h3>A PixelLight nem indul el</h3>
 <p>A PixelLighthoz 64 bites Windows 10 vagy 11 és Vulkant támogató videokártya vagy grafikus chip kell. Ha egy ablakban a „PixelLight cannot start” (nem indítható) szöveg jelenik meg, telepítsd a legújabb illesztőprogramot a gyártó (NVIDIA, AMD vagy Intel) oldaláról, és indítsd újra a számítógépet. A PixelLightot eddig csak NVIDIA GeForce GTX 1080 kártyával próbáltuk ki. Ha épp egy AI-program használta a PixelLightot, zárd be, és várj két percet.</p>
 <h3>Egy fotó nem nyílik meg</h3>
-<p>Nézd meg, szerepel-e a fényképezőgéped a <a href="#cameras">fenti listában</a>. Ha igen, és a gép más fotói megnyílnak, a fájl valószínűleg sérült: másold át újra a kártyáról. Ha egyik sem nyílik meg, szólj annak, akitől a PixelLightot kaptad, és írd meg a gép típusát is.</p>
+<p>Nézd meg, szerepel-e a fényképezőgéped a <a href="#cameras">fenti listában</a>. Ha igen, és a gép más fotói megnyílnak, a fájl valószínűleg sérült: másold át újra a kártyáról. Ha egyik sem nyílik meg, készíts hibajelentést a fotóval együtt, lásd lejjebb.</p>
 <h3>A fényképezőgép nem jelenik meg az importálásnál</h3>
 <p>Be van kapcsolva, és ki van kapcsolva benne a Wi-Fi? Zárd be a többi programot, amely a gépet használja, például az EOS Utility programot. Ha ez sem segít, tedd a kártyát kártyaolvasóba.</p>
 <h3>A fotók kevésbé élesek, mint vártad</h3>
 <p>Ha kevés a grafikus memória, a PixelLight a nagy fotókat élesítés és zajcsökkentés nélkül mutatja, és ezt jelzi is. Zárd be a többi programot, amely a videokártyát használja.</p>
+<h3 id="report">Hibajelentés készítése</h3>
+<p>Valami nem úgy működött, ahogy kellene, vagy a PixelLight magától bezárult? Kattints a jobb felső sarokban a <b>?</b> gombra, majd a <b>Hibajelentés…</b> pontra. A PixelLight egyetlen ZIP-fájlt ír az asztalra. Ebben az van, hogy mit csinált a program az utóbbi indításokkor, az összeomlási fájlok, ha vannak, a beállítások és a számítógép adatai, például a videokártya típusa. A neved, a számítógép neve és a mappáid nem szerepelnek a szövegekben, a fájlnevek viszont megmaradnak. Az összeomlási fájlokban a program memóriájának kis részletei is benne lehetnek. Ha egy bizonyos fotóval van baj, azt is hozzáadhatod.</p>
+<p>A program semmit sem küld el. Ha szeretnéd, nézz bele a fájlba, aztán küldd el annak, akitől a PixelLightot kaptad, és írd meg, mit csináltál éppen, amikor a hiba jött.</p>
 <h3>Hol vannak a beállítások?</h3>
 <p>A <code>%LOCALAPPDATA%\PixelLight</code> mappában. Ezt írd be az Intéző címsorába. Ha bezárt PixelLight mellett törlöd a <code>settings.json</code> fájlt, a program az eredeti beállításokkal indul. Az <code>edits</code> és a <code>presets</code> mappát ne töröld.</p>
 

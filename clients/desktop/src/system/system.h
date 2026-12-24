@@ -26,6 +26,8 @@ void useDarkFrame(SDL_Window * window);
 /// The font of the system for text in weight 400 or 600. Empty where the shipped font is used. It is read from its place
 /// and must not be copied, because its licence does not allow that.
 std::filesystem::path systemFont(int weight);
+/// Called when Windows logs off or shuts down, which kills the program without a normal end.
+void onEndOfSession(SDL_Window * window, void (*function)());
 /// Text output goes to the console the program was started from.
 void useParentConsole();
 double millisecondsSinceStart();

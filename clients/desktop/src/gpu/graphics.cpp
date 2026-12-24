@@ -1,5 +1,6 @@
 #include "gpu/graphics.h"
 
+#include "gpu/device_notes.h"
 #include "system/system.h"
 
 namespace desktop::gpu
@@ -10,6 +11,7 @@ DeviceInfo chooseFor(const Instance & instance, VkSurfaceKHR surface)
 {
     const std::vector<DeviceInfo> devices = instance.devices(surface);
     const DeviceInfo * chosen = chooseDevice(devices);
+    noteDevices(devices, chosen);
     if (!chosen)
         throw Failure("no graphics chip supports Vulkan 1.2 for this window");
     return *chosen;

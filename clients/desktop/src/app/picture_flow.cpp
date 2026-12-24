@@ -1,7 +1,7 @@
 #include "app/picture_flow.h"
 
-#include <cstdio>
 #include <utility>
+#include <log/log.h>
 #include <model/geometry.h>
 #include "logic/messages.h"
 #include "system/system.h"
@@ -308,8 +308,6 @@ bool PictureFlow::showPicture(FinishedPicture & picture, gpu::PictureSide side)
         std::unexpected(picture.picture.error());
     if (!shown)
     {
-        std::fprintf(stderr, "Picture %llu: %s\n", static_cast<unsigned long long>(picture.number),
-            shown.error().message.c_str());
         m_editor.showNotice(couldNotShow(shown.error()));
         return false;
     }
@@ -326,7 +324,10 @@ bool PictureFlow::showPicture(FinishedPicture & picture, gpu::PictureSide side)
         m_editor.showNotice(detailSkipped());
     m_callbacks.on_shown();
     if (m_first_picture == 0.0)
+    {
         m_first_picture = system::millisecondsSinceStart();
+        logging::info("First picture after {:.0f} ms", m_first_picture);
+    }
     return true;
 }
 
