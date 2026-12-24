@@ -79,5 +79,8 @@ public:
     virtual void probe(const PhotoId & photo, Point sensor_point, float radius, ProbeDone done) = 0;
     /// The file with this path was moved or removed. Later requests read what is there then.
     virtual void forget(const PhotoId &) {}
+    /// The window shows the photo with both states side by side, so the noise reduction and the sharpening of both stay ready
+    /// when there is enough graphics memory. Null for the second state ends it.
+    virtual void compare(const PhotoId &, std::shared_ptr<const EditState>, std::shared_ptr<const EditState>) {}
 };
 }

@@ -23,7 +23,9 @@ GpuRenderer::GpuRenderer(std::shared_ptr<model::PhotoSource> source, RendererOpt
     if (options.display)
         context.vulkan_device = &options.display->device();
     m_scheduler = std::make_unique<Scheduler>(std::move(source),
-        [context = std::move(context)] { return std::make_unique<NapalmGpu>(context); }, options.photo_memory,
+        [context = std::move(context), memory = options.graphics_memory] {
+            return std::make_unique<NapalmGpu>(context, StageListener(), memory);
+        }, options.photo_memory,
         std::move(options.display));
 }
 
@@ -42,5 +44,11 @@ void GpuRenderer::probe(const model::PhotoId & photo, model::Point sensor_point,
 void GpuRenderer::forget(const model::PhotoId & photo)
 {
     m_scheduler->forget(photo);
+}
+
+void GpuRenderer::compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
+    std::shared_ptr<const model::EditState> before)
+{
+    m_scheduler->compare(photo, std::move(edited), std::move(before));
 }
 }

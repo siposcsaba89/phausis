@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -22,6 +23,8 @@ struct RendererOptions
     /// The renderer works on the device of the window, and requests with for_window get images of the window. Null: it
     /// has its own device, and all pictures come as pixels.
     std::shared_ptr<Display> display;
+    /// Bytes of graphics memory to work with, for tests. Not set: what the device has.
+    std::optional<uint64_t> graphics_memory;
 };
 
 /// Uses the device of the window or the best one of the computer. The graphics context is created with the first request.
@@ -40,6 +43,8 @@ public:
     void render(model::RenderRequest request, RenderDone done) override;
     void probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done) override;
     void forget(const model::PhotoId & photo) override;
+    void compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
+        std::shared_ptr<const model::EditState> before) override;
 private:
     std::unique_ptr<Scheduler> m_scheduler;
 };

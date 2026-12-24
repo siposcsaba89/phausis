@@ -20,7 +20,7 @@ model::Error notEnoughMemory()
     return {model::ErrorCode::IoFailure, "not enough memory"};
 }
 
-size_t bytesOnGpu(const model::SensorInfo & sensor)
+size_t bytesOnGpu(const model::SensorInfo & sensor, bool has_two_details = false)
 {
     const color::Rect2i & area = sensor.linearization.active_area;
     const size_t pixels = size_t(area.w) * area.h;
@@ -28,7 +28,7 @@ size_t bytesOnGpu(const model::SensorInfo & sensor)
     const size_t linear = pixels * 2;
     const size_t cell = size_t(cvl::LightBase::cellSize({area.w, area.h}));
     const size_t light_base = pixels / (cell * cell) * 16;
-    return pixels * 8 + halves + linear + light_base;
+    return (pixels * 8 + halves + light_base) * (has_two_details ? 2 : 1) + linear;
 }
 
 bool isThumbnail(const model::RenderRequest & request)
@@ -125,6 +125,49 @@ void Scheduler::forget(const model::PhotoId & photo)
     m_render_work.notify_all();
 }
 
+void Scheduler::compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
+    std::shared_ptr<const model::EditState> before)
+{
+    {
+        const Lock lock(m_mutex);
+        const DetailSettings detail = detailSettings(edited->detail);
+        m_comparison = Comparison{photo, detail, before ? detailSettings(before->detail) : detail};
+    }
+    m_render_work.notify_all();
+}
+
+std::optional<DetailSettings> Scheduler::comparedDetail(const RenderWork & work, const Photo & photo) const
+{
+    if (!m_comparison || m_comparison->photo != work.request.photo || m_comparison->edited == m_comparison->before ||
+        photo.too_large_for_detail)
+        return std::nullopt;
+    const bool is_before = detailSettings(work.request.state->detail) == m_comparison->before;
+    return is_before ? m_comparison->edited : m_comparison->before;
+}
+
+bool Scheduler::hasUnneededDetail(const model::PhotoId & id, const Photo & photo) const
+{
+    return photo.state == PhotoState::OnGpu && photo.has_two_details &&
+        (m_comparison->photo != id || m_comparison->edited == m_comparison->before);
+}
+
+void Scheduler::dropUnneededDetail(Lock & lock)
+{
+    for (auto & [id, photo] : m_photos)
+        if (hasUnneededDetail(id, photo))
+        {
+            photo.has_two_details = false;
+            photo.bytes = bytesOnGpu(photo.info.sensor);
+            const std::optional<DetailSettings> needed = m_comparison->photo == id ? std::optional(m_comparison->edited) : std::nullopt;
+            lock.unlock();
+            if (needed)
+                m_gpu->chooseDetail(*photo.image, *needed, nullptr);
+            m_gpu->dropOtherDetail(*photo.image);
+            lock.lock();
+            return;
+        }
+}
+
 void Scheduler::runRenderThread()
 {
     Lock lock(m_mutex);
@@ -134,8 +177,11 @@ void Scheduler::runRenderThread()
         const auto canPrepare = [this] { return !m_gpu && !m_gpu_was_prepared && !m_jobs.empty(); };
         m_render_work.wait(lock, [&] {
             return m_stop || !m_finished.empty() || nextJob() || canPrepare() ||
-                std::ranges::any_of(m_photos, [this](const auto & entry) { return canDrop(entry.first, entry.second); });
+                std::ranges::any_of(m_photos, [this](const auto & entry) {
+                    return canDrop(entry.first, entry.second) || hasUnneededDetail(entry.first, entry.second);
+                });
         });
+        dropUnneededDetail(lock);
         dropOutdatedPhotos(lock);
         if (m_stop)
         {
@@ -154,7 +200,7 @@ void Scheduler::runRenderThread()
             else
                 work(lock, job, photo);
         }
-        else
+        else if (canPrepare())
         {
             m_gpu_was_prepared = true;
             lock.unlock();
@@ -281,6 +327,9 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
     if (!only_detail)
         job->started = true;
     photo.last_used = ++m_uses;
+    const RenderWork * asked = std::get_if<RenderWork>(&job->work);
+    const std::optional<DetailSettings> compared = asked ? comparedDetail(*asked, photo) : std::nullopt;
+    const DetailSettings * other = compared ? &*compared : nullptr;
     lock.unlock();
 
     std::optional<model::Error> error;
@@ -294,12 +343,15 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
             {
                 const DetailSettings wanted = possibleDetail(*work, photo);
                 photo.too_large_for_detail |= !gpu().improveDetail(*photo.image,
-                    isShownAsItIs(work->request) ? wanted.withoutDetail() : wanted);
+                    isShownAsItIs(work->request) ? wanted.withoutDetail() : wanted, other);
             }
             else if (work->request.output_size.width > gpu().maxImageSize().width)
                 error = {model::ErrorCode::InvalidValue, "the image is too wide for the graphics device"};
             else
+            {
+                gpu().chooseDetail(*photo.image, possibleDetail(*work, photo), other);
                 error = renderStrip(*work, photo);
+            }
         }
         else
         {
@@ -325,7 +377,12 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
     else if (!failure.empty())
         return failed(lock, job, failure);
     else if (only_detail)
+    {
+        photo.has_two_details = gpu().hasTwoDetails(*photo.image);
+        photo.bytes = bytesOnGpu(photo.info.sensor, photo.has_two_details);
+        freeMemory(lock, 0);
         return;
+    }
     else if (RenderWork * work = std::get_if<RenderWork>(&job->work))
     {
         if (work->next_row < work->request.output_size.height)

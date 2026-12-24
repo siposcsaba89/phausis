@@ -124,9 +124,15 @@ public:
     {
         return m_gpu.hasDetail(photo, settings);
     }
-    bool improveDetail(render::GpuPhoto & photo, const render::DetailSettings & settings) override
+    void chooseDetail(render::GpuPhoto & photo, const render::DetailSettings & settings, const render::DetailSettings * other) override
     {
-        return m_gpu.improveDetail(photo, settings);
+        m_gpu.chooseDetail(photo, settings, other);
+    }
+    bool hasTwoDetails(const render::GpuPhoto & photo) const override { return m_gpu.hasTwoDetails(photo); }
+    void dropOtherDetail(render::GpuPhoto & photo) override { m_gpu.dropOtherDetail(photo); }
+    bool improveDetail(render::GpuPhoto & photo, const render::DetailSettings & settings, const render::DetailSettings * other) override
+    {
+        return m_gpu.improveDetail(photo, settings, other);
     }
     void render(const render::GpuPhoto & photo, const render::RenderSetup & setup, const render::Strip & strip,
         std::span<std::byte> pixels, render::StripStatistics * statistics) override
@@ -359,7 +365,7 @@ TEST(GpuDetail, RemovesNoiseAndCanBeTakenBack)
     };
     const auto improve = [&](const render::DetailSettings & settings) {
         for (int i = 0; i < 100 && !gpu.hasDetail(*photo, settings); ++i)
-            gpu.improveDetail(*photo, settings);
+            gpu.improveDetail(*photo, settings, nullptr);
         EXPECT_TRUE(gpu.hasDetail(*photo, settings));
     };
     const auto before = gpu.read(*photo, area);
@@ -367,6 +373,48 @@ TEST(GpuDetail, RemovesNoiseAndCanBeTakenBack)
     EXPECT_LT(deviation(gpu.read(*photo, area)), 0.5f * deviation(before));
     improve({});
     EXPECT_TRUE(gpu.read(*photo, area) == before);
+}
+
+TEST(GpuDetail, TwoResultsAreTheSameAsEachAlone)
+{
+    const model::PhotoInfo info = testInfo(SENSOR.width, SENSOR.height);
+    const std::vector<std::byte> samples = noise(SENSOR, 1);
+    const render::PixelRect area{0, 0, SENSOR.width, SENSOR.height};
+    const render::DetailSettings edited{1.0f, 1.0f, 1.5f}, before{0.5f, 1.0f, 0.0f, true};
+    const auto improve = [](render::Gpu & gpu, render::GpuPhoto & photo, const render::DetailSettings & settings,
+                            const render::DetailSettings * other) {
+        int steps = 0;
+        for (; steps < 100 && !gpu.hasDetail(photo, settings); ++steps)
+            gpu.improveDetail(photo, settings, other);
+        gpu.chooseDetail(photo, settings, other);
+        return steps;
+    };
+    for (const uint64_t memory : {uint64_t(4) << 30, uint64_t(100) << 20})
+    {
+        render::NapalmGpu gpu(NO_CACHE, {}, memory);
+        const auto alone = gpu.load(info, samples, false), photo = gpu.load(info, samples, false);
+        improve(gpu, *alone, edited, nullptr);
+        const auto edited_colours = gpu.read(*alone, area);
+        improve(gpu, *alone, before, nullptr);
+        const auto before_colours = gpu.read(*alone, area);
+        EXPECT_FALSE(gpu.hasTwoDetails(*alone));
+
+        improve(gpu, *photo, edited, &before);
+        improve(gpu, *photo, before, &edited);
+        const bool has_room = memory > uint64_t(1) << 30;
+        EXPECT_EQ(gpu.hasTwoDetails(*photo), has_room);
+        EXPECT_TRUE(gpu.read(*photo, area) == before_colours);
+        EXPECT_EQ(improve(gpu, *photo, edited, &before) == 0, has_room);
+        EXPECT_TRUE(gpu.read(*photo, area) == edited_colours);
+        EXPECT_EQ(improve(gpu, *photo, before, &edited) == 0, has_room);
+        EXPECT_TRUE(gpu.read(*photo, area) == before_colours);
+        const render::DetailSettings next{1.0f, 1.0f, 0.5f};
+        improve(gpu, *photo, next, &before);
+        EXPECT_EQ(gpu.hasDetail(*photo, before), has_room) << "a new edit replaces only the edited side";
+        gpu.dropOtherDetail(*photo);
+        EXPECT_FALSE(gpu.hasDetail(*photo, before));
+        EXPECT_TRUE(gpu.hasDetail(*photo, next));
+    }
 }
 
 TEST(GpuReduction, AveragesTheClippedPixels)
@@ -799,7 +847,7 @@ TEST_F(GpuLight, FollowsTheDetailOfThePhoto)
     const render::DetailSettings settings{1.0f, 1.0f, 1.0f};
     for (const auto & photo : {drawn_before.get(), fresh.get()})
         for (int i = 0; i < 100 && !gpu.hasDetail(*photo, settings); ++i)
-            gpu.improveDetail(*photo, settings);
+            gpu.improveDetail(*photo, settings, nullptr);
     const std::vector<uint16_t> clean = draw(*drawn_before, setup);
     EXPECT_FALSE(clean == noisy);
     EXPECT_TRUE(clean == draw(*fresh, setup));

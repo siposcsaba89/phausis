@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include "gpu.h"
 #include "request_support.h"
@@ -14,6 +15,7 @@ struct FakeGpuState
     std::function<void()> on_create = [] {};
     bool has_detail_work = false;
     bool has_memory_for_detail = true;
+    bool has_memory_for_two = true;
     model::Size max_image_size{20000, 20000};
     std::atomic<int> created = 0;
     std::atomic<int> photos = 0;
@@ -53,6 +55,7 @@ public:
         char name;
         model::Size size;
         render::DetailSettings detail;
+        std::optional<render::DetailSettings> other;
         int detail_steps = 0;
     };
     static constexpr int DETAIL_STEPS = 3;
@@ -82,17 +85,42 @@ public:
 
     bool hasDetail(const render::GpuPhoto & photo, const render::DetailSettings & settings) const override
     {
-        return !m_state.has_detail_work || static_cast<const Photo &>(photo).detail == settings;
+        const Photo & known = static_cast<const Photo &>(photo);
+        return !m_state.has_detail_work || known.detail == settings || known.other == settings;
     }
 
-    bool improveDetail(render::GpuPhoto & changed, const render::DetailSettings & settings) override
+    void chooseDetail(render::GpuPhoto & photo, const render::DetailSettings & settings, const render::DetailSettings *) override
+    {
+        Photo & known = static_cast<Photo &>(photo);
+        if (known.other == settings)
+            std::swap(known.detail, *known.other);
+    }
+
+    bool hasTwoDetails(const render::GpuPhoto & photo) const override
+    {
+        return static_cast<const Photo &>(photo).other.has_value();
+    }
+
+    void dropOtherDetail(render::GpuPhoto & photo) override
+    {
+        m_state.add("drop");
+        static_cast<Photo &>(photo).other.reset();
+    }
+
+    bool improveDetail(render::GpuPhoto & changed, const render::DetailSettings & settings, const render::DetailSettings * other) override
     {
         Photo & photo = static_cast<Photo &>(changed);
         m_state.add(std::string("detail ") + photo.name);
         if (!m_state.has_memory_for_detail && !settings.isOff())
             return false;
         if (settings.isOff() || ++photo.detail_steps % DETAIL_STEPS == 0)
+        {
+            if (!other || !m_state.has_memory_for_two)
+                photo.other.reset();
+            else if (photo.detail == *other)
+                photo.other = photo.detail;
             photo.detail = settings;
+        }
         return true;
     }
 
