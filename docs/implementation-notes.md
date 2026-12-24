@@ -1205,6 +1205,8 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - `DialogList` in `dialog_content.h` is a list of any length in a dialog. Only the rows in view exist, so 5,000 names are no slower than 20.
 - Every photo reads the names in its folder again before its files are touched. 1,000 photos in one folder took 4 s, and 5,000 took 75 s.
 - `--check-gallery` needs a copy that keeps the times of the files (`cp -a`), because JPEGs are matched by time.
+- `--part 1/3` runs a third of `--check-gallery`. The three parts and `--check` can run at the same time, in about 50 s instead of 155 s, when each has its own
+  copy of the folder and its own `LOCALAPPDATA`. A check that needs the state another one leaves belongs in the same group in `runGalleryChecks()`.
 
 ## Work package C10: data of the photo
 

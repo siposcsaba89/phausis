@@ -22,6 +22,7 @@ struct DevOptions
     int delay = 0;
     bool measure = false;
     bool gallery = false;
+    dev::Part part;
     bool scroll = false;
     bool show_window = false;
     std::optional<std::filesystem::path> checks;
@@ -56,6 +57,17 @@ DevOptions readOptions(int count, char ** arguments)
             options.start.catalogue = fromUtf8(arguments[++i]);
         else if (next && argument == "--language")
             options.start.language = arguments[++i];
+        else if (next && argument == "--part")
+        {
+            const std::string part = arguments[++i];
+            const int first = std::atoi(part.c_str()), count = std::atoi(part.substr(part.find('/') + 1).c_str());
+            if (first < 1 || first > count)
+            {
+                std::fprintf(stderr, "A part is written like 1/3\n");
+                std::exit(1);
+            }
+            options.part = {size_t(first - 1), size_t(count)};
+        }
         else if (next && argument == "--delay")
             options.delay = std::atoi(arguments[++i]);
         else if (next && argument == "--check")
@@ -117,7 +129,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     script.settle();
     int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
         options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
-        options.gallery ? dev::runGalleryChecks(application, script) :
+        options.gallery ? dev::runGalleryChecks(application, script, options.part) :
         options.scroll ? dev::runScrollCheck(application, script) :
         options.measure ? dev::runMeasurements(application, script) :
         dev::runScreenshots(application, script, *options.screenshots);
