@@ -27,6 +27,7 @@
 #include "app/picture_flow.h"
 #include "app/preset_tasks.h"
 #include "app/rename_dialog.h"
+#include "app/resting_photo.h"
 #include "app/screen_colour_tasks.h"
 #include "app/settings_tasks.h"
 #include "app/ui.h"
@@ -293,6 +294,7 @@ private:
     std::unique_ptr<ScreenColourTasks> m_screen_colours;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureFlow> m_flow;
+    std::unique_ptr<RestingPhoto> m_resting_photo;
 
     bool m_in_gallery = true;
     bool m_show_opened = false; /// the editor appears with the photo that is being opened

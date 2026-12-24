@@ -47,6 +47,7 @@ public:
     void chooseSources(const model::PhotoId & photo, model::Spots spots, std::vector<size_t> chosen, model::Priority priority,
         SpotsDone done) override;
     void forget(const model::PhotoId & photo) override;
+    void releasePhotos() override;
     void compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
         std::shared_ptr<const model::EditState> before) override;
     bool hasLittleMemory() const override;
@@ -175,6 +176,7 @@ private:
     std::map<model::PhotoId, Photo> m_photos;
     std::optional<model::PhotoId> m_visible_photo;
     std::optional<Comparison> m_comparison;
+    bool m_releases_photos = false;
     std::atomic<bool> m_has_little_memory = true;
 
     std::unique_ptr<Gpu> m_gpu; /// this and the next members belong to the render thread

@@ -52,6 +52,11 @@ void GpuRenderer::forget(const model::PhotoId & photo)
     m_scheduler->forget(photo);
 }
 
+void GpuRenderer::releasePhotos()
+{
+    m_scheduler->releasePhotos();
+}
+
 void GpuRenderer::compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
     std::shared_ptr<const model::EditState> before)
 {

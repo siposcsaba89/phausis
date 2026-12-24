@@ -112,6 +112,7 @@ Application::~Application()
     m_steps.reset();
     m_progress.reset();
     m_dialogs.reset();
+    m_resting_photo.reset();
     m_flow.reset();
     m_explorer.reset();
     m_photo_data.reset();
@@ -219,6 +220,7 @@ void Application::startPictures()
             .fail = [this](const model::Error & error) { fail(error); },
             .scale = [this] { return windowScale(); }});
     m_flow->addActions(m_actions);
+    m_resting_photo = std::make_unique<RestingPhoto>(m_renderer);
 }
 
 void Application::startCore(common::DataLock lock)
@@ -465,7 +467,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     std::vector<std::optional<core::Time>> deadlines{m_workspace->nextDeadline(), m_gallery->nextDeadline(),
              m_explorer->nextDeadline(), m_photo_data->nextDeadline(), m_progress->nextDeadline(),
-             m_import->nextDeadline(), m_idle_thumbnails->nextDeadline()};
+             m_import->nextDeadline(), m_idle_thumbnails->nextDeadline(), m_resting_photo->nextDeadline()};
     for (const PhotoTool * tool : m_photo_tools)
         deadlines.push_back(tool->nextDeadline());
     for (const std::optional<core::Time> & deadline : deadlines)
@@ -492,6 +494,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         tool->update();
     updatePhotoData();
     m_idle_thumbnails->update(m_in_gallery && !isPaused() && !m_dialogs->isOpen() && m_workspace->jobs().isIdle());
+    if (m_resting_photo->update(m_in_gallery && m_editor->document()))
+        m_flow->loadAgain();
     if (paused || !m_running)
         return m_running;
     if (m_in_gallery && m_gallery->hasThumbnails())
