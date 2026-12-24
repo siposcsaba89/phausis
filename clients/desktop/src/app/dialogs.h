@@ -32,6 +32,8 @@ public:
     void showMenu(std::vector<MenuItem> items, model::Point place);
     /// The drop-down list of a control of any document. The control has the class "open" meanwhile.
     void showList(Rml::Element & control, std::vector<MenuItem> items);
+    /// Stays open when an item is chosen. The function is called before each frame.
+    void showLiveList(Rml::Element & control, std::function<std::vector<MenuItem>()> describe);
     /// For a tile of the open dialog. Empty when it has no picture. Those that are not seen any more are dropped.
     void addPicture(size_t picture, std::optional<Thumbnail> thumbnail);
     /// The numbers get another meaning.
@@ -119,6 +121,7 @@ private:
     void openField(size_t field, Rml::Element & button);
     void focusFirst();
     void focusItem(Rml::Element & item);
+    void refreshItems();
     void measureMenu();
     void placeMenu();
     void press(size_t button);
@@ -137,6 +140,7 @@ private:
     Rml::DataModelHandle m_model;
     Content m_content;
     std::vector<MenuItem> m_items;
+    std::function<std::vector<MenuItem>()> m_describe_items; /// of a list that stays open
     DescribeDialog m_describe;
     std::vector<DialogField> m_fields; /// as described last
     std::function<void(size_t)> m_toggle_row;

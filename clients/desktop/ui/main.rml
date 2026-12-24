@@ -43,6 +43,7 @@
         <div class="tools" data-if="!in_gallery &amp;&amp; !is_jpeg">
             <button class="tool bare" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint | rml}}</div></button>
             <button class="tool bare" data-class-off="!enabled_redo" data-event-click="act('redo')"><icon name="redo"/><div class="tip">{{redo_hint | rml}}</div></button>
+            <button class="tool bare" id="history-button" data-class-off="!enabled_show_history" data-event-click="act('show_history')"><icon name="history"/><div class="tip">[[topbar.history_tip]]</div></button>
             <button class="tool" id="presets-button" data-class-off="!can_change" data-event-click="open_list('presets')"><icon name="presets"/><span class="label">[[topbar.presets]]</span><div class="tip">[[topbar.presets_tip]]</div></button>
             <button class="tool" data-class-off="!enabled_reset_all" data-event-click="act('reset_all')"><icon name="reset"/>[[topbar.reset]]<div class="tip">[[topbar.reset_tip]]</div></button>
             <button class="tool" id="export-button" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>

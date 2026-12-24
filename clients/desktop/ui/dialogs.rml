@@ -58,7 +58,7 @@
 <div id="menu-layer" data-if="is_menu" data-event-mousedown="press_outside">
     <div id="menu" class="popup" data-class-list="is_list">
         <div data-for="item, i : items">
-            <button data-class-group="item.starts_group" data-class-on="item.is_chosen" data-class-off="!item.is_enabled" data-event-click="choose(i)"><icon name="check"/><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys | rml}}</span></button>
+            <button data-class-group="item.starts_group" data-class-on="item.is_chosen" data-class-off="!item.is_enabled" data-class-undone="item.is_undone" data-event-click="choose(i)"><icon name="check"/><span class="name">{{item.label | rml}}</span><span class="keys">{{item.keys | rml}}</span></button>
         </div>
     </div>
 </div>

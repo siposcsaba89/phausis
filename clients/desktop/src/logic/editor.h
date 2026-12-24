@@ -89,6 +89,8 @@ public:
     /// During a change they only cancel it. They do nothing while a tool is open.
     void undo();
     void redo();
+    /// To any step of the history, as undo() and redo().
+    void goTo(size_t position);
     /// What undo() and redo() would take back or repeat. Null when there is nothing.
     const core::HistoryEntry * undoStep() const;
     const core::HistoryEntry * redoStep() const;

@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <format>
 #include <functional>
+#include <core/commands.h>
 #include <core/presets.h>
 #include <rawio/jpeg_files.h>
 #include "logic/messages.h"
@@ -289,6 +290,33 @@ void showPresets(Application & application, Script & script, const std::string &
 }
 }
 
+namespace
+{
+void showHistory(Application & application, Script & script, const std::string & name, const Save & save)
+{
+    Editor & editor = application.editor();
+    const size_t start = editor.document()->history().position();
+    editor.set(model::ParamId::temperature, 5200.0f);
+    editor.set(model::ParamId::noise_reduction, std::string("off"));
+    editor.turn(1);
+    core::apply(application.workspace(), editor.document()->photo(), {{{model::ParamId::exposure, 0.3f}, {model::ParamId::contrast, 12.0f},
+        {model::ParamId::shadows, 25.0f}, {model::ParamId::vibrance, 10.0f}}}, core::Operation::SetSeveral, core::Actor::Ai, nullptr);
+    editor.reset(model::ParamId::temperature);
+    editor.set(model::ParamId::crop, color::Crop{0.1f, 0.1f, 0.7f, 0.7f});
+    script.settle();
+    script.move(script.middleOf(script.find("#history-button")));
+    script.runFor(900);
+    save("history_tip_" + name);
+    script.key(SDLK_H, SDL_KMOD_LCTRL);
+    script.settle();
+    script.click(script.middleOf(application.dialogs().document().QuerySelector("#menu > div:nth-child(3) button")));
+    save("history_" + name);
+    script.key(SDLK_ESCAPE);
+    editor.goTo(start);
+    script.settle();
+}
+}
+
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder)
 {
     std::filesystem::create_directories(folder);
@@ -349,6 +377,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.settle();
         showComparison(application, script, name, save);
         showPresets(application, script, name, save);
+        showHistory(application, script, name, save);
         script.click(script.middleOf(script.control("tint")->QuerySelector("input")));
         script.click(script.middleOf(script.find(".zoombar .full")));
         script.settle();
@@ -385,7 +414,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.key(SDLK_W);
         application.editor().showNotice(couldNotSave({"IMG_0001.CR2"}));
         script.settle();
-        script.move(script.middleOf(script.find(".tools .tool:nth-child(4)")));
+        script.move(script.middleOf(script.find(".tools .tool:nth-child(5)")));
         script.runFor(900);
         save("reset_small");
         script.key(SDLK_ESCAPE);

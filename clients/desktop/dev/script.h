@@ -86,6 +86,7 @@ void showComparison(Application & application, Script & script, const std::strin
 int measureComparison(Application & application, Script & script);
 /// Needs an open photo and a settings file that is kept between the two runs.
 int runPanelCheck(Application & application, Script & script, bool was_restarted);
+void checkHistory(Application & application, Script & script, class Report & report);
 void checkPresets(Application & application, Script & script, class Report & report);
 void checkExplorer(Application & application, Script & script, class Report & report);
 /// Puts one file of a few bytes into the recycle bin.

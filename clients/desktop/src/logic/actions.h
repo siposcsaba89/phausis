@@ -84,6 +84,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "show_editor", .key = {'e'}},
     {.name = "undo", .key = {'z', With::Control}, .while_typing = true, .repeats = true},
     {.name = "redo", .key = {'y', With::Control}, .other_key = {'z', With::ControlShift}, .while_typing = true, .repeats = true},
+    {.name = "show_history", .key = {'h', With::Control}, .scope = Scope::Editor, .while_typing = true},
     {.name = "cancel", .key = {KeyPress::Escape, With::Anything}, .while_typing = true},
     {.name = "dismiss_notice"},
     {.name = "full_screen", .key = {KeyPress::F11, With::Anything}, .while_typing = true},

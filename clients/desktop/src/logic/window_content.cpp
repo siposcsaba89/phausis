@@ -6,6 +6,7 @@
 #include <utility>
 #include <core/file_system.h>
 #include "logic/histogram.h"
+#include "logic/history_list.h"
 #include "logic/messages.h"
 
 namespace desktop
@@ -162,8 +163,9 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
     content.can_change = document->checkEditable().has_value();
     content.can_mark = save_state != SaveState::ViewOnly;
     content.is_jpeg = is_jpeg;
-    content.undo_hint = texts("history.undo", {{"step", stepLabel(texts, editor.undoStep())}});
-    content.redo_hint = texts("history.redo", {{"step", stepLabel(texts, editor.redoStep())}});
+    const size_t position = document->history().position();
+    content.undo_hint = texts("history.undo", {{"step", editor.undoStep() ? stepText(texts, *document, position) : std::string()}});
+    content.redo_hint = texts("history.redo", {{"step", editor.redoStep() ? stepText(texts, *document, position + 1) : std::string()}});
     content.rating = document->mark().rating;
     content.zoom_text = texts.percent(view.zoom() * 100.0);
     return content;

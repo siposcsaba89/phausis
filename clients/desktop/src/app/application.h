@@ -181,6 +181,8 @@ private:
     void addActions();
     void undo();
     void redo();
+    bool canShowHistory() const;
+    void showHistory();
     void zoomTo(double zoom);
     void openPhoto(int photo);
     void openNeighbour(int step);
