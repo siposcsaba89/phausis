@@ -53,6 +53,14 @@ public:
         });
     }
 
+    bool hasThumbnail(const std::string & key) override
+    {
+        return m_file.use([&](Database & database) {
+            Database::Query query(database, "SELECT 1 FROM thumbnails WHERE key = ?");
+            return query.bind(key).next();
+        });
+    }
+
     void storeThumbnail(const std::string & key, std::span<const std::byte> jpeg) override
     {
         m_file.use([&](Database & database) {

@@ -54,7 +54,9 @@ TEST_F(PhotoCacheTest, KeepsPictures)
     {
         const auto cache = open();
         EXPECT_FALSE(cache->findThumbnail("a"));
+        EXPECT_FALSE(cache->hasThumbnail("a"));
         cache->storeThumbnail("a", picture(1));
+        EXPECT_TRUE(cache->hasThumbnail("a"));
         cache->storeThumbnail("a", picture(2));
     }
     const auto cache = open();

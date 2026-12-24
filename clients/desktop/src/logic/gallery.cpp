@@ -26,6 +26,7 @@ constexpr std::chrono::milliseconds FACTS_PAUSE{500};
 constexpr std::chrono::milliseconds MARK_PAUSE{250};
 constexpr std::chrono::milliseconds DETAILS_PAUSE{1000};
 constexpr std::chrono::milliseconds SHARPNESS_PAUSE{3000}; /// so the photos do not move all the time
+constexpr size_t MOST_PREPARED = 5000; /// a larger folder would push everything else out of the cache
 constexpr int MOST_TRIES = 4;
 constexpr std::chrono::milliseconds FIRST_PAUSE{1000}; /// doubled after every try
 
@@ -824,6 +825,25 @@ void Gallery::want(std::vector<int> photos)
         return;
     m_wanted = std::move(photos);
     schedule();
+}
+
+void Gallery::prepareThumbnails(bool is_allowed)
+{
+    if (is_allowed && !m_listing && std::exchange(m_prepared_order, m_order_number) != m_order_number)
+    {
+        std::vector<catalog::FileStamp> files;
+        for (const int index : m_shown)
+            if (const GalleryPhoto & photo = m_photos[size_t(index)]; !photo.is_edited && !photo.has_no_preview && !photo.is_arriving &&
+                files.size() < MOST_PREPARED)
+                files.push_back(photo.stamp);
+        m_loader.prepare(std::move(files));
+    }
+    m_loader.allowPreparing(is_allowed);
+}
+
+bool Gallery::isPrepared() const
+{
+    return m_shows_all || (m_prepared_order == m_order_number && m_loader.isPrepared());
 }
 
 void Gallery::schedule()

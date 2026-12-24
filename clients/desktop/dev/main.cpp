@@ -27,7 +27,9 @@ struct DevOptions
     bool gallery = false;
     dev::Part part;
     bool scroll = false;
+    bool prepares = false; /// waits for the thumbnails out of sight before scrolling
     bool show_window = false;
+    bool hide_window = false; /// also for the measurements, whose times then leave out the compositor
     std::optional<std::filesystem::path> checks;
     std::optional<std::filesystem::path> catalogue;
     std::optional<std::filesystem::path> screenshots;
@@ -59,8 +61,12 @@ DevOptions readOptions(int count, char ** arguments)
             options.gallery = true;
         else if (argument == "--show-window")
             options.show_window = true;
+        else if (argument == "--hide-window")
+            options.hide_window = true;
         else if (argument == "--check-scrolling")
             options.scroll = true;
+        else if (argument == "--prepared")
+            options.prepares = true;
         else if (next && argument == "--cache")
             options.start.thumbnail_cache = fromUtf8(arguments[++i]);
         else if (next && argument == "--settings")
@@ -136,7 +142,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     options.start.only_input_from = dev::Script::DEVICE;
     options.start.focus = false;
     options.start.places = std::make_shared<SimulatedPlaces>();
-    options.start.hidden = !options.show_window && !options.measure && !options.scroll;
+    options.start.hidden = options.hide_window || (!options.show_window && !options.measure && !options.scroll);
     if (options.start.language.empty())
         options.start.language = Texts::ENGLISH;
     if (!options.start.catalogue)
@@ -165,7 +171,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
         options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
         options.gallery ? dev::runGalleryChecks(application, script, options.part) :
-        options.scroll ? dev::runScrollCheck(application, script) :
+        options.scroll ? dev::runScrollCheck(application, script, options.prepares) :
         options.measure ? dev::runMeasurements(application, script) :
         options.compare ? dev::measureComparison(application, script) :
         options.spots ? dev::measureSpots(application, script) :

@@ -17,6 +17,7 @@
 #include "app/explorer.h"
 #include "app/export_dialog.h"
 #include "app/file_tasks.h"
+#include "app/idle_thumbnails.h"
 #include "app/import_dialog.h"
 #include "app/job_progress.h"
 #include "app/main_loop.h"
@@ -280,6 +281,7 @@ private:
     std::unique_ptr<MarkTasks> m_marks;
     std::unique_ptr<FilterTasks> m_filters;
     std::unique_ptr<SharpnessTasks> m_sharpness;
+    std::unique_ptr<IdleThumbnails> m_idle_thumbnails;
     std::unique_ptr<FileTasks> m_files;
     std::unique_ptr<ExportDialog> m_export;
     std::unique_ptr<RenameDialog> m_rename;
