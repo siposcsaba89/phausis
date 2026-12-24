@@ -1919,8 +1919,7 @@ The plan for RW2, RAF, PEF and the gaps is `docs/raw-formats-plan.md`.
   the import, the file commands, the file dialog and the text for an empty folder use this list.
 - **A new format** touches `formats.cpp`, `CMakeLists.txt` of rawdecode, `edit_files.cpp` and its own file. Then come a small file for
   `test_damaged_files.cpp`, the lines in `camera_matrices.cpp`, and the two manuals and these notes.
-- **Colour filters:** `Info::cfa` has `cfa_size` x `cfa_size` entries. `checkGeometry()` accepts Bayer and X-Trans (8 red, 20 green, 8 blue). `checkPattern()` in
-  `native_photo.cpp` refuses X-Trans until the pipeline can show it, but the previews in the file work. Bayer readers call `setBayerPattern()` or write the first four entries.
+- **Colour filters:** `Info::cfa` has `cfa_size` x `cfa_size` entries. `checkGeometry()` accepts Bayer and X-Trans (8 red, 20 green, 8 blue). Bayer readers call `setBayerPattern()` or write the first four entries.
 - **`baseline_exposure`** goes into the profile of the photo as for DNG.
 - **`bits.h`** reads bits from either end of the bytes, up to 32 at once, gives zeros behind the end and counts them. **`unpack.h`** has packed samples and words of
   16 bits. ORF, NEF and ARW use them. The lossless JPEG (it skips stuffed bytes) and the files from LibRaw keep their own.
@@ -1999,7 +1998,6 @@ The crop for other aspect ratios and the lens data in the file (0xF00B, 0xF00F, 
 - `color::MosaicInfo` has `PATTERN_XTRANS` and the 6 x 6 table of the active area. `color/mosaic.h` has `colourAt(mosaic, x, y)` for all code on the processor, and `cellSide()`: 2 or 3.
 - The cells of the analysis, the dust search and the noise patches use them. The fringe measurement gives no result for X-Trans, so Lensfun is used.
 - **A block of 3 x 3 has 5 green, 2 red and 2 blue samples only when it is aligned to the table.** Crops are not, so `sensor_cells.cpp` counts the samples of each colour. Highlights need the same care.
-- `checkSensor()` still refuses X-Trans, because there is no kernel.
 
 Bayer is unchanged: old and new cells and dust sources are equal for the four patterns, and 26 older files export the same bytes.
 
@@ -2045,7 +2043,42 @@ That needs step 2 in two parts, first along the line, then across. The tile is 3
 - Outside of the picture the mosaic goes on with the nearest place that is a multiple of 6 away. A mirror, as for Bayer, gives wrong colours.
 - Input is white-balanced. The constants of the direction and green noise are for black 0 and white 1.
 - `checkSensor()` has to accept the pattern, and the hot-pixel limit of `detail_repair` has to be off.
-- The refusal in `checkPattern()` goes in X5. DNG files with X-Trans are refused in `dng_photo.cpp`.
+- DNG files with X-Trans are refused in `dng_photo.cpp`.
+
+## X-Trans: kernel, highlights and first photos (packages X3, X4 and X5)
+
+Image version 14. Bayer photos did not change: all 244 reference images are identical, and 13 exports of nine makes and formats have the same bytes.
+
+- **`demosaic_xtrans.cl`** is the prototype with 32-bit numbers in groups of 16 x 16, 14.4 KB of local memory. `RGBLinearize::demosaic()` chooses it by the pattern.
+  The weights of step 2 depend only on the place in the pattern, so each group calculates them once for its 36 places.
+- **Against the prototype:** parts of 1201 x 900 pixels of the X-T1, X-T3, X-T5 and X-E1, borders included, differ by at most 0.02 of 65535.
+- **The table** starts at the first pixel of the image that the kernel gets. `color::startingAt()` moves it for the tiles of the detail work.
+- **Outside of the photo** `repeated()` (`inside()` in `highlights.cl`) goes on in steps of 6. Each kernel file has its own copy, as with `mirror()`.
+- **No hot-pixel limit:** `detail_part_of_xtrans` takes the place of `detail_repair`, and `Highlights::repair()` gets the limit 0.
+- **Highlights:** `highlight_colours_xtrans` takes the mean of each colour in blocks of 3 x 3, so they need not be aligned to the table. `highlight_repair` is shared and looks up the colour.
+- **Private arrays with a variable index made the kernel twice as slow** on the GTX 1080 (80 instead of 37 ms). Vectors and written-out rows avoid them.
+
+Measured on a GTX 1080, with other programs running:
+
+| | 26 MP (X-H2S) | 40 MP (X-T5) | 24 MP Bayer |
+|---|---|---|---|
+| Demosaic alone | 37 ms | 57 ms | 5.4 ms |
+| Loading with highlights | 90 ms | 135 ms | |
+| All detail work | 540 ms | 720 ms | |
+
+This is about twice the estimate of the prototype.
+
+**Looked at beside the JPEGs of 13 cameras** (X-E1, X-T1, X-T3, X-T5, X20, X70, X-H2S, X-T10, X-T30, X100VI, XQ1, X-Pro1, X-H1): framing, turn and white balance are right.
+Noise at ISO 4000 (X-T10) and 6400 (X70) is fine grain without maze or worms. No sample had more than ISO 6400. The highlight repair takes the purple edge off a dark clock hand in front of a lamp and adds none.
+
+Worse than the JPEG of the camera:
+
+- **Too bright.** Files with a RawExposureBias of -0.72 are 0.6 to 0.9 stops brighter than their JPEG, so bright skies become white. The Bayer X-A1 does the same, so it is not the demosaic. With -1.72 the
+  difference is 0.2 to 0.3 stops. `baseline_exposure` of RAF should be looked at again.
+- Twigs in front of a bright sky keep blue and purple fringes of the lens (X-H1). The fringes are not measured for X-Trans, and the numbers in the file are not used.
+- Very saturated blue becomes violet, and orange glass that is clipped becomes pink or white (X-T10). There is no camera look for Fujifilm yet.
+
+`damage.py` with AddressSanitizer: 900 copies of the XQ1, X-T10 and X-T3 without a failure. 60 damaged files went through the whole export without a crash.
 
 ## JPEGs without a raw file (package C17)
 
