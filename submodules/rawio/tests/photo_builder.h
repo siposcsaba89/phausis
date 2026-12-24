@@ -145,6 +145,7 @@ struct Cr2Changes
     ChangeTags raw = [](Directory &) {};
     ChangeTags notes = [](Directory &) {};
     ChangeTags exif = [](Directory &) {};
+    std::string model = "Canon EOS 77D";
 };
 
 /// The sensor data is stored in two strips of 40 and 24 columns.
@@ -192,7 +193,7 @@ inline Bytes makeCr2(const std::vector<uint16_t> & samples, const Cr2Changes & c
     thumbnail.longs(0x0201, {append(file, small)}).longs(0x0202, {uint32_t(small.size())});
     const uint32_t thumbnail_at = thumbnail.appendTo(file);
     Directory root;
-    root.text(0x010F, "Canon").text(0x0110, "Canon EOS 77D").shorts(0x0112, {6}).longs(0x8769, {exif_at})
+    root.text(0x010F, "Canon").text(0x0110, changes.model).shorts(0x0112, {6}).longs(0x8769, {exif_at})
         .longs(0x0111, {append(file, large)}).longs(0x0117, {uint32_t(large.size())});
     patch32(file, 4, root.appendTo(file, thumbnail_at));
     patch32(file, 12, raw.appendTo(file));
