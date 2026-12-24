@@ -35,8 +35,8 @@ public:
     /// See Screen::draw().
     model::Result<bool> draw(model::Size window, const std::function<void()> & paint);
     model::Result<void> show(Picture picture, PictureSide side = PictureSide::Edited);
-    /// Ends the comparison of both sides and gives back its memory.
-    model::Result<void> hideBefore();
+    /// Gives back its memory.
+    model::Result<void> hide(PictureSide side);
     /// Clipped pixels of the picture get a colour.
     void markClipping(bool mark);
     /// See UiRenderer::convertColours(). For all that is drawn into the window.

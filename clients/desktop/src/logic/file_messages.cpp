@@ -6,6 +6,7 @@
 #include <core/file_system.h>
 #include <log/log.h>
 #include "logic/log_error.h"
+#include "logic/look_messages.h"
 #include "logic/messages.h"
 
 namespace fs = std::filesystem;
@@ -131,6 +132,8 @@ std::string_view titleOf(core::JobKind kind)
     case core::JobKind::Change: return "progress.changing";
     case core::JobKind::UndoGroup: return "progress.undoing";
     case core::JobKind::RedoGroup: return "progress.redoing";
+    case core::JobKind::LearnLook:
+    case core::JobKind::CheckLookPhotos: return "progress.learning_look";
     default: return "progress.moving";
     }
 }
@@ -303,10 +306,13 @@ DialogContent describeProgress(const Texts & texts, const core::Job & job, std::
 {
     const size_t done = job.finishedItems();
     const size_t count = job.items.size();
+    const bool is_look = job.kind == core::JobKind::LearnLook;
+    const std::string stage = count == 1 ? describeStage(texts, job.items.front().stage) : std::string();
     DialogContent content{.title = texts(titleOf(job.kind)),
-        .lines = {job.cancelled ? texts("progress.stopping") : count == 1 ? core::toUtf8(job.items.front().photo.path.filename()) :
+        .lines = {job.cancelled ? texts("progress.stopping") : !stage.empty() ? stage : is_look ? texts("look.looking") : count == 1 ? core::toUtf8(job.items.front().photo.path.filename()) :
             texts("progress.count", {{"done", texts.count(done)}, {"count", texts.count(count)}})},
-        .buttons = {{.label = texts("button.cancel"), .action = cancel, .is_default = true, .is_enabled = !job.cancelled}},
+        .buttons = {{.label = texts(is_look ? "button.stop" : "button.cancel"), .action = cancel, .is_default = true,
+            .is_enabled = !job.cancelled}},
         .cancel = cancel};
     if (count > 1)
         content.progress = job.progress();

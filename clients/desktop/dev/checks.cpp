@@ -159,7 +159,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     };
     const auto isMarked = [](Rml::Element * item) { return item->IsClassSet("on"); };
     report.check("the list marks one profile", application.dialogs().isMenu() &&
-        profiles().size() == editor.document()->profiles().list().size() &&
+        profiles().size() == editor.document()->profiles().list().size() + 1 && // the last item learns a look
         std::ranges::count_if(profiles(), isMarked) == 1 && isMarked(application.ui().context().GetFocusElement()));
     script.key(SDLK_ESCAPE);
     script.settle();
@@ -168,7 +168,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     {
         script.key(SDLK_RETURN);
         script.settle();
-        script.key(SDLK_DOWN);
+        script.key(SDLK_UP);
         script.key(SDLK_RETURN);
         script.settle();
         report.check("the keyboard chooses another profile, one entry in the history",

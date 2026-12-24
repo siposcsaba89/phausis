@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <model/image.h>
 #include "logic/actions.h"
 #include "logic/texts.h"
 
@@ -121,6 +122,19 @@ struct DialogList
     std::function<void(const std::vector<size_t> &)> want = {};
 };
 
+/// Two pictures one above the other, from the graphics chip.
+struct DialogPictures
+{
+    struct Picture
+    {
+        std::string label;
+        model::Size size; /// empty while it is not there
+    };
+
+    Picture upper;
+    Picture lower;
+};
+
 /// One question or one task. Only the title and a button are always there.
 struct DialogContent
 {
@@ -130,6 +144,7 @@ struct DialogContent
     std::vector<DialogField> fields = {};
     std::string ending = {}; /// behind the text field
     std::string problem = {};
+    std::optional<DialogPictures> pictures = {};
     std::vector<DialogRow> rows = {};
     std::optional<DialogList> list = {};
     std::optional<float> progress = {}; /// 0 to 1

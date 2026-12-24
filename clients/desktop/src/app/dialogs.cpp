@@ -35,10 +35,10 @@ Rml::ElementFormControlInput * fieldOf(Rml::ElementDocument & document)
 }
 }
 
-std::unique_ptr<Dialogs> Dialogs::create(Rml::Context & context, gpu::ThumbnailAtlas & atlas, const Texts & texts)
+std::unique_ptr<Dialogs> Dialogs::create(Rml::Context & context, gpu::Graphics & graphics, const Texts & texts)
 {
     std::unique_ptr<Dialogs> dialogs(new Dialogs(context, texts));
-    return dialogs->start(atlas) ? std::move(dialogs) : nullptr;
+    return dialogs->start(graphics) ? std::move(dialogs) : nullptr;
 }
 
 Dialogs::Dialogs(Rml::Context & context, const Texts & texts) :
@@ -54,7 +54,7 @@ Dialogs::~Dialogs()
     m_context.RemoveDataModel(MODEL);
 }
 
-bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
+bool Dialogs::start(gpu::Graphics & graphics)
 {
     Rml::DataModelConstructor constructor = m_context.CreateDataModel(MODEL);
     if (!constructor)
@@ -138,6 +138,9 @@ bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
     constructor.Bind("buttons", &m_content.buttons);
     constructor.Bind("has_progress", &m_content.has_progress);
     constructor.Bind("progress", &m_content.progress);
+    constructor.Bind("has_pictures", &m_content.has_pictures);
+    constructor.Bind("upper_picture", &m_content.upper_picture);
+    constructor.Bind("lower_picture", &m_content.lower_picture);
     constructor.Bind("items", &m_items);
     constructor.Bind("is_dialog", &m_is_dialog);
     constructor.Bind("is_menu", &m_is_menu);
@@ -183,8 +186,24 @@ bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
     Rml::Element * tiles = m_document ? m_document->GetElementById("tiles") : nullptr;
     if (!tiles || !fieldOf(*m_document) || !m_document->GetElementById("menu"))
         return false;
-    m_tiles = std::make_unique<DialogTiles>(*tiles, atlas);
-    return true;
+    m_tiles = std::make_unique<DialogTiles>(*tiles, graphics.thumbnails());
+    m_upper_picture = attachPicture("upper-picture", graphics.picture(gpu::PictureSide::DialogUpper));
+    m_lower_picture = attachPicture("lower-picture", graphics.picture(gpu::PictureSide::DialogLower));
+    return m_upper_picture && m_lower_picture;
+}
+
+PhotoElement * Dialogs::attachPicture(const std::string & id, const gpu::UiTexture & texture)
+{
+    auto * element = rmlui_dynamic_cast<PhotoElement *>(m_document->GetElementById(id));
+    if (element)
+        element->attach(texture, texture);
+    return element;
+}
+
+void Dialogs::showPicture(PhotoElement & element, model::Size size)
+{
+    element.SetClass("empty", size == model::Size());
+    element.fit(size);
 }
 
 void Dialogs::show(DescribeDialog describe, std::optional<std::string> input)
@@ -488,10 +507,18 @@ void Dialogs::update()
             .buttons = std::move(described.buttons),
             .has_progress = described.progress.has_value(),
             .progress = std::format("{:.2f}%", described.progress.value_or(0.0f) * 100.0f),
+            .has_pictures = described.pictures.has_value(),
             .has_input = m_input.has_value(),
             .tabs = std::move(described.tabs)};
         if (described.list)
             describe(*described.list, content);
+        if (described.pictures)
+        {
+            content.upper_picture = std::move(described.pictures->upper.label);
+            content.lower_picture = std::move(described.pictures->lower.label);
+            showPicture(*m_upper_picture, described.pictures->upper.size);
+            showPicture(*m_lower_picture, described.pictures->lower.size);
+        }
         if (m_dialog_is_new || content != m_content)
         {
             size_t new_text = 0;

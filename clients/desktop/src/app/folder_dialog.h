@@ -18,7 +18,13 @@ using PathAnswer = std::function<void(model::Result<std::optional<std::filesyste
 /// Both ask with the dialog of the system, and do nothing while another one is open.
 void chooseFolder(SDL_Window * window, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open,
     PathAnswer answer);
-/// The texts are the name of the photos and of all files in the list of types.
-void choosePhoto(SDL_Window * window, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open,
-    std::string photos, std::string all_files, PathAnswer answer);
+/// What the user can choose, and the name of all files in the list of types.
+struct FileTypes
+{
+    std::string name;
+    std::string endings; /// such as "jpg;jpeg"
+    std::string all_files;
+};
+void chooseFile(SDL_Window * window, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open,
+    FileTypes types, PathAnswer answer);
 }

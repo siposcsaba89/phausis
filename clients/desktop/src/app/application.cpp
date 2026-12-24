@@ -15,6 +15,7 @@
 #include "app/help_tasks.h"
 #include "app/key_press.h"
 #include "app/language_tasks.h"
+#include "app/look_tasks.h"
 #include "app/resources.h"
 #include "app/settings_window.h"
 #include "app/screen_notes.h"
@@ -22,6 +23,7 @@
 #include "logic/key_texts.h"
 #include "logic/log_error.h"
 #include "logic/messages.h"
+#include "logic/photo_formats.h"
 #include "system/system.h"
 
 namespace desktop
@@ -173,7 +175,7 @@ model::Result<void> Application::start()
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
-    m_dialogs = Dialogs::create(m_ui->context(), m_graphics->thumbnails(), m_texts);
+    m_dialogs = Dialogs::create(m_ui->context(), *m_graphics, m_texts);
     if (!m_dialogs)
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
     m_read_ahead = std::make_shared<ReadAhead>(common::openPhotoFiles(), std::make_shared<core::DiskFileSystem>(),
@@ -284,6 +286,10 @@ void Application::startCore(common::DataLock lock)
         .choose_folder = [this](const auto & start, auto chosen) {
             chooseFolder(m_window.get(), start, m_dialog_open, answerLater(std::move(chosen)));
         },
+        .choose_file = [this](std::string types, std::string endings, auto chosen) {
+            chooseFile(m_window.get(), {}, m_dialog_open, {std::move(types), std::move(endings), m_texts("dialog.all_files")},
+                answerLater(std::move(chosen)));
+        },
         .reload_window = [this] {
             m_window_is_outdated = true;
             m_reasons.add(DrawReason::Key);
@@ -318,6 +324,7 @@ void Application::startParts()
         showImported(job, root);
     });
     m_report = &addPart<ReportTasks>(m_options.report_folder);
+    addPart<LookTasks>(*m_graphics);
 }
 
 void Application::run()
@@ -1342,7 +1349,8 @@ void Application::choosePath(bool folder)
     if (folder)
         chooseFolder(m_window.get(), start, m_dialog_open, std::move(answer));
     else
-        choosePhoto(m_window.get(), start, m_dialog_open, m_texts("dialog.photos"), m_texts("dialog.all_files"), std::move(answer));
+        chooseFile(m_window.get(), start, m_dialog_open, {m_texts("dialog.photos"), openedExtensions(), m_texts("dialog.all_files")},
+            std::move(answer));
 }
 
 bool Application::finishEdits()
@@ -1478,6 +1486,8 @@ void Application::openList(const std::string & name, Rml::Element & button)
     for (const ControlChoice & choice : control.choices)
         items.push_back({.label = choice.label, .action = [this, name, choice] { choose(name, choice.name); },
             .keys = choice.note, .is_chosen = choice.chosen, .is_enabled = !choice.missing});
+    for (const auto & part : m_parts)
+        part->extendList(info->id, items);
     if (!items.empty())
         m_dialogs->showList(button, std::move(items));
 }

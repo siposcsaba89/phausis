@@ -33,7 +33,7 @@ public:
         m_script.key(key, modifiers);
         m_script.settle();
     }
-    void openPage(int page) const { click(std::format(".dialog-tabs button:nth-of-type({})", page)); }
+    void openPage(int page) const { click(std::format(".dialog-tabs > div:nth-child({}) button", page)); }
     void search(const char * text) const
     {
         m_script.type(text);

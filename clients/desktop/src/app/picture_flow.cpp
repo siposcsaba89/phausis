@@ -409,7 +409,7 @@ void PictureFlow::stopComparison()
     m_kept = std::move(left.before);
     m_late_picture = std::move(left.late);
     m_pair_is_outdated = false;
-    if (const auto hidden = m_graphics.hideBefore(); !hidden)
+    if (const auto hidden = m_graphics.hide(gpu::PictureSide::Before); !hidden)
         m_callbacks.fail(hidden.error());
     m_callbacks.on_change(DrawReason::Picture);
 }

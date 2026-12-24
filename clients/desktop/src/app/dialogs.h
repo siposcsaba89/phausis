@@ -11,6 +11,8 @@
 #include <model/image.h>
 #include "app/dialog_tiles.h"
 #include "app/element_pointer.h"
+#include "app/photo_element.h"
+#include "gpu/graphics.h"
 #include "logic/dialog_content.h"
 #include "logic/texts.h"
 
@@ -22,7 +24,7 @@ class Dialogs
 {
 public:
     /// Null when the file is missing.
-    static std::unique_ptr<Dialogs> create(Rml::Context & context, gpu::ThumbnailAtlas & atlas, const Texts & texts);
+    static std::unique_ptr<Dialogs> create(Rml::Context & context, gpu::Graphics & graphics, const Texts & texts);
     ~Dialogs();
     Dialogs(const Dialogs &) = delete;
     Dialogs & operator=(const Dialogs &) = delete;
@@ -102,6 +104,9 @@ private:
         std::vector<DialogButton> buttons;
         bool has_progress = false;
         std::string progress = "0%";
+        bool has_pictures = false;
+        std::string upper_picture; /// its label
+        std::string lower_picture;
         bool has_input = false;
         std::vector<DialogTab> tabs;
 
@@ -109,7 +114,9 @@ private:
     };
 
     Dialogs(Rml::Context & context, const Texts & texts);
-    bool start(gpu::ThumbnailAtlas & atlas);
+    bool start(gpu::Graphics & graphics);
+    PhotoElement * attachPicture(const std::string & id, const gpu::UiTexture & texture);
+    static void showPicture(PhotoElement & element, model::Size size);
     void openMenu(std::vector<MenuItem> items);
     void show();
     static std::vector<Field> describe(const std::vector<DialogField> & fields);
@@ -154,6 +161,8 @@ private:
     std::optional<size_t> m_current_row;
     std::function<bool(const KeyPress &)> m_catch_key;
     std::unique_ptr<DialogTiles> m_tiles;
+    PhotoElement * m_upper_picture = nullptr;
+    PhotoElement * m_lower_picture = nullptr;
     std::vector<DialogTiles::Block> m_blocks; /// of the rows that are open and seen
     std::function<void()> m_cancel;
     std::optional<std::string> m_input;

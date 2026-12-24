@@ -21,6 +21,8 @@ public:
     void attach(const gpu::UiTexture & edited, const gpu::UiTexture & before);
     /// Relative to the element. Nothing is drawn without corners.
     void place(PictureOutline outline);
+    /// The whole picture from the upper left corner of the element, as large as possible. Nothing is drawn without a size.
+    void fit(model::Size picture);
     /// Averages this many points in each direction for a pixel, for a texture that is drawn much smaller than it is. The size
     /// of a pixel is a share of the texture.
     void average(int points, model::Point pixel);
@@ -29,6 +31,7 @@ public:
     Rml::Vector2f position();
 protected:
     void OnRender() override;
+    void OnResize() override;
     void OnPropertyChange(const Rml::PropertyIdSet & changed) override;
 private:
     Rml::CallbackTexture m_edited;
@@ -36,6 +39,7 @@ private:
     std::optional<int> m_column;
     Rml::Geometry m_geometry;
     PictureOutline m_outline;
+    std::optional<model::Size> m_fitted;
     int m_points = 1;
     model::Point m_pixel;
     bool m_outdated = true;

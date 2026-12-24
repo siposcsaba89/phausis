@@ -61,6 +61,8 @@ add_library(desktop_logic STATIC
     src/logic/log_error.h
     src/logic/look_credits.cpp
     src/logic/look_credits.h
+    src/logic/look_messages.cpp
+    src/logic/look_messages.h
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
@@ -173,6 +175,7 @@ else()
 endif()
 
 add_library(desktop_app STATIC
+    src/app/alive.h
     src/app/application.cpp
     src/app/application.h
     src/app/change_steps.cpp
@@ -222,6 +225,12 @@ add_library(desktop_app STATIC
     src/app/key_page.h
     src/app/language_tasks.cpp
     src/app/language_tasks.h
+    src/app/look_list.cpp
+    src/app/look_list.h
+    src/app/look_pictures.cpp
+    src/app/look_pictures.h
+    src/app/look_tasks.cpp
+    src/app/look_tasks.h
     src/app/main_loop.cpp
     src/app/main_loop.h
     src/app/map_view.cpp
@@ -342,6 +351,7 @@ if (BUILD_DESKTOP_DEV)
         dev/catalogue_measure.cpp
         dev/filter_checks.cpp
         dev/jpeg_checks.cpp
+        dev/look_checks.cpp
         dev/manual_pictures.cpp
         dev/mark_checks.cpp
         dev/measure.cpp

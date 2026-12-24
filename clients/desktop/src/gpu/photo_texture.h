@@ -18,7 +18,9 @@ public:
     PhotoTexture(Device & device, const model::Image & photo);
 
     VkImageView view() const;
+    model::Size size() const;
 private:
+    model::Size m_size;
     Image m_image;
 };
 }

@@ -103,8 +103,8 @@ const UiTexture & PictureDisplay::texture(PictureSide side) const
 
 void PictureDisplay::markClipping(bool mark)
 {
-    for (Side & side : m_sides)
-        side.texture.marks_clipping = mark;
+    for (const PictureSide side : {PictureSide::Edited, PictureSide::Before, PictureSide::Map})
+        sideOf(side).texture.marks_clipping = mark;
 }
 
 PictureDisplay::Side & PictureDisplay::sideOf(PictureSide side)
