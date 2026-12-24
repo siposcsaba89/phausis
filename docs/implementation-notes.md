@@ -625,9 +625,27 @@ against the camera JPEG, with only the exposure fitted per photo.
 - The shipped profile states 2.4 for unseen scenes. On these photos it is worse, mostly on two ISO 6400 indoor photos (6.3 and 5.7).
 - 472 of the 560 photos use the style "Neutral", but the shipped profile copies "Auto". A Neutral profile would help this owner most.
 - The new profiles are only a test in `build/reference_work/looks_*` and are not shipped.
-- `multi_fit.py --looks` labels photos without an entry in `ATTRIBUTION.json` as CC0 from raw.pixls.us. This is wrong for own photos
-  and must be corrected before such a profile is published.
+- `multi_fit.py --looks` refuses photos without an entry in `ATTRIBUTION.json`, unless `--origin` and `--licence` state where all
+  of them come from. File names are not written then.
 - `multi_fit.py --looks` fails when the listed files are in subfolders. Copy them into one folder first.
+
+### The Neutral look of the 77D (2026-12-24)
+
+`profiles/Canon_EOS_77D_2.json` is fitted from 28 scenes. Mean Delta E 76 on 25 other scenes in the style "Neutral", with the exposure
+fitted per photo, and with the exposure of the file:
+
+| Colours | Mean | Worst scene | Without fitted exposure |
+|---|---|---|---|
+| Look "Auto" | 3.65 | 8.2 | 5.0 |
+| Built-in | 2.98 | 6.5 | 3.3 |
+| Trial with 16 scenes, `matrix_hsm` | 2.62 | 6.0 | 3.0 |
+| Look "Neutral", `matrix_stage` | 2.44 | 5.4 | 3.0 |
+
+- Leaving out one day at a time (57 scenes, 17 days): `matrix` 2.42, `matrix_hsm` 2.31, `matrix_stage` 2.23, `full` 2.07. `matrix_stage` is the
+  simplest within 0.2 of the best. `--variant` chose it, and the hue/saturation maps also turned blue skies slightly violet.
+- "Auto" is better on two of the 25 scenes, both dark and indoors, by 0.5 and 0.2.
+- The file has no `picture_style` on purpose. `PhotoProfiles::chooseDefault` compares it with the style in the photo, so with the field
+  all unedited 77D photos in "Neutral" would start with this look, also those with only a rating. Edited photos keep theirs.
 
 ## Work packages A6 and A7
 
