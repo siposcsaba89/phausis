@@ -71,7 +71,7 @@ using Names = std::vector<std::string>;
 
 TEST_F(LoneJpegs, OnlyThoseWithoutARawFileAreListed)
 {
-    for (const char * name : {"a.JPG", "B.jpg", "fuji.RAF", "fuji.JPG", "other.jpeg", "x.png", "JPEG/a.jpg", "JPEG/alone.jpg",
+    for (const char * name : {"a.JPG", "B.jpg", "lumix.RW2", "lumix.JPG", "other.jpeg", "x.png", "JPEG/a.jpg", "JPEG/alone.jpg",
              "Export/a.jpg", "Export/a (2).jpg", "sub/a.jpg"})
         files->files[fs::path("D:/photos") / name] = "x";
     EXPECT_EQ(listed("D:/photos"), (Names{"a.CR2", "b.CR2", "c.CR2", "lone.JPG", "other.jpeg"}));
