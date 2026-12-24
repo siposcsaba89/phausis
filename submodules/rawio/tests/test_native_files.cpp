@@ -110,11 +110,50 @@ TEST_F(NativeFiles, OrfIsReadCompletely)
     expectSize(photos.readPreview(photo, 0), {40, 30});
 }
 
+TEST_F(NativeFiles, NefIsReadInEveryKind)
+{
+    const auto samples = testSamples();
+    for (NefKind kind : {NefKind::Compressed, NefKind::Packed, NefKind::Words})
+    {
+        SCOPED_TRACE(int(kind));
+        const auto photo = save("a.NEF", makeNef(samples, kind));
+        const auto info = photos.readInfo(photo);
+        ASSERT_TRUE(info) << info.error().message;
+        EXPECT_EQ(info->metadata.model, "NIKON D750");
+        EXPECT_EQ(info->metadata.lens, "18-55mm f/3.5-5.6");
+        EXPECT_EQ(info->metadata.picture_style, "Vivid");
+        EXPECT_EQ(info->orientation, color::Orientation::Rotate270);
+        EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_RGGB);
+        expectArea(info->sensor.linearization.active_area, 4, 2, 56, 42);
+        EXPECT_EQ(info->sensor.linearization.black_level, 600.0f);
+        EXPECT_EQ(info->sensor.linearization.white_level, 16383.0f);
+        ASSERT_TRUE(info->as_shot_neutral);
+        EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);
+        EXPECT_FLOAT_EQ(info->as_shot_neutral->z(), 1.0f / 1.5f);
+        const auto data = photos.readSensorData(photo);
+        ASSERT_TRUE(data) << data.error().message;
+        EXPECT_EQ(toShorts(*data), samples);
+        expectSize(photos.readPreview(photo, 0), {40, 30});
+    }
+}
+
+TEST_F(NativeFiles, NefThatCannotBeShownRightIsUnsupported)
+{
+    const auto message = [&](const Bytes & file) {
+        const auto info = photos.readInfo(save("a.NEF", file));
+        EXPECT_EQ(info.error().code, ErrorCode::Unsupported);
+        return info.error().message;
+    };
+    EXPECT_NE(message(makeNef(testSamples(), NefKind::Compressed, "NIKON X1")).find("colours of the NIKON X1"), std::string::npos);
+    EXPECT_NE(message(makeNef(testSamples(), NefKind::Compressed, "NIKON Z 8", 13)).find("High Efficiency"), std::string::npos);
+}
+
 TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
 {
     using namespace std::chrono;
     for (const auto & photo : {save("a.CR2", makeCr2(testSamples())), save("a.ORF", makeOrf(testSamples(300, 700))),
-             save("a.ARW", makeArw(testSamples(), ArwKind::Uncompressed)), save("a.dng", makeDng(testSamples()))})
+             save("a.ARW", makeArw(testSamples(), ArwKind::Uncompressed)), save("a.dng", makeDng(testSamples())),
+             save("a.NEF", makeNef(testSamples(), NefKind::Compressed))})
     {
         SCOPED_TRACE(photo.path.extension().string());
         const auto info = photos.readInfo(photo);

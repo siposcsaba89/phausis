@@ -134,6 +134,14 @@ std::string plainName(std::string_view name, std::string_view maker)
     return result;
 }
 
+/// Such as "18-55mm f/3.5-5.6", as Nikon cameras describe a lens. Different lenses share such a name.
+bool hasOnlyNumbers(std::string_view plain_name)
+{
+    const size_t unit = plain_name.find("mmf");
+    return unit != std::string_view::npos && plain_name.find_first_not_of("0123456789.") == unit &&
+        plain_name.find_first_not_of("0123456789.", unit + 3) == std::string_view::npos;
+}
+
 std::optional<color::RadialScale> distortionScale(const Tag & tag)
 {
     const auto term = [&](std::string_view name) { return number(attribute(tag, name), 0.0); };
@@ -232,7 +240,7 @@ model::LensInfo LensList::find(const model::Metadata & metadata, const Eigen::Ve
     model::LensInfo result;
     const auto camera = m_cameras.find(plainName(metadata.model, metadata.make));
     const std::string name = plainName(metadata.lens, metadata.make);
-    if (camera == m_cameras.end() || name.empty())
+    if (camera == m_cameras.end() || name.empty() || hasOnlyNumbers(name))
         return result;
 
     const auto [first, last] = m_lenses.equal_range(name);

@@ -91,7 +91,9 @@ color::CameraProfile makeProfile(const rawdecode::Info & info)
     for (const auto & white : whites)
     {
         profile.calibration_temperatures.push_back(white.first);
-        profile.T_ColorMatrices.push_back(color::colorMatrixFromForward(forward, white.first, white.second));
+        profile.T_ColorMatrices.push_back(info.xyz_to_camera ?
+            Eigen::Matrix3f(Eigen::Map<const Eigen::Matrix<float, 3, 3, Eigen::RowMajor>>(info.xyz_to_camera->data())) :
+            color::colorMatrixFromForward(forward, white.first, white.second));
         profile.T_ForwardMatrices.push_back(forward);
         profile.T_CameraCalibrations.push_back(Eigen::Matrix3f::Identity());
     }

@@ -233,6 +233,7 @@ add_custom_target(desktop_files
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/lenses ${PROGRAM_FOLDER}/lenses
     COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/CREDITS.md ${PROGRAM_FOLDER}/CREDITS.md
     COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/fonts/OFL.txt ${LICENCES_FOLDER}/inter.txt
+    COMMAND ${COPY} ${REPOSITORY}/submodules/rawdecode/licences/CDDL-1.0.txt ${LICENCES_FOLDER}/CDDL-1.0.txt
     ${LICENCE_COMMANDS}
     VERBATIM)
 

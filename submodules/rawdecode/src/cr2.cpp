@@ -31,21 +31,6 @@ const size_t PRESET_COUNT = 4;
 const size_t PRESET_STRIDE = 5;
 const int64_t CFA_RGGB = 1;
 
-std::string styleName(int64_t style)
-{
-    switch (style)
-    {
-    case 0x81: return "Standard";
-    case 0x82: return "Portrait";
-    case 0x83: return "Landscape";
-    case 0x84: return "Neutral";
-    case 0x85: return "Faithful";
-    case 0x86: return "Monochrome";
-    case 0x87: return "Auto";
-    default: return {};
-    }
-}
-
 class Cr2 : public Format
 {
 public:
@@ -111,6 +96,21 @@ void readColorData(const Ifd & notes, Info & info)
 }
 }
 
+std::string canonStyleName(int64_t style)
+{
+    switch (style)
+    {
+    case 0x81: return "Standard";
+    case 0x82: return "Portrait";
+    case 0x83: return "Landscape";
+    case 0x84: return "Neutral";
+    case 0x85: return "Faithful";
+    case 0x86: return "Monochrome";
+    case 0x87: return "Auto";
+    default: return {};
+    }
+}
+
 std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
 {
     if (reader.size() < 16)
@@ -165,7 +165,7 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
     info.lens = optionalTag([&]() { return exif.text(0xA434); });
     if (info.lens.empty())
         info.lens = optionalTag([&]() { return notes.text(0x0095); });
-    info.picture_style = optionalTag([&]() { return styleName(notes.values(0x00A0, 11)[10]); });
+    info.picture_style = optionalTag([&]() { return canonStyleName(notes.values(0x00A0, 11)[10]); });
     /// Each sample takes at least one bit, so a smaller stream cannot hold the image.
     if (cr2->size * 8 < uint64_t(info.width) * uint64_t(info.height))
         throw Error(Status::Corrupt, "truncated file");

@@ -57,12 +57,29 @@ private:
 inline uint16_t u16(const uint8_t * p) { return uint16_t(p[0] | p[1] << 8); }
 inline uint32_t u32(const uint8_t * p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
 
-/// Little-endian TIFF directory.
+enum class ByteOrder
+{
+    Little,
+    Big
+};
+
+inline uint16_t u16(const uint8_t * p, ByteOrder order)
+{
+    return order == ByteOrder::Little ? u16(p) : uint16_t(p[0] << 8 | p[1]);
+}
+inline uint32_t u32(const uint8_t * p, ByteOrder order)
+{
+    return order == ByteOrder::Little ? u32(p) : uint32_t(u16(p, order)) << 16 | u16(p + 2, order);
+}
+
+/// TIFF directory.
 class Ifd
 {
 public:
     /// Value offsets are relative to base, which may be negative for blocks cut out of a file.
-    Ifd(Reader & reader, uint64_t offset, int64_t base = 0);
+    Ifd(Reader & reader, uint64_t offset, int64_t base = 0, ByteOrder order = ByteOrder::Little);
+    /// The first directory behind a TIFF header, which is also where its offsets count from.
+    static Ifd atHeader(Reader & reader, uint64_t header);
 
     bool has(uint16_t tag) const { return m_entries.count(tag) != 0; }
     std::vector<int64_t> values(uint16_t tag, size_t min_count = 1) const;
@@ -70,10 +87,12 @@ public:
     int64_t value(uint16_t tag, int64_t fallback) const { return has(tag) ? value(tag) : fallback; }
     std::string text(uint16_t tag) const;
     /// An unsigned fraction.
-    double fraction(uint16_t tag) const;
+    double fraction(uint16_t tag) const { return fractions(tag, 1)[0]; }
+    std::vector<double> fractions(uint16_t tag, size_t count) const;
     uint64_t dataOffset(uint16_t tag) const;
     std::vector<uint8_t> bytes(uint16_t tag, size_t min_count) const;
     uint32_t next() const { return m_next; }
+    ByteOrder byteOrder() const { return m_order; }
 
 private:
     struct Entry
@@ -85,6 +104,7 @@ private:
     const Entry & entry(uint16_t tag) const;
 
     Reader & m_reader;
+    ByteOrder m_order;
     std::map<uint16_t, Entry> m_entries;
     uint32_t m_next = 0;
 };

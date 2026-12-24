@@ -16,16 +16,30 @@ set(PUBLIC_HDRS
 add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
     src/arw.cpp
+    src/camera_matrices.cpp
+    src/camera_matrices.h
     src/cr2.cpp
+    src/cr3.cpp
+    src/crx.cpp
+    src/crx.h
     src/formats.h
     src/lossless_jpeg.cpp
     src/lossless_jpeg.h
+    src/matrix.cpp
+    src/nef.cpp
+    src/nikon_compressed.cpp
+    src/nikon_compressed.h
     src/orf.cpp
     src/rawdecode.cpp
     src/reader.cpp
     src/reader.h
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
+find_package(Threads REQUIRED)
+target_link_libraries(${PROJECT_NAME} PRIVATE Threads::Threads)
+# The values of a damaged file may overflow, which only has to be harmless.
+set_source_files_properties(src/crx.cpp PROPERTIES COMPILE_OPTIONS
+    $<IF:$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>,/clang:-fwrapv,-fwrapv>)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     DEBUG_POSTFIX _d

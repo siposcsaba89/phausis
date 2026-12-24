@@ -68,6 +68,8 @@ struct Info
     std::array<float, 3> wb_gain{{1, 1, 1}}; /// as shot, green = 1
     bool has_maker_matrix = false;
     std::array<float, 9> maker_matrix{{1, 0, 0, 0, 1, 0, 0, 0, 1}}; /// white-balanced camera RGB to linear sRGB, row-major
+    /// XYZ in daylight (D65) to camera RGB, row-major. Only for cameras without presets.
+    std::optional<std::array<float, 9>> xyz_to_camera;
     std::vector<WhiteBalancePreset> wb_presets; /// ascending temperature
     std::vector<Preview> previews; /// embedded JPEGs
 };
