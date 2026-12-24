@@ -19,6 +19,7 @@ namespace common
 namespace
 {
 constexpr size_t SHORTEST_WORD = 3;
+constexpr std::wstring_view BEHIND_PATH = L" (system error"; /// as the core writes it
 
 bool isSeparator(wchar_t c)
 {
@@ -138,10 +139,11 @@ PrivateNames::Path PrivateNames::findPath(const std::wstring & text, const std::
         return {};
 
     size_t end = inside;
-    const auto startsUnc = [&](size_t place) {
-        return text[place] == L' ' && place + 2 < text.size() && isSeparator(text[place + 1]) && isSeparator(text[place + 2]);
+    const auto isBehindPath = [&](size_t place) {
+        return text[place] == L' ' && (lower.compare(place, BEHIND_PATH.size(), BEHIND_PATH) == 0 ||
+            (place + 2 < text.size() && isSeparator(text[place + 1]) && isSeparator(text[place + 2])));
     };
-    while (end < text.size() && canBeInName(text[end]) && !startsUnc(end))
+    while (end < text.size() && canBeInName(text[end]) && !isBehindPath(end))
         ++end;
     size_t last = end; /// the last group of separators
     while (last > inside && !isSeparator(text[last - 1]))

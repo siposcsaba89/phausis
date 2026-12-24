@@ -40,6 +40,7 @@ TEST(PrivateNames, UnknownFoldersInASentenceAreLeftOutCompletely)
 {
     PrivateNames names = someNames();
     EXPECT_EQ(names.replaceIn("E:\\Kati and Joe could not be opened\nnext line"), "<photos1>\nnext line");
+    EXPECT_EQ(names.replaceIn("cannot create E:\\Kati and Joe (system error 183)"), "cannot create <photos2> (system error 183)");
     EXPECT_EQ(names.replaceIn("\"E:\\Kati and Joe\\\": 7 photos"), "\"<photos2>\\\": 7 photos");
 }
 

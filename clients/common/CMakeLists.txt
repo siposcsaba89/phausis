@@ -46,7 +46,7 @@ target_link_libraries(${PROJECT_NAME}
 if (WIN32)
     target_sources(${PROJECT_NAME} PRIVATE src/computer_windows.cpp)
     target_link_libraries(${PROJECT_NAME} PRIVATE ole32 shell32)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 else()
     target_sources(${PROJECT_NAME} PRIVATE src/computer_other.cpp)
 endif()

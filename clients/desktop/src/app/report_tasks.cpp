@@ -48,7 +48,7 @@ DialogContent ReportTasks::describe(const Texts & texts)
     if (m_state.files.crash_files > 0)
         content.lines.push_back(texts("report.memory"));
     if (m_state.files.has_settings)
-        content.rows.push_back({texts("report.settings"), "settings.json"});
+        content.rows.push_back({texts("report.settings"), core::toUtf8(m_options.settings_file.filename())});
     content.rows.push_back({texts("report.computer"), texts("report.computer_parts")});
     if (m_state.photo)
         content.fields = {{.label = texts("report.photo", {{"name", core::toUtf8(m_state.photo->path.filename())}}),
