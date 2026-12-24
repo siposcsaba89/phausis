@@ -84,6 +84,7 @@ Not tried yet: a camera that switches itself off, and the same card in a reader.
 - `core`: the interface `ImportSource`, the job, the folder format, the interface `ImportedStore`. The Windows part is one file, like the recycle bin.
 - `catalog`: `ImportedStore` with SQLite, in the data folder and not in the cache, because it cannot be made again.
 - Calls to the device can hang. They run on a thread of their own that can be given up, so cancelling and closing the program always work.
+  Nobody can cancel the previews for MCP and the command line, so they are given up when nothing comes for 30 s.
 
 ## Packages
 

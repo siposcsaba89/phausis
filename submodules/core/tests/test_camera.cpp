@@ -7,6 +7,7 @@
 #include <core/import_places.h>
 #include <core/import_thumbnails.h>
 #include <core/photo_import.h>
+#include "../src/import_previews.h"
 #include "simulated_camera.h"
 #include "workspace_support.h"
 
@@ -300,6 +301,43 @@ TEST_F(CameraTest, PreviewsShowPhotosBeforeTheImport)
     EXPECT_EQ(preview("camera", Value::List(21, photos[0])).error().code, ErrorCode::InvalidValue);
     camera->before_read = [&](const std::string &, size_t) { camera->is_pulled = true; };
     EXPECT_EQ(preview("camera", photos).error().code, ErrorCode::Disconnected);
+}
+
+TEST_F(CameraTest, PreviewsAreGivenUpOnlyWhenTheCameraIsSilent)
+{
+    camera->thumbnail_of = [](const fs::path &) { return std::string(7, 'j'); };
+    camera->thumbnail_time = 200ms;
+    const fs::path folder = "Canon EOS 77D/SD/DCIM/100CANON";
+    std::vector<model::Result<std::vector<core::ImportPreview>>> answers;
+    std::vector<std::jthread> threads;
+    const auto read = [&] {
+        core::readImportPreviews(*workspace, connect(), {folder / "IMG_0001.CR2", folder / "IMG_0002.CR2", folder / "IMG_0003.CR2",
+            folder / "IMG_0004.CR2"}, [&](auto answer) { answers.push_back(std::move(answer)); }, 600ms);
+        for (; !workers->waiting.empty(); workers->waiting.pop_front())
+            threads.emplace_back(std::move(workers->waiting.front()));
+        const size_t expected = answers.size() + 1;
+        const auto start = std::chrono::steady_clock::now();
+        while (answers.size() < expected && std::chrono::steady_clock::now() < start + 10s)
+        {
+            workspace->runPending();
+            std::this_thread::sleep_for(5ms);
+        }
+    };
+    read();
+    ASSERT_EQ(answers.size(), 1u);
+    EXPECT_TRUE(answers[0]) << "slow, but it answers";
+
+    std::atomic<bool> goes_on = false;
+    camera->before_read = [&](const std::string &, size_t) {
+        while (!goes_on)
+            std::this_thread::sleep_for(5ms);
+    };
+    read();
+    goes_on = true;
+    threads.clear();
+    workspace->runPending();
+    ASSERT_EQ(answers.size(), 2u) << "exactly one answer, also when the camera comes back";
+    EXPECT_EQ(answers[1].error().code, ErrorCode::Disconnected);
 }
 
 /// The photos on the camera are perhaps the only ones, so the code that talks to it must not even be able to change them.
