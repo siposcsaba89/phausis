@@ -13,7 +13,7 @@ std::unique_ptr<Format> openPef(Reader & reader, Info & info);
 std::span<const FormatType> formatTypes()
 {
     static const FormatType types[] = {
-        {".orf", openOrf},
+        {".orf .ori", openOrf},
         {".cr2", openCr2},
         {".cr3", openCr3},
         {".nef", openNef},
