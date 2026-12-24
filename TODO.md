@@ -112,3 +112,5 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
     with the profiles folder and once with `-`, then `compare_jpeg.py <count> <sheet.png>` scores both against the
     camera JPEG.
 - Remove the hook afterwards with `cmake -UCMAKE_PROJECT_render_INCLUDE build/clang-cl`.
+- `tools/look_checks/compare_look_fit.py <look_fit_check.exe> <list of photos> <work folder>` compares `submodules/lookfit` with
+  `tools/profile_fit`. `look_fit_check` is built with `BUILD_DESKTOP_DEV`.
