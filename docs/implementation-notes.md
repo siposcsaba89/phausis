@@ -1703,3 +1703,49 @@ The window:
 - Videos are files of their own, never the pair of a raw file. The date comes from the source, because PixelLight cannot read it from a video.
 
 Not tested: the real camera with this code, a phone, two cameras at once, and a card that is put in while the window is open.
+
+## 16-bit TIFF export (package C15)
+
+- The renderer already had the output format `Rgb16`, so the TIFF is made from the 32-bit result, not from 8 bits. `ImageOptions` in the core is
+  either `JpegOptions` or `TiffOptions`. `rawio::JpegFiles` writes both, only its name is older.
+- Strips of about 1 MB are compressed in up to 8 threads and written in order, so memory does not grow with the photo: exporting a D850 file of
+  45 MP takes 391 MB at the peak and 3.4 s, as a JPEG 337 MB and 2.1 s.
+- Deflate with the horizontal predictor. There is no choice of compression, because all common programs read this one.
+  45 MP give 218 MB, 24 MP 109 MB.
+- sRGB is the only profile. The tone step limits colours to sRGB and the camera looks are fitted in it, so a file in Adobe RGB, Display P3 or ProPhoto
+  would hold no more colours. That needs a change of the renderer and of all looks first.
+- EXIF, temporary file and the rules for existing files are those of the JPEG.
+
+## CR3 and NEF (package A13)
+
+**Own decoder instead of the library LibRaw.** The library would be a second way to read all formats, one more DLL to ship, and its errors and limits
+would differ from ours. `rawdecode` already has the reader for TIFF directories, the maker notes and the safety checks, so only the decompression
+was missing. The files `crx.cpp`, `nikon_compressed.cpp` and `camera_matrices.cpp` are derived from LibRaw 0.22.3 under its CDDL 1.0 option. The
+rest of the program may stay closed, but **the source of these three files must be offered to everybody who gets the program**. New formats of
+new cameras have to be added by hand, which is the price of this way.
+
+| Read | Not read, with a message |
+|---|---|
+| CR3: lossless and C-RAW, also the 1.6x crop | CR3 of cameras without a colour matrix: EOS R6 Mark III, R50 V, PowerShot V1 |
+| NEF: lossless, both kinds of lossy, packed and plain, 12 and 14 bits | NEF with High Efficiency (Z 8, Z 9, Z f, Z6 III), small raw, "striped packed", cameras without a matrix (Z5 II, Z50 II, ZR), NRW and Coolpix |
+
+- `camera_matrices.cpp` has the exact names of the cameras. A camera that is not in it is `Unsupported`: there is no guess from similar cameras.
+  To add one, add its line. There are no fitted looks for these cameras yet, so the profile is "Built-in".
+- White level: CR3 tells it. NEF does not, so it is the largest number, with exceptions in the list, and the renderer corrects it from clipped areas.
+- Active area of a NEF: tag 0x0045, or in older cameras the size of the camera's JPEG.
+- Photos taken in HDR PQ mode (R8, R5 Mark II) have only HEVC previews. The gallery renders their thumbnails.
+- NEF files name the lens only on newer cameras. Others tell only "35mm f/1.4", which different lenses share, so the lens list is not used for such names.
+- Compact cameras such as the G7 X Mark III need the correction of their lens, which is in no list. Their corners stay dark and bent.
+
+Checked with 61 CC0 files from raw.pixls.us (31 CR3 of 21 cameras, 30 raw files of 23 Nikon cameras), against LibRaw 0.22.2:
+
+| Check | Result |
+|---|---|
+| Samples of the sensor | All 54 files that can be read are identical, except the last two rows of the 1 J5, which LibRaw leaves empty |
+| Refused | 7 files: one small raw, two High Efficiency, one NRW, three without a matrix |
+| Finished pictures beside the camera's JPEG | Colours, orientation and edges fit. Files without a JPEG preview were only looked at |
+| Damage | About 2400 cut or changed files with AddressSanitizer: no crash and no access outside memory |
+| Decoding | CR3: 24 MP 75 to 150 ms, 45 MP 220 to 270 ms. NEF: 24 MP 170 to 250 ms, 45 MP 370 ms, uncompressed 25 to 100 ms |
+
+The tests in the repository make small NEF files. There is no test file for a readable CR3, because that needs an encoder for CRX.
+Not seen in any sample: CR3 with several rows of tiles.

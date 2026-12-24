@@ -82,6 +82,17 @@ void showGallery(Application & application, Script & script, const std::string &
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery(); });
     save("opened_" + name);
+    script.key(SDLK_E, SDL_KMOD_LCTRL);
+    script.settle();
+    save("export_" + name);
+    for (const char * selector : {".setting[field=\"2\"] .opener", "#menu > div:nth-child(2) button"})
+    {
+        script.click(script.middleOf(application.dialogs().document().QuerySelector(selector)));
+        script.settle();
+    }
+    save("export_tiff_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
     script.key(SDLK_G);
     script.settle();
 }
