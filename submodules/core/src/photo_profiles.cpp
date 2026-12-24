@@ -74,23 +74,9 @@ color::ProfileId PhotoProfiles::chooseDefault() const
     if (!m_info->own_profile_is_approximate)
         return m_own_ids.front();
 
-    const auto newest = [&](const auto & matches) {
-        const color::ProfileInfo * best = nullptr;
-        for (const color::ProfileInfo & profile : m_list)
-        {
-            const bool better = !best || (profile.id.name == best->id.name && profile.id.version > best->id.version);
-            if (matches(profile) && better && find(profile.id))
-                best = &profile;
-        }
-        return best;
-    };
-    const auto & style = m_info->metadata.picture_style;
-    if (style)
-        if (const auto * match = newest([&](const color::ProfileInfo & p) { return p.picture_style == style; }))
-            return match->id;
-    if (const auto * match = newest([](const color::ProfileInfo & p) { return p.camera_default; }))
-        return match->id;
-    return m_own_ids.front();
+    const auto * start = color::findStartProfile(m_list, m_info->metadata.picture_style,
+        [this](const color::ProfileInfo & profile) { return find(profile.id).has_value(); });
+    return start ? start->id : m_own_ids.front();
 }
 
 model::Result<PhotoProfiles::Profile> PhotoProfiles::load(const color::ProfileId & id) const

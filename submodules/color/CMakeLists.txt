@@ -36,6 +36,7 @@ add_library(${PROJECT_NAME} STATIC
     src/lens.cpp
     src/look_check.cpp
     src/profile.cpp
+    src/profile_store.cpp
     src/srgb.cpp
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
