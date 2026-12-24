@@ -541,6 +541,73 @@ inline Bytes makePef(const std::vector<uint16_t> & samples, const std::string & 
     return file;
 }
 
+/// Bayer, or the pattern of X-Trans.
+inline Bytes makeRaf(const std::vector<uint16_t> & samples, bool is_xtrans = false)
+{
+    const auto put16Big = [](Bytes & out, uint32_t value) { out.insert(out.end(), {uint8_t(value >> 8), uint8_t(value)}); };
+    const auto put32Big = [&](Bytes & out, uint32_t value) { put16Big(out, value >> 16); put16Big(out, value & 0xFFFF); };
+
+    Bytes tiff = {'I', 'I', 42, 0, 0, 0, 0, 0};
+    Directory exif;
+    addCapture(exif);
+    const uint32_t exif_at = exif.text(0xA434, "XF35mmF2 R WR").appendTo(tiff);
+    Directory root;
+    root.text(0x010F, "FUJIFILM").text(0x0110, "X-A5").shorts(0x0112, {6}).longs(0x8769, {exif_at});
+    patch32(tiff, 4, root.appendTo(tiff));
+    const Bytes picture = testJpeg(40, 30);
+    Bytes jpeg = {0xFF, 0xD8, 0xFF, 0xE1};
+    put16Big(jpeg, uint32_t(tiff.size() + 8));
+    jpeg.insert(jpeg.end(), {'E', 'x', 'i', 'f', 0, 0});
+    jpeg.insert(jpeg.end(), tiff.begin(), tiff.end());
+    jpeg.insert(jpeg.end(), picture.begin() + 2, picture.end());
+
+    Bytes records;
+    const auto addWords = [&](uint32_t tag, uint32_t first, uint32_t second) {
+        for (const uint32_t value : {tag, 4u, first, second})
+            put16Big(records, value);
+    };
+    put32Big(records, is_xtrans ? 5 : 4);
+    addWords(0x0110, 2, 3);
+    addWords(0x0111, 42, 56);
+    addWords(0x9650, uint32_t(-72) & 0xFFFF, 100);
+    addWords(0x0130, is_xtrans ? 0x0C0C : 0x0A0B, is_xtrans ? 0x0C0C : 0x0908);
+    if (is_xtrans)
+    {
+        put32Big(records, 0x01310024);
+        records.insert(records.end(), {1, 0, 2, 1, 2, 0, 2, 1, 1, 0, 1, 1, 0, 1, 1, 2, 1, 1,
+                                       1, 2, 0, 1, 0, 2, 0, 1, 1, 2, 1, 1, 2, 1, 1, 0, 1, 1});
+    }
+
+    Bytes sensor = {'I', 'I', 42, 0, 8, 0, 0, 0};
+    Directory outer;
+    const uint32_t tags_at = 8 + 2 + 12 + 4;
+    outer.longs(0xF000, {tags_at}).appendTo(sensor);
+    Directory tags;
+    const uint32_t samples_at = 512;
+    tags.longs(0xF001, {uint32_t(RAW_WIDTH)}).longs(0xF002, {uint32_t(RAW_HEIGHT)}).longs(0xF003, {14})
+        .longs(0xF007, {samples_at}).longs(0xF008, {uint32_t(samples.size() * 2)})
+        .longs(0xF00A, std::vector<uint32_t>(is_xtrans ? 36 : 4, 600))
+        .longs(0xF00C, {200, 260, 600, 17, 200, 400, 300, 21}).longs(0xF00E, {200, 400, 300}).appendTo(sensor);
+    sensor.resize(samples_at);
+    for (const uint16_t sample : samples)
+        put16(sensor, sample);
+
+    const std::string start = "FUJIFILMCCD-RAW 0201FF129301X-A5";
+    Bytes file(start.begin(), start.end());
+    file.resize(84);
+    uint32_t at = 148;
+    for (const Bytes * part : {&jpeg, &records, &sensor})
+    {
+        put32Big(file, at);
+        put32Big(file, uint32_t(part->size()));
+        at += uint32_t(part->size());
+    }
+    file.resize(148);
+    for (const Bytes * part : {&jpeg, &records, &sensor})
+        file.insert(file.end(), part->begin(), part->end());
+    return file;
+}
+
 inline Bytes makeDng(const std::vector<uint16_t> & samples, const ChangeTags & change = [](Directory &) {}, int bits = 16)
 {
     Bytes file = {'I', 'I', 42, 0, 0, 0, 0, 0};

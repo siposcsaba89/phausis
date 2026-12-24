@@ -165,7 +165,8 @@ TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
     using namespace std::chrono;
     for (const auto & photo : {save("a.CR2", makeCr2(testSamples())), save("a.ORF", makeOrf(testSamples(300, 700))),
              save("a.ARW", makeArw(testSamples(), ArwKind::Uncompressed)), save("a.dng", makeDng(testSamples())),
-             save("a.NEF", makeNef(testSamples(), NefKind::Compressed)), save("a.PEF", makePef(testSamples()))})
+             save("a.NEF", makeNef(testSamples(), NefKind::Compressed)), save("a.PEF", makePef(testSamples())),
+             save("a.RAF", makeRaf(testSamples()))})
     {
         SCOPED_TRACE(photo.path.extension().string());
         const auto info = photos.readInfo(photo);
@@ -179,6 +180,27 @@ TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
         EXPECT_DOUBLE_EQ(metadata.aperture.value_or(0), 5.6);
         EXPECT_DOUBLE_EQ(metadata.focal_length.value_or(0), 18.0);
     }
+}
+
+TEST_F(NativeFiles, RafIsReadAndXTransOnlyShowsItsPreview)
+{
+    const auto photo = save("a.RAF", makeRaf(testSamples()));
+    const auto info = photos.readInfo(photo);
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_EQ(info->metadata.lens, "XF35mmF2 R WR");
+    EXPECT_EQ(info->orientation, color::Orientation::Rotate90);
+    EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_GRBG);
+    expectArea(info->sensor.linearization.active_area, 3, 2, 56, 42);
+    EXPECT_FLOAT_EQ(info->own_profiles[0].total_baseline_exposure, 0.72f);
+    EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);
+    const auto samples = photos.readSensorData(photo);
+    ASSERT_TRUE(samples) << samples.error().message;
+    EXPECT_EQ(std::memcmp(samples->data(), testSamples().data(), samples->size()), 0);
+
+    const auto xtrans = save("b.RAF", makeRaf(testSamples(), true));
+    EXPECT_EQ(photos.readInfo(xtrans).error().code, ErrorCode::Unsupported);
+    EXPECT_EQ(photos.readSensorData(xtrans).error().code, ErrorCode::Unsupported);
+    expectSize(photos.readPreview(xtrans, 0), {40, 30});
 }
 
 TEST_F(NativeFiles, ExposureThatMakesNoSenseIsLeftOut)
