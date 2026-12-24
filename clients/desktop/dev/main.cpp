@@ -2,10 +2,14 @@
 #include <cstdlib>
 #include <SDL3/SDL_main.h>
 #include <common/program.h>
+#include <common/start_log.h>
 #include <core/file_system.h>
+#include <log/crash.h>
+#include <log/log.h>
 #include <render/gpu_renderer.h>
 #include "app/resources.h"
 #include "app/start.h"
+#include "dev/crash_on_purpose.h"
 #include "dev/preview_renderer.h"
 #include "dev/script.h"
 #include "simulated_camera.h"
@@ -27,6 +31,7 @@ struct DevOptions
     bool slider = false;
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
+    bool report = false;
     dev::Part part;
     bool panel = false;
     bool panel_restarted = false; /// the second run, with the settings file of the first
@@ -68,6 +73,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.graphics_memory = uint64_t(std::atoll(arguments[++i])) << 20;
         else if (argument == "--check-gallery")
             options.gallery = true;
+        else if (argument == "--check-report")
+            options.report = true;
         else if (argument == "--check-panel")
             options.panel = true;
         else if (argument == "--check-panel-restarted")
@@ -151,11 +158,21 @@ int reportValidation(gpu::ValidationLog & log)
     return log.count == 0 ? 0 : 1;
 }
 
+int finished(int result)
+{
+    logging::finish();
+    return result;
+}
+
 int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRenderer * test_renderer)
 {
     const SdlSession sdl;
     options.start.only_input_from = dev::Script::DEVICE;
     options.start.focus = false;
+    options.start.report_folder = core::applicationDataFolder() / "desktop";
+    options.start.offers_report = options.report;
+    std::error_code ignored;
+    std::filesystem::create_directories(*options.start.report_folder, ignored);
     options.start.places = std::make_shared<SimulatedPlaces>();
     options.start.hidden = options.hide_window || (!options.show_window && !options.measure && !options.scroll);
     if (options.start.language.empty())
@@ -186,6 +203,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
         options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
         options.panel ? dev::runPanelCheck(application, script, options.panel_restarted) :
+        options.report ? dev::runReportCheck(application, script) :
         options.gallery ? dev::runGalleryChecks(application, script, options.part) :
         options.scroll ? dev::runScrollCheck(application, script, options.prepares) :
         options.measure ? dev::runMeasurements(application, script) :
@@ -218,7 +236,12 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
 
 int main(int count, char ** arguments)
 {
+    if (const auto written = logging::writeCrashFile())
+        return *written;
     system::useParentConsole();
+    common::startLog("window", true);
+    if (count == 3 && std::string_view(arguments[1]) == "--crash")
+        dev::crashOnPurpose(arguments[2]);
     DevOptions options = readOptions(count, arguments);
     CreateRenderer create_renderer = [&options](gpu::Graphics & graphics) {
         return std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
@@ -234,7 +257,7 @@ int main(int count, char ** arguments)
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
     if (options.checks || options.panel || options.catalogue || options.measure || options.compare || options.spots || options.browse || options.slider ||
-        options.gallery || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
-        return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
-    return runDesktop(std::move(options.start), std::move(create_renderer));
+        options.gallery || options.report || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
+        return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
+    return finished(runDesktop(std::move(options.start), std::move(create_renderer)));
 }

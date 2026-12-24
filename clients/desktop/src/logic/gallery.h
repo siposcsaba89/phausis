@@ -189,6 +189,7 @@ private:
     std::filesystem::path m_root; /// its real path, empty until it is known
     uint64_t m_list = 0;
     bool m_listing = false;
+    std::chrono::steady_clock::time_point m_listing_since;
     bool m_with_subfolders = true;
     bool m_shows_all = false;
     size_t m_waiting_roots = 0; /// drives whose photos are not added yet

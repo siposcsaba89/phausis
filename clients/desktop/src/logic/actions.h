@@ -89,6 +89,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "dismiss_notice"},
     {.name = "full_screen", .key = {KeyPress::F11, With::Anything}, .while_typing = true},
     {.name = "open_manual", .key = {KeyPress::F1, With::Anything}, .while_typing = true},
+    {.name = "problem_report"},
     {.name = "minimise"},
     {.name = "maximise"},
     {.name = "close"},

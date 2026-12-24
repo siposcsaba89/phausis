@@ -7,6 +7,7 @@
 #include <string_view>
 #include <common/program.h>
 #include <core/file_system.h>
+#include <log/log.h>
 
 namespace mcp
 {
@@ -130,6 +131,7 @@ Json errorResult(Json error)
 
 Json describeError(const model::Error & error)
 {
+    logging::warning("The tool failed: {} ({})", error.message, common::nameOf(error.code));
     return {{"code", common::nameOf(error.code)}, {"message", error.message}};
 }
 }

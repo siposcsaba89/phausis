@@ -1,9 +1,9 @@
 #include "app/explorer.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <utility>
 #include <core/file_system.h>
+#include "logic/log_error.h"
 
 namespace fs = std::filesystem;
 
@@ -59,7 +59,7 @@ Explorer::Explorer(core::Workspace & workspace, fs::path settings_file, const Te
     if (const auto settings = common::readSettings(disk, m_saved->file))
         m_settings = settings->gallery;
     else
-        std::fprintf(stderr, "%s\n", settings.error().message.c_str());
+        logError("The settings were not read", settings.error());
     m_saved->settings = m_settings;
     m_tree.setFavourites(m_settings.favourites);
     m_tree.setRecent(m_settings.recent);
@@ -404,7 +404,7 @@ std::function<void()> Explorer::writeSettings() const
             return model::Result<void>();
         });
         if (!written)
-            std::fprintf(stderr, "%s\n", written.error().message.c_str());
+            logError("The settings were not saved", written.error());
     };
 }
 

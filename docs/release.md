@@ -221,3 +221,17 @@ three files is installed in `licences\libraw-source`.
    https://www.adobe.com/support/downloads/dng/dng_sdk_eula_mac.html, which programs can't read. The use is free. The notices of Adobe have to be kept, its names and logos
    may not advertise the program, and whoever distributes the SDK in a commercial product has to protect Adobe from claims that come from it.
 3. **Signing.** Whether to buy a certificate.
+
+## Opening a crash file
+
+A problem report of a tester has crash files, `.dmp`, in its folder `logs`. The last line of the `.log` with the same name says what happened. To see where:
+
+1. Read the version in the first line of the log. Its release on GitHub has the installer and `PixelLight-VERSION-debug-files.zip` with the `.pdb` files. Every build has other addresses.
+2. Put the `.dmp`, the `.exe` and `.dll` files of the installed program and the `.pdb` files into one folder.
+3. Open the `.dmp` in Visual Studio and choose "Debug with Native Only". The first time, allow the symbols of Microsoft. The call stack shows
+   the functions and lines. Or with LLVM, which needs a `python3.dll` in `PATH`:
+
+       lldb -o "settings set target.exec-search-paths C:/crash" -o "target create --core C:/crash/NAME.dmp" -o "bt all"
+
+A dump holds the stacks of all threads, and no photos. A stop without a dump was a power cut, the Task Manager, or an error for which Windows ends a
+program at once, such as a damaged heap.

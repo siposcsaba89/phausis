@@ -11,6 +11,7 @@
         "dng-sdk",
         "rmlui",
         "sdl3",
+        { "name": "spdlog", "default-features": false },
         "sqlite3",
         "volk",
         "vulkan-headers",

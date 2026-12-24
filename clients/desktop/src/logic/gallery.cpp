@@ -12,6 +12,7 @@
 #include <core/commands.h>
 #include <core/file_system.h>
 #include <core/param_list.h>
+#include <log/log.h>
 #include "logic/messages.h"
 
 namespace fs = std::filesystem;
@@ -195,6 +196,7 @@ void Gallery::clear()
     m_edited.clear();
     m_reorder_at.reset();
     m_listing = true;
+    m_listing_since = std::chrono::steady_clock::now();
     m_is_failed = false;
     m_watch.reset();
     m_changed.clear();
@@ -365,6 +367,10 @@ void Gallery::finishListing(uint64_t list, const std::optional<model::Error> & e
     m_is_failed = error.has_value();
     if (m_is_failed)
         m_callbacks.on_problem(couldNotOpenFolder(*m_folder, *error));
+    else
+        logging::info("{} opened: {} photos, {:.0f} ms", m_shows_all ? "All photos" :
+            "Folder " + logging::quotedFolder(*m_folder), m_photos.size(), std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - m_listing_since).count());
     m_callbacks.on_change();
     listChanges();
 }

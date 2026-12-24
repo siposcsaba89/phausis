@@ -1,19 +1,27 @@
-#include <cstdio>
 #include <SDL3/SDL_main.h>
 #include <common/program.h>
+#include <common/start_log.h>
+#include <log/crash.h>
+#include <log/log.h>
 #include <render/gpu_renderer.h>
 #include "app/start.h"
 #include "system/system.h"
 
 int main(int count, char ** arguments)
 {
+    if (const auto written = logging::writeCrashFile())
+        return *written;
     desktop::system::useParentConsole();
     desktop::StartOptions options;
+    options.offers_report = true;
+    common::startLog("window");
     for (int i = 1; i < count; ++i)
         if (!desktop::readOption(options, arguments[i]))
-            std::fprintf(stderr, "Unknown option: %s\n", arguments[i]);
-    return desktop::runDesktop(std::move(options), [](desktop::gpu::Graphics & graphics) {
+            logging::warning("Unknown option: {}", arguments[i]);
+    const int result = desktop::runDesktop(std::move(options), [](desktop::gpu::Graphics & graphics) {
         return std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
             render::RendererOptions{.display = graphics.display()});
     });
+    logging::finish();
+    return result;
 }

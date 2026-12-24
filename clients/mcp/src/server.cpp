@@ -9,6 +9,7 @@
 #include <common/real_paths.h>
 #include <common/version.h>
 #include <core/command_list.h>
+#include <log/log.h>
 #include "tools.h"
 
 namespace mcp
@@ -74,8 +75,9 @@ void Server::receive(const std::string & message)
     {
         handle(json);
     }
-    catch (const std::exception &)
+    catch (const std::exception & error)
     {
+        logging::error("A message could not be handled: {}", error.what());
         const Json id = field(json, "id");
         if (isId(id))
             m_calls.erase(id.dump());
@@ -184,6 +186,7 @@ void Server::callTool(const Request & request, const Json & params)
     const core::CommandInfo * command = core::findCommand(name.get<std::string>());
     if (!command || !isOffered(*command))
         return sendError(request.id, INVALID_PARAMS, "Unknown tool");
+    logging::info("Tool {}", command->name);
     if (!json_arguments.is_object())
         return sendError(request.id, INVALID_PARAMS, "The arguments must be an object");
     if (m_calls.size() >= MAX_CALLS)
@@ -226,6 +229,7 @@ core::Workspace * Server::openWorkspace(const Request & request)
         sendResult(request, toolError(opened.error()));
         return nullptr;
     }
+    logging::info("The photos are open");
     m_workspace = std::move(*opened);
     m_workspace->subscribe([this](const core::Event & event) {
         const std::string_view problem = common::problemOf(event.type);
@@ -308,6 +312,7 @@ bool Server::close()
     if (!m_workspace)
         return true;
     m_workspace->waitUntilClosed();
+    logging::info("The photos are closed");
     const bool saved = m_workspace->unsavedPhotos().empty();
     m_workspace.reset();
     return saved;

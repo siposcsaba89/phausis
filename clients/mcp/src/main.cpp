@@ -22,7 +22,10 @@
 #endif
 #include <common/program.h>
 #include <common/settings.h>
+#include <common/start_log.h>
 #include <core/file_system.h>
+#include <log/crash.h>
+#include <log/log.h>
 #include <mcp/line_reader.h>
 #include <mcp/server.h>
 #include <render/gpu_renderer.h>
@@ -148,8 +151,6 @@ model::Result<std::shared_ptr<core::Workspace>> openProgram(const std::shared_pt
         return std::unexpected(lock.error());
     const auto program = std::make_shared<common::Program>(std::move(*lock),
         std::make_shared<render::GpuRenderer>(common::openPhotoFiles()), [inbox] { inbox->wake(); }, gallery);
-    for (const std::string & problem : program->profileProblems())
-        std::fprintf(stderr, "%s\n", problem.c_str());
     return std::shared_ptr<core::Workspace>(program, &program->workspace());
 }
 
@@ -172,15 +173,18 @@ int runServer(Output & output, const std::shared_ptr<Inbox> & inbox)
     }
     if (server.close())
         return 0;
-    std::fprintf(stderr, "Some edits could not be saved.\n");
+    logging::error("Some edits could not be saved");
     return 1;
 }
 }
 
 int main()
 {
+    if (const auto written = logging::writeCrashFile())
+        return *written;
     int result = 1;
     Output output;
+    common::startLog("mcp", true);
     const auto inbox = std::make_shared<Inbox>();
     std::thread([inbox] { readLines(*inbox); }).detach();
     try
@@ -189,8 +193,9 @@ int main()
     }
     catch (const std::exception & e)
     {
-        std::fprintf(stderr, "Error: %s\n", e.what());
+        logging::error("{}", e.what());
     }
+    logging::finish();
     std::fflush(stderr);
     // The reader can still wait for input, and a normal end would wait for it.
     std::_Exit(result);

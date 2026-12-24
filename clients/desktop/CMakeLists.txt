@@ -53,6 +53,8 @@ add_library(desktop_logic STATIC
     src/logic/import_messages.h
     src/logic/import_photos.cpp
     src/logic/import_photos.h
+    src/logic/log_error.cpp
+    src/logic/log_error.h
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
@@ -97,7 +99,7 @@ add_library(desktop_logic STATIC
 target_include_directories(desktop_logic PUBLIC src)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE ::rawio SDL3::SDL3 nlohmann_json::nlohmann_json)
+target_link_libraries(desktop_logic PUBLIC clients_log ::catalog ::core ::model PRIVATE ::rawio SDL3::SDL3 nlohmann_json::nlohmann_json)
 if (WIN32)
     target_sources(desktop_logic PRIVATE src/system/collation_windows.cpp)
     target_compile_definitions(desktop_logic PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -122,6 +124,8 @@ endforeach()
 add_library(desktop_gpu STATIC
     src/gpu/device.cpp
     src/gpu/device.h
+    src/gpu/device_notes.cpp
+    src/gpu/device_notes.h
     src/gpu/display_pictures.cpp
     src/gpu/display_pictures.h
     src/gpu/graphics.cpp
@@ -146,7 +150,7 @@ add_library(desktop_gpu STATIC
 )
 target_include_directories(desktop_gpu PUBLIC src PRIVATE ${SHADER_FOLDER})
 target_include_directories(desktop_gpu SYSTEM PUBLIC ${VMA_INCLUDE_DIR})
-target_link_libraries(desktop_gpu PUBLIC ::model ::render volk::volk RmlUi::RmlUi SDL3::SDL3)
+target_link_libraries(desktop_gpu PUBLIC clients_log ::model ::render volk::volk RmlUi::RmlUi SDL3::SDL3)
 if (WIN32)
     target_sources(desktop_gpu PRIVATE src/system/system_windows.cpp)
     set_source_files_properties(src/system/system_windows.cpp PROPERTIES COMPILE_DEFINITIONS VK_USE_PLATFORM_WIN32_KHR)
@@ -216,12 +220,16 @@ add_library(desktop_app STATIC
     src/app/preset_tasks.h
     src/app/rename_dialog.cpp
     src/app/rename_dialog.h
+    src/app/report_tasks.cpp
+    src/app/report_tasks.h
     src/app/resources.cpp
     src/app/resources.h
     src/app/resting_photo.cpp
     src/app/resting_photo.h
     src/app/screen_colour_tasks.cpp
     src/app/screen_colour_tasks.h
+    src/app/screen_notes.cpp
+    src/app/screen_notes.h
     src/app/settings_tasks.cpp
     src/app/settings_tasks.h
     src/app/shapes.cpp
@@ -270,7 +278,7 @@ foreach(package
         rmlui itlib robin-hood-hashing freetype bzip2 libpng
         sdl3 volk vulkan-headers vulkan-memory-allocator spirv-headers
         dng-sdk xmp-toolkit-sdk expat libjxl brotli highway lcms
-        libjpeg-turbo libspng zlib sqlite3 nlohmann-json eigen3)
+        libjpeg-turbo libspng zlib sqlite3 nlohmann-json eigen3 spdlog)
     list(APPEND LICENCE_COMMANDS COMMAND ${COPY}
         ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${package}/copyright ${LICENCES_FOLDER}/${package}.txt)
 endforeach()
@@ -296,6 +304,8 @@ if (BUILD_DESKTOP_DEV)
     add_library(desktop_dev STATIC
         dev/checks.cpp
         dev/comparison_checks.cpp
+        dev/crash_on_purpose.cpp
+        dev/crash_on_purpose.h
         dev/crop_checks.cpp
         dev/explorer_checks.cpp
         dev/export_checks.cpp
@@ -315,6 +325,7 @@ if (BUILD_DESKTOP_DEV)
         dev/preview_renderer.cpp
         dev/preview_renderer.h
         dev/report.h
+        dev/report_checks.cpp
         dev/screen_colour_checks.cpp
         dev/screenshots.cpp
         dev/spot_checks.cpp

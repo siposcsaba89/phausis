@@ -88,6 +88,16 @@ std::filesystem::path systemFont(int weight)
     return fonts.empty() ? fonts : fonts / (weight >= 600 ? L"seguisb.ttf" : L"segoeui.ttf");
 }
 
+void onEndOfSession(SDL_Window * window, void (*function)())
+{
+    const auto process = [](HWND window, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR, DWORD_PTR data) -> LRESULT {
+        if (message == WM_ENDSESSION && wparam)
+            reinterpret_cast<void (*)()>(data)();
+        return DefSubclassProc(window, message, wparam, lparam);
+    };
+    SetWindowSubclass(nativeWindow(window), process, 2, reinterpret_cast<DWORD_PTR>(function));
+}
+
 void useParentConsole()
 {
     const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);

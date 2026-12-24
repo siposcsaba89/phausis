@@ -41,6 +41,7 @@ color                 used by model and by everything above it
 | Module | Content | May use | Starts from |
 |---|---|---|---|
 | `clients/*` | Presentation only | `core`, `model` | New. A small command line exists since step 7 |
+| `clients/log` | The log and the crash files of the three programs. The modules below return errors or report them, and never write into it | spdlog, only in `log.cpp` | New |
 | `core` | Commands, parameter list, documents, history, saved files, jobs | `model`, `color` | New |
 | `model` | `PhotoId`, `PhotoInfo`, `EditState`, `EditPatch`, `RenderRequest`, results, and the interfaces. Data only. | `color` | Done in step 4 |
 | `render` | Turns photo + `EditState` + request into an image | `model`, `color`, `gpu` | Done in step 7. The kernels are still in `CVLight` |

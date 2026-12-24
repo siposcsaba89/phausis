@@ -13,6 +13,9 @@ namespace cli
 inline constexpr std::string_view LIST_MCP_FOLDERS = "mcp_folders", ALLOW_MCP_FOLDER = "mcp_allow",
     REMOVE_MCP_FOLDER = "mcp_remove";
 
+/// It needs no photos and works while another PixelLight program runs.
+inline constexpr std::string_view PROBLEM_REPORT = "problem_report";
+
 /// The option for commands that need the word of the user.
 inline constexpr std::string_view CONFIRMATION = "yes";
 
@@ -32,7 +35,7 @@ struct Option
     const core::ArgumentInfo * parent = nullptr; /// the object that gets the value
 };
 
-/// The commands of the core and those for the settings.
+/// The commands of the core and those only for the user.
 std::vector<const core::CommandInfo *> allCommands();
 /// One for each argument. An object without required fields, such as the settings of a photo, gives one for each field.
 std::vector<Option> optionsOf(const core::CommandInfo & command);

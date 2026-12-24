@@ -113,6 +113,12 @@ void showFilters(Application & application, Script & script, const std::string &
     save("screen_colours_" + name);
     script.key(SDLK_ESCAPE);
     script.settle();
+    open("#manual-button");
+    save("help_menu_" + name);
+    choose(2);
+    save("problem_report_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
     open("#sort-list");
     save("sorting_" + name);
     choose(4);
