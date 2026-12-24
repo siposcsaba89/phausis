@@ -74,8 +74,11 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         application.shownPicture() > before_drag + 1);
     report.check("the field shows the value", script.textOf("exposure").starts_with("+2.00"),
         script.textOf("exposure"));
-    report.check("the edit is saved",
-        script.waitUntil([&] { return editor.saveState() == SaveState::Saved; }));
+    const bool waits = editor.saveState() == SaveState::Waiting;
+    const int before_saving = application.framesDrawn();
+    report.check("the edit is saved", script.rest() && editor.saveState() == SaveState::Saved);
+    report.check("and the window says so with one frame", !waits || (application.framesDrawn() == before_saving + 1 &&
+        script.find(".save")->GetInnerRML() == application.texts()("save.saved")), script.find(".save")->GetInnerRML());
 
     script.press(script.onThumb("exposure"));
     script.move(script.onRail("exposure", 0.2f), true);
@@ -232,6 +235,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     };
     const size_t before_help = history();
     bool opens = pressHelp();
+    opens &= script.rest();
     const int before_reading = application.framesDrawn();
     script.runFor(1500);
     report.check("an open explanation draws nothing", opens && application.framesDrawn() == before_reading);
@@ -279,7 +283,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.click(script.middleOf(title("curve")));
     script.settle();
     title("curve")->ScrollIntoView();
-    script.settle();
+    script.rest();
 
     const auto label = [&] { return script.find("#label")->IsVisible(); };
     const model::Point on_switch = script.middleOf(script.find(".background button:nth-child(3)"));
@@ -325,7 +329,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.settle();
     report.check("J marks clipped areas", application.graphics().picture().marks_clipping);
     script.key(SDLK_J);
-    script.settle();
+    script.rest();
     const int before_rest = application.framesDrawn();
     script.runFor(2000);
     report.check("nothing is drawn at rest", application.framesDrawn() == before_rest,

@@ -69,6 +69,7 @@ void checkBefore(Application & application, Script & script, Report & report)
     report.check("Y shows the photo before the edits with the same crop, and says so", hasBadge(script) &&
         script.find(".zoombar .compare")->IsClassSet("on") && before.pixels != after.pixels && application.view().size() == size &&
         history() == step && editor.shownState()->tone.exposure == 1.0f);
+    script.rest();
     const int frames = application.framesDrawn();
     script.runFor(1000);
     report.check("and then draws nothing", application.framesDrawn() == frames);

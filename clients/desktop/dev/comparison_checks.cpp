@@ -122,7 +122,7 @@ void checkComparison(Application & application, Script & script, Report & report
     report.check("each side has the same pixels as the whole picture, fitted and at 100 %", both_right);
 
     script.click(script.middleOf(script.find(".zoombar .split")));
-    script.settle();
+    script.rest();
     script.runFor(300);
     const uint64_t shown = application.shownPicture(), asked = application.requestedPicture();
     const model::Rect region = application.view().region();
@@ -149,7 +149,7 @@ void checkComparison(Application & application, Script & script, Report & report
     report.check("it stays on the photo, and a side without room has no name", stops_right && line.position() > line.room().x &&
         isVisible(script, "#side-after") && !isVisible(script, "#side-before"));
     script.release(handle);
-    script.settle();
+    script.rest();
     const int rest = application.framesDrawn();
     script.runFor(1000);
     report.check("two sides at rest draw nothing", application.framesDrawn() == rest);

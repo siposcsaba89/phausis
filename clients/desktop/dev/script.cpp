@@ -38,6 +38,11 @@ bool Script::settle()
     return waitUntil([this] { return m_application.isSettled(); });
 }
 
+bool Script::rest()
+{
+    return settle() && waitUntil([this] { return m_application.editor().saveState() != SaveState::Waiting; }) && settle();
+}
+
 void Script::runFor(double milliseconds)
 {
     const double end = now() + milliseconds;

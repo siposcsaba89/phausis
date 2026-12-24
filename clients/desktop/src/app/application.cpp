@@ -496,6 +496,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     if (m_in_gallery && m_gallery->hasThumbnails())
         m_reasons.add(DrawReason::Thumbnails);
 
+    if (!m_in_gallery && m_editor->saveState() != m_shown_save_state)
+        m_reasons.add(DrawReason::Edit);
     if (now() >= ui_due - 1.0)
         m_reasons.add(DrawReason::UiTimer);
     if (m_label.takeDue(now()))
@@ -802,6 +804,7 @@ void Application::prepare()
         setTool(Tool::None);
     m_explorer->prepare();
     m_dialogs->update();
+    m_shown_save_state = m_editor->saveState();
     m_ui->show(content());
     m_ui->update();
     m_prepared = true;

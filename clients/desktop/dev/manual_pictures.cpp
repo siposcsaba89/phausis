@@ -74,13 +74,7 @@ struct Pictures
     {
         for (const auto & [id, value] : settings)
             application.editor().set(id, value);
-        script.settle();
-        script.waitUntil([&] { return application.editor().saveState() == SaveState::Saved; });
-        for (const model::Point point : {script.middleOf(script.find(".panel")), model::Point{}}) /// a finished save alone does not draw the window
-        {
-            script.move(point);
-            script.settle();
-        }
+        script.rest();
     }
 };
 }
