@@ -65,6 +65,7 @@ private:
     {
         std::string label;
         std::string note;
+        std::string value;
         std::string choice;
         std::string text;
         std::string ending;
@@ -102,6 +103,7 @@ private:
         bool has_progress = false;
         std::string progress = "0%";
         bool has_input = false;
+        std::vector<DialogTab> tabs;
 
         bool operator==(const Content &) const = default;
     };
@@ -117,6 +119,7 @@ private:
     /// The rows that have room in the window, for a list that is as tall as possible.
     size_t roomForRows(const Content & content) const;
     void scrollList(int pages);
+    void scrollToRow(size_t row);
     /// The text field of a setting, or null.
     Rml::Element * textOf(size_t field) const;
     void openField(size_t field, Rml::Element & button);
@@ -126,6 +129,7 @@ private:
     void measureMenu();
     void placeMenu();
     void press(size_t button);
+    void openTab(size_t tab);
     void choose(size_t item);
     void toggle(size_t field);
     void pressField(size_t field);
@@ -146,6 +150,9 @@ private:
     std::vector<DialogField> m_fields; /// as described last
     std::function<void(size_t)> m_toggle_row;
     std::function<void(size_t)> m_open_row;
+    std::function<void(int)> m_move_row;
+    std::optional<size_t> m_current_row;
+    std::function<bool(const KeyPress &)> m_catch_key;
     std::unique_ptr<DialogTiles> m_tiles;
     std::vector<DialogTiles::Block> m_blocks; /// of the rows that are open and seen
     std::function<void()> m_cancel;

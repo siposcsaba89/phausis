@@ -41,6 +41,23 @@ body#dialogs {
 #dialog.wide { width: 900dp; }
 .wide .dialog-content { display: flex; gap: 28dp; }
 .wide .dialog-side { flex: 1 1 0; min-width: 0; }
+.dialog-tabs { display: flex; flex-shrink: 0; gap: 4dp; margin: 0 22dp 12dp 22dp; border-bottom: 1dp #3a3a40; }
+.dialog-tabs button { height: 30dp; line-height: 30dp; padding: 0 14dp; border-bottom: 2dp transparent; color: var(--text-soft); }
+.dialog-tabs button:hover { color: var(--text); }
+.dialog-tabs button.on { border-bottom-color: var(--accent); color: var(--text); }
+.dialog-tabs button:focus-visible { border-bottom-color: var(--focus); }
+#dialog.paged { width: 640dp; height: 580dp; }
+.paged .dialog-content { flex: 1 1 0; }
+.paged .setting-label { width: 170dp; }
+.paged .setting.plain { margin: 0; }
+.paged.listed .dialog-content { display: flex; flex-direction: column; }
+.paged.listed .dialog-side { flex: 0 0 auto; }
+.paged.listed .dialog-side.results { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.paged.listed .dialog-content .dialog-side > p { min-height: 36dp; }
+.paged .dialog-list { flex: 1 1 0; min-height: 0; margin-top: 0; display: flex; flex-direction: column; }
+.paged .list-title { flex: 0 0 auto; }
+.paged #list { flex: 1 1 0; min-height: 0; }
+.paged .list-row.foldable .old { color: var(--text-soft); }
 .dialog-content p { margin-bottom: 8dp; word-break: break-word; }
 .dialog-field { display: flex; align-items: center; margin: 4dp 0 10dp 0; }
 .dialog-field input {
@@ -66,6 +83,7 @@ body#dialogs {
 .setting .switch { margin: 6dp 2dp 0 0; }
 .setting .opener { height: 28dp; line-height: 28dp; color: var(--text); }
 .setting .opener .chosen { text-align: left; }
+.setting-plain { display: block; line-height: 30dp; }
 .setting-text { display: flex; align-items: center; margin-top: 6dp; }
 .setting-text input {
     width: 72dp;
@@ -107,6 +125,10 @@ body#dialogs {
 .list-row.foldable:hover .fold { color: var(--text); }
 .list-row.foldable .closed, .list-row.foldable.unfolded .opened { display: inline-block; }
 .list-row.foldable.unfolded .closed { display: none; }
+.list-row.heading { margin: 0; color: var(--text); font-weight: 600; }
+.list-row.heading .old { color: var(--text); }
+.list-row.current { background-color: #34343a; }
+.list-row.changed .new { color: var(--accent); }
 .list-row .check-area { flex-shrink: 0; height: 22dp; padding: 0 8dp 0 4dp; }
 .list-row .check {
     width: 12dp;

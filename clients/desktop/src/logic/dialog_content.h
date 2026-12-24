@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "logic/actions.h"
 #include "logic/texts.h"
 
 namespace desktop
@@ -20,6 +21,9 @@ struct DialogRow
     bool is_partly = false; /// some of its tiles are on
     bool can_open = false; /// to show its tiles, only in a list with a function for it
     bool is_open = false;
+    bool is_heading = false; /// of the rows below it, only in a list
+    bool is_current = false; /// filled in by the dialog
+    bool is_changed = false; /// the value is not the usual one
     std::string space = "0dp"; /// below it for its tiles, filled in by the dialog
 
     bool operator==(const DialogRow &) const = default;
@@ -35,6 +39,16 @@ struct DialogTile
     bool is_on = false;
 
     bool operator==(const DialogTile &) const = default;
+};
+
+/// One of several pages of a dialog, which then keeps its size.
+struct DialogTab
+{
+    std::string label;
+    std::function<void()> action;
+    bool is_on = false;
+
+    bool operator==(const DialogTab & other) const { return label == other.label && is_on == other.is_on; }
 };
 
 struct DialogButton
@@ -73,6 +87,7 @@ struct DialogField
 {
     std::string label;
     std::string note = {}; /// below it
+    std::string value = {}; /// only to read
     std::string choice = {}; /// the chosen item of the list
     std::function<std::vector<MenuItem>()> list = {};
     std::string text = {};
@@ -100,6 +115,8 @@ struct DialogList
     std::function<size_t(size_t)> tiles = {}; /// their number below a row. Cheap, because it is asked for all rows
     std::function<DialogTile(size_t, size_t)> tile = {}; /// of a row
     std::function<void(size_t, size_t)> toggle_tile = {};
+    std::optional<size_t> current = {}; /// the row that Enter opens
+    std::function<void(int)> move = {}; /// up or down with the arrow keys
     /// The seen pictures that are missing, each time the list of them changes. They come back through Dialogs::addPicture().
     std::function<void(const std::vector<size_t> &)> want = {};
 };
@@ -118,6 +135,9 @@ struct DialogContent
     std::optional<float> progress = {}; /// 0 to 1
     std::vector<DialogButton> buttons = {};
     std::function<void()> cancel = {}; /// for Escape
+    std::vector<DialogTab> tabs = {};
+    /// Gets every key while it is there. False when the dialog should use the key as always.
+    std::function<bool(const KeyPress &)> catch_key = {};
 };
 
 using DescribeDialog = std::function<DialogContent(const Texts &)>;
