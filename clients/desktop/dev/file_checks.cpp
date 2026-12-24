@@ -283,11 +283,11 @@ void checkPhotos(Application & application, Script & script, Report & report, co
 
 void checkOtherDrive(Application & application, Script & script, Report & report, const fs::path & folder)
 {
-    const fs::path elsewhere = fs::canonical(fs::temp_directory_path()) / "pixellight other drive";
+    const fs::path elsewhere = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_other_drive_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count());
     if (isSamePath(elsewhere.root_path(), folder.root_path()))
         return;
     std::error_code ignored;
-    fs::remove_all(elsewhere, ignored);
     fs::create_directories(elsewhere);
     Popup popup(application, script);
     const fs::path photo = folder / "to another drive.CR2";

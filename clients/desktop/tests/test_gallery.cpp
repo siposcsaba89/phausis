@@ -1,3 +1,5 @@
+#include <atomic>
+#include <mutex>
 #include <gtest/gtest.h>
 #include <core/file_system.h>
 #include <logic/gallery.h>
@@ -76,4 +78,71 @@ TEST(PhotoLook, HasEverySettingInItsText)
         text([](auto & s) { s.framing.crop.x = 0.1f; }), text([](auto & s) { s.framing.angle = 0.01f; }),
         text([](auto & s) { s.framing.turn = 180; })};
     EXPECT_EQ(texts.size(), 11u);
+}
+
+TEST(Thumbnails, OthersAreMadeOnceAndOnlyWhileAllowed)
+{
+    struct Source : model::PhotoSource
+    {
+        model::Result<model::PhotoInfo> readInfo(const model::PhotoId & photo) override
+        {
+            ++reads;
+            return photo.path == "broken.CR2" ? model::Result<model::PhotoInfo>(std::unexpected(model::Error{})) : model::PhotoInfo{};
+        }
+        model::Result<std::vector<std::byte>> readSensorData(const model::PhotoId &) override { return {}; }
+        model::Result<model::Image> readPreview(const model::PhotoId &, int32_t) override
+        {
+            return model::Image{{4, 2}, model::OutputFormat::Rgb8, std::vector<std::byte>(24)};
+        }
+        std::atomic<int> reads = 0;
+    };
+    struct Cache : catalog::PhotoCache
+    {
+        std::optional<std::vector<std::byte>> findThumbnail(const std::string &) override { return std::nullopt; }
+        bool hasThumbnail(const std::string & key) override
+        {
+            const std::lock_guard lock(mutex);
+            return keys.contains(key);
+        }
+        void storeThumbnail(const std::string & key, std::span<const std::byte>) override
+        {
+            const std::lock_guard lock(mutex);
+            keys.insert(key);
+        }
+        std::mutex mutex;
+        std::set<std::string> keys;
+    };
+    struct Writer : model::ImageWriter
+    {
+        model::Result<std::vector<std::byte>> encodeJpeg(const model::Image &, const model::JpegOptions &) override
+        {
+            return std::vector<std::byte>(1);
+        }
+        model::Result<void> writeJpeg(const model::Image &, const std::filesystem::path &, const model::JpegOptions &,
+            model::ExistingFile) override { return {}; }
+        model::Result<void> writeTiff(const model::Image &, const std::filesystem::path &, const model::TiffOptions &,
+            model::ExistingFile) override { return {}; }
+    };
+    const auto source = std::make_shared<Source>();
+    const auto cache = std::make_shared<Cache>();
+    std::atomic<int> signals = 0;
+    ThumbnailLoader loader({.source = source, .writer = std::make_shared<Writer>(), .cache = cache}, [&] { ++signals; });
+    const std::vector<catalog::FileStamp> files{{"a.CR2", 1, 1}, {"broken.CR2", 1, 1}, {"b.CR2", 1, 1}};
+    const auto finish = [&] {
+        for (int i = 0; i < 1000 && !loader.isPrepared(); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        return loader.isPrepared();
+    };
+    loader.prepare(files);
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    EXPECT_EQ(source->reads, 0);
+    loader.allowPreparing(true);
+    EXPECT_TRUE(finish());
+    EXPECT_EQ(cache->keys.size(), 2u);
+    loader.prepare(files);
+    loader.allowPreparing(true);
+    EXPECT_TRUE(finish());
+    EXPECT_EQ(source->reads, 3);
+    EXPECT_EQ(signals, 0);
+    EXPECT_TRUE(loader.isIdle());
 }

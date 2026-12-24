@@ -102,6 +102,12 @@ public:
 
     /// The most important first. They replace all jobs that have not started.
     void want(std::vector<ThumbnailJob> jobs);
+    /// Photos whose stored previews go only into the cache, after everything else and one at a time. They replace the ones
+    /// before. Nobody hears about them.
+    void prepare(std::vector<catalog::FileStamp> files);
+    /// Whether they may be read now. The ones that are left stay.
+    void allowPreparing(bool is_allowed);
+    bool isPrepared() const;
     /// They wait until there are no thumbnails to load.
     void readFacts(std::vector<FactsJob> jobs);
     /// Only one signal comes for all facts that wait for this.

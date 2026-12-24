@@ -329,10 +329,31 @@ void checkGrid(Application & application, Script & script, Report & report)
     script.waitUntil([&] { return gallery.listNumber() != list; });
     script.settle();
     report.check("a dropped folder opens", gallery.listNumber() != list && !gallery.shown().empty());
+
+    const model::Point card = script.middleOf(view.elementOf(gallery.shown().front()));
+    gallery.openFolder(std::filesystem::path(*gallery.folder()));
+    script.doubleClick(card); // the photos are gone, but this is not drawn yet
+    script.settle();
+    report.check("a click on a photo while another folder opens does nothing", application.isInGallery() && gallery.current() < 0);
+}
+
+void checkIdleThumbnails(Application & application, Script & script, Report & report)
+{
+    Gallery & gallery = application.gallery();
+    script.settle();
+    script.move(middleOfGrid(script));
+    script.settle();
+    const int frames = application.framesDrawn();
+    const bool was_prepared = gallery.isPrepared();
+    const bool is_prepared = script.waitUntil([&] { return gallery.isPrepared(); }, 15000.0);
+    script.runFor(500);
+    report.check("the other thumbnails are made while nothing happens, without a frame", !was_prepared && is_prepared &&
+        application.framesDrawn() == frames, std::format("{} frames", application.framesDrawn() - frames));
 }
 
 void checkOnePhoto(Application & application, Script & script, Report & report)
 {
+    checkIdleThumbnails(application, script, report);
     checkGrid(application, script, report);
     checkPhotoData(application, script, report);
     checkLanguages(application, script, report);
@@ -344,6 +365,11 @@ int runGalleryChecks(Application & application, Script & script, Part part)
     static constexpr std::array CHECKS{checkOnePhoto, checkExplorer, checkFiles, checkGalleryExport,
         checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos};
     Report report;
+    if (std::ranges::none_of(application.gallery().photos(), [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; }))
+    {
+        report.check("the folder has a photo for the checks", false);
+        return report.finish();
+    }
     if (application.explorer().settings().info_shown)
         application.explorer().toggleInfo();
     SDL_SetWindowSize(application.window(), 700, 500);
@@ -356,7 +382,7 @@ int runGalleryChecks(Application & application, Script & script, Part part)
     return report.finish();
 }
 
-int runScrollCheck(Application & application, Script & script)
+int runScrollCheck(Application & application, Script & script, bool prepares)
 {
     script.waitUntil([&] { return !application.gallery().isListing(); }, 60000.0);
     script.waitUntil([&] { return application.isSettled(); }, 60000.0);
@@ -364,6 +390,11 @@ int runScrollCheck(Application & application, Script & script)
         application.ui().gallery().visible(), application.ui().gallery().cells());
     script.key(SDLK_HOME);
     script.waitUntil([&] { return application.isSettled(); }, 60000.0);
+    const double start = now();
+    const int frames_before = application.framesDrawn();
+    if (prepares)
+        script.waitUntil([&] { return application.gallery().isPrepared(); }, 600000.0);
+    std::printf("Waited %.1f s for the other thumbnails, %d frames\n", (now() - start) * 1e-3, application.framesDrawn() - frames_before);
     print("Down for the first time", scrollThrough(application, script, -3.0f));
     script.waitUntil([&] { return application.isSettled(); }, 60000.0);
     print("Up", scrollThrough(application, script, 3.0f));

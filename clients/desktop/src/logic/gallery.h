@@ -129,6 +129,11 @@ public:
 
     /// The photos without a thumbnail that are needed now, the most important first. All others are dropped.
     void want(std::vector<int> photos);
+    /// Lets the thumbnails of the other shown photos be made for later, or stops that. Edited photos are left out, because
+    /// they need the graphics chip.
+    void prepareThumbnails(bool is_allowed);
+    /// Nothing is left to prepare.
+    bool isPrepared() const;
     /// Takes what the threads have found out.
     void update();
     /// When update() must be called without another reason.
@@ -214,6 +219,7 @@ private:
     std::unordered_set<std::filesystem::path::string_type> m_to_select;
 
     std::vector<int> m_wanted;
+    uint64_t m_prepared_order = 0; /// the order whose photos the loader has got
     std::set<int> m_loading;
     std::vector<ThumbnailResult> m_failed;
     ThumbnailLoader m_loader;

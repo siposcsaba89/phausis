@@ -29,6 +29,8 @@ public:
     virtual ~PhotoCache() = default;
 
     virtual std::optional<std::vector<std::byte>> findThumbnail(const std::string & key) = 0;
+    /// Does not count as a use.
+    virtual bool hasThumbnail(const std::string & key) = 0;
     virtual void storeThumbnail(const std::string & key, std::span<const std::byte> jpeg) = 0;
 };
 

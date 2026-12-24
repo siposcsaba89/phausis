@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include <mutex>
+#include <unordered_set>
 #include <utility>
 #include <SDL3/SDL_thread.h>
 #include <core/picture_tools.h>
@@ -60,6 +61,10 @@ struct ThumbnailLoader::State
     bool stop = false;
     std::vector<ThumbnailJob> waiting; /// the most important last
     std::deque<FactsJob> waiting_facts;
+    std::vector<catalog::FileStamp> to_prepare; /// the most important last
+    std::unordered_set<std::string> not_preparable;
+    bool may_prepare = false;
+    bool is_preparing = false;
     std::vector<Rendered> rendered;
     std::vector<ThumbnailId> running;
     int rendering = 0;
@@ -136,19 +141,48 @@ struct ThumbnailLoader::State
             });
 
         bool has_no_preview = false;
-        auto thumbnail = withoutExceptions([&]() -> model::Result<Thumbnail> {
-            const auto info = services.source->readInfo({job.file.path});
+        auto thumbnail = readStored(job.file, key, has_no_preview);
+        finish(job, std::move(thumbnail), has_no_preview);
+    }
+
+    model::Result<Thumbnail> readStored(const catalog::FileStamp & file, const std::string & key, bool & has_no_preview) const
+    {
+        return withoutExceptions([&]() -> model::Result<Thumbnail> {
+            const auto info = services.source->readInfo({file.path});
             if (!info)
                 return std::unexpected(info.error());
-            auto preview = services.source->readPreview({job.file.path}, SIZE);
+            auto preview = services.source->readPreview({file.path}, SIZE);
             if (!preview)
             {
-                has_no_preview = !model::isJpegName(job.file.path);
+                has_no_preview = !model::isJpegName(file.path);
                 return std::unexpected(preview.error());
             }
             return keep(key, core::upright(core::reduced(std::move(*preview), SIZE), info->orientation));
         });
-        finish(job, std::move(thumbnail), has_no_preview);
+    }
+
+    bool canPrepare() const
+    {
+        return may_prepare && !is_preparing && !to_prepare.empty() && waiting.empty() && running.empty() && reading_facts == 0;
+    }
+
+    void prepare(const catalog::FileStamp & file)
+    {
+        const std::string key = catalog::thumbnailKey(file);
+        bool has_no_preview = false;
+        bool is_read = true;
+        bool is_kept = true;
+        if (!not_preparable.contains(key) && !services.cache->hasThumbnail(key))
+        {
+            is_read = readStored(file, key, has_no_preview).has_value();
+            is_kept = !is_read || services.cache->hasThumbnail(key);
+        }
+        const std::lock_guard lock(mutex);
+        is_preparing = false;
+        if (!is_read)
+            not_preparable.insert(key);
+        if (!is_kept) // the cache does not work, so all of it would be in vain
+            to_prepare.clear();
     }
 
     void readFacts(const FactsJob & job)
@@ -199,6 +233,14 @@ struct ThumbnailLoader::State
                 lock.unlock();
                 readFacts(next);
             }
+            else if (canPrepare())
+            {
+                const catalog::FileStamp next = std::move(to_prepare.back());
+                to_prepare.pop_back();
+                is_preparing = true;
+                lock.unlock();
+                prepare(next);
+            }
             else
             {
                 changed.wait(lock);
@@ -245,6 +287,30 @@ void ThumbnailLoader::want(std::vector<ThumbnailJob> jobs)
     m_state->changed.notify_all();
 }
 
+void ThumbnailLoader::prepare(std::vector<catalog::FileStamp> files)
+{
+    std::ranges::reverse(files);
+    const std::lock_guard lock(m_state->mutex);
+    m_state->to_prepare = std::move(files);
+}
+
+void ThumbnailLoader::allowPreparing(bool is_allowed)
+{
+    {
+        const std::lock_guard lock(m_state->mutex);
+        m_state->may_prepare = is_allowed;
+        if (!m_state->canPrepare())
+            return;
+    }
+    m_state->changed.notify_one();
+}
+
+bool ThumbnailLoader::isPrepared() const
+{
+    const std::lock_guard lock(m_state->mutex);
+    return m_state->to_prepare.empty() && !m_state->is_preparing;
+}
+
 void ThumbnailLoader::readFacts(std::vector<FactsJob> jobs)
 {
     {
@@ -259,6 +325,7 @@ void ThumbnailLoader::forgetAll()
     const std::lock_guard lock(m_state->mutex);
     m_state->waiting.clear();
     m_state->waiting_facts.clear();
+    m_state->to_prepare.clear();
     m_state->results.clear();
     m_state->facts.clear();
 }

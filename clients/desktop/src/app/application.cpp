@@ -97,6 +97,7 @@ Application::~Application()
     m_files.reset();
     m_marks.reset();
     m_filters.reset();
+    m_idle_thumbnails.reset();
     m_sharpness.reset();
     m_presets.reset();
     m_settings.reset();
@@ -273,6 +274,7 @@ void Application::startCore(common::DataLock lock)
     m_marks = std::make_unique<MarkTasks>(*m_workspace, *m_steps);
     m_filters = std::make_unique<FilterTasks>(*m_gallery, *m_dialogs, m_texts, [this](SortBy by) { sortBy(by); });
     m_sharpness = std::make_unique<SharpnessTasks>(*m_workspace, *m_gallery, [this] { m_reasons.add(DrawReason::Gallery); });
+    m_idle_thumbnails = std::make_unique<IdleThumbnails>(*m_gallery);
     startFileTasks();
     startExportDialog();
     startRenameDialog();
@@ -455,7 +457,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     std::vector<std::optional<core::Time>> deadlines{m_workspace->nextDeadline(), m_gallery->nextDeadline(),
              m_explorer->nextDeadline(), m_photo_data->nextDeadline(), m_progress->nextDeadline(),
-             m_import->nextDeadline()};
+             m_import->nextDeadline(), m_idle_thumbnails->nextDeadline()};
     for (const PhotoTool * tool : m_photo_tools)
         deadlines.push_back(tool->nextDeadline());
     for (const std::optional<core::Time> & deadline : deadlines)
@@ -481,6 +483,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     for (PhotoTool * tool : m_photo_tools)
         tool->update();
     updatePhotoData();
+    m_idle_thumbnails->update(m_in_gallery && !isPaused() && !m_dialogs->isOpen() && m_workspace->jobs().isIdle());
     if (paused || !m_running)
         return m_running;
     if (m_in_gallery && m_gallery->hasThumbnails())
@@ -572,6 +575,8 @@ void Application::updatePhotoData()
 
 void Application::clickPhoto(int photo, PhotoClick click)
 {
+    if (m_gallery->positionOf(photo) < 0) // the cells still show the folder before
+        return;
     switch (click)
     {
     case PhotoClick::Select: m_gallery->visit(photo); break;
@@ -584,6 +589,8 @@ void Application::clickPhoto(int photo, PhotoClick click)
 
 void Application::clickStar(int photo, int star)
 {
+    if (m_gallery->positionOf(photo) < 0)
+        return;
     const GalleryPhoto & clicked = m_gallery->photos()[size_t(photo)];
     const FileTasks::Photos photos = m_gallery->isSelected(photo) ? m_files->chosenPhotos() :
         FileTasks::Photos{{clicked.stamp.path}};
@@ -904,6 +911,7 @@ void Application::handle(SDL_Event & event)
         return;
     if (m_wake_up.take(event))
         return;
+    m_idle_thumbnails->pause();
     m_screen_colours->handle(event);
     switch (event.type)
     {
@@ -1545,13 +1553,7 @@ void Application::markPhotos(const FileTasks::Photos & photos, const core::MarkP
 
 void Application::toggleFlag(core::Flag flag)
 {
-    if (m_in_gallery)
-    {
-        const core::Mark & mark = m_gallery->photos()[size_t(m_gallery->current())].mark;
-        return markPhotos(m_files->chosenPhotos(), {.flag = mark.flag == flag ? core::Flag::None : flag});
-    }
-    if (const core::Document * document = m_editor->document())
-        markPhotos(m_files->currentPhoto(), {.flag = document->mark().flag == flag ? core::Flag::None : flag});
+    markPhotos(m_files->chosenPhotos(), {.flag = shownFlag() == flag ? core::Flag::None : flag});
 }
 
 core::Flag Application::shownFlag() const

@@ -1980,3 +1980,32 @@ compares every pixel with the calculated number and writes the pictures. It also
 | 3840 x 2160 | 1.06 ms | 1.10 ms |
 
 Never tried on a real screen: HDR or Auto Color Management on, a second monitor, an assigned profile.
+
+## Small leftovers
+
+- After a folder opens, the cells of the gallery show the old one until the next frame. A click that came in the same moment used a photo that was gone, which
+  could crash. `Application::clickPhoto()` and `clickStar()` ask `Gallery::positionOf()` first, which gives -1 for every number that does not exist.
+- `--screenshots` works with one photo and with none. `--check-gallery` needs at least one raw photo and says so. `Script::middleOf()` writes a line
+  when its element is missing, instead of crashing.
+- Upright photos on the cable still lie on their side. The camera can only send a file from its start, and leaving it early takes 0.41 s (camera test of
+  2026-12-23: after 512 KB, 2 MB, and with a cancel), against 0.01 s for the thumbnail. The properties of a file have no orientation either.
+
+Thumbnails out of sight (`app/idle_thumbnails.h`, `ThumbnailLoader::prepare()`):
+
+- After 2 s without any event the gallery makes the missing thumbnails of the shown photos, one at a time on one thread with low priority, only for the
+  cache on the disk. The window hears nothing about them, so nothing is drawn. Each photo is asked for once, also a broken one.
+- Any event stops it before the next photo, also a dialog, a job, the editor and a window that is minimised or covered. The rest goes on after the next 2 s.
+- It only runs when the system says that there is no battery or that the cable is in. This is asked again every 10 s, but only while there is work left.
+- Edited photos are left out, because they need the graphics chip and a render cannot be stopped. So are "All photos" and everything after the first 5,000
+  photos of a folder, because the cache has room for 512 MB.
+- `--check-scrolling --prepared` waits for them first. `--hide-window` hides the window of a measurement.
+
+600 photos (24 MP, CR2) with an empty cache, 1600 x 900, hidden window: 8 to 10 s of one core, 15 ms and 1 MB of reading for each photo, no frame. After that
+no processor time and no frame. Visible cells that are empty while scrolling fast the first time:
+
+| | Without | With |
+|---|---|---|
+| All cores of the development computer | 0 % | 0 % |
+| The program limited to one core | 78 % | 0 % |
+
+Not tried: a computer with a battery, a slow or a network disk.

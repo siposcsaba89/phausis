@@ -1,6 +1,7 @@
 #include "dev/script.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 
@@ -168,6 +169,11 @@ Rml::Element * Script::control(const std::string & param)
 
 model::Point Script::middleOf(Rml::Element * element)
 {
+    if (!element)
+    {
+        std::fprintf(stderr, "The element to point at is missing\n");
+        return {};
+    }
     const Rml::Vector2f middle = element->GetAbsoluteOffset(Rml::BoxArea::Border) +
         element->GetBox().GetSize(Rml::BoxArea::Border) * 0.5f;
     return {middle.x, middle.y};
