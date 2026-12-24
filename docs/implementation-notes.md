@@ -1808,3 +1808,49 @@ everything else.** The other places were ruled out for these reasons:
 | Lens correction, crop, turn | Come later and move the repaired pixels like all others. Spots are circles on the sensor, also with a strong correction of the lens |
 | Exports in strips | All strips read the same repaired picture, so there is no seam |
 | Colours | Linear colours of the camera, so exposure, white balance and curve do not change where the program finds a source |
+
+**Method** (`CVLight/retouch.h`, `retouch.cl`): the repaired place is the source plus a smooth correction. The difference between both rings around the
+circles is averaged in 64 directions, in the square root of the light, and continued into the circle as a harmonic polynomial of the second degree
+(level, slope, saddle). This is a smooth solution of the equation in "Poisson Image Editing" (Pérez, Gangnet, Blake 2003) without iterations. Directions
+that do not fit, such as one with an edge, count less. The soft border lies outside of the circle: a quarter of the radius, 1.5 to 24 pixels.
+
+**Search** (`source_search.cpp`): on the processor, in the raw samples within six radii (48 to 600 pixels), first in cells, then the best six in steps of two
+pixels. It compares the rings, and what counts against a place is another brightness, something in its middle such as more dust, another amount of detail
+and a little the distance. Other spots are left out. The result is stored in the edit, so an edit always gives the same picture.
+
+**Order and undoing:** `planSpots()` puts touching spots into groups and repairs a spot later when its source touches another one. Each group keeps the pixels
+it replaced (`NapalmGpu::repairSpots()`), so a move puts them back exactly and repairs only that group. Without spots nothing runs.
+
+| Part | Content |
+|---|---|
+| `model/edit.h` | `Spot`: centre, radius as a share of the sensor's width (0.0005 to 0.03), source, `own_source`. At most 100. Missing in older files, which means none |
+| `core/spots.h` | Adding, changing, removing, and ending a drag, which finds the source again unless the user chose it |
+| `core/src/spot_commands.cpp` | `list_spots`, `add_spot`, `change_spot`, `remove_spot`. The revision is optional, because on the command line each call is a program of its own |
+| `logic/spot_tool.h` | The tool: press, move, release, cancel, wheel, and `marks()`, which says what to draw |
+| `app/spot_element.h` | Draws the circles |
+| `dev/spot_checks.cpp` | Checks, part of `--check`; `--measure-spots` measures |
+
+- Window: Q or the third button. A click repairs, dragging moves the circle, its edge or the wheel changes the size, the circle of the source can be dragged
+  too. H hides the circles, Delete removes the selected one and never the photo. The wheel beside the circles zooms. Wheel steps within 0.4 s are one step
+  of the history. The settings stay visible, so more contrast can help to see dust.
+- `commitSpot()` changes only its own spot in the list the photo has then, so a drag that starts while the last one still ends loses nothing.
+- Copying settings leaves spots out unless they are chosen. They replace those of the target, every source is found again there, also those the user chose,
+  and between different cameras they are skipped. Presets refuse them.
+- Before and after and the comparison show the photo without spots on the left. Both sides share one detail result.
+
+| 24 MP, GTX 1080, window 1600 x 900, median | 1 spot | 50 spots |
+|---|---|---|
+| Click until the repaired picture | 7 ms | 8 ms |
+| The same with highlights and shadows | 13 ms | 14 ms |
+| Dragging, until the finished frame | 5 ms | 4 ms |
+| The same with highlights and shadows | 9 ms | 9 ms |
+| 49 spots at once | | 27 ms |
+| Export on the command line with program start (0.95 s without spots) | | 0.98 s |
+
+Weak spots: a large circle over a mixture of very bright and dark detail, such as branches before the sky, shows repeated or blurred parts. A straight edge
+can get a small step. Then the source must be moved by hand. A spot repairs only one circle, long hairs need several.
+
+**An automatic search for dust** could use the same parts: look for round places that are 2 to 40 % darker than their ring in the square root of the raw
+samples, at several sizes, only where the ring is smooth. Dust stays at the same place of the sensor, so places found in several photos of one camera and
+day are sure, and it is stronger at small apertures, which is in the photo's data. The result would be a list of suggestions for `add_spot`, shown as circles
+to accept. The same small-aperture photos could make a dust map of the camera.

@@ -87,6 +87,7 @@ struct EditState {
     Tone tone;
     Detail detail; // noise reduction, sharpening
     Framing framing;
+    Spots spots; // small round places that are repaired
 };
 
 struct EditPatch {
@@ -150,6 +151,7 @@ section that holds an ordered list. A general node graph is rejected: it makes c
 - Positions in commands are 0 to 1 of the whole upright, cropped image, also when the client rendered only a region of it.
 - Each state has a revision number, returned by `get_edit` and `render_preview`. A command with a position must pass it. If the
   crop or rotation has changed since, the command fails with "image changed, render again" and does not hit the wrong place.
+  The spot commands can do without it and then use the current state, because on the command line each call is a program of its own.
 - One `Geometry` type in `color` converts between them. It also holds the distortion of the lens.
 - Painted masks are stored as files next to the saved edit and named by their content.
 
@@ -280,6 +282,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `set_tone_curve`, `set_profile`, `list_profiles` | Settings that are not single values |
 | `set_white_balance_from_point`, `auto_white_balance` | Same as the picker and the button |
 | `set_crop` | Leaves a part of the image, given in positions of the last preview |
+| `list_spots`, `add_spot`, `change_spot`, `remove_spot` | Dust and small spots. The program finds the area a spot is repaired with |
 | `undo`, `redo`, `get_history`, `go_to_history` | History. Each step has its action, empty when not known, and its label |
 | `copy_settings` | From one photo to another, with chosen sections |
 | `list_presets`, `save_preset`, `apply_preset`, `rename_preset`, `delete_preset` | Named settings of the user. Saving leaves out the framing and the white balance unless they are named |
