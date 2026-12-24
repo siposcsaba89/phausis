@@ -1,53 +1,70 @@
 #include "camera_matrices.h"
 #include "formats.h"
 #include "picture_settings.h"
+#include "rw2_packed.h"
+#include "rw2_stripes.h"
 #ifdef RAWDECODE_PANASONIC_DIFFERENCE_CODING
 #include "rw2_differences.h"
 #endif
 
 #include <algorithm>
 #include <cstring>
+#include <functional>
 
 namespace rawdecode
 {
 
 namespace
 {
-const float BLACK_ABOVE_TAG = 15.0f; /// the black level is this much higher than the tag tells
-
 class Rw2 : public Format
 {
 public:
-    using Decoder = void (*)(std::span<const uint8_t> data, int32_t width, int32_t height, const Rect & picture, uint16_t * mosaic);
+    std::function<void(Reader & reader, uint16_t * mosaic)> decoder;
 
-    int32_t width = 0;
-    int32_t height = 0;
-    Rect picture;
-    uint64_t offset = 0;
-    uint64_t size = 0;
-    Decoder decoder = nullptr;
-
-    void decode(Reader & reader, uint16_t * mosaic) const override
-    {
-        decoder(reader.read(offset, size), width, height, picture, mosaic);
-    }
+    void decode(Reader & reader, uint16_t * mosaic) const override { decoder(reader, mosaic); }
 };
 
-/// Sets how the samples are read, or throws when this program cannot.
-void chooseDecoder(Rw2 & rw2, int64_t raw_format)
+using BlockDecoder = void (*)(const rw2::Layout & layout, std::span<const uint8_t> data, uint16_t * mosaic);
+
+/// For samples in blocks of 16 bytes, which lie at one place of the file.
+std::function<void(Reader &, uint16_t *)> readBlocks(const Ifd & tags, const rw2::Layout & layout, int samples_of_a_block, uint64_t size,
+    BlockDecoder decode, uint64_t file_size)
 {
-#ifdef RAWDECODE_PANASONIC_DIFFERENCE_CODING
-    if (raw_format == 4)
+    const uint64_t offset = uint64_t(tags.value(0x0118));
+    if (layout.width % samples_of_a_block)
+        throw Error(Status::Corrupt, "invalid width of a Panasonic file");
+    if (offset > file_size || size > file_size - offset)
+        throw Error(Status::Corrupt, "truncated file");
+    return [=](Reader & reader, uint16_t * mosaic) { decode(layout, reader.read(offset, size), mosaic); };
+}
+
+/// Throws when this program cannot read such samples.
+std::function<void(Reader &, uint16_t *)> chooseDecoder(const Ifd & tags, const rw2::Layout & layout, int64_t raw_format, uint64_t file_size)
+{
+    const std::string kind = "RawFormat " + std::to_string(raw_format) + " with " + std::to_string(layout.bits) + " bits";
+    const bool has_12_bits = layout.bits == 12, has_12_or_14_bits = has_12_bits || layout.bits == 14;
+    if (raw_format == 5 && has_12_or_14_bits)
     {
-        rw2.size = rw2::differencesSize(rw2.width, rw2.height);
-        rw2.decoder = rw2::decodeDifferences;
-        return;
+        const int samples = rw2::packedSamples(layout.bits);
+        return readBlocks(tags, layout, samples, rw2::sectionsSize(layout, samples), rw2::decodePacked, file_size);
+    }
+    if (raw_format == 8)
+        return [stripes = rw2::readStripes(tags, layout, file_size), layout](Reader & reader, uint16_t * mosaic) {
+            rw2::decodeStripes(stripes, layout, reader, mosaic);
+        };
+#ifdef RAWDECODE_PANASONIC_DIFFERENCE_CODING
+    if (raw_format == 4 && has_12_bits)
+        return readBlocks(tags, layout, rw2::DIFFERENCE_SAMPLES, rw2::sectionsSize(layout, rw2::DIFFERENCE_SAMPLES), rw2::decodeDifferences, file_size);
+    if (raw_format == 6 && has_12_or_14_bits)
+    {
+        const int samples = rw2::wideDifferenceSamples(layout.bits);
+        return readBlocks(tags, layout, samples, rw2::blocksSize(layout, samples), rw2::decodeWideDifferences, file_size);
     }
 #else
-    if (raw_format == 4)
-        throw Error(Status::Unsupported, "this build of the program leaves out the compression of this Panasonic file (RawFormat 4)");
+    if (raw_format == 4 || raw_format == 6)
+        throw Error(Status::Unsupported, "this build of the program leaves out the compression of this Panasonic file (" + kind + ")");
 #endif
-    throw Error(Status::Unsupported, "Panasonic files with RawFormat " + std::to_string(raw_format) + " are not supported");
+    throw Error(Status::Unsupported, "Panasonic files of the kind " + kind + " are not supported");
 }
 
 /// Like the JPEG in the file. The tags 0x2F to 0x32 cut it to the aspect ratio that was set in the camera, which is not used.
@@ -67,13 +84,15 @@ void readPattern(Info & info, const Ifd & tags)
     setBayerPattern(info, patterns[pattern - 1]);
 }
 
-void readLevels(Info & info, const Ifd & tags)
+/// The coder of RawFormat 4 and 6 adds 15. Its samples still have that in RawFormat 4, but the tags of the black level never do.
+void readLevels(Info & info, const Ifd & tags, int bits, int64_t raw_format)
 {
-    const auto black = [&](uint16_t tag) { return float(tags.value(tag)) + BLACK_ABOVE_TAG; };
+    const float offset = 15.0f;
+    const auto black = [&](uint16_t tag) { return float(tags.value(tag)) + (raw_format == 4 ? offset : 0.0f); };
     const std::array<float, 3> of_colours{black(0x001C), black(0x001D), black(0x001E)};
     std::ranges::transform(std::span(info.cfa).first(4), info.black.begin(), [&](uint8_t colour) { return of_colours[colour]; });
     const CameraMatrix * listed = findCameraMatrix(info.model);
-    info.white = listed && listed->white ? float(listed->white) : float((1 << tags.value(0x000A)) - 1);
+    info.white = listed && listed->white ? float(listed->white) : float((1 << bits) - 1) - (raw_format == 6 ? offset : 0.0f);
 }
 
 /// Groups of the EXIF number of the light, red, green and blue. The temperatures are those that fit camera_matrices.cpp, median of 115 cameras.
@@ -163,18 +182,17 @@ std::unique_ptr<Format> openRw2(Reader & reader, Info & info)
 
     auto rw2 = std::make_unique<Rw2>();
     const auto side = [&](uint16_t tag) { return int32_t(std::clamp<int64_t>(tags.value(tag), 0, 1 << 20)); };
-    rw2->width = info.width = side(0x0002);
-    rw2->height = info.height = side(0x0003);
-    rw2->picture = info.crop = pictureArea(tags);
-    chooseDecoder(*rw2, tags.value(0x002D));
-    if (tags.value(0x000A) != 12)
-        throw Error(Status::Unsupported, "Panasonic files with " + std::to_string(tags.value(0x000A)) + " bits are not supported");
+    info.width = side(0x0002);
+    info.height = side(0x0003);
+    info.crop = pictureArea(tags);
+    const int64_t raw_format = tags.value(0x002D);
+    const int bits = int(tags.value(0x000A));
+    if (bits != 12 && bits != 14 && bits != 16)
+        throw Error(Status::Unsupported, "Panasonic files with " + std::to_string(bits) + " bits are not supported");
     readPattern(info, tags);
-    readLevels(info, tags);
+    readLevels(info, tags, bits, raw_format);
     checkGeometry(info);
-    rw2->offset = uint64_t(tags.value(0x0118));
-    if (rw2->offset > reader.size() || rw2->size > reader.size() - rw2->offset)
-        throw Error(Status::Corrupt, "truncated file");
+    rw2->decoder = chooseDecoder(tags, {info.width, info.height, bits, info.crop}, raw_format, reader.size());
 
     setWhiteBalance(info, double(tags.value(0x0024)), double(tags.value(0x0025)), double(tags.value(0x0026)));
     readPresets(info, tags);

@@ -7,9 +7,9 @@ using model::ErrorCode;
 namespace
 {
 #ifdef RAWDECODE_PANASONIC_DIFFERENCE_CODING
-const int FORMATS = 13;
+const int FORMATS = 14;
 #else
-const int FORMATS = 12;
+const int FORMATS = 13;
 #endif
 
 const std::pair<const char *, Bytes> & photoFile(int format)
@@ -27,8 +27,9 @@ const std::pair<const char *, Bytes> & photoFile(int format)
         {"a.RAF", makeRaf(testSamples())},
         {"b.RAF", makeCompressedRaf(false, false)},
         {"c.RAF", makeCompressedRaf(true, false)},
+        {"a.RW2", makeRw2(rw2Samples(false), 8)},
 #ifdef RAWDECODE_PANASONIC_DIFFERENCE_CODING
-        {"a.RW2", makeRw2(rw2Samples())},
+        {"b.RW2", makeRw2(rw2Samples())},
 #endif
     };
     return files[format];

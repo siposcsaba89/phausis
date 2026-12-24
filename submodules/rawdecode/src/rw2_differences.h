@@ -1,15 +1,19 @@
 #pragma once
 
-#include "reader.h"
-
-#include <span>
+#include "rw2_blocks.h"
 
 namespace rawdecode::rw2
 {
 
-/// The samples of RawFormat 4: 12 bits, as differences in blocks of 14 samples. The width must be a multiple of 14.
-uint64_t differencesSize(int32_t width, int32_t height);
-/// The data must have the size above. Only the samples in the picture are checked, because the edges of the sensor hold anything.
-void decodeDifferences(std::span<const uint8_t> data, int32_t width, int32_t height, const Rect & picture, uint16_t * mosaic);
+/// These throw when the picture holds numbers that are too large. The edges of the sensor may hold anything.
+/// The width must be a multiple of the samples in a block, and the data as large as the layout needs.
+
+/// RawFormat 4: 12 bits, in turned sections.
+const int DIFFERENCE_SAMPLES = 14;
+void decodeDifferences(const Layout & layout, std::span<const uint8_t> data, uint16_t * mosaic);
+
+/// RawFormat 6: 14 samples of 12 bits or 11 of 14 bits in each block, without sections.
+int wideDifferenceSamples(int bits);
+void decodeWideDifferences(const Layout & layout, std::span<const uint8_t> data, uint16_t * mosaic);
 
 }

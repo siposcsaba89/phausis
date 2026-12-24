@@ -665,6 +665,30 @@ inline Bytes rw2Samples(bool has_few_ones = true)
     return samples;
 }
 
+/// Two stripes with the codes of cameras with 12 bits, for which all bits are valid.
+inline void addStripes(Directory & root, uint32_t samples_at, uint32_t size)
+{
+    const auto list = [](const std::vector<uint32_t> & values, bool is_long, size_t entries) {
+        Bytes data;
+        put16(data, uint32_t(entries));
+        for (const uint32_t value : values)
+            is_long ? put32(data, value) : put16(data, value);
+        return data;
+    };
+    const std::string codes[] = {"11110", "11100", "1100", "100", "010", "00", "011", "101", "1101", "11101", "111110", "1111110", "1111111",
+        "11111110", "11111111", "111111111110", "111111111111"};
+    std::vector<uint32_t> table;
+    for (const std::string & code : codes)
+        table.insert(table.end(), {uint32_t(code.size()), uint32_t(std::stoul(code, nullptr, 2))});
+    const uint32_t first_width = 64, half = size / 2, height = uint32_t(RW2_SIZE.height);
+    root.bytes(0x0039, list(std::vector<uint32_t>(6, 65536), true, 6), 7).bytes(0x003A, list(std::vector<uint32_t>(6, 0), true, 6), 7)
+        .shorts(0x003B, {4095}).shorts(0x003C, {1000}).shorts(0x003D, {2000}).shorts(0x003E, {2000}).shorts(0x003F, {3000})
+        .bytes(0x0040, list(table, false, 17), 7).bytes(0x0041, list(std::vector<uint32_t>(17, 0), false, 17), 7).shorts(0x0042, {2}).shorts(0x0043, {1})
+        .bytes(0x0044, list({samples_at, samples_at + half}, true, 2), 7).bytes(0x0045, list({0, first_width}, true, 2), 7)
+        .bytes(0x0046, list({half * 8, half * 8}, true, 2), 7).bytes(0x0047, list({first_width, uint32_t(RW2_SIZE.width) - first_width}, false, 2), 7)
+        .bytes(0x0048, list({height, height}, false, 2), 7);
+}
+
 inline Bytes makeRw2(const Bytes & samples, uint32_t raw_format = 4)
 {
     Bytes tiff = {'I', 'I', 42, 0, 0, 0, 0, 0};
@@ -691,6 +715,8 @@ inline Bytes makeRw2(const Bytes & samples, uint32_t raw_format = 4)
         .bytes(0x0027, balances, 7).shorts(0x002D, {raw_format}).bytes(0x002E, wrapJpeg(tiff), 7)
         .shorts(0x002F, {6}).shorts(0x0030, {10}).shorts(0x0031, {114}).shorts(0x0032, {124})
         .text(0x010F, "Panasonic").text(0x0110, "DMC-G3").shorts(0x0112, {8}).longs(0x0118, {samples_at});
+    if (raw_format == 8)
+        addStripes(root, samples_at, uint32_t(samples.size()));
     patch32(file, 4, root.appendTo(file));
     return file;
 }

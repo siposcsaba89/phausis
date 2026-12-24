@@ -20,7 +20,7 @@ protected:
 };
 }
 
-TEST_F(Rw2Files, GiveTheKnownSamplesAndSettings)
+TEST_F(Rw2Files, GiveTheKnownSettings)
 {
     const auto photo = save(makeRw2(rw2Samples()));
     const auto info = photos.readInfo(photo);
@@ -39,11 +39,6 @@ TEST_F(Rw2Files, GiveTheKnownSamplesAndSettings)
     EXPECT_EQ(info->metadata.picture_style, "Vivid");
     EXPECT_EQ(info->metadata.tone_adjusted, true);
     EXPECT_EQ(photos.readPreview(photo, 0)->size.width, 40);
-
-    const auto samples = photos.readSensorData(photo);
-    ASSERT_TRUE(samples) << samples.error().message;
-    const uint32_t checksum_of_libraw = 1666266554;
-    EXPECT_EQ(crc32(0, reinterpret_cast<const Bytef *>(samples->data()), uInt(samples->size())), checksum_of_libraw);
 }
 
 TEST_F(Rw2Files, SamplesThatAreTooLargeAreDamaged)
@@ -53,14 +48,37 @@ TEST_F(Rw2Files, SamplesThatAreTooLargeAreDamaged)
     EXPECT_EQ(samples.error().code, model::ErrorCode::Corrupt);
 }
 
+/// The checksums are those of the samples that LibRaw 0.22.2 reads from the same bits.
+TEST(Rw2Samples, AreTheKnownOnesInEachRawFormat)
+{
+    struct Kind
+    {
+        uint32_t raw_format, checksum;
+        bool has_differences;
+    };
+    TemporaryFolder folder;
+    for (const Kind & kind : {Kind{4, 1666266554, true}, Kind{5, 3087745242, false}, Kind{6, 4154863723, true}, Kind{8, 3637261706, false}})
+    {
+        SCOPED_TRACE(kind.raw_format);
+        const auto samples = rawio::PhotoFiles().readSensorData({folder.write("a.RW2", makeRw2(rw2Samples(kind.raw_format != 8), kind.raw_format))});
+#ifndef RAWDECODE_PANASONIC_DIFFERENCE_CODING
+        if (kind.has_differences)
+        {
+            ASSERT_FALSE(samples);
+            EXPECT_EQ(samples.error().code, model::ErrorCode::Unsupported);
+            continue;
+        }
+#endif
+        ASSERT_TRUE(samples) << samples.error().message;
+        EXPECT_EQ(crc32(0, reinterpret_cast<const Bytef *>(samples->data()), uInt(samples->size())), kind.checksum);
+    }
+}
+
 TEST(OtherRw2Files, AreRefused)
 {
     TemporaryFolder folder;
-    for (const uint32_t raw_format : {5, 6, 8})
-    {
-        const auto info = rawio::PhotoFiles().readInfo({folder.write("a.RW2", makeRw2(rw2Samples(), raw_format))});
-        ASSERT_FALSE(info);
-        EXPECT_EQ(info.error().code, model::ErrorCode::Unsupported);
-        EXPECT_NE(info.error().message.find("RawFormat " + std::to_string(raw_format)), std::string::npos);
-    }
+    const auto info = rawio::PhotoFiles().readInfo({folder.write("a.RW2", makeRw2(rw2Samples(), 7))});
+    ASSERT_FALSE(info);
+    EXPECT_EQ(info.error().code, model::ErrorCode::Unsupported);
+    EXPECT_NE(info.error().message.find("RawFormat 7"), std::string::npos);
 }
