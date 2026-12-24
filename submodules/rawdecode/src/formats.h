@@ -26,11 +26,13 @@ struct FormatType
 std::span<const FormatType> formatTypes();
 
 void setBayerPattern(Info & info, const std::array<uint8_t, 4> & pattern);
+/// From the EXIF. False when it is not there.
+bool readBayerPattern(Info & info, const Ifd & exif);
 void checkGeometry(const Info & info);
 void setWhiteBalance(Info & info, double r, double g, double b);
 void addPreset(Info & info, float temperature, double r, double g, double b);
 void setMakerMatrix(Info & info, const std::vector<int64_t> & m);
-/// For cameras that store no matrix. Throws Error when the camera is not in the list.
+/// For cameras that store no matrix. One that is not in the list gets the median of its maker, as approximate colours.
 void setListedMatrix(Info & info);
 /// Of Canon, or empty.
 std::string canonStyleName(int64_t style);

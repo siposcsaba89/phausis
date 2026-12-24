@@ -144,8 +144,20 @@ TEST_F(NativeFiles, NefThatCannotBeShownRightIsUnsupported)
         EXPECT_EQ(info.error().code, ErrorCode::Unsupported);
         return info.error().message;
     };
-    EXPECT_NE(message(makeNef(testSamples(), NefKind::Compressed, "NIKON X1")).find("colours of the NIKON X1"), std::string::npos);
     EXPECT_NE(message(makeNef(testSamples(), NefKind::Compressed, "NIKON Z 8", 13)).find("High Efficiency"), std::string::npos);
+}
+
+TEST_F(NativeFiles, AnUnknownCameraGetsTheUsualColoursOfItsMaker)
+{
+    const auto known = photos.readInfo(save("a.NEF", makeNef(testSamples(), NefKind::Compressed)));
+    const auto unknown = photos.readInfo(save("b.NEF", makeNef(testSamples(), NefKind::Compressed, "NIKON X1")));
+    ASSERT_TRUE(known);
+    ASSERT_TRUE(unknown) << unknown.error().message;
+    EXPECT_FALSE(known->colours_are_approximate);
+    EXPECT_EQ(known->own_profiles[0].name, "Built-in");
+    EXPECT_TRUE(unknown->colours_are_approximate);
+    EXPECT_EQ(unknown->own_profiles[0].name, "Built-in (approximate)");
+    EXPECT_TRUE(unknown->own_profiles[0].T_ForwardMatrices[0].isApprox(known->own_profiles[0].T_ForwardMatrices[0], 0.3f));
 }
 
 TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
@@ -153,7 +165,7 @@ TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
     using namespace std::chrono;
     for (const auto & photo : {save("a.CR2", makeCr2(testSamples())), save("a.ORF", makeOrf(testSamples(300, 700))),
              save("a.ARW", makeArw(testSamples(), ArwKind::Uncompressed)), save("a.dng", makeDng(testSamples())),
-             save("a.NEF", makeNef(testSamples(), NefKind::Compressed))})
+             save("a.NEF", makeNef(testSamples(), NefKind::Compressed)), save("a.PEF", makePef(testSamples()))})
     {
         SCOPED_TRACE(photo.path.extension().string());
         const auto info = photos.readInfo(photo);
@@ -300,7 +312,8 @@ TEST_F(NativeFiles, ColourDataOfOtherCanonCamerasIsRead)
 
         changes.model = "Canon PowerShot of tomorrow";
         info = photos.readInfo(save("b.CR2", makeCr2(testSamples(), changes)));
-        EXPECT_EQ(info.has_value(), generation.version < 0xFF00);
+        ASSERT_TRUE(info) << info.error().message;
+        EXPECT_TRUE(info->colours_are_approximate);
     }
 }
 

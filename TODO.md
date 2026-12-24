@@ -63,12 +63,11 @@ EOS 60D, 5D Mark III, 90D and Rebel T8i (the last two are CR3), E-M5 Mark II, IL
 - Test the 77D profile on independent photos from the owner's camera.
 
 ### 3. More raw formats in `submodules/rawdecode`
-The order, the packages and what is known about each format are in `docs/raw-formats-plan.md`. NEF and CR3 are done.
+The order, the packages and what is known about each format are in `docs/raw-formats-plan.md`. CR3, NEF, PEF and the gaps in ORF are done.
 Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the development machine only (`tools/raw_check`).
 1. Panasonic RW2, with RWL of Leica.
 2. Fujifilm RAF: also needs an X-Trans demosaic kernel. The current one is Bayer only.
-3. Pentax PEF.
-4. Gaps in ORF and NEF, then Canon sRAW/mRAW, and Sony lossless in medium and small size.
+3. Gaps in NEF, then Canon sRAW/mRAW, and Sony lossless in medium and small size.
 
 ### 4. Colour model
 - Black level: only one average value is used, not the per-row, per-column or per-pixel levels of DNG files.
@@ -89,13 +88,13 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the dev
 - Open a pull request to `master`. CVLight has to be merged first.
 
 ## Decisions to keep
-- Colour matrices of cameras: `camera_matrices.cpp` of rawdecode is shipped. It is the table of LibRaw 0.22.3 under the CDDL 1.0, and
-  most of its numbers come from Adobe. New cameras get their line from the same table. No Adobe profiles, neither in the fit nor in
+- Colour matrices of cameras: `camera_matrices.cpp` of rawdecode is shipped. It is the table of LibRaw under the CDDL 1.0, and
+  most of its numbers come from Adobe. Those of newer Pentax cameras come from DNG files that the cameras have written. New cameras get their line from the same table. No Adobe profiles, neither in the fit nor in
   shipped files. Adobe DNG Converter is for internal comparison only, and its own licence terms have not been read.
 - Our own readers. The library LibRaw is only for checking on the development machine and is never shipped. Three files are derived from
   it under the CDDL 1.0: `crx.cpp`, `nikon_compressed.cpp` and `camera_matrices.cpp`. No more code is taken from it.
 - A camera without known colours that can be read opens with approximate colours and a notice. When the black level, the white level or
-  the white balance would be wrong, it is refused. Not built yet: package A2 in `docs/raw-formats-plan.md`.
+  the white balance would be wrong, it is refused. A CR2 file of the 77D, 800D and 700D is not marked, because its looks were made that way.
 - Photos of the author, or only CC0, CC BY and CC BY-SA photos with a clear statement in the post. A forum post without one is
   non-commercial by the forum's terms. raw.pixls.us also holds non-commercial files, so check each one.
 - Profiles that use any CC BY-SA photo are CC BY-SA 4.0, profiles from CC0 photos only are CC0 1.0.

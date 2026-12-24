@@ -61,9 +61,11 @@ std::string labelOfName(std::string_view name)
     return label;
 }
 
-std::string labelOf(const Texts & texts, const color::ProfileInfo & profile)
+std::string labelOf(const Texts & texts, const core::Document & document, const color::ProfileInfo & profile)
 {
-    return profile.id == core::APPROXIMATE_PROFILE ? texts("profile.built_in") : profile.label;
+    if (profile.id != core::APPROXIMATE_PROFILE)
+        return profile.label;
+    return texts(document.info().colours_are_approximate ? "profile.built_in_approximate" : "profile.built_in");
 }
 
 std::string textOf(const Texts & texts, const core::Document & document, const model::ParamValue & value)
@@ -73,7 +75,7 @@ std::string textOf(const Texts & texts, const core::Document & document, const m
         return {};
     for (const color::ProfileInfo & profile : document.profiles().list())
         if (color::toString(profile.id) == *name)
-            return labelOf(texts, profile);
+            return labelOf(texts, document, profile);
     return *name;
 }
 
@@ -88,7 +90,7 @@ void addProfiles(Control & control, const Texts & texts, const core::Document & 
     for (const color::ProfileInfo & profile : profiles)
     {
         const std::string name = color::toString(profile.id);
-        control.choices.push_back({.name = name, .label = labelOf(texts, profile), .chosen = name == current,
+        control.choices.push_back({.name = name, .label = labelOf(texts, document, profile), .chosen = name == current,
             .note = profile.id == document.profiles().defaultId() ? texts("profile.standard") :
                 profile.provisional ? texts("profile.provisional") : ""});
     }

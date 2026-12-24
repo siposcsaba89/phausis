@@ -1868,10 +1868,10 @@ new cameras have to be added by hand, which is the price of this way.
 
 | Read | Not read, with a message |
 |---|---|
-| CR3: lossless and C-RAW, also the 1.6x crop | CR3 of cameras without a colour matrix: EOS R6 Mark III, R50 V, PowerShot V1 |
-| NEF: lossless, both kinds of lossy, packed and plain, 12 and 14 bits | NEF with High Efficiency (Z 8, Z 9, Z f, Z6 III), small raw, "striped packed", cameras without a matrix (Z5 II, Z50 II, ZR), NRW and Coolpix |
+| CR3: lossless and C-RAW, also the 1.6x crop | CR3 with an unknown layout of the colour data |
+| NEF: lossless, both kinds of lossy, packed and plain, 12 and 14 bits | NEF with High Efficiency (Z 8, Z 9, Z f, Z6 III), small raw, "striped packed", unknown cameras that do not store the black level (D1, D100), NRW and Coolpix |
 
-- `camera_matrices.cpp` has the exact names of the cameras. A camera that is not in it is `Unsupported`: there is no guess from similar cameras.
+- `camera_matrices.cpp` has the exact names of the cameras. One that is not in it gets approximate colours (see "PEF, older ORF and approximate colours").
   To add one, add its line. There are no fitted looks for these cameras yet, so the profile is "Built-in".
 - White level: CR3 tells it. NEF does not, so it is the largest number, with exceptions in the list, and the renderer corrects it from clipped areas.
 - Active area of a NEF: tag 0x0045, or in older cameras the size of the camera's JPEG.
@@ -1897,12 +1897,12 @@ Not seen in any sample: CR3 with several rows of tiles.
 - **Colour filter:** tag 0xC5E0 tells which of the four Bayer layouts the sensor has, counted from the corner of all samples. The crop is applied to it as for NEF.
 - **Colour data:** `cr2_colour_data.cpp` has one line for each layout of tag 0x4001, found by its length. The positions are facts from ExifTool's tables of Canon tags,
   without its code. Compact cameras store the same words as 5120 bytes in two versions, told apart by the first word.
-- **A new camera** needs its line in `camera_matrices.cpp`, and one in the table of layouts only when its layout is new. A compact camera without a matrix is
-  refused. A DSLR without one, but with a known layout, gets the approximate matrix.
+- **A new camera** needs its line in `camera_matrices.cpp`, and one in the table of layouts only when its layout is new. A compact camera without a matrix gets
+  the median of the Canon cameras. A DSLR without one, but with a known layout, keeps the matrix of the 77D. Both are marked as approximate.
 - **The 77D, 800D and 700D are left out of the list on purpose:** their looks were fitted to the approximate matrix, so another one would change their photos.
 - **White level:** cameras that do not store it use all bits, with exceptions in the list. The 1000D has samples of 12 bits, but levels for 14.
-- **Refused with a message:** sRAW and mRAW, unknown layouts (1D Mark III, 1Ds Mark III, 20D, 350D, 1D Mark II), files without colour data (G9, CHDK), and compact
-  cameras of which there was no CC0 file (G10, S90, SX1 IS).
+- **Refused with a message:** sRAW and mRAW, unknown layouts (1D Mark III, 1Ds Mark III, 20D, 350D, 1D Mark II), and files without colour data (G9, CHDK).
+  The G10, S90 and SX1 IS have a matrix, but there was no CC0 file to try them.
 
 Checked on 2026-12-24 with 51 CC0 files of raw.pixls.us, one for nearly each camera, against LibRaw 0.22.2: samples, colour filter layout and white balance are identical, the
 black levels differ by 2 at most. The exported photos fit the JPEGs of the cameras in brightness and colour, without patterns and without magenta highlights.
@@ -1921,7 +1921,7 @@ The plan for RW2, RAF, PEF and the gaps is `docs/raw-formats-plan.md`.
   `test_damaged_files.cpp`, the lines in `camera_matrices.cpp`, and the two manuals and these notes.
 - **Colour filters:** `Info::cfa` has `cfa_size` x `cfa_size` entries. `checkGeometry()` accepts Bayer and X-Trans (8 red, 20 green, 8 blue), and `openNative()`
   refuses X-Trans until the pipeline can show it. Bayer readers call `setBayerPattern()` or write the first four entries.
-- **`baseline_exposure`** goes into the profile of the photo as for DNG. **`approximate_colours`** is for package A2; nothing sets or reads it yet.
+- **`baseline_exposure`** goes into the profile of the photo as for DNG.
 - **`bits.h`** reads bits from either end of the bytes, up to 32 at once, gives zeros behind the end and counts them. **`unpack.h`** has packed samples and words of
   16 bits. ORF, NEF and ARW use them. The lossless JPEG (it skips stuffed bytes) and the files from LibRaw keep their own.
 
@@ -1943,8 +1943,36 @@ clang-cl /std:c++latest /O2 /MT /EHsc -fsanitize=address -I <rawdecode>/include 
 ```
 
 On 2026-12-24, 119 files of CR2, CR3, NEF, ARW and ORF were compared with LibRaw 0.22.2: 111 are identical, 6 are refused, and 2 differ. In the 1 J5 it is the last
-two rows, as before. In the lossless file 6932 of the ILCE-7M4 it is 57,978 samples that are 16383 for us and more than that for LibRaw. All are above the white level
-of the camera (15360), so no picture depends on them. The reason was not looked for.
+two rows, as before. In the file 6932 of the ILCE-7M4 it is 57,978 samples that are 16383 for us and more than that for LibRaw. All are above the white level
+of the camera (15360). The reason: the file is not lossless, but in the older compression of Sony
+(32767) with a curve, whose last points go beyond 14 bits. `buildCurve()` in `arw.cpp` stops at 16383, LibRaw does not.
+Without the limit the samples are identical, but `highestValue()` then finds a higher white and the photo looks different, so the limit stays.
+
+## PEF, older ORF and approximate colours (packages A2, A3, A7)
+
+**Approximate colours.** `setListedMatrix()` takes the matrix of the camera from `camera_matrices.cpp`, or else the median of all cameras of its maker, number by
+number, and sets `Info::approximate_colours`. From there it is `PhotoInfo::colours_are_approximate`, the profile name "Built-in (approximate)", `approximate_colours` of
+`get_photo_info`, and a notice of the editor, once for each camera model and never in place of another notice. `own_profile_is_approximate` is older and means something
+else: built from the photo's data. It is true for all formats with an own reader.
+
+- Unknown CR2 cameras with the layout of a DSLR keep the matrix of the 77D, so that they look as before, but are marked. The 77D, 800D and 700D are not.
+- What is needed for the right brightness is never guessed: no black level, white balance or known layout means `Unsupported`.
+- The LibRaw releases 0.22.x have no matrix of the EOS R50 V, R6 Mark III, PowerShot V1, Z5 II, Z50 II and ZR. They are from its development version (commit 40c5178e).
+  The one of the R6 Mark III is called preliminary there.
+- 24 Pentax bodies have the matrix `ColorMatrix2` of a DNG that the same model has written. On the colour chart in sample 2239 (K10D) it is as good as the one of the table (mean error 5.0 against 5.1
+  Delta E). The other Pentax bodies, Panasonic, RWL of Leica and Fujifilm are from the table. RW2 and RAF have no reader yet.
+
+**PEF** (`pef.cpp`). The three packings are told by the compression tag. The code table is in the maker note 0x0220. White balances are in 0x0221, 17 temperatures from 2500 to 10000 K,
+stored as 53190 minus the temperature, or in older bodies one tag for each light. Newer bodies do not store their crop: `SENSOR_AREAS` has it by the size of the sensor, from
+the DNG files of the bodies. An unknown size takes that of the camera's JPEG, centred. A Pixel Shift file shows its first picture. The files name the lens only by a number, so `lens` stays empty.
+
+**ORF** (`orf.cpp` for the container, `orf_samples.cpp` for the samples). Besides the compressed files: words of 16 bits (E-1, E-400, and E-10 in big endian with 10 bits), 12 bits
+in turned words of 32 bits (XZ-2, SH-2), 10 samples in 16 bytes (E-300, E-330, high-resolution shots of the E-M5 Mark II), and first all even, then all odd rows (C5060WZ, SP570UZ). The size of the data tells which.
+Maker notes "OLYMP" have their parts inside and count positions from the start of the file. The oldest have no presets and no crop, but a matrix. The colour filter is read from the EXIF. `.ori` is an ORF.
+
+Checked on 2026-12-24 against LibRaw 0.22.2, with 29 new CC0 files: samples, size, filters, turn, white balance and black level are identical, except the black level of the PowerShot V1 and R6 Mark III. There LibRaw has
+48 and 79, we have 512, and so has the covered edge of the sensor. The K-3 Mark III Monochrome is refused. Of 16 more PEF bodies only the first 400 KB were read: size, crop, levels and white balance are plausible.
+26 older files export the same bytes as before.
 
 ## JPEGs without a raw file (package C17)
 

@@ -51,6 +51,7 @@ Value describePhoto(const Document & document)
         {"height", size.height},
         {"make", safeText(metadata.make, MAX_TEXT)},
         {"model", safeText(metadata.model, MAX_TEXT)},
+        {"approximate_colours", document.info().colours_are_approximate},
         {"lens", safeText(metadata.lens, MAX_TEXT)},
         {"lens_corrections", is_jpeg ? Value() : describeLens(document.info().lens)},
         {"picture_style", metadata.picture_style ? Value(safeText(*metadata.picture_style, MAX_TEXT)) : Value()},
@@ -121,7 +122,8 @@ std::vector<CommandInfo> photoCommands()
                 listPhotos(workspace, Arguments(values).folder("folder"), withValue(std::move(done), describePhotos));
             }, true},
         {"get_photo_info", "Size of the finished image with its crop, camera, lens, picture style, capture time, exposure, rating and flag of a photo. "
-            "kind is raw or jpeg, and only a raw photo is editable.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
+            "kind is raw or jpeg, and only a raw photo is editable. approximate_colours is true when the colours of the camera are not known, so that "
+            "other cameras of its maker stand in for it.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
     };
 }
 

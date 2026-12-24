@@ -44,6 +44,9 @@ const ColourDataLayout LAYOUTS[] = {
     {2560, 264, 0, 91, 0, COMPACT, 71},              /// M3, M10, most PowerShots
     {2560, 333, 1386, 103, 0, NEWER_COMPACT, 71, 8}, /// M5, M6, M100, PowerShots since 2016
 };
+/// The matrix that rawio takes for EOS cameras without one is made for these.
+const std::string_view CAMERAS_OF_FALLBACK[] = {"Canon EOS 77D", "Canon EOS 9000D", "Canon EOS 800D", "Canon EOS Rebel T7i",
+    "Canon EOS REBEL T7i", "Canon EOS Kiss X9i", "Canon EOS 700D", "Canon EOS Rebel T5i", "Canon EOS REBEL T5i", "Canon EOS Kiss X7i"};
 const size_t PRESET_COUNT = 4;
 const size_t COMPACT_BYTES = 5120;
 
@@ -81,10 +84,11 @@ void readCr2ColourData(const Ifd & notes, const std::function<int()> & sample_bi
             addPreset(info, float(temperature), double(p[0]), (p[1] + p[2]) / 2.0, double(p[3]));
     }
 
-    /// Cameras without a matrix get an approximate one. Not compact ones, which differ more.
     const CameraMatrix * listed = findCameraMatrix(info.model);
     if (listed || layout->version)
         setListedMatrix(info);
+    else
+        info.approximate_colours = !std::ranges::contains(CAMERAS_OF_FALLBACK, info.model);
     info.xyz_to_camera.reset();
 
     const int bits = layout->level_bits || !layout->white ? sample_bits() : 0;

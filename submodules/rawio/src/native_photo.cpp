@@ -74,7 +74,7 @@ const rawdecode::WhiteBalancePreset & nearestPreset(const std::vector<rawdecode:
 color::CameraProfile makeProfile(const rawdecode::Info & info)
 {
     color::CameraProfile profile;
-    profile.name = "Built-in";
+    profile.name = info.approximate_colours ? "Built-in (approximate)" : "Built-in";
     const Eigen::Matrix3f forward = color::forwardMatrixFromSrgb(
         Eigen::Map<const Eigen::Matrix<float, 3, 3, Eigen::RowMajor>>(
             (info.has_maker_matrix ? info.maker_matrix : FALLBACK_MATRIX).data()));
@@ -125,6 +125,7 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
     info.as_shot_neutral = neutralFromGain(raw.wb_gain);
     info.own_profiles.push_back(makeProfile(raw));
     info.own_profile_is_approximate = true;
+    info.colours_are_approximate = raw.approximate_colours;
     info.orientation = nativeOrientation(file);
 
     info.sensor.size = {raw.width, raw.height};

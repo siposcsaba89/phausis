@@ -49,6 +49,16 @@ void setBayerPattern(Info & info, const std::array<uint8_t, 4> & pattern)
     std::ranges::copy(pattern, info.cfa.begin());
 }
 
+bool readBayerPattern(Info & info, const Ifd & exif)
+{
+    const uint16_t pattern = 0xA302;
+    if (!exif.has(pattern))
+        return false;
+    const std::vector<uint8_t> v = exif.bytes(pattern, 8);
+    setBayerPattern(info, {v[4], v[5], v[6], v[7]});
+    return true;
+}
+
 void checkGeometry(const Info & info)
 {
     if (info.width < 32 || info.height < 32 || info.width > MAX_SIDE || info.height > MAX_SIDE)
