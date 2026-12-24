@@ -35,6 +35,8 @@ public:
     virtual model::Result<std::vector<std::filesystem::path>> list(const std::function<bool(SourceFile)> & on_file) = 0;
     /// Gives the whole file once from start to end. An error of the sink stops it and becomes the result.
     virtual model::Result<void> read(const SourceFile & file, const DataSink & sink) = 0;
+    /// The small picture that the camera or the file has ready. Unsupported when there is none.
+    virtual model::Result<model::StoredThumbnail> readThumbnail(const SourceFile & file);
     /// Whether a copy on the disk is the same as the original. Unsupported when the source would have to send the file again.
     virtual model::Result<bool> isSame(const SourceFile & file, const std::filesystem::path & copy, const CopyProgress & progress);
     /// From any thread. The call that runs now ends with Cancelled as soon as the device lets it. It returns at

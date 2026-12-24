@@ -37,6 +37,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/import_list.h
     include/${PROJECT_NAME}/import_places.h
     include/${PROJECT_NAME}/import_source.h
+    include/${PROJECT_NAME}/import_thumbnails.h
     include/${PROJECT_NAME}/imported_store.h
     include/${PROJECT_NAME}/jobs.h
     include/${PROJECT_NAME}/jpeg_pairs.h
@@ -91,6 +92,7 @@ add_library(${PROJECT_NAME} STATIC
     src/import_list.cpp
     src/import_places.cpp
     $<IF:$<PLATFORM_ID:Windows>,src/import_places_windows.cpp,src/import_places_other.cpp>
+    src/import_thumbnails.cpp
     src/imported_store.cpp
     src/jobs.cpp
     src/jpeg_pairs.cpp

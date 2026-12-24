@@ -4,12 +4,16 @@
 #include "dng_sdk.h"
 #include "exif_reader.h"
 #include "failure.h"
+#include "jpeg.h"
 #include "native_photo.h"
 
 namespace rawio
 {
 namespace
 {
+/// The thumbnails of the cameras are 160 pixels wide.
+const int32_t BELOW_THUMBNAIL = 159;
+
 template <typename Native, typename Dng>
 auto readPhoto(const model::PhotoId & photo, const DngSdk & sdk, Native native, Dng dng)
 {
@@ -70,5 +74,27 @@ model::Result<model::Image> PhotoFiles::readPreview(const model::PhotoId & photo
 model::Result<model::JpegInfo> PhotoFiles::readJpegInfo(const std::filesystem::path & jpeg)
 {
     return guarded(jpeg, [&] { return rawio::readJpegInfo(*openForReading(jpeg)); });
+}
+
+model::Result<model::StoredThumbnail> PhotoFiles::readThumbnail(const std::filesystem::path & file, bool is_raw)
+{
+    if (is_raw)
+        return readPhoto({file}, *m_dng_sdk,
+            [](rawdecode::RawFile & raw) {
+                return model::StoredThumbnail{nativePreview(raw, BELOW_THUMBNAIL), nativeOrientation(raw)};
+            },
+            [](FilePtr dng) { return dngThumbnail(std::move(dng), BELOW_THUMBNAIL); });
+    return guarded(file, [&] {
+        const FilePtr jpeg = openForReading(file);
+        const JpegThumbnail stored = readJpegThumbnail(*jpeg);
+        return model::StoredThumbnail{decodeJpeg(stored.jpeg, BELOW_THUMBNAIL), stored.orientation};
+    });
+}
+
+model::Result<model::StoredThumbnail> PhotoFiles::decodeThumbnail(std::span<const std::byte> jpeg)
+{
+    return guarded({}, [&] {
+        return model::StoredThumbnail{decodeJpeg({reinterpret_cast<const uint8_t *>(jpeg.data()), jpeg.size()}, BELOW_THUMBNAIL)};
+    });
 }
 }

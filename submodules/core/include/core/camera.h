@@ -43,6 +43,8 @@ public:
     virtual DeviceStatus describe(const std::string & id, CameraObject & object) = 0;
     /// Starts to read a file. A camera can send only one at a time.
     virtual DeviceStatus openFile(const std::string & id) = 0;
+    /// The same for the small JPEG that the camera has for a file.
+    virtual DeviceStatus openThumbnail(const std::string & id) = 0;
     /// Gives the next bytes, none at the end.
     virtual DeviceStatus read(std::span<char> data, size_t & count) = 0;
     /// Also when it was not read to its end.
@@ -52,6 +54,7 @@ public:
 };
 
 /// The name is the one for the user. The connection is opened with the first call and is not opened again: after the cable was
-/// pulled out, every call gives Disconnected, and a new source is needed.
-std::shared_ptr<ImportSource> openCameraSource(std::shared_ptr<CameraDevice> device, std::string name);
+/// pulled out, every call gives Disconnected, and a new source is needed. Without the photos there are no thumbnails.
+std::shared_ptr<ImportSource> openCameraSource(std::shared_ptr<CameraDevice> device, std::string name,
+    std::shared_ptr<model::PhotoSource> photos = nullptr);
 }

@@ -168,12 +168,12 @@ public:
 
     DeviceStatus openFile(const std::string & id) override
     {
-        ComPtr<IStream> file;
-        DWORD best_size = 0;
-        const HRESULT result = m_resources->GetStream(idOf(id).c_str(), WPD_RESOURCE_DEFAULT, STGM_READ, &best_size, &file);
-        const std::lock_guard lock(m_mutex);
-        m_file = SUCCEEDED(result) ? file : nullptr;
-        return DeviceStatus(SUCCEEDED(result) && !file ? E_POINTER : result);
+        return openStream(id, WPD_RESOURCE_DEFAULT);
+    }
+
+    DeviceStatus openThumbnail(const std::string & id) override
+    {
+        return openStream(id, WPD_RESOURCE_THUMBNAIL);
     }
 
     DeviceStatus read(std::span<char> data, size_t & count) override
@@ -204,6 +204,16 @@ public:
             device->Cancel();
     }
 private:
+    DeviceStatus openStream(const std::string & id, REFPROPERTYKEY resource)
+    {
+        ComPtr<IStream> file;
+        DWORD best_size = 0;
+        const HRESULT result = m_resources->GetStream(idOf(id).c_str(), resource, STGM_READ, &best_size, &file);
+        const std::lock_guard lock(m_mutex);
+        m_file = SUCCEEDED(result) ? file : nullptr;
+        return DeviceStatus(SUCCEEDED(result) && !file ? E_POINTER : result);
+    }
+
     static std::wstring idOf(const std::string & id)
     {
         return id.empty() ? std::wstring(WPD_DEVICE_OBJECT_ID) : toWide(id);

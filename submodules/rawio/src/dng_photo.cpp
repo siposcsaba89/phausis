@@ -556,4 +556,13 @@ model::Image dngPreview(FilePtr file, int32_t preferred_width)
 {
     return withSdkErrors([&] { return Dng(std::move(file)).preview(preferred_width); });
 }
+
+model::StoredThumbnail dngThumbnail(FilePtr file, int32_t preferred_width)
+{
+    return withSdkErrors([&] {
+        Dng dng(std::move(file));
+        const color::Orientation orientation = dng.info().orientation;
+        return model::StoredThumbnail{dng.preview(preferred_width), orientation};
+    });
+}
 }

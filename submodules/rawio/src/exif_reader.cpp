@@ -1,6 +1,7 @@
 #include "exif_reader.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -12,8 +13,9 @@ namespace rawio
 namespace
 {
 const std::string_view EXIF_START("Exif\0\0", 6);
-const uint16_t TEXT = 2, LONG = 4;
+const uint16_t TEXT = 2, SHORT = 3, LONG = 4;
 const uint8_t FIRST_APP_SEGMENT = 0xE1, START_OF_SCAN = 0xDA, END_OF_IMAGE = 0xD9;
+const size_t BLOCK = 1 << 20;
 
 [[noreturn]] void corrupt(const char * message)
 {
@@ -31,6 +33,11 @@ public:
     }
 
     uint32_t firstDirectory() const { return number(4, 4); }
+    /// 0 when there is none.
+    uint32_t nextDirectory(uint32_t directory) const
+    {
+        return number(size_t(directory) + 2 + size_t(number(directory, 2)) * 12, 4);
+    }
 
     std::string text(uint32_t directory, uint16_t tag) const
     {
@@ -49,13 +56,20 @@ public:
         const auto entry = find(directory, tag, LONG);
         return entry == 0 ? 0 : number(entry + 8, 4);
     }
-private:
+
+    uint32_t small(uint32_t directory, uint16_t tag) const
+    {
+        const auto entry = find(directory, tag, SHORT);
+        return entry == 0 ? 0 : number(entry + 8, 2);
+    }
+
     std::string_view bytes(size_t offset, size_t count) const
     {
         if (offset > m_data.size() || count > m_data.size() - offset)
             corrupt("the EXIF data is damaged");
         return m_data.substr(offset, count);
     }
+private:
 
     uint32_t number(size_t offset, size_t size) const
     {
@@ -105,7 +119,9 @@ uint8_t readByte(std::FILE & file)
 }
 }
 
-model::JpegInfo readJpegInfo(std::FILE & file)
+namespace
+{
+std::optional<std::string> readExif(std::FILE & file)
 {
     if (readByte(file) != 0xFF || readByte(file) != 0xD8)
         corrupt("this is not a JPEG");
@@ -117,7 +133,7 @@ model::JpegInfo readJpegInfo(std::FILE & file)
         while (marker == 0xFF)
             marker = readByte(file);
         if (marker == START_OF_SCAN || marker == END_OF_IMAGE)
-            return {};
+            return std::nullopt;
         const uint32_t high = readByte(file);
         const uint32_t length = high << 8 | readByte(file);
         if (length < 2)
@@ -126,7 +142,50 @@ model::JpegInfo readJpegInfo(std::FILE & file)
         if (std::fread(data.data(), 1, data.size(), &file) != data.size())
             corrupt("the JPEG is not complete");
         if (marker == FIRST_APP_SEGMENT && data.starts_with(EXIF_START))
-            return parseExif(std::string_view(data).substr(EXIF_START.size()));
+            return data.substr(EXIF_START.size());
     }
+}
+
+JpegThumbnail thumbnailIn(std::string_view exif)
+{
+    const Tiff tiff(exif);
+    const uint32_t root = tiff.firstDirectory(), second = tiff.nextDirectory(root);
+    JpegThumbnail result;
+    if (const uint32_t orientation = tiff.small(root, 0x0112); orientation >= 1 && orientation <= 8)
+        result.orientation = color::Orientation(orientation);
+    if (second != 0)
+    {
+        const std::string_view jpeg = tiff.bytes(tiff.directory(second, 0x0201), tiff.directory(second, 0x0202));
+        result.jpeg.assign(jpeg.begin(), jpeg.end());
+    }
+    return result;
+}
+
+std::vector<uint8_t> readAll(std::FILE & file)
+{
+    std::vector<uint8_t> data;
+    std::rewind(&file);
+    for (size_t count = 1; count > 0;)
+    {
+        const size_t size = data.size();
+        data.resize(size + BLOCK);
+        count = std::fread(data.data() + size, 1, BLOCK, &file);
+        data.resize(size + count);
+    }
+    return data;
+}
+}
+
+model::JpegInfo readJpegInfo(std::FILE & file)
+{
+    return readExif(file).transform(parseExif).value_or(model::JpegInfo());
+}
+
+JpegThumbnail readJpegThumbnail(std::FILE & file)
+{
+    JpegThumbnail result = readExif(file).transform(thumbnailIn).value_or(JpegThumbnail());
+    if (result.jpeg.empty())
+        result.jpeg = readAll(file);
+    return result;
 }
 }

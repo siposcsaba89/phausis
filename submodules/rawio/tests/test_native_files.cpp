@@ -160,6 +160,9 @@ TEST_F(NativeFiles, ThePreviewFitsTheWantedWidth)
     expectSize(photos.readPreview(photo, 23), {24, 16});
     expectSize(photos.readPreview(photo, 24), {48, 32});
     expectSize(photos.readPreview(photo, 1000), {48, 32});
+    const auto thumbnail = photos.readThumbnail(photo.path, true);
+    ASSERT_TRUE(thumbnail) << thumbnail.error().message;
+    EXPECT_EQ(thumbnail->orientation, color::Orientation::Rotate90);
 }
 
 TEST_F(NativeFiles, UnknownDescriptionsStayEmpty)

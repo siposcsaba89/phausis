@@ -4,6 +4,7 @@
 #include <map>
 #include <ranges>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include "core/imported_store.h"
 #include "core/jpeg_pairs.h"
@@ -293,18 +294,45 @@ void changeTarget(Workspace & workspace, ImportList list, ImportTarget target,
     }, std::move(done));
 }
 
-void markDays(Workspace & workspace, const ImportList & list, const ImportDays & days, bool videos, bool imported,
+void markPhotos(Workspace & workspace, const ImportList & list, const ImportSelection & selection, bool imported,
     std::function<void(model::Result<size_t>)> done)
 {
     std::vector<ImportedFile> files;
     for (const ListedImport & file : list.files)
-        if (file.day && days.contains(*file.day) && (videos || !file.is_video) && !(imported && file.is_remembered))
+        if (file.day && selection.contains(file) && (selection.videos || !file.is_video) && !(imported && file.is_remembered))
             files.push_back({toUtf8(file.file.path.filename()), file.file.size, file.file.time, {}, {}, ImportOrigin::Marked});
     submitFor<size_t>(workspace, [&workspace, files = std::move(files), imported](std::function<void(model::Result<size_t>)> finish) {
         workspace.services().workers->run(WorkKind::Save, [store = workspace.services().imported, files, imported, finish] {
             finish(withoutExceptions([&] { return imported ? store->add(files) : store->removeMarked(files); }));
         });
     }, std::move(done));
+}
+
+bool ImportSelection::contains(const ListedImport & file) const
+{
+    return (!days || (file.day ? days->contains(*file.day) : without_day)) && (!photos || photos->contains(file.photo)) &&
+        !left_out.contains(file.photo);
+}
+
+std::map<std::optional<std::chrono::year_month_day>, std::vector<SourcePhoto>> photosByDay(const ImportList & list)
+{
+    std::map<size_t, SourcePhoto> photos;
+    for (size_t i = 0; i < list.files.size(); ++i)
+    {
+        SourcePhoto & photo = photos[list.files[i].photo];
+        photo.photo = list.files[i].photo;
+        photo.files.insert(list.files[i].is_raw ? photo.files.begin() : photo.files.end(), i);
+    }
+    std::map<Day, std::vector<SourcePhoto>> result;
+    for (SourcePhoto & photo : photos | std::views::values)
+        result[list.files[photo.files.front()].day].push_back(std::move(photo));
+    const auto place = [&](const SourcePhoto & photo) {
+        const SourceFile & file = list.files[photo.files.front()].file;
+        return std::tie(file.time, file.path);
+    };
+    for (std::vector<SourcePhoto> & day : result | std::views::values)
+        std::ranges::sort(day, {}, place);
+    return result;
 }
 
 std::vector<ImportPhoto> choosePhotos(const ImportList & list, const ImportSelection & selection)
@@ -318,9 +346,8 @@ std::vector<ImportPhoto> choosePhotos(const ImportList & list, const ImportSelec
         const bool is_pair = has_raw[file.photo] && has_jpeg[file.photo];
         const bool is_chosen = file.is_video ? selection.videos :
             !is_pair || selection.choice == PairChoice::Both || (selection.choice == PairChoice::Raw) == file.is_raw;
-        const bool has_day = !selection.days || (file.day ? selection.days->contains(*file.day) : selection.without_day);
         photos[file.photo].files.push_back({file.file, file.is_raw, file.is_video,
-            is_chosen && has_day && (selection.again || !file.isKnown())});
+            is_chosen && selection.contains(file) && (selection.again || !file.isKnown())});
     }
     std::vector<ImportPhoto> result;
     for (ImportPhoto & photo : photos | std::views::values)
