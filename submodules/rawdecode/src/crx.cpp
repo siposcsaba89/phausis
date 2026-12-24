@@ -139,6 +139,18 @@ private:
     size_t m_missing = 0;
 };
 
+/// The values of a damaged file may overflow. These wrap around, which is harmless.
+int32_t add(int32_t a, int32_t b) { return int32_t(uint32_t(a) + uint32_t(b)); }
+int32_t subtract(int32_t a, int32_t b) { return int32_t(uint32_t(a) - uint32_t(b)); }
+int32_t multiply(int32_t a, int32_t b) { return int32_t(uint32_t(a) * uint32_t(b)); }
+int32_t distance(int32_t a, int32_t b)
+{
+    const int32_t delta = subtract(a, b);
+    return delta < 0 ? subtract(0, delta) : delta;
+}
+int32_t halfSum(int32_t a, int32_t b) { return add(a, b) >> 1; }
+int32_t quarterSum(int32_t a, int32_t b) { return add(add(a, b), 2) >> 2; }
+
 int32_t toSigned(uint32_t code)
 {
     return -int32_t(code & 1) ^ int32_t(code >> 1);
@@ -163,11 +175,11 @@ int32_t nextK(int32_t k, int32_t code, int32_t largest)
 /// From the values on the left, above it on the left, and above.
 int32_t predict(int32_t left, int32_t corner, int32_t top)
 {
-    const int32_t delta = top - corner;
+    const int32_t delta = subtract(top, corner);
     const bool is_falling = delta < 0;
     if ((corner < left) != is_falling)
         return (left < top) != is_falling ? top : left;
-    return left + delta;
+    return add(left, delta);
 }
 
 /// Decodes the lines of one subband. A line has one more value at both ends.
@@ -252,10 +264,10 @@ private:
     void addCode(int32_t i, int32_t predicted)
     {
         const uint32_t value = code();
-        m_line[size_t(i)] = predicted + toSigned(value);
+        m_line[size_t(i)] = add(predicted, toSigned(value));
         uint32_t size = value;
         if (i < m_width)
-            size = (value + uint32_t(std::abs((m_above[size_t(i) + 1] - m_above[size_t(i)]) * 2))) >> 1;
+            size = (value + 2 * uint32_t(distance(m_above[size_t(i) + 1], m_above[size_t(i)]))) >> 1;
         m_k = nextK(m_k, int32_t(size), 15);
     }
 
@@ -282,7 +294,7 @@ private:
         }
         if (i == m_width)
             addCode(i, predict(line[i - 1], above[i - 1], above[i]));
-        line[m_width + 1] = line[m_width] + 1;
+        line[m_width + 1] = add(line[m_width], 1);
     }
 
     void firstLine()
@@ -298,10 +310,10 @@ private:
                     break;
             }
             const uint32_t value = code();
-            line[i] = line[i - 1] + toSigned(value);
+            line[i] = add(line[i - 1], toSigned(value));
             m_k = nextK(m_k, int32_t(value), 15);
         }
-        line[m_width + 1] = line[m_width] + 1;
+        line[m_width + 1] = add(line[m_width], 1);
     }
 
     int32_t roundedDifference(uint32_t value) const
@@ -313,15 +325,15 @@ private:
     void addRoundedCode(int32_t i, int32_t predicted)
     {
         const uint32_t value = code();
-        m_line[size_t(i)] = predicted + roundedDifference(value);
+        m_line[size_t(i)] = add(predicted, roundedDifference(value));
         if (i == m_width)
         {
             m_k = nextK(m_k, int32_t(value), 15);
             return;
         }
-        const int32_t delta = m_above[size_t(i) + 1] - m_above[size_t(i)];
-        const int32_t steps = delta > 0 ? (delta + m_rounding - 1) >> m_rounding_bits :
-            (m_rounding - delta) >> m_rounding_bits;
+        const int32_t delta = subtract(m_above[size_t(i) + 1], m_above[size_t(i)]);
+        const int32_t steps = delta > 0 ? add(delta, m_rounding - 1) >> m_rounding_bits :
+            subtract(m_rounding, delta) >> m_rounding_bits;
         m_k = nextK(m_k, int32_t((value + 2 * uint32_t(std::abs(steps))) >> 1), 15);
     }
 
@@ -335,8 +347,8 @@ private:
         int32_t i = 1;
         while (i < m_width)
         {
-            const bool is_edge = std::abs(above[i + 1] - above[i]) > m_rounding;
-            if (is_edge || is_after_edge || std::abs(above[i - 1] - line[i - 1]) > m_rounding)
+            const bool is_edge = distance(above[i + 1], above[i]) > m_rounding;
+            if (is_edge || is_after_edge || distance(above[i - 1], line[i - 1]) > m_rounding)
             {
                 addRoundedCode(i, predict(line[i - 1], above[i - 1], above[i]));
                 is_after_edge = is_edge;
@@ -348,12 +360,12 @@ private:
                 break;
             addRoundedCode(i, above[i]);
             if (i < m_width)
-                is_after_edge = std::abs(above[i + 1] - above[i]) > m_rounding;
+                is_after_edge = distance(above[i + 1], above[i]) > m_rounding;
             ++i;
         }
         if (i == m_width)
             addRoundedCode(i, predict(line[i - 1], above[i - 1], above[i]));
-        line[m_width + 1] = line[m_width] + 1;
+        line[m_width + 1] = add(line[m_width], 1);
     }
 
     void firstRoundedLine()
@@ -363,7 +375,7 @@ private:
         for (int32_t i = 1; i <= m_width; ++i)
         {
             int32_t before = line[i - 1];
-            if (std::abs(before) <= m_rounding && i < m_width)
+            if (distance(before, 0) <= m_rounding && i < m_width)
             {
                 i = repeat(i);
                 if (i > m_width)
@@ -373,10 +385,10 @@ private:
             else if (i == m_width)
                 before = 0;
             const uint32_t value = code();
-            line[i] = before + roundedDifference(value);
+            line[i] = add(before, roundedDifference(value));
             m_k = nextK(m_k, int32_t(value), 15);
         }
-        line[m_width + 1] = line[m_width] + 1;
+        line[m_width + 1] = add(line[m_width], 1);
     }
 
     void directLine()
@@ -517,13 +529,13 @@ public:
         decoder.next(line.data());
         const int32_t row = m_row++;
         if (m_steps)
-            multiply(row);
+            multiplyLine(row);
         else
         {
             const int32_t step = int32_t(stepOf(m_q));
             if (m_is_scaled && step != 1)
                 for (int32_t i = 0; i < m_band.width; ++i)
-                    line[size_t(i)] *= step;
+                    line[size_t(i)] = multiply(line[size_t(i)], step);
         }
     }
     void leaveUnscaled() { m_is_scaled = false; }
@@ -539,7 +551,7 @@ private:
             throwCorrupt();
     }
 
-    void multiply(int32_t row)
+    void multiplyLine(int32_t row)
     {
         const int32_t inner_rows = m_band.height - m_band.rows_before - m_band.rows_after;
         const int32_t table_row = std::clamp(std::min(row - m_band.rows_before, inner_rows - 1), 0, m_steps->height - 1);
@@ -549,7 +561,8 @@ private:
         {
             const int32_t column = std::clamp(i - m_band.columns_before, 0, last) >> m_band.level_shift;
             const uint32_t step = steps[std::min(column, m_steps->width - 1)];
-            line[size_t(i)] *= std::clamp(int32_t(m_band.step_base + ((step * m_band.step_factor) >> 3)), 1, MAX_STEP);
+            const int32_t factor = std::clamp(int32_t(m_band.step_base + ((step * m_band.step_factor) >> 3)), 1, MAX_STEP);
+            line[size_t(i)] = multiply(line[size_t(i)], factor);
         }
     }
 
@@ -572,16 +585,16 @@ void joinHorizontally(int32_t * out, const int32_t * low, const int32_t * high, 
     }
     if (neighbours & ON_THE_LEFT)
     {
-        out[0] = low[0] - ((high[0] + high[1] + 2) >> 2);
+        out[0] = subtract(low[0], quarterSum(high[0], high[1]));
         ++high;
     }
     else
-        out[0] = low[0] - ((high[0] + 1) >> 1);
+        out[0] = subtract(low[0], halfSum(high[0], 1));
     ++low;
     for (int32_t i = 0; i < width - 3; i += 2)
     {
-        const int32_t next = low[0] - ((high[0] + high[1] + 2) >> 2);
-        out[1] = high[0] + ((next + out[0]) >> 1);
+        const int32_t next = subtract(low[0], quarterSum(high[0], high[1]));
+        out[1] = add(high[0], halfSum(next, out[0]));
         out[2] = next;
         ++low;
         ++high;
@@ -590,12 +603,11 @@ void joinHorizontally(int32_t * out, const int32_t * low, const int32_t * high, 
     const bool is_odd = width & 1;
     if (!is_odd && !(neighbours & ON_THE_RIGHT))
     {
-        out[1] = out[0] + high[0];
+        out[1] = add(out[0], high[0]);
         return;
     }
-    const int32_t next = neighbours & ON_THE_RIGHT ? low[0] - ((high[0] + high[1] + 2) >> 2) :
-        low[0] - ((high[0] + 1) >> 1);
-    out[1] = high[0] + ((next + out[0]) >> 1);
+    const int32_t next = subtract(low[0], neighbours & ON_THE_RIGHT ? quarterSum(high[0], high[1]) : halfSum(high[0], 1));
+    out[1] = add(high[0], halfSum(next, out[0]));
     if (is_odd)
         out[2] = next;
 }
@@ -645,7 +657,7 @@ public:
         joinHorizontally(m_rows[2].data(), high(2).line.data(), high(3).line.data(), m_width, m_neighbours);
         const std::vector<int32_t> & before = m_neighbours & ABOVE ? m_rows[1] : m_rows[2];
         for (int32_t i = 0; i < m_width; ++i)
-            out[size_t(i)] = m_rows[0][size_t(i)] - ((before[size_t(i)] + m_rows[2][size_t(i)] + 2) >> 2);
+            out[size_t(i)] = subtract(m_rows[0][size_t(i)], quarterSum(before[size_t(i)], m_rows[2][size_t(i)]));
         decode();
         transform();
     }
@@ -680,7 +692,7 @@ public:
         if (is_end && !(m_neighbours & BELOW) && !(m_height & 1))
         {
             for (int32_t i = 0; i < m_width; ++i)
-                second[size_t(i)] = first[size_t(i)] + m_rows[2][size_t(i)];
+                second[size_t(i)] = add(first[size_t(i)], m_rows[2][size_t(i)]);
             return advance(2);
         }
         if (m_below)
@@ -697,8 +709,8 @@ public:
         const std::vector<int32_t> & after = has_after ? m_rows[2] : before;
         for (int32_t i = 0; i < m_width; ++i)
         {
-            const int32_t next = m_rows[0][size_t(i)] - ((before[size_t(i)] + after[size_t(i)] + 2) >> 2);
-            second[size_t(i)] = before[size_t(i)] + ((next + first[size_t(i)]) >> 1);
+            const int32_t next = subtract(m_rows[0][size_t(i)], quarterSum(before[size_t(i)], after[size_t(i)]));
+            second[size_t(i)] = add(before[size_t(i)], halfSum(next, first[size_t(i)]));
             third[size_t(i)] = next;
         }
         advance(is_end && m_height & 1 ? 3 : 2);
@@ -860,12 +872,12 @@ std::vector<StepTable> readSteps(const CrxHeader & header, const Tile & tile, st
         for (size_t x = 1; x <= size_t(width); ++x)
         {
             const uint32_t code = readCode(stream, k, 23, 8);
-            line[x] = (y ? predict(line[x - 1], above[x - 1], above[x]) : line[x - 1]) + toSigned(code);
+            line[x] = add(y ? predict(line[x - 1], above[x - 1], above[x]) : line[x - 1], toSigned(code));
             const bool has_next = y && x < size_t(width);
-            k = nextK(k, int32_t(has_next ? (code + 2 * uint32_t(std::abs(above[x + 1] - above[x]))) >> 1 : code), 7);
-            table[size_t(y) * size_t(width) + x - 1] = line[x] + 4;
+            k = nextK(k, int32_t(has_next ? (code + 2 * uint32_t(distance(above[x + 1], above[x]))) >> 1 : code), 7);
+            table[size_t(y) * size_t(width) + x - 1] = add(line[x], 4);
         }
-        line[size_t(width) + 1] = line[size_t(width)] + 1;
+        line[size_t(width) + 1] = add(line[size_t(width)], 1);
     }
 
     std::vector<StepTable> result(size_t(header.levels));
@@ -881,7 +893,7 @@ std::vector<StepTable> readSteps(const CrxHeader & header, const Tile & tile, st
             {
                 int32_t sum = 0;
                 for (int32_t i = 0; i < rows; ++i)
-                    sum += table[size_t(std::min(y * rows + i, height - 1)) * size_t(width) + size_t(x)];
+                    sum = add(sum, table[size_t(std::min(y * rows + i, height - 1)) * size_t(width) + size_t(x)]);
                 steps.steps[size_t(y) * size_t(width) + size_t(x)] = stepOf(sum / rows);
             }
     }
@@ -1126,7 +1138,7 @@ void decodeCrx(const CrxHeader & header, std::span<const uint8_t> data, uint16_t
         decodeComponent(header, tile, tile.components[plane], [&](int32_t y, const int32_t * line) {
             uint16_t * out = mosaic + size_t(tile.y + y) * 2 * size_t(header.width) + size_t(tile.x) * 2 + at[plane];
             for (int32_t x = 0; x < tile.width; ++x)
-                out[x * 2] = uint16_t(std::clamp(median + line[x], smallest, largest));
+                out[x * 2] = uint16_t(std::clamp(add(median, line[x]), smallest, largest));
         });
     });
     if (is_brightness)
