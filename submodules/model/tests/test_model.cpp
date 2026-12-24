@@ -1,3 +1,4 @@
+#include <set>
 #include <gtest/gtest.h>
 #include <model/photo.h>
 #include <model/tone.h>
