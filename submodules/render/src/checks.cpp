@@ -120,7 +120,9 @@ model::Result<void> checkSensor(const model::SensorInfo & sensor)
     if (width < 1 || height < 1 || int64_t(width) * height > MAX_PIXELS ||
         area.x < 0 || area.y < 0 || area.w < 1 || area.h < 1 || area.w > width - area.x || area.h > height - area.y)
         return error(model::ErrorCode::Corrupt, "the size of the sensor is wrong");
-    if (sensor.mosaic.pattern < color::MosaicInfo::PATTERN_RGGB || sensor.mosaic.pattern > color::MosaicInfo::PATTERN_BGGR)
+    const color::MosaicInfo & mosaic = sensor.mosaic;
+    const bool is_xtrans = mosaic.pattern == color::MosaicInfo::PATTERN_XTRANS && std::ranges::max(mosaic.xtrans) <= 2;
+    if (!is_xtrans && (mosaic.pattern < color::MosaicInfo::PATTERN_RGGB || mosaic.pattern > color::MosaicInfo::PATTERN_BGGR))
         return error(model::ErrorCode::Unsupported, "this colour pattern of the sensor is not supported");
     const color::LinearizationInfo & levels = sensor.linearization;
     if (!(levels.white_level - levels.black_level - levels.black_delta_h - levels.black_delta_v > 0.0f))

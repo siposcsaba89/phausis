@@ -97,6 +97,7 @@ private:
     {
         model::SensorNoise sensor;
         std::array<float, 3> multipliers;
+        bool is_xtrans = false;
         cvl::DetailNoise noise;
     };
 
