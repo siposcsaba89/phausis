@@ -63,10 +63,10 @@ EOS 60D, 5D Mark III, 90D and Rebel T8i (the last two are CR3), E-M5 Mark II, IL
 - Test the 77D profile on independent photos from the owner's camera.
 
 ### 3. More raw formats in `submodules/rawdecode`
-The order, the packages and what is known about each format are in `docs/raw-formats-plan.md`. CR3, NEF, PEF and the gaps in ORF are done.
+The order, the packages and what is known about each format are in `docs/raw-formats-plan.md`. CR3, NEF, PEF, uncompressed RAF and the gaps in ORF are done.
 Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the development machine only (`tools/raw_check`).
 1. Panasonic RW2, with RWL of Leica.
-2. Fujifilm RAF: also needs an X-Trans demosaic kernel. The current one is Bayer only.
+2. Fujifilm RAF: the kernel for X-Trans (packages X3 to X5, the prototype is in `tools/xtrans`) and compressed files (B2 to B4).
 3. Gaps in NEF, then Canon sRAW/mRAW, and Sony lossless in medium and small size.
 
 ### 4. Colour model

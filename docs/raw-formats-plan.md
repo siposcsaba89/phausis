@@ -275,7 +275,8 @@ After P0 three lines of work can run in parallel (three working folders): A, B a
 | X4 | Highlights for X-Trans | `highlights.cl`, `highlights.cpp` | one photo with a blown sky | no pink edge; Bayer bit-identical |
 | X5 | X-Trans switched on, look check, notes, image version | `native_photo.cpp` (remove the refusal), `docs/implementation-notes.md` | 6 RAF of B1/B3 | pictures beside the JPEGs: colours, turn, edges; noise check at high ISO; `damage.py` on 3 RAF |
 
-Done on 2026-12-24: P0, A2, A3 and A7 (see "PEF, older ORF and approximate colours" in `implementation-notes.md`).
+Done on 2026-12-24: P0, A2, A3 and A7 (see "PEF, older ORF and approximate colours" in `implementation-notes.md`), and B1, X1 and X2 (see "RAF without compression" and
+the two sections about X-Trans there). The gate X2 is passed: the prototype is good enough for the kernel.
 
 Order and dependencies: P0; then A1 with A2, A3; A4 then A5; A6; A7 anywhere. B1, B2 then B3, B4. X1, X2 at once (X2 needs only rawpy to read
 samples until B1 is there), X3 after both, X4 after X1, X5 after B1, X3, X4. Line B and line X meet in X5. By use the lead should start A1,
