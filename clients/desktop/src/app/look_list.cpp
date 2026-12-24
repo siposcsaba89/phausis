@@ -17,30 +17,35 @@ LookList::LookList(const Shared & shared, std::function<void()> learn) : m_share
 {
 }
 
-void LookList::open()
+void LookList::open(Message news, Message problem)
 {
     m_shared.dialogs.close();
-    core::listLooks(m_shared.workspace, m_alive.guard([this, number = m_shared.dialogs.number()](
-        const model::Result<model::SavedLooks> & looks) {
+    core::listLooks(m_shared.workspace, m_alive.guard([this, news = std::move(news), problem = std::move(problem),
+        number = m_shared.dialogs.number()](const model::Result<model::SavedLooks> & looks) {
         if (!looks)
             m_shared.tell(whyNotChanged(looks.error()));
         else if (m_shared.dialogs.number() == number && !m_shared.dialogs.isOpen())
-            show(*looks);
+            show(*looks, news, problem);
+        else if (news || problem)
+            m_shared.tell(news ? news : problem);
         m_shared.redraw();
     }));
 }
 
-void LookList::show(const model::SavedLooks & looks)
+void LookList::show(const model::SavedLooks & looks, Message news, Message problem)
 {
     std::vector<model::SavedLook> own = looks.looks;
     std::erase_if(own, [](const model::SavedLook & look) { return !look.is_own; });
-    m_shared.dialogs.show([this, own = std::move(own), unreadable = looks.problems.size()](const Texts & texts) {
+    m_shared.dialogs.show([this, own = std::move(own), unreadable = looks.problems.size(), news = std::move(news),
+        problem = std::move(problem)](const Texts & texts) {
         const auto close = [this] { m_shared.dialogs.close(); };
-        DialogContent content{.title = texts("look.own"),
+        DialogContent content{.title = texts("look.own"), .problem = problem ? problem(texts) : std::string(),
             .buttons = {{.label = texts("look.settings_learn"), .action = m_learn},
                 {.label = texts("look.add_file"), .action = [this] { add(); }},
                 {.label = texts("button.close"), .action = close, .is_default = true}},
             .cancel = close};
+        if (news)
+            content.lines.push_back(news(texts));
         content.lines.push_back(texts(own.empty() ? "look.none" : "look.own_note"));
         if (unreadable > 0)
             content.lines.push_back(lookFilesLeftOut(unreadable)(texts));
@@ -70,8 +75,7 @@ std::function<void(const model::Result<void> &)> LookList::thenOpen(Message succ
 {
     m_shared.dialogs.close();
     return m_alive.guard([this, success = std::move(success)](const model::Result<void> & done) {
-        m_shared.tell(done ? success : whyNotChanged(done.error()));
-        open();
+        open(done ? success : Message(), done ? Message() : whyNotChanged(done.error()));
     });
 }
 
@@ -119,10 +123,9 @@ void LookList::saveCopy(const model::SavedLook & look)
     m_shared.choose_folder({}, m_alive.guard([this, look](const fs::path & folder) {
         core::exportLook(m_shared.workspace, look.id, folder, m_alive.guard([this](const model::Result<fs::path> & file) {
             if (file)
-                m_shared.tell([name = core::toUtf8(*file)](const Texts & texts) { return texts("look.copied", {{"name", name}}); });
+                open([name = core::toUtf8(*file)](const Texts & texts) { return texts("look.copied", {{"name", name}}); });
             else
-                m_shared.tell(whyNotChanged(file.error()));
-            m_shared.redraw();
+                open({}, whyNotChanged(file.error()));
         }));
     }));
 }
@@ -131,9 +134,8 @@ void LookList::add()
 {
     m_shared.choose_file(m_shared.texts("look.file_type"), "json", m_alive.guard([this](const fs::path & file) {
         core::importLook(m_shared.workspace, file, m_alive.guard([this](const model::Result<model::SavedLook> & look) {
-            m_shared.tell(look ? aboutLook("look.added", *look) : whyNotAdded(look.error()));
-            open();
-        }));
+            open(look ? aboutLook("look.added", *look) : Message(), look ? Message() : whyNotAdded(look.error()));
+        }), m_shared.texts("look.from_file"));
     }));
 }
 

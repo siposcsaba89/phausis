@@ -13,9 +13,9 @@ class LookList
 public:
     LookList(const Shared & shared, std::function<void()> learn);
 
-    void open();
+    void open(Message news = {}, Message problem = {});
 private:
-    void show(const model::SavedLooks & looks);
+    void show(const model::SavedLooks & looks, Message news, Message problem);
     std::vector<MenuItem> itemsOf(const model::SavedLook & look);
     /// Closes the dialog, and opens the list again when the work is done.
     std::function<void(const model::Result<void> &)> thenOpen(Message success);

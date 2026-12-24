@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <format>
 #include "dev/report.h"
+#include "logic/look_messages.h"
 
 namespace desktop::dev
 {
@@ -31,6 +32,20 @@ public:
         m_script.settle();
     }
     void clickLast() { click("#menu > div:nth-last-child(2) button"); }
+    void clickButton(int number) { click(std::format(".dialog-buttons > div:nth-child({}) button", number)); }
+    /// Of the first look in the list.
+    void chooseForLook(int item)
+    {
+        m_script.runFor(600); // so that it is not a double click
+        click(".setting .opener");
+        click(std::format("#menu > div:nth-child({}) button", item));
+    }
+    bool waitForTitle(const char * text)
+    {
+        const bool found = m_script.waitUntil([&] { return title() == m_application.texts()(text); }, 60000.0);
+        m_script.settle();
+        return found;
+    }
     /// Until photos can be used. False when they cannot.
     bool waitForSearch()
     {
@@ -76,7 +91,7 @@ public:
     }
     void deleteLook()
     {
-        click(".dialog-buttons > div:first-child button");
+        clickButton(1);
         m_script.waitUntil([&] { return title() == m_application.texts()("look.own"); });
         m_script.settle();
     }
@@ -109,16 +124,13 @@ void checkLooks(Application & application, Script & script, Report & report)
     script.key(SDLK_ESCAPE);
     script.settle();
     report.check("a look that was kept is in the list", !application.dialogs().isOpen() && window.openList(), window.title());
-    window.click(".setting .opener");
-    window.click("#menu > div:first-child button");
+    window.chooseForLook(1);
     report.check("it can be used for new photos", script.waitUntil([&] {
         const Rml::Element * state = window.find(".setting .opener .chosen");
         return application.dialogs().isDialog() && state && state->GetInnerRML() == application.texts()("look.in_use");
     }));
     script.settle();
-    script.runFor(600); // so that it is not a double click
-    window.click(".setting .opener");
-    window.clickLast();
+    window.chooseForLook(4);
     window.deleteLook();
     report.check("it can be deleted", !window.find(".setting .opener"), window.title());
     script.key(SDLK_ESCAPE);
@@ -158,6 +170,93 @@ void showLooks(Application & application, Script & script, const std::string & n
     save("look_deleted_" + name);
     script.key(SDLK_ESCAPE);
     application.editor().dismissNotice();
+    script.settle();
+}
+
+void showLookProblems(Application & application, Script & script, const std::string & name, const std::filesystem::path & scene,
+    const std::function<void(const std::string &)> & save)
+{
+    LookWindow window(application, script);
+    const std::filesystem::path photo = application.editor().document()->photo().path, copies = scene / "copies";
+    std::filesystem::remove_all(copies);
+    std::filesystem::create_directories(copies);
+    Shared & shared = const_cast<Shared &>(application.shared());
+    std::filesystem::path chosen = copies;
+    shared.choose_folder = [&](const auto &, const auto & answer) { answer(chosen); };
+    shared.choose_file = [&](const auto &, const auto &, const auto & answer) { answer(chosen); };
+    const auto add = [&](const std::filesystem::path & file, const char * picture) {
+        chosen = file;
+        application.editor().dismissNotice();
+        script.runFor(600);
+        window.clickButton(2);
+        script.runFor(500);
+        save(picture + name);
+    };
+
+    window.openProfiles();
+    window.clickLast();
+    window.waitForSearch();
+    script.key(SDLK_RETURN);
+    window.waitForResult();
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    window.openList();
+    window.chooseForLook(2);
+    save("look_rename_" + name);
+    script.key(SDLK_A, SDL_KMOD_LCTRL);
+    script.key(SDLK_DELETE);
+    script.key(SDLK_RETURN);
+    script.runFor(300);
+    save("look_rename_empty_" + name);
+    script.type("Portr\u00E9, l\u00E1gy f\u00E9ny");
+    script.key(SDLK_RETURN);
+    window.waitForTitle("look.own");
+    save("look_renamed_" + name);
+    window.chooseForLook(3);
+    script.runFor(300);
+    save("look_copied_" + name);
+    const std::filesystem::path copy = std::filesystem::directory_iterator(copies)->path();
+    add(copy, "look_there_already_");
+    window.chooseForLook(4);
+    window.deleteLook();
+    add(copy, "look_added_");
+    add(photo, "look_not_a_look_");
+    window.chooseForLook(4);
+    window.deleteLook();
+    script.key(SDLK_ESCAPE);
+    application.editor().dismissNotice();
+
+    const auto learn = [&](const std::filesystem::path & folder) {
+        chosen = folder;
+        script.key(SDLK_COMMA, SDL_KMOD_LCTRL);
+        script.settle();
+        window.pressField("look.settings");
+        script.settle();
+        window.chooseForLook(2);
+        script.runFor(1500);
+    };
+    learn(scene / "unusable");
+    save("look_unusable_" + name);
+    script.key(SDLK_ESCAPE);
+    learn(scene / "refused");
+    save("look_few_photos_" + name);
+    script.key(SDLK_RETURN);
+    window.waitForTitle("look.refused_title");
+    save("look_refused_" + name);
+    script.key(SDLK_ESCAPE);
+
+    core::LearnedLook learned{.group = model::LookGroup{.missing = {model::LookGap::BrightOutdoor, model::LookGap::BlueSky,
+        model::LookGap::GreenPlants, model::LookGap::RedOrOrange, model::LookGap::Skin}}};
+    learned.report.scenes.resize(5);
+    learned.report.error.mean = 7.4f;
+    for (const char * picture : {"look_refused_different_", "look_refused_colours_"})
+    {
+        application.dialogs().show([learned](const Texts & texts) { return describeLearned(texts, learned); });
+        shared.redraw();
+        save(picture + name);
+        application.dialogs().close();
+        learned.report.refusal = "wrong colours";
+    }
     script.settle();
 }
 }

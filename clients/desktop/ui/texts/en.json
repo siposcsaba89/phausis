@@ -888,6 +888,7 @@
     "look.learned_from.other": "Learned from {count} scenes, difference {number}.",
     "look.is_provisional": "More photos would help.",
     "look.add_file": "Add from a file…",
+    "look.from_file": "From a file: ",
     "look.file_type": "Looks of PixelLight",
     "look.stop_using": "Do not use for new photos",
     "look.save_copy": "Save a copy…",

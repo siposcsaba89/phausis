@@ -347,6 +347,8 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         {
             application.drawToImage(size, scale);
             showLooks(application, script, name, save);
+            if (const auto scene = photo->parent_path().parent_path(); std::filesystem::exists(scene / "refused"))
+                showLookProblems(application, script, name, scene, save);
         }
     if (photo)
         script.click(script.middleOf(script.find(".section[section=\"curve\"] .fold")));

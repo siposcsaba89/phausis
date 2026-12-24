@@ -838,6 +838,7 @@
     "look.learned_from.other": "{count} témából tanulva, eltérés: {number}.",
     "look.is_provisional": "Több fotóval jobb lenne.",
     "look.add_file": "Hozzáadás fájlból…",
+    "look.from_file": "Fájlból – ",
     "look.file_type": "PixelLight-színvilágok",
     "look.stop_using": "Ne használja az új fotókhoz",
     "look.save_copy": "Másolat mentése…",
