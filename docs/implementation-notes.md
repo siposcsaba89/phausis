@@ -1909,6 +1909,43 @@ black levels differ by 2 at most. The exported photos fit the JPEGs of the camer
 Only the headers were read of the 5DS, 5DS R, G1 X Mark III, G3 X, G5 X, G9 X, G9 X Mark II, G11, G15, S100, S120 and SX60 HS. There was no file of the 1D X: its line is from the tables alone.
 Eight exports of the 77D, 800D and 700D, with their looks and with "Built-in", are the same bytes as before.
 
+## More raw formats: preparation (package P0)
+
+The plan for RW2, RAF, PEF and the gaps is `docs/raw-formats-plan.md`.
+
+- **The table of formats** is `rawdecode/src/formats.cpp`: extensions and the function that recognises and opens a file, in the order in which they are tried.
+  Files are recognised by their content, so a wrong extension does no harm. `rawdecode::extensions()` and `rawdecode_extensions()` give the list to others.
+- **A second list** is `PHOTO_EXTENSIONS` in `core/src/edit_files.cpp`, because `core` may not use `rawdecode`. A test of the desktop compares the two. The gallery,
+  the import, the file commands, the file dialog and the text for an empty folder use this list.
+- **A new format** touches `formats.cpp`, `CMakeLists.txt` of rawdecode, `edit_files.cpp` and its own file. Then come a small file for
+  `test_damaged_files.cpp`, the lines in `camera_matrices.cpp`, and the two manuals and these notes.
+- **Colour filters:** `Info::cfa` has `cfa_size` x `cfa_size` entries. `checkGeometry()` accepts Bayer and X-Trans (8 red, 20 green, 8 blue), and `openNative()`
+  refuses X-Trans until the pipeline can show it. Bayer readers call `setBayerPattern()` or write the first four entries.
+- **`baseline_exposure`** goes into the profile of the photo as for DNG. **`approximate_colours`** is for package A2; nothing sets or reads it yet.
+- **`bits.h`** reads bits from either end of the bytes, up to 32 at once, gives zeros behind the end and counts them. **`unpack.h`** has packed samples and words of
+  16 bits. ORF, NEF and ARW use them. The lossless JPEG (it skips stuffed bytes) and the files from LibRaw keep their own.
+
+### Raw files: checking readers
+
+The scripts are in `tools/raw_check` and need Python with rawpy, numpy and Pillow. Each explains its options with `--help`.
+
+```
+python tools/raw_check/fetch_samples.py build/raw_check/samples --limit 500 DMC-LX100 E-M1MarkII
+python tools/raw_check/compare_libraw.py build/raw_check/samples
+python tools/raw_check/contact_sheet.py sheet.jpg FILE... --cli build/clients/clients/cli/Release/pixellight-cli.exe
+python tools/raw_check/damage.py rawdecode_info.exe FILE... --folder build/raw_check/damaged
+```
+
+`rawdecode_info` with AddressSanitizer, in an x64 developer prompt in an empty folder below `build`. `clang_rt.asan_dynamic-x86_64.dll` of LLVM has to be beside it:
+
+```
+clang-cl /std:c++latest /O2 /MT /EHsc -fsanitize=address -I <rawdecode>/include <all of rawdecode/src except rawdecode_c.cpp> <rawdecode>/examples/rawdecode_info.cpp -o rawdecode_info.exe
+```
+
+On 2026-12-24, 119 files of CR2, CR3, NEF, ARW and ORF were compared with LibRaw 0.22.2: 111 are identical, 6 are refused, and 2 differ. In the 1 J5 it is the last
+two rows, as before. In the lossless file 6932 of the ILCE-7M4 it is 57,978 samples that are 16383 for us and more than that for LibRaw. All are above the white level
+of the camera (15360), so no picture depends on them. The reason was not looked for.
+
 ## JPEGs without a raw file (package C17)
 
 They are photos that can be viewed, rated, moved, renamed and recycled, but have no edits (`Document::isOnlyShown()`, `PhotoInfo::is_finished`).
