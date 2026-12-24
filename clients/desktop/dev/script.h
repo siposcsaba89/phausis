@@ -19,6 +19,8 @@ public:
     /// False when it takes longer than the limit.
     bool waitUntil(const std::function<bool()> & reached, double limit_ms = 10000.0);
     bool settle();
+    /// Also waits for the edits to be saved, which draws the window once more.
+    bool rest();
     void runFor(double milliseconds);
 
     void move(model::Point point, bool pressed = false);

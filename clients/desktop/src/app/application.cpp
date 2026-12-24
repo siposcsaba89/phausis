@@ -227,6 +227,10 @@ void Application::startCore(common::DataLock lock)
         [this] { m_reasons.add(DrawReason::Edit); });
     m_explorer = std::make_unique<Explorer>(*m_workspace, settingsFile(), m_texts,
         Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .on_folders = [this] {
+                if (m_in_gallery && m_explorer->settings().folders_shown)
+                    m_reasons.add(DrawReason::Gallery);
+            },
             .show = [this](const std::filesystem::path & folder) { showFolder(folder); }});
     m_curve = std::make_unique<CurveTool>(*m_editor);
     m_picker = std::make_unique<PickerTool>([this](model::Point point) { pickWhiteBalance(point); });
@@ -492,6 +496,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     if (m_in_gallery && m_gallery->hasThumbnails())
         m_reasons.add(DrawReason::Thumbnails);
 
+    if (!m_in_gallery && m_editor->saveState() != m_shown_save_state)
+        m_reasons.add(DrawReason::Edit);
     if (now() >= ui_due - 1.0)
         m_reasons.add(DrawReason::UiTimer);
     if (m_label.takeDue(now()))
@@ -798,6 +804,7 @@ void Application::prepare()
         setTool(Tool::None);
     m_explorer->prepare();
     m_dialogs->update();
+    m_shown_save_state = m_editor->saveState();
     m_ui->show(content());
     m_ui->update();
     m_prepared = true;

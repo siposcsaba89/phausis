@@ -1,3 +1,4 @@
+#include "cr2_colour_data.h"
 #include "formats.h"
 #include "lossless_jpeg.h"
 
@@ -8,28 +9,9 @@ namespace rawdecode
 
 namespace
 {
-/// Positions in Canon's ColorData array, which differ between generations of cameras.
-struct ColorDataLayout
-{
-    uint32_t count;
-    uint16_t black;
-    uint16_t white;
-    uint16_t presets;
-};
-const ColorDataLayout LAYOUTS[] = {
-    {1250, 231, 720, 83},   /// 5D Mark II
-    {1337, 231, 720, 83},   /// 7D
-    {1346, 231, 724, 83},   /// 60D
-    {1312, 276, 509, 128},  /// 700D
-    {1313, 276, 509, 128},  /// 6D, 70D
-    {1560, 326, 783, 133},  /// 5DS
-    {1592, 326, 783, 133},  /// 5D Mark IV, 80D
-    {1602, 326, 783, 133},  /// 77D, 200D, 800D, 6D Mark II
-};
-const size_t AS_SHOT = 63;
-const size_t PRESET_COUNT = 4;
-const size_t PRESET_STRIDE = 5;
-const int64_t CFA_RGGB = 1;
+/// By the value of the tag, from 1. Red is 0, green 1, blue 2.
+const std::array<uint8_t, 4> PATTERNS[] = {{0, 1, 1, 2}, {2, 1, 1, 0}, {1, 2, 0, 1}, {1, 0, 2, 1}};
+const uint64_t LONGEST_JPEG_HEADER = 4096;
 
 class Cr2 : public Format
 {
@@ -74,26 +56,6 @@ public:
         });
     }
 };
-
-void readColorData(const Ifd & notes, Info & info)
-{
-    const std::vector<int64_t> v = notes.values(0x4001, AS_SHOT + PRESET_STRIDE);
-    const ColorDataLayout * layout = std::find_if(std::begin(LAYOUTS), std::end(LAYOUTS),
-        [&](const ColorDataLayout & l) { return l.count == v.size(); });
-    if (layout == std::end(LAYOUTS))
-        throw Error(Status::Unsupported, "unknown colour data layout (" + std::to_string(v.size()) + ") of " + info.model);
-    const int64_t * wb = &v[AS_SHOT];
-    setWhiteBalance(info, double(wb[0]), (wb[1] + wb[2]) / 2.0, double(wb[3]));
-    for (size_t i = 0; i < PRESET_COUNT; ++i)
-    {
-        const int64_t * p = &v[layout->presets + i * PRESET_STRIDE];
-        if (p[4] >= 2000 && p[4] <= 12000)
-            addPreset(info, float(p[4]), double(p[0]), (p[1] + p[2]) / 2.0, double(p[3]));
-    }
-    for (size_t i = 0; i < 4; ++i)
-        info.black[i] = float(v[layout->black + i]);
-    info.white = float(v[layout->white]);
-}
 }
 
 std::string canonStyleName(int64_t style)
@@ -134,8 +96,10 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
     info.crop.y = int32_t(sensor[6]);
     info.crop.width = int32_t(sensor[7] - sensor[5] + 1);
     info.crop.height = int32_t(sensor[8] - sensor[6] + 1);
-    if (raw.value(0xC5E0, CFA_RGGB) != CFA_RGGB)
+    const int64_t pattern = raw.value(0xC5E0, 1);
+    if (pattern < 1 || pattern > std::ssize(PATTERNS))
         throw Error(Status::Unsupported, "unknown CR2 colour filter layout");
+    info.cfa = PATTERNS[pattern - 1];
 
     cr2->offset = uint64_t(raw.value(0x0111));
     cr2->size = uint64_t(raw.value(0x0117));
@@ -159,7 +123,10 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
     if (cr2->last_width <= 0 || (cr2->strip_count && cr2->strip_width <= 0) || covered != info.width)
         throw Error(Status::Unsupported, "reduced-size CR2 is not supported");
 
-    readColorData(notes, info);
+    readCr2ColourData(notes, [&] {
+        const std::vector<uint8_t> head = reader.read(cr2->offset, std::min(cr2->size, LONGEST_JPEG_HEADER));
+        return LosslessJpeg(head.data(), head.size()).precision();
+    }, info);
     checkGeometry(info);
     readCapture(info, exif);
     info.lens = optionalTag([&]() { return exif.text(0xA434); });

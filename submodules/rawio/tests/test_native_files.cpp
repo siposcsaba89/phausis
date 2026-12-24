@@ -237,6 +237,73 @@ TEST_F(NativeFiles, AnUnknownCanonLayoutIsUnsupported)
     EXPECT_EQ(photos.readSensorData(photo).error().code, ErrorCode::Unsupported);
 }
 
+TEST_F(NativeFiles, EachColourFilterLayoutOfCr2FitsTheCrop)
+{
+    using color::MosaicInfo;
+    const auto patterns = {MosaicInfo::PATTERN_GRBG, MosaicInfo::PATTERN_GBRG, MosaicInfo::PATTERN_BGGR, MosaicInfo::PATTERN_RGGB};
+    uint32_t layout = 1;
+    for (const auto pattern : patterns)
+    {
+        SCOPED_TRACE(layout);
+        Cr2Changes changes;
+        changes.raw = [&](Directory & raw) { raw.shorts(0xC5E0, {layout}); };
+        const auto info = photos.readInfo(save("a.CR2", makeCr2(testSamples(), changes)));
+        ASSERT_TRUE(info) << info.error().message;
+        EXPECT_EQ(info->sensor.mosaic.pattern, pattern);
+        ++layout;
+    }
+}
+
+TEST_F(NativeFiles, ColourDataOfOtherCanonCamerasIsRead)
+{
+    struct Generation
+    {
+        const char * model;
+        uint32_t count, version, as_shot, black, white;
+        float white_level;
+    };
+    const Generation generations[] = {
+        {"Canon EOS 5D Mark II", 1250, 6, 63, 231, 720, 15000.0f},
+        {"Canon EOS 7D Mark II", 1506, 11, 63, 276, 733, 15000.0f},
+        {"Canon EOS 2000D", 1353, 14, 63, 326, 561, 15000.0f},
+        {"Canon EOS 40D", 692, 2, 63, 231, 0, 16224.0f},
+        {"Canon EOS M10", 2560, 0xFFFD, 71, 264, 0, 16383.0f},
+        {"Canon EOS M100", 2560, 0xFFFC, 71, 333, 1386, 15000.0f},
+    };
+    for (const Generation & generation : generations)
+    {
+        SCOPED_TRACE(generation.model);
+        std::vector<uint32_t> colours(generation.count);
+        colours[0] = generation.version;
+        std::ranges::copy(std::array{2048u, 1024u, 1024u, 1536u}, colours.begin() + generation.as_shot);
+        std::fill_n(colours.begin() + generation.black, 4, 600u);
+        if (generation.white)
+            colours[generation.white] = 15000;
+        Cr2Changes changes;
+        changes.model = generation.model;
+        changes.notes = [&](Directory & notes) {
+            Bytes words;
+            for (const uint32_t word : colours)
+                put16(words, word);
+            if (generation.version > 0xFF00)
+                notes.bytes(0x4001, words);
+            else
+                notes.shorts(0x4001, colours);
+        };
+        auto info = photos.readInfo(save("a.CR2", makeCr2(testSamples(), changes)));
+        ASSERT_TRUE(info) << info.error().message;
+        ASSERT_TRUE(info->as_shot_neutral);
+        EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);
+        EXPECT_FLOAT_EQ(info->as_shot_neutral->z(), 1.0f / 1.5f);
+        EXPECT_EQ(info->sensor.linearization.black_level, 600.0f);
+        EXPECT_EQ(info->sensor.linearization.white_level, generation.white_level);
+
+        changes.model = "Canon PowerShot of tomorrow";
+        info = photos.readInfo(save("b.CR2", makeCr2(testSamples(), changes)));
+        EXPECT_EQ(info.has_value(), generation.version < 0xFF00);
+    }
+}
+
 TEST_F(NativeFiles, StripsThatDoNotCoverTheSensorAreRejected)
 {
     Cr2Changes changes;

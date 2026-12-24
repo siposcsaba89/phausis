@@ -322,6 +322,7 @@ private:
 
     DrawReasons m_reasons;
     std::string m_frame_reasons;
+    SaveState m_shown_save_state = SaveState::NoEdits;
     bool m_prepared = false;
     bool m_drawing = false;
     double m_hold_until = 0.0;

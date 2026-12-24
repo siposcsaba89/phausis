@@ -48,6 +48,7 @@ void checkCrop(Application & application, Script & script, Report & report, cons
     const color::Crop moved = framing().crop;
     report.check("dragging the frame needs no new picture", first != color::Crop() && moved != first &&
         application.requestedPicture() == pictures && history() == before);
+    script.rest();
     const int idle = application.framesDrawn();
     script.runFor(1500);
     report.check("nothing is drawn at rest in the crop tool", application.framesDrawn() == idle,

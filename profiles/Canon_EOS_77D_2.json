@@ -15,6 +15,7 @@
  "scenes": 28,
  "unseen_scene_dE76": 2.28,
  "quality": "good",
+ "picture_style": "Neutral",
  "matrix_cam_wb_to_srgb": [
   [
    1.06081,

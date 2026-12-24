@@ -644,8 +644,8 @@ fitted per photo, and with the exposure of the file:
 - Leaving out one day at a time (57 scenes, 17 days): `matrix` 2.42, `matrix_hsm` 2.31, `matrix_stage` 2.23, `full` 2.07. `matrix_stage` is the
   simplest within 0.2 of the best. `--variant` chose it, and the hue/saturation maps also turned blue skies slightly violet.
 - "Auto" is better on two of the 25 scenes, both dark and indoors, by 0.5 and 0.2.
-- The file has no `picture_style` on purpose. `PhotoProfiles::chooseDefault` compares it with the style in the photo, so with the field
-  all unedited 77D photos in "Neutral" would start with this look, also those with only a rating. Edited photos keep theirs.
+- Unedited photos of the 77D and 800D in the style "Neutral" start with this look, also those with only a rating, because `PhotoProfiles::chooseDefault`
+  compares the `picture_style` of the file with the one in the photo. All other styles start with "Auto". Edited photos keep their look.
 
 ## Work packages A6 and A7
 
@@ -1889,6 +1889,23 @@ Checked with 61 CC0 files from raw.pixls.us (31 CR3 of 21 cameras, 30 raw files 
 The tests in the repository make small NEF files. There is no test file for a readable CR3, because that needs an encoder for CRX.
 Not seen in any sample: CR3 with several rows of tiles.
 
+## More Canon cameras with CR2
+
+- **Colour filter:** tag 0xC5E0 tells which of the four Bayer layouts the sensor has, counted from the corner of all samples. The crop is applied to it as for NEF.
+- **Colour data:** `cr2_colour_data.cpp` has one line for each layout of tag 0x4001, found by its length. The positions are facts from ExifTool's tables of Canon tags,
+  without its code. Compact cameras store the same words as 5120 bytes in two versions, told apart by the first word.
+- **A new camera** needs its line in `camera_matrices.cpp`, and one in the table of layouts only when its layout is new. A compact camera without a matrix is
+  refused. A DSLR without one, but with a known layout, gets the approximate matrix.
+- **The 77D, 800D and 700D are left out of the list on purpose:** their looks were fitted to the approximate matrix, so another one would change their photos.
+- **White level:** cameras that do not store it use all bits, with exceptions in the list. The 1000D has samples of 12 bits, but levels for 14.
+- **Refused with a message:** sRAW and mRAW, unknown layouts (1D Mark III, 1Ds Mark III, 20D, 350D, 1D Mark II), files without colour data (G9, CHDK), and compact
+  cameras of which there was no CC0 file (G10, S90, SX1 IS).
+
+Checked on 2026-12-24 with 51 CC0 files of raw.pixls.us, one for nearly each camera, against LibRaw 0.22.2: samples, colour filter layout and white balance are identical, the
+black levels differ by 2 at most. The exported photos fit the JPEGs of the cameras in brightness and colour, without patterns and without magenta highlights.
+Only the headers were read of the 5DS, 5DS R, G1 X Mark III, G3 X, G5 X, G9 X, G9 X Mark II, G11, G15, S100, S120 and SX60 HS. There was no file of the 1D X: its line is from the tables alone.
+Eight exports of the 77D, 800D and 700D, with their looks and with "Built-in", are the same bytes as before.
+
 ## JPEGs without a raw file (package C17)
 
 They are photos that can be viewed, rated, moved, renamed and recycled, but have no edits (`Document::isOnlyShown()`, `PhotoInfo::is_finished`).
@@ -2049,5 +2066,4 @@ the program. F1 and the button with the question mark open the page in the langu
   374 MB. They stand in `\Photos` and `\Fotók` of the drive while it runs, because paths are visible in the window, also those behind a `subst` drive.
 - `dev/manual_pictures.cpp` says what is on each picture. The numbers are in the pages, in percent of the picture: check them when buttons have moved.
 - The lists of cameras were checked with the program on 2026-12-24: the headers of 77 CC0 files of other CR2, ARW and ORF cameras, and five of them completely
-  (EOS 6D, 80D, 1100D, ILCE-6000, E-M10). CR2 is refused for another colour filter layout (5D Mark II, 7D, 50D, 60D, 600D, 1300D, 2000D, 1D Mark IV) or another
-  layout of the colour data (7D Mark II, 750D, EOS M3 to M100, PowerShot).
+  (EOS 6D, 80D, 1100D, ILCE-6000, E-M10). The CR2 cameras were done again later that day, see "More Canon cameras with CR2".

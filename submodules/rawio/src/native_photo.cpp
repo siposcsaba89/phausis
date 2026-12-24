@@ -18,7 +18,8 @@ const float WARM_TEMPERATURE = 3000.0f;
 const float DAYLIGHT_TEMPERATURE = 6500.0f;
 const float UNKNOWN_TEMPERATURE = 5000.0f;
 
-/// Canon stores no colour matrix. Fitted with tools/profile_fit from six EOS 77D/800D photos.
+/// For Canon cameras that camera_matrices.cpp of rawdecode does not list. Fitted with tools/profile_fit from six EOS
+/// 77D/800D photos. The camera looks of the 77D, 800D and 700D depend on it.
 const std::array<float, 9> FALLBACK_MATRIX{{1.68522f, -0.93164f, 0.24642f,
                                             -0.27098f, 1.63978f, -0.36881f,
                                             -0.06802f, -0.39439f, 1.46240f}};

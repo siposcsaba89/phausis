@@ -19,6 +19,8 @@ add_library(${PROJECT_NAME} STATIC
     src/camera_matrices.cpp
     src/camera_matrices.h
     src/cr2.cpp
+    src/cr2_colour_data.cpp
+    src/cr2_colour_data.h
     src/cr3.cpp
     src/crx.cpp
     src/crx.h

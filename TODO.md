@@ -52,8 +52,8 @@ EOS 60D, 5D Mark III, 90D and Rebel T8i (the last two are CR3), E-M5 Mark II, IL
   The app can already choose between several profiles of a camera.
 - One Sony photo of a pure blue screen (thread 20357) is left out of the ILCE-7M2 profile. With it the average error
   is 4.7 instead of 1.4. The rule is `extreme_scenes` in `multi_fit.py`, and the profile lists what was left out.
-- Canon models without a known maker-note layout are rejected by `cr2.cpp`. Only the 77D and 5D Mark IV were
-  compared pixel by pixel. Run every new model through a comparison before trusting it.
+- Canon models without a known maker-note layout are rejected by `cr2_colour_data.cpp`: 1D Mark III, 1Ds Mark III, 20D, 350D, 1D Mark II.
+  Run every new model through a comparison before trusting it.
 - Test the 77D profile on independent photos from the owner's camera.
 
 ### 3. More raw formats in `submodules/rawdecode`
@@ -67,7 +67,7 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 ### 4. Colour model
 - Black level: only one average value is used, not the per-row, per-column or per-pixel levels of DNG files.
 - Very saturated colours outside sRGB are still off. A gamut compression step is missing from the model.
-- Canon models without a profile share one approximate matrix from the 77D/800D.
+- The 77D, 800D and 700D use an approximate matrix below their looks. Changing it means fitting the looks again.
 - Dual-illuminant profiles: group photos by white balance once a camera has enough of them.
 - Sony files contain lens corrections (distortion, vignetting, colour fringing). They are not used yet.
 - Two very dark Canon photos got 0.2 to 0.4 Delta E worse with the camera look than with the built-in colours.
