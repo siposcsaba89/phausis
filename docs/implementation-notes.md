@@ -1959,7 +1959,7 @@ else: built from the photo's data. It is true for all formats with an own reader
 - The LibRaw releases 0.22.x have no matrix of the EOS R50 V, R6 Mark III, PowerShot V1, Z5 II, Z50 II and ZR. They are from its development version (commit 40c5178e).
   The one of the R6 Mark III is called preliminary there.
 - 24 Pentax bodies have the matrix `ColorMatrix2` of a DNG that the same model has written. On the colour chart in sample 2239 (K10D) it is as good as the one of the table (mean error 5.0 against 5.1
-  Delta E). The other Pentax bodies, Panasonic, RWL of Leica and Fujifilm are from the table. RW2 has no reader yet.
+  Delta E). The other Pentax bodies, Panasonic, RWL of Leica and Fujifilm are from the table.
 
 **PEF** (`pef.cpp`). The three packings are told by the compression tag. The code table is in the maker note 0x0220. White balances are in 0x0221, 17 temperatures from 2500 to 10000 K,
 stored as 53190 minus the temperature, or in older bodies one tag for each light. Newer bodies do not store their crop: `SENSOR_AREAS` has it by the size of the sensor, from
@@ -2033,6 +2033,42 @@ Written from `docs/formats/raf-compressed.md` alone, without seeing another deco
 - **Damage** with AddressSanitizer and UBSan: 2100 copies of 6 files, no crash, no report, none longer than 10 s. `damage.py` rarely hits the sensor block behind the large JPEG, so
   most of the copies had damage in the header, the tables and the stripes, also long runs of 0 and 255.
 - The test files are random bits (`makeCompressedRaf()`), so no encoder is needed. Their checksums come from LibRaw.
+
+## Panasonic RW2 and Leica RWL (packages A1, A5, A6)
+
+RawFormat 4 was written after dcraw 9.28, 5, 6 and 8 from `docs/formats/rw2-5-6.md` and `rw2-8.md` alone, without seeing another decoder.
+
+| File in `rawdecode/src` | Job |
+|---|---|
+| `rw2.cpp` | Container, metadata, presets, choice of the decoder |
+| `rw2_blocks.h` | Blocks of 16 bytes, the turned sections of 0x4000 bytes, rows on several threads |
+| `rw2_differences.*` | RawFormat 4 and 6. The only files that the option `PIXELLIGHT_PANASONIC_DIFFERENCE_CODING` leaves out, see `release.md` |
+| `rw2_packed.*` | RawFormat 5 |
+| `rw2_stripes.*` | RawFormat 8, one task for each stripe |
+
+- **Black:** the tag, plus 15 in format 4 only. The darkest places of the photos fit this. **White:** all bits set, 15 less in format 6, or the listed one of the camera. LinearityLimit is
+  not used: the GM1S says 2111, but its photo reaches 3335.
+- **Crop:** the borders 0x04 to 0x07. The aspect ratio set in the camera (0x2F to 0x32) is ignored, as for RAF: the JPEG in the file shows the whole area in all 25 headers that have another ratio.
+- **Presets:** the file names only the light. 3200, 5200, 5850 and 6600 K for tungsten, daylight, cloudy and shade are medians from 115 headers with the matrices of the cameras.
+- **Not read:** the lens correction in tag 0x0119. Compact cameras have no lens name for Lensfun, so their photos stay bent and dark in the corners (FZ1000, V-Lux 4).
+- **Refused:** format 8 with a curve, with low bits left out or with rows of stripes below each other (high resolution of the S1R II), because no file was there to prove them.
+- In formats 4 and 6 the covered edge on the right can hold any numbers in good files. Only numbers in the picture that are too large mean damage.
+
+Checked on 2026-12-24 against LibRaw 0.22.2: samples, size, colour filter, turn, black level and white balance are identical in all 26 CC0 files.
+
+| RawFormat | Cameras |
+|---|---|
+| 4 | FZ28, FZ70, FZ1000, G3, G80, G100, GF1, GH2, GM1S, GX9, LX3, LX7, LX100; Leica D-Lux 5, V-Lux 4 |
+| 5 | G9 (12 bits, high resolution), GH5S (14) |
+| 6 | GH5 II (12 bits), S5 (14) |
+| 8 | S9 (12 bits), S5 II (14), GH6 and G9 II (16) |
+
+Of about 100 more models only the start of a file was read. All use these formats and have a matrix, except the DC-FZ45, which gets approximate colours.
+
+- **Time** for opening and decoding on 32 threads: 20 MP of format 4 25 to 33 ms, format 5 19 to 30 ms, 24 MP of format 6 44 ms, 24 MP of format 8 64 to 80 ms.
+- **Brightness** against the JPEG of the camera (`brightness.py`): 15 photos of format 4 median +0.32 stops (-0.66 to +0.76), 10 of the newer formats -0.15 (-1.08 for the GH5 II to +0.80 for the S9).
+- **Damage** with AddressSanitizer and UBSan: 800 copies of 4 files and 2000 of the small test files of all four formats, no crash, no report.
+- The test files are random bits (`makeRw2()`). Their checksums come from LibRaw.
 
 ## X-Trans: description of the mosaic (package X1)
 

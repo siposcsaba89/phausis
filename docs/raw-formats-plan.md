@@ -30,15 +30,17 @@ Done: P0 (see "More raw formats" in `docs/implementation-notes.md`). The decisio
 | RawFormat | Cameras | Models | What it is | Public description |
 |---|---|---|---|---|
 | 4 | all from 2008 to about 2019, and today's small ones (G100, TZ, FZ) | 91 | 12 bits, blocks of 14 pixels in 16 bytes, differences with a shift per group; the stream is read in sections of 0x4000 bytes that start at byte 0x1FF8 | dcraw 9.28, `panasonic_load_raw` (free for all uses, see 1.4) |
-| 5 | GH5S (also G9, GH5 with newer firmware: assumed) | 1 | 12 or 14 bits, fixed packing in 16-byte blocks, sections of 0x8000 | only LGPL/CDDL code (RawSpeed `PanasonicV5Decompressor`, LibRaw) |
-| 6 | S1, S1R, S1H, S5 (14 bits), GH5 II (12 bits) | 5 | blocks of 11 (14 bits) or 14 (12 bits) pixels in 16 bytes, differences | only LGPL/CDDL code (RawSpeed V6, LibRaw) |
+| 5 | GH5S (14 bits), G9 in high-resolution mode (12 bits) | 1 | 12 or 14 bits, fixed packing in 16-byte blocks, the same turned sections of 0x4000 as format 4 | our note `docs/formats/rw2-5-6.md` |
+| 6 | S1, S1R, S1H, S5 (14 bits), GH5 II (12 bits) | 5 | blocks of 11 (14 bits) or 14 (12 bits) pixels in 16 bytes, differences, no sections | our note `docs/formats/rw2-5-6.md` |
 | 7 | none in the index | 0 | - | leave out |
-| 8 | GH6, G9 II, GH7, S5 II, S5 IIX, S9, S1 II, S1 IIE, S1R II | 9 | lossless, Huffman-coded differences in stripes, tables in tags 0x39 and above | only LGPL/CDDL code (LibRaw `pana8.cpp`, RawSpeed V8) |
+| 8 | GH6, GH7, G9 II (16 bits), S5 II, S5 IIX, S1 II, S1 IIE, S1R II (14 bits, one file of the S1R II 12), S9 (12 bits) | 9 | lossless, Huffman-coded differences in stripes, tables in tags 0x39 and above | our note `docs/formats/rw2-8.md` |
 
-- **Black:** 0x1C, 0x1D, 0x1E (red, green, blue). Other readers add 15 to them: check with the comparison. **White:** 0x0E to 0x10
-  (LinearityLimit), per channel; take the smallest, `highestValue()` of the renderer corrects it.
+- **Patent:** US 8,275,207 may cover decoding formats 4 and 6 until about January 2030. The CMake option `PIXELLIGHT_PANASONIC_DIFFERENCE_CODING`
+  leaves their code out of the build, see `docs/release.md`.
+- **Black:** 0x1C, 0x1D, 0x1E (red, green, blue), plus 15 in format 4 only. **White:** all bits set (15 less in format 6), or the listed one of the camera.
+  LinearityLimit (0x0E to 0x10) is not used: the GM1S says 2111, but its photo reaches 3335.
 - **White balance:** 0x24, 0x25, 0x26 (older: 0x11, 0x12). Presets with their light source: WBInfo 0x13 or WBInfo2 0x27.
-- **Size and crop:** 0x02, 0x03 sensor; 0x04 to 0x07 borders; 0x2F to 0x32 crop, used when present. **Pattern:** 0x09 (1 to 4).
+- **Size and crop:** 0x02, 0x03 sensor; 0x04 to 0x07 borders. 0x2F to 0x32 is the crop for the aspect ratio of the camera, not used: the JPEG in the file shows the whole area, too. **Pattern:** 0x09 (1 to 4).
 - **Orientation:** 0x0112. **Preview:** 0x2E (a whole JPEG with EXIF, usually 1920 pixels). Time, ISO, lens: the EXIF inside that JPEG.
 - **Lens corrections:** 0x0119 (distortion, 16 words with a checksum). First version: not read, Lensfun through the lens name as today.
 - **No colour matrix in the file** (checked in the tag list). See section 5.
@@ -86,7 +88,7 @@ Done: P0 (see "More raw formats" in `docs/implementation-notes.md`). The decisio
   been RESTRICTED ... All other code remains free for all uses." It covers RW2 format 4, PEF, uncompressed RAF, the X-Trans demosaic of
   Markesteijn, old ARW, SRW, small raw of Canon and Nikon, and a matrix table up to 2018. We still write our own code, but agents may read it.
 - **ExifTool tag lists** and **libopenraw** pages are documentation: tag numbers and layouts are facts.
-- **Only in LGPL/CDDL/GPL source:** RW2 formats 5, 6, 8, Fuji compressed, and in general everything after 2018.
+- **Only in LGPL/CDDL/GPL source** (now also in our notes in `docs/formats`)**:** RW2 formats 5, 6, 8, Fuji compressed, and in general everything after 2018.
 - Facts against expression: how a file is laid out, what a bit means, the order of steps a decoder must do and the tables the format fixes are
   facts and ideas, which copyright does not protect. The code that expresses them (structure, names, comments, the way it is split into
   functions) is protected. This is the usual view, not legal advice; patents are a separate question (section 9).
@@ -258,12 +260,12 @@ After P0 three lines of work can run in parallel (three working folders): A, B a
 
 | # | Package | Files beside the standard ones | Samples (MB) | Accept |
 |---|---|---|---|---|
-| A1 | RW2 format 4 and RWL, metadata, preview, presets | `rw2.cpp` | GF1 14, G3 19, LX100 15, FZ1000 22, GX9 23, FZ28 12, D-Lux 5 (RWL) 12 | identical; picture beside the JPEG of the file has the same framing and turn; other formats say "RawFormat 5 is not supported" |
+| A1 | RW2 format 4 and RWL, metadata, preview, presets (**done 2026-12-24**) | `rw2.cpp`, `rw2_blocks.h`, `rw2_differences.*` | GF1 14, G3 19, LX100 15, FZ1000 22, GX9 23, FZ28 12, D-Lux 5 (RWL) 12 | identical; picture beside the JPEG of the file has the same framing and turn; other formats say "RawFormat 5 is not supported" |
 | A2 | Colours for the new makers (after the owner's answer) | `camera_matrices.cpp` or a new table file, `matrix.cpp` fallback | the same | every A1, A3, B1 sample has a matrix; an invented model name opens as approximate |
 | A3 | PEF, three packings | `pef.cpp` | K-r 13, K-5 18, K10D 9, *ist DS 10, *ist D 13, K-1 45, KP 31 | identical; Monochrome and pixel shift behave as in 1.3 |
-| A4 | Note for RW2 format 8 (describing agent) | `docs/formats/rw2-8.md` | - | the lead can follow every step without the source |
-| A5 | RW2 format 8 from the note | `rw2_v8.cpp` | S5 II 36 (12 and 14 bits), S9 26, GH6 43, G9 II 40 | identical, 24 MP in under 0.4 s |
-| A6 | RW2 formats 5 and 6 (note and reader in one, they are short) | `rw2_packed.cpp`, `docs/formats/rw2-5-6.md` | GH5S 18 (12 and 14 bits), S5 34, GH5 II 23 | identical |
+| A4 | Note for RW2 format 8 (describing agent) (**done 2026-12-24**) | `docs/formats/rw2-8.md` | - | the lead can follow every step without the source |
+| A5 | RW2 format 8 from the note (**done 2026-12-24**) | `rw2_stripes.*` | S5 II 36 (14 bits), S9 26, GH6 43, G9 II 40 | identical, 24 MP in under 0.4 s |
+| A6 | RW2 formats 5 and 6 (**done 2026-12-24**) | `rw2_packed.*`, `rw2_differences.*`, `docs/formats/rw2-5-6.md` | GH5S 18 (14 bits), G9 (12 bits), S5 34, GH5 II 23 | identical |
 | A7 | Cheap gaps | `orf.cpp` (packings, old maker note), extension `.ori`, matrix lines for 5 bodies | E-1 10, E-300 13, C5060 7, XZ-2 18, one ORI | identical; the five bodies open |
 | B1 | RAF container, metadata, uncompressed (Bayer and X-Trans), RawExposureBias | `raf.cpp` | X-A5 41, X100 19, GFX 50S 111 (or skip: X-T100 41), X-T1 32, X-E1 25, X-T3 53 | identical incl. the 6 x 6 table and crop; Bayer files open in the app; SuperCCD/EXR are refused with a clear message |
 | B2 | Note for Fuji compressed, lossless and lossy (**done 2026-12-24**, four files proved) | `docs/formats/raf-compressed.md` | - | as A4 |
@@ -277,7 +279,7 @@ After P0 three lines of work can run in parallel (three working folders): A, B a
 
 Done on 2026-12-24: P0, A2, A3 and A7 (see "PEF, older ORF and approximate colours" in `implementation-notes.md`), and B1, X1 and X2 (see "RAF without compression" and
 the two sections about X-Trans there). The gate X2 is passed: the prototype is good enough for the kernel.
-X3, X4 and X5 are done, too, see "X-Trans: kernel, highlights and first photos".
+X3, X4 and X5 are done, too, see "X-Trans: kernel, highlights and first photos". A1, A4, A5 and A6 are done, see "Panasonic RW2 and Leica RWL".
 
 Order and dependencies: P0; then A1 with A2, A3; A4 then A5; A6; A7 anywhere. B1, B2 then B3, B4. X1, X2 at once (X2 needs only rawpy to read
 samples until B1 is there), X3 after both, X4 after X1, X5 after B1, X3, X4. Line B and line X meet in X5. By use the lead should start A1,
@@ -291,10 +293,9 @@ pages, read today); the licence text of dcraw 9.28 and that its X-Trans demosaic
 is installed.
 
 Assumed: which Fuji bodies are X-Trans, and lossy against lossless (labels and file size; the raw header was not read because the server
-ignores range requests); that the files "expected to open" in ARW, ORF, NEF do (only 8 ARW, 3 ORF, 30 NEF were ever run); "+15" on the
-Panasonic black; white levels of RAF and PEF; cost and quality of the proposed X-Trans demosaic; that LibRaw 0.22.2 reads every sample named
-here (RW2 format 8 and Fuji lossy should be in it); that no patent covers the Fuji and Panasonic coders or Markesteijn's method. The last
-point belongs on the list of questions for a lawyer in `TODO.md`, with Sony's and Canon's.
+ignores range requests); that the files "expected to open" in ARW, ORF, NEF do (only 8 ARW, 3 ORF, 30 NEF were ever run); white levels of RAF and PEF; cost and quality of the proposed X-Trans demosaic; that LibRaw 0.22.2 reads every sample named
+here (RW2 format 8 and Fuji lossy should be in it); that no patent covers the Fuji coder, the other formats of Panasonic or Markesteijn's method
+(formats 4 and 6 of Panasonic may be covered, see 1.1 for the patent and the switch). The last point belongs on the list of questions for a lawyer in `TODO.md`, with Sony's and Canon's.
 
 Decided by the owner on 2026-12-24: our own readers, LibRaw only for checking. Colours of new cameras come from the table of LibRaw in
 `camera_matrices.cpp`. A camera without colour values that can be read opens with approximate colours and a notice, but when the black level,
