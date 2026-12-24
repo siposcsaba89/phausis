@@ -19,6 +19,8 @@ const std::pair<const char *, Bytes> & photoFile(int format)
         {"b.NEF", makeNef(testSamples(), NefKind::Packed)},
         {"a.PEF", makePef(testSamples())},
         {"a.RAF", makeRaf(testSamples())},
+        {"b.RAF", makeCompressedRaf(false, false)},
+        {"c.RAF", makeCompressedRaf(true, false)},
     };
     return files[format];
 }
@@ -84,7 +86,7 @@ TEST_P(DamagedFiles, ChangedBytesNeverCrash)
     EXPECT_GT(opened, 0);
 }
 
-INSTANTIATE_TEST_SUITE_P(Formats, DamagedFiles, testing::Range(0, 10));
+INSTANTIATE_TEST_SUITE_P(Formats, DamagedFiles, testing::Range(0, 12));
 
 TEST(OtherFiles, GiveTheRightError)
 {

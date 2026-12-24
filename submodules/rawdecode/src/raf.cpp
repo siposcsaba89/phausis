@@ -1,5 +1,6 @@
 #include "formats.h"
 #include "picture_settings.h"
+#include "raf_compressed.h"
 #include "unpack.h"
 
 #include <algorithm>
@@ -41,10 +42,13 @@ public:
     Packing packing = Packing::Words;
     Block samples;
     size_t count = 0;
+    std::optional<raf::Compression> compression;
 
     void decode(Reader & reader, uint16_t * mosaic) const override
     {
         std::vector<uint8_t> data = reader.read(samples.offset, samples.size);
+        if (compression)
+            return raf::decodeCompressed(*compression, data, mosaic);
         const std::span<uint16_t> out(mosaic, count);
         switch (packing)
         {
@@ -127,15 +131,6 @@ void checkSensorKind(Reader & reader, const Header & header, const Records & rec
         throw Error(Status::Unsupported, "the EXR sensor of the " + header.model + " is not supported");
 }
 
-void checkCompression(Reader & reader, const Header & header, const Block & samples)
-{
-    const std::vector<uint8_t> start = reader.read(samples.offset, 4);
-    if (header.compression == 0 && !(start[0] == 'I' && start[1] == 'S'))
-        return;
-    throw Error(Status::Unsupported, start[2] == 1 ? "RAF files with lossless compression are not supported yet" :
-        "RAF files with lossy compression are not supported yet");
-}
-
 void readPattern(Info & info, const Records & records)
 {
     const std::vector<uint8_t> & layout = records.bytes(0x0130, 4);
@@ -165,8 +160,12 @@ void readSamples(Reader & reader, const Header & header, const Ifd & tags, const
     raf.samples = {header.sensor.offset + uint64_t(tags.value(0xF007)), uint64_t(tags.value(0xF008))};
     if (raf.samples.offset > reader.size() || raf.samples.size > reader.size() - raf.samples.offset || raf.samples.size < 4)
         throw Error(Status::Corrupt, "truncated file");
-    checkCompression(reader, header, raf.samples);
     raf.count = size_t(info.width) * size_t(info.height);
+    raf.compression = raf::readCompression(reader.read(raf.samples.offset, std::min<uint64_t>(raf.samples.size, raf::COMPRESSION_HEADER_SIZE)));
+    if (raf.compression)
+        return raf::checkCompression(*raf.compression, info, raf.bits, raf.samples.size);
+    if (header.compression)
+        throw Error(Status::Unsupported, "this compression of RAF files is not supported");
     if (raf.samples.size >= uint64_t(raf.count) * 2)
         raf.packing = Packing::Words;
     else if (raf.samples.size * 8 >= uint64_t(raf.count) * uint64_t(raf.bits))

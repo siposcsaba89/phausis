@@ -36,10 +36,18 @@ add_library(${PROJECT_NAME} STATIC
     src/orf.cpp
     src/orf_samples.cpp
     src/orf_samples.h
+    src/parallel.h
     src/pef.cpp
     src/picture_settings.cpp
     src/picture_settings.h
     src/raf.cpp
+    src/raf_coder.h
+    src/raf_compressed.cpp
+    src/raf_compressed.h
+    src/raf_layout.cpp
+    src/raf_layout.h
+    src/raf_stripe.cpp
+    src/raf_stripe.h
     src/rawdecode.cpp
     src/reader.cpp
     src/reader.h
