@@ -143,6 +143,15 @@ int runMeasurements(Application & application, Script & script)
     return 0;
 }
 
+int measureSlider(Application & application, Script & script)
+{
+    if (!script.settle())
+        return 1;
+    print("Exposure, from input to finished frame", drag(application, script, "exposure"));
+    print("The same with a pause after each step", drag(application, script, "exposure", 40, 200.0));
+    return 0;
+}
+
 int measureBrowsing(Application & application, Script & script)
 {
     constexpr int PHOTOS = 8;

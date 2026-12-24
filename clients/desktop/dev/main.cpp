@@ -24,6 +24,7 @@ struct DevOptions
     bool compare = false;
     bool spots = false;
     bool browse = false;
+    bool slider = false;
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
     dev::Part part;
@@ -54,6 +55,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.compare = true;
         else if (argument == "--measure-spots")
             options.spots = true;
+        else if (argument == "--measure-slider")
+            options.slider = true;
         else if (argument == "--measure-browsing")
             options.browse = true;
         else if (argument == "--copy-pictures")
@@ -178,6 +181,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.measure ? dev::runMeasurements(application, script) :
         options.compare ? dev::measureComparison(application, script) :
         options.spots ? dev::measureSpots(application, script) :
+        options.slider ? dev::measureSlider(application, script) :
         options.browse ? dev::measureBrowsing(application, script) :
         options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
         dev::runScreenshots(application, script, *options.screenshots);
@@ -218,7 +222,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    if (options.checks || options.catalogue || options.measure || options.compare || options.spots || options.browse || options.gallery || options.scroll || options.screenshots ||
+    if (options.checks || options.catalogue || options.measure || options.compare || options.spots || options.browse || options.slider || options.gallery || options.scroll || options.screenshots ||
         options.screen_colours)
         return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
     return runDesktop(std::move(options.start), std::move(create_renderer));
