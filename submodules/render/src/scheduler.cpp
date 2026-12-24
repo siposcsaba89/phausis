@@ -406,7 +406,7 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
             if (search->next < search->chosen.size())
             {
                 const size_t index = search->chosen[search->next++];
-                search->spots[index].source = findSource(search->spots, index, {area.w, area.h},
+                search->spots[index].source = findSource(search->spots, index, {area.w, area.h}, photo.info.sensor.mosaic,
                     [&](const PixelRect & part) { return gpu().readSensor(*photo.image, part); });
             }
         }

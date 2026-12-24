@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <vector>
 #include "color/types.h"
@@ -14,13 +15,15 @@ struct MosaicInfo
         PATTERN_BGGR = 3,
         PATTERN_GBRG = 2,
         PATTERN_GRBG = 1,
+        PATTERN_XTRANS = 4,
         PATTERN_NON_SET = 256
     };
 
     Pattern pattern = PATTERN_NON_SET;
     SampleType data_format = SampleType::UInt8;
 
-    TableU8 color_table; //0 red 1 green 2 blue
+    /// Only for X-Trans: 6 x 6 colours, row by row, from the corner of the active area. 0 red, 1 green, 2 blue.
+    std::array<uint8_t, 36> xtrans{};
 };
 
 struct LinearizationInfo

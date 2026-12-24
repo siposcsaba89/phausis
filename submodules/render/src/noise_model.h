@@ -19,7 +19,7 @@ struct NoisePatches
 
     std::vector<float> mosaic; /// SIDE x SIDE raw values
 };
-NoisePatches noisePatches(const model::SensorNoise & noise, const std::array<float, 3> & multipliers, color::MosaicInfo::Pattern pattern);
+NoisePatches noisePatches(const model::SensorNoise & noise, const std::array<float, 3> & multipliers, const color::MosaicInfo & mosaic);
 /// The colours have four channels.
 cvl::DetailNoise measureNoise(std::span<const float> demosaiced, const model::SensorNoise & noise, const std::array<float, 3> & multipliers);
 }

@@ -5,6 +5,7 @@
 #include <numbers>
 #include <random>
 #include <Eigen/Dense>
+#include <color/mosaic.h>
 
 namespace render
 {
@@ -190,7 +191,7 @@ model::SensorNoise sensorNoise(const model::PhotoInfo & photo)
     return {between(a.noise.scale, b.noise.scale), between(a.noise.offset, b.noise.offset)};
 }
 
-NoisePatches noisePatches(const model::SensorNoise & noise, const std::array<float, 3> & multipliers, color::MosaicInfo::Pattern pattern)
+NoisePatches noisePatches(const model::SensorNoise & noise, const std::array<float, 3> & multipliers, const color::MosaicInfo & mosaic)
 {
     const std::vector<float> & normal = normalNumbers();
     NoisePatches patches{std::vector<float>(normal.size())};
@@ -198,7 +199,7 @@ NoisePatches noisePatches(const model::SensorNoise & noise, const std::array<flo
     {
         for (int32_t x = 0; x < SIDE; ++x)
         {
-            const size_t channel = size_t(((y + int(pattern) / 2) & 1) + ((x + (int(pattern) & 1)) & 1));
+            const size_t channel = size_t(color::colourAt(mosaic, x, y));
             const float value = colourAt(x, y)[channel] / multipliers[channel];
             const size_t index = size_t(y) * SIDE + x;
             patches.mosaic[index] = value + normal[index] * std::sqrt(noise.scale * value + noise.offset);

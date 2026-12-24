@@ -6,6 +6,7 @@
 #include <span>
 #include <utility>
 #include <color/camera_look.h>
+#include <color/mosaic.h>
 #include "capture.h"
 #include "failure.h"
 #include "jpeg.h"
@@ -53,6 +54,23 @@ color::MosaicInfo::Pattern patternAt(std::span<const uint8_t, 4> cfa, int x, int
     if (first == 2)
         return color::MosaicInfo::PATTERN_BGGR;
     return right == 0 ? color::MosaicInfo::PATTERN_GRBG : color::MosaicInfo::PATTERN_GBRG;
+}
+
+color::MosaicInfo mosaicOf(const rawdecode::Info & info)
+{
+    color::MosaicInfo mosaic;
+    mosaic.data_format = color::SampleType::UInt16;
+    if (info.cfa_size == 2)
+    {
+        mosaic.pattern = patternAt(std::span(info.cfa).first<4>(), info.crop.x, info.crop.y);
+        return mosaic;
+    }
+    mosaic.pattern = color::MosaicInfo::PATTERN_XTRANS;
+    const int32_t side = color::XTRANS_SIDE;
+    for (int32_t y = 0; y < side; ++y)
+        for (int32_t x = 0; x < side; ++x)
+            mosaic.xtrans[size_t(y * side + x)] = info.cfa[size_t((info.crop.y + y) % side * side + (info.crop.x + x) % side)];
+    return mosaic;
 }
 
 Eigen::Vector3f neutralFromGain(const std::array<float, 3> & gain)
@@ -133,8 +151,7 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
     info.orientation = nativeOrientation(file);
 
     info.sensor.size = {raw.width, raw.height};
-    info.sensor.mosaic.data_format = color::SampleType::UInt16;
-    info.sensor.mosaic.pattern = patternAt(std::span(raw.cfa).first<4>(), raw.crop.x, raw.crop.y);
+    info.sensor.mosaic = mosaicOf(raw);
     color::LinearizationInfo & levels = info.sensor.linearization;
     levels.active_area = color::Rect2i(raw.crop.x, raw.crop.y, raw.crop.width, raw.crop.height);
     levels.black_level = std::accumulate(raw.black.begin(), raw.black.end(), 0.0f) / raw.black.size();

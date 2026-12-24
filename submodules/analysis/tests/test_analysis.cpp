@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 #include <analysis/photo_analysis.h>
 #include <color/camera_look.h>
+#include <color/mosaic.h>
 
 namespace
 {
@@ -20,10 +21,10 @@ using Scene = std::function<Eigen::Vector3f(float x, float y)>;
 class FakeSource : public model::PhotoSource
 {
 public:
-    FakeSource(const Scene & scene, float noise)
+    FakeSource(const Scene & scene, float noise, const color::MosaicInfo & mosaic)
     {
         info.sensor.size = {WIDTH, HEIGHT};
-        info.sensor.mosaic.pattern = color::MosaicInfo::PATTERN_GRBG;
+        info.sensor.mosaic = mosaic;
         info.sensor.mosaic.data_format = color::SampleType::UInt16;
         info.sensor.linearization.black_level = BLACK;
         info.sensor.linearization.white_level = WHITE;
@@ -42,9 +43,7 @@ public:
         for (int y = 0; y < HEIGHT; ++y)
             for (int x = 0; x < WIDTH; ++x)
             {
-                const int channel = y % 2 == 0 ? x % 2 : 2 - x % 2;
-                const int colour = y % 2 == 0 ? 1 - channel : channel;
-                const float level = scene(float(x), float(y))[colour];
+                const float level = scene(float(x), float(y))[color::colourAt(mosaic, x, y)];
                 const float value = level + noise * std::sqrt(std::max(level, 0.0f)) * normal(random);
                 values.push_back(uint16_t(std::clamp(BLACK + value * (WHITE - BLACK), 0.0f, WHITE)));
             }
@@ -63,9 +62,13 @@ public:
     std::vector<std::byte> samples;
 };
 
-model::PhotoFacts factsOf(const Scene & scene, float noise = 0.005f)
+const color::MosaicInfo BAYER{.pattern = color::MosaicInfo::PATTERN_GRBG};
+const color::MosaicInfo XTRANS{.pattern = color::MosaicInfo::PATTERN_XTRANS, .xtrans{
+    1, 0, 1, 1, 2, 1, 2, 1, 2, 0, 1, 0, 1, 0, 1, 1, 2, 1, 1, 2, 1, 1, 0, 1, 0, 1, 0, 2, 1, 2, 1, 2, 1, 1, 0, 1}};
+
+model::PhotoFacts factsOf(const Scene & scene, float noise = 0.005f, const color::MosaicInfo & mosaic = BAYER)
 {
-    const auto facts = analysis::PhotoAnalysis(std::make_shared<FakeSource>(scene, noise)).analyse({"a.CR2"});
+    const auto facts = analysis::PhotoAnalysis(std::make_shared<FakeSource>(scene, noise, mosaic)).analyse({"a.CR2"});
     EXPECT_TRUE(facts) << (facts ? "" : facts.error().message);
     return facts.value_or(model::PhotoFacts());
 }
@@ -96,6 +99,15 @@ TEST(Neutral, IsFoundNextToAStrongColour)
     /// Unusual light is corrected only in part, because it can also be the colour of the subject.
     const Eigen::Vector3f warm = estimate(tungsten);
     EXPECT_LT((warm - tungsten).norm(), (warm - daylight).norm()) << warm.transpose();
+}
+
+TEST(Neutral, IsTheSameForXTrans)
+{
+    const Eigen::Vector3f daylight(0.5f, 1.0f, 0.7f);
+    const Scene scene = [&](float x, float y) { return (daylight * discs(x, y, 4.0f)).eval(); };
+    const auto bayer = factsOf(scene).estimated_neutral, xtrans = factsOf(scene, 0.005f, XTRANS).estimated_neutral;
+    ASSERT_TRUE(bayer && xtrans);
+    EXPECT_LT((*bayer - *xtrans).cwiseAbs().maxCoeff(), 0.01f) << xtrans->transpose();
 }
 
 TEST(Neutral, IsEmptyForABlackPhoto)
