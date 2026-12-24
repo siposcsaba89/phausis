@@ -17,9 +17,11 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/curve.h
     include/${PROJECT_NAME}/geometry.h
     include/${PROJECT_NAME}/lens.h
+    include/${PROJECT_NAME}/look_check.h
     include/${PROJECT_NAME}/profile.h
     include/${PROJECT_NAME}/profile_store.h
     include/${PROJECT_NAME}/sensor.h
+    include/${PROJECT_NAME}/srgb.h
     include/${PROJECT_NAME}/types.h
 )
 
@@ -30,8 +32,11 @@ add_library(${PROJECT_NAME} STATIC
     src/conversion.cpp
     src/curve.cpp
     src/geometry.cpp
+    src/interpolate.h
     src/lens.cpp
+    src/look_check.cpp
     src/profile.cpp
+    src/srgb.cpp
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_link_libraries(${PROJECT_NAME} PUBLIC Eigen3::Eigen)
@@ -65,15 +70,18 @@ install(FILES ${PUBLIC_HDRS} DESTINATION include/${PROJECT_NAME}/${PROJECT_NAME}
 if (BUILD_UNIT_TESTS)
     enable_testing()
     find_package(GTest CONFIG REQUIRED)
+    find_package(nlohmann_json CONFIG REQUIRED)
     include(GoogleTest)
     add_executable(color_tests
         tests/test_camera_look.cpp
         tests/test_conversion.cpp
         tests/test_curve.cpp
         tests/test_geometry.cpp
+        tests/test_look_check.cpp
         tests/test_profile.cpp
     )
-    target_link_libraries(color_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main)
+    target_link_libraries(color_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main nlohmann_json::nlohmann_json)
+    target_compile_definitions(color_tests PRIVATE PROFILES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../profiles")
     set_target_properties(color_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(color_tests)
 endif()

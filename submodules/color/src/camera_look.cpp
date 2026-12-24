@@ -4,22 +4,13 @@
 #include <cmath>
 #include <functional>
 #include "color/conversion.h"
+#include "interpolate.h"
 
 namespace color
 {
 namespace
 {
 const int CURVE_SAMPLES = 1024;
-
-float interpolate(const std::vector<float> & x, const std::vector<float> & y, float v)
-{
-    const size_t i = std::upper_bound(x.begin(), x.end(), v) - x.begin();
-    if (i == 0)
-        return y.front();
-    if (i == x.size())
-        return y.back();
-    return y[i - 1] + (y[i] - y[i - 1]) * (v - x[i - 1]) / (x[i] - x[i - 1]);
-}
 
 template <typename T>
 bool isIncreasing(const T & x)
