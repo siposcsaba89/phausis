@@ -97,7 +97,7 @@ TEST(JpegMarks, ComeFromNamesOnly)
         std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder / "JPEG");
     fs::create_directories(folder / "Export");
-    for (const char * name : {"a.CR2", "a.jpg", "b.CR2", "alone.JPG", "c.CR3", "d.nef", "raw.rw2", "raw.jpg",
+    for (const char * name : {"a.CR2", "a.jpg", "b.CR2", "alone.JPG", "c.CR3", "d.nef", "raw.srw", "raw.jpg",
              "JPEG/b.jpg", "JPEG/other.jpg", "Export/a.jpg"})
         std::ofstream(folder / name) << "x";
     core::EditFiles files(std::make_shared<core::DiskFileSystem>(), folder / "data");
@@ -115,7 +115,7 @@ TEST(JpegMarks, ComeFromNamesOnly)
             sum += count;
         return sum;
     };
-    EXPECT_EQ(hidden(listing), 1u) << "raw.jpg, because PixelLight cannot read raw.rw2";
+    EXPECT_EQ(hidden(listing), 1u) << "raw.jpg, because PixelLight cannot read raw.srw";
     PhotoListing inside{.root = folder / "JPEG"};
     listPhotos(files, nullptr, {folder / "JPEG", false}, inside, [] { return true; }, [] {});
     EXPECT_EQ(inside.photos.size(), 1u);
