@@ -7,6 +7,8 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 
 option(RAWDECODE_BUILD_C_API "Build rawdecode_c, a shared library with a C interface" ON)
+option(PIXELLIGHT_PANASONIC_DIFFERENCE_CODING
+    "Read Panasonic RW2 files with difference coding (RawFormat 4 and 6). US patent 8,275,207 may cover it until about January 2030" ON)
 option(BUILD_EXAMPLES "Build ${PROJECT_NAME} examples!" OFF)
 
 set(PUBLIC_HDRS
@@ -51,9 +53,19 @@ add_library(${PROJECT_NAME} STATIC
     src/rawdecode.cpp
     src/reader.cpp
     src/reader.h
+    src/rw2.cpp
+    src/rw2_blocks.h
+    src/rw2_packed.cpp
+    src/rw2_packed.h
+    src/rw2_stripes.cpp
+    src/rw2_stripes.h
     src/unpack.h
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
+if (PIXELLIGHT_PANASONIC_DIFFERENCE_CODING)
+    target_sources(${PROJECT_NAME} PRIVATE src/rw2_differences.cpp src/rw2_differences.h)
+    target_compile_definitions(${PROJECT_NAME} PUBLIC RAWDECODE_PANASONIC_DIFFERENCE_CODING)
+endif()
 find_package(Threads REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE Threads::Threads)
 set_target_properties(${PROJECT_NAME} PROPERTIES

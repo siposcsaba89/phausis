@@ -549,6 +549,18 @@ inline Bytes makePef(const std::vector<uint16_t> & samples, const std::string & 
 inline void put16Big(Bytes & out, uint32_t value) { out.insert(out.end(), {uint8_t(value >> 8), uint8_t(value)}); }
 inline void put32Big(Bytes & out, uint32_t value) { put16Big(out, value >> 16); put16Big(out, value & 0xFFFF); }
 
+/// A JPEG with these directories as its EXIF.
+inline Bytes wrapJpeg(const Bytes & tiff)
+{
+    const Bytes picture = testJpeg(40, 30);
+    Bytes jpeg = {0xFF, 0xD8, 0xFF, 0xE1};
+    put16Big(jpeg, uint32_t(tiff.size() + 8));
+    jpeg.insert(jpeg.end(), {'E', 'x', 'i', 'f', 0, 0});
+    jpeg.insert(jpeg.end(), tiff.begin(), tiff.end());
+    jpeg.insert(jpeg.end(), picture.begin() + 2, picture.end());
+    return jpeg;
+}
+
 /// Bayer, or the pattern of X-Trans.
 inline Bytes wrapRaf(const Bytes & samples, model::Size size, bool is_xtrans)
 {
@@ -559,12 +571,7 @@ inline Bytes wrapRaf(const Bytes & samples, model::Size size, bool is_xtrans)
     Directory root;
     root.text(0x010F, "FUJIFILM").text(0x0110, "X-A5").shorts(0x0112, {6}).longs(0x8769, {exif_at});
     patch32(tiff, 4, root.appendTo(tiff));
-    const Bytes picture = testJpeg(40, 30);
-    Bytes jpeg = {0xFF, 0xD8, 0xFF, 0xE1};
-    put16Big(jpeg, uint32_t(tiff.size() + 8));
-    jpeg.insert(jpeg.end(), {'E', 'x', 'i', 'f', 0, 0});
-    jpeg.insert(jpeg.end(), tiff.begin(), tiff.end());
-    jpeg.insert(jpeg.end(), picture.begin() + 2, picture.end());
+    Bytes jpeg = wrapJpeg(tiff);
 
     Bytes records;
     const auto addWords = [&](uint32_t tag, uint32_t first, uint32_t second) {
@@ -644,6 +651,74 @@ inline Bytes makeCompressedRaf(bool is_lossy, bool is_xtrans)
         data.push_back(uint8_t(bits | bits >> 8));
     }
     return wrapRaf(data, COMPRESSED_RAF_SIZE, is_xtrans);
+}
+
+const model::Size RW2_SIZE{140, 120};
+
+/// They fill two sections, the second only in part. With few ones no number is too large.
+inline Bytes rw2Samples(bool has_few_ones = true)
+{
+    Bytes samples(0x8000);
+    std::mt19937 random(20261224);
+    for (uint8_t & byte : samples)
+        byte = uint8_t(has_few_ones ? random() & random() & random() : random());
+    return samples;
+}
+
+/// Two stripes with the codes of cameras with 12 bits, for which all bits are valid.
+inline void addStripes(Directory & root, uint32_t samples_at, uint32_t size)
+{
+    const auto list = [](const std::vector<uint32_t> & values, bool is_long, size_t entries) {
+        Bytes data;
+        put16(data, uint32_t(entries));
+        for (const uint32_t value : values)
+            is_long ? put32(data, value) : put16(data, value);
+        return data;
+    };
+    const std::string codes[] = {"11110", "11100", "1100", "100", "010", "00", "011", "101", "1101", "11101", "111110", "1111110", "1111111",
+        "11111110", "11111111", "111111111110", "111111111111"};
+    std::vector<uint32_t> table;
+    for (const std::string & code : codes)
+        table.insert(table.end(), {uint32_t(code.size()), uint32_t(std::stoul(code, nullptr, 2))});
+    const uint32_t first_width = 64, half = size / 2, height = uint32_t(RW2_SIZE.height);
+    root.bytes(0x0039, list(std::vector<uint32_t>(6, 65536), true, 6), 7).bytes(0x003A, list(std::vector<uint32_t>(6, 0), true, 6), 7)
+        .shorts(0x003B, {4095}).shorts(0x003C, {1000}).shorts(0x003D, {2000}).shorts(0x003E, {2000}).shorts(0x003F, {3000})
+        .bytes(0x0040, list(table, false, 17), 7).bytes(0x0041, list(std::vector<uint32_t>(17, 0), false, 17), 7).shorts(0x0042, {2}).shorts(0x0043, {1})
+        .bytes(0x0044, list({samples_at, samples_at + half}, true, 2), 7).bytes(0x0045, list({0, first_width}, true, 2), 7)
+        .bytes(0x0046, list({half * 8, half * 8}, true, 2), 7).bytes(0x0047, list({first_width, uint32_t(RW2_SIZE.width) - first_width}, false, 2), 7)
+        .bytes(0x0048, list({height, height}, false, 2), 7);
+}
+
+inline Bytes makeRw2(const Bytes & samples, uint32_t raw_format = 4)
+{
+    Bytes tiff = {'I', 'I', 42, 0, 0, 0, 0, 0};
+    const uint32_t maker = append(tiff, Bytes{'P', 'a', 'n', 'a', 's', 'o', 'n', 'i', 'c', 0, 0, 0});
+    Directory notes;
+    notes.text(0x0051, "LUMIX G 20/F1.7").shorts(0x0039, {65535}).shorts(0x0040, {0}).shorts(0x0079, {0}).shorts(0x0089, {2}).appendTo(tiff);
+    Directory exif;
+    addCapture(exif);
+    const uint32_t exif_at = exif.bytes(0x927C, Bytes(8), 7).shorts(0xA001, {1}).appendTo(tiff);
+    patchTag(tiff, exif_at, 0x927C, maker);
+    Directory ifd0;
+    patch32(tiff, 4, ifd0.longs(0x8769, {exif_at}).appendTo(tiff));
+
+    Bytes balances;
+    for (const uint32_t value : {2, 9, 512, 256, 384, 24, 320, 256, 640})
+        put16(balances, value);
+    Bytes file = {'I', 'I', 'U', 0, 0, 0, 0, 0};
+    const uint32_t samples_at = append(file, samples);
+    Directory root;
+    root.shorts(0x0002, {uint32_t(RW2_SIZE.width)}).shorts(0x0003, {uint32_t(RW2_SIZE.height)})
+        .shorts(0x0004, {4}).shorts(0x0005, {8}).shorts(0x0006, {116}).shorts(0x0007, {128})
+        .shorts(0x0009, {4}).shorts(0x000A, {12}).shorts(0x000E, {4095}).shorts(0x000F, {4095}).shorts(0x0010, {4095})
+        .shorts(0x001C, {128}).shorts(0x001D, {129}).shorts(0x001E, {130}).shorts(0x0024, {512}).shorts(0x0025, {256}).shorts(0x0026, {384})
+        .bytes(0x0027, balances, 7).shorts(0x002D, {raw_format}).bytes(0x002E, wrapJpeg(tiff), 7)
+        .shorts(0x002F, {6}).shorts(0x0030, {10}).shorts(0x0031, {114}).shorts(0x0032, {124})
+        .text(0x010F, "Panasonic").text(0x0110, "DMC-G3").shorts(0x0112, {8}).longs(0x0118, {samples_at});
+    if (raw_format == 8)
+        addStripes(root, samples_at, uint32_t(samples.size()));
+    patch32(file, 4, root.appendTo(file));
+    return file;
 }
 
 inline Bytes makeDng(const std::vector<uint16_t> & samples, const ChangeTags & change = [](Directory &) {}, int bits = 16)

@@ -90,6 +90,7 @@ public:
     double fraction(uint16_t tag) const { return fractions(tag, 1)[0]; }
     std::vector<double> fractions(uint16_t tag, size_t count) const;
     uint64_t dataOffset(uint16_t tag) const;
+    uint32_t count(uint16_t tag) const { return entry(tag).count; }
     std::vector<uint8_t> bytes(uint16_t tag, size_t min_count) const;
     uint32_t next() const { return m_next; }
     ByteOrder byteOrder() const { return m_order; }

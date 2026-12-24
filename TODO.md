@@ -63,10 +63,10 @@ EOS 60D, 5D Mark III, 90D and Rebel T8i (the last two are CR3), E-M5 Mark II, IL
 - Test the 77D profile on independent photos from the owner's camera.
 
 ### 3. More raw formats in `submodules/rawdecode`
-The order, the packages and what is known about each format are in `docs/raw-formats-plan.md`. CR3, NEF, PEF, RAF and the gaps in ORF are done.
+The order, the packages and what is known about each format are in `docs/raw-formats-plan.md`. CR3, NEF, PEF, RAF, RW2 and the gaps in ORF are done.
 Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the development machine only (`tools/raw_check`).
-1. Panasonic RW2, with RWL of Leica.
-2. Gaps in NEF, then Canon sRAW/mRAW, and Sony lossless in medium and small size.
+1. Gaps in NEF, then Canon sRAW/mRAW, and Sony lossless in medium and small size.
+2. The lens correction in RW2 (tag 0x0119). Without it the photos of Panasonic's compact cameras stay bent and dark in the corners.
 
 ### 4. Colour model
 - Black level: only one average value is used, not the per-row, per-column or per-pixel levels of DNG files.
@@ -103,6 +103,7 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the dev
 ## Licensing questions for a lawyer, before selling
 - Whether a fitted profile is bound by the licence of the photos. Probably not, but there is no ruling.
 - Patents on raw compression (RED and Canon) before adding CR3. Not analysed.
+- US patent 8,275,207, which may cover decoding Panasonic's RawFormat 4 and 6 until about January 2030. A CMake option leaves them out, see `docs/release.md`.
 - Reading Sony's scrambled SR2 block, for a US release (DMCA section 1201).
 - Names such as "Velvia" or "Picture Style" as product names. Avoid them.
 

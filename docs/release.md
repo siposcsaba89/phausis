@@ -97,6 +97,12 @@ To release with MSVC, which needs no LLVM, change `PRESET` at the top of the wor
 This configures, builds and tests in `build/release-clang`. `release-msvc` does the same with MSVC and needs no LLVM. The single steps
 are `cmake --preset`, `cmake --build --preset` and `ctest --preset`, each with the name.
 
+### Leaving out a compression of Panasonic
+
+US patent 8,275,207 may cover decoding the compression with differences of Panasonic (RawFormat 4 and 6: most cameras before 2022 and small ones since) until about January 2030. The CMake option
+`PIXELLIGHT_PANASONIC_DIFFERENCE_CODING` is ON by default. With `-DPIXELLIGHT_PANASONIC_DIFFERENCE_CODING=OFF` in the configuration this code is not compiled at all: such a photo is refused with a
+message that says why, and its tests are skipped. RawFormat 5 and 8 always work. If you release this way, change the list of cameras in the manual too.
+
 ### Libraries
 
 A release is built from the library versions written in the repository, not from what is installed in `E:\vcpkg`. `vcpkg.json` lists the libraries and
