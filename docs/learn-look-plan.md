@@ -269,3 +269,58 @@ P5 runs on the development computer only, because the photos are not in git.
 8. The program never offers to send a look to anybody.
 9. It also runs for a camera with approximate colours.
 10. At most 40 photos.
+
+## 10. Calculation part, done on 2026-12-24
+
+P1 to P6 are done in `submodules/lookfit`, `model/look_fit.h`, `color/look_check.h` and `color/srgb.h`. Values marked A in this plan
+and changed here were measured.
+
+**Different from the plan**
+- `LookFitter` has only `fit()`. `survey()`, the missing list and the rules for DNG, tone options and black and white styles belong to P9.
+- The caller gives the threads to the constructor of `lookfit::CameraLookFitter` as a function that runs a loop. It blocks, so with a pool
+  of workers the calling worker must do a part of the loop itself.
+- The normal equations are summed for the values of the curve at its knots, where each pixel has few derivatives, and turned into those of the
+  curve steps afterwards. All derivatives are exact, also those of the colour stage.
+- A very weak pull (`CURVE_PULL`) holds the curve steps at the first curve. scipy can stop in a wrong place, because a step of nearly nothing has no
+  derivative. In the Neutral set the matrix look was such a case.
+- FFT: Eigen's own, with kissfft inside.
+- The skin check of section 3 would have refused shipped looks: the tone curve alone changes hue and chroma by more. `checkLook` compares at the
+  same lightness: skin may turn by 30 degrees, other colours by 60, chroma ratio 0.5 to 3. The matrix may have values down to -1.6 (the 700D has -1.32).
+  The base is the matrix of the look itself, because an imported file has no other. A HueSatMap is only checked for its ranges.
+- `present_error` stays empty when the present look has a HueSatMap (today only the OM-1).
+- The raw picture is reduced by exact areas instead of whole pixels as in Python.
+- A stopped photo or fit ends after the step it is in, by estimate within 1 s.
+
+**Comparison with Python** (`tools/look_checks/compare_look_fit.py`): errors on unseen scenes, and the difference between the two looks on 5000 colours
+of the photos. "Chance" is the difference between two Python looks from other random samples. "Repaired" is the Python tool with exact areas and
+a rising first curve (`--repaired`).
+
+| Set | Variant | Program | Python | Between the looks (chance) | Python repaired | Between the looks (chance) |
+|---|---|---|---|---|---|---|
+| 77D Neutral, 16 scenes | matrix | 2.41 | 2.52 | 0.48 (0.25) | 2.38 | 0.18 (0.12) |
+| | stage | 2.42 | 2.51 | **0.52** (0.47) | 2.39 | 0.13 (0.12) |
+| 77D Auto, 10 scenes | matrix | 4.04 | 4.13 | 0.35 (0.16) | 3.99 | 0.16 (0.37) |
+| | stage | 3.11 | **3.27** | 0.38 (0.21) | 3.08 | 0.15 (0.16) |
+| Sony Standard, 3 scenes | matrix | 1.95 | **2.17** | 0.24 (0.06) | 2.01 | 0.09 (0.10) |
+| | stage | 2.19 | **3.96** | 0.10 (0.05) | 2.26 | 0.07 (0.08) |
+| Olympus Natural, 4 scenes | matrix | 3.52 | 3.54 | 0.14 (0.07) | 3.51 | 0.11 (0.07) |
+| | stage | 4.30 | 4.38 | 0.17 (0.07) | 4.29 | 0.09 (0.08) |
+
+- Bold values are outside the limits of P5, which stay as they are. The program has the lower error in each of these cases, and against the repaired tool
+  everything is inside. The same photos are skipped in all sets.
+- The photos of the Sony and Olympus looks are not on the disk any more. The two small sets are free samples of two and four different bodies, so they test the
+  calculation and say nothing about these cameras.
+- `multi_fit.py` starts also the test fits at the maker matrix of the first Olympus photo. The comparison uses the first photo of each fit, like the program.
+- For 5000 random colours, most of them stronger than in photos, two Python looks differ by 0.5 to 1.7. A limit of 0.5 makes no sense there.
+
+**Speed and memory:** 40 photos of the 77D with 21 scenes need 33 s with 3 threads, 27 s of them for reading and comparing. About 1.5 s and 110 MB per photo
+in work.
+
+**Open for the other packages**
+- P7: fill `PhotoInfo::preview_colours`. Until then a preview in Adobe RGB is read as sRGB, which spoils the look: one such photo in each small set raised
+  the error on another photo by about 2.
+- P8: `color::checkLook` for each file. Round as the Python tool does (matrix 5 digits, curve 7 and 6).
+- P9: `survey()`, and at most `LookRequest::MAX_PHOTOS`. Photos of a scene that is there already cost their full time, so the choice before decoding matters: of the 40
+  photos above, 18 were repetitions.
+- P10: `LookReport::look` is empty when refused, and `refusal` is a message for the log, not for the window.
+- P13: `ColourStage`, `ToneCurve` and `LookProblem` do not know a HueSatMap.

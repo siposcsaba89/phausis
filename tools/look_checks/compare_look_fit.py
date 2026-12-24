@@ -1,11 +1,14 @@
 """
 Compare the fit of the program (submodules/lookfit) with tools/profile_fit on the same photos.
 
-usage: python compare_look_fit.py <look_fit_check.exe> <list of photos> <work folder> [-j N]
+usage: python compare_look_fit.py <look_fit_check.exe> <list of photos> <work folder> [-j N] [--repaired]
 The list has one full path per line. The work folder keeps the aligned photos of the Python tool for the next run.
 Both variants of a look are compared: the errors on unseen scenes, the photos that are skipped, and the looks themselves
 on 5000 colours of these photos. The look of the Python tool from another random draw of samples shows how much of a
 difference is chance. The same numbers for 5000 random colours, most of them far stronger than in photos, have no limit.
+--repaired runs the Python tool without two weaknesses that the program does not have: it reduces pictures by whole
+pixels, which moves colours by up to half a pixel, and its first curve is flat above white, where the solver can get stuck.
+Use another work folder for it.
 """
 import argparse
 import json
@@ -44,15 +47,39 @@ def fit_job(job):
     return mf.de(prof.predict(s["xt"], mf.fit_gain(prof.predict, s["x"], s["t"])), s["tt"])
 
 
+def reduce_rows(a, count):
+    """Mean of the exact area under each new row."""
+    sums = np.concatenate([np.zeros((1,) + a.shape[1:]), np.cumsum(a, 0, dtype=np.float64)])
+    edges = np.linspace(0, len(a), count + 1)
+    whole = np.minimum(edges.astype(int), len(a) - 1)
+    part = (edges - whole).reshape((-1,) + (1,) * (a.ndim - 1))
+    return (np.diff(sums[whole] * (1 - part) + sums[whole + 1] * part, axis=0) * count / len(a)).astype(np.float32)
+
+
+def rising_curve(x_lum, y_lum):
+    scale = np.median(pf.srgb_decode(y_lum)) / max(np.median(x_lum), 1e-6)
+    return np.log(np.expm1(np.diff((pf.KNOTS * scale) ** (1 / 2.2))))
+
+
+def repair():
+    pf.resize = lambda img, w, h: reduce_rows(reduce_rows(img, h).swapaxes(0, 1), w).swapaxes(0, 1)
+    pf.curve_init = rising_curve
+
+
+def nothing():
+    pass
+
+
 def lighten(samples, count):
     return [{"x": s["x"][:count], "t": s["t"][:count], "xt": s["xt"], "tt": s["tt"], "info": s["info"]}
             for s in samples]
 
 
-def run_python(photos, folder, workers):
+def run_python(photos, folder, workers, prepare_tool):
     names = [os.path.basename(p) for p in photos]
     jobs = [(p, "", os.path.join(folder, os.path.splitext(n)[0] + ".npz")) for p, n in zip(photos, names)]
-    with ProcessPoolExecutor(workers) as pool:
+    prepare_tool()
+    with ProcessPoolExecutor(workers, initializer=prepare_tool) as pool:
         prepared = list(pool.map(mf._prepare, jobs))
         skipped = {n: reason for n, (_, reason) in zip(names, prepared) if reason}
         samples = [pf.load_samples(c, 6000) for c, _ in prepared if c]
@@ -98,6 +125,7 @@ def main():
     ap.add_argument("list")
     ap.add_argument("folder")
     ap.add_argument("-j", "--workers", type=int, default=3)
+    ap.add_argument("--repaired", action="store_true")
     a = ap.parse_args()
     os.makedirs(a.folder, exist_ok=True)
     with open(a.list, encoding="utf8") as f:
@@ -110,7 +138,7 @@ def main():
     subprocess.run([a.program, named, result, str(a.workers)], check=True)
     with open(result, encoding="utf8") as f:
         ours = json.load(f)
-    python = run_python(photos, a.folder, a.workers)
+    python = run_python(photos, a.folder, a.workers, repair if a.repaired else nothing)
     with open(os.path.join(a.folder, "python.json"), "w", encoding="utf8") as f:
         json.dump(python, f, indent=1)
 
