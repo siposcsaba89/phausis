@@ -22,14 +22,14 @@ std::vector<Control> allControls(const core::Document * document, const model::E
 }
 }
 
-TEST(Controls, EverySettingOutsideTheCropToolHasOneControl)
+TEST(Controls, EverySettingOutsideTheToolsHasOneControl)
 {
     const auto photo = document();
     const auto controls = allControls(photo.get(), photo->state().get());
-    EXPECT_EQ(controls.size(), core::paramList().size() - 3);
+    EXPECT_EQ(controls.size(), core::paramList().size() - 4);
     for (const core::ParamInfo & param : core::paramList())
     {
-        if (param.id == param::crop || param.id == param::angle || param.id == param::turn)
+        if (param.id == param::crop || param.id == param::angle || param.id == param::turn || param.id == param::spots)
             continue;
         const auto control = std::ranges::find(controls, param.name, &Control::name);
         ASSERT_NE(control, controls.end()) << param.name;

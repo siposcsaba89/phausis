@@ -54,6 +54,9 @@ constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
     {"reset_crop", UiAction::ResetCrop},
     {"cancel_crop", UiAction::CancelCrop},
     {"finish_crop", UiAction::FinishCrop},
+    {"spots", UiAction::Spots},
+    {"toggle_circles", UiAction::ToggleCircles},
+    {"remove_spot", UiAction::RemoveSpot},
     {"pick_white_balance", UiAction::PickWhiteBalance},
     {"auto_white_balance", UiAction::AutoWhiteBalance},
     {"export", UiAction::Export},
@@ -166,6 +169,14 @@ void describeCrop(WindowContent & content, const Texts & texts, const Editor & e
     content.redo_label = label(tool.redoSetting());
     content.undo_hint = texts("history.undo", {{"step", content.undo_label}});
     content.redo_hint = texts("history.redo", {{"step", content.redo_label}});
+}
+
+void describeSpots(WindowContent & content, const Texts & texts, const Editor & editor, const SpotTool & tool)
+{
+    if (editor.document())
+        content.spot_count = texts.counted("spots.count", editor.shownState()->spots.size());
+    content.shows_circles = tool.showsCircles();
+    content.can_remove_spot = tool.selected().has_value();
 }
 
 std::optional<CropRatio> findCropRatio(std::string_view name)

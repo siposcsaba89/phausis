@@ -56,10 +56,11 @@
 
 <div id="content">
 <div id="editor" class="view" data-class-active="!in_gallery">
-    <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'">
+    <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'" data-class-spotting="tool == 'spots'">
         <div class="frame">
             <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
             <crop id="crop" data-event-mousedown="press_crop"/>
+            <spots id="spots"/>
             <div class="badge side" id="side-before">[[editor.side_before]]</div>
             <div class="badge side" id="side-after">[[editor.side_after]]</div>
             <div id="compare-line" data-event-mousedown="press_compare_line" data-event-dblclick="centre_compare_line" data-event-mousescroll="wheel_photo">
@@ -107,8 +108,19 @@
                 <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
             </div>
             <div class="tool-row">
-                <button data-class-on="tool != 'crop'" data-event-click="act('adjust')"><icon name="adjust"/>[[tools.adjust]]<div class="tip">[[tools.adjust_tip]]</div></button>
+                <button data-class-on="tool != 'crop' &amp;&amp; tool != 'spots'" data-event-click="act('adjust')"><icon name="adjust"/>[[tools.adjust]]<div class="tip">[[tools.adjust_tip]]</div></button>
                 <button data-class-on="tool == 'crop'" data-class-off="!can_change" data-event-click="act('crop')"><icon name="crop"/>[[tools.crop]]<div class="tip">[[tools.crop_tip]]</div></button>
+                <button data-class-on="tool == 'spots'" data-class-off="!can_change" data-event-click="act('spots')"><icon name="spots"/>[[tools.spots]]<div class="tip">[[tools.spots_tip]]</div></button>
+            </div>
+        </div>
+        <div class="section spot-panel" data-if="tool == 'spots'">
+            <p>[[spots.hint]]</p>
+            <div class="heading">
+                <h2>{{spot_count}}</h2>
+                <div class="actions">
+                    <button class="quiet circles" data-class-on="shows_circles" data-event-click="act('toggle_circles')"><icon name="clipping"/>[[spots.circles]]<div class="tip">[[spots.circles_tip]]</div></button>
+                    <button class="quiet remove" data-class-off="!can_remove_spot" data-event-click="act('remove_spot')">[[spots.remove]]<div class="tip">[[spots.remove_tip]]</div></button>
+                </div>
             </div>
         </div>
         <div class="settings">

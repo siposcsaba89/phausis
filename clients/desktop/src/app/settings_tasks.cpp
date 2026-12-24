@@ -16,15 +16,15 @@ std::set<model::ParamId> allSettings()
     return all;
 }
 
-bool isFraming(model::ParamId id)
+bool belongsToOnePhoto(model::ParamId id)
 {
-    return id == model::ParamId::crop || id == model::ParamId::angle || id == model::ParamId::turn;
+    return id == model::ParamId::crop || id == model::ParamId::angle || id == model::ParamId::turn || id == model::ParamId::spots;
 }
 
 std::set<model::ParamId> usualSettings()
 {
     std::set<model::ParamId> settings = allSettings();
-    std::erase_if(settings, isFraming);
+    std::erase_if(settings, belongsToOnePhoto);
     return settings;
 }
 
@@ -45,11 +45,11 @@ bool isPartOfOther(model::ParamId id)
 }
 }
 
-std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<std::set<model::ParamId>> chosen)
+std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<std::set<model::ParamId>> chosen, bool with_spots)
 {
     std::vector<DialogField> fields;
     for (const core::ParamInfo & info : core::paramList())
-        if (!isPartOfOther(info.id))
+        if (!isPartOfOther(info.id) && (with_spots || info.id != model::ParamId::spots))
             fields.push_back({.label = settingLabel(texts, info), .is_on = chosen->contains(info.id),
                 .toggle = [chosen, id = info.id](bool is_on) {
                     const auto set = [&](model::ParamId setting) {

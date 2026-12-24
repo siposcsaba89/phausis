@@ -189,8 +189,12 @@ void commitSpot(Workspace & workspace, std::shared_ptr<EditSession> session, siz
         if (!session || !session->isOpen())
             return commit(command);
         const Document & document = command.document();
-        const model::Spots & spots = session->preview()->spots;
-        if (document.isReadOnly() || index >= spots.size() || spots[index].own_source || spots == document.state()->spots)
+        const model::Spots & changed = session->preview()->spots;
+        model::Spots spots = document.state()->spots; // another change can have ended since the session began
+        if (document.isReadOnly() || index >= spots.size() || changed.size() != spots.size())
+            return commit(command);
+        spots[index] = changed[index];
+        if (const auto set = session->set(ParamId::spots, spots); !set || spots[index].own_source || spots == document.state()->spots)
             return commit(command);
         workspace.renderer().chooseSources(document.photo(), spots, {index}, model::Priority::VisiblePreview,
             command.continueWith<Found>([session, commit](Command & command, Found found) {

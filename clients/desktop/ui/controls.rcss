@@ -199,7 +199,8 @@ histogram {
 .tool-row button.on { background-color: var(--raised); color: var(--text); }
 .tool-row icon { width: 14dp; height: 14dp; margin-right: 7dp; position: relative; top: -1dp; }
 
-.crop-panel h2 { flex: 1 1 0; }
+.crop-panel h2, .spot-panel h2 { flex: 1 1 0; }
+.spot-panel p { margin-bottom: 6dp; color: var(--text-dim); }
 .choices.ratios { flex-wrap: wrap; }
 .ratios button { width: 33.3%; height: 22dp; line-height: 22dp; padding: 0; box-sizing: border-box; text-align: center; }
 .turns .actions { margin-right: -8dp; }

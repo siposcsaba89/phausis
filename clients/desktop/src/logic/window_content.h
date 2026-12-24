@@ -9,6 +9,7 @@
 #include "logic/curve_tool.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
+#include "logic/spot_tool.h"
 #include "logic/view.h"
 
 namespace desktop
@@ -18,7 +19,8 @@ enum class Tool
 {
     None, /// moves the photo
     Picker, /// sets the white balance
-    Crop
+    Crop,
+    Spots
 };
 
 /// What the buttons of the window do. The style files use the names.
@@ -65,6 +67,9 @@ enum class UiAction
     ResetCrop,
     CancelCrop,
     FinishCrop,
+    Spots,
+    ToggleCircles,
+    RemoveSpot,
     PickWhiteBalance,
     AutoWhiteBalance,
     Export,
@@ -129,6 +134,9 @@ struct WindowContent
     std::vector<ControlChoice> crop_ratios;
     bool can_swap_crop = false;
     bool can_reset_crop = false;
+    std::string spot_count;
+    bool shows_circles = false;
+    bool can_remove_spot = false;
     Control angle;
     bool measuring = false;
     std::string notice;
@@ -198,6 +206,7 @@ void describeCurve(WindowContent & content, const Texts & texts, const CurveTool
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
 /// The steps of the crop tool replace those of the photo while it is open.
 void describeCrop(WindowContent & content, const Texts & texts, const Editor & editor, const CropTool & tool);
+void describeSpots(WindowContent & content, const Texts & texts, const Editor & editor, const SpotTool & tool);
 /// Of the upright photo.
 model::Size photoSize(const core::Document & document);
 }

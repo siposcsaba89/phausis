@@ -64,7 +64,7 @@ struct ControlSection
     bool operator==(const ControlSection &) const = default;
 };
 
-/// Every setting of the core except those of the crop tool, in the order on the screen. Without a document the controls
+/// Every setting of the core except those of the tools, in the order on the screen. Without a document the controls
 /// have no values. Unknown names in the list of folded sections are ignored.
 std::vector<ControlSection> describeControls(const Texts & texts, const core::Document * document,
     const model::EditState * shown, const std::vector<std::string> & folded = {});

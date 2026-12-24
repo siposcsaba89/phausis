@@ -24,6 +24,9 @@ enum class KeyCommand
     MarkClipping,
     PickWhiteBalance,
     Crop,
+    Spots,
+    ToggleCircles,
+    RemoveSpot, /// Delete while the tool is open
     ShowBefore,
     Compare,
     TurnLeft,

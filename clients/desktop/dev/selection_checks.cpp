@@ -200,7 +200,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
     const bool turned_on = switches.at(17)->IsClassSet("on");
     script.key(SDLK_RETURN);
     script.settle();
-    report.check("Ctrl+Shift+V asks which settings, and the crop can be chosen", switches.size() == 20 && on == 17 && turned_on &&
+    report.check("Ctrl+Shift+V asks which settings, and the crop can be chosen", switches.size() == 21 && on == 17 && turned_on &&
         !application.dialogs().isOpen() && window.document(1).state()->framing.crop.width < 1.0f, std::format("{} of {}", on,
         switches.size()));
 
