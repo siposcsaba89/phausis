@@ -85,6 +85,20 @@ void FilterTasks::clear()
     m_gallery.filter({});
 }
 
+void FilterTasks::addActions(Actions & actions)
+{
+    const auto flag = [this](core::Flag flag) {
+        return Actions::Behaviour{.run = [this, flag] { toggleFlag(flag); },
+            .is_on = [this, flag] { return m_gallery.filter().flags.contains(flag); }};
+    };
+    actions.add("filter_picked", flag(core::Flag::Picked));
+    actions.add("filter_unflagged", flag(core::Flag::None));
+    actions.add("filter_rejected", flag(core::Flag::Rejected));
+    actions.add("clear_filter", {[this] { clear(); }});
+    actions.add("show_folder", {.run = [this] { m_gallery.showAll(false); }, .is_on = [this] { return !m_gallery.showsAll(); }});
+    actions.add("show_all", {.run = [this] { m_gallery.showAll(true); }, .is_on = [this] { return m_gallery.showsAll(); }});
+}
+
 std::vector<MenuItem> FilterTasks::itemsOf(std::string_view list, Rml::Element & button)
 {
     std::vector<MenuItem> items;
@@ -282,11 +296,7 @@ std::string FilterTasks::dayText() const
 void FilterTasks::describe(WindowContent & content) const
 {
     const core::PhotoFilter & filter = m_gallery.filter();
-    content.shows_all = m_gallery.showsAll();
     content.filter_rating = filter.min_rating;
-    content.filter_picked = filter.flags.contains(core::Flag::Picked);
-    content.filter_unflagged = filter.flags.contains(core::Flag::None);
-    content.filter_rejected = filter.flags.contains(core::Flag::Rejected);
     content.has_edited_filter = filter.is_edited.has_value();
     content.filter_edited = m_texts(filter.is_edited.value_or(true) ? "filter.edited" : "filter.not_edited");
     std::string more;

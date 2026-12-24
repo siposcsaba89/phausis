@@ -145,14 +145,14 @@ TEST_F(CropToolTest, IsOneStepWithAHistoryOfItsOwn)
     tool->redo();
     EXPECT_EQ(framing(), (color::Framing{crop, 4.0f, 0}));
     EXPECT_EQ(steps(), 0u);
-    tool->commit();
+    tool->stop(true);
     settle();
     EXPECT_EQ(steps(), 1u);
     EXPECT_EQ(framing(), (color::Framing{crop, 4.0f, 0}));
 
     tool->start();
     tool->reset();
-    tool->cancel();
+    tool->stop(false);
     settle();
     EXPECT_EQ(framing().crop, crop);
     EXPECT_EQ(steps(), 1u);
@@ -164,7 +164,7 @@ TEST_F(CropToolTest, KeepsChangesOfOthers)
     apply(*workspace, first, {{{param::exposure, 2.0f}, {param::angle, 3.0f}}}, param::exposure, Actor::Ai, {});
     settle();
     EXPECT_FLOAT_EQ(editor->shownState()->tone.exposure, 2.0f);
-    tool->commit();
+    tool->stop(true);
     settle();
     EXPECT_FLOAT_EQ(editor->document()->state()->tone.exposure, 2.0f);
     EXPECT_FLOAT_EQ(framing().angle, 3.0f);
@@ -207,7 +207,7 @@ TEST_F(CropToolTest, TryingRatiosDoesNotShrinkTheFrame)
 
 TEST_F(CropToolTest, ATurnOutsideTheToolIsOneStepEach)
 {
-    tool->cancel();
+    tool->stop(false);
     editor->turn(1);
     editor->turn(1);
     editor->turn(-1);

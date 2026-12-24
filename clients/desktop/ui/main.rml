@@ -12,7 +12,7 @@
 <div id="topbar" data-class-inactive="!active">
     <div class="side">
         <div class="mark"><div class="stem"/><div class="violet"/><div class="red"/><div class="white"/><div class="yellow"/><div class="cyan"/><div class="green"/></div>
-        <button class="tool bare folders-button" data-if="in_gallery" data-class-on="folders_shown" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip">[[topbar.folders_tip]]</div></button>
+        <button class="tool bare folders-button" data-if="in_gallery" data-class-on="on_toggle_folders" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip">[[topbar.folders_tip]]</div></button>
         <div class="crumb" data-if="!in_gallery &amp;&amp; has_photo">
             <span class="strong">{{photo_name | rml}}</span>
             <span class="dim details">{{photo_details | rml}}</span>
@@ -25,8 +25,8 @@
         <div class="crumb" data-if="in_gallery ? folder_name == '' : !has_photo"><span class="strong">PixelLight</span></div>
     </div>
     <div class="segments">
-        <button data-class-on="in_gallery" data-event-click="act('show_gallery')"><icon name="gallery"/><span>[[topbar.gallery]]</span></button>
-        <button data-class-on="!in_gallery" data-event-click="act('show_editor')"><icon name="edit"/><span>[[topbar.edit]]</span></button>
+        <button data-class-on="on_show_gallery" data-event-click="act('show_gallery')"><icon name="gallery"/><span>[[topbar.gallery]]</span></button>
+        <button data-class-on="on_show_editor" data-event-click="act('show_editor')"><icon name="edit"/><span>[[topbar.edit]]</span></button>
     </div>
     <div class="side end">
         <div class="tools" data-if="in_gallery">
@@ -36,15 +36,15 @@
             </div>
             <button class="tool" id="import-button" data-class-found="import_place != ''" data-event-click="act('import')"><icon name="import"/><span class="label">[[topbar.import]]</span><div class="dot"/><div class="tip">{{import_tip | rml}}</div></button>
             <button class="tool" data-event-click="act('open_folder')"><icon name="open"/><span class="label">[[topbar.open]]</span><div class="tip">[[topbar.open_tip]]</div></button>
-            <button class="tool export" data-class-off="position == ''" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
-            <button class="tool bare info-button" data-class-on="info_shown" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>
+            <button class="tool export" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
+            <button class="tool bare info-button" data-class-on="on_toggle_info" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>
         </div>
         <div class="tools" data-if="!in_gallery &amp;&amp; !is_jpeg">
-            <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint | rml}}</div></button>
-            <button class="tool bare" data-class-off="redo_label == ''" data-event-click="act('redo')"><icon name="redo"/><div class="tip">{{redo_hint | rml}}</div></button>
+            <button class="tool bare" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint | rml}}</div></button>
+            <button class="tool bare" data-class-off="!enabled_redo" data-event-click="act('redo')"><icon name="redo"/><div class="tip">{{redo_hint | rml}}</div></button>
             <button class="tool" id="presets-button" data-class-off="!can_change" data-event-click="open_list('presets')"><icon name="presets"/><span class="label">[[topbar.presets]]</span><div class="tip">[[topbar.presets_tip]]</div></button>
-            <button class="tool" data-class-off="!can_change" data-event-click="act('reset_all')"><icon name="reset"/>[[topbar.reset]]<div class="tip">[[topbar.reset_tip]]</div></button>
-            <button class="tool" id="export-button" data-class-off="!has_photo" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
+            <button class="tool" data-class-off="!enabled_reset_all" data-event-click="act('reset_all')"><icon name="reset"/>[[topbar.reset]]<div class="tip">[[topbar.reset_tip]]</div></button>
+            <button class="tool" id="export-button" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
         </div>
         <div class="window-buttons" data-if="own_title_bar">
             <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">[[topbar.minimise]]</div></button>
@@ -59,7 +59,7 @@
     <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'" data-class-spotting="tool == 'spots'">
         <div class="frame">
             <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
-            <crop id="crop" data-event-mousedown="press_crop"/>
+            <crop id="crop" data-event-mousedown="press_photo"/>
             <spots id="spots"/>
             <div class="badge side" id="side-before">[[editor.side_before]]</div>
             <div class="badge side" id="side-after">[[editor.side_after]]</div>
@@ -82,18 +82,18 @@
         </div>
         <div class="zoombar" data-if="has_photo">
             <stars id="stars" data-attr-rating="rating" data-class-rated="rating > 0" data-class-off="!can_mark" data-event-click="click_star"><div class="tip">[[editor.stars_tip]]</div></stars>
-            <button class="step pick" data-class-on="is_picked" data-class-off="!can_mark" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
-            <button class="step reject" data-class-on="is_rejected" data-class-off="!can_mark" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+            <button class="step pick" data-class-on="on_toggle_pick" data-class-off="!enabled_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
+            <button class="step reject" data-class-on="on_toggle_reject" data-class-off="!enabled_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
             <div class="divider"/>
-            <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
+            <button class="step" data-class-off="!enabled_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
             <span class="position">{{position}}</span>
-            <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
+            <button class="step" data-class-off="!enabled_next" data-event-click="act('next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
             <div class="divider"/>
-            <button class="step compare" data-if="!is_jpeg" data-class-on="shows_before" data-class-off="!can_show_before" data-event-click="act('show_before')"><icon name="compare"/><div class="tip">[[editor.before_tip]]</div></button>
-            <button class="step split" data-if="!is_jpeg" data-class-on="compares" data-class-off="!can_show_before &amp;&amp; !compares" data-event-click="act('compare')"><icon name="split"/><div class="tip">[[editor.compare_tip]]</div></button>
+            <button class="step compare" data-if="!is_jpeg" data-class-on="on_show_before" data-class-off="!enabled_show_before" data-event-click="act('show_before')"><icon name="compare"/><div class="tip">[[editor.before_tip]]</div></button>
+            <button class="step split" data-if="!is_jpeg" data-class-on="on_compare" data-class-off="!enabled_compare" data-event-click="act('compare')"><icon name="split"/><div class="tip">[[editor.compare_tip]]</div></button>
             <div class="divider" data-if="!is_jpeg"/>
-            <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">[[editor.fit]]</button>
-            <button class="full" data-class-on="zoom_full" data-event-click="act('zoom_full')">100%</button>
+            <button data-class-on="on_zoom_fit" data-event-click="act('zoom_fit')">[[editor.fit]]</button>
+            <button class="full" data-class-on="on_zoom_full" data-event-click="act('zoom_full')">100%</button>
             <span class="zoom-value">{{zoom_text}}</span>
         </div>
     </div>
@@ -112,14 +112,14 @@
             <histogram id="histogram"/>
             <div class="clipping">
                 <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
-                <button class="quiet" data-class-on="marks_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>[[editor.clipping]]<div class="tip">[[editor.clipping_tip]]</div></button>
+                <button class="quiet" data-class-on="on_mark_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/>[[editor.clipping]]<div class="tip">[[editor.clipping_tip]]</div></button>
                 <button class="help-button" topic="histogram" data-event-click="toggle_help">?<div class="tip">[[help.histogram_tip]]</div></button>
                 <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
             </div>
             <div class="tool-row">
-                <button data-class-on="tool != 'crop' &amp;&amp; tool != 'spots'" data-event-click="act('adjust')"><icon name="adjust"/>[[tools.adjust]]<div class="tip">[[tools.adjust_tip]]</div></button>
-                <button data-class-on="tool == 'crop'" data-class-off="!can_change" data-event-click="act('crop')"><icon name="crop"/>[[tools.crop]]<div class="tip">[[tools.crop_tip]]</div></button>
-                <button data-class-on="tool == 'spots'" data-class-off="!can_change" data-event-click="act('spots')"><icon name="spots"/>[[tools.spots]]<div class="tip">[[tools.spots_tip]]</div></button>
+                <button data-class-on="on_adjust" data-event-click="act('adjust')"><icon name="adjust"/>[[tools.adjust]]<div class="tip">[[tools.adjust_tip]]</div></button>
+                <button data-class-on="on_crop" data-class-off="!enabled_crop" data-event-click="act('crop')"><icon name="crop"/>[[tools.crop]]<div class="tip">[[tools.crop_tip]]</div></button>
+                <button data-class-on="on_spots" data-class-off="!enabled_spots" data-event-click="act('spots')"><icon name="spots"/>[[tools.spots]]<div class="tip">[[tools.spots_tip]]</div></button>
             </div>
         </div>
         <div class="section spot-panel" data-if="tool == 'spots'">
@@ -127,8 +127,8 @@
             <div class="heading">
                 <h2>{{spot_count}}</h2>
                 <div class="actions">
-                    <button class="quiet circles" data-class-on="shows_circles" data-event-click="act('toggle_circles')"><icon name="clipping"/>[[spots.circles]]<div class="tip">[[spots.circles_tip]]</div></button>
-                    <button class="quiet remove" data-class-off="!can_remove_spot" data-event-click="act('remove_spot')">[[spots.remove]]<div class="tip">[[spots.remove_tip]]</div></button>
+                    <button class="quiet circles" data-class-on="on_toggle_circles" data-event-click="act('toggle_circles')"><icon name="clipping"/>[[spots.circles]]<div class="tip">[[spots.circles_tip]]</div></button>
+                    <button class="quiet remove" data-class-off="!enabled_remove_spot" data-event-click="act('remove_spot')">[[spots.remove]]<div class="tip">[[spots.remove_tip]]</div></button>
                 </div>
             </div>
         </div>
@@ -137,8 +137,8 @@
             <div class="heading" data-if="section.title != ''">
                 <button class="fold" data-event-click="toggle_section(section.id)"><icon data-attr-name="section.folded ? 'next' : 'down'"/><h2>{{section.title}}</h2><span class="dot" data-if="section.folded &amp;&amp; section.changed"/></button>
                 <div class="actions" data-if="section.has_white_balance">
-                    <button class="quiet pick" data-class-on="tool == 'picker'" data-event-click="act('pick_white_balance')"><icon name="pipette"/>[[editor.pick]]<div class="tip">[[editor.pick_tip]]</div></button>
-                    <button class="quiet auto" data-class-off="measuring" data-event-click="act('auto_white_balance')">[[editor.auto]]<div class="tip">[[editor.auto_tip]]</div></button>
+                    <button class="quiet pick" data-class-on="on_pick_white_balance" data-event-click="act('pick_white_balance')"><icon name="pipette"/>[[editor.pick]]<div class="tip">[[editor.pick_tip]]</div></button>
+                    <button class="quiet auto" data-class-off="!enabled_auto_white_balance" data-event-click="act('auto_white_balance')">[[editor.auto]]<div class="tip">[[editor.auto_tip]]</div></button>
                 </div>
             </div>
             <div class="control" data-for="control : section.controls" data-attr-param="control.name" data-class-changed="control.changed">
@@ -191,7 +191,7 @@
                 <div class="heading">
                     <h2>[[crop.ratio]]</h2>
                     <div class="actions">
-                        <button class="quiet swap" data-class-off="!can_swap_crop" data-event-click="act('swap_crop_sides')"><icon name="swap"/>[[crop.swap]]<div class="tip">[[crop.swap_tip]]</div></button>
+                        <button class="quiet swap" data-class-off="!enabled_swap_crop_sides" data-event-click="act('swap_crop_sides')"><icon name="swap"/>[[crop.swap]]<div class="tip">[[crop.swap_tip]]</div></button>
                     </div>
                 </div>
                 <div class="choices ratios">
@@ -220,7 +220,7 @@
                 </div>
             </div>
             <div class="section buttons">
-                <button class="quiet reset" data-class-off="!can_reset_crop" data-event-click="act('reset_crop')">[[crop.reset]]<div class="tip">[[crop.reset_tip]]</div></button>
+                <button class="quiet reset" data-class-off="!enabled_reset_crop" data-event-click="act('reset_crop')">[[crop.reset]]<div class="tip">[[crop.reset_tip]]</div></button>
                 <button class="tool cancel" data-event-click="act('cancel_crop')">[[crop.cancel]]<div class="tip">[[crop.cancel_tip]]</div></button>
                 <button class="tool done" data-event-click="act('finish_crop')">[[crop.done]]<div class="tip">[[crop.done_tip]]</div></button>
             </div>
@@ -232,8 +232,8 @@
 <div id="folders" data-class-closed="!folders_shown">
     <div class="folders-head">
         <span class="strong">[[folders.title]]</span>
-        <button class="quiet" id="new-folder" data-class-off="!can_make_folder" data-event-click="files('new_folder')"><icon name="new_folder"/><div class="tip">[[folders.new_tip]]</div></button>
-        <button class="quiet" id="collapse" data-event-click="files('collapse_folders')"><icon name="collapse"/><div class="tip">[[folders.collapse_tip]]</div></button>
+        <button class="quiet" id="new-folder" data-class-off="!enabled_new_folder" data-event-click="act('new_folder')"><icon name="new_folder"/><div class="tip">[[folders.new_tip]]</div></button>
+        <button class="quiet" id="collapse" data-event-click="act('collapse_folders')"><icon name="collapse"/><div class="tip">[[folders.collapse_tip]]</div></button>
     </div>
     <div id="tree">
         <div class="rows">
@@ -247,7 +247,7 @@
     </div>
     <div class="subfolders">
         <span>[[folders.with_subfolders]]</span>
-        <button class="switch" data-class-on="with_subfolders" data-event-click="act('toggle_subfolders')"><div class="knob"/></button>
+        <button class="switch" data-class-on="on_toggle_subfolders" data-event-click="act('toggle_subfolders')"><div class="knob"/></button>
     </div>
     <div id="folder-tip"><span/></div>
 </div>
@@ -255,14 +255,14 @@
 <div class="photos">
     <div id="filters" data-if="empty_gallery != 'folder'">
         <div class="choices">
-            <button data-class-on="!shows_all" data-event-click="act('show_folder')">[[filter.folder]]<div class="tip">[[filter.folder_tip]]</div></button>
-            <button id="show-all" data-class-on="shows_all" data-event-click="act('show_all')">[[gallery.all_photos]]<div class="tip">[[filter.all_photos_tip]]</div></button>
+            <button data-class-on="on_show_folder" data-event-click="act('show_folder')">[[filter.folder]]<div class="tip">[[filter.folder_tip]]</div></button>
+            <button id="show-all" data-class-on="on_show_all" data-event-click="act('show_all')">[[gallery.all_photos]]<div class="tip">[[filter.all_photos_tip]]</div></button>
         </div>
         <stars data-attr-rating="filter_rating" data-class-on="filter_rating > 0" data-event-click="click_filter_star"><div class="tip">[[filter.stars_tip]]</div></stars>
         <div class="flags">
-            <button class="picked" data-class-on="filter_picked" data-event-click="act('filter_picked')"><icon name="flag"/><div class="tip">[[filter.picked_tip]]</div></button>
-            <button class="unflagged" data-class-on="filter_unflagged" data-event-click="act('filter_unflagged')"><icon name="no_flag"/><div class="tip">[[filter.unflagged_tip]]</div></button>
-            <button class="rejected" data-class-on="filter_rejected" data-event-click="act('filter_rejected')"><icon name="reject"/><div class="tip">[[filter.rejected_tip]]</div></button>
+            <button class="picked" data-class-on="on_filter_picked" data-event-click="act('filter_picked')"><icon name="flag"/><div class="tip">[[filter.picked_tip]]</div></button>
+            <button class="unflagged" data-class-on="on_filter_unflagged" data-event-click="act('filter_unflagged')"><icon name="no_flag"/><div class="tip">[[filter.unflagged_tip]]</div></button>
+            <button class="rejected" data-class-on="on_filter_rejected" data-event-click="act('filter_rejected')"><icon name="reject"/><div class="tip">[[filter.rejected_tip]]</div></button>
         </div>
         <button id="filter-edited" class="opener" data-class-on="has_edited_filter" data-event-click="open_list('filter_edited')"><span class="chosen">{{filter_edited}}</span><icon name="down"/></button>
         <button id="filter-more" class="opener" data-class-on="has_more_filter" data-event-click="open_list('filter_more')"><span class="chosen">{{filter_more | rml}}</span><icon name="down"/></button>
@@ -308,7 +308,7 @@
     </div>
     <div class="jpegs" data-if="empty_gallery != 'folder' &amp;&amp; (hidden_jpegs != '' || can_tidy)">
         <span>{{hidden_jpegs}}</span>
-        <button class="quiet" id="tidy" data-if="can_tidy" data-event-click="files('tidy_jpegs')">[[menu.tidy]]</button>
+        <button class="quiet" id="tidy" data-if="can_tidy" data-event-click="act('tidy_jpegs')">[[menu.tidy]]</button>
     </div>
     <div class="jpegs" id="sharpness" data-if="empty_gallery != 'folder' &amp;&amp; sharpness_text != ''">
         <span>{{sharpness_text}}</span>
@@ -325,7 +325,7 @@
         <div id="selection" data-if="selection != ''">
             <span class="strong">{{selection}}</span>
             <button class="quiet" data-event-click="act('copy_settings')"><icon name="copy"/><span class="label">[[menu.copy_settings]]</span><div class="tip">[[selection.copy_tip]]</div></button>
-            <button class="quiet" data-class-off="!can_paste" data-event-click="act('paste_settings')"><icon name="paste"/><span class="label">[[menu.paste_settings]]</span><div class="tip">[[selection.paste_tip]]</div></button>
+            <button class="quiet" data-class-off="!enabled_paste_settings" data-event-click="act('paste_settings')"><icon name="paste"/><span class="label">[[menu.paste_settings]]</span><div class="tip">[[selection.paste_tip]]</div></button>
             <button class="quiet" id="selection-presets" data-event-click="open_list('presets')"><icon name="presets"/><div class="tip">[[selection.presets_tip]]</div></button>
             <button class="quiet" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
             <button class="quiet clear" data-event-click="act('clear_selection')"><icon name="dismiss"/><div class="tip">[[selection.clear_tip]]</div></button>
@@ -347,8 +347,8 @@
     <p class="name" data-if="info_name != ''">{{info_name | rml}}</p>
     <div class="marks" data-if="info_name != ''">
         <stars data-attr-rating="rating" data-class-rated="rating > 0" data-event-click="click_star"/>
-        <button class="step pick" data-class-on="is_picked" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
-        <button class="step reject" data-class-on="is_rejected" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+        <button class="step pick" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
+        <button class="step reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
     </div>
     <div class="states" data-if="info_edited || info_raw_jpeg || info_jpeg">
         <span data-if="info_jpeg">[[gallery.jpeg]]</span>

@@ -297,31 +297,41 @@ void Explorer::showDrives()
     m_callbacks.on_change();
 }
 
-bool Explorer::run(KeyCommand command)
+void Explorer::addActions(Actions & actions)
 {
-    if (!m_view->hasFocus() || !m_settings.folders_shown)
+    actions.add("toggle_folders", {.run = [this] { toggle(); }, .is_on = [this] { return m_settings.folders_shown; }});
+    actions.add("toggle_subfolders", {.run = [this] { toggleSubfolders(); }, .is_on = [this] { return m_settings.with_subfolders; }});
+    actions.add("toggle_info", {.run = [this] { toggleInfo(); }, .is_on = [this] { return m_settings.info_shown; }});
+}
+
+bool Explorer::hasKeyboard() const
+{
+    return m_view->hasFocus() && m_settings.folders_shown;
+}
+
+bool Explorer::move(GridMove direction)
+{
+    if (!hasKeyboard())
         return false;
-    const auto move = [this](GridMove direction) {
-        m_tree.move(direction, m_view->rowsOnPage());
-        return true;
-    };
-    switch (command)
-    {
-    case KeyCommand::Left: return move(GridMove::Left);
-    case KeyCommand::Right: return move(GridMove::Right);
-    case KeyCommand::Up: return move(GridMove::Up);
-    case KeyCommand::Down: return move(GridMove::Down);
-    case KeyCommand::PageUp: return move(GridMove::PageUp);
-    case KeyCommand::PageDown: return move(GridMove::PageDown);
-    case KeyCommand::First: return move(GridMove::First);
-    case KeyCommand::Last: return move(GridMove::Last);
-    case KeyCommand::Enter:
-        if (m_tree.cursor() >= 0)
-            show(m_tree.cursor());
-        return true;
-    case KeyCommand::Cancel: m_view->leave(); return true;
-    default: return false;
-    }
+    m_tree.move(direction, m_view->rowsOnPage());
+    return true;
+}
+
+bool Explorer::openRow()
+{
+    if (!hasKeyboard())
+        return false;
+    if (m_tree.cursor() >= 0)
+        show(m_tree.cursor());
+    return true;
+}
+
+bool Explorer::leave()
+{
+    if (!hasKeyboard())
+        return false;
+    m_view->leave();
+    return true;
 }
 
 void Explorer::noteFolder()

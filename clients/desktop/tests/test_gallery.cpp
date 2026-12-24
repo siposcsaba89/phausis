@@ -2,7 +2,6 @@
 #include <core/file_system.h>
 #include <logic/gallery.h>
 #include <logic/grid.h>
-#include <logic/key_commands.h>
 #include <logic/photo_order.h>
 
 using namespace desktop;
@@ -77,17 +76,4 @@ TEST(PhotoLook, HasEverySettingInItsText)
         text([](auto & s) { s.framing.crop.x = 0.1f; }), text([](auto & s) { s.framing.angle = 0.01f; }),
         text([](auto & s) { s.framing.turn = 180; })};
     EXPECT_EQ(texts.size(), 11u);
-}
-
-TEST(Keys, LettersBelongToTheSearchFieldWhileTyping)
-{
-    EXPECT_EQ(keyCommand({.key = 'g'}, false), KeyCommand::ShowGallery);
-    EXPECT_EQ(keyCommand({.key = 'g'}, true), KeyCommand::None);
-    EXPECT_EQ(keyCommand({.key = KeyPress::Left}, true), KeyCommand::None);
-    EXPECT_EQ(keyCommand({.key = '5'}, true), KeyCommand::None);
-    EXPECT_EQ(keyCommand({.key = '5'}, false), KeyCommand::Rate5);
-    EXPECT_EQ(keyCommand({.key = '0', .control = true}, false), KeyCommand::ZoomFit);
-    EXPECT_EQ(keyCommand({.key = 'y'}, false), KeyCommand::ShowBefore);
-    EXPECT_EQ(keyCommand({.key = '\\'}, false), KeyCommand::ShowBefore);
-    EXPECT_EQ(keyCommand({.key = 'y'}, true), KeyCommand::None);
 }

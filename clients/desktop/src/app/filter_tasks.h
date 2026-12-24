@@ -9,6 +9,7 @@
 #include <RmlUi/Core/Element.h>
 #include <core/photo_filter.h>
 #include "app/dialogs.h"
+#include "logic/actions.h"
 #include "logic/dialog_content.h"
 #include "logic/gallery.h"
 #include "logic/texts.h"
@@ -30,6 +31,7 @@ public:
     FilterTasks(const FilterTasks &) = delete;
     FilterTasks & operator=(const FilterTasks &) = delete;
 
+    void addActions(Actions & actions);
     /// The items of a list of the bar, or nothing when it has another name.
     std::vector<MenuItem> itemsOf(std::string_view list, Rml::Element & button);
     /// The same number again shows all.

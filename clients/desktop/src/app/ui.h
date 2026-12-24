@@ -17,6 +17,7 @@
 #include "app/photo_element.h"
 #include "app/resources.h"
 #include "app/spot_element.h"
+#include "logic/actions.h"
 #include "logic/popup.h"
 #include "logic/texts.h"
 #include "logic/window_content.h"
@@ -31,7 +32,7 @@ inline constexpr const char * PRESET_LIST = "presets";
 class UiEvents
 {
 public:
-    virtual void act(UiAction action) = 0;
+    virtual void act(Action action) = 0;
     /// The pointer and half the thumb are shares of the rail.
     virtual void pressSlider(const std::string & param, float pointer, float half_thumb) = 0;
     virtual void resetControl(const std::string & param) = 0;
@@ -58,8 +59,6 @@ public:
     /// The line between the photo before its edits and with them.
     virtual void pressCompareLine(model::Point point) = 0;
     virtual void centreCompareLine() = 0;
-    /// The frame of the crop tool.
-    virtual void pressCrop(model::Point point) = 0;
     virtual void chooseCropRatio(const std::string & name) = 0;
     virtual void turnWheel(float steps, model::Point point) = 0;
     /// The index of the gallery.
@@ -71,7 +70,6 @@ public:
     virtual void search(const std::string & text) = 0;
     /// Enter or the down arrow in the search field.
     virtual void leaveSearch() = 0;
-    virtual void runFileAction(const std::string & name) = 0;
 protected:
     ~UiEvents() = default;
 };
@@ -127,10 +125,9 @@ public:
     /// Nothing: the photo has only one side.
     void splitPicture(const std::optional<Split> & split);
     void showCrop(const PixelRect & frame, bool with_grid);
-    /// For the pointer on the photo in the crop tool. Nothing: beside the frame.
-    void showCropPointer(std::optional<FramePart> part);
+    /// While the pointer is on the photo. Null changes nothing.
+    void showToolCursor(const char * cursor);
     void showSpots(std::vector<SpotMark> marks);
-    void showSpotPointer(std::optional<SpotTool::Part> part);
     /// Of the slider that was pressed last.
     float pointerOnSlider(float x) const;
     system::TitleBar::Area titleBarArea(int x, int y) const;
