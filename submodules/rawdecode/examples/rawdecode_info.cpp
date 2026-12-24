@@ -3,6 +3,16 @@
 #include <chrono>
 #include <cstdio>
 
+const char * describe(std::optional<bool> value)
+{
+    return !value ? "unknown" : *value ? "yes" : "no";
+}
+
+const char * describe(std::optional<rawdecode::ColourSpace> value)
+{
+    return !value ? "unknown" : *value == rawdecode::ColourSpace::Srgb ? "sRGB" : "Adobe RGB";
+}
+
 int main(int argc, char ** argv)
 {
     int failures = 0;
@@ -29,6 +39,8 @@ int main(int argc, char ** argv)
             argv[i], info.make.c_str(), info.model.c_str(), info.width, info.height, info.crop.x, info.crop.y,
             info.crop.width, info.crop.height, info.black[0], info.white, info.wb_gain[0], info.wb_gain[2],
             double(sum) / double(mosaic.size()), seconds);
+        std::printf("  style %s, tones adjusted: %s, creative filter: %s, previews in %s\n", info.picture_style.c_str(),
+            describe(info.tone_adjusted), describe(info.has_creative_filter), describe(info.preview_colour_space));
         for (const rawdecode::WhiteBalancePreset & p : info.wb_presets)
             std::printf("  %5.0f K: %.3f %.3f\n", p.temperature, p.gain[0], p.gain[2]);
         for (const rawdecode::Preview & p : info.previews)

@@ -49,12 +49,22 @@ struct Preview
     int32_t height = 0;
 };
 
+enum class ColourSpace
+{
+    Srgb,
+    AdobeRgb
+};
+
 struct Info
 {
     std::string make;
     std::string model;
     std::string lens; /// empty when unknown
     std::string picture_style; /// empty when unknown
+    /// The camera changed brightness, contrast or saturation beyond the picture style. This and the next two are empty when unknown.
+    std::optional<bool> tone_adjusted;
+    std::optional<bool> has_creative_filter;
+    std::optional<ColourSpace> preview_colour_space;
     std::string capture_time; /// "2020:12:31 23:59:59" when valid, not checked
     std::string utc_offset; /// "+01:00" when valid, not checked
     std::optional<int64_t> iso; /// this and the next three are not checked either

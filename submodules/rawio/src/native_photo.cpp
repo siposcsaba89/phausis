@@ -141,6 +141,12 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
     info.metadata.lens = raw.lens;
     if (!raw.picture_style.empty())
         info.metadata.picture_style = raw.picture_style;
+    info.metadata.tone_adjusted = raw.tone_adjusted;
+    info.metadata.has_creative_filter = raw.has_creative_filter;
+    info.has_camera_previews = true;
+    info.preview_colours = raw.preview_colour_space.transform([](rawdecode::ColourSpace space) {
+        return space == rawdecode::ColourSpace::AdobeRgb ? model::PreviewColours::AdobeRgb : model::PreviewColours::Srgb;
+    });
     info.metadata.capture_time = parseCaptureTime(raw.capture_time, raw.utc_offset);
     info.metadata.iso = checkedIso(raw.iso.value_or(0));
     info.metadata.shutter_seconds = checkedShutter(raw.shutter_seconds.value_or(0.0));

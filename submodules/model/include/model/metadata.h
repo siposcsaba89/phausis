@@ -20,6 +20,9 @@ struct Metadata
     std::string make;
     std::string model;
     std::optional<std::string> picture_style;
+    /// The camera changed brightness, contrast or saturation beyond the picture style. Empty when unknown, as the next one.
+    std::optional<bool> tone_adjusted;
+    std::optional<bool> has_creative_filter;
     std::string lens;
     std::optional<CaptureTime> capture_time;
     std::optional<int32_t> iso;

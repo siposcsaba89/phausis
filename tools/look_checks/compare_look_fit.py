@@ -134,7 +134,7 @@ def main():
     result = os.path.join(a.folder, "program.json")
     named = os.path.join(a.folder, "photos.txt")
     with open(named, "w", encoding="utf8") as f:
-        f.writelines(p + ("\tAdobeRGB" if pf.jpeg_colour_space(p) == "AdobeRGB" else "") + "\n" for p in photos)
+        f.writelines(p + "\n" for p in photos)
     subprocess.run([a.program, named, result, str(a.workers)], check=True)
     with open(result, encoding="utf8") as f:
         ours = json.load(f)

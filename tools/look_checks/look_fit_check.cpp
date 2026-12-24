@@ -3,7 +3,6 @@
 #include <chrono>
 #include <fstream>
 #include <iostream>
-#include <map>
 #include <set>
 #include <string>
 #include <thread>
@@ -21,23 +20,8 @@ using nlohmann::json;
 namespace
 {
 const char * REASONS[]{"unreadable", "other camera", "other style", "small preview", "other shape", "no match", "few samples",
-                       "same scene", "extreme"};
+                       "same scene", "extreme", "converted file", "monochrome", "creative filter", "unknown colours"};
 const char * RATINGS[]{"good", "provisional", "refused"};
-
-/// The decoder does not tell the colour space of the previews yet, so the list does.
-class CheckedPhotos : public rawio::PhotoFiles
-{
-public:
-    model::Result<model::PhotoInfo> readInfo(const model::PhotoId & photo) override
-    {
-        auto info = PhotoFiles::readInfo(photo);
-        if (const auto known = colours.find(photo); info && known != colours.end())
-            info->preview_colours = known->second;
-        return info;
-    }
-
-    std::map<model::PhotoId, model::PreviewColours> colours;
-};
 
 double peakMegabytes()
 {
@@ -109,10 +93,10 @@ int main(int argc, char ** argv)
     if (argc < 3)
     {
         std::cerr << "usage: look_fit_check <list of photos> <result.json> [threads] [folder for samples]\n"
-                     "The list has one path per line. A tab and AdobeRGB after it tell the colour space of the preview.\n";
+                     "The list has one path per line.\n";
         return 2;
     }
-    CheckedPhotos source;
+    rawio::PhotoFiles source;
     model::LookRequest request;
     std::set<std::string> cameras;
     std::ifstream list(argv[1]);
@@ -122,11 +106,6 @@ int main(int argc, char ** argv)
             line.pop_back();
         if (line.empty())
             continue;
-        if (const size_t tab = line.find('\t'); tab != std::string::npos)
-        {
-            source.colours[{line.substr(0, tab)}] = model::PreviewColours::AdobeRgb;
-            line.resize(tab);
-        }
         request.photos.push_back({line});
         if (const auto info = source.readInfo(request.photos.back()))
         {

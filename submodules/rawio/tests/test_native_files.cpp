@@ -240,6 +240,41 @@ TEST_F(NativeFiles, UnknownDescriptionsStayEmpty)
     EXPECT_FALSE(info->metadata.picture_style);
 }
 
+TEST_F(NativeFiles, TheSettingsForThePictureOfTheCameraAreRead)
+{
+    using enum model::PreviewColours;
+    struct Expected
+    {
+        model::PhotoId photo;
+        std::optional<bool> tone_adjusted, has_filter;
+        std::optional<model::PreviewColours> colours;
+    };
+    const auto canon = [&](const char * name, const ChangeTags & notes) {
+        Cr2Changes changes;
+        changes.notes = notes;
+        return save(name, makeCr2(testSamples(), changes));
+    };
+    const Expected photos_of_cameras[] = {
+        {save("a.ARW", makeArw(testSamples(), ArwKind::Uncompressed)), true, false, AdobeRgb},
+        {save("a.ORF", makeOrf(testSamples(300, 700))), false, false, Srgb},
+        {save("a.NEF", makeNef(testSamples(), NefKind::Compressed)), true, {}, AdobeRgb},
+        {save("a.PEF", makePef(testSamples())), false, {}, AdobeRgb},
+        {canon("off.CR2", [](Directory & notes) { notes.longs(0x4018, {20, 0, 3, 0, 0}).shorts(0x00B4, {1}); }), false, {}, Srgb},
+        {canon("on.CR2", [](Directory & notes) { notes.longs(0x4018, {20, 0, 3, 1, 0}).shorts(0x00B4, {2}); }), true, {}, AdobeRgb},
+        {canon("short.CR2", [](Directory & notes) { notes.longs(0x4018, {12, 0, 3}).shorts(0x00B4, {65535}); }), {}, {}, {}},
+        {canon("without.CR2", [](Directory &) {}), {}, {}, {}}};
+    for (const Expected & expected : photos_of_cameras)
+    {
+        SCOPED_TRACE(expected.photo.path.filename().string());
+        const auto info = photos.readInfo(expected.photo);
+        ASSERT_TRUE(info) << info.error().message;
+        EXPECT_TRUE(info->has_camera_previews);
+        EXPECT_EQ(info->metadata.tone_adjusted, expected.tone_adjusted);
+        EXPECT_EQ(info->metadata.has_creative_filter, expected.has_filter);
+        EXPECT_EQ(info->preview_colours, expected.colours);
+    }
+}
+
 TEST_F(NativeFiles, AnUnknownCanonLayoutIsUnsupported)
 {
     Cr2Changes changes;

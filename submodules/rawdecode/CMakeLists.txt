@@ -37,6 +37,8 @@ add_library(${PROJECT_NAME} STATIC
     src/orf_samples.cpp
     src/orf_samples.h
     src/pef.cpp
+    src/picture_settings.cpp
+    src/picture_settings.h
     src/rawdecode.cpp
     src/reader.cpp
     src/reader.h

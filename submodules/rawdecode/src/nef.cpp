@@ -6,6 +6,7 @@
 #include "camera_matrices.h"
 #include "formats.h"
 #include "nikon_compressed.h"
+#include "picture_settings.h"
 #include "unpack.h"
 
 namespace rawdecode
@@ -293,6 +294,9 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
             info.iso = uint32_t(std::lround(100.0 * std::exp2(iso[0] / 12.0 - 5.0)));
     info.lens = lensName(exif, notes);
     info.picture_style = optionalTag([&]() { return styleName(notes); });
+    const uint16_t active_d_lighting = 0x0022;
+    info.tone_adjusted = isChanged(notes, active_d_lighting);
+    info.preview_colour_space = colourSpace(notes, 0x001E, 1);
     return nef;
 }
 

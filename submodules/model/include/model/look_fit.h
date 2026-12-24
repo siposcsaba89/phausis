@@ -22,7 +22,11 @@ enum class SkipReason
     NoMatch, /// the preview is not the picture of these sensor data
     FewSamples, /// too few smooth and well exposed areas
     SameScene, /// as a photo that is used
-    Extreme /// a scene that no look can predict
+    Extreme, /// a scene that no look can predict
+    ConvertedFile, /// a DNG, its pictures may be from another program
+    Monochrome,
+    CreativeFilter,
+    UnknownColours /// the file does not tell the colour space of its pictures
 };
 
 struct SkippedPhoto
@@ -75,10 +79,48 @@ struct LookReport
     std::vector<PhotoId> examples; /// up to three scenes, from a well to a badly predicted one
 };
 
+struct LookSurveyRequest
+{
+    std::vector<PhotoId> photos; /// any number
+    std::vector<std::vector<std::string>> same_cameras; /// names under which one camera is sold
+};
+
+/// A photo of this kind would make the look better.
+enum class LookGap
+{
+    BrightOutdoor,
+    OtherLight, /// such as lamps, when all photos were taken in daylight
+    BlueSky,
+    GreenPlants,
+    RedOrOrange,
+    Skin,
+    BrightAreas,
+    DarkAreas
+};
+
+/// Photos of one camera in one picture style.
+struct LookGroup
+{
+    std::vector<std::string> cameras; /// this and the next one as in LookRequest
+    std::optional<std::string> picture_style;
+    size_t photo_count = 0;
+    std::vector<PhotoId> chosen; /// for LookRequest::photos, each of another scene
+    bool may_have_tone_options = false; /// in some chosen photos the camera may have changed the tones by itself
+    std::vector<LookGap> missing; /// in the chosen photos
+};
+
+struct LookSurvey
+{
+    std::vector<LookGroup> groups; /// the largest first
+    std::optional<size_t> suggested; /// place in the groups, empty when none has three scenes
+    std::vector<SkippedPhoto> skipped; /// these are in no group
+};
+
 enum class LookStep
 {
     ComparePhotos,
-    CalculateLook /// and test it
+    CalculateLook, /// and test it
+    SurveyPhotos
 };
 
 struct LookProgress
@@ -98,6 +140,9 @@ class LookFitter
 public:
     virtual ~LookFitter() = default;
 
+    /// Reads only metadata and thumbnails. Blocks, so it belongs on a worker. Fails only when it is stopped.
+    virtual Result<LookSurvey> survey(const LookSurveyRequest & request, const std::atomic<bool> & stop,
+        const LookProgressFunction & progress) = 0;
     /// Blocks, so it belongs on a worker. Fails only when it is stopped or the request is wrong. Too few or too bad
     /// photos give a refused report.
     virtual Result<LookReport> fit(const LookRequest & request, const std::atomic<bool> & stop,
