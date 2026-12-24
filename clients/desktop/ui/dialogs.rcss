@@ -217,6 +217,7 @@ body#dialogs {
 }
 #menu button:hover, #menu button:focus-visible { background-color: var(--raised-hover); }
 #menu button.group { margin-top: 9dp; }
+#menu .name, #menu .keys, #menu icon { focus: none; }
 #menu .name { display: block; flex: 1 1 auto; }
 #menu .keys { display: block; margin-left: 28dp; font-size: 12dp; color: var(--text-dim); }
 #menu icon { display: none; flex-shrink: 0; width: 10dp; height: 10dp; margin-right: 8dp; color: var(--accent); visibility: hidden; }
@@ -224,6 +225,7 @@ body#dialogs {
 #menu.list icon { display: block; }
 #menu.list button { padding: 0 10dp 0 8dp; }
 #menu.list button.off { opacity: 1; }
-#menu.list .off .name { color: var(--text-dim); }
+#menu.list .name { max-width: 440dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#menu.list .off .name, #menu .undone .name { color: var(--text-dim); }
 #menu.list .off .keys { color: var(--problem); }
 #menu.list button:focus-visible { border-color: transparent; }

@@ -180,6 +180,12 @@ void checkLanguages(Application & application, Script & script, Report & report)
     report.check("and back to English", placeholder() == english);
     checkSelectionBar(application, script, report, "in English");
     checkTitleBar(application, script, report, "gallery in English");
+    script.key(SDLK_E);
+    script.waitUntil([&] { return !application.isInGallery(); });
+    script.settle();
+    checkTitleBar(application, script, report, "editor in English");
+    script.key(SDLK_G);
+    script.settle();
 }
 
 void checkPhotoData(Application & application, Script & script, Report & report)

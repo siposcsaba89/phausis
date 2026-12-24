@@ -300,6 +300,7 @@ if (BUILD_DESKTOP_DEV)
         dev/export_checks.cpp
         dev/file_checks.cpp
         dev/gallery_checks.cpp
+        dev/history_checks.cpp
         dev/import_checks.cpp
         dev/catalogue_measure.cpp
         dev/filter_checks.cpp

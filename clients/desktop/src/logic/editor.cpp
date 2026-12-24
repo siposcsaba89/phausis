@@ -348,6 +348,14 @@ void Editor::redo()
         core::redo(m_workspace, *m_photo, report(couldNotChange));
 }
 
+void Editor::goTo(size_t position)
+{
+    if (m_change)
+        cancelChange();
+    else if (m_photo)
+        core::goTo(m_workspace, *m_photo, position, report(couldNotChange));
+}
+
 const core::HistoryEntry * Editor::undoStep() const
 {
     const core::Document * photo = document();

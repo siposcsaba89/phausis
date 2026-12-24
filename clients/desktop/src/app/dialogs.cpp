@@ -104,6 +104,7 @@ bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
         item.RegisterMember("starts_group", &MenuItem::starts_group);
         item.RegisterMember("is_chosen", &MenuItem::is_chosen);
         item.RegisterMember("is_enabled", &MenuItem::is_enabled);
+        item.RegisterMember("is_undone", &MenuItem::is_undone);
     }
     constructor.RegisterArray<std::vector<MenuItem>>();
     constructor.Bind("title", &m_content.title);
@@ -208,11 +209,18 @@ void Dialogs::showList(Rml::Element & control, std::vector<MenuItem> items)
     control.SetClass(OPEN, true);
 }
 
+void Dialogs::showLiveList(Rml::Element & control, std::function<std::vector<MenuItem>()> describe)
+{
+    showList(control, describe());
+    m_describe_items = std::move(describe);
+}
+
 void Dialogs::closeMenu()
 {
     if (!m_is_menu)
         return;
     m_is_menu = false;
+    m_describe_items = nullptr;
     m_menu_is_new = false;
     m_model.DirtyVariable("is_menu");
     if (!m_is_dialog)
@@ -290,7 +298,8 @@ void Dialogs::choose(size_t item)
     if (!m_is_menu || item >= m_items.size() || !m_items[item].is_enabled)
         return;
     const std::function<void()> action = m_items[item].action;
-    closeMenu();
+    if (!m_describe_items)
+        closeMenu();
     action();
 }
 
@@ -457,6 +466,8 @@ void Dialogs::update()
     }
     if (m_menu_is_new)
         m_model.DirtyAllVariables();
+    else if (m_describe_items)
+        refreshItems();
     if (m_dialog_is_new)
     {
         m_dialog_is_new = false;
@@ -581,6 +592,18 @@ void Dialogs::focusFirst()
     for (size_t i = 0; i < std::min(elements.size(), m_content.buttons.size()); ++i)
         if (m_content.buttons[i].is_default)
             elements[i]->Focus(true);
+}
+
+void Dialogs::refreshItems()
+{
+    std::vector<MenuItem> items = m_describe_items();
+    if (std::ranges::equal(items, m_items, &MenuItem::looksLike))
+        return;
+    const bool is_other_list = items.size() != m_items.size();
+    m_items = std::move(items);
+    m_model.DirtyVariable("items");
+    if (is_other_list)
+        measureMenu();
 }
 
 void Dialogs::measureMenu()

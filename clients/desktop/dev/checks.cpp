@@ -506,6 +506,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     checkComparison(application, script, report);
     checkSpots(application, script, report);
     checkPresets(application, script, report);
+    checkHistory(application, script, report);
     checkExport(application, script, report, folder / "IMG_7784.CR2");
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));

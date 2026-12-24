@@ -11,6 +11,7 @@
 #include <render/image_version.h>
 #include "app/folder_dialog.h"
 #include "app/resources.h"
+#include "logic/history_list.h"
 #include "logic/messages.h"
 #include "system/system.h"
 
@@ -1189,6 +1190,7 @@ void Application::addActions()
         .is_enabled = [this] { return m_crop->isOpen() ? m_crop->undoSetting().has_value() : m_editor->undoStep() != nullptr; }});
     m_actions.add("redo", {.run = [this] { redo(); },
         .is_enabled = [this] { return m_crop->isOpen() ? m_crop->redoSetting().has_value() : m_editor->redoStep() != nullptr; }});
+    m_actions.add("show_history", {.run = [this] { showHistory(); }, .is_enabled = [this] { return canShowHistory(); }});
     m_actions.add("cancel", {[this] { cancel(); }});
     m_actions.add("dismiss_notice", {[this] { m_editor->dismissNotice(); }});
     m_actions.add("full_screen", {[this] { toggleFullScreen(); }});
@@ -1350,6 +1352,23 @@ void Application::redo()
         m_tool == Tool::Crop ? m_crop->redo() : m_editor->redo();
     else if (!m_ui->isTyping())
         m_steps->redo();
+}
+
+bool Application::canShowHistory() const
+{
+    const core::Document * document = m_editor->document();
+    return !m_in_gallery && m_tool != Tool::Crop && document && document->checkEditable() && document->history().entries().size() > 1;
+}
+
+void Application::showHistory()
+{
+    leaveControls();
+    if (Rml::Element * button = m_ui->document().GetElementById("history-button"); button && canShowHistory())
+        m_dialogs->showLiveList(*button, [this] {
+            const core::Document * document = m_editor->document();
+            return document ? historyItems(m_texts, *document, [this](size_t position) { m_editor->goTo(position); }) :
+                std::vector<MenuItem>();
+        });
 }
 
 void Application::zoomTo(double zoom)

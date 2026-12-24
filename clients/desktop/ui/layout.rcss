@@ -273,7 +273,7 @@ spots { display: none; position: absolute; left: 0; top: 0; width: 100%; height:
     #presets-button .label { display: none; }
     #presets-button icon { margin-right: 0; }
 }
-@media (max-width: 1420dp) {
+@media (max-width: 1480dp) {
     #topbar .end { flex: 0 0 auto; }
 }
 @media (max-width: 1080dp) {
