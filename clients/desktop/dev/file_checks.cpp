@@ -209,6 +209,15 @@ void checkPhotos(Application & application, Script & script, Report & report, co
     script.settle();
     report.check("a renamed photo keeps its place and thumbnail, also after the watcher", fs::exists(renamed) && at_once &&
         is_same(renamed) && gallery.photos()[size_t(photo)].version == version);
+    script.key(SDLK_Z, SDL_KMOD_LCTRL);
+    script.waitUntil([&] { return photoAt(gallery, a) >= 0; });
+    script.settle();
+    const bool is_back = is_same(a) && fs::exists(a) && !fs::exists(renamed);
+    script.key(SDLK_Y, SDL_KMOD_LCTRL);
+    script.waitUntil([&] { return photoAt(gallery, renamed) >= 0; });
+    script.settle();
+    report.check("Ctrl+Z takes back the new name of one photo, also after a refused one, and Ctrl+Y repeats it", is_back &&
+        is_same(renamed) && fs::exists(renamed), noticeOf(application));
 
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery(); });

@@ -40,12 +40,13 @@ struct FileTasks::Question
     bool is_answered = false;
 };
 
-FileTasks::FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, Gallery & gallery,
-    Explorer & explorer, Editor & editor, Callbacks callbacks) :
+FileTasks::FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, ChangeSteps & steps,
+    Gallery & gallery, Explorer & explorer, Editor & editor, Callbacks callbacks) :
     m_workspace(workspace),
     m_ui(ui),
     m_dialogs(dialogs),
     m_progress(progress),
+    m_steps(steps),
     m_gallery(gallery),
     m_explorer(explorer),
     m_editor(editor),
@@ -312,7 +313,7 @@ void FileTasks::askName(const model::PhotoId & photo)
             return m_dialogs.close();
         question->is_answered = true;
         question->problem = nullptr;
-        core::renamePhoto(m_workspace, photo, name, ifAlive([this, question, photo, number = m_dialogs.number()](
+        const auto renamed = ifAlive([this, question, photo, number = m_dialogs.number()](
             const model::Result<core::MovedFiles> & moved) {
             question->is_answered = false;
             const bool is_open = m_dialogs.number() == number;
@@ -320,14 +321,16 @@ void FileTasks::askName(const model::PhotoId & photo)
             {
                 if (is_open)
                     m_dialogs.close();
+                m_steps.remember(moved->group, [](const core::Job & step, bool back) { return describeRenaming(step, back); });
                 tell(leftBehind(moved->left));
             }
             else if (is_open)
                 question->problem = whyNotRenamed(photo.path, moved.error());
             else
                 tell(whyNotRenamed(photo.path, moved.error()));
-            m_callbacks.on_change();
-        }));
+            m_steps.end();
+        });
+        m_steps.add([this, photo, name, renamed] { core::renamePhoto(m_workspace, photo, name, renamed); });
         m_callbacks.on_change();
     };
     m_dialogs.show([this, question, rename, is_jpeg = core::isJpegName(photo.path),

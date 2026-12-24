@@ -1209,7 +1209,8 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
   again repairs it. What can remain of the photo that was just being renamed is in the section on A8. The undo of the group is lost.
 - Undo skips a photo that was changed, renamed or moved since, and reports one whose old name is taken. A changed edit does not matter.
 - Renaming one photo keeps its own dialog. In the core it makes a group of one photo, so `undo_group` and `redo_group` work with the `group` in the
-  answer of `rename_photo`, with the same rules. The window does not offer it yet: it has to give `MovedFiles::group` to `ChangeSteps::remember()`.
+  answer of `rename_photo`, with the same rules. In the window it is one step of `ChangeSteps`, so Ctrl+Z in the gallery takes it back, also when it was
+  renamed in the editor. There Ctrl+Z belongs to the edits.
 - `DialogList` in `dialog_content.h` is a list of any length in a dialog. Only the rows in view exist, so 5,000 names are no slower than 20.
 - Every photo reads the names in its folder again before its files are touched, but only those that begin with its own name
   (`FileSystem::fileNames()` with a start). Windows looks them up in its index. Before, each photo read and compared all names of the folder.

@@ -1391,8 +1391,8 @@ void Application::choosePath(bool folder)
 
 void Application::startFileTasks()
 {
-    m_files = std::make_unique<FileTasks>(*m_workspace, *m_ui, *m_dialogs, *m_progress, *m_gallery, *m_explorer, *m_editor,
-        FileTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+    m_files = std::make_unique<FileTasks>(*m_workspace, *m_ui, *m_dialogs, *m_progress, *m_steps, *m_gallery, *m_explorer,
+        *m_editor, FileTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .choose_folder = [this](const auto & start, auto chosen) { askFolder(start, std::move(chosen)); },
             .open_photo = [this](int photo) { openPhoto(photo); },
             .show_gallery = [this] { showGallery(); },
