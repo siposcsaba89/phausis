@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "logic/actions.h"
 #include "logic/controls.h"
 #include "logic/crop_tool.h"
 #include "logic/curve_tool.h"
@@ -49,8 +50,6 @@ struct WindowContent
     std::string opening; /// empty when no photo is being opened
     std::string save_text;
     bool save_problem = false;
-    std::string undo_label; /// empty when there is nothing to undo
-    std::string redo_label;
     std::string undo_hint;
     std::string redo_hint;
     bool can_change = false;
@@ -69,23 +68,13 @@ struct WindowContent
     std::string highlights_text;
     bool clips_shadows = false;
     bool clips_highlights = false;
-    bool marks_clipping = false;
     bool shows_before = false; /// the photo without its edits
-    bool compares = false; /// both sides, with a line between them
-    bool can_show_before = false;
     Tool tool = Tool::None;
     std::vector<ControlChoice> crop_ratios;
-    bool can_swap_crop = false;
-    bool can_reset_crop = false;
     Control angle;
-    bool measuring = false;
     std::string notice;
     std::string zoom_text;
     int rating = 0; /// of the open photo, or of the current one in the gallery
-    bool is_picked = false;
-    bool is_rejected = false;
-    bool zoom_fit = true;
-    bool zoom_full = false;
     std::string badge;
 
     bool in_gallery = false;
@@ -99,11 +88,7 @@ struct WindowContent
     bool sorts_by_sharpness = false;
     std::string sharpness_text; /// how much is calculated, or empty when nothing is missing
     bool is_measuring_sharpness = false;
-    bool shows_all = false; /// photos of all known folders
     int filter_rating = 0;
-    bool filter_picked = false;
-    bool filter_unflagged = false;
-    bool filter_rejected = false;
     std::string filter_edited; /// what the button says
     bool has_edited_filter = false;
     std::string filter_more;
@@ -112,11 +97,8 @@ struct WindowContent
     bool folders_shown = true;
     bool with_subfolders = true;
     std::string position; /// of the photo in the gallery, "3 / 120"
-    bool has_previous = false;
-    bool has_next = false;
 
     std::string selection; /// how many photos are selected, when there are several
-    bool can_paste = false; /// settings
 
     bool info_shown = false;
     std::string info_name; /// of the current photo, or empty
@@ -127,7 +109,6 @@ struct WindowContent
 
     std::string hidden_jpegs; /// how many are not shown, or empty
     bool can_tidy = false; /// some JPEGs can belong to the raw photos
-    bool can_make_folder = false;
     std::string import_place; /// a camera or card that is connected, or empty
     std::string import_tip;
 
@@ -137,8 +118,82 @@ struct WindowContent
     bool maximise_hovered = false;
     bool maximise_pressed = false;
 
+    ActionStates actions;
+
     bool operator==(const WindowContent &) const = default;
 };
+
+/// The names of the values in the RML files. The search text and the actions are bound in another way.
+template <typename Visitor>
+void forEachField(Visitor visit)
+{
+    visit("has_photo", &WindowContent::has_photo);
+    visit("photo_name", &WindowContent::photo_name);
+    visit("photo_details", &WindowContent::photo_details);
+    visit("opening", &WindowContent::opening);
+    visit("not_found", &WindowContent::not_found);
+    visit("save_text", &WindowContent::save_text);
+    visit("save_problem", &WindowContent::save_problem);
+    visit("undo_hint", &WindowContent::undo_hint);
+    visit("redo_hint", &WindowContent::redo_hint);
+    visit("can_change", &WindowContent::can_change);
+    visit("sections", &WindowContent::sections);
+    visit("curve", &WindowContent::curve);
+    visit("curve_section", &WindowContent::curve_section);
+    visit("curve_input", &WindowContent::curve_input);
+    visit("curve_output", &WindowContent::curve_output);
+    visit("curve_background", &WindowContent::curve_background);
+    visit("curve_shows_after", &WindowContent::curve_shows_after);
+    visit("help", &WindowContent::help);
+    visit("shadows_text", &WindowContent::shadows_text);
+    visit("highlights_text", &WindowContent::highlights_text);
+    visit("clips_shadows", &WindowContent::clips_shadows);
+    visit("clips_highlights", &WindowContent::clips_highlights);
+    visit("shows_before", &WindowContent::shows_before);
+    visit("tool", &WindowContent::tool);
+    visit("crop_ratios", &WindowContent::crop_ratios);
+    visit("angle", &WindowContent::angle);
+    visit("notice", &WindowContent::notice);
+    visit("zoom_text", &WindowContent::zoom_text);
+    visit("badge", &WindowContent::badge);
+    visit("in_gallery", &WindowContent::in_gallery);
+    visit("folder_name", &WindowContent::folder_name);
+    visit("photo_count", &WindowContent::photo_count);
+    visit("empty_gallery", &WindowContent::empty_gallery);
+    visit("sort_name", &WindowContent::sort_name);
+    visit("descending", &WindowContent::descending);
+    visit("sorts_by_sharpness", &WindowContent::sorts_by_sharpness);
+    visit("sharpness_text", &WindowContent::sharpness_text);
+    visit("is_measuring_sharpness", &WindowContent::is_measuring_sharpness);
+    visit("filter_rating", &WindowContent::filter_rating);
+    visit("filter_edited", &WindowContent::filter_edited);
+    visit("has_edited_filter", &WindowContent::has_edited_filter);
+    visit("filter_more", &WindowContent::filter_more);
+    visit("has_more_filter", &WindowContent::has_more_filter);
+    visit("is_filtered", &WindowContent::is_filtered);
+    visit("folders_shown", &WindowContent::folders_shown);
+    visit("with_subfolders", &WindowContent::with_subfolders);
+    visit("position", &WindowContent::position);
+    visit("rating", &WindowContent::rating);
+    visit("selection", &WindowContent::selection);
+    visit("info_shown", &WindowContent::info_shown);
+    visit("info_name", &WindowContent::info_name);
+    visit("info_edited", &WindowContent::info_edited);
+    visit("info_raw_jpeg", &WindowContent::info_raw_jpeg);
+    visit("info_jpeg", &WindowContent::info_jpeg);
+    visit("is_jpeg", &WindowContent::is_jpeg);
+    visit("can_mark", &WindowContent::can_mark);
+    visit("info_rows", &WindowContent::info_rows);
+    visit("hidden_jpegs", &WindowContent::hidden_jpegs);
+    visit("import_place", &WindowContent::import_place);
+    visit("import_tip", &WindowContent::import_tip);
+    visit("can_tidy", &WindowContent::can_tidy);
+    visit("own_title_bar", &WindowContent::own_title_bar);
+    visit("maximised", &WindowContent::maximised);
+    visit("active", &WindowContent::active);
+    visit("maximise_hovered", &WindowContent::maximise_hovered);
+    visit("maximise_pressed", &WindowContent::maximise_pressed);
+}
 
 /// Fills in what comes from the photo, the view and the gallery.
 WindowContent describeWindow(const Texts & texts, const Editor & editor, const View & view, const Gallery & gallery,

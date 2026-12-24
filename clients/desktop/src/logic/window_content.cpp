@@ -1,7 +1,6 @@
 #include "logic/window_content.h"
 
 #include <algorithm>
-#include <cmath>
 #include <format>
 #include <utility>
 #include <core/file_system.h>
@@ -76,8 +75,6 @@ void describeGallery(WindowContent & content, const Texts & texts, const Gallery
         content.position = std::format("{} / {}", texts.count(uint64_t(position) + 1), texts.count(shown));
     if (gallery.selectedCount() > 1)
         content.selection = texts.counted("gallery.selected", gallery.selectedCount());
-    content.has_previous = gallery.neighbour(-1).has_value();
-    content.has_next = gallery.neighbour(1).has_value();
 }
 }
 
@@ -106,15 +103,11 @@ void describeCrop(WindowContent & content, const Texts & texts, const Editor & e
             ratio == CropRatio::Original ? texts("crop.original") : std::string(name), .chosen = ratio == tool.ratio()});
     if (!tool.isOpen())
         return;
-    content.can_swap_crop = tool.ratio() != CropRatio::Square;
-    content.can_reset_crop = tool.canReset();
     const auto label = [&](std::optional<model::ParamId> setting) {
         return setting ? settingLabel(texts, *core::findParam(*setting)) : std::string();
     };
-    content.undo_label = label(tool.undoSetting());
-    content.redo_label = label(tool.redoSetting());
-    content.undo_hint = texts("history.undo", {{"step", content.undo_label}});
-    content.redo_hint = texts("history.redo", {{"step", content.redo_label}});
+    content.undo_hint = texts("history.undo", {{"step", label(tool.undoSetting())}});
+    content.redo_hint = texts("history.redo", {{"step", label(tool.redoSetting())}});
 }
 
 std::optional<CropRatio> findCropRatio(std::string_view name)
@@ -165,20 +158,13 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
     const SaveState save_state = editor.saveState();
     content.save_text = textOf(texts, save_state);
     content.save_problem = save_state == SaveState::Failed;
-    content.measuring = editor.isMeasuring();
     content.can_change = document->checkEditable().has_value();
     content.can_mark = save_state != SaveState::ViewOnly;
     content.is_jpeg = is_jpeg;
-    content.undo_label = stepLabel(texts, editor.undoStep());
-    content.redo_label = stepLabel(texts, editor.redoStep());
-    content.undo_hint = texts("history.undo", {{"step", content.undo_label}});
-    content.redo_hint = texts("history.redo", {{"step", content.redo_label}});
+    content.undo_hint = texts("history.undo", {{"step", stepLabel(texts, editor.undoStep())}});
+    content.redo_hint = texts("history.redo", {{"step", stepLabel(texts, editor.redoStep())}});
     content.rating = document->mark().rating;
-    content.is_picked = document->mark().flag == core::Flag::Picked;
-    content.is_rejected = document->mark().flag == core::Flag::Rejected;
     content.zoom_text = texts.percent(view.zoom() * 100.0);
-    content.zoom_fit = view.isFit();
-    content.zoom_full = !view.isFit() && std::abs(view.zoom() - 1.0) < 1e-6;
     return content;
 }
 }

@@ -20,6 +20,9 @@ constexpr const char * PARAM = "param";
 constexpr const char * TOPIC = "topic"; /// of a help button and of its text
 constexpr const char * TIP = "tip"; /// the class of the hidden text for the label of a control
 
+constexpr const char * ON = "on_"; /// before the name of an action, for its button
+constexpr const char * ENABLED = "enabled_";
+
 constexpr float HELP_GAP = 10.0f; /// dp
 constexpr float LABEL_GAP = 6.0f;
 constexpr float SIDE_GAP = 12.0f; /// between the names of the sides, the photo and the line
@@ -270,72 +273,12 @@ bool Ui::createModel()
     }
     constructor.RegisterArray<std::vector<InfoRow>>();
 
-    constructor.Bind("has_photo", &m_content.has_photo);
-    constructor.Bind("photo_name", &m_content.photo_name);
-    constructor.Bind("photo_details", &m_content.photo_details);
-    constructor.Bind("opening", &m_content.opening);
-    constructor.Bind("not_found", &m_content.not_found);
-    constructor.Bind("save_text", &m_content.save_text);
-    constructor.Bind("save_problem", &m_content.save_problem);
-    constructor.Bind("undo_label", &m_content.undo_label);
-    constructor.Bind("redo_label", &m_content.redo_label);
-    constructor.Bind("undo_hint", &m_content.undo_hint);
-    constructor.Bind("redo_hint", &m_content.redo_hint);
-    constructor.Bind("can_change", &m_content.can_change);
-    constructor.Bind("sections", &m_content.sections);
-    constructor.Bind("curve", &m_content.curve);
-    constructor.Bind("curve_section", &m_content.curve_section);
-    constructor.Bind("curve_input", &m_content.curve_input);
-    constructor.Bind("curve_output", &m_content.curve_output);
-    constructor.Bind("curve_background", &m_content.curve_background);
-    constructor.Bind("curve_shows_after", &m_content.curve_shows_after);
-    constructor.Bind("help", &m_content.help);
-    constructor.Bind("shadows_text", &m_content.shadows_text);
-    constructor.Bind("highlights_text", &m_content.highlights_text);
-    constructor.Bind("clips_shadows", &m_content.clips_shadows);
-    constructor.Bind("clips_highlights", &m_content.clips_highlights);
-    constructor.Bind("marks_clipping", &m_content.marks_clipping);
-    constructor.Bind("shows_before", &m_content.shows_before);
-    constructor.Bind("compares", &m_content.compares);
-    constructor.Bind("can_show_before", &m_content.can_show_before);
-    constructor.Bind("tool", &m_content.tool);
-    constructor.Bind("crop_ratios", &m_content.crop_ratios);
-    constructor.Bind("can_swap_crop", &m_content.can_swap_crop);
-    constructor.Bind("can_reset_crop", &m_content.can_reset_crop);
-    constructor.Bind("angle", &m_content.angle);
-    constructor.Bind("measuring", &m_content.measuring);
-    constructor.Bind("notice", &m_content.notice);
-    constructor.Bind("zoom_text", &m_content.zoom_text);
-    constructor.Bind("zoom_fit", &m_content.zoom_fit);
-    constructor.Bind("zoom_full", &m_content.zoom_full);
-    constructor.Bind("badge", &m_content.badge);
-    constructor.Bind("in_gallery", &m_content.in_gallery);
-    constructor.Bind("folder_name", &m_content.folder_name);
-    constructor.Bind("photo_count", &m_content.photo_count);
-    constructor.Bind("empty_gallery", &m_content.empty_gallery);
-    constructor.Bind("sort_name", &m_content.sort_name);
-    constructor.Bind("descending", &m_content.descending);
-    constructor.Bind("sorts_by_sharpness", &m_content.sorts_by_sharpness);
-    constructor.Bind("sharpness_text", &m_content.sharpness_text);
-    constructor.Bind("is_measuring_sharpness", &m_content.is_measuring_sharpness);
-    constructor.Bind("shows_all", &m_content.shows_all);
-    constructor.Bind("filter_rating", &m_content.filter_rating);
-    constructor.Bind("filter_picked", &m_content.filter_picked);
-    constructor.Bind("filter_unflagged", &m_content.filter_unflagged);
-    constructor.Bind("filter_rejected", &m_content.filter_rejected);
-    constructor.Bind("filter_edited", &m_content.filter_edited);
-    constructor.Bind("has_edited_filter", &m_content.has_edited_filter);
-    constructor.Bind("filter_more", &m_content.filter_more);
-    constructor.Bind("has_more_filter", &m_content.has_more_filter);
-    constructor.Bind("is_filtered", &m_content.is_filtered);
-    constructor.Bind("folders_shown", &m_content.folders_shown);
-    constructor.Bind("with_subfolders", &m_content.with_subfolders);
-    constructor.Bind("position", &m_content.position);
-    constructor.Bind("rating", &m_content.rating);
-    constructor.Bind("is_picked", &m_content.is_picked);
-    constructor.Bind("is_rejected", &m_content.is_rejected);
-    constructor.Bind("has_previous", &m_content.has_previous);
-    constructor.Bind("has_next", &m_content.has_next);
+    forEachField([&](const char * name, auto member) { constructor.Bind(name, &(m_content.*member)); });
+    for (size_t i = 0; i < m_content.actions.size(); ++i)
+    {
+        constructor.Bind(ON + std::string(ACTIONS[i].name), &m_content.actions[i].is_on);
+        constructor.Bind(ENABLED + std::string(ACTIONS[i].name), &m_content.actions[i].is_enabled);
+    }
     constructor.BindFunc("search_text", [this](Rml::Variant & text) { text = m_content.search_text; },
         [this](const Rml::Variant & text) {
             m_content.search_text = text.Get<Rml::String>();
@@ -346,26 +289,6 @@ bool Ui::createModel()
             if (m_gallery)
                 m_gallery->setCellWidth(width.Get<float>());
         });
-    constructor.Bind("selection", &m_content.selection);
-    constructor.Bind("can_paste", &m_content.can_paste);
-    constructor.Bind("info_shown", &m_content.info_shown);
-    constructor.Bind("info_name", &m_content.info_name);
-    constructor.Bind("info_edited", &m_content.info_edited);
-    constructor.Bind("info_raw_jpeg", &m_content.info_raw_jpeg);
-    constructor.Bind("info_jpeg", &m_content.info_jpeg);
-    constructor.Bind("is_jpeg", &m_content.is_jpeg);
-    constructor.Bind("can_mark", &m_content.can_mark);
-    constructor.Bind("info_rows", &m_content.info_rows);
-    constructor.Bind("hidden_jpegs", &m_content.hidden_jpegs);
-    constructor.Bind("import_place", &m_content.import_place);
-    constructor.Bind("import_tip", &m_content.import_tip);
-    constructor.Bind("can_tidy", &m_content.can_tidy);
-    constructor.Bind("can_make_folder", &m_content.can_make_folder);
-    constructor.Bind("own_title_bar", &m_content.own_title_bar);
-    constructor.Bind("maximised", &m_content.maximised);
-    constructor.Bind("active", &m_content.active);
-    constructor.Bind("maximise_hovered", &m_content.maximise_hovered);
-    constructor.Bind("maximise_pressed", &m_content.maximise_pressed);
     bindEvents(constructor);
     m_model = constructor.GetModelHandle();
     return true;
@@ -551,99 +474,21 @@ void Ui::setSize(model::Size size, float scale)
 void Ui::show(const WindowContent & content)
 {
     m_curve->showPoints(content.curve_handles);
-    const auto take = [&](const char * name, auto member) {
-        if (m_content.*member == content.*member)
+    const auto take = [this](const auto & name, auto & old, const auto & now) {
+        if (old == now)
             return;
-        m_content.*member = content.*member;
+        old = now;
         m_model.DirtyVariable(name);
     };
-    take("has_photo", &WindowContent::has_photo);
-    take("photo_name", &WindowContent::photo_name);
-    take("photo_details", &WindowContent::photo_details);
-    take("opening", &WindowContent::opening);
-    take("not_found", &WindowContent::not_found);
-    take("save_text", &WindowContent::save_text);
-    take("save_problem", &WindowContent::save_problem);
-    take("undo_label", &WindowContent::undo_label);
-    take("redo_label", &WindowContent::redo_label);
-    take("undo_hint", &WindowContent::undo_hint);
-    take("redo_hint", &WindowContent::redo_hint);
-    take("can_change", &WindowContent::can_change);
-    take("sections", &WindowContent::sections);
-    take("curve", &WindowContent::curve);
-    take("curve_section", &WindowContent::curve_section);
-    take("curve_input", &WindowContent::curve_input);
-    take("curve_output", &WindowContent::curve_output);
-    take("curve_background", &WindowContent::curve_background);
-    take("curve_shows_after", &WindowContent::curve_shows_after);
-    take("help", &WindowContent::help);
-    take("shadows_text", &WindowContent::shadows_text);
-    take("highlights_text", &WindowContent::highlights_text);
-    take("clips_shadows", &WindowContent::clips_shadows);
-    take("clips_highlights", &WindowContent::clips_highlights);
-    take("marks_clipping", &WindowContent::marks_clipping);
-    take("shows_before", &WindowContent::shows_before);
-    take("compares", &WindowContent::compares);
-    take("can_show_before", &WindowContent::can_show_before);
-    take("tool", &WindowContent::tool);
-    take("crop_ratios", &WindowContent::crop_ratios);
-    take("can_swap_crop", &WindowContent::can_swap_crop);
-    take("can_reset_crop", &WindowContent::can_reset_crop);
-    take("angle", &WindowContent::angle);
-    take("measuring", &WindowContent::measuring);
-    take("notice", &WindowContent::notice);
-    take("zoom_text", &WindowContent::zoom_text);
-    take("zoom_fit", &WindowContent::zoom_fit);
-    take("zoom_full", &WindowContent::zoom_full);
-    take("badge", &WindowContent::badge);
-    take("in_gallery", &WindowContent::in_gallery);
-    take("folder_name", &WindowContent::folder_name);
-    take("photo_count", &WindowContent::photo_count);
-    take("empty_gallery", &WindowContent::empty_gallery);
-    take("sort_name", &WindowContent::sort_name);
-    take("descending", &WindowContent::descending);
-    take("sorts_by_sharpness", &WindowContent::sorts_by_sharpness);
-    take("sharpness_text", &WindowContent::sharpness_text);
-    take("is_measuring_sharpness", &WindowContent::is_measuring_sharpness);
-    take("shows_all", &WindowContent::shows_all);
-    take("filter_rating", &WindowContent::filter_rating);
-    take("filter_picked", &WindowContent::filter_picked);
-    take("filter_unflagged", &WindowContent::filter_unflagged);
-    take("filter_rejected", &WindowContent::filter_rejected);
-    take("filter_edited", &WindowContent::filter_edited);
-    take("has_edited_filter", &WindowContent::has_edited_filter);
-    take("filter_more", &WindowContent::filter_more);
-    take("has_more_filter", &WindowContent::has_more_filter);
-    take("is_filtered", &WindowContent::is_filtered);
-    take("folders_shown", &WindowContent::folders_shown);
-    take("with_subfolders", &WindowContent::with_subfolders);
-    take("position", &WindowContent::position);
-    take("rating", &WindowContent::rating);
-    take("is_picked", &WindowContent::is_picked);
-    take("is_rejected", &WindowContent::is_rejected);
-    take("has_previous", &WindowContent::has_previous);
-    take("has_next", &WindowContent::has_next);
-    take("search_text", &WindowContent::search_text);
-    take("selection", &WindowContent::selection);
-    take("can_paste", &WindowContent::can_paste);
-    take("info_shown", &WindowContent::info_shown);
-    take("info_name", &WindowContent::info_name);
-    take("info_edited", &WindowContent::info_edited);
-    take("info_raw_jpeg", &WindowContent::info_raw_jpeg);
-    take("info_jpeg", &WindowContent::info_jpeg);
-    take("is_jpeg", &WindowContent::is_jpeg);
-    take("can_mark", &WindowContent::can_mark);
-    take("info_rows", &WindowContent::info_rows);
-    take("hidden_jpegs", &WindowContent::hidden_jpegs);
-    take("import_place", &WindowContent::import_place);
-    take("import_tip", &WindowContent::import_tip);
-    take("can_tidy", &WindowContent::can_tidy);
-    take("can_make_folder", &WindowContent::can_make_folder);
-    take("own_title_bar", &WindowContent::own_title_bar);
-    take("maximised", &WindowContent::maximised);
-    take("active", &WindowContent::active);
-    take("maximise_hovered", &WindowContent::maximise_hovered);
-    take("maximise_pressed", &WindowContent::maximise_pressed);
+    forEachField([&](const char * name, auto member) { take(name, m_content.*member, content.*member); });
+    take("search_text", m_content.search_text, content.search_text);
+    for (size_t i = 0; i < content.actions.size(); ++i)
+    {
+        if (m_content.actions[i] == content.actions[i])
+            continue;
+        take(ON + std::string(ACTIONS[i].name), m_content.actions[i].is_on, content.actions[i].is_on);
+        take(ENABLED + std::string(ACTIONS[i].name), m_content.actions[i].is_enabled, content.actions[i].is_enabled);
+    }
 }
 
 void Ui::update()

@@ -556,12 +556,7 @@ void FileTasks::describe(WindowContent & content) const
     if (const size_t count = m_gallery.hiddenJpegs(); count > 0)
         content.hidden_jpegs = texts.counted("gallery.jpegs_hidden", count);
     content.can_tidy = m_gallery.hasPairedJpegs();
-    content.can_make_folder = chosenFolder().has_value();
     if (m_away && !m_callbacks.is_in_gallery())
-    {
         content.position.clear();
-        content.has_previous = neighbour(-1).has_value();
-        content.has_next = neighbour(1).has_value();
-    }
 }
 }

@@ -699,11 +699,7 @@ WindowContent Application::content() const
     content.badge = m_options.badge;
     describeCurve(content, m_texts, *m_curve);
     content.help = m_help;
-    content.marks_clipping = m_marks_clipping;
     content.shows_before = m_before.has_value();
-    content.compares = m_comparison->isOn();
-    const std::shared_ptr<const model::EditState> before = stateBefore();
-    content.can_show_before = before && *before != *m_editor->shownState();
     content.tool = m_tool;
     describeCrop(content, m_texts, *m_editor, *m_crop);
     if (m_statistics)
@@ -729,12 +725,12 @@ WindowContent Application::content() const
     content.import_place = m_import->foundPlace();
     content.import_tip = content.import_place.empty() ? m_texts("topbar.import_tip") :
         m_texts("topbar.import_from_tip", {{"name", content.import_place}});
-    content.can_paste = m_settings->canPaste();
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
     content.active = m_image_size || flags & SDL_WINDOW_INPUT_FOCUS;
     content.maximise_hovered = m_title_bar.isMaximiseHovered();
     content.maximise_pressed = m_title_bar.isMaximisePressed();
+    content.actions = m_actions.states();
     return content;
 }
 

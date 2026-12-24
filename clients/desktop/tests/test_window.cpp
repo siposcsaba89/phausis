@@ -87,6 +87,8 @@ TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
     EXPECT_GE(actions.size(), 48u);
     for (const std::string & action : actions)
         EXPECT_TRUE(Action::find(action)) << action;
+    for (const std::string & action : findAll(rml, R"rx("!?(?:on|enabled)_(\w+)")rx"))
+        EXPECT_TRUE(Action::find(action)) << action;
     const std::set<std::string> icons = findAll(rml, R"rx(<icon name="(\w+)")rx");
     EXPECT_GE(icons.size(), 8u);
     for (const std::string & icon : icons)
