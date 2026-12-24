@@ -115,8 +115,17 @@ void Editor::load(uint64_t number, const model::PhotoId & photo)
         editor.m_loading.reset();
         editor.m_opening.clear();
         noteOpened(*editor.document(), start);
+        editor.tellApproximateColours();
         editor.m_on_change();
     });
+}
+
+void Editor::tellApproximateColours()
+{
+    const model::PhotoInfo & info = document()->info();
+    if (!info.colours_are_approximate || m_notice || !m_told_approximate.insert(info.metadata.model).second)
+        return;
+    m_notice = simple("notice.approximate_colours");
 }
 
 void Editor::failOpen(const model::Error & error)

@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 #include <core/workspace.h>
@@ -120,6 +121,8 @@ private:
     };
 
     void load(uint64_t number, const model::PhotoId & photo);
+    /// Once for each camera, and not in place of another notice.
+    void tellApproximateColours();
     void failOpen(const model::Error & error);
     void handle(const core::Event & event);
     /// The photo stays open in its new place, or closes when it is in the recycle bin.
@@ -149,6 +152,7 @@ private:
     std::optional<model::PhotoId> m_measuring;
 
     Message m_notice;
+    std::set<std::string> m_told_approximate; /// models of cameras
     std::optional<model::PhotoId> m_save_failed;
 };
 }

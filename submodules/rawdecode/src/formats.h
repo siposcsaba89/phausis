@@ -30,7 +30,7 @@ void checkGeometry(const Info & info);
 void setWhiteBalance(Info & info, double r, double g, double b);
 void addPreset(Info & info, float temperature, double r, double g, double b);
 void setMakerMatrix(Info & info, const std::vector<int64_t> & m);
-/// For cameras that store no matrix. Throws Error when the camera is not in the list.
+/// For cameras that store no matrix. One that is not in the list gets the median of its maker, as approximate colours.
 void setListedMatrix(Info & info);
 /// Of Canon, or empty.
 std::string canonStyleName(int64_t style);

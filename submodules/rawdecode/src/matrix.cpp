@@ -1,6 +1,8 @@
 #include "camera_matrices.h"
 #include "formats.h"
 
+#include <algorithm>
+
 namespace rawdecode
 {
 
@@ -24,13 +26,54 @@ Matrix inverse(const Matrix & m)
         value /= determinant;
     return result;
 }
+
+char lower(char c)
+{
+    return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+}
+
+/// Of each number by itself.
+std::array<int16_t, 9> medianMatrix(std::span<const CameraMatrix> cameras)
+{
+    std::array<int16_t, 9> median;
+    std::vector<int16_t> values(cameras.size());
+    for (size_t i = 0; i < median.size(); ++i)
+    {
+        std::ranges::transform(cameras, values.begin(), [i](const CameraMatrix & camera) { return camera.xyz_to_camera[i]; });
+        const auto middle = values.begin() + ptrdiff_t(values.size() / 2);
+        std::ranges::nth_element(values, middle);
+        median[i] = *middle;
+    }
+    return median;
+}
+
+std::array<int16_t, 9> guessMatrix(const Info & info)
+{
+    const auto makers = makerMatrices();
+    const auto found = std::ranges::find_if(makers, [&](const MakerMatrices & m) {
+        return std::ranges::equal(m.maker, std::string_view(info.make).substr(0, m.maker.size()), {}, {}, lower);
+    });
+    if (found == makers.end())
+        throw Error(Status::Unsupported, "the colours of the " + info.model + " are not known");
+    return medianMatrix(found->cameras);
+}
+}
+
+/// Canon writes both "Rebel" and "REBEL".
+const CameraMatrix * findCameraMatrix(std::string_view model)
+{
+    for (const MakerMatrices & maker : makerMatrices())
+        for (const CameraMatrix & camera : maker.cameras)
+            if (std::ranges::equal(camera.model, model, {}, lower, lower))
+                return &camera;
+    return nullptr;
 }
 
 void setListedMatrix(Info & info)
 {
     const CameraMatrix * listed = findCameraMatrix(info.model);
-    if (!listed)
-        throw Error(Status::Unsupported, "the colours of the " + info.model + " are not known");
+    const std::array<int16_t, 9> xyz_to_camera = listed ? listed->xyz_to_camera : guessMatrix(info);
+    info.approximate_colours = !listed;
     info.xyz_to_camera.emplace();
     Matrix from_srgb;
     for (int row = 0; row < 3; ++row)
@@ -40,10 +83,10 @@ void setListedMatrix(Info & info)
         {
             double value = 0.0;
             for (int i = 0; i < 3; ++i)
-                value += listed->xyz_to_camera[row * 3 + i] * SRGB_TO_XYZ[i * 3 + column];
+                value += xyz_to_camera[row * 3 + i] * SRGB_TO_XYZ[i * 3 + column];
             from_srgb[row * 3 + column] = value;
             sum += value;
-            (*info.xyz_to_camera)[row * 3 + column] = listed->xyz_to_camera[row * 3 + column] / 10000.0f;
+            (*info.xyz_to_camera)[row * 3 + column] = xyz_to_camera[row * 3 + column] / 10000.0f;
         }
         for (int column = 0; column < 3; ++column)
             from_srgb[row * 3 + column] /= sum;

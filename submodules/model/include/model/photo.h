@@ -63,6 +63,7 @@ struct PhotoInfo
     /// Never empty. Each has two colour matrices and two temperatures. The first one calibrates camera looks.
     std::vector<color::CameraProfile> own_profiles;
     bool own_profile_is_approximate = false; /// built from the photo's data instead of read from it
+    bool colours_are_approximate = false; /// the camera is not known, and its colours are a guess
     float gain = 1.0f;
     float shadow_scale = 1.0f;
     color::Orientation orientation = color::Orientation::Normal;

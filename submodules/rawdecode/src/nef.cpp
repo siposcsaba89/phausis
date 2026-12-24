@@ -268,19 +268,22 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
     readStrips(*raw, *nef, reader);
     readPacking(*raw, notes, *nef, reader);
 
+    const CameraMatrix * listed = findCameraMatrix(info.model);
     if (notes.has(0x003D))
     {
         const std::vector<int64_t> black = notes.values(0x003D, 4);
         for (size_t i = 0; i < 4; ++i)
             info.black[i] = float(black[i]) / float(1 << (14 - nef->bits));
     }
+    else if (!listed)
+        throwUnsupported("the black level of the " + info.model + " is not known");
     if (!notes.has(0x000C))
         throwUnsupported("no white balance in this NEF");
     const std::vector<double> balance = notes.fractions(0x000C, 4);
     setWhiteBalance(info, balance[0], (balance[2] + balance[3]) / 2.0, balance[1]);
     setListedMatrix(info);
-    if (const uint16_t white = findCameraMatrix(info.model)->white)
-        info.white = float(white);
+    if (listed && listed->white)
+        info.white = float(listed->white);
     info.crop = pictureArea(info, notes);
     checkGeometry(info);
 
