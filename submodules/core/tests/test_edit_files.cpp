@@ -552,3 +552,17 @@ TEST_F(EditFilesOnDisk, FolderWithoutWritePermissionUsesTheFallbackFolder)
     EXPECT_EQ(loaded->edit->history[1].state->tone.exposure, 1.0f);
 }
 #endif
+
+TEST_F(EditFilesOnDisk, NamesWithAStartAreFoundInAnyCase)
+{
+    core::DiskFileSystem disk;
+    for (const char8_t * name : {u8"Őr.CR2", u8"őR.xmp", u8"Őr 2.jpg", u8"Ő.CR2", u8"xŐr.CR2"})
+        writeFile(folder / "photos" / name, "x");
+    fs::create_directory(folder / "photos" / "jpeg");
+    writeFile(folder / "photos" / "jp.txt", "x");
+    const auto found = disk.fileNames(folder / "photos", u8"Őr").value();
+    EXPECT_EQ(std::set(found.begin(), found.end()), (std::set<fs::path>{u8"Őr.CR2", u8"őR.xmp", u8"Őr 2.jpg"}));
+    EXPECT_EQ(disk.folderNames(folder / "photos", "JP").value(), std::vector<fs::path>{"jpeg"});
+    EXPECT_TRUE(disk.fileNames(folder / "photos", "none").value().empty());
+    EXPECT_FALSE(disk.fileNames(folder / "missing", "a"));
+}

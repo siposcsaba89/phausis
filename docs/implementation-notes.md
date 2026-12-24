@@ -1199,7 +1199,13 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - Undo skips a photo that was changed, renamed or moved since, and reports one whose old name is taken. A changed edit does not matter.
 - Renaming one photo keeps its own dialog and has no undo.
 - `DialogList` in `dialog_content.h` is a list of any length in a dialog. Only the rows in view exist, so 5,000 names are no slower than 20.
-- Every photo reads the names in its folder again before its files are touched. 1,000 photos in one folder took 4 s, and 5,000 took 75 s.
+- Every photo reads the names in its folder again before its files are touched, but only those that begin with its own name
+  (`FileSystem::fileNames()` with a start). Windows looks them up in its index. Before, each photo read and compared all names of the folder.
+- Edits whose photo another program has renamed are looked for once for each job (`LostEdits`) and not for each photo. Each one found is checked again
+  before it is taken. One that appears while the job runs stays where it is and is found when its photo is loaded.
+- 5,000 photos of 70 KB with 1,000 edits and 1,000 `.xmp` files in one folder: 107 s before, 12 s now, and the same for the undo. The rest is needed: 4 s
+  to read the starts of the photos and the edits, 3 s for moves that are on the disk when they return, 1 s for writing edits. The order of the steps for each photo is the same.
+  The program was killed at five moments of such a job: each photo had its own edit and `.xmp`, at most one `.tmp` file was left, and the next job went through.
 - `--check-gallery` needs a copy that keeps the times of the files (`cp -a`), because JPEGs are matched by time.
 - `--part 1/3` runs a third of `--check-gallery`. The three parts and `--check` can run at the same time, in about 50 s instead of 155 s, when each has its own
   copy of the folder and its own `LOCALAPPDATA`. A check that needs the state another one leaves belongs in the same group in `runGalleryChecks()`.

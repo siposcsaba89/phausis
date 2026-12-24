@@ -113,7 +113,7 @@ public:
     {
     }
 
-    model::Result<MovedFiles> move(const model::PhotoId & photo, const model::PhotoId & new_photo);
+    model::Result<MovedFiles> move(const model::PhotoId & photo, const model::PhotoId & new_photo, LostEdits * lost_edits = nullptr);
     model::Result<RenamedFiles> rename(const RenameStep & step);
     /// The long part of a move to another drive, which changes nothing in the old place and does not touch the edit. Null when
     /// it is the same drive.
@@ -203,7 +203,7 @@ model::Result<void> PhotoMover::checkFree(const fs::path & file)
 
 model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & photo)
 {
-    const auto names = m_disk->fileNames(photo.path.parent_path());
+    const auto names = m_disk->fileNames(photo.path.parent_path(), photo.path.stem());
     if (!names)
         return std::unexpected(names.error());
     const fs::path folder = photo.path.parent_path(), own_name = photo.path.filename(), stem = photo.path.stem();
@@ -284,7 +284,7 @@ bool PhotoMover::hasMoved(const fs::path & from, const fs::path & to)
     return !m_disk->exists(from) && m_disk->exists(to);
 }
 
-model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const model::PhotoId & new_photo)
+model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const model::PhotoId & new_photo, LostEdits * lost_edits)
 {
     if (const auto checked = checkPhoto(photo); !checked)
         return std::unexpected(checked.error());
@@ -300,7 +300,7 @@ model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const m
     if (!places)
         return std::unexpected(places.error());
 
-    const auto copy = m_edits->copyForMove(photo, new_photo);
+    const auto copy = m_edits->copyForMove(photo, new_photo, lost_edits);
     if (!copy)
         return std::unexpected(copy.error());
     const auto moved = withoutExceptions([&] { return m_disk->rename(photo.path, new_photo.path); });
@@ -345,18 +345,18 @@ model::Result<RenamedFiles> PhotoMover::rename(const RenameStep & step)
     if (step.expected && (stamp->size != step.expected->size || stamp->time != step.expected->time))
         return error(model::ErrorCode::StaleRevision, toUtf8(step.photo.path) + " is another file now");
     if (!step.by_way_of)
-        return move(step.photo, step.new_photo).transform([&](MovedFiles && moved) {
+        return move(step.photo, step.new_photo, step.lost_edits.get()).transform([&](MovedFiles && moved) {
             return RenamedFiles{std::move(moved), *stamp};
         });
 
-    auto first = move(step.photo, *step.by_way_of);
+    auto first = move(step.photo, *step.by_way_of, step.lost_edits.get());
     if (!first)
         return std::unexpected(first.error());
-    auto second = move(*step.by_way_of, step.new_photo);
+    auto second = move(*step.by_way_of, step.new_photo, step.lost_edits.get());
     if (!second)
     {
         model::Error problem = second.error();
-        if (!move(*step.by_way_of, step.photo))
+        if (!move(*step.by_way_of, step.photo, step.lost_edits.get()))
             problem.message += std::format(". The photo is now {}", toUtf8(step.by_way_of->path));
         return std::unexpected(std::move(problem));
     }

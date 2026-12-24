@@ -65,9 +65,9 @@ class RawNames
 {
 public:
     /// The names are those in the folder. With exports, also a JPEG in a folder for exported photos can belong to a raw
-    /// file around it.
+    /// file around it. With a start, only JPEGs that begin with it are asked for later.
     static model::Result<RawNames> read(FileSystem & files, const std::filesystem::path & folder,
-        const std::vector<std::filesystem::path> & names, bool with_exports = false);
+        const std::vector<std::filesystem::path> & names, bool with_exports = false, const std::filesystem::path & start = {});
 
     /// The raw file of a JPEG, null when there is none.
     const std::filesystem::path * of(const std::filesystem::path & jpeg) const;
@@ -91,7 +91,7 @@ public:
     model::Result<std::vector<PairedJpeg>> find(const std::filesystem::path & folder);
     /// The names are all those in the folder of the photo.
     std::vector<PairedJpeg> findOf(const model::PhotoId & photo, const std::vector<std::filesystem::path> & names);
-    /// Also those in the subfolder for JPEGs. A name that is there twice is doubtful, also when one of the two raw files or
+    /// Also those in the subfolder for JPEGs. The names that begin with the one of the photo are enough. A name that is there twice is doubtful, also when one of the two raw files or
     /// JPEGs is in the subfolder.
     model::Result<std::vector<PairedJpeg>> findWithTidied(const model::PhotoId & photo,
         const std::vector<std::filesystem::path> & names);
