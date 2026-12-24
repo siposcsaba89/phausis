@@ -106,13 +106,13 @@ TEST(JpegMarks, ComeFromNamesOnly)
         std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder / "JPEG");
     fs::create_directories(folder / "Export");
-    for (const char * name : {"a.CR2", "a.jpg", "b.CR2", "alone.JPG", "nef.nef", "nef.jpg", "JPEG/b.jpg", "JPEG/other.jpg", "Export/a.jpg"})
+    for (const char * name : {"a.CR2", "a.jpg", "b.CR2", "alone.JPG", "c.CR3", "d.nef", "raw.rw2", "raw.jpg", "JPEG/b.jpg", "JPEG/other.jpg", "Export/a.jpg"})
         std::ofstream(folder / name) << "x";
     core::EditFiles files(std::make_shared<core::DiskFileSystem>(), folder / "data");
     PhotoListing listing{.root = folder};
     listPhotos(files, nullptr, {folder, true}, listing, [] { return true; }, [] {});
-    ASSERT_EQ(listing.photos.size(), 2u);
-    for (size_t i = 0; i < 2; ++i)
+    ASSERT_EQ(listing.photos.size(), 4u);
+    for (size_t i = 0; i < 4; ++i)
         EXPECT_EQ(listing.have_jpeg[i], listing.photos[i].photo.photo.path.filename() == "a.CR2");
     size_t alone = 0;
     for (const auto & [_, count] : listing.lone_jpegs)

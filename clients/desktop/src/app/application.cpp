@@ -1459,7 +1459,7 @@ void Application::choosePath(bool folder)
     const char * const location = start.empty() ? nullptr : start.c_str();
     const auto answer = new Answer{this, m_editor->later(), m_dialog_open, m_texts("dialog.raw_photos"),
         m_texts("dialog.all_files")};
-    answer->filters = {{{answer->raw_photos.c_str(), "cr2;arw;orf;dng"}, {answer->all_files.c_str(), "*"}}};
+    answer->filters = {{{answer->raw_photos.c_str(), "cr2;cr3;nef;arw;orf;dng"}, {answer->all_files.c_str(), "*"}}};
     if (folder)
         SDL_ShowOpenFolderDialog(answered, answer, m_window.get(), location, false);
     else
