@@ -9,8 +9,10 @@ Per image         : white balance (from the file) and one exposure gain (camera 
 Same-scene files (e.g. one shot saved in several raw modes) are merged into one scene so that LOO
 never tests on a scene it was trained on.
 
-usage: python multi_fit.py <raw_dir> <linear_dng_dir> <out_dir> [-j N] [--only NAME] [--looks DIR]
---looks writes the profile PixelLight loads, using the variant that does best on unseen scenes.
+usage: python multi_fit.py <raw_dir> <linear_dng_dir> <out_dir> [-j N] [--only NAME]
+                           [--looks DIR [--origin TEXT --licence TEXT]]
+--looks writes the profile PixelLight loads, using the variant that does best on unseen scenes
+unless --variant names one. It refuses photos of unknown origin.
 Caches are shared with profile_fit.py (<out_dir>/cache/*.npz).
 """
 import argparse
@@ -223,23 +225,39 @@ def save_look(directory, look):
         json.dump(look, f, indent=1)
 
 
-def write_look(directory, raw_dir, camera, scenes, plain, staged, loo, left_out):
-    variant = best_variant(loo)
+def read_credits(raw_dir):
+    path = os.path.join(raw_dir, "ATTRIBUTION.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf8") as f:
+        return {r["file"]: r for r in json.load(f) if r.get("file")}
+
+
+def check_origin(files, credits, origin):
+    missing = [f for f in files if f not in credits]
+    if missing and not origin:
+        raise ValueError(f"{len(missing)} photos have no entry in ATTRIBUTION.json, such as {missing[0]}. "
+                         "State --origin and --licence if they all come from one place")
+    if origin and len(missing) < len(files):
+        raise ValueError("photos with an entry in ATTRIBUTION.json cannot be mixed with those of --origin")
+
+
+def write_look(directory, raw_dir, camera, scenes, plain, staged, loo, left_out, origin, variant=None):
+    variant = variant or best_variant(loo)
     prof, gains = staged if variant in ("matrix_stage", "full") else plain
     files = [s["meta"]["file"] for s in scenes]
     names = sorted({pf.raw_decode.camera_model(os.path.join(raw_dir, f)) for f in files})
     cameras = next((v for k, v in SAME_CAMERA.items() if k in names), names)
-    credits = {}
-    path = os.path.join(raw_dir, "ATTRIBUTION.json")
-    if os.path.exists(path):
-        credits = {r["file"]: r for r in json.load(open(path, encoding="utf8")) if r.get("file")}
+    credits = read_credits(raw_dir)
+    check_origin(files, credits, origin)
     look = {"cameras": cameras, "variant": variant, "scenes": len(scenes)}
     error = float(np.mean([row[variant][0] for row in loo])) if loo else None
     if loo:
         look["unseen_scene_dE76"] = round(error, 2)
     look["quality"] = "good" if len(scenes) >= GOOD_SCENES and error <= GOOD_ERROR else "provisional"
     if left_out:
-        look["left_out_scenes"] = [{"file": f, "unseen_dE76": e} for f, e in left_out.items()]
+        look["left_out_scenes"] = [{"unseen_dE76": e} if origin else {"file": f, "unseen_dE76": e}
+                                   for f, e in left_out.items()]
     styles = {picture_style(os.path.join(raw_dir, f)) for f in files} - {None}
     if styles:
         look["picture_style"] = ", ".join(sorted(styles))
@@ -250,11 +268,13 @@ def write_look(directory, raw_dir, camera, scenes, plain, staged, loo, left_out)
         look["hue_sat_map"] = {"dims": dims, "data": data}
     if variant in ("matrix_stage", "full"):
         look["colour_stage"] = colour_stage.to_json(prof.stage)
-    look["fitted_from"] = [{"file": f, "author": credits[f]["author"], "source": credits[f]["thread"],
-                            "licence": licence_reference(credits[f])} if f in credits else
-                           {"file": f, "author": "raw.pixls.us contributor", "source": "https://raw.pixls.us",
-                            "licence": "CC0 1.0"} for f in files]
-    look["licence"] = profile_licence(look["fitted_from"])
+    if origin:
+        look["fitted_from"] = [{"source": origin["source"], "scenes": len(scenes)}]
+        look["licence"] = origin["licence"]
+    else:
+        look["fitted_from"] = [{"file": f, "author": credits[f]["author"], "source": credits[f]["thread"],
+                                "licence": licence_reference(credits[f])} for f in files]
+        look["licence"] = profile_licence(look["fitted_from"])
     save_look(directory, look)
     return variant
 
@@ -341,7 +361,7 @@ def fit_camera(job, pool):
             return fit_camera((camera, kept, out_dir, dict(opts, left_out=extreme)), pool)
 
         look = write_look(opts["looks"], opts["raw_dir"], camera, scenes, plain.result(), full.result(), loo,
-                          opts.get("left_out", {})) if plain else None
+                          opts.get("left_out", {}), opts["origin"], opts["variant"]) if plain else None
 
         dims, data = prof.hsm.to_dng()
         result = {
@@ -400,9 +420,15 @@ def main():
     ap.add_argument("--no-maker-start", action="store_true", help="ignore the matrix stored in the raw file")
     ap.add_argument("--files", help="text file with the names to use, one per line (default: all)")
     ap.add_argument("--looks", help="also write PixelLight camera looks into this directory")
+    ap.add_argument("--origin", help="where photos without an entry in ATTRIBUTION.json come from; their names are not written")
+    ap.add_argument("--licence", help="licence of a look fitted from the photos of --origin")
+    ap.add_argument("--variant", choices=VARIANTS, help="write this variant of the look instead of the best one")
     a = ap.parse_args()
+    if bool(a.origin) != bool(a.licence):
+        ap.error("--origin and --licence belong together")
     opts = {"n_samples": a.samples, "hsm_smooth": a.hsm_smooth, "hsm_id": a.hsm_id, "maker_start": not a.no_maker_start,
             "looks": a.looks, "raw_dir": a.raw_dir,
+            "variant": a.variant, "origin": {"source": a.origin, "licence": a.licence} if a.origin else None,
             "hsm_dims": tuple(int(v) for v in a.hsm_dims.lower().split("x"))}
     cache_dir = os.path.join(a.out_dir, "cache")
     os.makedirs(cache_dir, exist_ok=True)
@@ -416,6 +442,11 @@ def main():
         if (a.only and a.only.lower() not in base.lower()) or not (os.path.exists(dng) or pf.raw_decode.supported(f)):
             continue
         prep.append((os.path.join(a.raw_dir, f), dng, os.path.join(cache_dir, base + ".npz")))
+    if a.looks:
+        try:
+            check_origin([os.path.basename(raw) for raw, _, _ in prep], read_credits(a.raw_dir), opts["origin"])
+        except ValueError as e:
+            ap.error(str(e))
     with ProcessPoolExecutor(workers) as ex:
         prepared = list(ex.map(_prepare, prep))
     for _, reason in prepared:
