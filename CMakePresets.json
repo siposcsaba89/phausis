@@ -71,7 +71,7 @@
             "cacheVariables": {
                 "CMAKE_C_COMPILER": "cl.exe",
                 "CMAKE_CXX_COMPILER": "cl.exe",
-                "CMAKE_CXX_FLAGS_RELEASE": "/O2 /Ob2 /DNDEBUG /Z7 /Gw"
+                "CMAKE_CXX_FLAGS_RELEASE": "/O2 /Ob3 /DNDEBUG /Z7 /Gw"
             }
         },
         {
@@ -82,8 +82,6 @@
             "cacheVariables": {
                 "CMAKE_C_COMPILER": "clang-cl.exe",
                 "CMAKE_CXX_COMPILER": "clang-cl.exe",
-                "CMAKE_LINKER": "lld-link.exe",
-                "CMAKE_AR": "llvm-lib.exe",
                 "CMAKE_RC_COMPILER": "llvm-rc.exe"
             }
         }
@@ -112,6 +110,9 @@
             "output": {
                 "outputOnFailure": true
             },
+            "execution": {
+                "jobs": 6
+            },
             "filter": {
                 "exclude": {
                     "label": "gpu"
@@ -127,6 +128,24 @@
             "name": "release-clang",
             "inherits": "release-base",
             "configurePreset": "release-clang"
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "release-msvc",
+            "steps": [
+                { "type": "configure", "name": "release-msvc" },
+                { "type": "build", "name": "release-msvc" },
+                { "type": "test", "name": "release-msvc" }
+            ]
+        },
+        {
+            "name": "release-clang",
+            "steps": [
+                { "type": "configure", "name": "release-clang" },
+                { "type": "build", "name": "release-clang" },
+                { "type": "test", "name": "release-clang" }
+            ]
         }
     ]
 }
