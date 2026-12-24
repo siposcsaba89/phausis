@@ -19,6 +19,11 @@ struct DetailSettings
 
     bool operator==(const DetailSettings &) const = default;
     bool isOff() const { return *this == withoutDetail(); }
+    bool differsOnlyInSharpening(DetailSettings other) const
+    {
+        other.sharpening = sharpening;
+        return *this == other;
+    }
     DetailSettings withoutDetail() const { return {.highlights = highlights}; }
 };
 

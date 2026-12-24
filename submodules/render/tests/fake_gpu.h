@@ -124,6 +124,9 @@ public:
         return true;
     }
 
+    bool canSharpen(const render::GpuPhoto &, const render::DetailSettings &) const override { return false; }
+    size_t keptBytes(const render::GpuPhoto &) const override { return 0; }
+
     void render(const render::GpuPhoto &, const render::RenderSetup & setup, const render::Strip & strip,
         const render::WindowImage &, render::StripStatistics * statistics) override
     {

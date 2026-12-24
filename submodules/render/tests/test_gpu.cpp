@@ -134,6 +134,11 @@ public:
     {
         return m_gpu.improveDetail(photo, settings, other);
     }
+    bool canSharpen(const render::GpuPhoto & photo, const render::DetailSettings & settings) const override
+    {
+        return m_gpu.canSharpen(photo, settings);
+    }
+    size_t keptBytes(const render::GpuPhoto & photo) const override { return m_gpu.keptBytes(photo); }
     void render(const render::GpuPhoto & photo, const render::RenderSetup & setup, const render::Strip & strip,
         std::span<std::byte> pixels, render::StripStatistics * statistics) override
     {
@@ -415,10 +420,52 @@ TEST(GpuDetail, TwoResultsAreTheSameAsEachAlone)
         const render::DetailSettings next{1.0f, 1.0f, 0.5f};
         improve(gpu, *photo, next, &before);
         EXPECT_EQ(gpu.hasDetail(*photo, before), has_room) << "a new edit replaces only the edited side";
+        const render::DetailSettings sharpened{1.0f, 1.0f, 0.8f};
+        EXPECT_EQ(improve(gpu, *photo, sharpened, &before) == 1, has_room);
+        improve(gpu, *alone, sharpened, nullptr);
+        EXPECT_TRUE(gpu.read(*photo, area) == gpu.read(*alone, area));
+        EXPECT_EQ(improve(gpu, *photo, before, &sharpened) == 0, has_room);
+        EXPECT_TRUE(gpu.read(*photo, area) == before_colours);
+        improve(gpu, *photo, next, &before);
         gpu.dropOtherDetail(*photo);
         EXPECT_FALSE(gpu.hasDetail(*photo, before));
         EXPECT_TRUE(gpu.hasDetail(*photo, next));
     }
+}
+
+TEST(GpuDetail, SharpeningAloneGivesTheSamePicture)
+{
+    const model::Size size{1100, 300}; // two tiles
+    const model::PhotoInfo info = testInfo(size.width, size.height);
+    const std::vector<std::byte> samples = noise(size, 1);
+    const auto improve = [](render::Gpu & gpu, render::GpuPhoto & photo, const render::DetailSettings & settings) {
+        int steps = 0;
+        for (; steps < 100 && !gpu.hasDetail(photo, settings); ++steps)
+            gpu.improveDetail(photo, settings, nullptr);
+        return steps;
+    };
+    for (const uint64_t memory : {uint64_t(4) << 30, uint64_t(100) << 20})
+        for (const bool highlights : {false, true})
+        {
+            const auto with = [&](float sharpening) { return render::DetailSettings{0.7f, 0.6f, sharpening, highlights}; };
+            render::NapalmGpu gpu(NO_CACHE, {}, memory);
+            const auto photo = gpu.load(info, samples, highlights);
+            improve(gpu, *photo, with(1.0f));
+            EXPECT_EQ(gpu.keptBytes(*photo), 0u) << "only a change of the sharpening needs it";
+            improve(gpu, *photo, with(1.1f));
+            const bool has_room = memory > uint64_t(1) << 30;
+            for (const float sharpening : {0.0f, 2.0f, 0.4f})
+            {
+                EXPECT_EQ(gpu.canSharpen(*photo, with(sharpening)), has_room);
+                EXPECT_EQ(improve(gpu, *photo, with(sharpening)) == 1, has_room);
+                const auto alone = gpu.load(info, samples, highlights);
+                improve(gpu, *alone, with(sharpening));
+                const render::PixelRect area{0, 0, size.width, size.height};
+                EXPECT_TRUE(gpu.read(*photo, area) == gpu.read(*alone, area)) << sharpening;
+            }
+            improve(gpu, *photo, {0.2f, 0.6f, 0.4f, highlights});
+            EXPECT_EQ(gpu.keptBytes(*photo), 0u);
+        }
 }
 
 TEST(GpuReduction, AveragesTheClippedPixels)

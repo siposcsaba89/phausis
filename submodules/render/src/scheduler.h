@@ -130,6 +130,9 @@ private:
     /// Before this request can go on. Only the render thread may ask, for a photo on the GPU.
     bool needsDetail(const Job & job, const Photo & photo) const;
     static DetailSettings possibleDetail(const RenderWork & work, const Photo & photo);
+    /// Without waiting for the detail work.
+    bool canBeUnfinished(const RenderWork & work, const Photo & photo) const;
+    size_t memoryOf(const Photo & photo) const;
     /// Of the other side, when the photo is compared and the sides differ.
     std::optional<DetailSettings> comparedDetail(const RenderWork & work, const Photo & photo) const;
     bool hasUnneededDetail(const model::PhotoId & id, const Photo & photo) const;
