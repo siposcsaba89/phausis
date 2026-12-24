@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <thread>
 #include <vector>
+#include "checks.h"
+#include "render/lens_measurement.h"
 
 namespace render
 {
@@ -353,5 +355,17 @@ std::optional<color::Fringes> measureFringes(const model::SensorInfo & sensor, s
     const double unit = std::min(levels.active_area.w, levels.active_area.h) / 2.0;
     return color::Fringes{.unit = unit, .red = scaleFor(shifts[0], unit), .blue = scaleFor(shifts[1], unit),
         .red_offset = offsetFor(shifts[0]), .blue_offset = offsetFor(shifts[1])};
+}
+
+void measureLens(model::PhotoInfo & info, std::span<const std::byte> samples)
+{
+    const bool is_exact = info.lens.fringes && info.lens.fringes_source != model::LensDataSource::LensList;
+    if (is_exact || !checkSensor(info.sensor) || samples.size() != sampleBytes(info.sensor))
+        return;
+    if (auto measured = measureFringes(info.sensor, samples))
+    {
+        info.lens.fringes = std::move(measured);
+        info.lens.fringes_source = model::LensDataSource::Measured;
+    }
 }
 }
