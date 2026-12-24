@@ -16,6 +16,8 @@ class LensList
 public:
     explicit LensList(std::filesystem::path folder);
 
+    /// Reads the files unless that has been done. For a thread that has time for it, before a photo needs them.
+    void prepare() const;
     /// What is known about the lens of a photo. The size is of the active area of the sensor.
     model::LensInfo find(const model::Metadata & metadata, const Eigen::Vector2i & sensor_size) const;
 private:

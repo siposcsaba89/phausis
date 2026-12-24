@@ -43,6 +43,8 @@ std::filesystem::path programFolder();
 
 /// Reads the photos. All of them use the same lens data.
 std::shared_ptr<model::PhotoSource> openPhotoFiles();
+/// Reads the lens data, which otherwise the first photo waits for. Blocks, so it belongs on a worker.
+void readLensData();
 
 /// What a client should tell about an event, without names from files. Empty when it is no problem.
 std::string_view problemOf(core::EventType type);

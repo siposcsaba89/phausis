@@ -868,7 +868,11 @@ void Application::paint()
         return;
     ++m_frames;
     if (m_first_frame == 0.0)
+    {
         m_first_frame = system::millisecondsSinceStart();
+        if (m_in_gallery) // a photo that is opened at once needs it now, and must not wait for a low priority
+            m_workspace->services().background->run(core::WorkKind::Load, common::readLensData);
+    }
     if (m_options.log_frames)
         std::fprintf(stderr, "Frame %d: %s\n", m_frames, m_frame_reasons.c_str());
 }
