@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <set>
 #include <utility>
+#include "app/element_pointer.h"
 #include "logic/messages.h"
 #include "logic/photo_listing.h"
 
@@ -50,7 +51,7 @@ void PresetTasks::read(std::function<void(const core::PresetList &)> use)
 
 void PresetTasks::showList(Rml::Element & button, const Photos & photos, const Photos & current)
 {
-    read([this, button = button.GetObserverPtr(), photos, current](const core::PresetList & list) {
+    read([this, button = ElementPointer(button), photos, current](const core::PresetList & list) {
         if (button.get())
             m_dialogs.showList(*button.get(), itemsOf(list, photos, current));
     });

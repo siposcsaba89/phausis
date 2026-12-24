@@ -120,7 +120,7 @@ TEST_F(EditRules, PatchChangesOnlyItsValues)
     model::EditState state;
     state.profile = STANDARD.id;
     state.white_balance.custom.emplace(4000.0f, 5.0f);
-    state.tone = {1.0f, 20.0f, {{{0.0f, 0.0f}, {1.0f, 0.9f}}}};
+    state.tone = {.exposure = 1.0f, .contrast = 20.0f, .curve = {{{0.0f, 0.0f}, {1.0f, 0.9f}}}};
     EXPECT_EQ(core::applyPatch(state, {}, m_profiles), state);
 
     model::EditState expected = state;

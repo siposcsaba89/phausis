@@ -10,6 +10,7 @@
 #include <SDL3/SDL_events.h>
 #include <model/image.h>
 #include "app/dialog_tiles.h"
+#include "app/element_pointer.h"
 #include "logic/dialog_content.h"
 #include "logic/texts.h"
 
@@ -146,7 +147,7 @@ private:
     std::function<void()> m_cancel;
     std::optional<std::string> m_input;
     model::Point m_place; /// of the context menu
-    Rml::ObserverPtr<Rml::Element> m_control; /// of the list
+    ElementPointer m_control; /// of the list
     model::Point m_list_size;
     bool m_is_dialog = false;
     bool m_is_menu = false;

@@ -268,7 +268,7 @@ TEST_F(Saving, CloseDoesNotWaitForAStarThatWasTakenBack)
     {
         SCOPED_TRACE(int(moment));
         start();
-        core::startMarking(*workspace, {A}, {.rating = 3}).value();
+        ASSERT_TRUE(core::startMarking(*workspace, {A}, {.rating = 3}));
         settle();
         files->disk_full = moment == Before::TheRetry;
         if (moment == Before::TheRetry)
@@ -278,7 +278,7 @@ TEST_F(Saving, CloseDoesNotWaitForAStarThatWasTakenBack)
             now += 1s;
             workspace->runPending();
         }
-        core::startMarking(*workspace, {A}, {.rating = 0}).value();
+        ASSERT_TRUE(core::startMarking(*workspace, {A}, {.rating = 0}));
         workspace->runPending();
         workspace->close();
         settle();
