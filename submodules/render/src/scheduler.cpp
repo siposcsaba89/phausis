@@ -6,8 +6,8 @@
 #include <utility>
 #include <CVLight/light_base.h>
 #include "checks.h"
-#include "fringe_measurement.h"
 #include "probe_area.h"
+#include "render/lens_measurement.h"
 #include "source_search.h"
 
 namespace render
@@ -708,12 +708,7 @@ model::Result<Scheduler::SensorData> Scheduler::readPhoto(const model::PhotoId &
             return std::unexpected(samples.error());
         if (samples->size() != sampleBytes(info->sensor))
             return std::unexpected(model::Error{model::ErrorCode::Corrupt, "the sensor data has the wrong size"});
-        const bool is_exact = info->lens.fringes && info->lens.fringes_source == model::LensDataSource::File;
-        if (auto measured = is_exact ? std::nullopt : measureFringes(info->sensor, *samples))
-        {
-            info->lens.fringes = std::move(measured);
-            info->lens.fringes_source = model::LensDataSource::Measured;
-        }
+        measureLens(*info, *samples);
         return SensorData{std::move(*info), std::move(*samples)};
     }
     catch (const std::bad_alloc &)

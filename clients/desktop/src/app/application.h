@@ -23,6 +23,7 @@
 #include "app/main_loop.h"
 #include "app/filter_tasks.h"
 #include "app/mark_tasks.h"
+#include "app/next_photo.h"
 #include "app/sharpness_tasks.h"
 #include "app/picture_flow.h"
 #include "app/preset_tasks.h"
@@ -76,8 +77,8 @@ struct StartOptions
     std::optional<uint32_t> only_input_from;
 };
 
-/// The renderer can use Graphics::display().
-using CreateRenderer = std::function<std::shared_ptr<model::Renderer>(gpu::Graphics &)>;
+/// The renderer can use Graphics::display() and reads the photos from the source.
+using CreateRenderer = std::function<std::shared_ptr<model::Renderer>(gpu::Graphics &, std::shared_ptr<model::PhotoSource>)>;
 
 /// The window and its main loop. It draws only when there is a reason.
 class Application final : private UiEvents
@@ -307,6 +308,8 @@ private:
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureFlow> m_flow;
     std::unique_ptr<RestingPhoto> m_resting_photo;
+    std::shared_ptr<ReadAhead> m_read_ahead; /// also of the renderer
+    std::unique_ptr<NextPhoto> m_next_photo;
 
     bool m_in_gallery = true;
     bool m_show_opened = false; /// the editor appears with the photo that is being opened

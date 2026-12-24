@@ -26,6 +26,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/display.h
     include/${PROJECT_NAME}/gpu_renderer.h
     include/${PROJECT_NAME}/image_version.h
+    include/${PROJECT_NAME}/lens_measurement.h
 )
 
 add_library(${PROJECT_NAME} STATIC

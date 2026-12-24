@@ -2077,7 +2077,7 @@ Thumbnails out of sight (`app/idle_thumbnails.h`, `ThumbnailLoader::prepare()`):
 - After 2 s without any event the gallery makes the missing thumbnails of the shown photos, one at a time on one thread with low priority, only for the
   cache on the disk. The window hears nothing about them, so nothing is drawn. Each photo is asked for once, also a broken one.
 - Any event stops it before the next photo, also a dialog, a job, the editor and a window that is minimised or covered. The rest goes on after the next 2 s.
-- It only runs when the system says that there is no battery or that the cable is in. This is asked again every 10 s, but only while there is work left.
+- It only runs when the system says that there is no battery or that the cable is in, and not while Windows saves energy. This is asked again every 10 s, but only while there is work left.
 - Edited photos are left out, because they need the graphics chip and a render cannot be stopped. So are "All photos" and everything after the first 5,000
   photos of a folder, because the cache has room for 512 MB.
 - `--check-scrolling --prepared` waits for them first. `--hide-window` hides the window of a measurement.
