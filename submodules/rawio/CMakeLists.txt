@@ -122,6 +122,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_lens_data.cpp
         tests/test_native_files.cpp
         tests/test_profile_files.cpp
+        tests/test_rw2_files.cpp
         tests/test_threads.cpp
         tests/test_tiff_files.cpp
         tests/test_user_look_files.cpp
