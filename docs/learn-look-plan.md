@@ -319,8 +319,24 @@ in work.
 **Open for the other packages**
 - P7: fill `PhotoInfo::preview_colours`. Until then a preview in Adobe RGB is read as sRGB, which spoils the look: one such photo in each small set raised
   the error on another photo by about 2.
-- P8: `color::checkLook` for each file. Round as the Python tool does (matrix 5 digits, curve 7 and 6).
 - P9: `survey()`, and at most `LookRequest::MAX_PHOTOS`. Photos of a scene that is there already cost their full time, so the choice before decoding matters: of the 40
   photos above, 18 were repetitions.
-- P10: `LookReport::look` is empty when refused, and `refusal` is a message for the log, not for the window.
 - P13: `ColourStage`, `ToneCurve` and `LookProblem` do not know a HueSatMap.
+
+### Storage and commands (P8, first half of P10), done on 2026-12-24
+
+- `model/look_library.h` is the interface, `rawio::UserLookFiles` the implementation. `core/looks.h` has the functions for the window and the job,
+  `look_commands.cpp` the commands.
+- The name of a look of the user must end with " #" and 8 random hex digits. An imported file without them gets them, and a file copied by hand into the
+  folder is left out. So it can never meet a look of the program, also not one of a later version.
+- `choices.json` also holds changed labels, so the files of looks never change. A damaged one is kept under another name, one of a newer version is not touched.
+- Using a look of the program takes back the choice of the user. A look without a known style cannot be used.
+- Importing keeps only known fields, and forgets old choices for the same id. Looks of the program cannot be renamed, deleted or exported.
+- The arguments are `learn_look {camera, folder | photos, subfolders?, picture_style?}`. Without a style only photos of an unknown style count.
+- `look_request.cpp` chooses the photos. For now: up to 40 as they are, from more the fitting ones, evenly spread. DNG files in a folder are left out.
+- `core::runParallel()` gives the threads to the fitter. The calling worker works too and never waits for a free one.
+- One run over 727 photos of the 77D: 58 s, 40 photos used, 33 scenes, error 1.6.
+
+**Open**
+- P9: `survey()` replaces the body of `chooseLookPhotos()`. Then `camera` can become optional, and `check_look_photos` calls the same function.
+- P11: `JobStep` reports only the share, not `LookStep` and the counts for the line of text. `file_messages.cpp` has no text for the job yet.

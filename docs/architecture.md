@@ -146,6 +146,10 @@ section that holds an ordered list. A general node graph is rejected: it makes c
   changes an edited photo, also not after undo.
 - The list of profiles never changes after it is created. Installing a profile makes a new list on the main thread, so other threads
   can read theirs without a lock.
+- Looks of the user are files in the folder `looks` of the application data, in the same format (`model::LookLibrary`, `rawio::UserLookFiles`).
+  Their names end with a random number, so they never meet a look of the program. A file never changes and is never replaced: the label and
+  the choice for a camera and style are in `choices.json`. Photos never start with a look that is not chosen there.
+- A file can come from a stranger, so its size, depth, texts and values are limited, and `color::checkLook` must accept it.
 
 ### Positions in the image
 
@@ -288,6 +292,8 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `undo`, `redo`, `get_history`, `go_to_history` | History. Each step has its action, empty when not known, and its label |
 | `copy_settings` | From one photo to another, with chosen sections |
 | `list_presets`, `save_preset`, `apply_preset`, `rename_preset`, `delete_preset` | Named settings of the user. Saving leaves out the framing and the white balance unless they are named |
+| `list_looks`, `use_look`, `rename_look`, `delete_look`, `import_look`, `export_look` | Looks of cameras: those of PixelLight and those of the user |
+| `learn_look` | Starts a job that learns the look of a camera from a folder or a list of its photos. The look is saved, but not in use |
 | `render_preview` | Small JPEG, histogram, share of clipped pixels |
 | `export_start`, `job_status`, `job_cancel` | Long work |
 
