@@ -20,8 +20,10 @@ namespace
 {
 constexpr model::Size WANTED_SIZE{1600, 900};
 constexpr model::Size SMALLEST_SIZE{820, 520};
-/// A picture that is ready within this time appears in the same frame as the control that changed it.
-constexpr double HOLD_TIME = 8.0;
+/// A picture that is ready within this share of the time between two images of the screen appears in the same frame as the control
+/// that changed it.
+constexpr double HOLD_SHARE = 0.72;
+constexpr float USUAL_REFRESH_RATE = 60.0f;
 constexpr double LONGEST_WAIT = 500.0; /// milliseconds
 constexpr double WAIT_STEP = 5.0;
 constexpr float WHEEL_ZOOM = 1.25f;
@@ -32,6 +34,12 @@ constexpr double NEVER = std::numeric_limits<double>::infinity();
 double now()
 {
     return double(SDL_GetTicksNS()) * 1e-6;
+}
+
+double holdTime(SDL_Window * window)
+{
+    const SDL_DisplayMode * mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+    return HOLD_SHARE * 1000.0 / std::max(mode ? mode->refresh_rate : 0.0f, USUAL_REFRESH_RATE);
 }
 
 uint32_t specialKey(SDL_Keycode key)
@@ -813,7 +821,7 @@ void Application::prepare()
         m_ui->show(content());
         m_ui->update();
     }
-    m_hold_until = m_flow->requestPicture(m_tool, isPanning()) ? now() + HOLD_TIME : 0.0;
+    m_hold_until = m_flow->requestPicture(m_tool, isPanning()) ? now() + holdTime(m_window.get()) : 0.0;
     m_flow->requestSmallPictures(m_tool, isPanning());
 }
 
