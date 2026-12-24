@@ -39,9 +39,6 @@ add_library(${PROJECT_NAME} STATIC
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 find_package(Threads REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE Threads::Threads)
-# The values of a damaged file may overflow, which only has to be harmless.
-set_source_files_properties(src/crx.cpp PROPERTIES COMPILE_OPTIONS
-    $<IF:$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>,/clang:-fwrapv,-fwrapv>)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     DEBUG_POSTFIX _d

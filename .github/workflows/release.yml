@@ -19,15 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VISUAL_STUDIO: E:\tools\VisualStudio\VisualStudio2026
-  LLVM: E:/tools/llvm/bin
-  NINJA: E:/tools/bin/ninja.exe
-  VCPKG: E:/vcpkg
-  VCPKG_WORK: E:/vcpkg_release
-  VCPKG_DEFAULT_BINARY_CACHE: E:/vcpkg_cache
-  VCPKG_MAX_CONCURRENCY: 6
-  INNO_SETUP: E:\tools\innosetup-7.1.1
-  GH: E:\tools\gh\gh.exe
+  PRESET: release-clang
 
 defaults:
   run:
@@ -44,6 +36,23 @@ jobs:
       build: ${{ steps.version.outputs.build }}
       release: ${{ steps.version.outputs.release }}
     steps:
+      - name: Check the computer
+        run: |
+          $missing = @()
+          foreach ($name in 'VCPKG_ROOT', 'VCPKG_DEFAULT_BINARY_CACHE', 'PIXELLIGHT_VCPKG_WORK', 'PIXELLIGHT_INNO_SETUP') {
+              $folder = [Environment]::GetEnvironmentVariable($name)
+              if (-not $folder) { $missing += "The variable $name is not set" }
+              elseif (-not (Test-Path $folder -PathType Container)) { $missing += "$name is $folder, which is not a folder" }
+          }
+          foreach ($program in 'git', 'cmake', 'ninja', 'gh', 'dotnet', 'clang-cl', 'lld-link') {
+              if (-not (Get-Command $program -CommandType Application -ErrorAction Ignore)) { $missing += "$program is not in PATH" }
+          }
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe")) { $missing += 'Visual Studio is not installed' }
+          if ($missing) {
+              $missing | ForEach-Object { "::error::$_" }
+              throw 'Set variables in the file .env in the folder of the runner, and PATH in Windows. Then start the runner again. See "The runner" in docs/release.md.'
+          }
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -66,7 +75,7 @@ jobs:
           $result = "Version $version"
 
           if ($release) {
-              $newest = & $env:GH api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha
+              $newest = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha
               if ($LASTEXITCODE -ne 0) { throw 'Could not ask GitHub for the newest commit of master' }
               if ($newest -ne $env:GITHUB_SHA) {
                   $build = $release = $false
@@ -114,78 +123,61 @@ jobs:
               throw 'Could not get the submodules. Either the Windows account of the runner has no git login for CVLight, or a commit was not pushed. See docs/release.md.'
           }
 
-      - name: Check vcpkg
+      - name: Prepare vcpkg
         run: |
           $baseline = (Get-Content vcpkg-configuration.json -Raw | ConvertFrom-Json).'default-registry'.baseline
-          git -c 'safe.directory=*' -C $env:VCPKG merge-base --is-ancestor $baseline HEAD
+          git -c 'safe.directory=*' -C $env:VCPKG_ROOT merge-base --is-ancestor $baseline HEAD
           if ($LASTEXITCODE -ne 0) {
-              throw "$env:VCPKG is older than the baseline $baseline in vcpkg-configuration.json, or is not a full clone. Update it with git pull and bootstrap-vcpkg.bat. See docs/release.md."
+              throw "$env:VCPKG_ROOT is older than the baseline $baseline in vcpkg-configuration.json, or is not a full clone. Update it with git pull and bootstrap-vcpkg.bat. See docs/release.md."
           }
-          New-Item -ItemType Directory -Force "$env:VCPKG_WORK/registries" | Out-Null
+          New-Item -ItemType Directory -Force "$env:PIXELLIGHT_VCPKG_WORK/registries" | Out-Null
+
+      # The steps after this one run as if in the x64 prompt of Visual Studio, which may bring a vcpkg of its own.
+      - name: Prepare Visual Studio
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $folder = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $folder) { throw 'Visual Studio has no C++ tools. Add them in the Visual Studio Installer.' }
+          $variables = cmd /c "`"$folder\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
+          if ($LASTEXITCODE -ne 0) { throw 'vcvars64.bat failed' }
+          foreach ($line in $variables) {
+              $name, $value = $line -split '=', 2
+              if ($name -ne 'VCPKG_ROOT' -and [Environment]::GetEnvironmentVariable($name) -ne $value) { $line >> $env:GITHUB_ENV }
+          }
 
       - name: Configure
-        shell: cmd
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          X_VCPKG_REGISTRIES_CACHE: ${{ env.VCPKG_WORK }}/registries
         run: |
-          call "%VISUAL_STUDIO%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S . -B build/release -G "Ninja Multi-Config" ^
-            -DCMAKE_MAKE_PROGRAM=%NINJA% ^
-            -DCMAKE_C_COMPILER=%LLVM%/clang-cl.exe ^
-            -DCMAKE_CXX_COMPILER=%LLVM%/clang-cl.exe ^
-            -DCMAKE_LINKER=%LLVM%/lld-link.exe ^
-            -DCMAKE_AR=%LLVM%/llvm-lib.exe ^
-            -DCMAKE_RC_COMPILER=%LLVM%/llvm-rc.exe ^
-            -DCMAKE_TOOLCHAIN_FILE=%VCPKG%/scripts/buildsystems/vcpkg.cmake ^
-            -DVCPKG_MANIFEST_MODE=ON ^
-            -DVCPKG_MANIFEST_FEATURES=tests ^
-            -DVCPKG_TARGET_TRIPLET=x64-windows-release ^
-            -DVCPKG_HOST_TRIPLET=x64-windows-release ^
-            "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=%VCPKG_WORK%/buildtrees;--x-packages-root=%VCPKG_WORK%/packages;--clean-buildtrees-after-build;--clean-packages-after-build" ^
-            "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" ^
-            "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%%_PDB%%" ^
-            -DBUILD_DESKTOP=ON ^
-            -DBUILD_UNIT_TESTS=ON ^
-            -DBUILD_EXAMPLES=OFF ^
-            "-DPIXELLIGHT_VERSION=%VERSION%"
+          $work = $env:PIXELLIGHT_VCPKG_WORK
+          $env:X_VCPKG_REGISTRIES_CACHE = "$work/registries"
+          cmake --preset $env:PRESET "-DPIXELLIGHT_VERSION=$env:VERSION" "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$work/buildtrees;--x-packages-root=$work/packages;--clean-buildtrees-after-build;--clean-packages-after-build"
 
       - name: Build
-        shell: cmd
-        run: |
-          call "%VISUAL_STUDIO%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake --build build/release --config Release -j 6
+        run: cmake --build --preset $env:PRESET
 
       - name: Test without the graphics card
-        run: ctest --test-dir build/release -C Release -LE gpu -j 6 --output-on-failure
+        run: ctest --preset $env:PRESET
 
       - name: Collect the program folder
-        run: |
-          cmake --install build/release --config Release --component release --prefix build/release/PixelLight
-          if ($LASTEXITCODE -ne 0) { throw 'The program folder is not complete' }
-          New-Item -ItemType Directory build/release/pdb | Out-Null
-          Copy-Item build/release/clients/*/Release/pixellight*.pdb build/release/pdb
+        run: cmake --install build/$env:PRESET --config Release --component release --prefix build/PixelLight
 
-      - name: Make the installer
+      - name: Make the installer and the debug files
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          & "$env:INNO_SETUP\ISCC.exe" /Qp "/DProgramFolder=$PWD\build\release\PixelLight" "/O$PWD\build\release\installer" release\pixellight.iss
+          & "$env:PIXELLIGHT_INNO_SETUP\ISCC.exe" /Qp "/DProgramFolder=$PWD\build\PixelLight" "/O$PWD\build\installer" release\pixellight.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
-          $installer = Get-Item build/release/installer/*.exe
+          $installer = Get-Item build/installer/*.exe
           "$((Get-FileHash $installer).Hash.ToLower())  $($installer.Name)" | Set-Content "$installer.sha256"
+          Compress-Archive build/PixelLight/*.exe, build/$env:PRESET/clients/*/Release/pixellight*.pdb "build/installer/PixelLight-$env:VERSION-debug-files.zip"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer
-          path: build/release/installer/
+          path: build/installer/
           if-no-files-found: error
           retention-days: 30
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pdb
-          path: build/release/pdb/
-          if-no-files-found: error
-          retention-days: 90
 
   publish:
     needs: [version, build]
@@ -207,4 +199,4 @@ jobs:
         run: |
           $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "PixelLight $env:VERSION", '--generate-notes')
           if ($env:VERSION -like '*-*') { $options += '--prerelease' }
-          & $env:GH release create "v$env:VERSION" (Get-ChildItem installer -File).FullName @options
+          gh release create "v$env:VERSION" (Get-ChildItem installer -File).FullName @options

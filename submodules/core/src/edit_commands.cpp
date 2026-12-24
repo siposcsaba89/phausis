@@ -14,7 +14,7 @@ namespace core
 {
 namespace
 {
-void applyPatch(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Origin origin, CallDone done)
+void applyValues(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Origin origin, CallDone done)
 {
     const Action action = actionOf(patch);
     apply(workspace, std::move(photo), std::move(patch), action, origin, withChange(std::move(done)));
@@ -156,7 +156,7 @@ std::vector<CommandInfo> editCommands()
             {onePhoto(), patchArgument("params", "New values by name. A temperature or tint makes the white balance custom.")},
             [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
-                applyPatch(workspace, arguments.photo("photo"), arguments.patch("params"), origin, std::move(done));
+                applyValues(workspace, arguments.photo("photo"), arguments.patch("params"), origin, std::move(done));
             }},
         {"reset_params", "Sets the given settings back to their defaults",
             {onePhoto(), settingsArgument("params", "Names of the settings")},
@@ -168,14 +168,14 @@ std::vector<CommandInfo> editCommands()
         {"set_tone_curve", "Replaces the whole tone curve", {onePhoto(), curveArgument("points", "New curve")},
             [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
-                applyPatch(workspace, arguments.photo("photo"),
+                applyValues(workspace, arguments.photo("photo"),
                     {{{model::ParamId::tone_curve, arguments.curve("points")}}}, origin, std::move(done));
             }},
         {"set_profile", "Changes the colour profile",
             {onePhoto(), {"profile", "The id of a profile from list_profiles"}},
             [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
                 const Arguments arguments(values);
-                applyPatch(workspace, arguments.photo("photo"),
+                applyValues(workspace, arguments.photo("photo"),
                     {{{model::ParamId::profile, arguments.text("profile")}}}, origin, std::move(done));
             }},
         {"list_profiles", "The colour profiles this photo can use", {onePhoto()}, readHandler<describeProfiles>, true},

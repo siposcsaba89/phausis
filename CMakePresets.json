@@ -39,12 +39,113 @@
                 "lhs": "${hostSystemName}",
                 "rhs": "Windows"
             }
+        },
+        {
+            "name": "release-base",
+            "hidden": true,
+            "generator": "Ninja Multi-Config",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+            "architecture": {
+                "value": "x64",
+                "strategy": "external"
+            },
+            "cacheVariables": {
+                "VCPKG_MANIFEST_MODE": "ON",
+                "VCPKG_MANIFEST_FEATURES": "tests",
+                "VCPKG_TARGET_TRIPLET": "x64-windows-release",
+                "VCPKG_HOST_TRIPLET": "x64-windows-release",
+                "VCPKG_INSTALL_OPTIONS": "--clean-buildtrees-after-build;--clean-packages-after-build",
+                "CMAKE_CXX_FLAGS_RELEASE": "/O2 /Ob2 /DNDEBUG /Z7",
+                "CMAKE_EXE_LINKER_FLAGS_RELEASE": "/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%",
+                "BUILD_DESKTOP": "ON",
+                "BUILD_UNIT_TESTS": "ON",
+                "BUILD_EXAMPLES": "OFF"
+            }
+        },
+        {
+            "name": "release-msvc",
+            "inherits": "release-base",
+            "displayName": "Release with MSVC",
+            "description": "From a Visual Studio x64 prompt, with VCPKG_ROOT set",
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "cl.exe",
+                "CMAKE_CXX_COMPILER": "cl.exe",
+                "CMAKE_CXX_FLAGS_RELEASE": "/O2 /Ob3 /DNDEBUG /Z7 /Gw"
+            }
+        },
+        {
+            "name": "release-clang",
+            "inherits": "release-base",
+            "displayName": "Release with clang-cl",
+            "description": "From a Visual Studio x64 prompt, with VCPKG_ROOT set and LLVM in PATH",
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "clang-cl.exe",
+                "CMAKE_CXX_COMPILER": "clang-cl.exe",
+                "CMAKE_RC_COMPILER": "llvm-rc.exe"
+            }
         }
     ],
     "buildPresets": [
         {
             "name": "default",
             "configurePreset": "default"
+        },
+        {
+            "name": "release-msvc",
+            "configurePreset": "release-msvc",
+            "configuration": "Release"
+        },
+        {
+            "name": "release-clang",
+            "configurePreset": "release-clang",
+            "configuration": "Release"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "release-base",
+            "hidden": true,
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 6
+            },
+            "filter": {
+                "exclude": {
+                    "label": "gpu"
+                }
+            }
+        },
+        {
+            "name": "release-msvc",
+            "inherits": "release-base",
+            "configurePreset": "release-msvc"
+        },
+        {
+            "name": "release-clang",
+            "inherits": "release-base",
+            "configurePreset": "release-clang"
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "release-msvc",
+            "steps": [
+                { "type": "configure", "name": "release-msvc" },
+                { "type": "build", "name": "release-msvc" },
+                { "type": "test", "name": "release-msvc" }
+            ]
+        },
+        {
+            "name": "release-clang",
+            "steps": [
+                { "type": "configure", "name": "release-clang" },
+                { "type": "build", "name": "release-clang" },
+                { "type": "test", "name": "release-clang" }
+            ]
         }
     ]
 }

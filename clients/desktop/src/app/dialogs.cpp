@@ -204,7 +204,7 @@ void Dialogs::showList(Rml::Element & control, std::vector<MenuItem> items)
 {
     openMenu(std::move(items));
     m_is_list = true;
-    m_control = control.GetObserverPtr();
+    m_control = ElementPointer(control);
     m_opened_by_key = control.IsPseudoClassSet("focus-visible");
     control.SetClass(OPEN, true);
 }

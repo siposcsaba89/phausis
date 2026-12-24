@@ -69,8 +69,11 @@ Limits to check on small GPUs, because Vulkan does not guarantee them in every v
 The other suspects are harmless. The 3D table read returned the right entry for all 332,688 entries in seven table sizes. The image
 size query and `atom_inc` compile. `#pragma unroll` in `convolv.cl` is partly ignored, with a warning.
 
-clspv has no official binaries. The source is in `D:\Projects\clspv` and our build of the tools in its `bin` folder.
-To build again, limit the parallel jobs: 32 ran out of memory.
+clspv has no official binaries. Our own registry has a build of it as the port `clspv`, for Windows x64 only. It is downloaded, not compiled:
+
+- Classic mode: `vcpkg install clspv:x64-windows --overlay-ports=<vcpkg_custom_ports>/ports`. The tools are then in `<vcpkg>/installed/x64-windows/tools/clspv`.
+- Manifest mode: add the feature `kernels` to `VCPKG_MANIFEST_FEATURES`. They are then in `vcpkg_installed/<host triplet>/tools/clspv` of the build folder.
+
 Compile with `clspv --spv-version=1.3 --use-native-builtins=pow file.cl -o file.spv`.
 
 ## Step 2: reference images
@@ -537,7 +540,7 @@ all sharing between APIs are removed. The last commit with both backends is `1e4
 After a change of a kernel, run this in `submodules/CVLight` and commit the result:
 
 ```
-python tools/compile_kernels.py D:/Projects/clspv/bin
+python tools/compile_kernels.py <folder tools/clspv of vcpkg, see step 1>
 ```
 
 The test `CVLight_kernels_are_compiled` needs no GPU and fails when a kernel was changed without this. Building PixelLight does not need clspv.

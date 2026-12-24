@@ -9,24 +9,29 @@ endif()
 
 get_filename_component(folder "${CMAKE_INSTALL_PREFIX}" ABSOLUTE)
 list(TRANSFORM PROGRAM_FILES PREPEND "${folder}/")
+# Windows may have a library of the same name that another computer doesn't have, so those of the program are named here.
+file(GLOB libraries RELATIVE "${LIBRARY_FOLDER}" "${LIBRARY_FOLDER}/*.dll")
+file(GLOB runtime_libraries RELATIVE "${MSVC_RUNTIME}" "${MSVC_RUNTIME}/*.dll")
+list(APPEND libraries ${runtime_libraries})
+list(TRANSFORM libraries TOLOWER)
+list(TRANSFORM libraries REPLACE "[.+]" "[\\0]")
+list(TRANSFORM libraries PREPEND "[/\\\\]")
+list(TRANSFORM libraries APPEND "$")
 file(GET_RUNTIME_DEPENDENCIES
     EXECUTABLES ${PROGRAM_FILES}
     DIRECTORIES "${LIBRARY_FOLDER}"
     RESOLVED_DEPENDENCIES_VAR found
-    PRE_EXCLUDE_REGEXES "^api-ms-" "^ext-ms-")
-file(TO_CMAKE_PATH "$ENV{SystemRoot}" windows_folder)
-string(TOLOWER "${windows_folder}/" windows_folder)
+    PRE_EXCLUDE_REGEXES "^api-ms-" "^ext-ms-"
+    POST_INCLUDE_REGEXES ${libraries}
+    POST_EXCLUDE_REGEXES "[/\\]system32[/\\]")
 foreach(file ${found})
     file(TO_CMAKE_PATH "${file}" file)
     get_filename_component(name "${file}" NAME)
-    string(TOLOWER "${file}" lower_file)
-    string(FIND "${lower_file}" "${windows_folder}" place)
-    # Checked first, because Windows may have a library of the same name that another computer doesn't have.
     if (EXISTS "${LIBRARY_FOLDER}/${name}")
         file(INSTALL "${LIBRARY_FOLDER}/${name}" DESTINATION "${folder}")
     elseif (EXISTS "${MSVC_RUNTIME}/${name}")
         file(INSTALL "${MSVC_RUNTIME}/${name}" DESTINATION "${folder}")
-    elseif (NOT place EQUAL 0)
+    else()
         message(FATAL_ERROR "${file} is from neither vcpkg, Visual C++ nor Windows")
     endif()
 endforeach()

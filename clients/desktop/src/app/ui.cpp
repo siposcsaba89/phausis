@@ -556,7 +556,7 @@ void Ui::showLabel()
     Rml::Element * control = findLabelled();
     if (!control)
         return hideLabel();
-    m_labelled = control->GetObserverPtr();
+    m_labelled = ElementPointer(*control);
     m_label->SetInnerRML(control->QuerySelector(std::string(".") + TIP)->GetInnerRML());
     m_label->SetClass("shown", true);
 }

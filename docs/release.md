@@ -21,7 +21,7 @@ A release is made on your own computer by a GitHub Actions runner. The workflow 
 
 3. Start the runner if it isn't running (see below).
 4. The workflow builds, runs the tests that need no graphics card and makes the installer. Only if all of this worked, it makes the tag, such as
-   `v1.0.0-beta.2`, and a GitHub prerelease with the installer and its SHA-256 file. Never make these tags yourself.
+   `v1.0.0-beta.2`, and a GitHub prerelease with the installer, its SHA-256 file and the debug files. Never make these tags yourself.
 5. Download the installer from the release and try it once before you tell anybody. `git fetch --tags` brings the tag to your computer.
 
 If something fails, there is no tag and no release. Repair it and push again, or choose "Re-run all jobs" if the cause was not in the code. The number isn't lost.
@@ -31,8 +31,8 @@ A second run on a commit that is already released ends at once with the message 
 run in Actions and choose "Re-run all jobs". If you push several times before the runner starts, only the newest commit is built. An
 older run then says "Nothing to do", or GitHub shows it as cancelled. A run that has started is never stopped by a new push.
 
-**An installer without a release.** Choose Actions, Release, Run workflow, and a branch other than `master`. The installer is then only a file attached to
-the run, for 30 days. GitHub shows this button only after the workflow has reached `master`.
+**An installer without a release.** Choose Actions, Release, Run workflow, and a branch other than `master`. The installer and the debug files are then only
+attached to the run, for 30 days. GitHub shows this button only after the workflow has reached `master`.
 
 ## Version numbers
 
@@ -53,20 +53,49 @@ GitVersion stays at 6.8.2, because version 7 needs .NET 10.
 
 ## The runner
 
-It has to be a Windows computer with these. The paths are at the top of the workflow.
+It has to be a Windows computer with these. The workflow contains no paths of a computer. Its first step checks what is there, and says what is missing.
 
-| What | Now |
+| What | How the workflow finds it |
 |---|---|
-| Visual Studio with the C++ tools and a Windows SDK | `E:\tools\VisualStudio\VisualStudio2026` |
-| LLVM with clang-cl and lld-link | `E:\tools\llvm` |
-| Ninja | `E:\tools\bin` |
-| vcpkg, a full git clone. Nothing has to be installed in it | `E:\vcpkg` |
-| The binary cache of vcpkg | `E:\vcpkg_cache` |
-| A folder for the working files of vcpkg. The workflow makes it | `E:\vcpkg_release` |
-| Inno Setup 7.1.1 | `E:\tools\innosetup-7.1.1` |
-| GitHub CLI. It needs no login | `E:\tools\gh` |
-| CMake, Git, PowerShell 7 and the .NET SDK 8, all in `PATH` | |
-| About 4 GB of free space in the folder of the runner, and 4 GB on the drive of `E:\vcpkg_release` when libraries have to be built | |
+| Visual Studio with the C++ tools and a Windows SDK | By itself, with `vswhere` |
+| CMake, Ninja, Git, PowerShell 7, the .NET SDK 8 and the GitHub CLI `gh`, which needs no login | `PATH` of the account that starts the runner |
+| LLVM with `clang-cl` and `lld-link` | `PATH` too |
+| vcpkg, a full git clone. Nothing has to be installed in it | `VCPKG_ROOT` |
+| The binary cache of vcpkg | `VCPKG_DEFAULT_BINARY_CACHE` |
+| A folder for the working files of vcpkg | `PIXELLIGHT_VCPKG_WORK` |
+| Inno Setup 7.1.1 | `PIXELLIGHT_INNO_SETUP` |
+| About 6 GB of free space in the folder of the runner, and 4 GB on the drive of `PIXELLIGHT_VCPKG_WORK` when libraries have to be built | |
+
+The variables are in the file `.env` in the folder of the runner, one in each line and without quotes. The folders must exist. The runner reads the
+file when it starts, so start it again after a change. On this computer:
+
+    VCPKG_ROOT=E:\vcpkg
+    VCPKG_DEFAULT_BINARY_CACHE=E:\vcpkg_cache
+    PIXELLIGHT_VCPKG_WORK=E:\vcpkg_release
+    PIXELLIGHT_INNO_SETUP=E:\tools\innosetup-7.1.1
+    CMAKE_BUILD_PARALLEL_LEVEL=6
+    VCPKG_MAX_CONCURRENCY=6
+
+The last two limit the parallel jobs and can be left out.
+
+### The compiler and the presets
+
+A release is built with clang-cl. PixelLight also builds with MSVC and exports the same files, bit by bit, but MSVC decodes losslessly compressed photos
+more slowly (December 2026, LLVM 23.1.3 and MSVC 14.52, time of MSVC in relation to clang-cl):
+
+| CR2 | CR3 lossless | CR3 C-RAW | ARW lossless | ARW compressed | NEF | ORF | Export of 6 photos | On one thread |
+|---|---|---|---|---|---|---|---|---|
+| 1.14 | 1.25 to 1.32 | 0.97 | 1.12 | 1.04 | 1.04 to 1.06 | 1.04 | 1.02 | 1.05 |
+
+To release with MSVC, which needs no LLVM, change `PRESET` at the top of the workflow to `release-msvc` and take the two programs of LLVM out of its first step.
+
+`CMakePresets.json` has the options of a release. To build one yourself, open the "x64 Native Tools Command Prompt" of Visual Studio, set
+`VCPKG_ROOT` (the prompt can bring one of its own) and run in the folder of PixelLight:
+
+    cmake --workflow --preset release-clang
+
+This configures, builds and tests in `build/release-clang`. `release-msvc` does the same with MSVC and needs no LLVM. The single steps
+are `cmake --preset`, `cmake --build --preset` and `ctest --preset`, each with the name.
 
 ### Libraries
 
@@ -80,11 +109,11 @@ they can have other versions than a release. Keep them the same: see "Updating t
 The libraries are installed into the build folder of the run. They come from the binary cache if they were built before with the same version, port
 files, triplet and compiler. Otherwise vcpkg builds them from source, which took 10 minutes with 5 jobs for all of them.
 
-**What the clone in `E:\vcpkg` still decides.** vcpkg takes the ports from its own copy in `E:\vcpkg_release\registries`. Every run
+**What the clone in `VCPKG_ROOT` still decides.** vcpkg takes the ports from its own copy in the folder `registries` of `PIXELLIGHT_VCPKG_WORK`. Every run
 updates that copy from GitHub, so it needs the internet, but not much is downloaded after the first time. The clone gives the program
 `vcpkg.exe`, the triplets and the shared build scripts:
 
-- If the clone is older than the baseline, its program and scripts may not suit the newer ports. The step "Check vcpkg" then stops the
+- If the clone is older than the baseline, its program and scripts may not suit the newer ports. The step "Prepare vcpkg" then stops the
   workflow and says so.
 - If you update the clone, the library versions of a release stay the same. But new scripts, a new `vcpkg.exe`, or a new Visual Studio, CMake or PowerShell can
   change the key of the cache. The next release then builds some or all libraries again, once, with the new tools.
@@ -103,7 +132,7 @@ updates that copy from GitHub, so it needs the internet, but not much is downloa
 
    The list doesn't say what comes from the cache. With `--only-binarycaching` in place of `--dry-run` vcpkg installs into `build/plan`, but stops instead of building.
 
-The cache is never cleaned by itself. Old files in `E:\vcpkg_cache` can be deleted: what is missing is built again. `E:\vcpkg_release` can be deleted too.
+The cache is never cleaned by itself. Old files in it can be deleted: what is missing is built again. What is in `PIXELLIGHT_VCPKG_WORK` can be deleted too.
 
 ### Installing it
 
@@ -112,6 +141,7 @@ The cache is never cleaned by itself. Old files in `E:\vcpkg_cache` can be delet
 3. `config.cmd` asks some questions. The defaults are right: the workflow asks for the labels `self-hosted`, `Windows` and `X64`, which every
    runner on Windows gets.
 4. It also asks whether to run as a service. For a private computer answer **no**.
+5. Write the variables above into the file `.env` in this folder.
 
 **Started by hand, with your own Windows account (recommended).** Run `run.cmd` when you make a release and close it afterwards. It uses
 your git login for `CVLight`, and nothing can run on your computer at other times. While it runs, the workflow has the same rights as you,
@@ -151,15 +181,20 @@ place, the step "Get the submodules".
 - While PixelLight runs from the folder, installing and uninstalling ask to close it.
 - **It isn't signed.** Windows SmartScreen will warn that the program is unknown: "More info", then "Run anyway". Only a code signing
   certificate changes this. Until then people can compare the file with the SHA-256 in the release.
-- The pdb files, needed to read a crash, are attached to the run of the workflow for 90 days and not to the release.
 
-To make one without GitHub, build with `BUILD_DESKTOP` on, then:
+To make one without GitHub, build with the preset `release-clang`, then run in PowerShell in the folder of PixelLight:
 
-    cmake --install build/clang-cl --config Release --component release --prefix D:/Projects/PixelLight/build/PixelLight
-    E:\tools\innosetup-7.1.1\ISCC.exe /DProgramFolder=D:\Projects\PixelLight\build\PixelLight /OD:\Projects\PixelLight\build release\pixellight.iss
+    cmake --install build/release-clang --config Release --component release --prefix build/PixelLight
+    & "$env:PIXELLIGHT_INNO_SETUP\ISCC.exe" "/DProgramFolder=$PWD\build\PixelLight" "/O$PWD\build" release\pixellight.iss
 
 Use an empty folder: everything in it goes into the installer. If CMake doesn't find the Visual C++ runtime, give it the folder with
 `-DPIXELLIGHT_MSVC_RUNTIME=...\VC\Redist\MSVC\...\x64\Microsoft.VC145.CRT`.
+
+### Reading a crash
+
+Every release has a file `PixelLight-VERSION-debug-files.zip` with the three programs and their pdb files. It stays as long as the release. Testers don't need it.
+Unpack it, open the crash dump in Visual Studio or WinDbg, and give the folder as the symbol path. The source is the tag of the version.
+If the repository becomes public, everybody can download these files. They say no more than the source does.
 
 ### Why Inno Setup
 

@@ -26,6 +26,11 @@
         "development": {
             "description": "For BUILD_DESKTOP_DEV",
             "dependencies": [ "mimalloc", "vulkan-validationlayers" ]
+        },
+        "kernels": {
+            "description": "To compile the kernels of CVLight, only when they are changed",
+            "supports": "windows & x64",
+            "dependencies": [ { "name": "clspv", "host": true } ]
         }
     }
 }

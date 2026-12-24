@@ -14,6 +14,7 @@ if (BUILD_UNIT_TESTS)
     enable_testing()
 endif()
 include(cmake/program_version.cmake)
+add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>)
 
 #these are loacal submodules, but repositories will be created for them
 add_subdirectory(submodules/rawdecode)

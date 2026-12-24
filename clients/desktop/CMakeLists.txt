@@ -173,6 +173,7 @@ add_library(desktop_app STATIC
     src/app/dialog_tiles.h
     src/app/dialogs.cpp
     src/app/dialogs.h
+    src/app/element_pointer.h
     src/app/explorer.cpp
     src/app/explorer.h
     src/app/export_dialog.cpp

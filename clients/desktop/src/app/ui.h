@@ -12,6 +12,7 @@
 #include <model/image.h>
 #include "app/crop_element.h"
 #include "app/curve_element.h"
+#include "app/element_pointer.h"
 #include "app/gallery_view.h"
 #include "app/histogram_element.h"
 #include "app/map_view.h"
@@ -205,7 +206,7 @@ private:
     Rml::Element * m_canvas = nullptr;
     std::optional<Split> m_split;
     Rml::Element * m_label = nullptr;
-    Rml::ObserverPtr<Rml::Element> m_labelled; /// empty while no label is shown
+    ElementPointer m_labelled; /// empty while no label is shown
     std::unique_ptr<GalleryView> m_gallery;
     std::unique_ptr<MapView> m_map;
     Rml::DataModelHandle m_model;

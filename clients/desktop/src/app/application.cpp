@@ -1055,7 +1055,7 @@ std::optional<Action> Application::actionFor(const SDL_KeyboardEvent & event) co
         (press.key == KeyPress::Return && m_ui->isOnButton()))
         return std::nullopt;
     if (*action == "recycle" && m_tool == Tool::Spots)
-        return "remove_spot";
+        return Action("remove_spot");
     return action;
 }
 
