@@ -21,7 +21,7 @@ std::unexpected<model::Error> invalid(std::string message)
     return std::unexpected(model::Error{model::ErrorCode::InvalidValue, std::move(message)});
 }
 
-const std::vector<core::CommandInfo> & settingsCommands()
+const std::vector<core::CommandInfo> & ownCommands()
 {
     static const std::vector<core::CommandInfo> list{
         {LIST_MCP_FOLDERS, "The folders that AI programs can use through MCP", {}, nullptr, true},
@@ -29,6 +29,10 @@ const std::vector<core::CommandInfo> & settingsCommands()
             {{"folder", "The folder", ArgumentType::Folder}}, nullptr},
         {REMOVE_MCP_FOLDER, "Takes a folder away from AI programs",
             {{"folder", "The folder", ArgumentType::Folder}}, nullptr},
+        {PROBLEM_REPORT, "Writes the logs, crash files and settings into one ZIP file for the person who looks into a problem. "
+            "Names of people and folders are replaced, and nothing is sent",
+            {{"folder", "Where the file goes, or else the desktop", ArgumentType::Folder, false},
+                {"photo", "A photo that goes with its edits into the file as it is", ArgumentType::Photo, false}}, nullptr, true},
     };
     return list;
 }
@@ -154,7 +158,7 @@ std::string withUnderscores(std::string_view name)
 std::vector<const core::CommandInfo *> allCommands()
 {
     std::vector<const core::CommandInfo *> result;
-    for (const auto * list : {&core::commandList(), &settingsCommands()})
+    for (const auto * list : {&core::commandList(), &ownCommands()})
         for (const core::CommandInfo & command : *list)
             result.push_back(&command);
     return result;

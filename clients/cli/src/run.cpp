@@ -15,10 +15,13 @@
 #include <mutex>
 #include <optional>
 #include <common/json_value.h>
+#include <common/problem_report.h>
 #include <common/program.h>
 #include <common/real_paths.h>
 #include <common/settings.h>
+#include <common/start_log.h>
 #include <common/version.h>
+#include <log/log.h>
 #include <render/gpu_renderer.h>
 #include "call.h"
 #include "help.h"
@@ -79,6 +82,7 @@ int fail(const Call & call, const model::Error & error, int code = Failed)
     if (call.json)
         std::cout << common::toText({{"error", {{"code", common::nameOf(error.code)}, {"message", error.message}}}}) << "\n";
     std::cerr << "Error: " << error.message << "\n";
+    logging::error("{} ({})", error.message, common::nameOf(error.code));
     return code;
 }
 
@@ -114,6 +118,40 @@ int changeSettings(const Call & call, core::FileSystem & files)
         folders.push_back(core::toUtf8(folder));
     print(call, Value::Object{{"allowed_folders", std::move(folders)}});
     return Done;
+}
+
+int writeReport(const Call & call, core::FileSystem & files)
+{
+    const auto pathOf = [&](std::string_view name) {
+        const Value * value = core::find(call.arguments, name);
+        return value ? fs::absolute(toPath(std::get<std::string>(value->data))) : fs::path();
+    };
+    common::ReportOptions options{.settings_file = common::defaultSettingsFile(), .folder = pathOf("folder")};
+    if (options.folder.empty())
+        options.folder = common::desktopFolder();
+    if (const fs::path photo = pathOf("photo"); !photo.empty())
+    {
+        if (!core::isPhotoName(photo) && !core::isJpegPhotoName(photo))
+            return fail(call, {model::ErrorCode::InvalidValue, core::toUtf8(photo) + " is no photo"}, WrongUse);
+        const auto real = files.realPath(photo);
+        if (!real)
+            return fail(call, real.error());
+        options.photo = model::PhotoId{*real};
+    }
+    const auto report = common::writeProblemReport(options);
+    if (!report)
+        return fail(call, report.error());
+    print(call, Value::Object{{"file", core::toUtf8(*report)}});
+    return Done;
+}
+
+int runOwnCommand(const Call & call, core::FileSystem & files)
+{
+    if (call.command->name == PROBLEM_REPORT)
+        return writeReport(call, files);
+    if (call.command->arguments.size() == call.arguments.size())
+        return changeSettings(call, files);
+    return fail(call, {model::ErrorCode::InvalidValue, "folder is missing"}, WrongUse);
 }
 
 /// Calls commands one after the other and waits for each.
@@ -305,12 +343,11 @@ int run(const std::vector<std::string> & words)
         return Done;
     }
     core::DiskFileSystem files;
-    if (!core::findCommand(call->command->name))
-    {
-        if (call->command->arguments.size() == call->arguments.size())
-            return changeSettings(*call, files);
-        return fail(*call, {model::ErrorCode::InvalidValue, "folder is missing"}, WrongUse);
-    }
-    return runCommand(*call, files);
+    common::startLog("cli");
+    logging::info("Command {}", call->command->name);
+    const auto start = std::chrono::steady_clock::now();
+    const int code = core::findCommand(call->command->name) ? runCommand(*call, files) : runOwnCommand(*call, files);
+    logging::info("Exit code {} after {:.1f} s", code, std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+    return code;
 }
 }
