@@ -6,6 +6,7 @@
 #include "camera_matrices.h"
 #include "formats.h"
 #include "nikon_compressed.h"
+#include "unpack.h"
 
 namespace rawdecode
 {
@@ -38,22 +39,6 @@ struct Strip
     uint64_t size;
 };
 
-void unpack(const uint8_t * in, int bits, bool is_low_first, int32_t width, uint16_t * out)
-{
-    uint32_t cache = 0;
-    int count = 0;
-    const uint32_t mask = (1u << bits) - 1;
-    for (int32_t x = 0; x < width; ++x)
-    {
-        for (; count < bits; count += 8)
-            cache = is_low_first ? cache | uint32_t(*in++) << count : cache << 8 | *in++;
-        count -= bits;
-        out[x] = uint16_t((is_low_first ? cache : cache >> count) & mask);
-        if (is_low_first)
-            cache >>= bits;
-    }
-}
-
 class Nef : public Format
 {
 public:
@@ -78,13 +63,14 @@ public:
             const std::vector<uint8_t> data = reader.read(strips[i].offset, row_size * size_t(rows));
             for (int32_t y = 0; y < rows; ++y)
             {
-                const uint8_t * in = data.data() + size_t(y) * row_size;
-                uint16_t * out = mosaic + size_t(first + y) * size_t(width);
+                const std::span in = std::span(data).subspan(size_t(y) * row_size, row_size);
+                const std::span out(mosaic + size_t(first + y) * size_t(width), size_t(width));
                 if (packing == Packing::Words)
-                    for (int32_t x = 0; x < width; ++x)
-                        out[x] = u16(in + x * 2, order);
+                    unpackWords(in.data(), order, out);
+                else if (packing == Packing::LowBitsFirst)
+                    unpackBits<BitOrder::LowFirst>(in, bits, out);
                 else
-                    unpack(in, bits, packing == Packing::LowBitsFirst, width, out);
+                    unpackBits<BitOrder::HighFirst>(in, bits, out);
             }
         }
     }

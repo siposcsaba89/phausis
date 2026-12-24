@@ -16,6 +16,7 @@ set(PUBLIC_HDRS
 add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
     src/arw.cpp
+    src/bits.h
     src/camera_matrices.cpp
     src/camera_matrices.h
     src/cr2.cpp
@@ -36,6 +37,7 @@ add_library(${PROJECT_NAME} STATIC
     src/rawdecode.cpp
     src/reader.cpp
     src/reader.h
+    src/unpack.h
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 find_package(Threads REQUIRED)
