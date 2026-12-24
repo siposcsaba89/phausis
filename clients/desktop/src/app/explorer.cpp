@@ -178,7 +178,7 @@ void Explorer::load(const fs::path & folder)
             m_tree.setFolders(folder, names);
             look(m_tree.unknownIn(folder));
             if (m_tree.number() != number)
-                m_callbacks.on_change();
+                m_callbacks.on_folders();
         });
     });
 }
@@ -202,7 +202,7 @@ void Explorer::look(std::vector<fs::path> folders)
             m_tree.setContents(contents);
             look(rest);
             if (m_tree.number() != number)
-                m_callbacks.on_change();
+                m_callbacks.on_folders();
         });
     });
 }
@@ -276,7 +276,7 @@ void Explorer::takeLabel(const fs::path & path, const std::optional<std::string>
     }
     if (was_known)
         m_tree.reload(path);
-    m_callbacks.on_change();
+    m_callbacks.on_folders();
 }
 
 void Explorer::showDrives()
@@ -294,7 +294,7 @@ void Explorer::showDrives()
         return;
     m_places = std::move(places);
     m_tree.setPlaces(m_places);
-    m_callbacks.on_change();
+    m_callbacks.on_folders();
 }
 
 void Explorer::addActions(Actions & actions)

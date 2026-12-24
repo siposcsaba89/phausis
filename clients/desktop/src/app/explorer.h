@@ -29,6 +29,7 @@ public:
     struct Callbacks
     {
         std::function<void()> on_change;
+        std::function<void()> on_folders; /// the tree has changed, perhaps while it is not visible
         std::function<void(const std::filesystem::path &)> show; /// the user wants to see a folder
     };
 

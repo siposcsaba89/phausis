@@ -227,6 +227,10 @@ void Application::startCore(common::DataLock lock)
         [this] { m_reasons.add(DrawReason::Edit); });
     m_explorer = std::make_unique<Explorer>(*m_workspace, settingsFile(), m_texts,
         Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .on_folders = [this] {
+                if (m_in_gallery && m_explorer->settings().folders_shown)
+                    m_reasons.add(DrawReason::Gallery);
+            },
             .show = [this](const std::filesystem::path & folder) { showFolder(folder); }});
     m_curve = std::make_unique<CurveTool>(*m_editor);
     m_picker = std::make_unique<PickerTool>([this](model::Point point) { pickWhiteBalance(point); });
