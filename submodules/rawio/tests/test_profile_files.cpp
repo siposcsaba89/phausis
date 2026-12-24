@@ -40,7 +40,7 @@ TEST(ProfileFiles, TheShippedOnesAreComplete)
     EXPECT_EQ(files.store->list("ILCE-6300"),
         (std::vector<color::ProfileInfo>{{{"ILCE-6300 Standard", 1}, "Camera look: Standard", "Standard", true, true}}));
     const auto listed = files.store->list("Canon EOS 77D");
-    ASSERT_EQ(listed.size(), 1u);
+    ASSERT_EQ(listed.size(), 2u);
     EXPECT_EQ(listed[0].id, (color::ProfileId{"Canon EOS 77D Auto", 1}));
     EXPECT_FALSE(listed[0].provisional);
     EXPECT_EQ(files.store->list("Canon EOS Rebel T7i"), listed);
@@ -67,11 +67,23 @@ TEST(ProfileFiles, TheShippedOnesNeverChange)
     for (const auto & [camera, content] : before)
     {
         const auto listed = files.store->list(camera);
-        ASSERT_EQ(listed.size(), 1u) << camera;
-        const auto profile = files.store->build(listed[0].id, testCamera());
+        ASSERT_EQ(std::ranges::count(listed, true, &color::ProfileInfo::camera_default), 1) << camera;
+        const auto standard = std::ranges::find(listed, true, &color::ProfileInfo::camera_default);
+        const auto profile = files.store->build(standard->id, testCamera());
         ASSERT_TRUE(profile) << profile.error();
         EXPECT_EQ(color::contentId(*profile).name, content) << camera;
     }
+}
+
+TEST(ProfileFiles, NeutralLookOfThe77DIsOnlyOffered)
+{
+    const rawio::ProfileFiles files = read(SHIPPED_PROFILES);
+    const auto listed = files.store->list("Canon EOS 77D");
+    const auto neutral = std::ranges::find(listed, color::ProfileId{"Canon EOS 77D Neutral", 1}, &color::ProfileInfo::id);
+    ASSERT_NE(neutral, listed.end());
+    EXPECT_FALSE(neutral->camera_default);
+    EXPECT_FALSE(neutral->picture_style);
+    EXPECT_TRUE(files.store->build(neutral->id, testCamera()));
 }
 
 TEST(ProfileFiles, WrongFilesAreLeftOutWithAMessage)
