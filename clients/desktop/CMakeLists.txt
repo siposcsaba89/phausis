@@ -80,6 +80,8 @@ add_library(desktop_logic STATIC
     src/logic/label_timer.h
     src/logic/popup.cpp
     src/logic/popup.h
+    src/logic/read_ahead.cpp
+    src/logic/read_ahead.h
     src/logic/screen_matrix.cpp
     src/logic/screen_matrix.h
     src/logic/section_order.cpp
@@ -210,6 +212,8 @@ add_library(desktop_app STATIC
     src/app/map_view.h
     src/app/mark_tasks.cpp
     src/app/mark_tasks.h
+    src/app/next_photo.cpp
+    src/app/next_photo.h
     src/app/photo_element.cpp
     src/app/photo_element.h
     src/app/picture_flow.cpp
@@ -368,6 +372,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_manual.cpp
         tests/test_overview_map.cpp
         tests/test_photo_data.cpp
+        tests/test_read_ahead.cpp
         tests/test_screen_colours.cpp
         tests/test_section_order.cpp
         tests/test_selection.cpp

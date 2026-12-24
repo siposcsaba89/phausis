@@ -33,4 +33,8 @@ void useParentConsole();
 double millisecondsSinceStart();
 /// Memory that belongs to this program alone, in bytes.
 size_t privateMemory();
+/// Main memory that the computer has left, in bytes.
+size_t freeMemory();
+/// Work that nobody asked for needs it. False on battery and while the system saves energy.
+bool hasSparePower();
 }

@@ -86,6 +86,22 @@ size_t privateMemory()
     return (resident - shared) * size_t(sysconf(_SC_PAGESIZE));
 }
 
+size_t freeMemory()
+{
+    std::ifstream file("/proc/meminfo");
+    const std::string name = "MemAvailable:";
+    for (std::string line; std::getline(file, line);)
+        if (line.starts_with(name))
+            return size_t(std::stoull(line.substr(name.size()))) * 1024;
+    return 0;
+}
+
+bool hasSparePower()
+{
+    const SDL_PowerState state = SDL_GetPowerInfo(nullptr, nullptr);
+    return state == SDL_POWERSTATE_NO_BATTERY || state == SDL_POWERSTATE_CHARGING || state == SDL_POWERSTATE_CHARGED;
+}
+
 TitleBar::~TitleBar() = default;
 
 bool TitleBar::install(SDL_Window *, std::function<Area(int x, int y)>, std::function<void()>)

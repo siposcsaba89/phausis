@@ -247,8 +247,8 @@ int main(int count, char ** arguments)
     if (count == 3 && std::string_view(arguments[1]) == "--crash")
         dev::crashOnPurpose(arguments[2]);
     DevOptions options = readOptions(count, arguments);
-    CreateRenderer create_renderer = [&options](gpu::Graphics & graphics) {
-        return std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
+    CreateRenderer create_renderer = [&options](gpu::Graphics & graphics, auto photos) {
+        return std::make_shared<render::GpuRenderer>(std::move(photos),
             render::RendererOptions{.display = graphics.display(),
                 .graphics_memory = options.graphics_memory});
     };
@@ -258,7 +258,7 @@ int main(int count, char ** arguments)
         options.start.badge = "TEST RENDERER";
         test_renderer = std::make_shared<dev::PreviewRenderer>(common::openPhotoFiles(),
             std::chrono::milliseconds(options.delay));
-        create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
+        create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
     if (options.checks || options.panel || options.catalogue || options.measure || options.compare || options.spots || options.browse || options.next || options.slider ||
         options.gallery || options.report || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)

@@ -127,6 +127,18 @@ size_t privateMemory()
     return counters.PrivateUsage;
 }
 
+size_t freeMemory()
+{
+    MEMORYSTATUSEX memory{.dwLength = sizeof(memory)};
+    return GlobalMemoryStatusEx(&memory) ? size_t(memory.ullAvailPhys) : 0;
+}
+
+bool hasSparePower()
+{
+    SYSTEM_POWER_STATUS power{};
+    return GetSystemPowerStatus(&power) && power.ACLineStatus == 1 && power.SystemStatusFlag == 0;
+}
+
 struct TitleBar::Native
 {
     static LRESULT CALLBACK process(HWND window, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR, DWORD_PTR data)

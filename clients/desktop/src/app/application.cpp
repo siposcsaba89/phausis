@@ -11,6 +11,7 @@
 #include <log/log_files.h>
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
+#include <render/lens_measurement.h>
 #include "app/folder_dialog.h"
 #include "app/resources.h"
 #include "app/screen_notes.h"
@@ -135,6 +136,7 @@ Application::~Application()
     m_steps.reset();
     m_progress.reset();
     m_dialogs.reset();
+    m_next_photo.reset();
     m_resting_photo.reset();
     m_flow.reset();
     m_explorer.reset();
@@ -208,7 +210,9 @@ model::Result<void> Application::start()
     m_dialogs = Dialogs::create(m_ui->context(), m_graphics->thumbnails(), m_texts);
     if (!m_dialogs)
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
-    m_renderer = m_create_renderer(*m_graphics);
+    m_read_ahead = std::make_shared<ReadAhead>(common::openPhotoFiles(), std::make_shared<core::DiskFileSystem>(),
+        render::measureLens);
+    m_renderer = m_create_renderer(*m_graphics, m_read_ahead);
     startCore(std::move(*lock));
     startPictures();
 
@@ -249,6 +253,7 @@ void Application::startPictures()
             .scale = [this] { return windowScale(); }});
     m_flow->addActions(m_actions);
     m_resting_photo = std::make_unique<RestingPhoto>(m_renderer);
+    m_next_photo = std::make_unique<NextPhoto>(m_read_ahead, *m_workspace, *m_files, *m_gallery);
 }
 
 void Application::startCore(common::DataLock lock)
@@ -483,6 +488,10 @@ bool Application::isSettled() const
 bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
 {
     const bool paused = isPaused();
+    if (m_in_gallery)
+        m_next_photo->drop();
+    else if (!paused && isSettled())
+        m_next_photo->prepare();
     double wait = longest_wait.count();
     double ui_due = NEVER;
     if (!paused)
@@ -680,7 +689,10 @@ void Application::openPhoto(int photo)
 void Application::openNeighbour(int step)
 {
     if (const std::optional<int> photo = m_files->neighbour(step); photo && m_editor->opening().empty())
+    {
+        m_next_photo->go(step);
         openPhoto(*photo);
+    }
 }
 
 void Application::showGallery()

@@ -1,5 +1,4 @@
 #include <SDL3/SDL_main.h>
-#include <common/program.h>
 #include <common/start_log.h>
 #include <log/crash.h>
 #include <log/log.h>
@@ -18,8 +17,8 @@ int main(int count, char ** arguments)
     for (int i = 1; i < count; ++i)
         if (!desktop::readOption(options, arguments[i]))
             logging::warning("Unknown option: {}", arguments[i]);
-    const int result = desktop::runDesktop(std::move(options), [](desktop::gpu::Graphics & graphics) {
-        return std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
+    const int result = desktop::runDesktop(std::move(options), [](desktop::gpu::Graphics & graphics, auto photos) {
+        return std::make_shared<render::GpuRenderer>(std::move(photos),
             render::RendererOptions{.display = graphics.display()});
     });
     logging::finish();
