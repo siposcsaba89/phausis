@@ -50,6 +50,9 @@ public:
 
     operator VkInstance() const { return m_instance; }
     std::vector<DeviceInfo> devices(VkSurfaceKHR surface) const;
+    /// Before a renderer with a device of its own is created. Its instance would replace the functions of this one, and
+    /// it knows none for windows.
+    void shareFunctionsWithKernels() const;
     bool isValidating() const;
     /// Also usable after the end of the instance.
     std::shared_ptr<ValidationLog> log() const;

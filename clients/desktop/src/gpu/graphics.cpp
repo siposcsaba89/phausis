@@ -62,6 +62,8 @@ Graphics::Graphics(SDL_Window * window, const GraphicsOptions & options) :
     m_thumbnails(m_device, m_renderer),
     m_screen(m_device, m_surface, m_format, m_renderer, m_pictures)
 {
+    if (!m_display)
+        m_instance.shareFunctionsWithKernels();
 }
 
 Graphics::~Graphics()

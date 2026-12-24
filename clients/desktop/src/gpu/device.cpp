@@ -5,6 +5,7 @@
 #include <format>
 #include <string_view>
 #include <utility>
+#include <napalm/napalm.h>
 
 namespace desktop::gpu
 {
@@ -167,6 +168,12 @@ std::vector<DeviceInfo> Instance::devices(VkSurfaceKHR surface) const
     for (const VkPhysicalDevice handle : handles)
         result.push_back(describe(handle, surface));
     return result;
+}
+
+void Instance::shareFunctionsWithKernels() const
+{
+    napalm::listDevices("Vulkan"); // creates its only instance
+    volkLoadInstanceOnly(m_instance);
 }
 
 bool Instance::isValidating() const
