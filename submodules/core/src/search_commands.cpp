@@ -6,17 +6,16 @@
 #include <limits>
 #include <string>
 #include <utility>
-#include "arguments.h"
+#include "command_support.h"
 #include "core/photo_search.h"
 #include "edit_format.h"
-#include "import_commands.h"
+#include "job_commands.h"
 #include "text.h"
 
 namespace core
 {
 namespace
 {
-const size_t MAX_TEXT = 200;
 const std::string_view RAW_KIND = "raw", JPEG_KIND = "jpeg";
 const int64_t PAGE = 100;
 const int64_t LARGEST_PAGE = 500;

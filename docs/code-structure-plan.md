@@ -24,8 +24,8 @@ Each step is merged alone.
 | 3 | `app/picture_flow`: requests, shown pictures, before, comparison and tones move out of `Application` | After 2, before the colours of the monitor |
 | 4 | `logic/photo_tool`: one interface for crop, picker, moving the photo, compare line and spots | After dust removal is merged |
 | 5 | `app/part.h` with shared services, so `Application` goes through a list of parts | Before the next function of the gallery |
-| 6 | `command_list.cpp` is split by area, as presets, search and import already are | After dust removal is merged |
-| 7 | Simple settings are read and written through the parameter list | After 6 |
+| 6 | Done. `command_list.cpp` only puts the lists together. The commands are in `photo_`, `edit_`, `job_` and `file_commands.cpp`, the shared helpers in `command_support.h` | |
+| 7 | Done. The entry of a plain number or switch in `param_list.cpp` names its field, and reading, writing, copying, saving and loading use it. White balance, curve, noise reduction, crop, turn, spots and the old meaning of shadows have their own code | |
 
 Not worth it: plugins that register themselves, an event bus, a split of `main.rml` or of the texts, a layer for other platforms now.
 

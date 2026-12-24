@@ -47,6 +47,13 @@ enum class DefaultRule
     AsShot /// calculated from the photo and the profile
 };
 
+/// Where an edit keeps a number or a switch that depends on no other setting.
+struct SimpleField
+{
+    model::ParamValue (*read)(const model::EditState & state);
+    void (*write)(model::EditState & state, const model::ParamValue & value); /// a float or a bool, as the field
+};
+
 struct ParamInfo
 {
     model::ParamId id;
@@ -57,6 +64,7 @@ struct ParamInfo
     ParamLimits limits;
     DefaultRule default_rule;
     std::string_view description = {}; /// what the label does not tell
+    std::optional<SimpleField> field = {}; /// empty: the setting is read and written by its own code
 };
 
 /// Every setting, in the order of ParamId.

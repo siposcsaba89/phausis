@@ -232,23 +232,7 @@ void pasteSettings(Workspace & workspace, Command & command, Document & target, 
         case ParamId::noise_reduction:
         case ParamId::brightness_noise:
         case ParamId::colour_noise: copyNoiseReduction(state, patch); break;
-        case ParamId::vibrance:
-        case ParamId::saturation:
-        case ParamId::exposure:
-        case ParamId::contrast:
-        case ParamId::highlights:
-        case ParamId::shadows:
-        case ParamId::whites:
-        case ParamId::blacks:
-        case ParamId::tone_curve:
-        case ParamId::sharpening:
-        case ParamId::highlight_repair:
-        case ParamId::fringe_correction:
-        case ParamId::distortion_correction:
-        case ParamId::vignetting_correction:
-        case ParamId::crop:
-        case ParamId::angle:
-        case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;
+        default: setValue(patch, id, *storedValue(state, id)); break;
         }
     }
     if (!finds_sources)

@@ -2,19 +2,17 @@
 
 #include <string>
 #include <utility>
-#include "arguments.h"
+#include "command_support.h"
 #include "core/param_list.h"
 #include "core/photo_changes.h"
 #include "core/presets.h"
-#include "import_commands.h"
+#include "job_commands.h"
 #include "text.h"
 
 namespace core
 {
 namespace
 {
-const size_t MAX_TEXT = 200;
-
 ArgumentInfo nameArgument(std::string description = "Name of the preset, from list_presets")
 {
     return {"name", std::move(description)};
