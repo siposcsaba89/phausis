@@ -17,7 +17,7 @@ endforeach()
 install(DIRECTORY ${REPOSITORY}/clients/desktop/ui ${REPOSITORY}/clients/desktop/fonts ${REPOSITORY}/lenses
     ${desktop_BINARY_DIR}/$<CONFIG>/licences DESTINATION . COMPONENT release)
 install(DIRECTORY ${REPOSITORY}/profiles DESTINATION . COMPONENT release FILES_MATCHING PATTERN "*.json")
-install(FILES ${REPOSITORY}/clients/desktop/CREDITS.md connect-ai-programs.txt DESTINATION . COMPONENT release)
+install(FILES ${REPOSITORY}/clients/desktop/CREDITS.md COPYRIGHT.txt connect-ai-programs.txt DESTINATION . COMPONENT release)
 install(FILES
         libraw-source/README.txt
         ${RAWDECODE}/camera_matrices.cpp
@@ -28,6 +28,7 @@ install(FILES
         ${RAWDECODE}/nikon_compressed.h
         ${RAWDECODE}/reader.h
     DESTINATION licences/libraw-source COMPONENT release)
+install(FILES dng-sdk-licence.txt DESTINATION licences COMPONENT release OPTIONAL)
 install(CODE "
     set(PROGRAM_FILES \"${PROGRAM_FILES}\")
     set(LIBRARY_FOLDER \"${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin\")

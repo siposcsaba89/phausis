@@ -12,7 +12,8 @@ BEGIN
             VALUE "FileDescription", "@DESCRIPTION@"
             VALUE "FileVersion", "@PIXELLIGHT_VERSION@"
             VALUE "ProductVersion", "@PIXELLIGHT_VERSION@"
-            @PUBLISHER_LINE@
+            VALUE "CompanyName", "@PIXELLIGHT_PUBLISHER@"
+            VALUE "LegalCopyright", "@PIXELLIGHT_COPYRIGHT@"
         END
     END
     BLOCK "VarFileInfo"

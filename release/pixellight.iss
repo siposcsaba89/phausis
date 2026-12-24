@@ -9,9 +9,8 @@
 AppId={{D526A6D2-6E26-4FF0-B8DB-A82F0DBC23CA}
 AppName=PixelLight
 AppVersion={#ProgramVersion}
-#if Publisher != ""
 AppPublisher={#Publisher}
-#endif
+AppCopyright={#GetStringFileInfo(MainProgram, "LegalCopyright")}
 VersionInfoVersion={#GetVersionNumbersString(MainProgram)}
 PrivilegesRequired=lowest
 MinVersion=10.0
