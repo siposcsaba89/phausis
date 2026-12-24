@@ -197,7 +197,7 @@
     "gallery.open_folder": "Mappa megnyitása",
     "gallery.open_photo": "Fotó megnyitása",
     "gallery.no_photos": "Ebben a mappában nincs fotó",
-    "gallery.no_photos_files": "Támogatott fájlok: CR2, CR3, NEF, ARW, ORF és DNG, megtekintésre JPEG is.",
+    "gallery.no_photos_files": "Támogatott fájlok: {formats} és DNG, megtekintésre JPEG is.",
     "gallery.no_photos_subfolders": "Az almappák fotói most nem láthatók.",
     "gallery.open_other_folder": "Másik mappa megnyitása",
     "gallery.not_found": "Egyik fájlnévben sem szerepel: „{text}”",

@@ -62,6 +62,8 @@ add_library(desktop_logic STATIC
     src/logic/photo_counts.h
     src/logic/photo_data.cpp
     src/logic/photo_data.h
+    src/logic/photo_formats.cpp
+    src/logic/photo_formats.h
     src/logic/photo_listing.cpp
     src/logic/photo_listing.h
     src/logic/photo_order.cpp
@@ -357,6 +359,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_manual.cpp
         tests/test_overview_map.cpp
         tests/test_photo_data.cpp
+        tests/test_photo_formats.cpp
         tests/test_screen_colours.cpp
         tests/test_section_order.cpp
         tests/test_selection.cpp
@@ -365,7 +368,7 @@ if (BUILD_UNIT_TESTS)
     )
     target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_compile_definitions(desktop_tests PRIVATE DESKTOP_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(desktop_tests PRIVATE desktop_logic nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main)
+    target_link_libraries(desktop_tests PRIVATE desktop_logic ::rawdecode nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main)
     gtest_discover_tests(desktop_tests)
 
     if (BUILD_DESKTOP_DEV)

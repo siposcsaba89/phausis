@@ -19,9 +19,9 @@ namespace
 {
 /// The camera writes the two files one after the other.
 const std::chrono::seconds MAX_TIME_BETWEEN{5};
-const std::array<std::string_view, 27> RAW_EXTENSIONS = {".3fr", ".arw", ".cr2", ".cr3", ".crw", ".dcr", ".dng", ".erf",
-    ".gpr", ".iiq", ".kdc", ".mef", ".mos", ".mrw", ".nef", ".nrw", ".orf", ".pef", ".raf", ".raw", ".rw2", ".rwl",
-    ".sr2", ".srf", ".srw", ".x3f", ".fff"};
+/// Those that PixelLight cannot read.
+const std::array<std::string_view, 21> OTHER_RAW_EXTENSIONS = {".3fr", ".crw", ".dcr", ".erf", ".gpr", ".iiq", ".kdc",
+    ".mef", ".mos", ".mrw", ".nrw", ".pef", ".raf", ".raw", ".rw2", ".rwl", ".sr2", ".srf", ".srw", ".x3f", ".fff"};
 const std::array<std::string_view, 13> VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mts", ".m2ts", ".m4v", ".mxf", ".mpg",
     ".mpeg", ".3gp", ".mkv", ".wmv", ".crm"};
 
@@ -80,7 +80,7 @@ std::string_view describe(PairDoubt doubt)
 
 bool isRawName(const fs::path & name)
 {
-    return hasExtension(name, RAW_EXTENSIONS);
+    return hasExtension(name, photoExtensions()) || hasExtension(name, OTHER_RAW_EXTENSIONS);
 }
 
 bool isVideoName(const fs::path & name)

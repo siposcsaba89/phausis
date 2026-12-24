@@ -13,6 +13,7 @@
 #include "app/resources.h"
 #include "logic/history_list.h"
 #include "logic/messages.h"
+#include "logic/photo_formats.h"
 #include "system/system.h"
 
 namespace desktop
@@ -1443,6 +1444,7 @@ void Application::choosePath(bool folder)
         std::shared_ptr<std::atomic<bool>> open;
         std::string photos;
         std::string all_files;
+        std::string extensions = openedExtensions();
         std::array<SDL_DialogFileFilter, 2> filters{};
     };
     if (m_dialog_open->exchange(true))
@@ -1464,7 +1466,7 @@ void Application::choosePath(bool folder)
     const char * const location = start.empty() ? nullptr : start.c_str();
     const auto answer = new Answer{this, m_editor->later(), m_dialog_open, m_texts("dialog.photos"),
         m_texts("dialog.all_files")};
-    answer->filters = {{{answer->photos.c_str(), "cr2;cr3;nef;arw;orf;dng;jpg;jpeg"}, {answer->all_files.c_str(), "*"}}};
+    answer->filters = {{{answer->photos.c_str(), answer->extensions.c_str()}, {answer->all_files.c_str(), "*"}}};
     if (folder)
         SDL_ShowOpenFolderDialog(answered, answer, m_window.get(), location, false);
     else

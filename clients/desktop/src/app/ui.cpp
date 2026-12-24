@@ -8,6 +8,7 @@
 #include <RmlUi/Core/Elements/ElementFormControl.h>
 #include "app/icon_element.h"
 #include "app/stars_element.h"
+#include "logic/photo_formats.h"
 #include "system/system.h"
 
 namespace desktop
@@ -183,7 +184,7 @@ bool Ui::loadDocument()
 {
     const std::optional<std::string> rml = readFile(programFolder() / MAIN_FILE);
     Rml::ElementDocument * document = rml ?
-        m_context->LoadDocumentFromMemory(m_texts.translateRml(*rml), MAIN_FILE) : nullptr;
+        m_context->LoadDocumentFromMemory(m_texts.translateRml(*rml, {{"formats", rawFormatNames()}}), MAIN_FILE) : nullptr;
     if (!document)
         return false;
     if (!findElements(*document))

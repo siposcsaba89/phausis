@@ -19,7 +19,7 @@ namespace
 {
 const std::string_view SUFFIX = ".pixellight.json";
 const size_t FINGERPRINT_BYTES = 64 * 1024;
-const std::array<std::string_view, 6> PHOTO_EXTENSIONS = {".arw", ".cr2", ".cr3", ".dng", ".nef", ".orf"};
+const std::array<std::string_view, 6> PHOTO_EXTENSIONS = {".cr2", ".cr3", ".nef", ".arw", ".orf", ".dng"};
 
 fs::path withSuffix(fs::path path, std::string_view suffix)
 {
@@ -62,6 +62,11 @@ bool isUsableName(const fs::path & name)
         return false;
     }
 }
+}
+
+std::span<const std::string_view> photoExtensions()
+{
+    return PHOTO_EXTENSIONS;
 }
 
 bool isPhotoName(const fs::path & name)

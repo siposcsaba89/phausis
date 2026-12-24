@@ -144,7 +144,7 @@ std::string Texts::counted(std::string_view key, uint64_t count, Values values) 
     return text ? fill(*text, all) : std::string(key);
 }
 
-std::string Texts::translateRml(std::string_view rml) const
+std::string Texts::translateRml(std::string_view rml, Values values) const
 {
     std::string result;
     for (size_t start = rml.find("[["); start != std::string_view::npos; start = rml.find("[["))
@@ -153,7 +153,7 @@ std::string Texts::translateRml(std::string_view rml) const
         if (end == std::string_view::npos)
             break;
         result += rml.substr(0, start);
-        result += escaped((*this)(rml.substr(start + 2, end - start - 2)));
+        result += escaped((*this)(rml.substr(start + 2, end - start - 2), values));
         rml.remove_prefix(end + 2);
     }
     return result.append(rml);

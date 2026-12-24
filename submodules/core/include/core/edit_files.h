@@ -6,7 +6,9 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <model/error.h>
 #include <model/photo.h>
@@ -85,6 +87,8 @@ struct EditsOfPhoto
     std::vector<std::filesystem::path> uncertain; /// as in EditCopy
 };
 
+/// Of the raw photos PixelLight reads, in lower case and in the order for the user. DNG is the last one.
+std::span<const std::string_view> photoExtensions();
 /// A raw photo by its extension. False also for names that no command accepts.
 bool isPhotoName(const std::filesystem::path & name);
 /// The same for a JPEG. It is a photo only when it belongs to no raw file, see RawNames.
