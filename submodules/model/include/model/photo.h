@@ -57,6 +57,12 @@ struct LensInfo
     LensDataSource vignetting_source = LensDataSource::File;
 };
 
+enum class PreviewColours
+{
+    Srgb,
+    AdobeRgb
+};
+
 struct PhotoInfo
 {
     std::optional<Eigen::Vector3f> as_shot_neutral; /// camera colour of white, the temperature depends on the profile
@@ -70,6 +76,7 @@ struct PhotoInfo
     std::optional<SensorNoise> noise; /// if the file tells it
     LensInfo lens;
     Metadata metadata;
+    PreviewColours preview_colours = PreviewColours::Srgb; /// of the pictures the camera stored in the file
     bool is_finished = false; /// a JPEG, which is shown as it is and has no sensor data
 };
 
