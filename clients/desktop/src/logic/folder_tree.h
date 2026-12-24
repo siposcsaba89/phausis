@@ -57,6 +57,8 @@ struct FolderRow
     bool is_unreadable = false;
     bool is_shown = false; /// in the gallery
     bool is_favourite = false;
+
+    bool operator==(const FolderRow &) const = default;
 };
 
 /// The rows of the folder panel: favourites, the last folders, and the tree of all drives. It reads nothing from the disk

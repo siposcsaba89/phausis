@@ -355,7 +355,9 @@ void FolderTree::addRows(const Node & node, int depth)
 
 void FolderTree::rebuild()
 {
-    m_rows.clear();
+    const std::vector<FolderRow> rows_before = std::exchange(m_rows, {});
+    const int cursor_before = m_cursor_row;
+    const uint64_t number_before = m_number;
     addShortcuts("folders.favourites", FolderRow::Kind::Favourite, m_favourites);
     addShortcuts("folders.recent", FolderRow::Kind::Recent, m_recent);
     if (!m_places.empty())
@@ -391,7 +393,8 @@ void FolderTree::rebuild()
     }
     if (m_row_to_see)
         m_row_to_see = m_cursor_row;
-    ++m_number;
+    const bool is_changed = m_rows != rows_before || m_cursor_row != cursor_before || m_row_to_see;
+    m_number = is_changed ? number_before + 1 : number_before;
 }
 
 const std::vector<FolderRow> & FolderTree::rows() const

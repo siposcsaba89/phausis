@@ -141,7 +141,6 @@ void checkSelecting(Application & application, Script & script, Report & report,
     report.check("the photo data shows the number too", script.find("#info .several")->IsVisible(true));
     application.explorer().toggleInfo();
     script.settle();
-    script.runFor(2500); // the folder watcher tells about the new files up to 2 s later
     const int frames = application.framesDrawn();
     script.runFor(2000);
     report.check("a selection draws nothing", application.framesDrawn() == frames);

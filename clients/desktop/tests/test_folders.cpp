@@ -65,6 +65,20 @@ TEST_F(Folders, TheWayOpensStepByStep)
     EXPECT_EQ(text(), "folders.computer\nData+\n  music\n  >photos+\n    2025\n");
 }
 
+TEST_F(Folders, NewsThatChangeNoRowChangeNoNumber)
+{
+    tree.show(ROOT / "photos");
+    answer(ROOT, {"photos", "music"});
+    static_cast<void>(tree.takeRowToSee());
+    const uint64_t number = tree.number();
+    tree.reload(ROOT);
+    answer(ROOT, {"music", "photos"});
+    EXPECT_EQ(tree.number(), number);
+    tree.reload(ROOT);
+    answer(ROOT, {"photos", "music", "new"});
+    EXPECT_NE(tree.number(), number);
+}
+
 TEST_F(Folders, AMissingFolderOrAClosedOneEndsTheWay)
 {
     tree.show(ROOT / "hidden" / "trip");

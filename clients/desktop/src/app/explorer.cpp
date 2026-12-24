@@ -174,9 +174,11 @@ void Explorer::load(const fs::path & folder)
                     m_watches.erase(drive);
             });
         post([this, folder, names = system::folderNames(folder)] {
+            const uint64_t number = m_tree.number();
             m_tree.setFolders(folder, names);
             look(m_tree.unknownIn(folder));
-            m_callbacks.on_change();
+            if (m_tree.number() != number)
+                m_callbacks.on_change();
         });
     });
 }
@@ -196,9 +198,11 @@ void Explorer::look(std::vector<fs::path> folders)
         }
         while (contents.size() < folders.size() && std::chrono::steady_clock::now() < end);
         post([this, contents, rest = std::vector(folders.begin() + std::ptrdiff_t(contents.size()), folders.end())] {
+            const uint64_t number = m_tree.number();
             m_tree.setContents(contents);
             look(rest);
-            m_callbacks.on_change();
+            if (m_tree.number() != number)
+                m_callbacks.on_change();
         });
     });
 }
