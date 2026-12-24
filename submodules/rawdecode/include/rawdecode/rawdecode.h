@@ -49,6 +49,14 @@ struct Preview
     int32_t height = 0;
 };
 
+/// A place at the distance r from the middle of the crop belongs at scale * (r + a r^3 + b r^5 + c r^7) in a straight picture.
+struct LensDistortion
+{
+    double unit; /// the distance 1, in pixels
+    double scale;
+    std::array<double, 3> terms; /// a, b and c
+};
+
 enum class ColourSpace
 {
     Srgb,
@@ -87,6 +95,7 @@ struct Info
     /// XYZ in daylight (D65) to camera RGB, row-major. Only for cameras without presets.
     std::optional<std::array<float, 9>> xyz_to_camera;
     std::vector<WhiteBalancePreset> wb_presets; /// ascending temperature
+    std::optional<LensDistortion> distortion; /// if the file tells it. Not checked
     std::vector<Preview> previews; /// embedded JPEGs
 };
 

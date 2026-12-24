@@ -705,6 +705,9 @@ inline Bytes makeRw2(const Bytes & samples, uint32_t raw_format = 4)
     Bytes balances;
     for (const uint32_t value : {2, 9, 512, 256, 384, 24, 320, 256, 640})
         put16(balances, value);
+    Bytes distortion;
+    for (const uint32_t value : {0, 0, 549, 0, 5197, 0, 358, 1, 6359, 69, 508, 65536 - 4958, 82, 569, 0, 0})
+        put16(distortion, value);
     Bytes file = {'I', 'I', 'U', 0, 0, 0, 0, 0};
     const uint32_t samples_at = append(file, samples);
     Directory root;
@@ -714,7 +717,8 @@ inline Bytes makeRw2(const Bytes & samples, uint32_t raw_format = 4)
         .shorts(0x001C, {128}).shorts(0x001D, {129}).shorts(0x001E, {130}).shorts(0x0024, {512}).shorts(0x0025, {256}).shorts(0x0026, {384})
         .bytes(0x0027, balances, 7).shorts(0x002D, {raw_format}).bytes(0x002E, wrapJpeg(tiff), 7)
         .shorts(0x002F, {6}).shorts(0x0030, {10}).shorts(0x0031, {114}).shorts(0x0032, {124})
-        .text(0x010F, "Panasonic").text(0x0110, "DMC-G3").shorts(0x0112, {8}).longs(0x0118, {samples_at});
+        .text(0x010F, "Panasonic").text(0x0110, "DMC-G3").shorts(0x0112, {8}).longs(0x0118, {samples_at})
+        .bytes(0x0119, distortion, 7);
     if (raw_format == 8)
         addStripes(root, samples_at, uint32_t(samples.size()));
     patch32(file, 4, root.appendTo(file));

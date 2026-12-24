@@ -41,6 +41,18 @@ TEST_F(Rw2Files, GiveTheKnownSettings)
     EXPECT_EQ(photos.readPreview(photo, 0)->size.width, 40);
 }
 
+TEST_F(Rw2Files, TellTheDistortionOfTheLens)
+{
+    const auto info = photos.readInfo(save(makeRw2(rw2Samples())));
+    ASSERT_TRUE(info && info->lens.distortion);
+    EXPECT_EQ(info->lens.distortion_source, model::LensDataSource::File);
+    const Eigen::Vector2d size(120.0, 112.0), middle = size / 2.0;
+    const auto in_the_file = [](double r) { return r * (1.0 + (6359.0 * r * r + 5197.0 * std::pow(r, 4) - 4958.0 * std::pow(r, 6)) / 32768.0); };
+    const auto straight = [&](double r) { return (info->lens.distortion->toStraight(middle + Eigen::Vector2d(0.6, 0.8) * r * 82.0, size) - middle).norm(); };
+    for (const double r : {0.2, 0.5, 0.8})
+        EXPECT_NEAR(straight(r) / straight(0.65), in_the_file(r) / in_the_file(0.65), 1e-3);
+}
+
 TEST_F(Rw2Files, SamplesThatAreTooLargeAreDamaged)
 {
     const auto samples = photos.readSensorData(save(makeRw2(rw2Samples(false))));

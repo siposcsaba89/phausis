@@ -42,7 +42,7 @@ Done: P0 (see "More raw formats" in `docs/implementation-notes.md`). The decisio
 - **White balance:** 0x24, 0x25, 0x26 (older: 0x11, 0x12). Presets with their light source: WBInfo 0x13 or WBInfo2 0x27.
 - **Size and crop:** 0x02, 0x03 sensor; 0x04 to 0x07 borders. 0x2F to 0x32 is the crop for the aspect ratio of the camera, not used: the JPEG in the file shows the whole area, too. **Pattern:** 0x09 (1 to 4).
 - **Orientation:** 0x0112. **Preview:** 0x2E (a whole JPEG with EXIF, usually 1920 pixels). Time, ISO, lens: the EXIF inside that JPEG.
-- **Lens corrections:** 0x0119 (distortion, 16 words with a checksum). First version: not read, Lensfun through the lens name as today.
+- **Lens corrections:** 0x0119 (distortion, 16 words with a checksum), **done 2026-12-24**, see "Distortion" in the RW2 section of `implementation-notes.md`.
 - **No colour matrix in the file** (checked in the tag list). See section 5.
 - Descriptions: ExifTool tag list https://exiftool.org/TagNames/PanasonicRaw.html ; dcraw https://dechifro.org/dcraw/dcraw.c .
 

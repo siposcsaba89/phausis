@@ -108,6 +108,18 @@ void readPresets(Info & info, const Ifd & tags)
                 addPreset(info, temperature, word(at + 2), word(at + 4), word(at + 6));
 }
 
+/// Sixteen words, with checksums at both ends. Checked by comparing photos of 18 cameras with their JPEGs.
+std::optional<LensDistortion> readDistortion(const Ifd & tags)
+{
+    const std::vector<uint8_t> data = tags.bytes(0x0119, 32);
+    const auto word = [&](size_t i) { return int16_t(u16(&data[i * 2], tags.byteOrder())); };
+    const auto share = [&](size_t i) { return word(i) / 32768.0; };
+    const bool is_on = (word(7) & 15) == 1;
+    if (!is_on || word(12) <= 0 || share(5) <= -0.5)
+        return std::nullopt;
+    return LensDistortion{.unit = double(word(12)), .scale = 1.0 / (1.0 + share(5)), .terms = {share(8), share(4), share(11)}};
+}
+
 std::string styleName(int64_t style)
 {
     switch (style)
@@ -196,6 +208,7 @@ std::unique_ptr<Format> openRw2(Reader & reader, Info & info)
 
     setWhiteBalance(info, double(tags.value(0x0024)), double(tags.value(0x0025)), double(tags.value(0x0026)));
     readPresets(info, tags);
+    info.distortion = optionalTag([&]() { return readDistortion(tags); });
     setListedMatrix(info);
     if (info.wb_presets.size() >= 2)
         info.xyz_to_camera.reset();
