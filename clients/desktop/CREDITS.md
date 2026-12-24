@@ -28,6 +28,7 @@ The window uses the work of others. The licence texts are in the folder `licence
 | Vulkan-Headers | Apache 2.0 or MIT | https://github.com/KhronosGroup/Vulkan-Headers |
 | SPIRV-Headers | MIT | https://github.com/KhronosGroup/SPIRV-Headers |
 | JSON for Modern C++ | MIT | https://github.com/nlohmann/json |
+| spdlog | MIT | https://github.com/gabime/spdlog |
 | Eigen | MPL 2.0 | https://eigen.tuxfamily.org |
 | itlib and robin-hood-hashing, used by RmlUi | MIT | https://github.com/iboB/itlib, https://github.com/martinus/robin-hood-hashing |
 
