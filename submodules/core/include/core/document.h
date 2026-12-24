@@ -63,6 +63,10 @@ public:
     /// Then nothing can change the edits.
     void setReadOnly(bool read_only);
     bool isReadOnly() const;
+    /// A JPEG. It can have a mark but no edits.
+    bool isOnlyShown() const;
+    /// Fails for both.
+    model::Result<void> checkEditable() const;
     void setListener(std::function<void(DocumentChange)> listener);
 
     [[nodiscard]] EditSession begin(Action action, Actor actor, GroupId group = GroupId::None);

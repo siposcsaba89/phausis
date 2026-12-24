@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <format>
 #include <iterator>
 #include <span>
 #include <string>
 #include <utility>
 #include "core/edit_files.h"
+#include "file_names.h"
 
 namespace fs = std::filesystem;
 
@@ -105,6 +107,50 @@ model::Result<fs::path> findJpegSubfolder(FileSystem & files, const fs::path & f
         };
         return names.empty() ? fs::path() : folder / *std::ranges::min_element(names, {}, distance);
     });
+}
+
+model::Result<RawNames> RawNames::read(FileSystem & files, const fs::path & folder, const std::vector<fs::path> & names,
+    bool with_exports)
+{
+    RawNames result;
+    result.add(folder, names);
+    if (!isJpegSubfolder(folder.filename()) && !(with_exports && isSameName(folder.filename(), EXPORT_SUBFOLDER)))
+        return result;
+    return files.fileNames(folder.parent_path()).transform([&](const std::vector<fs::path> & around) {
+        result.add(folder.parent_path(), around);
+        return std::move(result);
+    });
+}
+
+void RawNames::add(const fs::path & folder, const std::vector<fs::path> & names)
+{
+    for (const fs::path & name : names)
+        if (isRawName(name))
+        {
+            const auto [known, is_new] = m_raws.emplace(nameKey(name.stem()), folder / name);
+            if (!is_new && !isPhotoName(known->second.filename()) && isPhotoName(name))
+                known->second = folder / name;
+        }
+}
+
+const fs::path * RawNames::of(const fs::path & jpeg) const
+{
+    const auto raw = m_raws.find(nameKey(jpeg.stem()));
+    return raw == m_raws.end() ? nullptr : &raw->second;
+}
+
+model::Result<void> checkLoneJpeg(FileSystem & files, const fs::path & jpeg)
+{
+    const auto names = files.fileNames(jpeg.parent_path());
+    if (!names)
+        return std::unexpected(names.error());
+    const auto raws = RawNames::read(files, jpeg.parent_path(), *names);
+    if (!raws)
+        return std::unexpected(raws.error());
+    if (const fs::path * raw = raws->of(jpeg))
+        return std::unexpected(model::Error{model::ErrorCode::InvalidValue,
+            std::format("the JPEG belongs to the raw photo {}, use that one", toUtf8(*raw))});
+    return {};
 }
 
 JpegPairs::JpegPairs(std::shared_ptr<FileSystem> files, std::shared_ptr<model::PhotoSource> source,

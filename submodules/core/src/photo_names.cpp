@@ -70,12 +70,14 @@ using FilesOfFolder = std::pair<fs::path, std::vector<fs::path>>;
 
 void addTaken(NameFacts & facts, const FilesOfFolder & folder)
 {
-    std::unordered_set<Name> own_files, own_names;
+    std::unordered_set<Name> own_files, own_names, raw_names;
     for (NameFacts::Photo & photo : facts.photos)
         if (photo.photo.path.parent_path() == folder.first)
         {
             own_files.insert(nameKey(photo.photo.path.filename()));
             own_names.insert(nameKey(photo.photo.path.stem()));
+            if (!isJpegName(photo.photo.path))
+                raw_names.insert(nameKey(photo.photo.path.stem()));
         }
     std::set<Name> & taken = facts.taken[folder.first];
     std::unordered_set<Name> there;
@@ -83,8 +85,8 @@ void addTaken(NameFacts & facts, const FilesOfFolder & folder)
     {
         const Name name = nameKey(file);
         there.insert(name);
-        const bool goes_along = (isJpegName(file) || isSameName(file.extension(), ".xmp")) &&
-            own_names.contains(nameKey(file.stem()));
+        const bool goes_along = (isJpegName(file) && raw_names.contains(nameKey(file.stem()))) ||
+            (isSameName(file.extension(), ".xmp") && own_names.contains(nameKey(file.stem())));
         std::vector<Name> starts;
         for (size_t dot = name.find('.', 1); dot != name.npos; dot = name.find('.', dot + 1))
             starts.push_back(name.substr(0, dot));
@@ -104,6 +106,10 @@ FilesOfFolder listFolder(FileSystem & disk, const fs::path & folder)
     if (subfolder && !subfolder->empty())
         for (fs::path & name : disk.fileNames(*subfolder).value_or(std::vector<fs::path>()))
             if (isJpegName(name))
+                result.second.push_back(std::move(name));
+    if (isJpegSubfolder(folder.filename()))
+        for (fs::path & name : disk.fileNames(folder.parent_path()).value_or(std::vector<fs::path>()))
+            if (isRawName(name))
                 result.second.push_back(std::move(name));
     return result;
 }

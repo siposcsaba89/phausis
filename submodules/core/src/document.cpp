@@ -142,6 +142,19 @@ bool Document::isReadOnly() const
     return m_read_only;
 }
 
+bool Document::isOnlyShown() const
+{
+    return m_info->is_finished;
+}
+
+model::Result<void> Document::checkEditable() const
+{
+    if (isOnlyShown())
+        return std::unexpected(model::Error{model::ErrorCode::Unsupported,
+            "this photo is a JPEG, which can be viewed and rated but not edited"});
+    return m_read_only ? model::Result<void>(readOnly()) : model::Result<void>();
+}
+
 void Document::setListener(std::function<void(DocumentChange)> listener)
 {
     m_listener = std::move(listener);
@@ -155,6 +168,8 @@ EditSession Document::begin(Action action, Actor actor, GroupId group)
 model::Result<CommitResult> Document::apply(const model::EditPatch & patch, Action action, Actor actor,
     GroupId group)
 {
+    if (const auto editable = checkEditable(); !editable)
+        return std::unexpected(editable.error());
     const auto checked = checkPatch(patch, *m_profiles, state().get());
     if (!checked)
         return std::unexpected(checked.error());
@@ -172,7 +187,7 @@ model::Result<CommitResult> Document::applyMeasured(const model::EditPatch & pat
 
 CommitResult Document::addExternalChange(HistoryEntry entry)
 {
-    if (!m_history.add(std::move(entry)))
+    if (isOnlyShown() || !m_history.add(std::move(entry)))
         return CommitResult::NothingChanged;
     changed(DocumentChange::Edit);
     return CommitResult::Added;
@@ -180,7 +195,7 @@ CommitResult Document::addExternalChange(HistoryEntry entry)
 
 bool Document::undo()
 {
-    const bool moved = !m_read_only && m_history.undo();
+    const bool moved = checkEditable() && m_history.undo();
     if (moved)
         changed(DocumentChange::Edit);
     return moved;
@@ -188,7 +203,7 @@ bool Document::undo()
 
 bool Document::redo()
 {
-    const bool moved = !m_read_only && m_history.redo();
+    const bool moved = checkEditable() && m_history.redo();
     if (moved)
         changed(DocumentChange::Edit);
     return moved;
@@ -196,8 +211,8 @@ bool Document::redo()
 
 model::Result<void> Document::goTo(size_t history_position)
 {
-    if (m_read_only)
-        return readOnly();
+    if (const auto editable = checkEditable(); !editable)
+        return editable;
     const size_t before = m_history.position();
     const auto result = m_history.goTo(history_position);
     if (m_history.position() != before)
@@ -256,8 +271,8 @@ model::RenderRequest Document::imageRequest(const model::Rect & region, std::opt
 
 model::Result<CommitResult> Document::add(HistoryEntry entry)
 {
-    if (m_read_only)
-        return readOnly();
+    if (const auto editable = checkEditable(); !editable)
+        return std::unexpected(editable.error());
     entry.unknown_state_fields = m_history.current().unknown_state_fields;
     return addExternalChange(std::move(entry));
 }

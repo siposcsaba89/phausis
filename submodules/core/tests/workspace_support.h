@@ -48,8 +48,11 @@ public:
     {
         return std::unexpected(model::Error{ErrorCode::Unsupported, "not needed"});
     }
-    model::Result<model::Image> readPreview(const model::PhotoId &, int32_t) override
+    model::Result<model::Image> readPreview(const model::PhotoId & photo, int32_t) override
     {
+        const std::lock_guard lock(mutex);
+        if (const auto it = pictures.find(photo); it != pictures.end())
+            return it->second;
         return std::unexpected(model::Error{ErrorCode::Unsupported, "not needed"});
     }
     model::Result<model::JpegInfo> readJpegInfo(const fs::path & jpeg) override
@@ -72,6 +75,7 @@ public:
     std::mutex mutex;
     std::map<model::PhotoId, model::PhotoInfo> photos;
     std::map<fs::path, model::JpegInfo> jpegs;
+    std::map<model::PhotoId, model::Image> pictures;
     std::map<model::PhotoId, int> reads;
     std::function<std::optional<model::Metadata>(const fs::path &)> metadata_of; /// for files that are not in the lists
     bool throws = false;

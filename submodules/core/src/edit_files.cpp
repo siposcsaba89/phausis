@@ -2,12 +2,12 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <format>
 #include <map>
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include "core/jpeg_pairs.h"
 #include "edit_format.h"
 #include "text.h"
 
@@ -49,22 +49,30 @@ bool isOfAnotherPhoto(const std::string & text, const PhotoFingerprint & fingerp
     return parsed && parsed->fingerprint && (parsed->fingerprint->size != fingerprint.size ||
         parsed->fingerprint->start_hash != fingerprint.start_hash);
 }
-}
 
-bool isPhotoName(const fs::path & name)
+bool isUsableName(const fs::path & name)
 {
     try
     {
         const std::string text = toUtf8(name);
-        std::string extension = toUtf8(name.extension());
-        std::ranges::transform(extension, extension.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-        return std::ranges::contains(PHOTO_EXTENSIONS, extension) && isUtf8(text) &&
-            std::ranges::none_of(text, [](unsigned char c) { return c < 0x20; });
+        return isUtf8(text) && std::ranges::none_of(text, [](unsigned char c) { return c < 0x20; });
     }
     catch (const std::system_error &)
     {
         return false;
     }
+}
+}
+
+bool isPhotoName(const fs::path & name)
+{
+    return isUsableName(name) && std::ranges::any_of(PHOTO_EXTENSIONS,
+        [extension = name.extension()](std::string_view known) { return isSameName(extension, known); });
+}
+
+bool isJpegPhotoName(const fs::path & name)
+{
+    return isUsableName(name) && model::isJpegName(name);
 }
 
 fs::path defaultEditFolder()
@@ -80,6 +88,9 @@ EditFiles::EditFiles(std::shared_ptr<FileSystem> files, fs::path fallback_folder
 model::Result<LoadedEdit> EditFiles::load(const model::PhotoId & photo)
 {
     LoadedEdit result;
+    const bool is_jpeg = model::isJpegName(photo.path);
+    if (const auto checked = is_jpeg ? checkLoneJpeg(*m_files, photo.path) : model::Result<void>(); !checked)
+        return std::unexpected(checked.error());
     result.fingerprint = fingerprint(photo);
     const auto places = readPlaces(photo, result.fingerprint);
     if (!places)
@@ -102,12 +113,19 @@ model::Result<LoadedEdit> EditFiles::load(const model::PhotoId & photo)
     result.read_only = parsed->newer;
     if (parsed->newer)
         result.problem = savedByNewerVersion(path);
+    if (is_jpeg && result.edit && !result.edit->history.empty())
+    {
+        result.edit->history.clear();
+        result.read_only = true;
+    }
     return result;
 }
 
 model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const SavedEdit & edit,
     const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content)
 {
+    if (model::isJpegName(photo.path) && !edit.history.empty())
+        return std::unexpected(model::Error{model::ErrorCode::Unsupported, "a JPEG has no edits"});
     SaveResult result;
     const auto places = readPlaces(photo, fingerprint);
     if (!places)
@@ -231,7 +249,7 @@ model::Result<EditsOfPhoto> EditFiles::filesOf(const model::PhotoId & photo)
     });
 }
 
-model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & folder)
+model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & folder, bool is_inside)
 {
     auto names = m_files->fileNames(folder);
     if (!names)
@@ -239,6 +257,8 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
     std::ranges::sort(*names);
     auto fallback_names = m_files->fileNames(m_fallback_folder).value_or(std::vector<fs::path>());
     std::ranges::sort(fallback_names);
+    const auto raws = std::ranges::any_of(*names, model::isJpegName) ? RawNames::read(*m_files, folder, *names, is_inside) :
+        RawNames();
 
     std::map<fs::path, ListedFile> files;
     if (auto listed = m_files->listFiles(folder))
@@ -248,7 +268,8 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
     std::vector<ListedPhoto> result;
     for (const fs::path & name : *names)
     {
-        if (!isPhotoName(name))
+        const bool is_jpeg = raws && isJpegPhotoName(name) && !raws->of(name);
+        if (!is_jpeg && !isPhotoName(name))
             continue;
         const model::PhotoId photo{folder / name};
         std::optional<Found> found;
@@ -265,9 +286,9 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
         ListedPhoto listed{photo};
         if (const auto parsed = found ? parseEdit(found->text) : ParsedEdit(); parsed && found)
         {
-            listed.has_edit = !parsed->edit || !parsed->edit->history.empty();
+            listed.has_edit = !is_jpeg && (!parsed->edit || !parsed->edit->history.empty());
             listed.mark = parsed->edit ? parsed->edit->mark : Mark();
-            listed.is_edited = !parsed->edit || isEdited(*parsed->edit);
+            listed.is_edited = !is_jpeg && (!parsed->edit || isEdited(*parsed->edit));
         }
         if (const auto file = files.find(name); file != files.end() && file->second.times.modified)
         {

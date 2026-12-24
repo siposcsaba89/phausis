@@ -46,6 +46,8 @@ void exportPhoto(Workspace & workspace, const ExportOptions & options, const Kee
     workspace.submit({step.photo()}, [request, metadata, longest_side = options.longest_side,
         is_tiff = std::holds_alternative<model::TiffOptions>(options.image)](Command & command) {
         const Document & document = command.document();
+        if (document.isOnlyShown())
+            return command.finish(std::unexpected(document.checkEditable().error()));
         *request = document.imageRequest({}, longest_side, model::Priority::Export);
         if (is_tiff)
             request->format = model::OutputFormat::Rgb16;

@@ -105,9 +105,11 @@ void startCopy(Workspace & workspace, model::PhotoId from, std::vector<model::Ph
 {
     const auto number = std::make_shared<uint64_t>();
     workspace.submit({std::move(from)}, [=, &workspace](Command & command) {
-        const CopiedSettings copied = takeSettings(command.document(), settings);
+        const auto copied = takeSettings(command.document(), settings);
+        if (!copied)
+            return command.finish(std::unexpected(copied.error()));
         *number = startChange(workspace, photos, actor,
-            [copied](Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done) {
+            [copied = *copied](Workspace & workspace, model::PhotoId photo, Origin origin, CommandDone done) {
                 pasteSettings(workspace, std::move(photo), copied, origin, std::move(done));
             });
         command.finish(CommandResult{false, command.document().revision()});

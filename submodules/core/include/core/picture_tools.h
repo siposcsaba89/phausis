@@ -4,7 +4,7 @@
 #include <color/geometry.h>
 #include <model/image.h>
 
-namespace catalog
+namespace core
 {
 /// Images with 8 bits per colour and three colours. Turns an image as the sensor saw it.
 model::Image upright(model::Image image, color::Orientation orientation);

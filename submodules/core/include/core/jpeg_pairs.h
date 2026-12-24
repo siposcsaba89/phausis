@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -54,6 +55,30 @@ inline constexpr std::string_view JPEG_SUBFOLDER = "JPEG";
 bool isJpegSubfolder(const std::filesystem::path & name);
 /// The folder for JPEGs in another one, "JPEG" before "jpg". Empty when there is none or only a link.
 model::Result<std::filesystem::path> findJpegSubfolder(FileSystem & files, const std::filesystem::path & folder);
+
+/// The usual name of the folder for exported photos, beside them.
+inline constexpr std::string_view EXPORT_SUBFOLDER = "Export";
+
+/// Tells only by the names which JPEGs of a folder belong to a raw file, also of a kind that cannot be read. The others are
+/// photos of their own. A JPEG in a folder "JPEG" or "jpg" can also belong to a raw file around that folder.
+class RawNames
+{
+public:
+    /// The names are those in the folder. With exports, also a JPEG in a folder for exported photos can belong to a raw
+    /// file around it.
+    static model::Result<RawNames> read(FileSystem & files, const std::filesystem::path & folder,
+        const std::vector<std::filesystem::path> & names, bool with_exports = false);
+
+    /// The raw file of a JPEG, null when there is none.
+    const std::filesystem::path * of(const std::filesystem::path & jpeg) const;
+private:
+    void add(const std::filesystem::path & folder, const std::vector<std::filesystem::path> & names);
+
+    std::map<std::filesystem::path::string_type, std::filesystem::path> m_raws;
+};
+
+/// Fails with InvalidValue when the JPEG belongs to a raw file.
+model::Result<void> checkLoneJpeg(FileSystem & files, const std::filesystem::path & jpeg);
 
 /// Finds JPEGs with the same name as a photo beside them. Calls block, so they belong on a worker, and only read.
 class JpegPairs

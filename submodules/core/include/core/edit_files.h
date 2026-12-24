@@ -80,13 +80,15 @@ struct EditsOfPhoto
     std::vector<std::filesystem::path> uncertain; /// as in EditCopy
 };
 
-/// By its extension. False also for names that no command accepts.
+/// A raw photo by its extension. False also for names that no command accepts.
 bool isPhotoName(const std::filesystem::path & name);
+/// The same for a JPEG. It is a photo only when it belongs to no raw file, see RawNames.
+bool isJpegPhotoName(const std::filesystem::path & name);
 /// The fallback folder of all PixelLight programs, so that they see the same edits.
 std::filesystem::path defaultEditFolder();
 
 /// The only class that knows where edits are stored. In the fallback folder, photos that had the same path at different
-/// times, as on a reused memory card, have a file each. Calls block, so they belong on a worker. There must be only one
+/// times, as on a reused memory card, have a file each. For a JPEG it stores only the mark. Calls block, so they belong on a worker. There must be only one
 /// call for a photo at a time.
 class EditFiles
 {
@@ -110,8 +112,9 @@ public:
     /// All files with the edit of this photo.
     model::Result<EditsOfPhoto> filesOf(const model::PhotoId & photo);
     /// The photos directly in a folder, sorted by name. It changes no file, so an edit whose photo was renamed counts only
-    /// after the photo was loaded.
-    model::Result<std::vector<ListedPhoto>> listPhotos(const std::filesystem::path & folder);
+    /// after the photo was loaded. JPEGs without a raw file are photos too. Inside a larger listing, exported ones belong to
+    /// their raw file in the folder around.
+    model::Result<std::vector<ListedPhoto>> listPhotos(const std::filesystem::path & folder, bool is_inside = false);
 private:
     struct Found
     {

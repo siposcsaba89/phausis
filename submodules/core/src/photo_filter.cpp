@@ -9,10 +9,11 @@ bool PhotoFilter::needsDetails() const
     return !camera.empty() || !lens.empty() || min_iso || max_iso || from || to;
 }
 
-bool PhotoFilter::matches(const Mark & mark, bool edited, const PhotoDetails * details) const
+bool PhotoFilter::matches(const ListedPhoto & photo, const PhotoDetails * details) const
 {
+    const Mark & mark = photo.mark;
     if (mark.rating < min_rating || mark.rating > max_rating || (!flags.empty() && !flags.contains(mark.flag)) ||
-        (is_edited && *is_edited != edited))
+        (is_edited && *is_edited != photo.is_edited) || (is_jpeg && *is_jpeg != model::isJpegName(photo.photo.path)))
         return false;
     if (!needsDetails())
         return true;

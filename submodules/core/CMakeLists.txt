@@ -50,6 +50,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/presets.h
     include/${PROJECT_NAME}/photo_filter.h
     include/${PROJECT_NAME}/photo_search.h
+    include/${PROJECT_NAME}/picture_tools.h
     include/${PROJECT_NAME}/photo_names.h
     include/${PROJECT_NAME}/photo_profiles.h
     include/${PROJECT_NAME}/value.h
@@ -97,6 +98,8 @@ add_library(${PROJECT_NAME} STATIC
     src/imported_store.cpp
     src/jobs.cpp
     src/jpeg_pairs.cpp
+    src/jpeg_preview.cpp
+    src/jpeg_preview.h
     src/main_queue.cpp
     src/main_queue.h
     src/param_list.cpp
@@ -109,6 +112,7 @@ add_library(${PROJECT_NAME} STATIC
     src/photo_names.cpp
     src/photo_profiles.cpp
     src/photo_search.cpp
+    src/picture_tools.cpp
     src/preset_commands.cpp
     src/preset_commands.h
     src/presets.cpp
@@ -184,11 +188,13 @@ if (BUILD_UNIT_TESTS)
         tests/test_history.cpp
         tests/test_import.cpp
         tests/test_jobs.cpp
+        tests/test_jpeg_photos.cpp
         tests/test_param_list.cpp
         tests/test_photo_changes.cpp
         tests/test_photo_names.cpp
         tests/test_photo_profiles.cpp
         tests/test_photo_search.cpp
+        tests/test_picture_tools.cpp
         tests/test_presets.cpp
         tests/test_saving.cpp
         tests/test_threads.cpp

@@ -1,11 +1,11 @@
-#include "catalog/thumbnail.h"
+#include "core/picture_tools.h"
 
 #include <algorithm>
 #include <cmath>
 #include <span>
 #include <vector>
 
-namespace catalog
+namespace core
 {
 namespace
 {

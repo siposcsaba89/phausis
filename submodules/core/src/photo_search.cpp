@@ -49,7 +49,7 @@ public:
 private:
     model::Result<void> add(const fs::path & folder)
     {
-        return listFolder(*m_files, m_catalogue.get(), folder).transform([&](std::vector<CataloguedPhoto> && listed) {
+        return listFolder(*m_files, m_catalogue.get(), folder, folder != m_search.folder).transform([&](std::vector<CataloguedPhoto> && listed) {
             std::ranges::move(listed, std::back_inserter(m_result.photos));
         });
     }
@@ -157,7 +157,7 @@ void chooseAndSort(PhotoSearchResult & result, const PhotoSearch & search)
     {
         const CataloguedPhoto & photo = result.photos[i];
         fs::path::string_type name = nameKey(photo.photo.photo.path.filename());
-        if (name.contains(part) && search.filter.matches(photo.photo.mark, photo.photo.is_edited,
+        if (name.contains(part) && search.filter.matches(photo.photo,
             photo.facts.details ? &*photo.facts.details : nullptr))
             entries.push_back({valueOf(photo, search.sort_by), std::move(name), i});
     }
@@ -176,9 +176,10 @@ void chooseAndSort(PhotoSearchResult & result, const PhotoSearch & search)
 }
 }
 
-model::Result<std::vector<CataloguedPhoto>> listFolder(EditFiles & files, PhotoCatalogue * catalogue, const fs::path & folder)
+model::Result<std::vector<CataloguedPhoto>> listFolder(EditFiles & files, PhotoCatalogue * catalogue, const fs::path & folder,
+    bool is_inside)
 {
-    auto listed = files.listPhotos(folder);
+    auto listed = files.listPhotos(folder, is_inside);
     if (!listed)
         return std::unexpected(listed.error());
     std::vector<KnownPhotoFacts> facts = catalogue ? catalogue->update(folder, *listed) : std::vector<KnownPhotoFacts>();
@@ -242,6 +243,8 @@ model::Result<uint64_t> startMeasuring(Workspace & workspace, std::vector<model:
             if (*stop)
                 return;
             measured.result = withoutExceptions([&]() -> model::Result<JobResult> {
+                if (model::isJpegName(photo.path))
+                    return std::unexpected(model::Error{model::ErrorCode::Unsupported, "the sharpness of a JPEG is not measured"});
                 const auto size = disk->size(photo.path);
                 const auto time = disk->modified(photo.path);
                 if (!size || !time)
