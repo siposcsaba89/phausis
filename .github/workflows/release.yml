@@ -1,0 +1,152 @@
+name: Release
+
+# This runs on a private computer. Never let it start from pull_request or any other event a stranger can cause.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VISUAL_STUDIO: E:\tools\VisualStudio\VisualStudio2026
+  LLVM: E:/tools/llvm/bin
+  NINJA: E:/tools/bin/ninja.exe
+  VCPKG: E:/vcpkg
+  INNO_SETUP: E:\tools\innosetup-7.1.1
+  GH: E:\tools\gh\gh.exe
+  PUBLISHER: ''
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Get the submodules
+        env:
+          # The name of the secret with read access to the CVLight repository. Without it the git login of the runner is used.
+          CVLIGHT_TOKEN: ${{ secrets.CVLIGHT_TOKEN }}
+          GIT_TERMINAL_PROMPT: 0
+          GCM_INTERACTIVE: never
+        run: |
+          if ($env:CVLIGHT_TOKEN) {
+              $login = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("token:$env:CVLIGHT_TOKEN"))
+              "::add-mask::$login"
+              $env:GIT_CONFIG_COUNT = 1
+              $env:GIT_CONFIG_KEY_0 = 'http.https://siposcsaba89.visualstudio.com/.extraheader'
+              $env:GIT_CONFIG_VALUE_0 = "Authorization: Basic $login"
+          }
+          git submodule sync
+          git submodule update --init --force
+
+      - name: Find the version
+        id: version
+        run: |
+          dotnet tool restore
+          $version = dotnet dotnet-gitversion /nofetch /nonormalize /showvariable SemVer
+          if ($LASTEXITCODE -ne 0) { throw "GitVersion failed: $version" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+              throw "The tag is $env:GITHUB_REF_NAME, but the version is $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "Version $version" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Configure
+        shell: cmd
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          call "%VISUAL_STUDIO%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake -S . -B build/release -G "Ninja Multi-Config" ^
+            -DCMAKE_MAKE_PROGRAM=%NINJA% ^
+            -DCMAKE_C_COMPILER=%LLVM%/clang-cl.exe ^
+            -DCMAKE_CXX_COMPILER=%LLVM%/clang-cl.exe ^
+            -DCMAKE_LINKER=%LLVM%/lld-link.exe ^
+            -DCMAKE_AR=%LLVM%/llvm-lib.exe ^
+            -DCMAKE_RC_COMPILER=%LLVM%/llvm-rc.exe ^
+            -DCMAKE_TOOLCHAIN_FILE=%VCPKG%/scripts/buildsystems/vcpkg.cmake ^
+            -DVCPKG_MANIFEST_MODE=OFF ^
+            -DVCPKG_TARGET_TRIPLET=x64-windows ^
+            "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" ^
+            "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%%_PDB%%" ^
+            -DBUILD_DESKTOP=ON ^
+            -DBUILD_UNIT_TESTS=ON ^
+            -DBUILD_EXAMPLES=OFF ^
+            "-DPIXELLIGHT_VERSION=%VERSION%" ^
+            "-DPIXELLIGHT_PUBLISHER=%PUBLISHER%"
+
+      - name: Build
+        shell: cmd
+        run: |
+          call "%VISUAL_STUDIO%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --build build/release --config Release -j 6
+
+      - name: Test without the graphics card
+        run: ctest --test-dir build/release -C Release -LE gpu -j 6 --output-on-failure
+
+      - name: Collect the program folder
+        run: |
+          cmake --install build/release --config Release --component release --prefix build/release/PixelLight
+          if ($LASTEXITCODE -ne 0) { throw 'The program folder is not complete' }
+          New-Item -ItemType Directory build/release/pdb | Out-Null
+          Copy-Item build/release/clients/*/Release/pixellight*.pdb build/release/pdb
+
+      - name: Make the installer
+        run: |
+          & "$env:INNO_SETUP\ISCC.exe" /Qp "/DProgramFolder=$PWD\build\release\PixelLight" "/O$PWD\build\release\installer" release\pixellight.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+          $installer = Get-Item build/release/installer/*.exe
+          "$((Get-FileHash $installer).Hash.ToLower())  $($installer.Name)" | Set-Content "$installer.sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: build/release/installer/
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdb
+          path: build/release/pdb/
+          if-no-files-found: error
+          retention-days: 90
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: installer
+
+      - name: Make the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $options = @('--repo', $env:GITHUB_REPOSITORY, '--verify-tag', '--title', "PixelLight $env:VERSION", '--generate-notes')
+          if ($env:VERSION -like '*-*') { $options += '--prerelease' }
+          & $env:GH release create $env:GITHUB_REF_NAME (Get-ChildItem installer -File).FullName @options
