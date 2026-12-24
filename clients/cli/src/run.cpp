@@ -18,6 +18,7 @@
 #include <common/program.h>
 #include <common/real_paths.h>
 #include <common/settings.h>
+#include <common/version.h>
 #include <render/gpu_renderer.h>
 #include "call.h"
 #include "help.h"
@@ -287,6 +288,11 @@ int runCommand(const Call & call, core::FileSystem & files)
 
 int run(const std::vector<std::string> & words)
 {
+    if (words.size() == 1 && words.front() == "--version")
+    {
+        std::cout << "pixellight-cli " << common::version() << "\n";
+        return Done;
+    }
     const auto call = parseCall(words);
     if (!call)
     {

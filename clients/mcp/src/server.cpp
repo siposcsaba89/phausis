@@ -7,6 +7,7 @@
 #include <utility>
 #include <common/program.h>
 #include <common/real_paths.h>
+#include <common/version.h>
 #include <core/command_list.h>
 #include "tools.h"
 
@@ -38,7 +39,7 @@ constexpr std::string_view NO_FOLDER =
 
 Json serverInfo()
 {
-    return {{"name", "pixellight"}, {"title", "PixelLight"}, {"version", "0.1.0"}};
+    return {{"name", "pixellight"}, {"title", "PixelLight"}, {"version", common::version()}};
 }
 
 Json capabilities()

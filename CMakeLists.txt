@@ -13,6 +13,7 @@ option(BUILD_DESKTOP "Build the window, requires rmlui, sdl3 and volk" OFF)
 if (BUILD_UNIT_TESTS)
     enable_testing()
 endif()
+include(cmake/program_version.cmake)
 
 #these are loacal submodules, but repositories will be created for them
 add_subdirectory(submodules/plutils)
