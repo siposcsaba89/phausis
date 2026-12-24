@@ -15,6 +15,8 @@
 
 namespace common
 {
+class WorkLog;
+
 /// The workspace with everything around it except the renderer, the same for the window, the command line and MCP.
 class Program
 {
@@ -24,6 +26,7 @@ public:
         std::shared_ptr<core::GalleryHistory> gallery = std::make_shared<core::GalleryHistory>(),
         std::shared_ptr<core::ImportPlaces> places = core::systemImportPlaces(),
         std::optional<std::filesystem::path> catalogue = {});
+    ~Program();
 
     core::Workspace & workspace();
     /// One message for each profile file that was left out.
@@ -36,6 +39,7 @@ private:
     DataLock m_lock;
     std::vector<std::string> m_profile_problems;
     core::Workspace m_workspace;
+    std::unique_ptr<WorkLog> m_work_log;
 };
 
 /// The folder of the program file, with the folders "profiles" and "lenses" in it.

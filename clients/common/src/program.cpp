@@ -1,7 +1,6 @@
 #include "common/program.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <thread>
 #include <utility>
 #include <analysis/photo_analysis.h>
@@ -12,9 +11,11 @@
 #include <core/file_system.h>
 #include <core/presets.h>
 #include <core/workers.h>
+#include <log/log.h>
 #include <rawio/jpeg_files.h>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
+#include "work_log.h"
 #ifdef _WIN32
 #include <Windows.h>
 #endif
@@ -37,9 +38,14 @@ const std::shared_ptr<const rawio::LensList> & lensList()
 Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
     std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places, std::optional<fs::path> catalogue) :
     m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake), std::move(gallery), std::move(places),
-        std::move(catalogue)))
+        std::move(catalogue))),
+    m_work_log(std::make_unique<WorkLog>(m_workspace))
 {
+    for (const std::string & problem : m_profile_problems)
+        logging::warning("{}", problem);
 }
+
+Program::~Program() = default;
 
 core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
     std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places, std::optional<fs::path> catalogue)
@@ -63,7 +69,7 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
         .presets = std::make_shared<core::PresetFiles>(files, core::defaultPresetFolder()),
         .imported = catalog::openImportedFiles(catalog::defaultImportedFile()),
         .catalogue = catalog::openCatalogue(catalogue.value_or(catalog::defaultCatalogueFile()),
-            [](const std::string & problem) { std::fprintf(stderr, "%s\n", problem.c_str()); }),
+            [](const std::string & problem) { logging::warning("{}", problem); }),
         .background = std::make_shared<core::WorkerThreads>(std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u), true),
         .places = std::move(places),
         .wake = std::move(wake)};
