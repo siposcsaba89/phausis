@@ -1997,8 +1997,8 @@ The crop for other aspect ratios and the lens data in the file (0xF00B, 0xF00F, 
 
 `baseline_exposure` is -0.72 minus the RawExposureBias. Before, it was minus the bias, and photos were too bright, with white skies.
 
-**What the bias holds**, from the starts of 45 files of 37 models with this record: a fixed value of the body, exactly -1 for DR200 and -2 for DR400, and a shift for raised ISO (X70 at 6400: -1.67, X-T10 at 4000: -1.05, X-H1 at 800: -0.30)
-or for the ISO below the normal range (X-T30 at 100: +1). The fixed value is -0.72 for most bodies, -0.49 for GFX, -0.58 for X20, X30 and XQ1, and 0 for X-A3 and later X-A, X-T100, X-T200, XF10 and FinePix.
+**What the bias holds**, from 50 files of 45 models with this record: a fixed value of the body, exactly -1 for DR200 and -2 for DR400 (one file, XF1), and a shift for raised ISO (X70 at 6400: -1.67, X-T10 at 4000: -1.05, X-H1 at 800: -0.30)
+or for the ISO below the normal range (X-T30 at 100: +1). The fixed value is -0.72 for most bodies, -0.49 for GFX, -0.58 for X20, X30 and XQ1, and 0 for X-A3, X-A5, X-A7, X-A10, X-T100, X-T200, XF10, X10, XF1, X-S1 and FinePix.
 
 **Measured** with `tools/raw_check/brightness.py`: our export with default settings against the JPEG of the camera, median difference of the middle tones in stops, positive when ours is brighter.
 
@@ -2013,7 +2013,7 @@ By maker, Nikon, Canon and most Sony are darker than their JPEG (about -0.4), Pe
 - **One number for all bodies.** With the fixed value of each body as the normal one, the bodies with 0 would be 0.3 stops too bright instead of 0.55 too dark, but this needs a list of models. The darker side is the safer one.
 - **Darkest now:** X70 at ISO 6400 (-1.0), X-A3 with DR200 (-0.9), X-A5, X-T100, X100 and X-H2S (about -0.55). With DR200 the camera also lifts the shadows, which we don't do.
 - **Brightest now:** X-Pro1 (+0.5).
-- DR400 was only seen in files that do not open (XF1), so it follows from the rule and is not measured.
+- DR400 was only seen in files that do not open, so it follows from the rule and is not measured. The S5 Pro and S200EXR store 0 with it.
 
 ## X-Trans: description of the mosaic (package X1)
 
