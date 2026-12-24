@@ -21,6 +21,9 @@ State of the work on branch `devel`, December 2026. Read "Setting up another mac
      `CMAKE_AR` = `llvm-lib.exe`, `CMAKE_RC_COMPILER` = `llvm-rc.exe`
    - `VCPKG_MANIFEST_MODE=OFF`, `VCPKG_TARGET_TRIPLET=x64-windows`, `BUILD_EXAMPLES=ON`
    - configure and build from a Visual Studio x64 environment (vcvars64)
+
+   To only build and test what a release has, no such file is needed: the presets `release-clang` and `release-msvc` of
+   `CMakePresets.json` take everything from `VCPKG_ROOT` and `PATH`. See "The compiler and the presets" in `docs/release.md`.
 5. Only to change kernels: `vcpkg install clspv:x64-windows --overlay-ports=<vcpkg_custom_ports>/ports`, or the feature `kernels` in
    manifest mode. Then run `python submodules/CVLight/tools/compile_kernels.py <vcpkg>/installed/x64-windows/tools/clspv`, or with
    the folder `vcpkg_installed/<host triplet>/tools/clspv` in the build folder.
