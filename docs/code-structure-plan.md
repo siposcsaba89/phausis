@@ -54,6 +54,10 @@ Before, it also needed a member, its construction with callbacks, its destructio
 The settings file is read and changed only through `common::SettingsStore`. A change goes into the file as it is then, so the window and the MCP server keep
 each other's changes. `subscribe()` is for parts that must hear of a change.
 
+A setting for the first page of the settings window needs no line there: the part returns a field from `Part::settings()`. An action that the user can give
+another key has an `area` in `ACTIONS` and its name as `action_name.*` in the texts. Texts and menus never contain a key: `{hint.undo}` and `{key.undo}` in a
+text, and `Shared::keyOf()` in a menu, give the present one.
+
 Done differently in step 5: the picture flow, the pointer tools and the explorer are no parts. They were there before the list, others need them, and the order
 of their ends matters. Opening photos, zoom, the tools and the menu stay in `Application`, too.
 
