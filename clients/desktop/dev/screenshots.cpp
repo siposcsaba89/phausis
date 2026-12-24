@@ -362,7 +362,10 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         }
         save(std::string(photo ? "photo_" : "empty_") + name);
         if (!photo)
+        {
+            showSettings(application, script, name, save);
             continue;
+        }
         script.press(script.onThumb("exposure"));
         script.move(script.onRail("exposure", 0.54f), true);
         script.runFor(300);
@@ -403,7 +406,12 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
         script.settle();
     }
-    if (photo)
+    if (!photo)
+    {
+        application.drawToImage(model::Size{820, 520});
+        showSettings(application, script, "small", save);
+    }
+    else
     {
         application.drawToImage(model::Size{820, 520});
         save("photo_small");

@@ -17,7 +17,18 @@ PanelTasks::PanelTasks(const Shared & shared, CurveTool & curve, PhotoCounts & c
     if (saved.folded)
         m_folded = *saved.folded;
     m_order = saved.section_order;
-    m_saved = settings();
+    m_saved = toSave();
+}
+
+std::vector<DialogField> PanelTasks::settings(const Texts & texts)
+{
+    return {{.label = texts("settings_window.section_order"),
+        .note = texts("settings_window.section_order_note"),
+        .button = texts("menu.original_order"),
+        .press = [this] {
+            m_order.clear();
+            m_shared.redraw();
+        }}};
 }
 
 void PanelTasks::toggleSection(const std::string & id)
@@ -32,7 +43,7 @@ std::vector<MenuItem> PanelTasks::menuOf(Rml::Element * element)
         [this](SectionOrder order) { m_order = std::move(order); });
 }
 
-common::EditorSettings PanelTasks::settings() const
+common::EditorSettings PanelTasks::toSave() const
 {
     return {.curve_background = std::string(nameOf(m_curve.background())), .folded = m_folded, .section_order = m_order,
         .histogram_area = std::string(nameOf(m_counts.area())), .map_shown = m_map.isOn()};
@@ -40,7 +51,7 @@ common::EditorSettings PanelTasks::settings() const
 
 void PanelTasks::save()
 {
-    const common::EditorSettings now = settings();
+    const common::EditorSettings now = toSave();
     if (now != m_saved)
         m_shared.settings.change([&](common::Settings & settings) { settings.editor = now; });
     m_saved = now;

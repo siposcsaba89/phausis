@@ -22,6 +22,7 @@ public:
         ReadScreen read);
 
     void addActions(Actions & actions) override;
+    std::vector<DialogField> settings(const Texts & texts) override;
     /// Looks at the screen again when it can be another one, or can have other colours.
     void handle(const SDL_Event & event) override;
 private:
@@ -29,6 +30,8 @@ private:
     void choose(ScreenChoice choice);
     void apply();
     void ask();
+    ScreenSource source() const;
+    DialogField choiceField(const Texts & texts);
     DialogContent describe(const Texts & texts);
 
     const Shared & m_shared;

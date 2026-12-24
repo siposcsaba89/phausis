@@ -207,13 +207,15 @@
 .photos.narrowest .size icon[name="photo"]:not(.large) { display: none; }
 .photos.narrowest .size-slider { width: 56dp; }
 .photos.narrowest #filters .opener { max-width: 140dp; }
-@media (max-width: 1800dp) {
+@media (max-width: 2000dp) {
     .search input { width: 160dp; }
+}
+@media (max-width: 1910dp) {
     .search ~ .tool:not(.export) .label { display: none; }
     .search ~ .tool:not(.export) icon { margin-right: 0; }
     .search ~ .tool:not(.export) { padding: 0 9dp; }
 }
-@media (max-width: 1560dp) {
+@media (max-width: 1620dp) {
     .search ~ .tool .label { display: none; }
     .search ~ .tool icon { margin-right: 0; }
     .search ~ .tool { padding: 0 9dp; }

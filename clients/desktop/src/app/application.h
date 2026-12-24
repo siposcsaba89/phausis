@@ -35,7 +35,7 @@
 #include "app/screen_colour_tasks.h"
 #include "app/ui.h"
 #include "gpu/graphics.h"
-#include "logic/actions.h"
+#include "logic/key_table.h"
 #include "logic/crop_tool.h"
 #include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
@@ -217,6 +217,8 @@ private:
     void hideLabel();
     /// Reads the RML file again, with other texts.
     void reloadWindow();
+    /// Also when another program has changed them.
+    void takeKeys();
     void toggleMaximised();
     void choosePath(bool folder);
     /// The function is called with the answer on the main thread, or never when the user chooses nothing.
@@ -266,6 +268,7 @@ private:
     bool m_window_is_outdated = false;
     std::unique_ptr<Ui> m_ui;
     Actions m_actions;
+    KeyTable m_keys;
 
     std::unique_ptr<common::Program> m_program;
     core::Workspace * m_workspace = nullptr; /// of the program

@@ -16,8 +16,10 @@
 #include "app/key_press.h"
 #include "app/language_tasks.h"
 #include "app/resources.h"
+#include "app/settings_window.h"
 #include "app/screen_notes.h"
 #include "logic/history_list.h"
+#include "logic/key_texts.h"
 #include "logic/log_error.h"
 #include "logic/messages.h"
 #include "system/system.h"
@@ -149,6 +151,8 @@ model::Result<void> Application::start()
     if (m_options.language.empty())
         m_options.language = m_settings->now().language;
     m_texts.choose(bestLanguage(m_texts, m_options.language));
+    m_keys = KeyTable(m_settings->now().keys);
+    putKeys(m_texts, m_keys);
     logging::fact("Language of the window: " + m_texts.language());
 
     auto lock = common::DataLock::take();
@@ -265,6 +269,7 @@ void Application::startCore(common::DataLock lock)
         .settings = *m_settings,
         .texts = m_texts,
         .actions = m_actions,
+        .keys = m_keys,
         .ui = *m_ui,
         .dialogs = *m_dialogs,
         .progress = *m_progress,
@@ -285,15 +290,18 @@ void Application::startCore(common::DataLock lock)
         }});
     startParts();
     addActions();
+    m_settings->subscribe([this] { takeKeys(); });
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
 }
 
 void Application::startParts()
 {
-    m_panel = &addPart<PanelTasks>(*m_curve, m_counts, m_map);
     addPart<LanguageTasks>(m_texts, m_options.language);
+    addPart<ScreenColourTasks>(m_window.get(), *m_graphics, m_options.screen_choice, m_options.read_screen);
+    m_panel = &addPart<PanelTasks>(*m_curve, m_counts, m_map);
     addPart<HelpTasks>();
+    addPart<SettingsWindow>(m_parts);
     auto & settings = addPart<SettingsTasks>();
     auto & presets = addPart<PresetTasks>(settings);
     m_marks = &addPart<MarkTasks>();
@@ -310,7 +318,6 @@ void Application::startParts()
         showImported(job, root);
     });
     m_report = &addPart<ReportTasks>(m_options.report_folder);
-    addPart<ScreenColourTasks>(m_window.get(), *m_graphics, m_options.screen_choice, m_options.read_screen);
 }
 
 void Application::run()
@@ -323,9 +330,19 @@ void Application::run()
     }
 }
 
+void Application::takeKeys()
+{
+    KeyTable keys(m_settings->now().keys);
+    if (keys == m_keys)
+        return;
+    m_keys = std::move(keys);
+    m_shared->reload_window();
+}
+
 void Application::reloadWindow()
 {
     m_window_is_outdated = false;
+    putKeys(m_texts, m_keys);
     m_label.dismiss();
     if (!m_ui->reload())
         return;
@@ -990,10 +1007,10 @@ void Application::handleKey(SDL_Event & event)
 std::optional<Action> Application::actionFor(const SDL_KeyboardEvent & event) const
 {
     const KeyPress press = keyPressOf(event);
-    const std::optional<Action> action = Action::find(press, m_in_gallery ? Scope::Gallery : Scope::Editor, m_ui->isTyping());
+    const std::optional<Action> action = m_keys.find(press, m_in_gallery ? Scope::Gallery : Scope::Editor, m_ui->isTyping());
     if (!action)
         return action;
-    const bool is_for_curve = *action == "previous" || *action == "next" || *action == "recycle";
+    const bool is_for_curve = press.key == KeyPress::Left || press.key == KeyPress::Right || press.key == KeyPress::Delete;
     if ((is_for_curve && !m_in_gallery && m_ui->isOnCurve()) || (*action == "finish_crop" && m_tool != Tool::Crop) ||
         (press.key == KeyPress::Return && m_ui->isOnButton()))
         return std::nullopt;
@@ -1122,7 +1139,8 @@ void Application::addActions()
     m_actions.add("show_history", {.run = [this] { showHistory(); }, .is_enabled = [this] { return canShowHistory(); }});
     m_actions.add("cancel", {[this] { cancel(); }});
     m_actions.add("dismiss_notice", {[this] { m_editor->dismissNotice(); }});
-    m_actions.add("full_screen", {[this] { toggleFullScreen(); }});
+    m_actions.add("full_screen", {.run = [this] { toggleFullScreen(); },
+        .is_on = [this] { return (SDL_GetWindowFlags(m_window.get()) & SDL_WINDOW_FULLSCREEN) != 0; }});
     m_actions.add("minimise", {[this] { SDL_MinimizeWindow(m_window.get()); }});
     m_actions.add("maximise", {[this] { toggleMaximised(); }});
     m_actions.add("close", {[this] { m_running = false; }});

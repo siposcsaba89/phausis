@@ -6,6 +6,7 @@
 #include <core/jpeg_pairs.h>
 #include <core/folder_changes.h>
 #include "logic/file_messages.h"
+#include "logic/key_texts.h"
 #include "logic/messages.h"
 
 namespace fs = std::filesystem;
@@ -190,45 +191,45 @@ void FileTasks::showPhotoMenu(model::Point place)
                 if (list == m_gallery.listNumber())
                     m_callbacks.open_photo(photo);
             },
-            .keys = texts("menu.key_enter")});
+            .keys = "Enter"});
     const Photos current = m_shared.currentPhoto();
-    const auto settings = [&](std::string_view label, SettingsAction action, const Photos & of, const char * keys, bool is_enabled) {
+    const auto settings = [&](std::string_view label, SettingsAction action, const Photos & of, std::string keys, bool is_enabled) {
         items.push_back({.label = texts(label),
             .action = [this, action, of] { m_others.settings.run(action, of); },
-            .keys = keys,
+            .keys = std::move(keys),
             .starts_group = action == SettingsAction::Copy && !items.empty(),
             .is_enabled = is_enabled});
     };
     const bool has_raw = !withoutJpegs(photos).empty();
     const bool can_paste = has_raw && m_others.settings.canPaste();
-    settings("menu.copy_settings", SettingsAction::Copy, current, "Ctrl+C", !withoutJpegs(current).empty());
-    settings("menu.paste_settings", SettingsAction::Paste, photos, "Ctrl+V", can_paste);
-    settings("menu.choose_settings", SettingsAction::Choose, photos, "Ctrl+Shift+V", can_paste);
+    settings("menu.copy_settings", SettingsAction::Copy, current, m_shared.keyOf("copy_settings"), !withoutJpegs(current).empty());
+    settings("menu.paste_settings", SettingsAction::Paste, photos, m_shared.keyOf("paste_settings"), can_paste);
+    settings("menu.choose_settings", SettingsAction::Choose, photos, m_shared.keyOf("choose_settings"), can_paste);
     settings("menu.reset_settings", SettingsAction::Reset, photos, "", has_raw);
     items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_others.presets.showMenu(place); },
         .is_enabled = has_raw});
     items.push_back({.label = texts("menu.stars"), .action = [this, photos, place] { showRatingMenu(photos, place); },
-        .keys = "0\u20135", .starts_group = true});
-    const auto flag = [&](std::string_view label, core::Flag value, const char * key) {
+        .keys = textOfStarKeys(m_shared.keys), .starts_group = true});
+    const auto flag = [&](std::string_view label, core::Flag value, Action action) {
         items.push_back({.label = texts(label),
             .action = [this, photos, value] { m_others.marks.set(photos, {.flag = value}); },
-            .keys = key});
+            .keys = m_shared.keyOf(action)});
     };
-    flag("menu.pick", core::Flag::Picked, "P");
-    flag("menu.reject", core::Flag::Rejected, "X");
-    flag("menu.no_flag", core::Flag::None, "U");
+    flag("menu.pick", core::Flag::Picked, "pick");
+    flag("menu.reject", core::Flag::Rejected, "reject");
+    flag("menu.no_flag", core::Flag::None, "unflag");
     items.push_back({.label = texts("menu.export"), .action = [this, photos] { m_others.exporting.ask(photos); },
-        .keys = "Ctrl+E", .starts_group = true, .is_enabled = has_raw});
+        .keys = m_shared.keyOf("export"), .starts_group = true, .is_enabled = has_raw});
     items.push_back({.label = texts("menu.show_in_explorer"),
         .action = [this, current] { m_shared.showInExplorer(current.front().path, false); }});
     items.push_back({.label = texts("menu.rename"), 
         .action = [this, current, is_group = photos.size() > 1] { is_group ? askNames() : askName(current.front()); },
-        .keys = "F2",
+        .keys = m_shared.keyOf("rename"),
         .starts_group = true});
     items.push_back({.label = texts("menu.move"), .action = [this, photos] { askTarget(photos); }});
     items.push_back({.label = texts("menu.recycle"),
         .action = [this, photos] { askToRecycle(photos); },
-        .keys = texts("menu.key_delete"),
+        .keys = m_shared.keyOf("recycle"),
         .starts_group = true});
     m_dialogs.showMenu(std::move(items), place);
     m_shared.redraw();
@@ -240,7 +241,7 @@ void FileTasks::showRatingMenu(const Photos & photos, model::Point place)
     for (int rating = core::Mark::MAX_RATING; rating >= 0; --rating)
         items.push_back({.label = rating > 0 ? m_ui.texts().counted("menu.rate", uint64_t(rating)) : m_ui.texts()("menu.no_stars"),
             .action = [this, photos, rating] { m_others.marks.set(photos, {.rating = rating}); },
-            .keys = std::to_string(rating)});
+            .keys = m_shared.keyOf(*Action::find("rate_" + std::to_string(rating)))});
     m_dialogs.showMenu(std::move(items), place);
     m_shared.redraw();
 }
@@ -253,7 +254,7 @@ void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
         return isSamePath(other, folder);
     });
     std::vector<MenuItem> items{
-        {.label = texts("menu.new_folder"), .action = [this, folder] { askFolderName(folder); }, .keys = "Ctrl+Shift+N"},
+        {.label = texts("menu.new_folder"), .action = [this, folder] { askFolderName(folder); }, .keys = m_shared.keyOf("new_folder")},
         {.label = texts("menu.show_in_explorer"), .action = [this, folder] { m_shared.showInExplorer(folder, true); }},
         {.label = texts(is_favourite ? "menu.remove_favourite" : "menu.add_favourite"),
             .action = [this, folder] {
@@ -266,7 +267,7 @@ void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
     if (folder.has_relative_path())
         items.push_back({.label = texts("menu.delete_folder"),
             .action = [this, folder] { deleteFolder(folder); },
-            .keys = texts("menu.key_delete"),
+            .keys = m_shared.keyOf("recycle"),
             .starts_group = true});
     m_dialogs.showMenu(std::move(items), place);
     m_shared.redraw();

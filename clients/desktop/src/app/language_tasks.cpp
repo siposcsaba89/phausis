@@ -1,5 +1,6 @@
 #include "app/language_tasks.h"
 
+#include <algorithm>
 #include <format>
 #include <utility>
 #include <SDL3/SDL_locale.h>
@@ -28,6 +29,21 @@ bool LanguageTasks::openList(std::string_view name, Rml::Element & button)
 {
     if (name != "language")
         return false;
+    m_shared.dialogs.showList(button, choices());
+    return true;
+}
+
+std::vector<DialogField> LanguageTasks::settings(const Texts & texts)
+{
+    std::vector<MenuItem> items = choices();
+    const auto chosen = std::ranges::find_if(items, &MenuItem::is_chosen);
+    return {{.label = texts("language.tip"),
+        .choice = chosen == items.end() ? m_choice : chosen->label,
+        .list = [items] { return items; }}};
+}
+
+std::vector<MenuItem> LanguageTasks::choices()
+{
     std::vector<MenuItem> items;
     const auto add = [&](const std::string & code, const std::string & label) {
         items.push_back({.label = label, .action = [this, code] { choose(code); }, .is_chosen = code == m_choice});
@@ -35,8 +51,7 @@ bool LanguageTasks::openList(std::string_view name, Rml::Element & button)
     add("", m_texts("language.system"));
     for (const Language & language : m_texts.languages())
         add(language.code, language.name);
-    m_shared.dialogs.showList(button, std::move(items));
-    return true;
+    return items;
 }
 
 void LanguageTasks::handle(const SDL_Event & event)

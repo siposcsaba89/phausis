@@ -20,7 +20,15 @@ uint32_t specialKey(SDL_Keycode key)
     case SDLK_END: return KeyPress::End;
     case SDLK_F1: return KeyPress::F1;
     case SDLK_F2: return KeyPress::F2;
+    case SDLK_F3: return KeyPress::F3;
+    case SDLK_F4: return KeyPress::F4;
+    case SDLK_F5: return KeyPress::F5;
+    case SDLK_F6: return KeyPress::F6;
+    case SDLK_F7: return KeyPress::F7;
+    case SDLK_F8: return KeyPress::F8;
+    case SDLK_F9: return KeyPress::F9;
     case SDLK_F10: return KeyPress::F10;
+    case SDLK_F12: return KeyPress::F12;
     case SDLK_APPLICATION: return KeyPress::Menu;
     case SDLK_DELETE: return KeyPress::Delete;
     case SDLK_KP_0: return '0';

@@ -4,8 +4,6 @@
 
 namespace desktop
 {
-namespace
-{
 bool fits(const Key & key, const KeyPress & press)
 {
     if (key.key == 0 || key.key != press.key)
@@ -25,24 +23,11 @@ bool fits(const Key & key, const KeyPress & press)
     }
     return true;
 }
-}
 
 std::optional<Action> Action::find(std::string_view name)
 {
     const size_t index = indexOf(name);
     return index < std::size(ACTIONS) ? std::optional(Action(index)) : std::nullopt;
-}
-
-std::optional<Action> Action::find(const KeyPress & press, Scope scope, bool typing)
-{
-    for (size_t i = 0; i < std::size(ACTIONS); ++i)
-    {
-        const ActionInfo & info = ACTIONS[i];
-        if ((info.scope == Scope::Everywhere || info.scope == scope) && (info.while_typing || !typing) &&
-            (fits(info.key, press) || fits(info.other_key, press)))
-            return Action(i);
-    }
-    return std::nullopt;
 }
 
 void Actions::add(Action action, Behaviour behaviour)
@@ -56,14 +41,17 @@ void Actions::run(Action action) const
         run();
 }
 
+ActionState Actions::state(Action action) const
+{
+    const Behaviour & behaviour = m_behaviours[action.index()];
+    return {behaviour.is_on && behaviour.is_on(), !behaviour.is_enabled || behaviour.is_enabled()};
+}
+
 ActionStates Actions::states() const
 {
     ActionStates states;
     for (size_t i = 0; i < states.size(); ++i)
-    {
-        const Behaviour & behaviour = m_behaviours[i];
-        states[i] = {behaviour.is_on && behaviour.is_on(), !behaviour.is_enabled || behaviour.is_enabled()};
-    }
+        states[i] = state(Action::at(i));
     return states;
 }
 

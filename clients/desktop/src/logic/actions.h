@@ -30,7 +30,15 @@ struct KeyPress
         F2,
         F10,
         Menu,
-        Delete
+        Delete,
+        F3,
+        F4,
+        F5,
+        F6,
+        F7,
+        F8,
+        F9,
+        F12
     };
 
     uint32_t key = 0; /// the lower-case letter of the user's keyboard layout, or a Special
@@ -54,12 +62,24 @@ struct Key
 {
     uint32_t key = 0;
     With with = With::Nothing;
+
+    bool operator==(const Key &) const = default;
 };
 
 /// Where the keys of an action work. Elsewhere they belong to the element that has the keyboard.
 enum class Scope
 {
     Everywhere,
+    Gallery,
+    Editor
+};
+
+/// Where the user finds the keys of an action. Without an area nobody can change them.
+enum class Area
+{
+    None,
+    Program,
+    Photos,
     Gallery,
     Editor
 };
@@ -72,61 +92,63 @@ struct ActionInfo
     Scope scope = Scope::Everywhere;
     bool while_typing = false; /// otherwise the keys belong to the text field
     bool repeats = false; /// while the key is held
+    Area area = Area::None;
 };
 
-/// Everything that a button or a key does.
+/// Everything that a button or a key does, with the standard keys. See KeyTable for those of the user.
 inline constexpr ActionInfo ACTIONS[] = {
-    {.name = "open_folder", .key = {'o', With::Control}, .while_typing = true},
-    {.name = "open_photo", .key = {'o', With::ControlShift}, .while_typing = true},
-    {.name = "import", .key = {'i', With::Control}, .while_typing = true},
-    {.name = "export", .key = {'e', With::Control}, .while_typing = true},
-    {.name = "show_gallery", .key = {'g'}},
-    {.name = "show_editor", .key = {'e'}},
-    {.name = "undo", .key = {'z', With::Control}, .while_typing = true, .repeats = true},
-    {.name = "redo", .key = {'y', With::Control}, .other_key = {'z', With::ControlShift}, .while_typing = true, .repeats = true},
-    {.name = "show_history", .key = {'h', With::Control}, .scope = Scope::Editor, .while_typing = true},
+    {.name = "open_folder", .key = {'o', With::Control}, .while_typing = true, .area = Area::Program},
+    {.name = "open_photo", .key = {'o', With::ControlShift}, .while_typing = true, .area = Area::Program},
+    {.name = "import", .key = {'i', With::Control}, .while_typing = true, .area = Area::Program},
+    {.name = "export", .key = {'e', With::Control}, .while_typing = true, .area = Area::Program},
+    {.name = "show_gallery", .key = {'g'}, .area = Area::Program},
+    {.name = "show_editor", .key = {'e'}, .area = Area::Program},
+    {.name = "undo", .key = {'z', With::Control}, .while_typing = true, .repeats = true, .area = Area::Program},
+    {.name = "redo", .key = {'y', With::Control}, .other_key = {'z', With::ControlShift}, .while_typing = true, .repeats = true, .area = Area::Program},
+    {.name = "show_history", .key = {'h', With::Control}, .scope = Scope::Editor, .while_typing = true, .area = Area::Editor},
     {.name = "cancel", .key = {KeyPress::Escape, With::Anything}, .while_typing = true},
     {.name = "dismiss_notice"},
-    {.name = "full_screen", .key = {KeyPress::F11, With::Anything}, .while_typing = true},
-    {.name = "open_manual", .key = {KeyPress::F1, With::Anything}, .while_typing = true},
-    {.name = "problem_report"},
+    {.name = "full_screen", .key = {KeyPress::F11, With::Anything}, .while_typing = true, .area = Area::Program},
+    {.name = "open_manual", .key = {KeyPress::F1, With::Anything}, .while_typing = true, .area = Area::Program},
+    {.name = "settings", .key = {',', With::Control}, .while_typing = true, .area = Area::Program},
+    {.name = "problem_report", .area = Area::Program},
     {.name = "minimise"},
     {.name = "maximise"},
     {.name = "close"},
 
-    {.name = "copy_settings", .key = {'c', With::Control}},
-    {.name = "paste_settings", .key = {'v', With::Control}},
-    {.name = "choose_settings", .key = {'v', With::ControlShift}},
-    {.name = "rename", .key = {KeyPress::F2}},
-    {.name = "recycle", .key = {KeyPress::Delete}},
+    {.name = "copy_settings", .key = {'c', With::Control}, .area = Area::Photos},
+    {.name = "paste_settings", .key = {'v', With::Control}, .area = Area::Photos},
+    {.name = "choose_settings", .key = {'v', With::ControlShift}, .area = Area::Photos},
+    {.name = "rename", .key = {KeyPress::F2}, .area = Area::Photos},
+    {.name = "recycle", .key = {KeyPress::Delete}, .area = Area::Photos},
     {.name = "menu", .key = {KeyPress::Menu, With::Anything}, .other_key = {KeyPress::F10, With::Shift}, .while_typing = true},
-    {.name = "rate_0", .key = {'0'}}, /// takes the stars away
-    {.name = "rate_1", .key = {'1'}},
-    {.name = "rate_2", .key = {'2'}},
-    {.name = "rate_3", .key = {'3'}},
-    {.name = "rate_4", .key = {'4'}},
-    {.name = "rate_5", .key = {'5'}},
-    {.name = "pick", .key = {'p'}},
-    {.name = "reject", .key = {'x'}},
-    {.name = "unflag", .key = {'u'}},
+    {.name = "rate_0", .key = {'0'}, .area = Area::Photos}, /// takes the stars away
+    {.name = "rate_1", .key = {'1'}, .area = Area::Photos},
+    {.name = "rate_2", .key = {'2'}, .area = Area::Photos},
+    {.name = "rate_3", .key = {'3'}, .area = Area::Photos},
+    {.name = "rate_4", .key = {'4'}, .area = Area::Photos},
+    {.name = "rate_5", .key = {'5'}, .area = Area::Photos},
+    {.name = "pick", .key = {'p'}, .area = Area::Photos},
+    {.name = "reject", .key = {'x'}, .area = Area::Photos},
+    {.name = "unflag", .key = {'u'}, .area = Area::Photos},
     {.name = "toggle_pick"},
     {.name = "toggle_reject"},
 
-    {.name = "search", .key = {'f', With::ControlAnyShift}, .while_typing = true},
+    {.name = "search", .key = {'f', With::ControlAnyShift}, .while_typing = true, .area = Area::Program},
     {.name = "clear_search"},
-    {.name = "toggle_folders", .key = {'b', With::ControlAnyShift}, .scope = Scope::Gallery, .while_typing = true},
-    {.name = "toggle_subfolders"},
-    {.name = "toggle_info", .key = {'i'}, .scope = Scope::Gallery},
-    {.name = "new_folder", .key = {'n', With::ControlShift}, .while_typing = true},
+    {.name = "toggle_folders", .key = {'b', With::ControlAnyShift}, .scope = Scope::Gallery, .while_typing = true, .area = Area::Gallery},
+    {.name = "toggle_subfolders", .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "toggle_info", .key = {'i'}, .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "new_folder", .key = {'n', With::ControlShift}, .while_typing = true, .area = Area::Gallery},
     {.name = "collapse_folders"},
     {.name = "tidy_jpegs"},
-    {.name = "show_folder"},
-    {.name = "show_all"},
-    {.name = "filter_picked"},
-    {.name = "filter_unflagged"},
-    {.name = "filter_rejected"},
-    {.name = "clear_filter"},
-    {.name = "reverse_order"},
+    {.name = "show_folder", .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "show_all", .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "filter_picked", .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "filter_unflagged", .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "filter_rejected", .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "clear_filter", .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "reverse_order", .scope = Scope::Gallery, .area = Area::Gallery},
     {.name = "measure_sharpness"},
     {.name = "stop_measuring"},
     {.name = "screen_colours"},
@@ -147,30 +169,30 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "select_page_down", .key = {KeyPress::PageDown, With::Shift}, .scope = Scope::Gallery, .repeats = true},
     {.name = "select_first", .key = {KeyPress::Home, With::Shift}, .scope = Scope::Gallery},
     {.name = "select_last", .key = {KeyPress::End, With::Shift}, .scope = Scope::Gallery},
-    {.name = "select_all", .key = {'a', With::Control}, .scope = Scope::Gallery},
+    {.name = "select_all", .key = {'a', With::Control}, .scope = Scope::Gallery, .area = Area::Gallery},
     {.name = "clear_selection"},
 
-    {.name = "previous", .key = {KeyPress::Left}, .scope = Scope::Editor, .repeats = true},
-    {.name = "next", .key = {KeyPress::Right}, .scope = Scope::Editor, .repeats = true},
-    {.name = "zoom_fit", .key = {'0', With::ControlAnyShift}, .while_typing = true},
-    {.name = "zoom_full", .key = {'1', With::ControlAnyShift}, .while_typing = true},
-    {.name = "toggle_zoom", .key = {'z'}, .scope = Scope::Editor},
-    {.name = "toggle_map", .key = {'m'}, .scope = Scope::Editor},
-    {.name = "mark_clipping", .key = {'j'}, .scope = Scope::Editor},
-    {.name = "count_visible"},
-    {.name = "show_before", .key = {'y'}, .other_key = {'\\'}, .scope = Scope::Editor},
-    {.name = "compare", .key = {'y', With::Shift}, .scope = Scope::Editor},
-    {.name = "reset_all"},
-    {.name = "pick_white_balance", .key = {'w'}, .scope = Scope::Editor},
-    {.name = "auto_white_balance"},
-    {.name = "turn_left", .key = {'r', With::Shift}, .scope = Scope::Editor},
-    {.name = "turn_right", .key = {'r'}, .scope = Scope::Editor},
+    {.name = "previous", .key = {KeyPress::Left}, .scope = Scope::Editor, .repeats = true, .area = Area::Editor},
+    {.name = "next", .key = {KeyPress::Right}, .scope = Scope::Editor, .repeats = true, .area = Area::Editor},
+    {.name = "zoom_fit", .key = {'0', With::ControlAnyShift}, .while_typing = true, .area = Area::Editor},
+    {.name = "zoom_full", .key = {'1', With::ControlAnyShift}, .while_typing = true, .area = Area::Editor},
+    {.name = "toggle_zoom", .key = {'z'}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "toggle_map", .key = {'m'}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "mark_clipping", .key = {'j'}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "count_visible", .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "show_before", .key = {'y'}, .other_key = {'\\'}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "compare", .key = {'y', With::Shift}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "reset_all", .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "pick_white_balance", .key = {'w'}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "auto_white_balance", .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "turn_left", .key = {'r', With::Shift}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "turn_right", .key = {'r'}, .scope = Scope::Editor, .area = Area::Editor},
     {.name = "adjust"},
     {.name = "crop"},
-    {.name = "toggle_crop", .key = {'c'}, .scope = Scope::Editor},
+    {.name = "toggle_crop", .key = {'c'}, .scope = Scope::Editor, .area = Area::Editor},
     {.name = "spots"},
-    {.name = "toggle_spots", .key = {'q'}, .scope = Scope::Editor},
-    {.name = "toggle_circles", .key = {'h'}, .scope = Scope::Editor},
+    {.name = "toggle_spots", .key = {'q'}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "toggle_circles", .key = {'h'}, .scope = Scope::Editor, .area = Area::Editor},
     {.name = "remove_spot"}, /// also with the key of "recycle" while the tool is open
     {.name = "swap_crop_sides"},
     {.name = "reset_crop"},
@@ -188,7 +210,9 @@ public:
             throw "no such action";
     }
     static std::optional<Action> find(std::string_view name);
-    static std::optional<Action> find(const KeyPress & press, Scope scope, bool typing);
+    static constexpr size_t COUNT = std::size(ACTIONS);
+    /// In the order of the table.
+    static Action at(size_t index) { return Action(index); }
 
     const ActionInfo & info() const { return ACTIONS[m_index]; }
     size_t index() const { return m_index; }
@@ -205,6 +229,8 @@ private:
 
     size_t m_index;
 };
+
+bool fits(const Key & key, const KeyPress & press);
 
 /// What a button shows.
 struct ActionState
@@ -230,6 +256,7 @@ public:
 
     void add(Action action, Behaviour behaviour);
     void run(Action action) const;
+    ActionState state(Action action) const;
     ActionStates states() const;
     /// The names of those that nobody has added.
     std::vector<std::string_view> missing() const;

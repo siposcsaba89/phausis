@@ -2,6 +2,7 @@
 
 #include "logic/editor.h"
 #include "logic/gallery.h"
+#include "logic/key_texts.h"
 #include "system/file_browser.h"
 
 namespace desktop
@@ -25,6 +26,11 @@ Shared::Photos Shared::currentPhoto() const
     }
     const core::Document * document = editor.document();
     return document && editor.opening().empty() ? Photos{document->photo()} : Photos();
+}
+
+std::string Shared::keyOf(Action action) const
+{
+    return textOf(keys.keysOf(action));
 }
 
 void Shared::showInExplorer(const std::filesystem::path & path, bool is_folder) const

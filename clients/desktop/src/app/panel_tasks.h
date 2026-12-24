@@ -17,6 +17,7 @@ public:
     /// Gives the others their settings.
     PanelTasks(const Shared & shared, CurveTool & curve, PhotoCounts & counts, OverviewMap & map);
 
+    std::vector<DialogField> settings(const Texts & texts) override;
     const std::vector<std::string> & folded() const { return m_folded; }
     const SectionOrder & order() const { return m_order; }
     void toggleSection(const std::string & id);
@@ -33,6 +34,6 @@ private:
     SectionOrder m_order; /// as it was saved, empty for the standard one
     common::EditorSettings m_saved;
 
-    common::EditorSettings settings() const;
+    common::EditorSettings toSave() const;
 };
 }

@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -40,6 +41,9 @@ public:
     /// The first one that exists, otherwise English. Knows also longer codes such as en-GB.
     std::string bestOf(const std::vector<std::string> & codes) const;
 
+    /// For places in any text, such as {key.undo}. Of the last call.
+    void setCommonValues(std::map<std::string, std::string, std::less<>> values);
+
     /// A missing text is its key.
     std::string operator()(std::string_view key, Values values = {}) const;
     std::optional<std::string> find(std::string_view key) const;
@@ -57,9 +61,11 @@ private:
     using Table = std::map<std::string, std::string, std::less<>>;
 
     const std::string * lookUp(std::string_view key) const;
+    std::string fill(std::string_view text, std::span<const std::pair<std::string_view, std::string>> values) const;
 
     std::map<std::string, Table, std::less<>> m_languages;
     std::string m_language{ENGLISH};
+    Table m_common;
 };
 
 /// A sentence that is made when it is shown, so it follows the language. Empty: no sentence.

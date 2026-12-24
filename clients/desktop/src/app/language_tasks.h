@@ -16,8 +16,10 @@ public:
     LanguageTasks(const Shared & shared, Texts & texts, std::string choice);
 
     bool openList(std::string_view name, Rml::Element & button) override;
+    std::vector<DialogField> settings(const Texts & texts) override;
     void handle(const SDL_Event & event) override;
 private:
+    std::vector<MenuItem> choices();
     void choose(const std::string & code);
     void apply();
 

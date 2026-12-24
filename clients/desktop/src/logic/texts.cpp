@@ -22,28 +22,6 @@ void replaceAll(std::string & text, std::string_view what, std::string_view with
         text.replace(at, what.size(), with);
 }
 
-/// Looks only at the text and never at a value that was filled in.
-std::string fill(std::string_view text, std::span<const std::pair<std::string_view, std::string>> values)
-{
-    std::string result;
-    while (!text.empty())
-    {
-        const size_t start = text.find('{');
-        const size_t end = text.find('}', start);
-        result += text.substr(0, start);
-        if (end == std::string_view::npos)
-            return start == std::string_view::npos ? result : result.append(text.substr(start));
-        const std::string_view name = text.substr(start + 1, end - start - 1);
-        const auto value = std::ranges::find(values, name, &std::pair<std::string_view, std::string>::first);
-        if (value != values.end())
-            result += value->second;
-        else
-            result += text.substr(start, end + 1 - start);
-        text.remove_prefix(end + 1);
-    }
-    return result;
-}
-
 std::string escaped(std::string text)
 {
     replaceAll(text, "&", "&amp;");
@@ -124,6 +102,34 @@ std::optional<std::string> Texts::find(std::string_view key) const
 {
     const std::string * text = lookUp(key);
     return text ? std::optional(*text) : std::nullopt;
+}
+
+std::string Texts::fill(std::string_view text, std::span<const std::pair<std::string_view, std::string>> values) const
+{
+    std::string result; // a value that was filled in is not looked at again
+    while (!text.empty())
+    {
+        const size_t start = text.find('{');
+        const size_t end = text.find('}', start);
+        result += text.substr(0, start);
+        if (end == std::string_view::npos)
+            return start == std::string_view::npos ? result : result.append(text.substr(start));
+        const std::string_view name = text.substr(start + 1, end - start - 1);
+        const auto value = std::ranges::find(values, name, &std::pair<std::string_view, std::string>::first);
+        if (value != values.end())
+            result += value->second;
+        else if (const auto common = m_common.find(name); common != m_common.end())
+            result += common->second;
+        else
+            result += text.substr(start, end + 1 - start);
+        text.remove_prefix(end + 1);
+    }
+    return result;
+}
+
+void Texts::setCommonValues(Table values)
+{
+    m_common = std::move(values);
 }
 
 std::string Texts::operator()(std::string_view key, Values values) const

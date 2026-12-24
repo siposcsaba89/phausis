@@ -124,23 +124,42 @@ DialogContent ScreenColourTasks::describe(const Texts & texts)
         m_dialogs.close();
         m_shared.redraw();
     };
-    const ScreenChoice chosen = choice();
-    const ScreenSource source = chooseConversion(m_screen, chosen == ScreenChoice::Standard ? ScreenChoice::Automatic : chosen).source;
-    DialogContent content{.title = texts("screen.title"), .lines = {textOf(texts, source, m_screen)}};
+    DialogContent content{.title = texts("screen.title"), .lines = {textOf(texts, source(), m_screen)}};
     content.buttons = {{.label = texts("button.close"), .action = close, .is_default = true}};
     content.cancel = close;
-    if (source == ScreenSource::Managed)
+    if (source() == ScreenSource::Managed)
         return content;
     content.lines.push_back(texts("screen.compare"));
     content.lines.push_back(texts("screen.other_programs"));
+    content.fields = {choiceField(texts)};
+    return content;
+}
+
+std::vector<DialogField> ScreenColourTasks::settings(const Texts & texts)
+{
+    const ScreenSource found = source();
+    DialogField field = found == ScreenSource::Managed ? DialogField() : choiceField(texts);
+    field.label = texts("screen.title");
+    field.note = textOf(texts, found, m_screen) + (field.note.empty() ? "" : " ") + field.note;
+    return {field};
+}
+
+ScreenSource ScreenColourTasks::source() const
+{
+    const ScreenChoice chosen = choice();
+    return chooseConversion(m_screen, chosen == ScreenChoice::Standard ? ScreenChoice::Automatic : chosen).source;
+}
+
+DialogField ScreenColourTasks::choiceField(const Texts & texts)
+{
+    const ScreenChoice chosen = choice();
     const ChoiceTexts & now = CHOICES[size_t(chosen)];
-    content.fields = {{.label = texts("screen.colours"), .note = texts(now.note), .choice = texts(now.name), .list = [this, chosen, &texts] {
+    return {.label = texts("screen.colours"), .note = texts(now.note), .choice = texts(now.name), .list = [this, chosen, &texts] {
         std::vector<MenuItem> items;
         for (const ChoiceTexts & item : CHOICES)
             items.push_back({.label = texts(item.name), .action = [this, choice = item.choice] { choose(choice); },
                 .is_chosen = item.choice == chosen});
         return items;
-    }}};
-    return content;
+    }};
 }
 }

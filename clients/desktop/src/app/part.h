@@ -9,7 +9,8 @@
 #include <SDL3/SDL_events.h>
 #include <common/settings_store.h>
 #include <core/workspace.h>
-#include "logic/actions.h"
+#include "logic/dialog_content.h"
+#include "logic/key_table.h"
 #include "logic/texts.h"
 #include "logic/window_content.h"
 
@@ -30,12 +31,15 @@ struct Shared
     Photos chosenPhotos() const;
     /// The current one of them, or nothing.
     Photos currentPhoto() const;
+    /// For a menu. Empty when it has none.
+    std::string keyOf(Action action) const;
     void showInExplorer(const std::filesystem::path & path, bool is_folder) const;
 
     core::Workspace & workspace;
     common::SettingsStore & settings;
     const Texts & texts;
     const Actions & actions;
+    const KeyTable & keys;
     Ui & ui;
     Dialogs & dialogs;
     JobProgress & progress;
@@ -68,6 +72,8 @@ public:
     virtual void describe(WindowContent &) const {}
     /// Opens the drop-down list of a button. False when it belongs to another part.
     virtual bool openList(std::string_view, Rml::Element &) { return false; }
+    /// For the first page of the settings window. They change something at once.
+    virtual std::vector<DialogField> settings(const Texts &) { return {}; }
     virtual void handle(const SDL_Event &) {}
     virtual void update() {}
     /// When update() must be called without another reason.

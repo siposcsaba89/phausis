@@ -53,8 +53,14 @@ add_library(desktop_logic STATIC
     src/logic/import_messages.h
     src/logic/import_photos.cpp
     src/logic/import_photos.h
+    src/logic/key_table.cpp
+    src/logic/key_table.h
+    src/logic/key_texts.cpp
+    src/logic/key_texts.h
     src/logic/log_error.cpp
     src/logic/log_error.h
+    src/logic/look_credits.cpp
+    src/logic/look_credits.h
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
@@ -212,6 +218,8 @@ add_library(desktop_app STATIC
     src/app/jpeg_pictures.h
     src/app/key_press.cpp
     src/app/key_press.h
+    src/app/key_page.cpp
+    src/app/key_page.h
     src/app/language_tasks.cpp
     src/app/language_tasks.h
     src/app/main_loop.cpp
@@ -248,6 +256,8 @@ add_library(desktop_app STATIC
     src/app/screen_notes.h
     src/app/settings_tasks.cpp
     src/app/settings_tasks.h
+    src/app/settings_window.cpp
+    src/app/settings_window.h
     src/app/shapes.cpp
     src/app/sharpness_tasks.cpp
     src/app/sharpness_tasks.h
@@ -344,6 +354,7 @@ if (BUILD_DESKTOP_DEV)
         dev/report_checks.cpp
         dev/screen_colour_checks.cpp
         dev/screenshots.cpp
+        dev/settings_checks.cpp
         dev/spot_checks.cpp
         dev/script.cpp
         dev/script.h
@@ -380,6 +391,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_gallery.cpp
         tests/test_histogram.cpp
         tests/test_history_list.cpp
+    tests/test_key_table.cpp
         tests/test_import.cpp
         tests/test_manual.cpp
         tests/test_overview_map.cpp
