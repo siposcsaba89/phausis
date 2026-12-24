@@ -176,7 +176,7 @@ model::Result<void> Application::start()
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
-    m_dialogs = Dialogs::create(m_ui->context(), m_texts);
+    m_dialogs = Dialogs::create(m_ui->context(), m_graphics->thumbnails(), m_texts);
     if (!m_dialogs)
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
     m_renderer = m_create_renderer(*m_graphics);
@@ -1480,7 +1480,8 @@ void Application::startImportDialog()
                 });
                 if (!written)
                     std::fprintf(stderr, "%s\n", written.error().message.c_str());
-            }});
+            },
+            .prepare = prepared});
 }
 
 void Application::importPhotos()

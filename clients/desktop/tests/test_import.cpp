@@ -39,6 +39,40 @@ TEST(Import, CountsWhatIsChosen)
     EXPECT_TRUE(selection.videos);
 }
 
+TEST(Import, SinglePhotosAreLeftOut)
+{
+    const auto file = [](const std::string & name, size_t photo, uint64_t size, bool is_known = false) {
+        const bool is_raw = name.ends_with("CR2");
+        return core::ListedImport{.file = {.path = "Canon/DCIM/" + name, .size = size}, .is_raw = is_raw,
+            .is_remembered = is_known, .photo = photo, .day = FIRST};
+    };
+    core::ImportList list{{file("a.CR2", 0, 100), file("a.JPG", 0, 10), file("b.CR2", 2, 200), file("c.CR2", 3, 400, true)}, {}};
+    const core::ImportDay day{.day = FIRST, .new_files = {.raws = {1, 100}, .jpegs = {1, 10}, .alone = {1, 200}}, .known = {1, 400}};
+    list.counts.days = {day};
+    ImportPhotos photos(list, core::PairChoice::Both, false);
+    ASSERT_EQ(photos.at(FIRST).size(), 3u) << "a raw file and its JPEG are one";
+    ImportChoice choice;
+    EXPECT_FALSE(ImportPhotos::describe(ENGLISH, choice, FIRST, photos.at(FIRST)[2]).note.empty()) << "imported before";
+
+    photos.toggle(choice, FIRST, 0);
+    EXPECT_EQ(choice.wantedFiles(list.counts), (core::FileAmount{1, 200}));
+    DialogRow row = describeDay(ENGLISH, day, choice, {});
+    EXPECT_TRUE(row.is_on && row.is_partly);
+    EXPECT_EQ(choice.selection(list.counts).left_out, std::set<size_t>{0});
+    photos.toggle(choice, FIRST, 2);
+    EXPECT_FALSE(describeDay(ENGLISH, day, choice, {}).is_on) << "nothing is left of the day";
+    photos.toggleDay(choice, day);
+    EXPECT_EQ(choice.wantedFiles(day), (core::FileAmount{3, 310}));
+    photos.toggleDay(choice, day);
+    EXPECT_EQ(choice.wantedFiles(day), core::FileAmount());
+
+    photos.toggle(choice, FIRST, 0);
+    EXPECT_EQ(choice.wantedFiles(day), (core::FileAmount{2, 110})) << "one photo of a day that was left out";
+    choice.files = core::PairChoice::Raw;
+    ImportPhotos(list, choice.files, false).count(choice);
+    EXPECT_EQ(choice.wantedFiles(day), (core::FileAmount{1, 100}));
+}
+
 TEST(Import, TheGalleryOpensTheNewPhotos)
 {
     const fs::path root = "D:/photos", year = root / "2020";

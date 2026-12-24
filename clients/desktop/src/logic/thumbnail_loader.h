@@ -60,6 +60,11 @@ struct Thumbnail
     model::Image half; /// for small cells
 };
 
+/// A picture that is not larger than a thumbnail, with its version for small cells.
+Thumbnail withHalf(model::Image image);
+/// Of a photo on a camera or card, for the window.
+model::Result<Thumbnail> prepared(model::StoredThumbnail stored);
+
 struct ThumbnailResult
 {
     ThumbnailId id;

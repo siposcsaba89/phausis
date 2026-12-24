@@ -9,6 +9,7 @@
 #include <RmlUi/Core/ElementDocument.h>
 #include <SDL3/SDL_events.h>
 #include <model/image.h>
+#include "app/dialog_tiles.h"
 #include "logic/dialog_content.h"
 #include "logic/texts.h"
 
@@ -20,7 +21,7 @@ class Dialogs
 {
 public:
     /// Null when the file is missing.
-    static std::unique_ptr<Dialogs> create(Rml::Context & context, const Texts & texts);
+    static std::unique_ptr<Dialogs> create(Rml::Context & context, gpu::ThumbnailAtlas & atlas, const Texts & texts);
     ~Dialogs();
     Dialogs(const Dialogs &) = delete;
     Dialogs & operator=(const Dialogs &) = delete;
@@ -31,6 +32,12 @@ public:
     void showMenu(std::vector<MenuItem> items, model::Point place);
     /// The drop-down list of a control of any document. The control has the class "open" meanwhile.
     void showList(Rml::Element & control, std::vector<MenuItem> items);
+    /// For a tile of the open dialog. Empty when it has no picture. Those that are not seen any more are dropped.
+    void addPicture(size_t picture, std::optional<Thumbnail> thumbnail);
+    /// The numbers get another meaning.
+    void dropPictures();
+    /// Those that are seen and have not come.
+    size_t missingPictures() const;
     /// The dialog and the menu.
     void close();
     void closeMenu();
@@ -86,6 +93,8 @@ private:
         std::vector<DialogRow> list; /// the ones that are seen
         int list_start = 0; /// the first of them
         bool has_notes = false;
+        bool has_checks = false;
+        bool has_tiles = false;
         std::vector<DialogButton> buttons;
         bool has_progress = false;
         std::string progress = "0%";
@@ -95,11 +104,15 @@ private:
     };
 
     Dialogs(Rml::Context & context, const Texts & texts);
-    bool start();
+    bool start(gpu::ThumbnailAtlas & atlas);
     void openMenu(std::vector<MenuItem> items);
     void show();
     static std::vector<Field> describe(const std::vector<DialogField> & fields);
-    void describe(const DialogList & list, Content & content) const;
+    void describe(const DialogList & list, Content & content);
+    /// Of a row and its tiles, in pixels.
+    float rowHeight() const;
+    /// The rows that have room in the window, for a list that is as tall as possible.
+    size_t roomForRows(const Content & content) const;
     void scrollList(int pages);
     /// The text field of a setting, or null.
     Rml::Element * textOf(size_t field) const;
@@ -113,6 +126,8 @@ private:
     void toggle(size_t field);
     void pressField(size_t field);
     void toggleRow(size_t seen_row);
+    /// Opens it, or its check.
+    void pressRow(size_t seen_row);
     void moveInMenu(int step);
     Rml::ElementList buttons() const;
 
@@ -125,6 +140,9 @@ private:
     DescribeDialog m_describe;
     std::vector<DialogField> m_fields; /// as described last
     std::function<void(size_t)> m_toggle_row;
+    std::function<void(size_t)> m_open_row;
+    std::unique_ptr<DialogTiles> m_tiles;
+    std::vector<DialogTiles::Block> m_blocks; /// of the rows that are open and seen
     std::function<void()> m_cancel;
     std::optional<std::string> m_input;
     model::Point m_place; /// of the context menu

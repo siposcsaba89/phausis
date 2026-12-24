@@ -40,8 +40,9 @@
                 <p class="list-title" data-if="list_title != ''">{{list_title | rml}}</p>
                 <div id="list" data-class-notes="has_notes" data-style-height="list_height">
                     <div data-style-height="space_above"/>
-                    <div data-for="row, i : list"><div class="list-row" data-class-problem="row.is_strong" data-class-checkable="row.has_check" data-class-on="row.is_on" data-event-click="toggle_row(i)"><div class="check" data-if="has_notes"><icon name="check"/></div><span class="old">{{row.label | rml}}</span><span class="new">{{row.value | rml}}</span><span class="note" data-if="has_notes">{{row.note | rml}}</span></div></div>
+                    <div data-for="row, i : list"><div class="list-row" data-class-problem="row.is_strong" data-class-checkable="row.has_check" data-class-on="row.is_on" data-class-partly="row.is_partly" data-class-foldable="row.can_open" data-class-unfolded="row.is_open" data-class-wide="row.note == ''" data-event-click="press_row(i)"><div class="fold" data-if="has_tiles"><icon class="closed" name="next"/><icon class="opened" name="down"/></div><div class="check-area" data-if="has_checks" data-event-click="toggle_row(i)"><div class="check"><icon name="check"/><div class="dash"/></div></div><span class="old">{{row.label | rml}}</span><span class="new">{{row.value | rml}}</span><span class="note" data-if="has_notes">{{row.note | rml}}</span></div><div data-style-height="row.space"/></div>
                     <div data-style-height="space_below"/>
+                    <div id="tiles"><div class="tile"><div class="tile-picture"><thumbnail/><icon class="nothing" name="photo"/><div class="tile-mark"/><div class="tile-note"/><div class="check"><icon name="check"/></div></div><div class="name"/></div></div>
                 </div>
             </div>
             <div class="dialog-progress" data-if="has_progress"><div data-style-width="progress"/></div>

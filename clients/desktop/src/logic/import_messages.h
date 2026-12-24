@@ -3,32 +3,19 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 #include <core/import_list.h>
 #include <core/jobs.h>
 #include "logic/dialog_content.h"
+#include "logic/import_photos.h"
 #include "logic/texts.h"
 
 namespace desktop
 {
-/// Which of the new files the user wants.
-struct ImportChoice
-{
-    core::PairChoice files = core::PairChoice::Both;
-    bool videos = false;
-    core::ImportDays left_out = {};
-    bool leaves_out_unknown = false; /// the files whose day the source does not know
-
-    bool isWanted(const core::ImportDay & day) const;
-    /// Whether it is wanted or not.
-    core::FileAmount newFiles(const core::ImportDay & day) const;
-    core::FileAmount wantedFiles(const core::ImportCounts & counts) const;
-    core::ImportSelection selection(const core::ImportCounts & counts) const;
-};
-
 std::string amountText(const Texts & texts, const core::FileAmount & amount);
+/// What is wanted of all when this is only a part, otherwise all.
+std::string amountText(const Texts & texts, const core::FileAmount & wanted, const core::FileAmount & all);
 /// One line for a day. The root is the folder with all photos, or empty.
 DialogRow describeDay(const Texts & texts, const core::ImportDay & day, const ImportChoice & choice, const std::filesystem::path & root);
 /// What is on the source beside the days.

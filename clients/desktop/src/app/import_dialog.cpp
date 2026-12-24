@@ -18,7 +18,6 @@ namespace
 {
 constexpr std::array<std::string_view, 5> FORMATS = {core::DEFAULT_FOLDER_FORMAT, "{year}/{year}-{month}-{day}",
     "{year}/{month}/{day}", "{year}/{year}_{month}", "{year}_{month}_{day}"};
-constexpr size_t VISIBLE_DAYS = 8;
 /// A card can be announced before its files can be read.
 constexpr std::chrono::seconds SECOND_LOOK{2};
 
@@ -37,11 +36,6 @@ bool isSame(const core::ImportTarget & a, const core::ImportTarget & b)
     return a.folder == b.folder && a.format == b.format;
 }
 
-/// The newest one is the first row.
-const core::ImportDay & dayAt(const core::ImportCounts & counts, size_t row)
-{
-    return counts.days[counts.days.size() - 1 - row];
-}
 }
 
 ImportDialog::ImportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress, common::ImportSettings settings,
@@ -118,9 +112,32 @@ core::ImportTarget ImportDialog::target() const
     return {m_settings.folder.value_or(fs::path()), hasFormat() ? m_settings.folder_format : std::string(core::DEFAULT_FOLDER_FORMAT)};
 }
 
-ImportChoice ImportDialog::choice() const
+void ImportDialog::updateChoice(bool is_new_list)
 {
-    return {m_settings.files, m_settings.videos, m_question.left_out, m_question.leaves_out_unknown};
+    ImportChoice & choice = m_question.choice;
+    if (!is_new_list && choice.files == m_settings.files && choice.videos == m_settings.videos)
+        return;
+    choice.files = m_settings.files;
+    choice.videos = m_settings.videos;
+    m_question.photos.reset();
+    if (!m_question.list)
+        return;
+    m_question.photos.emplace(*m_question.list, choice.files, choice.videos);
+    m_question.photos->count(choice);
+}
+
+void ImportDialog::forgetChoice()
+{
+    m_question.choice = {.files = m_settings.files, .videos = m_settings.videos};
+    m_question.open.clear();
+}
+
+const core::ImportDay * ImportDialog::dayOf(size_t row) const
+{
+    const std::vector<core::ImportDay> & days = m_question.counts.days;
+    const size_t before = days.size() > 1 ? 1 : 0;
+    // The newest one comes first.
+    return row < before || row >= days.size() + before ? nullptr : &days[days.size() - 1 - (row - before)];
 }
 
 void ImportDialog::ask()
@@ -165,8 +182,7 @@ void ImportDialog::takePlaces(const std::vector<core::ImportPlace> & places)
 void ImportDialog::choosePlace(core::ImportPlace place)
 {
     m_question.place = std::move(place);
-    m_question.left_out.clear();
-    m_question.leaves_out_unknown = false;
+    forgetChoice();
     m_question.news = nullptr;
     readList();
 }
@@ -181,8 +197,15 @@ void ImportDialog::stopList()
     if (m_question.stop)
         *m_question.stop = true;
     m_question.stop.reset();
+    m_question.thumbnails.reset();
+    m_question.wanted.clear();
+    if (isAsking())
+        m_dialogs.dropPictures();
     m_question.source.reset();
     m_question.list.reset();
+    m_question.photos.reset();
+    m_question.choice.photos_left_out.clear();
+    m_question.choice.files_left_out.clear();
     m_question.marked.reset();
     m_question.counts = {};
     m_question.is_working = false;
@@ -228,6 +251,7 @@ void ImportDialog::takeList(core::ImportList list)
 {
     m_question.counts = list.counts;
     m_question.list = std::move(list);
+    updateChoice(true);
     followTarget();
 }
 
@@ -267,7 +291,8 @@ void ImportDialog::close()
 DialogContent ImportDialog::describe(const Texts & texts)
 {
     const bool is_choosing = !m_question.is_answered;
-    const ImportChoice chosen = choice();
+    updateChoice();
+    const ImportChoice & chosen = m_question.choice;
     const core::FileAmount wanted = chosen.wantedFiles(m_question.counts);
     std::vector<DialogField> fields{describeSource(texts)};
     if (m_question.list && m_question.counts.remembered == 0 && is_choosing)
@@ -333,9 +358,9 @@ DialogField ImportDialog::describeSource(const Texts & texts)
         size_t found = m_question.counts.known().files + m_question.counts.newFiles().chosen(core::PairChoice::Both).files;
         field.note = texts.counted(m_question.place->camera.empty() ? "import.looking" : "import.looking_in_camera", found);
     }
-    else if (choice().wantedFiles(m_question.counts).files == 0)
+    else if (m_question.choice.wantedFiles(m_question.counts).files == 0)
         field.note = texts(std::ranges::any_of(m_question.counts.days, [&](const core::ImportDay & day) {
-            return choice().newFiles(day).files > 0;
+            return m_question.choice.newFiles(day).files > 0;
         }) ? "import.nothing_chosen" : "import.all_known");
     return field;
 }
@@ -366,45 +391,104 @@ DialogField ImportDialog::describeFormat(const Texts & texts)
 DialogList ImportDialog::describeDays(const Texts & texts) const
 {
     const core::ImportCounts & counts = m_question.counts;
-    const bool has_all = counts.days.size() > 1;
-    return {.title = texts("import.days"),
-        .most = VISIBLE_DAYS,
-        .count = counts.days.size() + (has_all ? 1 : 0),
-        .row = [this, &texts, &counts, has_all](size_t row) {
-            const ImportChoice chosen = choice();
-            if (!has_all || row > 0)
-                return describeDay(texts, dayAt(counts, row - (has_all ? 1 : 0)), chosen, m_question.listed_for.folder);
-            const ImportChoice all{chosen.files, chosen.videos};
-            const core::FileAmount files = all.wantedFiles(counts);
-            return DialogRow{.label = texts("import.all_days"), .value = files.files > 0 ? amountText(texts, files) : std::string(),
-                .has_check = files.files > 0, .is_on = files == chosen.wantedFiles(counts)};
+    const auto photo_at = [this](size_t row, size_t tile) -> const ImportPhotos::Photo & {
+        return m_question.photos->at(dayOf(row)->day)[tile];
+    };
+    ImportDialog * self = m_question.is_answered ? nullptr : const_cast<ImportDialog *>(this);
+    DialogList list{.title = texts("import.days"),
+        .count = counts.days.size() + (counts.days.size() > 1 ? 1 : 0),
+        .row = [this, &texts, &counts](size_t row) {
+            const ImportChoice & chosen = m_question.choice;
+            if (const core::ImportDay * day = dayOf(row))
+            {
+                DialogRow described = describeDay(texts, *day, chosen, m_question.listed_for.folder);
+                described.can_open = true;
+                described.is_open = m_question.open.contains(day->day);
+                return described;
+            }
+            const core::FileAmount files = ImportChoice{chosen.files, chosen.videos}.wantedFiles(counts), wanted = chosen.wantedFiles(counts);
+            return DialogRow{.label = texts("import.all_days"), .value = files.files > 0 ? amountText(texts, wanted, files) : std::string(),
+                .has_check = files.files > 0, .is_on = wanted.files > 0, .is_partly = wanted.files > 0 && files != wanted};
         },
-        .toggle = m_question.is_answered ? std::function<void(size_t)>() :
-            [this](size_t row) { const_cast<ImportDialog *>(this)->toggleRow(row); }};
+        .is_tall = true,
+        .tiles = [this](size_t row) {
+            const core::ImportDay * day = dayOf(row);
+            return day && m_question.photos && m_question.open.contains(day->day) ? m_question.photos->at(day->day).size() : 0;
+        },
+        .tile = [this, &texts, photo_at](size_t row, size_t tile) {
+            return ImportPhotos::describe(texts, m_question.choice, dayOf(row)->day, photo_at(row, tile));
+        }};
+    if (!self)
+        return list;
+    list.toggle = [self](size_t row) { self->toggleRow(row); };
+    list.open = [self](size_t row) { self->openRow(row); };
+    list.toggle_tile = [self, photo_at](size_t row, size_t tile) {
+        if (const core::ImportDay * day = self->dayOf(row); day && self->m_question.photos && tile < self->m_question.photos->at(day->day).size())
+            self->m_question.photos->toggle(self->m_question.choice, day->day, photo_at(row, tile).photo);
+    };
+    list.want = [self](const std::vector<size_t> & photos) {
+        self->m_question.wanted = photos;
+        self->readThumbnails();
+    };
+    return list;
 }
 
 void ImportDialog::toggleRow(size_t row)
 {
-    const std::vector<core::ImportDay> & days = m_question.counts.days;
-    const auto want = [&](const core::ImportDay & day, bool is_wanted) {
-        if (!day.day)
-            m_question.leaves_out_unknown = !is_wanted;
-        else if (is_wanted)
-            m_question.left_out.erase(*day.day);
+    const auto toggle = [&](const core::ImportDay & day) {
+        if (m_question.photos)
+            m_question.photos->toggleDay(m_question.choice, day);
         else
-            m_question.left_out.insert(*day.day);
+            m_question.choice.want(day.day, !m_question.choice.isWanted(day.day));
     };
-    if (days.size() > 1 && row == 0)
+    if (const core::ImportDay * day = dayOf(row))
+        return toggle(*day);
+    const auto has_all = [&](const core::ImportDay & day) {
+        return m_question.choice.wantedFiles(day) == m_question.choice.newFiles(day);
+    };
+    const bool had_all = std::ranges::all_of(m_question.counts.days, has_all);
+    for (const core::ImportDay & day : m_question.counts.days)
+        if (m_question.choice.newFiles(day).files > 0 && (had_all || !has_all(day)))
+            toggle(day);
+}
+
+void ImportDialog::openRow(size_t row)
+{
+    if (const core::ImportDay * day = dayOf(row); day && !m_question.open.erase(day->day))
+        m_question.open.insert(day->day);
+}
+
+void ImportDialog::readThumbnails()
+{
+    if (!m_question.list || !m_question.photos || !m_question.source || m_question.is_answered || !m_callbacks.prepare)
+        return;
+    if (!m_question.thumbnails)
     {
-        const ImportChoice now = choice();
-        const bool has_all = std::ranges::all_of(days, [&](const core::ImportDay & day) {
-            return now.isWanted(day) || now.newFiles(day).files == 0;
+        const auto take = m_workspace.onMainThread<std::pair<size_t, model::Result<Thumbnail>>>([this, alive = std::weak_ptr(m_alive),
+            number = m_question.list_number](std::pair<size_t, model::Result<Thumbnail>> found) {
+            if (alive.lock() && m_question.list_number == number && isAsking())
+                takeThumbnail(found.first, std::move(found.second));
         });
-        for (const core::ImportDay & day : days)
-            want(day, !has_all);
+        m_question.thumbnails = std::make_unique<core::ImportThumbnails>(m_workspace, m_question.source,
+            [take, prepare = m_callbacks.prepare](size_t photo, model::Result<model::StoredThumbnail> stored) {
+                take({photo, std::move(stored).and_then(prepare)});
+            });
     }
-    else if (const size_t day = row - (days.size() > 1 ? 1 : 0); day < days.size())
-        want(dayAt(m_question.counts, day), !choice().isWanted(dayAt(m_question.counts, day)));
+    std::vector<core::ImportThumbnails::Wanted> wanted;
+    for (const size_t number : m_question.wanted)
+        if (const ImportPhotos::Photo * photo = m_question.photos->find(number))
+        {
+            wanted.push_back({number, {}});
+            for (const size_t file : photo->files)
+                wanted.back().files.push_back(m_question.list->files[file].file);
+        }
+    m_question.thumbnails->want(std::move(wanted));
+}
+
+void ImportDialog::takeThumbnail(size_t photo, model::Result<Thumbnail> thumbnail)
+{
+    m_dialogs.addPicture(photo, thumbnail ? std::optional(std::move(*thumbnail)) : std::nullopt);
+    m_callbacks.on_change();
 }
 
 std::vector<MenuItem> ImportDialog::sources(const Texts & texts)
@@ -467,20 +551,17 @@ void ImportDialog::mark(bool imported)
         return;
     if (imported)
     {
-        const ImportChoice chosen = choice();
-        Marked marked{.videos = m_settings.videos};
-        for (const core::ImportDay & day : m_question.counts.days)
-            if (day.day && chosen.isWanted(day))
-                marked.days.insert(*day.day);
+        updateChoice();
+        Marked marked{.photos = m_question.choice.selection(m_question.counts)};
         for (size_t i = 0; i < m_question.list->files.size(); ++i)
-            if (const core::ListedImport & file = m_question.list->files[i]; file.day && marked.days.contains(*file.day) &&
-                !file.is_remembered && (marked.videos || !file.is_video))
+            if (const core::ListedImport & file = m_question.list->files[i]; file.day && marked.photos.contains(file) &&
+                !file.is_remembered && (marked.photos.videos || !file.is_video))
                 marked.files.push_back(i);
         m_question.marked = std::move(marked);
     }
     m_question.is_working = true;
     m_question.problem = nullptr;
-    core::markDays(m_workspace, *m_question.list, m_question.marked->days, m_question.marked->videos, imported,
+    core::markPhotos(m_workspace, *m_question.list, m_question.marked->photos, imported,
         [this, imported, alive = std::weak_ptr(m_alive), number = m_question.list_number](const model::Result<size_t> & done) {
             if (!alive.lock() || m_question.list_number != number || !isAsking())
                 return;
@@ -531,9 +612,29 @@ void ImportDialog::start()
 {
     if (m_question.is_answered || !isReady())
         return;
+    updateChoice();
     m_question.is_answered = true;
     m_question.problem = nullptr;
-    core::startImport(m_workspace, m_question.source, core::choosePhotos(*m_question.list, choice().selection(m_question.counts)),
+    m_callbacks.on_change();
+    if (!m_question.thumbnails)
+        return copy();
+    m_question.thumbnails->finish([this, alive = std::weak_ptr(m_alive), number = m_question.list_number](bool is_free) {
+        if (!alive.lock() || m_question.list_number != number || !isAsking())
+            return;
+        if (is_free)
+            return copy();
+        m_question.is_answered = false;
+        stopList();
+        m_question.list_problem = whyNotListed({model::ErrorCode::Disconnected, "the source does not answer"});
+        m_callbacks.on_change();
+    });
+}
+
+void ImportDialog::copy()
+{
+    m_question.thumbnails.reset();
+    core::startImport(m_workspace, m_question.source,
+        core::choosePhotos(*m_question.list, m_question.choice.selection(m_question.counts)),
         {target(), m_settings.jpegs_in_subfolder},
         [this, alive = std::weak_ptr(m_alive)](const model::Result<uint64_t> & job) {
             if (!alive.lock())
@@ -542,6 +643,7 @@ void ImportDialog::start()
             {
                 m_question.is_answered = false;
                 m_question.problem = whyNotStarted(job.error());
+                readThumbnails();
                 return m_callbacks.on_change();
             }
             m_callbacks.save(m_settings);
