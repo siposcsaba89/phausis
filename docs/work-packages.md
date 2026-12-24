@@ -39,6 +39,7 @@ Update the state column when a package is merged.
 | C13 | Before/after in the editor: the key Y and a button show the photo without the edits, with the same framing. No split view | C5b | Done |
 | C14 | Presets: named settings in files, in the window, on the command line and over MCP | C6 | Done |
 | C15 | Export as TIFF with 16 bits per colour, in the window, on the command line and over MCP | C5c | Done |
+| C16 | JPEGs without a raw file in the gallery, for viewing only: mark, large view, stars, file functions, filter, command line and MCP | C7, C11 | Done. See "JPEGs without a raw file" in the notes |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 
@@ -70,7 +71,7 @@ Decided by the owner on 2026-12-23:
 
 - The app icon is "RGB P". The drawing is `clients/desktop/icon/pixellight.svg`; `make_icon.py` beside it makes the Windows icon. The title bar
   draws the same shape. Nobody has checked it for similar registered trademarks, which must happen before PixelLight is sold.
-- JPEGs without a raw file are shown in the gallery for viewing only, with a "JPG" mark and without editing. This comes after C5.
+- JPEGs without a raw file are shown in the gallery for viewing only, with a "JPG" mark and without editing. Done as C16.
 
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
 open window, Linux and macOS (cannot be tested here), AI models.

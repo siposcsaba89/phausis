@@ -1177,7 +1177,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - While the edit of a moved photo is read again, `Workspace::find()` gives nothing. The window keeps the old frame for at most 500 ms.
 - A photo that is moved out of the gallery stays open, and the right arrow key opens the one that took its place.
 - Collapsing leaves the way to the shown folder open. Renaming folders is not offered, because the edits in the application data folder use the path.
-- The mark RAW+JPG and the number of JPEGs come from names only. JPEGs in a folder "JPEG" count as belonging to the raw files around it.
+- The mark RAW+JPG and the number of JPEGs come from names only, see "JPEGs without a raw file".
 - After tidying, the JPEG in the subfolder "JPEG" still goes with its photo. Other names of the subfolder, possible with `move_paired_jpegs`, are not known.
 - A move to another drive always shows the dialog with the progress, also for one photo, with a hint that the originals are deleted.
 - Cancelling the search for JPEGs only ignores its result.
@@ -1232,7 +1232,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - There is one drop-down list, also for the profile and the language. It is in the document of the dialogs, so it can lie over a dialog. Closing it
   does not change `Dialogs::number()`.
 - The suggested folder is the subfolder "Export" beside the first photo, so an export never meets the JPEG of the camera. It is created only when the
-  export starts. JPEGs in it are not counted as JPEGs that are not shown, unless they have a number in their name.
+  export starts. JPEGs in it with the name of a raw file around it are not shown and not counted, those with a number in their name are photos.
 - The core never replaces a foreign file. "Replace earlier exports" is not remembered, the user chooses it each time.
 - The settings are saved when an export starts, not when the dialog is cancelled.
 - An open crop is committed before the dialog opens. The export is a command of the document, so it comes after all edits made before.
@@ -1769,3 +1769,30 @@ Checked with 61 CC0 files from raw.pixls.us (31 CR3 of 21 cameras, 30 raw files 
 
 The tests in the repository make small NEF files. There is no test file for a readable CR3, because that needs an encoder for CRX.
 Not seen in any sample: CR3 with several rows of tiles.
+
+## JPEGs without a raw file (package C16)
+
+They are photos that can be viewed, rated, moved, renamed and recycled, but have no edits (`Document::isOnlyShown()`, `PhotoInfo::is_finished`).
+
+| File | Content |
+|---|---|
+| `rawio/src/jpeg_photo.*`, `icc_reader.*` | Metadata and picture of a JPEG. Colours of a profile with matrix and curves, or of the Adobe RGB mark in the EXIF, become sRGB |
+| `core/jpeg_pairs.h` | `RawNames`: which JPEGs belong to a raw file. `checkLoneJpeg()` |
+| `core/src/jpeg_preview.*` | `render_preview` without the renderer |
+| `desktop/app/jpeg_pictures.*`, `gpu/photo_texture.*` | The large view |
+| `dev/jpeg_checks.cpp` | The simulated checks, the last part of `--check-gallery` |
+
+- Only names decide, without case: a raw file of any kind beside the JPEG, or around a folder "JPEG" or "jpg", owns it, also when PixelLight cannot
+  read that raw file or the pair is doubtful for tidying. In a folder "Export" this holds only while it is listed as a subfolder.
+- Not shown, and counted, are JPEGs whose raw file is not in the gallery, and those that the filter "File type" leaves out.
+- Stars and flags are in `NAME.JPG.pixellight.json` with an empty history. A JPEG with such a file is never tidied or moved with a raw file that
+  appears later, because its own file makes the pair doubtful.
+- A JPEG never gets a name or folder where it would belong to a raw file (AlreadyExists).
+- Commands that edit answer Unsupported. In a group these photos fail and the others are changed. `list_photos`, `find_photos` and `get_photo_info` have
+  `kind` and `editable`.
+- The large view decodes twice: first just large enough for the window, then everything. The whole photo with its smaller levels is one texture, copied in
+  strips of 32 MB, so zooming and moving asks for nothing. The texture stays until another photo is shown. More than 120 MP or the largest side of
+  the chip is reduced, and is then not sharp at 100 %.
+- Measured with 45 MP: 242 ms from Enter to the finished picture, no step of the window above 6 ms.
+- Profiles with tables (most of CMYK) are ignored: CMYK is converted without a profile. Everything is shown as sRGB, as for raw photos.
+
