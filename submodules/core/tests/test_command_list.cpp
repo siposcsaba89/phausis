@@ -126,7 +126,7 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
         "auto_white_balance", "copy_settings_many", "set_params_many", "reset_params_many", "auto_white_balance_many",
         "rate_photos", "undo_group", "redo_group", "move_photos", "rename_photo", "preview_rename_photos",
         "rename_photos", "recycle_photos", "list_paired_jpegs",
-        "move_paired_jpegs", "create_folder", "delete_empty_folder", "list_import_sources", "list_new_photos", "import_photos",
+        "move_paired_jpegs", "create_folder", "delete_empty_folder", "list_import_sources", "list_new_photos", "preview_new_photos", "import_photos",
         "read_collection", "mark_days_imported", "find_photos", "measure_sharpness", "list_presets", "save_preset", "apply_preset", "apply_preset_many",
         "rename_preset", "delete_preset"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
@@ -176,6 +176,7 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"delete_empty_folder", {{"folder", "D:/photos/new"}}},
         {"list_import_sources", {}},
         {"list_new_photos", {{"source", "D:/photos"}, {"folder", "D:/other"}}},
+        {"preview_new_photos", {{"source", "D:/photos"}, {"photos", Value::List{PHOTO}}}},
         {"import_photos", {{"source", "D:/photos"}, {"folder", "D:/other"}}},
         {"read_collection", {{"folder", "D:/photos"}}},
         {"mark_days_imported", {{"source", "D:/photos"}, {"days", Value::List{"2020-08-01"}}}},

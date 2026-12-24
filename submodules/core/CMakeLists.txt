@@ -101,6 +101,8 @@ add_library(${PROJECT_NAME} STATIC
     src/import_list.cpp
     src/import_places.cpp
     $<IF:$<PLATFORM_ID:Windows>,src/import_places_windows.cpp,src/import_places_other.cpp>
+    src/import_previews.cpp
+    src/import_previews.h
     src/import_thumbnails.cpp
     src/imported_store.cpp
     src/job_commands.cpp

@@ -230,6 +230,36 @@ TEST_F(PhotoNames, CancelAndClosingLeaveNoPhotoBetweenTwoNames)
     EXPECT_EQ(workspace->jobs().find(number)->items[2].result->error().code, ErrorCode::Cancelled);
 }
 
+TEST_F(PhotoNames, RenamingOnePhotoCanBeUndoneAsAGroup)
+{
+    add("one.CR2");
+    files->files["D:/photos/one.xmp"] = "of one";
+    setExposure(photo("one.CR2"), 1.0f);
+    waitForSave();
+    const auto before = filesNow();
+    const auto rename_one = [&](const char * from, const char * to) {
+        std::optional<model::Result<core::MovedFiles>> moved;
+        core::renamePhoto(*workspace, photo(from), to, [&](auto result) { moved = std::move(result); });
+        settle();
+        return moved->value().group;
+    };
+    const auto undo = [&](core::GroupId group) { return *run(core::startUndo(*workspace, group).value()).items[0].result; };
+    const core::GroupId first = rename_one("one.CR2", "two"), second = rename_one("two.CR2", "three");
+    EXPECT_FALSE(undo(first)->changed) << "it has another name since";
+    EXPECT_TRUE(undo(second)->changed);
+    EXPECT_TRUE(undo(first)->changed);
+    EXPECT_EQ(filesNow(), before);
+    EXPECT_EQ(loaded(photo("one.CR2")).state()->tone.exposure, 1.0f);
+    EXPECT_TRUE(run(core::startRedo(*workspace, first).value()).items[0].result->value().changed);
+    EXPECT_EQ(files->files["D:/photos/two.xmp"], "of one");
+
+    files->files["D:/photos/one.CR2"] = "new";
+    EXPECT_EQ(undo(first).error().code, ErrorCode::AlreadyExists);
+    files->files.erase("D:/photos/one.CR2");
+    files->files["D:/photos/two.CR2"] = "another photo";
+    EXPECT_FALSE(undo(first)->changed);
+}
+
 TEST_F(PhotoNames, UndoLeavesPhotosThatWereChangedSince)
 {
     for (const char * name : {"a1.CR2", "a2.CR2", "a3.CR2", "a4.CR2"})

@@ -72,10 +72,7 @@ public:
             sink_failed = !taken;
             return taken;
         });
-        // Every other file would fail too.
-        if (!read && !sink_failed && !m_disk->listFiles(m_folder))
-            return std::unexpected(model::Error{model::ErrorCode::Disconnected, toUtf8(m_folder) + " is gone: " + read.error().message});
-        return read;
+        return sink_failed ? read : read.transform_error([this](const model::Error & problem) { return orGone(problem); });
     }
 
     model::Result<model::StoredThumbnail> readThumbnail(const SourceFile & file) override
@@ -83,7 +80,7 @@ public:
         const bool is_raw = isRawName(file.path);
         if (!m_photos || (!is_raw && !isJpegName(file.path)))
             return ImportSource::readThumbnail(file);
-        return m_photos->readThumbnail(file.path, is_raw);
+        return m_photos->readThumbnail(file.path, is_raw).transform_error([this](const model::Error & problem) { return orGone(problem); });
     }
 
     model::Result<bool> isSame(const SourceFile & file, const fs::path & copy, const CopyProgress & progress) override
@@ -108,6 +105,13 @@ public:
         return m_folder;
     }
 private:
+    /// Without the folder every other file would fail too.
+    model::Error orGone(const model::Error & problem)
+    {
+        return m_disk->listFiles(m_folder) ? problem :
+            model::Error{model::ErrorCode::Disconnected, toUtf8(m_folder) + " is gone: " + problem.message};
+    }
+
     std::optional<std::chrono::local_seconds> takenAt(const fs::path & path, const ListedFile & file)
     {
         const bool is_copy = !file.created || (file.modified && *file.created > *file.modified + LONGEST_WRITING);

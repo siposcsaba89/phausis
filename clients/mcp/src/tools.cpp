@@ -66,6 +66,8 @@ Json schemaOf(const ArgumentInfo & info)
         schema["items"] = schemaOf(info.content.front());
         if (info.min_items > 0)
             schema["minItems"] = info.min_items;
+        if (info.max_items > 0)
+            schema["maxItems"] = info.max_items;
         break;
     case ArgumentType::Object: schema = objectSchema(info.content); break;
     }
@@ -100,6 +102,23 @@ std::string toBase64(const core::Value::Bytes & bytes)
 Json textContent(const Json & json)
 {
     return {{"type", "text"}, {"text", common::toText(json)}};
+}
+
+Json imageContent(const core::Value::Bytes & bytes, const Json & mime_type)
+{
+    return {{"type", "image"}, {"data", toBase64(bytes)}, {"mimeType", mime_type}};
+}
+
+/// Each picture comes after the name of its file.
+void takePictures(const core::Value::List & pictures, Json & data, Json & content)
+{
+    for (size_t i = 0; i < pictures.size(); ++i)
+        if (const core::Value * image = pictures[i].find("image"))
+        {
+            content.push_back(textContent({{"file", data[i]["file"]}}));
+            content.push_back(imageContent(std::get<core::Value::Bytes>(image->data), data[i]["mime_type"]));
+            data[i].erase("image");
+        }
 }
 
 Json errorResult(Json error)
@@ -145,10 +164,15 @@ Json toolResult(core::Value value)
         const auto & bytes = std::get<core::Value::Bytes>(image->data);
         if (bytes.size() > MAX_PICTURE)
             return toolError({model::ErrorCode::InvalidValue, "the picture is too large to send, use a smaller longest_side"});
-        content.push_back({{"type", "image"}, {"data", toBase64(bytes)}, {"mimeType", data["mime_type"]}});
+        content.push_back(imageContent(bytes, data["mime_type"]));
         data.erase("image");
         text = data;
         text.erase("histogram");
+    }
+    if (const core::Value * pictures = value.find("pictures"))
+    {
+        takePictures(std::get<core::Value::List>(pictures->data), data["pictures"], content);
+        text = data;
     }
     content.push_back(textContent(text));
     return {{"content", std::move(content)}, {"structuredContent", std::move(data)}, {"isError", false}};

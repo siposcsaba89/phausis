@@ -23,6 +23,7 @@ struct RenameStep
     std::optional<FileStamp> expected = {};
     /// The same for all steps of a job, which run one after the other. Null for a single photo.
     std::shared_ptr<LostEdits> lost_edits = {};
+    bool runs_while_closing = true; /// a photo must not keep a name in between
 };
 
 struct RenamedFiles
@@ -31,9 +32,8 @@ struct RenamedFiles
     FileStamp stamp;
 };
 
-/// It also runs while the program is closing.
 void renameFiles(Workspace & workspace, const RenameStep & step, std::function<void(model::Result<RenamedFiles>)> done);
 
-/// Takes back or repeats what a group of startRenaming() did.
+/// Takes back or repeats what a group of startRenaming() or renamePhoto() did.
 uint64_t startRenamingStep(Workspace & workspace, GroupId group, bool back);
 }

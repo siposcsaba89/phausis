@@ -18,7 +18,7 @@ namespace core
 /// loaded for it, so damaged photos and those of unknown cameras move too, and a saved edit that cannot be read.
 using FilesMoved = std::function<void(model::Result<MovedFiles>)>;
 
-/// The new name comes without the extension, which stays.
+/// The new name comes without the extension, which stays. A renamed photo has a group, as with startRenaming().
 void renamePhoto(Workspace & workspace, model::PhotoId photo, std::string name, FilesMoved done);
 
 /// These functions start a job and return its number. The folder must exist. To another drive a photo is copied with all its

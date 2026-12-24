@@ -190,6 +190,48 @@ model::Result<void> writePicture(const Value::Bytes & picture, const fs::path & 
     return {};
 }
 
+std::optional<Value::Bytes> takeImage(Value & value)
+{
+    Value::Object & fields = std::get<Value::Object>(value.data);
+    const auto image = std::ranges::find(fields, "image", &Value::Field::name);
+    if (image == fields.end())
+        return std::nullopt;
+    Value::Bytes bytes = std::move(std::get<Value::Bytes>(image->value.data));
+    fields.erase(image);
+    return bytes;
+}
+
+/// The files are numbered, because two folders of a card can have the same name in them.
+model::Result<void> keepPictures(Value::List & pictures, const fs::path & folder)
+{
+    std::error_code error;
+    if (!folder.empty() && !fs::create_directory(folder, error))
+        return std::unexpected(model::Error{model::ErrorCode::IoFailure, core::toUtf8(folder) + " could not be made"});
+    for (size_t i = 0; i < pictures.size(); ++i)
+    {
+        const auto image = takeImage(pictures[i]);
+        if (!image || folder.empty())
+            continue;
+        const fs::path name = toPath(std::get<std::string>(pictures[i].find("file")->data)).filename();
+        const fs::path file = folder / toPath(std::format("{:02}_{}.jpg", i + 1, core::toUtf8(name)));
+        if (const auto written = writePicture(*image, file); !written)
+            return written;
+        std::get<Value::Object>(pictures[i].data).push_back({"saved_as", core::toUtf8(file)});
+    }
+    return {};
+}
+
+/// Nothing is ever written to a card or folder with new photos.
+bool isOnSource(const fs::path & output, const Value::Object & arguments, core::FileSystem & files)
+{
+    const Value * source = core::find(arguments, "source");
+    if (output.empty() || !source || core::isCameraSource(std::get<std::string>(source->data)))
+        return false;
+    const fs::path folder = toPath(std::get<std::string>(source->data));
+    const auto place = files.realPath(fs::absolute(output).parent_path());
+    return place && std::mismatch(folder.begin(), folder.end(), place->begin(), place->end()).first == folder.end();
+}
+
 int runCommand(const Call & call, core::FileSystem & files)
 {
     if (call.command->needs_confirmation && !call.confirmed)
@@ -202,6 +244,8 @@ int runCommand(const Call & call, core::FileSystem & files)
         return fail(call, arguments.error());
     if (const auto checked = core::checkCall(call.command->name, *arguments); !checked)
         return fail(call, checked.error(), WrongUse);
+    if (isOnSource(toPath(call.output), *arguments, files))
+        return fail(call, {model::ErrorCode::InvalidValue, "the output cannot be on the source of the photos"}, WrongUse);
     auto lock = common::DataLock::take();
     if (!lock)
         return fail(call, lock.error(), lock.error().code == model::ErrorCode::AccessDenied ? AlreadyRunning : Failed);
@@ -218,15 +262,23 @@ int runCommand(const Call & call, core::FileSystem & files)
     const bool saved = session.save();
     if (!result)
         return fail(call, result.error());
-    if (const Value * image = result->find("image"))
+    if (const auto image = takeImage(*result))
     {
-        const auto written = call.output.empty() ? model::Result<void>() :
-            writePicture(std::get<Value::Bytes>(image->data), toPath(call.output));
+        const auto written = call.output.empty() ? model::Result<void>() : writePicture(*image, toPath(call.output));
         if (!written)
             return fail(call, written.error());
         if (call.output.empty())
             std::cerr << "The picture was not kept. --output FILE writes it to a file.\n";
-        std::erase_if(std::get<Value::Object>(result->data), [](const Value::Field & field) { return field.name == "image"; });
+    }
+    Value::Object & fields = std::get<Value::Object>(result->data);
+    if (const auto found = std::ranges::find(fields, "pictures", &Value::Field::name); found != fields.end())
+    {
+        Value::List & pictures = std::get<Value::List>(found->value.data);
+        succeeded = std::ranges::all_of(pictures, isDone);
+        if (const auto written = keepPictures(pictures, toPath(call.output)); !written)
+            return fail(call, written.error());
+        if (call.output.empty())
+            std::cerr << "The pictures were not kept. --output FOLDER writes them to a new folder.\n";
     }
     print(call, *result);
     return succeeded && saved ? Done : Failed;

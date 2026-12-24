@@ -40,6 +40,7 @@ struct ArgumentInfo
     std::vector<ArgumentInfo> content = {}; /// the fields of an object, or one description for all items of a list
     std::optional<model::ParamId> param = {}; /// this argument is the value of a setting
     bool is_allowed_folders = false; /// a client that must not see all folders fills in the allowed ones when it is missing
+    size_t max_items = 0; /// 0: no limit
 };
 
 inline constexpr std::string_view CAMERA_SOURCE = "camera";

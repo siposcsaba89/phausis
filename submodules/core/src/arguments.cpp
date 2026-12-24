@@ -126,6 +126,8 @@ model::Result<void> check(const ArgumentInfo & expected, const Value & value, co
             return invalid(name + " must be a list");
         if (list->size() < expected.min_items)
             return invalid(std::format("{} needs at least {} item", name, expected.min_items));
+        if (expected.max_items > 0 && list->size() > expected.max_items)
+            return invalid(std::format("{} can have at most {} items", name, expected.max_items));
         for (size_t i = 0; i < list->size(); ++i)
             if (auto checked = check(expected.content.front(), (*list)[i], std::format("{}[{}]", name, i)); !checked)
                 return checked;

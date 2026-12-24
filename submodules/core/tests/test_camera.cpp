@@ -271,6 +271,37 @@ TEST_F(CameraTest, CommandsFindTheCamera)
     EXPECT_FALSE(call("list_new_photos", {{"source", "Canon EOS R6"}, {"folder", "D:/pictures"}})) << "not a full path";
 }
 
+TEST_F(CameraTest, PreviewsShowPhotosBeforeTheImport)
+{
+    camera->thumbnail_of = [](const fs::path & file) { return file == name(2) ? std::string() : std::string(7, 'j'); };
+    const auto preview = [&](const char * from, const Value::List & photos) {
+        std::optional<model::Result<Value>> result;
+        core::run(*workspace, "preview_new_photos", {{"source", from}, {"photos", photos}}, Actor::Ai,
+            [&](model::Result<Value> answer) { result = std::move(answer); });
+        settle();
+        return std::move(result.value());
+    };
+    const std::string folder = "Canon EOS 77D/SD/DCIM/100CANON/";
+    const Value::List photos{folder + "IMG_0003.CR2", folder + "IMG_0002.CR2", folder + "IMG_0009.CR2", folder + "img_0001.cr2"};
+    const auto answer = preview("camera", photos);
+    ASSERT_TRUE(answer) << answer.error().message;
+    const auto & pictures = std::get<Value::List>(answer->find("pictures")->data);
+    ASSERT_EQ(pictures.size(), 4u);
+    for (const size_t i : {0, 3})
+    {
+        EXPECT_EQ(*pictures[i].find("file"), photos[i]);
+        EXPECT_EQ(*pictures[i].find("width"), Value(7));
+        EXPECT_FALSE(std::get<Value::Bytes>(pictures[i].find("image")->data).empty());
+    }
+    EXPECT_TRUE(std::get<std::string>(pictures[1].find("error")->data).contains("no preview"));
+    EXPECT_TRUE(std::get<std::string>(pictures[2].find("error")->data).contains("not on the source"));
+    EXPECT_TRUE(files->files.empty());
+
+    EXPECT_EQ(preview("camera", Value::List(21, photos[0])).error().code, ErrorCode::InvalidValue);
+    camera->before_read = [&](const std::string &, size_t) { camera->is_pulled = true; };
+    EXPECT_EQ(preview("camera", photos).error().code, ErrorCode::Disconnected);
+}
+
 /// The photos on the camera are perhaps the only ones, so the code that talks to it must not even be able to change them.
 TEST(CameraCode, CanOnlyRead)
 {

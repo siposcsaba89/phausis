@@ -47,7 +47,7 @@ std::string limitsOf(const ArgumentInfo & info)
     if (info.type == ArgumentType::List)
     {
         const std::string content = limitsOf(info.content.front());
-        result = "can be given several times" + (content.empty() ? "" : ": " + content);
+        result = (info.max_items > 0 ? std::format("can be given up to {} times", info.max_items) : "can be given several times") + (content.empty() ? "" : ": " + content);
     }
     return result;
 }
@@ -95,7 +95,8 @@ std::string helpText(const core::CommandInfo * command)
         return text + "\nFor every command:\n"
             "  --help                        shows its options\n"
             "  --json                        writes the result as JSON\n"
-            "  --output FILE                 writes the picture of render_preview to a new file\n"
+            "  --output FILE                 writes the picture of render_preview to a new file, and those of preview_new_photos to a "
+            "new folder\n"
             "\nEdits are saved next to the photo. Jobs live as long as the program, so a command that starts one waits for "
             "its end, and undo_group finds no change of an earlier call.\n"
             "Exit codes: 0 done, 1 failed, 2 wrong use, 3 PixelLight is running in another process.\n";

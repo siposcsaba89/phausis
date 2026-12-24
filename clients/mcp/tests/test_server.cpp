@@ -263,6 +263,23 @@ TEST_F(ServerTest, CancelledCallsGetNoAnswer)
     EXPECT_EQ(sent[0]["id"], 2);
 }
 
+TEST_F(ServerTest, PreviewsOfNewPhotosAreSeveralPictures)
+{
+    source->pictures[A] = source->pictures[B] = {{2, 1}, model::OutputFormat::Rgb8, std::vector<std::byte>(6)};
+    const Json result = ask(toolCall("preview_new_photos", {{"source", "D:/photos"},
+        {"photos", {"D:/photos/a.CR2", "D:/photos/c.CR2", "D:/photos/b.CR2"}}}))["result"];
+    ASSERT_FALSE(result["isError"].get<bool>()) << result.dump();
+    const Json & content = result["content"];
+    ASSERT_EQ(content.size(), 5u);
+    EXPECT_TRUE(content[2]["text"].get<std::string>().contains("b.CR2"));
+    EXPECT_EQ(content[3]["type"], "image");
+    EXPECT_EQ(content[3]["mimeType"], "image/jpeg");
+    const Json & pictures = result["structuredContent"]["pictures"];
+    EXPECT_FALSE(pictures[0].contains("image"));
+    EXPECT_EQ(pictures[1]["state"], "failed");
+    EXPECT_TRUE(ask(toolCall("preview_new_photos", {{"source", "D:/other"}, {"photos", {"D:/other/a.CR2"}}}))["result"]["isError"].get<bool>());
+}
+
 TEST_F(ServerTest, PreviewIsAPictureWithNumbers)
 {
     const Json result = ask(toolCall("render_preview", {{"photo", "D:/photos/a.CR2"}, {"longest_side", 800}}))["result"];

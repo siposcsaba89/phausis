@@ -1091,7 +1091,7 @@ language is then in the menu. A language with more plural forms than one and oth
 | Command | Arguments |
 |---|---|
 | `move_photos` | `photos`, `folder` |
-| `rename_photo` | `photo`, `name` without extension |
+| `rename_photo` | `photo`, `name` without extension. The answer has the `group` for `undo_group` |
 | `recycle_photos` | `photos`; on the command line also `--yes` |
 | `list_paired_jpegs` | `folder`, `subfolders` |
 | `move_paired_jpegs` | `jpegs`, `subfolder` (`JPEG` without it) |
@@ -1197,7 +1197,8 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - After a crash some photos have new names and some old ones, and one can be called `...~renaming`. It is a normal photo in the gallery, and renaming it
   again repairs it. What can remain of the photo that was just being renamed is in the section on A8. The undo of the group is lost.
 - Undo skips a photo that was changed, renamed or moved since, and reports one whose old name is taken. A changed edit does not matter.
-- Renaming one photo keeps its own dialog and has no undo.
+- Renaming one photo keeps its own dialog. In the core it makes a group of one photo, so `undo_group` and `redo_group` work with the `group` in the
+  answer of `rename_photo`, with the same rules. The window does not offer it yet: it has to give `MovedFiles::group` to `ChangeSteps::remember()`.
 - `DialogList` in `dialog_content.h` is a list of any length in a dialog. Only the rows in view exist, so 5,000 names are no slower than 20.
 - Every photo reads the names in its folder again before its files are touched, but only those that begin with its own name
   (`FileSystem::fileNames()` with a start). Windows looks them up in its index. Before, each photo read and compared all names of the folder.
@@ -1328,17 +1329,23 @@ Not tested: a slow or a network disk, and the energy used.
 | `core/import_list.h` | What is new for each day, also while the list is read, the photos of a day, marking photos, and the choice of files |
 | `core/photo_import.h` | The import job, and reading the collection |
 | `src/source_thread.h` | The thread for calls that can hang, and a second one that gives it up |
+| `src/import_previews.h` | Small JPEGs of given files of a source, for `preview_new_photos` |
 | `src/import_commands.cpp` | The commands |
 
 | Command | Arguments |
 |---|---|
 | `list_import_sources` | none |
 | `list_new_photos` | `source`, `folder`, `folder_format`, `copy` (`both`, `raw`, `jpeg`), `files`, `photos` (true: every photo of the days), `days` (describes only these) |
+| `preview_new_photos` | `source`, `photos` (at most 20 files). Answers with `pictures`: `file`, `state` (`done`, `failed`), then `image`, `mime_type`, `width`, `height` or `error` |
 | `import_photos` | `source`, `folder`, `days`, `photos`, `leave_out`, `folder_format`, `copy`, `videos`, `jpegs_in_subfolder`, `again` |
 | `read_collection` | `folder` |
 | `mark_days_imported` | `source`, `days`, `photos`, `leave_out` (`days` or `photos` is needed), `videos`, `imported` (on the command line `--imported=false` takes marks away) |
 
 `photos` and `leave_out` take full paths as `list_new_photos` gives them. One file of a photo stands for the raw file and its JPEG.
+
+`preview_new_photos` gives the thumbnails that the window shows, at most 320 pixels and mostly 160. Over MCP each picture comes after the name of its file, on the
+command line `--output FOLDER` writes them to a new folder, which cannot be on the source. A file without a thumbnail fails alone. When the source is
+gone, the whole call fails. Each call lists the source again until it has found all files, because the ids of a camera are only valid while it is open.
 
 For every other use of the list:
 
