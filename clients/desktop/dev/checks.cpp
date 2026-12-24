@@ -176,7 +176,12 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         report.check("undo brings the first profile back", editor.shownState()->profile == first_profile);
     }
     const auto curve = [&] { return editor.shownState()->tone.curve.points; };
-    script.find("#curve")->ScrollIntoView();
+    const auto title = [&](const char * section) {
+        return script.find(std::format(".section[section=\"{}\"] .fold", section));
+    };
+    title("curve")->ScrollIntoView();
+    script.settle();
+    script.click(script.middleOf(title("curve")));
     script.settle();
     const size_t before_curve = history();
     script.click(script.onCurve(0.5f, 0.5f));
@@ -246,9 +251,6 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         CurveBackground::BeforeAndAfter && history() == before_help);
     script.click(script.middleOf(script.find(".background button:nth-child(1)")));
 
-    const auto title = [&](const char * section) {
-        return script.find(std::format(".section[section=\"{}\"] .fold", section));
-    };
     title("light")->ScrollIntoView();
     script.settle();
     script.enter("exposure", "0,5");
@@ -276,7 +278,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     report.check("a folded curve is not calculated", script.find("#curve") && !application.ui().isCurveVisible());
     script.click(script.middleOf(title("curve")));
     script.settle();
-    script.find("#curve")->ScrollIntoView();
+    title("curve")->ScrollIntoView();
     script.settle();
 
     const auto label = [&] { return script.find("#label")->IsVisible(); };

@@ -302,6 +302,7 @@ if (BUILD_DESKTOP_DEV)
         dev/mark_checks.cpp
         dev/measure.cpp
         dev/overview_checks.cpp
+        dev/panel_checks.cpp
         dev/preset_checks.cpp
         dev/preview_renderer.cpp
         dev/preview_renderer.h

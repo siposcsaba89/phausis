@@ -26,6 +26,8 @@ struct DevOptions
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
     dev::Part part;
+    bool panel = false;
+    bool panel_restarted = false; /// the second run, with the settings file of the first
     bool scroll = false;
     bool prepares = false; /// waits for the thumbnails out of sight before scrolling
     bool show_window = false;
@@ -59,6 +61,10 @@ DevOptions readOptions(int count, char ** arguments)
             options.graphics_memory = uint64_t(std::atoll(arguments[++i])) << 20;
         else if (argument == "--check-gallery")
             options.gallery = true;
+        else if (argument == "--check-panel")
+            options.panel = true;
+        else if (argument == "--check-panel-restarted")
+            options.panel = options.panel_restarted = true;
         else if (argument == "--show-window")
             options.show_window = true;
         else if (argument == "--hide-window")
@@ -170,6 +176,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     script.settle();
     int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
         options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
+        options.panel ? dev::runPanelCheck(application, script, options.panel_restarted) :
         options.gallery ? dev::runGalleryChecks(application, script, options.part) :
         options.scroll ? dev::runScrollCheck(application, script, options.prepares) :
         options.measure ? dev::runMeasurements(application, script) :
@@ -214,7 +221,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    if (options.checks || options.catalogue || options.measure || options.compare || options.spots || options.gallery || options.scroll || options.screenshots ||
+    if (options.checks || options.panel || options.catalogue || options.measure || options.compare || options.spots || options.gallery || options.scroll || options.screenshots ||
         options.screen_colours)
         return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
     return runDesktop(std::move(options.start), std::move(create_renderer));

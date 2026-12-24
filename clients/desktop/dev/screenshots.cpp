@@ -307,6 +307,8 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         std::optional(application.editor().document()->photo().path) : std::nullopt;
     const bool has_photos = std::ranges::any_of(application.gallery().photos(),
         [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; });
+    if (photo)
+        script.click(script.middleOf(script.find(".section[section=\"curve\"] .fold")));
     for (const auto & [name, size, scale] : {std::tuple("100", model::Size{1600, 900}, 1.0f),
                                              std::tuple("200", model::Size{3200, 1800}, 2.0f)})
     {

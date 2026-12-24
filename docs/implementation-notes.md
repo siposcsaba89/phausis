@@ -393,7 +393,8 @@ Not checked: other graphics chips, Linux and macOS.
 | `pixellight_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
 
 Build it with `BUILD_DESKTOP=ON`. `BUILD_DESKTOP_DEV=ON` adds the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
-folder; `--measure` and `--screenshots <folder>` do what they say. They use their own input events and ignore the real mouse.
+folder; `--check-panel <photo>` and then `--check-panel-restarted <photo>`, both with the same `--settings <file>`, try the order of the sections.
+`--measure` and `--screenshots <folder>` do what they say. They use their own input events and ignore the real mouse.
 The checks and screenshots run without a visible window. `--show-window` shows it, which also checks maximising, full screen and minimising: use it after a
 change to the window itself. `--measure` and `--check-scrolling` always show it, because their times depend on the screen.
 `--check-gallery <folder>` changes edits in that folder, so use copies; `--check-scrolling <folder>` only reads. `--cache <file>` keeps the
@@ -1040,8 +1041,13 @@ For C6 and C7: the panel shows one photo. Histogram, curve and picker need a rul
 - `SECTIONS` in `controls.cpp` is the list of sections in their order, with ids that never change. A setting that is in no section goes to "More",
   which is hidden when empty. Crop, angle and turn belong to the crop tool and are left out.
 - `editor.folded` in the settings file holds the ids of the folded sections. Ids this version does not know are kept but do nothing.
-- A saved order can be added later as a second list of ids. Only `#curve` is written in `main.rml` by itself, because C++ looks for it when the document
-  is loaded. It is hidden by class, never by `data-for` or `data-if`.
+  Without this list the curve and the lens are folded.
+- `editor.section_order` holds the ids in the order of the user, empty for the standard one. `section_order.cpp` ignores unknown ids and puts a missing
+  section behind the one before it in the standard order. The first and the last section never move. The order is only about the window; the dialogs for
+  pasting and for presets use the standard one (`settingsInOrder()`).
+- `<curve id="curve">` exists once, because C++ looks for it when the document is loaded. So `main.rml` has a loop for the sections above the curve and one
+  for those below it. Both show the template in `section.rml`. RmlUi loads and keeps this file itself, so its texts are written `{{'key' | text}}`
+  instead of `[[key]]`.
 - `ToneSource` renders only while `isCurveVisible()` is true, so a folded curve costs nothing.
 
 ### Tools
