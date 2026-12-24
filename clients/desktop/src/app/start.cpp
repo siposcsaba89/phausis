@@ -5,6 +5,14 @@
 
 namespace desktop
 {
+std::filesystem::path fullPath(std::string_view argument)
+{
+    const std::filesystem::path path = fromUtf8(argument);
+    std::error_code error;
+    std::filesystem::path full = std::filesystem::absolute(path, error);
+    return error ? path : full.make_preferred();
+}
+
 bool readOption(StartOptions & options, std::string_view argument)
 {
     if (argument == "--native-title-bar")
@@ -14,7 +22,7 @@ bool readOption(StartOptions & options, std::string_view argument)
     else if (argument == "--validate")
         options.graphics.validation = true;
     else if (!argument.starts_with("--"))
-        options.path = fromUtf8(argument);
+        options.path = fullPath(argument);
     else
         return false;
     return true;

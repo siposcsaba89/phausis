@@ -1,6 +1,7 @@
 #include "dev/script.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <format>
 #include <rawio/jpeg_files.h>
@@ -237,9 +238,10 @@ void checkPhotoData(Application & application, Script & script, Report & report)
 }
 }
 
-int runGalleryChecks(Application & application, Script & script)
+namespace
 {
-    Report report;
+void checkGrid(Application & application, Script & script, Report & report)
+{
     Gallery & gallery = application.gallery();
     Editor & editor = application.editor();
     GalleryView & view = application.ui().gallery();
@@ -249,9 +251,6 @@ int runGalleryChecks(Application & application, Script & script)
             core::toUtf8(gallery.photos()[size_t(gallery.current())].stamp.path.filename());
     };
 
-    if (application.explorer().settings().info_shown)
-        application.explorer().toggleInfo();
-    script.settle();
     report.check("a folder opens in the gallery", application.isInGallery() && !gallery.shown().empty(),
         std::format("{} photos", gallery.shown().size()));
     const auto unreadable = std::ranges::find_if(gallery.photos(), [](const GalleryPhoto & photo) {
@@ -330,15 +329,28 @@ int runGalleryChecks(Application & application, Script & script)
     script.waitUntil([&] { return gallery.listNumber() != list; });
     script.settle();
     report.check("a dropped folder opens", gallery.listNumber() != list && !gallery.shown().empty());
+}
+
+void checkOnePhoto(Application & application, Script & script, Report & report)
+{
+    checkGrid(application, script, report);
     checkPhotoData(application, script, report);
     checkLanguages(application, script, report);
-    checkExplorer(application, script, report);
-    checkFiles(application, script, report);
-    checkGalleryExport(application, script, report);
-    checkSelection(application, script, report);
-    checkMarks(application, script, report);
-    checkFilterBar(application, script, report);
-    checkImport(application, script, report);
+}
+}
+
+int runGalleryChecks(Application & application, Script & script, Part part)
+{
+    static constexpr std::array CHECKS{checkOnePhoto, checkExplorer, checkFiles, checkGalleryExport,
+        checkSelection, checkMarks, checkFilterBar, checkImport};
+    Report report;
+    if (application.explorer().settings().info_shown)
+        application.explorer().toggleInfo();
+    SDL_SetWindowSize(application.window(), 700, 500);
+    SDL_SyncWindow(application.window());
+    script.settle();
+    for (size_t i = part.first; i < CHECKS.size(); i += part.count)
+        CHECKS[i](application, script, report);
     report.check("the UI files have no problems", application.ui().warnings() == 0,
         std::format("{} messages", application.ui().warnings()));
     return report.finish();
