@@ -30,7 +30,7 @@ int runReportCheck(Application & application, Script & script)
     report.check("it opens the problem report", text(".dialog-title") == application.texts()("report.title"));
     if (find(".switch"))
     {
-        report.check("without the photo at first", !find(".switch")->IsClassSet("on"), text(".setting-note"));
+        report.check("without the photo at first", !find(".switch")->IsClassSet("on"), text(".setting-label"));
         press(".switch");
     }
     script.key(SDLK_RETURN);

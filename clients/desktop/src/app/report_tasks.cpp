@@ -51,8 +51,7 @@ DialogContent ReportTasks::describe(const Texts & texts)
         content.rows.push_back({texts("report.settings"), "settings.json"});
     content.rows.push_back({texts("report.computer"), texts("report.computer_parts")});
     if (m_state.photo)
-        content.fields = {{.label = texts("report.photo"),
-            .note = texts("report.photo_note", {{"name", core::toUtf8(m_state.photo->path.filename())}}),
+        content.fields = {{.label = texts("report.photo", {{"name", core::toUtf8(m_state.photo->path.filename())}}),
             .is_on = m_state.with_photo,
             .toggle = [this](bool is_on) { m_state.with_photo = is_on; }}};
     return content;
