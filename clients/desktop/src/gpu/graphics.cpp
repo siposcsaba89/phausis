@@ -100,6 +100,11 @@ void Graphics::markClipping(bool mark)
     m_pictures.markClipping(mark);
 }
 
+model::Result<void> Graphics::convertColours(const std::optional<ColourMatrix> & matrix)
+{
+    return withoutExceptions([&] { m_renderer.convertColours(matrix); });
+}
+
 Instance & Graphics::instance()
 {
     return m_instance;

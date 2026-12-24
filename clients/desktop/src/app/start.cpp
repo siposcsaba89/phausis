@@ -21,6 +21,8 @@ bool readOption(StartOptions & options, std::string_view argument)
         options.log_frames = true;
     else if (argument == "--validate")
         options.graphics.validation = true;
+    else if (constexpr std::string_view NAME = "--screen-colours="; argument.starts_with(NAME))
+        options.screen_choice = findScreenChoice(argument.substr(NAME.size()));
     else if (!argument.starts_with("--"))
         options.path = fullPath(argument);
     else

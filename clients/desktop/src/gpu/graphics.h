@@ -39,6 +39,8 @@ public:
     model::Result<void> hideBefore();
     /// Clipped pixels of the picture get a colour.
     void markClipping(bool mark);
+    /// See UiRenderer::convertColours(). For all that is drawn into the window.
+    model::Result<void> convertColours(const std::optional<ColourMatrix> & matrix);
 
     Instance & instance();
     Device & device();

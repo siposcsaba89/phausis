@@ -19,6 +19,8 @@ struct RgbProfile
 /// Nothing when it is damaged or of another kind.
 std::optional<RgbProfile> parseRgbProfile(std::span<const uint8_t> icc);
 RgbProfile adobeRgb();
+/// Also with small differences, which nobody sees.
+bool isSrgb(const RgbProfile & profile);
 /// The image must have 8 bits per colour and three colours.
 void convertToSrgb(model::Image & image, const RgbProfile & profile);
 }

@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 #include "exif_reader.h"
-#include "icc_reader.h"
+#include "rawio/icc_reader.h"
 #include "jpeg.h"
 
 namespace rawio

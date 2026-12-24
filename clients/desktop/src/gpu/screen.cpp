@@ -199,7 +199,7 @@ bool Screen::draw(model::Size window, const std::function<void()> & paint)
         .clearValueCount = 2,
         .pClearValues = clear};
     vkCmdBeginRenderPass(frame.commands, &pass, VK_SUBPASS_CONTENTS_INLINE);
-    m_renderer.beginFrame(frame.commands, m_size);
+    m_renderer.beginFrame(frame.commands, m_size, !isDrawingToImage() || m_converts_images);
     paint();
     const VkCommandBuffer uploads = m_renderer.endFrame();
     vkCmdEndRenderPass(frame.commands);
@@ -272,6 +272,11 @@ void Screen::drawToWindow()
     destroyTargets();
     m_image = {};
     m_outdated = true;
+}
+
+void Screen::convertImages(bool convert)
+{
+    m_converts_images = convert;
 }
 
 bool Screen::isDrawingToImage() const

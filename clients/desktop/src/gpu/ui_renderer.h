@@ -13,6 +13,8 @@
 
 namespace desktop::gpu
 {
+using ColourMatrix = std::array<float, 9>;
+
 /// What an Rml::TextureHandle points to. The set of a picture can change between frames.
 struct UiTexture
 {
@@ -31,7 +33,9 @@ public:
     UiRenderer(Device & device, VkFormat format);
     ~UiRenderer() override;
 
-    void beginFrame(VkCommandBuffer commands, VkExtent2D size);
+    /// How the colours of a screen come out of linear sRGB, row by row, or empty for none. Waits for the graphics chip.
+    void convertColours(const std::optional<ColourMatrix> & matrix);
+    void beginFrame(VkCommandBuffer commands, VkExtent2D size, bool converts);
     /// Commands that must run before those of the frame, or null.
     VkCommandBuffer endFrame();
     void frameSubmitted(uint64_t number);
@@ -81,6 +85,7 @@ private:
         MASK_ADD,
         PIPELINE_COUNT
     };
+    using Pipelines = std::array<OwnedPipeline, PIPELINE_COUNT>;
     struct Set
     {
         VkDescriptorSet set = nullptr;
@@ -103,7 +108,7 @@ private:
     void chooseStencilFormat();
     void createLayouts();
     void createRenderPass();
-    void createPipelines();
+    Pipelines createPipelines(const std::optional<ColourMatrix> & matrix);
     void draw(const Geometry & geometry, Rml::Vector2f translation, Pipeline pipeline, VkDescriptorSet set);
     void applyStencil();
     Set createSet(VkDescriptorType type);
@@ -123,7 +128,9 @@ private:
     OwnedSetLayout m_buffer_layout;
     OwnedPipelineLayout m_image_pipeline_layout;
     OwnedPipelineLayout m_buffer_pipeline_layout;
-    std::array<OwnedPipeline, PIPELINE_COUNT> m_pipelines;
+    Pipelines m_pipelines;
+    Pipelines m_converting; /// empty when there is nothing to convert
+    const Pipelines * m_used = &m_pipelines;
     OwnedSampler m_repeating;
     OwnedSampler m_clamping;
     std::vector<OwnedDescriptorPool> m_pools;

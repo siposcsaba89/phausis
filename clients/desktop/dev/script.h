@@ -105,6 +105,9 @@ void showFileDialogs(Application & application, Script & script, const std::stri
     const std::function<void(const std::string &)> & save);
 /// For a folder with some hundred photos.
 int runScrollCheck(Application & application, Script & script);
+/// Compares pictures with and without the conversion, measures both, and shows what is known about the real screen. The window
+/// must have been started with the given screen. The folder gets the pictures.
+int runScreenColourCheck(Application & application, Script & script, const ScreenColours & screen, const std::filesystem::path & folder);
 int runMeasurements(Application & application, Script & script);
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
 }

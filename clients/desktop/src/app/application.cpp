@@ -90,6 +90,7 @@ Application::~Application()
     // The renderer can wait for an image of the window, and both need the device.
     if (m_graphics && m_graphics->display())
         m_graphics->display()->stop();
+    m_screen_colours.reset();
     m_import.reset();
     m_rename.reset();
     m_export.reset();
@@ -271,6 +272,8 @@ void Application::startCore(common::DataLock lock)
     startExportDialog();
     startRenameDialog();
     startImportDialog();
+    m_screen_colours = std::make_unique<ScreenColourTasks>(m_window.get(), *m_graphics, m_options.read_screen,
+        m_options.screen_choice.value_or(ScreenChoice::Automatic));
     addActions();
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
