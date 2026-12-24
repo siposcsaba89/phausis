@@ -77,7 +77,8 @@ struct PhotoInfo
     std::optional<SensorNoise> noise; /// if the file tells it
     LensInfo lens;
     Metadata metadata;
-    PreviewColours preview_colours = PreviewColours::Srgb; /// of the pictures the camera stored in the file
+    bool has_camera_previews = false; /// the pictures in the file are those of the camera, not of a converter
+    std::optional<PreviewColours> preview_colours; /// of these pictures, if the file tells it
     bool is_finished = false; /// a JPEG, which is shown as it is and has no sensor data
 };
 

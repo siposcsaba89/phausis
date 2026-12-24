@@ -72,6 +72,9 @@ struct SyntheticPhoto
         const Eigen::Vector3f neutral(0.5f, 1.0f, 0.7f);
         info.as_shot_neutral = neutral;
         info.metadata.model = "Test";
+        info.own_profiles.emplace_back();
+        info.has_camera_previews = true;
+        info.preview_colours = model::PreviewColours::Srgb;
         info.sensor.size = {WIDTH, HEIGHT};
         info.sensor.mosaic.pattern = color::MosaicInfo::PATTERN_GRBG;
         info.sensor.mosaic.data_format = color::SampleType::UInt16;

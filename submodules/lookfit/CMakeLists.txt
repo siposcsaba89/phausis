@@ -36,17 +36,28 @@ add_library(${PROJECT_NAME} STATIC
     src/look_problem.cpp
     src/look_problem.h
     src/make_report.cpp
+    src/photo_checks.cpp
+    src/photo_checks.h
     src/photo_planes.h
+    src/photo_survey.cpp
+    src/photo_survey.h
     src/picture_planes.cpp
     src/plane.cpp
     src/plane.h
     src/prepare_photo.cpp
+    src/progress_report.h
     src/raw_planes.cpp
     src/rough_match.cpp
     src/samples.cpp
     src/samples.h
+    src/scene_choice.cpp
+    src/scene_choice.h
+    src/scene_facts.cpp
+    src/scene_facts.h
     src/scene_groups.cpp
     src/scene_groups.h
+    src/scene_key.cpp
+    src/scene_key.h
     src/scene_tests.cpp
     src/scene_tests.h
     src/solver.cpp
@@ -92,6 +103,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_fitter.cpp
         tests/test_look_fit.cpp
         tests/test_solver.cpp
+        tests/test_survey.cpp
     )
     target_include_directories(lookfit_tests PRIVATE src)
     target_link_libraries(lookfit_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main)

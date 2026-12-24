@@ -17,6 +17,8 @@ public:
     /// Without the second argument everything runs on the calling thread.
     explicit CameraLookFitter(std::shared_ptr<model::PhotoSource> source, Parallel parallel = {});
 
+    model::Result<model::LookSurvey> survey(const model::LookSurveyRequest & request, const std::atomic<bool> & stop,
+        const model::LookProgressFunction & progress) override;
     model::Result<model::LookReport> fit(const model::LookRequest & request, const std::atomic<bool> & stop,
         const model::LookProgressFunction & progress) override;
 private:

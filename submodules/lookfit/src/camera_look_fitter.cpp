@@ -2,6 +2,7 @@
 
 #include <utility>
 #include "learn_look.h"
+#include "photo_survey.h"
 
 namespace lookfit
 {
@@ -13,6 +14,12 @@ CameraLookFitter::CameraLookFitter(std::shared_ptr<model::PhotoSource> source, P
             for (size_t i = 0; i < count; ++i)
                 function(i);
         };
+}
+
+model::Result<model::LookSurvey> CameraLookFitter::survey(const model::LookSurveyRequest & request, const std::atomic<bool> & stop,
+    const model::LookProgressFunction & progress)
+{
+    return surveyPhotos(*m_source, request, m_parallel, stop, progress);
 }
 
 model::Result<model::LookReport> CameraLookFitter::fit(const model::LookRequest & request, const std::atomic<bool> & stop,

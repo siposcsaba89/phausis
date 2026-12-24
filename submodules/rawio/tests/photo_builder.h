@@ -282,13 +282,16 @@ inline Bytes makeArw(const std::vector<uint16_t> & samples, ArwKind kind, const 
     const uint32_t priv_at = priv.appendTo(file);
 
     Directory notes;
-    notes.text(0xB020, style);
+    notes.text(0xB020, style).longs(0xB025, {3}).longs(0x2004, {0}).longs(0x2005, {0}).shorts(0x200E, {0});
     Bytes header = {'S', 'O', 'N', 'Y', ' ', 'D', 'S', 'C', ' ', 0, 0, 0};
     const uint32_t notes_at = append(file, header);
     notes.appendTo(file);
     Directory exif;
     addCapture(exif);
-    exif.text(0xA434, "FE 35mm F1.8").bytes(0x927C, Bytes(8), 7);
+    Directory names;
+    names.text(1, "R03");
+    const uint32_t names_at = names.appendTo(file);
+    exif.text(0xA434, "FE 35mm F1.8").bytes(0x927C, Bytes(8), 7).shorts(0xA001, {65535}).longs(0xA005, {names_at});
     const uint32_t exif_at = exif.appendTo(file);
     patchTag(file, exif_at, 0x927C, notes_at);
 
@@ -377,7 +380,8 @@ inline Bytes makeOrf(const std::vector<uint16_t> & samples, uint32_t picture_mod
     const uint32_t processing_at = processing.appendTo(file, 0, maker) - maker;
     Directory settings;
     settings.longs(0x0101, {append(file, preview) - maker}).longs(0x0102, {uint32_t(preview.size())})
-        .shorts(0x0520, {picture_mode, 2});
+        .shorts(0x0503, {0, uint32_t(-5), 5}, 8).shorts(0x0505, {0, uint32_t(-5), 5}, 8).shorts(0x0507, {0})
+        .shorts(0x050F, {0, uint32_t(-1), 1, 0}, 8).shorts(0x0520, {picture_mode, 2}).shorts(0x0529, {0, 0, 0, 0});
     const uint32_t settings_at = settings.appendTo(file, 0, maker) - maker;
     Directory equipment;
     equipment.text(0x0203, "M.ZUIKO 12-40mm F2.8");
@@ -466,7 +470,7 @@ inline Bytes makeNef(const std::vector<uint16_t> & samples, NefKind kind, const 
     Directory notes;
     notes.fractions(0x000C, {2.0, 1.5, 1.0, 1.0}, 5).bytes(0x0023, style, 7).bytes(0x0025, {72, 1}, 7)
         .shorts(0x003D, {600, 600, 600, 600}).shorts(0x0045, {4, 2, 56, 42}).shorts(0x0093, {uint32_t(compression)})
-        .fractions(0x0084, {18.0, 55.0, 3.5, 5.6}, 5).bytes(0x0096, table, 7);
+        .fractions(0x0084, {18.0, 55.0, 3.5, 5.6}, 5).bytes(0x0096, table, 7).shorts(0x001E, {2}).shorts(0x0022, {65535});
     patch32(tiff, 4, notes.appendTo(tiff));
     Bytes maker = {'N', 'i', 'k', 'o', 'n', 0, 2, 0x10, 0, 0};
     maker.insert(maker.end(), tiff.begin(), tiff.end());
@@ -520,7 +524,7 @@ inline Bytes makePef(const std::vector<uint16_t> & samples, const std::string & 
     for (const uint32_t value : {53190u - 2850u, 0u, 10000u, 20000u, 53190u - 6250u, 0u, 18000u, 11000u})
         put16(balances, value);
     Directory notes;
-    notes.shorts(0x0038, {4, 2}).shorts(0x0039, {56, 42}).shorts(0x004F, {1}).shorts(0x0200, {600, 600, 600, 600})
+    notes.shorts(0x0038, {4, 2}).shorts(0x0039, {56, 42}).shorts(0x0037, {1}).shorts(0x004F, {1}).bytes(0x0069, {0, 2, 0, 0}, 7).bytes(0x0079, {0, 0}).shorts(0x0200, {600, 600, 600, 600})
         .shorts(0x0201, {16384, 8192, 8192, 12288}).bytes(0x0220, codes, 7).bytes(0x0221, balances, 7);
     const uint32_t maker = append(file, Bytes{'A', 'O', 'C', 0, 'I', 'I'});
     notes.appendTo(file);
