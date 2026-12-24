@@ -10,6 +10,7 @@
 #include <Windows.h>
 #include <Psapi.h>
 #endif
+#include <color/mosaic.h>
 #include <model/geometry.h>
 #include <render/gpu_renderer.h>
 #include "napalm_gpu.h"
@@ -21,14 +22,18 @@ namespace
 const model::Size SENSOR{640, 480};
 const model::PhotoId PHOTO{"noise"}, PATCHES{"patches"}, OTHER{"other"};
 
-/// Values of the red, green and blue pixels of an RGGB sensor.
+const color::MosaicInfo RGGB{.pattern = color::MosaicInfo::PATTERN_RGGB, .data_format = color::SampleType::UInt16};
+const color::MosaicInfo XTRANS{.pattern = color::MosaicInfo::PATTERN_XTRANS, .data_format = color::SampleType::UInt16, .xtrans{
+    1, 0, 1, 1, 2, 1, 2, 1, 2, 0, 1, 0, 1, 0, 1, 1, 2, 1, 1, 2, 1, 1, 0, 1, 0, 1, 0, 2, 1, 2, 1, 2, 1, 1, 0, 1}};
+
+/// From the values of the red, green and blue pixels.
 template <typename ColourAt>
-std::vector<std::byte> mosaic(model::Size size, ColourAt colour_at)
+std::vector<std::byte> mosaic(model::Size size, ColourAt colour_at, const color::MosaicInfo & pattern = RGGB)
 {
     std::vector<uint16_t> samples(size_t(size.width) * size.height);
     for (int32_t y = 0; y < size.height; ++y)
         for (int32_t x = 0; x < size.width; ++x)
-            samples[size_t(y) * size.width + x] = colour_at(x, y)[size_t(y % 2 + x % 2)];
+            samples[size_t(y) * size.width + x] = colour_at(x, y)[size_t(color::colourAt(pattern, x, y))];
     const auto bytes = std::as_bytes(std::span(samples));
     return {bytes.begin(), bytes.end()};
 }
@@ -316,19 +321,53 @@ TEST(GpuDemosaic, KeepsGreyLinesGreyInEveryPattern)
     }
 }
 
-TEST(GpuHighlights, AreRebuiltFromTheOtherChannelsAndNeutralWithoutThem)
+TEST(GpuDemosaic, XTransKeepsSmoothColoursInEveryTile)
+{
+    const model::Size size{1100, 220};
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    info.as_shot_neutral = {0.5f, 1.0f, 0.7f};
+    info.sensor.mosaic = XTRANS;
+    const auto colour_at = [&](int32_t x, int32_t y) { return Eigen::Vector3f(0.1f + 0.3f * x / size.width, 0.4f + 0.2f * y / size.height, 0.2f); };
+    const std::vector<std::byte> samples = mosaic(size, [&](int32_t x, int32_t y) {
+        const Eigen::Vector3f colour = colour_at(x, y);
+        return std::array{uint16_t(512 + 15488 * colour[0]), uint16_t(512 + 15488 * colour[1]), uint16_t(512 + 15488 * colour[2])};
+    }, XTRANS);
+    render::NapalmGpu gpu(NO_CACHE);
+    const auto photo = gpu.load(info, samples, false);
+    for (const bool has_detail : {false, true})
+    {
+        const render::DetailSettings settings{.brightness = 1.0f, .colour = 1.0f};
+        while (has_detail && !gpu.hasDetail(*photo, settings))
+            ASSERT_TRUE(gpu.improveDetail(*photo, settings, nullptr));
+        const std::vector<Eigen::Vector3f> colours = gpu.read(*photo, {0, 0, size.width, size.height});
+        float worst = 0.0f;
+        for (int32_t y = 8; y < size.height - 8; ++y)
+            for (int32_t x = 8; x < size.width - 8; ++x)
+                worst = std::max(worst, (colours[size_t(y) * size.width + x] - colour_at(x, y)).cwiseAbs().maxCoeff());
+        EXPECT_LT(worst, 1e-3f) << (has_detail ? "with detail work" : "without detail work");
+    }
+}
+
+class GpuHighlights : public testing::TestWithParam<color::MosaicInfo>
+{
+};
+INSTANTIATE_TEST_SUITE_P(Mosaics, GpuHighlights, testing::Values(RGGB, XTRANS),
+    [](const auto & test) { return test.param.pattern == XTRANS.pattern ? "XTrans" : "Bayer"; });
+
+TEST_P(GpuHighlights, AreRebuiltFromTheOtherChannelsAndNeutralWithoutThem)
 {
     const model::Size size{800, 160};
     const Eigen::Vector3f neutral(0.5f, 1.0f, 0.7f), warm(1.0f, 0.9f, 0.7f);
     model::PhotoInfo info = testInfo(size.width, size.height);
     info.as_shot_neutral = neutral;
+    info.sensor.mosaic = GetParam();
     const auto brightness = [&](int32_t x) { return 0.5f + 3.0f * float(x) / float(size.width); };
     const std::vector<std::byte> samples = mosaic(size, [&](int32_t x, int32_t) {
         std::array<uint16_t, 3> colour;
         for (int i = 0; i < 3; ++i)
             colour[size_t(i)] = uint16_t(512 + 15488 * std::min(brightness(x) * neutral[i] * warm[i], 1.0f));
         return colour;
-    });
+    }, GetParam());
     render::NapalmGpu gpu(NO_CACHE);
     const auto rebuilt = gpu.load(info, samples, true), clipped = gpu.load(info, samples, false);
     const render::PixelRect row{0, 80, size.width, 1};

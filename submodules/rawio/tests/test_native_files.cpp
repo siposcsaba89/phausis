@@ -182,7 +182,7 @@ TEST_F(NativeFiles, EveryFormatGivesTimeAndExposure)
     }
 }
 
-TEST_F(NativeFiles, RafIsReadAndXTransOnlyShowsItsPreview)
+TEST_F(NativeFiles, RafIsReadWithBothMosaics)
 {
     const auto photo = save("a.RAF", makeRaf(testSamples()));
     const auto info = photos.readInfo(photo);
@@ -191,15 +191,17 @@ TEST_F(NativeFiles, RafIsReadAndXTransOnlyShowsItsPreview)
     EXPECT_EQ(info->orientation, color::Orientation::Rotate90);
     EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_GRBG);
     expectArea(info->sensor.linearization.active_area, 3, 2, 56, 42);
-    EXPECT_FLOAT_EQ(info->own_profiles[0].total_baseline_exposure, 0.72f);
+    EXPECT_FLOAT_EQ(info->own_profiles[0].total_baseline_exposure, 1.0f);
     EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);
     const auto samples = photos.readSensorData(photo);
     ASSERT_TRUE(samples) << samples.error().message;
     EXPECT_EQ(std::memcmp(samples->data(), testSamples().data(), samples->size()), 0);
 
     const auto xtrans = save("b.RAF", makeRaf(testSamples(), true));
-    EXPECT_EQ(photos.readInfo(xtrans).error().code, ErrorCode::Unsupported);
-    EXPECT_EQ(photos.readSensorData(xtrans).error().code, ErrorCode::Unsupported);
+    const auto xtrans_info = photos.readInfo(xtrans);
+    ASSERT_TRUE(xtrans_info) << xtrans_info.error().message;
+    EXPECT_EQ(xtrans_info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_XTRANS);
+    EXPECT_TRUE(photos.readSensorData(xtrans));
     expectSize(photos.readPreview(xtrans, 0), {40, 30});
 }
 

@@ -574,7 +574,7 @@ inline Bytes wrapRaf(const Bytes & samples, model::Size size, bool is_xtrans)
     put32Big(records, is_xtrans ? 5 : 4);
     addWords(0x0110, 2, 3);
     addWords(0x0111, uint32_t(size.height - 6), uint32_t(size.width - 8));
-    addWords(0x9650, uint32_t(-72) & 0xFFFF, 100);
+    addWords(0x9650, uint32_t(-172) & 0xFFFF, 100);
     addWords(0x0130, is_xtrans ? 0x0C0C : 0x0A0B, is_xtrans ? 0x0C0C : 0x0908);
     if (is_xtrans)
     {

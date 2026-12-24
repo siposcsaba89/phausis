@@ -52,7 +52,7 @@ Done: P0 (see "More raw formats" in `docs/implementation-notes.md`). The decisio
   (36 values for X-Trans, 4 for Bayer), 0xF00E white balance, 0xF00B/F/10 distortion, fringes, dark corners.
 - **Meta container:** 0x100 sensor size, 0x110 crop origin (top first), 0x111 crop size, 0x130 layout bits (one says "turned by 45 degrees"),
   0x131 the 6 x 6 X-Trans table (stored backwards), 0x2FF0 white balance (green, red, green, blue), 0x2100 to 0x2410 presets,
-  0x9650 RawExposureBias (must be used: DR200/DR400 photos are 1 to 2 stops dark without it), 0xC000 old place of sizes and levels.
+  0x9650 RawExposureBias (must be used: DR200/DR400 photos are 1 to 2 stops dark without it; it counts from -0.72, not from 0), 0xC000 old place of sizes and levels.
 - **White level:** not stored. Start with all bits set, `highestValue()` corrects it. **Orientation and capture data:** EXIF of the JPEG.
 - **Preview:** the JPEG of the header (full size or 1920). **Matrix:** none in the file.
 - **Pixel data and what it opens** (79 models; sensor kind from my knowledge of the bodies, compression from label and bits per pixel):
@@ -277,6 +277,7 @@ After P0 three lines of work can run in parallel (three working folders): A, B a
 
 Done on 2026-12-24: P0, A2, A3 and A7 (see "PEF, older ORF and approximate colours" in `implementation-notes.md`), and B1, X1 and X2 (see "RAF without compression" and
 the two sections about X-Trans there). The gate X2 is passed: the prototype is good enough for the kernel.
+X3, X4 and X5 are done, too, see "X-Trans: kernel, highlights and first photos".
 
 Order and dependencies: P0; then A1 with A2, A3; A4 then A5; A6; A7 anywhere. B1, B2 then B3, B4. X1, X2 at once (X2 needs only rawpy to read
 samples until B1 is there), X3 after both, X4 after X1, X5 after B1, X3, X4. Line B and line X meet in X5. By use the lead should start A1,

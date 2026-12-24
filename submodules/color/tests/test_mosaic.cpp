@@ -27,4 +27,8 @@ TEST(Mosaic, GivesTheColourOfEveryPlace)
     for (size_t i = 0; i < table.size(); ++i)
         xtrans.xtrans[i] = uint8_t(std::string("RGB").find(table[i]));
     EXPECT_EQ(coloursOf(xtrans, 6), table);
+
+    for (const MosaicInfo & mosaic : {xtrans, MosaicInfo{.pattern = MosaicInfo::PATTERN_GBRG}})
+        for (int32_t i = 0; i < 6; ++i)
+            EXPECT_EQ(color::colourAt(color::startingAt(mosaic, i - 6, 5), 3, 4), color::colourAt(mosaic, i + 3, 9));
 }

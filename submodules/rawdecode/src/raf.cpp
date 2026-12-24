@@ -200,14 +200,16 @@ void readPresets(Info & info, const Ifd & tags)
                 addPreset(info, temperature, double(values[i + 1]), double(values[i]), double(values[i + 2]));
 }
 
+/// The bias counts from 0, but most cameras store -0.72 for a photo without extended range or raised ISO. DR200 adds -1, DR400 -2.
 void readBaselineExposure(Info & info, const Records & records)
 {
+    const float normal_bias = -0.72f;
     if (!records.has(0x9650))
         return;
     const auto [stops, divisor] = records.words(0x9650);
     const float most_stops = 6.0f;
     if (divisor)
-        info.baseline_exposure = std::clamp(-float(int16_t(stops)) / float(int16_t(divisor)), -most_stops, most_stops);
+        info.baseline_exposure = std::clamp(normal_bias - float(int16_t(stops)) / float(int16_t(divisor)), -most_stops, most_stops);
 }
 
 std::string filmName(int64_t film)

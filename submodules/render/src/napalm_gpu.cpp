@@ -474,8 +474,10 @@ const cvl::DetailNoise & NapalmGpu::noiseOf(const model::PhotoInfo & info)
 {
     const model::SensorNoise sensor = sensorNoise(info);
     const std::array<float, 3> multipliers = demosaicMultipliers(info);
+    const bool is_xtrans = info.sensor.mosaic.pattern == color::MosaicInfo::PATTERN_XTRANS;
     const auto known = std::ranges::find_if(m_known_noise, [&](const KnownNoise & k) {
-        return k.sensor.scale == sensor.scale && k.sensor.offset == sensor.offset && k.multipliers == multipliers;
+        return k.sensor.scale == sensor.scale && k.sensor.offset == sensor.offset && k.multipliers == multipliers &&
+            k.is_xtrans == is_xtrans;
     });
     if (known != m_known_noise.end())
         return known->noise;
@@ -492,7 +494,7 @@ const cvl::DetailNoise & NapalmGpu::noiseOf(const model::PhotoInfo & info)
     colours->read(values.data());
     if (m_known_noise.size() >= MAX_KNOWN_NOISE)
         m_known_noise.erase(m_known_noise.begin());
-    return m_known_noise.emplace_back(sensor, multipliers, measureNoise(values, sensor, relative)).noise;
+    return m_known_noise.emplace_back(sensor, multipliers, is_xtrans, measureNoise(values, sensor, relative)).noise;
 }
 
 void NapalmGpu::startDetail(const model::PhotoInfo & info, const DetailSettings & settings)

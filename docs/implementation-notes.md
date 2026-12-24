@@ -1919,8 +1919,7 @@ The plan for RW2, RAF, PEF and the gaps is `docs/raw-formats-plan.md`.
   the import, the file commands, the file dialog and the text for an empty folder use this list.
 - **A new format** touches `formats.cpp`, `CMakeLists.txt` of rawdecode, `edit_files.cpp` and its own file. Then come a small file for
   `test_damaged_files.cpp`, the lines in `camera_matrices.cpp`, and the two manuals and these notes.
-- **Colour filters:** `Info::cfa` has `cfa_size` x `cfa_size` entries. `checkGeometry()` accepts Bayer and X-Trans (8 red, 20 green, 8 blue). `checkPattern()` in
-  `native_photo.cpp` refuses X-Trans until the pipeline can show it, but the previews in the file work. Bayer readers call `setBayerPattern()` or write the first four entries.
+- **Colour filters:** `Info::cfa` has `cfa_size` x `cfa_size` entries. `checkGeometry()` accepts Bayer and X-Trans (8 red, 20 green, 8 blue). Bayer readers call `setBayerPattern()` or write the first four entries.
 - **`baseline_exposure`** goes into the profile of the photo as for DNG.
 - **`bits.h`** reads bits from either end of the bytes, up to 32 at once, gives zeros behind the end and counts them. **`unpack.h`** has packed samples and words of
   16 bits. ORF, NEF and ARW use them. The lossless JPEG (it skips stuffed bytes) and the files from LibRaw keep their own.
@@ -1980,7 +1979,7 @@ Checked on 2026-12-24 against LibRaw 0.22.2, with 29 new CC0 files: samples, siz
 
 - **Packing:** words of 16 bits, or 12 and 14 bits packed. The tag 0xF006 tells the order: 1 is words of 32 bits that are turned, with the high bits first, 0 is low bits first.
 - **Colour filter:** record 0x130, two bits for each place, or the 6 x 6 table in record 0x131, which is stored backwards.
-- **Brightness:** `baseline_exposure` is minus the RawExposureBias (record 0x9650). The JPEGs of the cameras confirm the sign.
+- **Brightness:** `baseline_exposure` comes from the RawExposureBias (record 0x9650), counted from -0.72, see "Brightness of RAF".
 - **White level:** not in the file, so all bits, and `highestValue()` corrects it. EXIF, turn and preview are those of the JPEG in the file.
 - **Refused, each with its own message:** EXR (a second sensor block) and Super CCD (a turned mosaic).
 
@@ -1994,6 +1993,28 @@ Checked on 2026-12-24 against LibRaw 0.22.2, with CC0 files. Samples, colour fil
 Of 37 more files only the start was read. **Not tested with a whole file:** the GFX bodies with 16 bits, and the 12-bit packing of the X-A10, FinePix S1 and SL1000.
 The crop for other aspect ratios and the lens data in the file (0xF00B, 0xF00F, 0xF010) are not used.
 
+### Brightness of RAF
+
+`baseline_exposure` is -0.72 minus the RawExposureBias. Before, it was minus the bias, and photos were too bright, with white skies.
+
+**What the bias holds**, from 50 files of 45 models with this record: a fixed value of the body, exactly -1 for DR200 and -2 for DR400 (one file, XF1), and a shift for raised ISO (X70 at 6400: -1.67, X-T10 at 4000: -1.05, X-H1 at 800: -0.30)
+or for the ISO below the normal range (X-T30 at 100: +1). The fixed value is -0.72 for most bodies, -0.49 for GFX, -0.58 for X20, X30 and XQ1, and 0 for X-A3, X-A5, X-A7, X-A10, X-T100, X-T200, XF10, X10, XF1, X-S1 and FinePix.
+
+**Measured** with `tools/raw_check/brightness.py`: our export with default settings against the JPEG of the camera, median difference of the middle tones in stops, positive when ours is brighter.
+
+| Photos | Median | Middle half |
+|---|---|---|
+| 62 photos of other makers with the built-in profile | -0.34 | -0.57 to +0.30 |
+| 19 RAF before | +0.80 | +0.36 to +0.86 |
+| 19 RAF now | -0.09 | -0.54 to +0.03 |
+
+By maker, Nikon, Canon and most Sony are darker than their JPEG (about -0.4), Pentax and old Olympus brighter (about +0.5).
+
+- **One number for all bodies.** With the fixed value of each body as the normal one, the bodies with 0 would be 0.3 stops too bright instead of 0.55 too dark, but this needs a list of models. The darker side is the safer one.
+- **Darkest now:** X70 at ISO 6400 (-1.0), X-A3 with DR200 (-0.9), X-A5, X-T100, X100 and X-H2S (about -0.55). With DR200 the camera also lifts the shadows, which we don't do.
+- **Brightest now:** X-Pro1 (+0.5).
+- DR400 was only seen in files that do not open, so it follows from the rule and is not measured. The S5 Pro and S200EXR store 0 with it.
+
 ## Compressed RAF (packages B3 and B4)
 
 Written from `docs/formats/raf-compressed.md` alone, without seeing another decoder. Lossless and lossy, Bayer and X-Trans, 14 and 16 bits.
@@ -2006,7 +2027,6 @@ Written from `docs/formats/raf-compressed.md` alone, without seeing another deco
 | `raf_layout.*` | Colour filter, lines and where their places are in the picture |
 | `parallel.h` | `forEachInParallel()`. `crx.cpp` keeps its own, because it is derived from LibRaw |
 
-- X-Trans samples are read by `rawdecode`. `checkPattern()` in `native_photo.cpp` decides whether such a photo can be edited, and the preview works.
 - **Refused:** 12 bits and other colour filters, because no file was there to prove them, and a RAF header that names a compression without its valid header.
 - Checked on 2026-12-24 with LibRaw 0.22.2: 11 CC0 files are identical (X-T2, X-T3, X-T5, X-T30 III, X-H2S, X100VI, GFX 50S, GFX50S II, GFX100S; six of them lossy).
 - **Time** with reading the file from the cache of Windows, on 32 threads: 26 MP 0.10 s, 40 MP 0.14 s, 102 MP 0.24 to 0.32 s. On 4: 0.20 s for 26 MP, 0.75 s for 102 MP. On 1: 0.5 s and 1.9 s.
@@ -2019,7 +2039,6 @@ Written from `docs/formats/raf-compressed.md` alone, without seeing another deco
 - `color::MosaicInfo` has `PATTERN_XTRANS` and the 6 x 6 table of the active area. `color/mosaic.h` has `colourAt(mosaic, x, y)` for all code on the processor, and `cellSide()`: 2 or 3.
 - The cells of the analysis, the dust search and the noise patches use them. The fringe measurement gives no result for X-Trans, so Lensfun is used.
 - **A block of 3 x 3 has 5 green, 2 red and 2 blue samples only when it is aligned to the table.** Crops are not, so `sensor_cells.cpp` counts the samples of each colour. Highlights need the same care.
-- `checkSensor()` still refuses X-Trans, because there is no kernel.
 
 Bayer is unchanged: old and new cells and dust sources are equal for the four patterns, and 26 older files export the same bytes.
 
@@ -2065,7 +2084,40 @@ That needs step 2 in two parts, first along the line, then across. The tile is 3
 - Outside of the picture the mosaic goes on with the nearest place that is a multiple of 6 away. A mirror, as for Bayer, gives wrong colours.
 - Input is white-balanced. The constants of the direction and green noise are for black 0 and white 1.
 - `checkSensor()` has to accept the pattern, and the hot-pixel limit of `detail_repair` has to be off.
-- The refusal in `checkPattern()` goes in X5. DNG files with X-Trans are refused in `dng_photo.cpp`.
+- DNG files with X-Trans are refused in `dng_photo.cpp`.
+
+## X-Trans: kernel, highlights and first photos (packages X3, X4 and X5)
+
+Image version 14. Bayer photos did not change: all 244 reference images are identical, and 13 exports of nine makes and formats have the same bytes.
+
+- **`demosaic_xtrans.cl`** is the prototype with 32-bit numbers in groups of 16 x 16, 14.4 KB of local memory. `RGBLinearize::demosaic()` chooses it by the pattern.
+  The weights of step 2 depend only on the place in the pattern, so each group calculates them once for its 36 places.
+- **Against the prototype:** parts of 1201 x 900 pixels of the X-T1, X-T3, X-T5 and X-E1, borders included, differ by at most 0.02 of 65535.
+- **The table** starts at the first pixel of the image that the kernel gets. `color::startingAt()` moves it for the tiles of the detail work.
+- **Outside of the photo** `repeated()` (`inside()` in `highlights.cl`) goes on in steps of 6. Each kernel file has its own copy, as with `mirror()`.
+- **No hot-pixel limit:** `detail_part_of_xtrans` takes the place of `detail_repair`, and `Highlights::repair()` gets the limit 0.
+- **Highlights:** `highlight_colours_xtrans` takes the mean of each colour in blocks of 3 x 3, so they need not be aligned to the table. `highlight_repair` is shared and looks up the colour.
+- **Private arrays with a variable index made the kernel twice as slow** on the GTX 1080 (80 instead of 37 ms). Vectors and written-out rows avoid them.
+
+Measured on a GTX 1080, with other programs running:
+
+| | 26 MP (X-H2S) | 40 MP (X-T5) | 24 MP Bayer |
+|---|---|---|---|
+| Demosaic alone | 37 ms | 57 ms | 5.4 ms |
+| Loading with highlights | 90 ms | 135 ms | |
+| All detail work | 540 ms | 720 ms | |
+
+This is about twice the estimate of the prototype.
+
+**Looked at beside the JPEGs of 13 cameras** (X-E1, X-T1, X-T3, X-T5, X20, X70, X-H2S, X-T10, X-T30, X100VI, XQ1, X-Pro1, X-H1): framing, turn and white balance are right.
+Noise at ISO 4000 (X-T10) and 6400 (X70) is fine grain without maze or worms. No sample had more than ISO 6400. The highlight repair takes the purple edge off a dark clock hand in front of a lamp and adds none.
+
+Worse than the JPEG of the camera:
+
+- Twigs in front of a bright sky keep blue and purple fringes of the lens (X-H1). The fringes are not measured for X-Trans, and the numbers in the file are not used.
+- Very saturated blue becomes violet, and orange glass that is clipped becomes pink or white (X-T10). There is no camera look for Fujifilm yet.
+
+`damage.py` with AddressSanitizer: 900 copies of the XQ1, X-T10 and X-T3 without a failure. 60 damaged files went through the whole export without a crash.
 
 ## JPEGs without a raw file (package C17)
 
