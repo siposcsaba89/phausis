@@ -5,9 +5,11 @@
 #include <optional>
 #include <string>
 #include <variant>
+#include <vector>
 #include <color/curve.h>
 #include <color/geometry.h>
 #include <color/profile.h>
+#include "model/image.h"
 
 namespace model
 {
@@ -79,6 +81,23 @@ struct LensCorrections
     bool operator==(const LensCorrections &) const = default;
 };
 
+/// A round place that is repaired with another one of the same size. Positions are 0 to 1 of the active area of the sensor.
+struct Spot
+{
+    static constexpr size_t MAX_COUNT = 100;
+    static constexpr float MIN_RADIUS = 0.0005f;
+    static constexpr float MAX_RADIUS = 0.03f;
+
+    Point centre;
+    float radius = 0.005f; /// a share of the width of the active area
+    Point source; /// its centre
+    bool own_source = false; /// the user chose the source, so it moves along with the spot
+
+    bool operator==(const Spot &) const = default;
+};
+
+using Spots = std::vector<Spot>;
+
 struct EditState
 {
     int32_t process_version = 0;
@@ -89,6 +108,7 @@ struct EditState
     Detail detail;
     LensCorrections lens;
     color::Framing framing;
+    Spots spots;
 
     bool operator==(const EditState &) const = default;
 };
@@ -118,7 +138,8 @@ enum class ParamId
     vignetting_correction,
     crop,
     angle,
-    turn
+    turn,
+    spots
 };
 
 namespace param
@@ -126,7 +147,7 @@ namespace param
 using enum ParamId;
 }
 
-using ParamValue = std::variant<bool, int, float, std::string, color::ToneCurve, color::Crop>;
+using ParamValue = std::variant<bool, int, float, std::string, color::ToneCurve, color::Crop, Spots>;
 
 struct EditPatch
 {

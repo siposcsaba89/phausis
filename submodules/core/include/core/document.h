@@ -51,7 +51,11 @@ public:
     const Mark & mark() const;
     /// False when crop, angle or turn have changed since, so positions in the image of that revision are not valid now.
     bool isSameImage(uint64_t revision) const;
+    /// False when a spot was added, changed or removed since, so their numbers are not valid now.
+    bool hasSameSpots(uint64_t revision) const;
     color::Geometry geometry() const;
+    /// The part of the sensor that the photo shows without a crop.
+    model::Size sensorSize() const;
     /// Of the finished image: upright, straightened and cropped.
     model::Size imageSize() const;
     /// The same for the preview of a session.
@@ -105,6 +109,8 @@ private:
     uint64_t m_revision;
     uint64_t m_geometry_revision; /// the first one with the current geometry
     color::Geometry m_geometry;
+    uint64_t m_spots_revision; /// the first one with the current spots
+    model::Spots m_spots;
     size_t m_open_sessions = 0;
     bool m_read_only = false;
     std::function<void(DocumentChange)> m_listener;

@@ -52,6 +52,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/photo_search.h
     include/${PROJECT_NAME}/photo_names.h
     include/${PROJECT_NAME}/photo_profiles.h
+    include/${PROJECT_NAME}/spots.h
     include/${PROJECT_NAME}/value.h
     include/${PROJECT_NAME}/verified_copy.h
     include/${PROJECT_NAME}/workers.h
@@ -119,6 +120,7 @@ add_library(${PROJECT_NAME} STATIC
     src/search_commands.cpp
     src/search_commands.h
     src/source_thread.cpp
+    src/spots.cpp
     src/source_thread.h
     src/temporary_copies.cpp
     src/temporary_copies.h
@@ -191,6 +193,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_photo_search.cpp
         tests/test_presets.cpp
         tests/test_saving.cpp
+        tests/test_spots.cpp
         tests/test_threads.cpp
         tests/test_workspace.cpp
     )

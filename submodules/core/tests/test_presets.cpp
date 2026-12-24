@@ -39,6 +39,8 @@ TEST_F(Presets, EverySettingComesBackAndTheFileIsReadable)
     std::set<model::ParamId> all;
     for (const core::ParamInfo & info : core::paramList())
         all.insert(info.id);
+    EXPECT_EQ(save(A, "All", all), ErrorCode::InvalidValue);
+    all.erase(param::spots);
     ASSERT_FALSE(save(A, "All", all));
     const auto preset = presets.read("all");
     ASSERT_TRUE(preset) << preset.error().message;

@@ -41,6 +41,12 @@ void GpuRenderer::probe(const model::PhotoId & photo, model::Point sensor_point,
     m_scheduler->probe(photo, sensor_point, radius, std::move(done));
 }
 
+void GpuRenderer::chooseSources(const model::PhotoId & photo, model::Spots spots, std::vector<size_t> chosen,
+    model::Priority priority, SpotsDone done)
+{
+    m_scheduler->chooseSources(photo, std::move(spots), std::move(chosen), priority, std::move(done));
+}
+
 void GpuRenderer::forget(const model::PhotoId & photo)
 {
     m_scheduler->forget(photo);

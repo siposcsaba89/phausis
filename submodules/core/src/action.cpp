@@ -27,6 +27,9 @@ std::optional<OperationInfo> describe(Operation operation)
     case Operation::WhiteBalancePoint: return OperationInfo{"white_balance_point", "White balance"};
     case Operation::AutoWhiteBalance: return OperationInfo{"auto_white_balance", "White balance"};
     case Operation::SetCrop: return OperationInfo{"set_crop", "Crop"};
+    case Operation::AddSpot: return OperationInfo{"add_spot", "Add spot"};
+    case Operation::ChangeSpot: return OperationInfo{"change_spot", "Change spot"};
+    case Operation::RemoveSpot: return OperationInfo{"remove_spot", "Remove spot"};
     case Operation::ExternalChange: return OperationInfo{"external_change", "External change"};
     }
     return std::nullopt;

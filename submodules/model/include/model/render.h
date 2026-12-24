@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 #include <Eigen/Dense>
 #include <color/color_temperature.h>
 #include <color/profile.h>
@@ -72,11 +73,19 @@ public:
     using RenderDone = std::function<void(Result<RenderResult>)>;
     using ProbeDone = std::function<void(Result<Eigen::Vector3f>)>;
 
+    using SpotsDone = std::function<void(Result<Spots>)>;
+
     virtual ~Renderer() = default;
 
     virtual void render(RenderRequest request, RenderDone done) = 0;
     /// Average camera colour. The point is on the active area of the sensor, the radius is a share of its width.
     virtual void probe(const PhotoId & photo, Point sensor_point, float radius, ProbeDone done) = 0;
+    /// Finds the areas that repair the spots with these indices best. The answer has all spots. It depends only on the photo and
+    /// the places and sizes of the spots.
+    virtual void chooseSources(const PhotoId &, Spots, std::vector<size_t>, Priority, SpotsDone done)
+    {
+        done(std::unexpected(Error{ErrorCode::Unsupported, "this program cannot repair spots"}));
+    }
     /// The file with this path was moved or removed. Later requests read what is there then.
     virtual void forget(const PhotoId &) {}
     /// The window shows the photo with both states side by side, so the noise reduction and the sharpening of both stay ready

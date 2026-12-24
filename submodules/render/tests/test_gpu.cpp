@@ -150,6 +150,10 @@ public:
     {
         return m_gpu.read(photo, area);
     }
+    std::vector<float> readSensor(const render::GpuPhoto & photo, const render::PixelRect & area) override
+    {
+        return m_gpu.readSensor(photo, area);
+    }
 private:
     std::atomic<int> & m_calls;
     render::NapalmGpu m_gpu;
@@ -853,6 +857,86 @@ TEST_F(GpuLight, FollowsTheDetailOfThePhoto)
     EXPECT_TRUE(clean == draw(*fresh, setup));
 }
 
+class GpuSpots : public GpuLight
+{
+protected:
+    /// A sky that gets darker to the right and below, with two dark places.
+    static std::vector<std::byte> sky(bool with_dust)
+    {
+        std::mt19937 random(5);
+        return mosaic(SENSOR, [&](int32_t x, int32_t y) {
+            float light = 9000.0f - 6.0f * float(x) - 4.0f * float(y);
+            for (const Eigen::Vector2f & dust : {Eigen::Vector2f(200, 150), {216, 150}, {2, 300}})
+                light *= with_dust ? 1.0f - 0.3f * std::exp(-0.08f * (Eigen::Vector2f(float(x), float(y)) - dust).squaredNorm()) : 1.0f;
+            const auto noisy = [&](float share) { return uint16_t(512.0f + light * share + float(random() % 60)); };
+            return std::array{noisy(0.6f), noisy(1.0f), noisy(0.8f)};
+        });
+    }
+    static model::Spot spot(float x, float y, float radius, float source_x, float source_y)
+    {
+        const float width = float(SENSOR.width), height = float(SENSOR.height);
+        return {{x / width, y / height}, radius / width, {source_x / width, source_y / height}};
+    }
+    static render::RenderSetup setupWith(const model::Spots & spots, model::Size size = SENSOR, bool recovers = false)
+    {
+        return setupOf([&](model::EditState & state) {
+            state.spots = spots;
+            if (recovers)
+                recover(state);
+        }, size);
+    }
+    const model::Spots SPOTS{spot(200, 150, 9, 200, 190), spot(216, 150, 9, 240, 175), spot(2, 300, 9, 30, 310)};
+};
+
+TEST_F(GpuSpots, LookLikeTheirSurroundings)
+{
+    const auto info = testInfo(SENSOR.width, SENSOR.height);
+    const auto dusty = gpu.load(info, sky(true), false), clean = gpu.load(info, sky(false), false);
+    const std::vector<uint16_t> before = draw(*dusty, setupWith({})), wanted = draw(*clean, setupWith({})), repaired = draw(*dusty, setupWith(SPOTS));
+    for (const model::Spot & spot : SPOTS)
+    {
+        double worst_before = 0.0, worst = 0.0;
+        for (int32_t ring = 0; ring < 6; ++ring)
+        {
+            double sums[3] = {};
+            int count = 0;
+            for (int32_t y = 0; y < SENSOR.height; ++y)
+                for (int32_t x = 0; x < SENSOR.width; ++x)
+                    if (int32_t(std::hypot(x + 0.5f - spot.centre.x * SENSOR.width, y + 0.5f - spot.centre.y * SENSOR.height) / 3.0f) == ring)
+                    {
+                        const size_t i = (size_t(y) * SENSOR.width + x) * 3 + 1;
+                        sums[0] += before[i], sums[1] += wanted[i], sums[2] += repaired[i];
+                        ++count;
+                    }
+            worst_before = std::max(worst_before, std::abs(sums[0] - sums[1]) / count);
+            worst = std::max(worst, std::abs(sums[2] - sums[1]) / count);
+        }
+        EXPECT_GT(worst_before, 2500.0);
+        EXPECT_LT(worst, 250.0);
+    }
+    const size_t far_away = (size_t(400) * SENSOR.width + 500) * 3;
+    EXPECT_TRUE(std::ranges::equal(std::span(before).subspan(far_away, 300), std::span(repaired).subspan(far_away, 300)));
+}
+
+TEST_F(GpuSpots, OnlyTheListDecidesNotWhatWasThereBefore)
+{
+    const auto info = testInfo(SENSOR.width, SENSOR.height);
+    const auto photo = gpu.load(info, sky(true), false);
+    const model::Size reduced{SENSOR.width / 5, SENSOR.height / 5};
+    const std::vector<uint16_t> untouched = draw(*photo, setupWith({})), untouched_reduced = draw(*photo, setupWith({}, reduced, true));
+    model::Spots moved = SPOTS;
+    moved[0] = spot(190, 146, 14, 240, 146);
+    moved.push_back(spot(500, 400, 19, 440, 400));
+    for (const model::Spots & spots : {SPOTS, moved, model::Spots{SPOTS[1]}, SPOTS})
+    {
+        const auto fresh = gpu.load(info, sky(true), false);
+        EXPECT_EQ(draw(*photo, setupWith(spots, reduced, true)), draw(*fresh, setupWith(spots, reduced, true)));
+        EXPECT_EQ(draw(*photo, setupWith(spots)), draw(*fresh, setupWith(spots)));
+    }
+    EXPECT_EQ(draw(*photo, setupWith({})), untouched);
+    EXPECT_EQ(draw(*photo, setupWith({}, reduced, true)), untouched_reduced);
+}
+
 TEST(GpuStatistics, CountEveryPixel)
 {
     render::GpuRenderer renderer(testSource());
@@ -888,6 +972,21 @@ TEST(GpuStatistics, CountEveryPixel)
     }
     EXPECT_GT(usual.get()->statistics->clipped_share, 0.05f);
     EXPECT_LT(usual.get()->statistics->clipped_share, clipped.get()->statistics->clipped_share - 0.1f);
+}
+
+TEST(GpuRendererSpots, FindsAPlaceForEachChosenOne)
+{
+    render::GpuRenderer renderer(testSource());
+    const model::Spots spots{{{0.5f, 0.5f}, 0.01f, {0.9f, 0.9f}}, {{0.25f, 0.5f}, 0.02f, {0.25f, 0.5f}}, {{0.75f, 0.5f}, 0.02f, {0.75f, 0.5f}}};
+    Answer<model::Spots> answer, wrong;
+    renderer.chooseSources(PHOTO, spots, {1, 2}, Priority::VisiblePreview, answer.done());
+    renderer.chooseSources(PHOTO, spots, {3}, Priority::VisiblePreview, wrong.done());
+    ASSERT_TRUE(answer.succeeded());
+    const model::Spots & found = *answer.get();
+    EXPECT_EQ(found[0], spots[0]);
+    for (const size_t i : {1, 2})
+        EXPECT_GT(std::hypot(found[i].source.x - spots[i].centre.x, found[i].source.y - spots[i].centre.y), 0.04f);
+    EXPECT_EQ(wrong.error(), ErrorCode::InvalidValue);
 }
 
 TEST(GpuProbe, ReturnsTheCameraColour)

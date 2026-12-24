@@ -16,6 +16,7 @@
 #include "core/param_list.h"
 #include "core/photo_changes.h"
 #include "core/photo_names.h"
+#include "core/spots.h"
 #include "edit_format.h"
 #include "import_commands.h"
 #include "preset_commands.h"
@@ -115,6 +116,7 @@ std::string_view nameOf(ParamType type)
     case ParamType::Curve: return "curve";
     case ParamType::Crop: return "crop";
     case ParamType::Switch: return "switch";
+    case ParamType::Spots: return "spots";
     }
     std::unreachable();
 }
@@ -257,6 +259,73 @@ Value describeHistory(const Document & document)
             {"group", groupToValue(entry.group)},
         });
     return Value::Object{{"position", document.history().position()}, {"entries", std::move(entries)}};
+}
+
+Value describeSpots(const Document & document)
+{
+    const color::Geometry geometry = document.geometry();
+    Value::List spots;
+    for (const model::Spot & spot : document.state()->spots)
+    {
+        const Eigen::Vector2f centre = geometry.sensorToImage({spot.centre.x, spot.centre.y});
+        const Eigen::Vector2f source = geometry.sensorToImage({spot.source.x, spot.source.y});
+        spots.push_back(Value::Object{{"index", spots.size()}, {"x", centre.x()}, {"y", centre.y()}, {"radius", spot.radius},
+            {"source_x", source.x()}, {"source_y", source.y()}, {"own_source", spot.own_source}});
+    }
+    return Value::Object{{"revision", document.revision()}, {"spots", std::move(spots)}};
+}
+
+ArgumentInfo revisionArgument(std::string description)
+{
+    return {"revision", std::move(description), ArgumentType::Integer, true, 0.0};
+}
+
+ArgumentInfo spotIndex()
+{
+    return {"index", "The number of the spot from list_spots", ArgumentType::Integer, true, 0.0, double(model::Spot::MAX_COUNT)};
+}
+
+ArgumentInfo place(const char * name, const char * description, bool required)
+{
+    return {name, description, ArgumentType::Number, required, 0.0, 1.0};
+}
+
+ArgumentInfo spotRadius(bool required)
+{
+    return {"radius", "Share of the width of the whole photo without a crop, before it is turned upright", ArgumentType::Number,
+        required, double(model::Spot::MIN_RADIUS), double(model::Spot::MAX_RADIUS)};
+}
+
+/// Both numbers or none.
+model::Result<std::optional<model::Point>> optionalPlace(const Arguments & arguments, const char * x, const char * y)
+{
+    if (arguments.has(x) != arguments.has(y))
+        return std::unexpected(model::Error{model::ErrorCode::InvalidValue, std::format("{} and {} are only possible together", x, y)});
+    return arguments.has(x) ? std::optional(model::Point{arguments.number(x), arguments.number(y)}) : std::nullopt;
+}
+
+void addSpotHandler(Workspace & workspace, const Value::Object & values, Origin origin, CallDone done)
+{
+    const Arguments arguments(values);
+    const auto source = optionalPlace(arguments, "source_x", "source_y");
+    if (!source)
+        return done ? done(std::unexpected(source.error())) : void();
+    addSpot(workspace, arguments.photo("photo"), static_cast<uint64_t>(arguments.integer("revision")),
+        {arguments.number("x"), arguments.number("y")}, arguments.number("radius"), *source, origin, withChange(std::move(done)));
+}
+
+void changeSpotHandler(Workspace & workspace, const Value::Object & values, Origin origin, CallDone done)
+{
+    const Arguments arguments(values);
+    const auto centre = optionalPlace(arguments, "x", "y"), source = optionalPlace(arguments, "source_x", "source_y");
+    if (!centre || !source)
+        return done ? done(std::unexpected((centre ? source : centre).error())) : void();
+    SpotChange change{.centre = *centre, .source = *source};
+    if (arguments.has("radius"))
+        change.radius = arguments.number("radius");
+    change.finds_source = arguments.has("find_source") && arguments.boolean("find_source");
+    changeSpot(workspace, arguments.photo("photo"), static_cast<uint64_t>(arguments.integer("revision")),
+        static_cast<size_t>(arguments.integer("index")), change, origin, withChange(std::move(done)));
 }
 
 Value describeFolders(std::vector<std::filesystem::path> listed)
@@ -656,6 +725,32 @@ std::vector<CommandInfo> describeAll()
                     {arguments.number("x"), arguments.number("y"), arguments.number("width"), arguments.number("height")},
                     origin, withChange(std::move(done)));
             }},
+        {"list_spots", "The places of a photo that are repaired, such as dust on the sensor. Positions are 0 to 1 of the upright "
+            "image, and outside of it when the crop hides them. The revision is for change_spot and remove_spot.", {onePhoto()},
+            readHandler<describeSpots>, true},
+        {"add_spot", "Repairs a round place, such as dust on the sensor or a small blemish, with another area of the photo. It "
+            "becomes the last one of list_spots.",
+            {onePhoto(), revisionArgument("The revision of the image the place was chosen on"),
+             place("x", "Centre, 0 is the left edge of the upright image, 1 the right one", true),
+             place("y", "Centre, 0 is the top edge of the upright image, 1 the bottom one", true), spotRadius(true),
+             place("source_x", "Centre of the area it is repaired with, in the upright image. Without it the program finds the best "
+                "one nearby.", false),
+             place("source_y", "Together with source_x", false)}, addSpotHandler},
+        {"change_spot", "Moves a spot, changes its size or the area it is repaired with. When a spot has a source that the program "
+            "found, it finds a new one.",
+            {onePhoto(), revisionArgument("The revision from list_spots"), spotIndex(), place("x", "New centre in the upright image", false),
+             place("y", "Together with x", false), spotRadius(false),
+             place("source_x", "New centre of the source in the upright image", false),
+             place("source_y", "Together with source_x", false),
+             {"find_source", "true lets the program find the source again when it was given", ArgumentType::Boolean, false}},
+            changeSpotHandler},
+        {"remove_spot", "Shows one spot as it was. reset_params with the setting spots removes all.",
+            {onePhoto(), revisionArgument("The revision from list_spots"), spotIndex()},
+            [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
+                const Arguments arguments(values);
+                removeSpot(workspace, arguments.photo("photo"), static_cast<uint64_t>(arguments.integer("revision")),
+                    static_cast<size_t>(arguments.integer("index")), origin, withChange(std::move(done)));
+            }},
         {"undo", "Takes back the last change of a photo", {onePhoto()}, stepHandler<undo>},
         {"redo", "Repeats the change that was taken back", {onePhoto()}, stepHandler<redo>},
         {"get_history", "All changes of a photo and the current position", {onePhoto()}, readHandler<describeHistory>,
@@ -668,7 +763,8 @@ std::vector<CommandInfo> describeAll()
                 goTo(workspace, arguments.photo("photo"), static_cast<size_t>(arguments.integer("position")),
                     withChange(std::move(done)));
             }},
-        {"copy_settings", "Copies settings from one photo to another. The profile is skipped between different cameras.",
+        {"copy_settings", "Copies settings from one photo to another. The profile and the spots are skipped between different "
+            "cameras. Spots replace those of the other photo and get new sources there.",
             {photoArgument("from", "Full path of the photo to copy from"),
              photoArgument("to", "Full path of the photo to change"),
              settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for all.")},
@@ -678,7 +774,8 @@ std::vector<CommandInfo> describeAll()
                     origin, withCopied(std::move(done)));
             }},
         {"copy_settings_many", "Starts to copy the settings one photo has now to many photos and returns the job. See job_status. "
-            "The profile is skipped between different cameras. undo_group takes everything back.",
+            "The profile and the spots are skipped between different cameras. Spots replace those of each photo and get new sources "
+            "there. undo_group takes everything back.",
             {photoArgument("from", "Full path of the photo to copy from"), manyPhotos(),
              settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for all.")},
             [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {

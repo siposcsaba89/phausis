@@ -92,6 +92,11 @@ std::optional<ParamInfo> describe(ParamId id)
         return ParamInfo{id, "turn", "Turn", "\xC2\xB0", ParamType::Name,
             std::vector<std::string_view>{"0", "90", "180", "270"}, DefaultRule::Fixed,
             "clockwise, from the upright image of the camera"};
+    case ParamId::spots:
+        return ParamInfo{id, "spots", "Spots", "", ParamType::Spots, {}, DefaultRule::Fixed,
+            "places that are repaired with another one of the same size, such as dust on the sensor. Positions are shares of the "
+            "photo as the sensor recorded it, before it is turned upright. For positions in what render_preview shows, and to let "
+            "the program find the source, use add_spot, change_spot and remove_spot"};
     }
     return std::nullopt;
 }
@@ -169,6 +174,7 @@ std::optional<model::ParamValue> storedValue(const model::EditState & state, Par
     case ParamId::crop: return state.framing.crop;
     case ParamId::angle: return state.framing.angle;
     case ParamId::turn: return std::to_string(state.framing.turn);
+    case ParamId::spots: return state.spots;
     }
     return std::nullopt;
 }

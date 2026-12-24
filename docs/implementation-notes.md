@@ -1794,3 +1794,17 @@ Checked with 61 CC0 files from raw.pixls.us (31 CR3 of 21 cameras, 30 raw files 
 
 The tests in the repository make small NEF files. There is no test file for a readable CR3, because that needs an encoder for CRX.
 Not seen in any sample: CR3 with several rows of tiles.
+
+## Dust and small spots (package C17)
+
+**Place in the renderer: the finished full-size picture of the camera's colours, after noise reduction, sharpening and highlight repair, and before
+everything else.** The other places were ruled out for these reasons:
+
+| Question | Answer |
+|---|---|
+| Noise reduction | Runs once for the whole photo and its result is kept. Spots are repaired in that result, so moving one repeats nothing. In the raw data every move would repeat it |
+| Smaller images made by halving | Made after the repair, so a small preview, a thumbnail and an export show the same repair. Only the changed area is halved again |
+| Base image for highlights and shadows | Made after the repair, otherwise a dark dust spot would leave a bright shine around the repaired place |
+| Lens correction, crop, turn | Come later and move the repaired pixels like all others. Spots are circles on the sensor, also with a strong correction of the lens |
+| Exports in strips | All strips read the same repaired picture, so there is no seam |
+| Colours | Linear colours of the camera, so exposure, white balance and curve do not change where the program finds a source |
