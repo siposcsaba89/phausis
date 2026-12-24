@@ -273,6 +273,7 @@ add_custom_target(desktop_files
     COMMAND ${CMAKE_COMMAND} -E make_directory ${LICENCES_FOLDER}
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/ui ${PROGRAM_FOLDER}/ui
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts ${PROGRAM_FOLDER}/fonts
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/manual ${PROGRAM_FOLDER}/manual
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/profiles ${PROGRAM_FOLDER}/profiles
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/lenses ${PROGRAM_FOLDER}/lenses
     COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/CREDITS.md ${PROGRAM_FOLDER}/CREDITS.md
@@ -299,6 +300,7 @@ if (BUILD_DESKTOP_DEV)
         dev/catalogue_measure.cpp
         dev/filter_checks.cpp
         dev/jpeg_checks.cpp
+        dev/manual_pictures.cpp
         dev/mark_checks.cpp
         dev/measure.cpp
         dev/overview_checks.cpp
@@ -345,6 +347,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_gallery.cpp
         tests/test_histogram.cpp
         tests/test_import.cpp
+        tests/test_manual.cpp
         tests/test_overview_map.cpp
         tests/test_photo_data.cpp
         tests/test_screen_colours.cpp

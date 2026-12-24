@@ -115,4 +115,6 @@ int runScrollCheck(Application & application, Script & script, bool prepares);
 int runScreenColourCheck(Application & application, Script & script, ScreenColours & screen, const std::filesystem::path & folder);
 int runMeasurements(Application & application, Script & script);
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
+/// For the user manual, from the photos that tools/manual_pictures.py prepares.
+int takeManualPictures(Application & application, Script & script, const std::filesystem::path & folder);
 }

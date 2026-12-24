@@ -176,6 +176,7 @@ private:
     void handleKey(SDL_Event & event);
     void handleMotion(SDL_Event & event);
     std::optional<Action> actionFor(const SDL_KeyboardEvent & event) const;
+    void openManual();
     void addActions();
     void undo();
     void redo();

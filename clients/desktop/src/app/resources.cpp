@@ -1,5 +1,6 @@
 #include "app/resources.h"
 
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -10,6 +11,19 @@ namespace desktop
 std::filesystem::path fromUtf8(std::string_view text)
 {
     return std::filesystem::path(std::u8string(text.begin(), text.end()));
+}
+
+std::string fileUrl(const std::filesystem::path & file)
+{
+    const std::u8string name = file.generic_u8string();
+    const std::string path(name.begin(), name.end());
+    std::string url = path.starts_with("//") ? "file:" : path.starts_with('/') ? "file://" : "file:///";
+    for (const char c : path)
+        if (c == ' ' || c == '%' || c == '#' || c == '?')
+            url += std::format("%{:02X}", int(c));
+        else
+            url += c;
+    return url;
 }
 
 std::filesystem::path programFolder()

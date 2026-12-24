@@ -48,6 +48,7 @@ uint32_t specialKey(SDL_Keycode key)
     case SDLK_PAGEDOWN: return KeyPress::PageDown;
     case SDLK_HOME: return KeyPress::Home;
     case SDLK_END: return KeyPress::End;
+    case SDLK_F1: return KeyPress::F1;
     case SDLK_F2: return KeyPress::F2;
     case SDLK_F10: return KeyPress::F10;
     case SDLK_APPLICATION: return KeyPress::Menu;
@@ -1140,6 +1141,16 @@ void Application::pickWhiteBalance(model::Point point)
     m_editor->pickWhiteBalance(document->revision(), *on_photo, float(std::min(radius, 1.0)));
 }
 
+void Application::openManual()
+{
+    const std::filesystem::path folder = programFolder() / "manual";
+    for (const std::string & language : {m_texts.language(), std::string(Texts::ENGLISH)})
+        if (std::error_code ignored; std::filesystem::exists(folder / (language + ".html"), ignored) &&
+            SDL_OpenURL(fileUrl(folder / (language + ".html")).c_str()))
+            return;
+    m_editor->showNotice(simple("notice.no_manual"));
+}
+
 void Application::addActions()
 {
     using Behaviour = Actions::Behaviour;
@@ -1158,6 +1169,7 @@ void Application::addActions()
     m_actions.add("cancel", {[this] { cancel(); }});
     m_actions.add("dismiss_notice", {[this] { m_editor->dismissNotice(); }});
     m_actions.add("full_screen", {[this] { toggleFullScreen(); }});
+    m_actions.add("open_manual", {[this] { openManual(); }});
     m_actions.add("minimise", {[this] { SDL_MinimizeWindow(m_window.get()); }});
     m_actions.add("maximise", {[this] { toggleMaximised(); }});
     m_actions.add("close", {[this] { m_running = false; }});

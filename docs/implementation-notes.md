@@ -2016,3 +2016,20 @@ no processor time and no frame. Visible cells that are empty while scrolling fas
 | The program limited to one core | 78 % | 0 % |
 
 Not tried: a computer with a battery, a slow or a network disk.
+
+## User manual
+
+`manual/en.html`, `manual/hu.html` and one `style.css`, without scripts and without anything from the internet. The build and the release copy the folder beside
+the program. F1 and the button with the question mark open the page in the language of the window, or the English one, in the browser (`Application::openManual()`).
+
+- The test `Manual.HasEveryKeyOnce` compares the tables of keys with `ACTIONS`: `data-actions` of a row names the actions, and its `<kbd>` are their keys.
+- After a change of the window, build `pixellight_dev` and make the pictures of both languages again, without a visible window, in about a minute:
+
+      python tools/manual_pictures.py <folder with the photos>
+
+  The photos are the CC0 files in the credits at the end of the pages (`data-photo` is the folder and name in the pictures). Missing ones are downloaded, together
+  374 MB. They stand in `\Photos` and `\Fotók` of the drive while it runs, because paths are visible in the window, also those behind a `subst` drive.
+- `dev/manual_pictures.cpp` says what is on each picture. The numbers are in the pages, in percent of the picture: check them when buttons have moved.
+- The lists of cameras were checked with the program on 2026-12-24: the headers of 77 CC0 files of other CR2, ARW and ORF cameras, and five of them completely
+  (EOS 6D, 80D, 1100D, ILCE-6000, E-M10). CR2 is refused for another colour filter layout (5D Mark II, 7D, 50D, 60D, 600D, 1300D, 2000D, 1D Mark IV) or another
+  layout of the colour data (7D Mark II, 750D, EOS M3 to M100, PowerShot).

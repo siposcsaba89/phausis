@@ -7,6 +7,7 @@
 #include <core/param_list.h>
 #include "app/icon_element.h"
 #include "app/picture_source.h"
+#include "app/resources.h"
 #include "dev/preview_renderer.h"
 #include "gpu/device.h"
 #include "logic/actions.h"
@@ -68,6 +69,12 @@ PictureRequest request(uint64_t number, float exposure = 0.0f)
         .white_balance = color::ColorTemperature(5000.0f, 0.0f),
         .output_size = {6, 3}}};
 }
+}
+
+TEST(FileUrl, KeepsEveryNameReadable)
+{
+    EXPECT_EQ(fileUrl(L"C:\\Users\\\u00C9va\\50% #1\\en.html"), "file:///C:/Users/\xC3\x89va/50%25%20%231/en.html");
+    EXPECT_EQ(fileUrl(L"\\\\server\\photos\\en.html"), "file://server/photos/en.html");
 }
 
 TEST(ChooseDevice, PrefersTheOneThatRunsTheKernels)

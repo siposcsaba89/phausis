@@ -47,6 +47,7 @@
             <button class="tool" data-class-off="!enabled_reset_all" data-event-click="act('reset_all')"><icon name="reset"/>[[topbar.reset]]<div class="tip">[[topbar.reset_tip]]</div></button>
             <button class="tool" id="export-button" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
         </div>
+        <button id="manual-button" data-event-click="act('open_manual')"><icon name="help"/><div class="tip">[[topbar.manual_tip]]</div></button>
         <div class="window-buttons" data-if="own_title_bar">
             <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">[[topbar.minimise]]</div></button>
             <button id="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>

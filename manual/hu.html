@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelLight: használati útmutató</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<nav aria-label="Tartalom">
+<div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="letter"><path d="M192 0H704A192 192 0 0 1 896 192V576A192 192 0 0 1 704 768H384V1024H192A64 64 0 0 1 128 960V64A64 64 0 0 1 192 0Z"/></clipPath></defs><g clip-path="url(#letter)"><rect x="620" width="276" height="276" fill="#e84c68"/><rect x="620" y="492" width="276" height="276" fill="#27ae86"/><rect x="620" y="256" width="276" height="256" fill="#f3b955"/><rect x="364" width="276" height="276" fill="#b96cf0"/><rect x="364" y="492" width="276" height="276" fill="#4cc6e6"/><rect x="128" width="256" height="1024" fill="#5260ea"/><rect x="384" y="256" width="256" height="256" fill="#ffffff"/></g></svg> PixelLight</div>
+<ol>
+<li><a href="#start">Első lépések</a></li>
+<li><a href="#safe">A fotóid biztonságban vannak</a></li>
+<li><a href="#gallery">Fotók keresése és rendezése</a></li>
+<li><a href="#import">Importálás fényképezőgépről vagy kártyáról</a></li>
+<li><a href="#develop">Egy fotó kidolgozása</a></li>
+<li><a href="#export">Exportálás</a></li>
+<li><a href="#screen">Színek a képernyőn</a></li>
+<li><a href="#ai">AI-programok</a></li>
+<li><a href="#keys">Billentyűk</a></li>
+<li><a href="#cameras">Támogatott fényképezőgépek</a></li>
+<li><a href="#help">Ha valami nem működik</a></li>
+<li><a href="#credits">Az útmutató fotói</a></li>
+</ol>
+<p class="language"><a href="en.html" lang="en" hreflang="en">In English</a></p>
+</nav>
+
+<main>
+<h1>PixelLight használati útmutató</h1>
+<p class="lead">A PixelLight a fényképezőgéped RAW fotóit dolgozza ki, és segít rendben tartani őket. Ez az útmutató megmutatja, hol érdemes kezdeni, és mit jó tudni az egyes lépésekről.</p>
+<p class="note">Ez <b>bétaverzió</b>. Eddig kevés számítógépen és kevés fényképezőgéppel próbáltuk ki, ezért számíts hibákra. A fontos fotóidról legyen másolatod, ahogy bármely más program mellett is. Ha valami nem működik, szólj annak, akitől a PixelLightot kaptad.</p>
+
+<h2 id="start">Első lépések</h2>
+<p>Öt perc elég az első kész fotóhoz.</p>
+<ol>
+<li><b>Nyiss meg egy mappát.</b> Kattints jobbra fent a mappa gombra, nyomd meg a <kbd>Ctrl+O</kbd> billentyűket, vagy húzz egy mappát az ablakra. Az almappák fotói is megjelennek.</li>
+<li><b>Nézz körül.</b> Egy kattintás kijelöli a fotót, és jobb oldalon megmutatja az adatait. Dupla kattintásra megnyílik szerkesztésre.</li>
+<li><b>Próbáld ki ezeket a csúszkákat,</b> ebben a sorrendben: <b>Expozíció</b> az általános fényerőhöz, <b>Csúcsfények</b> balra, ha túl világos az ég, <b>Árnyékok</b> jobbra, ha a sötét részeken kevés látszik, <b>Színhőmérséklet</b>, ha a fotó túl kék vagy túl sárga, és <b>Élénkség</b> az erősebb színekhez.</li>
+<li><b>Hasonlítsd össze.</b> Az <kbd>Y</kbd> megmutatja a módosítások előtti fotót, újabb megnyomásra visszatér a mostani. Ha duplán kattintasz egy csúszkára, visszaáll az alapértéke.</li>
+<li><b>Exportáld.</b> Nyomd meg a <kbd>Ctrl+E</kbd> billentyűket, és válaszd az <b>Exportálás</b> gombot. A kész JPEG a fotó melletti „Export” almappába kerül.</li>
+</ol>
+<p>Menteni nem kell semmit. A fenti <b>Galéria</b> gombbal vagy a <kbd>G</kbd> billentyűvel visszajutsz az összes fotóhoz.</p>
+
+<figure>
+<div class="picture">
+<img src="pictures/hu/gallery.jpg" width="1600" height="1000" alt="A galéria: balra a mappák, középen a fotók, jobbra a kijelölt fotó adatai">
+<i style="left:77.3%;top:8%">1</i><i style="left:12.6%;top:9.5%">2</i><i style="left:20.4%;top:14%">3</i><i style="left:66%;top:9.2%">4</i><i style="left:97%;top:10.3%">5</i><i style="left:33%;top:97.6%">6</i><i style="left:73.9%;top:8%">7</i><i style="left:87.4%;top:8%">8</i>
+</div>
+<ol class="legend">
+<li>Mappa megnyitása</li>
+<li>A mappáid</li>
+<li>A kijelölt fotó</li>
+<li>Szűrés csillag, jelölés és más alapján</li>
+<li>A fotó csillagai, jelölése és adatai</li>
+<li>A fotók sorrendje</li>
+<li>Importálás fényképezőgépről vagy kártyáról</li>
+<li>Ez az útmutató (<kbd>F1</kbd>)</li>
+</ol>
+</figure>
+
+<figure>
+<div class="picture">
+<img src="pictures/hu/editor.jpg" width="1600" height="1000" alt="A szerkesztő: balra a fotó, jobbra a beállítások panelje">
+<i style="left:75%;top:10%">1</i><i style="left:75%;top:25.6%">2</i><i style="left:75%;top:36.6%">3</i><i style="left:75%;top:57.6%">4</i><i style="left:36.4%;top:90%">5</i><i style="left:56.1%;top:90%">6</i><i style="left:58.8%;top:8%">7</i><i style="left:77.4%;top:3.4%">8</i>
+</div>
+<ol class="legend">
+<li>Hisztogram: balra a sötét, jobbra a világos részek</li>
+<li>Kidolgozás, vágás vagy foltok eltávolítása</li>
+<li>Fehéregyensúly</li>
+<li>Fény: expozíció, csúcsfények, árnyékok és a többi</li>
+<li>Csillagok és jelölések</li>
+<li>Összehasonlítás a módosítások előtti fotóval</li>
+<li>Visszavonás és ismétlés</li>
+<li>Exportálás</li>
+</ol>
+</figure>
+
+<h2 id="safe">A fotóid biztonságban vannak</h2>
+<p><b>A PixelLight soha nem módosítja a RAW fájlt.</b> Csak azt jegyzi fel, mit állítottál be, és a képet mindig ebből számítja ki. Így bármikor visszatérhetsz az eredetihez, akár évek múlva is.</p>
+<p>A módosítások maguktól mentődnek egy kis fájlba a fotó mellé. Az <code>IMG_1234.CR2</code> esetében ez az <code>IMG_1234.CR2.pixellight.json</code>. Ebben vannak a csillagok, a jelölés és az összes lépés is, ezért a visszavonás újraindítás után is működik.</p>
+<ul>
+<li><b>Biztonsági mentés:</b> másold le a fotók teljes mappáját, a <code>.pixellight.json</code> végű fájlokkal együtt. Ha vannak saját stílusaid, a <code>%LOCALAPPDATA%\PixelLight\presets</code> mappát is.</li>
+<li><b>Áthelyezés és átnevezés:</b> a PixelLightban végezd. Így a módosítások és a fényképezőgép JPEG-fájlja is a fotóval marad. Az Intézőben neked kellene a <code>.pixellight.json</code> fájlt is a fotóval együtt áthelyezned.</li>
+<li><b>Ha a mappa nem írható,</b> például egy zárolt kártyán: a módosítások a <code>%LOCALAPPDATA%\PixelLight\edits</code> mappába kerülnek.</li>
+</ul>
+<p>A PixelLight frissítése és eltávolítása sem nyúl a fotóidhoz, a módosításaidhoz és a beállításaidhoz.</p>
+
+<h2 id="gallery">Fotók keresése és rendezése</h2>
+<h3>Mappák</h3>
+<p>A számítógéped mappáit bal oldalon találod (a <kbd>Ctrl+B</kbd> elrejti és megjeleníti őket). Kattints egy mappára a jobb gombbal, ha a kedvencekhez szeretnéd adni, vagy új mappát hoznál létre benne. Lent az <b>Almappákkal együtt</b> kapcsoló dönti el, hogy az almappák fotói is látszanak-e.</p>
+<h3>Csillagok és jelölések</h3>
+<p>Az <kbd>1</kbd>–<kbd>5</kbd> billentyűkkel csillagot adhatsz egy fotónak, a <kbd>0</kbd> leveszi őket. A <kbd>P</kbd> kiválasztottként, az <kbd>X</kbd> elutasítottként jelöli meg, az <kbd>U</kbd> törli a jelölést. Az elutasítás semmit sem töröl.</p>
+<p class="tip">Egy kirándulás után nézd végig a fotókat egyszer a nyílbillentyűkkel, és csak a <kbd>P</kbd> és az <kbd>X</kbd> billentyűt használd. Utána szűrj a kiválasztottakra, és ott kezdd a szerkesztést.</p>
+<h3>Szűrés és keresés</h3>
+<p>A fotók feletti sorban csillag, jelölés és szerkesztettség szerint szűrhetsz. A <b>Továbbiak</b> alatt a fényképezőgépet, az objektívet, az ISO-értéket, a dátumot és a fájltípust találod. A <b>Minden fotó</b> nemcsak a mostani mappában keres, hanem az összesben, amelyet a PixelLightban már megnyitottál. A <kbd>Ctrl+F</kbd> a fájlnevekben keres.</p>
+<h3>Egy sorozat legélesebb fotója</h3>
+<p>Válaszd a <b>Rendezés</b> mellett az <b>Élesség</b> lehetőséget, majd kattints a <b>Kiszámítás</b> gombra. Így könnyebb megtalálni a legjobbat több hasonló fotó közül. Ez csak sorrend, nem ítélet: egy ködös táj akkor is a lombok mögé kerül, ha éles.</p>
+<h3>Több fotó egyszerre</h3>
+<p>Fotókat <kbd>Ctrl</kbd>+kattintással jelölhetsz ki, egy tartományt <kbd>Shift</kbd>+kattintással, az összeset a <kbd>Ctrl+A</kbd> billentyűkkel. A csillagok, a jelölések, a stílusok, az exportálás, az átnevezés, az áthelyezés és a törlés ilyenkor mindegyikre vonatkozik.</p>
+<figure><img src="pictures/hu/selection.jpg" alt="A fotók alatti sáv három kijelölt fotóval" width="959" height="51"><figcaption>Ha több fotó van kijelölve, az alsó sáv mutatja, mit tehetsz velük: beállítások másolása és beillesztése, stílus alkalmazása, exportálás és a kijelölés megszüntetése.</figcaption></figure>
+<h3>Átnevezés, áthelyezés, törlés</h3>
+<p>Kattints a kijelölt fotókra a jobb gombbal:</p>
+<ul>
+<li><b>Átnevezés…</b> (<kbd>F2</kbd>): több fotó neve a dátumból, egy helyszínből és egy sorszámból állhat össze. A <kbd>Ctrl+Z</kbd> visszavonja, amíg be nem zárod a PixelLightot.</li>
+<li><b>Áthelyezés mappába…</b>: a módosítások és a fényképezőgép JPEG-fájlja is a fotóval megy. Ha a mappa másik meghajtón van, az eredeti fájlok csak a másolatok ellenőrzése után törlődnek. Az áthelyezés nem vonható vissza, de a fotókat visszahelyezheted.</li>
+<li><b>Áthelyezés a Lomtárba…</b> (<kbd>Delete</kbd>): előtte mindig rákérdez. A Lomtárból minden visszaállítható. Ahol nincs Lomtár, például a legtöbb kártyán, ott a fotó a helyén marad.</li>
+</ul>
+<h3>A fényképezőgép JPEG-fájljainak elkülönítése</h3>
+<p>Ha a fényképezőgéped minden RAW fotó mellé JPEG-et is ment, kattints a mappára a jobb gombbal, és válaszd a <b>JPEG-ek elkülönítése…</b> lehetőséget. A JPEG-ek egy „JPEG” nevű almappába kerülnek. Amelyikről nem biztos, hogy egy RAW fotóhoz tartozik, az a helyén marad. A RAW nélküli JPEG-eket megnézheted, csillagozhatod és áthelyezheted, de nem szerkesztheted.</p>
+
+<h2 id="import">Importálás fényképezőgépről vagy kártyáról</h2>
+<ol>
+<li>Kapcsold be a fényképezőgépet, és csatlakoztasd a kábellel, vagy tedd be a kártyát. A gépben a Wi-Fi legyen kikapcsolva.</li>
+<li>Kattints fent az importálás gombjára, vagy nyomd meg a <kbd>Ctrl+I</kbd> billentyűket.</li>
+<li>A <b>Hová</b> mellett válaszd ki az összes fotódat tartalmazó mappát. Ebben minden nap saját mappát kap, például <code>2020/2020_08_01</code>.</li>
+<li>Vedd ki a pipát azoknál a napoknál, amelyekre nincs szükséged. Egy nap nyilára kattintva a fotóit is látod, és egyenként is kihagyhatod őket.</li>
+<li>Kattints az <b>importálás</b> gombjára.</li>
+</ol>
+<figure><img src="pictures/hu/import.jpg" width="1125" height="920" alt="Az importálás ablaka egy nap fotóival, kettőnél nincs pipa"><figcaption>Ezen a napon két fotónál nincs pipa, ezek nem lesznek átmásolva.</figcaption></figure>
+<h3>Mi számít már importáltnak?</h3>
+<p>A PixelLight csak az új fotókat ajánlja fel. Minden átmásolt fájl nevét, méretét és idejét megjegyzi. Ezért azt a fotót, amelyet importálás után áthelyeztél vagy töröltél, nem kínálja fel újra. Azokat a fájlokat is kihagyja, amelyek már ott vannak a napjuk mappájában.</p>
+<p>Ha eddig más módon másoltad át a fotóidat, kattints egyszer a <b>Fotóim beolvasása</b> gombra. A PixelLight ekkor átnézi a mappádat, és tudni fogja, mely fotóid vannak már meg. A <b>Megjelölés importáltként</b> gombbal azokat jelölheted meg, amelyekre egyáltalán nincs szükséged: ezeket többé nem ajánlja fel.</p>
+<h3>Mielőtt formázod a kártyát</h3>
+<p>A program minden másolatot visszaolvas, és összehasonlít azzal, ami a fényképezőgépről érkezett. A gépen és a kártyán semmit sem módosít és nem is töröl. Ennek ellenére <b>nézd meg az importált fotókat, mielőtt formázod a kártyát</b>, és ellenőrizd a fájlok számát is: a videókat csak akkor másolja át, ha bekapcsolod, az egyéb fájlokat pedig soha.</p>
+<p class="note">Az importálás új ebben a bétaverzióban, és eddig csak szimulált fényképezőgéppel ellenőriztük, valódi géppel vagy kártyával még nem. Tartsd meg a kártya tartalmát, amíg a számítógépen meg nem nézted a fotóidat.</p>
+
+<h2 id="develop">Egy fotó kidolgozása</h2>
+<figure class="panel"><img src="pictures/hu/panel.jpg" width="386" height="1654" alt="A panel a szakaszaival, a profiltól a részletekig"></figure>
+<p>A jobb oldali panel a szokásos sorrendet követi, ezért egyszerűen haladhatsz fentről lefelé. Semmit sem kötelező használni, és bármelyik szakaszhoz bármikor visszatérhetsz.</p>
+<p>Ha duplán kattintasz egy csúszkára, visszaáll az alapértéke, a számra kattintva pedig be is írhatod az értéket. Egy szakasz a nevére kattintva becsukható, a jobb gombbal pedig feljebb vagy lejjebb helyezhető.</p>
+<h3>Profil</h3>
+<p>A profil határozza meg, milyenek a színek kiinduláskor. <a href="#cameras">Néhány fényképezőgéphez</a> van olyan, amely a gép saját JPEG-jeire hasonlít. A többinél <b>Beépített</b> a neve.</p>
+<p class="tip">A profilt válaszd ki először, mert az egész fotó fényerejét és színeit megváltoztatja.</p>
+<h3>Fehéregyensúly</h3>
+<p>Ettől lesz a fehér valóban fehér. Az <b>Auto</b> a fotó alapján becsüli meg. A <b>Pipetta</b> gombbal (<kbd>W</kbd>) kattints valamire, aminek szürkének vagy fehérnek kellene lennie, például egy falra vagy papírra.</p>
+<p class="tip">Egy esti fotó maradhat meleg színű. Ha az <b>Auto</b> eredménye túl hideg, térj vissza a <b>Felvétel szerint</b> beállításhoz.</p>
+<h3>Fény</h3>
+<p>Az <b>Expozíció</b> az egész fotót változtatja. A <b>Csúcsfények</b> és az <b>Árnyékok</b> csak a világos vagy a sötét részeket, a <b>Fehérek</b> és a <b>Feketék</b> pedig a két szélső tartományt. A <b>Kontraszt</b> távolabb viszi egymástól a világosat és a sötétet. A <b>Csúcsfények javítása</b> alapból be van kapcsolva: megbecsüli azoknak a kis helyeknek a színét, ahol túl sok fény érte az érzékelőt.</p>
+<p class="tip">Először a fotó legfontosabb részéhez, például egy archoz állítsd be az expozíciót. Utána a <b>Csúcsfények</b> csúszkával hozd vissza az eget.</p>
+<h3>Hisztogram és tónusgörbe</h3>
+<p>A felső hisztogram azt mutatja, mennyi a képen a sötét (balra) és a világos (jobbra) rész. Az alatta lévő számokból látod, mekkora részen vesztek el a részletek. A <b>Bebukás, kiégés</b> gomb (<kbd>J</kbd>) megjelöli ezeket a helyeket a fotón: a kék túl sötét, a piros túl világos.</p>
+<p>A <b>tónusgörbe</b> a finomabb munkához való, és először be van csukva. Kattintással új pontot adsz hozzá, felfelé húzva világosítasz, lefelé húzva sötétítesz. A mögötte lévő szürke alakzat mutatja, milyen tónusok vannak a fotón.</p>
+<p class="tip">Egy kis mélységhez húzz bal oldalt egy pontot kissé lefelé, jobb oldalt egyet kissé felfelé, ahogy a képen látod.</p>
+<h3>Szín</h3>
+<p>Az <b>Élénkség</b> főleg a fakó színeket erősíti, és kíméli a bőrszínt. A <b>Telítettség</b> minden színt egyformán változtat.</p>
+<p class="tip">A −100-as <b>Telítettség</b> fekete-fehér fotót ad.</p>
+<h3>Részletek</h3>
+<p>Az <b>Élesítés</b> és a <b>Zajcsökkentés</b> eleve a fotóhoz és az ISO-értékéhez igazodik. Akkor változtass rajtuk, ha a fotó túl lágy vagy túl szemcsés.</p>
+<p class="tip">Mindkettőt 100%-on ítéld meg: dupla kattintás a fotóra vált a 100% és a teljes fotó között.</p>
+<h3>Objektív</h3>
+<p>A <b>Színes szélek</b> az élek menti vékony színes csíkokat tünteti el, a <b>Torzítás</b> kiegyenesíti a meghajlott vonalakat, a <b>Sötét sarkok</b> pedig kivilágosítja a sarkokat. Az adatok a fotóból vagy egy objektívlistából származnak, a színes széleket a program magán a fotón is meg tudja mérni. Ha azt látod, hogy „Nincs adat az objektívhez”, ott nem történik javítás.</p>
+<p class="tip">Ehhez ritkán kell hozzányúlni. Ha tetszik a sötétebb szél, kapcsold ki a <b>Sötét sarkok</b> javítását.</p>
+<h3>Vágás és kiegyenesítés</h3>
+<p>Nyomd meg a <kbd>C</kbd> billentyűt, vagy kattints a panel felett a <b>Vágás</b> gombra. Húzd a sarkokat, válassz képarányt, és a csúszkával egyenesítsd ki a fotót. Az <kbd>Enter</kbd> alkalmazza, az <kbd>Esc</kbd> elveti. Semmi sem vész el: ha újra megnyitod az eszközt, ott a teljes fotó.</p>
+<figure><img src="pictures/hu/crop.jpg" width="1600" height="1000" alt="A vágás eszköze, a keret egy ház körül"></figure>
+<h3>Foltok</h3>
+<p>Az érzékelőre került por kis sötét foltként látszik, leginkább az égen. Nyomd meg a <kbd>Q</kbd> billentyűt, és kattints a foltokra. Mindegyiket egy közeli részlet takarja el. A kör méretét a görgő változtatja, és mindkét kör elhúzható. A <kbd>H</kbd> elrejti őket.</p>
+<p class="tip">Dolgozz 100%-on, és a kis áttekintő képpel (<kbd>M</kbd>) mozogj a fotón. Kis foltokhoz való, nem emberekhez vagy vezetékekhez.</p>
+<h3>Előtte és utána</h3>
+<p>Az <kbd>Y</kbd> a módosítások előtti fotót mutatja. A <kbd>Shift+Y</kbd> mindkét oldalt egyszerre, elhúzható vonallal. Mindkettőnek van gombja a fotó alatt.</p>
+<figure><img src="pictures/hu/compare.jpg" width="1600" height="1000" alt="Ugyanaz a táj, balra a módosítások előtt, jobbra utánuk"></figure>
+<h3>Ugyanez más fotókra</h3>
+<p>Nyomd meg a <kbd>Ctrl+C</kbd> billentyűket a kész fotón, jelölj ki másokat a galériában, és nyomd meg a <kbd>Ctrl+V</kbd> billentyűket. A vágás, a forgatás és a foltok kimaradnak. A <kbd>Ctrl+Shift+V</kbd> után kiválaszthatod, mi kerüljön át.</p>
+<p>Ha később is kell ez a megjelenés, mentsd el <b>stílusként</b>: kattints fent a könyvjelzőre, és válaszd a <b>Mentés stílusként…</b> lehetőséget.</p>
+<p class="tip">A fehéregyensúlyt hagyd ki a stílusból, ahogy a PixelLight is javasolja. Az az adott fotó fényéhez tartozik.</p>
+<h3>Visszavonás</h3>
+<p>A <kbd>Ctrl+Z</kbd> egyenként vonja vissza a lépéseket, a <kbd>Ctrl+Y</kbd> megismétli őket. Fent az <b>Alaphelyzet</b> gomb minden módosítást töröl, visszavonással pedig visszahozhatod őket.</p>
+
+<h2 id="export">Exportálás</h2>
+<p>Ha elküldenéd, kinyomtatnád vagy megosztanád a fotót, exportáld a <kbd>Ctrl+E</kbd> billentyűkkel. A galériában ez az összes kijelölt fotóra egyszerre működik.</p>
+<figure class="dialog"><img src="pictures/hu/export.jpg" width="575" height="548" alt="Az exportálás ablaka: mappa, méret, fájltípus és minőség"></figure>
+<ul>
+<li><b>Mappa:</b> a fájlok a fotó melletti „Export” almappába kerülnek, hacsak nem választasz másikat.</li>
+<li><b>Méret:</b> nyomtatáshoz <b>Teljes méret</b>. Küldéshez többnyire elég a 2048 képpont. A szám a hosszabbik oldal, és a kisebb fotókat nem nagyítja fel.</li>
+<li><b>Fájltípus:</b> szinte mindenhez <b>JPEG</b>. A <b>TIFF, 16 bites</b> csak akkor kell, ha másik programban szerkesztenéd tovább, mert ezek a fájlok nagyon nagyok.</li>
+<li><b>Meglévő fájlok:</b> <b>Megtartás</b> esetén a második exportált fájl neve „IMG_1234 (2).jpg” lesz. A <b>Korábbi exportok cseréje</b> csak azokat a fájlokat cseréli le, amelyeket a PixelLight készített, és azóta senki sem változtatott meg.</li>
+</ul>
+<p>Az exportált fotók színtere sRGB. Erre számítanak a telefonok, a böngészők és a fotólaborok.</p>
+
+<h2 id="screen">Színek a képernyőn</h2>
+<p>Az <b>Automatikus</b> lekérdezi a képernyő színeit, és a legtöbb esetben megfelelő. Válaszd a <b>Normál (sRGB)</b> lehetőséget, ha a fotók fakók a PixelLightban, és a <b>Széles színterű</b> lehetőséget, ha túl élénkek, az arcok pedig narancsvörösek. A képernyőt ábrázoló gomb a galéria jobb alsó sarkában van, és a választás csak azt befolyásolja, amit látsz, az exportált fotót soha.</p>
+
+<h2 id="ai">AI-programok</h2>
+<p>A számítógépeden futó AI-program is rendezheti és szerkesztheti a fotóidat a PixelLight segítségével, ha támogatja az MCP-t, amely az ilyen programok összekötésének egyik elterjedt módja. <b>Semmi sincs összekötve, amíg te magad meg nem teszed,</b> és az AI-program akkor is csak azokat a mappákat éri el, amelyeket engedélyezel. A lépéseket a program mappájában lévő <code>connect-ai-programs.txt</code> írja le (angolul).</p>
+<p>Zárd be a PixelLight ablakát, mielőtt egy AI-program használná: egyszerre csak az egyikük dolgozhat a módosításaiddal. Utána akár két percbe is telhet, mire az ablak újra megnyitható.</p>
+
+<h2 id="keys">Billentyűk</h2>
+<div class="table">
+<h3>Mindenhol</h3>
+<table class="keys">
+<tr data-actions="open_folder"><td><kbd>Ctrl+O</kbd></td><td>Mappa megnyitása</td></tr>
+<tr data-actions="open_photo"><td><kbd>Ctrl+Shift+O</kbd></td><td>Fotó megnyitása</td></tr>
+<tr data-actions="import"><td><kbd>Ctrl+I</kbd></td><td>Importálás fényképezőgépről, kártyáról vagy mappából</td></tr>
+<tr data-actions="export"><td><kbd>Ctrl+E</kbd></td><td>Exportálás</td></tr>
+<tr data-actions="show_gallery show_editor"><td><kbd>G</kbd> <kbd>E</kbd></td><td>Galéria, szerkesztő</td></tr>
+<tr data-actions="undo redo"><td><kbd>Ctrl+Z</kbd> <kbd>Ctrl+Y</kbd> <kbd>Ctrl+Shift+Z</kbd></td><td>Visszavonás, ismétlés (kétféleképpen)</td></tr>
+<tr data-actions="copy_settings paste_settings choose_settings"><td><kbd>Ctrl+C</kbd> <kbd>Ctrl+V</kbd> <kbd>Ctrl+Shift+V</kbd></td><td>Beállítások másolása, beillesztése, beillesztés választással</td></tr>
+<tr data-actions="rate_0 rate_1 rate_2 rate_3 rate_4 rate_5"><td><kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>Nincs csillag, egy–öt csillag</td></tr>
+<tr data-actions="pick reject unflag"><td><kbd>P</kbd> <kbd>X</kbd> <kbd>U</kbd></td><td>Kiválasztott, elutasított, jelölés törlése</td></tr>
+<tr data-actions="rename"><td><kbd>F2</kbd></td><td>Átnevezés</td></tr>
+<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Áthelyezés a Lomtárba; a Foltok eszközben a kijelölt kör törlése</td></tr>
+<tr data-actions="search"><td><kbd>Ctrl+F</kbd></td><td>Keresés fájlnévre</td></tr>
+<tr data-actions="new_folder"><td><kbd>Ctrl+Shift+N</kbd></td><td>Új mappa</td></tr>
+<tr data-actions="menu"><td><kbd>Menu</kbd> <kbd>Shift+F10</kbd></td><td>Menü, mint a jobb gombbal</td></tr>
+<tr data-actions="full_screen"><td><kbd>F11</kbd></td><td>Teljes képernyő</td></tr>
+<tr data-actions="open_manual"><td><kbd>F1</kbd></td><td>Ez az útmutató</td></tr>
+<tr data-actions="cancel"><td><kbd>Esc</kbd></td><td>Mégse, bezárás vagy a kijelölés megszüntetése</td></tr>
+</table>
+<h3>Galéria</h3>
+<table class="keys">
+<tr data-actions="open_selected"><td><kbd>Enter</kbd></td><td>A kijelölt fotó megnyitása</td></tr>
+<tr data-actions="go_left go_right go_up go_down go_page_up go_page_down go_first go_last"><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Ugrás másik fotóra</td></tr>
+<tr data-actions="select_left select_right select_up select_down select_page_up select_page_down select_first select_last"><td><kbd>Shift+←</kbd> <kbd>Shift+→</kbd> <kbd>Shift+↑</kbd> <kbd>Shift+↓</kbd> <kbd>Shift+Page Up</kbd> <kbd>Shift+Page Down</kbd> <kbd>Shift+Home</kbd> <kbd>Shift+End</kbd></td><td>Kijelölés odáig</td></tr>
+<tr data-actions="select_all"><td><kbd>Ctrl+A</kbd></td><td>Összes kijelölése</td></tr>
+<tr data-actions="toggle_folders toggle_info"><td><kbd>Ctrl+B</kbd> <kbd>I</kbd></td><td>A mappák, illetve a fotó adatainak megjelenítése vagy elrejtése</td></tr>
+</table>
+<h3>Szerkesztő</h3>
+<table class="keys">
+<tr data-actions="previous next"><td><kbd>←</kbd> <kbd>→</kbd></td><td>Előző fotó, következő fotó</td></tr>
+<tr data-actions="zoom_fit zoom_full toggle_zoom"><td><kbd>Ctrl+0</kbd> <kbd>Ctrl+1</kbd> <kbd>Z</kbd></td><td>Teljes fotó, 100%, váltás a kettő között</td></tr>
+<tr data-actions="toggle_map"><td><kbd>M</kbd></td><td>Kis áttekintő kép nagyításkor</td></tr>
+<tr data-actions="mark_clipping"><td><kbd>J</kbd></td><td>A bebukott és kiégett részek jelölése</td></tr>
+<tr data-actions="show_before compare"><td><kbd>Y</kbd> <kbd>\</kbd> <kbd>Shift+Y</kbd></td><td>Módosítások előtt (két billentyű), összehasonlítás vonallal</td></tr>
+<tr data-actions="pick_white_balance"><td><kbd>W</kbd></td><td>Fehéregyensúly pipettával</td></tr>
+<tr data-actions="toggle_crop finish_crop"><td><kbd>C</kbd> <kbd>Enter</kbd></td><td>Vágás, a vágás alkalmazása</td></tr>
+<tr data-actions="turn_left turn_right"><td><kbd>Shift+R</kbd> <kbd>R</kbd></td><td>Forgatás balra, jobbra</td></tr>
+<tr data-actions="toggle_spots toggle_circles"><td><kbd>Q</kbd> <kbd>H</kbd></td><td>Foltok, a körök megjelenítése vagy elrejtése</td></tr>
+</table>
+</div>
+<h3>Egérrel</h3>
+<div class="table">
+<table class="keys">
+<tr><td>Dupla kattintás egy fotóra a galériában</td><td>Megnyitás szerkesztésre</td></tr>
+<tr><td>Dupla kattintás a fotóra a szerkesztőben</td><td>Váltás a teljes fotó és a 100% között</td></tr>
+<tr><td>Görgő a fotón</td><td>Nagyítás és kicsinyítés</td></tr>
+<tr><td>Dupla kattintás egy csúszkára</td><td>Vissza az alapértékre</td></tr>
+<tr><td>Jobb gomb</td><td>A fotók, a mappák és a panel szakaszainak menüje</td></tr>
+</table>
+</div>
+
+<h2 id="cameras">Támogatott fényképezőgépek</h2>
+<p>A PixelLight a CR2, CR3, NEF, ARW, ORF és DNG végű RAW fájlokat nyitja meg, de nem minden fényképezőgépét. A legegyszerűbb próba, ha megnyitsz egy mappát a saját fotóiddal. A nem támogatott fotón a „Nem olvasható” felirat látszik, és a fájl nem változik.</p>
+<div class="table">
+<table class="cameras">
+<tr><th>Canon CR3</th><td>Ez a 26 fényképezőgép: EOS R, Ra, RP, R1, R3, R5, R5 C, R5 Mark II, R6, R6 Mark II, R7, R8, R10, R50, R100; EOS 90D, 250D (Rebel SL3, Kiss X10, 200D Mark II), 850D (Rebel T8i, Kiss X10i), EOS-1D X Mark III; EOS M50 (Kiss M), M50 Mark II (Kiss M2), M6 Mark II, M200; PowerShot G5 X Mark II, G7 X Mark III, SX70 HS.</td></tr>
+<tr><th>Canon CR2</th><td><b>Megnyílik:</b> EOS 5D Mark III, 5D Mark IV, 5DS, 5DS R, 6D, 6D Mark II, 70D, 77D (9000D), 80D, 100D (Rebel SL1), 200D (Rebel SL2), 650D (Rebel T4i), 700D (Rebel T5i), 800D (Rebel T7i), 1100D (Rebel T3), EOS M, EOS-1D X Mark II.<br><b>Nem nyílik meg:</b> EOS 5D Mark II, 7D, 7D Mark II, 50D, 60D, 600D (Rebel T3i), 750D (Rebel T6i), 1300D (Rebel T6), 2000D (Rebel T7), EOS-1D Mark IV, EOS M3, M5, M6, M10, M100, valamint az általunk ellenőrzött, CR2 fájlt készítő PowerShot gépek. A többit nem ellenőriztük.</td></tr>
+<tr><th>Nikon NEF</th><td>Ez a 73 fényképezőgép: Z 5, Z 6, Z 6II, Z6III, Z 7, Z 7II, Z 8, Z 9, Z 30, Z 50, Z f, Z fc; D2H, D2Hs, D2X, D2Xs, D3, D3S, D3X, D4, D4S, D5, D6, Df; D40, D40X, D50, D60, D70, D70s, D80, D90, D200, D300, D300S, D500, D600, D610, D700, D750, D780, D800, D800E, D810, D810A, D850; D3000, D3100, D3200, D3300, D3400, D3500, D5000, D5100, D5200, D5300, D5500, D5600, D7000, D7100, D7200, D7500; Nikon 1 AW1, J1, J2, J3, J4, J5, S1, S2, V1, V2, V3.</td></tr>
+<tr><th>Sony ARW</th><td>Nem listától függ, hanem attól, hogyan készült a fájl. Az α, NEX, RX és ZV gépek fájljait többnyire felismeri, tömörítetlenül és tömörítve is. A NEX-3 és a régi tükörreflexes gépek, például az α200 és az α900 fájljai nem nyílnak meg, és a csökkentett méretű, veszteségmentesen tömörített fájlok sem.</td></tr>
+<tr><th>Olympus és OM System ORF</th><td>Ez is a fájltól függ. Az E-3 óta készült legtöbb gép fájljait felismeri. Egyes gépek, például az E-M5 Mark II nagy felbontású felvételei és a legrégebbi gépek, például az E-300 fájljai nem nyílnak meg.</td></tr>
+<tr><th>DNG</th><td>Megnyílik, ha egy szokásos színes érzékelő eredeti adatait tartalmazza. A más programmal már átalakított (lineáris) DNG és a fekete-fehér fényképezőgépek DNG-fájljai nem nyílnak meg.</td></tr>
+</table>
+</div>
+<h3>Ami biztosan nem nyílik meg</h3>
+<p>A Fujifilm (RAF) fájljai, köztük az X-Trans érzékelőké, a Panasonic (RW2) és minden más végződés, a Nikon <b>High Efficiency</b> tömörítésű fájljai, a Nikon Coolpix (NRW), valamint a Canon és a Nikon kis méretű RAW fájljai (sRAW, mRAW, RAW S). A Canon C-RAW és a Nikon veszteségmentes tömörítése nem akadály.</p>
+<h3>Mennyire jók a színek?</h3>
+<ul>
+<li><b>A gép saját JPEG-jeihez hasonló megjelenés</b> 12 fényképezőgéphez van. Jól ellenőrzött a Canon EOS 77D és 800D, a Sony α7 II és α7 III, valamint az OM System OM-1 esetében. <b>Ideiglenes</b>, vagyis kevés fotóból készült a Canon EOS 700D, a Sony α6300, α7 IV és α9 III, valamint az Olympus E-M10 Mark II, E-M1 Mark II és E-M1 Mark III esetében.</li>
+<li><b>A többi CR3, NEF, ARW, ORF és DNG fájlt készítő gép</b> fotói a <b>Beépített</b> profillal indulnak. Ez a géptípus vagy a fájl színadatait használja. A színeknek jóknak kell lenniük, de a fotó eltérhet a fényképezőgép JPEG-jétől.</li>
+<li><b>A többi CR2 fájlt készítő Canon gép</b> színei csak közelítők: a PixelLightnak csak a 77D-hez és a 800D-hez van színadata, és ezt használja a többinél is. Figyeld a bőrszínt és az erős vöröseket, és szükség esetén igazíts rajtuk.</li>
+</ul>
+<h3>Mit próbáltunk ki?</h3>
+<p>Alaposan csak a Canon EOS 77D-t, több mint ezer fotóval. A többihez egy-egy mintafájl állt rendelkezésre: a CR3 és NEF fájlt készítő gépek közül körülbelül 40-hez, a CR2, ARW és ORF fájlt készítők közül néhányhoz. A kompakt gépekhez, például a G7 X Mark III-hoz olyan objektívjavítás kellene, amely a PixelLightban nincs meg, ezért a fotóik a sarkok felé sötétek és torzak maradnak.</p>
+
+<h2 id="help">Ha valami nem működik</h2>
+<h3>A Windows figyelmeztet a telepítőre</h3>
+<p>A telepítő nincs digitálisan aláírva, ezért a Windows azt írja, hogy megvédte a számítógépet. Kattints a <b>További információ</b>, majd a <b>Futtatás mindenképpen</b> gombra, de csak akkor, ha megbízható embertől kaptad a fájlt.</p>
+<h3>A PixelLight nem indul el</h3>
+<p>A PixelLighthoz 64 bites Windows 10 vagy 11 és Vulkant támogató videokártya vagy grafikus chip kell. Ha egy ablakban a „PixelLight cannot start” (nem indítható) szöveg jelenik meg, telepítsd a legújabb illesztőprogramot a gyártó (NVIDIA, AMD vagy Intel) oldaláról, és indítsd újra a számítógépet. A PixelLightot eddig csak NVIDIA GeForce GTX 1080 kártyával próbáltuk ki. Ha épp egy AI-program használta a PixelLightot, zárd be, és várj két percet.</p>
+<h3>Egy fotó nem nyílik meg</h3>
+<p>Nézd meg, szerepel-e a fényképezőgéped a <a href="#cameras">fenti listában</a>. Ha igen, és a gép más fotói megnyílnak, a fájl valószínűleg sérült: másold át újra a kártyáról. Ha egyik sem nyílik meg, szólj annak, akitől a PixelLightot kaptad, és írd meg a gép típusát is.</p>
+<h3>A fényképezőgép nem jelenik meg az importálásnál</h3>
+<p>Be van kapcsolva, és ki van kapcsolva benne a Wi-Fi? Zárd be a többi programot, amely a gépet használja, például az EOS Utility programot. Ha ez sem segít, tedd a kártyát kártyaolvasóba.</p>
+<h3>A fotók kevésbé élesek, mint vártad</h3>
+<p>Ha kevés a grafikus memória, a PixelLight a nagy fotókat élesítés és zajcsökkentés nélkül mutatja, és ezt jelzi is. Zárd be a többi programot, amely a videokártyát használja.</p>
+<h3>Hol vannak a beállítások?</h3>
+<p>A <code>%LOCALAPPDATA%\PixelLight</code> mappában. Ezt írd be az Intéző címsorába. Ha bezárt PixelLight mellett törlöd a <code>settings.json</code> fájlt, a program az eredeti beállításokkal indul. Az <code>edits</code> és a <code>presets</code> mappát ne töröld.</p>
+
+<h2 id="credits">Az útmutató fotói</h2>
+<p>A képeken látható fotók a raw.pixls.us mintafájl-gyűjteményből származnak. Szerzőik <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.hu">CC0 1.0</a> licenccel tették közzé őket. Néhányat a képekhez szerkesztettünk.</p>
+<ul class="credits">
+<li data-photo="Tengerpart/DSC_1561.NEF">Sziklák a tengerben, Nikon D3400: <a href="https://raw.pixls.us/getfile.php/1561/nice/Nikon%20-%20D3400%20-%2012bit%2012bit%20compressed%20(Lossy%20(type%202))%20(3:2).NEF">raw.pixls.us/1561</a></li>
+<li data-photo="Dombok/DSC_8079.NEF">Zöld dombok, Nikon D200: <a href="https://raw.pixls.us/getfile.php/8079/nice/Nikon%20-%20D200%20-%2012bit%20compressed%20(Lossy%20(type%201))%20(3:2).nef">raw.pixls.us/8079</a></li>
+<li data-photo="Dombok/DSC_2902.NEF">Fák, Nikon D3500: <a href="https://raw.pixls.us/getfile.php/2902/nice/Nikon%20-%20D3500%20-%2012bit%2012bit%20compressed%20(Lossy%20(type%202))%20(3:2).NEF">raw.pixls.us/2902</a></li>
+<li data-photo="Város/IMG_5051.CR3">Város télen, Canon EOS R3: <a href="https://raw.pixls.us/getfile.php/5051/nice/Canon%20-%20EOS%20R3%20-%203:2.CR3">raw.pixls.us/5051</a></li>
+<li data-photo="Dombok/DSC_1325.NEF">Fák, Nikon D90: <a href="https://raw.pixls.us/getfile.php/1325/nice/Nikon%20-%20D90%20-%2012bit%2012bit%20compressed%20(Lossy%20(type%202))%20(3:2).NEF">raw.pixls.us/1325</a></li>
+<li data-photo="Kert/IMG_5635.CR3">Virág, Canon EOS R7: <a href="https://raw.pixls.us/getfile.php/5635/nice/Canon%20-%20EOS%20R7%20-%203:2.CR3">raw.pixls.us/5635</a></li>
+<li data-photo="Kert/IMG_7897.CR3">Virágok, Canon EOS R100: <a href="https://raw.pixls.us/getfile.php/7897/nice/Canon%20-%20EOS%20R100%20-%20CRAW%20(3:2).CR3">raw.pixls.us/7897</a></li>
+<li data-photo="Kert/IMG_4515.CR3">Metélőhagyma, Canon EOS R: <a href="https://raw.pixls.us/getfile.php/4515/nice/Canon%20-%20EOS%20R%20-%203:2.CR3">raw.pixls.us/4515</a></li>
+<li data-photo="Állatok/DSC_1883.NEF">Keselyű, Nikon 1 J5: <a href="https://raw.pixls.us/getfile.php/1883/nice/Nikon%20-%201%20J5%20-%2012bit%2012bit%20compressed%20(Lossy%20(type%202))%20(3:2).nef">raw.pixls.us/1883</a></li>
+<li data-photo="Otthon/IMG_4662.CR3">Agyagfigurák, Canon EOS R6: <a href="https://raw.pixls.us/getfile.php/4662/nice/Canon%20-%20EOS%20R6%20-%203:2.CR3">raw.pixls.us/4662</a></li>
+<li data-photo="Otthon/IMG_4694.CR3">Gyümölcs, Canon EOS R5: <a href="https://raw.pixls.us/getfile.php/4694/nice/Canon%20-%20EOS%20R5%20-%203:2.CR3">raw.pixls.us/4694</a></li>
+<li data-photo="Otthon/DSC_0926.NEF">Gyümölcs, Nikon D300: <a href="https://raw.pixls.us/getfile.php/926/nice/Nikon%20-%20D300%20-%2014bit%2014bit%20uncompressed%20(3:2).NEF">raw.pixls.us/926</a></li>
+<li data-photo="Város/DSC_2218.NEF">Ház, Nikon D5: <a href="https://raw.pixls.us/getfile.php/2218/nice/Nikon%20-%20D5%20-%2014bit%2014bit%20compressed%20(Lossy%20(type%202))%20(3:2).NEF">raw.pixls.us/2218</a></li>
+<li data-photo="Város/DSC_3647.NEF">Park és város, Nikon Z 50: <a href="https://raw.pixls.us/getfile.php/3647/nice/Nikon%20-%20Z%2050%20-%2014bit%2014bit%20compressed%20(3:2).NEF">raw.pixls.us/3647</a></li>
+<li data-photo="Város/IMG_6053.CR3">Folyó, Canon PowerShot G7 X Mark III: <a href="https://raw.pixls.us/getfile.php/6053/nice/Canon%20-%20PowerShot%20G7%20X%20Mark%20III%20-%203:2.CR3">raw.pixls.us/6053</a></li>
+<li data-photo="Város/IMG_4656.CR3">Virágcserép, Canon EOS M50: <a href="https://raw.pixls.us/getfile.php/4656/nice/Canon%20-%20EOS%20M50%20-%203:2.CR3">raw.pixls.us/4656</a></li>
+</ul>
+</main>
+</div>
+</body>
+</html>

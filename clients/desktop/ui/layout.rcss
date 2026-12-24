@@ -64,6 +64,18 @@
 .tools { display: flex; flex-shrink: 0; align-items: center; gap: 8dp; margin: 0 16dp 0 0; }
 
 .window-buttons { display: flex; flex-shrink: 0; }
+#manual-button {
+    width: 30dp;
+    height: 30dp;
+    line-height: 30dp;
+    flex-shrink: 0;
+    margin: 0 8dp 0 -8dp;
+    border-radius: 8dp;
+    text-align: center;
+    color: var(--text-soft);
+}
+#manual-button:hover { background-color: var(--raised); color: var(--text); }
+#manual-button icon { position: relative; top: -1dp; }
 .window-buttons button {
     width: 46dp;
     height: 52dp;

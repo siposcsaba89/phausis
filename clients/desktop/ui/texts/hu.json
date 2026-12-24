@@ -44,6 +44,7 @@
     "topbar.open_tip": "Mappa megnyitása (Ctrl+O)",
     "topbar.reset": "Alaphelyzet",
     "topbar.reset_tip": "Minden módosítás törlése. Visszavonással visszahozható.",
+    "topbar.manual_tip": "Használati útmutató (F1)",
     "topbar.minimise": "Kis méret",
     "topbar.close": "Bezárás",
 
@@ -356,6 +357,7 @@
     "notice.external_change": "Egy másik program megváltoztatta a módosításokat: {name}. Most az a változat látható, a visszavonás a sajátot hozza vissza.",
     "notice.profiles_unreadable": "Néhány fényképezőgép-profil nem olvasható, ezért a színek eltérhetnek.",
     "notice.no_file_dialog": "A tallózóablak nem nyitható meg. Húzd ide inkább a fotót vagy a mappát.",
+    "notice.no_manual": "Az útmutató nem nyitható meg. A program „manual” nevű mappájában kellene lennie.",
     "notice.graphics_lost": "A grafikus chip leállt. A módosítások mentése most megtörténik, és a PixelLight bezárul. Indítsd el újra.",
 
     "close.unsaved_photo": "Nem sikerült menteni a módosításokat: {name}. Ellenőrizd, hogy csatlakozik-e a meghajtó, és van-e rajta szabad hely.",

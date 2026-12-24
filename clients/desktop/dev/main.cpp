@@ -35,6 +35,7 @@ struct DevOptions
     std::optional<std::filesystem::path> checks;
     std::optional<std::filesystem::path> catalogue;
     std::optional<std::filesystem::path> screenshots;
+    std::optional<std::filesystem::path> manual_pictures;
     std::optional<std::filesystem::path> screen_colours;
     std::shared_ptr<ScreenColours> screen = std::make_shared<ScreenColours>("simulated screen"); /// instead of the real one
     bool convert_images = false;
@@ -100,6 +101,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.checks = fullPath(arguments[++i]);
         else if (next && argument == "--screenshots")
             options.screenshots = fullPath(arguments[++i]);
+        else if (next && argument == "--manual-pictures")
+            options.manual_pictures = fullPath(arguments[++i]);
         else if (next && argument == "--check-screen-colours")
         {
             options.screen_colours = fullPath(arguments[++i]);
@@ -183,6 +186,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.compare ? dev::measureComparison(application, script) :
         options.spots ? dev::measureSpots(application, script) :
         options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
+        options.manual_pictures ? dev::takeManualPictures(application, script, *options.manual_pictures) :
         dev::runScreenshots(application, script, *options.screenshots);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();
@@ -222,7 +226,7 @@ int main(int count, char ** arguments)
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
     if (options.checks || options.panel || options.catalogue || options.measure || options.compare || options.spots || options.gallery || options.scroll || options.screenshots ||
-        options.screen_colours)
+        options.manual_pictures || options.screen_colours)
         return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
     return runDesktop(std::move(options.start), std::move(create_renderer));
 }
