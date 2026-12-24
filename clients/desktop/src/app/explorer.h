@@ -13,10 +13,10 @@
 #include <core/workspace.h>
 #include "app/folder_view.h"
 #include "app/gallery_view.h"
+#include "logic/actions.h"
 #include "logic/drive_threads.h"
 #include "logic/folder_tree.h"
 #include "logic/gallery.h"
-#include "logic/key_commands.h"
 #include "system/folders.h"
 
 namespace desktop
@@ -49,8 +49,11 @@ public:
     void toggleInfo();
     /// Drives can come and go, and nobody tells.
     void refreshDrives();
-    /// True when the keyboard belongs to the panel and it knows the command.
-    bool run(KeyCommand command);
+    void addActions(Actions & actions);
+    /// These three do nothing and return false when the keyboard does not belong to the panel.
+    bool move(GridMove direction);
+    bool openRow();
+    bool leave();
 
     /// Takes over what has changed in the gallery.
     void update();
@@ -78,6 +81,7 @@ private:
     struct Rows;
 
     void createView(Rml::ElementDocument & document);
+    bool hasKeyboard() const;
     void show(int row);
     void load(const std::filesystem::path & folder);
     void look(std::vector<std::filesystem::path> folders);

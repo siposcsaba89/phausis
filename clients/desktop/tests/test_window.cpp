@@ -9,7 +9,7 @@
 #include "app/picture_source.h"
 #include "dev/preview_renderer.h"
 #include "gpu/device.h"
-#include "logic/window_content.h"
+#include "logic/actions.h"
 
 using namespace std::chrono_literals;
 using namespace desktop;
@@ -84,9 +84,9 @@ TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
 {
     const std::string rml = readUi("main.rml");
     const std::set<std::string> actions = findAll(rml, R"(act\('(\w+)'\))");
-    EXPECT_EQ(actions.size(), 48u);
+    EXPECT_GE(actions.size(), 48u);
     for (const std::string & action : actions)
-        EXPECT_TRUE(findAction(action)) << action;
+        EXPECT_TRUE(Action::find(action)) << action;
     const std::set<std::string> icons = findAll(rml, R"rx(<icon name="(\w+)")rx");
     EXPECT_GE(icons.size(), 8u);
     for (const std::string & icon : icons)

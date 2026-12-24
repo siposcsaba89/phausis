@@ -5,7 +5,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <string_view>
 #include <vector>
 #include <RmlUi/Core/Element.h>
 #include <core/file_changes.h>
@@ -17,9 +16,9 @@
 #include "app/job_progress.h"
 #include "app/settings_tasks.h"
 #include "app/ui.h"
+#include "logic/actions.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
-#include "logic/key_commands.h"
 #include "logic/window_content.h"
 
 namespace desktop
@@ -46,6 +45,7 @@ public:
         std::function<bool()> can_paste; /// settings
         std::function<void(model::Point)> show_presets;
         std::function<void(const Photos &, const core::MarkPatch &)> mark_photos;
+        std::function<void()> leave_crop;
     };
 
     FileTasks(core::Workspace & workspace, Ui & ui, Dialogs & dialogs, JobProgress & progress, Gallery & gallery,
@@ -54,10 +54,7 @@ public:
     FileTasks(const FileTasks &) = delete;
     FileTasks & operator=(const FileTasks &) = delete;
 
-    /// False for commands of others.
-    bool run(KeyCommand command);
-    /// The name of a button in main.rml.
-    void act(std::string_view name);
+    void addActions(Actions & actions);
     /// For what is there. The place is in pixels.
     void openMenu(Rml::Element * element, model::Point place);
     /// Fills in what the window shows of the files.
@@ -92,6 +89,10 @@ private:
 
     std::optional<std::filesystem::path> chosenFolder() const;
     bool isInTree() const;
+    void rename();
+    void recycle();
+    void makeFolder();
+    void collapseFolders();
     void openMenuByKey();
     void showPhotoMenu(model::Point place);
     void showRatingMenu(const Photos & photos, model::Point place);

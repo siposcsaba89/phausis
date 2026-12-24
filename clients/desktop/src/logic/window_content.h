@@ -21,60 +21,6 @@ enum class Tool
     Crop
 };
 
-/// What the buttons of the window do. The style files use the names.
-enum class UiAction
-{
-    OpenFolder,
-    OpenPhoto,
-    ShowGallery,
-    ShowEditor,
-    Previous,
-    Next,
-    TogglePick,
-    ToggleReject,
-    ReverseOrder,
-    MeasureSharpness,
-    StopMeasuring,
-    ShowFolder,
-    ShowAll,
-    FilterPicked,
-    FilterUnflagged,
-    FilterRejected,
-    ClearFilter,
-    ToggleFolders,
-    ToggleSubfolders,
-    ToggleInfo,
-    ClearSearch,
-    CopySettings,
-    PasteSettings,
-    ClearSelection,
-    Undo,
-    Redo,
-    ResetAll,
-    DismissNotice,
-    ZoomFit,
-    ZoomFull,
-    MarkClipping,
-    ShowBefore,
-    Compare,
-    Adjust,
-    Crop,
-    TurnLeft,
-    TurnRight,
-    SwapCropSides,
-    ResetCrop,
-    CancelCrop,
-    FinishCrop,
-    PickWhiteBalance,
-    AutoWhiteBalance,
-    Export,
-    Import,
-    Minimise,
-    Maximise,
-    Close
-};
-
-std::optional<UiAction> findAction(std::string_view name);
 std::optional<CropRatio> findCropRatio(std::string_view name);
 
 struct CurveHandle

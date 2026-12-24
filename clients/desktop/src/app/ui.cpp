@@ -381,7 +381,7 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
             });
     };
     bind("act", [this](Rml::Event &, const Arguments & arguments) {
-        if (const auto action = findAction(firstText(arguments)))
+        if (const auto action = Action::find(firstText(arguments)))
             m_events.act(*action);
     });
     bind("press", [this](Rml::Event & event, const Arguments & arguments) { press(event, firstText(arguments)); });
@@ -438,7 +438,6 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         m_events.leaveSearch();
         event.StopPropagation();
     });
-    bind("files", [this](Rml::Event &, const Arguments & arguments) { m_events.runFileAction(firstText(arguments)); });
     bind("click_star", [this](Rml::Event & event, const Arguments &) {
         if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
             m_events.clickStar(stars->starAt(mouseOf(event).x));

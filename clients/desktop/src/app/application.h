@@ -31,12 +31,12 @@
 #include "app/tone_source.h"
 #include "app/ui.h"
 #include "gpu/graphics.h"
+#include "logic/actions.h"
 #include "logic/crop_tool.h"
 #include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
-#include "logic/key_commands.h"
 #include "logic/label_timer.h"
 #include "logic/photo_data.h"
 #include "logic/picture_place.h"
@@ -116,6 +116,7 @@ public:
     Tool tool() const;
     const View & view() const;
     gpu::Graphics & graphics();
+    const Actions & actions() const;
     const DrawReasons & reasons() const;
     int framesDrawn() const;
     /// Of the picture on the screen.
@@ -147,7 +148,7 @@ private:
     bool createWindow();
     void startCore(common::DataLock lock);
 
-    void act(UiAction action) override;
+    void act(Action action) override;
     void pressSlider(const std::string & param, float pointer, float half_thumb) override;
     void resetControl(const std::string & param) override;
     void choose(const std::string & param, const std::string & choice) override;
@@ -176,16 +177,17 @@ private:
     void clickFilterStar(int star) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
-    void runFileAction(const std::string & name) override;
 
     static bool SDLCALL watchResize(void * self, SDL_Event * event);
     void handle(SDL_Event & event);
     bool isIgnored(const SDL_Event & event) const;
     void handleKey(SDL_Event & event);
     void handleMotion(SDL_Event & event);
-    KeyCommand commandFor(const SDL_KeyboardEvent & event) const;
-    bool run(KeyCommand command);
-    bool moveInGallery(KeyCommand command);
+    std::optional<Action> actionFor(const SDL_KeyboardEvent & event) const;
+    void addActions();
+    void undo();
+    void redo();
+    void zoomTo(double zoom);
     void openPhoto(int photo);
     void openNeighbour(int step);
     void openFolder(const std::filesystem::path & folder);
@@ -207,6 +209,7 @@ private:
     /// Empty for the language of the system.
     void chooseLanguage(const std::string & code);
     void changeLanguage();
+    void toggleMaximised();
     void choosePath(bool folder);
     void startFileTasks();
     void startExportDialog();
@@ -222,6 +225,8 @@ private:
     void markPhotos(const FileTasks::Photos & photos, const core::MarkPatch & patch);
     /// The flag, or none when the open photo has it already.
     void toggleFlag(core::Flag flag);
+    /// Of the open photo, or of the current one in the gallery.
+    core::Flag shownFlag() const;
     void openContextMenu(const SDL_MouseButtonEvent & event);
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
@@ -252,6 +257,8 @@ private:
     std::shared_ptr<const model::EditState> stateBefore() const;
     /// The editor shows a JPEG.
     bool isOnlyShown() const;
+    /// It looks different without its edits.
+    bool isEdited() const;
     void toggleBefore();
     /// Every change goes back to the photo with its edits.
     void updateBefore();
@@ -282,6 +289,7 @@ private:
     std::string m_chosen_language; /// empty: the one of the system
     bool m_language_is_outdated = false;
     std::unique_ptr<Ui> m_ui;
+    Actions m_actions;
 
     std::unique_ptr<common::Program> m_program;
     core::Workspace * m_workspace = nullptr; /// of the program

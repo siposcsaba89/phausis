@@ -66,13 +66,6 @@ uint32_t specialKey(SDL_Keycode key)
     }
 }
 
-bool canRepeat(KeyCommand command)
-{
-    return command == KeyCommand::Undo || command == KeyCommand::Redo ||
-        (command >= KeyCommand::Left && command <= KeyCommand::PageDown) ||
-        (command >= KeyCommand::SelectLeft && command <= KeyCommand::SelectPageDown);
-}
-
 std::optional<model::ParamId> idOf(const std::string & param)
 {
     const core::ParamInfo * info = core::findParam(param);
@@ -273,6 +266,7 @@ void Application::startCore(common::DataLock lock)
     startExportDialog();
     startRenameDialog();
     startImportDialog();
+    addActions();
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
 }
@@ -1064,6 +1058,12 @@ bool Application::isOnlyShown() const
     return !m_in_gallery && document && document->isOnlyShown();
 }
 
+bool Application::isEdited() const
+{
+    const std::shared_ptr<const model::EditState> before = stateBefore();
+    return before && *before != *m_editor->shownState();
+}
+
 void Application::toggleBefore()
 {
     if (isOnlyShown())
@@ -1294,29 +1294,28 @@ void Application::handleKey(SDL_Event & event)
         m_reasons.add(DrawReason::Key);
         return;
     }
-    const KeyCommand command = commandFor(event.key);
-    if (command == KeyCommand::None)
+    const std::optional<Action> action = actionFor(event.key);
+    if (!action)
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
-    else if (!event.key.repeat || canRepeat(command))
-        run(command);
+    else if (!event.key.repeat || action->info().repeats)
+        act(*action);
     m_reasons.add(DrawReason::Key);
 }
 
-KeyCommand Application::commandFor(const SDL_KeyboardEvent & event) const
+std::optional<Action> Application::actionFor(const SDL_KeyboardEvent & event) const
 {
-    const KeyCommand command = keyCommand({.key = specialKey(event.key),
+    const KeyPress press{.key = specialKey(event.key),
         .control = (event.mod & SDL_KMOD_CTRL) != 0,
         .shift = (event.mod & SDL_KMOD_SHIFT) != 0,
-        .alt = (event.mod & SDL_KMOD_ALT) != 0}, m_ui->isTyping());
-    const bool for_grid = command >= KeyCommand::Up && command <= KeyCommand::SelectAll;
-    if (m_ui->isOnCurve() && !m_in_gallery && (command == KeyCommand::Left || command == KeyCommand::Right))
-        return KeyCommand::None;
-    if (m_ui->isOnCurve() && !m_in_gallery && command == KeyCommand::Recycle)
-        return KeyCommand::None;
-    const bool ends_crop = command == KeyCommand::Enter && m_tool == Tool::Crop;
-    if ((for_grid && !m_in_gallery && !ends_crop) || (command == KeyCommand::Enter && m_ui->isOnButton()))
-        return KeyCommand::None;
-    return command;
+        .alt = (event.mod & SDL_KMOD_ALT) != 0};
+    const std::optional<Action> action = Action::find(press, m_in_gallery ? Scope::Gallery : Scope::Editor, m_ui->isTyping());
+    if (!action)
+        return action;
+    const bool is_for_curve = *action == "previous" || *action == "next" || *action == "recycle";
+    if ((is_for_curve && !m_in_gallery && m_ui->isOnCurve()) || (*action == "finish_crop" && m_tool != Tool::Crop) ||
+        (press.key == KeyPress::Return && m_ui->isOnButton()))
+        return std::nullopt;
+    return action;
 }
 
 void Application::handleMotion(SDL_Event & event)
@@ -1417,151 +1416,180 @@ void Application::pickWhiteBalance(model::Point point)
     m_editor->pickWhiteBalance(document->revision(), *on_photo, float(std::min(radius, 1.0)));
 }
 
-bool Application::run(KeyCommand command)
+void Application::addActions()
 {
-    if (m_in_gallery && (m_explorer->run(command) || moveInGallery(command)))
-        return true;
-    const bool zooms = command >= KeyCommand::ZoomFit && command <= KeyCommand::ToggleZoom;
-    if (zooms && m_tool == Tool::Crop) // it always shows the whole photo
-        return true;
-    const model::Point middle{m_view.canvas().width * 0.5f, m_view.canvas().height * 0.5f};
-    switch (command)
-    {
-    case KeyCommand::None: return false;
-    case KeyCommand::Undo:
-        if (m_ui->dropTypedText())
-            break;
-        m_tool == Tool::Crop ? m_crop->undo() : m_editor->undo();
-        break;
-    case KeyCommand::Redo: m_tool == Tool::Crop ? m_crop->redo() : m_editor->redo(); break;
-    case KeyCommand::OpenFolder: choosePath(true); break;
-    case KeyCommand::OpenPhoto: choosePath(false); break;
-    case KeyCommand::ShowGallery: showGallery(); break;
-    case KeyCommand::ShowEditor: showEditor(); break;
-    case KeyCommand::Search:
+    using Behaviour = Actions::Behaviour;
+    const auto has_photo = [this] { return m_editor->document() != nullptr; };
+    m_actions.add("open_folder", {[this] { choosePath(true); }});
+    m_actions.add("open_photo", {[this] { choosePath(false); }});
+    m_actions.add("import", {[this] { importPhotos(); }});
+    m_actions.add("export", {.run = [this] { exportPhotos(m_files->chosenPhotos()); },
+        .is_enabled = [this, has_photo] { return m_in_gallery ? m_gallery->positionOf(m_gallery->current()) >= 0 : has_photo(); }});
+    m_actions.add("show_gallery", {.run = [this] { showGallery(); }, .is_on = [this] { return m_in_gallery; }});
+    m_actions.add("show_editor", {.run = [this] { showEditor(); }, .is_on = [this] { return !m_in_gallery; }});
+    m_actions.add("undo", {.run = [this] { undo(); },
+        .is_enabled = [this] { return m_crop->isOpen() ? m_crop->undoSetting().has_value() : m_editor->undoStep() != nullptr; }});
+    m_actions.add("redo", {.run = [this] { redo(); },
+        .is_enabled = [this] { return m_crop->isOpen() ? m_crop->redoSetting().has_value() : m_editor->redoStep() != nullptr; }});
+    m_actions.add("cancel", {[this] { cancel(); }});
+    m_actions.add("dismiss_notice", {[this] { m_editor->dismissNotice(); }});
+    m_actions.add("full_screen", {[this] { toggleFullScreen(); }});
+    m_actions.add("minimise", {[this] { SDL_MinimizeWindow(m_window.get()); }});
+    m_actions.add("maximise", {[this] { toggleMaximised(); }});
+    m_actions.add("close", {[this] { m_running = false; }});
+
+    m_actions.add("copy_settings", {[this] { changeSettings(SettingsAction::Copy, m_files->currentPhoto()); }});
+    m_actions.add("paste_settings", {.run = [this] { changeSettings(SettingsAction::Paste, m_files->chosenPhotos()); },
+        .is_enabled = [this] { return m_settings->canPaste(); }});
+    m_actions.add("choose_settings", {[this] { changeSettings(SettingsAction::Choose, m_files->chosenPhotos()); }});
+    const auto mark = [this](core::MarkPatch patch) {
+        return Behaviour{[this, patch] { markPhotos(m_files->chosenPhotos(), patch); }};
+    };
+    m_actions.add("rate_0", mark({.rating = 0}));
+    m_actions.add("rate_1", mark({.rating = 1}));
+    m_actions.add("rate_2", mark({.rating = 2}));
+    m_actions.add("rate_3", mark({.rating = 3}));
+    m_actions.add("rate_4", mark({.rating = 4}));
+    m_actions.add("rate_5", mark({.rating = 5}));
+    m_actions.add("pick", mark({.flag = core::Flag::Picked}));
+    m_actions.add("reject", mark({.flag = core::Flag::Rejected}));
+    m_actions.add("unflag", mark({.flag = core::Flag::None}));
+    const auto toggle = [this, has_photo](core::Flag flag) {
+        return Behaviour{.run = [this, flag] { toggleFlag(flag); },
+            .is_on = [this, flag] { return shownFlag() == flag; },
+            .is_enabled = [this, has_photo] { return has_photo() && m_editor->saveState() != SaveState::ViewOnly; }};
+    };
+    m_actions.add("toggle_pick", toggle(core::Flag::Picked));
+    m_actions.add("toggle_reject", toggle(core::Flag::Rejected));
+
+    m_actions.add("search", {[this] {
         showGallery();
         prepare();
         m_ui->focusSearch();
-        break;
-    case KeyCommand::ToggleFolders:
-        if (m_in_gallery)
-            m_explorer->toggle();
-        break;
-    case KeyCommand::ToggleInfo:
-        if (m_in_gallery)
-            m_explorer->toggleInfo();
-        break;
-    case KeyCommand::Left: openNeighbour(-1); break;
-    case KeyCommand::Right: openNeighbour(1); break;
-    case KeyCommand::Up:
-    case KeyCommand::Down:
-    case KeyCommand::PageUp:
-    case KeyCommand::PageDown:
-    case KeyCommand::First:
-    case KeyCommand::Last:
-    case KeyCommand::SelectLeft:
-    case KeyCommand::SelectRight:
-    case KeyCommand::SelectUp:
-    case KeyCommand::SelectDown:
-    case KeyCommand::SelectPageUp:
-    case KeyCommand::SelectPageDown:
-    case KeyCommand::SelectFirst:
-    case KeyCommand::SelectLast:
-    case KeyCommand::SelectAll: return false;
-    case KeyCommand::Enter: leaveCrop(); break;
-    case KeyCommand::CopySettings: changeSettings(SettingsAction::Copy, m_files->currentPhoto()); break;
-    case KeyCommand::PasteSettings: changeSettings(SettingsAction::Paste, m_files->chosenPhotos()); break;
-    case KeyCommand::ChooseSettings: changeSettings(SettingsAction::Choose, m_files->chosenPhotos()); break;
-    case KeyCommand::Cancel: cancel(); break;
-    case KeyCommand::ZoomFit: m_view.zoomTo(0.0, middle); break;
-    case KeyCommand::ZoomFull: m_view.zoomTo(1.0, middle); break;
-    case KeyCommand::ToggleZoom: m_view.zoomTo(m_view.isFit() ? 1.0 : 0.0, middle); break;
-    case KeyCommand::FullScreen: toggleFullScreen(); break;
-    case KeyCommand::MarkClipping: act(UiAction::MarkClipping); break;
-    case KeyCommand::ShowBefore: act(UiAction::ShowBefore); break;
-    case KeyCommand::Compare: act(UiAction::Compare); break;
-    case KeyCommand::PickWhiteBalance: act(UiAction::PickWhiteBalance); break;
-    case KeyCommand::Crop: setTool(m_tool == Tool::Crop ? Tool::None : Tool::Crop); break;
-    case KeyCommand::TurnLeft: turn(-1); break;
-    case KeyCommand::TurnRight: turn(1); break;
-    case KeyCommand::Export: exportPhotos(m_files->chosenPhotos()); break;
-    case KeyCommand::Import: importPhotos(); break;
-    case KeyCommand::Rename:
-    case KeyCommand::Recycle:
-    case KeyCommand::Menu:
-    case KeyCommand::NewFolder:
-        if (!m_in_gallery)
+    }});
+    m_actions.add("clear_search", {[this] {
+        search({});
+        m_filters->clear();
+    }});
+    m_actions.add("reverse_order", {[this] { m_gallery->sort({m_gallery->sorting().by, !m_gallery->sorting().descending}); }});
+    m_actions.add("open_selected", {[this] {
+        if (!m_explorer->openRow() && m_gallery->positionOf(m_gallery->current()) >= 0)
+            openPhoto(m_gallery->current());
+    }});
+    const auto go = [this](GridMove direction) {
+        return Behaviour{[this, direction] {
+            if (!m_explorer->move(direction))
+                m_ui->gallery().move(*m_gallery, direction);
+        }};
+    };
+    m_actions.add("go_left", go(GridMove::Left));
+    m_actions.add("go_right", go(GridMove::Right));
+    m_actions.add("go_up", go(GridMove::Up));
+    m_actions.add("go_down", go(GridMove::Down));
+    m_actions.add("go_page_up", go(GridMove::PageUp));
+    m_actions.add("go_page_down", go(GridMove::PageDown));
+    m_actions.add("go_first", go(GridMove::First));
+    m_actions.add("go_last", go(GridMove::Last));
+    const auto select = [this](GridMove direction) {
+        return Behaviour{[this, direction] { m_ui->gallery().move(*m_gallery, direction, true); }};
+    };
+    m_actions.add("select_left", select(GridMove::Left));
+    m_actions.add("select_right", select(GridMove::Right));
+    m_actions.add("select_up", select(GridMove::Up));
+    m_actions.add("select_down", select(GridMove::Down));
+    m_actions.add("select_page_up", select(GridMove::PageUp));
+    m_actions.add("select_page_down", select(GridMove::PageDown));
+    m_actions.add("select_first", select(GridMove::First));
+    m_actions.add("select_last", select(GridMove::Last));
+    m_actions.add("select_all", {[this] { m_gallery->selectAll(); }});
+    m_actions.add("clear_selection", {[this] { m_gallery->select(m_gallery->current()); }});
+
+    const auto open = [this](int step) {
+        return Behaviour{.run = [this, step] { openNeighbour(step); },
+            .is_enabled = [this, step] { return m_files->neighbour(step).has_value(); }};
+    };
+    m_actions.add("previous", open(-1));
+    m_actions.add("next", open(1));
+    m_actions.add("zoom_fit", {.run = [this] { zoomTo(0.0); }, .is_on = [this] { return m_view.isFit(); }});
+    m_actions.add("zoom_full", {.run = [this] { zoomTo(1.0); },
+        .is_on = [this] { return !m_view.isFit() && std::abs(m_view.zoom() - 1.0) < 1e-6; }});
+    m_actions.add("toggle_zoom", {[this] { zoomTo(m_view.isFit() ? 1.0 : 0.0); }});
+    m_actions.add("mark_clipping", {.run = [this] {
+            m_marks_clipping = !m_marks_clipping;
+            m_graphics->markClipping(m_marks_clipping);
+        },
+        .is_on = [this] { return m_marks_clipping; }});
+    m_actions.add("show_before", {.run = [this] {
+            if (m_tool != Tool::Crop)
+                toggleBefore();
+        },
+        .is_on = [this] { return m_before.has_value(); },
+        .is_enabled = [this] { return isEdited(); }});
+    m_actions.add("compare", {.run = [this] {
+            if (m_tool != Tool::Crop)
+                toggleComparison();
+        },
+        .is_on = [this] { return m_comparison->isOn(); },
+        .is_enabled = [this] { return m_comparison->isOn() || isEdited(); }});
+
+    const auto can_change = [this] { return m_editor->document() && m_editor->document()->checkEditable(); };
+    m_actions.add("reset_all", {.run = [this] {
             leaveCrop();
-        return m_files->run(command);
-    case KeyCommand::Rate0:
-    case KeyCommand::Rate1:
-    case KeyCommand::Rate2:
-    case KeyCommand::Rate3:
-    case KeyCommand::Rate4:
-    case KeyCommand::Rate5:
-        markPhotos(m_files->chosenPhotos(), {.rating = int(command) - int(KeyCommand::Rate0)});
-        break;
-    case KeyCommand::Pick: markPhotos(m_files->chosenPhotos(), {.flag = core::Flag::Picked}); break;
-    case KeyCommand::Reject: markPhotos(m_files->chosenPhotos(), {.flag = core::Flag::Rejected}); break;
-    case KeyCommand::Unflag: markPhotos(m_files->chosenPhotos(), {.flag = core::Flag::None}); break;
-    }
-    return true;
+            m_editor->resetAll();
+        },
+        .is_enabled = can_change});
+    m_actions.add("pick_white_balance", {.run = [this] { setTool(m_tool == Tool::Picker ? Tool::None : Tool::Picker); },
+        .is_on = [this] { return m_tool == Tool::Picker; }});
+    m_actions.add("auto_white_balance", {.run = [this] { m_editor->autoWhiteBalance(); },
+        .is_enabled = [this] { return !m_editor->isMeasuring(); }});
+    m_actions.add("turn_left", {[this] { turn(-1); }});
+    m_actions.add("turn_right", {[this] { turn(1); }});
+    m_actions.add("adjust", {.run = [this] { setTool(Tool::None); }, .is_on = [this] { return m_tool != Tool::Crop; }});
+    m_actions.add("crop", {.run = [this] { setTool(Tool::Crop); },
+        .is_on = [this] { return m_tool == Tool::Crop; },
+        .is_enabled = can_change});
+    m_actions.add("toggle_crop", {[this] { setTool(m_tool == Tool::Crop ? Tool::None : Tool::Crop); }});
+    m_actions.add("swap_crop_sides", {.run = [this] { m_crop->swapSides(); },
+        .is_enabled = [this] { return m_crop->isOpen() && m_crop->ratio() != CropRatio::Square; }});
+    m_actions.add("reset_crop", {.run = [this] { m_crop->reset(); }, .is_enabled = [this] { return m_crop->canReset(); }});
+    m_actions.add("cancel_crop", {[this] { setTool(Tool::None, false); }});
+    m_actions.add("finish_crop", {[this] { leaveCrop(); }});
+
+    m_explorer->addActions(m_actions);
+    m_filters->addActions(m_actions);
+    m_sharpness->addActions(m_actions);
+    m_files->addActions(m_actions);
 }
 
-/// False for commands that mean the same everywhere.
-bool Application::moveInGallery(KeyCommand command)
+void Application::undo()
 {
-    const auto move = [this](GridMove direction, bool extends = false) {
-        m_ui->gallery().move(*m_gallery, direction, extends);
-        return true;
-    };
-    switch (command)
+    if (m_in_gallery)
     {
-    case KeyCommand::Left: return move(GridMove::Left);
-    case KeyCommand::Right: return move(GridMove::Right);
-    case KeyCommand::Up: return move(GridMove::Up);
-    case KeyCommand::Down: return move(GridMove::Down);
-    case KeyCommand::PageUp: return move(GridMove::PageUp);
-    case KeyCommand::PageDown: return move(GridMove::PageDown);
-    case KeyCommand::First: return move(GridMove::First);
-    case KeyCommand::Last: return move(GridMove::Last);
-    case KeyCommand::SelectLeft: return move(GridMove::Left, true);
-    case KeyCommand::SelectRight: return move(GridMove::Right, true);
-    case KeyCommand::SelectUp: return move(GridMove::Up, true);
-    case KeyCommand::SelectDown: return move(GridMove::Down, true);
-    case KeyCommand::SelectPageUp: return move(GridMove::PageUp, true);
-    case KeyCommand::SelectPageDown: return move(GridMove::PageDown, true);
-    case KeyCommand::SelectFirst: return move(GridMove::First, true);
-    case KeyCommand::SelectLast: return move(GridMove::Last, true);
-    case KeyCommand::SelectAll: m_gallery->selectAll(); return true;
-    case KeyCommand::Enter:
-        if (m_gallery->positionOf(m_gallery->current()) >= 0)
-            openPhoto(m_gallery->current());
-        return true;
-    case KeyCommand::Undo:
         if (!m_ui->isTyping())
             m_steps->undo();
-        return true;
-    case KeyCommand::Redo:
-        if (!m_ui->isTyping())
-            m_steps->redo();
-        return true;
-    case KeyCommand::ZoomFit:
-    case KeyCommand::ZoomFull:
-    case KeyCommand::ToggleZoom:
-    case KeyCommand::MarkClipping:
-    case KeyCommand::ShowBefore:
-    case KeyCommand::Compare:
-    case KeyCommand::PickWhiteBalance:
-    case KeyCommand::Crop:
-    case KeyCommand::TurnLeft:
-    case KeyCommand::TurnRight: return true;
-    default: return false;
     }
+    else if (!m_ui->dropTypedText())
+        m_tool == Tool::Crop ? m_crop->undo() : m_editor->undo();
+}
+
+void Application::redo()
+{
+    if (!m_in_gallery)
+        m_tool == Tool::Crop ? m_crop->redo() : m_editor->redo();
+    else if (!m_ui->isTyping())
+        m_steps->redo();
+}
+
+void Application::zoomTo(double zoom)
+{
+    if (!m_in_gallery && m_tool != Tool::Crop) // it always shows the whole photo
+        m_view.zoomTo(zoom, {m_view.canvas().width * 0.5f, m_view.canvas().height * 0.5f});
 }
 
 void Application::cancel()
 {
+    if (m_in_gallery && m_explorer->leave())
+        return;
     if (m_crop->cancelDrag())
         return;
     if (m_editor->isChanging())
@@ -1602,6 +1630,16 @@ void Application::toggleFullScreen()
     if (entering)
         m_title_bar.savePlacement();
     SDL_SetWindowFullscreen(m_window.get(), entering);
+}
+
+void Application::toggleMaximised()
+{
+    if (const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get()); flags & SDL_WINDOW_FULLSCREEN)
+        toggleFullScreen();
+    else if (flags & SDL_WINDOW_MAXIMIZED)
+        SDL_RestoreWindow(m_window.get());
+    else
+        SDL_MaximizeWindow(m_window.get());
 }
 
 void Application::choosePath(bool folder)
@@ -1664,7 +1702,8 @@ void Application::startFileTasks()
             },
             .mark_photos = [this](const FileTasks::Photos & photos, const core::MarkPatch & patch) {
                 markPhotos(photos, patch);
-            }});
+            },
+            .leave_crop = [this] { leaveCrop(); }});
 }
 
 void Application::startExportDialog()
@@ -1790,9 +1829,12 @@ void Application::toggleFlag(core::Flag flag)
         markPhotos(m_files->currentPhoto(), {.flag = document->mark().flag == flag ? core::Flag::None : flag});
 }
 
-void Application::runFileAction(const std::string & name)
+core::Flag Application::shownFlag() const
 {
-    m_files->act(name);
+    if (m_in_gallery)
+        return m_gallery->positionOf(m_gallery->current()) < 0 ? core::Flag::None :
+            m_gallery->photos()[size_t(m_gallery->current())].mark.flag;
+    return m_editor->document() ? m_editor->document()->mark().flag : core::Flag::None;
 }
 
 void Application::openContextMenu(const SDL_MouseButtonEvent & event)
@@ -1817,81 +1859,9 @@ bool Application::isWaitingForPhoto()
     return now() - *m_waiting_since < LONGEST_WAIT;
 }
 
-void Application::act(UiAction action)
+void Application::act(Action action)
 {
-    switch (action)
-    {
-    case UiAction::OpenFolder: choosePath(true); break;
-    case UiAction::OpenPhoto: choosePath(false); break;
-    case UiAction::ShowGallery: showGallery(); break;
-    case UiAction::ShowEditor: showEditor(); break;
-    case UiAction::Previous: openNeighbour(-1); break;
-    case UiAction::Next: openNeighbour(1); break;
-    case UiAction::TogglePick: toggleFlag(core::Flag::Picked); break;
-    case UiAction::ToggleReject: toggleFlag(core::Flag::Rejected); break;
-    case UiAction::ReverseOrder: m_gallery->sort({m_gallery->sorting().by, !m_gallery->sorting().descending}); break;
-    case UiAction::MeasureSharpness: m_sharpness->start(); break;
-    case UiAction::StopMeasuring: m_sharpness->stop(); break;
-    case UiAction::ShowFolder: m_gallery->showAll(false); break;
-    case UiAction::ShowAll: m_gallery->showAll(true); break;
-    case UiAction::FilterPicked: m_filters->toggleFlag(core::Flag::Picked); break;
-    case UiAction::FilterUnflagged: m_filters->toggleFlag(core::Flag::None); break;
-    case UiAction::FilterRejected: m_filters->toggleFlag(core::Flag::Rejected); break;
-    case UiAction::ClearFilter: m_filters->clear(); break;
-    case UiAction::ToggleFolders: m_explorer->toggle(); break;
-    case UiAction::ToggleSubfolders: m_explorer->toggleSubfolders(); break;
-    case UiAction::ToggleInfo: m_explorer->toggleInfo(); break;
-    case UiAction::ClearSearch:
-        search({});
-        m_filters->clear();
-        break;
-    case UiAction::CopySettings: run(KeyCommand::CopySettings); break;
-    case UiAction::PasteSettings: run(KeyCommand::PasteSettings); break;
-    case UiAction::ClearSelection: m_gallery->select(m_gallery->current()); break;
-    case UiAction::Undo: run(KeyCommand::Undo); break;
-    case UiAction::Redo: run(KeyCommand::Redo); break;
-    case UiAction::ResetAll:
-        leaveCrop();
-        m_editor->resetAll();
-        break;
-    case UiAction::DismissNotice: m_editor->dismissNotice(); break;
-    case UiAction::ZoomFit: run(KeyCommand::ZoomFit); break;
-    case UiAction::ZoomFull: run(KeyCommand::ZoomFull); break;
-    case UiAction::MarkClipping:
-        m_marks_clipping = !m_marks_clipping;
-        m_graphics->markClipping(m_marks_clipping);
-        break;
-    case UiAction::ShowBefore:
-        if (m_tool != Tool::Crop)
-            toggleBefore();
-        break;
-    case UiAction::Compare:
-        if (m_tool != Tool::Crop)
-            toggleComparison();
-        break;
-    case UiAction::Adjust: setTool(Tool::None); break;
-    case UiAction::Crop: setTool(Tool::Crop); break;
-    case UiAction::TurnLeft: turn(-1); break;
-    case UiAction::TurnRight: turn(1); break;
-    case UiAction::SwapCropSides: m_crop->swapSides(); break;
-    case UiAction::ResetCrop: m_crop->reset(); break;
-    case UiAction::CancelCrop: setTool(Tool::None, false); break;
-    case UiAction::FinishCrop: leaveCrop(); break;
-    case UiAction::PickWhiteBalance: setTool(m_tool == Tool::Picker ? Tool::None : Tool::Picker); break;
-    case UiAction::AutoWhiteBalance: m_editor->autoWhiteBalance(); break;
-    case UiAction::Export: run(KeyCommand::Export); break;
-    case UiAction::Import: run(KeyCommand::Import); break;
-    case UiAction::Minimise: SDL_MinimizeWindow(m_window.get()); break;
-    case UiAction::Maximise:
-        if (const SDL_WindowFlags flags = SDL_GetWindowFlags(m_window.get()); flags & SDL_WINDOW_FULLSCREEN)
-            toggleFullScreen();
-        else if (flags & SDL_WINDOW_MAXIMIZED)
-            SDL_RestoreWindow(m_window.get());
-        else
-            SDL_MaximizeWindow(m_window.get());
-        break;
-    case UiAction::Close: m_running = false; break;
-    }
+    m_actions.run(action);
 }
 
 void Application::pressSlider(const std::string & param, float pointer, float half_thumb)
@@ -2174,6 +2144,11 @@ const View & Application::view() const
 gpu::Graphics & Application::graphics()
 {
     return *m_graphics;
+}
+
+const Actions & Application::actions() const
+{
+    return m_actions;
 }
 
 const DrawReasons & Application::reasons() const

@@ -24,6 +24,12 @@ SharpnessTasks::~SharpnessTasks()
     m_workspace.unsubscribe(m_subscription);
 }
 
+void SharpnessTasks::addActions(Actions & actions)
+{
+    actions.add("measure_sharpness", {[this] { start(); }});
+    actions.add("stop_measuring", {[this] { stop(); }});
+}
+
 void SharpnessTasks::start()
 {
     std::vector<model::PhotoId> photos = m_gallery.unmeasured();

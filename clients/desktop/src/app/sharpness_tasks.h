@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <core/workspace.h>
+#include "logic/actions.h"
 #include "logic/gallery.h"
 #include "logic/messages.h"
 #include "logic/texts.h"
@@ -22,6 +23,7 @@ public:
     SharpnessTasks(const SharpnessTasks &) = delete;
     SharpnessTasks & operator=(const SharpnessTasks &) = delete;
 
+    void addActions(Actions & actions);
     /// Only photos without a result.
     void start();
     void stop();

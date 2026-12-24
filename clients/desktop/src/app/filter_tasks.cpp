@@ -85,6 +85,20 @@ void FilterTasks::clear()
     m_gallery.filter({});
 }
 
+void FilterTasks::addActions(Actions & actions)
+{
+    const auto flag = [this](core::Flag flag) {
+        return Actions::Behaviour{.run = [this, flag] { toggleFlag(flag); },
+            .is_on = [this, flag] { return m_gallery.filter().flags.contains(flag); }};
+    };
+    actions.add("filter_picked", flag(core::Flag::Picked));
+    actions.add("filter_unflagged", flag(core::Flag::None));
+    actions.add("filter_rejected", flag(core::Flag::Rejected));
+    actions.add("clear_filter", {[this] { clear(); }});
+    actions.add("show_folder", {.run = [this] { m_gallery.showAll(false); }, .is_on = [this] { return !m_gallery.showsAll(); }});
+    actions.add("show_all", {.run = [this] { m_gallery.showAll(true); }, .is_on = [this] { return m_gallery.showsAll(); }});
+}
+
 std::vector<MenuItem> FilterTasks::itemsOf(std::string_view list, Rml::Element & button)
 {
     std::vector<MenuItem> items;

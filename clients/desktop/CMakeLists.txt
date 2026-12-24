@@ -14,6 +14,8 @@ option(BUILD_DESKTOP_DEV "Build the window with a test renderer and its checks, 
 set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 add_library(desktop_logic STATIC
+    src/logic/actions.cpp
+    src/logic/actions.h
     src/logic/compare_line.cpp
     src/logic/compare_line.h
     src/logic/controls.cpp
@@ -49,8 +51,6 @@ add_library(desktop_logic STATIC
     src/logic/import_messages.h
     src/logic/import_photos.cpp
     src/logic/import_photos.h
-    src/logic/key_commands.cpp
-    src/logic/key_commands.h
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h

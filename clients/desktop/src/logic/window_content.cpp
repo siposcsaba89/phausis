@@ -12,57 +12,6 @@ namespace desktop
 {
 namespace
 {
-constexpr std::pair<std::string_view, UiAction> ACTIONS[] = {
-    {"open_folder", UiAction::OpenFolder},
-    {"open_photo", UiAction::OpenPhoto},
-    {"show_gallery", UiAction::ShowGallery},
-    {"show_editor", UiAction::ShowEditor},
-    {"previous", UiAction::Previous},
-    {"next", UiAction::Next},
-    {"toggle_pick", UiAction::TogglePick},
-    {"toggle_reject", UiAction::ToggleReject},
-    {"reverse_order", UiAction::ReverseOrder},
-    {"measure_sharpness", UiAction::MeasureSharpness},
-    {"stop_measuring", UiAction::StopMeasuring},
-    {"show_folder", UiAction::ShowFolder},
-    {"show_all", UiAction::ShowAll},
-    {"filter_picked", UiAction::FilterPicked},
-    {"filter_unflagged", UiAction::FilterUnflagged},
-    {"filter_rejected", UiAction::FilterRejected},
-    {"clear_filter", UiAction::ClearFilter},
-    {"toggle_folders", UiAction::ToggleFolders},
-    {"toggle_subfolders", UiAction::ToggleSubfolders},
-    {"toggle_info", UiAction::ToggleInfo},
-    {"clear_search", UiAction::ClearSearch},
-    {"copy_settings", UiAction::CopySettings},
-    {"paste_settings", UiAction::PasteSettings},
-    {"clear_selection", UiAction::ClearSelection},
-    {"undo", UiAction::Undo},
-    {"redo", UiAction::Redo},
-    {"reset_all", UiAction::ResetAll},
-    {"dismiss_notice", UiAction::DismissNotice},
-    {"zoom_fit", UiAction::ZoomFit},
-    {"zoom_full", UiAction::ZoomFull},
-    {"mark_clipping", UiAction::MarkClipping},
-    {"show_before", UiAction::ShowBefore},
-    {"compare", UiAction::Compare},
-    {"adjust", UiAction::Adjust},
-    {"crop", UiAction::Crop},
-    {"turn_left", UiAction::TurnLeft},
-    {"turn_right", UiAction::TurnRight},
-    {"swap_crop_sides", UiAction::SwapCropSides},
-    {"reset_crop", UiAction::ResetCrop},
-    {"cancel_crop", UiAction::CancelCrop},
-    {"finish_crop", UiAction::FinishCrop},
-    {"pick_white_balance", UiAction::PickWhiteBalance},
-    {"auto_white_balance", UiAction::AutoWhiteBalance},
-    {"export", UiAction::Export},
-    {"import", UiAction::Import},
-    {"minimise", UiAction::Minimise},
-    {"maximise", UiAction::Maximise},
-    {"close", UiAction::Close},
-};
-
 constexpr std::pair<std::string_view, CropRatio> RATIOS[] = {
     {"free", CropRatio::Free},
     {"original", CropRatio::Original},
@@ -173,14 +122,6 @@ std::optional<CropRatio> findCropRatio(std::string_view name)
     for (const auto & [ratio_name, ratio] : RATIOS)
         if (ratio_name == name)
             return ratio;
-    return std::nullopt;
-}
-
-std::optional<UiAction> findAction(std::string_view name)
-{
-    for (const auto & [action_name, action] : ACTIONS)
-        if (action_name == name)
-            return action;
     return std::nullopt;
 }
 

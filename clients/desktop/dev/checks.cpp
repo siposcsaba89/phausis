@@ -45,6 +45,8 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     writeDamagedFiles(folder / "IMG_7784.CR2", folder);
 
     script.settle();
+    const std::vector<std::string_view> missing = application.actions().missing();
+    report.check("every action does something", missing.empty(), missing.empty() ? std::string() : std::string(missing.front()));
     report.check("starts without a photo", !editor.document() && application.isInGallery() &&
         script.find("#library .empty button"));
     application.open(folder / "IMG_7784.CR2");

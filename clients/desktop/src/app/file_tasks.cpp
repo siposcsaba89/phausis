@@ -104,44 +104,53 @@ bool FileTasks::isInTree() const
     return m_callbacks.is_in_gallery() && m_explorer.settings().folders_shown && m_explorer.view().hasFocus();
 }
 
-bool FileTasks::run(KeyCommand command)
+void FileTasks::addActions(Actions & actions)
 {
-    m_editor.finishKeys();
-    const Photos photos = m_editor.isChanging() || isInTree() ? Photos() : chosenPhotos();
-    switch (command)
-    {
-    case KeyCommand::Rename:
-        if (photos.size() == 1)
-            askName(photos.front());
-        else if (!photos.empty())
-            askNames();
-        return true;
-    case KeyCommand::Recycle:
-        if (isInTree() && m_explorer.tree().cursor() >= 0)
-            deleteFolder(*chosenFolder());
-        else if (!photos.empty())
-            askToRecycle(photos);
-        return true;
-    case KeyCommand::NewFolder:
-        if (const auto folder = chosenFolder(); folder && m_callbacks.is_in_gallery())
-            askFolderName(*folder);
-        return true;
-    case KeyCommand::Menu: openMenuByKey(); return true;
-    default: return false;
-    }
+    const auto add = [&](Action action, void (FileTasks::*task)(), std::function<bool()> is_enabled = nullptr) {
+        actions.add(action, {.run = [this, task] {
+            if (!m_callbacks.is_in_gallery())
+                m_callbacks.leave_crop();
+            m_editor.finishKeys();
+            (this->*task)();
+        }, .is_enabled = std::move(is_enabled)});
+    };
+    add("rename", &FileTasks::rename);
+    add("recycle", &FileTasks::recycle);
+    add("menu", &FileTasks::openMenuByKey);
+    add("new_folder", &FileTasks::makeFolder, [this] { return chosenFolder().has_value(); });
+    actions.add("collapse_folders", {[this] { collapseFolders(); }});
+    actions.add("tidy_jpegs", {[this] { tidyJpegs(); }});
 }
 
-void FileTasks::act(std::string_view name)
+void FileTasks::rename()
 {
-    if (name == "new_folder")
-        run(KeyCommand::NewFolder);
-    else if (name == "collapse_folders")
-    {
-        m_explorer.tree().collapse();
-        m_callbacks.on_change();
-    }
-    else if (name == "tidy_jpegs")
-        tidyJpegs();
+    const Photos photos = m_editor.isChanging() || isInTree() ? Photos() : chosenPhotos();
+    if (photos.size() == 1)
+        askName(photos.front());
+    else if (!photos.empty())
+        askNames();
+}
+
+void FileTasks::recycle()
+{
+    if (isInTree() && m_explorer.tree().cursor() >= 0)
+        return deleteFolder(*chosenFolder());
+    if (m_editor.isChanging() || isInTree())
+        return;
+    if (const Photos photos = chosenPhotos(); !photos.empty())
+        askToRecycle(photos);
+}
+
+void FileTasks::makeFolder()
+{
+    if (const auto folder = chosenFolder(); folder && m_callbacks.is_in_gallery())
+        askFolderName(*folder);
+}
+
+void FileTasks::collapseFolders()
+{
+    m_explorer.tree().collapse();
+    m_callbacks.on_change();
 }
 
 void FileTasks::openMenu(Rml::Element * element, model::Point place)
@@ -274,7 +283,7 @@ void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
             }}};
     if (row.is_shown)
         items.push_back({.label = texts("menu.tidy"), .action = [this] { tidyJpegs(); }});
-    items.push_back({.label = texts("menu.collapse"), .action = [this] { act("collapse_folders"); }, .starts_group = true});
+    items.push_back({.label = texts("menu.collapse"), .action = [this] { collapseFolders(); }, .starts_group = true});
     if (folder.has_relative_path())
         items.push_back({.label = texts("menu.delete_folder"),
             .action = [this, folder] { deleteFolder(folder); },

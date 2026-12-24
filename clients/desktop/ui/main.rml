@@ -220,8 +220,8 @@
 <div id="folders" data-class-closed="!folders_shown">
     <div class="folders-head">
         <span class="strong">[[folders.title]]</span>
-        <button class="quiet" id="new-folder" data-class-off="!can_make_folder" data-event-click="files('new_folder')"><icon name="new_folder"/><div class="tip">[[folders.new_tip]]</div></button>
-        <button class="quiet" id="collapse" data-event-click="files('collapse_folders')"><icon name="collapse"/><div class="tip">[[folders.collapse_tip]]</div></button>
+        <button class="quiet" id="new-folder" data-class-off="!can_make_folder" data-event-click="act('new_folder')"><icon name="new_folder"/><div class="tip">[[folders.new_tip]]</div></button>
+        <button class="quiet" id="collapse" data-event-click="act('collapse_folders')"><icon name="collapse"/><div class="tip">[[folders.collapse_tip]]</div></button>
     </div>
     <div id="tree">
         <div class="rows">
@@ -296,7 +296,7 @@
     </div>
     <div class="jpegs" data-if="empty_gallery != 'folder' &amp;&amp; (hidden_jpegs != '' || can_tidy)">
         <span>{{hidden_jpegs}}</span>
-        <button class="quiet" id="tidy" data-if="can_tidy" data-event-click="files('tidy_jpegs')">[[menu.tidy]]</button>
+        <button class="quiet" id="tidy" data-if="can_tidy" data-event-click="act('tidy_jpegs')">[[menu.tidy]]</button>
     </div>
     <div class="jpegs" id="sharpness" data-if="empty_gallery != 'folder' &amp;&amp; sharpness_text != ''">
         <span>{{sharpness_text}}</span>

@@ -1,29 +1,62 @@
 #include <memory>
 #include <gtest/gtest.h>
+#include <logic/actions.h>
 #include <logic/compare_line.h>
-#include <logic/draw_reasons.h>
-#include <logic/key_commands.h>
 #include <logic/newest.h>
 #include <logic/picture_requests.h>
 
 using namespace desktop;
 
-TEST(Keys, UndoAndRedo)
+namespace
+{
+std::string_view actionFor(const KeyPress & press, Scope scope, bool typing = false)
+{
+    const std::optional<Action> action = Action::find(press, scope, typing);
+    return action ? action->info().name : std::string_view();
+}
+}
+
+TEST(Keys, WithoutCtrlBelongToTheTextFieldWhileTyping)
 {
     for (const bool typing : {false, true})
     {
-        EXPECT_EQ(keyCommand({.key = 'z', .control = true}, typing), KeyCommand::Undo);
-        EXPECT_EQ(keyCommand({.key = 'y', .control = true}, typing), KeyCommand::Redo);
-        EXPECT_EQ(keyCommand({.key = 'z', .control = true, .shift = true}, typing), KeyCommand::Redo);
-        EXPECT_EQ(keyCommand({.key = KeyPress::Escape}, typing), KeyCommand::Cancel);
+        EXPECT_EQ(actionFor({.key = 'z', .control = true}, Scope::Gallery, typing), "undo");
+        EXPECT_EQ(actionFor({.key = 'y', .control = true}, Scope::Editor, typing), "redo");
+        EXPECT_EQ(actionFor({.key = 'z', .control = true, .shift = true}, Scope::Editor, typing), "redo");
+        EXPECT_EQ(actionFor({.key = KeyPress::Escape, .alt = true}, Scope::Editor, typing), "cancel");
+        EXPECT_EQ(actionFor({.key = 'e', .control = true, .alt = true}, Scope::Editor, typing), "") << "AltGr writes a character";
+        EXPECT_EQ(actionFor({.key = 'g'}, Scope::Editor, typing), typing ? "" : "show_gallery");
+        EXPECT_EQ(actionFor({.key = '5'}, Scope::Gallery, typing), typing ? "" : "rate_5");
+        EXPECT_EQ(actionFor({.key = 'v', .control = true}, Scope::Gallery, typing), typing ? "" : "paste_settings");
+        EXPECT_EQ(actionFor({.key = KeyPress::Delete}, Scope::Gallery, typing), typing ? "" : "recycle");
+        EXPECT_EQ(actionFor({.key = KeyPress::Down, .shift = true}, Scope::Gallery, typing), typing ? "" : "select_down");
+        EXPECT_EQ(actionFor({.key = 'y', .shift = true}, Scope::Editor, typing), typing ? "" : "compare");
     }
 }
 
-TEST(Keys, ComparingNeedsShift)
+TEST(Keys, DependOnShiftAndOnThePlace)
 {
-    EXPECT_EQ(keyCommand({.key = 'y'}, false), KeyCommand::ShowBefore);
-    EXPECT_EQ(keyCommand({.key = 'y', .shift = true}, false), KeyCommand::Compare);
-    EXPECT_EQ(keyCommand({.key = 'y', .shift = true}, true), KeyCommand::None);
+    EXPECT_EQ(actionFor({.key = 'y'}, Scope::Editor), "show_before");
+    EXPECT_EQ(actionFor({.key = '\\'}, Scope::Editor), "show_before");
+    EXPECT_EQ(actionFor({.key = KeyPress::F10, .shift = true}, Scope::Editor), "menu");
+    EXPECT_EQ(actionFor({.key = KeyPress::Delete, .shift = true}, Scope::Gallery), "");
+    EXPECT_EQ(actionFor({.key = 'v', .control = true, .shift = true}, Scope::Gallery), "choose_settings");
+    EXPECT_EQ(actionFor({.key = KeyPress::Left}, Scope::Gallery), "go_left");
+    EXPECT_EQ(actionFor({.key = KeyPress::Left}, Scope::Editor), "previous");
+    EXPECT_EQ(actionFor({.key = KeyPress::Up}, Scope::Editor), "");
+}
+
+TEST(Keys, NoTwoActionsShareOne)
+{
+    for (const ActionInfo & info : ACTIONS)
+        for (const Key & key : {info.key, info.other_key})
+            for (const Scope scope : {Scope::Gallery, Scope::Editor})
+            {
+                const bool shift = key.with == With::Shift || key.with == With::ControlShift;
+                const bool control = key.with == With::Control || key.with == With::ControlShift || key.with == With::ControlAnyShift;
+                if (key.key != 0 && (info.scope == Scope::Everywhere || info.scope == scope))
+                    EXPECT_EQ(actionFor({.key = key.key, .control = control, .shift = shift}, scope), info.name);
+            }
 }
 
 TEST(CompareLine, StaysOnTheVisiblePartOfThePhoto)
@@ -63,20 +96,6 @@ TEST(NewestResult, DropsWhatComesTooLate)
     EXPECT_TRUE(results.put(3, 30));
     EXPECT_TRUE(results.put(5, 50));
     EXPECT_EQ(results.take(), 50);
-}
-
-TEST(Reasons, NoReasonMeansNoFrame)
-{
-    DrawReasons reasons;
-    EXPECT_FALSE(reasons.any());
-    reasons.add(DrawReason::Edit);
-    reasons.add(DrawReason::Edit);
-    reasons.add(DrawReason::Pointer);
-    EXPECT_TRUE(reasons.any());
-    EXPECT_EQ(reasons.take(), "pointer, edit");
-    EXPECT_FALSE(reasons.any());
-    EXPECT_EQ(reasons.take(), "");
-    EXPECT_EQ(reasons.count(DrawReason::Edit), 1);
 }
 
 namespace

@@ -16,6 +16,7 @@
 #include "app/histogram_element.h"
 #include "app/photo_element.h"
 #include "app/resources.h"
+#include "logic/actions.h"
 #include "logic/popup.h"
 #include "logic/texts.h"
 #include "logic/window_content.h"
@@ -30,7 +31,7 @@ inline constexpr const char * PRESET_LIST = "presets";
 class UiEvents
 {
 public:
-    virtual void act(UiAction action) = 0;
+    virtual void act(Action action) = 0;
     /// The pointer and half the thumb are shares of the rail.
     virtual void pressSlider(const std::string & param, float pointer, float half_thumb) = 0;
     virtual void resetControl(const std::string & param) = 0;
@@ -70,7 +71,6 @@ public:
     virtual void search(const std::string & text) = 0;
     /// Enter or the down arrow in the search field.
     virtual void leaveSearch() = 0;
-    virtual void runFileAction(const std::string & name) = 0;
 protected:
     ~UiEvents() = default;
 };
