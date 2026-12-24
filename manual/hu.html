@@ -82,7 +82,7 @@
 <p><b>A PixelLight soha nem módosítja a RAW fájlt.</b> Csak azt jegyzi fel, mit állítottál be, és a képet mindig ebből számítja ki. Így bármikor visszatérhetsz az eredetihez, akár évek múlva is.</p>
 <p>A módosítások maguktól mentődnek egy kis fájlba a fotó mellé. Az <code>IMG_1234.CR2</code> esetében ez az <code>IMG_1234.CR2.pixellight.json</code>. Ebben vannak a csillagok, a jelölés és az összes lépés is, ezért a visszavonás újraindítás után is működik.</p>
 <ul>
-<li><b>Biztonsági mentés:</b> másold le a fotók teljes mappáját, a <code>.pixellight.json</code> végű fájlokkal együtt. Ha vannak saját stílusaid, a <code>%LOCALAPPDATA%\PixelLight\presets</code> mappát is.</li>
+<li><b>Biztonsági mentés:</b> másold le a fotók teljes mappáját, a <code>.pixellight.json</code> végű fájlokkal együtt. Ha vannak saját stílusaid, a <code>%LOCALAPPDATA%\PixelLight\presets</code> mappát is, ha pedig a program megtanulta a géped színvilágát, a mellette lévő <code>looks</code> mappát is.</li>
 <li><b>Áthelyezés és átnevezés:</b> a PixelLightban végezd. Így a módosítások és a fényképezőgép JPEG-fájlja is a fotóval marad. Az Intézőben neked kellene a <code>.pixellight.json</code> fájlt is a fotóval együtt áthelyezned.</li>
 <li><b>Ha a mappa nem írható,</b> például egy zárolt kártyán: a módosítások a <code>%LOCALAPPDATA%\PixelLight\edits</code> mappába kerülnek.</li>
 </ul>
@@ -134,6 +134,15 @@
 <h3>Profil</h3>
 <p>A profil határozza meg, milyenek a színek kiinduláskor. <a href="#cameras">Néhány fényképezőgéphez</a> van legalább egy olyan, amely a gép saját JPEG-jeire hasonlít. A többinél <b>Beépített</b> a neve.</p>
 <p class="tip">A profilt válaszd ki először, mert az egész fotó fényerejét és színeit megváltoztatja.</p>
+<h3 id="learn-look">A fényképezőgéped színvilágának megtanulása</h3>
+<p>A PixelLight a saját RAW fotóidból is megtanulhatja a géped színeit: összeveti őket azokkal a képekkel, amelyeket a gép mentett a fájlokba. A fotókat csak olvassa, és semmi sem hagyja el a számítógépedet.</p>
+<ol>
+<li>Válaszd a profilok listájának végén <b>A fényképezőgép színvilágának megtanulása…</b> pontot, vagy nyisd meg a beállítások <b>Általános</b> lapján.</li>
+<li>Válassz mappát, majd fényképezőgépet és képstílust. Legalább 3 különböző téma kell, de 10 vagy több jobb: kint és bent, kék ég, zöld növények, emberek, élénk színek.</li>
+<li>Kattints az <b>Indítás</b> gombra. Egy-két percig tart, és bármikor leállíthatod.</li>
+<li>Hasonlítsd össze a képeket, és dönts. Az eltérés azt mutatja, milyen messze van a színvilág a gép képeitől: 3 alatt jó, 6 fölött pedig a program elutasítja.</li>
+</ol>
+<p>A <b>Használat az új fotókhoz</b> gomb után a gép ilyen képstílusú, még nem szerkesztett fotói ezzel a színvilággal indulnak. A már szerkesztett fotóid nem változnak. A beállításokban a <b>Saját színvilágok</b> között kikapcsolhatod, átnevezheted vagy törölheted őket, másolatot menthetsz, vagy fájlból is hozzáadhatsz egyet.</p>
 <h3>Fehéregyensúly</h3>
 <p>Ettől lesz a fehér valóban fehér. Az <b>Auto</b> a fotó alapján becsüli meg. A <b>Pipetta</b> gombbal (<kbd>W</kbd>) kattints valamire, aminek szürkének vagy fehérnek kellene lennie, például egy falra vagy papírra.</p>
 <p class="tip">Egy esti fotó maradhat meleg színű. Ha az <b>Auto</b> eredménye túl hideg, térj vissza a <b>Felvétel szerint</b> beállításhoz.</p>
@@ -187,7 +196,7 @@
 <h2 id="settings">Beállítások</h2>
 <p>Kattints jobbra fent a fogaskerékre, vagy nyomd meg a <kbd>Ctrl+,</kbd> billentyűket. Minden változtatás azonnal érvényes.</p>
 <ul>
-<li>Az <b>Általános</b> lapon van a nyelv, a képernyő színei, a szerkesztő részeinek sorrendje és a teljes képernyő.</li>
+<li>Az <b>Általános</b> lapon van a nyelv, a képernyő színei, a szerkesztő részeinek sorrendje, <a href="#learn-look">a géped színvilága</a> és a teljes képernyő.</li>
 <li>A <b>Billentyűk</b> lapon látod, melyik billentyű mit csinál. Kattints egy műveletre, és nyomd meg azt a billentyűt, amelyiket szeretnéd. Ha már egy másik művelethez tartozik, a PixelLight megmondja, melyikhez, és megkérdezi, elveheti-e onnan. Egyet vagy az összeset vissza is állíthatod az alapértelmezettre.</li>
 <li>A <b>Névjegy</b> lapon van a verzió, a licencek és azoknak a fotósoknak a neve, akiknek a képeiből a fényképezőgépek színei készültek.</li>
 </ul>
@@ -293,7 +302,7 @@
 <p>Valami nem úgy működött, ahogy kellene, vagy a PixelLight magától bezárult? Kattints a jobb felső sarokban a <b>?</b> gombra, majd a <b>Hibajelentés…</b> pontra. A PixelLight egyetlen ZIP-fájlt ír az asztalra. Ebben az van, hogy mit csinált a program az utóbbi indításokkor, az összeomlási fájlok, ha vannak, a beállítások és a számítógép adatai, például a videokártya típusa. A neved, a számítógép neve és a mappáid nem szerepelnek a szövegekben, a fájlnevek viszont megmaradnak. Az összeomlási fájlokban a program memóriájának kis részletei is benne lehetnek. Ha egy bizonyos fotóval van baj, azt is hozzáadhatod.</p>
 <p>A program semmit sem küld el. Ha szeretnéd, nézz bele a fájlba, aztán küldd el annak, akitől a PixelLightot kaptad, és írd meg, mit csináltál éppen, amikor a hiba jött.</p>
 <h3>Hol vannak a beállítások?</h3>
-<p>A <code>%LOCALAPPDATA%\PixelLight</code> mappában. Ezt írd be az Intéző címsorába. Ha bezárt PixelLight mellett törlöd a <code>settings.json</code> fájlt, a program az eredeti beállításokkal indul. Az <code>edits</code> és a <code>presets</code> mappát ne töröld.</p>
+<p>A <code>%LOCALAPPDATA%\PixelLight</code> mappában. Ezt írd be az Intéző címsorába. Ha bezárt PixelLight mellett törlöd a <code>settings.json</code> fájlt, a program az eredeti beállításokkal indul. Az <code>edits</code>, a <code>presets</code> és a <code>looks</code> mappát ne töröld.</p>
 
 <h2 id="credits">Az útmutató fotói</h2>
 <p>A képeken látható fotók a raw.pixls.us mintafájl-gyűjteményből származnak. Szerzőik <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.hu">CC0 1.0</a> licenccel tették közzé őket. Néhányat a képekhez szerkesztettünk.</p>

@@ -82,7 +82,7 @@
 <p><b>PixelLight never changes the raw file.</b> It writes down only what you have set, and calculates the picture from it each time. So you can return to the original at any time, even years later.</p>
 <p>Your edits are saved by themselves, in a small file next to the photo. For <code>IMG_1234.CR2</code> it is <code>IMG_1234.CR2.pixellight.json</code>. It also holds the stars, the flag and all steps, so undo still works after a restart.</p>
 <ul>
-<li><b>Backup:</b> copy the whole folder of photos, including the files that end in <code>.pixellight.json</code>. If you have made presets, also copy <code>%LOCALAPPDATA%\PixelLight\presets</code>.</li>
+<li><b>Backup:</b> copy the whole folder of photos, including the files that end in <code>.pixellight.json</code>. If you have made presets, also copy <code>%LOCALAPPDATA%\PixelLight\presets</code>, and <code>looks</code> beside it if PixelLight has learned looks of your camera.</li>
 <li><b>Moving and renaming:</b> do it in PixelLight. Then the edits and the camera’s JPEG go along. In Explorer you would have to take the <code>.pixellight.json</code> file with the photo yourself.</li>
 <li><b>Folders that can’t be written to,</b> such as a locked card: the edits are kept in <code>%LOCALAPPDATA%\PixelLight\edits</code> instead.</li>
 </ul>
@@ -134,6 +134,15 @@
 <h3>Profile</h3>
 <p>The profile decides how the colours look at the start. For <a href="#cameras">some cameras</a> there is at least one that resembles the camera’s own JPEGs. For the others it is <b>Built-in</b>.</p>
 <p class="tip">Choose the profile first, because it changes brightness and colours of the whole photo.</p>
+<h3 id="learn-look">Learning the look of your camera</h3>
+<p>PixelLight can learn the colours of your camera from your own raw photos, by comparing them with the pictures the camera stored in them. The photos are only read, and nothing leaves your computer.</p>
+<ol>
+<li>Choose <b>Learn the look of this camera…</b> at the end of the profile list, or open it in the settings under <b>General</b>.</li>
+<li>Choose a folder, then the camera and the picture style. At least 3 different scenes are needed, 10 or more are better: outdoors and indoors, blue sky, green plants, people, strong colours.</li>
+<li>Click <b>Start</b>. It takes a minute or two, and you can stop it at any time.</li>
+<li>Compare the pictures and decide. The difference tells how far the look is from the camera: below 3 is good, and above 6 the look is refused.</li>
+</ol>
+<p>With <b>Use for new photos</b>, photos of this camera in this picture style start with the look if you have not edited them. Edited photos stay as they are. Under <b>My looks</b> in the settings you can stop using a look, rename or delete it, save a copy, or add one from a file.</p>
 <h3>White balance</h3>
 <p>Makes white look white. <b>Auto</b> estimates it from the photo. With <b>Pick</b> (<kbd>W</kbd>), click something that should be grey or white, such as a wall or paper.</p>
 <p class="tip">An evening photo may stay warm. If the result of <b>Auto</b> looks too cold, go back to <b>As shot</b>.</p>
@@ -187,7 +196,7 @@
 <h2 id="settings">Settings</h2>
 <p>Click the gear at the top right, or press <kbd>Ctrl+,</kbd>. Every change counts at once.</p>
 <ul>
-<li><b>General</b> has the language, the colours of the screen, the order of the editor’s sections and full screen.</li>
+<li><b>General</b> has the language, the colours of the screen, the order of the editor’s sections, <a href="#learn-look">the look of your camera</a> and full screen.</li>
 <li><b>Keys</b> shows what each key does. Click an action and press the key you would like. If another action already has it, PixelLight tells you which one and asks before it takes it away. You can set one key or all of them back to the default.</li>
 <li><b>About</b> has the version, the licences and the photographers whose photos the camera looks were made from.</li>
 </ul>
@@ -293,7 +302,7 @@
 <p>Did something go wrong, or did PixelLight close by itself? Click the <b>?</b> button at the top right, then <b>Problem report…</b>. PixelLight writes one ZIP file to the desktop. It contains notes of what the program did in its last starts, crash files if there are any, the settings, and data of the computer such as the graphics card. Your name, the name of the computer and your folders are replaced in the texts, but file names stay. Crash files can contain small parts of the program’s memory. If a certain photo makes trouble, you can add it too.</p>
 <p>Nothing is sent. Look into the file if you like, then send it to the person you got PixelLight from, and write what you were doing when the problem came.</p>
 <h3>Where the settings are</h3>
-<p>In <code>%LOCALAPPDATA%\PixelLight</code>. Type this into the address line of Explorer. If you delete <code>settings.json</code> while PixelLight is closed, it starts with its original settings. Don’t delete the folders <code>edits</code> and <code>presets</code>.</p>
+<p>In <code>%LOCALAPPDATA%\PixelLight</code>. Type this into the address line of Explorer. If you delete <code>settings.json</code> while PixelLight is closed, it starts with its original settings. Don’t delete the folders <code>edits</code>, <code>presets</code> and <code>looks</code>.</p>
 
 <h2 id="credits">Photos in this manual</h2>
 <p>The photos in the pictures come from raw.pixls.us, a collection of sample files. Their authors have released them under the licence <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>. Some have been edited for the pictures.</p>
