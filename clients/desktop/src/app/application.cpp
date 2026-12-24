@@ -107,6 +107,7 @@ Application::~Application()
     m_marks.reset();
     m_filters.reset();
     m_sharpness.reset();
+    m_presets.reset();
     m_settings.reset();
     m_steps.reset();
     m_progress.reset();
@@ -257,6 +258,9 @@ void Application::startCore(common::DataLock lock)
         SettingsTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
             .is_in_gallery = [this] { return m_in_gallery; }});
+    m_presets = std::make_unique<PresetTasks>(*m_workspace, *m_dialogs, *m_settings, m_texts,
+        PresetTasks::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
+            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); }});
     m_marks = std::make_unique<MarkTasks>(*m_workspace, *m_steps);
     m_filters = std::make_unique<FilterTasks>(*m_gallery, *m_dialogs, m_texts, [this](SortBy by) { sortBy(by); });
     m_sharpness = std::make_unique<SharpnessTasks>(*m_workspace, *m_gallery, [this] { m_reasons.add(DrawReason::Gallery); });
@@ -1478,6 +1482,10 @@ void Application::startFileTasks()
                 changeSettings(action, photos);
             },
             .can_paste = [this] { return m_settings->canPaste(); },
+            .show_presets = [this](model::Point place) {
+                if (finishEdits())
+                    m_presets->showMenu(place, m_files->chosenPhotos(), m_files->currentPhoto());
+            },
             .mark_photos = [this](const FileTasks::Photos & photos, const core::MarkPatch & patch) {
                 markPhotos(photos, patch);
             }});
@@ -1765,6 +1773,12 @@ void Application::hideLabel()
 void Application::openList(const std::string & name, Rml::Element & button)
 {
     m_help.clear();
+    if (name == PRESET_LIST)
+    {
+        if (finishEdits())
+            m_presets->showList(button, m_files->chosenPhotos(), m_files->currentPhoto());
+        return;
+    }
     std::vector<MenuItem> items;
     if (name == LANGUAGE_LIST)
     {

@@ -23,6 +23,7 @@
 #include "app/mark_tasks.h"
 #include "app/sharpness_tasks.h"
 #include "app/picture_source.h"
+#include "app/preset_tasks.h"
 #include "app/rename_dialog.h"
 #include "app/settings_tasks.h"
 #include "app/tone_source.h"
@@ -278,6 +279,7 @@ private:
     std::unique_ptr<JobProgress> m_progress;
     std::unique_ptr<ChangeSteps> m_steps;
     std::unique_ptr<SettingsTasks> m_settings;
+    std::unique_ptr<PresetTasks> m_presets;
     std::unique_ptr<MarkTasks> m_marks;
     std::unique_ptr<FilterTasks> m_filters;
     std::unique_ptr<SharpnessTasks> m_sharpness;

@@ -66,6 +66,9 @@ struct Part
 int runGalleryChecks(Application & application, Script & script, Part part);
 void checkCrop(Application & application, Script & script, class Report & report, const std::filesystem::path & photo,
     const std::filesystem::path & other);
+/// Both need an open photo.
+void checkBefore(Application & application, Script & script, class Report & report);
+void checkPresets(Application & application, Script & script, class Report & report);
 void checkExplorer(Application & application, Script & script, class Report & report);
 /// Puts one file of a few bytes into the recycle bin.
 void checkFiles(Application & application, Script & script, class Report & report);

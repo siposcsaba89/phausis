@@ -108,11 +108,11 @@ void checkGivingMarks(Application & application, Script & script, Report & repor
 
     script.rightClick(script.middleOf(window.card(1)));
     script.settle();
-    script.click(script.middleOf(window.menu().at(8)));
+    script.click(script.middleOf(window.menu().at(9)));
     script.settle();
     script.rightClick(script.middleOf(window.card(1)));
     script.settle();
-    script.click(script.middleOf(window.menu().at(5)));
+    script.click(script.middleOf(window.menu().at(6)));
     script.settle();
     const size_t ratings = window.menu().size();
     script.click(script.middleOf(window.menu().at(4)));

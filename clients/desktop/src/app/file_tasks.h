@@ -44,6 +44,7 @@ public:
         std::function<void(std::vector<core::PhotoToName>)> rename_photos; /// several
         std::function<void(SettingsAction, const Photos &)> change_settings;
         std::function<bool()> can_paste; /// settings
+        std::function<void(model::Point)> show_presets;
         std::function<void(const Photos &, const core::MarkPatch &)> mark_photos;
     };
 

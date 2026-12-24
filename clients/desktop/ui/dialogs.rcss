@@ -160,5 +160,6 @@ body#dialogs {
 #menu.list icon { display: block; }
 #menu.list button { padding: 0 10dp 0 8dp; }
 #menu.list button.off { opacity: 1; }
+#menu.list .off .name { color: var(--text-dim); }
 #menu.list .off .keys { color: var(--problem); }
 #menu.list button:focus-visible { border-color: transparent; }

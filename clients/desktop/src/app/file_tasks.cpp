@@ -215,6 +215,7 @@ void FileTasks::showPhotoMenu(model::Point place)
     settings("menu.paste_settings", SettingsAction::Paste, photos, "Ctrl+V", can_paste);
     settings("menu.choose_settings", SettingsAction::Choose, photos, "Ctrl+Shift+V", can_paste);
     settings("menu.reset_settings", SettingsAction::Reset, photos, "", true);
+    items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_callbacks.show_presets(place); }});
     items.push_back({.label = texts("menu.stars"), .action = [this, photos, place] { showRatingMenu(photos, place); },
         .keys = "0\u20135", .starts_group = true});
     const auto flag = [&](std::string_view label, core::Flag value, const char * key) {

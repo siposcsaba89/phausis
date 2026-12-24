@@ -528,7 +528,7 @@ void Dialogs::placeMenu()
     }
     else
     {
-        menu->RemoveProperty(Rml::PropertyId::MaxHeight);
+        menu->SetProperty(Rml::PropertyId::MaxHeight, Rml::Property(float(window.y), Rml::Unit::PX));
         menu->RemoveProperty(Rml::PropertyId::MinWidth);
         const Rml::Vector2f size = menu->GetBox().GetSize(Rml::BoxArea::Border);
         corner = desktop::placeMenu(m_place, {size.x, size.y}, {window.x, window.y});
