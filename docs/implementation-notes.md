@@ -21,7 +21,10 @@ Steps are numbered as in section 9 of the architecture.
 | 7. `render` and a small command line | Done on 2026-12-23. All 179 reference images are bit-identical, 309 tests need no GPU, 10 need one. |
 | 8. RmlUi app, first part | Done on 2026-12-23, with the real renderer. |
 | 9. Kernels on Vulkan | Done on 2026-12-23 on the GeForce GTX 1080. All 179 images are within the tolerance, 48 of them identical. OpenCL is removed. |
-| 10 and later steps | Not started |
+| 10. Command line and MCP server | Done |
+| 11. Editor complete | Done |
+| 12. Gallery | Done |
+| 13. Catalogue, blur detection, Linux, macOS, AI models | The catalogue and the measured sharpness are done. Linux, macOS and AI models are not started |
 
 ## Decided by the owner
 

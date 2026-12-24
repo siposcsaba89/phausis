@@ -1,6 +1,6 @@
 # PixelLight architecture
 
-Status: draft 4. Steps 1 to 5 and 7 of section 9 and the first half of step 6 (the ImGui app is removed) are done, see [implementation-notes.md](implementation-notes.md). The rest is not built yet.
+Status: draft 4. Steps 1 to 12 of section 9 are done, and of step 13 the catalogue and the measured sharpness, see [implementation-notes.md](implementation-notes.md). Linux, macOS and AI models are not built yet.
 
 ## 1. Goals and rules
 
