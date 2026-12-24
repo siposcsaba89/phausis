@@ -16,7 +16,6 @@ namespace color
         float & tint();
         const float & temperature() const;
         float & temperature();
-        void setTemperature(float temperature);
         void setTint(float tint);
         void setTempTint(float temperature, float tint);
     private:

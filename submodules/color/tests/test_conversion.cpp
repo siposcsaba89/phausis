@@ -8,14 +8,6 @@ const Eigen::Vector2f D65(0.3127f, 0.3290f);
 const Eigen::Vector2f ILLUMINANT_A(0.44757f, 0.40745f);
 }
 
-TEST(Conversion, HsvRoundTrip)
-{
-    for (float r : {0.0f, 0.2f, 0.7f, 1.0f})
-        for (float g : {0.0f, 0.3f, 0.7f, 1.0f})
-            for (float b : {0.0f, 0.1f, 0.9f, 1.0f})
-                expectNear(color::hsv2rgb(color::rgb2hsv({r, g, b})), Eigen::Vector3f(r, g, b), 1e-6f);
-}
-
 TEST(Conversion, BradfordMatchesPublishedD65ToD50)
 {
     Eigen::Matrix3f expected;

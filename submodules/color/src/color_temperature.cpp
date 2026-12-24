@@ -220,11 +220,6 @@ float & ColorTemperature::temperature()
     return m_temperature;
 }
 
-void ColorTemperature::setTemperature(float temperature)
-{
-    m_temperature = temperature;
-}
-
 void ColorTemperature::setTint(float tint)
 {
     m_tint = tint;
