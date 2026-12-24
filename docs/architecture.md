@@ -31,7 +31,7 @@ core                  commands, documents, history, saved files, jobs
                                   |
 model                 plain data, and the interfaces Renderer, PhotoSource, ImageWriter, Analysis
                          ^               ^               ^
-implementations       render           rawio          analysis
+implementations       render           rawio          analysis, lookfit
                       |                  |
 building blocks      gpu              rawdecode, DNG SDK, TurboJPEG
 
@@ -48,10 +48,11 @@ color                 used by model and by everything above it
 | `rawio` | Decoders, embedded previews, metadata, profile files, JPEG and TIFF writing | `model`, `color`, `rawdecode`, DNG SDK, TurboJPEG, zlib, nlohmann-json | Done in step 7 |
 | `catalog` | Cache for thumbnails, small image helpers for them. The searchable catalogue of photos. The list of imported files | `core` (interfaces `ImportedStore`, `PhotoCatalogue`), `model`, `color`, SQLite | Done in packages C1 and I1 |
 | `analysis` | Reads photos, returns facts. Never edits. | `model`, `color` | New |
+| `lookfit` | Learns the look of a camera from raw photos and the pictures the camera stored in them. CPU only | `model`, `color`, Eigen | New |
 | `color` | White balance, matrices, `ProfileId`, profiles, looks, curves, sensor types, `Geometry`. CPU only. | Eigen | Done in step 4 |
 | `gpu` | Images, buffers, kernels, queues | Vulkan | `napalm`. Done in step 9 |
 
-`core`, `render`, `rawio` and `analysis` never use each other. The program's `main` creates the implementations and hands them to
+`core`, `render`, `rawio`, `analysis` and `lookfit` never use each other. The program's `main` creates the implementations and hands them to
 the core, so the core can be tested with a fake renderer and no GPU. CMake enforces the table: each module is its own target and
 links only what is allowed.
 

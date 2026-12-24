@@ -36,9 +36,9 @@ State of the work on branch `devel`, December 2026. Read "Setting up another mac
 ## Next, in the suggested order
 
 ### 1. Fit profiles inside PixelLight ("Learn my camera's look")
-The user picks a folder of their own raw files and gets a profile for their camera. Agreed as a good idea, not started.
-- Port the fitting to C++ as a separate library, like `rawdecode`. Use the Python tool as the reference to test against.
-- First version: preview alignment, sample selection, matrix and tone curve. HueSatMap and colour stage later.
+The user picks a folder of their own raw files and gets a profile for their camera. The calculation is done (`submodules/lookfit`). Plan, results
+and what is missing: `docs/learn-look-plan.md`.
+- First version without HueSatMap.
 - Reuse the photo selection rules of `collect.py`: one picture style, adaptive tone settings off when at least 5 such
   photos exist, repeated scenes counted once, extreme scenes left out.
 - Tell the user why a photo was skipped and what is missing (for example a bright outdoor scene).
@@ -115,3 +115,5 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the dev
     with the profiles folder and once with `-`, then `compare_jpeg.py <count> <sheet.png>` scores both against the
     camera JPEG.
 - Remove the hook afterwards with `cmake -UCMAKE_PROJECT_render_INCLUDE build/clang-cl`.
+- `tools/look_checks/compare_look_fit.py <look_fit_check.exe> <list of photos> <work folder>` compares `submodules/lookfit` with
+  `tools/profile_fit`. `look_fit_check` is built with `BUILD_DESKTOP_DEV`.
