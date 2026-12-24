@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <fstream>
 #include "dev/report.h"
 #include "simulated_camera.h"
 
@@ -42,6 +43,21 @@ public:
         m_script.click(m_script.middleOf(find(selector)));
         m_script.settle();
     }
+    std::vector<Rml::Element *> tiles() const
+    {
+        Rml::ElementList found;
+        m_application.dialogs().document().QuerySelectorAll(found, "#tiles .tile");
+        std::erase_if(found, [](Rml::Element * tile) { return !tile->IsVisible(true); });
+        std::ranges::sort(found, {}, [](Rml::Element * tile) { return std::pair(tile->GetAbsoluteTop(), tile->GetAbsoluteLeft()); });
+        return found;
+    }
+    bool waitForPictures()
+    {
+        m_script.settle();
+        const bool loaded = m_script.waitUntil([&] { return m_application.dialogs().missingPictures() == 0; });
+        m_script.settle();
+        return loaded;
+    }
     void clickButton(int number)
     {
         click(std::format(".dialog-buttons > div:nth-child({}) button", number));
@@ -80,12 +96,150 @@ void addPhoto(SimulatedCamera & camera, const std::string & name, const fs::path
     camera.on_disk[path.generic_string()] = photo;
 }
 
+/// The one that the camera has stored in a CR2 file.
+std::string thumbnailIn(const fs::path & photo)
+{
+    std::string start(size_t(200) << 10, '\0');
+    std::ifstream(photo, std::ios::binary).read(start.data(), std::streamsize(start.size()));
+    const size_t first = start.find("\xFF\xD8\xFF"), last = start.find("\xFF\xD9", first);
+    return first == start.npos || last == start.npos ? std::string() : start.substr(first, last + 2 - first);
+}
+
 size_t photosIn(const fs::path & folder)
 {
     return size_t(std::ranges::count_if(fs::recursive_directory_iterator(folder), [](const fs::directory_entry & entry) {
         return entry.is_regular_file() && entry.path().extension() == ".CR2";
     }));
 }
+}
+
+void checkImportPhotos(Application & application, Script & script, Report & report, const std::vector<fs::path> & sources,
+    const fs::path & target)
+{
+    ImportWindow window(application, script);
+    SimulatedPlaces & places = placesOf(application);
+    const size_t before = photosIn(target);
+    const auto number = std::chrono::system_clock::now().time_since_epoch() / std::chrono::seconds(1) % 100'000'000;
+    const auto camera = std::make_shared<SimulatedCamera>();
+    camera->thumbnail_of = thumbnailIn;
+    camera->thumbnail_time = std::chrono::milliseconds(10);
+    const int MANY = 3000;
+    for (int i = 0; i < MANY + 4; ++i)
+    {
+        const auto time = i < MANY ? DAY + std::chrono::days(20) + std::chrono::seconds(i) : DAY + std::chrono::days(21) + std::chrono::seconds(i);
+        const std::string name = std::format("IMP_{}_{:04}", number, i);
+        addPhoto(*camera, name + ".CR2", sources[size_t(i) % sources.size()], time);
+        if (i >= MANY)
+            camera->add(fs::path("SD/DCIM/100CANON") / (name + ".JPG"), thumbnailIn(sources.front()), time);
+    }
+    places.connect("Canon EOS 77D", camera);
+    script.waitUntil([&] { return script.find("#import-button")->IsClassSet("found"); });
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    window.waitForList();
+    window.click("#list > div:nth-child(3) .old");
+    const bool loaded = window.waitForPictures();
+    report.check("a day opens and shows a raw file and its JPEG as one picture", loaded && window.tiles().size() == 4 &&
+        camera->thumbnails().size() == 4 && window.text("#tiles .marked .tile-mark") == application.texts()("gallery.raw_jpeg"),
+        std::format("{} tiles, {} read", window.tiles().size(), camera->thumbnails().size()));
+
+    const std::string all = window.chosen();
+    script.click(script.middleOf(window.tiles().front()));
+    script.settle();
+    const std::string without_one = window.chosen();
+    const bool is_partly = window.find("#list > div:nth-child(3) .list-row")->IsClassSet("partly");
+    window.click("#list > div:nth-child(3) .check-area");
+    const std::string again = window.chosen();
+    window.click("#list > div:nth-child(3) .check-area");
+    const std::string none = window.chosen();
+    report.check("a single photo is left out, and the check of the day takes all or none", all.starts_with("3,008 ") &&
+        without_one.starts_with("3,006 ") && is_partly && again == all && none.starts_with("3,000 "),
+        std::format("{}; {}; {}; {}", all, without_one, again, none));
+
+    window.click("#list > div:nth-child(4) .old");
+    window.waitForPictures();
+    const model::Point middle = script.middleOf(window.find("#list"));
+    size_t most_tiles = 0;
+    double longest = 0.0;
+    for (int i = 0; i < 40; ++i)
+    {
+        script.wheel(-12, middle);
+        const auto start = std::chrono::steady_clock::now();
+        script.runFor(5);
+        longest = std::max(longest, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+        most_tiles = std::max(most_tiles, window.tiles().size());
+    }
+    const bool settled = window.waitForPictures();
+    const size_t read = camera->thumbnails().size();
+    report.check("a day with 3,000 photos has few elements, and reads only what is seen", settled && most_tiles < 80 && read < 1000 &&
+        window.find("#list")->GetScrollTop() > 3000.0f, std::format("{} tiles, {} read, {:.0f} ms, at {:.0f}", most_tiles, read, longest,
+            window.find("#list")->GetScrollTop()));
+    script.key(SDLK_PAGEUP);
+    script.wheel(1000, middle);
+    script.runFor(500);
+    window.waitForPictures();
+    window.click("#list > div:nth-child(4) .check-area");
+    window.click("#list > div:nth-child(4) .old");
+    script.click(script.middleOf(window.tiles().at(1)));
+    script.settle();
+    window.click("#list > div:nth-child(4) .old");
+    script.wheel(-12, middle);
+    script.settle();
+    const size_t before_copy = camera->thumbnails().size();
+    application.importing().useFolder(target);
+    window.waitForList();
+    script.key(SDLK_RETURN);
+    const bool has_ended = window.waitForEnd();
+    script.settle();
+    report.check("only the photo that is chosen is copied, and no picture is read meanwhile", has_ended && photosIn(target) == before + 1 &&
+        camera->thumbnails().size() <= before_copy + 20 && window.text(".dialog-title") == application.texts()("import.done"),
+        std::format("{} photos, {} read", photosIn(target) - before, camera->thumbnails().size() - before_copy));
+    script.key(SDLK_RETURN);
+    script.settle();
+
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    window.waitForList();
+    window.click("#list > div:nth-child(3) .old");
+    window.waitForPictures();
+    report.check("an imported photo is marked and has no check", window.tiles().size() == 4 && window.tiles()[1]->IsClassSet("noted") &&
+        !window.tiles()[0]->IsClassSet("noted"));
+    application.dialogs().close();
+    script.settle();
+
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    window.waitForList();
+    camera->hangs = true;
+    window.click("#list > div:nth-child(3) .old");
+    script.runFor(100);
+    script.key(SDLK_RETURN);
+    const auto start = std::chrono::steady_clock::now();
+    script.runFor(50);
+    const bool is_alive = std::chrono::steady_clock::now() - start < std::chrono::seconds(1);
+    // The simulated camera ends the call when it is told to.
+    script.waitUntil([&] { return camera->cancelled > 0; }, 5000.0);
+    script.runFor(100);
+    script.key(SDLK_ESCAPE);
+    script.runFor(100);
+    report.check("a camera that hangs while it sends a picture does not hold the window", is_alive && camera->cancelled > 0,
+        std::format("{} cancels", camera->cancelled.load()));
+    camera->hangs = false;
+    script.waitUntil([&] { return !application.workspace().jobs().isRunning(core::JobKind::Import); });
+    script.settle();
+    application.dialogs().close();
+    places.disconnect("Canon EOS 77D");
+    script.settle();
+
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    script.settle();
+    application.importing().useSource(sources.front().parent_path());
+    window.waitForList();
+    for (const int row : {5, 4, 3})
+        window.click(std::format("#list > div:nth-child({}) .old", row));
+    window.waitForPictures();
+    const std::vector<Rml::Element *> tiles = window.tiles();
+    report.check("the pictures of a folder are shown", !tiles.empty() &&
+        std::ranges::any_of(tiles, [](Rml::Element * tile) { return !tile->IsClassSet("empty"); }), std::format("{} tiles", tiles.size()));
+    script.key(SDLK_ESCAPE);
+    script.settle();
 }
 
 void checkImport(Application & application, Script & script, Report & report)
@@ -131,9 +285,9 @@ void checkImport(Application & application, Script & script, Report & report)
         !window.canImport(), window.chosen());
     application.importing().useFolder(target);
     window.waitForList();
-    window.click("#list > div:nth-child(3) .list-row");
+    window.click("#list > div:nth-child(3) .check-area");
     const std::string two = window.chosen();
-    window.click("#list > div:nth-child(2) .list-row");
+    window.click("#list > div:nth-child(2) .check-area");
     report.check("a day can be left out", two.starts_with("2 ") && window.chosen().starts_with("3 ") && window.canImport(), two);
 
     window.clickButton(1);
@@ -211,6 +365,7 @@ void checkImport(Application & application, Script & script, Report & report)
     again->hangs = false;
     places.disconnect("Canon EOS 77D");
     script.waitUntil([&] { return !script.find("#import-button")->IsClassSet("found"); });
+    checkImportPhotos(application, script, report, sources, target);
     application.open(root);
     script.waitUntil([&] { return isSamePath(*application.gallery().folder(), root); });
     script.settle();
@@ -226,9 +381,12 @@ void showImport(Application & application, Script & script, const std::string & 
     const fs::path imported = root / "import";
     fs::create_directories(imported);
     std::vector<fs::path> sources;
-    for (const GalleryPhoto & photo : application.gallery().photos())
-        if (photo.stamp.size > 1'000'000 && !photo.is_gone)
-            sources.push_back(photo.stamp.path);
+    script.waitUntil([&] {
+        for (const GalleryPhoto & photo : application.gallery().photos())
+            if (photo.stamp.size > 1'000'000 && fs::exists(photo.stamp.path))
+                sources.push_back(photo.stamp.path);
+        return !sources.empty();
+    });
     script.key(SDLK_I, SDL_KMOD_LCTRL);
     save("import_none_" + name);
     script.key(SDLK_ESCAPE);
@@ -241,6 +399,7 @@ void showImport(Application & application, Script & script, const std::string & 
             addPhoto(*camera, file.filename().concat(".CR2").string(), sources[size_t(i) % sources.size()], time);
             addPhoto(*camera, file.filename().concat(".JPG").string(), sources.front(), time);
         }
+    camera->thumbnail_of = thumbnailIn;
     camera->add("SD/DCIM/100CANON/MVI_0900.MP4", {}, DAY);
     camera->objects.at("SD/DCIM/100CANON/MVI_0900.MP4").size = 380'000'000;
     camera->add("SD/MISC/SETTINGS.CSD", "x", DAY);
@@ -257,8 +416,22 @@ void showImport(Application & application, Script & script, const std::string & 
     window.waitForList();
     application.importing().useFolder(imported);
     window.waitForList();
-    window.click("#list > div:nth-child(4) .list-row");
+    window.click("#list > div:nth-child(4) .check-area");
     save("import_" + name);
+    window.click("#list > div:nth-child(3) .old");
+    window.waitForPictures();
+    script.click(script.middleOf(window.tiles().at(1)));
+    script.click(script.middleOf(window.tiles().at(4)));
+    script.move(script.middleOf(window.tiles().at(2)));
+    window.waitForPictures();
+    save("import_photos_" + name);
+    script.wheel(-5, script.middleOf(window.find("#list")));
+    script.runFor(600);
+    window.waitForPictures();
+    save("import_photos_scrolled_" + name);
+    script.wheel(100, script.middleOf(window.find("#list")));
+    script.runFor(600);
+    window.click("#list > div:nth-child(3) .old");
     window.click(".setting[field=\"0\"] .opener");
     save("import_sources_" + name);
     script.key(SDLK_ESCAPE);
@@ -266,6 +439,9 @@ void showImport(Application & application, Script & script, const std::string & 
     window.clickButton(1);
     window.waitForList();
     save("import_marked_" + name);
+    window.click("#list > div:nth-child(3) .old");
+    window.waitForPictures();
+    save("import_photos_marked_" + name);
     Rml::ElementList buttons;
     application.dialogs().document().QuerySelectorAll(buttons, ".setting button.tool");
     for (Rml::Element * button : buttons)

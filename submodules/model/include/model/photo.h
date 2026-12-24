@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 #include <Eigen/Dense>
@@ -78,6 +79,13 @@ struct JpegInfo
     std::string software;
 };
 
+/// A small picture that a file or a camera has ready.
+struct StoredThumbnail
+{
+    Image image; /// as the sensor saw it
+    color::Orientation orientation = color::Orientation::Normal;
+};
+
 /// Reads files. Calls block, so they belong on a worker.
 class PhotoSource
 {
@@ -94,6 +102,16 @@ public:
     virtual Result<JpegInfo> readJpegInfo(const std::filesystem::path &)
     {
         return std::unexpected(Error{ErrorCode::Unsupported, "JPEG files cannot be read"});
+    }
+    /// The smallest one with a useful size, read with as little of the file as possible. Of a raw file or a JPEG.
+    virtual Result<StoredThumbnail> readThumbnail(const std::filesystem::path & /*file*/, bool /*is_raw*/)
+    {
+        return std::unexpected(Error{ErrorCode::Unsupported, "thumbnails cannot be read"});
+    }
+    /// A JPEG that did not come from a file.
+    virtual Result<StoredThumbnail> decodeThumbnail(std::span<const std::byte>)
+    {
+        return std::unexpected(Error{ErrorCode::Unsupported, "thumbnails cannot be read"});
     }
 };
 }

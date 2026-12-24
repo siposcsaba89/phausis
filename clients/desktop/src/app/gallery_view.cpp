@@ -5,7 +5,6 @@
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/Factory.h>
-#include <RmlUi/Core/RenderManager.h>
 #include <RmlUi/Core/Event.h>
 #include <RmlUi/Core/StringUtilities.h>
 
@@ -38,7 +37,7 @@ void setPixels(Rml::Element & element, Rml::PropertyId property, float value)
 
 GalleryView::GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts,
     Callbacks callbacks) :
-    m_atlas(atlas),
+    m_thumbnails(atlas),
     m_texts(texts),
     m_callbacks(std::move(callbacks))
 {
@@ -225,10 +224,7 @@ void GalleryView::move(Gallery & gallery, GridMove direction, bool extends)
 
 void GalleryView::dropSlots()
 {
-    for (const auto & [photo, slot] : m_slots)
-        if (slot.place)
-            m_atlas.remove(*slot.place);
-    m_slots.clear();
+    m_thumbnails.clear();
     for (Cell & cell : m_cells)
         cell.photo = -1;
 }
@@ -236,34 +232,19 @@ void GalleryView::dropSlots()
 void GalleryView::takeThumbnails(Gallery & gallery)
 {
     for (ThumbnailResult & result : gallery.takeThumbnails(MOST_IN_FRAME))
-    {
-        if (!std::ranges::contains(m_near, result.id.photo))
-            continue;
-        Slot & slot = m_slots[result.id.photo];
-        if (slot.place)
-            m_atlas.remove(*slot.place);
-        slot = {.version = result.id.version};
-        if (!result.thumbnail)
-            continue;
-        slot.size = result.thumbnail->full.size;
-        slot.place = m_atlas.add(std::move(result.thumbnail->full), std::move(result.thumbnail->half));
-    }
+        if (std::ranges::contains(m_near, result.id.photo))
+            m_thumbnails.put(result.id.photo, result.id.version,
+                result.thumbnail ? std::optional(std::move(*result.thumbnail)) : std::nullopt);
 }
 
 void GalleryView::askForThumbnails(Gallery & gallery)
 {
-    std::erase_if(m_slots, [&](const auto & entry) {
-        if (std::ranges::contains(m_near, entry.first))
-            return false;
-        if (entry.second.place)
-            m_atlas.remove(*entry.second.place);
-        return true;
-    });
+    m_thumbnails.keepOnly(m_near);
     std::vector<int> wanted;
     for (const int photo : m_near)
     {
-        const auto slot = m_slots.find(photo);
-        if (slot == m_slots.end() || slot->second.version != gallery.photos()[size_t(photo)].version)
+        const ThumbnailStore::Slot * slot = m_thumbnails.find(photo);
+        if (!slot || slot->version != gallery.photos()[size_t(photo)].version)
             wanted.push_back(photo);
     }
     gallery.want(std::move(wanted));
@@ -336,17 +317,16 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
     if (std::exchange(cell.rating, photo.mark.rating) != photo.mark.rating)
         cell.stars->SetAttribute("rating", photo.mark.rating);
 
-    const auto slot = m_slots.find(index);
-    const bool is_known = slot != m_slots.end();
-    const std::optional<gpu::ThumbnailAtlas::Place> place = is_known ? slot->second.place : std::nullopt;
+    const ThumbnailStore::Slot * slot = m_thumbnails.find(index);
+    const std::optional<gpu::ThumbnailAtlas::Place> place = slot ? slot->place : std::nullopt;
     cell.root->SetClass("loaded", place.has_value());
-    cell.root->SetClass("unreadable", is_known && !place && !photo.is_arriving);
+    cell.root->SetClass("unreadable", slot && !place && !photo.is_arriving);
     if (!place)
         cell.picture->clear();
-    else if (other_photo || cell.shown != place || cell.shown_version != slot->second.version)
-        cell.picture->show(texture(place->page), m_atlas.area(*place, slot->second.size), slot->second.size);
+    else if (other_photo || cell.shown != place || cell.shown_version != slot->version)
+        m_thumbnails.show(*cell.picture, *slot);
     cell.shown = place;
-    cell.shown_version = is_known ? slot->second.version : 0;
+    cell.shown_version = slot ? slot->version : 0;
 }
 
 void GalleryView::place(const Cell & cell)
@@ -369,23 +349,11 @@ GalleryView::Cell GalleryView::createCell()
     return cell;
 }
 
-Rml::Texture GalleryView::texture(int page)
-{
-    const auto known = m_textures.find(page);
-    if (known != m_textures.end())
-        return known->second;
-    return m_textures[page] = m_viewport->GetRenderManager()->MakeCallbackTexture(
-        [&atlas = m_atlas, page](const Rml::CallbackTextureInterface & target) {
-            target.SetTextureHandle(Rml::TextureHandle(&atlas.texture(page)), {1, 1});
-            return true;
-        });
-}
-
 int GalleryView::missing(const Gallery & gallery) const
 {
     return int(std::ranges::count_if(m_visible_photos, [&](int photo) {
-        const auto slot = m_slots.find(photo);
-        return slot == m_slots.end() || slot->second.version != gallery.photos()[size_t(photo)].version;
+        const ThumbnailStore::Slot * slot = m_thumbnails.find(photo);
+        return !slot || slot->version != gallery.photos()[size_t(photo)].version;
     }));
 }
 

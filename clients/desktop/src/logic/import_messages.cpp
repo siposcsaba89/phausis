@@ -1,6 +1,7 @@
 #include "logic/import_messages.h"
 
 #include <algorithm>
+#include <set>
 #include <utility>
 #include <core/file_system.h>
 #include <core/jpeg_pairs.h>
@@ -62,36 +63,6 @@ bool isFailed(const core::JobItem & item)
 }
 }
 
-bool ImportChoice::isWanted(const core::ImportDay & day) const
-{
-    return day.day ? !left_out.contains(*day.day) : !leaves_out_unknown;
-}
-
-core::FileAmount ImportChoice::newFiles(const core::ImportDay & day) const
-{
-    return day.new_files.chosen(files) + (videos ? day.videos : core::FileAmount());
-}
-
-core::FileAmount ImportChoice::wantedFiles(const core::ImportCounts & counts) const
-{
-    core::FileAmount amount;
-    for (const core::ImportDay & day : counts.days)
-        if (isWanted(day))
-            amount = amount + newFiles(day);
-    return amount;
-}
-
-core::ImportSelection ImportChoice::selection(const core::ImportCounts & counts) const
-{
-    core::ImportSelection result{.days = core::ImportDays(), .choice = files, .videos = videos};
-    for (const core::ImportDay & day : counts.days)
-        if (isWanted(day) && day.day)
-            result.days->insert(*day.day);
-        else if (isWanted(day))
-            result.without_day = true;
-    return result;
-}
-
 std::string amountText(const Texts & texts, const core::FileAmount & amount)
 {
     if (amount.files == 0)
@@ -99,12 +70,20 @@ std::string amountText(const Texts & texts, const core::FileAmount & amount)
     return texts.counted("import.amount", amount.files, {{"size", sizeText(texts, amount.bytes)}});
 }
 
+std::string amountText(const Texts & texts, const core::FileAmount & wanted, const core::FileAmount & all)
+{
+    if (wanted.files == 0 || wanted == all)
+        return amountText(texts, all);
+    return texts("import.part", {{"count", texts.count(wanted.files)}, {"all", texts.count(all.files)}, {"size", sizeText(texts, wanted.bytes)}});
+}
+
 DialogRow describeDay(const Texts & texts, const core::ImportDay & day, const ImportChoice & choice, const fs::path & root)
 {
-    const core::FileAmount files = choice.newFiles(day);
+    const core::FileAmount files = choice.newFiles(day), wanted = choice.wantedFiles(day);
     DialogRow row{.label = dayText(texts, day.day), .has_check = files.files > 0};
-    row.is_on = row.has_check && choice.isWanted(day);
-    row.value = row.has_check ? amountText(texts, files) : texts("import.nothing_new");
+    row.is_on = wanted.files > 0;
+    row.is_partly = row.is_on && wanted != files;
+    row.value = row.has_check ? amountText(texts, wanted, files) : texts("import.nothing_new");
     if (row.has_check && !root.empty() && !day.folder.empty())
     {
         const std::u8string folder = day.folder.lexically_relative(root).generic_u8string();

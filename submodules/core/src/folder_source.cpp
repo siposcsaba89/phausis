@@ -78,6 +78,14 @@ public:
         return read;
     }
 
+    model::Result<model::StoredThumbnail> readThumbnail(const SourceFile & file) override
+    {
+        const bool is_raw = isRawName(file.path);
+        if (!m_photos || (!is_raw && !isJpegName(file.path)))
+            return ImportSource::readThumbnail(file);
+        return m_photos->readThumbnail(file.path, is_raw);
+    }
+
     model::Result<bool> isSame(const SourceFile & file, const fs::path & copy, const CopyProgress & progress) override
     {
         m_cancelled = false;
@@ -116,6 +124,11 @@ private:
     fs::path m_folder;
     std::atomic<bool> m_cancelled = false;
 };
+}
+
+model::Result<model::StoredThumbnail> ImportSource::readThumbnail(const SourceFile &)
+{
+    return std::unexpected(model::Error{model::ErrorCode::Unsupported, "there is no thumbnail"});
 }
 
 model::Result<bool> ImportSource::isSame(const SourceFile &, const fs::path &, const CopyProgress &)

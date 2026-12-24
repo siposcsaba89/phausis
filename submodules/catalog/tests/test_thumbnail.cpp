@@ -30,6 +30,18 @@ TEST(Thumbnail, IsTurnedUpright)
     EXPECT_EQ(values(upright(numbered({3, 2}), color::Orientation::Rotate180)), (std::vector{5, 4, 3, 2, 1, 0}));
 }
 
+TEST(Thumbnail, LosesTheBlackBarsOfACamera)
+{
+    model::Image image{{160, 120}, model::OutputFormat::Rgb8, std::vector(160 * 120 * 3, std::byte(100))};
+    EXPECT_EQ(withoutBars(image).size, image.size) << "a photo of 4:3";
+    std::fill_n(image.pixels.begin(), 160 * 6 * 3, std::byte(3));
+    EXPECT_EQ(withoutBars(image).size, image.size) << "a dark sky";
+    std::fill_n(image.pixels.rbegin(), 160 * 6 * 3, std::byte(3));
+    const model::Image picture = withoutBars(image);
+    EXPECT_EQ(picture.size, (model::Size{160, 106}));
+    EXPECT_EQ(picture.pixels, std::vector(160 * 106 * 3, std::byte(100)));
+}
+
 TEST(Thumbnail, IsTheMeanOfTheArea)
 {
     EXPECT_EQ(values(reduced(numbered({4, 2}), 2)), (std::vector{3, 5}));

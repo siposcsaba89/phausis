@@ -45,6 +45,8 @@ add_library(desktop_logic STATIC
     src/logic/histogram.h
     src/logic/import_messages.cpp
     src/logic/import_messages.h
+    src/logic/import_photos.cpp
+    src/logic/import_photos.h
     src/logic/key_commands.cpp
     src/logic/key_commands.h
     src/logic/messages.cpp
@@ -147,6 +149,8 @@ add_library(desktop_app STATIC
     src/app/crop_element.h
     src/app/curve_element.cpp
     src/app/curve_element.h
+    src/app/dialog_tiles.cpp
+    src/app/dialog_tiles.h
     src/app/dialogs.cpp
     src/app/dialogs.h
     src/app/explorer.cpp
@@ -195,6 +199,8 @@ add_library(desktop_app STATIC
     src/app/start.h
     src/app/stars_element.cpp
     src/app/stars_element.h
+    src/app/thumbnail_store.cpp
+    src/app/thumbnail_store.h
     src/app/thumbnail_element.cpp
     src/app/thumbnail_element.h
     src/app/tone_source.cpp

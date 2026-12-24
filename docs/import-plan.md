@@ -1,8 +1,8 @@
 # Plan: import from the camera
 
-Written on 2026-12-23 after a review. I1 to I5 are built. How it works and what differs from this plan is in
-[implementation-notes.md](implementation-notes.md), in the two sections about the import. Missing: the rest of I0, and a try of I4 with the real camera, because it
-was only tested with a simulated one.
+Written on 2026-12-23 after a review. I1 to I6 are built. How it works and what differs from this plan is in
+[implementation-notes.md](implementation-notes.md), in the two sections about the import. Missing: the rest of I0, and a try of I4 and I6 with the real camera, because
+they were only tested with a simulated one.
 
 ## What the owner decided
 
@@ -95,7 +95,7 @@ Not tried yet: a camera that switches itself off, and the same card in a reader.
 | I3 (done) | Dialog with the days. From here a card in a reader works |
 | I4 (done, not tried with the real camera) | Source for the camera on the cable |
 | I5 (done) | Videos. The MCP commands came with I2 |
-| I6 | Thumbnails in the import window, from the camera and from cards: a day opens to show its photos, single photos can be unticked. Loaded only for visible photos, never during the copying, because the camera sends one thing at a time |
+| I6 (done, not tried with the real camera) | Thumbnails in the import window, from the camera and from cards: a day opens to show its photos, single photos can be unticked. Loaded only for visible photos, never during the copying, because the camera sends one thing at a time |
 | Later | Renaming during the import, phones, Linux and macOS |
 
 I0 comes first, because its results can change the key and I4.

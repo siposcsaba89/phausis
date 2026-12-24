@@ -198,11 +198,11 @@ TEST_F(Import, ListsWhatIsNewForEachDay)
     EXPECT_EQ(found->counts.others, (FileAmount{1, 1}));
 
     std::optional<model::Result<size_t>> marked;
-    core::markDays(*workspace, *found, {DAY}, true, true, [&](auto count) { marked = count; });
+    core::markPhotos(*workspace, *found, {.days = core::ImportDays{DAY}, .videos = true}, true, [&](auto count) { marked = count; });
     settle();
     EXPECT_EQ(*marked, 5u) << "also the video";
     EXPECT_EQ(list()->counts.newFiles().chosen(PairChoice::Both).files, 1u);
-    core::markDays(*workspace, *found, {DAY}, true, false, [&](auto count) { marked = count; });
+    core::markPhotos(*workspace, *found, {.days = core::ImportDays{DAY}, .videos = true}, false, [&](auto count) { marked = count; });
     settle();
     EXPECT_EQ(*marked, 5u);
     EXPECT_TRUE(imported->entries.empty());
@@ -216,6 +216,37 @@ TEST_F(Import, ListsWhatIsNewForEachDay)
     EXPECT_EQ(list()->counts.unread_folders, std::vector<fs::path>{DCIM});
     files->missing_folders = {DCIM, CARD};
     EXPECT_FALSE(list()) << "a card that was pulled out is not an empty card";
+}
+
+TEST_F(Import, SinglePhotosAreChosen)
+{
+    addPair("IMG_3", "", NOON + 2s);
+    addPair("IMG_1", "", NOON + 5s);
+    addPair("IMG_2", "", NOON + 24h);
+    const auto found = list();
+    const auto days = core::photosByDay(*found);
+    ASSERT_EQ(days.size(), 2u);
+    const std::vector<core::SourcePhoto> & day = days.at(DAY);
+    ASSERT_EQ(day.size(), 2u);
+    ASSERT_EQ(day[0].files.size(), 2u);
+    EXPECT_EQ(found->files[day[0].files[0]].file.path.filename(), "IMG_3.CR2") << "by time, and the raw file first";
+
+    const auto names = [&](const core::ImportSelection & selection) {
+        std::set<std::string> result;
+        for (const core::ImportPhoto & photo : core::choosePhotos(*found, selection))
+            for (const core::ImportPhoto::File & file : photo.files)
+                if (file.is_wanted)
+                    result.insert(file.file.path.filename().string());
+        return result;
+    };
+    EXPECT_EQ(names({.photos = std::set{day[1].photo}}), (std::set<std::string>{"IMG_1.CR2", "IMG_1.JPG"}));
+    const core::ImportSelection rest{.days = core::ImportDays{DAY}, .left_out = {day[1].photo}, .choice = PairChoice::Raw};
+    EXPECT_EQ(names(rest), std::set<std::string>{"IMG_3.CR2"});
+    std::optional<model::Result<size_t>> marked;
+    core::markPhotos(*workspace, *found, rest, true, [&](auto count) { marked = count; });
+    settle();
+    EXPECT_EQ(*marked, 2u);
+    EXPECT_EQ(list()->counts.newFiles().chosen(PairChoice::Both).files, 4u);
 }
 
 TEST_F(Import, ProgressComesWhileTheListIsRead)

@@ -28,11 +28,20 @@ auto withoutExceptions(Function function) -> decltype(function())
     }
 }
 
+}
+
 Thumbnail withHalf(model::Image image)
 {
     model::Image half = catalog::halved(image);
     return {std::move(image), std::move(half)};
 }
+
+model::Result<Thumbnail> prepared(model::StoredThumbnail stored)
+{
+    return withoutExceptions([&]() -> model::Result<Thumbnail> {
+        return withHalf(catalog::upright(catalog::reduced(catalog::withoutBars(std::move(stored.image)), ThumbnailLoader::SIZE),
+            stored.orientation));
+    });
 }
 
 struct ThumbnailLoader::State

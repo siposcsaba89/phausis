@@ -151,6 +151,29 @@ TEST_F(JpegFiles, CameraAndTimeAreReadBack)
     EXPECT_EQ(photos.readJpegInfo(folder.write("b.jpg", big_endian))->metadata.model, "R5");
 }
 
+TEST_F(JpegFiles, TheThumbnailComesFromTheExifData)
+{
+    rawio::PhotoFiles photos;
+    const Bytes small = testJpeg(16, 12), large = testJpeg(400, 300);
+    std::string tiff("II\x2A\0\x08\0\0\0" "\x01\0\x12\x01\x03\0\x01\0\0\0\x08\0\0\0" "\x1A\0\0\0"
+        "\x02\0\x01\x02\x04\0\x01\0\0\0\x38\0\0\0" "\x02\x02\x04\0\x01\0\0\0" "????" "\0\0\0\0", 56);
+    for (int i = 0; i < 4; ++i)
+        tiff[size_t(48 + i)] = char(small.size() >> (8 * i));
+    tiff.append(small.begin(), small.end());
+    const size_t length = tiff.size() + 8;
+    std::string file = std::string("\xFF\xD8\xFF\xE1") + char(length >> 8) + char(length) + std::string("Exif\0\0", 6) + tiff;
+    file.append(large.begin() + 2, large.end());
+
+    const auto thumbnail = photos.readThumbnail(folder.write("a.jpg", file), false);
+    ASSERT_TRUE(thumbnail) << thumbnail.error().message;
+    EXPECT_EQ(thumbnail->image.size, (model::Size{16, 12}));
+    EXPECT_EQ(thumbnail->orientation, color::Orientation::Rotate270);
+    EXPECT_EQ(photos.readThumbnail(folder.write("b.jpg", std::span(large)), false)->image.size, (model::Size{200, 150}))
+        << "without one the photo itself";
+    EXPECT_EQ(photos.readThumbnail(folder.write("c.jpg", file.substr(0, 100)), false).error().code, ErrorCode::Corrupt);
+    EXPECT_EQ(photos.decodeThumbnail(std::as_bytes(std::span(small)))->image.size, (model::Size{16, 12}));
+}
+
 TEST_F(JpegFiles, DamagedExifIsAnError)
 {
     rawio::PhotoFiles photos;

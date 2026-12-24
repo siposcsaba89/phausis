@@ -10,12 +10,14 @@
 #include <vector>
 #include <common/settings.h>
 #include <core/import_places.h>
+#include <core/import_thumbnails.h>
 #include <core/photo_import.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/job_progress.h"
 #include "logic/dialog_content.h"
 #include "logic/import_messages.h"
+#include "logic/import_photos.h"
 
 namespace desktop
 {
@@ -31,6 +33,8 @@ public:
         std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
         std::function<void(const core::Job &, const std::filesystem::path & root)> show_photos;
         std::function<void(const common::ImportSettings &)> save;
+        /// Any thread.
+        std::function<model::Result<Thumbnail>(model::StoredThumbnail)> prepare = {};
     };
 
     ImportDialog(core::Workspace & workspace, Dialogs & dialogs, JobProgress & progress, common::ImportSettings settings,
@@ -56,9 +60,8 @@ public:
 private:
     struct Marked
     {
-        core::ImportDays days;
+        core::ImportSelection photos;
         std::vector<size_t> files; /// in the list
-        bool videos = false;
     };
     /// What the open dialog shows.
     struct Question
@@ -74,8 +77,11 @@ private:
         bool is_working = false; /// with the list
         Message list_problem;
         std::optional<std::string> own_format;
-        core::ImportDays left_out;
-        bool leaves_out_unknown = false;
+        ImportChoice choice;
+        std::optional<ImportPhotos> photos; /// of the list, for the choice
+        std::set<ImportChoice::Day> open; /// days that show their photos
+        std::unique_ptr<core::ImportThumbnails> thumbnails;
+        std::vector<size_t> wanted; /// thumbnails
         std::optional<Marked> marked;
         bool is_answered = false;
         Message problem;
@@ -85,7 +91,10 @@ private:
     bool isAsking() const;
     bool hasFormat() const;
     core::ImportTarget target() const;
-    ImportChoice choice() const;
+    /// After a change of the settings or the list.
+    void updateChoice(bool is_new_list = false);
+    /// A list that is read for the first time or once more: nothing is left out.
+    void forgetChoice();
     void takePlaces(const std::vector<core::ImportPlace> & places);
     void choosePlace(core::ImportPlace place);
     void readList();
@@ -93,6 +102,11 @@ private:
     /// After the user has changed where the photos go.
     void followTarget();
     void stopList();
+    void readThumbnails();
+    void takeThumbnail(size_t photo, model::Result<Thumbnail> thumbnail);
+    void copy();
+    /// Of a row in the list, or null for the row with all days.
+    const core::ImportDay * dayOf(size_t row) const;
     void close();
 
     DialogContent describe(const Texts & texts);
@@ -103,6 +117,7 @@ private:
     std::vector<MenuItem> filesToCopy(const Texts & texts);
     std::vector<MenuItem> formats(const Texts & texts);
     void toggleRow(size_t row);
+    void openRow(size_t row);
     void chooseFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
     void mark(bool imported);
     void readCollection();

@@ -14,6 +14,7 @@ struct SourceWork
     std::shared_ptr<const std::atomic<bool>> stop;
     std::function<void()> work; /// throws nothing, and ends soon after stop unless the source hangs
     std::function<void()> give_up; /// it did not end. From now on nobody may wait for it
+    std::function<void()> ended = {}; /// the source is free, and no cancel comes any more
 };
 
 /// Without the renderer, which must not live as long as a thread that hangs.

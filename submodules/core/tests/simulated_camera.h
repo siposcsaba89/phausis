@@ -26,7 +26,8 @@ public:
         CABLE_PULLED = 0x8007001F,
         NOT_OPEN = 0x802A0002,
         BUSY = 0x800700AA,
-        ABORTED = 0x800703E3
+        ABORTED = 0x800703E3,
+        NO_RESOURCE = 0x80070490
     };
 
     /// The path is relative and begins with the name of the card.
@@ -95,6 +96,33 @@ public:
             m_data = contents.at(id);
         return OK;
     }
+    core::DeviceStatus openThumbnail(const std::string & id) override
+    {
+        const core::DeviceStatus status = answer();
+        if (status != OK)
+            return status;
+        if (m_is_file_open)
+            return BUSY;
+        const auto file = on_disk.find(id);
+        m_data = thumbnail_of ? thumbnail_of(file == on_disk.end() ? std::filesystem::path(id) : file->second) : std::string();
+        if (m_data.empty())
+            return NO_RESOURCE;
+        {
+            const std::lock_guard lock(m_mutex);
+            m_thumbnails.push_back(id);
+        }
+        std::this_thread::sleep_for(thumbnail_time);
+        m_is_file_open = true;
+        m_file = id;
+        m_position = 0;
+        return OK;
+    }
+    /// Those that were asked for.
+    std::vector<std::string> thumbnails() const
+    {
+        const std::lock_guard lock(m_mutex);
+        return m_thumbnails;
+    }
     core::DeviceStatus read(std::span<char> data, size_t & count) override
     {
         if (before_read)
@@ -123,10 +151,12 @@ public:
     std::map<std::string, std::string> contents;
     std::map<std::string, std::filesystem::path> on_disk;
     std::function<void(const std::string & id, size_t position)> before_read;
+    std::function<std::string(const std::filesystem::path & file)> thumbnail_of; /// a JPEG
     std::string short_file; /// gives only half of what it has
     size_t block = 256 << 10;
     std::chrono::microseconds describe_time{0}; /// for each file
     std::chrono::microseconds read_time{0}; /// for each block
+    std::chrono::microseconds thumbnail_time{0};
     std::atomic<bool> is_pulled = false;
     std::atomic<bool> hangs = false; /// until cancel()
     std::atomic<int> busy = 0; /// so many calls give BUSY
@@ -162,6 +192,8 @@ private:
 
     std::string m_file, m_data;
     size_t m_position = 0;
+    mutable std::mutex m_mutex;
+    std::vector<std::string> m_thumbnails;
     bool m_is_file_open = false;
     std::atomic<bool> m_is_cancelled = false, m_saw_pull = false;
 };

@@ -22,6 +22,11 @@ constexpr float LIST_GAP = 5.0f;
 constexpr size_t ROW_HEIGHT = 22; /// dp, of a DialogList, as in dialogs.rcss
 constexpr size_t VISIBLE_ROWS = 8;
 constexpr size_t SPARE_ROWS = 8; /// above and below, for scrolling
+constexpr size_t MOST_ROWS = 24; /// of a tall list
+constexpr float LARGEST_DIALOG = 0.92f; /// of the window, as in dialogs.rcss
+constexpr float AROUND_LIST = 146.0f; /// dp, the title, the buttons and the title of the list
+constexpr float COUNT_HEIGHT = 25.0f; /// dp, of a row above the list
+constexpr float TILES_MARGIN = 28.0f; /// dp, on both sides together, with the scroll bar
 
 Rml::ElementFormControlInput * fieldOf(Rml::ElementDocument & document)
 {
@@ -29,10 +34,10 @@ Rml::ElementFormControlInput * fieldOf(Rml::ElementDocument & document)
 }
 }
 
-std::unique_ptr<Dialogs> Dialogs::create(Rml::Context & context, const Texts & texts)
+std::unique_ptr<Dialogs> Dialogs::create(Rml::Context & context, gpu::ThumbnailAtlas & atlas, const Texts & texts)
 {
     std::unique_ptr<Dialogs> dialogs(new Dialogs(context, texts));
-    return dialogs->start() ? std::move(dialogs) : nullptr;
+    return dialogs->start(atlas) ? std::move(dialogs) : nullptr;
 }
 
 Dialogs::Dialogs(Rml::Context & context, const Texts & texts) :
@@ -42,12 +47,13 @@ Dialogs::Dialogs(Rml::Context & context, const Texts & texts) :
 
 Dialogs::~Dialogs()
 {
+    m_tiles.reset();
     if (m_document)
         m_document->Close();
     m_context.RemoveDataModel(MODEL);
 }
 
-bool Dialogs::start()
+bool Dialogs::start(gpu::ThumbnailAtlas & atlas)
 {
     Rml::DataModelConstructor constructor = m_context.CreateDataModel(MODEL);
     if (!constructor)
@@ -61,6 +67,10 @@ bool Dialogs::start()
         row.RegisterMember("note", &DialogRow::note);
         row.RegisterMember("has_check", &DialogRow::has_check);
         row.RegisterMember("is_on", &DialogRow::is_on);
+        row.RegisterMember("is_partly", &DialogRow::is_partly);
+        row.RegisterMember("can_open", &DialogRow::can_open);
+        row.RegisterMember("is_open", &DialogRow::is_open);
+        row.RegisterMember("space", &DialogRow::space);
     }
     constructor.RegisterArray<std::vector<DialogRow>>();
     if (auto field = constructor.RegisterStruct<Field>())
@@ -110,6 +120,8 @@ bool Dialogs::start()
     constructor.Bind("space_below", &m_content.space_below);
     constructor.Bind("list", &m_content.list);
     constructor.Bind("has_notes", &m_content.has_notes);
+    constructor.Bind("has_checks", &m_content.has_checks);
+    constructor.Bind("has_tiles", &m_content.has_tiles);
     constructor.Bind("buttons", &m_content.buttons);
     constructor.Bind("has_progress", &m_content.has_progress);
     constructor.Bind("progress", &m_content.progress);
@@ -128,8 +140,12 @@ bool Dialogs::start()
     bind("choose", &Dialogs::choose);
     bind("toggle", &Dialogs::toggle);
     bind("press_field", &Dialogs::pressField);
-    bind("toggle_row", &Dialogs::toggleRow);
+    bind("press_row", &Dialogs::pressRow);
     using Arguments = Rml::VariantList;
+    constructor.BindEventCallback("toggle_row", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
+        event.StopPropagation();
+        toggleRow(size_t(arguments.front().Get<int>()));
+    });
     constructor.BindEventCallback("open_field", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
         openField(size_t(arguments.front().Get<int>()), *event.GetCurrentElement());
     });
@@ -150,12 +166,17 @@ bool Dialogs::start()
     m_model = constructor.GetModelHandle();
     const std::optional<std::string> rml = readFile(programFolder() / FILE_NAME);
     m_document = rml ? m_context.LoadDocumentFromMemory(*rml, FILE_NAME) : nullptr;
-    return m_document && fieldOf(*m_document) && m_document->GetElementById("menu");
+    Rml::Element * tiles = m_document ? m_document->GetElementById("tiles") : nullptr;
+    if (!tiles || !fieldOf(*m_document) || !m_document->GetElementById("menu"))
+        return false;
+    m_tiles = std::make_unique<DialogTiles>(*tiles, atlas);
+    return true;
 }
 
 void Dialogs::show(DescribeDialog describe, std::optional<std::string> input)
 {
     closeMenu();
+    dropPictures();
     m_describe = std::move(describe);
     m_input = std::move(input);
     m_is_dialog = true;
@@ -215,6 +236,8 @@ void Dialogs::close()
     m_cancel = nullptr;
     m_fields.clear();
     m_toggle_row = nullptr;
+    m_open_row = nullptr;
+    dropPictures();
     ++m_number;
     m_document->Hide();
 }
@@ -289,6 +312,29 @@ void Dialogs::toggleRow(size_t row)
 {
     if (row < m_content.list.size() && m_content.list[row].has_check && m_toggle_row)
         m_toggle_row(size_t(m_content.list_start) + row);
+}
+
+void Dialogs::pressRow(size_t row)
+{
+    if (row < m_content.list.size() && m_content.list[row].can_open && m_open_row)
+        m_open_row(size_t(m_content.list_start) + row);
+    else
+        toggleRow(row);
+}
+
+void Dialogs::addPicture(size_t picture, std::optional<Thumbnail> thumbnail)
+{
+    m_tiles->add(picture, std::move(thumbnail));
+}
+
+void Dialogs::dropPictures()
+{
+    m_tiles->clear();
+}
+
+size_t Dialogs::missingPictures() const
+{
+    return m_tiles->missing();
 }
 
 Rml::ElementList Dialogs::buttons() const
@@ -372,6 +418,8 @@ void Dialogs::update()
         m_cancel = std::move(described.cancel);
         m_fields = std::move(described.fields);
         m_toggle_row = described.list ? described.list->toggle : nullptr;
+        m_open_row = described.list ? described.list->open : nullptr;
+        m_blocks.clear();
         Content content{.title = std::move(described.title),
             .is_wide = described.is_wide,
             .lines = std::move(described.lines),
@@ -401,6 +449,11 @@ void Dialogs::update()
         }
         else
             m_content.buttons = std::move(content.buttons);
+        if (m_content.has_tiles && !m_dialog_is_new)
+        {
+            Rml::Element * list = m_document->GetElementById("list");
+            m_tiles->show(*described.list, m_blocks, list->GetScrollTop(), list->GetClientHeight());
+        }
     }
     if (m_menu_is_new)
         m_model.DirtyAllVariables();
@@ -438,22 +491,57 @@ std::vector<Dialogs::Field> Dialogs::describe(const std::vector<DialogField> & f
     return described;
 }
 
-void Dialogs::describe(const DialogList & list, Content & content) const
+float Dialogs::rowHeight() const
 {
-    const auto height = [](size_t rows) { return std::to_string(rows * ROW_HEIGHT) + "dp"; };
-    const float scrolled = m_dialog_is_new ? 0.0f : m_document->GetElementById("list")->GetScrollTop();
-    const size_t top = size_t(scrolled / m_context.GetDensityIndependentPixelRatio()) / ROW_HEIGHT;
-    const size_t first = std::min(top - std::min(top, SPARE_ROWS), list.count);
-    const size_t last = std::min(first + VISIBLE_ROWS + 2 * SPARE_ROWS, list.count);
+    return float(ROW_HEIGHT) * m_context.GetDensityIndependentPixelRatio();
+}
+
+size_t Dialogs::roomForRows(const Content & content) const
+{
+    const float window = float(m_context.GetDimensions().y) / m_context.GetDensityIndependentPixelRatio();
+    const float room = window * LARGEST_DIALOG - AROUND_LIST - float(content.rows.size()) * COUNT_HEIGHT;
+    return std::clamp(size_t(std::max(room, 0.0f)) / ROW_HEIGHT, VISIBLE_ROWS, MOST_ROWS);
+}
+
+void Dialogs::describe(const DialogList & list, Content & content)
+{
+    const auto height = [](float pixels) { return std::format("{:.2f}px", pixels); };
+    Rml::Element & element = *m_document->GetElementById("list");
+    const float dp = m_context.GetDensityIndependentPixelRatio(), row_height = rowHeight();
+    const float width = element.GetBox().GetSize(Rml::BoxArea::Padding).x - TILES_MARGIN * dp;
+    const size_t most = list.is_tall ? roomForRows(content) : std::min(list.most, VISIBLE_ROWS);
+    const float start = (m_dialog_is_new ? 0.0f : element.GetScrollTop()) - float(SPARE_ROWS) * row_height;
+    const float end = start + float(std::max(most, VISIBLE_ROWS) + 2 * SPARE_ROWS) * row_height;
     content.has_list = true;
     content.list_title = list.title;
-    content.list_height = height(std::min(list.most, VISIBLE_ROWS));
-    content.space_above = height(first);
-    content.space_below = height(list.count - last);
-    content.list_start = int(first);
-    for (size_t i = first; i < last; ++i)
-        content.list.push_back(list.row(i));
+    content.list_height = std::to_string(most * ROW_HEIGHT) + "dp";
+    content.has_tiles = bool(list.tiles);
+    float top = 0.0f, above = 0.0f, below = 0.0f;
+    for (size_t i = 0; i < list.count; ++i)
+    {
+        const size_t tiles = list.tiles && width > 0.0f ? list.tiles(i) : 0;
+        const Grid grid = tiles > 0 ? DialogTiles::fit(tiles, width, dp) : Grid();
+        const float space = tiles > 0 ? grid.height() + 2.0f * grid.gap : 0.0f;
+        const float bottom = top + row_height + space;
+        if (bottom <= start)
+            above = bottom;
+        else if (top >= end)
+            below += row_height + space;
+        else
+        {
+            if (content.list.empty())
+                content.list_start = int(i);
+            content.list.push_back(list.row(i));
+            content.list.back().space = height(space);
+            if (tiles > 0)
+                m_blocks.push_back({i, top + row_height + grid.gap, grid});
+        }
+        top = bottom;
+    }
+    content.space_above = height(above);
+    content.space_below = height(below);
     content.has_notes = std::ranges::any_of(content.list, [](const DialogRow & row) { return !row.note.empty(); });
+    content.has_checks = content.has_tiles || std::ranges::any_of(content.list, &DialogRow::has_check);
 }
 
 void Dialogs::scrollList(int pages)

@@ -1,16 +1,13 @@
 #pragma once
 
 #include <functional>
-#include <map>
 #include <optional>
-#include <unordered_map>
 #include <vector>
-#include <RmlUi/Core/CallbackTexture.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementText.h>
 #include <RmlUi/Core/EventListener.h>
 #include "app/stars_element.h"
-#include "app/thumbnail_element.h"
+#include "app/thumbnail_store.h"
 #include "gpu/thumbnail_atlas.h"
 #include "logic/gallery.h"
 #include "logic/grid.h"
@@ -69,12 +66,6 @@ public:
     Rml::Element * elementOf(int photo) const;
     size_t cells() const;
 private:
-    struct Slot
-    {
-        int version = 0;
-        std::optional<gpu::ThumbnailAtlas::Place> place; /// empty when the photo cannot be shown
-        model::Size size;
-    };
     struct Cell
     {
         Rml::Element * root = nullptr;
@@ -104,20 +95,17 @@ private:
     void refreshCell(Cell & cell, const Gallery & gallery);
     void place(const Cell & cell);
     Cell createCell();
-    Rml::Texture texture(int page);
 
     Rml::Element * m_viewport = nullptr;
     Rml::Element * m_content = nullptr;
     Rml::ElementPtr m_pattern;
-    gpu::ThumbnailAtlas & m_atlas;
+    ThumbnailStore m_thumbnails;
     const Texts & m_texts;
     Callbacks m_callbacks;
 
     float m_cell_width = 208.0f;
     Grid m_grid;
     std::vector<Cell> m_cells;
-    std::unordered_map<int, Slot> m_slots; /// by photo
-    std::map<int, Rml::CallbackTexture> m_textures;
     std::vector<int> m_near; /// positions whose thumbnails are kept, the most important first
     CellRange m_visible;
     std::vector<int> m_visible_photos;

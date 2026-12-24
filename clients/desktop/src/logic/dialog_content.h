@@ -17,8 +17,24 @@ struct DialogRow
     std::string note = {}; /// a third column, only in a list
     bool has_check = false; /// only in a list with a function for it
     bool is_on = false;
+    bool is_partly = false; /// some of its tiles are on
+    bool can_open = false; /// to show its tiles, only in a list with a function for it
+    bool is_open = false;
+    std::string space = "0dp"; /// below it for its tiles, filled in by the dialog
 
     bool operator==(const DialogRow &) const = default;
+};
+
+/// A small picture below a row of a list.
+struct DialogTile
+{
+    size_t picture = 0; /// its number for DialogList::want
+    std::string name;
+    std::string mark = {}; /// a few letters on the picture
+    std::string note = {}; /// instead of the check
+    bool is_on = false;
+
+    bool operator==(const DialogTile &) const = default;
 };
 
 struct DialogButton
@@ -72,6 +88,13 @@ struct DialogList
     size_t count = 0;
     std::function<DialogRow(size_t)> row = {}; /// a strong one is a problem
     std::function<void(size_t)> toggle = {}; /// the check of a row
+    bool is_tall = false; /// as many rows as the window has room for, instead of most
+    std::function<void(size_t)> open = {}; /// opens or closes a row
+    std::function<size_t(size_t)> tiles = {}; /// their number below a row. Cheap, because it is asked for all rows
+    std::function<DialogTile(size_t, size_t)> tile = {}; /// of a row
+    std::function<void(size_t, size_t)> toggle_tile = {};
+    /// The seen pictures that are missing, each time the list of them changes. They come back through Dialogs::addPicture().
+    std::function<void(const std::vector<size_t> &)> want = {};
 };
 
 /// One question or one task. Only the title and a button are always there.

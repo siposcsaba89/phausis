@@ -21,6 +21,8 @@ public:
     model::Result<std::vector<std::byte>> readSensorData(const model::PhotoId & photo) override;
     model::Result<model::Image> readPreview(const model::PhotoId & photo, int32_t preferred_width) override;
     model::Result<model::JpegInfo> readJpegInfo(const std::filesystem::path & jpeg) override;
+    model::Result<model::StoredThumbnail> readThumbnail(const std::filesystem::path & file, bool is_raw) override;
+    model::Result<model::StoredThumbnail> decodeThumbnail(std::span<const std::byte> jpeg) override;
 private:
     std::unique_ptr<DngSdk> m_dng_sdk;
     std::shared_ptr<const LensList> m_lenses;

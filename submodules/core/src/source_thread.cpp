@@ -39,7 +39,8 @@ void startSourceWork(const Services & services, SourceWork work)
         end->reached = true;
         end->changed.notify_one();
     });
-    services.start_thread([end, source = std::move(work.source), stop = std::move(work.stop), give_up = std::move(work.give_up)] {
+    services.start_thread([end, source = std::move(work.source), stop = std::move(work.stop), give_up = std::move(work.give_up),
+        ended = std::move(work.ended)] {
         std::unique_lock lock(end->mutex);
         const auto has_ended = [&] { return end->reached; };
         while (!end->changed.wait_for(lock, BETWEEN_LOOKS, has_ended) && !*stop) {}
@@ -49,10 +50,12 @@ void startSourceWork(const Services & services, SourceWork work)
             source->cancel();
             end->changed.wait_for(lock, BETWEEN_LOOKS, has_ended);
         }
-        const bool ended = has_ended();
+        const bool is_free = has_ended();
         lock.unlock();
-        if (!ended)
+        if (!is_free)
             give_up();
+        else if (ended)
+            ended();
     });
 }
 }

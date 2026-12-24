@@ -100,10 +100,6 @@ color::CameraProfile makeProfile(const rawdecode::Info & info)
     return profile;
 }
 
-color::Orientation toOrientation(int32_t value)
-{
-    return value >= 1 && value <= 8 ? color::Orientation(value) : color::Orientation::Normal;
-}
 }
 
 std::optional<rawdecode::RawFile> openNative(const std::filesystem::path & path)
@@ -123,7 +119,7 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
     info.as_shot_neutral = neutralFromGain(raw.wb_gain);
     info.own_profiles.push_back(makeProfile(raw));
     info.own_profile_is_approximate = true;
-    info.orientation = toOrientation(raw.orientation);
+    info.orientation = nativeOrientation(file);
 
     info.sensor.size = {raw.width, raw.height};
     info.sensor.mosaic.data_format = color::SampleType::UInt16;
@@ -151,6 +147,12 @@ std::vector<std::byte> nativeSamples(rawdecode::RawFile & file)
     std::vector<std::byte> samples(size_t(file.info().width) * size_t(file.info().height) * sizeof(uint16_t));
     check(file, file.decode(reinterpret_cast<uint16_t *>(samples.data())));
     return samples;
+}
+
+color::Orientation nativeOrientation(const rawdecode::RawFile & file)
+{
+    const int32_t value = file.info().orientation;
+    return value >= 1 && value <= 8 ? color::Orientation(value) : color::Orientation::Normal;
 }
 
 model::Image nativePreview(rawdecode::RawFile & file, int32_t preferred_width)

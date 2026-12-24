@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -95,6 +96,16 @@ struct ImportList
     ImportCounts counts;
 };
 
+/// A raw file with its JPEG, or one file alone.
+struct SourcePhoto
+{
+    size_t photo = 0; /// as in ListedImport
+    std::vector<size_t> files; /// of the list, the raw file first
+};
+
+/// For each day in the order they were taken. Without a day are those whose day the source does not know.
+std::map<std::optional<std::chrono::year_month_day>, std::vector<SourcePhoto>> photosByDay(const ImportList & list);
+
 using StopFlag = std::shared_ptr<const std::atomic<bool>>;
 
 /// Changes nothing. The progress comes several times for each second with everything found so far. The flag, which can be
@@ -106,11 +117,6 @@ void changeTarget(Workspace & workspace, ImportList list, ImportTarget target,
     std::function<void(model::Result<ImportList>)> done);
 
 using ImportDays = std::set<std::chrono::year_month_day>;
-
-/// From now on the files of these days that are on the source now count as imported, or not any more. Files that were really
-/// imported or are in the collection keep their entries. Returns the number of changed entries. Videos only when they are wanted.
-void markDays(Workspace & workspace, const ImportList & list, const ImportDays & days, bool videos, bool imported,
-    std::function<void(model::Result<size_t>)> done);
 
 /// All files of a photo on the source. The wanted ones are copied, the others help to find the right name.
 struct ImportPhoto
@@ -130,11 +136,21 @@ struct ImportSelection
 {
     std::optional<ImportDays> days = {}; /// empty: all
     bool without_day = false; /// with days, also the files whose day the source does not know
+    std::optional<std::set<size_t>> photos = {}; /// of these days only these, as in ListedImport. Empty: all
+    std::set<size_t> left_out = {}; /// photos that are not wanted
     PairChoice choice = PairChoice::Both;
     bool videos = false;
     bool again = false; /// also what was imported before
+
+    bool contains(const ListedImport & file) const; /// looks only at the day and the photo
 };
 
 /// Photos without a wanted file are left out.
 std::vector<ImportPhoto> choosePhotos(const ImportList & list, const ImportSelection & selection);
+
+/// From now on these photos count as imported, or not any more, always with all their files. Those without a day are left out.
+/// Files that were really imported or are in the collection keep their entries. Returns the number of changed entries. Of the
+/// rest of the selection only the videos matter.
+void markPhotos(Workspace & workspace, const ImportList & list, const ImportSelection & selection, bool imported,
+    std::function<void(model::Result<size_t>)> done);
 }

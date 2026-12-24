@@ -16,6 +16,6 @@ void listPlaces(Workspace & workspace, std::function<void(model::Result<std::vec
 std::shared_ptr<ImportSource> openPlace(const Services & services, const ImportPlace & place)
 {
     return place.camera.empty() ? openFolderSource(services.disk, services.source, place.folder) :
-        openCameraSource(services.places->open(place), place.name);
+        openCameraSource(services.places->open(place), place.name, services.source);
 }
 }

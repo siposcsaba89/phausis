@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <format>
+#include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include "arguments.h"
@@ -10,6 +12,7 @@
 #include "core/import_places.h"
 #include "core/photo_filter.h"
 #include "core/photo_import.h"
+#include "file_names.h"
 #include "text.h"
 
 namespace fs = std::filesystem;
@@ -48,13 +51,28 @@ ArgumentInfo choiceArgument()
         "with only one file is always copied. Without it both.", ArgumentType::Text, false, {}, {}, {"both", "raw", "jpeg"}};
 }
 
-ArgumentInfo daysArgument(bool required)
+ArgumentInfo listArgument(std::string name, std::string description)
 {
-    ArgumentInfo result{"days", required ? "Days such as 2020-08-01" : "Only these days, such as 2020-08-01. Without it all days.",
-        ArgumentType::List, required};
+    ArgumentInfo result{std::move(name), std::move(description), ArgumentType::List, false};
     result.min_items = 1;
     result.content = {ArgumentInfo{}};
     return result;
+}
+
+ArgumentInfo daysArgument(std::string description = "Only these days, such as 2020-08-01. Without it all days.")
+{
+    return listArgument("days", std::move(description));
+}
+
+ArgumentInfo onlyArgument()
+{
+    return listArgument("photos", "Only these photos, as full paths of files from list_new_photos. One file of a photo stands for "
+        "both, the raw file and its JPEG. With days only those of them that are from these days.");
+}
+
+ArgumentInfo leaveOutArgument()
+{
+    return listArgument("leave_out", "Not these photos, written as for photos");
 }
 
 ArgumentInfo videosArgument(std::string description)
@@ -81,8 +99,10 @@ PairChoice choiceOf(const Arguments & arguments)
     return choice == "raw" ? PairChoice::Raw : choice == "jpeg" ? PairChoice::Jpeg : PairChoice::Both;
 }
 
-model::Result<ImportDays> daysOf(const Value::Object & values)
+model::Result<std::optional<ImportDays>> daysOf(const Value::Object & values)
 {
+    if (!find(values, "days"))
+        return std::nullopt;
     ImportDays days;
     for (const Value & item : std::get<Value::List>(find(values, "days")->data))
     {
@@ -92,6 +112,37 @@ model::Result<ImportDays> daysOf(const Value::Object & values)
         days.insert(*day);
     }
     return days;
+}
+
+model::Result<std::optional<std::set<size_t>>> photosOf(const Value::Object & values, std::string_view argument, const ImportList & list)
+{
+    const Value * paths = find(values, argument);
+    if (!paths)
+        return std::nullopt;
+    std::map<fs::path::string_type, size_t> known;
+    for (const ListedImport & file : list.files)
+        known.emplace(nameKey(file.file.path.lexically_normal()), file.photo);
+    std::set<size_t> photos;
+    for (const Value & item : std::get<Value::List>(paths->data))
+    {
+        const std::string & text = std::get<std::string>(item.data);
+        const auto photo = known.find(nameKey(fs::path(std::u8string(text.begin(), text.end())).lexically_normal()));
+        if (photo == known.end())
+            return std::unexpected(model::Error{model::ErrorCode::NotFound, std::format("{} has a file that is not on the source: {}",
+                argument, safeText(text, MOST_CHARACTERS))});
+        photos.insert(photo->second);
+    }
+    return photos;
+}
+
+model::Result<ImportSelection> withPhotos(ImportSelection selection, const Value::Object & values, const ImportList & list)
+{
+    auto photos = photosOf(values, "photos", list), left_out = photosOf(values, "leave_out", list);
+    if (!photos || !left_out)
+        return std::unexpected(photos ? left_out.error() : photos.error());
+    selection.photos = std::move(*photos);
+    selection.left_out = std::move(*left_out).value_or(std::set<size_t>());
+    return selection;
 }
 
 /// An error that arrives as from every other command.
@@ -160,21 +211,50 @@ void addVideos(Value::Object & object, const FileAmount & videos, const FileAmou
     object.append_range(Value::Object{{"videos", videos.files}, {"videos_size", videos.bytes}, {"known_videos", known.files}});
 }
 
-Value describeList(const ImportList & list, PairChoice choice, bool with_files)
+Value describePhoto(const ImportList & list, const SourcePhoto & photo)
 {
+    Value::List files;
+    for (const size_t i : photo.files)
+        files.push_back(Value::Object{{"file", toUtf8(list.files[i].file.path)}, {"size", list.files[i].file.size},
+            {"known", list.files[i].isKnown()}});
+    const auto & time = list.files[photo.files.front()].file.time;
+    return Value::Object{{"time", time ? Value(std::format("{:%Y-%m-%dT%H:%M:%S}", *time)) : Value()}, {"files", std::move(files)}};
+}
+
+struct ListOptions
+{
+    PairChoice choice = PairChoice::Both;
+    std::optional<ImportDays> days;
+    bool with_files = false;
+    bool with_photos = false;
+};
+
+Value describeList(const ImportList & list, const ListOptions & options)
+{
+    const PairChoice choice = options.choice;
     Value::List days, unread;
+    const auto photos = options.with_photos ? photosByDay(list) : decltype(photosByDay(list))();
     for (const ImportDay & day : list.counts.days)
     {
+        if (options.days && (!day.day || !options.days->contains(*day.day)))
+            continue;
         Value::Object item{{"day", dayToValue(day.day)}, {"folder", day.folder.empty() ? Value() : Value(toUtf8(day.folder))}};
         addAmounts(item, day.new_files, day.known, choice);
         addVideos(item, day.videos, day.known_videos);
-        if (with_files)
+        if (options.with_files)
         {
             Value::List names;
             for (const ListedImport & file : list.files)
                 if (file.day == day.day && !file.isKnown())
                     names.push_back(toUtf8(file.file.path));
             item.push_back({"new_files", std::move(names)});
+        }
+        if (options.with_photos)
+        {
+            Value::List described;
+            for (const SourcePhoto & photo : photos.at(day.day))
+                described.push_back(describePhoto(list, photo));
+            item.push_back({"photos", std::move(described)});
         }
         days.push_back(std::move(item));
     }
@@ -191,10 +271,14 @@ Value describeList(const ImportList & list, PairChoice choice, bool with_files)
 void listNewPhotos(Workspace & workspace, const Value::Object & values, Origin, CallDone done)
 {
     const Arguments arguments(values);
-    readSource(workspace, values, targetOf(arguments), [choice = choiceOf(arguments), with_files = isTrue(arguments, "files"),
-        done = std::move(done)](const std::shared_ptr<ImportSource> &, const model::Result<ImportList> & list) {
+    auto days = daysOf(values);
+    if (!days)
+        return answerWithError(workspace, days.error(), std::move(done));
+    readSource(workspace, values, targetOf(arguments), [options = ListOptions{choiceOf(arguments), std::move(*days),
+        isTrue(arguments, "files"), isTrue(arguments, "photos")}, done = std::move(done)](const std::shared_ptr<ImportSource> &,
+        const model::Result<ImportList> & list) {
         if (done)
-            done(list.transform([&](const ImportList & found) { return describeList(found, choice, with_files); })
+            done(list.transform([&](const ImportList & found) { return describeList(found, options); })
                 .transform_error(safeError));
     });
 }
@@ -202,21 +286,18 @@ void listNewPhotos(Workspace & workspace, const Value::Object & values, Origin, 
 void importPhotos(Workspace & workspace, const Value::Object & values, Origin, CallDone done)
 {
     const Arguments arguments(values);
-    ImportSelection selection{.choice = choiceOf(arguments), .videos = isTrue(arguments, "videos"),
+    auto days = daysOf(values);
+    if (!days)
+        return answerWithError(workspace, days.error(), std::move(done));
+    const ImportSelection selection{.days = std::move(*days), .choice = choiceOf(arguments), .videos = isTrue(arguments, "videos"),
         .again = isTrue(arguments, "again")};
-    if (arguments.has("days"))
-    {
-        auto days = daysOf(values);
-        if (!days)
-            return answerWithError(workspace, days.error(), std::move(done));
-        selection.days = std::move(*days);
-    }
     const ImportOptions options{targetOf(arguments), isTrue(arguments, "jpegs_in_subfolder")};
-    readSource(workspace, values, options.target, [&workspace, selection, options, done = std::move(done)](
+    readSource(workspace, values, options.target, [&workspace, selection, values, options, done = std::move(done)](
         const std::shared_ptr<ImportSource> & source, const model::Result<ImportList> & list) {
-            if (!list)
-                return done ? done(std::unexpected(safeError(list.error()))) : void();
-            startImport(workspace, source, choosePhotos(*list, selection), options,
+            const auto chosen = list.and_then([&](const ImportList & found) { return withPhotos(selection, values, found); });
+            if (!chosen)
+                return done ? done(std::unexpected(safeError(chosen.error()))) : void();
+            startImport(workspace, source, choosePhotos(*list, *chosen), options,
                 [&workspace, done](const model::Result<uint64_t> & job) {
                     if (done)
                         done(job.transform([&](uint64_t number) { return describeJob(*workspace.jobs().find(number)); })
@@ -229,14 +310,18 @@ void markDaysImported(Workspace & workspace, const Value::Object & values, Origi
 {
     const Arguments arguments(values);
     const bool imported = !arguments.has("imported") || arguments.boolean("imported");
-    const auto days = daysOf(values);
+    auto days = daysOf(values);
     if (!days)
         return answerWithError(workspace, days.error(), std::move(done));
-    readSource(workspace, values, {}, [&workspace, imported, videos = isTrue(arguments, "videos"), days = *days, done = std::move(done)](
+    if (!*days && !arguments.has("photos"))
+        return answerWithError(workspace, {model::ErrorCode::InvalidValue, "days or photos must be given"}, std::move(done));
+    const ImportSelection selection{.days = std::move(*days), .videos = isTrue(arguments, "videos")};
+    readSource(workspace, values, {}, [&workspace, imported, selection, values, done = std::move(done)](
         const std::shared_ptr<ImportSource> &, const model::Result<ImportList> & list) {
-        if (!list)
-            return done ? done(std::unexpected(safeError(list.error()))) : void();
-        markDays(workspace, *list, days, videos, imported, [imported, done](const model::Result<size_t> & count) {
+        const auto chosen = list.and_then([&](const ImportList & found) { return withPhotos(selection, values, found); });
+        if (!chosen)
+            return done ? done(std::unexpected(safeError(chosen.error()))) : void();
+        markPhotos(workspace, *list, *chosen, imported, [imported, done](const model::Result<size_t> & count) {
             if (done)
                 done(count.transform([&](size_t files) { return Value(Value::Object{{"imported", imported}, {"files", files}}); })
                     .transform_error(safeError));
@@ -287,14 +372,17 @@ std::vector<CommandInfo> importCommands()
             "them about these, about other_file_of_pair and about unread_folders. The first list from a camera takes some seconds. "
             "When remembered is 0, nothing was imported yet, and read_collection should come first if the user has photos already.",
             {sourceArgument(), targetArgument(), formatArgument(), choiceArgument(),
-             {"files", "Also the full path of every new file. Without it false.", ArgumentType::Boolean, false}},
+             {"files", "Also the full path of every new file. Without it false.", ArgumentType::Boolean, false},
+             {"photos", "Also every photo, new or known, with the time when it was taken and its files: a raw file, a JPEG or both. "
+              "Without it false.", ArgumentType::Boolean, false},
+             daysArgument("Describe only these days, such as 2020-08-01. The sums are still those of all days.")},
             listNewPhotos, true},
         {"import_photos", "Starts to copy the new photos from a camera, memory card or folder to the folders of their days and returns the job, "
             "with one item for each file. See job_status, and list_new_photos for what is new. Nothing on the source is changed or "
             "deleted, and nothing is replaced: a name that is taken by another photo gets a number, such as \" (2)\". Every copy is read "
             "back and compared before it counts as imported. An existing folder with more behind the date, such as 2020_08_01 Balaton, "
             "is used. was_there means that the same file was in the folder already. There is no undo.",
-            {sourceArgument(), targetArgument(), daysArgument(false), formatArgument(), choiceArgument(),
+            {sourceArgument(), targetArgument(), daysArgument(), onlyArgument(), leaveOutArgument(), formatArgument(), choiceArgument(),
              videosArgument("Also copy videos, to the same folders. Without it false."),
              {"jpegs_in_subfolder", "Put the JPEG of a raw file into the subfolder JPEG or jpg of the day. Without it false.",
               ArgumentType::Boolean, false},
@@ -304,10 +392,11 @@ std::vector<CommandInfo> importCommands()
         {"read_collection", "Starts to remember all photos and videos in a folder and the folders inside as imported, and returns the job. For the "
             "first use, so that photos the user has already are not new. It only reads the photos. Doing it again is harmless.",
             {{"folder", "Full path of the folder", ArgumentType::Folder}}, readCollection, false, false, true},
-        {"mark_days_imported", "Makes all photos that a camera, memory card or folder has now from the given days count as imported without copying "
+        {"mark_days_imported", "Makes the photos that a camera, memory card or folder has now from the given days, or the given photos, count as imported without copying "
             "them, for example because the user has deleted these photos. Only do it when the user asks for it. With imported false the "
             "marks go away again, but not those of photos that were really imported.",
-            {sourceArgument(), daysArgument(true), videosArgument("Also the videos of these days. Without it false."),
+            {sourceArgument(), daysArgument("Days such as 2020-08-01. Without them photos is needed."), onlyArgument(), leaveOutArgument(),
+             videosArgument("Also the videos of these days. Without it false."),
              {"imported", "False takes the marks away. Without it true.", ArgumentType::Boolean, false}},
             markDaysImported},
     };

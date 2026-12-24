@@ -1207,6 +1207,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 - `--check-gallery` needs a copy that keeps the times of the files (`cp -a`), because JPEGs are matched by time.
 - `--part 1/3` runs a third of `--check-gallery`. The three parts and `--check` can run at the same time, in about 50 s instead of 155 s, when each has its own
   copy of the folder and its own `LOCALAPPDATA`. A check that needs the state another one leaves belongs in the same group in `runGalleryChecks()`.
+  Put each copy into a parent folder of its own: the folder panel shows what is beside the copy, so "a selection draws nothing" fails when another run changes that.
 
 ## Work package C10: data of the photo
 
@@ -1323,7 +1324,7 @@ Not tested: a slow or a network disk, and the energy used.
 | `catalog/imported_files.h` | The store in `%LOCALAPPDATA%\PixelLight\imported.db`. A damaged file or one of a newer version is an error and is never replaced |
 | `core/import_folders.h` | The folder format such as `{year}/{year}_{month}_{day}`: check, example, and the folder of a day |
 | `core/import_source.h` | The interface `ImportSource`, and `openFolderSource()` for a card or folder |
-| `core/import_list.h` | What is new for each day, also while the list is read, marking days, and the choice of files |
+| `core/import_list.h` | What is new for each day, also while the list is read, the photos of a day, marking photos, and the choice of files |
 | `core/photo_import.h` | The import job, and reading the collection |
 | `src/source_thread.h` | The thread for calls that can hang, and a second one that gives it up |
 | `src/import_commands.cpp` | The commands |
@@ -1331,10 +1332,12 @@ Not tested: a slow or a network disk, and the energy used.
 | Command | Arguments |
 |---|---|
 | `list_import_sources` | none |
-| `list_new_photos` | `source`, `folder`, `folder_format`, `copy` (`both`, `raw`, `jpeg`), `files` |
-| `import_photos` | `source`, `folder`, `days`, `folder_format`, `copy`, `videos`, `jpegs_in_subfolder`, `again` |
+| `list_new_photos` | `source`, `folder`, `folder_format`, `copy` (`both`, `raw`, `jpeg`), `files`, `photos` (true: every photo of the days), `days` (describes only these) |
+| `import_photos` | `source`, `folder`, `days`, `photos`, `leave_out`, `folder_format`, `copy`, `videos`, `jpegs_in_subfolder`, `again` |
 | `read_collection` | `folder` |
-| `mark_days_imported` | `source`, `days`, `videos`, `imported` (on the command line `--imported=false` takes marks away) |
+| `mark_days_imported` | `source`, `days`, `photos`, `leave_out` (`days` or `photos` is needed), `videos`, `imported` (on the command line `--imported=false` takes marks away) |
+
+`photos` and `leave_out` take full paths as `list_new_photos` gives them. One file of a photo stands for the raw file and its JPEG.
 
 For every other use of the list:
 
@@ -1701,5 +1704,22 @@ The window:
   all photos, or photos in subfolders are not shown, it opens the last day.
 - `DialogContent::is_wide` puts the rows and the list beside the fields. `DialogRow::has_check` and `note` are only for lists.
 - Videos are files of their own, never the pair of a raw file. The date comes from the source, because PixelLight cannot read it from a video.
+
+The small pictures (I6):
+
+| Part | Content |
+|---|---|
+| `core/import_thumbnails.h` | `ImportThumbnails`: reads the thumbnails of a source one after another. `want()` replaces what has not started, `finish()` tells when the source is free |
+| `PhotoSource::readThumbnail()` | The smallest picture stored in a file on a card. A JPEG without one in its EXIF data is read as a whole |
+| `logic/import_photos.h` | `ImportPhotos`: the photos of each day, which are left out, and the counts |
+| `app/dialog_tiles.h` | The tiles below the open rows of a `DialogList`. As in the gallery, only the seen ones have elements |
+| `app/thumbnail_store.h` | Which picture is where in the atlas, shared with the gallery |
+
+- Only one thing may use a source at a time. So the pictures start when the list is complete, and an import first waits for `finish()`. When the
+  source does not answer, the dialog says so, and can be closed. A new list is a new connection, which waits until the camera has ended the old call.
+- Only seen tiles ask for a picture. Pictures up to six rows away are kept.
+- The camera puts black bars above and below its thumbnails. `catalog::withoutBars` cuts them off.
+- The camera does not tell how a photo has to be turned, so an upright photo from the cable lies on its side. From a card it is upright.
+- In the checks, `ImportWindow::tiles()` also gives tiles that are scrolled out of sight. A click on one of those hits whatever is there.
 
 Not tested: the real camera with this code, a phone, two cameras at once, and a card that is put in while the window is open.

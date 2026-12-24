@@ -64,6 +64,11 @@ public:
         return it->second;
     }
 
+    model::Result<model::StoredThumbnail> decodeThumbnail(std::span<const std::byte> jpeg) override
+    {
+        return model::StoredThumbnail{{{int32_t(jpeg.size()), 1}, model::OutputFormat::Rgb8, {}}};
+    }
+
     std::mutex mutex;
     std::map<model::PhotoId, model::PhotoInfo> photos;
     std::map<fs::path, model::JpegInfo> jpegs;

@@ -9,4 +9,5 @@ namespace rawio
 model::PhotoInfo dngInfo(FilePtr file);
 std::vector<std::byte> dngSamples(FilePtr file);
 model::Image dngPreview(FilePtr file, int32_t preferred_width);
+model::StoredThumbnail dngThumbnail(FilePtr file, int32_t preferred_width);
 }

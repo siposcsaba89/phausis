@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <vector>
 
 namespace catalog
@@ -9,6 +10,7 @@ namespace catalog
 namespace
 {
 constexpr size_t CHANNELS = 3;
+constexpr std::byte BLACK{20};
 
 struct Share
 {
@@ -85,6 +87,23 @@ model::Image upright(model::Image image, color::Orientation orientation)
             out = std::copy_n(image.pixels.data() + (size_t(row) * image.size.width + column) * CHANNELS, CHANNELS, out);
         }
     return result;
+}
+
+model::Image withoutBars(model::Image image)
+{
+    const auto [width, height] = image.size;
+    const int32_t bar = (height - width * 2 / 3 + 1) / 2;
+    if (height <= 0 || width * 3 != height * 4 || bar < 2)
+        return image;
+    const size_t row = size_t(width) * CHANNELS;
+    // The last row of a bar has some light of the photo.
+    const auto dark = std::span(image.pixels).first(row * size_t(bar - 1));
+    const auto below = std::span(image.pixels).last(dark.size());
+    const auto is_black = [](std::byte value) { return value < BLACK; };
+    if (!std::ranges::all_of(dark, is_black) || !std::ranges::all_of(below, is_black))
+        return image;
+    const auto start = image.pixels.begin() + std::ptrdiff_t(row) * bar;
+    return {{width, height - 2 * bar}, image.format, {start, image.pixels.end() - std::ptrdiff_t(row) * bar}};
 }
 
 model::Image reduced(model::Image image, int32_t longest_side)
