@@ -15,8 +15,6 @@ if (BUILD_UNIT_TESTS)
 endif()
 
 #these are loacal submodules, but repositories will be created for them
-add_subdirectory(submodules/plutils)
-add_subdirectory(submodules/app_utils)
 add_subdirectory(submodules/rawdecode)
 add_subdirectory(submodules/color)
 add_subdirectory(submodules/model)
