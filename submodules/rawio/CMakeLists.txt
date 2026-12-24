@@ -23,6 +23,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
 
 set(PUBLIC_HDRS
+    include/${PROJECT_NAME}/icc_reader.h
     include/${PROJECT_NAME}/jpeg_files.h
     include/${PROJECT_NAME}/lens_list.h
     include/${PROJECT_NAME}/photo_files.h
@@ -48,7 +49,6 @@ add_library(${PROJECT_NAME} STATIC
     src/icc_profile.cpp
     src/icc_profile.h
     src/icc_reader.cpp
-    src/icc_reader.h
     src/jpeg.cpp
     src/jpeg.h
     src/jpeg_files.cpp

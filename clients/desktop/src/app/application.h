@@ -26,6 +26,7 @@
 #include "app/picture_flow.h"
 #include "app/preset_tasks.h"
 #include "app/rename_dialog.h"
+#include "app/screen_colour_tasks.h"
 #include "app/settings_tasks.h"
 #include "app/ui.h"
 #include "gpu/graphics.h"
@@ -40,6 +41,7 @@
 #include "logic/picker_tool.h"
 #include "logic/view.h"
 #include "logic/window_content.h"
+#include "system/screen_colours.h"
 #include "system/title_bar.h"
 
 namespace desktop
@@ -54,6 +56,8 @@ struct StartOptions
     bool native_title_bar = false;
     bool log_frames = false; /// names the reason of each frame
     gpu::GraphicsOptions graphics;
+    std::optional<ScreenChoice> screen_choice; /// instead of the one of the user
+    ReadScreen read_screen = system::screenColours;
 
     model::Size window; /// empty for a size that fits the screen
     float scale = 0.0f; /// 0 for the one of the screen
@@ -280,6 +284,7 @@ private:
     std::unique_ptr<ExportDialog> m_export;
     std::unique_ptr<RenameDialog> m_rename;
     std::unique_ptr<ImportDialog> m_import;
+    std::unique_ptr<ScreenColourTasks> m_screen_colours;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureFlow> m_flow;
 

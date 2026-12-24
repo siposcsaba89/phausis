@@ -31,6 +31,8 @@ public:
     /// Draws into an image of any size instead of the window.
     void drawToImage(model::Size size);
     void drawToWindow();
+    /// Images keep sRGB, except for tests of the conversion.
+    void convertImages(bool convert);
     bool isDrawingToImage() const;
     model::Image readImage() const;
 private:
@@ -68,6 +70,7 @@ private:
     Image m_samples;
     Image m_mask;
     Image m_image; /// instead of the window
+    bool m_converts_images = false;
     std::vector<Target> m_targets;
     uint32_t m_target = 0;
     std::array<Frame, UiRenderer::FRAMES_IN_FLIGHT> m_frames;

@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -89,6 +90,7 @@ struct Settings
     RenameSettings renaming = {};
     ImportSettings importing = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
+    std::map<std::string, std::string> screen_colours = {}; /// the choice of the user for a screen, by names of the window
 };
 
 /// The settings of all PixelLight programs of this user.

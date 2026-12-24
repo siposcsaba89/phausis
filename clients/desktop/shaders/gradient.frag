@@ -1,4 +1,6 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "to_screen.glsl"
 #define LINEAR 0
 #define RADIAL 1
 #define CONIC 2
@@ -34,5 +36,5 @@ void main()
     vec4 mixed = gradient.colours[0];
     for (int i = 1; i < gradient.count; ++i)
         mixed = mix(mixed, gradient.colours[i], smoothstep(stop(i - 1), stop(i), t));
-    result = colour * mixed;
+    result = toScreen(colour * mixed);
 }

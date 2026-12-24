@@ -40,6 +40,13 @@ struct Constants
     Rml::Vector2f translation;
 };
 
+/// The constants of to_screen.glsl, in their order.
+struct ScreenConstants
+{
+    VkBool32 converts;
+    ColourMatrix matrix;
+};
+
 /// The same layout as in gradient.frag.
 struct GradientData
 {
@@ -157,7 +164,7 @@ UiRenderer::UiRenderer(Device & device, VkFormat format) :
         .queueFamilyIndex = m_device.info().family};
     m_upload_pool = create<OwnedCommandPool>(m_device, vkCreateCommandPool, pool, "creating commands");
     createRenderPass();
-    createPipelines();
+    m_pipelines = createPipelines({});
 }
 
 UiRenderer::~UiRenderer()
@@ -258,8 +265,14 @@ void UiRenderer::createRenderPass()
     m_render_pass = create<OwnedRenderPass>(m_device, vkCreateRenderPass, info, "creating a render pass");
 }
 
-void UiRenderer::createPipelines()
+UiRenderer::Pipelines UiRenderer::createPipelines(const std::optional<ColourMatrix> & matrix)
 {
+    Pipelines pipelines;
+    const ScreenConstants screen{VkBool32(matrix.has_value()), matrix.value_or(ColourMatrix{})};
+    std::array<VkSpecializationMapEntry, 1 + std::tuple_size_v<ColourMatrix>> entries;
+    for (uint32_t i = 0; i < entries.size(); ++i)
+        entries[i] = {i, uint32_t(i * sizeof(float)), sizeof(float)};
+    const VkSpecializationInfo constants{uint32_t(entries.size()), entries.data(), sizeof(screen), &screen};
     const OwnedShader vertex = load(m_device, VERTEX_CODE);
     const OwnedShader fragments[] = {load(m_device, COLOUR_CODE), load(m_device, TEXTURE_CODE),
                                      load(m_device, GRADIENT_CODE), load(m_device, MARKED_TEXTURE_CODE)};
@@ -306,7 +319,8 @@ void UiRenderer::createPipelines()
             {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
              .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
              .module = fragments[mask ? COLOUR : i],
-             .pName = "main"}};
+             .pName = "main",
+             .pSpecializationInfo = matrix ? &constants : nullptr}};
         const VkStencilOpState face{.failOp = VK_STENCIL_OP_KEEP,
             .passOp = i == MASK_REPLACE ? VK_STENCIL_OP_REPLACE :
                 i == MASK_ADD ? VK_STENCIL_OP_INCREMENT_AND_CLAMP : VK_STENCIL_OP_KEEP,
@@ -343,12 +357,21 @@ void UiRenderer::createPipelines()
             .renderPass = m_render_pass};
         VkPipeline pipeline = nullptr;
         check(vkCreateGraphicsPipelines(m_device, nullptr, 1, &info, nullptr, &pipeline), "creating a pipeline");
-        m_pipelines[i] = {m_device, pipeline};
+        pipelines[i] = {m_device, pipeline};
     }
+    return pipelines;
 }
 
-void UiRenderer::beginFrame(VkCommandBuffer commands, VkExtent2D size)
+void UiRenderer::convertColours(const std::optional<ColourMatrix> & matrix)
 {
+    Pipelines converting = matrix ? createPipelines(matrix) : Pipelines();
+    m_device.waitForAll();
+    m_converting = std::move(converting);
+}
+
+void UiRenderer::beginFrame(VkCommandBuffer commands, VkExtent2D size, bool converts)
+{
+    m_used = converts && m_converting.front() ? &m_converting : &m_pipelines;
     collectGarbage(m_device.finished());
     m_commands = commands;
     m_size = size;
@@ -496,7 +519,7 @@ void UiRenderer::draw(const Geometry & geometry, Rml::Vector2f translation, Pipe
     const VkPipelineLayout layout = pipeline == GRADIENT ? m_buffer_pipeline_layout : m_image_pipeline_layout;
     if (m_bound != pipeline)
     {
-        vkCmdBindPipeline(m_commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelines[pipeline]);
+        vkCmdBindPipeline(m_commands, VK_PIPELINE_BIND_POINT_GRAPHICS, (*m_used)[pipeline]);
         m_bound = pipeline;
     }
     if (set)

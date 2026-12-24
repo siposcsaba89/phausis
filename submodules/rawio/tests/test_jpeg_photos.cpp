@@ -3,7 +3,7 @@
 #include <turbojpeg.h>
 #include <rawio/jpeg_files.h>
 #include <rawio/photo_files.h>
-#include "../src/icc_reader.h"
+#include <rawio/icc_reader.h>
 #include "photo_builder.h"
 
 using model::ErrorCode;

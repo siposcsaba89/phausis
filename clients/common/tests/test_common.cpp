@@ -168,12 +168,14 @@ TEST_F(ClientFiles, ExportSettingsAreKeptAndBadOnesIgnored)
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.exporting = wanted;
         settings.importing = importing;
+        settings.screen_colours = {{"a screen", "standard"}};
         settings.renaming = {.has_date = false, .number = core::NumberPart::Counter};
         return {};
     }));
     EXPECT_EQ(common::readSettings(disk, file)->exporting, wanted);
     EXPECT_EQ(common::readSettings(disk, file)->importing, importing);
     EXPECT_EQ(common::readSettings(disk, file)->renaming, (common::RenameSettings{false, core::NumberPart::Counter}));
+    EXPECT_EQ(common::readSettings(disk, file)->screen_colours.at("a screen"), "standard");
     EXPECT_NE(disk.read(file, 10000)->find("other"), std::string::npos);
 }
 

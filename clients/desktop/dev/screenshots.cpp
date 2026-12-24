@@ -108,6 +108,10 @@ void showFilters(Application & application, Script & script, const std::string &
             "#menu div:nth-child(" + std::to_string(item) + ") button")));
         script.settle();
     };
+    open("#screen-button");
+    save("screen_colours_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
     open("#sort-list");
     save("sorting_" + name);
     choose(4);

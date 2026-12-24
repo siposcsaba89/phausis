@@ -72,6 +72,8 @@ add_library(desktop_logic STATIC
     src/logic/label_timer.h
     src/logic/popup.cpp
     src/logic/popup.h
+    src/logic/screen_matrix.cpp
+    src/logic/screen_matrix.h
     src/logic/spot_tool.cpp
     src/logic/spot_tool.h
     src/logic/texts.cpp
@@ -87,7 +89,7 @@ add_library(desktop_logic STATIC
 target_include_directories(desktop_logic PUBLIC src)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE SDL3::SDL3 nlohmann_json::nlohmann_json)
+target_link_libraries(desktop_logic PUBLIC ::catalog ::core ::model PRIVATE ::rawio SDL3::SDL3 nlohmann_json::nlohmann_json)
 if (WIN32)
     target_sources(desktop_logic PRIVATE src/system/collation_windows.cpp)
     target_compile_definitions(desktop_logic PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -105,7 +107,7 @@ file(MAKE_DIRECTORY ${SHADER_FOLDER})
 foreach(shader ui.vert colour.frag texture.frag marked_texture.frag gradient.frag)
     add_custom_command(OUTPUT ${SHADER_FOLDER}/${shader}.inc
         COMMAND ${GLSLC} -O -mfmt=c -o ${SHADER_FOLDER}/${shader}.inc ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}
-        DEPENDS shaders/${shader})
+        DEPENDS shaders/${shader} shaders/to_screen.glsl)
     list(APPEND SHADER_FILES ${SHADER_FOLDER}/${shader}.inc)
 endforeach()
 
@@ -203,6 +205,8 @@ add_library(desktop_app STATIC
     src/app/rename_dialog.h
     src/app/resources.cpp
     src/app/resources.h
+    src/app/screen_colour_tasks.cpp
+    src/app/screen_colour_tasks.h
     src/app/settings_tasks.cpp
     src/app/settings_tasks.h
     src/app/shapes.cpp
@@ -225,6 +229,7 @@ add_library(desktop_app STATIC
     src/app/ui.h
     src/system/file_browser.h
     src/system/folders.h
+    src/system/screen_colours.h
     third_party/rmlui/RmlUi_Platform_SDL.cpp
     third_party/rmlui/RmlUi_Platform_SDL.h
 )
@@ -232,10 +237,11 @@ target_include_directories(desktop_app SYSTEM PUBLIC third_party/rmlui)
 target_compile_definitions(desktop_app PUBLIC RMLUI_SDL_VERSION_MAJOR=3)
 if (WIN32)
     target_sources(desktop_app PRIVATE src/system/file_browser_windows.cpp src/system/folder_watcher_windows.cpp
-        src/system/folders_windows.cpp)
-    target_link_libraries(desktop_app PUBLIC cfgmgr32)
+        src/system/folders_windows.cpp src/system/screen_colours_windows.cpp)
+    target_link_libraries(desktop_app PUBLIC cfgmgr32 dxgi gdi32)
 else()
-    target_sources(desktop_app PRIVATE src/system/file_browser_linux.cpp src/system/folders_linux.cpp)
+    target_sources(desktop_app PRIVATE src/system/file_browser_linux.cpp src/system/folders_linux.cpp
+        src/system/screen_colours_linux.cpp)
 endif()
 target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu clients_common ::rawio)
 
@@ -282,6 +288,7 @@ if (BUILD_DESKTOP_DEV)
         dev/preview_renderer.cpp
         dev/preview_renderer.h
         dev/report.h
+        dev/screen_colour_checks.cpp
         dev/screenshots.cpp
         dev/spot_checks.cpp
         dev/script.cpp
@@ -320,6 +327,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_histogram.cpp
         tests/test_import.cpp
         tests/test_photo_data.cpp
+        tests/test_screen_colours.cpp
         tests/test_selection.cpp
         tests/test_texts.cpp
         tests/test_window_logic.cpp

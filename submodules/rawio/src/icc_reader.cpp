@@ -1,4 +1,4 @@
-#include "icc_reader.h"
+#include "rawio/icc_reader.h"
 
 #include <algorithm>
 #include <cmath>
@@ -119,8 +119,16 @@ uint8_t encoded(float linear)
     return encoding()[size_t(std::clamp(linear, 0.0f, 1.0f) * CODES + 0.5f)];
 }
 
-bool isSrgb(const RgbProfile & profile, const Eigen::Matrix3f & to_srgb)
+const Eigen::Matrix3f & fromXyzToSrgb()
 {
+    static const Eigen::Matrix3f matrix = parseRgbProfile(srgbProfile())->to_xyz.inverse();
+    return matrix;
+}
+}
+
+bool isSrgb(const RgbProfile & profile)
+{
+    const Eigen::Matrix3f to_srgb = fromXyzToSrgb() * profile.to_xyz;
     if ((to_srgb - Eigen::Matrix3f::Identity()).cwiseAbs().maxCoeff() > 0.005f)
         return false;
     for (const auto & curve : profile.to_linear)
@@ -128,7 +136,6 @@ bool isSrgb(const RgbProfile & profile, const Eigen::Matrix3f & to_srgb)
             if (std::abs(int(encoded(curve[i])) - int(i)) > 1)
                 return false;
     return true;
-}
 }
 
 std::optional<RgbProfile> parseRgbProfile(std::span<const uint8_t> icc)
@@ -162,10 +169,9 @@ RgbProfile adobeRgb()
 
 void convertToSrgb(model::Image & image, const RgbProfile & profile)
 {
-    static const Eigen::Matrix3f from_xyz = parseRgbProfile(srgbProfile())->to_xyz.inverse();
-    const Eigen::Matrix3f to_srgb = from_xyz * profile.to_xyz;
-    if (isSrgb(profile, to_srgb))
+    if (isSrgb(profile))
         return;
+    const Eigen::Matrix3f to_srgb = fromXyzToSrgb() * profile.to_xyz;
     const auto & [red, green, blue] = profile.to_linear;
     for (size_t i = 0; i + 2 < image.pixels.size(); i += 3)
     {

@@ -125,6 +125,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "reverse_order"},
     {.name = "measure_sharpness"},
     {.name = "stop_measuring"},
+    {.name = "screen_colours"},
     {.name = "open_selected", .key = {KeyPress::Return}, .scope = Scope::Gallery},
     {.name = "go_left", .key = {KeyPress::Left}, .scope = Scope::Gallery, .repeats = true},
     {.name = "go_right", .key = {KeyPress::Right}, .scope = Scope::Gallery, .repeats = true},

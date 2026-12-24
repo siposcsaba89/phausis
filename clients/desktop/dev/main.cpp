@@ -31,6 +31,9 @@ struct DevOptions
     std::optional<std::filesystem::path> checks;
     std::optional<std::filesystem::path> catalogue;
     std::optional<std::filesystem::path> screenshots;
+    std::optional<std::filesystem::path> screen_colours;
+    std::shared_ptr<ScreenColours> screen = std::make_shared<ScreenColours>("simulated screen"); /// instead of the real one
+    bool convert_images = false;
 };
 
 DevOptions readOptions(int count, char ** arguments)
@@ -85,6 +88,26 @@ DevOptions readOptions(int count, char ** arguments)
             options.checks = fullPath(arguments[++i]);
         else if (next && argument == "--screenshots")
             options.screenshots = fullPath(arguments[++i]);
+        else if (next && argument == "--check-screen-colours")
+        {
+            options.screen_colours = fullPath(arguments[++i]);
+            if (!options.screen->primaries)
+                options.screen->primaries = DISPLAY_P3;
+            options.start.read_screen = [now = options.screen](SDL_Window *) { return *now; };
+        }
+        else if (next && argument == "--screen-primaries")
+        {
+            Primaries screen;
+            if (std::sscanf(arguments[++i], "%f,%f,%f,%f,%f,%f,%f,%f", &screen.red.x, &screen.red.y, &screen.green.x, &screen.green.y,
+                    &screen.blue.x, &screen.blue.y, &screen.white.x, &screen.white.y) != 8)
+            {
+                std::fprintf(stderr, "The primaries are 8 numbers with commas: red, green, blue, white\n");
+                std::exit(1);
+            }
+            options.screen->primaries = screen;
+            options.start.read_screen = [now = options.screen](SDL_Window *) { return *now; };
+            options.convert_images = true;
+        }
         else if (next && argument == "--scale")
             options.start.scale = float(std::atof(arguments[++i]));
         else if (next && argument == "--size")
@@ -137,6 +160,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     }
     Application & application = **created;
     dev::Script script(application);
+    application.graphics().screen().convertImages(options.convert_images);
     script.settle();
     int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
         options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
@@ -145,6 +169,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.measure ? dev::runMeasurements(application, script) :
         options.compare ? dev::measureComparison(application, script) :
         options.spots ? dev::measureSpots(application, script) :
+        options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
         dev::runScreenshots(application, script, *options.screenshots);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();
@@ -183,7 +208,8 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    if (options.checks || options.catalogue || options.measure || options.compare || options.spots || options.gallery || options.scroll || options.screenshots)
+    if (options.checks || options.catalogue || options.measure || options.compare || options.spots || options.gallery || options.scroll || options.screenshots ||
+        options.screen_colours)
         return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
     return runDesktop(std::move(options.start), std::move(create_renderer));
 }

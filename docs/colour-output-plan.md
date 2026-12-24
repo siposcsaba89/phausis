@@ -1,6 +1,7 @@
 # Colours of the screen and of exported files
 
-Written on 2026-12-24. A plan, nothing is built. Questions of the owner: do we support several colour spaces, and do we need them?
+Written on 2026-12-24. M1 and M2 are built, see [implementation-notes.md](implementation-notes.md), "Colours of the screen". M3, W1 and W2
+are not. Section 1 describes the code before M1. Questions of the owner: do we support several colour spaces, and do we need them?
 
 Short answer: today everything is sRGB, and that is right for files. It is wrong on the screen: a wide-gamut monitor shows our
 pictures and our window too colourful, and such monitors are now common. So the screen comes first (packages M1 to M3). A second
@@ -152,6 +153,15 @@ One at a time, in this order. Lane C (window) for M1 to M3 and W2; W1 has no win
 | M3 | Curves of matrix profiles (calibrated screens): a table of 1024 values per channel as a small texture; the message for LUT-only profiles | `logic/screen_matrix.cpp`, `to_screen.glsl`, `ui_renderer.cpp` |
 | W1 | Display P3 files without the window: `colours` in the render request and in the export options, P3 matrix, P3 profile, look photos stay sRGB and say so | `model/render.h`, `model/image_writer.h` (`srgb_profile` becomes a kind of profile), `render_setup.cpp`, `color/profile.{h,cpp}` (matrix by name), `rawio/icc_profile.{h,cpp}`, `jpeg.cpp`, `tiff.cpp`, `exif.cpp`, `core/export.cpp`, `job_commands.cpp` |
 | W2 | "Colours" in the export dialog; the preview of the editor renders in the chosen space and its texture is marked | `export_dialog.cpp`, `picture_flow` (after structure step 3), `photo_texture`/`display_pictures` (the mark), `ui_renderer.cpp` (second matrix), texts |
+
+Different from the plan in M1 and M2:
+
+- The option is `--screen-colours=standard`, also `automatic` and `wide`.
+- Two sets of pipelines instead of a flag, so a screen that needs nothing runs the same shader code as before.
+- DXGI reports Auto Color Management like a plain screen, so only `DisplayConfigGetDeviceInfo` is asked. If it does not answer, Automatic converts nothing.
+- Windows' compatibility switch for old programs is not supported: Windows manages then, and we convert nothing. With the switch on for
+  `pixellight.exe` the colours would be too strong. It is off unless the user sets it.
+- A profile with tables only counts as no profile. The message for it comes with M3.
 
 M1 alone already fixes the owner's screen. W1 and W2 are worth doing only if Display P3 is wanted for photos with the
 "Built-in" or a DNG profile; otherwise stop after M3.
