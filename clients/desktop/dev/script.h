@@ -114,7 +114,8 @@ int runScrollCheck(Application & application, Script & script, bool prepares);
 /// must have been started with the given screen, which can change. The folder gets the pictures.
 int runScreenColourCheck(Application & application, Script & script, ScreenColours & screen, const std::filesystem::path & folder);
 int runMeasurements(Application & application, Script & script);
-/// Goes to the next photos, then waits in the gallery for more than two minutes. For a folder with ten photos.
+/// Goes to the next photos, then waits in the gallery for more than two minutes. For a photo in a folder with ten. With a
+/// folder it only opens the first photo.
 int measureBrowsing(Application & application, Script & script);
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
 }

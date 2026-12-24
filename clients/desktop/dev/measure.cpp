@@ -149,6 +149,16 @@ int measureBrowsing(Application & application, Script & script)
     std::vector<double> first, finished;
     if (!script.settle())
         return 1;
+    if (application.isInGallery())
+    {
+        script.key(SDLK_RIGHT);
+        script.runFor(1500);
+        const double start = now();
+        script.key(SDLK_RETURN);
+        script.waitUntil([&] { return application.firstPictureTime() > 0.0; });
+        std::printf("First photo of this start, until its first picture %.1f ms\n", now() - start);
+        return 0;
+    }
     for (int i = 0; i < PHOTOS; ++i)
     {
         script.runFor(1500);
