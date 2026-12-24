@@ -44,6 +44,7 @@
     "topbar.open_tip": "Open a folder (Ctrl+O)",
     "topbar.reset": "Reset",
     "topbar.reset_tip": "Remove all edits. Undo brings them back.",
+    "topbar.manual_tip": "User manual (F1)",
     "topbar.minimise": "Minimise",
     "topbar.close": "Close",
 
@@ -370,6 +371,7 @@
     "notice.external_change": "Another program changed the edits of {name}. Its version is shown, and undo brings yours back.",
     "notice.profiles_unreadable": "Some camera profiles could not be read, so colours can look different.",
     "notice.no_file_dialog": "The window for choosing could not be opened. Drop the photo or folder here instead.",
+    "notice.no_manual": "The manual could not be opened. It belongs in the folder “manual” of the program.",
     "notice.graphics_lost": "The graphics chip stopped working. Your edits are saved now, and PixelLight closes. Please start it again.",
 
     "close.unsaved_photo": "The edits of {name} could not be saved. Check that the drive is connected and has free space.",

@@ -11,6 +11,8 @@ namespace desktop
 std::filesystem::path programFolder();
 std::optional<std::string> readFile(const std::filesystem::path & file);
 std::filesystem::path fromUtf8(std::string_view text);
+/// For the browser.
+std::string fileUrl(const std::filesystem::path & file);
 
 /// RmlUi's own version cannot open every Windows path.
 class ProgramFiles : public Rml::FileInterface

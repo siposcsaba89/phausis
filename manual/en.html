@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelLight: user manual</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<nav aria-label="Contents">
+<div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="letter"><path d="M192 0H704A192 192 0 0 1 896 192V576A192 192 0 0 1 704 768H384V1024H192A64 64 0 0 1 128 960V64A64 64 0 0 1 192 0Z"/></clipPath></defs><g clip-path="url(#letter)"><rect x="620" width="276" height="276" fill="#e84c68"/><rect x="620" y="492" width="276" height="276" fill="#27ae86"/><rect x="620" y="256" width="276" height="256" fill="#f3b955"/><rect x="364" width="276" height="276" fill="#b96cf0"/><rect x="364" y="492" width="276" height="276" fill="#4cc6e6"/><rect x="128" width="256" height="1024" fill="#5260ea"/><rect x="384" y="256" width="256" height="256" fill="#ffffff"/></g></svg> PixelLight</div>
+<ol>
+<li><a href="#start">First steps</a></li>
+<li><a href="#safe">Your photos are safe</a></li>
+<li><a href="#gallery">Finding and sorting photos</a></li>
+<li><a href="#import">Importing from a camera or card</a></li>
+<li><a href="#develop">Developing a photo</a></li>
+<li><a href="#export">Exporting</a></li>
+<li><a href="#screen">Colours on the screen</a></li>
+<li><a href="#ai">AI programs</a></li>
+<li><a href="#keys">Keys</a></li>
+<li><a href="#cameras">Which cameras work</a></li>
+<li><a href="#help">When something doesn’t work</a></li>
+<li><a href="#credits">Photos in this manual</a></li>
+</ol>
+<p class="language"><a href="hu.html" lang="hu" hreflang="hu">Magyarul</a></p>
+</nav>
+
+<main>
+<h1>PixelLight user manual</h1>
+<p class="lead">PixelLight develops the raw photos of your camera and keeps them in order. This manual shows where to start and which steps are worth knowing.</p>
+<p class="note">This is a <b>beta version</b>. It has been tried on few computers and with few cameras, so expect mistakes. Keep a second copy of important photos, as you should with any program. If something goes wrong, tell the person you got PixelLight from.</p>
+
+<h2 id="start">First steps</h2>
+<p>Five minutes are enough for the first finished photo.</p>
+<ol>
+<li><b>Open a folder.</b> Click the folder button at the top right, press <kbd>Ctrl+O</kbd>, or drop a folder onto the window. The photos in its subfolders are shown too.</li>
+<li><b>Look around.</b> One click selects a photo and shows its data on the right. A double-click opens it for editing.</li>
+<li><b>Try these sliders,</b> in this order: <b>Exposure</b> for the overall brightness, <b>Highlights</b> to the left when the sky is too bright, <b>Shadows</b> to the right when dark parts hide too much, <b>Temperature</b> when the photo looks too blue or too yellow, and <b>Vibrance</b> for stronger colours.</li>
+<li><b>Compare.</b> Press <kbd>Y</kbd> to see the photo before your edits, and again to return. A double-click on a slider sets it back.</li>
+<li><b>Export.</b> Press <kbd>Ctrl+E</kbd> and choose <b>Export</b>. The finished JPEG is in the subfolder “Export” next to the photo.</li>
+</ol>
+<p>You don’t have to save anything. With <b>Gallery</b> at the top, or <kbd>G</kbd>, you go back to all photos.</p>
+
+<figure>
+<div class="picture">
+<img src="pictures/en/gallery.jpg" width="1600" height="1000" alt="The gallery: folders on the left, photos in the middle, the data of the selected photo on the right">
+<i style="left:77.3%;top:8%">1</i><i style="left:12.6%;top:9.5%">2</i><i style="left:20.4%;top:14%">3</i><i style="left:62%;top:9.2%">4</i><i style="left:97%;top:10.3%">5</i><i style="left:33%;top:97.6%">6</i><i style="left:73.9%;top:8%">7</i><i style="left:87.4%;top:8%">8</i>
+</div>
+<ol class="legend">
+<li>Open a folder</li>
+<li>Your folders</li>
+<li>The selected photo</li>
+<li>Filter by stars, flags and more</li>
+<li>Stars, flag and data of the photo</li>
+<li>Order of the photos</li>
+<li>Import from a camera or card</li>
+<li>This manual (<kbd>F1</kbd>)</li>
+</ol>
+</figure>
+
+<figure>
+<div class="picture">
+<img src="pictures/en/editor.jpg" width="1600" height="1000" alt="The editor: the photo on the left, the panel with the settings on the right">
+<i style="left:75%;top:10%">1</i><i style="left:75%;top:25.6%">2</i><i style="left:75%;top:36.6%">3</i><i style="left:75%;top:57.6%">4</i><i style="left:38.6%;top:90%">5</i><i style="left:58.4%;top:90%">6</i><i style="left:63.1%;top:8%">7</i><i style="left:79.1%;top:3.4%">8</i>
+</div>
+<ol class="legend">
+<li>Histogram: dark parts on the left, bright ones on the right</li>
+<li>Adjust, crop, or remove spots</li>
+<li>White balance</li>
+<li>Light: exposure, highlights, shadows and more</li>
+<li>Stars and flags</li>
+<li>Compare with the photo before the edits</li>
+<li>Undo and redo</li>
+<li>Export</li>
+</ol>
+</figure>
+
+<h2 id="safe">Your photos are safe</h2>
+<p><b>PixelLight never changes the raw file.</b> It writes down only what you have set, and calculates the picture from it each time. So you can return to the original at any time, even years later.</p>
+<p>Your edits are saved by themselves, in a small file next to the photo. For <code>IMG_1234.CR2</code> it is <code>IMG_1234.CR2.pixellight.json</code>. It also holds the stars, the flag and all steps, so undo still works after a restart.</p>
+<ul>
+<li><b>Backup:</b> copy the whole folder of photos, including the files that end in <code>.pixellight.json</code>. If you have made presets, also copy <code>%LOCALAPPDATA%\PixelLight\presets</code>.</li>
+<li><b>Moving and renaming:</b> do it in PixelLight. Then the edits and the camera’s JPEG go along. In Explorer you would have to take the <code>.pixellight.json</code> file with the photo yourself.</li>
+<li><b>Folders that can’t be written to,</b> such as a locked card: the edits are kept in <code>%LOCALAPPDATA%\PixelLight\edits</code> instead.</li>
+</ul>
+<p>Uninstalling or updating PixelLight leaves your photos, edits and settings alone.</p>
+
+<h2 id="gallery">Finding and sorting photos</h2>
+<h3>Folders</h3>
+<p>The folders of your computer are on the left (<kbd>Ctrl+B</kbd> hides and shows them). Right-click a folder to add it to the favourites or to create a new one inside. <b>Include subfolders</b> at the bottom decides whether you also see the photos of the folders inside.</p>
+<h3>Stars and flags</h3>
+<p>Press <kbd>1</kbd> to <kbd>5</kbd> to give a photo stars, <kbd>0</kbd> to take them away, <kbd>P</kbd> to flag it as a pick and <kbd>X</kbd> to reject it. <kbd>U</kbd> removes the flag. Rejecting deletes nothing.</p>
+<p class="tip">After an outing, go through the photos once with the arrow keys and use only <kbd>P</kbd> and <kbd>X</kbd>. Then show only the picks and start editing there.</p>
+<h3>Filter and search</h3>
+<p>The row above the photos filters by stars, flag and edits. Under <b>More</b> you find camera, lens, ISO, date and file type. <b>All photos</b> searches all folders that you have opened in PixelLight, not only the present one. <kbd>Ctrl+F</kbd> searches in file names.</p>
+<h3>The sharpest of a series</h3>
+<p>Choose <b>Sharpness</b> under <b>Sort by</b>, and click <b>Calculate</b>. This helps to find the best one of several similar photos. It is only an order, not a judgement: a photo of fog comes behind one of leaves even when it is in focus.</p>
+<h3>Several photos at once</h3>
+<p>Select photos with <kbd>Ctrl</kbd>+click, a range with <kbd>Shift</kbd>+click, or all with <kbd>Ctrl+A</kbd>. Stars, flags, presets, export, renaming, moving and deleting then apply to all of them.</p>
+<figure><img src="pictures/en/selection.jpg" alt="The bar below the photos while three are selected" width="959" height="51"><figcaption>While several photos are selected, the bar below shows what you can do: copy settings, paste them, apply a preset, export, and end the selection.</figcaption></figure>
+<h3>Renaming, moving and deleting</h3>
+<p>Right-click the selected photos:</p>
+<ul>
+<li><b>Rename…</b> (<kbd>F2</kbd>) gives several photos names made of the date, a place and a number. <kbd>Ctrl+Z</kbd> takes it back until you close PixelLight.</li>
+<li><b>Move to folder…</b> takes the edits and the camera’s JPEG along. When the folder is on another drive, the originals are deleted only after the copies have been checked. Moving can’t be undone, but you can move the photos back.</li>
+<li><b>Move to recycle bin…</b> (<kbd>Delete</kbd>) always asks first. You can restore everything from the recycle bin. Where there is none, as on most cards, the photo stays.</li>
+</ul>
+<h3>Tidying the camera’s JPEGs</h3>
+<p>If your camera saves a JPEG with every raw photo, right-click the folder and choose <b>Tidy camera JPEGs…</b> in the menu. They move into a subfolder “JPEG”. When it isn’t sure that a JPEG belongs to a raw photo, it stays where it is. JPEGs without a raw photo can be viewed, rated and moved, but not edited.</p>
+
+<h2 id="import">Importing from a camera or card</h2>
+<ol>
+<li>Switch on the camera and connect it with the cable, or put in the card. Wi-Fi in the camera must be off.</li>
+<li>Click the import button at the top, or press <kbd>Ctrl+I</kbd>.</li>
+<li>Under <b>To</b>, choose the folder with all your photos. Each day gets its own folder in it, for example <code>2020/2020_08_01</code>.</li>
+<li>Remove the tick of days you don’t want. Click the arrow of a day to see its photos and untick single ones.</li>
+<li>Click <b>Import</b>.</li>
+</ol>
+<figure><img src="pictures/en/import.jpg" width="1125" height="920" alt="The import window with the photos of one day, two of them without a tick"><figcaption>Two photos of this day have no tick and stay in the camera.</figcaption></figure>
+<h3>What counts as already imported</h3>
+<p>PixelLight offers only what is new. It remembers each file it has copied by name, size and time. So a photo that you have imported and then moved or deleted isn’t offered again. It also skips files that are already in the folder of their day.</p>
+<p>If you copied your photos in another way until now, click <b>Read my photos</b> once. PixelLight then looks through your folder and knows which photos you have. With <b>Mark as imported</b>, photos you don’t want at all are no longer offered.</p>
+<h3>Before you format the card</h3>
+<p>Each copy is read again and compared with what came from the camera, and nothing in the camera or on the card is changed or deleted. Nevertheless, <b>look at the imported photos before you format a card</b>, and check the number of files: videos are copied only when you switch it on, and other files never.</p>
+<p class="note">The import is new in this beta and has so far been checked only with simulated cameras, not yet with a real camera or card. Keep the card until you have seen your photos on the computer.</p>
+
+<h2 id="develop">Developing a photo</h2>
+<figure class="panel"><img src="pictures/en/panel.jpg" width="386" height="1654" alt="The panel with all sections from the profile to the details"></figure>
+<p>The panel on the right follows the usual order, so you can simply work from top to bottom. Nothing has to be used, and you can go back to a section at any time.</p>
+<p>A double-click on a slider sets it back, and a click on the number lets you type a value. A click on the name of a section folds it, and a right-click moves it up or down.</p>
+<h3>Profile</h3>
+<p>The profile decides how the colours look at the start. For <a href="#cameras">some cameras</a> there is one that resembles the camera’s own JPEGs. For the others it is <b>Built-in</b>.</p>
+<p class="tip">Choose the profile first, because it changes brightness and colours of the whole photo.</p>
+<h3>White balance</h3>
+<p>Makes white look white. <b>Auto</b> estimates it from the photo. With <b>Pick</b> (<kbd>W</kbd>), click something that should be grey or white, such as a wall or paper.</p>
+<p class="tip">An evening photo may stay warm. If the result of <b>Auto</b> looks too cold, go back to <b>As shot</b>.</p>
+<h3>Light</h3>
+<p><b>Exposure</b> changes the whole photo. <b>Highlights</b> and <b>Shadows</b> change only the bright or the dark parts, <b>Whites</b> and <b>Blacks</b> the very ends. <b>Contrast</b> pulls bright and dark further apart. <b>Repair highlights</b> is on: it estimates the colour of small places where the camera has recorded too much light.</p>
+<p class="tip">First set the exposure for the most important part of the photo, such as a face. Then bring back the sky with <b>Highlights</b>.</p>
+<h3>Histogram and tone curve</h3>
+<p>The histogram at the top shows how much of the picture is dark (left) and bright (right). The numbers below it tell how much has lost its detail, and <b>Clipping</b> (<kbd>J</kbd>) marks these places in the photo: blue is too dark, red too bright.</p>
+<p>The <b>tone curve</b> is for finer work and is folded at the start. Click to add a point, pull it up for brighter and down for darker. The grey shape behind it shows which tones the photo has.</p>
+<p class="tip">For a bit more depth, pull a point on the left slightly down and one on the right slightly up, as in the picture.</p>
+<h3>Colour</h3>
+<p><b>Vibrance</b> strengthens mainly the pale colours and is careful with skin. <b>Saturation</b> changes all colours equally.</p>
+<p class="tip"><b>Saturation</b> at −100 gives a black-and-white photo.</p>
+<h3>Detail</h3>
+<p><b>Sharpening</b> and <b>Noise reduction</b> are already set to suit the photo and its ISO. Change them when a photo looks too soft or too grainy.</p>
+<p class="tip">Judge both at 100%: a double-click on the photo switches between 100% and the whole photo.</p>
+<h3>Lens</h3>
+<p><b>Colour fringes</b> removes thin coloured lines at edges, <b>Distortion</b> makes bent lines straight, and <b>Dark corners</b> brightens the corners. The data comes from the photo or from a list of lenses, and colour fringes can also be measured in the photo itself. “No data for this lens” means that nothing is corrected.</p>
+<p class="tip">You rarely need to touch this. Switch <b>Dark corners</b> off if you like the darker edge.</p>
+<h3>Crop and straighten</h3>
+<p>Press <kbd>C</kbd>, or click <b>Crop</b> above the panel. Drag the corners, choose a ratio, and straighten the photo with the slider. <kbd>Enter</kbd> applies it, <kbd>Esc</kbd> cancels. Nothing is lost: open the tool again, and the whole photo is there.</p>
+<figure><img src="pictures/en/crop.jpg" width="1600" height="1000" alt="The crop tool with a frame around a house"></figure>
+<h3>Spots</h3>
+<p>Dust on the sensor shows as small dark spots, mostly in the sky. Press <kbd>Q</kbd> and click them. Each is covered with an area beside it. The wheel changes the size of a circle, and you can drag both circles. <kbd>H</kbd> hides them.</p>
+<p class="tip">Do this at 100%, and use the small map (<kbd>M</kbd>) to move around. It is meant for small spots, not for people or cables.</p>
+<h3>Before and after</h3>
+<p><kbd>Y</kbd> shows the photo before the edits. <kbd>Shift+Y</kbd> shows both sides with a line that you can drag. The buttons for both are below the photo.</p>
+<figure><img src="pictures/en/compare.jpg" width="1600" height="1000" alt="The same landscape before the edits on the left and after them on the right"></figure>
+<h3>The same look for other photos</h3>
+<p>Press <kbd>Ctrl+C</kbd> on the finished photo, select others in the gallery and press <kbd>Ctrl+V</kbd>. Crop, turn and spots are left out. <kbd>Ctrl+Shift+V</kbd> lets you choose what is pasted.</p>
+<p>To keep a look for later, save it as a <b>preset</b>: click the bookmark at the top and choose <b>Save as preset…</b> there.</p>
+<p class="tip">Leave the white balance out of a preset, as PixelLight suggests. It belongs to the light of one photo.</p>
+<h3>Undo</h3>
+<p><kbd>Ctrl+Z</kbd> takes back one step after the other, <kbd>Ctrl+Y</kbd> repeats them. <b>Reset</b> at the top removes all edits, and undo brings them back.</p>
+
+<h2 id="export">Exporting</h2>
+<p>To send, print or publish a photo, export it with <kbd>Ctrl+E</kbd>. In the gallery this works for all selected photos together.</p>
+<figure class="dialog"><img src="pictures/en/export.jpg" width="575" height="548" alt="The export window with folder, size, file type and quality"></figure>
+<ul>
+<li><b>Folder:</b> the files go into a subfolder “Export” next to the photo, unless you choose another one.</li>
+<li><b>Size:</b> <b>Full size</b> for printing. For sending, 2048 pixels are usually enough. The number is the longest side, and small photos are never enlarged.</li>
+<li><b>File type:</b> <b>JPEG</b> for nearly everything. <b>TIFF, 16-bit</b> only when you want to go on editing in another program, because these files are very large.</li>
+<li><b>Existing files:</b> with <b>Keep</b>, a second export gets the name “IMG_1234 (2).jpg”. With <b>Replace earlier exports</b>, PixelLight replaces only files that it has made itself and nobody has changed since.</li>
+</ul>
+<p>Exported photos have the colour space sRGB, which phones, browsers and photo labs expect.</p>
+
+<h2 id="screen">Colours on the screen</h2>
+<p><b>Automatic</b> asks the screen for its colours and is right for most. Choose <b>Standard (sRGB)</b> when photos look pale in PixelLight, and <b>Wide colours</b> when they look too colourful, with orange-red faces. The button with the screen is at the bottom right of the gallery, and the choice affects only what you see, never the exported photo.</p>
+
+<h2 id="ai">AI programs</h2>
+<p>An AI program on your computer can sort and edit your photos with PixelLight if it supports MCP, a common way of connecting such programs. <b>Nothing is connected until you do it yourself,</b> and then the AI program gets only the folders that you allow. The file <code>connect-ai-programs.txt</code> in the program folder explains the steps.</p>
+<p>Close the window of PixelLight before an AI program uses it: only one of them can work with your edits at a time. After that it can take up to two minutes until the window can be opened again.</p>
+
+<h2 id="keys">Keys</h2>
+<div class="table">
+<h3>Everywhere</h3>
+<table class="keys">
+<tr data-actions="open_folder"><td><kbd>Ctrl+O</kbd></td><td>Open a folder</td></tr>
+<tr data-actions="open_photo"><td><kbd>Ctrl+Shift+O</kbd></td><td>Open a photo</td></tr>
+<tr data-actions="import"><td><kbd>Ctrl+I</kbd></td><td>Import from a camera, card or folder</td></tr>
+<tr data-actions="export"><td><kbd>Ctrl+E</kbd></td><td>Export</td></tr>
+<tr data-actions="show_gallery show_editor"><td><kbd>G</kbd> <kbd>E</kbd></td><td>Gallery, editor</td></tr>
+<tr data-actions="undo redo"><td><kbd>Ctrl+Z</kbd> <kbd>Ctrl+Y</kbd> <kbd>Ctrl+Shift+Z</kbd></td><td>Undo, redo (two ways)</td></tr>
+<tr data-actions="copy_settings paste_settings choose_settings"><td><kbd>Ctrl+C</kbd> <kbd>Ctrl+V</kbd> <kbd>Ctrl+Shift+V</kbd></td><td>Copy settings, paste them, choose what is pasted</td></tr>
+<tr data-actions="rate_0 rate_1 rate_2 rate_3 rate_4 rate_5"><td><kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>No stars, one to five stars</td></tr>
+<tr data-actions="pick reject unflag"><td><kbd>P</kbd> <kbd>X</kbd> <kbd>U</kbd></td><td>Flag as pick, flag as rejected, remove flag</td></tr>
+<tr data-actions="rename"><td><kbd>F2</kbd></td><td>Rename</td></tr>
+<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Move to the recycle bin; in the spots tool, remove the selected circle</td></tr>
+<tr data-actions="search"><td><kbd>Ctrl+F</kbd></td><td>Search file names</td></tr>
+<tr data-actions="new_folder"><td><kbd>Ctrl+Shift+N</kbd></td><td>New folder</td></tr>
+<tr data-actions="menu"><td><kbd>Menu</kbd> <kbd>Shift+F10</kbd></td><td>Menu, as with a right-click</td></tr>
+<tr data-actions="full_screen"><td><kbd>F11</kbd></td><td>Full screen</td></tr>
+<tr data-actions="open_manual"><td><kbd>F1</kbd></td><td>This manual</td></tr>
+<tr data-actions="cancel"><td><kbd>Esc</kbd></td><td>Cancel, close, or end the selection</td></tr>
+</table>
+<h3>Gallery</h3>
+<table class="keys">
+<tr data-actions="open_selected"><td><kbd>Enter</kbd></td><td>Open the selected photo</td></tr>
+<tr data-actions="go_left go_right go_up go_down go_page_up go_page_down go_first go_last"><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Go to another photo</td></tr>
+<tr data-actions="select_left select_right select_up select_down select_page_up select_page_down select_first select_last"><td><kbd>Shift+←</kbd> <kbd>Shift+→</kbd> <kbd>Shift+↑</kbd> <kbd>Shift+↓</kbd> <kbd>Shift+Page Up</kbd> <kbd>Shift+Page Down</kbd> <kbd>Shift+Home</kbd> <kbd>Shift+End</kbd></td><td>Select up to there</td></tr>
+<tr data-actions="select_all"><td><kbd>Ctrl+A</kbd></td><td>Select all</td></tr>
+<tr data-actions="toggle_folders toggle_info"><td><kbd>Ctrl+B</kbd> <kbd>I</kbd></td><td>Show or hide the folders, the photo data</td></tr>
+</table>
+<h3>Editor</h3>
+<table class="keys">
+<tr data-actions="previous next"><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous photo, next photo</td></tr>
+<tr data-actions="zoom_fit zoom_full toggle_zoom"><td><kbd>Ctrl+0</kbd> <kbd>Ctrl+1</kbd> <kbd>Z</kbd></td><td>Whole photo, 100%, switch between them</td></tr>
+<tr data-actions="toggle_map"><td><kbd>M</kbd></td><td>Small map while zoomed in</td></tr>
+<tr data-actions="mark_clipping"><td><kbd>J</kbd></td><td>Mark parts that are too dark or too bright</td></tr>
+<tr data-actions="show_before compare"><td><kbd>Y</kbd> <kbd>\</kbd> <kbd>Shift+Y</kbd></td><td>Before the edits (two keys), comparison with a line</td></tr>
+<tr data-actions="pick_white_balance"><td><kbd>W</kbd></td><td>Pick the white balance in the photo</td></tr>
+<tr data-actions="toggle_crop finish_crop"><td><kbd>C</kbd> <kbd>Enter</kbd></td><td>Crop, apply the crop</td></tr>
+<tr data-actions="turn_left turn_right"><td><kbd>Shift+R</kbd> <kbd>R</kbd></td><td>Turn left, turn right</td></tr>
+<tr data-actions="toggle_spots toggle_circles"><td><kbd>Q</kbd> <kbd>H</kbd></td><td>Spots, show or hide their circles</td></tr>
+</table>
+</div>
+<h3>With the mouse</h3>
+<div class="table">
+<table class="keys">
+<tr><td>Double-click a photo in the gallery</td><td>Open it for editing</td></tr>
+<tr><td>Double-click the photo in the editor</td><td>Switch between the whole photo and 100%</td></tr>
+<tr><td>Wheel on the photo</td><td>Zoom in and out</td></tr>
+<tr><td>Double-click a slider</td><td>Set it back</td></tr>
+<tr><td>Right-click</td><td>Menu for photos, folders and the sections of the panel</td></tr>
+</table>
+</div>
+
+<h2 id="cameras">Which cameras work</h2>
+<p>PixelLight opens raw files with the endings CR2, CR3, NEF, ARW, ORF and DNG, but not those of every camera. The simplest test is to open a folder with your own photos. A photo that isn’t supported is marked with “Cannot be read” and isn’t changed.</p>
+<div class="table">
+<table class="cameras">
+<tr><th>Canon CR3</th><td>These 26 cameras: EOS R, Ra, RP, R1, R3, R5, R5 C, R5 Mark II, R6, R6 Mark II, R7, R8, R10, R50, R100; EOS 90D, 250D (Rebel SL3, Kiss X10, 200D Mark II), 850D (Rebel T8i, Kiss X10i), EOS-1D X Mark III; EOS M50 (Kiss M), M50 Mark II (Kiss M2), M6 Mark II, M200; PowerShot G5 X Mark II, G7 X Mark III, SX70 HS.</td></tr>
+<tr><th>Canon CR2</th><td><b>Opens:</b> EOS 5D Mark III, 5D Mark IV, 5DS, 5DS R, 6D, 6D Mark II, 70D, 77D (9000D), 80D, 100D (Rebel SL1), 200D (Rebel SL2), 650D (Rebel T4i), 700D (Rebel T5i), 800D (Rebel T7i), 1100D (Rebel T3), EOS M, EOS-1D X Mark II.<br><b>Doesn’t open:</b> EOS 5D Mark II, 7D, 7D Mark II, 50D, 60D, 600D (Rebel T3i), 750D (Rebel T6i), 1300D (Rebel T6), 2000D (Rebel T7), EOS-1D Mark IV, EOS M3, M5, M6, M10, M100, and the PowerShot cameras with CR2 that we could check. Other cameras weren’t checked.</td></tr>
+<tr><th>Nikon NEF</th><td>These 73 cameras: Z 5, Z 6, Z 6II, Z6III, Z 7, Z 7II, Z 8, Z 9, Z 30, Z 50, Z f, Z fc; D2H, D2Hs, D2X, D2Xs, D3, D3S, D3X, D4, D4S, D5, D6, Df; D40, D40X, D50, D60, D70, D70s, D80, D90, D200, D300, D300S, D500, D600, D610, D700, D750, D780, D800, D800E, D810, D810A, D850; D3000, D3100, D3200, D3300, D3400, D3500, D5000, D5100, D5200, D5300, D5500, D5600, D7000, D7100, D7200, D7500; Nikon 1 AW1, J1, J2, J3, J4, J5, S1, S2, V1, V2, V3.</td></tr>
+<tr><th>Sony ARW</th><td>Depends on how the file is written, not on a list. Files of the α, NEX, RX and ZV cameras are mostly recognised, uncompressed or compressed. Those of the NEX-3 and of old DSLRs such as the α200 and α900 don’t open, and neither do “lossless compressed” files in a reduced size.</td></tr>
+<tr><th>Olympus and OM System ORF</th><td>Also depends on the file. Files of most cameras since the E-3 are recognised. High-resolution shots of some cameras, such as the E-M5 Mark II, and files of the oldest cameras, such as the E-300, don’t open.</td></tr>
+<tr><th>DNG</th><td>Opens when it holds the original data of a usual colour sensor. DNG files that another program has already converted (linear DNG), and those of black-and-white cameras, don’t open.</td></tr>
+</table>
+</div>
+<h3>What never opens</h3>
+<p>Fujifilm (RAF) including X-Trans sensors, Panasonic (RW2) and all other endings, Nikon files with <b>High Efficiency</b> compression, Nikon Coolpix (NRW), and the small raw sizes of Canon and Nikon (sRAW, mRAW, RAW S). For Canon’s C-RAW and Nikon’s “lossless compressed” there is no such limit.</p>
+<h3>How good are the colours?</h3>
+<ul>
+<li><b>A look like the camera’s own JPEGs</b> exists for 12 cameras. It is well tested for the Canon EOS 77D and 800D, Sony α7 II and α7 III and the OM System OM-1. It is <b>provisional</b>, made from few photos, for the Canon EOS 700D, Sony α6300, α7 IV and α9 III and the Olympus E-M10 Mark II, E-M1 Mark II and E-M1 Mark III.</li>
+<li><b>Other cameras with CR3, NEF, ARW, ORF and DNG</b> start with the profile <b>Built-in</b>. It uses the colour data of the camera model or of the file. The colours should be right, but the photo can look different from the camera’s JPEG.</li>
+<li><b>Other Canon cameras with CR2</b> have only approximate colours: PixelLight has colour data only for the 77D and 800D and uses it for them too. Check skin and strong reds, and adjust them if needed.</li>
+</ul>
+<h3>What has been tested</h3>
+<p>Thoroughly only the Canon EOS 77D, with more than a thousand photos. For the other cameras there were single sample files: for about 40 of the CR3 and NEF cameras, and for a few with CR2, ARW and ORF. Compact cameras such as the G7 X Mark III need a lens correction that PixelLight doesn’t have, so their photos stay dark and bent towards the corners.</p>
+
+<h2 id="help">When something doesn’t work</h2>
+<h3>Windows warns about the installer</h3>
+<p>The installer isn’t signed, so Windows says that it protected your PC. Click <b>More info</b> and then <b>Run anyway</b>, but only if you got the file from someone you trust.</p>
+<h3>PixelLight doesn’t start</h3>
+<p>PixelLight needs 64-bit Windows 10 or 11 and a graphics card or chip with Vulkan. If a window says “PixelLight cannot start”, install the newest driver from the site of its maker (NVIDIA, AMD or Intel) and restart the computer. So far PixelLight has been tested only on an NVIDIA GeForce GTX 1080. If an AI program has just used PixelLight, close it and wait two minutes.</p>
+<h3>A photo doesn’t open</h3>
+<p>See whether your camera is in the list <a href="#cameras">above</a>. If it is, and other photos of it open, the file is probably damaged: copy it from the card again. If none of them open, tell the person you got PixelLight from, and mention the camera.</p>
+<h3>The camera doesn’t appear in the import</h3>
+<p>Is it switched on, with its Wi-Fi off? Close other programs that use the camera, such as EOS Utility. If that doesn’t help, put the card into a card reader.</p>
+<h3>Photos look less sharp than expected</h3>
+<p>With little graphics memory, PixelLight shows large photos without sharpening and noise reduction, and tells you so. Close other programs that use the graphics card.</p>
+<h3>Where the settings are</h3>
+<p>In <code>%LOCALAPPDATA%\PixelLight</code>. Type this into the address line of Explorer. If you delete <code>settings.json</code> while PixelLight is closed, it starts with its original settings. Don’t delete the folders <code>edits</code> and <code>presets</code>.</p>
+
+<h2 id="credits">Photos in this manual</h2>
+<p>The photos in the pictures come from raw.pixls.us, a collection of sample files. Their authors have released them under the licence <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>. Some have been edited for the pictures.</p>
+<ul class="credits">
+<li data-photo="Coast/DSC_1561.NEF">Rocks in the sea, Nikon D3400: <a href="https://raw.pixls.us/getfile.php/1561/nice/Nikon%20-%20D3400%20-%2012bit%2012bit%20compressed%20(Lossy%20(type%202))%20(3:2).NEF">raw.pixls.us/1561</a></li>
+<li data-photo="Hills/DSC_8079.NEF">Green hills, Nikon D200: <a href="https://raw.pixls.us/getfile.php/8079/nice/Nikon%20-%20D200%20-%2012bit%20compressed%20(Lossy%20(type%201))%20(3:2).nef">raw.pixls.us/8079</a></li>
+<li data-photo="Hills/DSC_2902.NEF">Trees, Nikon D3500: <a href="https://raw.pixls.us/getfile.php/2902/nice/Nikon%20-%20D3500%20-%2012bit%2012bit%20compressed%20(Lossy%20(type%202))%20(3:2).NEF">raw.pixls.us/2902</a></li>
+<li data-photo="Town/IMG_5051.CR3">Town in winter, Canon EOS R3: <a href="https://raw.pixls.us/getfile.php/5051/nice/Canon%20-%20EOS%20R3%20-%203:2.CR3">raw.pixls.us/5051</a></li>
+<li data-photo="Hills/DSC_1325.NEF">Trees, Nikon D90: <a href="https://raw.pixls.us/getfile.php/1325/nice/Nikon%20-%20D90%20-%2012bit%2012bit%20compressed%20(Lossy%20(type%202))%20(3:2).NEF">raw.pixls.us/1325</a></li>
+<li data-photo="Garden/IMG_5635.CR3">Flower, Canon EOS R7: <a href="https://raw.pixls.us/getfile.php/5635/nice/Canon%20-%20EOS%20R7%20-%203:2.CR3">raw.pixls.us/5635</a></li>
+<li data-photo="Garden/IMG_7897.CR3">Flowers, Canon EOS R100: <a href="https://raw.pixls.us/getfile.php/7897/nice/Canon%20-%20EOS%20R100%20-%20CRAW%20(3:2).CR3">raw.pixls.us/7897</a></li>
+<li data-photo="Garden/IMG_4515.CR3">Chives, Canon EOS R: <a href="https://raw.pixls.us/getfile.php/4515/nice/Canon%20-%20EOS%20R%20-%203:2.CR3">raw.pixls.us/4515</a></li>
+<li data-photo="Animals/DSC_1883.NEF">Vulture, Nikon 1 J5: <a href="https://raw.pixls.us/getfile.php/1883/nice/Nikon%20-%201%20J5%20-%2012bit%2012bit%20compressed%20(Lossy%20(type%202))%20(3:2).nef">raw.pixls.us/1883</a></li>
+<li data-photo="At home/IMG_4662.CR3">Clay figures, Canon EOS R6: <a href="https://raw.pixls.us/getfile.php/4662/nice/Canon%20-%20EOS%20R6%20-%203:2.CR3">raw.pixls.us/4662</a></li>
+<li data-photo="At home/IMG_4694.CR3">Fruit, Canon EOS R5: <a href="https://raw.pixls.us/getfile.php/4694/nice/Canon%20-%20EOS%20R5%20-%203:2.CR3">raw.pixls.us/4694</a></li>
+<li data-photo="At home/DSC_0926.NEF">Fruit, Nikon D300: <a href="https://raw.pixls.us/getfile.php/926/nice/Nikon%20-%20D300%20-%2014bit%2014bit%20uncompressed%20(3:2).NEF">raw.pixls.us/926</a></li>
+<li data-photo="Town/DSC_2218.NEF">House, Nikon D5: <a href="https://raw.pixls.us/getfile.php/2218/nice/Nikon%20-%20D5%20-%2014bit%2014bit%20compressed%20(Lossy%20(type%202))%20(3:2).NEF">raw.pixls.us/2218</a></li>
+<li data-photo="Town/DSC_3647.NEF">Park and town, Nikon Z 50: <a href="https://raw.pixls.us/getfile.php/3647/nice/Nikon%20-%20Z%2050%20-%2014bit%2014bit%20compressed%20(3:2).NEF">raw.pixls.us/3647</a></li>
+<li data-photo="Town/IMG_6053.CR3">River, Canon PowerShot G7 X Mark III: <a href="https://raw.pixls.us/getfile.php/6053/nice/Canon%20-%20PowerShot%20G7%20X%20Mark%20III%20-%203:2.CR3">raw.pixls.us/6053</a></li>
+<li data-photo="Town/IMG_4656.CR3">Flower pot, Canon EOS M50: <a href="https://raw.pixls.us/getfile.php/4656/nice/Canon%20-%20EOS%20M50%20-%203:2.CR3">raw.pixls.us/4656</a></li>
+</ul>
+</main>
+</div>
+</body>
+</html>

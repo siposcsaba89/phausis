@@ -101,7 +101,7 @@ std::string thumbnailIn(const fs::path & photo)
 {
     std::string start(size_t(200) << 10, '\0');
     std::ifstream(photo, std::ios::binary).read(start.data(), std::streamsize(start.size()));
-    const size_t first = start.find("\xFF\xD8\xFF"), last = start.find("\xFF\xD9", first);
+    const size_t first = start.find("\xFF\xD8\xFF\xDB"), last = start.find("\xFF\xD9", first);
     return first == start.npos || last == start.npos ? std::string() : start.substr(first, last + 2 - first);
 }
 
@@ -383,7 +383,7 @@ void showImport(Application & application, Script & script, const std::string & 
     std::vector<fs::path> sources;
     script.waitUntil([&] {
         for (const GalleryPhoto & photo : application.gallery().photos())
-            if (photo.stamp.size > 1'000'000 && fs::exists(photo.stamp.path))
+            if (photo.stamp.size > 1'000'000 && fs::exists(photo.stamp.path) && !thumbnailIn(photo.stamp.path).empty())
                 sources.push_back(photo.stamp.path);
         return !sources.empty();
     });
