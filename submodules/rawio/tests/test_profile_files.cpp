@@ -75,14 +75,14 @@ TEST(ProfileFiles, TheShippedOnesNeverChange)
     }
 }
 
-TEST(ProfileFiles, NeutralLookOfThe77DIsOnlyOffered)
+TEST(ProfileFiles, NeutralLookOfThe77DIsForPhotosInThatStyle)
 {
     const rawio::ProfileFiles files = read(SHIPPED_PROFILES);
     const auto listed = files.store->list("Canon EOS 77D");
     const auto neutral = std::ranges::find(listed, color::ProfileId{"Canon EOS 77D Neutral", 1}, &color::ProfileInfo::id);
     ASSERT_NE(neutral, listed.end());
     EXPECT_FALSE(neutral->camera_default);
-    EXPECT_FALSE(neutral->picture_style);
+    EXPECT_EQ(neutral->picture_style, "Neutral");
     EXPECT_TRUE(files.store->build(neutral->id, testCamera()));
 }
 

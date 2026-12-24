@@ -644,8 +644,8 @@ fitted per photo, and with the exposure of the file:
 - Leaving out one day at a time (57 scenes, 17 days): `matrix` 2.42, `matrix_hsm` 2.31, `matrix_stage` 2.23, `full` 2.07. `matrix_stage` is the
   simplest within 0.2 of the best. `--variant` chose it, and the hue/saturation maps also turned blue skies slightly violet.
 - "Auto" is better on two of the 25 scenes, both dark and indoors, by 0.5 and 0.2.
-- The file has no `picture_style` on purpose. `PhotoProfiles::chooseDefault` compares it with the style in the photo, so with the field
-  all unedited 77D photos in "Neutral" would start with this look, also those with only a rating. Edited photos keep theirs.
+- Unedited photos of the 77D and 800D in the style "Neutral" start with this look, also those with only a rating, because `PhotoProfiles::chooseDefault`
+  compares the `picture_style` of the file with the one in the photo. All other styles start with "Auto". Edited photos keep their look.
 
 ## Work packages A6 and A7
 
