@@ -18,6 +18,16 @@ TEST_F(WorkspaceTest, FoldersAreMadeWithGoodNamesOnly)
     EXPECT_EQ(files->folders, std::set<fs::path>{"D:/photos/trip"});
 }
 
+TEST_F(WorkspaceTest, FoldersAreListedWithFullPathsAndByName)
+{
+    for (const char * file : {"D:/photos/trip/a.CR2", "D:/photos/2020/08/b.CR2", "D:/photos/c.CR2"})
+        files->files[file] = "";
+    std::vector<fs::path> listed;
+    core::listFolders(*workspace, "D:/photos", [&](auto result) { listed = std::move(result).value(); });
+    settle();
+    EXPECT_EQ(listed, (std::vector<fs::path>{"D:/photos/2020", "D:/photos/trip"}));
+}
+
 TEST(FoldersOnTheDisk, OnlyEmptyOnesAreRemoved)
 {
     const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_folders_{}",

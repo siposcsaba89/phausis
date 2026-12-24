@@ -1159,7 +1159,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
 
 | File | Job |
 |---|---|
-| `core/folder_changes.h` | `createFolder()`, `deleteEmptyFolder()`, also as the commands `create_folder` and `delete_empty_folder` |
+| `core/folder_changes.h` | `listFolders()`, `createFolder()`, `deleteEmptyFolder()`, also as the commands `list_folders`, `create_folder` and `delete_empty_folder` |
 | `app/dialogs.h`, `ui/dialogs.rml` | One dialog or one context menu. For the next dialog, describe it with a `DialogContent` and call `Dialogs::show()` |
 | `app/file_tasks.h` | What the user does with files: question, start, progress, result. All functions take a list of photos |
 | `logic/file_messages.h` | The sentences about results and errors |

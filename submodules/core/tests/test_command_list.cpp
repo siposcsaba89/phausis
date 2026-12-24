@@ -121,7 +121,7 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
     }
     EXPECT_EQ(names, (std::set<std::string_view>{"get_photo_info", "list_params", "get_edit", "set_params",
         "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "set_crop", "undo", "redo",
-        "get_history", "go_to_history", "copy_settings", "list_photos", "render_preview", "export_start", "job_status", "job_cancel",
+        "get_history", "go_to_history", "copy_settings", "list_photos", "list_folders", "render_preview", "export_start", "job_status", "job_cancel",
         "auto_white_balance", "copy_settings_many", "set_params_many", "reset_params_many", "auto_white_balance_many",
         "rate_photos", "undo_group", "redo_group", "move_photos", "rename_photo", "preview_rename_photos",
         "rename_photos", "recycle_photos", "list_paired_jpegs",
@@ -151,6 +151,7 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"go_to_history", {{"photo", PHOTO}, {"position", 0}}},
         {"copy_settings", {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"exposure", "tint"}}}},
         {"list_photos", {{"folder", "D:/photos"}}},
+        {"list_folders", {{"folder", "D:/photos"}}},
         {"render_preview", {{"photo", PHOTO}, {"longest_side", 800}}},
         {"export_start", {{"photos", Value::List{PHOTO}}, {"folder", "D:/exports"}}},
         {"copy_settings_many", {{"from", OTHER}, {"photos", Value::List{PHOTO}}, {"settings", Value::List{"exposure"}}}},

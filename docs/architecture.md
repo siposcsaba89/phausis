@@ -274,7 +274,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 
 | Tool | Purpose |
 |---|---|
-| `list_photos`, `get_photo_info` | Find |
+| `list_folders`, `list_photos`, `get_photo_info` | Find |
 | `find_photos` | Search by rating, flag, edited, camera, lens, ISO, day and name, in a folder or in everything known, in pages |
 | `list_params`, `get_edit`, `set_params`, `reset_params` | All simple settings, including white balance |
 | `set_tone_curve`, `set_profile`, `list_profiles` | Settings that are not single values |

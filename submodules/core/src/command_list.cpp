@@ -251,6 +251,14 @@ Value describeHistory(const Document & document)
     return Value::Object{{"position", document.history().position()}, {"entries", std::move(entries)}};
 }
 
+Value describeFolders(std::vector<std::filesystem::path> listed)
+{
+    Value::List folders;
+    for (const std::filesystem::path & folder : listed)
+        folders.push_back(toUtf8(folder));
+    return Value::Object{{"folders", std::move(folders)}};
+}
+
 Value describePhotos(std::vector<ListedPhoto> listed)
 {
     Value::List photos;
@@ -829,6 +837,12 @@ std::vector<CommandInfo> describeAll()
                     return startMovingJpegs(workspace, jpegs, name);
                 }, std::move(done));
             }, false, true, true},
+        {"list_folders", "The folders directly in a folder, sorted by name. Links to other places are left out.",
+            {{"folder", "Full path of the folder", ArgumentType::Folder}},
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                listFolders(workspace, Arguments(values).folder("folder"),
+                    withValue<std::vector<std::filesystem::path>>(std::move(done), describeFolders));
+            }, true},
         {"create_folder", "Makes a new folder in an existing one and returns its path. It fails when the name exists already.",
             {{"folder", "Full path of the existing folder", ArgumentType::Folder}, {"name", "Name of the new folder"}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {

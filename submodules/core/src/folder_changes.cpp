@@ -1,5 +1,6 @@
 #include "core/folder_changes.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 #include "exceptions.h"
@@ -19,7 +20,7 @@ void runOnDisk(Workspace & workspace, Work work, std::function<void(model::Resul
         const std::shared_ptr<FileSystem> disk = workspace.services().disk;
         if (!disk)
             return command.finish(std::unexpected(model::Error{model::ErrorCode::Unsupported,
-                "this program cannot change folders"}));
+                "this program cannot read or change folders"}));
         workspace.services().workers->run(WorkKind::Save, [disk, work, resume = command.continueWith<model::Result<void>>(
             [](Command & command, model::Result<void> result) {
                 command.finish(result.transform([] { return CommandResult{true}; }));
@@ -29,6 +30,21 @@ void runOnDisk(Workspace & workspace, Work work, std::function<void(model::Resul
             done(result.transform([](const CommandResult &) {}));
     });
 }
+}
+
+void listFolders(Workspace & workspace, fs::path folder, std::function<void(model::Result<std::vector<fs::path>>)> done)
+{
+    const auto folders = std::make_shared<std::vector<fs::path>>();
+    runOnDisk(workspace, [folder = std::move(folder), folders](FileSystem & disk) {
+        return disk.folderNames(folder).transform([&](std::vector<fs::path> && names) {
+            std::ranges::sort(names);
+            for (const fs::path & name : names)
+                folders->push_back(folder / name);
+        });
+    }, [folders, done = std::move(done)](const model::Result<void> & result) {
+        if (done)
+            done(result.transform([&] { return std::move(*folders); }));
+    });
 }
 
 void createFolder(Workspace & workspace, fs::path parent, std::string name,
