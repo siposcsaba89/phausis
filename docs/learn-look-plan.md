@@ -370,4 +370,12 @@ The time grows because twice as many scenes are fitted and tested.
 - `core::runParallel()` gives the threads to the fitter. The calling worker works too and never waits for a free one.
 - One run over 727 photos of the 77D: the check needs 1.4 s. Learning needs 49 s, with 40 photos chosen, 38 scenes used, error 1.4 (the shipped look has 1.5).
 
-**Open for P11:** `JobStep` reports only the share, not `LookStep` and the counts for the line of text. `file_messages.cpp` has no text for these jobs yet.
+## 13. Window (P11 and P12), done on 2026-12-24
+
+- `app/look_tasks` has the steps, `app/look_list` the list of the own looks, `app/look_pictures` the picture pair, `logic/look_messages` all sentences.
+  A part can add to the drop-down list of a setting with `Part::extendList()`.
+- `JobItem::stage` tells the step and the counts of any long job (`JobStep::report()`).
+- The pair is two `<photo/>` elements in the dialog, `DialogContent::pictures`. The camera picture comes from `JpegPictures`, the other one is a usual
+  request to the renderer, so no pixels are read back.
+- The first name of a look is in the language of the window, and so is the mark of a look from a file (the CLI and MCP use the English one). `rawio` adds a number to a name that is taken.
+- Left out: thumbnails in the list of the photos left out, and the step in the answer of `job_status`.

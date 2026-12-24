@@ -56,9 +56,10 @@ void deleteLook(Workspace & workspace, color::ProfileId id, LookDone<void> done)
     runOnLooks<void>(workspace, [id = std::move(id)](model::LookLibrary & looks) { return looks.remove(id); }, std::move(done));
 }
 
-void importLook(Workspace & workspace, fs::path file, LookDone<model::SavedLook> done)
+void importLook(Workspace & workspace, fs::path file, LookDone<model::SavedLook> done, std::string mark)
 {
-    runOnLooks<model::SavedLook>(workspace, [file = std::move(file)](model::LookLibrary & looks) { return looks.importFile(file); },
+    runOnLooks<model::SavedLook>(workspace, [file = std::move(file), mark = std::move(mark)](model::LookLibrary & looks) {
+        return looks.importFile(file, mark); },
         std::move(done));
 }
 

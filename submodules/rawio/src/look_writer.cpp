@@ -86,7 +86,7 @@ json lookContent(const model::NewLook & look)
 {
     const std::string style = look.look.picture_style.value_or("");
     json content{{"name", withRandomEnding(look.cameras.at(0) + (style.empty() ? "" : " " + style))}, {"version", 1},
-        {"label", style.empty() ? "My look" : "My look: " + style}, {"cameras", look.cameras},
+        {"label", !look.label.empty() ? look.label : style.empty() ? "My look" : "My look: " + style}, {"cameras", look.cameras},
         {"variant", look.look.colour_stage ? "matrix_stage" : "matrix"}, {"scenes", look.scenes},
         {"unseen_scene_dE76", rounded(look.error, 2)}, {"quality", look.look.provisional ? "provisional" : "good"},
         {"matrix_cam_wb_to_srgb", matrixContent(look.look.camera_to_srgb)},

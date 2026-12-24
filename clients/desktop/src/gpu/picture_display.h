@@ -17,7 +17,10 @@ enum class PictureSide
 {
     Edited,
     Before,
-    Map /// the small whole photo
+    Map, /// the small whole photo
+    DialogUpper,
+    DialogLower,
+    Count
 };
 
 /// Brings the newest picture of each side into the user interface: from memory, as an image that the renderer has written,
@@ -35,6 +38,7 @@ public:
     void hide(PictureSide side);
     /// The same object for all pictures of the side, without a set before the first one.
     const UiTexture & texture(PictureSide side) const;
+    /// Not in a dialog.
     void markClipping(bool mark);
 
     /// Before the render pass that draws the picture.
@@ -86,7 +90,7 @@ private:
 
     Device & m_device;
     UiRenderer & m_renderer;
-    std::array<Side, 3> m_sides;
+    std::array<Side, size_t(PictureSide::Count)> m_sides;
     std::array<DisplaySet, DisplayPictures::COUNT> m_display_sets;
     OwnedSampler m_sampler; /// for photos
     std::array<PhotoSet, COUNT> m_photo_sets;

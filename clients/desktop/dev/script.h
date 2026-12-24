@@ -118,6 +118,15 @@ void showFileDialogs(Application & application, Script & script, const std::stri
 void checkSettings(Application & application, Script & script, class Report & report);
 void showSettings(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
+/// Learns a look from the photos of the folder and deletes it.
+void checkLooks(Application & application, Script & script, class Report & report);
+/// Needs an open photo in a folder with enough others.
+void showLooks(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
+/// Needs beside the folder of the open photo the folders "refused" and "unusable", with photos that lead to these pages. Makes
+/// the folder "copies" there.
+void showLookProblems(Application & application, Script & script, const std::string & name, const std::filesystem::path & scene,
+    const std::function<void(const std::string &)> & save);
 /// For a folder with some hundred photos.
 int runScrollCheck(Application & application, Script & script, bool prepares);
 /// Compares pictures with and without the conversion, measures both, and shows what is known about the real screen. The window

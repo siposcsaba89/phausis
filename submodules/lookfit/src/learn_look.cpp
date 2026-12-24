@@ -9,7 +9,6 @@ namespace lookfit
 {
 namespace
 {
-const size_t MIN_SCENES = 3;
 const size_t MIN_AFTER_EXTREME = 5;
 const float EXTREME_ERROR = 8.0f;
 const float EXTREME_RATIO = 3.0f;
@@ -73,7 +72,7 @@ model::Result<LearnedLooks> learnLooks(model::PhotoSource & source, const model:
     LearnedLooks learned = prepare(source, request, parallel, stop, progress);
     if (stop)
         return std::unexpected(stopped());
-    if (learned.scenes.size() < MIN_SCENES)
+    if (learned.scenes.size() < model::LookRequest::MIN_SCENES)
         return learned;
 
     const auto test = [&](float begin, float share) {

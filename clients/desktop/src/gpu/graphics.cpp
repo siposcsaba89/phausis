@@ -88,10 +88,10 @@ model::Result<void> Graphics::show(Picture picture, PictureSide side)
     });
 }
 
-model::Result<void> Graphics::hideBefore()
+model::Result<void> Graphics::hide(PictureSide side)
 {
     return withoutExceptions([&] {
-        m_pictures.hide(PictureSide::Before);
+        m_pictures.hide(side);
         if (m_display)
             m_display->trim();
     });

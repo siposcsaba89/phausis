@@ -10,7 +10,6 @@ namespace lookfit
 {
 namespace
 {
-const size_t MIN_SCENES = 3;
 const size_t MIN_PLAIN_SCENES = 5;
 /// A style with fewer plain photos than this part of the most used style is not the one the user wants.
 const size_t LEAST_PLAIN_PART = 4;
@@ -53,7 +52,7 @@ std::optional<size_t> suggest(const std::vector<RatedGroup> & groups)
     std::optional<size_t> most_used, most_plain;
     for (size_t i = 0; i < groups.size(); ++i)
     {
-        if (groups[i].group.chosen.size() < MIN_SCENES)
+        if (groups[i].group.chosen.size() < model::LookRequest::MIN_SCENES)
             continue;
         if (!most_used)
             most_used = i;

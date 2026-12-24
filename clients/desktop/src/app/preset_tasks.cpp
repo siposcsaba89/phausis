@@ -1,6 +1,7 @@
 #include "app/preset_tasks.h"
 
 #include <algorithm>
+#include <memory>
 #include <set>
 #include <utility>
 #include "app/element_pointer.h"
@@ -30,7 +31,7 @@ std::function<void()> PresetTasks::closing()
 
 void PresetTasks::read(std::function<void(const core::PresetList &)> use)
 {
-    core::listPresets(m_workspace, ifAlive([this, use = std::move(use), number = m_dialogs.number()](
+    core::listPresets(m_workspace, m_alive.guard([this, use = std::move(use), number = m_dialogs.number()](
         const model::Result<core::PresetList> & list) {
         if (!list)
             m_shared.tell(presetsUnreadable(list.error()));
@@ -89,7 +90,7 @@ void PresetTasks::askToSave(const model::PhotoId & photo)
         if (std::exchange(question->is_answered, true))
             return;
         question->problem = nullptr;
-        core::savePreset(m_workspace, photo, question->name, question->settings, question->is_taken, ifAlive(
+        core::savePreset(m_workspace, photo, question->name, question->settings, question->is_taken, m_alive.guard(
             [this, question, number = m_dialogs.number()](const model::Result<void> & saved) {
                 question->is_answered = false;
                 const bool is_open = m_dialogs.number() == number;
@@ -163,7 +164,7 @@ void PresetTasks::askName(const std::string & name)
         if (std::exchange(question->is_answered, true))
             return;
         question->problem = nullptr;
-        core::renamePreset(m_workspace, name, m_dialogs.input(), ifAlive([this, question, number = m_dialogs.number()](
+        core::renamePreset(m_workspace, name, m_dialogs.input(), m_alive.guard([this, question, number = m_dialogs.number()](
             const model::Result<void> & renamed) {
             question->is_answered = false;
             const bool is_open = m_dialogs.number() == number;
@@ -203,7 +204,7 @@ void PresetTasks::askToDelete(const std::string & name)
     };
     const auto remove = [this, name] {
         m_dialogs.close();
-        core::deletePreset(m_workspace, name, ifAlive([this](const model::Result<void> & deleted) {
+        core::deletePreset(m_workspace, name, m_alive.guard([this](const model::Result<void> & deleted) {
             if (!deleted)
                 m_shared.tell(whyNoPreset(deleted.error()));
             manage();

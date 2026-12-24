@@ -5,7 +5,6 @@
 #include <SDL3/SDL.h>
 #include <core/file_system.h>
 #include "app/resources.h"
-#include "logic/photo_formats.h"
 
 namespace desktop
 {
@@ -16,9 +15,7 @@ struct Question
     std::shared_ptr<std::atomic<bool>> is_open;
     PathAnswer answer;
     std::string start;
-    std::string photos = {};
-    std::string all_files = {};
-    std::string extensions = {};
+    FileTypes types = {};
     std::array<SDL_DialogFileFilter, 2> filters{};
 
     const char * place() const { return start.empty() ? nullptr : start.c_str(); }
@@ -44,14 +41,13 @@ void chooseFolder(SDL_Window * window, const std::filesystem::path & start, std:
     SDL_ShowOpenFolderDialog(takeAnswer, question, window, question->place(), false);
 }
 
-void choosePhoto(SDL_Window * window, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open,
-    std::string photos, std::string all_files, PathAnswer answer)
+void chooseFile(SDL_Window * window, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open,
+    FileTypes types, PathAnswer answer)
 {
     if (is_open->exchange(true))
         return;
-    auto * const question = new Question{std::move(is_open), std::move(answer), core::toUtf8(start), std::move(photos),
-        std::move(all_files), openedExtensions()};
-    question->filters = {{{question->photos.c_str(), question->extensions.c_str()}, {question->all_files.c_str(), "*"}}};
+    auto * const question = new Question{std::move(is_open), std::move(answer), core::toUtf8(start), std::move(types)};
+    question->filters = {{{question->types.name.c_str(), question->types.endings.c_str()}, {question->types.all_files.c_str(), "*"}}};
     SDL_ShowOpenFileDialog(takeAnswer, question, window, question->filters.data(), int(question->filters.size()),
         question->place(), false);
 }

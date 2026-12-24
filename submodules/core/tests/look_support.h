@@ -35,7 +35,7 @@ public:
             looks.erase(looks.begin() + (&look - looks.data()));
         });
     }
-    model::Result<model::SavedLook> importFile(const std::filesystem::path &) override
+    model::Result<model::SavedLook> importFile(const std::filesystem::path &, const std::string &) override
     {
         return add({.cameras = {"Canon EOS 77D"}});
     }

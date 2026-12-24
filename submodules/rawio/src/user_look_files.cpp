@@ -39,20 +39,19 @@ void leaveOutProgramNames(ReadLooks & read)
     });
 }
 
-std::string importedLabel(const std::string & label)
+std::string shortened(const std::string & text, size_t max_characters)
 {
-    if (label.starts_with(IMPORTED))
-        return label;
-    std::string result(IMPORTED);
-    size_t characters = result.size();
-    for (const char c : label)
-    {
-        const bool is_start = (static_cast<unsigned char>(c) & 0xC0) != 0x80;
-        if (is_start && ++characters > MAX_LOOK_LABEL)
-            break;
-        result += c;
-    }
-    return result;
+    size_t characters = 0;
+    const auto end = std::ranges::find_if(text, [&](unsigned char c) { return (c & 0xC0) != 0x80 && ++characters > max_characters; });
+    return {text.begin(), end};
+}
+
+std::string importedLabel(std::string label, const std::string & mark)
+{
+    for (const std::string_view known : {std::string_view(mark), IMPORTED})
+        if (label.starts_with(known))
+            label.erase(0, known.size());
+    return shortened(mark + label, MAX_LOOK_LABEL);
 }
 
 bool isChoicesFile(const std::string & name)
@@ -104,6 +103,17 @@ struct UserLookFiles::Content
     {
         const auto label = std::ranges::find(choices.labels, look.info.id, &LookLabel::id);
         return label == choices.labels.end() ? look.info.label : label->label;
+    }
+    /// With a number when another look of the user has this label.
+    std::string freeLabel(const std::string & label) const
+    {
+        std::string result = label;
+        for (int number = 2; std::ranges::any_of(own, [&](const LookPtr & look) { return labelOf(*look) == result; }); ++number)
+        {
+            const std::string ending = " " + std::to_string(number);
+            result = shortened(label, MAX_LOOK_LABEL - ending.size()) + ending;
+        }
+        return result;
     }
 
     std::shared_ptr<const color::ProfileStore> makeStore() const
@@ -251,7 +261,9 @@ model::Result<model::SavedLook> UserLookFiles::add(const model::NewLook & look)
 {
     return locked([&] {
         createFolder();
-        const LookFile file = parseLook(lookContent(look));
+        json content = lookContent(look);
+        content["label"] = read().freeLabel(content["label"]);
+        const LookFile file = parseLook(std::move(content));
         writeNewLook(m_folder, file);
         return read().describe(file.info.id);
     });
@@ -302,7 +314,7 @@ model::Result<void> UserLookFiles::remove(const color::ProfileId & id)
     });
 }
 
-model::Result<model::SavedLook> UserLookFiles::importFile(const fs::path & path)
+model::Result<model::SavedLook> UserLookFiles::importFile(const fs::path & path, const std::string & mark)
 {
     return locked([&] {
         const auto given = guarded(path, [&] { return parseLook(readSmallJson(path)); });
@@ -317,8 +329,10 @@ model::Result<model::SavedLook> UserLookFiles::importFile(const fs::path & path)
             throw Failure(model::ErrorCode::AlreadyExists, "this look is there already");
         if (!hasRandomEnding(name))
             shared["name"] = withRandomEnding(name);
-        shared["label"] = importedLabel(shared.contains("label") ? shared["label"].get<std::string>() : name);
+        shared["label"] = content.freeLabel(importedLabel(shared.contains("label") ? shared["label"].get<std::string>() : name,
+            mark.empty() ? std::string(IMPORTED) : mark));
         const LookFile file = parseLook(std::move(shared));
+
         if (const LookFile * known = findLook(content.own, file.info.id))
             throw Failure(model::ErrorCode::AlreadyExists, withoutLabel(sharedContent(known->content)) ==
                 withoutLabel(file.content) ? "this look is there already" : "there is another look with the same id");

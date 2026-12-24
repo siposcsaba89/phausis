@@ -35,6 +35,23 @@ void PhotoElement::place(PictureOutline outline)
     m_outdated = true;
 }
 
+void PhotoElement::fit(model::Size picture)
+{
+    m_fitted = picture;
+    if (picture.width <= 0 || picture.height <= 0)
+        return place({});
+    const Rml::Vector2f box = GetBox().GetSize(), size(float(picture.width), float(picture.height));
+    const Rml::Vector2f shown = (size * std::min(box.x / size.x, box.y / size.y)).Round();
+    place(outlineOf({0.0f, 0.0f, shown.x, shown.y}));
+}
+
+void PhotoElement::OnResize()
+{
+    Element::OnResize();
+    if (m_fitted)
+        fit(*m_fitted);
+}
+
 void PhotoElement::average(int points, model::Point pixel)
 {
     m_outdated |= m_points != points || m_pixel != pixel;

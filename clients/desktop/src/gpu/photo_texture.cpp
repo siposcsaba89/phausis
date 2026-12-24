@@ -50,7 +50,7 @@ int32_t PhotoTexture::largestSide(const Device & device)
     return int32_t(properties.limits.maxImageDimension2D);
 }
 
-PhotoTexture::PhotoTexture(Device & device, const model::Image & photo)
+PhotoTexture::PhotoTexture(Device & device, const model::Image & photo) : m_size(photo.size)
 {
     const size_t width = size_t(photo.size.width), height = size_t(photo.size.height);
     if (photo.format != model::OutputFormat::Rgb8 || width == 0 || photo.pixels.size() != width * height * 3)
@@ -92,5 +92,10 @@ PhotoTexture::PhotoTexture(Device & device, const model::Image & photo)
 VkImageView PhotoTexture::view() const
 {
     return m_image.view();
+}
+
+model::Size PhotoTexture::size() const
+{
+    return m_size;
 }
 }

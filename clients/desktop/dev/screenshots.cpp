@@ -342,6 +342,15 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     const bool has_photos = std::ranges::any_of(application.gallery().photos(),
         [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; });
     if (photo)
+        for (const auto & [name, size, scale] : {std::tuple("100", model::Size{1600, 900}, 1.0f),
+                 {"200", model::Size{3200, 1800}, 2.0f}, {"small", model::Size{820, 520}, 1.0f}})
+        {
+            application.drawToImage(size, scale);
+            showLooks(application, script, name, save);
+            if (const auto scene = photo->parent_path().parent_path(); std::filesystem::exists(scene / "refused"))
+                showLookProblems(application, script, name, scene, save);
+        }
+    if (photo)
         script.click(script.middleOf(script.find(".section[section=\"curve\"] .fold")));
     for (const auto & [name, size, scale] : {std::tuple("100", model::Size{1600, 900}, 1.0f),
                                              std::tuple("200", model::Size{3200, 1800}, 2.0f)})

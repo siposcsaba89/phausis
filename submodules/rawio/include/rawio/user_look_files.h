@@ -28,7 +28,7 @@ public:
     model::Result<void> use(const color::ProfileId & id, bool is_used) override;
     model::Result<void> rename(const color::ProfileId & id, const std::string & label) override;
     model::Result<void> remove(const color::ProfileId & id) override;
-    model::Result<model::SavedLook> importFile(const std::filesystem::path & file) override;
+    model::Result<model::SavedLook> importFile(const std::filesystem::path & file, const std::string & mark = {}) override;
     model::Result<std::filesystem::path> exportFile(const color::ProfileId & id, const std::filesystem::path & folder) override;
     std::optional<color::CameraLookData> find(const color::ProfileId & id) override;
     std::shared_ptr<const color::ProfileStore> store() override;

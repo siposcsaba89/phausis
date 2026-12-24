@@ -54,6 +54,8 @@ struct Shared
     std::function<bool()> finish_edits;
     /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.
     std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
+    /// The same for a file. The types are their name and their endings, such as "jpg;jpeg".
+    std::function<void(std::string types, std::string endings, std::function<void(std::filesystem::path)>)> choose_file;
     /// Before the next frame, for texts that are in the RML file.
     std::function<void()> reload_window;
 };
@@ -72,6 +74,8 @@ public:
     virtual void describe(WindowContent &) const {}
     /// Opens the drop-down list of a button. False when it belongs to another part.
     virtual bool openList(std::string_view, Rml::Element &) { return false; }
+    /// Adds to the end of the drop-down list of a setting.
+    virtual void extendList(model::ParamId, std::vector<MenuItem> &) {}
     /// For the first page of the settings window. They change something at once.
     virtual std::vector<DialogField> settings(const Texts &) { return {}; }
     virtual void handle(const SDL_Event &) {}

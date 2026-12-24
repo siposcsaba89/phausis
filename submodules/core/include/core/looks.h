@@ -24,7 +24,8 @@ void listLooks(Workspace & workspace, LookDone<model::SavedLooks> done);
 void useLook(Workspace & workspace, color::ProfileId id, bool is_used, LookDone<void> done);
 void renameLook(Workspace & workspace, color::ProfileId id, std::string label, LookDone<void> done);
 void deleteLook(Workspace & workspace, color::ProfileId id, LookDone<void> done);
-void importLook(Workspace & workspace, std::filesystem::path file, LookDone<model::SavedLook> done);
+/// The mark is as in LookLibrary::importFile().
+void importLook(Workspace & workspace, std::filesystem::path file, LookDone<model::SavedLook> done, std::string mark = {});
 void exportLook(Workspace & workspace, color::ProfileId id, std::filesystem::path folder, LookDone<std::filesystem::path> done);
 
 struct LookPhotos
@@ -41,6 +42,7 @@ struct LookWish
 {
     std::optional<std::string> camera; /// as in Metadata::model
     std::optional<std::string> picture_style; /// or UNKNOWN_STYLE for photos in which it is not known
+    std::string label = {}; /// of the look. Without it a usual one in English
 };
 
 struct CheckedLookPhotos
@@ -53,6 +55,7 @@ struct LearnedLook
 {
     size_t found = 0;
     std::optional<model::LookGroup> group; /// it was learned from. Empty when no photos fit
+    std::optional<color::ProfileInfo> present; /// the look that its photos start with now
     model::LookReport report; /// with the photos that the choice has left out
     std::optional<model::SavedLook> saved; /// empty when refused
 };

@@ -10,7 +10,7 @@
     <div id="dialog" data-class-wide="is_wide" data-class-paged="tabs.size &gt; 0" data-class-listed="has_list">
         <div class="dialog-title">{{title | rml}}</div>
         <div class="dialog-tabs" data-if="tabs.size &gt; 0">
-            <button data-for="tab, i : tabs" data-class-on="tab.is_on" data-event-click="open_tab(i)">{{tab.label | rml}}</button>
+            <div data-for="tab, i : tabs"><button data-class-on="tab.is_on" data-event-click="open_tab(i)">{{tab.label | rml}}</button></div>
         </div>
         <div class="dialog-content">
             <div class="dialog-side">
@@ -36,6 +36,12 @@
             <p class="dialog-problem" data-if="problem != ''">{{problem | rml}}</p>
             </div>
             <div class="dialog-side results">
+            <div class="dialog-pictures" data-if="has_pictures">
+                <p>{{upper_picture | rml}}</p>
+                <photo id="upper-picture"/>
+                <p>{{lower_picture | rml}}</p>
+                <photo id="lower-picture"/>
+            </div>
             <div class="dialog-row" data-for="row : rows">
                 <span class="dialog-label" data-class-strong="row.is_strong">{{row.label | rml}}</span>
                 <span class="dialog-value" data-class-strong="row.is_strong">{{row.value | rml}}</span>
