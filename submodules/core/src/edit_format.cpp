@@ -185,23 +185,6 @@ model::EditState toState(const Json & json, bool is_preset = false)
         state.white_balance.custom.emplace(toFloat(*temperature), toFloat(*tint));
         require(state.white_balance.custom->temperature > 0.0f, "the temperature must be above 0");
     }
-    const auto read = [&](ParamId id, float & value) {
-        if (const Json * number = find(id))
-            value = toFloat(*number);
-    };
-    read(ParamId::vibrance, state.colour.vibrance);
-    read(ParamId::saturation, state.colour.saturation);
-    read(ParamId::exposure, state.tone.exposure);
-    read(ParamId::contrast, state.tone.contrast);
-    read(ParamId::highlights, state.tone.highlights);
-    read(ParamId::whites, state.tone.whites);
-    if (is_preset || find(ParamId::blacks))
-    {
-        read(ParamId::blacks, state.tone.blacks);
-        read(ParamId::shadows, state.tone.shadows);
-    }
-    else if (const Json * black_point = find(ParamId::shadows))
-        state.tone.blacks = model::blacksFromOldShadows(toFloat(*black_point));
     if (const Json * points = find(ParamId::tone_curve))
     {
         require(points->is_array(), "the tone curve must be a list");
@@ -232,17 +215,13 @@ model::EditState toState(const Json & json, bool is_preset = false)
     }
     else
         state.detail = BEFORE_DETAIL;
-    if (const Json * sharpening = find(ParamId::sharpening))
-        state.detail.sharpening = toFloat(*sharpening);
-    const Json * highlights = find(ParamId::highlight_repair);
-    state.detail.highlights = highlights ? highlights->get<bool>() : BEFORE_DETAIL.highlights;
+    state.detail.highlights = BEFORE_DETAIL.highlights;
     state.lens = BEFORE_LENS_CORRECTIONS;
-    if (const Json * fringes = find(ParamId::fringe_correction))
-        state.lens.fringes = fringes->get<bool>();
-    if (const Json * distortion = find(ParamId::distortion_correction))
-        state.lens.distortion = distortion->get<bool>();
-    if (const Json * vignetting = find(ParamId::vignetting_correction))
-        state.lens.vignetting = vignetting->get<bool>();
+    for (const ParamInfo & info : paramList())
+        if (const Json * value = info.field ? find(info.id) : nullptr)
+            info.field->write(state, info.type == ParamType::Switch ? model::ParamValue(value->get<bool>()) : toFloat(*value));
+    if (!is_preset && !find(ParamId::blacks) && find(ParamId::shadows))
+        state.tone.blacks = model::blacksFromOldShadows(std::exchange(state.tone.shadows, 0.0f));
     if (const Json * crop = find(ParamId::crop))
     {
         const auto checked = checkCrop({toFloat(crop->at("x")), toFloat(crop->at("y")), toFloat(crop->at("width")),
@@ -250,8 +229,6 @@ model::EditState toState(const Json & json, bool is_preset = false)
         require(checked.has_value(), checked ? "" : checked.error().message);
         state.framing.crop = *checked;
     }
-    if (const Json * angle = find(ParamId::angle))
-        state.framing.angle = toFloat(*angle);
     if (const Json * turn = find(ParamId::turn))
     {
         const std::string name = turn->get<std::string>();

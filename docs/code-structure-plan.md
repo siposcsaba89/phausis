@@ -25,7 +25,7 @@ Each step is merged alone.
 | 4 | `logic/photo_tool`: one interface for crop, picker, moving the photo, compare line and spots | After dust removal is merged |
 | 5 | `app/part.h` with shared services, so `Application` goes through a list of parts | Before the next function of the gallery |
 | 6 | Done. `command_list.cpp` only puts the lists together. The commands are in `photo_`, `edit_`, `job_` and `file_commands.cpp`, the shared helpers in `command_support.h` | |
-| 7 | Simple settings are read and written through the parameter list | After 6 |
+| 7 | Done. The entry of a plain number or switch in `param_list.cpp` names its field, and reading, writing, copying, saving and loading use it. White balance, curve, noise reduction, crop, turn, spots and the old meaning of shadows have their own code | |
 
 Not worth it: plugins that register themselves, an event bus, a split of `main.rml` or of the texts, a layer for other platforms now.
 

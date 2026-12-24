@@ -233,20 +233,17 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
     const model::Detail before = state.detail;
     for (const auto & [id, value] : patch.values)
     {
+        if (const auto & field = findParam(id)->field)
+        {
+            field->write(state, value);
+            continue;
+        }
         switch (id)
         {
         case ParamId::profile: state.profile = color::parseProfileId(std::get<std::string>(value)).value(); break;
         case ParamId::white_balance_mode: custom = !isAsShot(patch); break;
         case ParamId::temperature:
         case ParamId::tint: custom = true; break;
-        case ParamId::vibrance: state.colour.vibrance = std::get<float>(value); break;
-        case ParamId::saturation: state.colour.saturation = std::get<float>(value); break;
-        case ParamId::exposure: state.tone.exposure = std::get<float>(value); break;
-        case ParamId::contrast: state.tone.contrast = std::get<float>(value); break;
-        case ParamId::highlights: state.tone.highlights = std::get<float>(value); break;
-        case ParamId::shadows: state.tone.shadows = std::get<float>(value); break;
-        case ParamId::whites: state.tone.whites = std::get<float>(value); break;
-        case ParamId::blacks: state.tone.blacks = std::get<float>(value); break;
         case ParamId::tone_curve: state.tone.curve = std::get<color::ToneCurve>(value); break;
         case ParamId::noise_reduction:
             state.detail.noise_reduction = toNoiseReduction(std::get<std::string>(value));
@@ -261,15 +258,10 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
             state.detail.colour_noise = std::get<float>(value);
             state.detail.noise_reduction = model::NoiseReduction::Custom;
             break;
-        case ParamId::sharpening: state.detail.sharpening = std::get<float>(value); break;
-        case ParamId::highlight_repair: state.detail.highlights = std::get<bool>(value); break;
-        case ParamId::fringe_correction: state.lens.fringes = std::get<bool>(value); break;
-        case ParamId::distortion_correction: state.lens.distortion = std::get<bool>(value); break;
-        case ParamId::vignetting_correction: state.lens.vignetting = std::get<bool>(value); break;
         case ParamId::crop: state.framing.crop = std::get<color::Crop>(value); break;
-        case ParamId::angle: state.framing.angle = std::get<float>(value); break;
         case ParamId::spots: state.spots = std::get<model::Spots>(value); break;
         case ParamId::turn: state.framing.turn = std::stoi(std::get<std::string>(value)); break;
+        default: break;
         }
     }
     if (const auto noise = fixedNoise(patch))

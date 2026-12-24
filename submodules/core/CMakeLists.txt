@@ -153,7 +153,7 @@ target_link_libraries(${PROJECT_NAME}
 if (WIN32)
     target_link_libraries(${PROJECT_NAME} PRIVATE cfgmgr32 ole32 PortableDeviceGuids)
 endif()
-# A new ParamId must be handled everywhere.
+# A new ParamId must be described in the parameter list.
 target_compile_options(${PROJECT_NAME} PRIVATE
     $<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Werror=switch>
     $<$<CXX_COMPILER_ID:MSVC>:/we4062>)
