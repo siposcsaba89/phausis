@@ -9,7 +9,7 @@
  * Common Development and Distribution License, version 1.0, and only under them it may be used. The text is in
  * licences/CDDL-1.0.txt of the module rawdecode.
  *
- * Changed for PixelLight in 2026: only the cameras that write CR3 and NEF, with their full names.
+ * Changed for PixelLight in 2026 by Csaba Sipos: only the cameras that write CR3 and NEF, with their full names.
  */
 #include "camera_matrices.h"
 
