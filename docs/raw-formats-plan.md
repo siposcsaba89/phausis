@@ -103,7 +103,7 @@ Counted from the EXIF dumps of raw.pixls.us (first 48 KB of each, 639 files). "E
 
 | Format | Refused today | Models | Cheap? |
 |---|---|---|---|
-| ARW (98) | Medium and small lossless (YCbCr, 3 samples per pixel) | files of 7 (7 IV, 7R V, 7CR, 1 II, 9 III, RX1R III...) | Half a package: our lossless JPEG exists, the colour conversion and upsampling are new. No description but LibRaw |
+| ARW (98) | Medium and small lossless (YCbCr, 3 samples per pixel) | files of 7 (7 IV, 7R V, 7CR, 1 II, 9 III, RX1R III...) | No mosaic: see section 10. TIFF 6 describes the colours, no foreign source is needed |
 | | New compression of the ILCE-7M5 (tag value 32766) | 1 | Unknown format. Its "lossless" files may already open: test |
 | | DSLR-A100 (first ARW), and SRF/SR2 | 1 + 2 | dcraw has it; old, leave out |
 | ORF (64) | Uncompressed: 12 bits packed (C5060, C7070, SP5xx; SH-2, XZ-2, XZ-10), packed with padding (E-300, E-330, E-500), words (E-1, E-10, E-400), and the old maker note "OLYMP\0" without the 0x2040 block (levels in 0x1011, 0x1012, 0x1017, 0x1018) | about 15 | One package, dcraw and ExifTool describe it. Old cameras |
@@ -113,7 +113,7 @@ Counted from the EXIF dumps of raw.pixls.us (first 48 KB of each, 639 files). "E
 | | No matrix, old: D100, D1H, Coolpix A, E8400, E8800 | 5 | **Done 2026-12-24**, see "Old Nikon cameras" in `implementation-notes.md` |
 | | D1X (pixels twice as tall as wide), E5700 (cyan, magenta, yellow and green filters), two film scanners | 4 | No: each needs its own way through the renderer, for one old camera |
 | | High Efficiency (TicoRAW of intoPIX) | files of 6 (Z 8, Z 9, Z f, Z6 III, Z5 II, Z50 II) | No. No free description, patented. Not planned |
-| | Small raw (D4S, D810) | files of 2 | dcraw `nikon_yuv_load_raw`; rare, leave out |
+| | Small raw (D4S, D810) | files of 2 | No mosaic: see section 10. dcraw `nikon_yuv_load_raw`; rare, last |
 | CR3 (29) | No matrix: R6 Mark III, R50 V, PowerShot V1 | 3 | One line each, when a number exists |
 
 ## 3. Small groups
@@ -304,3 +304,45 @@ the white level or the white balance would be wrong it is refused.
 
 Still open: whether describing agents may read LGPL source to write the format notes; who looks at the crops of the gate of X2; whether old
 FinePix, Nikon High Efficiency and the small groups stay out.
+
+## 10. Files without a mosaic: Canon sRAW/mRAW, Sony medium and small, small NEF
+
+Looked at on 2026-12-24 and not built, because it is more than a small change: the readers are easy, but the program expects one sample per
+pixel and a mosaic everywhere. These files hold a brightness for each pixel and two colour values for every 2 or 4 pixels.
+
+### What is in the files
+
+| | Canon sRAW, mRAW | Sony lossless M, S | Small NEF |
+|---|---|---|---|
+| Models in the index | 16 (40D to 5D IV, 1D X II) | files of 7 | files of 2 (D4S, D810) |
+| Coding | lossless JPEG of 15 bits in slices (0xC640); colour halved across (sRAW) or in both directions (mRAW, whose JPEG header has width and height swapped) | lossless JPEG of 16 bits in tiles of 512, colour halved across | 12 bits, 6 bytes for 2 pixels |
+| To red, green, blue | dcraw `canon_sraw_load_raw`, with multipliers from the maker note 0x4001 | YCbCr of TIFF 6 with the tags 0x0211 to 0x0214, centre 16384 | YCbCr and the sRGB curve, dcraw `nikon_yuv_load_raw` |
+| Result | linear colours of the camera, white balance not applied | the same, with a black level | white balance applied already |
+| Checked against LibRaw | EOS 6D sRAW, 400 rows, pixels with their own colour value: identical | ILCE-7M4, pixels with their own colour value: within 2 of 16 bits | formula not confirmed, differences were large |
+
+Pixels between two colour values differ from LibRaw as soon as we fill them in another way, so the check compares only the others.
+The mRAW formula, the older formula of the 40D and the levels of Sony (black 512 in the file, 1024 in LibRaw) are not checked.
+
+### What changes in the program
+
+- **Description:** a third kind beside Bayer and X-Trans, "full colour", in `color/sensor.h` and `rawdecode::Info`, with three samples per
+  pixel. `Format::decode`, `rawdecode_c`, `native_photo.cpp`, `sampleBytes` and `checkSensor` count samples with it.
+- **Lossless JPEG:** components with halved colour, in `rawdecode` only.
+- **Loading:** `NapalmGpu::load` skips linearizing and demosaicing. Black level and white balance multipliers are applied and the RGBA image
+  is filled directly. `loadDemosaiced` does nearly this, but today only the tests use it.
+- **Leaves out at first:** rebuilt highlights, noise reduction and sharpening, measured fringes, the noise model. All of them read the mosaic.
+  A photo without it already counts as finished in `hasHighlights` and `hasDetail`, but the panel has to say why the settings do nothing.
+- **Has to refuse or get its own way:** `highest_value.cpp`, `fringe_measurement.cpp`, `noise_model.cpp`, the search for the source of a spot,
+  `analysis/sensor_cells.cpp` (automatic white balance and sharpness) and `lookfit`.
+
+### Packages
+
+| # | Content | Accepted when |
+|---|---|---|
+| F1 | The kind "full colour" through `rawdecode`, `rawio`, checks and loading; the readers of Canon | 6D sRAW and mRAW and 40D: identical with LibRaw where a pixel has its own colour value, pictures beside the JPEG; Bayer and X-Trans exports byte-identical |
+| F2 | Automatic white balance and spots | as good as in the full size of the same camera |
+| F3 | Sony M and S | as F1, on the ILCE-7M4 and one more model |
+| F4 | Noise reduction, sharpening and highlights on full colour | crops at high ISO looked at |
+| F5 | Small NEF, only when somebody asks | formula confirmed first |
+
+Decision for the owner: whether F1 may ship without noise reduction and sharpening. Without F4 these photos look softer and noisier than others.

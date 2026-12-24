@@ -2060,7 +2060,7 @@ ExifTool lists the words, but no formula. The formula, its direction and the uni
 - It comes before the data of Lensfun, and has the zoom of the camera, so the picture has the framing of the JPEG. `fillFrame()` alone shows up to 8 % more, but at the
   wide end of the FZ1000 the corners of that are black, because the lens does not light them. It is used when the zoom of the camera would leave the sensor.
 - The checksums are not checked. Values that fold the picture are not used.
-- **Measured** on 24 CC0 files with exports of 1500 pixels: bend 3 to more than 20 pixels before for wide lenses, now below 0.3 up to 750 pixels from the middle (0.8 on the FZ1000,
+- **Measured** on 25 CC0 files with exports of 1500 pixels: bend 3 to more than 20 pixels before for wide lenses, now below 0.3 up to 750 pixels from the middle (0.8 on the FZ1000,
   whose photo has few details there). The zoom differs by at most 0.05 %.
 - For the TZ60, TZ80 and TZ96 the polynomial misses the exact value by up to 6 pixels of 4896 in the outermost corner. Calculated, not seen in a photo.
 - Image version 15. Edited photos with Lensfun data for a Panasonic lens look slightly different now.
