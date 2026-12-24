@@ -101,6 +101,7 @@ TEST(CheckSensor, RejectsWhatTheKernelsCannotRead)
     EXPECT_EQ(check([](auto & s) { s.linearization.active_area.h = 0; }), ErrorCode::Corrupt);
     EXPECT_EQ(check([](auto & s) { s.linearization.white_level = 512.0f; }), ErrorCode::Corrupt);
     EXPECT_EQ(check([](auto & s) { s.mosaic.pattern = color::MosaicInfo::PATTERN_NON_SET; }), ErrorCode::Unsupported);
+    EXPECT_EQ(check([](auto & s) { s.mosaic.pattern = color::MosaicInfo::PATTERN_XTRANS; }), ErrorCode::Unsupported);
 }
 
 TEST(StripPlanner, CoversTheImageWithoutGaps)

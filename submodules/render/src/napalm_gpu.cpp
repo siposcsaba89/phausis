@@ -486,7 +486,7 @@ const cvl::DetailNoise & NapalmGpu::noiseOf(const model::PhotoInfo & info)
     const int32_t side = NoisePatches::SIDE;
     const ImgPtr mosaic = createImage(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_FLOAT, side, side);
     const ImgPtr colours = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, side, side);
-    mosaic->write(noisePatches(sensor, relative, info.sensor.mosaic.pattern).mosaic.data());
+    mosaic->write(noisePatches(sensor, relative, info.sensor.mosaic).mosaic.data());
     m_demosaic.demosaic(mosaic.get(), colours.get(), info.sensor.mosaic, {.multipliers = multipliers, .lowest = -10.0f, .highest = 10.0f});
     std::vector<float> values(size_t(side) * side * 4);
     colours->read(values.data());

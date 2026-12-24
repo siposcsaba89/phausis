@@ -335,6 +335,8 @@ Eigen::Vector2d offsetFor(const Shift & shift)
 
 std::optional<color::Fringes> measureFringes(const model::SensorInfo & sensor, std::span<const std::byte> samples)
 {
+    if (sensor.mosaic.pattern == color::MosaicInfo::PATTERN_XTRANS)
+        return std::nullopt;
     const color::LinearizationInfo & levels = sensor.linearization;
     const Raw raw{sensor, samples, levels.black_level, 1.0f / (levels.white_level - levels.black_level), redSite(sensor.mosaic.pattern)};
     std::array<Shift, 2> shifts;

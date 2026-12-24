@@ -254,7 +254,7 @@
 </div>
 
 <h2 id="cameras">Which cameras work</h2>
-<p>PixelLight opens raw files with the endings CR2, CR3, NEF, ARW, ORF, ORI, PEF and DNG, but not those of every camera. The simplest test is to open a folder with your own photos. A photo that isn’t supported is marked with “Cannot be read” and isn’t changed.</p>
+<p>PixelLight opens raw files with the endings CR2, CR3, NEF, ARW, ORF, ORI, PEF, RAF and DNG, but not those of every camera. The simplest test is to open a folder with your own photos. A photo that isn’t supported is marked with “Cannot be read” and isn’t changed.</p>
 <div class="table">
 <table class="cameras">
 <tr><th>Canon CR3</th><td>These 29 cameras: EOS R, Ra, RP, R1, R3, R5, R5 C, R5 Mark II, R6, R6 Mark II, R6 Mark III, R7, R8, R10, R50, R50 V, R100; EOS 90D, 250D (Rebel SL3, Kiss X10, 200D Mark II), 850D (Rebel T8i, Kiss X10i), EOS-1D X Mark III; EOS M50 (Kiss M), M50 Mark II (Kiss M2), M6 Mark II, M200; PowerShot G5 X Mark II, G7 X Mark III, SX70 HS, V1. Newer ones open with approximate colours, unless they store their files in a new way.</td></tr>
@@ -263,11 +263,12 @@
 <tr><th>Sony ARW</th><td>Depends on how the file is written, not on a list. Files of the α, NEX, RX and ZV cameras are mostly recognised, uncompressed or compressed. Those of the NEX-3 and of old DSLRs such as the α200 and α900 don’t open, and neither do “lossless compressed” files in a reduced size.</td></tr>
 <tr><th>Olympus and OM System ORF</th><td>Also depends on the file. Files of most cameras are recognised, from the E-10 to the OM-1, with high-resolution shots and their single pictures (ORI).</td></tr>
 <tr><th>Pentax PEF</th><td>These cameras: *ist D, *ist DS, *ist DS2, *ist DL, *ist DL2; K100D, K100D Super, K110D, K10D, K20D, K200D, K-m (K2000); K-x, K-r, K-7, K-5, K-5 II, K-5 IIs, K-3, K-3 II, K-3 Mark III, K-70, KF, KP, K-S1, K-S2, K-1, K-1 Mark II; 645D, 645Z; Samsung GX-1S, GX-1L. Of a Pixel Shift photo the first picture is shown. The K-3 Mark III Monochrome doesn’t open.</td></tr>
+<tr><th>Fujifilm RAF</th><td><b>Opens:</b> only <b>uncompressed</b> files of these cameras: X-A1, X-A2, X-A3, X-A5, X-A7, X-A10, X-A20, X-T100, X-T200, XF10, FinePix X100 (the first one); GFX 50S, 50R, 50S II, 100, 100S, 100S II, 100 II, 100RF; FinePix S1, SL1000. The setting is called RAW Recording in the menu of the camera.<br><b>Only in the gallery:</b> uncompressed files of cameras with an X-Trans sensor, such as the X-T, X-Pro, X-E and X-H series, the X100S and later ones, show their picture, but can’t be edited yet.<br><b>Doesn’t open:</b> compressed files, and those of older FinePix cameras with a Super CCD or EXR sensor, also the X10, X-S1 and XF1.</td></tr>
 <tr><th>DNG</th><td>Opens when it holds the original data of a usual colour sensor. DNG files that another program has already converted (linear DNG), and those of black-and-white cameras, don’t open.</td></tr>
 </table>
 </div>
 <h3>What never opens</h3>
-<p>Fujifilm (RAF) including X-Trans sensors, Panasonic (RW2) and all other endings, Nikon files with <b>High Efficiency</b> compression, Nikon Coolpix (NRW), and the small raw sizes of Canon and Nikon (sRAW, mRAW, RAW S). For Canon’s C-RAW and Nikon’s “lossless compressed” there is no such limit.</p>
+<p>Compressed Fujifilm files (RAF), Panasonic (RW2) and all other endings, Nikon files with <b>High Efficiency</b> compression, Nikon Coolpix (NRW), and the small raw sizes of Canon and Nikon (sRAW, mRAW, RAW S). For Canon’s C-RAW and Nikon’s “lossless compressed” there is no such limit.</p>
 <h3>How good are the colours?</h3>
 <ul>
 <li><b>A look like the camera’s own JPEGs</b> exists for 12 cameras. It is well tested for the Canon EOS 77D and 800D, Sony α7 II and α7 III and the OM System OM-1. It is <b>provisional</b>, made from few photos, for the Canon EOS 700D, Sony α6300, α7 IV and α9 III and the Olympus E-M10 Mark II, E-M1 Mark II and E-M1 Mark III. The 77D and 800D have two looks: a photo taken with the picture style Neutral starts with “Neutral”, one with any other style with “Auto”.</li>
@@ -275,7 +276,7 @@
 <li><b>A camera that PixelLight doesn’t know</b> starts with the profile <b>Built-in (approximate)</b>, made from the other cameras of its maker, and a message says so. Its brightness and white balance are right, but its colours can be a little off.</li>
 </ul>
 <h3>What has been tested</h3>
-<p>Thoroughly only the Canon EOS 77D, with more than a thousand photos. For the other cameras there were single sample files: for about 40 of the CR3 and NEF cameras, for about 50 with CR2, for 13 with PEF, and for a few with ARW and ORF. Of 16 more PEF cameras only the start of a file was read. With CR2, the EOS-1D X and some PowerShots such as the G3 X, G5 X and G9 X weren’t tried with a complete photo. Compact cameras such as the G7 X and G7 X Mark III need a lens correction that PixelLight doesn’t have, so their photos stay dark and bent towards the corners.</p>
+<p>Thoroughly only the Canon EOS 77D, with more than a thousand photos. For the other cameras there were single sample files: for about 40 of the CR3 and NEF cameras, for about 50 with CR2, for 13 with PEF, for 6 with RAF, and for a few with ARW and ORF. Of 16 more PEF cameras and 14 more with RAF only the start of a file was read. With CR2, the EOS-1D X and some PowerShots such as the G3 X, G5 X and G9 X weren’t tried with a complete photo. Compact cameras such as the G7 X and G7 X Mark III need a lens correction that PixelLight doesn’t have, so their photos stay dark and bent towards the corners.</p>
 
 <h2 id="help">When something doesn’t work</h2>
 <h3>Windows warns about the installer</h3>

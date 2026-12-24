@@ -1,6 +1,7 @@
 #include <cmath>
 #include <random>
 #include <gtest/gtest.h>
+#include <color/mosaic.h>
 #include "source_search.h"
 
 namespace
@@ -29,9 +30,14 @@ model::Spot spotAt(float x, float y, float radius)
     return {{x / SIZE.width, y / SIZE.height}, radius / SIZE.width, {x / SIZE.width, y / SIZE.height}};
 }
 
-Eigen::Vector2f sourceOf(const model::Spots & spots, size_t index, const render::ReadSamples & samples)
+const color::MosaicInfo BAYER{.pattern = color::MosaicInfo::PATTERN_RGGB};
+const color::MosaicInfo XTRANS{.pattern = color::MosaicInfo::PATTERN_XTRANS, .xtrans{
+    1, 0, 1, 1, 2, 1, 2, 1, 2, 0, 1, 0, 1, 0, 1, 1, 2, 1, 1, 2, 1, 1, 0, 1, 0, 1, 0, 2, 1, 2, 1, 2, 1, 1, 0, 1}};
+
+Eigen::Vector2f sourceOf(const model::Spots & spots, size_t index, const render::ReadSamples & samples,
+    const color::MosaicInfo & mosaic = BAYER)
 {
-    const model::Point found = render::findSource(spots, index, SIZE, samples);
+    const model::Point found = render::findSource(spots, index, SIZE, mosaic, samples);
     return {found.x * SIZE.width, found.y * SIZE.height};
 }
 }
@@ -42,6 +48,17 @@ TEST(FindSource, FollowsAnEdge)
     const Eigen::Vector2f found = sourceOf({spotAt(600, 400, 14)}, 0, samples) - Eigen::Vector2f(600, 400);
     EXPECT_GT(found.norm(), 28.0f);
     EXPECT_NEAR(found.y(), 0.5f * found.x(), 2.0f);
+}
+
+TEST(FindSource, FollowsAnEdgeOnXTrans)
+{
+    const auto samples = samplesOf([](int32_t x, int32_t y) {
+        const float light = float(y) + 0.5f > 400.0f + 0.5f * float(x - 600) ? 0.1f : 0.6f;
+        return light * std::array{0.4f, 1.0f, 0.6f}[size_t(color::colourAt(XTRANS, x, y))];
+    });
+    const Eigen::Vector2f found = sourceOf({spotAt(600, 400, 14)}, 0, samples, XTRANS) - Eigen::Vector2f(600, 400);
+    EXPECT_GT(found.norm(), 28.0f);
+    EXPECT_NEAR(found.y(), 0.5f * found.x(), 3.0f);
 }
 
 TEST(FindSource, AvoidsOtherSpotsAndDust)

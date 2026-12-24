@@ -39,6 +39,7 @@ add_library(${PROJECT_NAME} STATIC
     src/pef.cpp
     src/picture_settings.cpp
     src/picture_settings.h
+    src/raf.cpp
     src/rawdecode.cpp
     src/reader.cpp
     src/reader.h

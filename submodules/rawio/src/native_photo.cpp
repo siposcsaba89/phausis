@@ -6,6 +6,7 @@
 #include <span>
 #include <utility>
 #include <color/camera_look.h>
+#include <color/mosaic.h>
 #include "capture.h"
 #include "failure.h"
 #include "jpeg.h"
@@ -53,6 +54,23 @@ color::MosaicInfo::Pattern patternAt(std::span<const uint8_t, 4> cfa, int x, int
     if (first == 2)
         return color::MosaicInfo::PATTERN_BGGR;
     return right == 0 ? color::MosaicInfo::PATTERN_GRBG : color::MosaicInfo::PATTERN_GBRG;
+}
+
+color::MosaicInfo mosaicOf(const rawdecode::Info & info)
+{
+    color::MosaicInfo mosaic;
+    mosaic.data_format = color::SampleType::UInt16;
+    if (info.cfa_size == 2)
+    {
+        mosaic.pattern = patternAt(std::span(info.cfa).first<4>(), info.crop.x, info.crop.y);
+        return mosaic;
+    }
+    mosaic.pattern = color::MosaicInfo::PATTERN_XTRANS;
+    const int32_t side = color::XTRANS_SIDE;
+    for (int32_t y = 0; y < side; ++y)
+        for (int32_t x = 0; x < side; ++x)
+            mosaic.xtrans[size_t(y * side + x)] = info.cfa[size_t((info.crop.y + y) % side * side + (info.crop.x + x) % side)];
+    return mosaic;
 }
 
 Eigen::Vector3f neutralFromGain(const std::array<float, 3> & gain)
@@ -104,6 +122,11 @@ color::CameraProfile makeProfile(const rawdecode::Info & info)
     return profile;
 }
 
+void checkPattern(const rawdecode::Info & info)
+{
+    if (info.cfa_size != 2)
+        throw Failure(model::ErrorCode::Unsupported, "photos of X-Trans sensors are not supported yet");
+}
 }
 
 std::optional<rawdecode::RawFile> openNative(const std::filesystem::path & path)
@@ -113,14 +136,13 @@ std::optional<rawdecode::RawFile> openNative(const std::filesystem::path & path)
     if (status == rawdecode::Status::NotRecognised)
         return std::nullopt;
     check(file, status);
-    if (file.info().cfa_size != 2)
-        throw Failure(model::ErrorCode::Unsupported, "photos of X-Trans sensors are not supported yet");
     return file;
 }
 
 model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
 {
     const rawdecode::Info & raw = file.info();
+    checkPattern(raw);
     model::PhotoInfo info;
     info.as_shot_neutral = neutralFromGain(raw.wb_gain);
     info.own_profiles.push_back(makeProfile(raw));
@@ -129,8 +151,7 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
     info.orientation = nativeOrientation(file);
 
     info.sensor.size = {raw.width, raw.height};
-    info.sensor.mosaic.data_format = color::SampleType::UInt16;
-    info.sensor.mosaic.pattern = patternAt(std::span(raw.cfa).first<4>(), raw.crop.x, raw.crop.y);
+    info.sensor.mosaic = mosaicOf(raw);
     color::LinearizationInfo & levels = info.sensor.linearization;
     levels.active_area = color::Rect2i(raw.crop.x, raw.crop.y, raw.crop.width, raw.crop.height);
     levels.black_level = std::accumulate(raw.black.begin(), raw.black.end(), 0.0f) / raw.black.size();
@@ -157,6 +178,7 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
 
 std::vector<std::byte> nativeSamples(rawdecode::RawFile & file)
 {
+    checkPattern(file.info());
     std::vector<std::byte> samples(size_t(file.info().width) * size_t(file.info().height) * sizeof(uint16_t));
     check(file, file.decode(reinterpret_cast<uint16_t *>(samples.data())));
     return samples;

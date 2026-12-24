@@ -20,6 +20,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/look_check.h
     include/${PROJECT_NAME}/profile.h
     include/${PROJECT_NAME}/profile_store.h
+    include/${PROJECT_NAME}/mosaic.h
     include/${PROJECT_NAME}/sensor.h
     include/${PROJECT_NAME}/srgb.h
     include/${PROJECT_NAME}/types.h
@@ -78,6 +79,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_curve.cpp
         tests/test_geometry.cpp
         tests/test_look_check.cpp
+        tests/test_mosaic.cpp
         tests/test_profile.cpp
     )
     target_link_libraries(color_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main nlohmann_json::nlohmann_json)

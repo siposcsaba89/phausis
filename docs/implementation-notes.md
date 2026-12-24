@@ -1919,8 +1919,8 @@ The plan for RW2, RAF, PEF and the gaps is `docs/raw-formats-plan.md`.
   the import, the file commands, the file dialog and the text for an empty folder use this list.
 - **A new format** touches `formats.cpp`, `CMakeLists.txt` of rawdecode, `edit_files.cpp` and its own file. Then come a small file for
   `test_damaged_files.cpp`, the lines in `camera_matrices.cpp`, and the two manuals and these notes.
-- **Colour filters:** `Info::cfa` has `cfa_size` x `cfa_size` entries. `checkGeometry()` accepts Bayer and X-Trans (8 red, 20 green, 8 blue), and `openNative()`
-  refuses X-Trans until the pipeline can show it. Bayer readers call `setBayerPattern()` or write the first four entries.
+- **Colour filters:** `Info::cfa` has `cfa_size` x `cfa_size` entries. `checkGeometry()` accepts Bayer and X-Trans (8 red, 20 green, 8 blue). `checkPattern()` in
+  `native_photo.cpp` refuses X-Trans until the pipeline can show it, but the previews in the file work. Bayer readers call `setBayerPattern()` or write the first four entries.
 - **`baseline_exposure`** goes into the profile of the photo as for DNG.
 - **`bits.h`** reads bits from either end of the bytes, up to 32 at once, gives zeros behind the end and counts them. **`unpack.h`** has packed samples and words of
   16 bits. ORF, NEF and ARW use them. The lossless JPEG (it skips stuffed bytes) and the files from LibRaw keep their own.
@@ -1960,7 +1960,7 @@ else: built from the photo's data. It is true for all formats with an own reader
 - The LibRaw releases 0.22.x have no matrix of the EOS R50 V, R6 Mark III, PowerShot V1, Z5 II, Z50 II and ZR. They are from its development version (commit 40c5178e).
   The one of the R6 Mark III is called preliminary there.
 - 24 Pentax bodies have the matrix `ColorMatrix2` of a DNG that the same model has written. On the colour chart in sample 2239 (K10D) it is as good as the one of the table (mean error 5.0 against 5.1
-  Delta E). The other Pentax bodies, Panasonic, RWL of Leica and Fujifilm are from the table. RW2 and RAF have no reader yet.
+  Delta E). The other Pentax bodies, Panasonic, RWL of Leica and Fujifilm are from the table. RW2 has no reader yet.
 
 **PEF** (`pef.cpp`). The three packings are told by the compression tag. The code table is in the maker note 0x0220. White balances are in 0x0221, 17 temperatures from 2500 to 10000 K,
 stored as 53190 minus the temperature, or in older bodies one tag for each light. Newer bodies do not store their crop: `SENSOR_AREAS` has it by the size of the sensor, from
@@ -1973,6 +1973,79 @@ Maker notes "OLYMP" have their parts inside and count positions from the start o
 Checked on 2026-12-24 against LibRaw 0.22.2, with 29 new CC0 files: samples, size, filters, turn, white balance and black level are identical, except the black level of the PowerShot V1 and R6 Mark III. There LibRaw has
 48 and 79, we have 512, and so has the covered edge of the sensor. The K-3 Mark III Monochrome is refused. Of 16 more PEF bodies only the first 400 KB were read: size, crop, levels and white balance are plausible.
 26 older files export the same bytes as before.
+
+## RAF without compression (package B1)
+
+`raf.cpp` reads the container of Fujifilm: a header in big endian with the places of the JPEG, of records and of the sensor data. Newer bodies begin the sensor data with a small TIFF.
+
+- **Packing:** words of 16 bits, or 12 and 14 bits packed. The tag 0xF006 tells the order: 1 is words of 32 bits that are turned, with the high bits first, 0 is low bits first.
+- **Colour filter:** record 0x130, two bits for each place, or the 6 x 6 table in record 0x131, which is stored backwards.
+- **Brightness:** `baseline_exposure` is minus the RawExposureBias (record 0x9650). The JPEGs of the cameras confirm the sign.
+- **White level:** not in the file, so all bits, and `highestValue()` corrects it. EXIF, turn and preview are those of the JPEG in the file.
+- **Refused, each with its own message:** lossless and lossy compression, EXR (a second sensor block) and Super CCD (a turned mosaic).
+
+Checked on 2026-12-24 against LibRaw 0.22.2, with CC0 files. Samples, colour filter, size, turn, black level and white balance are identical in all 13:
+
+| Mosaic | Cameras |
+|---|---|
+| Bayer | X-A1, X-A3, X-A5, X-T100, FinePix X100, GFX 50R |
+| X-Trans | X-E1, X-T1, X-T3, X-T5, X20, X70, X-H2S |
+
+Of 37 more files only the start was read. **Not tested with a whole file:** the GFX bodies with 16 bits, and the 12-bit packing of the X-A10, FinePix S1 and SL1000.
+The crop for other aspect ratios and the lens data in the file (0xF00B, 0xF00F, 0xF010) are not used.
+
+## X-Trans: description of the mosaic (package X1)
+
+- `color::MosaicInfo` has `PATTERN_XTRANS` and the 6 x 6 table of the active area. `color/mosaic.h` has `colourAt(mosaic, x, y)` for all code on the processor, and `cellSide()`: 2 or 3.
+- The cells of the analysis, the dust search and the noise patches use them. The fringe measurement gives no result for X-Trans, so Lensfun is used.
+- **A block of 3 x 3 has 5 green, 2 red and 2 blue samples only when it is aligned to the table.** Crops are not, so `sensor_cells.cpp` counts the samples of each colour. Highlights need the same care.
+- `checkSensor()` still refuses X-Trans, because there is no kernel.
+
+Bayer is unchanged: old and new cells and dust sources are equal for the four patterns, and 26 older files export the same bytes.
+
+## X-Trans: prototype of the demosaic (package X2)
+
+`tools/xtrans/prototype.py` is our own method and the model for the kernel. `compare_photo.py` puts it beside LibRaw and the camera's JPEG, `compare_simulated.py` measures it.
+
+1. **Green on the row and on the column** of each red and blue place. Between two greens: 0.75 of their mean pair minus 0.25 of the next pair. Beside only one green: that one and the one behind the place, 3 to 1, and a third of the change of the own colour.
+2. **Direction:** the mean change between samples of the same colour, 1 to 3 pixels apart, in a window of 9 x 5 along the row and along the column. Both greens are mixed by the squares, none is chosen.
+3. **Colour:** red minus green and blue minus green are the weighted mean of the known ones in 5 x 5. Near places, places along the edge and places with a similar green count more.
+4. **Green again:** sample minus this colour difference, 60 % of it, then step 3 once more.
+
+**Stay away from**, because of patents: comparing touching green pixels in four directions and taking the best one, Markesteijn's method, neural networks, making a Bayer mosaic first.
+No source of another X-Trans demosaic was read for this one. This is not the opinion of a lawyer.
+
+**Numbers:** 16 Bayer photos at half size, where all colours are known, sampled as X-Trans. PSNR in dB of the square roots, false colour in thousandths:
+
+| | Ours: all | Green | Brightness | False colour, mean / worst 1 % | LibRaw, 3 passes: all | Green | Brightness | False colour |
+|---|---|---|---|---|---|---|---|---|
+| Without added noise | 40.66 | 43.51 | 44.28 | 7.6 / 32 | 39.85 | 42.61 | 43.47 | 8.0 / 34 |
+| Two stops darker, noise as at ISO 800 | 39.08 | 40.19 | 40.41 | 6.5 / 22 | 38.41 | 39.61 | 40.57 | 7.4 / 25 |
+| Two stops darker, noise as at ISO 6400 | 30.71 | 31.42 | 31.60 | 15.2 / 51 | 30.50 | 31.19 | 32.32 | 17.4 / 57 |
+
+Without added noise ours is better in 14 of the 16, by up to 1.7 dB (D5600 and D850, foliage). LibRaw is better on water (X-A3, by 1.4 dB) and D750 (by 0.3 dB).
+
+**By eye at 200 %**, on the X-T1, X-T3, X-T5, X-H2S, X-E1 and X70:
+
+- Branches, twigs, text, roof tiles and diagonal edges are as sharp as with LibRaw. There are no zipper edges, and fewer coloured dots in branches.
+- Noise at ISO 6400 is finer and has no maze, where LibRaw shows short lines in two directions. Its brightness is noisier than LibRaw's (0.7 dB in the numbers).
+- **A very fine lattice (X-T1) has purple and green false colour**, less than LibRaw, but the JPEG of the camera has none.
+- Edges of clipped areas are pink. That is the highlight repair (X4).
+- Coloured edges on the X-T3 and X-T5 are fringes of the lens, equal in both.
+- There was no sample with hair, and only soft fabric.
+
+**Verdict: good enough to build the kernel.** Markesteijn's method is not needed as a second stage.
+
+**Cost, estimated and not measured:** about 150 reads of local memory for each pixel against 51 of the Bayer kernel, so three times as much: about 20 ms for 26 MP and 30 ms for 40 MP on a GTX 1080 (Bayer 6.2 ms for 24 MP).
+That needs step 2 in two parts, first along the line, then across. The tile is 32 x 32 with 8 pixels around the 16 x 16, so 14 bytes for each place stay below 16 KB.
+
+**For the kernel (X3):**
+
+- The table goes in as three `uint`, shifted by the origin of the tile (`calculateTile()` in `detail.cpp`).
+- Outside of the picture the mosaic goes on with the nearest place that is a multiple of 6 away. A mirror, as for Bayer, gives wrong colours.
+- Input is white-balanced. The constants of the direction and green noise are for black 0 and white 1.
+- `checkSensor()` has to accept the pattern, and the hot-pixel limit of `detail_repair` has to be off.
+- The refusal in `checkPattern()` goes in X5. DNG files with X-Trans are refused in `dng_photo.cpp`.
 
 ## JPEGs without a raw file (package C17)
 

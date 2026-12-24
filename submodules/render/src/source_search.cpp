@@ -7,6 +7,7 @@
 #include <optional>
 #include <utility>
 #include <CVLight/retouch.h>
+#include <color/mosaic.h>
 #include "spot_plan.h"
 
 namespace render
@@ -15,7 +16,7 @@ namespace
 {
 using cvl::Retouch;
 using Spot = Retouch::Spot;
-using Colour = std::array<float, 4>; /// the square root of each sample of a 2 x 2 block
+using Colour = std::array<float, 4>; /// the square roots of a Bayer block, or red, green, green, blue as means
 
 constexpr float SMALLEST_RANGE = 48.0f; /// pixels
 constexpr float LARGEST_RANGE = 600.0f;
@@ -71,26 +72,27 @@ Colour difference(const Colour & a, const Colour & b)
     return {a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]};
 }
 
-/// The surroundings of a spot in blocks of 2 x 2 pixels and in larger cells of them.
+/// The surroundings of a spot in the smallest blocks with all colours and in larger cells of them.
 class Area
 {
 public:
-    Area(const Spot & spot, model::Size photo, const ReadSamples & read) : m_spot(spot)
+    Area(const Spot & spot, model::Size photo, const color::MosaicInfo & mosaic, const ReadSamples & read) :
+        m_spot(spot), m_mosaic(mosaic), m_side(color::cellSide(mosaic))
     {
         const float border = Retouch::border(spot.radius);
         m_range = std::clamp(spot.radius * RADII_IN_RANGE, SMALLEST_RANGE, LARGEST_RANGE);
-        const auto first = [&](float centre) { return std::max(int32_t(std::floor((centre - m_range - border) / 2.0f)) * 2, 0); };
+        const auto first = [&](float centre) { return std::max(int32_t(std::floor((centre - m_range - border) / float(m_side))) * m_side, 0); };
         const auto blocks = [&](float centre, int32_t start, int32_t size) {
-            return (std::min(int32_t(std::ceil(centre + m_range + border)), size) - start) / 2;
+            return (std::min(int32_t(std::ceil(centre + m_range + border)), size) - start) / m_side;
         };
         m_left = first(spot.x);
         m_top = first(spot.y);
         m_columns = std::max(blocks(spot.x, m_left, photo.width), 0);
         m_rows = std::max(blocks(spot.y, m_top, photo.height), 0);
-        m_cell = std::max(int32_t(std::lround(spot.radius / CELLS_IN_RADIUS / 2.0f)), 1);
+        m_cell = std::max(int32_t(std::lround(spot.radius / CELLS_IN_RADIUS / float(m_side))), 1);
         if (m_columns < 2 || m_rows < 2)
             return;
-        m_samples = read({m_left, m_top, m_columns * 2, m_rows * 2});
+        m_samples = read({m_left, m_top, m_columns * m_side, m_rows * m_side});
         for (float & sample : m_samples)
             sample = std::sqrt(std::max(sample, 0.0f));
         makeCells();
@@ -98,7 +100,8 @@ public:
 
     bool isEmpty() const { return m_cells.empty(); }
     float range() const { return m_range; }
-    int32_t cellSize() const { return m_cell * 2; }
+    int32_t cellSize() const { return m_cell * m_side; }
+    int32_t blockSize() const { return m_side; }
     int32_t columns() const { return m_columns / m_cell; }
     int32_t rows() const { return m_rows / m_cell; }
     int32_t blockColumns() const { return m_columns; }
@@ -106,7 +109,9 @@ public:
     const Mean & cell(int32_t column, int32_t row) const { return m_cells[size_t(row) * columns() + column]; }
     Colour block(int32_t column, int32_t row) const
     {
-        const size_t width = size_t(m_columns) * 2, first = size_t(row) * 2 * width + size_t(column) * 2;
+        const size_t width = size_t(m_columns) * m_side, first = size_t(row) * m_side * width + size_t(column) * m_side;
+        if (m_mosaic.pattern == color::MosaicInfo::PATTERN_XTRANS)
+            return meansAt(column * m_side, row * m_side, &m_samples[first], width);
         return {m_samples[first], m_samples[first + 1], m_samples[first + width], m_samples[first + width + 1]};
     }
     /// Of the middle of a cell or block, from the centre of the spot.
@@ -115,6 +120,19 @@ public:
         return {float(m_left) + (float(column) + 0.5f) * float(side) - m_spot.x, float(m_top) + (float(row) + 0.5f) * float(side) - m_spot.y};
     }
 private:
+    Colour meansAt(int32_t x, int32_t y, const float * samples, size_t width) const
+    {
+        std::array<float, 3> sum{}, count{};
+        for (int32_t row = 0; row < m_side; ++row)
+            for (int32_t column = 0; column < m_side; ++column)
+            {
+                const size_t colour = size_t(color::colourAt(m_mosaic, m_left + x + column, m_top + y + row));
+                sum[colour] += samples[size_t(row) * width + column];
+                ++count[colour];
+            }
+        const float green = sum[1] / count[1];
+        return {sum[0] / count[0], green, green, sum[2] / count[2]};
+    }
     void makeCells()
     {
         m_cells.resize(size_t(columns()) * rows());
@@ -132,6 +150,8 @@ private:
     }
 
     Spot m_spot;
+    color::MosaicInfo m_mosaic;
+    int32_t m_side; /// of a block, in pixels
     float m_range = 0.0f;
     int32_t m_left = 0, m_top = 0;
     int32_t m_columns = 0, m_rows = 0; /// blocks
@@ -174,7 +194,7 @@ public:
         for (int32_t row = 0; row < area.blockRows(); ++row)
             for (int32_t column = 0; column < area.blockColumns(); ++column)
             {
-                const Eigen::Vector2f away = area.away(column, row, 2);
+                const Eigen::Vector2f away = area.away(column, row, area.blockSize());
                 if (away.norm() >= inner && away.norm() < outer && isClean(away))
                     m_blocks.push_back({column, row});
             }
@@ -198,7 +218,7 @@ public:
             return std::nullopt;
         std::ranges::stable_sort(found, {}, &Candidate::compared);
         found.resize(std::min(found.size(), REFINED));
-        if (side <= 2 || m_blocks.empty())
+        if (side <= m_area.blockSize() || m_blocks.empty())
             return found.front();
         std::optional<Candidate> best;
         for (const Candidate & rough : found)
@@ -272,16 +292,16 @@ private:
 
     void refine(const Candidate & rough, std::optional<Candidate> & best) const
     {
-        const int32_t steps = (m_area.cellSize() + 3) / 4 * 2;
-        for (int32_t down = rough.down - steps; down <= rough.down + steps; down += 2)
-            for (int32_t across = rough.across - steps; across <= rough.across + steps; across += 2)
+        const int32_t step = m_area.blockSize(), steps = (m_area.cellSize() + 2 * step - 1) / (2 * step) * step;
+        for (int32_t down = rough.down - steps; down <= rough.down + steps; down += step)
+            for (int32_t across = rough.across - steps; across <= rough.across + steps; across += step)
             {
                 if (!isAllowed(across, down))
                     continue;
                 Mean around;
                 for (const Cell & block : m_blocks)
                 {
-                    const Cell source{block.column + across / 2, block.row + down / 2};
+                    const Cell source{block.column + across / step, block.row + down / step};
                     if (source.column < 0 || source.row < 0 || source.column >= m_area.blockColumns() || source.row >= m_area.blockRows())
                         break;
                     around.add(difference(m_area.block(block.column, block.row), m_area.block(source.column, source.row)));
@@ -303,14 +323,15 @@ private:
 };
 }
 
-model::Point findSource(const model::Spots & spots, size_t index, model::Size photo, const ReadSamples & read)
+model::Point findSource(const model::Spots & spots, size_t index, model::Size photo, const color::MosaicInfo & mosaic,
+    const ReadSamples & read)
 {
     const Spot spot = placeSpot(spots[index], photo);
     std::vector<Spot> others;
     for (size_t i = 0; i < spots.size(); ++i)
         if (i != index)
             others.push_back(placeSpot(spots[i], photo));
-    const Area area(spot, photo, read);
+    const Area area(spot, photo, mosaic, read);
     std::optional<Candidate> found;
     if (!area.isEmpty())
     {
