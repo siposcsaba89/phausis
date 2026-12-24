@@ -282,6 +282,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `set_crop` | Leaves a part of the image, given in positions of the last preview |
 | `undo`, `redo`, `get_history`, `go_to_history` | History. Each step has its action, empty when not known, and its label |
 | `copy_settings` | From one photo to another, with chosen sections |
+| `list_presets`, `save_preset`, `apply_preset`, `rename_preset`, `delete_preset` | Named settings of the user. Saving leaves out the framing and the white balance unless they are named |
 | `render_preview` | Small JPEG, histogram, share of clipped pixels |
 | `export_start`, `job_status`, `job_cancel` | Long work |
 
@@ -289,7 +290,7 @@ For many photos, each a job that reports failures per photo:
 
 | Tool | Purpose |
 |---|---|
-| `copy_settings_many`, `set_params_many`, `reset_params_many`, `auto_white_balance_many` | The same change to many photos, as one group |
+| `copy_settings_many`, `set_params_many`, `reset_params_many`, `auto_white_balance_many`, `apply_preset_many` | The same change to many photos, as one group |
 | `rate_photos` | Rating and flag |
 | `measure_sharpness` | Sharpness for sorting in `find_photos` |
 | `undo_group`, `redo_group` | One step back or forward on the photos of a group |

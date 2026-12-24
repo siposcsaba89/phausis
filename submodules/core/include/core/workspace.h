@@ -39,6 +39,8 @@ class Workspace;
 
 using Time = std::chrono::steady_clock::time_point;
 
+class PresetFiles;
+
 struct Services
 {
     std::shared_ptr<model::PhotoSource> source;
@@ -51,6 +53,7 @@ struct Services
     std::shared_ptr<model::Analysis> analysis = {}; /// optional
     std::shared_ptr<FileSystem> disk = {}; /// without it no files can be moved
     std::shared_ptr<GalleryHistory> gallery = std::make_shared<GalleryHistory>();
+    std::shared_ptr<PresetFiles> presets = {}; /// without it there are none
     std::shared_ptr<ImportedStore> imported = {}; /// without it nothing can be imported
     std::shared_ptr<PhotoCatalogue> catalogue = {}; /// optional
     std::shared_ptr<Workers> background = {}; /// for long work nobody waits for. Without it the others do it, one after another

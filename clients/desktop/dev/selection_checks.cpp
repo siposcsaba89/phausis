@@ -5,6 +5,7 @@
 #include <format>
 #include <fstream>
 #include <core/file_system.h>
+#include <core/presets.h>
 #include "dev/report.h"
 
 namespace desktop::dev
@@ -208,7 +209,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     script.rightClick(script.middleOf(window.card(0)));
     script.settle();
-    const bool for_all = window.positions() == "01" && window.buttons().size() == 14;
+    const bool for_all = window.positions() == "01" && window.buttons().size() == 15;
     script.click(script.middleOf(window.buttons()[4]));
     script.settle();
     report.check("the menu resets all selected photos", for_all && window.exposure(0) == 0.0f &&
@@ -219,6 +220,33 @@ void checkSettings(Application & application, Script & script, Report & report, 
     const bool only_this = window.positions() == "3";
     window.press(SDLK_ESCAPE);
     report.check("the menu of another photo is only for that one", only_this && window.exposure(0) == EXPOSURE);
+
+    core::savePreset(application.workspace(), {window.fileAt(3)}, "Check many", core::usualPresetSettings(), true, nullptr);
+    script.settle();
+    window.press(SDLK_HOME);
+    window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
+    core::reset(application.workspace(), {window.fileAt(0)}, {model::ParamId::exposure}, core::Actor::User, nullptr);
+    core::reset(application.workspace(), {window.fileAt(1)}, {model::ParamId::exposure}, core::Actor::User, nullptr);
+    script.settle();
+    script.click(script.middleOf(script.find("#selection-presets")));
+    script.waitUntil([&] { return application.dialogs().isMenu(); });
+    script.settle();
+    const Rml::ElementList presets = window.buttons();
+    const auto in_list = std::ranges::find_if(presets, [](Rml::Element * button) {
+        return button->QuerySelector(".name")->GetInnerRML() == "Check many";
+    });
+    script.click(script.middleOf(*in_list));
+    script.waitUntil([&] { return window.exposure(1) == EXPOSURE; });
+    script.settle();
+    const bool applied = window.exposure(0) == EXPOSURE && window.exposure(1) == EXPOSURE;
+    const std::string applied_notice = window.notice();
+    window.press(SDLK_Z, SDL_KMOD_LCTRL);
+    report.check("a preset goes to all selected photos, and Ctrl+Z takes back all", applied && window.exposure(0) == 0.0f &&
+        window.exposure(1) == 0.0f, applied_notice);
+    window.press(SDLK_Y, SDL_KMOD_LCTRL);
+    core::deletePreset(application.workspace(), "Check many", nullptr);
+    script.settle();
+    window.click(3, SDL_KMOD_NONE);
 
     window.press(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery(); });
@@ -233,7 +261,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
     script.settle();
     const bool pasted = window.exposure(3) == EXPOSURE && window.steps(3) == steps + 1;
     window.press(SDLK_Z, SDL_KMOD_LCTRL);
-    report.check("in the editor the menu pastes to the open photo and Ctrl+Z is its own undo", items == 13 && pasted &&
+    report.check("in the editor the menu pastes to the open photo and Ctrl+Z is its own undo", items == 14 && pasted &&
         window.exposure(3) == 0.0f && window.exposure(1) == EXPOSURE);
     window.press(SDLK_G);
 }
@@ -313,7 +341,7 @@ void checkGroupFiles(Application & application, Script & script, Report & report
     const Texts & texts = application.texts();
     window.press(SDLK_HOME);
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
-    script.click(script.middleOf(script.find("#selection button:nth-of-type(3)")));
+    script.click(script.middleOf(script.find("#selection button:nth-of-type(4)")));
     script.settle();
     const auto title = [&] { return application.dialogs().document().QuerySelector(".dialog-title")->GetInnerRML(); };
     const bool exports = application.dialogs().isDialog() && title() == texts.counted("export.title", 2);

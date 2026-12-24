@@ -24,6 +24,7 @@ enum class KeyCommand
     MarkClipping,
     PickWhiteBalance,
     Crop,
+    ShowBefore,
     TurnLeft,
     TurnRight,
     Left,

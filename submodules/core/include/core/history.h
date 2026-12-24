@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <model/edit.h>
 #include <model/error.h>
@@ -51,6 +52,11 @@ struct HistoryEntry
     std::string unknown_fields = {};
     std::string unknown_state_fields = {};
 };
+
+/// The label of a step that gave a photo the settings of this preset.
+std::string presetLabel(std::string_view name);
+/// Empty when the label is another one.
+std::string_view presetOf(std::string_view label);
 
 class History
 {

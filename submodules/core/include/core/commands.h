@@ -41,6 +41,7 @@ struct CopiedSettings
     std::shared_ptr<const model::EditState> state;
     std::set<model::ParamId> settings;
     std::string make, model; /// of the camera
+    std::string preset = {}; /// its name when they come from one
 };
 
 /// Loads the photo and changes nothing.
@@ -64,6 +65,8 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
 CopiedSettings takeSettings(const Document & document, std::set<model::ParamId> settings);
 /// The second half of copySettings().
 void pasteSettings(Workspace & workspace, model::PhotoId photo, CopiedSettings copied, Origin origin, CommandDone done);
+/// For a command that has the document already. It finishes the command.
+void pasteSettings(Command & command, Document & document, const CopiedSettings & copied, Origin origin);
 /// The point is on the upright image of the given revision, the radius is a share of the width of the sensor.
 void setWhiteBalanceFromPoint(Workspace & workspace, model::PhotoId photo, uint64_t revision, model::Point point,
     float radius, Origin origin, CommandDone done);

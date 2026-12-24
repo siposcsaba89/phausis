@@ -42,6 +42,7 @@
         <div class="tools" data-if="!in_gallery">
             <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint | rml}}</div></button>
             <button class="tool bare" data-class-off="redo_label == ''" data-event-click="act('redo')"><icon name="redo"/><div class="tip">{{redo_hint | rml}}</div></button>
+            <button class="tool" id="presets-button" data-class-off="!can_change" data-event-click="open_list('presets')"><icon name="presets"/><span class="label">[[topbar.presets]]</span><div class="tip">[[topbar.presets_tip]]</div></button>
             <button class="tool" data-class-off="!can_change" data-event-click="act('reset_all')"><icon name="reset"/>[[topbar.reset]]<div class="tip">[[topbar.reset_tip]]</div></button>
             <button class="tool" id="export-button" data-class-off="!has_photo" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
         </div>
@@ -69,6 +70,7 @@
         <div class="badges">
             <div class="badge" data-if="badge != ''">{{badge | rml}}</div>
             <div class="badge" id="pick-hint" data-if="tool == 'picker'">[[editor.pick_hint]]</div>
+            <div class="badge before" data-if="shows_before">[[editor.before]]</div>
             <div class="badge" data-if="opening != ''">{{opening | rml}}</div>
         </div>
         <div class="zoombar" data-if="has_photo">
@@ -79,6 +81,8 @@
             <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
             <span class="position">{{position}}</span>
             <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
+            <div class="divider"/>
+            <button class="step compare" data-class-on="shows_before" data-class-off="!can_show_before" data-event-click="act('show_before')"><icon name="compare"/><div class="tip">[[editor.before_tip]]</div></button>
             <div class="divider"/>
             <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">[[editor.fit]]</button>
             <button class="full" data-class-on="zoom_full" data-event-click="act('zoom_full')">100%</button>
@@ -293,6 +297,7 @@
             <span class="strong">{{selection}}</span>
             <button class="quiet" data-event-click="act('copy_settings')"><icon name="copy"/><span class="label">[[menu.copy_settings]]</span><div class="tip">[[selection.copy_tip]]</div></button>
             <button class="quiet" data-class-off="!can_paste" data-event-click="act('paste_settings')"><icon name="paste"/><span class="label">[[menu.paste_settings]]</span><div class="tip">[[selection.paste_tip]]</div></button>
+            <button class="quiet" id="selection-presets" data-event-click="open_list('presets')"><icon name="presets"/><div class="tip">[[selection.presets_tip]]</div></button>
             <button class="quiet" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
             <button class="quiet clear" data-event-click="act('clear_selection')"><icon name="dismiss"/><div class="tip">[[selection.clear_tip]]</div></button>
         </div>

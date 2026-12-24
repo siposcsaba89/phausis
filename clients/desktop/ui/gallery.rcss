@@ -191,6 +191,7 @@
 #selection button { height: 24dp; line-height: 24dp; color: var(--text-soft); }
 #selection button:hover { color: var(--text); }
 #selection icon { width: 14dp; height: 14dp; }
+#selection-presets icon { margin-right: 0; }
 #selection .clear icon { width: 10dp; height: 10dp; margin-right: 0; }
 .size icon { width: 12dp; height: 12dp; color: var(--text-dim); }
 .size icon.large { width: 17dp; height: 17dp; }

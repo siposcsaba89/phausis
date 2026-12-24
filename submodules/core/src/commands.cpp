@@ -76,54 +76,6 @@ void copyNoiseReduction(const model::EditState & from, model::EditPatch & patch)
         setValue(patch, ParamId::noise_reduction, *storedValue(from, ParamId::noise_reduction));
 }
 
-void paste(Command & command, Document & target, const CopiedSettings & copied, Origin origin)
-{
-    const model::EditState & state = *copied.state;
-    model::EditPatch patch;
-    CommandResult result;
-    for (const ParamId id : copied.settings)
-    {
-        switch (id)
-        {
-        case ParamId::profile:
-            if (isSameCamera(copied, target) && target.profiles().find(state.profile))
-                setValue(patch, id, color::toString(state.profile));
-            else
-                result.skipped.push_back(id);
-            break;
-        case ParamId::white_balance_mode:
-        case ParamId::temperature:
-        case ParamId::tint: copyWhiteBalance(state.white_balance, patch); break;
-        case ParamId::noise_reduction:
-        case ParamId::brightness_noise:
-        case ParamId::colour_noise: copyNoiseReduction(state, patch); break;
-        case ParamId::vibrance:
-        case ParamId::saturation:
-        case ParamId::exposure:
-        case ParamId::contrast:
-        case ParamId::highlights:
-        case ParamId::shadows:
-        case ParamId::whites:
-        case ParamId::blacks:
-        case ParamId::tone_curve:
-        case ParamId::sharpening:
-        case ParamId::highlight_repair:
-        case ParamId::fringe_correction:
-        case ParamId::distortion_correction:
-        case ParamId::vignetting_correction:
-        case ParamId::crop:
-        case ParamId::angle:
-        case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;
-        }
-    }
-    const auto applied = target.applyMeasured(patch, Operation::CopySettings, origin.actor, origin.group);
-    if (!applied)
-        return command.finish(std::unexpected(applied.error()));
-    result.changed = *applied == CommitResult::Added;
-    result.revision = target.revision();
-    command.finish(std::move(result));
-}
-
 bool isShare(float value)
 {
     return value >= 0.0f && value <= 1.0f;
@@ -223,7 +175,7 @@ void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to,
     Origin origin, CommandDone done)
 {
     workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), origin](Command & command) {
-        paste(command, command.document(1), takeSettings(command.document(0), settings), origin);
+        pasteSettings(command, command.document(1), takeSettings(command.document(0), settings), origin);
     }, std::move(done));
 }
 
@@ -233,10 +185,60 @@ CopiedSettings takeSettings(const Document & document, std::set<ParamId> setting
     return {document.state(), std::move(settings), metadata.make, metadata.model};
 }
 
+void pasteSettings(Command & command, Document & target, const CopiedSettings & copied, Origin origin)
+{
+    const model::EditState & state = *copied.state;
+    model::EditPatch patch;
+    CommandResult result;
+    for (const ParamId id : copied.settings)
+    {
+        switch (id)
+        {
+        case ParamId::profile:
+            if (isSameCamera(copied, target) && target.profiles().find(state.profile))
+                setValue(patch, id, color::toString(state.profile));
+            else
+                result.skipped.push_back(id);
+            break;
+        case ParamId::white_balance_mode:
+        case ParamId::temperature:
+        case ParamId::tint: copyWhiteBalance(state.white_balance, patch); break;
+        case ParamId::noise_reduction:
+        case ParamId::brightness_noise:
+        case ParamId::colour_noise: copyNoiseReduction(state, patch); break;
+        case ParamId::vibrance:
+        case ParamId::saturation:
+        case ParamId::exposure:
+        case ParamId::contrast:
+        case ParamId::highlights:
+        case ParamId::shadows:
+        case ParamId::whites:
+        case ParamId::blacks:
+        case ParamId::tone_curve:
+        case ParamId::sharpening:
+        case ParamId::highlight_repair:
+        case ParamId::fringe_correction:
+        case ParamId::distortion_correction:
+        case ParamId::vignetting_correction:
+        case ParamId::crop:
+        case ParamId::angle:
+        case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;
+        }
+    }
+    const auto applied = copied.preset.empty() ?
+        target.applyMeasured(patch, Operation::CopySettings, origin.actor, origin.group) :
+        target.applyMeasured(patch, Operation::ApplyPreset, origin.actor, origin.group, presetLabel(copied.preset));
+    if (!applied)
+        return command.finish(std::unexpected(applied.error()));
+    result.changed = *applied == CommitResult::Added;
+    result.revision = target.revision();
+    command.finish(std::move(result));
+}
+
 void pasteSettings(Workspace & workspace, model::PhotoId photo, CopiedSettings copied, Origin origin, CommandDone done)
 {
     workspace.submit({std::move(photo)}, [copied = std::move(copied), origin](Command & command) {
-        paste(command, command.document(), copied, origin);
+        pasteSettings(command, command.document(), copied, origin);
     }, std::move(done));
 }
 

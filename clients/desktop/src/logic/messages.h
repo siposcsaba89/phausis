@@ -5,6 +5,7 @@
 #include <vector>
 #include <core/jobs.h>
 #include <core/param_list.h>
+#include <core/presets.h>
 #include <core/workspace.h>
 #include "logic/texts.h"
 
@@ -23,6 +24,12 @@ Message couldNotCopy(const std::string & file_name, const model::Error & error);
 /// What a finished job that changed the settings of photos did. The key of the sentence about those that were changed, or
 /// empty when the user sees it anyway.
 Message describeChange(const core::Job & job, std::string_view success);
+Message presetSaved(const std::string & name);
+Message presetsUnreadable(const model::Error & error);
+/// The list must not be empty.
+Message presetsLeftOut(const std::vector<core::UnreadablePreset> & presets);
+/// It could not be saved, renamed or deleted.
+Message whyNoPreset(const model::Error & error);
 Message couldNotShow(const model::Error & error);
 Message detailSkipped();
 Message couldNotSave(const model::PhotoId & photo);

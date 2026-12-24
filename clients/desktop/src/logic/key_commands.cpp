@@ -72,6 +72,8 @@ KeyCommand keyCommand(const KeyPress & press, bool typing)
     case 'j': return KeyCommand::MarkClipping;
     case 'w': return KeyCommand::PickWhiteBalance;
     case 'c': return KeyCommand::Crop;
+    case 'y':
+    case '\\': return KeyCommand::ShowBefore;
     case '0': return KeyCommand::Rate0;
     case '1': return KeyCommand::Rate1;
     case '2': return KeyCommand::Rate2;

@@ -45,6 +45,22 @@ bool isPartOfOther(model::ParamId id)
 }
 }
 
+std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<std::set<model::ParamId>> chosen)
+{
+    std::vector<DialogField> fields;
+    for (const core::ParamInfo & info : core::paramList())
+        if (!isPartOfOther(info.id))
+            fields.push_back({.label = settingLabel(texts, info), .is_on = chosen->contains(info.id),
+                .toggle = [chosen, id = info.id](bool is_on) {
+                    const auto set = [&](model::ParamId setting) {
+                        is_on ? void(chosen->insert(setting)) : void(chosen->erase(setting));
+                    };
+                    set(id);
+                    std::ranges::for_each(partsOf(id), set);
+                }});
+    return fields;
+}
+
 SettingsTasks::SettingsTasks(core::Workspace & workspace, Dialogs & dialogs, ChangeSteps & steps, Callbacks callbacks) :
     m_workspace(workspace),
     m_dialogs(dialogs),
@@ -117,9 +133,18 @@ void SettingsTasks::paste(const Photos & photos, const std::set<model::ParamId> 
     }
     core::CopiedSettings copied = m_copied->settings;
     copied.settings = settings;
-    change(photos, [copied](core::Workspace & workspace, model::PhotoId photo, core::Origin origin, core::CommandDone done) {
-        core::pasteSettings(workspace, std::move(photo), copied, origin, std::move(done));
-    }, "settings.pasted");
+    paste(photos, std::move(copied), "settings.pasted");
+}
+
+void SettingsTasks::use(const Photos & photos, core::CopiedSettings settings, std::string_view success)
+{
+    m_steps.add([this, photos, settings = std::move(settings), success] { paste(photos, settings, success); });
+}
+
+void SettingsTasks::paste(const Photos & photos, core::CopiedSettings settings, std::string_view success)
+{
+    change(photos, [settings = std::move(settings)](core::Workspace & workspace, model::PhotoId photo, core::Origin origin,
+        core::CommandDone done) { core::pasteSettings(workspace, std::move(photo), settings, origin, std::move(done)); }, success);
 }
 
 void SettingsTasks::ask(const Photos & photos)
@@ -138,16 +163,7 @@ void SettingsTasks::ask(const Photos & photos)
             .buttons = {{.label = texts("button.paste"), .action = answer, .is_default = true, .is_enabled = !chosen->empty()},
                 {.label = texts("button.cancel"), .action = close}},
             .cancel = close};
-        for (const core::ParamInfo & info : core::paramList())
-            if (!isPartOfOther(info.id))
-                content.fields.push_back({.label = settingLabel(texts, info), .is_on = chosen->contains(info.id),
-                    .toggle = [chosen, id = info.id](bool is_on) {
-                        const auto set = [&](model::ParamId setting) {
-                            is_on ? void(chosen->insert(setting)) : void(chosen->erase(setting));
-                        };
-                        set(id);
-                        std::ranges::for_each(partsOf(id), set);
-                    }});
+        content.fields = settingSwitches(texts, chosen);
         return content;
     });
     m_callbacks.on_change();

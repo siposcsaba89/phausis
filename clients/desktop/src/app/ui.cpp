@@ -294,6 +294,8 @@ bool Ui::createModel()
     constructor.Bind("clips_shadows", &m_content.clips_shadows);
     constructor.Bind("clips_highlights", &m_content.clips_highlights);
     constructor.Bind("marks_clipping", &m_content.marks_clipping);
+    constructor.Bind("shows_before", &m_content.shows_before);
+    constructor.Bind("can_show_before", &m_content.can_show_before);
     constructor.Bind("tool", &m_content.tool);
     constructor.Bind("crop_ratios", &m_content.crop_ratios);
     constructor.Bind("can_swap_crop", &m_content.can_swap_crop);
@@ -567,6 +569,8 @@ void Ui::show(const WindowContent & content)
     take("clips_shadows", &WindowContent::clips_shadows);
     take("clips_highlights", &WindowContent::clips_highlights);
     take("marks_clipping", &WindowContent::marks_clipping);
+    take("shows_before", &WindowContent::shows_before);
+    take("can_show_before", &WindowContent::can_show_before);
     take("tool", &WindowContent::tool);
     take("crop_ratios", &WindowContent::crop_ratios);
     take("can_swap_crop", &WindowContent::can_swap_crop);

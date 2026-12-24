@@ -19,14 +19,14 @@ void PictureSource::request(PictureRequest request)
     request.render.priority = model::Priority::VisiblePreview;
     request.render.view = MAIN_VIEW;
     request.render.for_window = true;
-    const model::Rect region = request.render.region;
+    model::RenderRequest asked = request.render;
     m_renderer->render(std::move(request.render), [results = m_results, number = request.number,
-        photo_number = request.photo_number, geometry = request.geometry, region,
-        wants_fringes = request.render.state->lens.fringes](model::Result<model::RenderResult> result) {
+        photo_number = request.photo_number, geometry = request.geometry,
+        asked = std::move(asked)](model::Result<model::RenderResult> result) {
         if (!result && (result.error().code == model::ErrorCode::Replaced ||
                         result.error().code == model::ErrorCode::Cancelled))
             return;
-        FinishedPicture finished{number, photo_number, geometry, region, {}, {}};
+        FinishedPicture finished{number, photo_number, geometry, asked, {}, {}};
         if (result && result->display_image)
             finished.picture = std::static_pointer_cast<gpu::DisplayPicture>(result->display_image);
         else if (result)
@@ -38,12 +38,18 @@ void PictureSource::request(PictureRequest request)
             finished.statistics = result->statistics;
             finished.has_detail = result->finished;
             finished.detail_skipped = result->detail_skipped;
-            finished.fringes_missing = wants_fringes && !result->fringes_corrected;
+            finished.fringes_missing = asked.state->lens.fringes && !result->fringes_corrected;
             results->in_memory = !result->display_image;
         }
         if (results->newest.put(number, std::move(finished)))
             results->on_ready();
     });
+}
+
+void PictureSource::reuse(FinishedPicture picture)
+{
+    const uint64_t number = picture.number;
+    m_results->newest.put(number, std::move(picture));
 }
 
 std::optional<FinishedPicture> PictureSource::take()

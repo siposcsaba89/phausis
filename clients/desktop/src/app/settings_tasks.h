@@ -24,6 +24,9 @@ enum class SettingsAction
     Reset
 };
 
+/// One switch for each setting that can be chosen alone. They change the set.
+std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<std::set<model::ParamId>> chosen);
+
 /// Copies, pastes and resets the settings of photos. Belongs to the main thread. It must end before all it was given.
 class SettingsTasks
 {
@@ -42,6 +45,8 @@ public:
     SettingsTasks & operator=(const SettingsTasks &) = delete;
 
     void run(SettingsAction action, const Photos & photos);
+    /// Gives the photos these settings. The key is of the sentence about it.
+    void use(const Photos & photos, core::CopiedSettings settings, std::string_view success);
     /// Something was copied.
     bool canPaste() const;
 private:
@@ -54,6 +59,7 @@ private:
     void copy(const model::PhotoId & photo);
     void paste(const Photos & photos, const std::set<model::ParamId> & settings);
     void ask(const Photos & photos);
+    void paste(const Photos & photos, core::CopiedSettings settings, std::string_view success);
     void change(const Photos & photos, core::PhotoChange change, std::string_view success);
     void tell(Message message);
 

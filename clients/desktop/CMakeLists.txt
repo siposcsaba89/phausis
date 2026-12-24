@@ -179,6 +179,8 @@ add_library(desktop_app STATIC
     src/app/photo_element.h
     src/app/picture_source.cpp
     src/app/picture_source.h
+    src/app/preset_tasks.cpp
+    src/app/preset_tasks.h
     src/app/rename_dialog.cpp
     src/app/rename_dialog.h
     src/app/resources.cpp
@@ -251,6 +253,7 @@ if (BUILD_DESKTOP_DEV)
         dev/filter_checks.cpp
         dev/mark_checks.cpp
         dev/measure.cpp
+        dev/preset_checks.cpp
         dev/preview_renderer.cpp
         dev/preview_renderer.h
         dev/report.h

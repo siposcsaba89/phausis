@@ -13,12 +13,15 @@
 #include <string>
 #include <vector>
 #include <core/commands.h>
+#include <core/presets.h>
 #include <core/workspace.h>
 #include "file_support.h"
 
 using core::CommandResult;
 using core::EventType;
 using namespace std::chrono_literals;
+
+const fs::path PRESETS = "D:/data/presets";
 
 class FakeSource : public model::PhotoSource
 {
@@ -246,6 +249,7 @@ protected:
         result.disk = files;
         result.imported = imported;
         result.places = places;
+        result.presets = std::make_shared<core::PresetFiles>(files, PRESETS);
         result.start_thread = [this](std::function<void()> work) { workers->run(core::WorkKind::Load, std::move(work)); };
         result.now = [this] { return now; };
         return result;

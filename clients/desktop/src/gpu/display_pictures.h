@@ -14,12 +14,12 @@ namespace desktop::gpu
 {
 class DisplayPicture;
 
-/// Images that the renderer writes and the window shows without a copy. Three take turns: one is on the screen, one is
-/// ready and one is being written.
+/// Images that the renderer writes and the window shows without a copy. They take turns: one is on the screen, one is
+/// ready, one is being written, and one can be kept for the comparison of before and after.
 class DisplayPictures final : public render::Display, public std::enable_shared_from_this<DisplayPictures>
 {
 public:
-    static constexpr int COUNT = 3;
+    static constexpr int COUNT = 4;
     static constexpr VkFormat FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
 
     explicit DisplayPictures(Device & device);

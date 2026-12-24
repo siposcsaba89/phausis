@@ -10,6 +10,7 @@
 #include <core/edit_files.h>
 #include <core/export_files.h>
 #include <core/file_system.h>
+#include <core/presets.h>
 #include <core/workers.h>
 #include <rawio/jpeg_files.h>
 #include <rawio/photo_files.h>
@@ -53,6 +54,7 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
         .analysis = std::make_shared<analysis::PhotoAnalysis>(source),
         .disk = files,
         .gallery = std::move(gallery),
+        .presets = std::make_shared<core::PresetFiles>(files, core::defaultPresetFolder()),
         .imported = catalog::openImportedFiles(catalog::defaultImportedFile()),
         .catalogue = catalog::openCatalogue(catalogue.value_or(catalog::defaultCatalogueFile()),
             [](const std::string & problem) { std::fprintf(stderr, "%s\n", problem.c_str()); }),

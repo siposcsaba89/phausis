@@ -23,6 +23,7 @@
 #include "app/mark_tasks.h"
 #include "app/sharpness_tasks.h"
 #include "app/picture_source.h"
+#include "app/preset_tasks.h"
 #include "app/rename_dialog.h"
 #include "app/settings_tasks.h"
 #include "app/tone_source.h"
@@ -132,6 +133,12 @@ private:
         std::optional<model::Rect> region; /// empty without a picture
     };
 
+    struct Before
+    {
+        std::shared_ptr<const model::EditState> state;
+        uint64_t revision = 0; /// of the document
+    };
+
     Application(StartOptions options, CreateRenderer create_renderer);
     model::Result<void> start();
     bool createWindow();
@@ -231,6 +238,13 @@ private:
     void paint();
     void drawNow();
     void requestPicture();
+    /// Of the picture, not of the controls.
+    std::shared_ptr<const model::EditState> pictureState() const;
+    /// The photo as it was at first, with the crop it has now. Null without a photo.
+    std::shared_ptr<const model::EditState> stateBefore() const;
+    void toggleBefore();
+    /// Every change goes back to the photo with its edits.
+    void updateBefore();
     void requestTones();
     void takePicture();
     PictureOutline pictureOutline() const;
@@ -265,6 +279,7 @@ private:
     std::unique_ptr<JobProgress> m_progress;
     std::unique_ptr<ChangeSteps> m_steps;
     std::unique_ptr<SettingsTasks> m_settings;
+    std::unique_ptr<PresetTasks> m_presets;
     std::unique_ptr<MarkTasks> m_marks;
     std::unique_ptr<FilterTasks> m_filters;
     std::unique_ptr<SharpnessTasks> m_sharpness;
@@ -288,6 +303,10 @@ private:
     PictureRequest m_asked; /// the last one
     DriveThreads m_drives;
     ShownPicture m_shown;
+    std::optional<Before> m_before; /// while the photo is shown without its edits
+    bool m_before_toggled = false;
+    std::optional<FinishedPicture> m_on_screen; /// only an image of the graphics chip
+    std::optional<FinishedPicture> m_kept; /// the other one of before and after, so switching calculates nothing
     uint64_t m_told_detail_skipped = 0; /// the last photo with this notice
     color::Geometry m_image_geometry; /// of the image that belongs into the view
     std::optional<ImageView> m_crop_view; /// while the crop tool is open

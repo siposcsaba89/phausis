@@ -9,6 +9,7 @@
 #include <core/command_list.h>
 #include <core/param_list.h>
 #include <core/photo_changes.h>
+#include <core/presets.h>
 #include "workspace_support.h"
 
 /// The changes of a client, each made in its own way: a function call, a command by name, an MCP call or a control in a
@@ -37,6 +38,9 @@ public:
     virtual void setParams(const std::vector<model::PhotoId> & photos, const model::EditPatch & patch) = 0;
     virtual void resetParams(const std::vector<model::PhotoId> & photos, const std::set<model::ParamId> & params) = 0;
     virtual void autoWhiteBalance(const std::vector<model::PhotoId> & photos) = 0;
+    virtual void savePreset(const model::PhotoId & photo, const std::string & name, const std::set<model::ParamId> & settings) = 0;
+    virtual void applyPreset(const model::PhotoId & photo, const std::string & name) = 0;
+    virtual void applyPreset(const std::vector<model::PhotoId> & photos, const std::string & name) = 0;
     virtual void rate(const std::vector<model::PhotoId> & photos, int rating) = 0;
     virtual void undoGroup(core::GroupId group) = 0;
     virtual void redoGroup(core::GroupId group) = 0;
@@ -115,6 +119,18 @@ public:
     void autoWhiteBalance(const std::vector<model::PhotoId> & photos) override
     {
         core::startChange(m_workspace, photos, Actor::Ai, core::autoWhiteBalance);
+    }
+    void savePreset(const model::PhotoId & photo, const std::string & name, const std::set<model::ParamId> & settings) override
+    {
+        core::savePreset(m_workspace, photo, name, settings, true, [](const auto & saved) { EXPECT_TRUE(saved); });
+    }
+    void applyPreset(const model::PhotoId & photo, const std::string & name) override
+    {
+        core::applyPreset(m_workspace, photo, name, Actor::Ai, done());
+    }
+    void applyPreset(const std::vector<model::PhotoId> & photos, const std::string & name) override
+    {
+        core::startPreset(m_workspace, name, photos, Actor::Ai, [](const auto & job) { EXPECT_TRUE(job); });
     }
     void rate(const std::vector<model::PhotoId> & photos, int rating) override
     {
@@ -229,6 +245,19 @@ public:
     {
         send("auto_white_balance_many", {{"photos", paths(photos)}});
     }
+    /// It changes no photo, so it is not among the used ones.
+    void savePreset(const model::PhotoId & photo, const std::string & name, const std::set<model::ParamId> & settings) override
+    {
+        m_send("save_preset", {{"photo", path(photo)}, {"name", name}, {"settings", names(settings)}, {"replace", true}});
+    }
+    void applyPreset(const model::PhotoId & photo, const std::string & name) override
+    {
+        send("apply_preset", {{"photo", path(photo)}, {"name", name}});
+    }
+    void applyPreset(const std::vector<model::PhotoId> & photos, const std::string & name) override
+    {
+        send("apply_preset_many", {{"photos", paths(photos)}, {"name", name}});
+    }
     void rate(const std::vector<model::PhotoId> & photos, int rating) override
     {
         send("rate_photos", {{"photos", paths(photos)}, {"rating", rating}, {"flag", "picked"}});
@@ -326,6 +355,14 @@ inline void runParityScript(Client & client, const std::function<void()> & settl
     client.rate({C}, 2);
     settle();
     client.undoGroup(group_of_job(9));
+    settle();
+    client.savePreset(A, "Parity", {param::tone_curve, param::exposure, param::tint});
+    settle();
+    client.setParams({A, B}, {{{param::exposure, -3.0f}}});
+    settle();
+    client.applyPreset(A, "Parity");
+    settle();
+    client.applyPreset({A, B, C}, "Parity");
     settle();
 }
 

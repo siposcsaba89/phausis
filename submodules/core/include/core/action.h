@@ -14,6 +14,7 @@ enum class Operation
     SetSeveral,
     ResetSettings,
     CopySettings,
+    ApplyPreset,
     WhiteBalancePoint,
     AutoWhiteBalance,
     SetCrop,

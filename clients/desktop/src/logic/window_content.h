@@ -55,6 +55,7 @@ enum class UiAction
     ZoomFit,
     ZoomFull,
     MarkClipping,
+    ShowBefore,
     Adjust,
     Crop,
     TurnLeft,
@@ -120,6 +121,8 @@ struct WindowContent
     bool clips_shadows = false;
     bool clips_highlights = false;
     bool marks_clipping = false;
+    bool shows_before = false; /// the photo without its edits
+    bool can_show_before = false;
     Tool tool = Tool::None;
     std::vector<ControlChoice> crop_ratios;
     bool can_swap_crop = false;

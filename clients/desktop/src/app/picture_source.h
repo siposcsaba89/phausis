@@ -24,7 +24,7 @@ struct FinishedPicture
     uint64_t number = 0;
     uint64_t photo_number = 0;
     color::Geometry geometry; /// of the image
-    model::Rect region; /// of the image
+    model::RenderRequest render; /// of the image
     model::Result<gpu::Picture> picture;
     std::optional<model::RenderStatistics> statistics;
     bool has_detail = true; /// false: the same request without may_be_unfinished gives a better one
@@ -41,6 +41,8 @@ public:
     PictureSource(std::shared_ptr<model::Renderer> renderer, std::function<void()> on_ready);
 
     void request(PictureRequest request);
+    /// A finished picture from before answers a new request, whose number it has.
+    void reuse(FinishedPicture picture);
     /// The newest finished picture, once. Pictures never come in the wrong order, but some are left out.
     std::optional<FinishedPicture> take();
     bool hasPicture() const;

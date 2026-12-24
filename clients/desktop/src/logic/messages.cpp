@@ -169,6 +169,37 @@ Message describeChange(const core::Job & job, std::string_view success)
     return joined(std::move(sentences));
 }
 
+Message presetSaved(const std::string & name)
+{
+    return withName("preset.saved", name);
+}
+
+Message presetsUnreadable(const model::Error & error)
+{
+    return withReason("preset.not_read", reasonOf(error.code));
+}
+
+Message presetsLeftOut(const std::vector<core::UnreadablePreset> & presets)
+{
+    const std::string_view reason = presets.front().error.code == model::ErrorCode::Unsupported ? "preset.newer" :
+        reasonOf(presets.front().error.code);
+    return [count = presets.size(), name = presets.front().name, reason](const Texts & texts) {
+        return texts.counted("preset.left_out", count, {{"name", name}, {"reason", texts(reason)}});
+    };
+}
+
+Message whyNoPreset(const model::Error & error)
+{
+    switch (error.code)
+    {
+    case model::ErrorCode::AlreadyExists: return simple("preset.taken");
+    case model::ErrorCode::InvalidValue: return simple("error.wrong_name");
+    case model::ErrorCode::NotFound: return simple("preset.gone");
+    case model::ErrorCode::AccessDenied: return simple("error.no_permission");
+    default: return simple("error.drive");
+    }
+}
+
 Message couldNotShow(const model::Error & error)
 {
     if (error.code == model::ErrorCode::Unsupported)
@@ -232,6 +263,8 @@ std::string stepLabel(const Texts & texts, const core::HistoryEntry * step)
         return step ? step->label : std::string();
     if (const auto * id = std::get_if<model::ParamId>(&*step->action))
         return settingLabel(texts, *core::findParam(*id));
+    if (const std::string_view preset = core::presetOf(step->label); !preset.empty())
+        return texts("action.apply_preset", {{"name", std::string(preset)}});
     return texts.find("action." + core::nameOf(*step->action)).value_or(step->label);
 }
 }

@@ -162,10 +162,12 @@ model::Result<CommitResult> Document::apply(const model::EditPatch & patch, Acti
 }
 
 model::Result<CommitResult> Document::applyMeasured(const model::EditPatch & patch, Action action, Actor actor,
-    GroupId group)
+    GroupId group, std::optional<std::string> label)
 {
-    return add({std::make_shared<const model::EditState>(applyPatch(*state(), patch, *m_profiles)),
-                action, actor, group});
+    HistoryEntry entry(std::make_shared<const model::EditState>(applyPatch(*state(), patch, *m_profiles)), action, actor, group);
+    if (label)
+        entry.label = std::move(*label);
+    return add(std::move(entry));
 }
 
 CommitResult Document::addExternalChange(HistoryEntry entry)

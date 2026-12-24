@@ -12,7 +12,7 @@ const std::string PHOTO = "D:/photos/a.CR2", OTHER = "D:/photos/b.CR2";
 /// They change files or jobs, but no edit.
 const std::set<std::string_view> CHANGE_NO_EDIT = {"export_start", "job_cancel", "move_photos", "rename_photo",
     "rename_photos", "recycle_photos", "move_paired_jpegs", "create_folder", "delete_empty_folder",
-    "import_photos", "read_collection", "mark_days_imported", "measure_sharpness"};
+    "import_photos", "read_collection", "mark_days_imported", "measure_sharpness", "save_preset", "rename_preset", "delete_preset"};
 const double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 const double ENDLESS = std::numeric_limits<double>::infinity();
 
@@ -126,7 +126,8 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
         "rate_photos", "undo_group", "redo_group", "move_photos", "rename_photo", "preview_rename_photos",
         "rename_photos", "recycle_photos", "list_paired_jpegs",
         "move_paired_jpegs", "create_folder", "delete_empty_folder", "list_import_sources", "list_new_photos", "import_photos",
-        "read_collection", "mark_days_imported", "find_photos", "measure_sharpness"}));
+        "read_collection", "mark_days_imported", "find_photos", "measure_sharpness", "list_presets", "save_preset", "apply_preset", "apply_preset_many",
+        "rename_preset", "delete_preset"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
@@ -175,6 +176,12 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"mark_days_imported", {{"source", "D:/photos"}, {"days", Value::List{"2020-08-01"}}}},
         {"find_photos", {{"folder", "D:/photos"}, {"min_iso", 100}}},
         {"measure_sharpness", {{"photos", Value::List{PHOTO}}}},
+        {"list_presets", {}},
+        {"save_preset", {{"photo", PHOTO}, {"name", "Soft"}}},
+        {"apply_preset", {{"photo", PHOTO}, {"name", "soft"}}},
+        {"apply_preset_many", {{"photos", Value::List{PHOTO}}, {"name", "Soft"}}},
+        {"rename_preset", {{"name", "Soft"}, {"new_name", "Hard"}}},
+        {"delete_preset", {{"name", "Hard"}}},
         {"job_status", {{"job", 1}}},
         {"job_cancel", {{"job", 1}}},
     };
@@ -184,6 +191,8 @@ TEST_F(CommandList, EveryCommandRunsByName)
         const bool copies = command.name == "copy_settings";
         if (copies)
             setExposure(A, 3.0f);
+        if (command.name.starts_with("apply_preset"))
+            setExposure(A, -4.0f);
         if (command.name == "copy_settings_many")
             setExposure(B, 2.0f);
         Value::Object arguments;

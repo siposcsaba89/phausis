@@ -23,6 +23,7 @@ std::optional<OperationInfo> describe(Operation operation)
     case Operation::SetSeveral: return OperationInfo{"set_several", "Several settings"};
     case Operation::ResetSettings: return OperationInfo{"reset_settings", "Reset settings"};
     case Operation::CopySettings: return OperationInfo{"copy_settings", "Copy settings"};
+    case Operation::ApplyPreset: return OperationInfo{"apply_preset", "Preset"};
     case Operation::WhiteBalancePoint: return OperationInfo{"white_balance_point", "White balance"};
     case Operation::AutoWhiteBalance: return OperationInfo{"auto_white_balance", "White balance"};
     case Operation::SetCrop: return OperationInfo{"set_crop", "Crop"};

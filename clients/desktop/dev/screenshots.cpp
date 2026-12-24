@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <format>
 #include <functional>
+#include <core/presets.h>
 #include <rawio/jpeg_files.h>
 #include "logic/messages.h"
 
@@ -214,6 +216,64 @@ void showCropTool(Script & script, const std::string & name, const Save & save)
 }
 }
 
+namespace
+{
+void showPresets(Application & application, Script & script, const std::string & name, const Save & save)
+{
+    Dialogs & dialogs = application.dialogs();
+    const auto open = [&] {
+        script.click(script.middleOf(script.find("#presets-button")));
+        script.waitUntil([&] { return dialogs.isMenu(); });
+        script.settle();
+    };
+    const auto choose = [&](int item) {
+        script.click(script.middleOf(dialogs.document().QuerySelector(std::format("#menu > div:nth-child({}) button", item))));
+        script.waitUntil([&] { return dialogs.isDialog(); });
+        script.settle();
+    };
+    open();
+    save("presets_empty_" + name);
+    script.key(SDLK_ESCAPE);
+    const model::PhotoId photo = application.editor().document()->photo();
+    const std::vector<std::string> names{"\u0150szi erd\u0151", "Portr\u00E9, l\u00E1gy f\u00E9ny", "Velvia"};
+    for (const std::string & preset : names)
+        core::savePreset(application.workspace(), photo, preset, core::usualPresetSettings(), true, nullptr);
+    script.settle();
+    script.runFor(100);
+    open();
+    save("presets_" + name);
+    choose(4);
+    script.type("Velvia");
+    save("preset_save_" + name);
+    script.key(SDLK_RETURN);
+    script.runFor(300);
+    save("preset_taken_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    open();
+    choose(5);
+    script.click(script.middleOf(dialogs.document().QuerySelector(".setting .opener")));
+    save("preset_manage_" + name);
+    choose(1);
+    save("preset_rename_" + name);
+    script.key(SDLK_ESCAPE);
+    script.waitUntil([&] { return dialogs.document().QuerySelector(".setting .opener") != nullptr; });
+    script.settle();
+    script.click(script.middleOf(dialogs.document().QuerySelector(".setting .opener")));
+    script.settle();
+    choose(2);
+    save("preset_delete_" + name);
+    script.key(SDLK_ESCAPE);
+    script.waitUntil([&] { return dialogs.document().QuerySelector(".setting .opener") != nullptr; });
+    script.settle();
+    script.key(SDLK_ESCAPE);
+    for (const std::string & preset : names)
+        core::deletePreset(application.workspace(), preset, nullptr);
+    script.settle();
+    script.runFor(100);
+}
+}
+
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder)
 {
     std::filesystem::create_directories(folder);
@@ -258,6 +318,13 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         application.editor().showNotice(couldNotSave({"IMG_0001.CR2"}));
         save(std::string("edited_") + name);
         application.editor().dismissNotice();
+        script.key(SDLK_Y);
+        script.move(script.middleOf(script.find(".zoombar .compare")));
+        script.runFor(900);
+        save(std::string("before_") + name);
+        script.key(SDLK_Y);
+        script.settle();
+        showPresets(application, script, name, save);
         script.click(script.middleOf(script.control("tint")->QuerySelector("input")));
         script.click(script.middleOf(script.find(".zoombar .full")));
         script.settle();
@@ -292,7 +359,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.key(SDLK_W);
         application.editor().showNotice(couldNotSave({"IMG_0001.CR2"}));
         script.settle();
-        script.move(script.middleOf(script.find(".tools .tool:nth-child(3)")));
+        script.move(script.middleOf(script.find(".tools .tool:nth-child(4)")));
         script.runFor(900);
         save("reset_small");
         script.key(SDLK_ESCAPE);

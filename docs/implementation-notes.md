@@ -1631,6 +1631,32 @@ Design, constants, times and weak points: `light-colour-plan.md`.
 - Tables on the GPU are read with 8 bits between two entries. A test with a tone curve of two entries measures only this rounding.
 - Reference images: `light_look_rgb8.npy` and `light_builtin_rgb8.npy` for each photo.
 
+## Before and after (package C13)
+
+- The key is Y, a toggle. `\` of Lightroom needs AltGr+Q on a Hungarian keyboard; it works where the layout has it as a key of its own.
+- "Before" is the first entry of the history with the crop, angle and turn of now (`Application::stateBefore()`). An old edit is therefore compared with
+  the corrections as they were when it was made. Lens distortion counts as an edit.
+- `m_before` belongs to the window only. A new revision, a running change, a tool, another photo, the gallery and Escape end it (`updateBefore()`).
+- The finished picture of the other side is kept (`m_kept`) and shown again when exactly the same is asked for (`PictureSource::reuse()`). This costs one more
+  picture of the window's size on the graphics card (`DisplayPictures::COUNT` is 4), not a second photo. Zooming or moving the picture drops it.
+- The detail result exists once per photo. When the two sides differ in noise reduction, sharpening or fringes, the first switch calculates it, and so does
+  the first new picture after going back, for example after zooming. Without shared pictures (a fallback for some graphics chips) nothing is kept.
+- Measured with 24 MP on a GTX 1080, window 1600 x 900, from the key to the finished frame: same detail settings 7 to 9 ms the first time, then 4 to 6 ms;
+  other noise reduction 400 ms the first time, with a preview at once, then 4 to 5 ms.
+- A split view is left out: it needs two states in one picture and two detail results of one photo in graphics memory.
+
+## Presets (package C14)
+
+- `core/presets.h`: `PresetFiles` keeps one JSON file per preset in the folder `presets` of the application data. The file name is the name, checked with the
+  rules for photo names. A preset is a `CopiedSettings` with a name, so applying is `pasteSettings()` and the group job for many photos.
+- The file has `format_version`. Settings a preset does not name stay as they are in the photo. Unknown fields are ignored on reading and kept on renaming;
+  replacing a preset writes a new file without them. Values out of range, a newer version and damaged files are reported and skipped.
+- Written to a temporary file, then put in place without replacing, unless replacing was asked for. `DataLock` keeps a second program out of the data folder.
+- Without a choice, `usualPresetSettings()` leaves out crop, angle, turn and white balance, also "as shot", because it would reset the one of the target.
+  Ratings and flags are never part of a preset. A profile of another camera is skipped when applying, as with copying.
+- The history step is "Preset: NAME" with the action `apply_preset`. Deleting is final, after a question.
+- In the window: the title bar of the editor, the bar of the selection and the photo menu open the same list (`PresetTasks`). The side panel has nothing new.
+
 ## Work packages I3, I4 and I5: the import window and the camera on the cable
 
 | Part | Content |
