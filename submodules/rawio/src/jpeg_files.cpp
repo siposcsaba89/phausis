@@ -3,6 +3,7 @@
 #include "failure.h"
 #include "file_writer.h"
 #include "jpeg.h"
+#include "tiff.h"
 
 namespace rawio
 {
@@ -19,6 +20,19 @@ model::Result<void> JpegFiles::writeJpeg(const model::Image & image, const std::
         if (existing == model::ExistingFile::Keep && std::filesystem::exists(file, error))
             throwAlreadyExists();
         writeFile(file, rawio::encodeJpeg(image, options), existing);
+    });
+}
+
+model::Result<void> JpegFiles::writeTiff(const model::Image & image, const std::filesystem::path & file,
+    const model::TiffOptions & options, model::ExistingFile existing)
+{
+    return guarded(file, [&] {
+        std::error_code error;
+        if (existing == model::ExistingFile::Keep && std::filesystem::exists(file, error))
+            throwAlreadyExists();
+        NewFile output(file);
+        rawio::writeTiff(output, image, options);
+        output.finish(existing);
     });
 }
 

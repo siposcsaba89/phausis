@@ -4,6 +4,7 @@
 #include <format>
 #include <random>
 #include <system_error>
+#include <utility>
 #include "failure.h"
 
 #ifdef _WIN32
@@ -22,6 +23,8 @@ namespace rawio
 {
 namespace
 {
+const intptr_t CLOSED = -1;
+
 #ifdef _WIN32
 [[noreturn]] void throwSystemError()
 {
@@ -46,25 +49,46 @@ namespace
     }
 }
 
-void writeNew(const fs::path & file, std::span<const std::byte> data)
+intptr_t createNew(const fs::path & file)
 {
     const HANDLE handle = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (handle == INVALID_HANDLE_VALUE)
         throwSystemError();
-    bool ok = true;
-    while (ok && !data.empty())
+    return reinterpret_cast<intptr_t>(handle);
+}
+
+void append(intptr_t handle, std::span<const std::byte> data)
+{
+    while (!data.empty())
     {
         const DWORD size = DWORD(std::min<size_t>(data.size(), 1 << 24));
         DWORD written = 0;
-        ok = WriteFile(handle, data.data(), size, &written, nullptr) && written == size;
+        if (!WriteFile(reinterpret_cast<HANDLE>(handle), data.data(), size, &written, nullptr))
+            throwSystemError();
+        if (written != size)
+        {
+            SetLastError(ERROR_DISK_FULL);
+            throwSystemError();
+        }
         data = data.subspan(written);
     }
-    ok = ok && FlushFileBuffers(handle);
-    const DWORD error = GetLastError();
-    CloseHandle(handle);
-    SetLastError(error);
-    if (!ok)
+}
+
+void goToStart(intptr_t handle)
+{
+    if (!SetFilePointerEx(reinterpret_cast<HANDLE>(handle), {}, nullptr, FILE_BEGIN))
         throwSystemError();
+}
+
+void flush(intptr_t handle)
+{
+    if (!FlushFileBuffers(reinterpret_cast<HANDLE>(handle)))
+        throwSystemError();
+}
+
+void closeHandle(intptr_t handle)
+{
+    CloseHandle(reinterpret_cast<HANDLE>(handle));
 }
 
 void giveName(const fs::path & from, const fs::path & to, model::ExistingFile existing)
@@ -95,25 +119,40 @@ void giveName(const fs::path & from, const fs::path & to, model::ExistingFile ex
     }
 }
 
-void writeNew(const fs::path & file, std::span<const std::byte> data)
+intptr_t createNew(const fs::path & file)
 {
     const int handle = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
     if (handle < 0)
         throwSystemError();
-    bool ok = true;
-    while (ok && !data.empty())
+    return handle;
+}
+
+void append(intptr_t handle, std::span<const std::byte> data)
+{
+    while (!data.empty())
     {
-        const ssize_t written = ::write(handle, data.data(), data.size());
-        ok = written >= 0;
-        if (ok)
-            data = data.subspan(size_t(written));
+        const ssize_t written = ::write(int(handle), data.data(), data.size());
+        if (written < 0)
+            throwSystemError();
+        data = data.subspan(size_t(written));
     }
-    ok = ok && ::fsync(handle) == 0;
-    const int error = errno;
-    ::close(handle);
-    errno = error;
-    if (!ok)
+}
+
+void goToStart(intptr_t handle)
+{
+    if (::lseek(int(handle), 0, SEEK_SET) != 0)
         throwSystemError();
+}
+
+void flush(intptr_t handle)
+{
+    if (::fsync(int(handle)) != 0)
+        throwSystemError();
+}
+
+void closeHandle(intptr_t handle)
+{
+    ::close(int(handle));
 }
 
 void giveName(const fs::path & from, const fs::path & to, model::ExistingFile existing)
@@ -136,21 +175,50 @@ void throwAlreadyExists()
     throw Failure(model::ErrorCode::AlreadyExists, "a file with this name already exists");
 }
 
-void writeFile(const fs::path & file, std::span<const std::byte> data, model::ExistingFile existing)
+NewFile::NewFile(fs::path target) : m_target(std::move(target)), m_temporary(m_target), m_handle(CLOSED)
 {
     std::random_device random;
-    fs::path temporary = file;
-    temporary += std::format(".{:08x}{:08x}.tmp", random(), random());
-    try
-    {
-        writeNew(temporary, data);
-        giveName(temporary, file, existing);
-    }
-    catch (...)
-    {
-        std::error_code error;
-        fs::remove(temporary, error);
-        throw;
-    }
+    m_temporary += std::format(".{:08x}{:08x}.tmp", random(), random());
+    m_handle = createNew(m_temporary);
+}
+
+NewFile::~NewFile()
+{
+    close();
+    std::error_code error;
+    if (!m_temporary.empty())
+        fs::remove(m_temporary, error);
+}
+
+void NewFile::write(std::span<const std::byte> data)
+{
+    append(m_handle, data);
+}
+
+void NewFile::rewriteStart(std::span<const std::byte> data)
+{
+    goToStart(m_handle);
+    append(m_handle, data);
+}
+
+void NewFile::finish(model::ExistingFile existing)
+{
+    flush(m_handle);
+    close();
+    giveName(m_temporary, m_target, existing);
+    m_temporary.clear();
+}
+
+void NewFile::close()
+{
+    if (m_handle != CLOSED)
+        closeHandle(std::exchange(m_handle, CLOSED));
+}
+
+void writeFile(const fs::path & file, std::span<const std::byte> data, model::ExistingFile existing)
+{
+    NewFile output(file);
+    output.write(data);
+    output.finish(existing);
 }
 }

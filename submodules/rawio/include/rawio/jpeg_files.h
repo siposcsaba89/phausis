@@ -5,7 +5,7 @@
 
 namespace rawio
 {
-/// Colour is stored in full resolution (4:4:4).
+/// Writes JPEG files, with the colour in full resolution (4:4:4), and TIFF files.
 class JpegFiles : public model::ImageWriter
 {
 public:
@@ -13,6 +13,8 @@ public:
         const model::JpegOptions & options) override;
     model::Result<void> writeJpeg(const model::Image & image, const std::filesystem::path & file,
         const model::JpegOptions & options, model::ExistingFile existing = model::ExistingFile::Keep) override;
+    model::Result<void> writeTiff(const model::Image & image, const std::filesystem::path & file,
+        const model::TiffOptions & options, model::ExistingFile existing = model::ExistingFile::Keep) override;
     model::Result<model::Image> decodeJpeg(std::span<const std::byte> jpeg) const;
 };
 }

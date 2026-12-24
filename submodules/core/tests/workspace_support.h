@@ -91,6 +91,7 @@ public:
     {
         model::RenderResult result;
         result.image.size = request.output_size;
+        result.image.format = request.format;
         if (request.priority == model::Priority::VisiblePreview)
             result.statistics = {{}, 0.25f};
         requests.push_back(std::move(request));
@@ -126,6 +127,14 @@ public:
         if (existing == model::ExistingFile::Keep && m_files->exists(file))
             return std::unexpected(model::Error{ErrorCode::AlreadyExists, "exists"});
         return m_files->write(file, describe(image, options));
+    }
+    model::Result<void> writeTiff(const model::Image & image, const fs::path & file, const model::TiffOptions & options,
+        model::ExistingFile) override
+    {
+        ++images;
+        return m_files->write(file, std::format("{}x{} {}{}", image.size.width, image.size.height,
+            image.format == model::OutputFormat::Rgb16 ? "16 bits" : "8 bits",
+            options.srgb_profile && options.metadata ? " sRGB, metadata" : ""));
     }
 
     std::atomic<int> images = 0;

@@ -13,7 +13,7 @@ namespace
 {
 namespace fs = std::filesystem;
 
-constexpr const char * QUALITY = ".setting[field=\"2\"] .number";
+constexpr const char * QUALITY = ".setting[field=\"3\"] .number";
 
 class ExportWindow
 {
@@ -106,7 +106,7 @@ void checkExport(Application & application, Script & script, Report & report, co
     const auto focused = [&] { return application.ui().context().GetFocusElement(); };
     bool stays = true;
     bool reached_slider = false;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
     {
         script.key(SDLK_TAB);
         script.settle();
@@ -177,7 +177,7 @@ void checkExport(Application & application, Script & script, Report & report, co
     script.settle();
     application.exporting().useFolder(folder);
     script.settle();
-    window.choose(3, 2);
+    window.choose(4, 2);
     window.run();
     report.check("the JPEG of the camera is never replaced", contentOf(camera) == "of the camera" &&
         fs::exists(folder / photo.stem().concat(" (2).jpg")), window.text(".dialog-content p"));
@@ -185,10 +185,10 @@ void checkExport(Application & application, Script & script, Report & report, co
     script.settle();
     script.key(SDLK_E, SDL_KMOD_LCTRL);
     script.settle();
-    report.check("replacing has to be chosen each time", window.choice(3) == application.texts()("export.add_number") &&
+    report.check("replacing has to be chosen each time", window.choice(4) == application.texts()("export.add_number") &&
         window.note(0) == core::toUtf8(folder));
     window.choose(0, 1);
-    window.choose(3, 2);
+    window.choose(4, 2);
     window.run();
     report.check("then the newest edits replace the earlier export", !contentOf(first).empty() &&
         contentOf(first) != first_content && contentOf(second) == second_content);
@@ -197,6 +197,18 @@ void checkExport(Application & application, Script & script, Report & report, co
 
     script.key(SDLK_E, SDL_KMOD_LCTRL);
     script.settle();
+    window.choose(2, 2);
+    const bool has_quality = window.find(".setting[field=\"4\"]") || !window.text(".setting .number").empty();
+    window.run();
+    const std::string tiff = contentOf(folder / "Export" / photo.stem().concat(".tif"));
+    report.check("a TIFF has no JPEG quality, and it is written beside the JPEG", !has_quality && tiff.starts_with("II*") &&
+        !contentOf(first).empty(), std::format("{} bytes, {}", tiff.size(), window.text(".dialog-content p")));
+    script.key(SDLK_ESCAPE);
+    script.settle();
+
+    script.key(SDLK_E, SDL_KMOD_LCTRL);
+    script.settle();
+    window.choose(2, 1);
     application.exporting().useFolder(folder / "gone");
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !window.text(".dialog-problem").empty(); }, 3000.0);
@@ -255,7 +267,7 @@ void showExport(Application & application, Script & script, const std::string & 
     script.key(SDLK_RETURN);
     save("export_size_" + name);
     window.choose(1, 5);
-    window.choose(3, 2);
+    window.choose(4, 2);
     window.run();
     save("export_done_" + name);
     script.key(SDLK_RETURN);

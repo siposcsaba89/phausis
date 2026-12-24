@@ -73,12 +73,12 @@ std::string toText(const std::vector<Entry> & entries)
     return json.dump(-1, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
 }
 
-fs::path numbered(const fs::path & name, int number)
+fs::path numbered(const fs::path & name, int number, const char * extension)
 {
     fs::path result = name;
     if (number > 1)
         result += std::format(" ({})", number);
-    return result += ".jpg";
+    return result += extension;
 }
 }
 
@@ -92,21 +92,24 @@ ExportFiles::ExportFiles(std::shared_ptr<FileSystem> files, fs::path list_file) 
 {
 }
 
-model::Result<fs::path> ExportFiles::writeJpeg(model::ImageWriter & writer, const model::Image & image,
-    const model::JpegOptions & options, const ExportTarget & target, const std::set<fs::path> & keep)
+model::Result<fs::path> ExportFiles::write(model::ImageWriter & writer, const model::Image & image,
+    const ImageOptions & options, const ExportTarget & target, const std::set<fs::path> & keep)
 {
     const std::lock_guard lock(m_mutex);
     const auto folder = m_files->realPath(target.folder);
     if (!folder)
         return std::unexpected(folder.error());
+    const auto * jpeg = std::get_if<model::JpegOptions>(&options);
+    const auto * tiff = std::get_if<model::TiffOptions>(&options);
     for (int number = 1;; ++number)
     {
-        const fs::path file = *folder / numbered(target.name, number);
+        const fs::path file = *folder / numbered(target.name, number, tiff ? ".tif" : ".jpg");
         const bool exists = m_files->exists(file);
         if (exists && !(target.replace && !keep.contains(file) && isOwn(file)))
             continue;
-        const auto written = writer.writeJpeg(image, file, options,
-            exists ? model::ExistingFile::Replace : model::ExistingFile::Keep);
+        const auto existing = exists ? model::ExistingFile::Replace : model::ExistingFile::Keep;
+        const auto written = tiff ? writer.writeTiff(image, file, *tiff, existing) :
+            writer.writeJpeg(image, file, *jpeg, existing);
         if (written)
         {
             remember(file);

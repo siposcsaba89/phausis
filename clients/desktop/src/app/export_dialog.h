@@ -53,6 +53,7 @@ private:
     DialogContent describe(const Texts & texts);
     std::vector<MenuItem> folders(const Texts & texts);
     std::vector<MenuItem> sizes(const Texts & texts);
+    std::vector<MenuItem> formats(const Texts & texts);
     std::vector<MenuItem> waysToReplace(const Texts & texts);
     void answer();
     void start(const std::filesystem::path & folder);

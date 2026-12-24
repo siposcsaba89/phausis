@@ -181,7 +181,7 @@ Status RawFile::open(const std::filesystem::path & path)
         d.reader.reset(new FileReader(path));
         if (d.reader->size() >= 8)
         {
-            for (const auto open_format : {openOrf, openCr2, openArw})
+            for (const auto open_format : {openOrf, openCr2, openCr3, openNef, openArw})
                 if (!d.format)
                     d.format = open_format(*d.reader, d.info);
         }

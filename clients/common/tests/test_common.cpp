@@ -160,9 +160,10 @@ TEST_F(ClientFiles, ExportSettingsAreKeptAndBadOnesIgnored)
 {
     const fs::path file = folder / "data" / "settings.json";
     fs::create_directories(file.parent_path());
-    std::ofstream(file) << R"({"export": {"beside_photos": false, "longest_side": 5, "quality": 101, "format": "jpeg"}})";
+    std::ofstream(file) << R"({"export": {"beside_photos": false, "longest_side": 5, "quality": 101, "format": "gif", "other": 1}})";
     EXPECT_EQ(common::readSettings(disk, file)->exporting, common::ExportSettings());
-    const common::ExportSettings wanted{.beside_photos = false, .folder = allowed, .longest_side = 2048, .quality = 90};
+    const common::ExportSettings wanted{.beside_photos = false, .folder = allowed, .longest_side = 2048,
+        .format = common::ExportFormat::Tiff, .quality = 90};
     const common::ImportSettings importing{allowed, "{year}/{month}/{day}", core::PairChoice::Raw, true, true};
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.exporting = wanted;
@@ -173,7 +174,7 @@ TEST_F(ClientFiles, ExportSettingsAreKeptAndBadOnesIgnored)
     EXPECT_EQ(common::readSettings(disk, file)->exporting, wanted);
     EXPECT_EQ(common::readSettings(disk, file)->importing, importing);
     EXPECT_EQ(common::readSettings(disk, file)->renaming, (common::RenameSettings{false, core::NumberPart::Counter}));
-    EXPECT_NE(disk.read(file, 10000)->find("format"), std::string::npos);
+    EXPECT_NE(disk.read(file, 10000)->find("other"), std::string::npos);
 }
 
 TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)

@@ -80,6 +80,21 @@ TEST(LensData, NothingIsKnownAboutOtherLensesAndCameras)
     EXPECT_FALSE(shipped("EF50mm f/1.8 STM", 50.0, "Unknown").fringes);
 }
 
+TEST(LensData, ANameThatManyLensesShareFindsNothing)
+{
+    model::Metadata metadata;
+    metadata.make = "NIKON CORPORATION";
+    metadata.model = "NIKON D850";
+    metadata.focal_length = 35.0;
+    metadata.aperture = 9.0;
+    const auto find = [&](const char * lens) {
+        metadata.lens = lens;
+        return rawio::LensList(SHIPPED_LENSES).find(metadata, SENSOR).distortion.has_value();
+    };
+    EXPECT_FALSE(find("35mm f/1.4"));
+    EXPECT_TRUE(find("Nikkor Z 35mm f/1.4"));
+}
+
 TEST(LensData, DamagedFilesAreLeftOut)
 {
     TemporaryFolder folder;

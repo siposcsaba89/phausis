@@ -15,6 +15,8 @@ const std::pair<const char *, Bytes> & photoFile(int format)
         {"c.ARW", makeArw(testSamples(), ArwKind::LosslessTiles)},
         {"a.ORF", makeOrf(testSamples(300, 700))},
         {"a.dng", makeDng(testSamples())},
+        {"a.NEF", makeNef(testSamples(), NefKind::Compressed)},
+        {"b.NEF", makeNef(testSamples(), NefKind::Packed)},
     };
     return files[format];
 }
@@ -80,7 +82,7 @@ TEST_P(DamagedFiles, ChangedBytesNeverCrash)
     EXPECT_GT(opened, 0);
 }
 
-INSTANTIATE_TEST_SUITE_P(Formats, DamagedFiles, testing::Range(0, 6));
+INSTANTIATE_TEST_SUITE_P(Formats, DamagedFiles, testing::Range(0, 8));
 
 TEST(OtherFiles, GiveTheRightError)
 {
@@ -98,6 +100,9 @@ TEST(OtherFiles, GiveTheRightError)
     EXPECT_EQ(code(folder.write("empty.CR2", Bytes{})), ErrorCode::Corrupt);
     EXPECT_EQ(code(folder.write("text.txt", std::string("This is only a text."))), ErrorCode::Unsupported);
     EXPECT_EQ(code(folder.write("a.jpg", testJpeg(40, 30))), ErrorCode::Unsupported);
+
+    const std::string canon("\0\0\0\x18" "ftypcrx \0\0\0\1crx isom", 24);
+    EXPECT_EQ(code(folder.write("a.CR3", canon)), ErrorCode::Corrupt);
 
     Bytes tiff = {'I', 'I', 42, 0, 0, 0, 0, 0};
     Directory root;

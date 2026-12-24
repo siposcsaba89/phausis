@@ -15,6 +15,7 @@ Update the state column when a package is merged.
 | A7 | `analysis`: neutral estimate, sharpness score, on the CPU; command `auto_white_balance` | A3 for the command | Done, merged |
 | A8 | File functions without the window: move, rename, recycle, JPEGs beside their raw | A3, C6 | Done, merged |
 | A12 | File functions without three limits: moving to another drive, photos that cannot be read, JPEGs in the subfolder "JPEG" | A8, C11 | Done, merged |
+| A13 | Raw files of more cameras: CR3 (lossless and C-RAW) and NEF, except High Efficiency and small raw | A12 | Done |
 | B1 | Orientation, done once in `Geometry` | S9 | Done, merged |
 | B2 | 8-bit rounding, stage format, alpha, curve error, temperature table | B1 | Done, merged |
 | B3 | Clipping to camera white before the matrix | B2 | Done, merged |
@@ -37,6 +38,7 @@ Update the state column when a package is merged.
 | C12 | Rename several photos at once: a pattern of date, place (typed once for the group) and the original number of the camera or a new counter, by default `2020-08-01_Place_7784`, a preview of all new names, one undo for the group. Edits, camera JPEGs and `.xmp` files go along. Also as a command for the command line and MCP. | C6, C11 | Done |
 | C13 | Before/after in the editor: the key Y and a button show the photo without the edits, with the same framing. No split view | C5b | Done |
 | C14 | Presets: named settings in files, in the window, on the command line and over MCP | C6 | Done |
+| C15 | Export as TIFF with 16 bits per colour, in the window, on the command line and over MCP | C5c | Done |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 

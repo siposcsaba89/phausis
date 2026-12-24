@@ -94,16 +94,25 @@ DialogContent ExportDialog::describe(const Texts & texts)
             m_question.problem = nullptr;
         };
     }
+    const bool is_tiff = m_settings.format == common::ExportFormat::Tiff;
+    DialogField format{.label = texts("export.format"),
+        .note = is_tiff ? texts("export.tiff_note") : std::string(),
+        .choice = texts(is_tiff ? "export.tiff" : "export.jpeg"),
+        .list = [this, &texts] { return formats(texts); }};
     DialogField quality{.label = texts("export.quality"), .number = m_settings.quality,
         .slide = [this](int value) { m_settings.quality = std::clamp(value, 1, 100); }};
     DialogField existing{.label = texts("export.existing"),
         .note = texts(replaces ? "export.replace_note" : "export.add_number_note",
-            {{"name", core::toUtf8(m_question.photos.front().path.stem())}}),
+            {{"name", core::toUtf8(m_question.photos.front().path.stem()) + (is_tiff ? " (2).tif" : " (2).jpg")}}),
         .choice = texts(replaces ? "export.replace" : "export.add_number"),
         .list = [this, &texts] { return waysToReplace(texts); }};
+    std::vector<DialogField> fields{std::move(folder), std::move(size), std::move(format)};
+    if (!is_tiff)
+        fields.push_back(std::move(quality));
+    fields.push_back(std::move(existing));
     return DialogContent{.title = texts.counted("export.title", m_question.photos.size()),
         .lines = {namesOf(m_question.photos)},
-        .fields = {std::move(folder), std::move(size), std::move(quality), std::move(existing)},
+        .fields = std::move(fields),
         .problem = m_question.problem ? m_question.problem(texts) : std::string(),
         .buttons = {{.label = texts("button.export"), .action = [this] { answer(); }, .is_default = true,
                         .is_enabled = !m_question.is_answered},
@@ -158,6 +167,15 @@ std::vector<MenuItem> ExportDialog::sizes(const Texts & texts)
     return items;
 }
 
+std::vector<MenuItem> ExportDialog::formats(const Texts & texts)
+{
+    const auto item = [&](const char * label, common::ExportFormat format) {
+        return MenuItem{.label = texts(label), .action = [this, format] { m_settings.format = format; },
+            .is_chosen = m_settings.format == format};
+    };
+    return {item("export.jpeg", common::ExportFormat::Jpeg), item("export.tiff", common::ExportFormat::Tiff)};
+}
+
 std::vector<MenuItem> ExportDialog::waysToReplace(const Texts & texts)
 {
     return {{.label = texts("export.add_number"), .action = [this] { m_question.replaces = false; },
@@ -210,9 +228,11 @@ void ExportDialog::start(const fs::path & folder)
 {
     m_callbacks.save(m_settings);
     m_folder = target();
+    const core::ImageOptions image = m_settings.format == common::ExportFormat::Tiff ?
+        core::ImageOptions(model::TiffOptions{}) : model::JpegOptions{.quality = m_settings.quality};
     const auto started = core::startExport(m_workspace, m_question.photos, {.folder = folder,
         .longest_side = m_settings.longest_side,
-        .jpeg = {.quality = m_settings.quality},
+        .image = image,
         .replace = m_question.replaces});
     if (!started)
         return refuse(whyNotThisFolder(started.error()));

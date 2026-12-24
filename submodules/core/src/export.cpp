@@ -29,9 +29,9 @@ void write(Workspace & workspace, const ExportOptions & options, const Keep & ke
     });
     const Services & services = workspace.services();
     services.workers->run(WorkKind::Save, [writer = services.writer, exports = services.exports,
-        image = std::make_shared<const model::Image>(std::move(rendered->image)), jpeg = options.jpeg, target, keep, finish] {
+        image = std::make_shared<const model::Image>(std::move(rendered->image)), options = options.image, target, keep, finish] {
         finish(withoutExceptions([&]() -> Written {
-            const Written file = exports->writeJpeg(*writer, *image, jpeg, target, *keep);
+            const Written file = exports->write(*writer, *image, options, target, *keep);
             if (file)
                 keep->insert(*file);
             return file;
@@ -43,9 +43,12 @@ void exportPhoto(Workspace & workspace, const ExportOptions & options, const Kee
 {
     const auto request = std::make_shared<model::RenderRequest>();
     const auto metadata = std::make_shared<model::Metadata>();
-    workspace.submit({step.photo()}, [request, metadata, longest_side = options.longest_side](Command & command) {
+    workspace.submit({step.photo()}, [request, metadata, longest_side = options.longest_side,
+        is_tiff = std::holds_alternative<model::TiffOptions>(options.image)](Command & command) {
         const Document & document = command.document();
         *request = document.imageRequest({}, longest_side, model::Priority::Export);
+        if (is_tiff)
+            request->format = model::OutputFormat::Rgb16;
         *metadata = document.info().metadata;
         command.finish(CommandResult{false, document.revision()});
     }, [&workspace, options = ExportOptions(options), keep, step, request, metadata](const model::Result<CommandResult> & loaded) mutable {
@@ -53,8 +56,10 @@ void exportPhoto(Workspace & workspace, const ExportOptions & options, const Kee
             return step.finish(std::unexpected(loaded.error()));
         if (!step.isWanted())
             return;
-        options.jpeg.srgb_profile = true;
-        options.jpeg.metadata = *metadata;
+        std::visit([&](auto & image) {
+            image.srgb_profile = true;
+            image.metadata = *metadata;
+        }, options.image);
         workspace.renderer().render(std::move(*request), workspace.onMainThread<Rendered>(
             [&workspace, options, keep, step](Rendered rendered) {
                 write(workspace, options, keep, step, std::move(rendered));

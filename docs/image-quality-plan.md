@@ -115,8 +115,8 @@ P1 passes when, for a photo at high ISO, noise in flat areas is at or below the 
 
 ## Also missing
 
-Needed before serious use by others: the packages above, colours for the profile of the monitor, before/after view, presets, removing dust spots, CR3
-and NEF files, 16-bit TIFF export. The JPEGs of cameras are also changed by Canon's Highlight Tone Priority and Auto Lighting Optimizer and by
+Needed before serious use by others: the packages above, colours for the profile of the monitor, before/after view, presets, removing dust
+spots, NEF files with High Efficiency compression, lens names of Nikon F lenses. The JPEGs of cameras are also changed by Canon's Highlight Tone Priority and Auto Lighting Optimizer and by
 Sony's DRO. A photo taken with them does not match its JPEG yet.
 
 Clearly better: gradients, radial areas and brushes, single colours, clarity, dehaze, black and white, colour grading, vignette, grain, virtual

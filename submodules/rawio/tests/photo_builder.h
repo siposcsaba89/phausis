@@ -401,6 +401,94 @@ inline Bytes makeOrf(const std::vector<uint16_t> & samples, uint32_t picture_mod
 }
 
 /// The raw image is in the first directory, a JPEG preview in the second.
+enum class NefKind
+{
+    Compressed,
+    Packed,
+    Words
+};
+
+/// The lossless codes for 14 bits.
+inline Bytes nikonStream(const std::vector<uint16_t> & samples, int start)
+{
+    const int counts[] = {0, 1, 4, 2, 2, 3, 1, 2};
+    const int lengths[] = {7, 6, 8, 5, 9, 4, 10, 3, 11, 12, 2, 0, 1, 13, 14};
+    std::array<std::pair<uint32_t, int>, 15> codes;
+    uint32_t code = 0;
+    size_t symbol = 0;
+    for (int bits = 1; bits <= 8; ++bits, code <<= 1)
+        for (int i = 0; i < counts[bits - 1]; ++i)
+            codes[size_t(lengths[symbol++])] = {code++, bits};
+    BitWriter bits(false);
+    for (int i = 0; i < RAW_WIDTH * RAW_HEIGHT; ++i)
+    {
+        const int prediction = i % RAW_WIDTH >= 2 ? samples[i - 2] : i >= 2 * RAW_WIDTH ? samples[i - 2 * RAW_WIDTH] : start;
+        const int difference = samples[i] - prediction;
+        int length = 0;
+        while (std::abs(difference) >> length)
+            ++length;
+        bits.write(codes[size_t(length)].first, codes[size_t(length)].second);
+        bits.write(uint32_t(difference < 0 ? difference + (1 << length) - 1 : difference), length);
+    }
+    return bits.finish();
+}
+
+inline Bytes makeNef(const std::vector<uint16_t> & samples, NefKind kind, const std::string & model = "NIKON D750",
+    int compression = 3)
+{
+    Bytes file = {'I', 'I', 42, 0, 0, 0, 0, 0};
+    const int start = 2048;
+    Bytes stream;
+    if (kind == NefKind::Compressed)
+        stream = nikonStream(samples, start);
+    else if (kind == NefKind::Words)
+        for (uint16_t sample : samples)
+            put16(stream, sample);
+    else
+    {
+        BitWriter bits(false);
+        for (uint16_t sample : samples)
+            bits.write(sample, 14);
+        stream = bits.finish();
+    }
+    const uint32_t stream_at = append(file, stream);
+    const Bytes preview = testJpeg(40, 30);
+    const uint32_t preview_at = append(file, preview);
+
+    Bytes table = {0x46, 0x30};
+    for (int i = 0; i < 4; ++i)
+        put16(table, start);
+    table.resize(12);
+    Bytes style(28);
+    std::ranges::copy(std::string("0100VIVID"), style.begin());
+    Bytes tiff = {'I', 'I', 42, 0, 0, 0, 0, 0};
+    Directory notes;
+    notes.fractions(0x000C, {2.0, 1.5, 1.0, 1.0}, 5).bytes(0x0023, style, 7).bytes(0x0025, {72, 1}, 7)
+        .shorts(0x003D, {600, 600, 600, 600}).shorts(0x0045, {4, 2, 56, 42}).shorts(0x0093, {uint32_t(compression)})
+        .fractions(0x0084, {18.0, 55.0, 3.5, 5.6}, 5).bytes(0x0096, table, 7);
+    patch32(tiff, 4, notes.appendTo(tiff));
+    Bytes maker = {'N', 'i', 'k', 'o', 'n', 0, 2, 0x10, 0, 0};
+    maker.insert(maker.end(), tiff.begin(), tiff.end());
+
+    Directory exif;
+    addCapture(exif);
+    exif.bytes(0x927C, maker, 7);
+    const uint32_t exif_at = exif.appendTo(file);
+    Directory small;
+    small.longs(0x00FE, {1}).longs(0x0201, {preview_at}).longs(0x0202, {uint32_t(preview.size())});
+    const uint32_t small_at = small.appendTo(file);
+    Directory raw;
+    raw.longs(0x00FE, {0}).longs(0x0100, {uint32_t(RAW_WIDTH)}).longs(0x0101, {uint32_t(RAW_HEIGHT)}).shorts(0x0102, {14})
+        .shorts(0x0103, {kind == NefKind::Compressed ? 34713u : 1u}).longs(0x0111, {stream_at})
+        .longs(0x0116, {uint32_t(RAW_HEIGHT)}).longs(0x0117, {uint32_t(stream.size())}).bytes(0x828E, {0, 1, 1, 2});
+    const uint32_t raw_at = raw.appendTo(file);
+    Directory root;
+    root.text(0x010F, "NIKON CORPORATION").text(0x0110, model).shorts(0x0112, {8}).longs(0x014A, {small_at, raw_at})
+        .longs(0x8769, {exif_at});
+    patch32(file, 4, root.appendTo(file));
+    return file;
+}
+
 inline Bytes makeDng(const std::vector<uint16_t> & samples, const ChangeTags & change = [](Directory &) {}, int bits = 16)
 {
     Bytes file = {'I', 'I', 42, 0, 0, 0, 0, 0};

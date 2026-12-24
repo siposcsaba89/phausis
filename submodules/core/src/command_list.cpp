@@ -758,12 +758,14 @@ std::vector<CommandInfo> describeAll()
                 }
                 renderPreview(workspace, arguments.photo("photo"), options, withValue(std::move(done), describePreview));
             }, true},
-        {"export_start", "Starts to write photos with their edits as JPEG files and returns the job. See job_status. A file "
+        {"export_start", "Starts to write photos with their edits as JPEG or TIFF files and returns the job. See job_status. A file "
             "with the same name is kept, and the new one gets a number. detail_skipped in the result: the graphics memory was too small for the "
             "noise reduction and the sharpening.",
             {manyPhotos(),
              {"folder", "Full path of an existing folder for the files", ArgumentType::Folder},
              longestSide("Largest width or height in pixels. Without it the size of the photo.", false),
+             {.name = "format", .description = "jpeg, or tiff with 16 bits per colour and without loss, for editing in other "
+              "programs. Without it jpeg.", .required = false, .allowed = {"jpeg", "tiff"}},
              {"quality", "JPEG quality, 99 without it", ArgumentType::Integer, false, 1.0, 100.0},
              {"replace", "Replace files that PixelLight exported before and nobody has changed since. Without it false.",
               ArgumentType::Boolean, false}},
@@ -772,8 +774,10 @@ std::vector<CommandInfo> describeAll()
                 ExportOptions options{arguments.folder("folder")};
                 if (arguments.has("longest_side"))
                     options.longest_side = static_cast<int32_t>(arguments.integer("longest_side"));
-                if (arguments.has("quality"))
-                    options.jpeg.quality = static_cast<int>(arguments.integer("quality"));
+                if (arguments.has("format") && arguments.text("format") == "tiff")
+                    options.image = model::TiffOptions{};
+                else if (arguments.has("quality"))
+                    options.image = model::JpegOptions{.quality = static_cast<int>(arguments.integer("quality"))};
                 options.replace = arguments.has("replace") && arguments.boolean("replace");
                 answerWithJob(workspace, [&workspace, photos = arguments.photos("photos"), options] {
                     return startExport(workspace, photos, options);

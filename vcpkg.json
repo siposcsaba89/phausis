@@ -21,6 +21,7 @@
         "volk",
         "vulkan-headers",
         "vulkan-memory-allocator",
-        "shaderc"
+        "shaderc",
+        "zlib"
     ]
 }

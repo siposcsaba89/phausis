@@ -227,7 +227,7 @@ set(PROGRAM_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
 set(LICENCES_FOLDER ${PROGRAM_FOLDER}/licences)
 set(COPY ${CMAKE_COMMAND} -E copy_if_different)
 set(LICENCE_COMMANDS)
-foreach(package rmlui freetype sdl3 volk vulkan-memory-allocator libjpeg-turbo sqlite3 dng-sdk nlohmann-json eigen3)
+foreach(package rmlui freetype sdl3 volk vulkan-memory-allocator libjpeg-turbo zlib sqlite3 dng-sdk nlohmann-json eigen3)
     list(APPEND LICENCE_COMMANDS COMMAND ${COPY}
         ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${package}/copyright ${LICENCES_FOLDER}/${package}.txt)
 endforeach()
@@ -239,6 +239,7 @@ add_custom_target(desktop_files
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPOSITORY}/lenses ${PROGRAM_FOLDER}/lenses
     COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/CREDITS.md ${PROGRAM_FOLDER}/CREDITS.md
     COMMAND ${COPY} ${CMAKE_CURRENT_SOURCE_DIR}/fonts/OFL.txt ${LICENCES_FOLDER}/inter.txt
+    COMMAND ${COPY} ${REPOSITORY}/submodules/rawdecode/licences/CDDL-1.0.txt ${LICENCES_FOLDER}/CDDL-1.0.txt
     ${LICENCE_COMMANDS}
     VERBATIM)
 

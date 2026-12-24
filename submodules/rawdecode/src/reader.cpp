@@ -57,23 +57,32 @@ void MemoryReader::readInto(uint64_t offset, size_t count, uint8_t * out)
     std::memcpy(out, m_data.data() + offset, count);
 }
 
-Ifd::Ifd(Reader & reader, uint64_t offset, int64_t base) : m_reader(reader)
+Ifd::Ifd(Reader & reader, uint64_t offset, int64_t base, ByteOrder order) : m_reader(reader), m_order(order)
 {
-    const size_t count = u16(reader.read(offset, 2).data());
+    const size_t count = u16(reader.read(offset, 2).data(), order);
     const std::vector<uint8_t> table = reader.read(offset + 2, count * 12);
     for (size_t i = 0; i < count; ++i)
     {
         const uint8_t * p = table.data() + i * 12;
         Entry e;
-        e.type = u16(p + 2);
-        e.count = u32(p + 4);
+        e.type = u16(p + 2, order);
+        e.count = u32(p + 4, order);
         const bool is_inline = uint64_t(e.count) * typeSize(e.type) <= 4;
-        e.offset = is_inline ? offset + 2 + i * 12 + 8 : uint64_t(base + int64_t(u32(p + 8)));
-        m_entries[u16(p)] = e;
+        e.offset = is_inline ? offset + 2 + i * 12 + 8 : uint64_t(base + int64_t(u32(p + 8, order)));
+        m_entries[u16(p, order)] = e;
     }
     const uint64_t end = offset + 2 + count * 12;
     if (end + 4 <= reader.size())
-        m_next = u32(reader.read(end, 4).data());
+        m_next = u32(reader.read(end, 4).data(), order);
+}
+
+Ifd Ifd::atHeader(Reader & reader, uint64_t header)
+{
+    const std::vector<uint8_t> start = reader.read(header, 8);
+    if (start[0] != start[1] || (start[0] != 'I' && start[0] != 'M'))
+        throw Error(Status::Corrupt, "invalid TIFF header");
+    const ByteOrder order = start[0] == 'I' ? ByteOrder::Little : ByteOrder::Big;
+    return Ifd(reader, header + u32(&start[4], order), int64_t(header), order);
 }
 
 const Ifd::Entry & Ifd::entry(uint16_t tag) const
@@ -99,9 +108,9 @@ std::vector<int64_t> Ifd::values(uint16_t tag, size_t min_count) const
         switch (e.type)
         {
         case 6: out[i] = int8_t(*p); break;
-        case 8: out[i] = int16_t(u16(p)); break;
-        case 9: out[i] = int32_t(u32(p)); break;
-        default: out[i] = size == 1 ? *p : size == 2 ? u16(p) : u32(p);
+        case 8: out[i] = int16_t(u16(p, m_order)); break;
+        case 9: out[i] = int32_t(u32(p, m_order)); break;
+        default: out[i] = size == 1 ? *p : size == 2 ? u16(p, m_order) : u32(p, m_order);
         }
     }
     return out;
@@ -117,16 +126,21 @@ std::string Ifd::text(uint16_t tag) const
     return s;
 }
 
-double Ifd::fraction(uint16_t tag) const
+std::vector<double> Ifd::fractions(uint16_t tag, size_t count) const
 {
     const Entry & e = entry(tag);
-    if (e.type != 5 || e.count == 0)
+    if (e.type != 5 || e.count < count)
         throw Error(Status::Corrupt, "unexpected type or count in " + tagName(tag));
-    const std::vector<uint8_t> data = m_reader.read(e.offset, 8);
-    const uint32_t denominator = u32(&data[4]);
-    if (denominator == 0)
-        throw Error(Status::Corrupt, "division by zero in " + tagName(tag));
-    return double(u32(&data[0])) / denominator;
+    const std::vector<uint8_t> data = m_reader.read(e.offset, count * 8);
+    std::vector<double> out(count);
+    for (size_t i = 0; i < count; ++i)
+    {
+        const uint32_t denominator = u32(&data[i * 8 + 4], m_order);
+        if (denominator == 0)
+            throw Error(Status::Corrupt, "division by zero in " + tagName(tag));
+        out[i] = double(u32(&data[i * 8], m_order)) / denominator;
+    }
+    return out;
 }
 
 uint64_t Ifd::dataOffset(uint16_t tag) const
