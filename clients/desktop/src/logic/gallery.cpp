@@ -192,7 +192,7 @@ void Gallery::clear()
     m_changed.clear();
     m_listing_changes = false;
     m_is_list_outdated = false;
-    m_lone_jpegs.clear();
+    m_hidden_jpegs.clear();
     m_try_later.clear();
     m_gone = 0;
     m_unknown_times = 0;
@@ -319,8 +319,8 @@ void Gallery::add(uint64_t list, const PhotoListing & listing)
 
 void Gallery::noteJpegs(const PhotoListing & listing)
 {
-    for (const auto & [folder, count] : listing.lone_jpegs)
-        m_lone_jpegs[folder] = count;
+    for (const auto & [folder, count] : listing.hidden_jpegs)
+        m_hidden_jpegs[folder] = count;
     for (size_t i = 0; i < listing.photos.size(); ++i)
         if (const auto photo = m_by_path.find(listing.photos[i].photo.photo.path.native());
             photo != m_by_path.end() && i < listing.have_jpeg.size())
@@ -383,7 +383,10 @@ void Gallery::listChanges()
     m_listing_changes = true;
     const fs::path first = m_changed.front().folder;
     m_drives.run(first, [this, post = m_post, scan = m_scan, list = m_list, files = m_workspace.services().files,
-        catalogue = m_workspace.services().catalogue, changed = std::exchange(m_changed, {}), root = m_root] {
+        catalogue = m_workspace.services().catalogue, changed = std::exchange(m_changed, {}), root = m_root,
+        with_subfolders = m_with_subfolders || m_shows_all]() mutable {
+        if (with_subfolders)
+            addJpegFolders(changed);
         PhotoListing listing;
         listing.root = root;
         std::vector<ListedPlace> known;
@@ -405,7 +408,7 @@ void Gallery::merge(uint64_t list, const std::vector<ListedPlace> & places, cons
     if (std::exchange(m_is_list_outdated, false))
         return noteChanges(list, places);
     const PlaceSet place_set(places);
-    std::erase_if(m_lone_jpegs, [&](const auto & entry) { return place_set.contains(entry.first / "x"); });
+    std::erase_if(m_hidden_jpegs, [&](const auto & entry) { return place_set.contains(entry.first / "x"); });
     std::vector<catalog::FileStamp> stamps;
     std::unordered_set<fs::path::string_type> listed;
     for (const core::CataloguedPhoto & photo : listing.photos)
@@ -610,7 +613,7 @@ std::vector<model::PhotoId> Gallery::unmeasured() const
 {
     std::vector<model::PhotoId> photos;
     for (const int photo : m_shown)
-        if (!m_photos[size_t(photo)].is_measured)
+        if (!m_photos[size_t(photo)].is_measured && !m_photos[size_t(photo)].isJpeg())
             photos.push_back({m_photos[size_t(photo)].stamp.path});
     return photos;
 }
@@ -623,7 +626,10 @@ size_t Gallery::unknownCount() const
 bool Gallery::isFiltered(int index) const
 {
     const GalleryPhoto & photo = m_photos[size_t(index)];
-    return !m_filter.matches(photo.mark, photo.is_edited, photo.details ? &*photo.details : nullptr);
+    if (m_filter.isEmpty())
+        return false;
+    return !m_filter.matches({.photo = {photo.stamp.path}, .mark = photo.mark, .is_edited = photo.is_edited},
+        photo.details ? &*photo.details : nullptr);
 }
 
 void Gallery::reorderSoon(std::chrono::milliseconds pause)
@@ -689,12 +695,14 @@ size_t Gallery::count() const
     return m_photos.size() - m_gone;
 }
 
-size_t Gallery::loneJpegs() const
+size_t Gallery::hiddenJpegs() const
 {
-    size_t count = 0;
+    size_t count = m_filter.is_jpeg == false ? size_t(std::ranges::count_if(m_photos, [](const GalleryPhoto & photo) {
+        return photo.isJpeg() && !photo.is_gone;
+    })) : 0;
     if (m_shows_all)
         return count;
-    for (const size_t jpegs : m_lone_jpegs | std::views::values)
+    for (const size_t jpegs : m_hidden_jpegs | std::views::values)
         count += jpegs;
     return count;
 }

@@ -39,7 +39,7 @@
             <button class="tool export" data-class-off="position == ''" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
             <button class="tool bare info-button" data-class-on="info_shown" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>
         </div>
-        <div class="tools" data-if="!in_gallery">
+        <div class="tools" data-if="!in_gallery &amp;&amp; !is_jpeg">
             <button class="tool bare" data-class-off="undo_label == ''" data-event-click="act('undo')"><icon name="undo"/><div class="tip">{{undo_hint | rml}}</div></button>
             <button class="tool bare" data-class-off="redo_label == ''" data-event-click="act('redo')"><icon name="redo"/><div class="tip">{{redo_hint | rml}}</div></button>
             <button class="tool" id="presets-button" data-class-off="!can_change" data-event-click="open_list('presets')"><icon name="presets"/><span class="label">[[topbar.presets]]</span><div class="tip">[[topbar.presets_tip]]</div></button>
@@ -74,23 +74,32 @@
             <div class="badge" data-if="opening != ''">{{opening | rml}}</div>
         </div>
         <div class="zoombar" data-if="has_photo">
-            <stars id="stars" data-attr-rating="rating" data-class-rated="rating > 0" data-class-off="!can_change" data-event-click="click_star"><div class="tip">[[editor.stars_tip]]</div></stars>
-            <button class="step pick" data-class-on="is_picked" data-class-off="!can_change" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
-            <button class="step reject" data-class-on="is_rejected" data-class-off="!can_change" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+            <stars id="stars" data-attr-rating="rating" data-class-rated="rating > 0" data-class-off="!can_mark" data-event-click="click_star"><div class="tip">[[editor.stars_tip]]</div></stars>
+            <button class="step pick" data-class-on="is_picked" data-class-off="!can_mark" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
+            <button class="step reject" data-class-on="is_rejected" data-class-off="!can_mark" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
             <div class="divider"/>
             <button class="step" data-class-off="!has_previous" data-event-click="act('previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
             <span class="position">{{position}}</span>
             <button class="step" data-class-off="!has_next" data-event-click="act('next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
             <div class="divider"/>
-            <button class="step compare" data-class-on="shows_before" data-class-off="!can_show_before" data-event-click="act('show_before')"><icon name="compare"/><div class="tip">[[editor.before_tip]]</div></button>
-            <div class="divider"/>
+            <button class="step compare" data-if="!is_jpeg" data-class-on="shows_before" data-class-off="!can_show_before" data-event-click="act('show_before')"><icon name="compare"/><div class="tip">[[editor.before_tip]]</div></button>
+            <div class="divider" data-if="!is_jpeg"/>
             <button data-class-on="zoom_fit" data-event-click="act('zoom_fit')">[[editor.fit]]</button>
             <button class="full" data-class-on="zoom_full" data-event-click="act('zoom_full')">100%</button>
             <span class="zoom-value">{{zoom_text}}</span>
         </div>
     </div>
 
-    <div class="panel" data-class-cropping="tool == 'crop'" data-class-off="!can_change" data-class-no-photo="!has_photo">
+    <div class="panel" data-class-cropping="tool == 'crop'" data-class-off="!can_change" data-class-no-photo="!has_photo" data-class-viewing="is_jpeg">
+        <div class="viewer">
+            <p class="strong">[[jpeg.title]]</p>
+            <p>[[jpeg.explanation]]</p>
+            <div class="rows">
+                <div data-for="row : info_rows">
+                    <div class="info-row"><span class="label">{{row.label}}</span><span class="value">{{row.value | rml}}</span></div>
+                </div>
+            </div>
+        </div>
         <div class="section scope">
             <histogram id="histogram"/>
             <div class="clipping">
@@ -249,6 +258,7 @@
                     <div class="mark"><icon name="edit"/></div>
                     <div class="flag"><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div>
                     <div class="raw-jpeg">[[gallery.raw_jpeg]]</div>
+                    <div class="only-jpeg">[[gallery.jpeg]]</div>
                     <div class="tick"><div class="circle"><icon name="check"/></div><div class="tip">[[gallery.select_tip]]</div></div>
                 </div>
                 <div class="name"/>
@@ -321,7 +331,8 @@
         <button class="step pick" data-class-on="is_picked" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
         <button class="step reject" data-class-on="is_rejected" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
     </div>
-    <div class="states" data-if="info_edited || info_raw_jpeg">
+    <div class="states" data-if="info_edited || info_raw_jpeg || info_jpeg">
+        <span data-if="info_jpeg">[[gallery.jpeg]]</span>
         <span data-if="info_raw_jpeg">[[gallery.raw_jpeg]]</span>
         <span class="edited" data-if="info_edited"><icon name="edit"/>[[info.edited]]</span>
     </div>

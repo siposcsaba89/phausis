@@ -5,6 +5,11 @@
 
 namespace desktop::gpu
 {
+namespace
+{
+constexpr float SHARPER = -0.5f;
+}
+
 PictureDisplay::PictureDisplay(Device & device, UiRenderer & renderer) :
     m_device(device), m_renderer(renderer)
 {
@@ -12,6 +17,17 @@ PictureDisplay::PictureDisplay(Device & device, UiRenderer & renderer) :
         copy.set = m_renderer.createPictureSet();
     for (DisplaySet & display : m_display_sets)
         display.set = m_renderer.createPictureSet();
+    for (PhotoSet & photo : m_photo_sets)
+        photo.set = m_renderer.createPictureSet();
+    const VkSamplerCreateInfo sampler{.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+        .magFilter = VK_FILTER_LINEAR,
+        .minFilter = VK_FILTER_LINEAR,
+        .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
+        .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .mipLodBias = SHARPER,
+        .maxLod = VK_LOD_CLAMP_NONE};
+    m_sampler = create<OwnedSampler>(m_device, vkCreateSampler, sampler, "creating a sampler");
 }
 
 void PictureDisplay::show(const model::Image & picture)
@@ -42,12 +58,21 @@ void PictureDisplay::show(const model::Image & picture)
     copy->staging.flush();
     m_next_copy = copy;
     m_next.reset();
+    m_next_photo.reset();
 }
 
 void PictureDisplay::show(std::shared_ptr<DisplayPicture> picture)
 {
     m_next = std::move(picture);
     m_next_copy = nullptr;
+    m_next_photo.reset();
+}
+
+void PictureDisplay::show(std::shared_ptr<PhotoTexture> photo)
+{
+    m_next_photo = std::move(photo);
+    m_next_copy = nullptr;
+    m_next.reset();
 }
 
 const UiTexture & PictureDisplay::texture() const
@@ -65,6 +90,7 @@ void PictureDisplay::record(VkCommandBuffer commands)
     if (m_next_copy)
     {
         m_shown.reset();
+        dropPhoto();
         recordCopy(commands, *m_next_copy);
         m_shown_copy = std::exchange(m_next_copy, nullptr);
         m_texture.set = m_shown_copy->set;
@@ -72,6 +98,7 @@ void PictureDisplay::record(VkCommandBuffer commands)
     else if (m_next)
     {
         m_shown_copy = nullptr;
+        dropPhoto();
         m_shown = std::move(m_next);
         // the kernels ran on another queue, but they have finished
         imageBarrier(commands, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
@@ -85,6 +112,28 @@ void PictureDisplay::record(VkCommandBuffer commands)
         }
         m_texture.set = display.set;
     }
+    else if (m_next_photo)
+    {
+        m_shown_copy = nullptr;
+        m_shown.reset();
+        showPhoto(std::move(m_next_photo));
+    }
+}
+
+void PictureDisplay::showPhoto(std::shared_ptr<PhotoTexture> photo)
+{
+    dropPhoto();
+    m_shown_set = &*std::ranges::min_element(m_photo_sets, {}, &PhotoSet::last_use);
+    m_device.wait(m_shown_set->last_use);
+    m_renderer.pointPictureSet(m_shown_set->set, photo->view(), m_sampler);
+    m_texture.set = m_shown_set->set;
+    m_shown_photo = std::move(photo);
+}
+
+void PictureDisplay::dropPhoto()
+{
+    if (m_shown_photo)
+        m_renderer.retire([photo = std::exchange(m_shown_photo, nullptr)] {});
 }
 
 void PictureDisplay::recordCopy(VkCommandBuffer commands, Copy & copy)
@@ -106,5 +155,7 @@ void PictureDisplay::frameSubmitted(uint64_t number)
         m_shown_copy->last_use = number;
     if (m_shown)
         m_shown->usedUntil(number);
+    if (m_shown_photo)
+        m_shown_set->last_use = number;
 }
 }

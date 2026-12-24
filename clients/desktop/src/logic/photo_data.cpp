@@ -134,6 +134,7 @@ void describePhotoData(WindowContent & content, const Texts & texts, const Galle
     content.info_name = photo.name;
     content.info_edited = photo.is_edited;
     content.info_raw_jpeg = photo.has_jpeg;
+    content.info_jpeg = photo.isJpeg();
     if (content.in_gallery)
     {
         content.rating = photo.mark.rating;

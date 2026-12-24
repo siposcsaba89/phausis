@@ -311,6 +311,7 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
     cell.root->SetClass("selected", gallery.isSelected(index));
     cell.root->SetClass("edited", photo.is_edited);
     cell.root->SetClass("with-jpeg", photo.has_jpeg);
+    cell.root->SetClass("jpeg", photo.isJpeg());
     cell.root->SetClass("rated", photo.mark.rating > 0);
     cell.root->SetClass("picked", photo.mark.flag == core::Flag::Picked);
     cell.root->SetClass("rejected", photo.mark.flag == core::Flag::Rejected);

@@ -60,7 +60,7 @@ Message simple(std::string_view key)
 
 Message couldNotOpen(const std::string & file_name, const model::Error & error)
 {
-    return [file_name, reason = reasonOf(error.code)](const Texts & texts) {
+    return [file_name, reason = error.code == model::ErrorCode::InvalidValue ? "error.jpeg_of_raw" : reasonOf(error.code)](const Texts & texts) {
         return texts("notice.not_opened", {{"name", file_name}, {"reason", texts(reason)}});
     };
 }
@@ -79,6 +79,7 @@ Message couldNotChange(const model::Error & error)
     switch (error.code)
     {
     case model::ErrorCode::ReadOnly: return simple("notice.read_only");
+    case model::ErrorCode::Unsupported: return simple("notice.jpeg_only_shown");
     case model::ErrorCode::InvalidValue: return simple("notice.wrong_value");
     default: return withReason("notice.not_changed", reasonOf(error.code));
     }
@@ -88,6 +89,7 @@ Message couldNotPickWhite(const model::Error & error)
 {
     switch (error.code)
     {
+    case model::ErrorCode::Unsupported:
     case model::ErrorCode::ReadOnly: return couldNotChange(error);
     case model::ErrorCode::StaleRevision: return simple("notice.photo_has_changed");
     case model::ErrorCode::InvalidValue: return simple("notice.not_white");
@@ -99,6 +101,7 @@ Message couldNotFindWhite(const model::Error & error)
 {
     switch (error.code)
     {
+    case model::ErrorCode::Unsupported:
     case model::ErrorCode::ReadOnly: return couldNotChange(error);
     case model::ErrorCode::InvalidValue: return simple("notice.no_white_found");
     default: return simple("notice.white_not_measured");
@@ -112,7 +115,8 @@ Message settingsCopied(const std::string & file_name)
 
 Message couldNotCopy(const std::string & file_name, const model::Error & error)
 {
-    return [file_name, reason = reasonOf(error.code)](const Texts & texts) {
+    return [file_name, reason = error.code == model::ErrorCode::Unsupported ? "error.jpeg_only_shown" : reasonOf(error.code)](
+        const Texts & texts) {
         return texts("settings.not_copied", {{"name", file_name}, {"reason", texts(reason)}});
     };
 }
@@ -131,7 +135,7 @@ Message describeChange(const core::Job & job, std::string_view success)
         }
     };
     const bool is_step = job.kind == core::JobKind::UndoGroup || job.kind == core::JobKind::RedoGroup;
-    Group done, left_out, without_profile, failed;
+    Group done, left_out, without_profile, jpegs, failed;
     std::string_view reason;
     bool has_changed = false;
     for (const core::JobItem & item : job.items)
@@ -145,7 +149,10 @@ Message describeChange(const core::Job & job, std::string_view success)
             if (std::ranges::contains((*item.result)->skipped, model::ParamId::profile))
                 without_profile.add(item.photo);
         }
-        else if (const model::ErrorCode code = item.result->error().code; code != model::ErrorCode::Cancelled)
+        else if (const model::ErrorCode code = item.result->error().code;
+            code == model::ErrorCode::Unsupported && model::isJpegName(item.photo.path))
+            jpegs.add(item.photo);
+        else if (code != model::ErrorCode::Cancelled)
         {
             failed.add(item.photo);
             if (failed.count == 1)
@@ -162,6 +169,7 @@ Message describeChange(const core::Job & job, std::string_view success)
     add(success.empty() || is_step || has_changed ? success : "settings.same", done);
     add("settings.changed_since", left_out);
     add("settings.profile_left_out", without_profile);
+    add("settings.jpegs_left_out", jpegs);
     if (failed.count > 0)
         sentences.push_back([failed, reason](const Texts & texts) {
             return texts.counted("settings.not_changed", failed.count, {{"name", failed.name}, {"reason", texts(reason)}});

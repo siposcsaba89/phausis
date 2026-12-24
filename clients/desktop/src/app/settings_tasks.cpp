@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 #include "logic/messages.h"
+#include "logic/photo_listing.h"
 
 namespace desktop
 {
@@ -108,7 +109,10 @@ void SettingsTasks::copy(const model::PhotoId & photo)
 {
     const auto copied = std::make_shared<Copied>(fileName(photo));
     m_workspace.submit({photo}, [copied](core::Command & command) {
-        copied->settings = core::takeSettings(command.document(), allSettings());
+        auto settings = core::takeSettings(command.document(), allSettings());
+        if (!settings)
+            return command.finish(std::unexpected(settings.error()));
+        copied->settings = std::move(*settings);
         command.finish(core::CommandResult{false, command.document().revision()});
     }, [this, copied, alive = std::weak_ptr(m_alive)](const model::Result<core::CommandResult> & result) {
         if (!alive.lock())
@@ -151,13 +155,16 @@ void SettingsTasks::ask(const Photos & photos)
 {
     if (!m_copied)
         return tell(simple("settings.nothing_copied"));
+    const size_t raws = withoutJpegs(photos).size();
+    if (raws == 0)
+        return tell(simple("notice.jpeg_only_shown"));
     const auto chosen = std::make_shared<std::set<model::ParamId>>(usualSettings());
     const auto close = [this] { m_dialogs.close(); };
     const auto answer = [this, photos, chosen] {
         m_dialogs.close();
         m_steps.add([this, photos, chosen] { paste(photos, *chosen); });
     };
-    m_dialogs.show([count = photos.size(), name = m_copied->name, chosen, close, answer](const Texts & texts) {
+    m_dialogs.show([count = raws, name = m_copied->name, chosen, close, answer](const Texts & texts) {
         DialogContent content{.title = texts.counted("paste.title", count),
             .lines = {texts("paste.from", {{"name", name}})},
             .buttons = {{.label = texts("button.paste"), .action = answer, .is_default = true, .is_enabled = !chosen->empty()},

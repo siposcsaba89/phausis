@@ -204,7 +204,8 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
     describeGallery(content, texts, gallery);
     const core::Document * document = editor.document();
     const std::shared_ptr<const model::EditState> shown = editor.shownState();
-    content.sections = describeControls(texts, document, shown.get(), folded);
+    const bool is_jpeg = document && document->isOnlyShown();
+    content.sections = describeControls(texts, is_jpeg ? nullptr : document, is_jpeg ? nullptr : shown.get(), folded);
     takeCurve(content);
     if (!editor.opening().empty())
         content.opening = texts("editor.opening", {{"name", editor.opening()}});
@@ -216,13 +217,16 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
     content.has_photo = true;
     content.photo_name = fileName(document->photo());
     const model::Size size = document->imageSize(*shown);
-    content.photo_details = std::format("{}  \xC2\xB7  {} \xC3\x97 {}", document->info().metadata.model, size.width,
+    const std::string & camera = document->info().metadata.model;
+    content.photo_details = std::format("{}{}{} \xC3\x97 {}", camera, camera.empty() ? "" : "  \xC2\xB7  ", size.width,
         size.height);
     const SaveState save_state = editor.saveState();
     content.save_text = textOf(texts, save_state);
     content.save_problem = save_state == SaveState::Failed;
     content.measuring = editor.isMeasuring();
-    content.can_change = save_state != SaveState::ViewOnly;
+    content.can_change = document->checkEditable().has_value();
+    content.can_mark = save_state != SaveState::ViewOnly;
+    content.is_jpeg = is_jpeg;
     content.undo_label = stepLabel(texts, editor.undoStep());
     content.redo_label = stepLabel(texts, editor.redoStep());
     content.undo_hint = texts("history.undo", {{"step", content.undo_label}});

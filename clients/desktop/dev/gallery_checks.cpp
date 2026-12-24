@@ -342,7 +342,7 @@ void checkOnePhoto(Application & application, Script & script, Report & report)
 int runGalleryChecks(Application & application, Script & script, Part part)
 {
     static constexpr std::array CHECKS{checkOnePhoto, checkExplorer, checkFiles, checkGalleryExport,
-        checkSelection, checkMarks, checkFilterBar, checkImport};
+        checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos};
     Report report;
     if (application.explorer().settings().info_shown)
         application.explorer().toggleInfo();

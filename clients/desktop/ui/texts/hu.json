@@ -155,8 +155,8 @@
     "gallery.empty_hint": "Húzz ide egy mappát vagy egy fotót, vagy válassz ki egyet.",
     "gallery.open_folder": "Mappa megnyitása",
     "gallery.open_photo": "Fotó megnyitása",
-    "gallery.no_photos": "Ebben a mappában nincs RAW fotó",
-    "gallery.no_photos_files": "Támogatott fájlok: CR2, ARW, ORF és DNG.",
+    "gallery.no_photos": "Ebben a mappában nincs fotó",
+    "gallery.no_photos_files": "Támogatott fájlok: CR2, ARW, ORF és DNG, megtekintésre JPEG is.",
     "gallery.no_photos_subfolders": "Az almappák fotói most nem láthatók.",
     "gallery.open_other_folder": "Másik mappa megnyitása",
     "gallery.not_found": "Egyik fájlnévben sem szerepel: „{text}”",
@@ -280,7 +280,7 @@
     "format.millimetres": "{number} mm",
     "format.pixels": "{width} × {height}",
 
-    "dialog.raw_photos": "RAW fotók",
+    "dialog.photos": "Fotók",
     "dialog.all_files": "Minden fájl",
 
     "error.not_found": "A fájl nem létezik.",
@@ -572,5 +572,21 @@
     "preset.gone": "A stílus vagy a fotó már nem létezik.",
     "button.save": "Mentés",
     "button.replace": "Csere",
-    "button.delete": "Törlés"
+    "button.delete": "Törlés",
+
+    "gallery.jpeg": "JPG",
+    "jpeg.title": "Ez a fotó egy JPEG",
+    "jpeg.explanation": "Itt megnézheted, csillagokkal és jelölésekkel láthatod el, áthelyezheted vagy átnevezheted. Szerkeszteni csak RAW fotókat lehet, mert azok mindent megőriznek, amit a fényképezőgép rögzített.",
+    "notice.jpeg_only_shown": "A JPEG-ek megnézhetők és értékelhetők, de szerkeszteni csak RAW fotókat lehet.",
+    "error.jpeg_only_shown": "Ez egy JPEG, és szerkeszteni csak RAW fotókat lehet.",
+    "error.jpeg_of_raw": "Az azonos nevű RAW fotóhoz tartozik. Nyisd meg inkább azt.",
+    "error.jpeg_name_taken": "Már van ilyen nevű fájl vagy RAW fotó.",
+    "settings.jpegs_left_out.other": "{count} JPEG kimaradt, mert szerkeszteni csak RAW fotókat lehet.",
+    "export.only_jpegs": "A JPEG-ek már kész fotók, ezért nincs mit exportálni.",
+    "export.jpegs_left_out.other": "{count} JPEG kimarad, mert már kész fotó.",
+    "rename.jpeg": "A csillagai és a jelölése megmaradnak.",
+    "recycle.jpegs": "A csillagok és a jelölések is odakerülnek. A Lomtárból minden visszaállítható.",
+    "filter.kind": "Fájltípus",
+    "filter.only_raw": "Csak RAW fotók",
+    "filter.only_jpeg": "Csak JPEG-ek"
 }

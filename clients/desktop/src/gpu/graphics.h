@@ -20,7 +20,7 @@ struct GraphicsOptions
     bool validation = false;
 };
 
-using Picture = std::variant<model::Image, std::shared_ptr<DisplayPicture>>;
+using Picture = std::variant<model::Image, std::shared_ptr<DisplayPicture>, std::shared_ptr<PhotoTexture>>;
 
 /// Everything Vulkan does for one window. The errors have the code GpuFailure.
 class Graphics

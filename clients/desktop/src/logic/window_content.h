@@ -107,6 +107,8 @@ struct WindowContent
     std::string undo_hint;
     std::string redo_hint;
     bool can_change = false;
+    bool can_mark = false;
+    bool is_jpeg = false; /// the open photo, which can only be viewed
     std::vector<ControlSection> sections; /// without the curve, which has a place of its own
     ControlSection curve_section; /// without its control
     Control curve;
@@ -172,6 +174,7 @@ struct WindowContent
     std::string info_name; /// of the current photo, or empty
     bool info_edited = false;
     bool info_raw_jpeg = false;
+    bool info_jpeg = false; /// without a raw photo
     std::vector<InfoRow> info_rows;
 
     std::string hidden_jpegs; /// how many are not shown, or empty

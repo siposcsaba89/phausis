@@ -112,6 +112,8 @@ add_library(desktop_gpu STATIC
     src/gpu/graphics.h
     src/gpu/memory.cpp
     src/gpu/memory.h
+    src/gpu/photo_texture.cpp
+    src/gpu/photo_texture.h
     src/gpu/picture_display.cpp
     src/gpu/picture_display.h
     src/gpu/screen.cpp
@@ -175,6 +177,8 @@ add_library(desktop_app STATIC
     src/app/import_dialog.h
     src/app/job_progress.cpp
     src/app/job_progress.h
+    src/app/jpeg_pictures.cpp
+    src/app/jpeg_pictures.h
     src/app/main_loop.cpp
     src/app/main_loop.h
     src/app/mark_tasks.cpp
@@ -258,6 +262,7 @@ if (BUILD_DESKTOP_DEV)
         dev/import_checks.cpp
         dev/catalogue_measure.cpp
         dev/filter_checks.cpp
+        dev/jpeg_checks.cpp
         dev/mark_checks.cpp
         dev/measure.cpp
         dev/preset_checks.cpp

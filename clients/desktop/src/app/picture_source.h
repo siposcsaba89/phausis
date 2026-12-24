@@ -43,6 +43,8 @@ public:
     void request(PictureRequest request);
     /// A finished picture from before answers a new request, whose number it has.
     void reuse(FinishedPicture picture);
+    /// For pictures that come from somewhere else, from any thread. Does nothing after the end of this object.
+    std::function<void(FinishedPicture)> answers() const;
     /// The newest finished picture, once. Pictures never come in the wrong order, but some are left out.
     std::optional<FinishedPicture> take();
     bool hasPicture() const;

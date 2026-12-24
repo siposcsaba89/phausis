@@ -41,6 +41,7 @@ private:
     template <typename Change>
     void change(Change change);
     std::vector<MenuItem> moreItems(Rml::Element & button);
+    std::vector<MenuItem> kindItems();
     std::vector<MenuItem> nameItems(std::string core::PhotoDetails::* name, std::string core::PhotoFilter::* wanted);
     std::vector<MenuItem> isoItems();
     std::vector<MenuItem> dayItems();
@@ -49,6 +50,7 @@ private:
     /// The function gets both texts and returns false when one of them is not valid.
     void askRange(std::string title, std::string note, std::string from, std::string to,
         std::function<std::optional<core::PhotoFilter>(const std::string &, const std::string &)> read);
+    std::string kindText() const;
     std::string isoText() const;
     std::string dayText() const;
 

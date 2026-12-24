@@ -196,13 +196,18 @@ std::optional<ImportedPhotos> importedPhotos(const core::Job & job, const fs::pa
 {
     std::set<fs::path> folders;
     std::vector<fs::path> photos;
+    std::set<fs::path> raws;
+    const auto nameOf = [](const fs::path & file) { return file.parent_path() / file.stem(); };
+    for (const core::JobItem & item : job.items)
+        if (item.result && *item.result && core::isRawName((*item.result)->file))
+            raws.insert(nameOf((*item.result)->file));
     for (const core::JobItem & item : job.items)
         if (item.result && *item.result && !(*item.result)->was_there)
         {
             const fs::path & file = (*item.result)->file;
-            const bool is_tidied = isSamePath(file.parent_path().filename(), JPEG_FOLDER);
+            const bool is_tidied = isSamePath(file.parent_path().filename(), core::JPEG_SUBFOLDER);
             folders.insert(is_tidied ? file.parent_path().parent_path() : file.parent_path());
-            if (core::isRawName(file))
+            if (core::isRawName(file) || (core::isJpegName(file) && !is_tidied && !raws.contains(nameOf(file))))
                 photos.push_back(file);
         }
     if (folders.empty())

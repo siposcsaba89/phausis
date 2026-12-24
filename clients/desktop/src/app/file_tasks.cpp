@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 #include <core/file_system.h>
+#include <core/jpeg_pairs.h>
 #include <core/folder_changes.h>
 #include "logic/file_messages.h"
 #include "logic/messages.h"
@@ -210,12 +211,14 @@ void FileTasks::showPhotoMenu(model::Point place)
             .starts_group = action == SettingsAction::Copy && !items.empty(),
             .is_enabled = is_enabled});
     };
-    const bool can_paste = m_callbacks.can_paste();
-    settings("menu.copy_settings", SettingsAction::Copy, current, "Ctrl+C", true);
+    const bool has_raw = !withoutJpegs(photos).empty();
+    const bool can_paste = has_raw && m_callbacks.can_paste();
+    settings("menu.copy_settings", SettingsAction::Copy, current, "Ctrl+C", !withoutJpegs(current).empty());
     settings("menu.paste_settings", SettingsAction::Paste, photos, "Ctrl+V", can_paste);
     settings("menu.choose_settings", SettingsAction::Choose, photos, "Ctrl+Shift+V", can_paste);
-    settings("menu.reset_settings", SettingsAction::Reset, photos, "", true);
-    items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_callbacks.show_presets(place); }});
+    settings("menu.reset_settings", SettingsAction::Reset, photos, "", has_raw);
+    items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_callbacks.show_presets(place); },
+        .is_enabled = has_raw});
     items.push_back({.label = texts("menu.stars"), .action = [this, photos, place] { showRatingMenu(photos, place); },
         .keys = "0\u20135", .starts_group = true});
     const auto flag = [&](std::string_view label, core::Flag value, const char * key) {
@@ -227,7 +230,7 @@ void FileTasks::showPhotoMenu(model::Point place)
     flag("menu.reject", core::Flag::Rejected, "X");
     flag("menu.no_flag", core::Flag::None, "U");
     items.push_back({.label = texts("menu.export"), .action = [this, photos] { m_callbacks.export_photos(photos); },
-        .keys = "Ctrl+E", .starts_group = true});
+        .keys = "Ctrl+E", .starts_group = true, .is_enabled = has_raw});
     items.push_back({.label = texts("menu.show_in_explorer"),
         .action = [this, current] { showInExplorer(current.front().path, false); }});
     items.push_back({.label = texts("menu.rename"), 
@@ -300,7 +303,7 @@ void FileTasks::askName(const model::PhotoId & photo)
             return m_dialogs.close();
         question->is_answered = true;
         question->problem = nullptr;
-        core::renamePhoto(m_workspace, photo, name, ifAlive([this, question, number = m_dialogs.number()](
+        core::renamePhoto(m_workspace, photo, name, ifAlive([this, question, photo, number = m_dialogs.number()](
             const model::Result<core::MovedFiles> & moved) {
             question->is_answered = false;
             const bool is_open = m_dialogs.number() == number;
@@ -311,16 +314,17 @@ void FileTasks::askName(const model::PhotoId & photo)
                 tell(leftBehind(moved->left));
             }
             else if (is_open)
-                question->problem = whyNotRenamed(moved.error());
+                question->problem = whyNotRenamed(photo.path, moved.error());
             else
-                tell(whyNotRenamed(moved.error()));
+                tell(whyNotRenamed(photo.path, moved.error()));
             m_callbacks.on_change();
         }));
         m_callbacks.on_change();
     };
-    m_dialogs.show([this, question, rename, extension = core::toUtf8(photo.path.extension())](const Texts & texts) {
+    m_dialogs.show([this, question, rename, is_jpeg = core::isJpegName(photo.path),
+        extension = core::toUtf8(photo.path.extension())](const Texts & texts) {
         return DialogContent{.title = texts("rename.title"),
-            .lines = {texts("rename.others")},
+            .lines = {texts(is_jpeg ? "rename.jpeg" : "rename.others")},
             .ending = extension,
             .problem = question->problem ? question->problem(texts) : std::string(),
             .buttons = {{.label = texts("button.rename"), .action = rename, .is_default = true,
@@ -390,7 +394,7 @@ void FileTasks::askToRecycle(const Photos & photos)
     };
     m_dialogs.show([this, photos, recycle](const Texts & texts) {
         return DialogContent{.title = texts.counted("recycle.title", photos.size()),
-            .lines = {namesOf(photos), texts("recycle.others")},
+            .lines = {namesOf(photos), texts(withoutJpegs(photos).empty() ? "recycle.jpegs" : "recycle.others")},
             .buttons = {{.label = texts("button.recycle"), .action = recycle},
                 {.label = texts("button.cancel"), .action = closing(), .is_default = true}},
             .cancel = closing()};
@@ -478,7 +482,7 @@ void FileTasks::showPairs(core::PairedJpegs found)
     const std::vector<fs::path> sure = sureJpegs(found);
     const auto move = [this, sure] {
         m_dialogs.close();
-        track(core::startMovingJpegs(m_workspace, sure, JPEG_FOLDER), {});
+        track(core::startMovingJpegs(m_workspace, sure, std::string(core::JPEG_SUBFOLDER)), {});
     };
     m_dialogs.show([this, found = std::move(found), count = sure.size(), move](const Texts & texts) {
         DialogContent content{.title = texts("tidy.title"),
@@ -540,7 +544,7 @@ void FileTasks::photoOpened()
 void FileTasks::describe(WindowContent & content) const
 {
     const Texts & texts = m_ui.texts();
-    if (const size_t count = m_gallery.loneJpegs(); count > 0)
+    if (const size_t count = m_gallery.hiddenJpegs(); count > 0)
         content.hidden_jpegs = texts.counted("gallery.jpegs_hidden", count);
     content.can_tidy = m_gallery.hasPairedJpegs();
     content.can_make_folder = chosenFolder().has_value();

@@ -1,5 +1,6 @@
 #include <format>
 #include <fstream>
+#include <set>
 #include <gtest/gtest.h>
 #include <logic/editor.h>
 #include <logic/file_messages.h>
@@ -112,13 +113,23 @@ TEST(JpegMarks, ComeFromNamesOnly)
     core::EditFiles files(std::make_shared<core::DiskFileSystem>(), folder / "data");
     PhotoListing listing{.root = folder};
     listPhotos(files, nullptr, {folder, true}, listing, [] { return true; }, [] {});
-    ASSERT_EQ(listing.photos.size(), 4u);
-    for (size_t i = 0; i < 4; ++i)
+    std::set<std::string> photos;
+    for (const core::CataloguedPhoto & photo : listing.photos)
+        photos.insert(photo.photo.photo.path.lexically_relative(folder).generic_string());
+    EXPECT_EQ(photos, (std::set<std::string>{"a.CR2", "b.CR2", "c.CR3", "d.nef", "alone.JPG", "JPEG/other.jpg"}));
+    for (size_t i = 0; i < listing.photos.size(); ++i)
         EXPECT_EQ(listing.have_jpeg[i], listing.photos[i].photo.photo.path.filename() == "a.CR2");
-    size_t alone = 0;
-    for (const auto & [_, count] : listing.lone_jpegs)
-        alone += count;
-    EXPECT_EQ(alone, 2u);
+    const auto hidden = [](const PhotoListing & listing) {
+        size_t sum = 0;
+        for (const auto & [_, count] : listing.hidden_jpegs)
+            sum += count;
+        return sum;
+    };
+    EXPECT_EQ(hidden(listing), 1u) << "raw.jpg, because PixelLight cannot read raw.rw2";
+    PhotoListing inside{.root = folder / "JPEG"};
+    listPhotos(files, nullptr, {folder / "JPEG", false}, inside, [] { return true; }, [] {});
+    EXPECT_EQ(inside.photos.size(), 1u);
+    EXPECT_EQ(hidden(inside), 1u) << "b.jpg, whose raw photo is around the folder";
     fs::remove_all(folder);
 }
 
@@ -159,7 +170,7 @@ TEST(FileMessages, SayWhatHappened)
 
     const std::string not_empty = couldNotDeleteFolder("photos", {model::ErrorCode::NotEmpty, ""})(ENGLISH);
     EXPECT_NE(not_empty.find("desktop.ini"), std::string::npos);
-    EXPECT_NE(whyNotRenamed({model::ErrorCode::Busy, ""})(ENGLISH), ENGLISH("error.unknown"));
+    EXPECT_NE(whyNotRenamed("a.CR2", {model::ErrorCode::Busy, ""})(ENGLISH), ENGLISH("error.unknown"));
 
     core::PairedJpegs found;
     found.pairs = {{"a.jpg", "a.CR2", 3 << 20}, {"b.jpg", "b.CR2", 1, core::PairDoubt::Exported},

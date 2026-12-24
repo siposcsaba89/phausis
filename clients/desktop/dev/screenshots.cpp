@@ -307,6 +307,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         application.drawToImage(size, scale);
         if (application.isInGallery() && application.gallery().folder())
         {
+            showJpeg(application, script, name, save);
             showFilters(application, script, name, save);
             showFileDialogs(application, script, name, save);
             showSelection(application, script, name, save);
