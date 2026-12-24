@@ -317,13 +317,44 @@ a rising first curve (`--repaired`).
 in work.
 
 **Open for the other packages**
-- P7: fill `PhotoInfo::preview_colours`. Until then a preview in Adobe RGB is read as sRGB, which spoils the look: one such photo in each small set raised
-  the error on another photo by about 2.
-- P9: `survey()`, and at most `LookRequest::MAX_PHOTOS`. Photos of a scene that is there already cost their full time, so the choice before decoding matters: of the 40
-  photos above, 18 were repetitions.
+- Window (P11): texts for `LookGap` and the new values of `SkipReason`, and a hint when `may_have_tone_options` is set.
 - P13: `ColourStage`, `ToneCurve` and `LookProblem` do not know a HueSatMap.
 
-### Storage and commands (P8, first half of P10), done on 2026-12-24
+## 11. Settings of the camera and choice of photos (P7 and P9), done on 2026-12-24
+
+**Tags.** Each meaning was read in the public tag list of ExifTool and compared with real files. Without a known value a setting is empty, never "off".
+
+| Maker | Tone options | Colour space | Creative filter |
+|---|---|---|---|
+| Canon | 0x4018, places 2 (3 is off) and 3 (0 is off). Confirmed: highlight tone priority switches the optimizer off in the camera, and all six files with it and without HDR PQ say so. Without place 3 (550D, 60D, 1200D ...) never "off". Older ones and PowerShots: unknown | 0x00B4: 1 sRGB, 2 Adobe RGB. Confirmed: in 86 files of many cameras it always agrees with the EXIF. HDR PQ has 65535: unknown | Unknown: 0x4024 says "off" in all files, none with a filter was at hand |
+| Nikon | 0x0022, 0 is off. Seen: 0, 3, 65535 (auto). D40, D200: unknown | 0x001E: 1, 2. Seen both | Unknown |
+| Sony | 0xB025, 0x2004, 0x2005 not 0. Seen: DRO 0 and 3, saturation -3 | EXIF 1, or Adobe RGB when the interoperability index is R03. Seen both | 0x200E, only 0 seen |
+| Olympus | 0x050F, 0x0503, 0x0505. The fourth value of the gradation says that the camera chose it, which counts as a tone option (Python ignores it) | 0x0507: 0, 1. Seen both, agrees with the EXIF | 0x0529, only 0 seen |
+| Pentax | 0x0069 and 0x0079, first value 0 is off. Seen both | 0x0037: 0, 1. Seen both | Unknown |
+
+For Nikon and Pentax nothing else in the file repeats the colour space. The colours of the previews fit the tag better than the opposite, but the scatter is large.
+
+**Different from the plan**
+- `survey()` gives a ready choice for every camera and style, so the user can take another style without a new search.
+- "Tone options off" needs 5 different scenes, not 5 photos, and the suggested style needs a quarter as many such photos as the most used style has in total.
+  The owner has 9 photos in Auto with the options off and 3205 in Neutral with "low": the old rule would have taken the 9.
+- Missing things are found in the thumbnails, before the fit.
+- A picture without colours is found in the thumbnail, so the name of the style does not matter. Sepia is only found by its name.
+- `fit()` refuses the same photos as `survey()`: DNG, monochrome, creative filter, unknown colour space.
+- The sizes and shapes of the previews are still checked in `fit()`.
+
+**Measured** with the 77D, 3 threads, files in the cache of the system:
+
+| Choice | Photos searched | Time of the search | Different scenes in 40 photos | Error on unseen scenes (Neutral) | Time of the fit |
+|---|---|---|---|---|---|
+| Section 10 | - | - | 21 | 1.52 | 29 s |
+| One year | 560 | 0.2 s | 40 | 1.58 | 51 s |
+| All photos | 4737 | 1.8 s | 40 | 1.86 | 71 s |
+
+No scene is repeated any more (18 before). The errors belong to different sets of scenes; the larger set has more unusual light, its worst scene has 5.0. All three are "good".
+The time grows because twice as many scenes are fitted and tested.
+
+## 12. Storage and commands (P8 and P10), done on 2026-12-24
 
 - `model/look_library.h` is the interface, `rawio::UserLookFiles` the implementation. `core/looks.h` has the functions for the window and the job,
   `look_commands.cpp` the commands.
@@ -332,11 +363,11 @@ in work.
 - `choices.json` also holds changed labels, so the files of looks never change. A damaged one is kept under another name, one of a newer version is not touched.
 - Using a look of the program takes back the choice of the user. A look without a known style cannot be used.
 - Importing keeps only known fields, and forgets old choices for the same id. Looks of the program cannot be renamed, deleted or exported.
-- The arguments are `learn_look {camera, folder | photos, subfolders?, picture_style?}`. Without a style only photos of an unknown style count.
-- `look_request.cpp` chooses the photos. For now: up to 40 as they are, from more the fitting ones, evenly spread. DNG files in a folder are left out.
+- `learn_look {folder | photos, subfolders?, camera?, picture_style?}` takes the group of the survey that fits, or the suggested one. The style "unknown"
+  stands for photos that do not tell it. Without fitting photos the look is refused.
+- `check_look_photos {folder | photos, subfolders?}` is a job too, because a slow drive with many photos takes long.
+- `ProfileStore::sameCameras()` gives the names of one camera, only from looks of the program.
 - `core::runParallel()` gives the threads to the fitter. The calling worker works too and never waits for a free one.
-- One run over 727 photos of the 77D: 58 s, 40 photos used, 33 scenes, error 1.6.
+- One run over 727 photos of the 77D: the check needs 1.4 s. Learning needs 49 s, with 40 photos chosen, 38 scenes used, error 1.4 (the shipped look has 1.5).
 
-**Open**
-- P9: `survey()` replaces the body of `chooseLookPhotos()`. Then `camera` can become optional, and `check_look_photos` calls the same function.
-- P11: `JobStep` reports only the share, not `LookStep` and the counts for the line of text. `file_messages.cpp` has no text for the job yet.
+**Open for P11:** `JobStep` reports only the share, not `LookStep` and the counts for the line of text. `file_messages.cpp` has no text for these jobs yet.

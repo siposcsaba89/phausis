@@ -1,4 +1,5 @@
 #include "formats.h"
+#include "picture_settings.h"
 #include "unpack.h"
 
 #include <algorithm>
@@ -281,6 +282,9 @@ std::unique_ptr<Format> openPef(Reader & reader, Info & info)
 
     readCapture(info, exif);
     info.picture_style = optionalTag([&]() { return toneName(notes->value(0x004F)); });
+    const uint16_t highlight_correction = 0x0069, shadow_correction = 0x0079;
+    info.tone_adjusted = anyOf({isChanged(*notes, highlight_correction), isChanged(*notes, shadow_correction)});
+    info.preview_colour_space = colourSpace(*notes, 0x0037, 0);
     return pef;
 }
 

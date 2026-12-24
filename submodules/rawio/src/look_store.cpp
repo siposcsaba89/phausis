@@ -27,6 +27,15 @@ std::vector<color::ProfileInfo> LookStore::list(const std::string & camera_model
     return chosen;
 }
 
+std::vector<std::vector<std::string>> LookStore::sameCameras() const
+{
+    std::vector<std::vector<std::string>> result;
+    for (const StoredLook & look : m_looks)
+        if (!look.is_own && look.file->cameras.size() > 1 && !std::ranges::contains(result, look.file->cameras))
+            result.push_back(look.file->cameras);
+    return result;
+}
+
 std::expected<color::CameraProfile, std::string> LookStore::build(const color::ProfileId & id,
     const color::CameraProfile & calibration) const
 {

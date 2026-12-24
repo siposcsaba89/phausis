@@ -24,6 +24,8 @@ public:
     explicit LookStore(std::vector<StoredLook> looks);
 
     std::vector<color::ProfileInfo> list(const std::string & camera_model) const override;
+    /// Only from looks of the program, because a file of a stranger could mix up cameras.
+    std::vector<std::vector<std::string>> sameCameras() const override;
     std::expected<color::CameraProfile, std::string> build(const color::ProfileId & id,
         const color::CameraProfile & calibration) const override;
 private:

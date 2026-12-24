@@ -61,8 +61,6 @@ public:
     /// Returns the new file, which never replaces another one.
     virtual Result<std::filesystem::path> exportFile(const color::ProfileId & id, const std::filesystem::path & folder) = 0;
 
-    /// Every name the camera is sold under, or only the given one.
-    virtual std::vector<std::string> cameraNames(const std::string & camera) = 0;
     virtual std::optional<color::CameraLookData> find(const color::ProfileId & id) = 0;
     /// As it was after the last call that has finished. Never null, and does not block.
     virtual std::shared_ptr<const color::ProfileStore> store() = 0;

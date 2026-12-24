@@ -6,6 +6,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <model/error.h>
 #include <model/look_fit.h>
@@ -31,20 +32,36 @@ struct LookPhotos
     std::vector<model::PhotoId> photos; /// or
     std::optional<std::filesystem::path> folder;
     bool with_subfolders = false;
-    std::string camera; /// as in Metadata::model
-    std::optional<std::string> picture_style; /// empty for photos in which it is unknown
+};
+
+inline constexpr std::string_view UNKNOWN_STYLE = "unknown";
+
+/// Which photos a look is learned from. Without both the most used camera and style that has enough photos.
+struct LookWish
+{
+    std::optional<std::string> camera; /// as in Metadata::model
+    std::optional<std::string> picture_style; /// or UNKNOWN_STYLE for photos in which it is not known
+};
+
+struct CheckedLookPhotos
+{
+    size_t found = 0; /// photos in the folder or the list
+    model::LookSurvey survey;
 };
 
 struct LearnedLook
 {
-    size_t found = 0; /// photos in the folder or the list
-    model::LookReport report;
+    size_t found = 0;
+    std::optional<model::LookGroup> group; /// it was learned from. Empty when no photos fit
+    model::LookReport report; /// with the photos that the choice has left out
     std::optional<model::SavedLook> saved; /// empty when refused
 };
 
-/// Starts a job with one item, the folder, and JobResult::learned as its result. A look that is not refused is saved, but not
-/// in use. After a cancel there is none. Busy while another look is learned.
-model::Result<uint64_t> startLearningLook(Workspace & workspace, LookPhotos photos);
+/// Both start a job with one item, the folder, and are Busy while another one runs.
+/// JobResult::checked says which looks can be learned from the photos.
+model::Result<uint64_t> startCheckingLookPhotos(Workspace & workspace, LookPhotos photos);
+/// JobResult::learned is the result. A look that is not refused is saved, but not in use. After a cancel there is none.
+model::Result<uint64_t> startLearningLook(Workspace & workspace, LookPhotos photos, LookWish wish = {});
 
 std::filesystem::path defaultLookFolder();
 }

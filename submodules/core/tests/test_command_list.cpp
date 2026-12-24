@@ -130,7 +130,8 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
         "move_paired_jpegs", "create_folder", "delete_empty_folder", "list_import_sources", "list_new_photos", "preview_new_photos", "import_photos",
         "read_collection", "mark_days_imported", "find_photos", "measure_sharpness", "list_presets", "save_preset", "apply_preset", "apply_preset_many",
         "rename_preset", "delete_preset",
-        "list_looks", "use_look", "rename_look", "delete_look", "import_look", "export_look", "learn_look"}));
+        "list_looks", "use_look", "rename_look", "delete_look", "import_look", "export_look", "learn_look",
+        "check_look_photos"}));
     EXPECT_TRUE(core::findCommand("export_start")->long_running && core::findCommand("export_start")->destructive);
 }
 
@@ -196,7 +197,8 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"delete_look", {{"id", "Mine #0@1"}}},
         {"import_look", {{"file", "D:/photos/look.json"}}},
         {"export_look", {{"id", "Mine #0@1"}, {"folder", "D:/other"}}},
-        {"learn_look", {{"camera", "Canon EOS 77D"}, {"photos", Value::List{PHOTO}}}},
+        {"check_look_photos", {{"photos", Value::List{PHOTO}}}},
+        {"learn_look", {{"photos", Value::List{PHOTO}}}},
         {"job_status", {{"job", 1}}},
         {"job_cancel", {{"job", 1}}},
     };

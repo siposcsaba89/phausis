@@ -41,6 +41,7 @@ TEST_F(DngFiles, AFileIsReadCompletely)
     ASSERT_TRUE(info->as_shot_neutral);
     EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);
     EXPECT_FALSE(info->own_profile_is_approximate);
+    EXPECT_FALSE(info->has_camera_previews);
     ASSERT_EQ(info->own_profiles.size(), 1u);
     const color::CameraProfile & profile = info->own_profiles[0];
     EXPECT_EQ(profile.T_ColorMatrices.size(), 2u);

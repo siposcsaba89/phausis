@@ -19,7 +19,12 @@ protected:
         fitter->report.rating = model::LookRating::Provisional;
         fitter->report.look.emplace().picture_style = "Neutral";
         fitter->report.scenes = {{A, {2.0f, 5.0f}, {}}};
-        fitter->report.skipped = {{B, model::SkipReason::SameScene}};
+        fitter->report.skipped = {{B, model::SkipReason::NoMatch}};
+        fitter->found.groups = {{{"Canon EOS 77D", "Canon EOS 9000D"}, "Auto", 9, {A, B, C}},
+            {{"Canon EOS 77D", "Canon EOS 9000D"}, "Neutral", 8, {A, B, C}, false, {model::LookGap::BlueSky}},
+            {{"E-M1"}, {}, 1, {C}}};
+        fitter->found.suggested = 1;
+        fitter->found.skipped = {{C, model::SkipReason::Monochrome}};
         for (const model::PhotoId & photo : {A, B})
             source->photos[photo].metadata.picture_style = "Neutral";
     }
@@ -64,7 +69,7 @@ TEST_F(Looks, AnEditedPhotoKeepsItsLookAndADeletedOneComesBack)
 
 TEST_F(Looks, LearningReportsAndSavesWithoutUsing)
 {
-    const Value::Object arguments{{"camera", "Canon EOS 77D"}, {"folder", "D:/photos"}, {"picture_style", "Neutral"}};
+    const Value::Object arguments{{"folder", "D:/photos"}};
     const auto job = call("learn_look", arguments);
     ASSERT_TRUE(job) << job.error().message;
     const auto status = call("job_status", {{"job", *job->find("job")}});
@@ -72,9 +77,13 @@ TEST_F(Looks, LearningReportsAndSavesWithoutUsing)
     EXPECT_EQ(*result.find("state"), Value("done"));
     EXPECT_EQ(*result.find("found"), Value(3));
     EXPECT_EQ(*result.find("look")->find("in_use"), Value(false));
-    EXPECT_EQ(*std::get<Value::List>(result.find("skipped")->data).at(0).find("reason"), Value("same_scene"));
+    EXPECT_EQ(std::get<Value::List>(result.find("skipped")->data).size(), 2u);
+    EXPECT_EQ(*result.find("group")->find("missing"), Value(Value::List{"blue_sky"}));
+    EXPECT_EQ(fitter->photos, (std::vector{A, B, C}));
     EXPECT_EQ(fitter->request.photos, (std::vector{A, B, C}));
     EXPECT_EQ(fitter->request.cameras.size(), 2u);
+    EXPECT_EQ(fitter->request.picture_style, "Neutral");
+    EXPECT_EQ(looks->looks.at(0).cameras, fitter->request.cameras);
     EXPECT_TRUE(fitter->request.present_look);
     EXPECT_EQ(looks->looks.size(), 1u);
     EXPECT_EQ(loaded(A).state()->profile, NEUTRAL.id);
@@ -88,9 +97,9 @@ TEST_F(Looks, LearningReportsAndSavesWithoutUsing)
 
 TEST_F(Looks, ACancelledJobLeavesNoLook)
 {
-    const auto job = core::startLearningLook(*workspace, {.photos = {A}, .camera = "Canon EOS 77D"});
+    const auto job = core::startLearningLook(*workspace, {.photos = {A}});
     ASSERT_TRUE(job);
-    EXPECT_EQ(core::startLearningLook(*workspace, {.photos = {A}, .camera = "x"}).error().code, ErrorCode::Busy);
+    EXPECT_EQ(core::startLearningLook(*workspace, {.photos = {A}}).error().code, ErrorCode::Busy);
     workers->runOne();
     ASSERT_TRUE(workspace->jobs().cancel(*job));
     settle();
@@ -98,19 +107,35 @@ TEST_F(Looks, ACancelledJobLeavesNoLook)
     EXPECT_EQ(item(int64_t(*job)).result->error().code, ErrorCode::Cancelled);
 }
 
-TEST_F(Looks, ManyPhotosAreReducedToFittingOnes)
+TEST_F(Looks, TheWishChoosesTheGroup)
 {
-    for (int i = 0; i < 100; ++i)
-    {
-        model::PhotoInfo info = photoInfo();
-        info.metadata.picture_style = i % 2 ? "Neutral" : "Auto";
-        addPhoto({std::format("D:/many/{:03}.CR2", i)}, info);
-    }
-    ASSERT_TRUE(core::startLearningLook(*workspace, {.folder = "D:/many", .camera = "Canon EOS 77D", .picture_style = "Neutral"}));
-    settle();
-    ASSERT_EQ(fitter->request.photos.size(), model::LookRequest::MAX_PHOTOS);
-    for (const model::PhotoId & photo : fitter->request.photos)
-        EXPECT_EQ(source->photos[photo].metadata.picture_style, "Neutral");
+    const auto learn = [&](core::LookWish wish) {
+        fitter->request = {};
+        const auto job = core::startLearningLook(*workspace, {.photos = {A}}, std::move(wish));
+        settle();
+        return item(int64_t(job.value())).result->value().learned;
+    };
+    learn({.picture_style = "Auto"});
+    EXPECT_EQ(fitter->request.picture_style, "Auto");
+    learn({.camera = "Canon EOS 9000D"});
+    EXPECT_EQ(fitter->request.picture_style, "Neutral");
+    learn({.picture_style = std::string(core::UNKNOWN_STYLE)});
+    EXPECT_EQ(fitter->request.cameras, std::vector<std::string>{"E-M1"});
+    const size_t saved = looks->looks.size();
+    const auto refused = learn({.camera = "E-M1", .picture_style = "Auto"});
+    EXPECT_FALSE(refused->group || refused->saved || refused->report.refusal.empty());
+    EXPECT_EQ(looks->looks.size(), saved);
+}
+
+TEST_F(Looks, CheckingChangesNothing)
+{
+    const auto job = call("check_look_photos", {{"folder", "D:/photos"}});
+    ASSERT_TRUE(job) << job.error().message;
+    const auto status = call("job_status", {{"job", *job->find("job")}});
+    const Value & result = std::get<Value::List>(status->find("photos")->data).at(0);
+    EXPECT_EQ(*result.find("suggested"), Value(1));
+    EXPECT_EQ(std::get<Value::List>(result.find("groups")->data).size(), 3u);
+    EXPECT_TRUE(looks->looks.empty() && fitter->request.photos.empty());
 }
 
 TEST(Parallel, WorksInsideItsOwnPoolAndPassesExceptionsOn)

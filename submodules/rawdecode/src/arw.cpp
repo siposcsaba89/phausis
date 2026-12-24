@@ -1,5 +1,6 @@
 #include "formats.h"
 #include "lossless_jpeg.h"
+#include "picture_settings.h"
 #include "unpack.h"
 
 #include <algorithm>
@@ -202,12 +203,27 @@ struct PresetTag
 };
 const PresetTag PRESETS[] = {{0x782D, 2500.f}, {0x782C, 3200.f}, {0x7824, 4500.f}, {0x782B, 6000.f}, {0x782A, 8500.f}};
 
-std::string readPictureStyle(Reader & reader, const Ifd & exif)
+void readPictureSettings(Reader & reader, const Ifd & exif, Info & info)
 {
     const uint64_t maker = exif.dataOffset(0x927C);
     const std::vector<uint8_t> id = reader.read(maker, 4);
     const bool has_header = std::memcmp(id.data(), "SONY", 4) == 0 || std::memcmp(id.data(), "VHAB", 4) == 0;
-    return Ifd(reader, maker + (has_header ? 12 : 0)).text(0xB020);
+    const Ifd notes(reader, maker + (has_header ? 12 : 0));
+    const uint16_t range_optimizer = 0xB025, contrast = 0x2004, saturation = 0x2005, picture_effect = 0x200E;
+    info.picture_style = notes.text(0xB020);
+    info.tone_adjusted = anyOf({isChanged(notes, range_optimizer), isChanged(notes, contrast), isChanged(notes, saturation)});
+    info.has_creative_filter = isChanged(notes, picture_effect);
+}
+
+/// The EXIF has no number for Adobe RGB. Its rule for file names calls it R03.
+std::optional<ColourSpace> readColourSpace(Reader & reader, const Ifd & exif)
+{
+    if (const auto known = exifColourSpace(exif))
+        return known;
+    return optionalTag([&]() {
+        const Ifd names(reader, uint64_t(exif.value(0xA005)));
+        return names.text(1) == "R03" ? std::optional(ColourSpace::AdobeRgb) : std::nullopt;
+    });
 }
 }
 
@@ -276,7 +292,8 @@ std::unique_ptr<Format> openArw(Reader & reader, Info & info)
         const auto exif = [&]() { return Ifd(reader, uint64_t(ifd0.value(0x8769))); };
         optionalTag([&]() { readCapture(info, exif()); });
         info.lens = optionalTag([&]() { return exif().text(0xA434); });
-        info.picture_style = optionalTag([&]() { return readPictureStyle(reader, exif()); });
+        optionalTag([&]() { readPictureSettings(reader, exif(), info); });
+        info.preview_colour_space = optionalTag([&]() { return readColourSpace(reader, exif()); });
     }
 
     if (ifd0.has(0x0201) && ifd0.has(0x0202))

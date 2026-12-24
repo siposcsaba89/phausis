@@ -40,15 +40,22 @@ std::string_view nameOf(JobKind kind)
     case JobKind::ReadCollection: return "read_collection";
     case JobKind::Measure: return "measure_sharpness";
     case JobKind::LearnLook: return "learn_look";
+    case JobKind::CheckLookPhotos: return "check_look_photos";
     }
     std::unreachable();
+}
+
+bool isAboutLooks(JobKind kind)
+{
+    return kind == JobKind::LearnLook || kind == JobKind::CheckLookPhotos;
 }
 
 Value describeItem(JobKind kind, const JobItem & item)
 {
     Value::Object result{{"photo", toUtf8(item.photo.path)}};
     if (!item.result && item.progress > 0.0f)
-        result.append_range(Value::Object{{"state", kind == JobKind::LearnLook ? "learning" : "copying"}, {"progress", item.progress}});
+        result.append_range(Value::Object{{"state", isAboutLooks(kind) ? "running" : "copying"},
+            {"progress", item.progress}});
     else if (!item.result)
         result.push_back({"state", "waiting"});
     else if (*item.result && (!(*item.result)->moved.photo.empty() || kind == JobKind::Move || kind == JobKind::Recycle || kind == JobKind::MoveJpegs))
@@ -77,6 +84,8 @@ Value describeItem(JobKind kind, const JobItem & item)
             {"sharpness", (*item.result)->sharpness ? Value(shortDouble(*(*item.result)->sharpness)) : Value()}});
     else if (*item.result && kind == JobKind::LearnLook)
         result.append_range(describeLearnedLook(*(*item.result)->learned));
+    else if (*item.result && kind == JobKind::CheckLookPhotos)
+        result.append_range(describeLookPhotos(*(*item.result)->checked));
     else if (*item.result && kind != JobKind::Export)
         result.push_back({"state", (*item.result)->changed ? "done" : "skipped"});
     else if (*item.result)

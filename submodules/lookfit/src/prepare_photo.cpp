@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
+#include "photo_checks.h"
 
 namespace lookfit
 {
@@ -20,7 +21,7 @@ std::optional<Eigen::Matrix3d> startMatrix(const model::PhotoInfo & info)
 {
     const std::string_view make = info.metadata.make;
     const bool is_good_start = make.starts_with("OLYMPUS") || make.starts_with("OM Digital");
-    if (!is_good_start || info.own_profiles.empty() || info.own_profiles.front().T_ForwardMatrices.empty())
+    if (!is_good_start || info.own_profiles.front().T_ForwardMatrices.empty())
         return std::nullopt;
     const Eigen::Matrix3f from_identity = color::forwardMatrixFromSrgb(Eigen::Matrix3f::Identity());
     const Eigen::Matrix3f matrix = from_identity.inverse() * info.own_profiles.front().T_ForwardMatrices.front();
@@ -38,10 +39,7 @@ std::optional<model::SkipReason> checkInfo(const model::PhotoInfo & info, const 
         return model::SkipReason::OtherCamera;
     if (info.metadata.picture_style != request.picture_style)
         return model::SkipReason::OtherStyle;
-    if (info.is_finished || !info.as_shot_neutral || info.sensor.linearization.active_area.w <= 0 ||
-        info.sensor.linearization.active_area.h <= 0)
-        return model::SkipReason::Unreadable;
-    return std::nullopt;
+    return checkPhoto(info);
 }
 }
 
@@ -65,7 +63,7 @@ std::expected<PreparedPhoto, model::SkipReason> preparePhoto(model::PhotoSource 
         const double shape = longToShort(preview->size.width, preview->size.height) / longToShort(area.w, area.h);
         if (std::abs(shape - 1.0) > MAX_SHAPE_DIFFERENCE)
             return std::unexpected(SkipReason::OtherShape);
-        picture = readPicture(*preview, info->preview_colours);
+        picture = readPicture(*preview, *info->preview_colours);
     }
     if (stop)
         return std::unexpected(SkipReason::Unreadable);

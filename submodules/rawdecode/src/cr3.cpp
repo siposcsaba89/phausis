@@ -3,6 +3,7 @@
 #include <string_view>
 #include "crx.h"
 #include "formats.h"
+#include "picture_settings.h"
 
 namespace rawdecode
 {
@@ -297,6 +298,7 @@ std::unique_ptr<Format> openCr3(Reader & reader, Info & info)
     if (info.lens.empty())
         info.lens = optionalTag([&]() { return notes.text(0x0095); });
     info.picture_style = optionalTag([&]() { return canonStyleName(notes.values(0x00A0, 11)[10]); });
+    readCanonSettings(info, notes, exif);
 
     if (const Box * preview = find(boxes, PREVIEW_ID))
     {

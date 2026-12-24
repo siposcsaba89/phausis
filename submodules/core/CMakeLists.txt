@@ -116,8 +116,8 @@ add_library(${PROJECT_NAME} STATIC
     src/learn_look.cpp
     src/look_commands.cpp
     src/look_commands.h
-    src/look_request.cpp
-    src/look_request.h
+    src/look_photos.cpp
+    src/look_photos.h
     src/looks.cpp
     src/main_queue.cpp
     src/main_queue.h

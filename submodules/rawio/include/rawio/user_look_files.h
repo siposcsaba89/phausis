@@ -30,7 +30,6 @@ public:
     model::Result<void> remove(const color::ProfileId & id) override;
     model::Result<model::SavedLook> importFile(const std::filesystem::path & file) override;
     model::Result<std::filesystem::path> exportFile(const color::ProfileId & id, const std::filesystem::path & folder) override;
-    std::vector<std::string> cameraNames(const std::string & camera) override;
     std::optional<color::CameraLookData> find(const color::ProfileId & id) override;
     std::shared_ptr<const color::ProfileStore> store() override;
 private:

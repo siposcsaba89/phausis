@@ -43,10 +43,6 @@ public:
     {
         return change(id, [](model::SavedLook &) {}).transform([&] { return folder / "look.json"; });
     }
-    std::vector<std::string> cameraNames(const std::string & camera) override
-    {
-        return {camera, "Canon EOS 9000D"};
-    }
     std::optional<color::CameraLookData> find(const color::ProfileId &) override
     {
         return color::CameraLookData{};
@@ -78,6 +74,13 @@ private:
 class FakeFitter : public model::LookFitter
 {
 public:
+    model::Result<model::LookSurvey> survey(const model::LookSurveyRequest & given, const std::atomic<bool> &,
+        const model::LookProgressFunction & progress) override
+    {
+        progress({model::LookStep::SurveyPhotos, 1, 1, 1.0f});
+        photos = given.photos;
+        return found;
+    }
     model::Result<model::LookReport> fit(const model::LookRequest & given, const std::atomic<bool> & stop,
         const model::LookProgressFunction & progress) override
     {
@@ -88,6 +91,8 @@ public:
         return report;
     }
 
+    std::vector<model::PhotoId> photos;
+    model::LookSurvey found;
     model::LookRequest request;
     model::LookReport report;
 };

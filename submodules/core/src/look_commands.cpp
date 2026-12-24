@@ -23,6 +23,26 @@ std::string_view nameOf(model::SkipReason reason)
     case model::SkipReason::FewSamples: return "few_samples";
     case model::SkipReason::SameScene: return "same_scene";
     case model::SkipReason::Extreme: return "extreme";
+    case model::SkipReason::ConvertedFile: return "converted_file";
+    case model::SkipReason::Monochrome: return "monochrome";
+    case model::SkipReason::CreativeFilter: return "creative_filter";
+    case model::SkipReason::UnknownColours: return "unknown_colours";
+    }
+    std::unreachable();
+}
+
+std::string_view nameOf(model::LookGap gap)
+{
+    switch (gap)
+    {
+    case model::LookGap::BrightOutdoor: return "bright_outdoor";
+    case model::LookGap::OtherLight: return "other_light";
+    case model::LookGap::BlueSky: return "blue_sky";
+    case model::LookGap::GreenPlants: return "green_plants";
+    case model::LookGap::RedOrOrange: return "red_or_orange";
+    case model::LookGap::Skin: return "skin";
+    case model::LookGap::BrightAreas: return "bright_areas";
+    case model::LookGap::DarkAreas: return "dark_areas";
     }
     std::unreachable();
 }
@@ -49,16 +69,52 @@ Value orNull(const std::optional<model::LookError> & error)
     return error ? Value(Value::Object{{"mean", error->mean}, {"percentile_95", error->percentile_95}}) : Value();
 }
 
+Value describeNames(const std::vector<std::string> & names)
+{
+    Value::List result;
+    for (const std::string & name : names)
+        result.push_back(safeText(name, MAX_TEXT));
+    return result;
+}
+
+Value describeStyle(const std::optional<std::string> & style)
+{
+    return style ? Value(safeText(*style, MAX_TEXT)) : Value();
+}
+
+Value describePhotos(const std::vector<model::PhotoId> & photos)
+{
+    Value::List result;
+    for (const model::PhotoId & photo : photos)
+        result.push_back(toUtf8(photo.path));
+    return result;
+}
+
+Value describeSkipped(const std::vector<model::SkippedPhoto> & photos)
+{
+    Value::List result;
+    for (const model::SkippedPhoto & skipped : photos)
+        result.push_back(Value::Object{{"photo", toUtf8(skipped.photo.path)}, {"reason", nameOf(skipped.reason)}});
+    return result;
+}
+
+Value describeGroup(const model::LookGroup & group)
+{
+    Value::List missing;
+    for (const model::LookGap gap : group.missing)
+        missing.push_back(nameOf(gap));
+    return Value::Object{{"cameras", describeNames(group.cameras)}, {"picture_style", describeStyle(group.picture_style)},
+        {"photo_count", group.photo_count}, {"chosen", describePhotos(group.chosen)},
+        {"may_have_tone_options", group.may_have_tone_options}, {"missing", std::move(missing)}};
+}
+
 Value describe(model::SavedLook look)
 {
-    Value::List cameras;
-    for (const std::string & camera : look.cameras)
-        cameras.push_back(safeText(camera, MAX_TEXT));
     return Value::Object{
         {"id", safeText(color::toString(look.id), MAX_TEXT)},
         {"label", safeText(look.label, MAX_TEXT)},
-        {"cameras", std::move(cameras)},
-        {"picture_style", look.picture_style ? Value(safeText(*look.picture_style, MAX_TEXT)) : Value()},
+        {"cameras", describeNames(look.cameras)},
+        {"picture_style", describeStyle(look.picture_style)},
         {"provisional", look.is_provisional},
         {"own", look.is_own},
         {"in_use", look.is_in_use},
@@ -102,36 +158,37 @@ color::ProfileId idOf(const Arguments & arguments)
 
 LookPhotos wantedPhotos(const Arguments & arguments)
 {
-    LookPhotos wanted{.with_subfolders = arguments.has("subfolders") && arguments.boolean("subfolders"),
-        .camera = arguments.text("camera")};
+    LookPhotos wanted{.with_subfolders = arguments.has("subfolders") && arguments.boolean("subfolders")};
     if (arguments.has("photos"))
         wanted.photos = arguments.photos("photos");
     if (arguments.has("folder"))
         wanted.folder = arguments.folder("folder");
-    if (arguments.has("picture_style"))
-        wanted.picture_style = arguments.text("picture_style");
     return wanted;
 }
 
-ArgumentInfo optionalPhotos()
+std::optional<std::string> optionalText(const Arguments & arguments, std::string_view name)
+{
+    return arguments.has(name) ? std::optional(arguments.text(name)) : std::nullopt;
+}
+
+std::vector<ArgumentInfo> withPhotoArguments(std::vector<ArgumentInfo> others)
 {
     ArgumentInfo photos = photosArgument("photos", "Full paths of the photos, instead of a folder");
     photos.required = false;
-    return photos;
+    std::vector<ArgumentInfo> result{{"folder", "Full path of a folder with photos", ArgumentType::Folder, false},
+        {"subfolders", "Also use the folders inside. Without it false.", ArgumentType::Boolean, false}, std::move(photos)};
+    result.append_range(std::move(others));
+    return result;
 }
 }
 
 Value::Object describeLearnedLook(const LearnedLook & learned)
 {
     const model::LookReport & report = learned.report;
-    Value::List scenes, skipped, examples;
+    Value::List scenes;
     for (const model::LookScene & scene : report.scenes)
         scenes.push_back(Value::Object{{"photo", toUtf8(scene.photo.path)}, {"error", orNull(std::optional(scene.error))},
             {"present_error", orNull(scene.present_error)}});
-    for (const model::SkippedPhoto & photo : report.skipped)
-        skipped.push_back(Value::Object{{"photo", toUtf8(photo.photo.path)}, {"reason", nameOf(photo.reason)}});
-    for (const model::PhotoId & photo : report.examples)
-        examples.push_back(toUtf8(photo.path));
     return {
         {"state", learned.saved ? "done" : "refused"},
         {"rating", nameOf(report.rating)},
@@ -140,10 +197,20 @@ Value::Object describeLearnedLook(const LearnedLook & learned)
         {"error", report.scenes.empty() ? Value() : orNull(std::optional(report.error))},
         {"present_error", orNull(report.present_error)},
         {"found", learned.found},
+        {"group", learned.group ? describeGroup(*learned.group) : Value()},
         {"scenes", std::move(scenes)},
-        {"skipped", std::move(skipped)},
-        {"examples", std::move(examples)},
+        {"skipped", describeSkipped(report.skipped)},
+        {"examples", describePhotos(report.examples)},
     };
+}
+
+Value::Object describeLookPhotos(const CheckedLookPhotos & checked)
+{
+    Value::List groups;
+    for (const model::LookGroup & group : checked.survey.groups)
+        groups.push_back(describeGroup(group));
+    return {{"state", "done"}, {"found", checked.found}, {"groups", std::move(groups)}, {"suggested", orNull(checked.survey.suggested)},
+        {"skipped", describeSkipped(checked.survey.skipped)}};
 }
 
 std::vector<CommandInfo> lookCommands()
@@ -189,18 +256,26 @@ std::vector<CommandInfo> lookCommands()
                 exportLook(workspace, idOf(arguments), arguments.folder("folder"),
                     withValue<std::filesystem::path>(std::move(done), describe));
             }},
-        {"learn_look", "Starts to learn the look of a camera from raw photos and the pictures the camera stored in them, and returns "
-            "the job. See job_status for the errors on unseen scenes and the photos that were left out. It needs photos of at least "
-            "three different scenes, better five or more, and uses up to 40 photos. The look is saved but not in use, see use_look, unless it is "
-            "too bad.",
-            {{"camera", "Model of the camera, as in get_photo_info"},
-             {"folder", "Full path of a folder with photos", ArgumentType::Folder, false},
-             {"subfolders", "Also use the folders inside. Without it false.", ArgumentType::Boolean, false}, optionalPhotos(),
-             {"picture_style", "Picture style of the photos, as in get_photo_info. Without it only photos are used whose style is "
-                 "not known.", ArgumentType::Text, false}},
+        {"check_look_photos", "Starts to find out which looks can be learned from raw photos, and returns the job. See job_status. Each "
+            "group holds photos of one camera in one picture style, with the photos chosen for learn_look and what is missing in them. "
+            "suggested is the place of the best group, counted from 0. Nothing is changed.", withPhotoArguments({}),
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 answerWithJob(workspace, [&workspace, wanted = wantedPhotos(Arguments(values))] {
-                    return startLearningLook(workspace, wanted);
+                    return startCheckingLookPhotos(workspace, wanted);
+                }, std::move(done));
+            }, true, false, true},
+        {"learn_look", "Starts to learn the look of a camera from raw photos and the pictures the camera stored in them, and returns "
+            "the job. See job_status for the errors on unseen scenes and the photos that were left out. It needs photos of at least "
+            "three different scenes, better five or more, and chooses up to 40. The look is saved but not in use, see use_look, "
+            "unless it is too bad.",
+            withPhotoArguments({{"camera", "Model of the camera. Without it the one with the most suitable photos.", ArgumentType::Text, false},
+                {"picture_style", "Picture style of the photos, or unknown for photos that do not tell it. Without it the most used "
+                    "one with enough photos.", ArgumentType::Text, false}}),
+            [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
+                const Arguments arguments(values);
+                answerWithJob(workspace, [&workspace, wanted = wantedPhotos(arguments),
+                    wish = LookWish{optionalText(arguments, "camera"), optionalText(arguments, "picture_style")}] {
+                    return startLearningLook(workspace, wanted, wish);
                 }, std::move(done));
             }, false, false, true},
     };

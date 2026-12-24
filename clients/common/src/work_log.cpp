@@ -27,6 +27,7 @@ std::string_view nameOf(core::JobKind kind)
     case core::JobKind::ReadCollection: return "Read collection";
     case core::JobKind::Measure: return "Measure sharpness";
     case core::JobKind::LearnLook: return "Learn look";
+    case core::JobKind::CheckLookPhotos: return "Check photos for a look";
     }
     std::unreachable();
 }

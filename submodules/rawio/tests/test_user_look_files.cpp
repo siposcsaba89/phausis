@@ -163,6 +163,8 @@ TEST_F(UserLooks, ASharedFileHasNoPrivateDataAndNoPowers)
     EXPECT_TRUE(look->id.name.starts_with("Canon EOS 77D Neutral #"));
     EXPECT_EQ(start(), shipped);
     EXPECT_EQ(start("Unknown"), "Canon EOS 77D Auto");
+    const auto cameras = library.store()->sameCameras();
+    EXPECT_EQ(std::ranges::count_if(cameras, [](const auto & names) { return std::ranges::contains(names, "Canon EOS 77D"); }), 1);
     const auto shared = library.exportFile(look->id, folder.path);
     ASSERT_TRUE(shared);
     const std::string text = read(*shared).dump();

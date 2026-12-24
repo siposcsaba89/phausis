@@ -293,7 +293,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `copy_settings` | From one photo to another, with chosen sections |
 | `list_presets`, `save_preset`, `apply_preset`, `rename_preset`, `delete_preset` | Named settings of the user. Saving leaves out the framing and the white balance unless they are named |
 | `list_looks`, `use_look`, `rename_look`, `delete_look`, `import_look`, `export_look` | Looks of cameras: those of PixelLight and those of the user |
-| `learn_look` | Starts a job that learns the look of a camera from a folder or a list of its photos. The look is saved, but not in use |
+| `check_look_photos`, `learn_look` | Jobs on a folder or a list of photos: which looks can be learned from them, and learning one. The look is saved, but not in use |
 | `render_preview` | Small JPEG, histogram, share of clipped pixels |
 | `export_start`, `job_status`, `job_cancel` | Long work |
 

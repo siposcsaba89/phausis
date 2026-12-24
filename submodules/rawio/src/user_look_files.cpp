@@ -325,14 +325,6 @@ model::Result<fs::path> UserLookFiles::exportFile(const color::ProfileId & id, c
     });
 }
 
-std::vector<std::string> UserLookFiles::cameraNames(const std::string & camera)
-{
-    for (const LookPtr & look : m_program->program)
-        if (std::ranges::contains(look->cameras, camera))
-            return look->cameras;
-    return {camera};
-}
-
 std::optional<color::CameraLookData> UserLookFiles::find(const color::ProfileId & id)
 {
     const std::lock_guard lock(m_mutex);

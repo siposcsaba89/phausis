@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <random>
 #include <color/srgb.h>
+#include "scene_key.h"
 
 namespace lookfit
 {
@@ -16,7 +17,6 @@ const float SMOOTH = 0.02f;
 const float DARKEST = 6.0f / 255.0f;
 const float BRIGHTEST = 249.0f / 255.0f;
 const int BLOCK = 32;
-const model::Size KEY_SIZE{64, 48};
 
 Plane halfWarped(const Plane & plane, const Alignment & alignment)
 {
@@ -33,15 +33,6 @@ Plane halfWarped(const Plane & plane, const Alignment & alignment)
             result.row(y)[x] = sum / 4.0f;
         }
     return result;
-}
-
-std::vector<float> sceneKey(const std::array<Plane, 3> & display)
-{
-    std::vector<float> key = reduce(luminance(display), KEY_SIZE).values;
-    Eigen::Map<Eigen::ArrayXf> values(key.data(), Eigen::Index(key.size()));
-    values -= values.mean();
-    values /= std::sqrt(values.square().mean()) + 1e-6f;
-    return key;
 }
 
 /// Every run draws the same ones.
@@ -104,6 +95,6 @@ PhotoSamples drawSamples(const PicturePlanes & picture, const RawPlanes & raw, c
     for (const int i : places)
         if (texture.values[i] <= limit)
             ((i / size.width / BLOCK + i % size.width / BLOCK) % 2 == 0 ? fit : test).push_back(i);
-    return {draw(std::move(fit), camera, display), draw(std::move(test), camera, display), sceneKey(display)};
+    return {draw(std::move(fit), camera, display), draw(std::move(test), camera, display), sceneKey(luminance(display))};
 }
 }
