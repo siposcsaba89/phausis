@@ -118,7 +118,12 @@ public:
         searched += chosen.size();
         done(std::move(spots));
     }
+    bool hasLittleMemory() const override
+    {
+        return has_little_memory;
+    }
 
+    bool has_little_memory = true;
     static constexpr float SOURCE_DISTANCE = 0.0625f;
     size_t searched = 0;
     std::vector<Probe> probes;

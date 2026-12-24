@@ -67,6 +67,7 @@ public:
     }
 
     model::Size maxImageSize() const override { return m_state.max_image_size; }
+    bool hasLittleMemory() const override { return false; }
 
     std::unique_ptr<render::GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples,
         bool with_highlights) override

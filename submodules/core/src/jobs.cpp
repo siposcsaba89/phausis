@@ -65,6 +65,12 @@ void JobStep::report(float progress)
     }
 }
 
+void JobStep::setAtOnce(size_t photos)
+{
+    if (Jobs::Running * running = m_jobs->findStep(*this))
+        running->at_once = photos;
+}
+
 void JobStep::finish(model::Result<JobResult> result)
 {
     Jobs::Running * running = m_jobs->findStep(*this);

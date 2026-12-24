@@ -115,6 +115,7 @@ public:
     explicit FailingGpu(std::atomic<int> & calls_until_failure) : m_calls(calls_until_failure), m_gpu(NO_CACHE) {}
 
     model::Size maxImageSize() const override { return m_gpu.maxImageSize(); }
+    bool hasLittleMemory() const override { return m_gpu.hasLittleMemory(); }
     std::unique_ptr<render::GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples, bool with_highlights) override
     {
         return m_gpu.load(info, samples, with_highlights);

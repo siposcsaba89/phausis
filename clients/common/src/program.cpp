@@ -25,7 +25,13 @@ namespace common
 {
 namespace
 {
-constexpr size_t WORKER_THREADS = 2;
+constexpr size_t WORKER_THREADS = 3; /// two write exported photos, so one is free for the photo the user opens
+
+const std::shared_ptr<const rawio::LensList> & lensList()
+{
+    static const auto lenses = std::make_shared<const rawio::LensList>(programFolder() / "lenses" / "lensfun");
+    return lenses;
+}
 }
 
 Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
@@ -87,8 +93,12 @@ fs::path programFolder()
 
 std::shared_ptr<model::PhotoSource> openPhotoFiles()
 {
-    static const auto lenses = std::make_shared<const rawio::LensList>(programFolder() / "lenses" / "lensfun");
-    return std::make_shared<rawio::PhotoFiles>(lenses);
+    return std::make_shared<rawio::PhotoFiles>(lensList());
+}
+
+void readLensData()
+{
+    lensList()->prepare();
 }
 
 std::string_view problemOf(core::EventType type)

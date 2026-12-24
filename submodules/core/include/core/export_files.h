@@ -1,5 +1,6 @@
 #pragma once
 
+#include <condition_variable>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -32,9 +33,10 @@ class ExportFiles
 public:
     ExportFiles(std::shared_ptr<FileSystem> files, std::filesystem::path list_file);
 
-    /// Returns the file it has written. When the name is taken it uses another one. The files in keep are not replaced.
+    /// Returns the file it has written. When the name is taken it uses another one. The files in keep are not replaced, and
+    /// the new one is added. Calls that share this list must use the same object.
     model::Result<std::filesystem::path> write(model::ImageWriter & writer, const model::Image & image,
-        const ImageOptions & options, const ExportTarget & target, const std::set<std::filesystem::path> & keep);
+        const ImageOptions & options, const ExportTarget & target, std::set<std::filesystem::path> & keep);
     /// True for every path in the list, also when the file has changed since. Fails when the list is damaged.
     model::Result<bool> wasExported(const std::filesystem::path & file);
 private:
@@ -44,5 +46,7 @@ private:
     std::shared_ptr<FileSystem> m_files;
     std::filesystem::path m_list_file;
     std::mutex m_mutex;
+    std::condition_variable m_written;
+    std::set<std::filesystem::path> m_writing; /// their names are taken, although the files do not exist yet
 };
 }

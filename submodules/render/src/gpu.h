@@ -53,6 +53,7 @@ public:
     virtual ~Gpu() = default;
 
     virtual model::Size maxImageSize() const = 0;
+    virtual bool hasLittleMemory() const = 0;
     /// The photo has no detail work yet, but its clipped highlights can already be rebuilt.
     virtual std::unique_ptr<GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples, bool with_highlights) = 0;
     /// Whether render() can show the photo with rebuilt highlights or without them, as asked. improveDetail() changes it.

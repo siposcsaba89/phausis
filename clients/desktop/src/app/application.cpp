@@ -20,8 +20,10 @@ namespace
 {
 constexpr model::Size WANTED_SIZE{1600, 900};
 constexpr model::Size SMALLEST_SIZE{820, 520};
-/// A picture that is ready within this time appears in the same frame as the control that changed it.
-constexpr double HOLD_TIME = 8.0;
+/// A picture that is ready within this share of the time between two images of the screen appears in the same frame as the control
+/// that changed it.
+constexpr double HOLD_SHARE = 0.72;
+constexpr float USUAL_REFRESH_RATE = 60.0f;
 constexpr double LONGEST_WAIT = 500.0; /// milliseconds
 constexpr double WAIT_STEP = 5.0;
 constexpr float WHEEL_ZOOM = 1.25f;
@@ -32,6 +34,12 @@ constexpr double NEVER = std::numeric_limits<double>::infinity();
 double now()
 {
     return double(SDL_GetTicksNS()) * 1e-6;
+}
+
+double holdTime(SDL_Window * window)
+{
+    const SDL_DisplayMode * mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+    return HOLD_SHARE * 1000.0 / std::max(mode ? mode->refresh_rate : 0.0f, USUAL_REFRESH_RATE);
 }
 
 uint32_t specialKey(SDL_Keycode key)
@@ -105,6 +113,7 @@ Application::~Application()
     m_steps.reset();
     m_progress.reset();
     m_dialogs.reset();
+    m_resting_photo.reset();
     m_flow.reset();
     m_explorer.reset();
     m_photo_data.reset();
@@ -212,6 +221,7 @@ void Application::startPictures()
             .fail = [this](const model::Error & error) { fail(error); },
             .scale = [this] { return windowScale(); }});
     m_flow->addActions(m_actions);
+    m_resting_photo = std::make_unique<RestingPhoto>(m_renderer);
 }
 
 void Application::startCore(common::DataLock lock)
@@ -464,7 +474,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     std::vector<std::optional<core::Time>> deadlines{m_workspace->nextDeadline(), m_gallery->nextDeadline(),
              m_explorer->nextDeadline(), m_photo_data->nextDeadline(), m_progress->nextDeadline(),
-             m_import->nextDeadline(), m_idle_thumbnails->nextDeadline()};
+             m_import->nextDeadline(), m_idle_thumbnails->nextDeadline(), m_resting_photo->nextDeadline()};
     for (const PhotoTool * tool : m_photo_tools)
         deadlines.push_back(tool->nextDeadline());
     for (const std::optional<core::Time> & deadline : deadlines)
@@ -491,6 +501,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         tool->update();
     updatePhotoData();
     m_idle_thumbnails->update(m_in_gallery && !isPaused() && !m_dialogs->isOpen() && m_workspace->jobs().isIdle());
+    if (m_resting_photo->update(m_in_gallery && m_editor->document()))
+        m_flow->loadAgain();
     if (paused || !m_running)
         return m_running;
     if (m_in_gallery && m_gallery->hasThumbnails())
@@ -824,7 +836,7 @@ void Application::prepare()
         m_ui->show(content());
         m_ui->update();
     }
-    m_hold_until = m_flow->requestPicture(m_tool, isPanning()) ? now() + HOLD_TIME : 0.0;
+    m_hold_until = m_flow->requestPicture(m_tool, isPanning()) ? now() + holdTime(m_window.get()) : 0.0;
     m_flow->requestSmallPictures(m_tool, isPanning());
 }
 
@@ -871,7 +883,11 @@ void Application::paint()
         return;
     ++m_frames;
     if (m_first_frame == 0.0)
+    {
         m_first_frame = system::millisecondsSinceStart();
+        if (m_in_gallery) // a photo that is opened at once needs it now, and must not wait for a low priority
+            m_workspace->services().background->run(core::WorkKind::Load, common::readLensData);
+    }
     if (m_options.log_frames)
         std::fprintf(stderr, "Frame %d: %s\n", m_frames, m_frame_reasons.c_str());
 }

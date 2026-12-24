@@ -41,6 +41,7 @@ public:
     ~NapalmGpu() override;
 
     model::Size maxImageSize() const override;
+    bool hasLittleMemory() const override;
     std::unique_ptr<GpuPhoto> load(const model::PhotoInfo & info, std::span<const std::byte> samples, bool with_highlights) override;
     bool hasHighlights(const GpuPhoto & photo, bool rebuilt) const override;
     /// RGBA values. For the tool that compares the colour steps with the Python model.

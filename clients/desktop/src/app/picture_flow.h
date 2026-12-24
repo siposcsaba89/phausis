@@ -66,6 +66,8 @@ public:
     void leavePhoto();
     /// The next picture for the crop tool gets a new size.
     void startTool();
+    /// The renderer does not have the photo any more. The editor loads it when it is shown again.
+    void loadAgain();
     /// True when a new picture can be there soon. The photo can be dragged by the pointer.
     bool requestPicture(Tool tool, bool is_dragged);
     /// For the tones of the curve, the numbers of the whole photo and the map.

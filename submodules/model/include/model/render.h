@@ -88,8 +88,12 @@ public:
     }
     /// The file with this path was moved or removed. Later requests read what is there then.
     virtual void forget(const PhotoId &) {}
+    /// Gives back the graphics memory of all photos that no request needs, also of the visible one. Later requests load them again.
+    virtual void releasePhotos() {}
     /// The window shows the photo with both states side by side, so the noise reduction and the sharpening of both stay ready
     /// when there is enough graphics memory. Null for the second state ends it.
     virtual void compare(const PhotoId &, std::shared_ptr<const EditState>, std::shared_ptr<const EditState>) {}
+    /// The graphics memory is small or a part of the main memory. True until the renderer knows it, after its first work.
+    virtual bool hasLittleMemory() const { return true; }
 };
 }

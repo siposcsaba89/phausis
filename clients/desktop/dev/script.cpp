@@ -184,6 +184,11 @@ model::Point Script::middleOf(Rml::Element * element)
     return {middle.x, middle.y};
 }
 
+void Script::scrollTo(const std::string & param)
+{
+    control(param)->ScrollIntoView();
+}
+
 model::Point Script::onRail(const std::string & param, float position)
 {
     Rml::Element * rail = control(param)->QuerySelector(".rail");

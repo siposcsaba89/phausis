@@ -45,8 +45,10 @@ public:
     void chooseSources(const model::PhotoId & photo, model::Spots spots, std::vector<size_t> chosen, model::Priority priority,
         SpotsDone done) override;
     void forget(const model::PhotoId & photo) override;
+    void releasePhotos() override;
     void compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
         std::shared_ptr<const model::EditState> before) override;
+    bool hasLittleMemory() const override;
 private:
     std::unique_ptr<Scheduler> m_scheduler;
 };

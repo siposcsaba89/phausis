@@ -139,6 +139,16 @@ void Scheduler::forget(const model::PhotoId & photo)
     m_render_work.notify_all();
 }
 
+void Scheduler::releasePhotos()
+{
+    {
+        const Lock lock(m_mutex);
+        m_visible_photo.reset();
+        m_releases_photos = true;
+    }
+    m_render_work.notify_all();
+}
+
 void Scheduler::compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
     std::shared_ptr<const model::EditState> before)
 {
@@ -148,6 +158,11 @@ void Scheduler::compare(const model::PhotoId & photo, std::shared_ptr<const mode
         m_comparison = Comparison{photo, detail, before ? detailSettings(before->detail) : detail};
     }
     m_render_work.notify_all();
+}
+
+bool Scheduler::hasLittleMemory() const
+{
+    return m_has_little_memory;
 }
 
 std::optional<DetailSettings> Scheduler::comparedDetail(const RenderWork & work, const Photo & photo) const
@@ -190,13 +205,15 @@ void Scheduler::runRenderThread()
         // while the first file is being read, there is time to create the context
         const auto canPrepare = [this] { return !m_gpu && !m_gpu_was_prepared && !m_jobs.empty(); };
         m_render_work.wait(lock, [&] {
-            return m_stop || !m_finished.empty() || nextJob() || canPrepare() ||
+            return m_stop || m_releases_photos || !m_finished.empty() || nextJob() || canPrepare() ||
                 std::ranges::any_of(m_photos, [this](const auto & entry) {
                     return canDrop(entry.first, entry.second) || hasUnneededDetail(entry.first, entry.second);
                 });
         });
         dropUnneededDetail(lock);
         dropOutdatedPhotos(lock);
+        if (std::exchange(m_releases_photos, false))
+            freeMemory(lock, m_photo_memory + 1);
         if (m_stop)
         {
             while (!m_jobs.empty())
@@ -535,7 +552,10 @@ void Scheduler::freeMemory(Lock & lock, size_t needed)
 Gpu & Scheduler::gpu()
 {
     if (!m_gpu)
+    {
         m_gpu = m_create_gpu();
+        m_has_little_memory = m_gpu->hasLittleMemory();
+    }
     return *m_gpu;
 }
 

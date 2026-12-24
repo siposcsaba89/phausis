@@ -61,6 +61,11 @@ void PictureFlow::startTool()
     m_crop_picture = {};
 }
 
+void PictureFlow::loadAgain()
+{
+    m_requests.askAgain();
+}
+
 bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
 {
     const core::Document * document = m_editor.document();

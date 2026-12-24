@@ -1,10 +1,12 @@
 #include "core/export.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <set>
 #include <utility>
 #include "exceptions.h"
+#include "file_names.h"
 
 namespace fs = std::filesystem;
 
@@ -12,6 +14,8 @@ namespace core
 {
 namespace
 {
+const size_t MOST_AT_ONCE = 2; /// a third one saves no time
+
 using Rendered = model::Result<model::RenderResult>;
 using Written = model::Result<fs::path>;
 /// The photos of the job and the files it has written.
@@ -30,12 +34,7 @@ void write(Workspace & workspace, const ExportOptions & options, const Keep & ke
     const Services & services = workspace.services();
     services.workers->run(WorkKind::Save, [writer = services.writer, exports = services.exports,
         image = std::make_shared<const model::Image>(std::move(rendered->image)), options = options.image, target, keep, finish] {
-        finish(withoutExceptions([&]() -> Written {
-            const Written file = exports->write(*writer, *image, options, target, *keep);
-            if (file)
-                keep->insert(*file);
-            return file;
-        }));
+        finish(withoutExceptions([&] { return exports->write(*writer, *image, options, target, *keep); }));
     });
 }
 
@@ -68,6 +67,12 @@ void exportPhoto(Workspace & workspace, const ExportOptions & options, const Kee
             }));
     });
 }
+
+bool haveDifferentNames(const std::vector<model::PhotoId> & photos)
+{
+    std::set<fs::path::string_type> names;
+    return std::ranges::all_of(photos, [&](const model::PhotoId & photo) { return names.insert(nameKey(photo.path.stem())).second; });
+}
 }
 
 model::Result<uint64_t> startExport(Workspace & workspace, std::vector<model::PhotoId> photos, ExportOptions options)
@@ -77,8 +82,11 @@ model::Result<uint64_t> startExport(Workspace & workspace, std::vector<model::Ph
     const auto keep = std::make_shared<std::set<fs::path>>();
     for (const model::PhotoId & photo : photos)
         keep->insert(photo.path);
+    // Photos with the same name take their turns, so that each always gets the same number.
+    const size_t most = haveDifferentNames(photos) ? MOST_AT_ONCE : 1;
     return workspace.jobs().start(JobKind::Export, std::move(photos),
-        [&workspace, options = std::move(options), keep](JobStep step) {
+        [&workspace, options = std::move(options), keep, most](JobStep step) {
+            step.setAtOnce(workspace.renderer().hasLittleMemory() ? 1 : most);
             exportPhoto(workspace, options, keep, std::move(step));
         });
 }

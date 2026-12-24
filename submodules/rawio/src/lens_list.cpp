@@ -234,9 +234,14 @@ std::optional<color::RadialScale> LensList::Calibration::lightAt(double focal_le
 
 LensList::LensList(std::filesystem::path folder) : m_folder(std::move(folder)) {}
 
-model::LensInfo LensList::find(const model::Metadata & metadata, const Eigen::Vector2i & sensor_size) const
+void LensList::prepare() const
 {
     std::call_once(m_once, [this] { read(); });
+}
+
+model::LensInfo LensList::find(const model::Metadata & metadata, const Eigen::Vector2i & sensor_size) const
+{
+    prepare();
     model::LensInfo result;
     const auto camera = m_cameras.find(plainName(metadata.model, metadata.make));
     const std::string name = plainName(metadata.lens, metadata.make);

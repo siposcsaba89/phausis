@@ -52,9 +52,19 @@ void GpuRenderer::forget(const model::PhotoId & photo)
     m_scheduler->forget(photo);
 }
 
+void GpuRenderer::releasePhotos()
+{
+    m_scheduler->releasePhotos();
+}
+
 void GpuRenderer::compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
     std::shared_ptr<const model::EditState> before)
 {
     m_scheduler->compare(photo, std::move(edited), std::move(before));
+}
+
+bool GpuRenderer::hasLittleMemory() const
+{
+    return m_scheduler->hasLittleMemory();
 }
 }

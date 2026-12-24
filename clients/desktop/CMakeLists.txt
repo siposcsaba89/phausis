@@ -215,6 +215,8 @@ add_library(desktop_app STATIC
     src/app/rename_dialog.h
     src/app/resources.cpp
     src/app/resources.h
+    src/app/resting_photo.cpp
+    src/app/resting_photo.h
     src/app/screen_colour_tasks.cpp
     src/app/screen_colour_tasks.h
     src/app/settings_tasks.cpp
