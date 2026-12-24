@@ -88,11 +88,11 @@ ScreenChoice ScreenColourTasks::choice() const
 void ScreenColourTasks::choose(ScreenChoice choice)
 {
     m_choice.reset();
-    m_shared.settings.change([&](common::Settings & settings) {
+    m_shared.settings.change([choice, screen = m_screen.id](common::Settings & settings) {
         if (choice == ScreenChoice::Automatic)
-            settings.screen_colours.erase(m_screen.id);
+            settings.screen_colours.erase(screen);
         else
-            settings.screen_colours[m_screen.id] = nameOf(choice);
+            settings.screen_colours[screen] = nameOf(choice);
     });
     apply();
     m_shared.redraw();

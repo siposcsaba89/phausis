@@ -244,7 +244,7 @@ void ExportDialog::answer()
 
 void ExportDialog::start(const fs::path & folder)
 {
-    m_shared.settings.change([this](common::Settings & settings) { settings.exporting = m_settings; });
+    m_shared.settings.change([exporting = m_settings](common::Settings & settings) { settings.exporting = exporting; });
     m_folder = target();
     const core::ImageOptions image = m_settings.format == common::ExportFormat::Tiff ?
         core::ImageOptions(model::TiffOptions{}) : model::JpegOptions{.quality = m_settings.quality};

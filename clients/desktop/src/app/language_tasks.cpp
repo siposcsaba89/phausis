@@ -65,7 +65,7 @@ void LanguageTasks::choose(const std::string & code)
     if (code == m_choice)
         return;
     m_choice = code;
-    m_shared.settings.change([&](common::Settings & settings) { settings.language = code; });
+    m_shared.settings.change([code](common::Settings & settings) { settings.language = code; });
     apply();
 }
 

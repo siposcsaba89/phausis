@@ -250,7 +250,7 @@ void RenameDialog::start()
     std::erase_if(names, [](const core::PlannedName & name) { return !name.isChange(); });
     m_question = {};
     m_dialogs.close();
-    m_shared.settings.change([this](common::Settings & settings) { settings.renaming = m_settings; });
+    m_shared.settings.change([renaming = m_settings](common::Settings & settings) { settings.renaming = renaming; });
     m_steps.add([this, names = std::move(names)] {
         const model::Result<uint64_t> job = core::startRenaming(m_workspace, names);
         if (!job)

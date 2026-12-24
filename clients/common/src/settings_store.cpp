@@ -23,12 +23,20 @@ SettingsStore::SettingsStore(std::filesystem::path file) : m_waiting(std::make_s
     if (auto settings = readSettings(disk, m_waiting->file))
         m_now = std::move(*settings);
     else
+    {
+        m_was_read = false;
         logging::warning("The settings were not read: {}", settings.error().message);
+    }
 }
 
 const std::filesystem::path & SettingsStore::file() const
 {
     return m_waiting->file;
+}
+
+bool SettingsStore::wasRead() const
+{
+    return m_was_read;
 }
 
 const Settings & SettingsStore::now() const

@@ -26,7 +26,8 @@ enum class SkipReason
     ConvertedFile, /// a DNG, its pictures may be from another program
     Monochrome,
     CreativeFilter,
-    UnknownColours /// the file does not tell the colour space of its pictures
+    UnknownColours, /// the file does not tell the colour space of its pictures
+    OtherSensor /// its colour filters are not in cells of 2 x 2
 };
 
 struct SkippedPhoto

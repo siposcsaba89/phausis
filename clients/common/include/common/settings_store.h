@@ -13,12 +13,15 @@ namespace common
 class SettingsStore
 {
 public:
+    /// Must own all it uses: it runs again later when the file could not be written.
     using Change = std::function<void(Settings &)>;
 
     /// The defaults when the file cannot be read.
     explicit SettingsStore(std::filesystem::path file);
 
     const std::filesystem::path & file() const;
+    /// Whether now() began with what is in the file, or with the defaults when there is none.
+    bool wasRead() const;
     const Settings & now() const;
     /// Changes and writes. A change that could not be written is written with the next one.
     void change(const Change & change);
@@ -35,6 +38,7 @@ private:
 
     std::shared_ptr<Waiting> m_waiting; /// also of a thread that still writes
     Settings m_now;
+    bool m_was_read = true;
     std::vector<std::function<void()>> m_listeners;
 };
 }

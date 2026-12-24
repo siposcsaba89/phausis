@@ -27,6 +27,7 @@ std::string_view nameOf(model::SkipReason reason)
     case model::SkipReason::Monochrome: return "monochrome";
     case model::SkipReason::CreativeFilter: return "creative_filter";
     case model::SkipReason::UnknownColours: return "unknown_colours";
+    case model::SkipReason::OtherSensor: return "other_sensor";
     }
     std::unreachable();
 }

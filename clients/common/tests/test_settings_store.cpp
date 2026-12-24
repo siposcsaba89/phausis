@@ -64,8 +64,10 @@ TEST_F(Store, WritesLaterInTheRightOrder)
 
 TEST_F(Store, LeavesADamagedFileAloneUntilItCanBeWritten)
 {
+    EXPECT_TRUE(common::SettingsStore(m_file).wasRead());
     write("{");
     common::SettingsStore store(m_file);
+    EXPECT_FALSE(store.wasRead());
     EXPECT_EQ(store.now(), common::Settings());
     store.change([](common::Settings & settings) { settings.language = "hu"; });
     EXPECT_EQ(store.now().language, "hu");

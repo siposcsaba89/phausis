@@ -152,7 +152,8 @@ TEST_F(UserLooks, ASharedFileHasNoPrivateDataAndNoPowers)
 
     json content = read(*exported);
     EXPECT_EQ(content["label"], "Soft");
-    content["name"] = "Canon EOS 77D Neutral";
+    content["name"] = "choices";
+    content["scenes"] = 21;
     content["default"] = true;
     content["serial"] = "123";
     content["fitted_from"][0]["file"] = "D:/me/a.CR2";
@@ -160,7 +161,8 @@ TEST_F(UserLooks, ASharedFileHasNoPrivateDataAndNoPowers)
     const auto look = library.importFile(folder.write("other.json", content.dump()));
     ASSERT_TRUE(look) << look.error().message;
     EXPECT_EQ(look->label, "From a file: Soft");
-    EXPECT_TRUE(look->id.name.starts_with("Canon EOS 77D Neutral #"));
+    EXPECT_TRUE(look->id.name.starts_with("choices #"));
+    EXPECT_EQ(library.importFile(folder.path / "other.json").error().code, ErrorCode::AlreadyExists);
     EXPECT_EQ(start(), shipped);
     EXPECT_EQ(start("Unknown"), "Canon EOS 77D Auto");
     const auto cameras = library.store()->sameCameras();

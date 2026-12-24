@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+#include <color/mosaic.h>
 
 namespace lookfit
 {
@@ -69,7 +70,7 @@ private:
 model::Result<RawPlanes> readRaw(const model::SensorInfo & sensor, std::span<const std::byte> samples,
     const Eigen::Vector3f & neutral, model::Size target)
 {
-    if (sensor.mosaic.pattern == color::MosaicInfo::PATTERN_NON_SET || sensor.mosaic.data_format != color::SampleType::UInt16)
+    if (!color::isBayer(sensor.mosaic) || sensor.mosaic.data_format != color::SampleType::UInt16)
         return std::unexpected(model::Error{model::ErrorCode::Unsupported, "the sensor data are of another kind"});
     if (!matches(sensor, samples.size()) || !(neutral.minCoeff() > 0.0f))
         return std::unexpected(model::Error{model::ErrorCode::InvalidValue, "the samples do not match the sensor"});

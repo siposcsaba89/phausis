@@ -55,10 +55,23 @@ std::string importedLabel(const std::string & label)
     return result;
 }
 
+bool isChoicesFile(const std::string & name)
+{
+    return name == std::string(CHOICES) + ".json" || name.starts_with(std::string(CHOICES) + " damaged");
+}
+
 json withoutLabel(json content)
 {
     content.erase("label");
     return content;
+}
+
+/// The name of a look from outside gets another ending at each import.
+bool haveSameContent(json a, json b)
+{
+    a.erase("name");
+    b.erase("name");
+    return withoutLabel(std::move(a)) == withoutLabel(std::move(b));
 }
 }
 
@@ -152,7 +165,7 @@ UserLookFiles::Content UserLookFiles::read() const
     const auto listed = guarded(m_folder, [&] {
         if (fs::exists(m_folder))
             for (const fs::directory_entry & entry : fs::directory_iterator(m_folder))
-                if (entry.path().extension() == ".json" && !toUtf8(entry.path().filename()).starts_with(CHOICES))
+                if (entry.path().extension() == ".json" && !isChoicesFile(toUtf8(entry.path().filename())))
                     paths.push_back(entry.path());
     });
     std::ranges::sort(paths);
@@ -281,9 +294,9 @@ model::Result<void> UserLookFiles::remove(const color::ProfileId & id)
 {
     return locked([&] {
         const Content content = read();
-        content.ownAt(id);
+        const LookFile & listed = content.ownAt(id);
         for (const auto & [look, path] : content.files)
-            if (look->info.id == id)
+            if (look->info.id == id && look->content == listed.content)
                 if (const auto recycled = m_recycle(path); !recycled)
                     throw Failure(recycled.error().code, recycled.error().message);
     });
@@ -297,12 +310,15 @@ model::Result<model::SavedLook> UserLookFiles::importFile(const fs::path & path)
             throw Failure(given.error().code, given.error().message);
         json shared = sharedContent(given->content);
         const std::string name = shared["name"];
+        Content content = read();
+        if (!hasRandomEnding(name) && std::ranges::any_of(content.own, [&](const LookPtr & known) {
+                return haveSameContent(sharedContent(known->content), shared);
+            }))
+            throw Failure(model::ErrorCode::AlreadyExists, "this look is there already");
         if (!hasRandomEnding(name))
             shared["name"] = withRandomEnding(name);
         shared["label"] = importedLabel(shared.contains("label") ? shared["label"].get<std::string>() : name);
         const LookFile file = parseLook(std::move(shared));
-
-        Content content = read();
         if (const LookFile * known = findLook(content.own, file.info.id))
             throw Failure(model::ErrorCode::AlreadyExists, withoutLabel(sharedContent(known->content)) ==
                 withoutLabel(file.content) ? "this look is there already" : "there is another look with the same id");

@@ -414,7 +414,7 @@ void Explorer::save()
 {
     update();
     if (std::exchange(m_save_at, std::nullopt))
-        m_store.change([this](common::Settings & settings) { settings.gallery = m_settings; });
+        m_store.change([gallery = m_settings](common::Settings & settings) { settings.gallery = gallery; });
 }
 
 void Explorer::prepare()

@@ -375,6 +375,7 @@
     "notice.profile_missing": "The colour profile of {name} is missing. The standard profile is shown instead.",
     "notice.edits_unreadable": "The saved edits of {name} could not be read. The damaged file was kept under another name.",
     "notice.external_change": "Another program changed the edits of {name}. Its version is shown, and undo brings yours back.",
+    "notice.settings_unreadable": "Your settings could not be read. PixelLight uses the standard ones and cannot save changes to them until this file is repaired or deleted: {file}",
     "notice.profiles_unreadable": "Some camera profiles could not be read, so colours can look different.",
     "notice.no_file_dialog": "The window for choosing could not be opened. Drop the photo or folder here instead.",
     "notice.no_manual": "The manual could not be opened. It belongs in the folder “manual” of the program.",

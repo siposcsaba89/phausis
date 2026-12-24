@@ -24,6 +24,7 @@ public:
         info.has_camera_previews = true;
         info.preview_colours = model::PreviewColours::Srgb;
         info.sensor.linearization.active_area = color::Rect2i(0, 0, 6000, 4000);
+        info.sensor.mosaic.pattern = color::MosaicInfo::PATTERN_RGGB;
         info.metadata.model = "Test";
         info.metadata.picture_style = "Neutral";
         info.metadata.tone_adjusted = false;
@@ -146,7 +147,8 @@ TEST(LookSurvey, RefusesPhotosWithoutAPictureOfTheCamera)
         {SkipReason::ConvertedFile, [](model::PhotoInfo & info) { info.has_camera_previews = false; }},
         {SkipReason::Monochrome, style("Flat monochrome", false)},
         {SkipReason::CreativeFilter, [](model::PhotoInfo & info) { info.metadata.has_creative_filter = true; }},
-        {SkipReason::UnknownColours, [](model::PhotoInfo & info) { info.preview_colours.reset(); }}};
+        {SkipReason::UnknownColours, [](model::PhotoInfo & info) { info.preview_colours.reset(); }},
+        {SkipReason::OtherSensor, [](model::PhotoInfo & info) { info.sensor.mosaic.pattern = color::MosaicInfo::PATTERN_XTRANS; }}};
     const auto photos = std::make_shared<FakePhotos>();
     for (const auto & [reason, change] : cases)
         photos->add(1, change);

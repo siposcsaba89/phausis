@@ -12,6 +12,7 @@ namespace
 /// Some cameras have a small and a full preview. The small one is only used when there is no other.
 const int PREVIEW_WIDTH = 2000;
 const int MIN_PREVIEW_SIDE = 1000;
+const int MIN_SHORT_PREVIEW_SIDE = 200;
 const double MAX_SHAPE_DIFFERENCE = 0.01;
 const double MIN_CORRELATION = 0.9;
 const double MAX_RESIDUAL = 0.75;
@@ -58,7 +59,8 @@ std::expected<PreparedPhoto, model::SkipReason> preparePhoto(model::PhotoSource 
     const color::Rect2i & area = info->sensor.linearization.active_area;
     {
         const auto preview = source.readPreview(photo, PREVIEW_WIDTH);
-        if (!preview || std::max(preview->size.width, preview->size.height) < MIN_PREVIEW_SIDE)
+        if (!preview || std::max(preview->size.width, preview->size.height) < MIN_PREVIEW_SIDE ||
+            std::min(preview->size.width, preview->size.height) < MIN_SHORT_PREVIEW_SIDE)
             return std::unexpected(SkipReason::SmallPreview);
         const double shape = longToShort(preview->size.width, preview->size.height) / longToShort(area.w, area.h);
         if (std::abs(shape - 1.0) > MAX_SHAPE_DIFFERENCE)

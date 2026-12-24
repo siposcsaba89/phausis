@@ -293,6 +293,10 @@ void Application::startCore(common::DataLock lock)
     m_settings->subscribe([this] { takeKeys(); });
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
+    if (!m_settings->wasRead())
+        m_editor->showNotice([file = core::toUtf8(m_settings->file())](const Texts & texts) {
+            return texts("notice.settings_unreadable", {{"file", file}});
+        });
 }
 
 void Application::startParts()

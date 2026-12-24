@@ -606,7 +606,7 @@ void ImportDialog::readCollection()
             m_question.problem = whyNotRead(started.error());
             return m_shared.redraw();
         }
-        m_shared.settings.change([this](common::Settings & settings) { settings.importing = m_settings; });
+        m_shared.settings.change([importing = m_settings](common::Settings & settings) { settings.importing = importing; });
         const std::optional<core::ImportPlace> place = m_question.place;
         stopList();
         m_is_running = true;
@@ -662,7 +662,7 @@ void ImportDialog::copy()
                 readThumbnails();
                 return m_shared.redraw();
             }
-            m_shared.settings.change([this](common::Settings & settings) { settings.importing = m_settings; });
+            m_shared.settings.change([importing = m_settings](common::Settings & settings) { settings.importing = importing; });
             m_is_running = true;
             m_progress.follow(*job, [this](const core::Job & ended) { finish(ended); }, {.hint = "import.running_hint"});
         });

@@ -6,6 +6,11 @@ namespace color
 {
 inline constexpr int32_t XTRANS_SIDE = 6;
 
+inline bool isBayer(const MosaicInfo & mosaic)
+{
+    return mosaic.pattern >= MosaicInfo::PATTERN_RGGB && mosaic.pattern <= MosaicInfo::PATTERN_BGGR;
+}
+
 /// The smallest square with all three colours at every place of the sensor: 2 for Bayer, 3 for X-Trans.
 inline int32_t cellSide(const MosaicInfo & mosaic)
 {

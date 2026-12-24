@@ -53,7 +53,7 @@ void PanelTasks::save()
 {
     const common::EditorSettings now = toSave();
     if (now != m_saved)
-        m_shared.settings.change([&](common::Settings & settings) { settings.editor = now; });
+        m_shared.settings.change([now](common::Settings & settings) { settings.editor = now; });
     m_saved = now;
 }
 }
