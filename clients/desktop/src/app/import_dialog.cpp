@@ -488,6 +488,8 @@ void ImportDialog::readThumbnails()
 
 void ImportDialog::takeThumbnail(size_t photo, model::Result<Thumbnail> thumbnail)
 {
+    if (m_question.thumbnails)
+        m_question.thumbnails->taken(photo);
     m_dialogs.addPicture(photo, thumbnail ? std::optional(std::move(*thumbnail)) : std::nullopt);
     m_callbacks.on_change();
 }

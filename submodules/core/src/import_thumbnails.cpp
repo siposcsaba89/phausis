@@ -4,6 +4,7 @@
 #include <atomic>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <utility>
 #include "exceptions.h"
 #include "source_thread.h"
@@ -19,6 +20,7 @@ struct ImportThumbnails::State
     std::mutex mutex;
     std::vector<Wanted> waiting; /// the most important last
     std::optional<size_t> current;
+    std::set<size_t> on_the_way; /// read, but not taken() yet
     bool is_running = false;
     size_t run_number = 0;
     std::function<void(bool)> on_free;
@@ -29,8 +31,13 @@ struct ImportThumbnails::State
         while (const auto next = takeNext())
         {
             auto thumbnail = withoutExceptions([&] { return read(next->files); });
-            if (!*stop)
-                on_thumbnail(next->photo, std::move(thumbnail));
+            if (*stop)
+                continue;
+            {
+                const std::lock_guard lock(mutex);
+                on_the_way.insert(next->photo);
+            }
+            on_thumbnail(next->photo, std::move(thumbnail));
         }
     }
 
@@ -90,7 +97,9 @@ void ImportThumbnails::want(std::vector<Wanted> photos)
     size_t run = 0;
     {
         const std::lock_guard lock(m_state->mutex);
-        std::erase_if(photos, [&](const Wanted & photo) { return m_state->current == photo.photo; });
+        std::erase_if(photos, [&](const Wanted & photo) {
+            return m_state->current == photo.photo || m_state->on_the_way.contains(photo.photo);
+        });
         std::ranges::reverse(photos);
         m_state->waiting = std::move(photos);
         if (m_state->is_running || m_state->waiting.empty() || *m_state->stop)
@@ -100,6 +109,12 @@ void ImportThumbnails::want(std::vector<Wanted> photos)
     }
     startSourceWork(m_workspace.services(), {m_state->source, m_state->stop, [state = m_state] { state->run(); },
         [state = m_state, run] { state->answer(run, false); }, [state = m_state, run] { state->answer(run, true); }});
+}
+
+void ImportThumbnails::taken(size_t photo)
+{
+    const std::lock_guard lock(m_state->mutex);
+    m_state->on_the_way.erase(photo);
 }
 
 void ImportThumbnails::finish(std::function<void(bool is_free)> done)

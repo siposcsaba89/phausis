@@ -32,6 +32,8 @@ public:
 
     /// The most important first. They replace all that have not started.
     void want(std::vector<Wanted> photos);
+    /// Until then a thumbnail that was read is not read again.
+    void taken(size_t photo);
     /// Reads nothing any more. The function is called on the main thread when the source is free, perhaps at once, or with
     /// false when the source does not answer. Nothing is called after the end of this object.
     void finish(std::function<void(bool is_free)> done);
