@@ -143,9 +143,7 @@ three files is installed in `licences\libraw-source`.
 
 1. **Licence of PixelLight.** With "All rights reserved" nobody has written permission to use the program, not even testers. Decide this before the
    first public release, and then change `release/COPYRIGHT.txt`.
-2. **Licence of the DNG SDK, before the first release.** Adobe's SDK has its own agreement beside the patent licence that is already included. Adobe's page can't be
-   downloaded by a program. Open https://www.adobe.com/support/downloads/dng/dng_sdk_eula_mac.html, save the text as `release/dng-sdk-licence.txt`,
-   and add it to the row of the SDK in `CREDITS.md`. It is then installed as `licences\dng-sdk-licence.txt`. Read these points in it: the notices of Adobe have to
-   be kept, the names and logos of Adobe may not advertise the program, and whoever distributes the SDK in a commercial product has to
-   protect Adobe from claims that come from it.
+2. **Licence of the DNG SDK.** `release/dng-sdk-licence.txt` is the text that Android and ScanCode publish, and both copies agree. Compare it once with Adobe's page,
+   https://www.adobe.com/support/downloads/dng/dng_sdk_eula_mac.html, which programs can't read. The use is free. The notices of Adobe have to be kept, its names and logos
+   may not advertise the program, and whoever distributes the SDK in a commercial product has to protect Adobe from claims that come from it.
 3. **Signing.** Whether to buy a certificate.
