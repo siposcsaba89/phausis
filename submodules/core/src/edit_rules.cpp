@@ -212,8 +212,14 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
         case ParamId::white_balance_mode: custom = !isAsShot(patch); break;
         case ParamId::temperature:
         case ParamId::tint: custom = true; break;
+        case ParamId::vibrance: state.colour.vibrance = std::get<float>(value); break;
+        case ParamId::saturation: state.colour.saturation = std::get<float>(value); break;
         case ParamId::exposure: state.tone.exposure = std::get<float>(value); break;
+        case ParamId::contrast: state.tone.contrast = std::get<float>(value); break;
+        case ParamId::highlights: state.tone.highlights = std::get<float>(value); break;
         case ParamId::shadows: state.tone.shadows = std::get<float>(value); break;
+        case ParamId::whites: state.tone.whites = std::get<float>(value); break;
+        case ParamId::blacks: state.tone.blacks = std::get<float>(value); break;
         case ParamId::tone_curve: state.tone.curve = std::get<color::ToneCurve>(value); break;
         case ParamId::noise_reduction:
             state.detail.noise_reduction = toNoiseReduction(std::get<std::string>(value));

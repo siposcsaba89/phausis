@@ -12,6 +12,7 @@
 #include <utility>
 #include <variant>
 #include <nlohmann/json.hpp>
+#include <model/tone.h>
 #include "core/edit_rules.h"
 #include "text.h"
 
@@ -170,10 +171,23 @@ model::EditState toState(const Json & json)
         state.white_balance.custom.emplace(toFloat(*temperature), toFloat(*tint));
         require(state.white_balance.custom->temperature > 0.0f, "the temperature must be above 0");
     }
-    if (const Json * exposure = find(ParamId::exposure))
-        state.tone.exposure = toFloat(*exposure);
-    if (const Json * shadows = find(ParamId::shadows))
-        state.tone.shadows = toFloat(*shadows);
+    const auto read = [&](ParamId id, float & value) {
+        if (const Json * number = find(id))
+            value = toFloat(*number);
+    };
+    read(ParamId::vibrance, state.colour.vibrance);
+    read(ParamId::saturation, state.colour.saturation);
+    read(ParamId::exposure, state.tone.exposure);
+    read(ParamId::contrast, state.tone.contrast);
+    read(ParamId::highlights, state.tone.highlights);
+    read(ParamId::whites, state.tone.whites);
+    if (find(ParamId::blacks))
+    {
+        read(ParamId::blacks, state.tone.blacks);
+        read(ParamId::shadows, state.tone.shadows);
+    }
+    else if (const Json * black_point = find(ParamId::shadows))
+        state.tone.blacks = model::blacksFromOldShadows(toFloat(*black_point));
     if (const Json * points = find(ParamId::tone_curve))
     {
         require(points->is_array(), "the tone curve must be a list");

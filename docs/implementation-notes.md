@@ -1583,15 +1583,6 @@ larger, there is no new image.
   Purple that is also found on the side away from the bright area is kept.
 - Thumbnails and quick previews do not wait for the detail work, but always have the right state of the highlights.
 
-### For the light and colour controls (B11)
-
-- `photoHeadroom(setup, scales)` is `photo_headroom`, `NapalmPhoto::scales()` the scale of the stored numbers. It is 1 with the repair off.
-- The clip limit is in the buffer `camera_white`: `whiteSetup()` multiplies white by `limit`, for the reading and the final clip. All kernels use it. B11 has to raise this one
-  number, for example to `photo_headroom ^ recover`, instead of adding an argument. With limit 1 white is at its old place.
-- `camera_to_pro_photo`, `black` and `exposure` are divided by the same limit, so 1 is always the clip. B11 has to give back this darkening in its tone curve.
-- The key of the halves is the clip itself (`halves_white`), not a flag. Making them again costs about 1.5 ms per move, and there is no jump when the limit leaves 1.
-- `NapalmPhoto::image` is replaced at the end of `takeDetailStep()` and written again in `demosaic()`. Both set `finished_halves` to 0, a base of B11 has to become invalid there too.
-
 ### Measured, 24 MP on a GTX 1080
 
 | What | Repair off | Repair on |
@@ -1616,6 +1607,27 @@ Calculated memory: 0.75 MB more for each photo, and 48 MB while a photo without 
 `Gpu::improveDetail()` returns false when the memory is too small even for the smallest tiles or for the second image. The photo is then shown and exported without
 noise reduction and sharpening, `detail_skipped` is true in the results of `render_preview` and of an export, and the window says it once per photo. Tested with a
 simulated graphics chip, not with a really full one.
+
+## Light and colour (package B11)
+
+Design, constants, times and weak points: `light-colour-plan.md`.
+
+| File | Job |
+|---|---|
+| `model/tone.h` | `blackPointOf()` and `blacksFromOldShadows()`: the setting blacks and its old form |
+| `render/src/render_setup.cpp` | `lightOf()`, `lightNumbers()` with the strengths, `whiteSetup()` for highlights below 0, `baseNumbers()` |
+| `CVLight/light_base.*`, `kernels/light_base.cl` | The brightness of the area around each place, by a guided filter |
+| `CVLight/kernels/tone_mapping.cl` | `applyLight()` in kernels of its own |
+
+- With all seven settings at 0 `RenderSetup::light` is empty and the kernels without light run, so old pictures stay bit-identical. Blacks is only the black point of the
+  exposure ramp and needs no light.
+- A saved edit without `"blacks"` is older than B11: its `shadows` is the black point and becomes blacks. The name `shadows` now means the local setting.
+- The base (`NapalmPhoto::light_base`) belongs to the place on the sensor. So strips, regions and the whole picture agree bit for bit. It has to be dropped where the image
+  changes: in `demosaic()` and at the end of `takeDetailStep()`. A new white balance does not change it.
+- The colour step writes the brightness around the pixel into alpha of the colour image, and there colours can be up to `WhiteSetup::headroom` above white.
+- Highlights below 0 raises the limit in `whiteSetup()` and gives the darkening back in `white` and `black` of the ramp.
+- Tables on the GPU are read with 8 bits between two entries. A test with a tone curve of two entries measures only this rounding.
+- Reference images: `light_look_rgb8.npy` and `light_builtin_rgb8.npy` for each photo.
 
 ## Work packages I3, I4 and I5: the import window and the camera on the cable
 

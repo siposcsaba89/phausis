@@ -28,13 +28,27 @@ struct WhiteBalance
     bool operator==(const WhiteBalance &) const = default;
 };
 
+/// All but the exposure from -100 to 100.
 struct Tone
 {
     float exposure = 0.0f;
-    float shadows = 5.0f;
+    float contrast = 0.0f;
+    float highlights = 0.0f;
+    float shadows = 0.0f;
+    float whites = 0.0f;
+    float blacks = 0.0f;
     color::ToneCurve curve;
 
     bool operator==(const Tone &) const = default;
+};
+
+/// From -100 to 100.
+struct Colour
+{
+    float vibrance = 0.0f;
+    float saturation = 0.0f;
+
+    bool operator==(const Colour &) const = default;
 };
 
 enum class NoiseReduction
@@ -71,6 +85,7 @@ struct EditState
     color::ProfileId profile;
     WhiteBalance white_balance;
     Tone tone;
+    Colour colour;
     Detail detail;
     LensCorrections lens;
     color::Framing framing;
@@ -84,8 +99,14 @@ enum class ParamId
     white_balance_mode,
     temperature,
     tint,
+    vibrance,
+    saturation,
     exposure,
+    contrast,
+    highlights,
     shadows,
+    whites,
+    blacks,
     tone_curve,
     noise_reduction,
     brightness_noise,

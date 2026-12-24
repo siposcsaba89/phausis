@@ -26,12 +26,30 @@ std::optional<ParamInfo> describe(ParamId id)
     case ParamId::tint:
         return ParamInfo{id, "tint", "Tint", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
             DefaultRule::AsShot};
+    case ParamId::vibrance:
+        return ParamInfo{id, "vibrance", "Vibrance", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
+            DefaultRule::Fixed, "like saturation, but weak on skin and on colours that are already strong"};
+    case ParamId::saturation:
+        return ParamInfo{id, "saturation", "Saturation", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
+            DefaultRule::Fixed, "-100 is black and white"};
     case ParamId::exposure:
         return ParamInfo{id, "exposure", "Exposure", "EV", ParamType::Number, NumberRange{-10.0f, 10.0f, 2},
             DefaultRule::Fixed};
+    case ParamId::contrast:
+        return ParamInfo{id, "contrast", "Contrast", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
+            DefaultRule::Fixed, "above 0 makes dark tones darker and bright tones brighter, black and white stay"};
+    case ParamId::highlights:
+        return ParamInfo{id, "highlights", "Highlights", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
+            DefaultRule::Fixed, "below 0 darkens bright areas and keeps their detail, also what a positive exposure made white"};
     case ParamId::shadows:
         return ParamInfo{id, "shadows", "Shadows", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
-            DefaultRule::Fixed};
+            DefaultRule::Fixed, "above 0 brightens dark areas and keeps their detail. Black stays black, see blacks"};
+    case ParamId::whites:
+        return ParamInfo{id, "whites", "Whites", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
+            DefaultRule::Fixed, "above 0 makes more of the brightest tones white, below 0 makes white grey"};
+    case ParamId::blacks:
+        return ParamInfo{id, "blacks", "Blacks", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
+            DefaultRule::Fixed, "below 0 makes more of the darkest tones black, above 0 makes black grey"};
     case ParamId::tone_curve:
         return ParamInfo{id, "tone_curve", "Tone curve", "", ParamType::Curve, {}, DefaultRule::Fixed};
     case ParamId::noise_reduction:
@@ -131,8 +149,14 @@ std::optional<model::ParamValue> storedValue(const model::EditState & state, Par
     case ParamId::white_balance_mode: return std::string(custom ? CUSTOM : AS_SHOT);
     case ParamId::temperature: return custom ? std::optional<model::ParamValue>(custom->temperature) : std::nullopt;
     case ParamId::tint: return custom ? std::optional<model::ParamValue>(custom->tint) : std::nullopt;
+    case ParamId::vibrance: return state.colour.vibrance;
+    case ParamId::saturation: return state.colour.saturation;
     case ParamId::exposure: return state.tone.exposure;
+    case ParamId::contrast: return state.tone.contrast;
+    case ParamId::highlights: return state.tone.highlights;
     case ParamId::shadows: return state.tone.shadows;
+    case ParamId::whites: return state.tone.whites;
+    case ParamId::blacks: return state.tone.blacks;
     case ParamId::tone_curve: return state.tone.curve;
     case ParamId::noise_reduction: return std::string(nameOf(state.detail.noise_reduction));
     case ParamId::brightness_noise: return state.detail.brightness_noise;

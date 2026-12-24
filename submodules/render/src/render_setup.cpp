@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include <CVLight/light_base.h>
 #include <color/curve.h>
 #include <color/profile.h>
 #include <model/geometry.h>
+#include <model/tone.h>
 
 namespace render
 {
@@ -13,6 +15,7 @@ namespace
 {
 constexpr int USER_CURVE_SIZE = 1025;
 constexpr float PURPLE_STEP = 2.0f; /// in pixels of the photo, the light reaches about 3 times as far
+constexpr float MAX_HEADROOM = 8.0f;
 constexpr float SMALLEST_MULTIPLIER = 0.125f; /// smaller ones would lose too much in 16 bits
 
 Matrix toRows(const Eigen::Matrix3f & matrix)
@@ -57,7 +60,7 @@ std::vector<float> standardCurve()
     return {start, start + color::getDefaultToneTableSize() / sizeof(float)};
 }
 
-std::vector<float> userCurve(const color::ToneCurve & curve, bool has_look)
+std::vector<float> userCurve(const color::ToneCurve & curve, bool is_needed)
 {
     std::vector<float> straight(USER_CURVE_SIZE);
     for (size_t i = 0; i < straight.size(); ++i)
@@ -70,9 +73,20 @@ std::vector<float> userCurve(const color::ToneCurve & curve, bool has_look)
         values = std::move(table.table_data);
     }
     const auto same = [](float a, float b) { return std::abs(a - b) < 1e-6f; };
-    if (!has_look && std::ranges::equal(values, straight, same))
+    if (!is_needed && std::ranges::equal(values, straight, same))
         return {};
     return values;
+}
+
+std::optional<LightSetup> lightOf(const model::EditState & state)
+{
+    const auto share = [](float value) { return std::clamp(value / 100.0f, -1.0f, 1.0f); };
+    const model::Tone & tone = state.tone;
+    const LightSetup light{share(tone.contrast), share(tone.highlights), share(tone.shadows), share(tone.whites),
+        share(state.colour.vibrance), share(state.colour.saturation)};
+    const bool is_used = light.usesBase() || light.contrast != 0.0f || light.whites != 0.0f || light.vibrance != 0.0f ||
+        light.saturation != 0.0f;
+    return is_used ? std::optional(light) : std::nullopt;
 }
 }
 
@@ -82,7 +96,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     color::UserCameraProfile user;
     user.color_params.color_temprature = request.white_balance;
     user.color_params.exposure = request.state->tone.exposure;
-    user.color_params.shadows = request.state->tone.shadows;
+    user.color_params.shadows = model::blackPointOf(request.state->tone.blacks);
     user.color_params.gain = photo.gain;
     user.color_params.shadow_scale = photo.shadow_scale;
     user.updateCameraProfile(profile);
@@ -111,6 +125,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
         setup.look_table = toTable(*profile.look_table);
 
     setup.exposure = user.exposure();
+    setup.light = lightOf(*request.state);
     if (profile.look)
     {
         setup.look_curve = profile.look->curve;
@@ -118,7 +133,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     }
     else
         setup.tone_curve = standardCurve();
-    setup.user_curve = userCurve(request.state->tone.curve, profile.look != nullptr);
+    setup.user_curve = userCurve(request.state->tone.curve, profile.look || setup.light);
     setup.pro_photo_to_output = toRows(user.T_Final_RGB);
     return setup;
 }
@@ -142,13 +157,28 @@ float photoHeadroom(const RenderSetup & setup, const std::array<float, 3> & phot
 WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales)
 {
     const std::array<float, 3> white = storedWhite(setup, photo_scales);
-    const float limit = std::clamp(std::exp2(-setup.exposure), 1.0f, photoHeadroom(setup, photo_scales));
+    const float room = photoHeadroom(setup, photo_scales);
+    const float darker = std::clamp(std::exp2(-setup.exposure), 1.0f, room);
+    const float recovered = setup.light ? std::max(-setup.light->highlights, 0.0f) : 0.0f;
 
     WhiteSetup result;
+    result.limit = darker;
+    result.white = setup.white;
+    float brightest = setup.white;
+    if (recovered > 0.0f)
+    {
+        const float all_white = setup.white * darker / room, all_black = setup.black / room;
+        result.headroom = std::pow(std::min((1.0f - all_black) / (all_white - all_black), MAX_HEADROOM), recovered);
+        result.limit = darker * std::pow(room / darker, recovered);
+        result.white = setup.white * darker / result.limit;
+        const float black = setup.black / result.limit;
+        brightest = std::min(result.headroom * (result.white - black) + black, 1.0f);
+    }
+    const float limit = result.limit;
     for (size_t i = 0; i < white.size(); ++i)
     {
         result.camera_white[i] = white[i] * limit;
-        result.camera_white[4 + i] = result.camera_white[i] * (setup.keeps_hue ? setup.white : 1.0f);
+        result.camera_white[4 + i] = result.camera_white[i] * (setup.keeps_hue ? brightest : 1.0f);
         for (size_t row = 0; row < 3; ++row)
             result.camera_to_pro_photo[row * 3 + i] = setup.camera_to_pro_photo[row * 3 + i] / (photo_scales[i] * limit);
     }
@@ -156,8 +186,40 @@ WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & ph
     result.camera_white[8] = setup.removes_purple ? std::ldexp(PURPLE_STEP, -setup.halvings) : 0.0f;
     result.camera_white[9] = white[1];
     result.black = setup.black / limit;
-    result.exposure = setup.exposure + std::log2(limit);
+    result.exposure = setup.exposure + std::log2(darker);
     return result;
+}
+
+std::vector<float> lightNumbers(const LightSetup & light, float headroom)
+{
+    return {light.shadows * (light.shadows > 0.0f ? 1.2f : 0.7f), light.highlights * (light.highlights > 0.0f ? 1.2f : 1.86f),
+        std::exp2(0.7f * light.contrast), light.whites * (light.whites > 0.0f ? 0.2f : 0.3f), light.saturation,
+        light.vibrance, std::cbrt(headroom)};
+}
+
+std::array<float, 3> baseScales(const std::array<float, 3> & multipliers, const std::array<float, 3> & photo_scales)
+{
+    const float white = std::ranges::min(multipliers);
+    std::array<float, 3> scales;
+    for (size_t i = 0; i < scales.size(); ++i)
+        scales[i] = multipliers[i] / (photo_scales[i] * white);
+    return scales;
+}
+
+std::vector<float> baseNumbers(const RenderSetup & setup, const napalm::ImgRegion & photo, float limit,
+    const std::array<float, 3> & multipliers, const std::array<float, 3> & photo_scales)
+{
+    const std::array<float, 3> scales = baseScales(multipliers, photo_scales);
+    const Eigen::Vector3f white = Eigen::Vector3f(1.0f / multipliers[0], 1.0f / multipliers[1], 1.0f / multipliers[2]) *
+        std::ranges::min(multipliers);
+    const Eigen::Vector3f colour =
+        Eigen::Map<const Eigen::Matrix<float, 3, 3, Eigen::RowMajor>>(setup.camera_to_pro_photo.data()) * white;
+    const float brightness = 0.5f * colour.dot(Eigen::Vector3f(0.2880f, 0.7119f, 0.0001f)) + 0.5f * colour.maxCoeff();
+    std::vector<float> numbers{1.0f, std::ldexp(1.0f, setup.halvings) / float(cvl::LightBase::cellSize(photo))};
+    for (size_t i = 0; i < scales.size(); ++i)
+        numbers.push_back(cvl::LightBase::WEIGHTS[i] * scales[i]);
+    numbers.push_back(brightness / limit);
+    return numbers;
 }
 
 std::array<float, 3> demosaicMultipliers(const model::PhotoInfo & photo)

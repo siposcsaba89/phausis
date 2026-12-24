@@ -40,6 +40,7 @@ TEST_F(EditRules, RejectsNumbersOutOfRange)
         {param::tint, {-100.0f, 100.0f}},
         {param::exposure, {-10.0f, 10.0f}},
         {param::shadows, {-100.0f, 100.0f}},
+        {param::saturation, {-100.0f, 100.0f}},
     };
     for (const auto & [id, range] : ranges)
     {

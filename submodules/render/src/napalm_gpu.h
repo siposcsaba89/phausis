@@ -10,6 +10,7 @@
 #include <CVLight/histogram.h>
 #include <CVLight/highlights.h>
 #include <CVLight/hue_sat_map_correction.h>
+#include <CVLight/light_base.h>
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/tone_mapping.h>
 #include <napalm/napalm.h>
@@ -97,6 +98,7 @@ private:
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
     /// The photo in the size that the setup asks for. The halves are kept until the white balance changes.
     const napalm::Img & sourceImage(const GpuPhoto & photo, const RenderSetup & setup);
+    const napalm::Img & lightBase(const GpuPhoto & photo);
     /// The finished strip is in m_pixels.
     void calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, StripStatistics * statistics);
     Stages & stages(int32_t width, int32_t rows);
@@ -112,6 +114,7 @@ private:
     cvl::Detail m_detail;
     uint64_t m_detail_work = 0; /// the last one that was started
     std::vector<KnownNoise> m_known_noise;
+    cvl::LightBase m_light_base;
     cvl::HSVCorrection m_colour;
     cvl::ToneMapping m_tone;
     cvl::Convert m_convert;
@@ -127,6 +130,8 @@ private:
     UploadedCurve m_tone_curve;
     UploadedCurve m_user_curve;
     UploadedBuffer m_pro_photo_to_output;
+    UploadedBuffer m_light;
+    UploadedBuffer m_base;
 
     std::array<Stages, 2> m_stages; /// the last used first, so a preview between the strips of an export creates nothing
     BufferPtr m_pixels;

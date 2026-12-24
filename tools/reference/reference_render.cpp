@@ -5,6 +5,7 @@
 #include <CVLight/tone_mapping.h>
 #include <CVLight/histogram.h>
 #include <model/geometry.h>
+#include <model/tone.h>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
 #include "napalm_gpu.h"
@@ -135,7 +136,7 @@ std::vector<Edit> edits()
         {"default", [](model::EditState &) {}},
         {"exposure_up", [](model::EditState & e) { e.tone.exposure = 1.0f; }},
         {"exposure_down", [](model::EditState & e) { e.tone.exposure = -1.5f; }},
-        {"shadows", [](model::EditState & e) { e.tone.shadows = 40.0f; }},
+        {"shadows", [](model::EditState & e) { e.tone.blacks = model::blacksFromOldShadows(40.0f); }},
         {"curve", [](model::EditState & e) {
              e.tone.curve.points = {{0.0f, 0.0f}, {0.25f, 0.15f}, {0.7f, 0.85f}, {1.0f, 1.0f}};
          }},
@@ -292,6 +293,17 @@ void renderPhoto(model::Renderer & renderer, const StageImages & stages, model::
         saveResult<uint8_t>(out + (exposure == 0.0f ? "highlights" : "highlights_dark") + "_look_rgb8.npy",
             render(look, repaired, {full.width / 4, full.height / 4}, model::OutputFormat::Rgb8, model::Priority::Export).image);
     }
+    const Edit light{"light", [](model::EditState & e) {
+                         e.detail.highlights = true;
+                         e.tone.contrast = 30.0f;
+                         e.tone.highlights = -70.0f;
+                         e.tone.shadows = 60.0f;
+                         e.tone.whites = 20.0f;
+                         e.colour = {.vibrance = 40.0f, .saturation = 15.0f};
+                     }};
+    for (const auto & [variant, profile] : variants)
+        saveResult<uint8_t>(out + "light_" + variant + "_rgb8.npy",
+            render(profile, light, {full.width / 4, full.height / 4}, model::OutputFormat::Rgb8, model::Priority::Export).image);
 }
 
 std::vector<uint16_t> randomValues(std::mt19937 & random, size_t count)

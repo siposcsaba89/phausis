@@ -22,6 +22,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/metadata.h
     include/${PROJECT_NAME}/photo.h
     include/${PROJECT_NAME}/render.h
+    include/${PROJECT_NAME}/tone.h
 )
 
 add_library(${PROJECT_NAME} INTERFACE ${PUBLIC_HDRS})

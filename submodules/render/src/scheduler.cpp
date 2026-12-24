@@ -4,6 +4,7 @@
 #include <chrono>
 #include <new>
 #include <utility>
+#include <CVLight/light_base.h>
 #include "checks.h"
 #include "fringe_measurement.h"
 #include "probe_area.h"
@@ -25,7 +26,9 @@ size_t bytesOnGpu(const model::SensorInfo & sensor)
     const size_t pixels = size_t(area.w) * area.h;
     const size_t halves = pixels * 8 / 3; // all of them together, with 16 bits; most requests need only the first ones
     const size_t linear = pixels * 2;
-    return pixels * 8 + halves + linear;
+    const size_t cell = size_t(cvl::LightBase::cellSize({area.w, area.h}));
+    const size_t light_base = pixels / (cell * cell) * 16;
+    return pixels * 8 + halves + linear + light_base;
 }
 
 bool isThumbnail(const model::RenderRequest & request)

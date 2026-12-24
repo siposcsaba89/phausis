@@ -1,6 +1,7 @@
 #include "checks.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -68,9 +69,11 @@ model::Result<void> checkRequest(const model::RenderRequest & request)
         return error(model::ErrorCode::Unsupported, "the edit was made for another version of the image calculation");
     if (!isUsable(*request.profile))
         return invalid("the profile is not complete");
-    if (!std::isfinite(request.state->tone.exposure) || !std::isfinite(request.state->tone.shadows) ||
-        !std::isfinite(request.white_balance.temperature()) || !std::isfinite(request.white_balance.tint()) ||
-        request.white_balance.temperature() <= 0.0f)
+    const model::Tone & tone = request.state->tone;
+    const model::Colour & colour = request.state->colour;
+    const std::array numbers{tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
+        colour.vibrance, colour.saturation, request.white_balance.temperature(), request.white_balance.tint()};
+    if (!std::ranges::all_of(numbers, [](float value) { return std::isfinite(value); }) || request.white_balance.temperature() <= 0.0f)
         return invalid("a setting is not a usable number");
     if (!std::ranges::all_of(request.state->tone.curve.points,
             [](const Eigen::Vector2f & point) { return isShare(point.x()) && isShare(point.y()); }))

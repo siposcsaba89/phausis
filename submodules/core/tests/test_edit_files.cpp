@@ -3,6 +3,7 @@
 #include <cstring>
 #include <fstream>
 #include <random>
+#include <model/tone.h>
 #ifdef _WIN32
 #include <process.h>
 #else
@@ -177,11 +178,32 @@ TEST_F(EditFiles, UnknownFieldsAreKept)
     files->files[editOf(A)] = text;
     core::SavedEdit loaded = load(A).edit.value();
     EXPECT_EQ(loaded.history[1].state->tone.exposure, 1.0f);
-    EXPECT_EQ(loaded.history[1].state->tone.shadows, 5.0f);
+    EXPECT_EQ(loaded.history[1].state->tone.blacks, 0.0f);
     save(A, loaded);
     const std::string & written = files->files[editOf(A)];
     for (const char * part : {R"("keywords": {"stars":5,"x":0.1})", R"("time":12345678901234567)", R"("masks":[0.1,0.2])"})
         EXPECT_NE(written.find(part), std::string::npos) << part << " in " << written;
+}
+
+TEST_F(EditFiles, ShadowsWithoutBlacksIsTheOldBlackPoint)
+{
+    files->files[editOf(A)] = R"({"format_version": 1, "position": 0, "history": [
+        {"label": "Original", "actor": "program", "state": {"profile": "Standard look@1", "shadows": 5.0}},
+        {"action": "set:shadows", "label": "Shadows", "actor": "user", "state": {"profile": "Standard look@1", "shadows": 40.0}},
+        {"label": "Shadows", "actor": "user", "state": {"profile": "Standard look@1", "shadows": -100.0}},
+        {"label": "Blacks", "actor": "user", "state": {"profile": "Standard look@1", "shadows": 40.0, "blacks": -20.0}}]})";
+    for (int round = 0; round < 2; ++round)
+    {
+        const core::SavedEdit loaded = load(A).edit.value();
+        const auto tone = [&](size_t i) { return loaded.history[i].state->tone; };
+        EXPECT_EQ(tone(0), model::Tone());
+        EXPECT_NEAR(model::blackPointOf(tone(1).blacks), 40.0f, 1e-4f);
+        EXPECT_NEAR(model::blackPointOf(tone(2).blacks), -100.0f, 1e-4f);
+        EXPECT_EQ(tone(1).shadows, 0.0f);
+        EXPECT_EQ(tone(3).shadows, 40.0f);
+        EXPECT_EQ(tone(3).blacks, -20.0f);
+        save(A, loaded);
+    }
 }
 
 TEST_F(EditFiles, MissingAndUnknownActionsKeepTheStoredLabel)

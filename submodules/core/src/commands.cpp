@@ -94,12 +94,18 @@ void paste(Command & command, Document & target, const CopiedSettings & copied, 
         case ParamId::white_balance_mode:
         case ParamId::temperature:
         case ParamId::tint: copyWhiteBalance(state.white_balance, patch); break;
-        case ParamId::exposure: setValue(patch, id, state.tone.exposure); break;
-        case ParamId::shadows: setValue(patch, id, state.tone.shadows); break;
-        case ParamId::tone_curve: setValue(patch, id, state.tone.curve); break;
         case ParamId::noise_reduction:
         case ParamId::brightness_noise:
         case ParamId::colour_noise: copyNoiseReduction(state, patch); break;
+        case ParamId::vibrance:
+        case ParamId::saturation:
+        case ParamId::exposure:
+        case ParamId::contrast:
+        case ParamId::highlights:
+        case ParamId::shadows:
+        case ParamId::whites:
+        case ParamId::blacks:
+        case ParamId::tone_curve:
         case ParamId::sharpening:
         case ParamId::highlight_repair:
         case ParamId::fringe_correction:

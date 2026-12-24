@@ -94,7 +94,7 @@ struct EditPatch {
 };
 ```
 
-`Tone` holds exposure, shadows and the curve. An `EditPatch` is a set of single settings, with the whole curve as one value. Presets,
+`Tone` holds the exposure, the other settings for light and the curve. An `EditPatch` is a set of single settings, with the whole curve as one value. Presets,
 copying a style and AI suggestions are all patches, so an AI can suggest an exposure without replacing the user's curve. Copying
 "chosen sections" selects groups of settings.
 
