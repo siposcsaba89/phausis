@@ -1869,7 +1869,7 @@ new cameras have to be added by hand, which is the price of this way.
 | Read | Not read, with a message |
 |---|---|
 | CR3: lossless and C-RAW, also the 1.6x crop | CR3 with an unknown layout of the colour data |
-| NEF: lossless, both kinds of lossy, packed and plain, 12 and 14 bits | NEF with High Efficiency (Z 8, Z 9, Z f, Z6 III), small raw, "striped packed", unknown cameras that do not store the black level (D1, D100), NRW and Coolpix |
+| NEF: lossless, both kinds of lossy, packed and plain, 12 and 14 bits | NEF with High Efficiency (Z 8, Z 9, Z f, Z6 III), small raw, "striped packed", unknown cameras that do not store the black level (D1), D1X, NRW and Coolpix 5700 |
 
 - `camera_matrices.cpp` has the exact names of the cameras. One that is not in it gets approximate colours (see "PEF, older ORF and approximate colours").
   To add one, add its line. There are no fitted looks for these cameras yet, so the profile is "Built-in".
@@ -1891,6 +1891,20 @@ Checked with 61 CC0 files from raw.pixls.us (31 CR3 of 21 cameras, 30 raw files 
 
 The tests in the repository make small NEF files. There is no test file for a readable CR3, because that needs an encoder for CRX.
 Not seen in any sample: CR3 with several rows of tiles.
+
+### Old Nikon cameras
+
+D100, D1H, Coolpix A, Coolpix 8400 and 8800. What is special was found with dcraw 9.28 and ExifTool's tag tables:
+
+- **D100:** "compressed" files are really 10 samples in 16 bytes. The file names a width of 3034, but the rows hold 3040.
+- **8400 and 8800:** the even rows come first, then the odd ones.
+- **D1H:** the maker notes are a directory without a header.
+- **White balance:** tag 0x000C, or 0x0097 in version 0100 (D100), or 0x0014 (Coolpix). **Black:** 0, as in all older bodies.
+- **Matrices:** the table of dcraw. They are in a list of their own, so the approximate colours of unknown Nikon cameras stay as they were.
+- The size of the picture is that of the camera's JPEG (`PICTURE_SIZES`), because these files hold only small ones.
+
+Refused with a message: D1X (pixels twice as tall as wide) and Coolpix 5700 (cyan, magenta, yellow and green filters).
+The 5 CC0 files that open are identical with LibRaw 0.22.2, and their pictures have the framing and the turn of the camera's JPEG.
 
 ## More Canon cameras with CR2
 

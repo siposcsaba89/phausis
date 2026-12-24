@@ -110,7 +110,8 @@ Counted from the EXIF dumps of raw.pixls.us (first 48 KB of each, 639 files). "E
 | | High-resolution shots (E-M5 II, PEN-F) | files of 2 | comes with the packed reader |
 | | ORI (the single frame beside a high-res shot) | 8, all known bodies | One line: the extension |
 | NEF (82) | No matrix: Z5 II, Z50 II (also ZR) | 2 | One line each, when a number exists (section 5) |
-| | No matrix, old: D100, D1H, D1X, Coolpix A, E5700, E8400, E8800, two film scanners | 9 | lines from dcraw for the first six; scanners no |
+| | No matrix, old: D100, D1H, Coolpix A, E8400, E8800 | 5 | **Done 2026-12-24**, see "Old Nikon cameras" in `implementation-notes.md` |
+| | D1X (pixels twice as tall as wide), E5700 (cyan, magenta, yellow and green filters), two film scanners | 4 | No: each needs its own way through the renderer, for one old camera |
 | | High Efficiency (TicoRAW of intoPIX) | files of 6 (Z 8, Z 9, Z f, Z6 III, Z5 II, Z50 II) | No. No free description, patented. Not planned |
 | | Small raw (D4S, D810) | files of 2 | dcraw `nikon_yuv_load_raw`; rare, leave out |
 | CR3 (29) | No matrix: R6 Mark III, R50 V, PowerShot V1 | 3 | One line each, when a number exists |
