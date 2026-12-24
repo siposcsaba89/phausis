@@ -76,7 +76,9 @@ public:
     /// The strips have to come from top to bottom. The format is Rgba8.
     virtual void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
         const WindowImage & target, StripStatistics * statistics) = 0;
-    /// Linear camera colours, 0 to 1.
+    /// Linear camera colours, 0 to 1, without repaired spots.
     virtual std::vector<Eigen::Vector3f> read(const GpuPhoto & photo, const PixelRect & area) = 0;
+    /// Samples of the sensor, from black at 0 to white at 1. Clipped ones can be above 1.
+    virtual std::vector<float> readSensor(const GpuPhoto & photo, const PixelRect & area) = 0;
 };
 }

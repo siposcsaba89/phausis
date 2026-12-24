@@ -50,6 +50,10 @@ add_library(${PROJECT_NAME} STATIC
     src/render_setup.h
     src/scheduler.cpp
     src/scheduler.h
+    src/source_search.cpp
+    src/source_search.h
+    src/spot_plan.cpp
+    src/spot_plan.h
     src/strips.cpp
     src/strips.h
 )
@@ -94,9 +98,10 @@ if (BUILD_UNIT_TESTS)
         tests/request_support.h
         tests/test_calculations.cpp
         tests/test_scheduler.cpp
+        tests/test_spots.cpp
     )
     target_include_directories(render_tests PRIVATE src)
-    target_link_libraries(render_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main)
+    target_link_libraries(render_tests PRIVATE ::${PROJECT_NAME} ::CVLight GTest::gtest GTest::gtest_main)
     gtest_discover_tests(render_tests)
 
     # ctest -LE gpu leaves these out

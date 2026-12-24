@@ -66,6 +66,10 @@ struct Part
 int runGalleryChecks(Application & application, Script & script, Part part);
 void checkCrop(Application & application, Script & script, class Report & report, const std::filesystem::path & photo,
     const std::filesystem::path & other);
+/// Needs an open photo.
+void checkSpots(Application & application, Script & script, class Report & report);
+void showSpots(Application & application, Script & script, const std::function<void(const std::string &)> & save);
+int measureSpots(Application & application, Script & script);
 /// Both need an open photo.
 void checkBefore(Application & application, Script & script, class Report & report);
 /// Also with a renderer whose pictures come through main memory.

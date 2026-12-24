@@ -8,6 +8,7 @@
 #include "checks.h"
 #include "fringe_measurement.h"
 #include "probe_area.h"
+#include "source_search.h"
 
 namespace render
 {
@@ -98,6 +99,25 @@ void Scheduler::probe(const model::PhotoId & photo, model::Point sensor_point, f
     const auto checked = checkProbe(sensor_point, radius);
     auto job = std::make_shared<Job>(photo, model::Priority::VisiblePreview);
     job->work = ProbeWork{sensor_point, radius, std::move(done)};
+    {
+        const Lock lock(m_mutex);
+        if (!checked)
+            finish(job, checked.error());
+        else
+            m_jobs.insert(std::ranges::upper_bound(m_jobs, job->priority, {}, &Job::priority), job);
+    }
+    m_render_work.notify_all();
+    m_read_work.notify_all();
+}
+
+void Scheduler::chooseSources(const model::PhotoId & photo, model::Spots spots, std::vector<size_t> chosen,
+    model::Priority priority, SpotsDone done)
+{
+    auto checked = checkSpots(spots);
+    if (checked && std::ranges::any_of(chosen, [&](size_t index) { return index >= spots.size(); }))
+        checked = std::unexpected(model::Error{model::ErrorCode::InvalidValue, "there is no such spot"});
+    auto job = std::make_shared<Job>(photo, priority);
+    job->work = SourceWork{std::move(spots), std::move(chosen), std::move(done)};
     {
         const Lock lock(m_mutex);
         if (!checked)
@@ -353,6 +373,16 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
                 error = renderStrip(*work, photo);
             }
         }
+        else if (SourceWork * search = std::get_if<SourceWork>(&job->work))
+        {
+            const color::Rect2i & area = photo.info.sensor.linearization.active_area;
+            if (search->next < search->chosen.size())
+            {
+                const size_t index = search->chosen[search->next++];
+                search->spots[index].source = findSource(search->spots, index, {area.w, area.h},
+                    [&](const PixelRect & part) { return gpu().readSensor(*photo.image, part); });
+            }
+        }
         else
         {
             const ProbeWork & probe = std::get<ProbeWork>(job->work);
@@ -388,6 +418,13 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
         if (work->next_row < work->request.output_size.height)
             return;
         m_finished.push_back([done = std::move(work->done), result = std::move(work->result)]() mutable { done(std::move(result)); });
+        finish(job);
+    }
+    else if (SourceWork * search = std::get_if<SourceWork>(&job->work))
+    {
+        if (search->next < search->chosen.size())
+            return;
+        m_finished.push_back([done = std::move(search->done), spots = std::move(search->spots)]() mutable { done(std::move(spots)); });
         finish(job);
     }
     else
@@ -506,7 +543,11 @@ void Scheduler::failed(Lock & lock, const JobPtr & job, const std::string & mess
         return true;
     });
     for (const JobPtr & other : m_jobs)
+    {
         other->started = false;
+        if (SourceWork * search = std::get_if<SourceWork>(&other->work))
+            search->next = 0;
+    }
     const bool is_waiting = std::ranges::find(m_jobs, job) != m_jobs.end(); // it can be replaced during an upload
     if (is_waiting && ++job->failures >= MAX_FAILURES)
         finish(job, {model::ErrorCode::GpuFailure, "the graphics device reported an error: " + message});

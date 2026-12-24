@@ -122,6 +122,7 @@ Application::~Application()
     m_gallery.reset();
     m_curve.reset();
     m_crop.reset();
+    m_spots.reset();
     m_editor.reset();
     m_program.reset();
     m_renderer.reset();
@@ -230,6 +231,7 @@ void Application::startCore(common::DataLock lock)
             .show = [this](const std::filesystem::path & folder) { showFolder(folder); }});
     m_curve = std::make_unique<CurveTool>(*m_editor);
     m_crop = std::make_unique<CropTool>(*m_editor);
+    m_spots = std::make_unique<SpotTool>(*m_editor);
     core::DiskFileSystem disk;
     if (const auto settings = common::readSettings(disk, settingsFile()))
     {
@@ -444,7 +446,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     for (const std::optional<core::Time> & deadline : {m_workspace->nextDeadline(), m_gallery->nextDeadline(),
              m_explorer->nextDeadline(), m_photo_data->nextDeadline(), m_progress->nextDeadline(),
-             m_import->nextDeadline()})
+             m_import->nextDeadline(), m_spots->nextDeadline()})
         if (deadline)
             wait = std::min(wait, std::chrono::duration<double, std::milli>(*deadline -
                 std::chrono::steady_clock::now()).count());
@@ -464,6 +466,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     m_explorer->update();
     m_progress->update();
     m_import->update();
+    m_spots->update();
     updatePhotoData();
     if (paused || !m_running)
         return m_running;
@@ -712,6 +715,7 @@ WindowContent Application::content() const
     content.can_show_before = before && *before != *m_editor->shownState();
     content.tool = m_tool;
     describeCrop(content, m_texts, *m_editor, *m_crop);
+    describeSpots(content, m_texts, *m_editor, *m_spots);
     if (m_statistics)
         describeClipping(content, m_texts, *m_statistics);
     if (m_fringes_missing)
@@ -830,6 +834,8 @@ void Application::requestPicture()
     }
     else
         m_view.setPhotoSize(document->imageSize(*state));
+    m_spots->setCanvas(m_view.place({}), CROP_REACH * windowScale());
+    m_ui->showSpots(m_tool == Tool::Spots ? m_spots->marks() : std::vector<SpotMark>());
     model::RenderRequest request = document->renderRequest(state);
     request.region = m_crop_view ? model::Rect() : m_view.region();
     request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures->copies(), isMoving());
@@ -1222,7 +1228,7 @@ void Application::handle(SDL_Event & event)
         if (event.button.button == SDL_BUTTON_LEFT)
         {
             if (m_pick)
-                pickWhiteBalance(*m_pick);
+                m_tool == Tool::Spots ? m_spots->click(*m_pick) : pickWhiteBalance(*m_pick);
             stopPointer();
         }
         [[fallthrough]];
@@ -1340,6 +1346,10 @@ void Application::handleMotion(SDL_Event & event)
         m_crop->move(point);
     else if (m_tool == Tool::Crop && event.motion.state == 0)
         m_ui->showCropPointer(m_crop->partAt(point));
+    if (m_spots->isDragging())
+        m_spots->move(point);
+    else if (m_tool == Tool::Spots && event.motion.state == 0)
+        m_ui->showSpotPointer(m_spots->partAt(point));
     if (m_comparison->line().move(point.x))
         m_reasons.add(DrawReason::Pointer);
     if (m_pick && std::hypot(point.x - m_pick->x, point.y - m_pick->y) > CLICK_DISTANCE * windowScale())
@@ -1359,6 +1369,7 @@ void Application::handleMotion(SDL_Event & event)
 void Application::stopPointer()
 {
     m_curve->release();
+    m_spots->release();
     m_editor->releaseSlider();
     m_crop->release();
     m_comparison->line().release();
@@ -1388,6 +1399,8 @@ void Application::setTool(Tool tool, bool keep_crop)
         keep_crop ? m_crop->commit() : m_crop->cancel();
     m_crop_picture = {};
     m_tool = tool == Tool::Crop && !m_crop->start() ? Tool::None : tool;
+    if (m_tool == Tool::Spots)
+        m_spots->start();
 }
 
 void Application::leaveCrop()
@@ -1424,6 +1437,8 @@ bool Application::run(KeyCommand command)
     const bool zooms = command >= KeyCommand::ZoomFit && command <= KeyCommand::ToggleZoom;
     if (zooms && m_tool == Tool::Crop) // it always shows the whole photo
         return true;
+    if (command == KeyCommand::Recycle && m_tool == Tool::Spots)
+        command = KeyCommand::RemoveSpot;
     const model::Point middle{m_view.canvas().width * 0.5f, m_view.canvas().height * 0.5f};
     switch (command)
     {
@@ -1482,6 +1497,12 @@ bool Application::run(KeyCommand command)
     case KeyCommand::Compare: act(UiAction::Compare); break;
     case KeyCommand::PickWhiteBalance: act(UiAction::PickWhiteBalance); break;
     case KeyCommand::Crop: setTool(m_tool == Tool::Crop ? Tool::None : Tool::Crop); break;
+    case KeyCommand::Spots: setTool(m_tool == Tool::Spots ? Tool::None : Tool::Spots); break;
+    case KeyCommand::RemoveSpot:
+    case KeyCommand::ToggleCircles:
+        if (m_tool == Tool::Spots)
+            command == KeyCommand::RemoveSpot ? m_spots->removeSelected() : m_spots->toggleCircles();
+        break;
     case KeyCommand::TurnLeft: turn(-1); break;
     case KeyCommand::TurnRight: turn(1); break;
     case KeyCommand::Export: exportPhotos(m_files->chosenPhotos()); break;
@@ -1554,6 +1575,8 @@ bool Application::moveInGallery(KeyCommand command)
     case KeyCommand::Compare:
     case KeyCommand::PickWhiteBalance:
     case KeyCommand::Crop:
+    case KeyCommand::Spots:
+    case KeyCommand::ToggleCircles:
     case KeyCommand::TurnLeft:
     case KeyCommand::TurnRight: return true;
     default: return false;
@@ -1562,7 +1585,7 @@ bool Application::moveInGallery(KeyCommand command)
 
 void Application::cancel()
 {
-    if (m_crop->cancelDrag())
+    if (m_crop->cancelDrag() || m_spots->cancelDrag())
         return;
     if (m_editor->isChanging())
         m_editor->cancelChange();
@@ -1572,7 +1595,7 @@ void Application::cancel()
         toggleBefore();
     else if (m_comparison->isOn())
         stopComparison();
-    else if (m_tool == Tool::Picker)
+    else if (m_tool == Tool::Picker || m_tool == Tool::Spots)
         setTool(Tool::None);
     else if (m_tool == Tool::Crop && !m_ui->isTyping())
         setTool(Tool::None, false);
@@ -1871,6 +1894,9 @@ void Application::act(UiAction action)
         break;
     case UiAction::Adjust: setTool(Tool::None); break;
     case UiAction::Crop: setTool(Tool::Crop); break;
+    case UiAction::Spots: setTool(Tool::Spots); break;
+    case UiAction::ToggleCircles: run(KeyCommand::ToggleCircles); break;
+    case UiAction::RemoveSpot: run(KeyCommand::RemoveSpot); break;
     case UiAction::TurnLeft: turn(-1); break;
     case UiAction::TurnRight: turn(1); break;
     case UiAction::SwapCropSides: m_crop->swapSides(); break;
@@ -2044,9 +2070,11 @@ void Application::removeCurvePoint()
 
 void Application::pressPhoto(model::Point point)
 {
+    if (m_tool == Tool::Spots && m_spots->press(point))
+        return;
     if (!m_view.isFit())
         m_panning = point;
-    if (m_tool == Tool::Picker)
+    if (m_tool == Tool::Picker || m_tool == Tool::Spots)
         m_pick = point;
 }
 
@@ -2073,7 +2101,7 @@ void Application::chooseCropRatio(const std::string & name)
 
 void Application::doubleClickPhoto(model::Point point)
 {
-    if (m_tool == Tool::Picker)
+    if (m_tool == Tool::Picker || m_tool == Tool::Spots)
         return;
     m_panning.reset();
     if (m_editor->document())
@@ -2082,6 +2110,8 @@ void Application::doubleClickPhoto(model::Point point)
 
 void Application::turnWheel(float steps, model::Point point)
 {
+    if (m_tool == Tool::Spots && m_spots->turnWheel(steps, point))
+        return;
     if (m_editor->document() && m_tool != Tool::Crop)
         m_view.zoomBy(std::pow(WHEEL_ZOOM, steps), point);
 }
@@ -2114,6 +2144,11 @@ CurveTool & Application::curve()
 CropTool & Application::crop()
 {
     return *m_crop;
+}
+
+SpotTool & Application::spots()
+{
+    return *m_spots;
 }
 
 const Comparison & Application::comparison() const

@@ -34,11 +34,11 @@ const std::vector<Section> SECTIONS{
     {"more", "section.more", {}},
 };
 
-constexpr model::ParamId CROP_TOOL_SETTINGS[] = {model::ParamId::crop, model::ParamId::angle, model::ParamId::turn};
+constexpr model::ParamId TOOL_SETTINGS[] = {model::ParamId::crop, model::ParamId::angle, model::ParamId::turn, model::ParamId::spots};
 
 bool isListed(model::ParamId id)
 {
-    return std::ranges::contains(CROP_TOOL_SETTINGS, id) ||
+    return std::ranges::contains(TOOL_SETTINGS, id) ||
         std::ranges::any_of(SECTIONS, [id](const Section & section) { return std::ranges::contains(section.settings, id); });
 }
 

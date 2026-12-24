@@ -104,6 +104,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     RenderSetup setup;
     setup.output_size = request.output_size;
     setup.format = request.format;
+    setup.spots = request.state->spots;
 
     const color::Geometry geometry = model::geometryOf(photo, *request.state);
     setup.output_to_sensor = outputToSensor(request, geometry);

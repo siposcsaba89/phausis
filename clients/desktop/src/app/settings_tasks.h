@@ -25,7 +25,8 @@ enum class SettingsAction
 };
 
 /// One switch for each setting that can be chosen alone. They change the set.
-std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<std::set<model::ParamId>> chosen);
+std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<std::set<model::ParamId>> chosen,
+    bool with_spots = true);
 
 /// Copies, pastes and resets the settings of photos. Belongs to the main thread. It must end before all it was given.
 class SettingsTasks

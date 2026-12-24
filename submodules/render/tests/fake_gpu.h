@@ -161,6 +161,12 @@ public:
                 pixels.push_back({float(x), float(y), 1.0f});
         return pixels;
     }
+
+    std::vector<float> readSensor(const render::GpuPhoto &, const render::PixelRect & area) override
+    {
+        m_state.add("samples");
+        return std::vector<float>(size_t(area.width) * area.height, 0.5f);
+    }
 private:
     FakeGpuState & m_state;
 };

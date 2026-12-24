@@ -60,6 +60,11 @@ public:
     bool begin(model::ParamId id, bool by_key);
     void setInChange(model::ParamId id, model::ParamValue value);
     void commitChange();
+    /// As begin() for one of the spots. Its source is found again at the end when the user did not choose it.
+    bool beginSpot(size_t index, bool by_key);
+    /// The place is 0 to 1 of the picture with this revision, the radius a share of the width of the sensor.
+    void addSpot(uint64_t revision, model::Point place, float radius);
+    void removeSpot(size_t index);
 
     /// A tool collects changes of its settings in one step of the history. Sliders, set() and reset() of these settings
     /// work inside it. Other photos and the end of the window commit it.
@@ -109,6 +114,7 @@ private:
         bool by_key = false;
         float grab = 0.0f;
         std::optional<Tool> tool;
+        std::optional<size_t> spot; /// the one that changes
     };
 
     void load(uint64_t number, const model::PhotoId & photo);
@@ -118,7 +124,7 @@ private:
     void followFile(const core::Event & event);
     std::shared_ptr<core::EditSession> beginSession(core::Action action);
     bool isInTool(model::ParamId id) const;
-    void commit(std::shared_ptr<core::EditSession> session, core::CommandDone done);
+    void commit(std::shared_ptr<core::EditSession> session, core::CommandDone done, std::optional<size_t> spot = {});
     /// Reports errors only, and those of a photo that is not shown any more only when they must not be missed.
     core::CommandDone report(Message (*describe_error)(const model::Error &), bool for_every_photo = false);
 

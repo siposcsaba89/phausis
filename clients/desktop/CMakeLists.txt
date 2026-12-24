@@ -70,6 +70,8 @@ add_library(desktop_logic STATIC
     src/logic/label_timer.h
     src/logic/popup.cpp
     src/logic/popup.h
+    src/logic/spot_tool.cpp
+    src/logic/spot_tool.h
     src/logic/texts.cpp
     src/logic/texts.h
     src/logic/thumbnail_loader.cpp
@@ -205,6 +207,8 @@ add_library(desktop_app STATIC
     src/app/shapes.h
     src/app/start.cpp
     src/app/start.h
+    src/app/spot_element.cpp
+    src/app/spot_element.h
     src/app/stars_element.cpp
     src/app/stars_element.h
     src/app/thumbnail_store.cpp
@@ -275,6 +279,7 @@ if (BUILD_DESKTOP_DEV)
         dev/preview_renderer.h
         dev/report.h
         dev/screenshots.cpp
+        dev/spot_checks.cpp
         dev/script.cpp
         dev/script.h
         dev/selection_checks.cpp

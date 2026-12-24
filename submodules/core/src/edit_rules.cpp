@@ -84,6 +84,16 @@ model::Result<ParamValue> checkSwitch(const ParamInfo & info, const ParamValue &
     return value;
 }
 
+model::Result<ParamValue> checkSpotsValue(const ParamInfo & info, const ParamValue & value)
+{
+    const model::Spots * spots = std::get_if<model::Spots>(&value);
+    if (!spots)
+        return invalid(std::format("{} must be a list of spots", info.name));
+    if (const auto checked = checkSpots(*spots); !checked)
+        return std::unexpected(checked.error());
+    return value;
+}
+
 bool isAsShot(const model::EditPatch & patch)
 {
     const auto mode = patch.values.find(ParamId::white_balance_mode);
@@ -130,6 +140,7 @@ model::Result<ParamValue> checkValue(ParamId id, const ParamValue & value, const
     case ParamType::Curve: return checkCurveValue(*info, value);
     case ParamType::Crop: return checkCropValue(*info, value);
     case ParamType::Switch: return checkSwitch(*info, value);
+    case ParamType::Spots: return checkSpotsValue(*info, value);
     }
     std::unreachable();
 }
@@ -154,6 +165,22 @@ model::Result<color::Crop> checkCrop(const color::Crop & crop)
         return invalid(std::format("the crop must have its centre on the photo, and its width and height must be from {} to 1 "
             "of the photo", color::Crop::MIN_SIDE));
     return crop;
+}
+
+model::Result<void> checkSpots(const model::Spots & spots)
+{
+    if (spots.size() > model::Spot::MAX_COUNT)
+        return invalid(std::format("a photo can have at most {} spots", model::Spot::MAX_COUNT));
+    const auto isShare = [](float value) { return value >= 0.0f && value <= 1.0f; };
+    for (const model::Spot & spot : spots)
+    {
+        if (!isShare(spot.centre.x) || !isShare(spot.centre.y) || !isShare(spot.source.x) || !isShare(spot.source.y))
+            return invalid("the positions of a spot must be from 0 to 1 of the photo");
+        if (!(spot.radius >= model::Spot::MIN_RADIUS && spot.radius <= model::Spot::MAX_RADIUS))
+            return invalid(std::format("the radius of a spot must be from {} to {} of the width of the photo", model::Spot::MIN_RADIUS,
+                model::Spot::MAX_RADIUS));
+    }
+    return {};
 }
 
 model::Result<model::EditPatch> checkPatch(const model::EditPatch & patch, const PhotoProfiles & profiles,
@@ -241,6 +268,7 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
         case ParamId::vignetting_correction: state.lens.vignetting = std::get<bool>(value); break;
         case ParamId::crop: state.framing.crop = std::get<color::Crop>(value); break;
         case ParamId::angle: state.framing.angle = std::get<float>(value); break;
+        case ParamId::spots: state.spots = std::get<model::Spots>(value); break;
         case ParamId::turn: state.framing.turn = std::stoi(std::get<std::string>(value)); break;
         }
     }

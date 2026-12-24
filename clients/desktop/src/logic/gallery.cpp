@@ -41,6 +41,13 @@ std::string toText(const model::ParamValue & value)
         }
         else if constexpr (std::is_same_v<T, color::Crop>)
             return std::format("({},{},{},{})", v.x, v.y, v.width, v.height);
+        else if constexpr (std::is_same_v<T, model::Spots>)
+        {
+            std::string text;
+            for (const model::Spot & spot : v)
+                text += std::format("({},{},{},{},{})", spot.centre.x, spot.centre.y, spot.radius, spot.source.x, spot.source.y);
+            return text;
+        }
         else
             return std::format("{}", v);
     }, value);

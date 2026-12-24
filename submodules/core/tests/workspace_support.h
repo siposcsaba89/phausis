@@ -106,6 +106,17 @@ public:
         probes.push_back({photo, point, std::move(done)});
     }
 
+    /// The answer comes at once, with sources to the right.
+    void chooseSources(const model::PhotoId &, model::Spots spots, std::vector<size_t> chosen, model::Priority, SpotsDone done) override
+    {
+        for (const size_t index : chosen)
+            spots[index].source = {spots[index].centre.x + SOURCE_DISTANCE, spots[index].centre.y};
+        searched += chosen.size();
+        done(std::move(spots));
+    }
+
+    static constexpr float SOURCE_DISTANCE = 0.0625f;
+    size_t searched = 0;
     std::vector<Probe> probes;
     std::vector<model::RenderRequest> requests;
 };

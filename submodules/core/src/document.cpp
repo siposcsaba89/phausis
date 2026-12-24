@@ -47,7 +47,9 @@ Document::Document(model::PhotoId photo, std::shared_ptr<const model::PhotoInfo>
     m_mark(mark),
     m_revision(first_revision),
     m_geometry_revision(first_revision),
-    m_geometry(geometry())
+    m_geometry(geometry()),
+    m_spots_revision(first_revision),
+    m_spots(state()->spots)
 {
 }
 
@@ -104,6 +106,17 @@ const Mark & Document::mark() const
 bool Document::isSameImage(uint64_t revision) const
 {
     return revision >= m_geometry_revision && revision <= m_revision;
+}
+
+bool Document::hasSameSpots(uint64_t revision) const
+{
+    return revision >= m_spots_revision && revision <= m_revision;
+}
+
+model::Size Document::sensorSize() const
+{
+    const color::Rect2i & area = m_info->sensor.linearization.active_area;
+    return {area.w, area.h};
 }
 
 color::Geometry Document::geometry() const
@@ -285,6 +298,11 @@ void Document::changed(DocumentChange change)
     {
         m_geometry = now;
         m_geometry_revision = m_revision;
+    }
+    if (state()->spots != m_spots)
+    {
+        m_spots = state()->spots;
+        m_spots_revision = m_revision;
     }
     if (m_listener)
         m_listener(change);

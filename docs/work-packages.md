@@ -42,6 +42,7 @@ Update the state column when a package is merged.
 | C15 | Export as TIFF with 16 bits per colour, in the window, on the command line and over MCP | C5c | Done |
 | C16 | Comparison slider in the editor: a line on the photo, before the edits on the left, with them on the right. Shift+Y and a button | C13 | Done |
 | C17 | JPEGs without a raw file in the gallery, for viewing only: mark, large view, stars, file functions, filter, command line and MCP | C7, C11 | Done. See "JPEGs without a raw file" in the notes |
+| C18 | Dust and small spots: circles that are repaired with an area beside them, in the window (Q), on the command line and over MCP | C13 | Done |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 

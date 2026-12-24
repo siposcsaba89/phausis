@@ -122,7 +122,7 @@ void PresetTasks::askToSave(const model::PhotoId & photo)
                 {.label = texts("button.cancel"), .action = closing()}},
             .cancel = closing()};
         content.fields.append_range(settingSwitches(texts,
-            std::shared_ptr<std::set<model::ParamId>>(question, &question->settings)));
+            std::shared_ptr<std::set<model::ParamId>>(question, &question->settings), false));
         return content;
     });
     m_callbacks.on_change();

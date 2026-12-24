@@ -170,11 +170,11 @@ void reset(Workspace & workspace, model::PhotoId photo, std::set<ParamId> settin
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<ParamId> settings,
     Origin origin, CommandDone done)
 {
-    workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), origin](Command & command) {
+    workspace.submit({std::move(from), std::move(to)}, [settings = std::move(settings), origin, &workspace](Command & command) {
         const auto copied = takeSettings(command.document(0), settings);
         if (!copied)
             return command.finish(std::unexpected(copied.error()));
-        pasteSettings(command, command.document(1), *copied, origin);
+        pasteSettings(workspace, command, command.document(1), *copied, origin);
     }, std::move(done));
 }
 
@@ -186,11 +186,27 @@ model::Result<CopiedSettings> takeSettings(const Document & document, std::set<P
     return CopiedSettings{document.state(), std::move(settings), metadata.make, metadata.model};
 }
 
-void pasteSettings(Command & command, Document & target, const CopiedSettings & copied, Origin origin)
+namespace
+{
+void finishPaste(Command & command, Document & target, const model::EditPatch & patch, const std::string & preset, Origin origin,
+    CommandResult result)
+{
+    const auto applied = preset.empty() ? target.applyMeasured(patch, Operation::CopySettings, origin.actor, origin.group) :
+        target.applyMeasured(patch, Operation::ApplyPreset, origin.actor, origin.group, presetLabel(preset));
+    if (!applied)
+        return command.finish(std::unexpected(applied.error()));
+    result.changed = *applied == CommitResult::Added;
+    result.revision = target.revision();
+    command.finish(std::move(result));
+}
+}
+
+void pasteSettings(Workspace & workspace, Command & command, Document & target, const CopiedSettings & copied, Origin origin)
 {
     const model::EditState & state = *copied.state;
     model::EditPatch patch;
     CommandResult result;
+    bool finds_sources = false;
     for (const ParamId id : copied.settings)
     {
         switch (id)
@@ -200,6 +216,15 @@ void pasteSettings(Command & command, Document & target, const CopiedSettings & 
                 setValue(patch, id, color::toString(state.profile));
             else
                 result.skipped.push_back(id);
+            break;
+        case ParamId::spots:
+            if (!state.spots.empty() && !isSameCamera(copied, target))
+                result.skipped.push_back(id);
+            else if (state.spots != target.state()->spots)
+            {
+                setValue(patch, id, state.spots);
+                finds_sources = !state.spots.empty() && target.checkEditable();
+            }
             break;
         case ParamId::white_balance_mode:
         case ParamId::temperature:
@@ -226,20 +251,30 @@ void pasteSettings(Command & command, Document & target, const CopiedSettings & 
         case ParamId::turn: setValue(patch, id, *storedValue(state, id)); break;
         }
     }
-    const auto applied = copied.preset.empty() ?
-        target.applyMeasured(patch, Operation::CopySettings, origin.actor, origin.group) :
-        target.applyMeasured(patch, Operation::ApplyPreset, origin.actor, origin.group, presetLabel(copied.preset));
-    if (!applied)
-        return command.finish(std::unexpected(applied.error()));
-    result.changed = *applied == CommitResult::Added;
-    result.revision = target.revision();
-    command.finish(std::move(result));
+    if (!finds_sources)
+        return finishPaste(command, target, patch, copied.preset, origin, std::move(result));
+    model::Spots spots = state.spots;
+    std::vector<size_t> all;
+    for (model::Spot & spot : spots)
+    {
+        spot.own_source = false;
+        all.push_back(all.size());
+    }
+    using Found = model::Result<model::Spots>;
+    workspace.renderer().chooseSources(target.photo(), std::move(spots), std::move(all), model::Priority::Export,
+        command.continueWith<Found>([&target, patch = std::move(patch), preset = copied.preset, origin, result = std::move(result)](
+            Command & command, Found found) mutable {
+            if (!found)
+                return command.finish(std::unexpected(found.error()));
+            setValue(patch, ParamId::spots, std::move(*found));
+            finishPaste(command, target, patch, preset, origin, std::move(result));
+        }));
 }
 
 void pasteSettings(Workspace & workspace, model::PhotoId photo, CopiedSettings copied, Origin origin, CommandDone done)
 {
-    workspace.submit({std::move(photo)}, [copied = std::move(copied), origin](Command & command) {
-        pasteSettings(command, command.document(), copied, origin);
+    workspace.submit({std::move(photo)}, [copied = std::move(copied), origin, &workspace](Command & command) {
+        pasteSettings(workspace, command, command.document(), copied, origin);
     }, std::move(done));
 }
 

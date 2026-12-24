@@ -11,10 +11,12 @@
 #include <CVLight/highlights.h>
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/light_base.h>
+#include <CVLight/retouch.h>
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/tone_mapping.h>
 #include <napalm/napalm.h>
 #include "gpu.h"
+#include "spot_plan.h"
 
 namespace render
 {
@@ -53,6 +55,7 @@ public:
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, const WindowImage & target,
         StripStatistics * statistics) override;
     std::vector<Eigen::Vector3f> read(const GpuPhoto & photo, const PixelRect & area) override;
+    std::vector<float> readSensor(const GpuPhoto & photo, const PixelRect & area) override;
     const napalm::DeviceInfo & device() const;
 private:
     using ImgPtr = std::unique_ptr<napalm::Img>;
@@ -103,6 +106,10 @@ private:
     const cvl::DetailNoise & noiseOf(const model::PhotoInfo & info);
     void startDetail(const model::PhotoInfo & info, const DetailSettings & settings);
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
+    /// The image has these spots repaired afterwards, and is the same as if they were the only ones ever.
+    void repairSpots(const GpuPhoto & photo, const model::Spots & spots);
+    void updateHalves(const GpuPhoto & photo, const std::vector<cvl::Retouch::Box> & changed);
+    BufferPtr bufferFor(size_t size);
     /// The photo in the size that the setup asks for. The halves are kept until the white balance changes.
     const napalm::Img & sourceImage(const GpuPhoto & photo, const RenderSetup & setup);
     const napalm::Img & lightBase(const GpuPhoto & photo);
@@ -123,6 +130,8 @@ private:
     uint64_t m_detail_work = 0; /// the last one that was started
     std::vector<KnownNoise> m_known_noise;
     cvl::LightBase m_light_base;
+    cvl::Retouch m_retouch;
+    std::vector<BufferPtr> m_free_buffers; /// for what is under the spots
     cvl::HSVCorrection m_colour;
     cvl::ToneMapping m_tone;
     cvl::Convert m_convert;
