@@ -1329,17 +1329,23 @@ Not tested: a slow or a network disk, and the energy used.
 | `core/import_list.h` | What is new for each day, also while the list is read, the photos of a day, marking photos, and the choice of files |
 | `core/photo_import.h` | The import job, and reading the collection |
 | `src/source_thread.h` | The thread for calls that can hang, and a second one that gives it up |
+| `src/import_previews.h` | Small JPEGs of given files of a source, for `preview_new_photos` |
 | `src/import_commands.cpp` | The commands |
 
 | Command | Arguments |
 |---|---|
 | `list_import_sources` | none |
 | `list_new_photos` | `source`, `folder`, `folder_format`, `copy` (`both`, `raw`, `jpeg`), `files`, `photos` (true: every photo of the days), `days` (describes only these) |
+| `preview_new_photos` | `source`, `photos` (at most 20 files). Answers with `pictures`: `file`, `state` (`done`, `failed`), then `image`, `mime_type`, `width`, `height` or `error` |
 | `import_photos` | `source`, `folder`, `days`, `photos`, `leave_out`, `folder_format`, `copy`, `videos`, `jpegs_in_subfolder`, `again` |
 | `read_collection` | `folder` |
 | `mark_days_imported` | `source`, `days`, `photos`, `leave_out` (`days` or `photos` is needed), `videos`, `imported` (on the command line `--imported=false` takes marks away) |
 
 `photos` and `leave_out` take full paths as `list_new_photos` gives them. One file of a photo stands for the raw file and its JPEG.
+
+`preview_new_photos` gives the thumbnails that the window shows, at most 320 pixels and mostly 160. Over MCP each picture comes after the name of its file, on the
+command line `--output FOLDER` writes them to a new folder, which cannot be on the source. A file without a thumbnail fails alone. When the source is
+gone, the whole call fails. Each call lists the source again until it has found all files, because the ids of a camera are only valid while it is open.
 
 For every other use of the list:
 

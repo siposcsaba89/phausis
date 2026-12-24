@@ -1,0 +1,85 @@
+#include "import_previews.h"
+
+#include <atomic>
+#include <cstdint>
+#include <format>
+#include <map>
+#include <optional>
+#include <utility>
+#include "core/picture_tools.h"
+#include "exceptions.h"
+#include "file_names.h"
+#include "source_thread.h"
+
+namespace fs = std::filesystem;
+
+namespace core
+{
+namespace
+{
+const int32_t LONGEST_SIDE = 320;
+const int QUALITY = 90;
+
+/// The files of a source can only be read after it has listed them. The list ends with the last wanted one.
+model::Result<std::vector<std::optional<SourceFile>>> findFiles(ImportSource & source, const std::vector<fs::path> & wanted)
+{
+    std::multimap<fs::path::string_type, size_t> missing;
+    for (size_t i = 0; i < wanted.size(); ++i)
+        missing.emplace(nameKey(wanted[i].lexically_normal()), i);
+    std::vector<std::optional<SourceFile>> found(wanted.size());
+    const auto listed = source.list([&](const SourceFile & file) {
+        const auto [first, last] = missing.equal_range(nameKey(file.path.lexically_normal()));
+        for (auto it = first; it != last; ++it)
+            found[it->second] = file;
+        missing.erase(first, last);
+        return !missing.empty();
+    });
+    if (!listed && !missing.empty())
+        return std::unexpected(listed.error());
+    return found;
+}
+
+model::Result<ImportPreview::Jpeg> readPreview(ImportSource & source, const std::optional<SourceFile> & file, model::ImageWriter & writer)
+{
+    if (!file)
+        return std::unexpected(model::Error{model::ErrorCode::NotFound, "this file is not on the source"});
+    return withoutExceptions([&] {
+        return source.readThumbnail(*file).and_then([&](model::StoredThumbnail && stored) {
+            const model::Image image = upright(reduced(withoutBars(std::move(stored.image)), LONGEST_SIDE), stored.orientation);
+            return writer.encodeJpeg(image, {QUALITY}).transform([&](std::vector<std::byte> && data) {
+                return ImportPreview::Jpeg{image.size, std::move(data)};
+            });
+        });
+    }).transform_error([](const model::Error & problem) {
+        return problem.code == model::ErrorCode::Disconnected ? problem :
+            model::Error{problem.code, std::format("there is no preview of this file: {}", problem.message)};
+    });
+}
+
+model::Result<std::vector<ImportPreview>> readPreviews(ImportSource & source, const std::vector<fs::path> & wanted,
+    model::ImageWriter & writer)
+{
+    const auto found = findFiles(source, wanted);
+    if (!found)
+        return std::unexpected(found.error());
+    std::vector<ImportPreview> previews;
+    for (size_t i = 0; i < wanted.size(); ++i)
+    {
+        previews.push_back({wanted[i], readPreview(source, (*found)[i], writer)});
+        if (const auto & jpeg = previews.back().jpeg; !jpeg && jpeg.error().code == model::ErrorCode::Disconnected)
+            return std::unexpected(jpeg.error());
+    }
+    return previews;
+}
+}
+
+void readImportPreviews(Workspace & workspace, std::shared_ptr<ImportSource> source, std::vector<fs::path> files,
+    std::function<void(model::Result<std::vector<ImportPreview>>)> done)
+{
+    const auto finish = workspace.onMainThread<model::Result<std::vector<ImportPreview>>>(std::move(done));
+    startSourceWork(workspace.services(), {source, std::make_shared<std::atomic<bool>>(false),
+        [source, files = std::move(files), writer = workspace.services().writer, finish] {
+            finish(withoutExceptions([&] { return readPreviews(*source, files, *writer); }));
+        }, [] {}});
+}
+}

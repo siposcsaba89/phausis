@@ -67,6 +67,10 @@ public:
         return it->second;
     }
 
+    model::Result<model::StoredThumbnail> readThumbnail(const fs::path & file, bool) override
+    {
+        return readPreview({file}, 0).transform([](model::Image && image) { return model::StoredThumbnail{std::move(image)}; });
+    }
     model::Result<model::StoredThumbnail> decodeThumbnail(std::span<const std::byte> jpeg) override
     {
         return model::StoredThumbnail{{{int32_t(jpeg.size()), 1}, model::OutputFormat::Rgb8, {}}};

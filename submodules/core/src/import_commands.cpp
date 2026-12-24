@@ -13,6 +13,7 @@
 #include "core/photo_filter.h"
 #include "core/photo_import.h"
 #include "file_names.h"
+#include "import_previews.h"
 #include "job_commands.h"
 #include "text.h"
 
@@ -23,6 +24,7 @@ namespace core
 namespace
 {
 const size_t MOST_CHARACTERS = 200;
+const size_t MOST_PREVIEWS = 20;
 
 std::unexpected<model::Error> invalid(std::string message)
 {
@@ -69,6 +71,14 @@ ArgumentInfo onlyArgument()
 {
     return listArgument("photos", "Only these photos, as full paths of files from list_new_photos. One file of a photo stands for "
         "both, the raw file and its JPEG. With days only those of them that are from these days.");
+}
+
+ArgumentInfo previewedArgument()
+{
+    ArgumentInfo result = listArgument("photos", "Full paths of files from list_new_photos, raw files or JPEGs");
+    result.required = true;
+    result.max_items = MOST_PREVIEWS;
+    return result;
 }
 
 ArgumentInfo leaveOutArgument()
@@ -174,24 +184,30 @@ model::Result<ImportPlace> findCamera(const std::vector<ImportPlace> & places, s
     return *camera;
 }
 
+void openSource(Workspace & workspace, const Value::Object & values,
+    std::function<void(const model::Result<std::shared_ptr<ImportSource>> &)> done)
+{
+    const Arguments arguments(values);
+    const std::string & text = arguments.text("source");
+    if (!isCameraSource(text))
+        return done(openFolderSource(workspace.services().disk, workspace.services().source, arguments.folder("source")));
+    const std::string name = text.substr(std::min(text.size(), CAMERA_SOURCE.size() + 1));
+    listPlaces(workspace, [&workspace, name, done](const model::Result<std::vector<ImportPlace>> & places) {
+        done(places.and_then([&](const auto & found) { return findCamera(found, name); })
+            .transform([&](const ImportPlace & camera) { return openPlace(workspace.services(), camera); }));
+    });
+}
+
 using SourceDone = std::function<void(std::shared_ptr<ImportSource>, const model::Result<ImportList> &)>;
 
 void readSource(Workspace & workspace, const Value::Object & values, ImportTarget target, SourceDone done)
 {
-    const auto read = [&workspace, target = std::move(target), done](std::shared_ptr<ImportSource> source) {
-        listImport(workspace, source, target, nullptr, nullptr,
-            [source, done](const model::Result<ImportList> & list) { done(source, list); });
-    };
-    const Arguments arguments(values);
-    const std::string & text = arguments.text("source");
-    if (!isCameraSource(text))
-        return read(openFolderSource(workspace.services().disk, workspace.services().source, arguments.folder("source")));
-    const std::string name = text.substr(std::min(text.size(), CAMERA_SOURCE.size() + 1));
-    listPlaces(workspace, [&workspace, name, read, done](const model::Result<std::vector<ImportPlace>> & places) {
-        const auto camera = places.and_then([&](const auto & found) { return findCamera(found, name); });
-        if (!camera)
-            return done(nullptr, std::unexpected(camera.error()));
-        read(openPlace(workspace.services(), *camera));
+    openSource(workspace, values, [&workspace, target = std::move(target), done = std::move(done)](
+        const model::Result<std::shared_ptr<ImportSource>> & source) {
+        if (!source)
+            return done(nullptr, std::unexpected(source.error()));
+        listImport(workspace, *source, target, nullptr, nullptr,
+            [source = *source, done](const model::Result<ImportList> & list) { done(source, list); });
     });
 }
 
@@ -281,6 +297,44 @@ void listNewPhotos(Workspace & workspace, const Value::Object & values, Origin, 
         if (done)
             done(list.transform([&](const ImportList & found) { return describeList(found, options); })
                 .transform_error(safeError));
+    });
+}
+
+Value describePreviews(const std::vector<ImportPreview> & previews)
+{
+    Value::List pictures;
+    for (const auto & [file, jpeg] : previews)
+    {
+        Value::Object picture{{"file", toUtf8(file)}, {"state", jpeg ? "done" : "failed"}};
+        if (jpeg)
+            picture.append_range(Value::Object{{"width", jpeg->size.width}, {"height", jpeg->size.height},
+                {"mime_type", "image/jpeg"}, {"image", jpeg->data}});
+        else
+            picture.push_back({"error", safeError(jpeg.error()).message});
+        pictures.push_back(std::move(picture));
+    }
+    return Value::Object{{"pictures", std::move(pictures)}};
+}
+
+void previewNewPhotos(Workspace & workspace, const Value::Object & values, Origin, CallDone done)
+{
+    if (!workspace.services().disk || !workspace.services().writer)
+        return answerWithError(workspace, {model::ErrorCode::Unsupported, "this program cannot make previews"}, std::move(done));
+    std::vector<fs::path> files;
+    for (const Value & item : std::get<Value::List>(find(values, "photos")->data))
+    {
+        const std::string & text = std::get<std::string>(item.data);
+        files.emplace_back(std::u8string(text.begin(), text.end()));
+    }
+    openSource(workspace, values, [&workspace, files = std::move(files), done = std::move(done)](
+        const model::Result<std::shared_ptr<ImportSource>> & source) {
+        const auto answer = [done](const model::Result<std::vector<ImportPreview>> & previews) {
+            if (done)
+                done(previews.transform(describePreviews).transform_error(safeError));
+        };
+        if (!source)
+            return answer(std::unexpected(source.error()));
+        readImportPreviews(workspace, *source, files, answer);
     });
 }
 
@@ -378,6 +432,10 @@ std::vector<CommandInfo> importCommands()
               "Without it false.", ArgumentType::Boolean, false},
              daysArgument("Describe only these days, such as 2020-08-01. The sums are still those of all days.")},
             listNewPhotos, true},
+        {"preview_new_photos", "Small pictures of photos that are still on a camera, a memory card or in a folder, to choose what to import. "
+            "They are the ones the camera has stored, often 160 pixels wide, so they show the subject but not the sharpness. A file "
+            "without one has the state failed and an error. From the camera an upright photo can lie on its side. Nothing on the source "
+            "is changed.", {sourceArgument(), previewedArgument()}, previewNewPhotos, true},
         {"import_photos", "Starts to copy the new photos from a camera, memory card or folder to the folders of their days and returns the job, "
             "with one item for each file. See job_status, and list_new_photos for what is new. Nothing on the source is changed or "
             "deleted, and nothing is replaced: a name that is taken by another photo gets a number, such as \" (2)\". Every copy is read "
