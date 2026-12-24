@@ -57,7 +57,13 @@ private:
 int runChecks(Application & application, Script & script, PreviewRenderer * test_renderer,
     const std::filesystem::path & photos);
 /// For a folder that can be changed. It should have a photo with "ősz" in its name and a damaged broken.CR2.
-int runGalleryChecks(Application & application, Script & script);
+/// Every count-th check, so that parts can run at the same time, each with its own copy of the folder and its own data folder.
+struct Part
+{
+    size_t first = 0;
+    size_t count = 1;
+};
+int runGalleryChecks(Application & application, Script & script, Part part);
 void checkCrop(Application & application, Script & script, class Report & report, const std::filesystem::path & photo,
     const std::filesystem::path & other);
 void checkExplorer(Application & application, Script & script, class Report & report);
