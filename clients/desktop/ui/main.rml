@@ -59,7 +59,7 @@
     <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'" data-class-spotting="tool == 'spots'">
         <div class="frame">
             <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
-            <crop id="crop" data-event-mousedown="press_crop"/>
+            <crop id="crop" data-event-mousedown="press_photo"/>
             <spots id="spots"/>
             <div class="badge side" id="side-before">[[editor.side_before]]</div>
             <div class="badge side" id="side-after">[[editor.side_after]]</div>

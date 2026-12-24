@@ -57,18 +57,11 @@ bool CropTool::isOpen() const
     return m_editor.isToolOpen();
 }
 
-void CropTool::commit()
+void CropTool::stop(bool keep)
 {
     m_drag.reset();
     if (isOpen())
-        m_editor.commitTool();
-}
-
-void CropTool::cancel()
-{
-    m_drag.reset();
-    if (isOpen())
-        m_editor.cancelTool();
+        keep ? m_editor.commitTool() : m_editor.cancelTool();
 }
 
 void CropTool::setCanvas(model::Size canvas, float margin, float reach)
@@ -124,12 +117,13 @@ std::optional<FramePart> CropTool::partAt(model::Point point) const
     return x && y ? std::optional(FramePart{*x, *y}) : std::nullopt;
 }
 
-void CropTool::press(model::Point point)
+bool CropTool::press(model::Point point)
 {
     if (!isOpen())
-        return;
+        return true;
     if (const std::optional<FramePart> part = partAt(point))
         m_drag = Drag{*part, point, view()};
+    return true;
 }
 
 void CropTool::move(model::Point point)
@@ -168,6 +162,18 @@ bool CropTool::cancelDrag()
     m_drag.reset();
     goTo(m_step);
     return true;
+}
+
+bool CropTool::turnWheel(float, model::Point)
+{
+    return true;
+}
+
+const char * CropTool::cursorAt(model::Point point) const
+{
+    const std::optional<FramePart> part = partAt(point);
+    return !part ? "arrow" : *part == FramePart() ? "move" : part->y == 0 ? "sideways" : part->x == 0 ? "upright" :
+        part->x == part->y ? "falling" : "rising";
 }
 
 void CropTool::remember()

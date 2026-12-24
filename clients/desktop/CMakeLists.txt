@@ -62,6 +62,8 @@ add_library(desktop_logic STATIC
     src/logic/photo_order.h
     src/logic/photo_selection.cpp
     src/logic/photo_selection.h
+    src/logic/photo_tool.h
+    src/logic/picker_tool.h
     src/logic/picture_place.cpp
     src/logic/picture_place.h
     src/logic/picture_requests.cpp

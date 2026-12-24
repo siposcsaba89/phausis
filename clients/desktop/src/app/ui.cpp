@@ -387,10 +387,6 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
             m_events.pressCompareLine(canvasPoint(mouseOf(event).x, mouseOf(event).y));
     });
     bind("centre_compare_line", [this](Rml::Event &, const Arguments &) { m_events.centreCompareLine(); });
-    bind("press_crop", [this](Rml::Event & event, const Arguments &) {
-        if (event.GetParameter("button", 0) == 0)
-            m_events.pressCrop(canvasPoint(mouseOf(event).x, mouseOf(event).y));
-    });
     bind("choose_crop_ratio", [this](Rml::Event &, const Arguments & arguments) {
         m_events.chooseCropRatio(firstText(arguments));
     });
@@ -691,23 +687,15 @@ void Ui::showCrop(const PixelRect & frame, bool with_grid)
     m_crop->show(frame, with_grid);
 }
 
-void Ui::showCropPointer(std::optional<FramePart> part)
+void Ui::showToolCursor(const char * cursor)
 {
-    if (m_context->GetHoverElement() != m_crop)
-        return;
-    m_system.SetMouseCursor(!part ? "arrow" : *part == FramePart() ? "move" : part->y == 0 ? "sideways" :
-        part->x == 0 ? "upright" : part->x == part->y ? "falling" : "rising");
+    if (const Rml::Element * hovered = m_context->GetHoverElement(); cursor && (hovered == m_crop || hovered == m_photo))
+        m_system.SetMouseCursor(cursor);
 }
 
 void Ui::showSpots(std::vector<SpotMark> marks)
 {
     m_spots->show(std::move(marks));
-}
-
-void Ui::showSpotPointer(std::optional<SpotTool::Part> part)
-{
-    if (m_context->GetHoverElement() == m_photo)
-        m_system.SetMouseCursor(!part ? "cross" : part == SpotTool::Part::Edge ? "sideways" : "move");
 }
 
 float Ui::pointerOnSlider(float x) const

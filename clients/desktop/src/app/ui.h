@@ -59,8 +59,6 @@ public:
     /// The line between the photo before its edits and with them.
     virtual void pressCompareLine(model::Point point) = 0;
     virtual void centreCompareLine() = 0;
-    /// The frame of the crop tool.
-    virtual void pressCrop(model::Point point) = 0;
     virtual void chooseCropRatio(const std::string & name) = 0;
     virtual void turnWheel(float steps, model::Point point) = 0;
     /// The index of the gallery.
@@ -127,10 +125,9 @@ public:
     /// Nothing: the photo has only one side.
     void splitPicture(const std::optional<Split> & split);
     void showCrop(const PixelRect & frame, bool with_grid);
-    /// For the pointer on the photo in the crop tool. Nothing: beside the frame.
-    void showCropPointer(std::optional<FramePart> part);
+    /// While the pointer is on the photo. Null changes nothing.
+    void showToolCursor(const char * cursor);
     void showSpots(std::vector<SpotMark> marks);
-    void showSpotPointer(std::optional<SpotTool::Part> part);
     /// Of the slider that was pressed last.
     float pointerOnSlider(float x) const;
     system::TitleBar::Area titleBarArea(int x, int y) const;

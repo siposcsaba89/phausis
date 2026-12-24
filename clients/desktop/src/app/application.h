@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -36,6 +37,7 @@
 #include "logic/gallery.h"
 #include "logic/label_timer.h"
 #include "logic/photo_data.h"
+#include "logic/picker_tool.h"
 #include "logic/view.h"
 #include "logic/window_content.h"
 #include "system/title_bar.h"
@@ -152,7 +154,6 @@ private:
     void doubleClickPhoto(model::Point point) override;
     void pressCompareLine(model::Point point) override;
     void centreCompareLine() override;
-    void pressCrop(model::Point point) override;
     void chooseCropRatio(const std::string & name) override;
     void turnWheel(float steps, model::Point point) override;
     void clickPhoto(int photo, PhotoClick click) override;
@@ -216,8 +217,10 @@ private:
     bool isWaitingForPhoto();
     void stopPointer();
     /// Without a photo that can be changed there is only Tool::None. Leaving the crop tool commits the crop.
-    void setTool(Tool tool, bool keep_crop = true);
+    void setTool(Tool tool, bool keep = true);
     void leaveCrop();
+    /// The open one.
+    PhotoTool & photoTool();
     void turn(int quarters);
     void pickWhiteBalance(model::Point point);
 
@@ -256,8 +259,11 @@ private:
     std::unique_ptr<Editor> m_editor;
     std::unique_ptr<Explorer> m_explorer;
     std::unique_ptr<CurveTool> m_curve;
+    PhotoTool m_no_tool;
+    std::unique_ptr<PickerTool> m_picker;
     std::unique_ptr<CropTool> m_crop;
     std::unique_ptr<SpotTool> m_spots;
+    std::array<PhotoTool *, 4> m_photo_tools{}; /// in the order of Tool
     common::EditorSettings m_saved_settings;
     std::vector<std::string> m_folded; /// also names that only another version knows
     std::unique_ptr<Gallery> m_gallery;
@@ -288,7 +294,7 @@ private:
     DriveThreads m_drives;
     bool m_marks_clipping = false;
     Tool m_tool = Tool::None;
-    std::optional<model::Point> m_pick; /// the pressed point of the picker or of a new spot, until the pointer moves away from it
+    std::optional<model::Point> m_pick; /// the pressed point of a tool that takes clicks, until the pointer moves away from it
     std::string m_help;
     LabelTimer m_label;
     /// The dialog answers from another thread, perhaps after the end of the window.

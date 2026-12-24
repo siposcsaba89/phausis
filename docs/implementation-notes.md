@@ -426,6 +426,8 @@ Actions, values and pictures:
 - Every other value of `WindowContent` that RML uses is in `forEachField()` below the struct. `Ui::show()` marks only values that have changed.
 - `PictureFlow` (`app/picture_flow.h`) asks for pictures and shows them, also before, the comparison, JPEGs and the tones of the curve. `Application` tells it
   the tool and whether the photo is dragged, and decides when a frame is drawn.
+- `PhotoTool` (`logic/photo_tool.h`) is what the pointer does on the photo. `PickerTool`, `CropTool` and `SpotTool` derive from it. Presses, clicks, the
+  wheel and the cursor go to the open tool; moves, releases, Escape and timers to all, so a drag ends also when its tool was closed meanwhile.
 
 Measured before step 9 with the test renderer on the GTX 1080, before the change of the font. The shared images are removed since:
 
@@ -1013,7 +1015,7 @@ For C6 and C7: the panel shows one photo. Histogram, curve and picker need a rul
 
 ### Tools
 
-`Tool` (none, picker, crop) lives in `Application`, because a change of the language loads the document again. `Application::setTool` is the only
+`Tool` (none, picker, crop, spots) lives in `Application`, because a change of the language loads the document again. `Application::setTool` is the only
 way to change it: it ends the tool before, closes the help and the label, and leaves a text field.
 
 ### Crop tool

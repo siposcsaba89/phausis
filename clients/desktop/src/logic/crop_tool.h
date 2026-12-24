@@ -5,6 +5,7 @@
 #include <vector>
 #include "logic/crop_frame.h"
 #include "logic/editor.h"
+#include "logic/photo_tool.h"
 #include "logic/picture_place.h"
 
 namespace desktop
@@ -21,16 +22,14 @@ enum class CropRatio
 
 /// Changes crop, angle and turn of the photo in the editor, as one step of its history. It has a small history of its own
 /// until then. The angle moves with the slider of the editor.
-class CropTool
+class CropTool final : public PhotoTool
 {
 public:
     explicit CropTool(Editor & editor);
 
-    /// False when the photo cannot be changed.
-    bool start();
+    bool start() override;
+    void stop(bool keep) override;
     bool isOpen() const;
-    void commit();
-    void cancel();
 
     /// In pixels: the space around the photo, and the distance at which the pointer takes the frame.
     void setCanvas(model::Size canvas, float margin, float reach);
@@ -40,12 +39,16 @@ public:
     model::Size pictureSize() const;
 
     std::optional<FramePart> partAt(model::Point point) const;
-    void press(model::Point point);
-    void move(model::Point point);
-    void release();
-    bool isDragging() const;
-    /// Also the drag or the held key of the angle. False when nothing moves.
-    bool cancelDrag();
+    /// Always true, because the photo stays where it is.
+    bool press(model::Point point) override;
+    void move(model::Point point) override;
+    void release() override;
+    bool isDragging() const override;
+    /// Also the drag or the held key of the angle.
+    bool cancelDrag() override;
+    /// The tool always shows the whole photo.
+    bool turnWheel(float steps, model::Point point) override;
+    const char * cursorAt(model::Point point) const override;
     /// Call it when a change outside of this class has ended.
     void remember();
 

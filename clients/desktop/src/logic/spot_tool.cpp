@@ -28,12 +28,13 @@ SpotTool::SpotTool(Editor & editor) :
 {
 }
 
-void SpotTool::start()
+bool SpotTool::start()
 {
     m_drag.reset();
     m_wheel_end.reset();
     m_selected.reset();
     m_shows_circles = true;
+    return true;
 }
 
 void SpotTool::setCanvas(const PixelRect & image, float reach)
@@ -189,6 +190,11 @@ bool SpotTool::cancelDrag()
     return true;
 }
 
+bool SpotTool::takesClicks() const
+{
+    return true;
+}
+
 void SpotTool::click(model::Point point)
 {
     const core::Document * document = m_editor.document();
@@ -220,6 +226,12 @@ bool SpotTool::turnWheel(float steps, model::Point point)
     m_radius = spots()[found->index].radius;
     m_wheel_end = std::chrono::steady_clock::now() + WHEEL_REST;
     return true;
+}
+
+const char * SpotTool::cursorAt(model::Point point) const
+{
+    const std::optional<Part> part = partAt(point);
+    return !part ? "cross" : part == Part::Edge ? "sideways" : "move";
 }
 
 std::optional<core::Time> SpotTool::nextDeadline() const

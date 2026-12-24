@@ -4,6 +4,7 @@
 #include <vector>
 #include <core/spots.h>
 #include "logic/editor.h"
+#include "logic/photo_tool.h"
 #include "logic/view.h"
 
 namespace desktop
@@ -19,7 +20,7 @@ struct SpotMark
 
 /// Adds, moves and removes the round places of the photo in the editor that are repaired. Each change is one step of its
 /// history.
-class SpotTool
+class SpotTool final : public PhotoTool
 {
 public:
     enum class Part
@@ -31,24 +32,24 @@ public:
 
     explicit SpotTool(Editor & editor);
 
-    void start();
+    bool start() override;
     /// The whole image on the canvas, and the distance at which the pointer takes a circle, both in pixels.
     void setCanvas(const PixelRect & image, float reach);
 
     std::optional<Part> partAt(model::Point point) const;
-    /// False when there is nothing at this point.
-    bool press(model::Point point);
-    void move(model::Point point);
-    void release();
-    bool isDragging() const;
-    /// False when nothing moves.
-    bool cancelDrag();
+    bool press(model::Point point) override;
+    void move(model::Point point) override;
+    void release() override;
+    bool isDragging() const override;
+    bool cancelDrag() override;
+    bool takesClicks() const override;
     /// Repairs the place that was clicked.
-    void click(model::Point point);
-    /// False when the point is on no spot. The change ends a moment after the last step.
-    bool turnWheel(float steps, model::Point point);
-    std::optional<core::Time> nextDeadline() const;
-    void update();
+    void click(model::Point point) override;
+    /// The change ends a moment after the last step.
+    bool turnWheel(float steps, model::Point point) override;
+    const char * cursorAt(model::Point point) const override;
+    std::optional<core::Time> nextDeadline() const override;
+    void update() override;
 
     void removeSelected();
     std::optional<size_t> selected() const;
