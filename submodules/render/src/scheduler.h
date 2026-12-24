@@ -138,6 +138,8 @@ private:
     bool hasUnneededDetail(const model::PhotoId & id, const Photo & photo) const;
     void dropUnneededDetail(Lock & lock);
     bool isNeeded(const model::PhotoId & photo) const;
+    /// Until it has started, a job can be replaced or forgotten while the lock is open.
+    bool isWaiting(const JobPtr & job) const;
     void upload(Lock & lock, const JobPtr & job, Photo & photo);
     void work(Lock & lock, const JobPtr & job, Photo & photo);
     /// Returns an error when the request cannot go on.
