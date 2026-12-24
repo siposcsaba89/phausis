@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <span>
 #include <utility>
 #include <color/camera_look.h>
 #include "capture.h"
@@ -43,7 +44,7 @@ void check(const rawdecode::RawFile & file, rawdecode::Status status)
         throw Failure(toErrorCode(status), file.message());
 }
 
-color::MosaicInfo::Pattern patternAt(const std::array<uint8_t, 4> & cfa, int x, int y)
+color::MosaicInfo::Pattern patternAt(std::span<const uint8_t, 4> cfa, int x, int y)
 {
     const int first = cfa[(y & 1) * 2 + (x & 1)];
     const int right = cfa[(y & 1) * 2 + ((x + 1) & 1)];
@@ -99,7 +100,7 @@ color::CameraProfile makeProfile(const rawdecode::Info & info)
         profile.T_CameraCalibrations.push_back(Eigen::Matrix3f::Identity());
     }
     profile.T_AB = Eigen::Matrix3f::Identity();
-    profile.total_baseline_exposure = 0.0f;
+    profile.total_baseline_exposure = info.baseline_exposure;
     return profile;
 }
 
@@ -112,6 +113,8 @@ std::optional<rawdecode::RawFile> openNative(const std::filesystem::path & path)
     if (status == rawdecode::Status::NotRecognised)
         return std::nullopt;
     check(file, status);
+    if (file.info().cfa_size != 2)
+        throw Failure(model::ErrorCode::Unsupported, "photos of X-Trans sensors are not supported yet");
     return file;
 }
 
@@ -126,7 +129,7 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
 
     info.sensor.size = {raw.width, raw.height};
     info.sensor.mosaic.data_format = color::SampleType::UInt16;
-    info.sensor.mosaic.pattern = patternAt(raw.cfa, raw.crop.x, raw.crop.y);
+    info.sensor.mosaic.pattern = patternAt(std::span(raw.cfa).first<4>(), raw.crop.x, raw.crop.y);
     color::LinearizationInfo & levels = info.sensor.linearization;
     levels.active_area = color::Rect2i(raw.crop.x, raw.crop.y, raw.crop.width, raw.crop.height);
     levels.black_level = std::accumulate(raw.black.begin(), raw.black.end(), 0.0f) / raw.black.size();

@@ -22,6 +22,12 @@ void copyText(const std::string & s, char (&out)[64])
 }
 }
 
+const char * rawdecode_extensions(void)
+{
+    static const std::string all = rawdecode::extensions();
+    return all.c_str();
+}
+
 int rawdecode_open(const char * path, rawdecode_file ** file)
 {
     if (!path || !file)
@@ -52,9 +58,11 @@ int rawdecode_get_info(const rawdecode_file * file, rawdecode_info * out)
     out->crop[1] = info.crop.y;
     out->crop[2] = info.crop.width;
     out->crop[3] = info.crop.height;
+    out->cfa_size = info.cfa_size;
     std::copy(info.cfa.begin(), info.cfa.end(), out->cfa);
     std::copy(info.black.begin(), info.black.end(), out->black);
     out->white = info.white;
+    out->baseline_exposure = info.baseline_exposure;
     std::copy(info.wb_gain.begin(), info.wb_gain.end(), out->wb_gain);
     out->has_maker_matrix = info.has_maker_matrix;
     std::copy(info.maker_matrix.begin(), info.maker_matrix.end(), out->maker_matrix);

@@ -99,7 +99,7 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
     const int64_t pattern = raw.value(0xC5E0, 1);
     if (pattern < 1 || pattern > std::ssize(PATTERNS))
         throw Error(Status::Unsupported, "unknown CR2 colour filter layout");
-    info.cfa = PATTERNS[pattern - 1];
+    setBayerPattern(info, PATTERNS[pattern - 1]);
 
     cr2->offset = uint64_t(raw.value(0x0111));
     cr2->size = uint64_t(raw.value(0x0117));

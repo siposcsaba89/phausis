@@ -281,7 +281,7 @@ std::unique_ptr<Format> openCr3(Reader & reader, Info & info)
     info.width = cr3->header.width;
     info.height = cr3->header.height;
     const std::array<uint8_t, 4> patterns[] = {{0, 1, 1, 2}, {1, 0, 2, 1}, {1, 2, 0, 1}, {2, 1, 1, 0}};
-    info.cfa = patterns[cr3->header.cfa_layout];
+    setBayerPattern(info, patterns[cr3->header.cfa_layout]);
     const std::vector<int64_t> sensor = notes.values(0x00E0, 9);
     if (sensor[1] != info.width || sensor[2] != info.height)
         throw Error(Status::Unsupported, "unknown size of the sensor data");

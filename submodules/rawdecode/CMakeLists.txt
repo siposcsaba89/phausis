@@ -24,6 +24,7 @@ add_library(${PROJECT_NAME} STATIC
     src/cr3.cpp
     src/crx.cpp
     src/crx.h
+    src/formats.cpp
     src/formats.h
     src/lossless_jpeg.cpp
     src/lossless_jpeg.h

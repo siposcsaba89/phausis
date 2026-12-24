@@ -13,7 +13,7 @@ with an affine + radial model to sub-pixel accuracy, and only smooth areas are s
 
 Inputs per camera:
   * the original raw file (only used to extract the embedded camera JPEG)
-    and, for formats raw_decode.py supports (ARW, ORF), for the sensor data itself
+    and, for formats raw_decode.py supports, for the sensor data itself
   * optionally a *linear* DNG of the same file made with Adobe DNG Converter (-l -u). For other
     formats it provides the camera-native RGB. Adobe's ColorMatrix tags are only ever used for the
     "adobe" comparison figures, never in our own fit; without a DNG that comparison is skipped.
@@ -151,6 +151,8 @@ def read_linear_dng(path, pixels=True):
 
 def read_raw(path):
     d = raw_decode.decode(path)
+    if d["cfa"].shape != (2, 2):
+        raise raw_decode.UnsupportedRaw(f"{path}: only Bayer sensors can be fitted")
     x, y, w, h = d["crop"]
     m = d["bayer"][y:y + h // 2 * 2, x:x + w // 2 * 2].astype(np.float32)
     m = (m - d["black"]) / (d["white"] - d["black"])
