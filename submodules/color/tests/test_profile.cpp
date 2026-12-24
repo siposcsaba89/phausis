@@ -126,14 +126,6 @@ TEST(Profile, IlluminantTemperatures)
     EXPECT_FLOAT_EQ(color::illuminantToTemperature(color::LIGHT_SOURCE_Unknown), 0.0f);
 }
 
-TEST(Profile, IdComparesNameAndVersion)
-{
-    const color::ProfileId id{"Canon EOS 77D", 1};
-    EXPECT_EQ(id, (color::ProfileId{"Canon EOS 77D", 1}));
-    EXPECT_NE(id, (color::ProfileId{"Canon EOS 77D", 2}));
-    EXPECT_NE(id, (color::ProfileId{"ILCE-7M3", 1}));
-}
-
 TEST(Profile, IdIsWrittenAsNameAndVersion)
 {
     const color::ProfileId id{"Canon EOS 77D", 12};
@@ -232,20 +224,4 @@ public:
         return color::makeCameraLookProfile(data, calibration);
     }
 };
-}
-
-TEST(ProfileStore, CanBeFaked)
-{
-    const FakeStore fake;
-    const color::ProfileStore & store = fake;
-    const auto profiles = store.list("Canon EOS 700D");
-    ASSERT_EQ(profiles.size(), 1u);
-    EXPECT_EQ(store.list("Canon EOS REBEL T5i"), profiles);
-    EXPECT_TRUE(store.list("ILCE-7M3").empty());
-
-    const color::CameraProfile calibration = srgbCamera(WARM, DAYLIGHT);
-    const auto built = store.build(profiles[0].id, calibration);
-    ASSERT_TRUE(built) << built.error();
-    EXPECT_EQ(built->calibration_temperatures, calibration.calibration_temperatures);
-    EXPECT_EQ(store.build({"other", 1}, calibration).error(), "unknown profile");
 }

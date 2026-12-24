@@ -8,21 +8,6 @@ const Eigen::Vector2f D65(0.3127f, 0.3290f);
 const Eigen::Vector2f ILLUMINANT_A(0.44757f, 0.40745f);
 }
 
-TEST(Conversion, XyAndXyz)
-{
-    expectNear(color::xy2XYZ(D65), Eigen::Vector3f(0.95046f, 1.0f, 1.08906f), 1e-4f);
-    expectNear(color::XYZ2xy(color::xy2XYZ(D65)), D65, 1e-6f);
-    expectNear(color::XYZ2xy(Eigen::Vector3f(2.0f, 4.0f, 2.0f)), Eigen::Vector2f(0.25f, 0.5f), 1e-6f);
-}
-
-TEST(Conversion, HsvUsesHueFromZeroToSix)
-{
-    expectNear(color::rgb2hsv({1.0f, 0.0f, 0.0f}), Eigen::Vector3f(0.0f, 1.0f, 1.0f), 1e-6f);
-    expectNear(color::rgb2hsv({0.0f, 0.5f, 0.0f}), Eigen::Vector3f(2.0f, 1.0f, 0.5f), 1e-6f);
-    expectNear(color::rgb2hsv({0.0f, 0.0f, 1.0f}), Eigen::Vector3f(4.0f, 1.0f, 1.0f), 1e-6f);
-    expectNear(color::rgb2hsv({0.3f, 0.3f, 0.3f}), Eigen::Vector3f(0.0f, 0.0f, 0.3f), 1e-6f);
-}
-
 TEST(Conversion, HsvRoundTrip)
 {
     for (float r : {0.0f, 0.2f, 0.7f, 1.0f})

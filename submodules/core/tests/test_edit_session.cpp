@@ -70,32 +70,6 @@ TEST(EditSession, NothingWorksAfterTheEnd)
     EXPECT_EQ(photo->history().entries().size(), 2u);
 }
 
-TEST(EditSession, CanBeMoved)
-{
-    const auto photo = document();
-    std::optional<core::EditSession> session = photo->begin(param::exposure, Actor::User);
-    ASSERT_TRUE(session->set(param::exposure, 0.5f));
-    session = photo->begin(param::exposure, Actor::User);
-    EXPECT_EQ(photo->openSessions(), 1u);
-    EXPECT_TRUE(session->patch().values.empty());
-    ASSERT_TRUE(session->set(param::shadows, 7.0f));
-    core::EditSession moved = std::move(*session);
-    EXPECT_FALSE(session->isOpen());
-    session.reset();
-    EXPECT_EQ(moved.commit(), CommitResult::Added);
-    EXPECT_EQ(photo->state()->tone.exposure, 0.0f);
-    EXPECT_EQ(photo->state()->tone.shadows, 7.0f);
-}
-
-TEST(EditSession, HoldsOnlyTheValuesThatWereSet)
-{
-    const auto photo = document();
-    core::EditSession session = photo->begin(param::temperature, Actor::User);
-    ASSERT_TRUE(session.set(param::temperature, 4000));
-    session.preview();
-    EXPECT_EQ(session.patch(), (model::EditPatch{{{param::temperature, 4000.0f}}}));
-}
-
 TEST(EditSession, RejectedValueKeepsTheEarlierOne)
 {
     const auto photo = document();

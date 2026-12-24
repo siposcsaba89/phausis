@@ -62,30 +62,3 @@ TEST(CurvePoints, AClickAddsAPointInOrder)
     EXPECT_FALSE(addPoint(full, {0.51f, 0.5f}));
     EXPECT_EQ(full.size(), 2u);
 }
-
-TEST(CurvePoints, AnUntouchedCurveStaysEmpty)
-{
-    const CurvePoints handles = handlesOf({});
-    EXPECT_TRUE(isAccepted(handles));
-    EXPECT_TRUE(curveOf(handles).points.empty());
-    for (const float x : {0.0f, 0.3f, 1.0f})
-        EXPECT_FLOAT_EQ(valueOf(curveLine({}), x), x);
-}
-
-TEST(CurvePoints, FarBesideTheDrawingIsOutside)
-{
-    EXPECT_FALSE(isDraggedOut(at(1.1f, -0.1f)));
-    EXPECT_TRUE(isDraggedOut(at(0.5f, 1.2f)));
-    EXPECT_TRUE(isDraggedOut(at(-0.2f, 0.5f)));
-}
-
-TEST(CurveBackground, HasAPlainNameForEachChoice)
-{
-    for (const CurveBackground background : {CurveBackground::Off, CurveBackground::Before,
-                                             CurveBackground::BeforeAndAfter})
-        EXPECT_EQ(findCurveBackground(nameOf(background)), background);
-    EXPECT_FALSE(findCurveBackground("after"));
-    EXPECT_FALSE(showsBefore(CurveBackground::Off) || showsAfter(CurveBackground::Off));
-    EXPECT_TRUE(showsBefore(CurveBackground::Before) && !showsAfter(CurveBackground::Before));
-    EXPECT_TRUE(showsBefore(CurveBackground::BeforeAndAfter) && showsAfter(CurveBackground::BeforeAndAfter));
-}

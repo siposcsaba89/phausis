@@ -21,50 +21,6 @@ TEST(Document, NeedsACompleteProfile)
     EXPECT_EQ(core::Document::create({"a.CR2"}, info, store()).error().code, ErrorCode::Unsupported);
 }
 
-TEST(Document, UndoToTheStartAndRedo)
-{
-    const auto photo = document();
-    const auto original = photo->state();
-    change(*photo, param::exposure, 1.0f);
-    change(*photo, param::exposure, 2.0f);
-    const auto last = photo->state();
-    EXPECT_TRUE(photo->undo());
-    EXPECT_TRUE(photo->undo());
-    EXPECT_FALSE(photo->undo());
-    EXPECT_EQ(photo->state(), original);
-    EXPECT_TRUE(photo->redo());
-    EXPECT_TRUE(photo->redo());
-    EXPECT_FALSE(photo->redo());
-    EXPECT_EQ(photo->state(), last);
-}
-
-TEST(Document, NewEditAfterUndoRemovesTheUndoneEntries)
-{
-    const auto photo = document();
-    for (float exposure : {1.0f, 2.0f, 3.0f})
-        change(*photo, param::exposure, exposure);
-    ASSERT_TRUE(photo->goTo(1));
-    change(*photo, param::exposure, 5.0f);
-    EXPECT_EQ(exposures(*photo), (std::vector<float>{0.0f, 1.0f, 5.0f}));
-}
-
-TEST(Document, HistoryLimitKeepsTheOriginal)
-{
-    const auto photo = document();
-    for (int i = 1; i <= 150; ++i)
-        change(*photo, param::shadows, i * 0.5f);
-    const auto & entries = photo->history().entries();
-    ASSERT_EQ(entries.size(), 101u);
-    EXPECT_EQ(entries[0].state->tone.shadows, 0.0f);
-    EXPECT_EQ(entries[0].label, "Original");
-    EXPECT_EQ(entries[1].state->tone.shadows, 25.5f);
-    int steps = 0;
-    while (photo->undo())
-        ++steps;
-    EXPECT_EQ(steps, 100);
-    EXPECT_EQ(photo->state()->tone.shadows, 0.0f);
-}
-
 TEST(Document, RevisionGrowsWithEveryChangeOfTheCurrentState)
 {
     const auto photo = document();

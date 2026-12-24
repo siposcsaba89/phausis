@@ -47,8 +47,8 @@ TEST(ProfileFiles, TheShippedOnesAreComplete)
     EXPECT_TRUE(files.store->list("Unknown").empty());
 }
 
-/// These profiles had the same bits as those the reader in CVLight (commit d9b6236) built from the same files.
-TEST(ProfileFiles, TheShippedOnesGiveTheSameProfilesAsBeforeTheMove)
+/// Saved edits keep their look only as long as these stay the same.
+TEST(ProfileFiles, TheShippedOnesNeverChange)
 {
     const std::map<std::string, std::string> before = {
         {"Canon EOS 700D", "embedded-2691a2e2419b654a"},

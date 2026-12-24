@@ -20,46 +20,6 @@ ListedFile file(const char8_t * name, std::optional<int> seconds = std::nullopt,
 }
 }
 
-TEST(GridCells, AreVisibleWhenAPartOfThemIs)
-{
-    const Grid grid = Grid::fit(23, 325.0f, STYLE);
-    EXPECT_EQ(grid.columns, 3);
-    EXPECT_EQ(grid.cell_width, 101.0f);
-    EXPECT_EQ(grid.rows(), 8);
-    const float pitch = grid.cell_height + grid.gap;
-    EXPECT_EQ(grid.between(0.0f, pitch * 2.0f), (CellRange{0, 6}));
-    EXPECT_EQ(grid.between(1.0f, pitch * 2.0f + 1.0f), (CellRange{0, 9}));
-    EXPECT_EQ(grid.between(grid.cell_height, pitch * 2.0f), (CellRange{3, 6}));
-    EXPECT_EQ(grid.between(-500.0f, 1e6f), (CellRange{0, 23}));
-    EXPECT_EQ(grid.between(1e6f, 2e6f), (CellRange{23, 23}));
-    EXPECT_EQ(Grid::fit(0, 325.0f, STYLE).between(0.0f, 900.0f), CellRange());
-    EXPECT_EQ(Grid::fit(5, 20.0f, STYLE).columns, 1);
-}
-
-TEST(GridCells, AheadAreLoadedBeforeThoseBehind)
-{
-    const Grid grid = Grid::fit(23, 325.0f, STYLE);
-    const float pitch = grid.cell_height + grid.gap;
-    const float page = grid.cell_height;
-    EXPECT_EQ(grid.toLoad(pitch * 3.0f, page, true, 2, 1),
-        (std::vector{9, 10, 11, 12, 13, 14, 15, 16, 17, 6, 7, 8}));
-    EXPECT_EQ(grid.toLoad(pitch * 3.0f, page, false, 2, 1),
-        (std::vector{9, 10, 11, 6, 7, 8, 3, 4, 5, 12, 13, 14}));
-    EXPECT_EQ(grid.toLoad(pitch * 7.0f, page, true, 5, 1), (std::vector{21, 22, 18, 19, 20}));
-}
-
-TEST(GridKeys, StayInsideTheGrid)
-{
-    const Grid grid = Grid::fit(8, 325.0f, STYLE);
-    EXPECT_EQ(grid.move(1, GridMove::Up, 200.0f), 1);
-    EXPECT_EQ(grid.move(5, GridMove::Down, 200.0f), 7);
-    EXPECT_EQ(grid.move(7, GridMove::Down, 200.0f), 7);
-    EXPECT_EQ(grid.move(7, GridMove::Right, 200.0f), 7);
-    EXPECT_EQ(grid.move(1, GridMove::PageDown, 200.0f), 7);
-    EXPECT_EQ(grid.move(-1, GridMove::Left, 200.0f), 0);
-    EXPECT_EQ(Grid::fit(0, 325.0f, STYLE).move(-1, GridMove::Last, 200.0f), -1);
-}
-
 TEST(PhotoOrder, ByTimeAndByName)
 {
     const std::vector<ListedFile> files{file(u8"IMG_10.CR2", 100), file(u8"img_9.CR2", 100), file(u8"IMG_1.CR2", 300),

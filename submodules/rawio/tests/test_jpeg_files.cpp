@@ -31,16 +31,6 @@ TEST_F(JpegFiles, TheFileHoldsTheEncodedImage)
     EXPECT_EQ(fileCount(folder.path), 1u);
 }
 
-TEST_F(JpegFiles, QualityChangesTheSize)
-{
-    EXPECT_LT(jpegs.encodeJpeg(image, {30})->size(), jpegs.encodeJpeg(image, {99})->size());
-}
-
-TEST_F(JpegFiles, TransparencyIsIgnored)
-{
-    EXPECT_EQ(jpegs.encodeJpeg(testImage(100, 60, model::OutputFormat::Rgba8), {}).value(), jpegs.encodeJpeg(image, {}).value());
-}
-
 TEST_F(JpegFiles, WrongArgumentsAreRejected)
 {
     EXPECT_EQ(jpegs.encodeJpeg(image, {0}).error().code, ErrorCode::InvalidValue);

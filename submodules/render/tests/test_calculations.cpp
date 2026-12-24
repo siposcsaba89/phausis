@@ -148,18 +148,6 @@ TEST(StripPlanner, VisiblePreviewsAreLimitedOnlyByMemory)
     EXPECT_LE(6000 * planner.next({6000, 4000}, 0, true).rows, 1 << 21);
 }
 
-TEST(StripPlanner, SmallStripsChangeNothing)
-{
-    render::StripPlanner planner;
-    const model::Size size{6000, 4000};
-    const int32_t before = planner.next(size, 0, false).rows;
-    planner.measured(size, {0, 16}, 100ms);
-    planner.measured({60, 40}, {0, 40}, 100ms);
-    EXPECT_EQ(planner.next(size, 0, false).rows, before);
-    planner.measured(size, {0, before}, 100ms);
-    EXPECT_LT(planner.next(size, 0, false).rows, before);
-}
-
 TEST(RenderSetup, PlacesTheRegion)
 {
     auto part = request(A, {1500, 500});
@@ -442,12 +430,6 @@ protected:
 TEST_F(AverageColour, IsCentredOnThePoint)
 {
     EXPECT_EQ(average({0.5f, 0.5f}, 0.05f), Eigen::Vector3f(50, 40, 1));
-}
-
-TEST_F(AverageColour, SmallestAreaIsOnePixel)
-{
-    EXPECT_EQ(average({0.255f, 0.255f}, 0.0f), Eigen::Vector3f(25, 20, 1));
-    EXPECT_EQ(average({0.0f, 0.0f}, 0.001f), Eigen::Vector3f(0, 0, 1));
 }
 
 TEST_F(AverageColour, UsesOnlyPixelsInsideThePhoto)

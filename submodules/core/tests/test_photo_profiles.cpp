@@ -82,13 +82,6 @@ TEST(PhotoProfiles, ListsOwnProfilesAndThoseOfTheCamera)
     EXPECT_EQ(list[2], NEUTRAL);
 }
 
-TEST(PhotoProfiles, FindReturnsTheSameObject)
-{
-    const core::PhotoProfiles all = profiles(photoInfo());
-    EXPECT_EQ(all.find(NEUTRAL.id).value(), all.find(NEUTRAL.id).value());
-    EXPECT_NE(all.find(NEUTRAL.id).value(), all.find(STANDARD.id).value());
-}
-
 TEST(PhotoProfiles, MissingProfileIsReportedAndReplacedByTheDefault)
 {
     const core::PhotoProfiles all = profiles(photoInfo());

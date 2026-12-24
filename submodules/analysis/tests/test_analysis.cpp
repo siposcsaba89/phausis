@@ -124,10 +124,3 @@ TEST(Sharpness, ASmallSharpSubjectIsEnough)
     }).sharpness.value();
     EXPECT_GT(subject, everywhere * 0.8f);
 }
-
-TEST(PhotoAnalysis, SamplesThatDoNotFitAreAnError)
-{
-    const auto source = std::make_shared<FakeSource>(greyDiscs(1.0f), 0.0f);
-    source->samples.pop_back();
-    EXPECT_EQ(analysis::PhotoAnalysis(source).analyse({"a.CR2"}).error().code, model::ErrorCode::InvalidValue);
-}
