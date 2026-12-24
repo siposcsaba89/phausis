@@ -58,6 +58,13 @@ struct MenuItem
     bool starts_group = false;
     bool is_chosen = false; /// in a list
     bool is_enabled = true;
+    bool is_undone = false; /// a step of the history that is dimmed but can be chosen
+
+    bool looksLike(const MenuItem & other) const
+    {
+        return label == other.label && keys == other.keys && starts_group == other.starts_group &&
+            is_chosen == other.is_chosen && is_enabled == other.is_enabled && is_undone == other.is_undone;
+    }
 };
 
 /// One setting in a dialog. It has the elements whose functions are there. They get what the user has entered, and the

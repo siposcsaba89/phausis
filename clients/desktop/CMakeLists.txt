@@ -47,6 +47,8 @@ add_library(desktop_logic STATIC
     src/logic/grid.h
     src/logic/histogram.cpp
     src/logic/histogram.h
+    src/logic/history_list.cpp
+    src/logic/history_list.h
     src/logic/import_messages.cpp
     src/logic/import_messages.h
     src/logic/import_photos.cpp
@@ -348,6 +350,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_folders.cpp
         tests/test_gallery.cpp
         tests/test_histogram.cpp
+        tests/test_history_list.cpp
         tests/test_import.cpp
         tests/test_manual.cpp
         tests/test_overview_map.cpp
