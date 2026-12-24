@@ -1,0 +1,23 @@
+set(PIXELLIGHT_VERSION "0.0.0-dev" CACHE STRING "Version of the programs, such as 1.0.0-beta.3. The release workflow gives it")
+set(PIXELLIGHT_PUBLISHER "Csaba Sipos")
+set(PIXELLIGHT_COPYRIGHT "Copyright (C) 2026 ${PIXELLIGHT_PUBLISHER}")
+
+if (NOT PIXELLIGHT_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(-[0-9A-Za-z-]+(\\.([0-9]+))?)?$")
+    message(FATAL_ERROR "PIXELLIGHT_VERSION is \"${PIXELLIGHT_VERSION}\", but must look like 1.0.0 or 1.0.0-beta.3")
+endif()
+set(PIXELLIGHT_FILE_VERSION "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0")
+if (CMAKE_MATCH_6)
+    set(PIXELLIGHT_FILE_VERSION "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},${CMAKE_MATCH_6}")
+endif()
+
+set(PROGRAM_VERSION_TEMPLATE ${CMAKE_CURRENT_LIST_DIR}/program_version.rc.in)
+
+function(add_file_properties target description)
+    if (NOT WIN32)
+        return()
+    endif()
+    set(DESCRIPTION ${description})
+    set(resource ${CMAKE_CURRENT_BINARY_DIR}/${target}_version.rc)
+    configure_file(${PROGRAM_VERSION_TEMPLATE} ${resource} @ONLY)
+    target_sources(${target} PRIVATE ${resource})
+endfunction()

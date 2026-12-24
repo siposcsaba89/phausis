@@ -10,17 +10,20 @@ option(BUILD_UNIT_TESTS "Build the unit tests that need no GPU, requires gtest" 
 
 find_package(nlohmann_json CONFIG REQUIRED)
 
+configure_file(src/version.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/version.cpp @ONLY)
 add_library(${PROJECT_NAME} STATIC
     include/common/data_lock.h
     include/common/json_value.h
     include/common/program.h
     include/common/real_paths.h
     include/common/settings.h
+    include/common/version.h
     src/data_lock.cpp
     src/json_value.cpp
     src/program.cpp
     src/real_paths.cpp
     src/settings.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/version.cpp
 )
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_link_libraries(${PROJECT_NAME}

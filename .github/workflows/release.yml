@@ -1,0 +1,194 @@
+name: Release
+
+# This runs on a private computer. Never let it start from pull_request or any other event a stranger can cause.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      final:
+        description: 'Final version, without beta (only from master)'
+        type: boolean
+        default: false
+
+permissions: {}
+
+# A new push replaces the one that waits, but never stops the one that has started.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VISUAL_STUDIO: E:\tools\VisualStudio\VisualStudio2026
+  LLVM: E:/tools/llvm/bin
+  NINJA: E:/tools/bin/ninja.exe
+  VCPKG: E:/vcpkg
+  INNO_SETUP: E:\tools\innosetup-7.1.1
+  GH: E:\tools\gh\gh.exe
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  version:
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINAL: ${{ inputs.final }}
+        run: |
+          $release = $env:GITHUB_REF -eq 'refs/heads/master'
+          $build = $true
+          if ($env:FINAL -eq 'true' -and -not $release) { throw 'A final version can only be made from master' }
+
+          dotnet tool restore
+          $kind = $env:FINAL -eq 'true' ? 'MajorMinorPatch' : 'SemVer'
+          $version = dotnet dotnet-gitversion /nofetch /nonormalize /showvariable $kind
+          if ($LASTEXITCODE -ne 0) { throw "GitVersion failed: $version" }
+          $result = "Version $version"
+
+          if ($release) {
+              $newest = & $env:GH api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha
+              if ($LASTEXITCODE -ne 0) { throw 'Could not ask GitHub for the newest commit of master' }
+              if ($newest -ne $env:GITHUB_SHA) {
+                  $build = $release = $false
+                  $result = 'Nothing to do: master has a newer commit, which has its own run'
+              } elseif (git tag --list "v$version") {
+                  $build = $release = $false
+                  $result = "Nothing to do: $version is already released"
+              }
+          }
+          "version=$version", "build=$("$build".ToLower())", "release=$("$release".ToLower())" >> $env:GITHUB_OUTPUT
+          $result >> $env:GITHUB_STEP_SUMMARY
+          $result
+
+  build:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The checkout only has access to this repository. CVLight comes with the git login of the Windows account of the runner.
+      - name: Get the submodules
+        timeout-minutes: 10
+        env:
+          # Optional: the name of a secret with a token that may read CVLight, for a runner without that git login.
+          CVLIGHT_TOKEN: ${{ secrets.CVLIGHT_TOKEN }}
+          GIT_TERMINAL_PROMPT: 0
+          GCM_INTERACTIVE: never
+        run: |
+          if ($env:CVLIGHT_TOKEN) {
+              $login = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("token:$env:CVLIGHT_TOKEN"))
+              "::add-mask::$login"
+              $env:GIT_CONFIG_COUNT = 1
+              $env:GIT_CONFIG_KEY_0 = 'http.https://siposcsaba89.visualstudio.com/.extraheader'
+              $env:GIT_CONFIG_VALUE_0 = "Authorization: Basic $login"
+          }
+          git submodule sync
+          git submodule update --init --force
+          if ($LASTEXITCODE -ne 0) {
+              throw 'Could not get the submodules. Either the Windows account of the runner has no git login for CVLight, or a commit was not pushed. See docs/release.md.'
+          }
+
+      - name: Configure
+        shell: cmd
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          call "%VISUAL_STUDIO%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake -S . -B build/release -G "Ninja Multi-Config" ^
+            -DCMAKE_MAKE_PROGRAM=%NINJA% ^
+            -DCMAKE_C_COMPILER=%LLVM%/clang-cl.exe ^
+            -DCMAKE_CXX_COMPILER=%LLVM%/clang-cl.exe ^
+            -DCMAKE_LINKER=%LLVM%/lld-link.exe ^
+            -DCMAKE_AR=%LLVM%/llvm-lib.exe ^
+            -DCMAKE_RC_COMPILER=%LLVM%/llvm-rc.exe ^
+            -DCMAKE_TOOLCHAIN_FILE=%VCPKG%/scripts/buildsystems/vcpkg.cmake ^
+            -DVCPKG_MANIFEST_MODE=OFF ^
+            -DVCPKG_TARGET_TRIPLET=x64-windows ^
+            "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" ^
+            "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%%_PDB%%" ^
+            -DBUILD_DESKTOP=ON ^
+            -DBUILD_UNIT_TESTS=ON ^
+            -DBUILD_EXAMPLES=OFF ^
+            "-DPIXELLIGHT_VERSION=%VERSION%"
+
+      - name: Build
+        shell: cmd
+        run: |
+          call "%VISUAL_STUDIO%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --build build/release --config Release -j 6
+
+      - name: Test without the graphics card
+        run: ctest --test-dir build/release -C Release -LE gpu -j 6 --output-on-failure
+
+      - name: Collect the program folder
+        run: |
+          cmake --install build/release --config Release --component release --prefix build/release/PixelLight
+          if ($LASTEXITCODE -ne 0) { throw 'The program folder is not complete' }
+          New-Item -ItemType Directory build/release/pdb | Out-Null
+          Copy-Item build/release/clients/*/Release/pixellight*.pdb build/release/pdb
+
+      - name: Make the installer
+        run: |
+          & "$env:INNO_SETUP\ISCC.exe" /Qp "/DProgramFolder=$PWD\build\release\PixelLight" "/O$PWD\build\release\installer" release\pixellight.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+          $installer = Get-Item build/release/installer/*.exe
+          "$((Get-FileHash $installer).Hash.ToLower())  $($installer.Name)" | Set-Content "$installer.sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: build/release/installer/
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdb
+          path: build/release/pdb/
+          if-no-files-found: error
+          retention-days: 90
+
+  publish:
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true'
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: installer
+
+      - name: Make the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "PixelLight $env:VERSION", '--generate-notes')
+          if ($env:VERSION -like '*-*') { $options += '--prerelease' }
+          & $env:GH release create "v$env:VERSION" (Get-ChildItem installer -File).FullName @options

@@ -1,0 +1,23 @@
+1 VERSIONINFO
+FILEVERSION @PIXELLIGHT_FILE_VERSION@
+PRODUCTVERSION @PIXELLIGHT_FILE_VERSION@
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductName", "PixelLight"
+            VALUE "FileDescription", "@DESCRIPTION@"
+            VALUE "FileVersion", "@PIXELLIGHT_VERSION@"
+            VALUE "ProductVersion", "@PIXELLIGHT_VERSION@"
+            VALUE "CompanyName", "@PIXELLIGHT_PUBLISHER@"
+            VALUE "LegalCopyright", "@PIXELLIGHT_COPYRIGHT@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

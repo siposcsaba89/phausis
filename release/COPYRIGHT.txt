@@ -1,0 +1,10 @@
+PixelLight
+Copyright (C) 2026 Csaba Sipos. All rights reserved.
+
+This is only about the parts of PixelLight written for it. Everything else keeps its own licence:
+
+- crx.cpp, nikon_compressed.cpp and camera_matrices.cpp come from LibRaw and are under the Common Development and Distribution
+  License 1.0. Their source code is in licences\libraw-source, and you may use it under that licence.
+- The lens data, the font and the libraries are listed in CREDITS.md. Their licences are in the folder licences.
+
+Nothing here limits the rights these licences give you.

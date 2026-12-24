@@ -281,6 +281,7 @@ add_custom_target(desktop_files
 
 add_executable(pixellight WIN32 src/app/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
 target_link_libraries(pixellight PRIVATE desktop_app ::render)
+add_file_properties(pixellight "PixelLight")
 add_dependencies(pixellight desktop_files)
 
 if (BUILD_DESKTOP_DEV)

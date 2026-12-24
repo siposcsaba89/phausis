@@ -9,8 +9,8 @@
  * Common Development and Distribution License, version 1.0, and only under them it may be used. The text is in
  * licences/CDDL-1.0.txt of the module rawdecode.
  *
- * Changed for PixelLight in 2026: rewritten in C++23, reads from memory, checks all sizes, decodes tiles and planes in
- * threads, and converts encoding 3 in place.
+ * Changed for PixelLight in 2026 by Csaba Sipos: rewritten in C++23, reads from memory, checks all sizes, decodes tiles
+ * and planes in threads, and converts encoding 3 in place.
  */
 #include "crx.h"
 

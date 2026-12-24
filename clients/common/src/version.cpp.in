@@ -1,0 +1,9 @@
+#include "common/version.h"
+
+namespace common
+{
+std::string_view version()
+{
+    return "@PIXELLIGHT_VERSION@";
+}
+}

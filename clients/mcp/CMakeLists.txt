@@ -22,6 +22,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO
 
 add_executable(pixellight-mcp src/main.cpp)
 target_link_libraries(pixellight-mcp PRIVATE ${PROJECT_NAME} ::render ::rawio)
+add_file_properties(pixellight-mcp "PixelLight for AI programs (MCP server)")
 set_target_properties(pixellight-mcp PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER clients)
 
 set(PROFILES ${CMAKE_CURRENT_SOURCE_DIR}/../../profiles)

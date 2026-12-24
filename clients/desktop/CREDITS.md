@@ -10,7 +10,7 @@ The window uses the work of others. The licence texts are in the folder `licence
 | FreeType, used by RmlUi. Portions of this software are copyright The FreeType Project (www.freetype.org). All rights reserved. | FreeType Licence | https://freetype.org |
 | Parts of LibRaw 0.22.3, changed: the decoders for CR3 and compressed NEF files and the colour matrices of their cameras, in `crx.cpp`, `nikon_compressed.cpp` and `camera_matrices.cpp` of `submodules/rawdecode/src`. Copyright LibRaw LLC, Alexey Danilchenko, Alex Tutubalin and Dave Coffin. Whoever gets the program can also get the source of these three files. | CDDL 1.0 | https://www.libraw.org |
 | SDL 3 | zlib | https://libsdl.org |
-| Adobe DNG SDK. This product includes DNG technology under license by Adobe. | DNG Specification patent licence | https://helpx.adobe.com/camera-raw/digital-negative.html |
+| Adobe DNG SDK. This product includes DNG technology under license by Adobe. | DNG SDK License Agreement and DNG Specification patent licence | https://helpx.adobe.com/camera-raw/digital-negative.html |
 | Adobe XMP Toolkit, used by the DNG SDK | BSD 3-Clause | https://github.com/adobe/XMP-Toolkit-SDK |
 | Expat, used by the XMP Toolkit | MIT | https://libexpat.github.io |
 | libjxl, used by the DNG SDK | BSD 3-Clause | https://github.com/libjxl/libjxl |
