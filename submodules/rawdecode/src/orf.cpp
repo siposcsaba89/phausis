@@ -1,4 +1,5 @@
 #include "orf_samples.h"
+#include "picture_settings.h"
 
 #include <algorithm>
 #include <cstring>
@@ -165,6 +166,30 @@ void readOldProcessing(const Ifd & notes, Info & info, int & bits)
     info.crop.y = (info.height - info.crop.height) / 4 * 2;
 }
 
+std::optional<bool> hasOtherGradation(const Ifd & settings)
+{
+    return optionalTag([&]() -> std::optional<bool> {
+        std::vector<int64_t> gradation = settings.values(0x050F, 3);
+        for (int64_t & value : gradation)
+            value = int16_t(value);
+        const std::array normal{0, -1, 1};
+        const std::array unknown{0, 0, 0};
+        if (std::ranges::equal(std::span(gradation).first(3), unknown))
+            return std::nullopt;
+        const bool chosen_by_camera = gradation.size() > 3 && gradation[3] != 0;
+        return chosen_by_camera || !std::ranges::equal(std::span(gradation).first(3), normal);
+    });
+}
+
+void readPictureSettings(const Ifd & settings, Info & info)
+{
+    const uint16_t saturation = 0x0503, contrast = 0x0505, art_filter = 0x0529;
+    info.picture_style = optionalTag([&]() { return modeName(settings.value(0x0520)); });
+    info.tone_adjusted = anyOf({hasOtherGradation(settings), isChanged(settings, saturation), isChanged(settings, contrast)});
+    info.has_creative_filter = isChanged(settings, art_filter);
+    info.preview_colour_space = colourSpace(settings, 0x0507, 0);
+}
+
 void readPreviews(Reader & reader, const Notes & notes, Info & info)
 {
     if (notes.has(0x2020))
@@ -216,7 +241,8 @@ std::unique_ptr<Format> openOrf(Reader & reader, Info & info)
     info.lens = optionalTag([&]() { return exif.text(0xA434); });
     if (info.lens.empty())
         info.lens = optionalTag([&]() { return notes.part(0x2010).text(0x0203); });
-    info.picture_style = optionalTag([&]() { return modeName(notes.part(0x2020).values(0x0520)[0]); });
+    info.preview_colour_space = exifColourSpace(exif);
+    optionalTag([&]() { readPictureSettings(notes.part(0x2020), info); });
     readPreviews(reader, notes, info);
     return orf;
 }

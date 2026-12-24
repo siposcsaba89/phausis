@@ -1,6 +1,7 @@
 #include "cr2_colour_data.h"
 #include "formats.h"
 #include "lossless_jpeg.h"
+#include "picture_settings.h"
 
 #include <algorithm>
 
@@ -133,6 +134,7 @@ std::unique_ptr<Format> openCr2(Reader & reader, Info & info)
     if (info.lens.empty())
         info.lens = optionalTag([&]() { return notes.text(0x0095); });
     info.picture_style = optionalTag([&]() { return canonStyleName(notes.values(0x00A0, 11)[10]); });
+    readCanonSettings(info, notes, exif);
     /// Each sample takes at least one bit, so a smaller stream cannot hold the image.
     if (cr2->size * 8 < uint64_t(info.width) * uint64_t(info.height))
         throw Error(Status::Corrupt, "truncated file");
