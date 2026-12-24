@@ -28,22 +28,40 @@ times; runs began only below 25 % processor load. Medians, with the range in bra
 - **Gallery**: the open photo leaves the graphics memory after two minutes, or after 20 s when `hasLittleMemory()`. The document, its edits and the undo stay.
   The rest of the 181 MB, against about 104 MB for a gallery that never had an open photo, was not looked into.
 
-## Reading ahead: a design, not built
+## Reading ahead
 
-After an arrow key the next photo takes 285 ms to the first picture and 668 ms until it is finished. 190-250 ms of it is reading and decoding the file. A
-draft needed about 300 lines, more than the limit of 200, so it was left out. The scheduler would not change:
+When the open photo is finished and nothing else is to do, its neighbour is read, decoded and measured on a background thread, in the direction the user
+went last, at first the next one. Measured with `--measure-next-photo` and 13 CR2 photos of 24 MP, 1.5 s on each photo, a hidden window, below 12 % processor
+load at the start. Two runs each, old and new in turn:
 
-- `ReadAhead` wraps the `model::PhotoSource` that the renderer reads from. It can hold one decoded photo (about 48 MB for 24 MP). Who asks for this photo gets
-  it at once, once, if size and time of the file are the same. Everybody else goes to the wrapped source. Nobody waits for work that is not done.
-- `NextPhoto` decides: after an arrow key, when the visible photo is finished and no job runs, it decodes the neighbour in the same direction on the background
-  threads. It drops the photo in the gallery, in the other direction, when the filter or the folder gives another neighbour, and below 1 GB of free memory.
-  It starts nothing without a power cable, which `idle_thumbnails.cpp` already asks.
-- A key pressed while the neighbour is still being decoded decodes it a second time. That is the price of never waiting.
-- Not measured yet: the gain, and the energy for photos that nobody opens.
+| What | Before | After |
+|---|---|---|
+| Arrow key to the first picture, forward (medians of 8) | 340, 338 ms | 118, 117 ms |
+| The same back; the first one after turning round is not read ahead (302-311 ms) | 331, 377 ms | 125, 125 ms |
+| Arrow key to the finished picture, forward | 712, 781 ms | 508, 487 ms |
+| The same back | 670, 767 ms | 498, 483 ms |
+| 5 keys, one every 100 ms, from the end to the finished picture (medians of 3) | 664, 802 ms | 659, 673 ms |
+| Private memory with a photo read ahead, at the end | 834, 583 MB | 884, 881 MB |
+| 20 s at rest | 1 step, 0 frames, 0-16 ms of processor time | 1 step, 0 frames, 16-31 ms |
+
+The processor clock counts in steps of 16 ms, so the times at rest are the same. The private memory changes by up to 250 MB between runs of the same
+program, so only the 48 MB of the photo are sure. What remains of the 118 ms: about 10 ms of freeing the old photo, 55 ms of loading
+and demosaicing on the graphics chip, 10 ms for the picture, the rest for the window.
+
+- `logic/read_ahead.h` wraps the `model::PhotoSource` that the renderer reads from. It holds one decoded photo. Who asks for it takes it away, if size and time
+  of the file are the same. Reading the sensor data of any other photo drops it, also for an export or a thumbnail.
+- Nobody waits for work that is not done: a key pressed while the neighbour is still being decoded decodes it a second time. The decoding cannot be
+  stopped, but its thread has the lowest priority.
+- `app/next_photo.h` decides. Nothing is read ahead in the gallery, during a job, for JPEGs, below 1 GB of free memory, without a power cable and while Windows
+  saves energy (`system::hasSparePower()`, also used for the thumbnails out of sight). The gallery drops the photo.
+- `render::measureLens()` finds the colour fringes, 42-55 ms here. The renderer does it too, unless it was done ahead. It starts four threads of
+  its own for this moment, as before.
+- The log says "was read ahead" after such a photo was opened.
+- Not measured: the energy for photos that nobody opens (about 0.25 s of one core each), and small processors.
 
 ## Open
 
-- The colour fringes are measured before the first picture, 29-44 ms on 32 threads. Small processors need far longer.
+- The colour fringes are measured before the first picture when the photo was not read ahead, 29-44 ms on 32 threads. Small processors need far longer.
 - `NapalmGpu::calculate` waits three times for each strip when it counts the histogram.
 - `LosslessJpeg::decode` uses one thread.
 - At rest in the gallery the program woke 191 times in 135 s before these changes, and 55 and 337 times in two runs after them, without a frame.
