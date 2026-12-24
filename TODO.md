@@ -86,7 +86,7 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with a reference conve
 - No Adobe matrices or profiles in the fit or in shipped files. Adobe DNG Converter is for internal comparison only,
   and its own licence terms have not been read.
 - No LibRaw. LGPL code is not needed because the decoders are our own.
-- Only CC0, CC BY and CC BY-SA photos with a clear statement in the post. A forum post without one is
+- Photos of the author, or only CC0, CC BY and CC BY-SA photos with a clear statement in the post. A forum post without one is
   non-commercial by the forum's terms. raw.pixls.us also holds non-commercial files, so check each one.
 - Profiles that use any CC BY-SA photo are CC BY-SA 4.0, profiles from CC0 photos only are CC0 1.0.
 - About 5 varied scenes make a good profile. Variety matters more than clean settings: on the 77D, dropping the
