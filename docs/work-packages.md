@@ -73,4 +73,8 @@ Decided by the owner on 2026-12-23:
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
 open window, Linux and macOS (cannot be tested here), AI models.
 
+Wanted by the owner on 2026-12-24: a comparison slider for the view before the edits. A line on the photo that can be moved, on one side the
+photo before the edits, on the other side with them. Both pictures of the window's size are kept in graphics memory already, so moving the
+line must not calculate the photo again. To be solved: two different results of noise reduction for one photo while zooming and moving.
+
 After C12 comes the import from the camera, with its own packages in `import-plan.md`.
