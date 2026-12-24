@@ -2,7 +2,6 @@
     "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
     "dependencies": [
         "eigen3",
-        "gtest",
         "nlohmann-json",
         "spirv-headers",
         {
@@ -18,5 +17,15 @@
         "vulkan-memory-allocator",
         "shaderc",
         "zlib"
-    ]
+    ],
+    "features": {
+        "tests": {
+            "description": "For BUILD_UNIT_TESTS",
+            "dependencies": [ "gtest" ]
+        },
+        "development": {
+            "description": "For BUILD_DESKTOP_DEV",
+            "dependencies": [ "mimalloc", "vulkan-validationlayers" ]
+        }
+    }
 }

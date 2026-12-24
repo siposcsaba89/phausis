@@ -10,7 +10,8 @@ December 2026. The napalm changes are already on its `master`. Read "Setting up 
    for libjxl 0.9 and later. `vcpkg-configuration.json` (manifest mode) deliberately still points to the unpatched
    port, because its vcpkg baseline has libjxl 0.8.2. Move both baselines together if manifest mode is ever used.
 3. Install the packages listed in `vcpkg.json` in classic mode (not manifest mode), triplet `x64-windows`, with
-   `vcpkg_custom_ports/ports` as overlay for dng-sdk and xmp-toolkit-sdk.
+   `vcpkg_custom_ports/ports` as overlay for dng-sdk and xmp-toolkit-sdk. The feature `tests` lists what
+   `BUILD_UNIT_TESTS` needs, `development` what `BUILD_DESKTOP_DEV` needs. The program itself needs neither.
 4. Create `CMakeUserPresets.json`. It is not in git because its paths are machine specific. The working one uses:
    - generator `Ninja Multi-Config`, binary dir `build/clang-cl`
    - toolchain file `<vcpkg>/scripts/buildsystems/vcpkg.cmake`
