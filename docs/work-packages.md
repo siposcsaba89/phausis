@@ -47,6 +47,7 @@ Update the state column when a package is merged.
 | C20 | Overview map while zoomed in: the small whole photo with a frame for the visible part, click or drag moves the view, can be hidden. Uses the same small picture as C19 | C19 | Done |
 | C21 | Colours of the screen: wide screens and monitor profiles, with the choice automatic, standard or wide. Packages M1 to M3 of [colour-output-plan.md](colour-output-plan.md). Files in Display P3 (W1, W2) only if the owner wants them | Structure steps 1 to 4 | M1 and M2 done, M3 open |
 | C22 | Settings window with a button in the title bar, for gallery and editor. General: language, colours of the screen, and what else is chosen only once. Keys: all actions by area with their keys, from the table in `logic/actions.h`, searchable; then changing a key, with a warning when it is taken, and back to the default. The hints on the buttons show the changed key. No second list of keys anywhere | C21, after the review of 2026-12-24 | Planned |
+| C23 | Learn the look of the own camera from the own raw photos: packages P1 to P12 of [learn-look-plan.md](learn-look-plan.md) | C22 for the window part | Planned |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 
