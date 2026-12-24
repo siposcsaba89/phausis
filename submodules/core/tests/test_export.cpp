@@ -1,4 +1,5 @@
 #include <fstream>
+#include <thread>
 #include <core/command_list.h>
 #include <core/export.h>
 #include "workspace_support.h"
@@ -119,6 +120,40 @@ TEST_F(Export, ClosingFinishesTheFileBeingWrittenAndCancelsTheRest)
     EXPECT_EQ(job.items[1].result->error().code, ErrorCode::Cancelled);
 }
 
+TEST_F(Export, TwoAtOnceKeepTheirErrorsNamesAndTheCancel)
+{
+    renderer->has_little_memory = false;
+    const model::PhotoId missing{"D:/photos/missing.CR2"};
+    const uint64_t with_error = core::startExport(*workspace, {A, missing, B}, {FOLDER}).value();
+    workspace->runPending();
+    ASSERT_EQ(workers->waiting.size(), 2u);
+    workers->runOne(1);
+    settle();
+    const auto & items = workspace->jobs().find(with_error)->items;
+    EXPECT_EQ(items[0].result->value().file.filename(), "a.jpg");
+    EXPECT_EQ(items[1].result->error().code, ErrorCode::NotFound);
+    EXPECT_EQ(items[2].result->value().file.filename(), "b.jpg");
+
+    const uint64_t cancelled = core::startExport(*workspace, {A, B, C}, {FOLDER}).value();
+    workspace->runPending();
+    ASSERT_EQ(workers->waiting.size(), 2u);
+    ASSERT_TRUE(workspace->jobs().cancel(cancelled));
+    workers->runOne(1);
+    workers->runOne();
+    settle();
+    const core::Job & job = *workspace->jobs().find(cancelled);
+    EXPECT_TRUE(job.isFinished());
+    EXPECT_EQ(job.items[0].result->value().file.filename(), "a (2).jpg");
+    EXPECT_EQ(job.items[1].result->value().file.filename(), "b (2).jpg");
+    EXPECT_EQ(job.items[2].result->error().code, ErrorCode::Cancelled);
+    EXPECT_FALSE(files->files.contains(FOLDER / "c.jpg"));
+
+    core::startExport(*workspace, {A, SAME_NAME}, {FOLDER}).value();
+    workspace->runPending();
+    EXPECT_EQ(workers->waiting.size(), 1u);
+    settle();
+}
+
 TEST_F(Export, DiskKeepsForeignFilesAndReplacesOwnOnes)
 {
     const auto disk = std::make_shared<core::DiskFileSystem>();
@@ -130,12 +165,20 @@ TEST_F(Export, DiskKeepsForeignFilesAndReplacesOwnOnes)
     core::ExportFiles exports(disk, folder / "data" / "exports.json");
     for (int i = 0; i < 2; ++i)
     {
-        const auto written = exports.write(disk_writer, {}, {}, {folder, "a", true}, {});
+        std::set<fs::path> keep;
+        const auto written = exports.write(disk_writer, {}, {}, {folder, "a", true}, keep);
         ASSERT_TRUE(written) << written.error().message;
         EXPECT_EQ(written->filename(), "a (2).jpg");
     }
     EXPECT_EQ(disk->read(folder / "a.jpg", 100).value(), "foreign");
-    EXPECT_FALSE(exports.write(disk_writer, {}, {}, {folder / "missing", "a"}, {}));
+    std::set<fs::path> keep;
+    EXPECT_FALSE(exports.write(disk_writer, {}, {}, {folder / "missing", "a"}, keep));
+    std::vector<std::thread> threads;
+    for (int i = 0; i < 4; ++i)
+        threads.emplace_back([&] { EXPECT_TRUE(exports.write(disk_writer, {}, {}, {folder, "same", true}, keep)); });
+    for (std::thread & thread : threads)
+        thread.join();
+    EXPECT_EQ(keep.size(), 4u);
     fs::remove_all(folder);
 }
 

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 #include <nlohmann/json.hpp>
+#include "exceptions.h"
 
 namespace fs = std::filesystem;
 
@@ -93,9 +94,9 @@ ExportFiles::ExportFiles(std::shared_ptr<FileSystem> files, fs::path list_file) 
 }
 
 model::Result<fs::path> ExportFiles::write(model::ImageWriter & writer, const model::Image & image,
-    const ImageOptions & options, const ExportTarget & target, const std::set<fs::path> & keep)
+    const ImageOptions & options, const ExportTarget & target, std::set<fs::path> & keep)
 {
-    const std::lock_guard lock(m_mutex);
+    std::unique_lock lock(m_mutex);
     const auto folder = m_files->realPath(target.folder);
     if (!folder)
         return std::unexpected(folder.error());
@@ -104,14 +105,22 @@ model::Result<fs::path> ExportFiles::write(model::ImageWriter & writer, const mo
     for (int number = 1;; ++number)
     {
         const fs::path file = *folder / numbered(target.name, number, tiff ? ".tif" : ".jpg");
+        m_written.wait(lock, [&] { return !m_writing.contains(file); });
         const bool exists = m_files->exists(file);
         if (exists && !(target.replace && !keep.contains(file) && isOwn(file)))
             continue;
         const auto existing = exists ? model::ExistingFile::Replace : model::ExistingFile::Keep;
-        const auto written = tiff ? writer.writeTiff(image, file, *tiff, existing) :
-            writer.writeJpeg(image, file, *jpeg, existing);
+        m_writing.insert(file);
+        lock.unlock();
+        const auto written = withoutExceptions([&] {
+            return tiff ? writer.writeTiff(image, file, *tiff, existing) : writer.writeJpeg(image, file, *jpeg, existing);
+        });
+        lock.lock();
+        m_writing.erase(file);
+        m_written.notify_all();
         if (written)
         {
+            keep.insert(file);
             remember(file);
             return file;
         }

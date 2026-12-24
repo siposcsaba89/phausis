@@ -17,7 +17,7 @@ const napalm::DeviceRequirements REQUIREMENTS{16200, 256};
 
 const int32_t LARGE_TILE = 1024;
 const int32_t SMALLEST_TILE = 256;
-const uint64_t MEMORY_FOR_LARGE_TILES = uint64_t(4) << 30;
+const uint64_t MUCH_MEMORY = uint64_t(4) << 30;
 const size_t MOST_FREE_BUFFERS = 16;
 const size_t LARGEST_FREE_BUFFER = size_t(1) << 20;
 const uint64_t MEMORY_FOR_TILES = uint64_t(200) << 20; /// about, for the large ones
@@ -213,6 +213,11 @@ NapalmGpu::~NapalmGpu() = default;
 model::Size NapalmGpu::maxImageSize() const
 {
     return {device().max_image_width, device().max_image_height};
+}
+
+bool NapalmGpu::hasLittleMemory() const
+{
+    return device().shares_memory_with_cpu || m_memory < MUCH_MEMORY;
 }
 
 const napalm::DeviceInfo & NapalmGpu::device() const
@@ -495,8 +500,7 @@ void NapalmGpu::startDetail(const model::PhotoInfo & info, const DetailSettings 
     const cvl::DetailNoise & noise = noiseOf(info);
     const cvl::DetailValues values = detailValues(settings, isoOf(info));
     const color::Rect2i & area = info.sensor.linearization.active_area;
-    const bool is_small = device().shares_memory_with_cpu || m_memory < MEMORY_FOR_LARGE_TILES;
-    for (int32_t tile = is_small ? LARGE_TILE / 2 : LARGE_TILE;; tile /= 2)
+    for (int32_t tile = hasLittleMemory() ? LARGE_TILE / 2 : LARGE_TILE;; tile /= 2)
     {
         try
         {

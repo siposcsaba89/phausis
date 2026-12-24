@@ -57,4 +57,9 @@ void GpuRenderer::compare(const model::PhotoId & photo, std::shared_ptr<const mo
 {
     m_scheduler->compare(photo, std::move(edited), std::move(before));
 }
+
+bool GpuRenderer::hasLittleMemory() const
+{
+    return m_scheduler->hasLittleMemory();
+}
 }

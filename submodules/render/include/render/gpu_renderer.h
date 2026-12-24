@@ -47,6 +47,7 @@ public:
     void forget(const model::PhotoId & photo) override;
     void compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
         std::shared_ptr<const model::EditState> before) override;
+    bool hasLittleMemory() const override;
 private:
     std::unique_ptr<Scheduler> m_scheduler;
 };

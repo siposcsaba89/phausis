@@ -150,6 +150,11 @@ void Scheduler::compare(const model::PhotoId & photo, std::shared_ptr<const mode
     m_render_work.notify_all();
 }
 
+bool Scheduler::hasLittleMemory() const
+{
+    return m_has_little_memory;
+}
+
 std::optional<DetailSettings> Scheduler::comparedDetail(const RenderWork & work, const Photo & photo) const
 {
     if (!m_comparison || m_comparison->photo != work.request.photo || m_comparison->edited == m_comparison->before ||
@@ -535,7 +540,10 @@ void Scheduler::freeMemory(Lock & lock, size_t needed)
 Gpu & Scheduler::gpu()
 {
     if (!m_gpu)
+    {
         m_gpu = m_create_gpu();
+        m_has_little_memory = m_gpu->hasLittleMemory();
+    }
     return *m_gpu;
 }
 

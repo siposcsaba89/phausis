@@ -25,7 +25,7 @@ namespace common
 {
 namespace
 {
-constexpr size_t WORKER_THREADS = 2;
+constexpr size_t WORKER_THREADS = 3; /// two write exported photos, so one is free for the photo the user opens
 }
 
 Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,

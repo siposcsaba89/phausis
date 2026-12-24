@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +49,7 @@ public:
     void forget(const model::PhotoId & photo) override;
     void compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
         std::shared_ptr<const model::EditState> before) override;
+    bool hasLittleMemory() const override;
 private:
     struct RenderWork
     {
@@ -173,6 +175,7 @@ private:
     std::map<model::PhotoId, Photo> m_photos;
     std::optional<model::PhotoId> m_visible_photo;
     std::optional<Comparison> m_comparison;
+    std::atomic<bool> m_has_little_memory = true;
 
     std::unique_ptr<Gpu> m_gpu; /// this and the next members belong to the render thread
     bool m_gpu_was_prepared = false;

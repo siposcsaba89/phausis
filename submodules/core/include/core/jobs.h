@@ -90,6 +90,8 @@ public:
     /// Becomes true with a cancel. For work on another thread that can stop in the middle.
     std::shared_ptr<const std::atomic<bool>> stopFlag() const;
     void report(float progress);
+    /// Changes JobOptions::at_once for the photos that wait.
+    void setAtOnce(size_t photos);
     /// Makes room for the next photo. Only the first call counts, and none after a cancel.
     void finish(model::Result<JobResult> result);
 private:
