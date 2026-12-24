@@ -14,6 +14,8 @@ option(BUILD_DESKTOP_DEV "Build the window with a test renderer and its checks, 
 set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 add_library(desktop_logic STATIC
+    src/logic/compare_line.cpp
+    src/logic/compare_line.h
     src/logic/controls.cpp
     src/logic/controls.h
     src/logic/crop_frame.cpp
@@ -145,6 +147,8 @@ add_library(desktop_app STATIC
     src/app/application.h
     src/app/change_steps.cpp
     src/app/change_steps.h
+    src/app/comparison.cpp
+    src/app/comparison.h
     src/app/crop_element.cpp
     src/app/crop_element.h
     src/app/curve_element.cpp
@@ -249,6 +253,7 @@ add_dependencies(pixellight desktop_files)
 if (BUILD_DESKTOP_DEV)
     add_library(desktop_dev STATIC
         dev/checks.cpp
+        dev/comparison_checks.cpp
         dev/crop_checks.cpp
         dev/explorer_checks.cpp
         dev/export_checks.cpp

@@ -21,6 +21,8 @@ struct DevOptions
     bool fake_renderer = false;
     int delay = 0;
     bool measure = false;
+    bool compare = false;
+    std::optional<uint64_t> graphics_memory;
     bool gallery = false;
     dev::Part part;
     bool scroll = false;
@@ -41,6 +43,12 @@ DevOptions readOptions(int count, char ** arguments)
             options.fake_renderer = true;
         else if (argument == "--measure")
             options.measure = true;
+        else if (argument == "--measure-comparison")
+            options.compare = true;
+        else if (argument == "--copy-pictures")
+            options.start.graphics.shares_pictures = false;
+        else if (next && argument == "--graphics-memory")
+            options.graphics_memory = uint64_t(std::atoll(arguments[++i])) << 20;
         else if (argument == "--check-gallery")
             options.gallery = true;
         else if (argument == "--show-window")
@@ -132,6 +140,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.gallery ? dev::runGalleryChecks(application, script, options.part) :
         options.scroll ? dev::runScrollCheck(application, script) :
         options.measure ? dev::runMeasurements(application, script) :
+        options.compare ? dev::measureComparison(application, script) :
         dev::runScreenshots(application, script, *options.screenshots);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();
@@ -157,9 +166,10 @@ int main(int count, char ** arguments)
 {
     system::useParentConsole();
     DevOptions options = readOptions(count, arguments);
-    CreateRenderer create_renderer = [](gpu::Graphics & graphics) {
+    CreateRenderer create_renderer = [&options](gpu::Graphics & graphics) {
         return std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
-            render::RendererOptions{.display = graphics.display()});
+            render::RendererOptions{.display = graphics.display(),
+                .graphics_memory = options.graphics_memory});
     };
     std::shared_ptr<dev::PreviewRenderer> test_renderer;
     if (options.fake_renderer)
@@ -169,7 +179,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    if (options.checks || options.catalogue || options.measure || options.gallery || options.scroll || options.screenshots)
+    if (options.checks || options.catalogue || options.measure || options.compare || options.gallery || options.scroll || options.screenshots)
         return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
     return runDesktop(std::move(options.start), std::move(create_renderer));
 }

@@ -1,6 +1,7 @@
 #include "gpu/display_pictures.h"
 
 #include <algorithm>
+#include <span>
 
 namespace desktop::gpu
 {
@@ -43,6 +44,18 @@ void DisplayPictures::stop()
     const std::lock_guard lock(m_mutex);
     m_stopped = true;
     m_changed.notify_all();
+}
+
+void DisplayPictures::trim()
+{
+    const std::lock_guard lock(m_mutex);
+    for (Slot & slot : std::span(m_slots).subspan(USUAL_COUNT))
+        if (slot.free && slot.size != model::Size())
+        {
+            m_device.wait(slot.last_use);
+            slot.size = {};
+            slot.image = {};
+        }
 }
 
 void DisplayPictures::giveBack(int index, uint64_t last_use)

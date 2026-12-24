@@ -12,6 +12,7 @@
 #include <common/program.h>
 #include <common/settings.h>
 #include <core/workspace.h>
+#include "app/comparison.h"
 #include "app/dialogs.h"
 #include "app/explorer.h"
 #include "app/export_dialog.h"
@@ -102,6 +103,7 @@ public:
     Editor & editor();
     CurveTool & curve();
     CropTool & crop();
+    const Comparison & comparison() const;
     Gallery & gallery();
     Explorer & explorer();
     FileTasks & files();
@@ -162,6 +164,8 @@ private:
     void removeCurvePoint() override;
     void pressPhoto(model::Point point) override;
     void doubleClickPhoto(model::Point point) override;
+    void pressCompareLine(model::Point point) override;
+    void centreCompareLine() override;
     void pressCrop(model::Point point) override;
     void chooseCropRatio(const std::string & name) override;
     void turnWheel(float steps, model::Point point) override;
@@ -238,6 +242,8 @@ private:
     void paint();
     void drawNow();
     void requestPicture();
+    /// While the photo is compared. The request is for the edited side.
+    void requestPair(const core::Document & document, model::RenderRequest edited);
     /// Of the picture, not of the controls.
     std::shared_ptr<const model::EditState> pictureState() const;
     /// The photo as it was at first, with the crop it has now. Null without a photo.
@@ -245,8 +251,16 @@ private:
     void toggleBefore();
     /// Every change goes back to the photo with its edits.
     void updateBefore();
+    /// Ends also when the photo is not shown any more or a tool starts. Edits do not end it.
+    void toggleComparison();
+    void stopComparison();
     void requestTones();
+    bool hasNewPicture();
     void takePicture();
+    void takePair();
+    /// False when it cannot be shown.
+    bool showPicture(FinishedPicture & picture, gpu::PictureSide side);
+    void placePicture();
     PictureOutline pictureOutline() const;
     void takeTones();
     void showTones();
@@ -307,6 +321,9 @@ private:
     bool m_before_toggled = false;
     std::optional<FinishedPicture> m_on_screen; /// only an image of the graphics chip
     std::optional<FinishedPicture> m_kept; /// the other one of before and after, so switching calculates nothing
+    std::unique_ptr<Comparison> m_comparison;
+    bool m_pair_is_outdated = false; /// another one is needed as soon as the last one is there
+    std::optional<FinishedPicture> m_late_picture; /// from the end of a comparison
     uint64_t m_told_detail_skipped = 0; /// the last photo with this notice
     color::Geometry m_image_geometry; /// of the image that belongs into the view
     std::optional<ImageView> m_crop_view; /// while the crop tool is open

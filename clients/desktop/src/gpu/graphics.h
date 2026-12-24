@@ -18,6 +18,7 @@ namespace desktop::gpu
 struct GraphicsOptions
 {
     bool validation = false;
+    bool shares_pictures = true; /// false is for tests: as if the chip of the window could not run the kernels
 };
 
 using Picture = std::variant<model::Image, std::shared_ptr<DisplayPicture>>;
@@ -33,7 +34,9 @@ public:
 
     /// See Screen::draw().
     model::Result<bool> draw(model::Size window, const std::function<void()> & paint);
-    model::Result<void> show(Picture picture);
+    model::Result<void> show(Picture picture, PictureSide side = PictureSide::Edited);
+    /// Ends the comparison of both sides and gives back its memory.
+    model::Result<void> hideBefore();
     /// Clipped pixels of the picture get a colour.
     void markClipping(bool mark);
 
@@ -41,7 +44,7 @@ public:
     Device & device();
     UiRenderer & renderer();
     Screen & screen();
-    const UiTexture & picture() const;
+    const UiTexture & picture(PictureSide side = PictureSide::Edited) const;
     ThumbnailAtlas & thumbnails();
     /// For the renderer. Null when the chip of the window cannot run the kernels.
     const std::shared_ptr<DisplayPictures> & display() const;

@@ -30,6 +30,7 @@ constexpr float PICK_RADIUS = 5.0f; /// dp
 constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
 constexpr float CROP_MARGIN = 14.0f; /// dp around the photo, for the handles
 constexpr float CROP_REACH = 12.0f; /// dp
+constexpr float LINE_MARGIN = 17.0f; /// dp; the handle of the comparison stays on the photo
 constexpr double NEVER = std::numeric_limits<double>::infinity();
 
 double now()
@@ -112,6 +113,7 @@ Application::~Application()
     m_steps.reset();
     m_progress.reset();
     m_dialogs.reset();
+    m_comparison.reset();
     m_pictures.reset();
     m_explorer.reset();
     m_tones.reset();
@@ -172,8 +174,8 @@ model::Result<void> Application::start()
     if (!graphics)
         return std::unexpected(graphics.error());
     m_graphics = std::move(*graphics);
-    auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(),
-        m_graphics->thumbnails(), m_texts, *this);
+    auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(gpu::PictureSide::Edited),
+        m_graphics->picture(gpu::PictureSide::Before), m_graphics->thumbnails(), m_texts, *this);
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
@@ -183,6 +185,7 @@ model::Result<void> Application::start()
     m_renderer = m_create_renderer(*m_graphics);
     startCore(std::move(*lock));
     m_pictures = std::make_unique<PictureSource>(m_renderer, m_wake_up.signal());
+    m_comparison = std::make_unique<Comparison>(m_renderer, *m_pictures, m_wake_up.signal());
     m_tones = std::make_unique<ToneSource>(m_renderer, m_wake_up.signal());
 
     if (!m_options.native_title_bar)
@@ -354,7 +357,7 @@ void Application::changeLanguage()
     m_dialogs->pullToFront();
     m_ui->showHistogram(m_statistics.transform(shapeOf));
     showTones();
-    m_ui->placePicture(pictureOutline());
+    placePicture();
 }
 
 bool Application::close()
@@ -409,11 +412,11 @@ bool Application::isMoving() const
 bool Application::isSettled() const
 {
     if (!m_editor->opening().empty() || m_paths_done != m_path_number || isMoving() || m_reasons.any() || m_prepared ||
-        m_pictures->hasPicture() || !m_gallery->isIdle() || !m_steps->isIdle())
+        m_pictures->hasPicture() || m_late_picture || m_pair_is_outdated || !m_gallery->isIdle() || !m_steps->isIdle())
         return false;
     if (m_in_gallery)
         return m_photo_data->isIdle() && m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
-    return m_shown.number == m_requests.last() && !m_tones->isBusy() &&
+    return m_shown.number == m_requests.last() && !m_tones->isBusy() && !(m_comparison->isOn() && m_comparison->isBusy()) &&
         m_shown.photo_number == m_editor->photoNumber() && m_ui->context().GetNextUpdateDelay() > 0.1;
 }
 
@@ -474,13 +477,13 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     if (m_view.isMoving())
         m_reasons.add(DrawReason::Zoom);
-    if (m_pictures->hasPicture() || m_tones->hasTones())
+    if (hasNewPicture() || m_tones->hasTones())
         m_reasons.add(DrawReason::Picture);
     if (isWaitingForPhoto())
         return m_running;
     if (!m_prepared && m_reasons.any())
         prepare();
-    if (m_prepared && (m_pictures->hasPicture() || now() >= m_hold_until))
+    if (m_prepared && (hasNewPicture() || now() >= m_hold_until))
         paint();
     return m_running;
 }
@@ -615,6 +618,7 @@ void Application::showGallery()
     finishKeys();
     m_ui->leaveTextField();
     m_in_gallery = true;
+    stopComparison();
     m_before.reset();
     m_kept.reset();
     m_reasons.add(DrawReason::Gallery);
@@ -700,6 +704,7 @@ WindowContent Application::content() const
     content.help = m_help;
     content.marks_clipping = m_marks_clipping;
     content.shows_before = m_before.has_value();
+    content.compares = m_comparison->isOn();
     const std::shared_ptr<const model::EditState> before = stateBefore();
     content.can_show_before = before && *before != *m_editor->shownState();
     content.tool = m_tool;
@@ -747,6 +752,7 @@ void Application::prepare()
     if (m_view_photo != m_editor->photoNumber())
     {
         m_view_photo = m_editor->photoNumber();
+        stopComparison();
         m_before.reset();
         m_kept.reset();
         m_files->photoOpened();
@@ -823,6 +829,8 @@ void Application::requestPicture()
     request.region = m_crop_view ? model::Rect() : m_view.region();
     request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures->copies(), isMoving());
     const bool toggled = std::exchange(m_before_toggled, false);
+    if (m_comparison->isOn())
+        return requestPair(*document, std::move(request));
     const std::optional<uint64_t> number = m_requests.next(m_editor->photoNumber(), request);
     if (!number)
         return;
@@ -841,6 +849,43 @@ void Application::requestPicture()
         m_kept->render.output_size != m_asked.render.output_size))
         m_kept.reset();
     m_pictures->request(m_asked);
+}
+
+void Application::requestPair(const core::Document & document, model::RenderRequest edited)
+{
+    m_comparison->collect();
+    if (m_comparison->isWaiting())
+    {
+        m_pair_is_outdated = true;
+        return;
+    }
+    m_pair_is_outdated = false;
+    model::RenderRequest before = document.renderRequest(stateBefore());
+    before.region = edited.region;
+    before.output_size = pictureSize(m_view.size(), m_pictures->copies(), m_view.isMoving() || m_panning);
+    m_comparison->prepare(edited, before);
+    const auto ask = [&](gpu::PictureSide side, PictureRequests & requests, model::RenderRequest request) {
+        const std::optional<uint64_t> number = requests.next(m_editor->photoNumber(), request);
+        if (!number)
+            return;
+        request.may_be_unfinished = true;
+        PictureRequest asked{*number, m_editor->photoNumber(), m_image_geometry, std::move(request)};
+        if (side == gpu::PictureSide::Edited)
+            m_asked = asked;
+        m_hold_until = now() + HOLD_TIME;
+        for (const auto & known : {m_on_screen, m_kept})
+            if (known && known->photo_number == asked.photo_number && asksForSame(known->render, asked.render))
+            {
+                FinishedPicture picture = *known;
+                picture.number = *number;
+                return m_comparison->put(side, std::move(picture));
+            }
+        m_comparison->request(side, std::move(asked));
+    };
+    ask(gpu::PictureSide::Edited, m_requests, std::move(edited));
+    ask(gpu::PictureSide::Before, m_comparison->requestsBefore(), std::move(before));
+    m_on_screen.reset();
+    m_kept.reset();
 }
 
 void Application::requestTones()
@@ -873,49 +918,105 @@ void Application::showTones()
     m_ui->showTones(showsBefore(background) ? m_curve_inputs : std::nullopt, after);
 }
 
+bool Application::hasNewPicture()
+{
+    if (!m_comparison->isOn())
+        return m_pictures->hasPicture() || m_late_picture;
+    m_comparison->collect();
+    return m_comparison->isReady();
+}
+
 void Application::takePicture()
 {
-    std::optional<FinishedPicture> finished = m_pictures->take();
-    if (finished && finished->photo_number == m_editor->photoNumber())
+    if (m_comparison->isOn())
+        takePair();
+    else
     {
-        if (m_shown.photo_number != finished->photo_number)
-            m_shown.region.reset();
-        m_shown.number = finished->number;
-        m_shown.photo_number = finished->photo_number;
-        const bool can_be_kept = finished->picture &&
-            std::holds_alternative<std::shared_ptr<gpu::DisplayPicture>>(*finished->picture);
-        m_on_screen = can_be_kept ? finished : std::nullopt;
-        model::Result<void> shown = finished->picture ? m_graphics->show(std::move(*finished->picture)) :
-            std::unexpected(finished->picture.error());
-        if (!shown)
+        std::optional<FinishedPicture> finished = m_pictures->take();
+        std::optional<FinishedPicture> late = std::exchange(m_late_picture, std::nullopt);
+        if (!finished)
+            finished = std::move(late);
+        if (finished && finished->photo_number == m_editor->photoNumber())
         {
-            std::fprintf(stderr, "Picture %llu: %s\n", static_cast<unsigned long long>(finished->number),
-                shown.error().message.c_str());
-            m_editor->showNotice(couldNotShow(shown.error()));
-        }
-        else
-        {
-            m_shown.region = finished->render.region;
-            m_shown.geometry = finished->geometry;
-            m_statistics = finished->statistics;
-            if (!m_before)
-                m_fringes_missing = finished->fringes_missing;
-            m_ui->showHistogram(m_statistics.transform(shapeOf));
-            showTones();
-            if (finished->detail_skipped && std::exchange(m_told_detail_skipped, finished->photo_number) != finished->photo_number)
-                m_editor->showNotice(detailSkipped());
-            m_ui->show(content());
-            if (!finished->has_detail && finished->number == m_requests.last())
+            const bool can_be_kept = finished->picture &&
+                std::holds_alternative<std::shared_ptr<gpu::DisplayPicture>>(*finished->picture);
+            m_on_screen = can_be_kept ? finished : std::nullopt;
+            if (showPicture(*finished, gpu::PictureSide::Edited) && !finished->has_detail &&
+                finished->number == m_requests.last())
             {
                 m_asked.number = m_requests.nextFinished();
                 m_asked.render.may_be_unfinished = false;
                 m_pictures->request(m_asked);
             }
-            if (m_first_picture == 0.0)
-                m_first_picture = system::millisecondsSinceStart();
         }
     }
+    placePicture();
+}
+
+void Application::takePair()
+{
+    if (!m_comparison->isReady())
+        return;
+    Comparison::Pair pair = m_comparison->take();
+    for (auto * picture : {&pair.edited, &pair.before})
+    {
+        const bool is_edited = picture == &pair.edited;
+        const gpu::PictureSide side = is_edited ? gpu::PictureSide::Edited : gpu::PictureSide::Before;
+        if (!*picture)
+            continue;
+        if (!showPicture(**picture, side))
+            return stopComparison();
+        PictureRequests & requests = is_edited ? m_requests : m_comparison->requestsBefore();
+        if (!(*picture)->has_detail && (*picture)->number == requests.last())
+            m_comparison->finish(side, requests);
+    }
+    if (m_pair_is_outdated)
+        m_reasons.add(DrawReason::Zoom);
+}
+
+bool Application::showPicture(FinishedPicture & picture, gpu::PictureSide side)
+{
+    const bool is_edited = side == gpu::PictureSide::Edited;
+    if (m_shown.photo_number != picture.photo_number)
+        m_shown.region.reset();
+    if (is_edited)
+        m_shown.number = picture.number;
+    m_shown.photo_number = picture.photo_number;
+    const model::Result<void> shown = picture.picture ? m_graphics->show(std::move(*picture.picture), side) :
+        std::unexpected(picture.picture.error());
+    if (!shown)
+    {
+        std::fprintf(stderr, "Picture %llu: %s\n", static_cast<unsigned long long>(picture.number),
+            shown.error().message.c_str());
+        m_editor->showNotice(couldNotShow(shown.error()));
+        return false;
+    }
+    m_shown.region = picture.render.region;
+    m_shown.geometry = picture.geometry;
+    if (is_edited)
+    {
+        m_statistics = picture.statistics;
+        if (!m_before)
+            m_fringes_missing = picture.fringes_missing;
+        m_ui->showHistogram(m_statistics.transform(shapeOf));
+        showTones();
+    }
+    if (picture.detail_skipped && std::exchange(m_told_detail_skipped, picture.photo_number) != picture.photo_number)
+        m_editor->showNotice(detailSkipped());
+    m_ui->show(content());
+    if (m_first_picture == 0.0)
+        m_first_picture = system::millisecondsSinceStart();
+    return true;
+}
+
+void Application::placePicture()
+{
     m_ui->placePicture(pictureOutline());
+    if (!m_comparison->isShown())
+        return m_ui->splitPicture(std::nullopt);
+    CompareLine & line = m_comparison->line();
+    line.setRoom(visiblePart(m_view.place({}), m_view.canvas()), LINE_MARGIN * windowScale());
+    m_ui->splitPicture(Ui::Split{line.room(), line.position(), line.isDragging()});
 }
 
 std::shared_ptr<const model::EditState> Application::pictureState() const
@@ -936,6 +1037,7 @@ std::shared_ptr<const model::EditState> Application::stateBefore() const
 void Application::toggleBefore()
 {
     leaveControls();
+    stopComparison();
     if (m_before)
         m_before.reset();
     else if (const auto state = stateBefore(); state && *state != *m_editor->shownState())
@@ -946,9 +1048,39 @@ void Application::toggleBefore()
     m_before_toggled = true;
 }
 
+void Application::toggleComparison()
+{
+    leaveControls();
+    if (m_comparison->isOn())
+        return stopComparison();
+    const auto state = stateBefore();
+    if (!state || *state == *m_editor->shownState())
+        return;
+    setTool(Tool::None);
+    m_before.reset();
+    m_comparison->start(m_requests.last());
+    m_requests.askAgain();
+}
+
+void Application::stopComparison()
+{
+    if (!m_comparison->isOn())
+        return;
+    Comparison::Left left = m_comparison->stop();
+    m_on_screen = std::move(left.edited);
+    m_kept = std::move(left.before);
+    m_late_picture = std::move(left.late);
+    m_pair_is_outdated = false;
+    if (const auto hidden = m_graphics->hideBefore(); !hidden)
+        fail(hidden.error());
+    m_reasons.add(DrawReason::Picture);
+}
+
 void Application::updateBefore()
 {
     const core::Document * document = m_editor->document();
+    if (m_in_gallery || !document || m_tool != Tool::None)
+        stopComparison();
     if (m_before && (m_in_gallery || !document || document->revision() != m_before->revision || m_editor->isChanging() ||
         m_tool != Tool::None))
     {
@@ -1174,6 +1306,8 @@ void Application::handleMotion(SDL_Event & event)
         m_crop->move(point);
     else if (m_tool == Tool::Crop && event.motion.state == 0)
         m_ui->showCropPointer(m_crop->partAt(point));
+    if (m_comparison->line().move(point.x))
+        m_reasons.add(DrawReason::Pointer);
     if (m_pick && std::hypot(point.x - m_pick->x, point.y - m_pick->y) > CLICK_DISTANCE * windowScale())
         m_pick.reset();
     if (m_panning && !m_pick)
@@ -1182,7 +1316,8 @@ void Application::handleMotion(SDL_Event & event)
         m_panning = point;
         m_reasons.add(DrawReason::Zoom);
     }
-    const bool drags_ui = event.motion.state != 0 && !isMoving() && !m_curve->isDragging() && !m_crop->isDragging();
+    const bool drags_ui = event.motion.state != 0 && !isMoving() && !m_curve->isDragging() && !m_crop->isDragging() &&
+        !m_comparison->line().isDragging();
     if (before != m_ui->context().GetHoverElement() || drags_ui)
         m_reasons.add(DrawReason::Pointer);
 }
@@ -1192,6 +1327,7 @@ void Application::stopPointer()
     m_curve->release();
     m_editor->releaseSlider();
     m_crop->release();
+    m_comparison->line().release();
     if (m_panning)
         m_reasons.add(DrawReason::Zoom);
     m_panning.reset();
@@ -1307,6 +1443,7 @@ bool Application::run(KeyCommand command)
     case KeyCommand::FullScreen: toggleFullScreen(); break;
     case KeyCommand::MarkClipping: act(UiAction::MarkClipping); break;
     case KeyCommand::ShowBefore: act(UiAction::ShowBefore); break;
+    case KeyCommand::Compare: act(UiAction::Compare); break;
     case KeyCommand::PickWhiteBalance: act(UiAction::PickWhiteBalance); break;
     case KeyCommand::Crop: setTool(m_tool == Tool::Crop ? Tool::None : Tool::Crop); break;
     case KeyCommand::TurnLeft: turn(-1); break;
@@ -1378,6 +1515,7 @@ bool Application::moveInGallery(KeyCommand command)
     case KeyCommand::ToggleZoom:
     case KeyCommand::MarkClipping:
     case KeyCommand::ShowBefore:
+    case KeyCommand::Compare:
     case KeyCommand::PickWhiteBalance:
     case KeyCommand::Crop:
     case KeyCommand::TurnLeft:
@@ -1396,6 +1534,8 @@ void Application::cancel()
         m_help.clear();
     else if (!m_in_gallery && m_before)
         toggleBefore();
+    else if (m_comparison->isOn())
+        stopComparison();
     else if (m_tool == Tool::Picker)
         setTool(Tool::None);
     else if (m_tool == Tool::Crop && !m_ui->isTyping())
@@ -1688,6 +1828,10 @@ void Application::act(UiAction action)
         if (m_tool != Tool::Crop)
             toggleBefore();
         break;
+    case UiAction::Compare:
+        if (m_tool != Tool::Crop)
+            toggleComparison();
+        break;
     case UiAction::Adjust: setTool(Tool::None); break;
     case UiAction::Crop: setTool(Tool::Crop); break;
     case UiAction::TurnLeft: turn(-1); break;
@@ -1869,6 +2013,16 @@ void Application::pressPhoto(model::Point point)
         m_pick = point;
 }
 
+void Application::pressCompareLine(model::Point point)
+{
+    m_comparison->line().press(point.x);
+}
+
+void Application::centreCompareLine()
+{
+    m_comparison->line().centre();
+}
+
 void Application::pressCrop(model::Point point)
 {
     m_crop->press(point);
@@ -1923,6 +2077,11 @@ CurveTool & Application::curve()
 CropTool & Application::crop()
 {
     return *m_crop;
+}
+
+const Comparison & Application::comparison() const
+{
+    return *m_comparison;
 }
 
 Gallery & Application::gallery()

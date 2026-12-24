@@ -54,6 +54,9 @@ public:
     /// Pixels in the area of the photo.
     virtual void pressPhoto(model::Point point) = 0;
     virtual void doubleClickPhoto(model::Point point) = 0;
+    /// The line between the photo before its edits and with them.
+    virtual void pressCompareLine(model::Point point) = 0;
+    virtual void centreCompareLine() = 0;
     /// The frame of the crop tool.
     virtual void pressCrop(model::Point point) = 0;
     virtual void chooseCropRatio(const std::string & name) = 0;
@@ -77,7 +80,8 @@ class Ui
 {
 public:
     static model::Result<std::unique_ptr<Ui>> create(SDL_Window * window, gpu::UiRenderer & renderer,
-        const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events);
+        const gpu::UiTexture & picture, const gpu::UiTexture & picture_before, gpu::ThumbnailAtlas & thumbnails,
+        const Texts & texts, UiEvents & events);
     ~Ui();
     Ui(const Ui &) = delete;
     Ui & operator=(const Ui &) = delete;
@@ -111,6 +115,16 @@ public:
     bool isCurveVisible() const;
     CurvePointer pointerOnCurve(float x, float y) const;
     void placePicture(PictureOutline outline);
+    struct Split
+    {
+        PixelRect photo; /// its visible part
+        float line = 0.0f;
+        bool is_dragged = false;
+
+        bool operator==(const Split &) const = default;
+    };
+    /// Nothing: the photo has only one side.
+    void splitPicture(const std::optional<Split> & split);
     void showCrop(const PixelRect & frame, bool with_grid);
     /// For the pointer on the photo in the crop tool. Nothing: beside the frame.
     void showCropPointer(std::optional<FramePart> part);
@@ -147,8 +161,8 @@ private:
         std::map<std::string, SDL_Cursor *> m_cursors; /// that the class below does not know
     };
 
-    Ui(SDL_Window * window, const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts,
-        UiEvents & events);
+    Ui(SDL_Window * window, const gpu::UiTexture & picture, const gpu::UiTexture & picture_before,
+        gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events);
     model::Result<void> start(gpu::UiRenderer & renderer);
     bool loadFonts();
     bool createModel();
@@ -166,6 +180,7 @@ private:
 
     SDL_Window * m_window;
     const gpu::UiTexture & m_picture;
+    const gpu::UiTexture & m_picture_before;
     gpu::ThumbnailAtlas & m_thumbnails;
     const Texts & m_texts;
     UiEvents & m_events;
@@ -181,6 +196,8 @@ private:
     HistogramElement * m_histogram = nullptr;
     CurveElement * m_curve = nullptr;
     CropElement * m_crop = nullptr;
+    Rml::Element * m_canvas = nullptr;
+    std::optional<Split> m_split;
     Rml::Element * m_label = nullptr;
     Rml::ObserverPtr<Rml::Element> m_labelled; /// empty while no label is shown
     std::unique_ptr<GalleryView> m_gallery;

@@ -22,6 +22,7 @@ constexpr const char * TIP = "tip"; /// the class of the hidden text for the lab
 
 constexpr float HELP_GAP = 10.0f; /// dp
 constexpr float LABEL_GAP = 6.0f;
+constexpr float SIDE_GAP = 12.0f; /// between the names of the sides, the photo and the line
 
 std::string firstText(const Rml::VariantList & arguments, size_t index = 0)
 {
@@ -110,18 +111,18 @@ void Ui::SystemInterface::SetMouseCursor(const Rml::String & name)
 }
 
 model::Result<std::unique_ptr<Ui>> Ui::create(SDL_Window * window, gpu::UiRenderer & renderer,
-    const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts,
-    UiEvents & events)
+    const gpu::UiTexture & picture, const gpu::UiTexture & picture_before, gpu::ThumbnailAtlas & thumbnails,
+    const Texts & texts, UiEvents & events)
 {
-    std::unique_ptr<Ui> ui(new Ui(window, picture, thumbnails, texts, events));
+    std::unique_ptr<Ui> ui(new Ui(window, picture, picture_before, thumbnails, texts, events));
     if (const auto started = ui->start(renderer); !started)
         return std::unexpected(started.error());
     return ui;
 }
 
-Ui::Ui(SDL_Window * window, const gpu::UiTexture & picture, gpu::ThumbnailAtlas & thumbnails, const Texts & texts,
-    UiEvents & events) :
-    m_window(window), m_picture(picture), m_thumbnails(thumbnails), m_texts(texts), m_events(events), m_system(window)
+Ui::Ui(SDL_Window * window, const gpu::UiTexture & picture, const gpu::UiTexture & picture_before,
+    gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events) :
+    m_window(window), m_picture(picture), m_picture_before(picture_before), m_thumbnails(thumbnails), m_texts(texts), m_events(events), m_system(window)
 {
 }
 
@@ -295,6 +296,7 @@ bool Ui::createModel()
     constructor.Bind("clips_highlights", &m_content.clips_highlights);
     constructor.Bind("marks_clipping", &m_content.marks_clipping);
     constructor.Bind("shows_before", &m_content.shows_before);
+    constructor.Bind("compares", &m_content.compares);
     constructor.Bind("can_show_before", &m_content.can_show_before);
     constructor.Bind("tool", &m_content.tool);
     constructor.Bind("crop_ratios", &m_content.crop_ratios);
@@ -452,6 +454,11 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         if (event.GetParameter("button", 0) == 0)
             m_events.pressPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
     });
+    bind("press_compare_line", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("button", 0) == 0)
+            m_events.pressCompareLine(canvasPoint(mouseOf(event).x, mouseOf(event).y));
+    });
+    bind("centre_compare_line", [this](Rml::Event &, const Arguments &) { m_events.centreCompareLine(); });
     bind("press_crop", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressCrop(canvasPoint(mouseOf(event).x, mouseOf(event).y));
@@ -477,8 +484,10 @@ bool Ui::findElements(Rml::ElementDocument & document)
     auto * curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
     auto * crop = rmlui_dynamic_cast<CropElement *>(document.GetElementById("crop"));
     Rml::Element * label = document.GetElementById("label");
+    Rml::Element * canvas = photo ? photo->Closest(".canvas") : nullptr;
     if (!gallery || !gallery->QuerySelector(".cells") || !document.GetElementById("tree") || !photo || !histogram ||
-        !curve || !crop || !label)
+        !curve || !crop || !label || !canvas || !document.GetElementById("compare-line") ||
+        !document.GetElementById("side-before") || !document.GetElementById("side-after"))
         return false;
     if (m_gallery)
         m_gallery->moveTo(*gallery);
@@ -488,7 +497,9 @@ bool Ui::findElements(Rml::ElementDocument & document)
             .on_star = [this](int index, int star) { m_events.clickStar(index, star); }});
     m_model.DirtyVariable("cell_size");
     m_photo = photo;
-    m_photo->attach(m_picture);
+    m_photo->attach(m_picture, m_picture_before);
+    m_canvas = canvas;
+    m_split.reset();
     m_histogram = histogram;
     m_curve = curve;
     m_crop = crop;
@@ -570,6 +581,7 @@ void Ui::show(const WindowContent & content)
     take("clips_highlights", &WindowContent::clips_highlights);
     take("marks_clipping", &WindowContent::marks_clipping);
     take("shows_before", &WindowContent::shows_before);
+    take("compares", &WindowContent::compares);
     take("can_show_before", &WindowContent::can_show_before);
     take("tool", &WindowContent::tool);
     take("crop_ratios", &WindowContent::crop_ratios);
@@ -785,6 +797,38 @@ void Ui::placePicture(PictureOutline outline)
 {
     m_photo->SetClass("ready", !outline.empty());
     m_photo->place(std::move(outline));
+}
+
+void Ui::splitPicture(const std::optional<Split> & split)
+{
+    if (split == m_split)
+        return;
+    const bool is_new = split && !m_split;
+    m_split = split;
+    m_photo->split(split.transform([](const Split & now) { return int(now.line); }));
+    m_canvas->SetClass("comparing", split.has_value());
+    m_canvas->SetClass("splitting", split && split->is_dragged);
+    if (!split)
+        return;
+    if (is_new) // the labels get their size
+        m_context->Update();
+    const auto move = [](Rml::Element * element, float left, float top) {
+        element->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(left), Rml::Unit::PX));
+        element->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(top), Rml::Unit::PX));
+    };
+    const auto width = [](Rml::Element * element) { return element->GetBox().GetSize(Rml::BoxArea::Border).x; };
+    const PixelRect & photo = split->photo;
+    Rml::Element * line = m_document->GetElementById("compare-line");
+    move(line, split->line - width(line) * 0.5f, photo.y);
+    line->SetProperty(Rml::PropertyId::Height, Rml::Property(photo.height, Rml::Unit::PX));
+
+    const float gap = SIDE_GAP * m_context->GetDensityIndependentPixelRatio();
+    Rml::Element * before = m_document->GetElementById("side-before"), * after = m_document->GetElementById("side-after");
+    const float before_left = photo.x + gap, after_left = photo.x + photo.width - gap - width(after);
+    move(before, before_left, photo.y + gap);
+    move(after, after_left, photo.y + gap);
+    before->SetClass("hidden", before_left + width(before) + gap > split->line);
+    after->SetClass("hidden", after_left - gap < split->line);
 }
 
 void Ui::showCrop(const PixelRect & frame, bool with_grid)

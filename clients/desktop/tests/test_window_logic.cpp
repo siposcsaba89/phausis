@@ -1,5 +1,6 @@
 #include <memory>
 #include <gtest/gtest.h>
+#include <logic/compare_line.h>
 #include <logic/draw_reasons.h>
 #include <logic/key_commands.h>
 #include <logic/newest.h>
@@ -16,6 +17,37 @@ TEST(Keys, UndoAndRedo)
         EXPECT_EQ(keyCommand({.key = 'z', .control = true, .shift = true}, typing), KeyCommand::Redo);
         EXPECT_EQ(keyCommand({.key = KeyPress::Escape}, typing), KeyCommand::Cancel);
     }
+}
+
+TEST(Keys, ComparingNeedsShift)
+{
+    EXPECT_EQ(keyCommand({.key = 'y'}, false), KeyCommand::ShowBefore);
+    EXPECT_EQ(keyCommand({.key = 'y', .shift = true}, false), KeyCommand::Compare);
+    EXPECT_EQ(keyCommand({.key = 'y', .shift = true}, true), KeyCommand::None);
+}
+
+TEST(CompareLine, StaysOnTheVisiblePartOfThePhoto)
+{
+    CompareLine line;
+    line.setRoom(visiblePart({100.0f, 0.0f, 400.0f, 300.0f}, {900, 300}), 20.0f);
+    EXPECT_EQ(line.position(), 300.0f);
+    EXPECT_FALSE(line.move(350.0f)) << "nobody holds it";
+    line.press(304.0f);
+    EXPECT_FALSE(line.move(304.0f)) << "it does not jump to the pointer";
+    EXPECT_TRUE(line.move(204.0f));
+    EXPECT_EQ(line.position(), 200.0f);
+    line.move(-1000.0f);
+    EXPECT_EQ(line.position(), 120.0f);
+    line.move(1000.0f);
+    EXPECT_EQ(line.position(), 480.0f);
+    line.release();
+    line.setRoom(visiblePart({-3000.0f, -50.0f, 8000.0f, 5000.0f}, {900, 300}), 20.0f);
+    EXPECT_EQ(line.room(), (PixelRect{0.0f, 0.0f, 900.0f, 300.0f}));
+    EXPECT_EQ(line.position(), 855.0f) << "the same share of what is visible";
+    line.setRoom({10.0f, 0.0f, 30.0f, 300.0f}, 20.0f);
+    EXPECT_EQ(line.position(), 25.0f);
+    line.centre();
+    EXPECT_EQ(line.position(), 25.0f);
 }
 
 TEST(NewestResult, DropsWhatComesTooLate)

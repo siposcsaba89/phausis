@@ -23,6 +23,11 @@ uint64_t PictureRequests::nextFinished()
     return ++m_last;
 }
 
+void PictureRequests::askAgain()
+{
+    m_asked.reset();
+}
+
 uint64_t PictureRequests::last() const
 {
     return m_last;

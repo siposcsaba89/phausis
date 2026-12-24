@@ -324,6 +324,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         save(std::string("before_") + name);
         script.key(SDLK_Y);
         script.settle();
+        showComparison(application, script, name, save);
         showPresets(application, script, name, save);
         script.click(script.middleOf(script.control("tint")->QuerySelector("input")));
         script.click(script.middleOf(script.find(".zoombar .full")));
@@ -347,6 +348,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     {
         application.drawToImage(model::Size{820, 520});
         save("photo_small");
+        showComparison(application, script, "small", save);
         showExport(application, script, "small", save);
         showCropTool(script, "small", save);
         script.wheel(-20, script.onThumb("exposure"));
