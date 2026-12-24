@@ -272,8 +272,9 @@ void Application::startCore(common::DataLock lock)
     startExportDialog();
     startRenameDialog();
     startImportDialog();
-    m_screen_colours = std::make_unique<ScreenColourTasks>(m_window.get(), *m_graphics, m_options.read_screen,
-        m_options.screen_choice.value_or(ScreenChoice::Automatic));
+    m_screen_colours = std::make_unique<ScreenColourTasks>(m_window.get(), *m_graphics, *m_dialogs,
+        ScreenColourTasks::Options{settingsFile(), m_options.screen_choice, m_options.read_screen,
+            [this] { m_reasons.add(DrawReason::WindowState); }});
     addActions();
     if (!m_program->profileProblems().empty())
         m_editor->showNotice(simple("notice.profiles_unreadable"));
@@ -892,6 +893,7 @@ void Application::handle(SDL_Event & event)
         return;
     if (m_wake_up.take(event))
         return;
+    m_screen_colours->handle(event);
     switch (event.type)
     {
     case SDL_EVENT_QUIT:
@@ -1270,6 +1272,7 @@ void Application::addActions()
     m_filters->addActions(m_actions);
     m_sharpness->addActions(m_actions);
     m_files->addActions(m_actions);
+    m_screen_colours->addActions(m_actions);
 }
 
 void Application::undo()

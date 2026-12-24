@@ -32,6 +32,7 @@ struct DevOptions
     std::optional<std::filesystem::path> catalogue;
     std::optional<std::filesystem::path> screenshots;
     std::optional<std::filesystem::path> screen_colours;
+    std::shared_ptr<ScreenColours> screen = std::make_shared<ScreenColours>("simulated screen"); /// instead of the real one
     bool convert_images = false;
 };
 
@@ -88,7 +89,12 @@ DevOptions readOptions(int count, char ** arguments)
         else if (next && argument == "--screenshots")
             options.screenshots = fullPath(arguments[++i]);
         else if (next && argument == "--check-screen-colours")
+        {
             options.screen_colours = fullPath(arguments[++i]);
+            if (!options.screen->primaries)
+                options.screen->primaries = DISPLAY_P3;
+            options.start.read_screen = [now = options.screen](SDL_Window *) { return *now; };
+        }
         else if (next && argument == "--screen-primaries")
         {
             Primaries screen;
@@ -98,7 +104,8 @@ DevOptions readOptions(int count, char ** arguments)
                 std::fprintf(stderr, "The primaries are 8 numbers with commas: red, green, blue, white\n");
                 std::exit(1);
             }
-            options.start.read_screen = [screen](SDL_Window *) { return ScreenColours{.primaries = screen}; };
+            options.screen->primaries = screen;
+            options.start.read_screen = [now = options.screen](SDL_Window *) { return *now; };
             options.convert_images = true;
         }
         else if (next && argument == "--scale")
@@ -162,7 +169,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.measure ? dev::runMeasurements(application, script) :
         options.compare ? dev::measureComparison(application, script) :
         options.spots ? dev::measureSpots(application, script) :
-        options.screen_colours ? dev::runScreenColourCheck(application, script, options.start.read_screen(application.window()), *options.screen_colours) :
+        options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
         dev::runScreenshots(application, script, *options.screenshots);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();

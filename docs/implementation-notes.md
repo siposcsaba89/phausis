@@ -1915,3 +1915,34 @@ can get a small step. Then the source must be moved by hand. A spot repairs only
 samples, at several sizes, only where the ring is smooth. Dust stays at the same place of the sensor, so places found in several photos of one camera and
 day are sure, and it is stronger at small apertures, which is in the photo's data. The result would be a list of suggestions for `add_spot`, shown as circles
 to accept. The same small-aperture photos could make a dust map of the camera.
+
+## Colours of the screen (package C21, M1 and M2)
+
+The window converts everything it draws, photo and interface, from sRGB to the colours of its screen. The plan with the reasons is
+[colour-output-plan.md](colour-output-plan.md).
+
+| Part | Task |
+|---|---|
+| `logic/screen_matrix.h` | From what is known about the screen and the user's choice to a matrix, or to none. No window, no GPU |
+| `system/screen_colours.h` | What the system says about the screen of the window. One file for each system; Linux answers nothing, so sRGB |
+| `app/screen_colour_tasks.h` | Reads again after events, keeps the choice for each screen in the settings file (`screen_colours`), the dialog |
+| `shaders/to_screen.glsl` | The conversion, used by all four fragment shaders |
+| `dev/screen_colour_checks.cpp` | Checks and times |
+
+- Windows is asked with `DisplayConfigGetDeviceInfo` whether it manages colours. Then nothing is converted, whatever the user chose.
+- The button is beside the one for the language, below the gallery: both are settings of the whole program, and there is no dialog for settings yet.
+- Rows of the matrix add up to 1 and the shader leaves equal channels alone, so greys keep their numbers.
+- Pictures drawn without a screen are never converted, except in the check below.
+- Layers with transparency are mixed after the conversion, so mixed colours differ a little from a conversion after the mixing: at most 10 of 255
+  behind a dialog.
+- Colours with alpha 0 are added to the picture (histogram). They are converted without the division by alpha.
+
+`pixellight_dev.exe --screen-primaries rx,ry,gx,gy,bx,by,wx,wy --check-screen-colours <folder> <photos>` draws with the conversion for these primaries,
+compares every pixel with the calculated number and writes the pictures. It also prints what this computer says about its screen. Use copies of photos.
+
+| GTX 1080, one frame, median | Without | With |
+|---|---|---|
+| 2560 x 1440 | 0.61 ms | 0.63 ms |
+| 3840 x 2160 | 1.06 ms | 1.10 ms |
+
+Never tried on a real screen: HDR or Auto Color Management on, a second monitor, an assigned profile.

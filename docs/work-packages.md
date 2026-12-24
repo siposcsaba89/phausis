@@ -45,7 +45,7 @@ Update the state column when a package is merged.
 | C18 | Dust and small spots: circles that are repaired with an area beside them, in the window (Q), on the command line and over MCP | C13 | Done |
 | C19 | Histogram of the whole photo by default, a switch in it for the visible part. The clipping numbers follow the switch. The whole photo is counted only after an edit, not after zooming or moving. Check that small clipped spots are not lost in the small picture. The help text says what is counted | Structure steps 1 to 4 | Planned |
 | C20 | Overview map while zoomed in: the small whole photo with a frame for the visible part, click or drag moves the view, can be hidden. Uses the same small picture as C19 | C19 | Planned |
-| C21 | Colours of the screen: wide screens and monitor profiles, with the choice automatic, standard or wide. Packages M1 to M3 of [colour-output-plan.md](colour-output-plan.md). Files in Display P3 (W1, W2) only if the owner wants them | Structure steps 1 to 4 | Planned, first M1 and M2 |
+| C21 | Colours of the screen: wide screens and monitor profiles, with the choice automatic, standard or wide. Packages M1 to M3 of [colour-output-plan.md](colour-output-plan.md). Files in Display P3 (W1, W2) only if the owner wants them | Structure steps 1 to 4 | M1 and M2 done, M3 open |
 
 One package at a time in lane B (one set of reference images, one graphics card) and in lane C (all change the same window code).
 

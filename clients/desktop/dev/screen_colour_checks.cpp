@@ -192,6 +192,72 @@ void printPatches(Application & application, Script & script, Report & report, P
     report.check("patches of known colours", largest <= 1 && greys_stay && !application.isInGallery(), std::format("largest difference {}", largest));
 }
 
+/// The dialog, and what happens when the screen changes.
+void checkChoice(Application & application, Script & script, Report & report, Pictures & pictures, ScreenColours & screen)
+{
+    Dialogs & dialogs = application.dialogs();
+    const auto converts = [&] { return pictures.draw(true).pixels != pictures.draw(false).pixels; };
+    const auto changeTo = [&](const ScreenColours & other, SDL_EventType type) {
+        screen = other;
+        SDL_Event event{};
+        event.type = type;
+        SDL_PushEvent(&event);
+        script.settle();
+    };
+    const auto open = [&] {
+        script.click(script.middleOf(script.find("#screen-button")));
+        script.settle();
+    };
+    const auto choose = [&](int item) {
+        open();
+        script.click(script.middleOf(dialogs.document().QuerySelector(".setting .opener")));
+        script.settle();
+        script.click(script.middleOf(dialogs.document().QuerySelector(std::format("#menu > div:nth-child({}) button", item))));
+        script.settle();
+        const bool result = dialogs.isDialog();
+        script.key(SDLK_ESCAPE);
+        script.settle();
+        return result && !dialogs.isOpen();
+    };
+    const ScreenColours first = screen;
+    ScreenColours second = first, managed = first, standard = first;
+    second.id = "another screen";
+    managed.is_managed = true;
+    standard.primaries = SRGB;
+    const bool at_start = converts();
+    const bool chosen = choose(2);
+    report.check("Standard switches the conversion off at once", at_start && chosen && !converts());
+    changeTo(second, SDL_EVENT_WINDOW_DISPLAY_CHANGED);
+    const bool on_second = converts();
+    changeTo(first, SDL_EVENT_WINDOW_DISPLAY_CHANGED);
+    report.check("each screen has a choice of its own", on_second && !converts());
+    const bool wide = choose(3) && converts();
+    changeTo(managed, SDL_EVENT_WINDOW_HDR_STATE_CHANGED);
+    const bool while_managed = converts();
+    open();
+    report.check("nothing is converted while Windows does it, also with Wide", wide && !while_managed &&
+        !dialogs.document().QuerySelector(".setting .opener"));
+    pictures.save(pictures.draw(false), "dialog managed");
+    script.key(SDLK_ESCAPE);
+    changeTo(first, SDL_EVENT_WINDOW_FOCUS_GAINED);
+    const bool again = converts();
+    changeTo(standard, SDL_EVENT_WINDOW_ICCPROF_CHANGED);
+    open();
+    pictures.save(pictures.draw(false), "dialog display p3 assumed");
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    const bool automatic = choose(1) && !converts();
+    report.check("back to Windows doing nothing, and to a standard screen", again && automatic);
+    open();
+    pictures.save(pictures.draw(false), "dialog standard screen");
+    script.key(SDLK_ESCAPE);
+    changeTo(first, SDL_EVENT_WINDOW_ICCPROF_CHANGED);
+    open();
+    pictures.save(pictures.draw(true), "dialog wide screen");
+    script.key(SDLK_ESCAPE);
+    script.settle();
+}
+
 void measure(Application & application, Script & script)
 {
     gpu::Graphics & graphics = application.graphics();
@@ -222,7 +288,7 @@ void measure(Application & application, Script & script)
 }
 }
 
-int runScreenColourCheck(Application & application, Script & script, const ScreenColours & screen, const std::filesystem::path & folder)
+int runScreenColourCheck(Application & application, Script & script, ScreenColours & screen, const std::filesystem::path & folder)
 {
     std::filesystem::create_directories(folder);
     printScreen(application.window());
@@ -235,6 +301,7 @@ int runScreenColourCheck(Application & application, Script & script, const Scree
     Report report;
     Pictures pictures(application, script, report, folder, *conversion.matrix);
     pictures.compare("gallery");
+    checkChoice(application, script, report, pictures, screen);
     script.key(SDLK_HOME);
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery() && application.editor().document(); });

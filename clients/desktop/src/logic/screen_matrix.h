@@ -17,6 +17,8 @@ struct Primaries
     model::Point green;
     model::Point blue;
     model::Point white;
+
+    bool operator==(const Primaries &) const = default;
 };
 
 inline constexpr Primaries SRGB{{0.64f, 0.33f}, {0.30f, 0.60f}, {0.15f, 0.06f}, {0.3127f, 0.3290f}};
@@ -31,6 +33,8 @@ struct ScreenColours
     std::vector<uint8_t> profile; /// ICC
     std::string profile_name;
     std::optional<Primaries> primaries; /// the screen's own data, not checked
+
+    bool operator==(const ScreenColours &) const = default;
 };
 
 /// From linear sRGB to the linear colours of the screen, row by row. Each row adds up to 1, so greys keep their numbers.

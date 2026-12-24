@@ -337,6 +337,7 @@
                 <input type="range" min="140" max="380" step="4" data-value="cell_size"/>
             </div>
             <icon class="large" name="photo"/>
+            <button id="screen-button" data-event-click="act('screen_colours')"><icon name="screen"/><div class="tip">[[screen.title]]</div></button>
             <button id="language-button" data-event-click="open_list('language')"><icon name="language"/><div class="tip">[[language.tip]]</div></button>
         </div>
     </div>
