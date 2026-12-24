@@ -16,6 +16,7 @@
 #include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
 #include "logic/editor.h"
+#include "logic/overview_map.h"
 #include "logic/photo_counts.h"
 #include "logic/picture_place.h"
 #include "logic/picture_requests.h"
@@ -43,6 +44,7 @@ public:
         SpotTool & spots;
         CurveTool & curve;
         PhotoCounts & counts;
+        OverviewMap & map;
     };
     struct Callbacks
     {
@@ -66,7 +68,7 @@ public:
     void startTool();
     /// True when a new picture can be there soon. The photo can be dragged by the pointer.
     bool requestPicture(Tool tool, bool is_dragged);
-    /// For the tones of the curve and the numbers of the whole photo.
+    /// For the tones of the curve, the numbers of the whole photo and the map.
     void requestSmallPictures(Tool tool, bool is_dragged);
     bool hasNewPicture();
     bool hasSmallPictures() const;
@@ -122,6 +124,7 @@ private:
     void requestTones(const core::Document & document, bool is_dragged);
     void requestWhole(const core::Document & document);
     void showCounts();
+    void placeMap();
     /// Of the picture, not of the controls.
     std::shared_ptr<const model::EditState> pictureState() const;
     /// The photo as it was at first, with the crop it has now. Null without a photo.
@@ -139,6 +142,7 @@ private:
     SpotTool & m_spots;
     CurveTool & m_curve;
     PhotoCounts & m_counts;
+    OverviewMap & m_map;
     Callbacks m_callbacks;
 
     PictureSource m_pictures;

@@ -74,6 +74,7 @@ int measureSpots(Application & application, Script & script);
 void checkBefore(Application & application, Script & script, class Report & report);
 /// Of the histogram, with an open photo.
 void checkCounts(Application & application, Script & script, class Report & report);
+void checkMap(Application & application, Script & script, class Report & report);
 /// Also with a renderer whose pictures come through main memory.
 void checkComparison(Application & application, Script & script, class Report & report);
 void showComparison(Application & application, Script & script, const std::string & name,

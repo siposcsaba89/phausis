@@ -1011,6 +1011,16 @@ Clipped share on the GTX 1080 by the longest side of the picture, and the time w
 Clipped areas are not lost, single pixels are, in the fitted picture as well. The visible part at 100 % counts every pixel. While dragging a slider at 100 %
 the counting adds up to 0.3 ms to the exposure and about 2 ms to the shadows (median 6.5 and 7.8 ms from the input to the frame).
 
+Overview map (package C20):
+
+- `OverviewMap` (`logic/overview_map.h`) is a `PhotoTool`: where the map and its frame are, and what the pointer does in it. `MapView` (`app/map_view.h`) draws
+  it. The button in the zoom bar and M are the action `toggle_map`; the settings remember it as `editor.map_shown`.
+- It shows the small picture of `WholePicture` as the third side of `PictureDisplay`, without a copy through main memory. With the map, a small picture is also
+  rendered once at the first zoom after edits in the fitted view. A JPEG has no small picture; the map draws its texture again.
+- `PhotoElement::average()` draws the picture several times with small offsets, because one point for each pixel flickers when 1200 pixels become 200.
+- It costs a slider nothing more while the histogram shows the whole photo. With the visible part it adds up to 0.8 ms to the exposure and about 2 ms to the shadows.
+- Escape ends a drag in the map but does not move the view back. The clipping marks (J) are visible in the map too.
+
 Known limits:
 
 - The share of clipped shadows is that of the worst channel, while the marks show pixels with any black channel.

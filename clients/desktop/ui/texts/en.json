@@ -44,6 +44,7 @@
     "editor.whole_photo": "Whole photo",
     "editor.visible_part": "Visible part",
     "editor.area_tip": "Switch between the whole photo and the part you see",
+    "editor.map_tip": "Small whole photo while you are zoomed in (M). Drag in it to move.",
     "editor.before": "Before the edits",
     "editor.before_tip": "Compare with the photo before the edits (Y)",
     "editor.side_before": "Before",

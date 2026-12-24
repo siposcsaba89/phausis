@@ -20,8 +20,17 @@ public:
     /// A rough one is so small that a slider hardly notices it.
     void request(uint64_t photo_number, const color::Geometry & geometry, model::Size photo, model::RenderRequest look,
         bool is_rough);
-    static bool isRough(const FinishedPicture & picture);
+    static bool isRough(const model::RenderRequest & picture);
     std::optional<FinishedPicture> take();
+    struct Newest
+    {
+        uint64_t photo_number = 0;
+        color::Geometry geometry;
+        model::RenderRequest render;
+    };
+    /// The last one that was taken, or null when it shows another photo.
+    const Newest * newest(uint64_t photo_number) const;
+    bool hasNewest(uint64_t photo_number, const model::RenderRequest & look, bool rough_is_enough) const;
     bool hasPicture() const;
     /// The last request has no picture yet, or nobody has taken it.
     bool isBusy() const;
@@ -29,5 +38,6 @@ private:
     PictureSource m_source;
     PictureRequests m_requests;
     uint64_t m_taken = 0;
+    std::optional<Newest> m_newest;
 };
 }

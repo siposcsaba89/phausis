@@ -496,6 +496,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         checkBefore(application, script, report);
     if (!test_renderer)
         checkCounts(application, script, report);
+    checkMap(application, script, report);
     checkComparison(application, script, report);
     checkSpots(application, script, report);
     checkPresets(application, script, report);

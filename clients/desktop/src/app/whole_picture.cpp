@@ -28,9 +28,9 @@ void WholePicture::request(uint64_t photo_number, const color::Geometry & geomet
         m_source.request({*number, photo_number, geometry, std::move(look)});
 }
 
-bool WholePicture::isRough(const FinishedPicture & picture)
+bool WholePicture::isRough(const model::RenderRequest & picture)
 {
-    return std::max(picture.render.output_size.width, picture.render.output_size.height) <= ROUGH_SIDE;
+    return std::max(picture.output_size.width, picture.output_size.height) <= ROUGH_SIDE;
 }
 
 std::optional<FinishedPicture> WholePicture::take()
@@ -38,9 +38,22 @@ std::optional<FinishedPicture> WholePicture::take()
     std::optional<FinishedPicture> picture = m_source.take();
     if (picture)
         m_taken = picture->number;
+    if (picture && picture->picture)
+        m_newest = Newest{picture->photo_number, picture->geometry, picture->render};
     if (picture && picture->statistics && !isBusy())
         m_requests.askAgain();
     return picture;
+}
+
+const WholePicture::Newest * WholePicture::newest(uint64_t photo_number) const
+{
+    return m_newest && m_newest->photo_number == photo_number ? &*m_newest : nullptr;
+}
+
+bool WholePicture::hasNewest(uint64_t photo_number, const model::RenderRequest & look, bool rough_is_enough) const
+{
+    const Newest * picture = newest(photo_number);
+    return picture && haveSameLook(picture->render, look) && (rough_is_enough || !isRough(picture->render));
 }
 
 bool WholePicture::hasPicture() const

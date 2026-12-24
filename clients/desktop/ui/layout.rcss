@@ -112,6 +112,13 @@ photo.ready { opacity: 1; }
 spots { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .canvas.spotting spots { display: block; }
 
+#map { display: none; position: absolute; overflow: hidden; background-color: #121213; cursor: pointer; }
+#map.shown { display: block; }
+#map photo, .canvas.picking #map photo, .canvas.spotting #map photo { cursor: pointer; }
+#map .edge { position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; border: 1dp #ffffff50; }
+#map .visible { position: absolute; box-sizing: border-box; border: 1dp #000000a0; }
+#map .visible div { width: 100%; height: 100%; box-sizing: border-box; border: 1.5dp #ffffff; }
+
 #compare-line { position: absolute; left: 0; top: 0; width: 16dp; visibility: hidden; cursor: sideways; }
 #compare-line .stroke {
     position: absolute;
@@ -216,7 +223,7 @@ spots { display: none; position: absolute; left: 0; top: 0; width: 100%; height:
 .zoombar .step { width: 22dp; padding: 0; text-align: center; }
 .zoombar .step icon { width: 10dp; height: 10dp; position: relative; top: -1dp; }
 .zoombar stars { width: 90dp; height: 18dp; margin: 0 4dp 0 6dp; }
-.zoombar .pick icon, .zoombar .reject icon, .zoombar .compare icon, .zoombar .split icon { width: 14dp; height: 14dp; }
+.zoombar .pick icon, .zoombar .reject icon, .zoombar .compare icon, .zoombar .split icon, .zoombar .map icon { width: 14dp; height: 14dp; }
 .zoombar .reject.on { color: var(--problem); }
 .zoombar .position { display: block; min-width: 56dp; padding: 0 4dp; text-align: center; color: var(--text-soft); }
 .zoombar .divider { display: block; width: 1dp; height: 16dp; margin: 0 5dp; background-color: #ffffff24; }

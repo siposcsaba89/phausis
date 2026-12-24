@@ -44,6 +44,7 @@
     "editor.whole_photo": "Teljes fotó",
     "editor.visible_part": "Látható rész",
     "editor.area_tip": "Váltás a teljes fotó és a látható rész között",
+    "editor.map_tip": "Kis áttekintő kép nagyításkor (M). Húzással mozgatható a nézet.",
     "editor.before": "Előtte",
     "editor.before_tip": "Összehasonlítás a módosítások előtti fotóval (Y)",
     "editor.side_before": "Előtte",
