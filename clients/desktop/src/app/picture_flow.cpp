@@ -11,13 +11,13 @@ namespace desktop
 namespace
 {
 constexpr float CROP_MARGIN = 14.0f; /// dp around the photo, for the handles
-constexpr float CROP_REACH = 12.0f; /// dp
+constexpr float REACH = 12.0f; /// dp from the pointer to a frame or a circle
 constexpr float LINE_MARGIN = 17.0f; /// dp; the handle of the comparison stays on the photo
 }
 
 PictureFlow::PictureFlow(Parts parts, Callbacks callbacks) :
     m_graphics(parts.graphics), m_ui(parts.ui), m_editor(parts.editor), m_view(parts.view), m_crop(parts.crop),
-    m_curve(parts.curve), m_callbacks(std::move(callbacks)),
+    m_spots(parts.spots), m_curve(parts.curve), m_callbacks(std::move(callbacks)),
     m_pictures(parts.renderer, m_callbacks.on_ready),
     m_jpegs(m_graphics.device(), std::move(parts.source), m_pictures.answers()),
     m_tones(parts.renderer, m_callbacks.on_ready),
@@ -60,7 +60,7 @@ bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
     m_crop_view.reset();
     if (tool == Tool::Crop)
     {
-        m_crop.setCanvas(m_view.canvas(), CROP_MARGIN * m_callbacks.scale(), CROP_REACH * m_callbacks.scale());
+        m_crop.setCanvas(m_view.canvas(), CROP_MARGIN * m_callbacks.scale(), REACH * m_callbacks.scale());
         m_crop_view = m_crop.view();
         m_ui.showCrop(m_crop.frame(), m_crop.isDragging() || m_editor.isChanging());
         model::EditState whole = *state;
@@ -71,6 +71,8 @@ bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
     }
     else
         m_view.setPhotoSize(document->imageSize(*state));
+    m_spots.setCanvas(m_view.place({}), REACH * m_callbacks.scale());
+    m_ui.showSpots(tool == Tool::Spots ? m_spots.marks() : std::vector<SpotMark>());
     model::RenderRequest request = document->renderRequest(state);
     request.region = m_crop_view ? model::Rect() : m_view.region();
     request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures.copies(),

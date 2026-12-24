@@ -9,6 +9,7 @@
 #include <core/commands.h>
 #include <core/edit_rules.h>
 #include <core/file_system.h>
+#include <core/spots.h>
 #include "logic/controls.h"
 #include "logic/messages.h"
 
@@ -492,20 +493,49 @@ void Editor::commitChange()
         return;
     }
     const std::shared_ptr<core::EditSession> session = std::move(m_change->session);
+    const std::optional<size_t> spot = m_change->spot;
     m_change.reset();
-    commit(session, report(couldNotChange));
+    commit(session, report(couldNotChange), spot);
 }
 
-void Editor::commit(std::shared_ptr<core::EditSession> session, core::CommandDone done)
+bool Editor::beginSpot(size_t index, bool by_key)
+{
+    const std::shared_ptr<const model::EditState> shown = shownState();
+    m_change.reset();
+    auto session = beginSession(core::Operation::ChangeSpot);
+    if (!session)
+        return false;
+    m_change = Change{.session = std::move(session), .id = model::ParamId::spots, .by_key = by_key, .spot = index};
+    setInChange(model::ParamId::spots, shown->spots); // also a change that is still ending
+    return true;
+}
+
+void Editor::addSpot(uint64_t revision, model::Point place, float radius)
+{
+    if (m_photo)
+        core::addSpot(m_workspace, *m_photo, revision, place, radius, std::nullopt, core::Actor::User, report(couldNotChange));
+}
+
+void Editor::removeSpot(size_t index)
+{
+    if (m_photo)
+        core::removeSpot(m_workspace, *m_photo, std::nullopt, index, core::Actor::User, report(couldNotChange));
+}
+
+void Editor::commit(std::shared_ptr<core::EditSession> session, core::CommandDone done, std::optional<size_t> spot)
 {
     if (session->patch().values.empty())
         return session->cancel();
     m_committing = session;
-    core::commit(m_workspace, session, [link = m_link, session, done = std::move(done)](const auto & result) {
+    auto finish = [link = m_link, session, done = std::move(done)](const auto & result) {
         if (link->editor && link->editor->m_committing == session)
             link->editor->m_committing.reset();
         done(result);
-    });
+    };
+    if (spot)
+        core::commitSpot(m_workspace, session, *spot, std::move(finish));
+    else
+        core::commit(m_workspace, session, std::move(finish));
 }
 
 core::CommandDone Editor::report(Message (*describe_error)(const model::Error &), bool for_every_photo)

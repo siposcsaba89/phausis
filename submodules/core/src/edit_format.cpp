@@ -73,10 +73,20 @@ std::string toText(const color::Crop & crop)
         toText(crop.height));
 }
 
+std::string toText(const model::Spots & spots)
+{
+    std::string text;
+    for (const model::Spot & spot : spots)
+        text += std::format(R"({}{{"x":{},"y":{},"radius":{},"source_x":{},"source_y":{},"own_source":{}}})", text.empty() ? "" : ",",
+            toText(spot.centre.x), toText(spot.centre.y), toText(spot.radius), toText(spot.source.x), toText(spot.source.y), spot.own_source);
+    return "[" + text + "]";
+}
+
 std::string toText(const model::ParamValue & value)
 {
     return std::visit([]<typename T>(const T & v) {
-        if constexpr (std::is_same_v<T, float> || std::is_same_v<T, color::ToneCurve> || std::is_same_v<T, color::Crop>)
+        if constexpr (std::is_same_v<T, float> || std::is_same_v<T, color::ToneCurve> || std::is_same_v<T, color::Crop> ||
+            std::is_same_v<T, model::Spots>)
             return toText(v);
         else
             return dump(v);
@@ -247,6 +257,15 @@ model::EditState toState(const Json & json, bool is_preset = false)
         const std::string name = turn->get<std::string>();
         require(isAllowed(ParamId::turn, name), "unknown turn");
         state.framing.turn = std::stoi(name);
+    }
+    if (const Json * spots = find(ParamId::spots))
+    {
+        require(spots->is_array(), "the spots must be a list");
+        for (const Json & spot : *spots)
+            state.spots.push_back({{toFloat(spot.at("x")), toFloat(spot.at("y"))}, toFloat(spot.at("radius")),
+                {toFloat(spot.at("source_x")), toFloat(spot.at("source_y"))}, spot.at("own_source").get<bool>()});
+        const auto checked = checkSpots(state.spots);
+        require(checked.has_value(), checked ? "" : checked.error().message);
     }
     return state;
 }
@@ -426,7 +445,7 @@ model::Result<CopiedSettings> parsePreset(std::string_view text)
         preset.model = json.value("camera_model", "");
         for (const ParamInfo & info : paramList())
         {
-            if (!settings.contains(info.name))
+            if (!settings.contains(info.name) || info.id == model::ParamId::spots)
                 continue;
             preset.settings.insert(info.id);
             // a white balance taken from a photo can be outside its range

@@ -18,6 +18,9 @@ enum class Operation
     WhiteBalancePoint,
     AutoWhiteBalance,
     SetCrop,
+    AddSpot,
+    ChangeSpot,
+    RemoveSpot,
     ExternalChange
 };
 

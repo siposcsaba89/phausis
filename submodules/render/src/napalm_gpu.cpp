@@ -18,6 +18,8 @@ const napalm::DeviceRequirements REQUIREMENTS{16200, 256};
 const int32_t LARGE_TILE = 1024;
 const int32_t SMALLEST_TILE = 256;
 const uint64_t MEMORY_FOR_LARGE_TILES = uint64_t(4) << 30;
+const size_t MOST_FREE_BUFFERS = 16;
+const size_t LARGEST_FREE_BUFFER = size_t(1) << 20;
 const uint64_t MEMORY_FOR_TILES = uint64_t(200) << 20; /// about, for the large ones
 const size_t MAX_KNOWN_NOISE = 64;
 
@@ -27,6 +29,18 @@ bool isOutOfMemory(const napalm::Error & error)
 }
 }
 
+struct RepairedGroup
+{
+    struct Saved
+    {
+        cvl::Retouch::Box box;
+        std::unique_ptr<napalm::Buffer> pixels;
+    };
+
+    SpotGroup spots;
+    std::vector<Saved> saved; /// what was there before each spot
+};
+
 /// The photo with one setting of the detail work.
 struct DetailResult
 {
@@ -35,6 +49,7 @@ struct DetailResult
     mutable size_t finished_halves = 0;
     mutable std::unique_ptr<napalm::Img> light_base; /// of the image, null until highlights or shadows need it
     mutable std::array<float, 4> halves_white{}; /// the colours in the halves are clipped to it, see clipToWhite()
+    mutable std::vector<RepairedGroup> repaired; /// in the image, the halves and the light base
     DetailSettings detail; /// of the image
 };
 
@@ -169,6 +184,7 @@ NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener, std
     m_highlights(*m_context),
     m_detail(*m_context),
     m_light_base(*m_context),
+    m_retouch(*m_context),
     m_colour(*m_context),
     m_tone(*m_context),
     m_convert(*m_context),
@@ -232,6 +248,7 @@ void NapalmGpu::demosaic(NapalmPhoto & photo, bool with_highlights)
     m_context->finish(0);
     photo.finished_halves = 0;
     photo.light_base.reset();
+    photo.repaired.clear();
     photo.detail = {.highlights = with_highlights};
 }
 
@@ -442,6 +459,7 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
 void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     StripStatistics * statistics)
 {
+    repairSpots(photo, setup.spots);
     const std::array<float, 3> scales = static_cast<const NapalmPhoto &>(photo).scales();
     const WhiteSetup white = whiteSetup(setup, scales);
     upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size));
@@ -494,11 +512,99 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
 
 std::vector<Eigen::Vector3f> NapalmGpu::read(const GpuPhoto & photo, const PixelRect & area)
 {
+    repairSpots(photo, {});
     std::vector<Eigen::Vector3f> colours = toColours(imageOf(photo), area);
     const std::array<float, 3> scales = static_cast<const NapalmPhoto &>(photo).scales();
     for (Eigen::Vector3f & colour : colours)
         colour.array() /= Eigen::Map<const Eigen::Array3f>(scales.data());
     return colours;
+}
+
+std::vector<float> NapalmGpu::readSensor(const GpuPhoto & photo, const PixelRect & area)
+{
+    const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
+    if (!known.linear)
+        throw napalm::Error("a photo without raw data has no samples");
+    std::vector<uint16_t> samples(size_t(area.width) * area.height);
+    known.linear->read(samples.data(), napalm::ImgRegion(area.x, area.y, 0), napalm::ImgRegion(area.width, area.height));
+    const float black = known.black(), scale = 1.0f / (known.white() - black);
+    std::vector<float> values(samples.size());
+    std::ranges::transform(samples, values.begin(), [&](uint16_t sample) { return (float(sample) / 65535.0f - black) * scale; });
+    return values;
+}
+
+NapalmGpu::BufferPtr NapalmGpu::bufferFor(size_t size)
+{
+    const auto fitting = std::ranges::find_if(m_free_buffers, [&](const BufferPtr & buffer) { return buffer->buff_size >= size; });
+    if (fitting == m_free_buffers.end())
+        return BufferPtr(m_context->createBuffer(size));
+    BufferPtr buffer = std::move(*fitting);
+    m_free_buffers.erase(fitting);
+    return buffer;
+}
+
+void NapalmGpu::repairSpots(const GpuPhoto & photo, const model::Spots & spots)
+{
+    const NapalmPhoto & original = static_cast<const NapalmPhoto &>(photo);
+    if (spots.empty() && original.repaired.empty())
+        return;
+    napalm::Img & image = *original.image;
+    std::vector<SpotGroup> wanted = planSpots(spots, {image.img_size.x, image.img_size.y});
+    std::vector<cvl::Retouch::Box> changed;
+    std::erase_if(original.repaired, [&](RepairedGroup & group) {
+        if (std::erase(wanted, group.spots) > 0)
+            return false;
+        while (!group.saved.empty())
+        {
+            RepairedGroup::Saved & last = group.saved.back();
+            m_retouch.restore(image, last.box, *last.pixels);
+            changed.push_back(last.box);
+            if (m_free_buffers.size() < MOST_FREE_BUFFERS && last.pixels->buff_size <= LARGEST_FREE_BUFFER)
+                m_free_buffers.push_back(std::move(last.pixels));
+            group.saved.pop_back();
+        }
+        return true;
+    });
+    for (SpotGroup & spots_of_group : wanted)
+    {
+        RepairedGroup group{std::move(spots_of_group)};
+        for (const cvl::Retouch::Spot & spot : group.spots)
+        {
+            const cvl::Retouch::Box box = cvl::Retouch::changedBox(spot, image.img_size);
+            group.saved.push_back({box, bufferFor(cvl::Retouch::savedSize(box))});
+            changed.push_back(box);
+        }
+        for (const RepairedGroup::Saved & saved : group.saved)
+            m_retouch.save(image, saved.box, *saved.pixels);
+        m_retouch.repair(image, group.spots);
+        original.repaired.push_back(std::move(group));
+    }
+    if (changed.empty())
+        return;
+    original.light_base.reset();
+    updateHalves(photo, changed);
+}
+
+void NapalmGpu::updateHalves(const GpuPhoto & photo, const std::vector<cvl::Retouch::Box> & changed)
+{
+    const NapalmPhoto & original = static_cast<const NapalmPhoto &>(photo);
+    if (original.finished_halves == 0)
+        return;
+    if (!std::ranges::equal(original.halves_white, std::span(m_camera_white.values).first(4)))
+    {
+        original.finished_halves = 0;
+        return;
+    }
+    for (const cvl::Retouch::Box & box : changed)
+    {
+        int32_t left = box.left, top = box.top, right = box.left + box.width - 1, bottom = box.top + box.height - 1;
+        for (size_t i = 0; i < original.finished_halves; ++i)
+        {
+            left /= 2, top /= 2, right /= 2, bottom /= 2;
+            m_colour.halfSize(i == 0 ? original.image.get() : original.halves[i - 1].get(), original.halves[i].get(),
+                m_camera_white.buffer.get(), {left, top, 0}, {right - left + 1, bottom - top + 1});
+        }
+    }
 }
 
 const napalm::Img & NapalmGpu::sourceImage(const GpuPhoto & photo, const RenderSetup & setup)

@@ -175,6 +175,28 @@ color::Crop toCrop(const Value & value)
     return {side("x"), side("y"), side("width"), side("height")};
 }
 
+model::Spots toSpots(const Value & value)
+{
+    model::Spots spots;
+    for (const Value & spot : std::get<Value::List>(value.data))
+    {
+        const auto number = [&](const char * name) { return toFloat(*toNumber(*spot.find(name))); };
+        spots.push_back({{number("x"), number("y")}, number("radius"), {number("source_x"), number("source_y")},
+            std::get<bool>(spot.find("own_source")->data)});
+    }
+    return spots;
+}
+
+ArgumentInfo spotArgument()
+{
+    ArgumentInfo spot{"", "", ArgumentType::Object};
+    for (const char * name : {"x", "y", "radius", "source_x", "source_y"})
+        spot.content.push_back({name, "", ArgumentType::Number, true, 0.0, 1.0});
+    spot.content[2].description = "Share of the width";
+    spot.content.push_back({"own_source", "Whether the user chose the source", ArgumentType::Boolean});
+    return spot;
+}
+
 model::ParamValue toParamValue(ParamType type, const Value & value)
 {
     switch (type)
@@ -185,6 +207,7 @@ model::ParamValue toParamValue(ParamType type, const Value & value)
     case ParamType::Curve: return toCurve(value);
     case ParamType::Crop: return toCrop(value);
     case ParamType::Switch: return std::get<bool>(value.data);
+    case ParamType::Spots: return toSpots(value);
     }
     std::unreachable();
 }
@@ -209,6 +232,10 @@ ArgumentInfo valueArgument(const ParamInfo & info)
     case ParamType::Profile: result.description += " as name@version, see list_profiles"; break;
     case ParamType::Switch: result.type = ArgumentType::Boolean; break;
     case ParamType::Curve: result = curveArgument(result.name, result.description); break;
+    case ParamType::Spots:
+        result.type = ArgumentType::List;
+        result.content = {spotArgument()};
+        break;
     case ParamType::Crop:
         result.type = ArgumentType::Object;
         for (const char * corner : {"x", "y"})
@@ -370,6 +397,14 @@ Value toValue(const model::ParamValue & value)
         }
         else if constexpr (std::is_same_v<T, color::Crop>)
             return Value::Object{{"x", v.x}, {"y", v.y}, {"width", v.width}, {"height", v.height}};
+        else if constexpr (std::is_same_v<T, model::Spots>)
+        {
+            Value::List spots;
+            for (const model::Spot & spot : v)
+                spots.push_back(Value::Object{{"x", spot.centre.x}, {"y", spot.centre.y}, {"radius", spot.radius},
+                    {"source_x", spot.source.x}, {"source_y", spot.source.y}, {"own_source", spot.own_source}});
+            return spots;
+        }
         else
             return v;
     }, value);

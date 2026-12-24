@@ -7,6 +7,7 @@
 #include <vector>
 #include <model/image.h>
 #include <model/photo.h>
+#include <model/edit.h>
 #include <model/render.h>
 #include <napalm/napalm.h>
 
@@ -44,6 +45,7 @@ struct RenderSetup
     model::Size output_size;
     model::OutputFormat format = model::OutputFormat::Rgba8;
 
+    model::Spots spots;
     Matrix output_to_sensor{}; /// in pixels, which have their centres at 0.5, without the distortion
     int32_t halvings = 0; /// how often to halve the photo first, so that few of its pixels are read for each output pixel
     std::optional<color::Distortion> distortion;

@@ -22,6 +22,7 @@ struct DevOptions
     int delay = 0;
     bool measure = false;
     bool compare = false;
+    bool spots = false;
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
     dev::Part part;
@@ -45,6 +46,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.measure = true;
         else if (argument == "--measure-comparison")
             options.compare = true;
+        else if (argument == "--measure-spots")
+            options.spots = true;
         else if (argument == "--copy-pictures")
             options.start.graphics.shares_pictures = false;
         else if (next && argument == "--graphics-memory")
@@ -141,6 +144,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.scroll ? dev::runScrollCheck(application, script) :
         options.measure ? dev::runMeasurements(application, script) :
         options.compare ? dev::measureComparison(application, script) :
+        options.spots ? dev::measureSpots(application, script) :
         dev::runScreenshots(application, script, *options.screenshots);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();
@@ -179,7 +183,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &) { return test_renderer; };
     }
-    if (options.checks || options.catalogue || options.measure || options.compare || options.gallery || options.scroll || options.screenshots)
+    if (options.checks || options.catalogue || options.measure || options.compare || options.spots || options.gallery || options.scroll || options.screenshots)
         return runScript(std::move(options), std::move(create_renderer), test_renderer.get());
     return runDesktop(std::move(options.start), std::move(create_renderer));
 }

@@ -19,7 +19,8 @@ enum class Tool
 {
     None, /// moves the photo
     Picker, /// sets the white balance
-    Crop
+    Crop,
+    Spots
 };
 
 std::optional<CropRatio> findCropRatio(std::string_view name);
@@ -71,6 +72,7 @@ struct WindowContent
     bool shows_before = false; /// the photo without its edits
     Tool tool = Tool::None;
     std::vector<ControlChoice> crop_ratios;
+    std::string spot_count;
     Control angle;
     std::string notice;
     std::string zoom_text;
@@ -152,6 +154,7 @@ void forEachField(Visitor visit)
     visit("shows_before", &WindowContent::shows_before);
     visit("tool", &WindowContent::tool);
     visit("crop_ratios", &WindowContent::crop_ratios);
+    visit("spot_count", &WindowContent::spot_count);
     visit("angle", &WindowContent::angle);
     visit("notice", &WindowContent::notice);
     visit("zoom_text", &WindowContent::zoom_text);

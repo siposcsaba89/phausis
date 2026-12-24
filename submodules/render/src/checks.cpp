@@ -82,6 +82,8 @@ model::Result<void> checkRequest(const model::RenderRequest & request)
         return invalid("two points of the tone curve have the same x");
     if (!color::isUsable(request.state->framing))
         return invalid("the crop, the angle or the turn is not usable");
+    if (const auto spots = checkSpots(request.state->spots); !spots)
+        return spots;
     if (!isSideOfImage(request.region.x, request.region.width) || !isSideOfImage(request.region.y, request.region.height))
         return invalid("the region must be inside the image, from 0 to 1, and not empty");
     const auto [width, height] = request.output_size;
@@ -89,6 +91,18 @@ model::Result<void> checkRequest(const model::RenderRequest & request)
         return invalid("an image of " + std::to_string(width) + " x " + std::to_string(height) + " pixels is not possible");
     if (pixelSize(request.format) == 0)
         return invalid("unknown image format");
+    return {};
+}
+
+model::Result<void> checkSpots(const model::Spots & spots)
+{
+    if (spots.size() > model::Spot::MAX_COUNT)
+        return invalid("there are too many spots");
+    if (!std::ranges::all_of(spots, [](const model::Spot & spot) {
+            return isShare(spot.centre.x) && isShare(spot.centre.y) && isShare(spot.source.x) && isShare(spot.source.y) &&
+                spot.radius > 0.0f && spot.radius <= model::Spot::MAX_RADIUS;
+        }))
+        return invalid("a spot is not usable");
     return {};
 }
 

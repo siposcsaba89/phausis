@@ -352,6 +352,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         script.key(SDLK_ESCAPE);
         showExport(application, script, name, save);
         showPhotoTools(script, name, save);
+        showSpots(application, script, [&](const std::string & part) { save(part + "_" + name); });
         showCropTool(script, name, save);
         script.key(SDLK_Z, SDL_KMOD_LCTRL);
         script.settle();

@@ -99,6 +99,7 @@ public:
     Editor & editor();
     CurveTool & curve();
     CropTool & crop();
+    SpotTool & spots();
     const Comparison & comparison() const;
     Gallery & gallery();
     Explorer & explorer();
@@ -256,6 +257,7 @@ private:
     std::unique_ptr<Explorer> m_explorer;
     std::unique_ptr<CurveTool> m_curve;
     std::unique_ptr<CropTool> m_crop;
+    std::unique_ptr<SpotTool> m_spots;
     common::EditorSettings m_saved_settings;
     std::vector<std::string> m_folded; /// also names that only another version knows
     std::unique_ptr<Gallery> m_gallery;
@@ -286,7 +288,7 @@ private:
     DriveThreads m_drives;
     bool m_marks_clipping = false;
     Tool m_tool = Tool::None;
-    std::optional<model::Point> m_pick; /// the pressed point, until the pointer moves away from it
+    std::optional<model::Point> m_pick; /// the pressed point of the picker or of a new spot, until the pointer moves away from it
     std::string m_help;
     LabelTimer m_label;
     /// The dialog answers from another thread, perhaps after the end of the window.

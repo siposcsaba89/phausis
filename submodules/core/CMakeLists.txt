@@ -53,6 +53,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/picture_tools.h
     include/${PROJECT_NAME}/photo_names.h
     include/${PROJECT_NAME}/photo_profiles.h
+    include/${PROJECT_NAME}/spots.h
     include/${PROJECT_NAME}/value.h
     include/${PROJECT_NAME}/verified_copy.h
     include/${PROJECT_NAME}/workers.h
@@ -124,6 +125,9 @@ add_library(${PROJECT_NAME} STATIC
     src/search_commands.h
     src/source_thread.cpp
     src/source_thread.h
+    src/spot_commands.cpp
+    src/spot_commands.h
+    src/spots.cpp
     src/temporary_copies.cpp
     src/temporary_copies.h
     src/text.cpp
@@ -197,6 +201,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_picture_tools.cpp
         tests/test_presets.cpp
         tests/test_saving.cpp
+        tests/test_spots.cpp
         tests/test_threads.cpp
         tests/test_workspace.cpp
     )

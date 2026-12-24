@@ -161,6 +161,10 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "adjust"},
     {.name = "crop"},
     {.name = "toggle_crop", .key = {'c'}, .scope = Scope::Editor},
+    {.name = "spots"},
+    {.name = "toggle_spots", .key = {'q'}, .scope = Scope::Editor},
+    {.name = "toggle_circles", .key = {'h'}, .scope = Scope::Editor},
+    {.name = "remove_spot"}, /// also with the key of "recycle" while the tool is open
     {.name = "swap_crop_sides"},
     {.name = "reset_crop"},
     {.name = "cancel_crop"},

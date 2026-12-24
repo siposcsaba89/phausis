@@ -20,6 +20,7 @@
 #include "import_commands.h"
 #include "preset_commands.h"
 #include "search_commands.h"
+#include "spot_commands.h"
 #include "text.h"
 
 namespace core
@@ -56,11 +57,15 @@ Value::Object changeToObject(const CommandResult & result)
 {
     return {{"changed", result.changed}, {"revision", result.revision}};
 }
+}
 
 CommandDone withChange(CallDone done)
 {
     return withResult(std::move(done), changeToObject);
 }
+
+namespace
+{
 
 Value namesOf(const std::vector<model::ParamId> & settings)
 {
@@ -81,16 +86,7 @@ CommandDone withCopied(CallDone done)
     });
 }
 
-namespace
-{
-
-enum class Kinds
-{
-    All,
-    Editable
-};
-
-void read(Workspace & workspace, model::PhotoId photo, Value (*describe)(const Document &), Kinds kinds, CallDone done)
+void answerWithPhoto(Workspace & workspace, model::PhotoId photo, Value (*describe)(const Document &), CallDone done, Kinds kinds)
 {
     const auto value = std::make_shared<Value>();
     workspace.submit({std::move(photo)}, [describe, kinds, value](Command & command) {
@@ -101,6 +97,8 @@ void read(Workspace & workspace, model::PhotoId photo, Value (*describe)(const D
     }, withResult(std::move(done), [value](const CommandResult &) { return std::move(*value); }));
 }
 
+namespace
+{
 void applyPatch(Workspace & workspace, model::PhotoId photo, model::EditPatch patch, Origin origin, CallDone done)
 {
     const Action action = actionOf(patch);
@@ -123,6 +121,7 @@ std::string_view nameOf(ParamType type)
     case ParamType::Curve: return "curve";
     case ParamType::Crop: return "crop";
     case ParamType::Switch: return "switch";
+    case ParamType::Spots: return "spots";
     }
     std::unreachable();
 }
@@ -539,7 +538,7 @@ ArgumentInfo onePhoto()
 template <Value (*describe)(const Document &), Kinds kinds = Kinds::Editable>
 void readHandler(Workspace & workspace, const Value::Object & arguments, Origin, CallDone done)
 {
-    read(workspace, Arguments(arguments).photo("photo"), describe, kinds, std::move(done));
+    answerWithPhoto(workspace, Arguments(arguments).photo("photo"), describe, std::move(done), kinds);
 }
 
 template <void (*step)(Workspace &, model::PhotoId, CommandDone)>
@@ -681,7 +680,8 @@ std::vector<CommandInfo> describeAll()
                 goTo(workspace, arguments.photo("photo"), static_cast<size_t>(arguments.integer("position")),
                     withChange(std::move(done)));
             }},
-        {"copy_settings", "Copies settings from one photo to another. The profile is skipped between different cameras.",
+        {"copy_settings", "Copies settings from one photo to another. The profile and the spots are skipped between different "
+            "cameras. Spots replace those of the other photo and get new sources there.",
             {photoArgument("from", "Full path of the photo to copy from"),
              photoArgument("to", "Full path of the photo to change"),
              settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for all.")},
@@ -691,7 +691,8 @@ std::vector<CommandInfo> describeAll()
                     origin, withCopied(std::move(done)));
             }},
         {"copy_settings_many", "Starts to copy the settings one photo has now to many photos and returns the job. See job_status. "
-            "The profile is skipped between different cameras. undo_group takes everything back.",
+            "The profile and the spots are skipped between different cameras. Spots replace those of each photo and get new sources "
+            "there. undo_group takes everything back.",
             {photoArgument("from", "Full path of the photo to copy from"), manyPhotos(),
              settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for all.")},
             [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {
@@ -904,6 +905,7 @@ const std::vector<CommandInfo> & commandList()
 {
     static const std::vector<CommandInfo> list = [] {
         std::vector<CommandInfo> all = describeAll();
+        all.append_range(spotCommands());
         all.append_range(presetCommands());
         all.append_range(searchCommands());
         all.append_range(importCommands());

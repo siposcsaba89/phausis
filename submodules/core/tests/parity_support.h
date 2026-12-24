@@ -9,6 +9,7 @@
 #include <core/command_list.h>
 #include <core/param_list.h>
 #include <core/photo_changes.h>
+#include <core/spots.h>
 #include <core/presets.h>
 #include "workspace_support.h"
 
@@ -26,6 +27,9 @@ public:
     virtual void setWhiteBalanceFromPoint(const model::PhotoId & photo, uint64_t revision, model::Point point,
         float radius) = 0;
     virtual void setCrop(const model::PhotoId & photo, uint64_t revision, model::Rect part) = 0;
+    virtual void addSpot(const model::PhotoId & photo, uint64_t revision, model::Point centre, float radius) = 0;
+    virtual void moveSpot(const model::PhotoId & photo, uint64_t revision, size_t index, model::Point centre, model::Point source) = 0;
+    virtual void removeSpot(const model::PhotoId & photo, uint64_t revision, size_t index) = 0;
     virtual void autoWhiteBalance(const model::PhotoId & photo) = 0;
     virtual void undo(const model::PhotoId & photo) = 0;
     virtual void redo(const model::PhotoId & photo) = 0;
@@ -75,6 +79,18 @@ public:
     void setCrop(const model::PhotoId & photo, uint64_t revision, model::Rect part) override
     {
         core::setCrop(m_workspace, photo, revision, part, Actor::Ai, done());
+    }
+    void addSpot(const model::PhotoId & photo, uint64_t revision, model::Point centre, float radius) override
+    {
+        core::addSpot(m_workspace, photo, revision, centre, radius, {}, Actor::Ai, done());
+    }
+    void moveSpot(const model::PhotoId & photo, uint64_t revision, size_t index, model::Point centre, model::Point source) override
+    {
+        core::changeSpot(m_workspace, photo, revision, index, {.centre = centre, .source = source}, Actor::Ai, done());
+    }
+    void removeSpot(const model::PhotoId & photo, uint64_t revision, size_t index) override
+    {
+        core::removeSpot(m_workspace, photo, revision, index, Actor::Ai, done());
     }
     void autoWhiteBalance(const model::PhotoId & photo) override
     {
@@ -162,10 +178,18 @@ inline core::Value paramValue(const model::ParamValue & value)
             points.push_back(core::Value::Object{{"x", point.x()}, {"y", point.y()}});
         return points;
     }
+    if (const auto * spots = std::get_if<model::Spots>(&value))
+    {
+        core::Value::List list;
+        for (const model::Spot & spot : *spots)
+            list.push_back(core::Value::Object{{"x", spot.centre.x}, {"y", spot.centre.y}, {"radius", spot.radius},
+                {"source_x", spot.source.x}, {"source_y", spot.source.y}, {"own_source", spot.own_source}});
+        return list;
+    }
     if (const auto * crop = std::get_if<color::Crop>(&value))
         return core::Value::Object{{"x", crop->x}, {"y", crop->y}, {"width", crop->width}, {"height", crop->height}};
     return std::visit([]<typename T>(const T & v) -> core::Value {
-        if constexpr (std::is_same_v<T, color::ToneCurve> || std::is_same_v<T, color::Crop>)
+        if constexpr (std::is_same_v<T, color::ToneCurve> || std::is_same_v<T, color::Crop> || std::is_same_v<T, model::Spots>)
             return {};
         else
             return v;
@@ -206,6 +230,19 @@ public:
     {
         send("set_crop", {{"photo", path(photo)}, {"revision", revision}, {"x", part.x}, {"y", part.y},
                           {"width", part.width}, {"height", part.height}});
+    }
+    void addSpot(const model::PhotoId & photo, uint64_t revision, model::Point centre, float radius) override
+    {
+        send("add_spot", {{"photo", path(photo)}, {"revision", revision}, {"x", centre.x}, {"y", centre.y}, {"radius", radius}});
+    }
+    void moveSpot(const model::PhotoId & photo, uint64_t revision, size_t index, model::Point centre, model::Point source) override
+    {
+        send("change_spot", {{"photo", path(photo)}, {"revision", revision}, {"index", index}, {"x", centre.x}, {"y", centre.y},
+                             {"source_x", source.x}, {"source_y", source.y}});
+    }
+    void removeSpot(const model::PhotoId & photo, uint64_t revision, size_t index) override
+    {
+        send("remove_spot", {{"photo", path(photo)}, {"revision", revision}, {"index", index}});
     }
     void autoWhiteBalance(const model::PhotoId & photo) override
     {
@@ -355,6 +392,14 @@ inline void runParityScript(Client & client, const std::function<void()> & settl
     client.rate({C}, 2);
     settle();
     client.undoGroup(group_of_job(9));
+    settle();
+    client.addSpot(A, revision(A), {0.3f, 0.4f}, 0.01f);
+    settle();
+    client.addSpot(A, revision(A), {0.6f, 0.7f}, 0.02f);
+    settle();
+    client.moveSpot(A, revision(A), 0, {0.35f, 0.4f}, {0.5f, 0.55f});
+    settle();
+    client.removeSpot(A, revision(A), 1);
     settle();
     client.savePreset(A, "Parity", {param::tone_curve, param::exposure, param::tint});
     settle();

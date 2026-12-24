@@ -16,6 +16,7 @@
 #include "app/histogram_element.h"
 #include "app/photo_element.h"
 #include "app/resources.h"
+#include "app/spot_element.h"
 #include "logic/actions.h"
 #include "logic/popup.h"
 #include "logic/texts.h"
@@ -128,6 +129,8 @@ public:
     void showCrop(const PixelRect & frame, bool with_grid);
     /// For the pointer on the photo in the crop tool. Nothing: beside the frame.
     void showCropPointer(std::optional<FramePart> part);
+    void showSpots(std::vector<SpotMark> marks);
+    void showSpotPointer(std::optional<SpotTool::Part> part);
     /// Of the slider that was pressed last.
     float pointerOnSlider(float x) const;
     system::TitleBar::Area titleBarArea(int x, int y) const;
@@ -196,6 +199,7 @@ private:
     HistogramElement * m_histogram = nullptr;
     CurveElement * m_curve = nullptr;
     CropElement * m_crop = nullptr;
+    SpotElement * m_spots = nullptr;
     Rml::Element * m_canvas = nullptr;
     std::optional<Split> m_split;
     Rml::Element * m_label = nullptr;

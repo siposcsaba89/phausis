@@ -57,8 +57,8 @@ private:
 
 std::filesystem::path defaultPresetFolder();
 
-/// What a preset takes from a photo when nobody chooses: all but the settings that belong to one photo, its crop and its
-/// white balance.
+/// What a preset takes from a photo when nobody chooses: all but the settings that belong to one photo, its crop, its
+/// white balance and its spots.
 std::set<model::ParamId> usualPresetSettings();
 
 /// These functions work in the background, and the completion comes from Workspace::runPending().

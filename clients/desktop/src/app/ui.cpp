@@ -78,6 +78,7 @@ const char * nameOf(Tool tool)
     case Tool::None: break;
     case Tool::Picker: return "picker";
     case Tool::Crop: return "crop";
+    case Tool::Spots: return "spots";
     }
     return "none";
 }
@@ -162,6 +163,8 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer)
     Rml::Factory::RegisterElementInstancer("curve", &curves);
     static Rml::ElementInstancerGeneric<CropElement> crops;
     Rml::Factory::RegisterElementInstancer("crop", &crops);
+    static Rml::ElementInstancerGeneric<SpotElement> spots;
+    Rml::Factory::RegisterElementInstancer("spots", &spots);
     Rml::Factory::RegisterElementInstancer("thumbnail", &thumbnail_elements);
     if (!loadFonts())
         return failed("the folder \"fonts\" is missing or damaged");
@@ -408,10 +411,11 @@ bool Ui::findElements(Rml::ElementDocument & document)
     auto * histogram = rmlui_dynamic_cast<HistogramElement *>(document.GetElementById("histogram"));
     auto * curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
     auto * crop = rmlui_dynamic_cast<CropElement *>(document.GetElementById("crop"));
+    auto * spots = rmlui_dynamic_cast<SpotElement *>(document.GetElementById("spots"));
     Rml::Element * label = document.GetElementById("label");
     Rml::Element * canvas = photo ? photo->Closest(".canvas") : nullptr;
     if (!gallery || !gallery->QuerySelector(".cells") || !document.GetElementById("tree") || !photo || !histogram ||
-        !curve || !crop || !label || !canvas || !document.GetElementById("compare-line") ||
+        !curve || !crop || !spots || !label || !canvas || !document.GetElementById("compare-line") ||
         !document.GetElementById("side-before") || !document.GetElementById("side-after"))
         return false;
     if (m_gallery)
@@ -428,6 +432,7 @@ bool Ui::findElements(Rml::ElementDocument & document)
     m_histogram = histogram;
     m_curve = curve;
     m_crop = crop;
+    m_spots = spots;
     m_label = label;
     return true;
 }
@@ -692,6 +697,17 @@ void Ui::showCropPointer(std::optional<FramePart> part)
         return;
     m_system.SetMouseCursor(!part ? "arrow" : *part == FramePart() ? "move" : part->y == 0 ? "sideways" :
         part->x == 0 ? "upright" : part->x == part->y ? "falling" : "rising");
+}
+
+void Ui::showSpots(std::vector<SpotMark> marks)
+{
+    m_spots->show(std::move(marks));
+}
+
+void Ui::showSpotPointer(std::optional<SpotTool::Part> part)
+{
+    if (m_context->GetHoverElement() == m_photo)
+        m_system.SetMouseCursor(!part ? "cross" : part == SpotTool::Part::Edge ? "sideways" : "move");
 }
 
 float Ui::pointerOnSlider(float x) const

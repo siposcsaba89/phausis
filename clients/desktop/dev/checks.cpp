@@ -55,8 +55,9 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     bool all = true;
     for (const core::ParamInfo & info : core::paramList())
         all &= info.id == model::ParamId::crop || info.id == model::ParamId::angle || info.id == model::ParamId::turn ||
+            info.id == model::ParamId::spots ||
             script.control(std::string(info.name)) != nullptr;
-    report.check("every setting outside the crop tool has a control", all);
+    report.check("every setting outside the tools has a control", all);
 
     const uint64_t before_drag = application.shownPicture();
     script.press(script.onThumb("exposure"));
@@ -494,6 +495,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     if (!test_renderer)
         checkBefore(application, script, report);
     checkComparison(application, script, report);
+    checkSpots(application, script, report);
     checkPresets(application, script, report);
     checkExport(application, script, report, folder / "IMG_7784.CR2");
     report.check("the UI files have no problems", application.ui().warnings() == 0,

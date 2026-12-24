@@ -16,6 +16,7 @@
 #include "logic/editor.h"
 #include "logic/picture_place.h"
 #include "logic/picture_requests.h"
+#include "logic/spot_tool.h"
 #include "logic/view.h"
 #include "logic/window_content.h"
 
@@ -36,6 +37,7 @@ public:
         Editor & editor;
         View & view;
         CropTool & crop;
+        SpotTool & spots;
         CurveTool & curve;
     };
     struct Callbacks
@@ -127,6 +129,7 @@ private:
     Editor & m_editor;
     View & m_view;
     CropTool & m_crop;
+    SpotTool & m_spots;
     CurveTool & m_curve;
     Callbacks m_callbacks;
 

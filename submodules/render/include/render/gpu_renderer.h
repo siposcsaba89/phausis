@@ -42,6 +42,8 @@ public:
 
     void render(model::RenderRequest request, RenderDone done) override;
     void probe(const model::PhotoId & photo, model::Point sensor_point, float radius, ProbeDone done) override;
+    void chooseSources(const model::PhotoId & photo, model::Spots spots, std::vector<size_t> chosen, model::Priority priority,
+        SpotsDone done) override;
     void forget(const model::PhotoId & photo) override;
     void compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
         std::shared_ptr<const model::EditState> before) override;

@@ -140,6 +140,8 @@ model::Result<void> PresetFiles::save(const std::string & name, const CopiedSett
     const std::lock_guard lock(m_mutex);
     if (settings.settings.empty())
         return std::unexpected(model::Error{model::ErrorCode::InvalidValue, "a preset needs at least one setting"});
+    if (settings.settings.contains(model::ParamId::spots))
+        return std::unexpected(model::Error{model::ErrorCode::InvalidValue, "a preset cannot have spots, because they belong to one photo"});
     const auto file_name = checkedName(name, ENDING);
     if (!file_name)
         return std::unexpected(file_name.error());
@@ -190,7 +192,7 @@ std::set<model::ParamId> usualPresetSettings()
     std::set<model::ParamId> settings;
     for (const ParamInfo & info : paramList())
         settings.insert(info.id);
-    for (const model::ParamId id : {crop, angle, turn, white_balance_mode, temperature, tint})
+    for (const model::ParamId id : {spots, crop, angle, turn, white_balance_mode, temperature, tint})
         settings.erase(id);
     return settings;
 }
@@ -237,7 +239,7 @@ void applyPreset(Workspace & workspace, model::PhotoId photo, std::string name, 
         return [name, settings](PresetFiles & presets) {
             return presets.read(name).transform([&](CopiedSettings && read) { *settings = std::move(read); });
         };
-    }, [settings, origin](Command & command) { pasteSettings(command, command.document(), *settings, origin); }, std::move(done));
+    }, [settings, origin, &workspace](Command & command) { pasteSettings(workspace, command, command.document(), *settings, origin); }, std::move(done));
 }
 
 void startPreset(Workspace & workspace, std::string name, std::vector<model::PhotoId> photos, Actor actor,
