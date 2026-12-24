@@ -24,7 +24,8 @@ void listLooks(Workspace & workspace, LookDone<model::SavedLooks> done);
 void useLook(Workspace & workspace, color::ProfileId id, bool is_used, LookDone<void> done);
 void renameLook(Workspace & workspace, color::ProfileId id, std::string label, LookDone<void> done);
 void deleteLook(Workspace & workspace, color::ProfileId id, LookDone<void> done);
-void importLook(Workspace & workspace, std::filesystem::path file, LookDone<model::SavedLook> done);
+/// The mark is as in LookLibrary::importFile().
+void importLook(Workspace & workspace, std::filesystem::path file, LookDone<model::SavedLook> done, std::string mark = {});
 void exportLook(Workspace & workspace, color::ProfileId id, std::filesystem::path folder, LookDone<std::filesystem::path> done);
 
 struct LookPhotos

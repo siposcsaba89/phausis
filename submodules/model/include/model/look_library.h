@@ -50,15 +50,16 @@ public:
 
     /// Reads the files again.
     virtual Result<SavedLooks> list() = 0;
-    /// It is not in use before use().
+    /// It is not in use before use(). The label gets a number when another look of the user has it, also in importFile().
     virtual Result<SavedLook> add(const NewLook & look) = 0;
     /// Replaces the choice for the same camera and style. Using a look of the program takes the choice of the user back.
     virtual Result<void> use(const color::ProfileId & id, bool is_used) = 0;
     virtual Result<void> rename(const color::ProfileId & id, const std::string & label) = 0;
     /// To the recycle bin. Edits that use it are repaired when the file comes back.
     virtual Result<void> remove(const color::ProfileId & id) = 0;
-    /// Copies a file from anywhere. The look is not in use, and its label says that it comes from a file.
-    virtual Result<SavedLook> importFile(const std::filesystem::path & file) = 0;
+    /// Copies a file from anywhere. The look is not in use, and its label starts with the mark, or with a usual one in
+    /// English.
+    virtual Result<SavedLook> importFile(const std::filesystem::path & file, const std::string & mark = {}) = 0;
     /// Returns the new file, which never replaces another one.
     virtual Result<std::filesystem::path> exportFile(const color::ProfileId & id, const std::filesystem::path & folder) = 0;
 

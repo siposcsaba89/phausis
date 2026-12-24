@@ -121,6 +121,23 @@ TEST_F(UserLooks, NamesAndChoicesNeverTouchTheFileOfALook)
     EXPECT_EQ(library.use(look->id, true).error().code, ErrorCode::ReadOnly);
 }
 
+TEST_F(UserLooks, ATakenNameGetsANumber)
+{
+    const auto first = library.add(newLook()), second = library.add(newLook());
+    ASSERT_TRUE(first && second);
+    EXPECT_EQ(second->label, "My look: Neutral 2");
+    EXPECT_EQ(library.add(newLook())->label, "My look: Neutral 3");
+    json content = read(*library.exportFile(first->id, folder.path));
+    content["label"] = "From a file: " + std::string(87, 'x');
+    for (const char * ending : {"xx", " 2"})
+    {
+        content["name"] = "other";
+        const auto look = library.importFile(folder.write("other.json", content.dump()), "Copy from a friend: ");
+        ASSERT_TRUE(look) << look.error().message;
+        EXPECT_EQ(look->label, "Copy from a friend: " + std::string(78, 'x') + ending);
+    }
+}
+
 TEST_F(UserLooks, ADeletedLookComesBackWithItsFile)
 {
     const auto look = library.add(newLook());

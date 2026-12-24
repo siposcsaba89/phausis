@@ -377,5 +377,5 @@ The time grows because twice as many scenes are fitted and tested.
 - `JobItem::stage` tells the step and the counts of any long job (`JobStep::report()`).
 - The pair is two `<photo/>` elements in the dialog, `DialogContent::pictures`. The camera picture comes from `JpegPictures`, the other one is a usual
   request to the renderer, so no pixels are read back.
-- The first name of a look is in the language of the window, a look from a file gets its English mark from `rawio`.
+- The first name of a look is in the language of the window, and so is the mark of a look from a file (the CLI and MCP use the English one). `rawio` adds a number to a name that is taken.
 - Left out: thumbnails in the list of the photos left out, and the step in the answer of `job_status`.
