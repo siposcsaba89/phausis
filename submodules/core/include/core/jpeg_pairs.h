@@ -41,8 +41,7 @@ struct PairedJpeg
     std::optional<PairDoubt> doubt = {}; /// empty: surely the JPEG of the camera
 };
 
-/// ".jpg" or ".jpeg" in any case.
-bool isJpegName(const std::filesystem::path & name);
+using model::isJpegName;
 /// Also raw files of cameras that PixelLight cannot read.
 bool isRawName(const std::filesystem::path & name);
 bool isVideoName(const std::filesystem::path & name);

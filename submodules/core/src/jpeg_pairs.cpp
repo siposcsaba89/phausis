@@ -76,11 +76,6 @@ std::string_view describe(PairDoubt doubt)
     std::unreachable();
 }
 
-bool isJpegName(const fs::path & name)
-{
-    return hasExtension(name, std::array<std::string_view, 2>{".jpg", ".jpeg"});
-}
-
 bool isRawName(const fs::path & name)
 {
     return hasExtension(name, RAW_EXTENSIONS);

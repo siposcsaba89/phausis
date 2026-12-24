@@ -70,7 +70,18 @@ struct PhotoInfo
     std::optional<SensorNoise> noise; /// if the file tells it
     LensInfo lens;
     Metadata metadata;
+    bool is_finished = false; /// a JPEG, which is shown as it is and has no sensor data
 };
+
+/// ".jpg" or ".jpeg" in any case.
+inline bool isJpegName(const std::filesystem::path & name)
+{
+    std::filesystem::path::string_type extension = name.extension().native();
+    for (auto & c : extension)
+        if (c >= 'A' && c <= 'Z')
+            c = std::filesystem::path::value_type(c - 'A' + 'a');
+    return extension == std::filesystem::path(".jpg").native() || extension == std::filesystem::path(".jpeg").native();
+}
 
 /// What the EXIF of a JPEG file says. Empty where it says nothing.
 struct JpegInfo
@@ -96,7 +107,7 @@ public:
     /// Packed samples in the size and data format of PhotoInfo::sensor.
     virtual Result<std::vector<std::byte>> readSensorData(const PhotoId & photo) = 0;
     /// The smallest embedded preview wider than preferred_width, otherwise the largest one. It can be reduced,
-    /// but stays wider than that.
+    /// but stays wider than that. A JPEG file is its own preview, in sRGB.
     virtual Result<Image> readPreview(const PhotoId & photo, int32_t preferred_width) = 0;
     /// Of a file of its own, not of a preview in a photo.
     virtual Result<JpegInfo> readJpegInfo(const std::filesystem::path &)

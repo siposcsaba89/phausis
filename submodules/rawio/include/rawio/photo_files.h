@@ -9,7 +9,7 @@ namespace rawio
 {
 class DngSdk;
 
-/// CR2, ARW and ORF files through rawdecode, DNG files through the DNG SDK. Several threads can use one object.
+/// CR2, ARW and ORF files through rawdecode, DNG files through the DNG SDK. JPEG files are only for showing. Several threads can use one object.
 class PhotoFiles : public model::PhotoSource
 {
 public:
