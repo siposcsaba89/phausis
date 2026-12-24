@@ -730,7 +730,7 @@
     "about.licences_note": "Of the software that PixelLight uses.",
     "about.open_folder": "Open the licences",
     "about.libraw": "Parts from LibRaw",
-    "about.libraw_note": "crx.cpp, nikon_compressed.cpp and camera_matrices.cpp are changed files of LibRaw 0.22.3 (CDDL 1.0). The publisher also gives you their source.",
+    "about.libraw_note": "crx.cpp, nikon_compressed.cpp and camera_matrices.cpp are changed files of LibRaw 0.22.3 (CDDL 1.0). Their source is in the folder of the licences, under libraw-source.",
     "about.credits": "Photos behind the camera looks. Click one to open its page.",
     "about.photo_licences": "Licences of these photos",
     "action_name.open_folder": "Open a folder",

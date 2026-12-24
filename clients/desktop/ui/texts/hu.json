@@ -683,7 +683,7 @@
     "about.licences_note": "A PixelLightban használt szoftverek licencei.",
     "about.open_folder": "Licencek megnyitása",
     "about.libraw": "Részek a LibRaw-ból",
-    "about.libraw_note": "A crx.cpp, a nikon_compressed.cpp és a camera_matrices.cpp a LibRaw 0.22.3 módosított fájljai (CDDL 1.0). A forrásukat a kiadótól kaphatod meg.",
+    "about.libraw_note": "A crx.cpp, a nikon_compressed.cpp és a camera_matrices.cpp a LibRaw 0.22.3 módosított fájljai (CDDL 1.0). A forrásuk a licencek mappájában van, a libraw-source almappában.",
     "about.credits": "Fotók, amelyekből a fényképezőgépek színei készültek. Kattints egyre az oldala megnyitásához.",
     "about.photo_licences": "A fotók licencei",
     "action_name.open_folder": "Mappa megnyitása",
