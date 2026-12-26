@@ -33,6 +33,7 @@ struct DevOptions
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
     bool report = false;
+    std::optional<std::string> chip; /// to choose in the settings
     dev::Part part;
     bool panel = false;
     bool panel_restarted = false; /// the second run, with the settings file of the first
@@ -78,6 +79,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.gallery = true;
         else if (argument == "--check-report")
             options.report = true;
+        else if (next && argument == "--check-graphics-chip")
+            options.chip = arguments[++i];
         else if (argument == "--check-panel")
             options.panel = true;
         else if (argument == "--check-panel-restarted")
@@ -207,6 +210,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
         options.panel ? dev::runPanelCheck(application, script, options.panel_restarted) :
         options.report ? dev::runReportCheck(application, script) :
+        options.chip ? dev::runGraphicsChipCheck(application, script, *options.chip) :
         options.gallery ? dev::runGalleryChecks(application, script, options.part) :
         options.scroll ? dev::runScrollCheck(application, script, options.prepares) :
         options.measure ? dev::runMeasurements(application, script) :
@@ -261,7 +265,7 @@ int main(int count, char ** arguments)
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
     if (options.checks || options.panel || options.catalogue || options.measure || options.compare || options.spots || options.browse || options.next || options.slider ||
-        options.gallery || options.report || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
+        options.gallery || options.report || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));
 }

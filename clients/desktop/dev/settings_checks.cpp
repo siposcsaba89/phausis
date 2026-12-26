@@ -1,5 +1,6 @@
 #include "dev/script.h"
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include "dev/report.h"
@@ -113,6 +114,47 @@ void checkSettings(Application & application, Script & script, Report & report)
     report.check("the last page shows the photographers", window.find("#list .list-row.foldable .note") != nullptr);
     window.press(SDLK_ESCAPE);
     report.check("the settings are closed", !application.dialogs().isOpen());
+}
+
+int runGraphicsChipCheck(Application & application, Script & script, const std::string & wanted)
+{
+    const Window window(application, script);
+    const Texts & texts = application.texts();
+    const auto chosen = [&] { return application.shared().settings.now().graphics_chip; };
+    const gpu::DeviceInfo used = application.graphics().device().info();
+    const std::vector<gpu::DeviceInfo> chips = application.graphics().choices();
+    Report report;
+    window.press(SDLK_COMMA, SDL_KMOD_LCTRL);
+    int field = 0;
+    const auto selector = [&](const char * part) { return std::format(".setting[field=\"{}\"] {}", field, part); };
+    while (window.find(selector(".setting-label")) && window.text(selector(".setting-label")) != texts("graphics.title"))
+        ++field;
+    report.check("the settings have the graphics chip", window.find(selector(".opener")) != nullptr);
+    if (!window.find(selector(".opener")))
+        return report.finish();
+    const auto note = [&] { return window.text(selector(".setting-note")); };
+    const auto shown = [&] { return window.text(selector(".chosen")); };
+    const auto isThere = [&](const std::string & id) { return std::ranges::contains(chips, id, &gpu::DeviceInfo::id); };
+    const gpu::DeviceInfo * automatic = gpu::chooseDevice(chips, {});
+    const common::GraphicsChip before = chosen();
+    report.check("the chosen chip is used, or the best one without it", used.id == (isThere(before.id) ? before.id : automatic->id), used.name);
+    report.check("the window says so", shown() == (before.id.empty() ? texts("graphics.automatic") : before.name) &&
+        note().contains(used.name) && note().contains(texts("graphics.missing", {{"name", before.name}})) == (!before.id.empty() && !isThere(before.id)),
+        shown() + " | " + note());
+
+    window.click(selector(".opener"));
+    Rml::ElementList items;
+    application.dialogs().document().QuerySelectorAll(items, "#menu > div button");
+    const auto item = std::ranges::find_if(items, [&](Rml::Element * element) { return element->GetInnerRML().contains(wanted); });
+    report.check("the list has every chip and the automatic choice", items.size() == chips.size() + 1 && item != items.end(), std::format("{} items", items.size()));
+    if (item == items.end())
+        return report.finish();
+    script.click(script.middleOf(*item));
+    script.settle();
+    const gpu::DeviceInfo * next = gpu::chooseDevice(chips, chosen().id);
+    report.check("another one is used from the next start on", shown().contains(wanted) && application.graphics().device().info().id == used.id &&
+        note().contains(texts("graphics.next_start", {{"name", next->name}})) == (next->id != used.id), shown() + " | " + note());
+    return report.finish();
 }
 
 void showSettings(Application & application, Script & script, const std::string & name,

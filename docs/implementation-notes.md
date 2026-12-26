@@ -400,6 +400,7 @@ Not checked: other graphics chips, Linux and macOS.
 
 Build it with `BUILD_DESKTOP=ON`. `BUILD_DESKTOP_DEV=ON` adds the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
 folder; `--check-panel <photo>` and then `--check-panel-restarted <photo>`, both with the same `--settings <file>`, try the order of the sections.
+`--check-graphics-chip <part of its name, or Automatic> --settings <file>` chooses the chip in the settings; the next run with the same file checks that it is used.
 `--measure` and `--screenshots <folder>` do what they say. They use their own input events and ignore the real mouse.
 The checks and screenshots run without a visible window. `--show-window` shows it, which also checks maximising, full screen and minimising: use it after a
 change to the window itself. `--measure` and `--check-scrolling` always show it, because their times depend on the screen.

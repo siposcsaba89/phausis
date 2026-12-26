@@ -116,6 +116,8 @@ void showImport(Application & application, Script & script, const std::string & 
 void showFileDialogs(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
 void checkSettings(Application & application, Script & script, class Report & report);
+/// Chooses the chip with this in its name in the settings. The next run with the same settings file checks that it is used.
+int runGraphicsChipCheck(Application & application, Script & script, const std::string & wanted);
 void showSettings(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
 /// Learns a look from the photos of the folder and deletes it.
