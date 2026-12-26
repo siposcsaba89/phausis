@@ -72,7 +72,9 @@ and demosaicing on the graphics chip, 10 ms for the picture, the rest for the wi
 
 ## Copies on graphics chips that share the main memory
 
-Nothing of this is built, and after the measurement it is not worth it for speed. A separate test program made only the copies, on a laptop with both chips, on
+Nothing of this is built. **The numbers for "Picture into the window" are not reliable and decide nothing**: the test never filled the buffer it copied from,
+it ran the copy alone and many times in a row, and it left out the other steps that writing straight into the image could save. To be measured again inside
+PixelLight, for each slider step, in time and energy. A separate test program made only the copies, on a laptop with both chips, on
 battery, three runs of 40 rounds (December 2026, medians in ms):
 
 | Copy | Intel Arc Pro 140T | NVIDIA RTX PRO 1000 |

@@ -109,33 +109,44 @@ keyboard alone. `explorer_checks.cpp` and `file_checks.cpp` expect subfolders by
 
 ## G2: large view
 
-Space opens the current photo over the whole window, Space or Escape goes back to the same place in the grid. Enter opens the editor from there.
+Space opens the current photo over the whole window, Space or Escape goes back to the grid, with that photo selected. Enter or E opens
+the editor from there. In the grid, Enter and a double-click still open the editor. From the editor, G goes to the grid, not back into this view.
 
 | Key | Does |
 |---|---|
 | Left, Right, Home, End | Another photo of the shown ones. Up and Down do the same as Left and Right |
 | 0 to 5, P, X, U | The mark, as everywhere |
 | Z or a click | 100 % at this place and back. The place stays when going to the next photo |
+| Wheel | 100 % at the pointer and back |
 | I | Time, camera and exposure, with the same setting as the panel in the gallery |
 
-- **Which picture.** For a photo without edits the preview stored in the file, for one with edits a rendered picture. The stored one is
-  the look of the camera and can differ from the editor. That is accepted, because it is there at once, and a small sign says which one is shown.
-- **Rendered pictures** need the photo to be loaded, which can take seconds. Until then the thumbnail is shown larger, with a sign that it is
-  not final. The same is true for photos without a stored preview.
+- **Everything has something visible.** A strip at the bottom shows the name, the place such as "12 of 340", and the stars and flag, which can be
+  clicked. It has buttons to go back, for the editor and for "next photo after a mark". The way in is also a button on the cell under the
+  pointer and a line in the context menu. A tablet version will need the same controls.
+- **Which picture.** For a photo without edits the preview stored in the file. It has the look of the camera and can differ from the editor.
+  That is accepted, because it is there at once. For a photo with edits a rendered picture, and until it is there its own thumbnail, enlarged,
+  with a sign that it is not final. The preview of the camera is never shown for it, because crop and look would jump. Such a photo has the same
+  badge as in the grid. A photo without a stored preview is rendered too.
+- **Thumbnails.** The grid only keeps those near its visible rows, so the view asks for the ones of its photo and the neighbours itself.
+- **Rendering** starts when the key is no longer held, because it cannot be stopped once it runs.
 - **100 %.** Some cameras store only a small preview. Then the renderer makes the picture, and the small one is not enlarged as if it were sharp.
 - **Colours.** The preview can be in Adobe RGB. `PhotoInfo::preview_colours` says so, but nothing in the window uses it, also not for
   thumbnails. Both are converted, otherwise a photo would change its colours when it is opened.
-- **Reading ahead.** The next two photos in the direction of travel and the one behind, only after the current one is shown. Not when the
-  computer saves energy or is short of memory, as in `NextPhoto`. While a key is held, photos that were passed are dropped.
-- **Next photo after a mark.** A key never goes to the next photo today, and that stays the default. A setting turns it on, only in this view,
-  because in the grid with several selected photos it would be a surprise.
+- **Reading ahead**, only after the current photo is shown. With a power cable: the next two photos in the direction of travel and the one behind.
+  On battery or while the computer saves energy: only the next stored preview, never a render, because that photo is almost surely wanted and the
+  work is only done earlier. At 100 % only the next one. Never when memory is short.
+- **Next photo after a mark** is off by default, because the same keys would otherwise behave differently in the grid, here and in the editor.
+  A switch in the strip turns it on, only in this view, and it is remembered. A notice then names the photo that was left and its mark.
 - **Only the shown one.** In this view every action goes to the photo on the screen, also when several are selected in the grid: marks, Delete,
-  renaming, copying and pasting settings, export. `Shared::chosenPhotos()` decides that for all, not each action.
+  renaming, copying and pasting settings, export. `Shared::chosenPhotos()` decides that for all, not each action. A selection of several
+  stays until another photo is shown, which ends it, as an arrow key does in the grid.
 - **The order stands still.** Today a photo that no longer fits the filter leaves the list 0.25 s after the mark, and when sorted by rating it
   moves. While the view is open, the order stays. It is made again when the view closes, and the cursor goes to the photo that was shown last,
   or to its neighbour when the filter hides it.
 - **Keyboard.** The view takes the keyboard from the folder panel, otherwise the arrow keys would move in the tree. Escape closes the view before
-  it changes the selection. Space and Backspace have no names in `key_table.cpp`, and `keyFor()` refuses them, so they are added there.
+  it changes the selection. Space has no name in `key_table.cpp`, and `keyFor()` refuses it, so it is added there.
+- **Scope of keys.** The view is a third scope in `actions.h`, beside gallery and editor. Shift with arrows, Ctrl+A and the keys for folders do
+  nothing in it. G closes it, and Ctrl+Z goes to the photo that it changes. On a tile, Space does nothing.
 
 `JpegPictures` reads, turns and uploads a picture and drops old requests, so it is the base. Its source can also read the previews of raw files, but
 it takes the size of the sensor as the size of the picture, which is wrong for a preview.
@@ -144,6 +155,12 @@ Before building: a tool measures, for the test photos of each camera, the size o
 The aim depends on that.
 
 Aim, for photos without edits and with a stored preview, from an SSD: the next photo in 50 ms when it was read ahead, 200 ms otherwise.
+The aim for 100 % and its limit of memory come from the measuring tool too.
+
+**First version, for the owner:** Space, Escape, going to other photos, the strip with marks, stored previews with one read ahead, the order that
+stands still, and Enter. A photo with edits or without a preview shows its enlarged thumbnail with the sign, without rendering. Delete, renaming,
+pasting and export are blocked in it. The version for the trial adds 100 %, rendering, the switch and the other actions, because judging the
+focus is half of sorting.
 
 ## G3: headings for days
 
@@ -230,12 +247,12 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 | # | Package | Depends on |
 |---|---|---|
 | G1a | Setting off by default, reading that can be stopped, hidden folders, `contentOf()`, import of several days | |
-| G1b | Sections in the grid and a cursor for tiles | |
+| G1b | Sections in the grid, a cursor for tiles, a name for Backspace | |
 | G1c | Tiles, "Show all photos inside", folder on the photo | G1a, G1b |
 | G2a | Tool that measures the stored previews of the test photos | |
-| G2b | Names for Space and Backspace, one photo for all actions, an order that stands still | |
-| G2c | Large view with marks and reading ahead | G2a, G2b |
-| G2d | 100 %, setting for the next photo after a mark | G2c |
+| G2b | A name for Space, one photo for all actions, an order that stands still | |
+| G2c | Large view, first version | G2a, G2b |
+| G2d | Version for the trial: 100 %, rendering, the switch for the next photo after a mark, the other actions | G2c |
 | Trial | Three to five photographers sort a real shoot | G2d |
 | G3 | Headings for days | G1b |
 | G4 | Groups for bursts | G3, Trial |
