@@ -70,7 +70,7 @@ public:
     void loadAgain();
     /// True when a new picture can be there soon. The photo can be dragged by the pointer.
     bool requestPicture(Tool tool, bool is_dragged);
-    /// For the tones of the curve, the numbers of the whole photo and the map.
+    /// For the tones of the curve, the numbers of the whole photo, the map and the photo behind the picture.
     void requestSmallPictures(Tool tool, bool is_dragged);
     bool hasNewPicture();
     bool hasSmallPictures() const;
@@ -135,6 +135,8 @@ private:
     /// False when it cannot be shown.
     bool showPicture(FinishedPicture & picture, gpu::PictureSide side);
     PictureOutline pictureOutline() const;
+    /// The small whole photo, for the parts that a late picture does not cover while the view moves.
+    PictureOutline outlineBehind() const;
 
     gpu::Graphics & m_graphics;
     Ui & m_ui;

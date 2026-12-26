@@ -1038,7 +1038,10 @@ Overview map (package C20):
 
 - `OverviewMap` (`logic/overview_map.h`) is a `PhotoTool`: where the map and its frame are, and what the pointer does in it. `MapView` (`app/map_view.h`) draws
   it. The button in the zoom bar and M are the action `toggle_map`; the settings remember it as `editor.map_shown`.
-- It shows the small picture of `WholePicture` as the third side of `PictureDisplay`, without a copy through main memory. With the map, a small picture is also
+- The same small picture lies behind the photo (`#behind`, `PictureFlow::outlineBehind()`), so a strip that a late picture does not cover while the view moves shows
+  the photo and not the background. It is therefore rendered without the map too. The frame of the canvas clips always, because a late picture is larger than its area while
+  zooming in, and the margin changed its width with each frame.
+- It shows the small picture of `WholePicture` as the third side of `PictureDisplay`, without a copy through main memory. A small picture is also
   rendered once at the first zoom after edits in the fitted view. A JPEG has no small picture; the map draws its texture again.
 - `PhotoElement::average()` draws the picture several times with small offsets, because one point for each pixel flickers when 1200 pixels become 200.
 - It costs a slider nothing more while the histogram shows the whole photo. With the visible part it adds up to 0.8 ms to the exposure and about 2 ms to the shadows.
@@ -1281,6 +1284,8 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
   to read the starts of the photos and the edits, 3 s for moves that are on the disk when they return, 1 s for writing edits. The order of the steps for each photo is the same.
   The program was killed at five moments of such a job: each photo had its own edit and `.xmp`, at most one `.tmp` file was left, and the next job went through.
 - `--check-gallery` needs a copy that keeps the times of the files (`cp -a`), because JPEGs are matched by time.
+- It must not be below a hidden folder such as `AppData`: the tree does not show it, and the checks crash. They also expect photos of a Canon EOS 77D, one with "ősz" in its name,
+  and more photos than fit into the window.
 - `--part 1/3` runs a third of `--check-gallery`. The three parts and `--check` can run at the same time, in about 50 s instead of 155 s, when each has its own
   copy of the folder and its own `LOCALAPPDATA`. A check that needs the state another one leaves belongs in the same group in `runGalleryChecks()`.
 

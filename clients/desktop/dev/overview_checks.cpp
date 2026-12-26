@@ -1,11 +1,47 @@
 #include "dev/script.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include "dev/report.h"
 
 namespace desktop::dev
 {
+namespace
+{
+/// The late pictures of a moving view are larger than the area of the photo.
+void checkMargin(Application & application, Script & script, Report & report)
+{
+    application.drawToImage(model::Size{1600, 900});
+    script.key(SDLK_0, SDL_KMOD_LCTRL);
+    script.settle();
+    const model::Point middle = script.middleOf(script.find("#photo"));
+    const auto isClean = [&] {
+        const model::Image window = application.graphics().screen().readImage();
+        const Rml::Vector2f corner = script.find("#photo")->GetAbsoluteOffset(Rml::BoxArea::Content).Round();
+        const Rml::Vector2f outer = script.find(".canvas")->GetAbsoluteOffset(Rml::BoxArea::Border).Round();
+        const auto pixel = [&](float x, float y) { return window.pixels.begin() + (ptrdiff_t(y) * window.size.width + ptrdiff_t(x)) * 4; };
+        const auto isBackground = [&](float x, float y) { return std::equal(pixel(x, y), pixel(x, y) + 4, pixel(outer.x + 2.0f, outer.y + 2.0f)); };
+        return isBackground(corner.x - 1.0f, middle.y) && isBackground(middle.x, corner.y - 1.0f);
+    };
+    int frames = 0, clean = 0;
+    for (const float direction : {1.0f, -1.0f})
+        for (int i = 0; i < 40; ++i)
+        {
+            if (i % 4 == 0)
+                script.wheel(direction, middle);
+            script.runFor(1);
+            ++frames;
+            clean += isClean();
+        }
+    script.settle();
+    report.check("the margin around the photo stays empty while zooming", clean == frames, std::format("{} of {}", clean, frames));
+    application.drawToImage(std::nullopt);
+    script.key(SDLK_0, SDL_KMOD_LCTRL);
+    script.settle();
+}
+}
+
 void checkCounts(Application & application, Script & script, Report & report)
 {
     const auto shares = [&] {
@@ -77,5 +113,6 @@ void checkMap(Application & application, Script & script, Report & report)
     report.check("the crop tool and M hide it", !in_crop && after_crop && turned_off && isShown());
     script.key(SDLK_0, SDL_KMOD_LCTRL);
     script.settle();
+    checkMargin(application, script, report);
 }
 }

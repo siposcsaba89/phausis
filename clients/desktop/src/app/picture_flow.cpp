@@ -199,7 +199,7 @@ void PictureFlow::requestWhole(const core::Document & document)
     model::RenderRequest look = document.renderRequest(pictureState());
     const model::Size photo = document.imageSize(*look.state);
     const bool is_rough = m_editor.isChanging();
-    if (m_counts.needsWhole(look, is_rough) || (m_map.isOn() && !m_whole.hasNewest(m_editor.photoNumber(), look, is_rough)))
+    if (m_counts.needsWhole(look, is_rough) || !m_whole.hasNewest(m_editor.photoNumber(), look, is_rough))
         m_whole.request(m_editor.photoNumber(), m_image_geometry, photo, std::move(look), is_rough);
 }
 
@@ -213,6 +213,7 @@ void PictureFlow::takeSmallPictures()
         m_callbacks.on_shown();
         if (const auto shown = m_graphics.show(std::move(*whole->picture), gpu::PictureSide::Map); !shown)
             m_editor.showNotice(couldNotShow(shown.error()));
+        m_ui.placeBehind(outlineBehind());
         placeMap();
     }
     if (const auto tones = m_tones.take(); tones && tones->photo_number == m_editor.photoNumber())
@@ -334,6 +335,7 @@ bool PictureFlow::showPicture(FinishedPicture & picture, gpu::PictureSide side)
 void PictureFlow::placePicture()
 {
     m_ui.placePicture(pictureOutline());
+    m_ui.placeBehind(outlineBehind());
     placeMap();
     if (!m_comparison.isShown())
         return m_ui.splitPicture(std::nullopt);
@@ -436,6 +438,14 @@ PictureOutline PictureFlow::pictureOutline() const
     if (m_shown.geometry == m_image_geometry)
         return outlineOf(m_view.place(*m_shown.region));
     return outlineOf(m_shown.geometry, *m_shown.region, viewIn(m_image_geometry, m_view.place({})), true);
+}
+
+PictureOutline PictureFlow::outlineBehind() const
+{
+    const WholePicture::Newest * small = m_whole.newest(m_editor.photoNumber());
+    if (!small || !showsPhoto() || m_crop_view || m_comparison.isShown() || *m_shown.region == model::Rect())
+        return {};
+    return outlineOf(small->geometry, model::Rect(), viewIn(m_image_geometry, m_view.place({})), true);
 }
 
 bool PictureFlow::hasSmallPictures() const

@@ -116,6 +116,7 @@ public:
     std::string sectionOfTitle(Rml::Element * element) const;
     CurvePointer pointerOnCurve(float x, float y) const;
     void placePicture(PictureOutline outline);
+    void placeBehind(PictureOutline outline);
     struct Split
     {
         PixelRect photo; /// its visible part
@@ -196,6 +197,7 @@ private:
     Rml::Context * m_context = nullptr;
     Rml::ElementDocument * m_document = nullptr;
     PhotoElement * m_photo = nullptr;
+    PhotoElement * m_behind = nullptr;
     HistogramElement * m_histogram = nullptr;
     CurveElement * m_curve = nullptr;
     CropElement * m_crop = nullptr;

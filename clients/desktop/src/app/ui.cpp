@@ -412,11 +412,12 @@ bool Ui::findElements(Rml::ElementDocument & document)
     auto * photo = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("photo"));
     auto * histogram = rmlui_dynamic_cast<HistogramElement *>(document.GetElementById("histogram"));
     auto * curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
+    auto * behind = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("behind"));
     auto * crop = rmlui_dynamic_cast<CropElement *>(document.GetElementById("crop"));
     auto * spots = rmlui_dynamic_cast<SpotElement *>(document.GetElementById("spots"));
     Rml::Element * label = document.GetElementById("label"), * map = document.GetElementById("map");
     Rml::Element * canvas = photo ? photo->Closest(".canvas") : nullptr;
-    if (!gallery || !gallery->QuerySelector(".cells") || !document.GetElementById("tree") || !photo || !histogram ||
+    if (!gallery || !gallery->QuerySelector(".cells") || !document.GetElementById("tree") || !photo || !behind || !histogram ||
         !curve || !crop || !spots || !label || !map || !canvas || !document.GetElementById("compare-line") ||
         !document.GetElementById("side-before") || !document.GetElementById("side-after"))
         return false;
@@ -429,6 +430,8 @@ bool Ui::findElements(Rml::ElementDocument & document)
     m_model.DirtyVariable("cell_size");
     m_photo = photo;
     m_photo->attach(m_picture, m_picture_before);
+    m_behind = behind;
+    m_behind->attach(m_picture_map, m_picture_map);
     m_map = std::make_unique<MapView>(*map, m_picture_map, m_picture);
     m_canvas = canvas;
     m_split.reset();
@@ -669,6 +672,11 @@ void Ui::placePicture(PictureOutline outline)
 {
     m_photo->SetClass("ready", !outline.empty());
     m_photo->place(std::move(outline));
+}
+
+void Ui::placeBehind(PictureOutline outline)
+{
+    m_behind->place(std::move(outline));
 }
 
 void Ui::splitPicture(const std::optional<Split> & split)

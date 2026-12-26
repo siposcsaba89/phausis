@@ -62,6 +62,7 @@
 <div id="editor" class="view" data-class-active="!in_gallery">
     <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'" data-class-spotting="tool == 'spots'">
         <div class="frame">
+            <photo id="behind" class="ready"/>
             <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
             <crop id="crop" data-event-mousedown="press_photo"/>
             <spots id="spots"/>
