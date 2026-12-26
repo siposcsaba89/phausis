@@ -113,6 +113,151 @@ Rendered renderInStrips(render::Gpu & gpu, const render::GpuPhoto & photo, const
     return rendered;
 }
 
+void check(VkResult result)
+{
+    if (result != VK_SUCCESS)
+        throw std::runtime_error("Vulkan error " + std::to_string(int(result)));
+}
+
+std::vector<VkPhysicalDevice> allDevices()
+{
+    static const VkInstance instance = [] {
+        check(volkInitialize());
+        const VkApplicationInfo application{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = VK_API_VERSION_1_2};
+        const VkInstanceCreateInfo info{.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &application};
+        VkInstance created = nullptr;
+        check(vkCreateInstance(&info, nullptr, &created));
+        volkLoadInstance(created);
+        return created;
+    }();
+    uint32_t count = 0;
+    check(vkEnumeratePhysicalDevices(instance, &count, nullptr));
+    std::vector<VkPhysicalDevice> devices(count);
+    check(vkEnumeratePhysicalDevices(instance, &count, devices.data()));
+    return devices;
+}
+
+struct WindowDevice
+{
+    explicit WindowDevice(VkPhysicalDevice physical)
+    {
+        const uint32_t family = napalm::vulkan::computeFamily(physical);
+        const napalm::vulkan::KernelFeatures features;
+        const float priority = 1.0f;
+        const VkDeviceQueueCreateInfo queue{.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = family,
+            .queueCount = 1, .pQueuePriorities = &priority};
+        const VkDeviceCreateInfo info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &features.basic,
+            .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue};
+        shared.physical = physical;
+        shared.family = family;
+        check(vkCreateDevice(physical, &info, nullptr, &shared.device));
+        volkLoadDeviceTable(&vk, shared.device);
+        vk.vkGetDeviceQueue(shared.device, family, 0, &shared.queue);
+    }
+    ~WindowDevice() { vk.vkDestroyDevice(shared.device, nullptr); }
+    WindowDevice(const WindowDevice &) = delete;
+    WindowDevice & operator=(const WindowDevice &) = delete;
+
+    VkDeviceMemory allocate(const VkMemoryRequirements & needs, VkMemoryPropertyFlags wanted) const
+    {
+        VkPhysicalDeviceMemoryProperties memory;
+        vkGetPhysicalDeviceMemoryProperties(shared.physical, &memory);
+        for (uint32_t type = 0; type < memory.memoryTypeCount; ++type)
+        {
+            if (!(needs.memoryTypeBits & 1u << type) || (memory.memoryTypes[type].propertyFlags & wanted) != wanted)
+                continue;
+            const VkMemoryAllocateInfo info{.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = needs.size,
+                .memoryTypeIndex = type};
+            VkDeviceMemory allocated = nullptr;
+            check(vk.vkAllocateMemory(shared.device, &info, nullptr, &allocated));
+            return allocated;
+        }
+        throw std::runtime_error("no fitting memory");
+    }
+
+    napalm::vulkan::SharedDevice shared;
+    VolkDeviceTable vk{};
+};
+
+class TestWindowImage : public render::WindowImage
+{
+public:
+    TestWindowImage(const WindowDevice & device, model::Size size) : m_device(device), m_size(size)
+    {
+        const VkImageCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
+            .format = VK_FORMAT_R8G8B8A8_UNORM, .extent = {uint32_t(size.width), uint32_t(size.height), 1}, .mipLevels = 1,
+            .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+            .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+        const VolkDeviceTable & vk = device.vk;
+        check(vk.vkCreateImage(device.shared.device, &info, nullptr, &m_image));
+        VkMemoryRequirements needs;
+        vk.vkGetImageMemoryRequirements(device.shared.device, m_image, &needs);
+        m_memory = device.allocate(needs, 0);
+        check(vk.vkBindImageMemory(device.shared.device, m_image, m_memory, 0));
+        const VkImageViewCreateInfo view{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = m_image,
+            .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = info.format, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        check(vk.vkCreateImageView(device.shared.device, &view, nullptr, &m_view));
+    }
+    ~TestWindowImage() override
+    {
+        m_device.vk.vkDestroyImageView(m_device.shared.device, m_view, nullptr);
+        m_device.vk.vkDestroyImage(m_device.shared.device, m_image, nullptr);
+        m_device.vk.vkFreeMemory(m_device.shared.device, m_memory, nullptr);
+    }
+
+    VkImage image() const override { return m_image; }
+    VkImageView view() const override { return m_view; }
+
+    std::vector<std::byte> read() const
+    {
+        const VolkDeviceTable & vk = m_device.vk;
+        const VkDevice device = m_device.shared.device;
+        std::vector<std::byte> pixels(size_t(m_size.width) * m_size.height * 4);
+        const VkBufferCreateInfo buffer_info{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = pixels.size(),
+            .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+        VkBuffer buffer = nullptr;
+        check(vk.vkCreateBuffer(device, &buffer_info, nullptr, &buffer));
+        VkMemoryRequirements needs;
+        vk.vkGetBufferMemoryRequirements(device, buffer, &needs);
+        const VkDeviceMemory memory = m_device.allocate(needs, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        check(vk.vkBindBufferMemory(device, buffer, memory, 0));
+        const VkCommandPoolCreateInfo pool_info{.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .queueFamilyIndex = m_device.shared.family};
+        VkCommandPool pool = nullptr;
+        check(vk.vkCreateCommandPool(device, &pool_info, nullptr, &pool));
+        const VkCommandBufferAllocateInfo commands_info{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = pool,
+            .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1};
+        VkCommandBuffer commands = nullptr;
+        check(vk.vkAllocateCommandBuffers(device, &commands_info, &commands));
+        const VkCommandBufferBeginInfo begin{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        check(vk.vkBeginCommandBuffer(commands, &begin));
+        const VkImageMemoryBarrier barrier{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT,
+            .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT, .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = m_image, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+        const VkBufferImageCopy place{.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+            .imageExtent = {uint32_t(m_size.width), uint32_t(m_size.height), 1}};
+        vk.vkCmdCopyImageToBuffer(commands, m_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &place);
+        check(vk.vkEndCommandBuffer(commands));
+        const VkSubmitInfo submit{.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &commands};
+        check(vk.vkQueueSubmit(m_device.shared.queue, 1, &submit, nullptr));
+        check(vk.vkQueueWaitIdle(m_device.shared.queue));
+        void * data = nullptr;
+        check(vk.vkMapMemory(device, memory, 0, pixels.size(), 0, &data));
+        std::memcpy(pixels.data(), data, pixels.size());
+        vk.vkDestroyCommandPool(device, pool, nullptr);
+        vk.vkDestroyBuffer(device, buffer, nullptr);
+        vk.vkFreeMemory(device, memory, nullptr);
+        return pixels;
+    }
+private:
+    const WindowDevice & m_device;
+    const model::Size m_size;
+    VkImage m_image = nullptr;
+    VkDeviceMemory m_memory = nullptr;
+    VkImageView m_view = nullptr;
+};
+
 /// Fails once, when the number of calls has counted down to zero.
 class FailingGpu : public render::Gpu
 {
@@ -206,6 +351,66 @@ TEST(GpuStrips, AreIdenticalToOnePiece)
             }
         }
     }
+}
+
+TEST(GpuWindowImage, IsTheSamePictureAsWithoutAWindow)
+{
+    const model::PhotoInfo info = testInfo(SENSOR.width, SENSOR.height);
+    const auto source = testSource();
+    int devices = 0;
+    for (const VkPhysicalDevice physical : allDevices())
+    {
+        const napalm::DeviceInfo described = napalm::vulkan::describeDevice(physical);
+        if (!described.missing.empty())
+            continue;
+        SCOPED_TRACE(described.name);
+        ++devices;
+        const WindowDevice device(physical);
+        render::NapalmGpu gpu({.cache_folder = {}, .vulkan_device = &device.shared});
+        const auto photo = load(gpu, *source, PHOTO);
+        const model::Size size{1501, 333};
+        const auto plain = fullRequest(PHOTO, size, Priority::VisiblePreview, OutputFormat::Rgba8);
+        const auto change = [&](auto edit) {
+            model::RenderRequest request = plain;
+            auto state = std::make_shared<model::EditState>(*plain.state);
+            edit(*state);
+            request.state = state;
+            return render::prepareRender(request, info);
+        };
+        render::RenderSetup with_look = render::prepareRender(plain, info);
+        with_look.look_curve = with_look.tone_curve;
+        with_look.look_stage = {0.299f, 0.587f, 0.114f, 1.772f, 0.0f, 0.0f, 1.402f, 0.0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f, 1.0f, 1.1f, 1.2f, 1.1f, 1.0f, 0.9f};
+        with_look.user_curve = {0.0f, 0.6f, 1.0f};
+        render::RenderSetup with_curve = render::prepareRender(plain, info);
+        with_curve.user_curve = {0.0f, 0.6f, 1.0f};
+        render::RenderSetup with_look_and_light = change([](model::EditState & state) { state.tone.shadows = 60.0f; });
+        with_look_and_light.look_curve = with_look.look_curve;
+        with_look_and_light.look_stage = with_look.look_stage;
+        for (const render::RenderSetup & setup : {render::prepareRender(plain, info), with_curve, with_look, with_look_and_light,
+                 change([](model::EditState & state) { state.tone.shadows = 60.0f; }),
+                 change([](model::EditState & state) { state.tone.exposure = 4.0f; })})
+        {
+            const Rendered expected = renderInStrips(gpu, *photo, setup, size.height);
+            for (const int32_t rows : {size.height, 64})
+            {
+                const TestWindowImage image(device, size);
+                render::StripStatistics statistics;
+                for (int32_t row = 0; row < size.height; row += rows)
+                {
+                    render::StripStatistics part;
+                    gpu.render(*photo, setup, {row, std::min(rows, size.height - row)}, image, &part);
+                    for (size_t channel = 0; channel < 3; ++channel)
+                        for (size_t bin = 0; bin < 256; ++bin)
+                            statistics.histogram[channel][bin] += part.histogram[channel][bin];
+                    statistics.clipped += part.clipped;
+                }
+                EXPECT_TRUE(image.read() == expected.pixels) << rows << " rows";
+                EXPECT_EQ(statistics.histogram, expected.statistics.histogram);
+                EXPECT_EQ(statistics.clipped, expected.statistics.clipped);
+            }
+        }
+    }
+    EXPECT_GT(devices, 0);
 }
 
 TEST(GpuStrips, SchedulerGivesTheSameImage)

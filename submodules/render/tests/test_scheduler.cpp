@@ -118,6 +118,7 @@ TEST_F(SchedulerTest, OnlyRequestsForTheWindowUseItsImages)
     struct Image : render::WindowImage
     {
         VkImage image() const override { return nullptr; }
+        VkImageView view() const override { return nullptr; }
     };
     struct Window : render::Display
     {

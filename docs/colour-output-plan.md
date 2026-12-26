@@ -17,7 +17,7 @@ file colour space, Display P3, is small to add but helps only photos without a c
 | same, `lookTone` | A camera look works on clipped linear sRGB: curve, then brightness and colour in sRGB values. Looks are fitted to camera JPEGs, which are sRGB |
 | same, `withSaturation` | Saturation rises only as far as the colour stays inside sRGB |
 | `render/src/render_setup.cpp` | `setup.pro_photo_to_output = toRows(user.T_Final_RGB)`: the only place that chooses the output matrix |
-| `render/src/napalm_gpu.cpp` | Histogram and clipped count are taken from the tone image, so from the sRGB values |
+| `render/src/napalm_gpu.cpp` | Histogram and clipped count are taken from the picture after the tone step, so from the sRGB values |
 | `rawio/src/icc_profile.cpp`, `jpeg.cpp`, `tiff.cpp`, `core/src/export.cpp` | `srgbProfile()` is the only profile; export always sets `srgb_profile = true` |
 | `rawio/src/icc_reader.cpp`, `jpeg_photo.cpp` | JPEGs with a matrix profile, or the Adobe RGB mark, become 8-bit sRGB for viewing. This reader can also read a monitor profile |
 | `desktop/src/gpu/screen.cpp` | The swapchain is 8-bit `UNORM` with `VK_COLOR_SPACE_SRGB_NONLINEAR_KHR`; nothing reads the monitor |
@@ -130,7 +130,7 @@ In the four fragment shaders of the window, as one shared function: sRGB curve t
 | Thumbnails, JPEG viewing | sRGB textures through the same shader. Right without more code |
 | Before/after and comparison slider | Both sides are photo textures, same path |
 | Clipping marks | `marked_texture.frag` decides on the value of the file, before the conversion. The mark colours are converted like the interface |
-| Histogram, clipped count | From the tone image in `render`. They describe the file and never the monitor |
+| Histogram, clipped count | From the picture in `render`, which is the image of the window. The conversion for the monitor must stay in the shader, after it. They describe the file and never the monitor |
 | `drawToImage`, `--screenshots`, tests | Conversion off, pixels stay sRGB, references unchanged |
 | A screenshot taken with Windows | Holds monitor numbers, as with every colour-managed program. Cannot be avoided |
 | Wide photo (W2) | Its texture is marked "Display P3" and gets a second matrix, P3 to screen. On an sRGB screen this clips to sRGB |

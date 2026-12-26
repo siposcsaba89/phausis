@@ -531,21 +531,42 @@ std::unique_ptr<GpuPhoto> NapalmGpu::loadDemosaiced(model::Size size, std::span<
 void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     std::span<std::byte> pixels, StripStatistics * statistics)
 {
-    calculate(photo, setup, strip, statistics);
+    napalm::Img & tone = toneImage(setup.output_size.width, strip.rows);
+    calculate(photo, setup, strip, tone, {});
+    show(Stage::Tone, tone, strip.first_row);
+
+    const size_t bytes = size_t(setup.output_size.width) * strip.rows * pixelSize(setup.format);
+    if (!m_pixels || m_pixels->buff_size < bytes)
+    {
+        m_pixels.reset();
+        m_pixels.reset(m_context->createBuffer(bytes));
+    }
+    m_convert.convertToBuffer(tone, *m_pixels, conversion(setup.format));
+    if (statistics)
+    {
+        startStatistics(tone, {0, strip.rows});
+        readStatistics(*statistics);
+    }
     m_pixels->read(pixels.data(), 0, pixels.size());
 }
 
 void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
     const WindowImage & target, StripStatistics * statistics)
 {
-    calculate(photo, setup, strip, statistics);
-    napalm::vulkan::copyToImage(*m_context, *m_pixels, target.image(),
-        napalm::ImgRegion(setup.output_size.width, setup.output_size.height), strip.first_row, strip.rows);
+    const ImgPtr picture = napalm::vulkan::borrowImage(*m_context, target.image(), target.view(),
+        napalm::ImgRegion(setup.output_size.width, setup.output_size.height), strip.first_row == 0);
+    calculate(photo, setup, strip, *picture, {.first_row = strip.first_row, .in_8_bits = true});
+    if (statistics)
+        startStatistics(*picture, {strip.first_row, strip.rows});
+    if (strip.first_row + strip.rows == setup.output_size.height)
+        napalm::vulkan::makeShowable(*m_context, *picture);
+    if (statistics)
+        readStatistics(*statistics);
     m_context->finish(0);
 }
 
-void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
-    StripStatistics * statistics)
+void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, napalm::Img & target,
+    const cvl::ToneOutput & output)
 {
     repairSpots(photo, setup.spots);
     const std::array<float, 3> scales = static_cast<const NapalmPhoto &>(photo).scales();
@@ -573,29 +594,25 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
         0, strip.first_row, white.headroom, light_base, m_base.buffer.get());
     show(Stage::Colour, *images.colour, strip.first_row);
     if (m_look_curve.image)
-        m_tone.applyLook(images.colour.get(), images.tone.get(), white.exposure, m_look_curve.image.get(),
-            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
+        m_tone.applyLook(images.colour.get(), &target, white.exposure, m_look_curve.image.get(),
+            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(), output);
     else
-        m_tone(images.colour.get(), images.tone.get(), white.exposure, m_tone_curve.image.get(),
-            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
-    show(Stage::Tone, *images.tone, strip.first_row);
+        m_tone(images.colour.get(), &target, white.exposure, m_tone_curve.image.get(),
+            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(), output);
+}
 
-    const size_t bytes = size_t(setup.output_size.width) * strip.rows * pixelSize(setup.format);
-    if (!m_pixels || m_pixels->buff_size < bytes)
-    {
-        m_pixels.reset();
-        m_pixels.reset(m_context->createBuffer(bytes));
-    }
-    m_convert.convertToBuffer(*images.tone, *m_pixels, conversion(setup.format));
-    if (statistics)
-    {
-        statistics->clipped = 0;
-        m_clipped->write(&statistics->clipped);
-        m_histogram(images.tone.get());
-        m_histogram.countClipped(images.tone.get(), m_clipped.get());
-        m_histogram.getHistogram()->read(statistics->histogram.data(), 0, sizeof(statistics->histogram));
-        m_clipped->read(&statistics->clipped);
-    }
+void NapalmGpu::startStatistics(const napalm::Img & image, const cvl::HistogramRows & rows)
+{
+    const uint32_t none = 0;
+    m_clipped->write(&none);
+    m_histogram(&image, 0, rows);
+    m_histogram.countClipped(&image, m_clipped.get(), 0, rows);
+}
+
+void NapalmGpu::readStatistics(StripStatistics & statistics)
+{
+    m_histogram.getHistogram()->read(statistics.histogram.data(), 0, sizeof(statistics.histogram));
+    m_clipped->read(&statistics.clipped);
 }
 
 std::vector<Eigen::Vector3f> NapalmGpu::read(const GpuPhoto & photo, const PixelRect & area)
@@ -734,7 +751,7 @@ NapalmGpu::ImgPtr NapalmGpu::createImage(napalm::ImgChannelFormat channels, napa
 
 NapalmGpu::Stages & NapalmGpu::stages(int32_t width, int32_t rows)
 {
-    const auto fits = [&](const Stages & images) { return images.tone && images.tone->img_size == napalm::ImgRegion(width, rows); };
+    const auto fits = [&](const Stages & images) { return images.colour && images.colour->img_size == napalm::ImgRegion(width, rows); };
     if (!fits(m_stages.front()))
         std::swap(m_stages.front(), m_stages.back());
     Stages & images = m_stages.front();
@@ -742,9 +759,16 @@ NapalmGpu::Stages & NapalmGpu::stages(int32_t width, int32_t rows)
     {
         images = {};
         images.colour = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, width, rows);
-        images.tone = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, width, rows);
     }
     return images;
+}
+
+napalm::Img & NapalmGpu::toneImage(int32_t width, int32_t rows)
+{
+    ImgPtr & image = stages(width, rows).tone;
+    if (!image)
+        image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, width, rows);
+    return *image;
 }
 
 void NapalmGpu::upload(UploadedTable & target, const std::optional<HueSatTable> & table)

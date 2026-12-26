@@ -528,7 +528,7 @@ What drivers list for OpenCL on Windows, from public reports at opencl.gpuinfo.o
 
 ## Step 9: kernels on Vulkan
 
-The kernels run on Vulkan, on the device of the window, and the window shows the finished picture without a copy through main memory. OpenCL and
+The kernels run on Vulkan, on the device of the window, and write straight into the image that the window shows. OpenCL and
 all sharing between APIs are removed. The last commit with both backends is `1e4c0de`.
 
 | Part | Where |

@@ -62,7 +62,7 @@ and demosaicing on the graphics chip, 10 ms for the picture, the rest for the wi
 ## Open
 
 - The colour fringes are measured before the first picture when the photo was not read ahead, 29-44 ms on 32 threads. Small processors need far longer.
-- `NapalmGpu::calculate` waits three times for each strip when it counts the histogram.
+- `NapalmGpu::render` waits twice for each strip when it counts the histogram.
 - `LosslessJpeg::decode` uses one thread.
 - At rest in the gallery the program woke 191 times in 135 s before these changes, and 55 and 337 times in two runs after them, without a frame.
   The cause is not known.
@@ -72,26 +72,45 @@ and demosaicing on the graphics chip, 10 ms for the picture, the rest for the wi
 
 ## Copies on graphics chips that share the main memory
 
-Nothing of this is built. **The numbers for "Picture into the window" are not reliable and decide nothing**: the test never filled the buffer it copied from,
-it ran the copy alone and many times in a row, and it left out the other steps that writing straight into the image could save. To be measured again inside
-PixelLight, for each slider step, in time and energy. A separate test program made only the copies, on a laptop with both chips, on
-battery, three runs of 40 rounds (December 2026, medians in ms):
+### Pictures for the window: built
+
+The tone kernels write 8-bit values straight into the image of the window (`napalm::vulkan::borrowImage`), and the histogram and the clipped count read that
+image. Before, the tone went into an image with 16 bytes for each pixel, from there into a buffer and from there into the image of the window. The pixels are the
+same, which `GpuWindowImage.IsTheSamePictureAsWithoutAWindow` checks on every chip of the computer. Exports keep the way with full precision.
+
+Laptop with both chips, on mains, December 2026, medians in ms, old -> new:
+
+| | Intel Arc Pro 140T | NVIDIA RTX PRO 1000 |
+|---|---|---|
+| Calculation with histogram, 1824 x 1044 | 3.9 -> 2.6 | 2.0 -> 1.7 |
+| Calculation with histogram, 3200 x 2136 | 15.5 -> 11.3 | 8.0 -> 6.5 |
+| Calculation with histogram, 3840 x 2160 | 22.4 -> 16.6 | 9.8 -> 7.9 |
+| Slider step in PixelLight without the screen, 1920 x 1200, four pairs of runs | 13.2 -> 12.0 | 5.8 -> 5.6, not clear |
+| The same, 3840 x 2160 | 23.7 -> 21.8 | 9.1 -> 8.6, one pair of four was slower |
+
+- The first three rows changed between old and new at each step, with 40 steps each. The gain in the whole program is smaller than there. Why is not known.
+- Two long runs of each version showed no gain on Intel, because two runs of the same version differed by up to 3.5 ms.
+- Not measured: energy.
+- The colour kernel still writes an image with 16 bytes for each pixel, which the tone kernel reads. One kernel for both would save that too.
+
+### Opening and export: not built
+
+A separate test program made only the copies, on battery, three runs of 40 rounds (medians in ms). It did not fill the buffers it copied from, so the numbers are
+too small rather than too large:
 
 | Copy | Intel Arc Pro 140T | NVIDIA RTX PRO 1000 |
 |---|---|---|
-| Picture into the window, 1920 x 1200 / 4K, time of the chip | 0.3 / 0.9 | 0.13 / 0.5 |
 | Opening, 48 MB: processor to staging + chip to its memory | 5.5-5.9 + 2.5 | 4.0-5.4 + 2.6 |
 | Opening, processor straight into the memory of the chip | 4.7-6.3 | 7.5-7.7 |
 | Export, 72 MB: chip to staging + processor to main memory | 3.7-4.3 + 7.0-7.5 | 4.7-4.9 + 7.5-7.9 |
 | Export, processor straight from the memory of the chip | 7.2-7.5 | not possible |
 
 - Intel's chip writes 48 MB in 2.0 ms instead of 0.6 ms into memory that the processor can read quickly (cached), so export would lose part of the 4 ms again.
-- Not measured: energy, and kernels that write straight into the image of the window.
+- With memory that both use, filled once by the processor and read by a kernel straight from there, Intel needed 98 instead of 182 ms for 1 GB and 4.8 instead
+  of 8.6 ms for 48 MB. NVIDIA needed 1458 instead of 184 ms for 1 GB over the bus, so one copy has to stay there.
 
 The ideas:
 
-- **Every new picture**: the kernels write `m_pixels`, and `copyToImage()` copies it into the image of the window, 33 MB at 4K. Writing straight into a storage
-  image, or a window that reads the buffer, would save this copy at each slider step and on every kind of chip. Probably the most useful one for energy.
 - **Opening**: the processor copies the decoded sensor data (48 MB for 24 MP) into staging memory (`VulkanImage::write`), and the chip copies it into the image
   `mosaic`, which only `linearize()` reads. With shared memory the decoder could write into a mapped buffer that `linearize()` reads. This saves both copies,
   once for each opened photo.

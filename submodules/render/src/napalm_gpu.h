@@ -90,7 +90,7 @@ private:
     struct Stages
     {
         ImgPtr colour;
-        ImgPtr tone;
+        ImgPtr tone; /// only for pictures that do not go to the window
     };
 
     struct KnownNoise
@@ -120,9 +120,13 @@ private:
     /// The photo in the size that the setup asks for. The halves are kept until the white balance changes.
     const napalm::Img & sourceImage(const GpuPhoto & photo, const RenderSetup & setup);
     const napalm::Img & lightBase(const GpuPhoto & photo);
-    /// The finished strip is in m_pixels.
-    void calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, StripStatistics * statistics);
+    /// The strip begins at the first row of the output.
+    void calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, napalm::Img & target,
+        const cvl::ToneOutput & output);
+    void startStatistics(const napalm::Img & image, const cvl::HistogramRows & rows);
+    void readStatistics(StripStatistics & statistics);
     Stages & stages(int32_t width, int32_t rows);
+    napalm::Img & toneImage(int32_t width, int32_t rows);
     void upload(UploadedTable & target, const std::optional<HueSatTable> & table);
     void upload(UploadedCurve & target, const std::vector<float> & curve);
     void upload(UploadedBuffer & target, std::span<const float> values);

@@ -73,7 +73,7 @@ void DisplayPictures::resize(Slot & slot, model::Size size)
     slot.size = {};
     slot.image = {};
     VkImageCreateInfo info = imageInfo(FORMAT, {uint32_t(size.width), uint32_t(size.height)},
-        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
     const std::array families{m_device.info().family, m_device.info().kernel_family};
     if (families[0] != families[1])
     {

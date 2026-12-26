@@ -68,7 +68,7 @@ public:
     int index() const;
     uint64_t generation() const;
     VkImage image() const override;
-    VkImageView view() const;
+    VkImageView view() const override;
     /// The image is free when the commands with this number have finished.
     void usedUntil(uint64_t number);
 private:
