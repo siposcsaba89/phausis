@@ -31,6 +31,7 @@ public:
         std::function<void()> on_change;
         std::function<void()> on_folders; /// the tree has changed, perhaps while it is not visible
         std::function<void(const std::filesystem::path &)> show; /// the user wants to see a folder
+        std::function<void(Message)> tell;
     };
 
     Explorer(core::Workspace & workspace, common::SettingsStore & store, const Texts & texts, Callbacks callbacks);
@@ -39,6 +40,8 @@ public:
     Explorer & operator=(const Explorer &) = delete;
 
     const common::GallerySettings & settings() const;
+    /// Whether the settings want the photos in the subfolders of this one too. Never those of a whole drive.
+    bool includesSubfolders(const std::filesystem::path & folder) const;
     WatchFolder watch() const;
     /// Gives them their settings. They must live as long.
     void attach(Gallery & gallery, GalleryView & grid, Rml::ElementDocument & document);
@@ -47,6 +50,7 @@ public:
 
     void toggle();
     void toggleSubfolders();
+    void openParent();
     void toggleInfo();
     /// Drives can come and go, and nobody tells.
     void refreshDrives();
@@ -82,6 +86,8 @@ private:
 
     void createView(Rml::ElementDocument & document);
     bool hasKeyboard() const;
+    bool isDriveShown() const;
+    bool canOpenParent() const;
     void show(int row);
     void load(const std::filesystem::path & folder);
     void look(std::vector<std::filesystem::path> folders);

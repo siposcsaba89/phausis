@@ -83,7 +83,7 @@ struct WindowContent
     bool in_gallery = false;
     std::string folder_name; /// empty before the first folder
     std::string photo_count;
-    std::string empty_gallery; /// why there are no photos: "folder", "photos", "found" or nothing
+    std::string empty_gallery; /// why there are no photos: "folder", "photos", "found" or nothing. Subfolders are something
     std::string search_text;
     std::string not_found;
     std::string sort_name;
@@ -98,7 +98,8 @@ struct WindowContent
     bool has_more_filter = false; /// one that has no place of its own
     bool is_filtered = false;
     bool folders_shown = true;
-    bool with_subfolders = true;
+    std::string reading_text; /// how far the folders are read, or that the list is not complete, or empty
+    bool is_reading = false;
     std::string position; /// of the photo in the gallery, "3 / 120"
 
     std::string selection; /// how many photos are selected, when there are several
@@ -177,7 +178,8 @@ void forEachField(Visitor visit)
     visit("has_more_filter", &WindowContent::has_more_filter);
     visit("is_filtered", &WindowContent::is_filtered);
     visit("folders_shown", &WindowContent::folders_shown);
-    visit("with_subfolders", &WindowContent::with_subfolders);
+    visit("reading_text", &WindowContent::reading_text);
+    visit("is_reading", &WindowContent::is_reading);
     visit("position", &WindowContent::position);
     visit("rating", &WindowContent::rating);
     visit("selection", &WindowContent::selection);

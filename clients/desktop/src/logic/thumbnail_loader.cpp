@@ -133,6 +133,8 @@ struct ThumbnailLoader::State
         const std::string key = keyOf(job);
         if (auto thumbnail = findInCache(key))
             return finish(job, std::move(*thumbnail));
+        if (job.only_cached)
+            return finish(job, std::unexpected(model::Error{model::ErrorCode::NotFound, "not in the cache"}));
         if (job.look)
             return services.renderer->render(job.look->request, [self, job](model::Result<model::RenderResult> result) {
                 if (!result)

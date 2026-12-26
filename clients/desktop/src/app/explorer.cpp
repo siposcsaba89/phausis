@@ -4,6 +4,7 @@
 #include <utility>
 #include <core/file_system.h>
 #include "logic/log_error.h"
+#include "logic/messages.h"
 
 namespace fs = std::filesystem;
 
@@ -14,16 +15,6 @@ namespace
 constexpr size_t MOST_RECENT = 5;
 constexpr std::chrono::milliseconds SAVE_DELAY{1000};
 constexpr std::chrono::milliseconds LONGEST_LOOK{100}; /// then other work for the drive can come between
-
-/// The drive, or the shared folder on another computer.
-fs::path driveOf(const fs::path & folder)
-{
-#ifdef _WIN32
-    if (folder.root_name().native().starts_with(L"\\\\") && folder.has_relative_path())
-        return folder.root_path() / *folder.relative_path().begin();
-#endif
-    return folder.root_path();
-}
 }
 
 /// The folders with a row, and those around the favourites and the last folders. The thread of the watcher asks, so that changes elsewhere wake nobody.
@@ -63,6 +54,11 @@ Explorer::~Explorer()
 const common::GallerySettings & Explorer::settings() const
 {
     return m_settings;
+}
+
+bool Explorer::includesSubfolders(const fs::path & folder) const
+{
+    return m_settings.include_subfolders && !isDrive(folder);
 }
 
 WatchFolder Explorer::watch() const
@@ -128,9 +124,31 @@ void Explorer::toggleInfo()
 
 void Explorer::toggleSubfolders()
 {
-    m_settings.with_subfolders = !m_settings.with_subfolders;
-    m_gallery->includeSubfolders(m_settings.with_subfolders);
+    if (isDriveShown())
+        return m_callbacks.tell(simple("folders.not_for_drive"));
+    m_settings.include_subfolders = !m_settings.include_subfolders;
+    m_gallery->includeSubfolders(m_settings.include_subfolders);
     m_callbacks.on_change();
+}
+
+bool Explorer::isDriveShown() const
+{
+    return m_gallery->folder() && isDrive(*m_gallery->folder());
+}
+
+void Explorer::openParent()
+{
+    if (!canOpenParent())
+        return;
+    std::error_code error;
+    const fs::path folder = tidyPath(fs::absolute(*m_gallery->folder(), error));
+    m_callbacks.show(folder.parent_path());
+    m_gallery->visitFolder(folder);
+}
+
+bool Explorer::canOpenParent() const
+{
+    return m_gallery->folder() && !m_gallery->showsAll() && !isDriveShown();
 }
 
 void Explorer::load(const fs::path & folder)
@@ -286,7 +304,18 @@ void Explorer::showDrives()
 void Explorer::addActions(Actions & actions)
 {
     actions.add("toggle_folders", {.run = [this] { toggle(); }, .is_on = [this] { return m_settings.folders_shown; }});
-    actions.add("toggle_subfolders", {.run = [this] { toggleSubfolders(); }, .is_on = [this] { return m_settings.with_subfolders; }});
+    actions.add("toggle_subfolders", {.run = [this] { toggleSubfolders(); },
+        .is_on = [this] { return m_settings.include_subfolders && !isDriveShown(); },
+        .is_enabled = [this] { return !isDriveShown(); }});
+    actions.add("open_parent", {.run = [this] { openParent(); }, .is_enabled = [this] { return canOpenParent(); }});
+    actions.add("show_inside", {.run = [this] {
+            if (!m_gallery->showsAll())
+                m_gallery->includeSubfolders(!m_gallery->hasSubfolders(), true);
+        },
+        .is_on = [this] { return m_gallery->hasSubfolders() && !m_gallery->showsAll(); },
+        .is_enabled = [this] { return !m_gallery->showsAll(); }});
+    actions.add("stop_reading", {[this] { m_gallery->stopReading(); }});
+    actions.add("read_again", {[this] { m_gallery->readAgain(); }});
     actions.add("toggle_info", {.run = [this] { toggleInfo(); }, .is_on = [this] { return m_settings.info_shown; }});
 
     const auto go = [this](GridMove direction) {

@@ -89,11 +89,11 @@ void openFolder(Application & application, Script & script, const fs::path & fol
 void checkSelecting(Application & application, Script & script, Report & report, const Selecting & window)
 {
     Gallery & gallery = application.gallery();
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.click(2, SDL_KMOD_NONE);
     script.settle();
     report.check("a click selects a photo and does not open it", window.positions() == "2" && application.isInGallery());
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     const model::Point place = script.middleOf(window.card(3));
     window.click(2, SDL_KMOD_LCTRL);
     window.click(3, SDL_KMOD_LCTRL);
@@ -111,12 +111,12 @@ void checkSelecting(Application & application, Script & script, Report & report,
 
     window.press(SDLK_ESCAPE);
     const bool cleared = window.positions() == "3" && window.bar().empty();
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     script.click(window.tick(1));
     script.settle();
     report.check("Esc clears the selection, and the check mark selects without the keyboard", cleared &&
         window.positions() == "01" && application.isInGallery());
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     const std::string by_keys = window.positions();
@@ -149,7 +149,7 @@ void checkSelecting(Application & application, Script & script, Report & report,
 void checkSettings(Application & application, Script & script, Report & report, const Selecting & window, bool has_other_camera)
 {
     Editor & editor = application.editor();
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_V, SDL_KMOD_LCTRL);
     report.check("pasting before copying is explained", !window.notice().empty(), window.notice());
     window.press(SDLK_RETURN);
@@ -204,7 +204,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
         !application.dialogs().isOpen() && window.document(1).state()->framing.crop.width < 1.0f, std::format("{} of {}", on,
         switches.size()));
 
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     script.rightClick(script.middleOf(window.card(0)));
     script.settle();
@@ -222,7 +222,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
 
     core::savePreset(application.workspace(), {window.fileAt(3)}, "Check many", core::usualPresetSettings(), true, nullptr);
     script.settle();
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     core::reset(application.workspace(), {window.fileAt(0)}, {model::ParamId::exposure}, core::Actor::User, nullptr);
     core::reset(application.workspace(), {window.fileAt(1)}, {model::ParamId::exposure}, core::Actor::User, nullptr);
@@ -295,7 +295,7 @@ void checkRenaming(Application & application, Script & script, Report & report, 
         const size_t start = content.find("\"position\": ");
         return start == content.npos ? -1 : std::stoi(content.substr(start + 12));
     };
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_C, SDL_KMOD_LCTRL);
     core::apply(application.workspace(), {window.fileAt(1)}, {{{model::ParamId::shadows, 33.0f}}}, model::ParamId::shadows,
         core::Actor::User, nullptr);
@@ -338,7 +338,7 @@ void checkRenaming(Application & application, Script & script, Report & report, 
 void checkGroupFiles(Application & application, Script & script, Report & report, const Selecting & window, const fs::path & folder)
 {
     const Texts & texts = application.texts();
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     script.click(script.middleOf(script.find("#selection button:nth-of-type(4)")));
     script.settle();
@@ -422,8 +422,6 @@ void checkSelection(Application & application, Script & script, Report & report)
     const fs::path other = root / "tiny" / "small.dng";
     const bool has_other_camera = fs::exists(other);
     fs::copy_file(has_other_camera ? other : source, folder / (has_other_camera ? "e.dng" : "e.CR2"));
-    if (application.explorer().settings().with_subfolders)
-        application.explorer().toggleSubfolders();
     openFolder(application, script, folder);
     const Selecting window(application, script);
     checkSelecting(application, script, report, window);
@@ -432,7 +430,6 @@ void checkSelection(Application & application, Script & script, Report & report)
     checkGroupFiles(application, script, report, window, folder);
     checkManyPhotos(application, script, report, many);
     application.editor().dismissNotice();
-    application.explorer().toggleSubfolders();
     openFolder(application, script, root);
     application.gallery().sort(sorting);
     fs::remove_all(folder, ignored);
@@ -443,7 +440,7 @@ void showSelection(Application & application, Script & script, const std::string
     const std::function<void(const std::string &)> & save)
 {
     const Selecting window(application, script);
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     while (window.gallery().photos()[size_t(window.gallery().current())].stamp.size < 1'000'000)
         window.press(SDLK_RIGHT);
     const int photo = window.gallery().current();

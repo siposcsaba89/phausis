@@ -232,8 +232,8 @@
             </div>
         </div>
     </div>
-    <div class="subfolders">
-        <span>[[folders.with_subfolders]]</span>
+    <div class="subfolders" data-class-off="!enabled_toggle_subfolders">
+        <span>[[folders.with_subfolders]]<div class="tip" data-if="!enabled_toggle_subfolders">[[folders.not_for_drive]]</div></span>
         <button class="switch" data-class-on="on_toggle_subfolders" data-event-click="act('toggle_subfolders')"><div class="knob"/></button>
     </div>
     <div id="folder-tip"><span/></div>
@@ -245,6 +245,7 @@
             <button data-class-on="on_show_folder" data-event-click="act('show_folder')">[[filter.folder]]<div class="tip">[[filter.folder_tip]]</div></button>
             <button id="show-all" data-class-on="on_show_all" data-event-click="act('show_all')">[[gallery.all_photos]]<div class="tip">[[filter.all_photos_tip]]</div></button>
         </div>
+        <button id="show-inside" class="opener" data-class-on="on_show_inside" data-class-off="!enabled_show_inside" data-event-click="act('show_inside')"><div class="switch" data-class-on="on_show_inside"><div class="knob"/></div><span>[[filter.show_inside]]</span><div class="tip">[[filter.show_inside_tip]]</div></button>
         <stars data-attr-rating="filter_rating" data-class-on="filter_rating > 0" data-event-click="click_filter_star"><div class="tip">[[filter.stars_tip]]</div></stars>
         <div class="flags">
             <button class="picked" data-class-on="on_filter_picked" data-event-click="act('filter_picked')"><icon name="flag"/><div class="tip">[[filter.picked_tip]]</div></button>
@@ -269,7 +270,15 @@
                 </div>
                 <div class="name"/>
                 <div class="time"/>
+                <div class="from"/>
                 <stars/>
+            </div>
+            <div class="folder-tile">
+                <div class="pictures">
+                    <thumbnail/><thumbnail/><thumbnail/><thumbnail/>
+                    <icon class="plain" name="open"/>
+                </div>
+                <div class="label"><icon name="open"/><div class="name"/></div>
             </div>
         </div>
     </div>
@@ -285,13 +294,17 @@
         <icon name="photo"/>
         <p class="strong">[[gallery.no_photos]]</p>
         <p class="dim">[[gallery.no_photos_files]]</p>
-        <p class="dim" data-if="!with_subfolders">[[gallery.no_photos_subfolders]]</p>
         <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>[[gallery.open_other_folder]]</button>
     </div>
     <div class="empty" data-if="empty_gallery == 'found'">
         <icon name="search"/>
         <p class="strong">{{not_found | rml}}</p>
         <button class="tool" data-event-click="act('clear_search')"><icon name="reset"/>[[gallery.show_all]]</button>
+    </div>
+    <div class="jpegs" id="reading" data-if="reading_text != ''">
+        <span>{{reading_text}}</span>
+        <button class="quiet" data-if="is_reading" data-event-click="act('stop_reading')">[[gallery.stop]]</button>
+        <button class="quiet" data-if="!is_reading" data-event-click="act('read_again')">[[gallery.read_again]]</button>
     </div>
     <div class="jpegs" data-if="empty_gallery != 'folder' &amp;&amp; (hidden_jpegs != '' || can_tidy)">
         <span>{{hidden_jpegs}}</span>

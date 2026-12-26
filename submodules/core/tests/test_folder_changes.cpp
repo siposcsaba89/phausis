@@ -45,6 +45,15 @@ TEST(FoldersOnTheDisk, OnlyEmptyOnesAreRemoved)
     ASSERT_EQ(std::system(std::format("mklink /J \"{}\" \"{}\" >nul", (root / "link").string(), folder.string()).c_str()), 0);
     EXPECT_EQ(disk.removeEmptyFolder(root / "link").error().code, ErrorCode::Unsupported);
     EXPECT_TRUE(fs::exists(root / "link"));
+    ASSERT_TRUE(disk.createFolder(root / "hidden"));
+    ASSERT_EQ(std::system(std::format("attrib +h \"{}\"", (root / "hidden").string()).c_str()), 0);
+    auto subfolders = disk.subfolders(root).value();
+    std::ranges::sort(subfolders, {}, &core::Subfolder::name);
+    ASSERT_EQ(subfolders.size(), 3u);
+    EXPECT_TRUE(subfolders[0].name == "hidden" && subfolders[0].is_hidden && !subfolders[0].is_link);
+    EXPECT_TRUE(subfolders[1].name == "link" && subfolders[1].is_link);
+    EXPECT_TRUE(subfolders[2].name == "trip" && !subfolders[2].is_hidden && !subfolders[2].is_link);
+    ASSERT_TRUE(disk.removeEmptyFolder(root / "hidden"));
 #endif
     EXPECT_EQ(disk.removeEmptyFolder(folder).error().code, ErrorCode::NotEmpty);
     EXPECT_EQ(disk.removeEmptyFolder(root).error().code, ErrorCode::NotEmpty);

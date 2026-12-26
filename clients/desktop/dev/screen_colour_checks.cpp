@@ -302,7 +302,7 @@ int runScreenColourCheck(Application & application, Script & script, ScreenColou
     Pictures pictures(application, script, report, folder, *conversion.matrix);
     pictures.compare("gallery");
     checkChoice(application, script, report, pictures, screen);
-    script.key(SDLK_HOME);
+    script.goToFirstPhoto();
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery() && application.editor().document(); });
     application.drawToImage(model::Size{1600, 900});

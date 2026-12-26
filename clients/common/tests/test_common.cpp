@@ -185,10 +185,11 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
 {
     const fs::path file = folder / "data" / "settings.json";
     fs::create_directories(file.parent_path());
-    std::ofstream(file) << R"({"gallery": {"theme": "dark", "folders_width": "wide", "descending": false}})";
+    std::ofstream(file) << R"({"gallery": {"theme": "dark", "folders_width": "wide", "descending": false, "with_subfolders": true}})";
     common::GallerySettings gallery = common::readSettings(disk, file)->gallery;
     EXPECT_EQ(gallery.folders_width, common::GallerySettings().folders_width);
     EXPECT_FALSE(gallery.descending);
+    EXPECT_FALSE(gallery.include_subfolders) << "the old key does not count";
 
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.mcp_folders = {allowed};
@@ -198,6 +199,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     gallery.favourites = {allowed, folder / "secret"};
     gallery.sort_by = core::SortBy::Rating;
     gallery.info_shown = false;
+    gallery.include_subfolders = true;
     gallery.folders_width = 300.0f;
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {
         settings.gallery = gallery;

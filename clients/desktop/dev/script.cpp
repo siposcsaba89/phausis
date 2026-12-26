@@ -38,6 +38,18 @@ bool Script::settle()
     return waitUntil([this] { return m_application.isSettled(); });
 }
 
+void Script::goToFirstPhoto()
+{
+    const Gallery & gallery = m_application.gallery();
+    key(SDLK_HOME);
+    settle();
+    while (gallery.currentTile() >= 0 && !gallery.shown().empty())
+    {
+        key(SDLK_DOWN);
+        settle();
+    }
+}
+
 bool Script::rest()
 {
     return settle() && waitUntil([this] { return m_application.editor().saveState() != SaveState::Waiting; }) && settle();

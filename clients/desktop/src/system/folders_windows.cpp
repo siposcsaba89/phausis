@@ -1,6 +1,8 @@
 #include "system/folders.h"
 
+#include <expected>
 #include <format>
+#include <limits>
 #include <system_error>
 #include <core/file_system.h>
 #include <windows.h>
@@ -11,8 +13,11 @@ namespace desktop::system
 {
 namespace
 {
-/// The function returns false to stop.
-DWORD forEachFolder(const fs::path & folder, const std::function<bool(const wchar_t *)> & function)
+/// Reading so many takes about as long as going to another place of a hard disk. Of 57,000 folders on a full drive, 28 were larger.
+constexpr size_t MOST_ENTRIES = 1000;
+
+/// The function returns false to stop. False when there were more entries.
+std::expected<bool, DWORD> forEachFolder(const fs::path & folder, size_t most_entries, const std::function<bool(const wchar_t *)> & function)
 {
     WIN32_FIND_DATAW found;
     const HANDLE search = FindFirstFileExW((folder / L"*").c_str(), FindExInfoBasic, &found, FindExSearchNameMatch, nullptr,
@@ -20,9 +25,12 @@ DWORD forEachFolder(const fs::path & folder, const std::function<bool(const wcha
     if (search == INVALID_HANDLE_VALUE)
     {
         const DWORD error = GetLastError();
-        return error == ERROR_FILE_NOT_FOUND ? ERROR_SUCCESS : error; // an empty drive has not even "."
+        if (error == ERROR_FILE_NOT_FOUND) // an empty drive has not even "."
+            return true;
+        return std::unexpected(error);
     }
     bool go_on = true;
+    size_t entries = 0;
     do
     {
         const std::wstring_view name = found.cFileName;
@@ -30,10 +38,12 @@ DWORD forEachFolder(const fs::path & folder, const std::function<bool(const wcha
             name != L"." && name != L"..")
             go_on = function(found.cFileName);
     }
-    while (go_on && FindNextFileW(search, &found));
-    const DWORD error = go_on ? GetLastError() : ERROR_NO_MORE_FILES;
+    while (go_on && ++entries < most_entries && FindNextFileW(search, &found));
+    const DWORD error = go_on && entries < most_entries ? GetLastError() : ERROR_NO_MORE_FILES;
     FindClose(search);
-    return error == ERROR_NO_MORE_FILES ? ERROR_SUCCESS : error;
+    if (error != ERROR_NO_MORE_FILES)
+        return std::unexpected(error);
+    return !go_on || entries < most_entries;
 }
 
 bool isText(const fs::path & name)
@@ -82,13 +92,14 @@ std::optional<std::string> driveLabel(const Drive & drive)
 model::Result<std::vector<fs::path>> folderNames(const fs::path & folder)
 {
     std::vector<fs::path> names;
-    const DWORD error = forEachFolder(folder, [&](const wchar_t * name) {
+    const auto read = forEachFolder(folder, std::numeric_limits<size_t>::max(), [&](const wchar_t * name) {
         if (isText(name))
             names.emplace_back(name);
         return true;
     });
-    if (error == ERROR_SUCCESS)
+    if (read)
         return names;
+    const DWORD error = read.error();
     return std::unexpected(model::Error{error == ERROR_ACCESS_DENIED ? model::ErrorCode::AccessDenied :
         error == ERROR_PATH_NOT_FOUND ? model::ErrorCode::NotFound : model::ErrorCode::IoFailure,
         std::format("cannot read the folder (system error {})", error)});
@@ -97,8 +108,8 @@ model::Result<std::vector<fs::path>> folderNames(const fs::path & folder)
 FolderContent contentOf(const fs::path & folder)
 {
     bool has_folders = false;
-    const DWORD error = forEachFolder(folder, [&](const wchar_t * name) { return !(has_folders = isText(name)); });
-    return error != ERROR_SUCCESS ? FolderContent::Unreadable :
-        has_folders ? FolderContent::HasFolders : FolderContent::NoFolders;
+    const auto read_all = forEachFolder(folder, MOST_ENTRIES, [&](const wchar_t * name) { return !(has_folders = isText(name)); });
+    return !read_all ? FolderContent::Unreadable :
+        has_folders || !*read_all ? FolderContent::HasFolders : FolderContent::NoFolders;
 }
 }

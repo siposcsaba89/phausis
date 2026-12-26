@@ -4,6 +4,7 @@
 #include <chrono>
 #include <format>
 #include <fstream>
+#include <regex>
 #include "dev/report.h"
 #include "simulated_camera.h"
 
@@ -242,6 +243,55 @@ void checkImportPhotos(Application & application, Script & script, Report & repo
     script.settle();
 }
 
+std::string takenOn(std::string photo, local_seconds time)
+{
+    const std::string_view start = std::string_view(photo).substr(0, size_t(64) << 10);
+    std::match_results<std::string_view::const_iterator> found;
+    if (!std::regex_search(start.begin(), start.end(), found, std::regex(R"(\d{4}:\d\d:\d\d \d\d:\d\d:\d\d)")))
+        return photo;
+    const std::string old = found.str().substr(0, 10), day = std::format("{:%Y:%m:%d}", std::chrono::floor<std::chrono::days>(time));
+    for (size_t place = photo.find(old); place != photo.npos; place = photo.find(old, place + day.size()))
+        photo.replace(place, day.size(), day);
+    return photo;
+}
+
+void checkDays(Application & application, Script & script, Report & report, const fs::path & photo, int64_t number)
+{
+    std::ifstream file(photo, std::ios::binary);
+    const std::string content(std::istreambuf_iterator<char>(file), {});
+    ImportWindow window(application, script);
+    const Gallery & gallery = application.gallery();
+    const auto import = [&](int first, int days) {
+        const auto camera = std::make_shared<SimulatedCamera>();
+        for (int i = 0; i < 2; ++i)
+        {
+            const local_seconds time = DAY + std::chrono::days(first + i * days);
+            camera->add(fs::path("SD/DCIM/100CANON") / std::format("IMG_{}_{}.CR2", number, first + i), takenOn(content, time), time);
+        }
+        application.editor().dismissNotice();
+        placesOf(application).connect("Camera", camera);
+        script.waitUntil([&] { return script.find("#import-button")->IsClassSet("found"); });
+        script.key(SDLK_I, SDL_KMOD_LCTRL);
+        window.waitForList();
+        script.key(SDLK_RETURN);
+        window.waitForEnd();
+        script.waitUntil([&] { return !gallery.isListing(); });
+        placesOf(application).disconnect("Camera");
+        script.key(SDLK_RETURN);
+        script.settle();
+        const Message notice = application.editor().notice();
+        return notice ? notice(application.texts()) : std::string();
+    };
+    const std::string no_notice = import(10, 1);
+    report.check("the photos of several days are shown together", no_notice.empty() && gallery.selectedCount() == 2 &&
+        gallery.hasSubfolders() && gallery.isOnlyHere() && !application.explorer().settings().include_subfolders,
+        std::format("{} selected in {}", gallery.selectedCount(), core::toUtf8(gallery.folder()->filename())));
+    const std::string notice = import(20, 400);
+    report.check("of days in several years the last one is shown, and a notice names the other", !notice.empty() &&
+        gallery.selectedCount() == 1 && !gallery.hasSubfolders(), notice);
+    application.editor().dismissNotice();
+}
+
 void checkImport(Application & application, Script & script, Report & report)
 {
     ImportWindow window(application, script);
@@ -353,6 +403,9 @@ void checkImport(Application & application, Script & script, Report & report)
     script.key(SDLK_RETURN);
     script.settle();
 
+    places.disconnect("Canon EOS 77D");
+    checkDays(application, script, report, sources.front(), number);
+    places.connect("Canon EOS 77D", again);
     again->hangs = true;
     script.key(SDLK_I, SDL_KMOD_LCTRL);
     script.runFor(300);

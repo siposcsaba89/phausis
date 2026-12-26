@@ -53,12 +53,27 @@ void noteJpegs(const fs::path & folder, PhotoListing & listing)
 std::optional<model::Error> addFolder(core::EditFiles & files, core::PhotoCatalogue * catalogue, const fs::path & folder,
     PhotoListing & listing)
 {
+    listing.folders.push_back(folder);
     auto listed = core::listFolder(files, catalogue, folder, folder != listing.root);
     if (!listed)
         return listed.error();
     std::ranges::move(*listed, std::back_inserter(listing.photos));
     noteJpegs(folder, listing);
     return std::nullopt;
+}
+
+/// So that a folder that is not read here keeps what the search has found out about it.
+void addKnownInside(core::PhotoCatalogue & catalogue, const std::set<fs::path> & left_out, std::set<fs::path> & existing)
+{
+    if (left_out.empty())
+        return;
+    for (const fs::path & known : catalogue.folders())
+        for (fs::path around = known; around.has_relative_path(); around = around.parent_path())
+            if (left_out.contains(around))
+            {
+                existing.insert(known);
+                break;
+            }
 }
 }
 
@@ -107,6 +122,63 @@ void addJpegFolders(std::vector<ListedPlace> & places)
         addPlace(places, std::move(place));
 }
 
+std::vector<ListedPlace> placesToRead(const std::vector<ListedPlace> & places, const FolderNames & read, bool is_complete)
+{
+    core::DiskFileSystem disk;
+    const auto is_visible = [&](const fs::path & folder) {
+        const auto names = disk.subfolders(folder.parent_path());
+        return names && std::ranges::any_of(*names, [&](const core::Subfolder & subfolder) {
+            return !subfolder.is_hidden && subfolder.name == folder.filename();
+        });
+    };
+    std::vector<ListedPlace> wanted;
+    if (is_complete)
+    {
+        std::ranges::copy_if(places, std::back_inserter(wanted), [&](const ListedPlace & place) {
+            return read.contains(place.folder.native()) || (place.with_subfolders &&
+                read.contains(place.folder.parent_path().native()) && is_visible(place.folder));
+        });
+        return wanted;
+    }
+    std::set<fs::path> folders;
+    for (const ListedPlace & place : places)
+        if (read.contains(place.folder.native()))
+        {
+            folders.insert(place.folder);
+            if (place.with_subfolders)
+                std::ranges::copy_if(read, std::inserter(folders, folders.end()), [&](const fs::path & folder) {
+                    return core::isInFolder(place.folder, folder);
+                });
+        }
+    for (const fs::path & folder : folders)
+        wanted.push_back({folder, false});
+    return wanted;
+}
+
+std::vector<fs::path> withoutTidied(const fs::path & folder, std::vector<fs::path> names)
+{
+    core::DiskFileSystem disk;
+    std::erase_if(names, [&](const fs::path & name) {
+        if (!core::isJpegSubfolder(name))
+            return false;
+        const fs::path subfolder = folder / name;
+        const auto files = disk.listFiles(subfolder);
+        if (!files)
+            return false;
+        std::vector<fs::path> inside;
+        for (const core::ListedFile & file : *files)
+            inside.push_back(file.name);
+        const auto raws = core::RawNames::read(disk, subfolder, inside);
+        const bool has_others = std::ranges::any_of(*files, [&](const core::ListedFile & file) {
+            const fs::path * raw = raws && core::isJpegName(file.name) ? raws->of(file.name) : nullptr;
+            return file.is_folder || core::isRawName(file.name) ||
+                (core::isJpegName(file.name) && (!raw || raw->parent_path() != folder));
+        });
+        return !has_others && std::ranges::any_of(inside, core::isJpegName);
+    });
+    return names;
+}
+
 std::vector<fs::path> editedPhotosOf(const FolderChanges & changes)
 {
     static const fs::path ENDING(".pixellight.json");
@@ -130,22 +202,45 @@ ListingEnd listPhotos(core::EditFiles & files, core::PhotoCatalogue * catalogue,
     }
     if (problem || !place.with_subfolders)
         return {std::move(problem), !problem};
+    core::DiskFileSystem disk;
     bool is_complete = true;
     std::set<fs::path> existing{place.folder};
-    std::error_code error;
-    fs::recursive_directory_iterator it(place.folder, fs::directory_options::skip_permission_denied, error);
-    for (const fs::recursive_directory_iterator end; !error && it != end && keep_going(); it.increment(error))
+    std::set<fs::path> left_out, links;
+    std::vector<fs::path> waiting;
+    const auto look_into = [&](const fs::path & folder) {
+        auto subfolders = disk.subfolders(folder);
+        is_complete &= subfolders.has_value();
+        if (!subfolders)
+            return;
+        std::ranges::sort(*subfolders, std::greater(), &core::Subfolder::name);
+        for (const core::Subfolder & subfolder : *subfolders)
+        {
+            const fs::path path = folder / subfolder.name;
+            existing.insert(path);
+            if (subfolder.is_hidden)
+                left_out.insert(path);
+            else
+                waiting.push_back(path);
+            if (subfolder.is_link)
+                links.insert(path);
+        }
+    };
+    look_into(place.folder);
+    while (!waiting.empty() && keep_going())
     {
-        std::error_code ignored;
-        if (!it->is_directory(ignored))
-            continue;
-        existing.insert(it->path());
-        is_complete &= !addFolder(files, catalogue, it->path(), listing);
+        const fs::path folder = std::move(waiting.back());
+        waiting.pop_back();
+        is_complete &= !addFolder(files, catalogue, folder, listing);
         on_folder();
+        if (!links.contains(folder))
+            look_into(folder);
     }
-    is_complete &= !error && it == fs::recursive_directory_iterator();
+    is_complete &= waiting.empty();
     if (catalogue && is_complete)
+    {
+        addKnownInside(*catalogue, left_out, existing);
         catalogue->keepFolders(place.folder, existing);
+    }
     return {std::nullopt, is_complete};
 }
 

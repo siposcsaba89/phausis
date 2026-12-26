@@ -38,6 +38,9 @@ struct PairedJpegs
 /// Changes nothing.
 void listPairedJpegs(Workspace & workspace, std::filesystem::path folder, bool with_subfolders,
     std::function<void(model::Result<PairedJpegs>)> done);
+/// The same for exactly these folders. Fails when the first one cannot be read.
+void listPairedJpegs(Workspace & workspace, std::vector<std::filesystem::path> folders,
+    std::function<void(model::Result<PairedJpegs>)> done);
 /// Each JPEG goes to a folder of this name beside it, which is made when it is missing. A JPEG that is not surely the one
 /// of the camera stays, whatever an earlier list said.
 model::Result<uint64_t> startMovingJpegs(Workspace & workspace, std::vector<std::filesystem::path> jpegs,

@@ -72,7 +72,7 @@ void openFolder(Application & application, Script & script, const fs::path & fol
 
 void checkGivingMarks(Application & application, Script & script, Report & report, const Marking & window)
 {
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_3);
     window.press(SDLK_P);
     window.press(SDLK_RIGHT);
@@ -123,7 +123,7 @@ void checkGivingMarks(Application & application, Script & script, Report & repor
 void checkMarksInDataPanel(Application & application, Script & script, Report & report, const Marking & window)
 {
     application.explorer().toggleInfo();
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     Rml::Element * stars = script.find("#info stars");
     const bool shown = stars->IsVisible(true) && stars->GetAttribute<int>("rating", -1) == 3 &&
         script.find("#info .pick")->IsClassSet("on");
@@ -142,7 +142,7 @@ void checkMarksInEditor(Application & application, Script & script, Report & rep
     const auto leftOf = [&](const char * selector) {
         return script.find(selector)->GetAbsoluteOffset(Rml::BoxArea::Border).x;
     };
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery(); });
     script.settle();
@@ -189,6 +189,8 @@ void checkMarks(Application & application, Script & script, Report & report)
     fs::create_directories(folder);
     for (const char * name : {"a.CR2", "b.CR2", "c.CR2", "d.CR2"})
         fs::copy_file(source, folder / name);
+    SDL_SetWindowSize(application.window(), 900, 700);
+    SDL_SyncWindow(application.window());
     openFolder(application, script, folder);
     application.gallery().sort({SortBy::Name, false});
     script.settle();

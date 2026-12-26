@@ -917,7 +917,7 @@ Rules:
 
 - `render::IMAGE_VERSION` is part of the key of rendered thumbnails.
 - Thumbnails never use the window images. The picture in the editor keeps one of the three while the gallery is visible.
-- Photos in subfolders are shown too, unless the switch in the folder panel is off. A photo opened by itself lists only its own folder.
+- Photos in subfolders are shown only when the switch in the folder panel or "Show all photos inside" is on, see G1 below. A photo opened by itself lists only its own folder.
 - The capture time of a photo is read once and kept in the catalogue. Until all are known, the order uses the time of the file, then it changes once.
 - The editor appears when the photo is loaded. If it cannot be read, the gallery stays and shows a notice.
 
@@ -926,6 +926,37 @@ filled cache no visible cell was empty. The first time, with an empty cache, 41 
 previews can be read. Idle for 10 s: no frame.
 
 Missing: accents written as separate characters (file names from macOS) are not found by the search.
+
+## Work package G1: folders without reading everything
+
+| Part | Place | Content |
+|---|---|---|
+| `GridSections` | `src/logic` | Several `Grid`s one below the other that scroll and take the keys as one. The first holds the tiles, the second the photos |
+| `FolderTile`, `Gallery::tiles()` | `src/logic` | The subfolders of the shown folder. They are never part of `photos()` or the selection |
+| `placesToRead()`, `withoutTidied()` | `logic/photo_listing.h` | From which folders a list takes changes; which folder for JPEGs gets no tile |
+| `FileSystem::subfolders()` | `core/file_system.h` | Names of folders, and whether they are hidden or links |
+| `PhotoCatalogue::findNewest()` | `core/photo_catalogue.h` | The pictures of a tile |
+
+Rules:
+
+- The setting is `include_subfolders`, off by default. The old key `with_subfolders` is removed from `settings.json` with the next save.
+- Two switches: the one in the folder panel is the setting and does not act on the root of a drive or shared folder (`isDrive()`). "Show all photos inside"
+  holds for one folder (`Gallery::isOnlyHere()`) and works everywhere. `Explorer::includesSubfolders()` is the only place that decides.
+- While a tile has the cursor there is no current photo, so no action for photos has one.
+- Pictures of tiles have numbers below zero in `Gallery::want()`: -1 is the first. They come only from the cache of thumbnails (`ThumbnailJob::only_cached`) and
+  show the photo without its edits. A folder that was never opened keeps the plain icon.
+- Hidden folders are left out when subfolders are read, but not when the user opens one. The catalogue keeps what it knows about them: they are added
+  to the list for `keepFolders()`.
+- A stop ends the list at once, and results that come later are dropped. At most the folder that is being read is read to its end. Until the folder is read again,
+  changes are only taken from folders in `readFolders()`, and "Tidy camera JPEGs" is off. That command gets exactly those folders.
+- `system::contentOf()` looks at 1,000 entries at most and then says that there are folders. One entry takes 4 to 7 µs, so this is about one seek of a hard disk.
+  Of 57,247 folders on a real drive, 16 got an arrow in the tree that leads nowhere, and it goes away when it is clicked.
+- Learning a look has its own switch for subfolders, on by default. It leaves out hidden folders and links.
+- `dev/tile_checks.cpp` is part of `--check-gallery`. `--measure-folder <folder>` only reads: it opens a folder, reads everything inside three times
+  and stops after 0.3, 1 and 5 s.
+
+Measured on a drive with about 57,000 folders, already in the memory of the system: the tiles of its root after 33 ms, with one folder read. A stop took 11 to 29 ms,
+and no photo came after it. When the thumbnails of the found photos were in the cache, the program made no call of the disk from 0.5 to 2.5 s after the stop.
 
 ## Work package C8: the folder panel
 
@@ -1828,8 +1859,8 @@ The window:
 - The numbers appear while the list is read. Import and "Mark as imported" wait until it is complete.
 - The settings are saved when an import or the reading of the collection starts, not when the dialog is cancelled.
 - Marks can be taken back until the dialog closes. Later only `mark_days_imported --imported=false` can do it.
-- After the import the gallery opens the folder of the day with the new photos selected, or the folder around several days. When that would be the folder with
-  all photos, or photos in subfolders are not shown, it opens the last day.
+- After the import the gallery opens the folder of the day with the new photos selected, or the folder around several days with
+  all photos inside. When that would be the folder with all photos, it opens the last day and a notice names the other days.
 - `DialogContent::is_wide` puts the rows and the list beside the fields. `DialogRow::has_check` and `note` are only for lists.
 - Videos are files of their own, never the pair of a raw file. The date comes from the source, because PixelLight cannot read it from a video.
 

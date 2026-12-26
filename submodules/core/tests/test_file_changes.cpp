@@ -524,6 +524,11 @@ TEST_F(FileChanges, JpegsAreListedAndCheckedAgainBeforeTheyMove)
     ASSERT_EQ(listed->pairs.size(), 2u);
     EXPECT_FALSE(listed->pairs[0].doubt);
     EXPECT_TRUE(listed->pairs[1].doubt);
+    files->files["D:/photos/2021/c.jpg"] = files->files["D:/photos/2021/c.CR2"] = "x";
+    core::listPairedJpegs(*workspace, std::vector<fs::path>{"D:/photos", "D:/photos/2021"}, [&](auto result) { listed = std::move(*result); });
+    settle();
+    ASSERT_EQ(listed->pairs.size(), 2u);
+    EXPECT_EQ(listed->pairs[1].jpeg, fs::path("D:/photos/2021/c.jpg")) << "nothing below the named folders";
 
     source->jpegs[JPEG].metadata.model = "changed";
     EXPECT_FALSE(finish(core::startMovingJpegs(*workspace, {JPEG}, "JPEG")));

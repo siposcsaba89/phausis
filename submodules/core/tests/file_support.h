@@ -129,6 +129,13 @@ public:
                     result.insert(inside.filename());
         return std::vector(result.begin(), result.end());
     }
+    model::Result<std::vector<core::Subfolder>> subfolders(const fs::path & folder) override
+    {
+        std::vector<core::Subfolder> result;
+        for (const fs::path & name : *folderNames(folder))
+            result.push_back({name, hidden_folders.contains(folder / name)});
+        return result;
+    }
     /// The times are in seconds. Modified is later than created, as on a card.
     model::Result<std::vector<core::ListedFile>> listFiles(const fs::path & folder) override
     {
@@ -273,6 +280,7 @@ public:
     bool fail_from_there = false; /// and all later ones, as after a crash
     std::set<fs::path> not_recyclable;
     std::map<fs::path, std::string> recycled;
+    std::set<fs::path> hidden_folders;
     std::set<fs::path> missing_folders; /// the root of a drive stands for the whole drive
     std::function<void(const fs::path &)> in_the_middle; /// of reading a file
 private:

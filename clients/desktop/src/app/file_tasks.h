@@ -73,6 +73,8 @@ public:
     void askToRecycle(const Photos & photos);
     void askFolderName(const std::filesystem::path & parent);
     void deleteFolder(const std::filesystem::path & folder);
+    /// Only when all folders of the list are known.
+    bool canTidy() const;
     void tidyJpegs();
 private:
     /// What a dialog knows between the question and the answer.

@@ -56,7 +56,9 @@ void describeGallery(WindowContent & content, const Texts & texts, const Gallery
     else
         content.photo_count = is_chosen ? texts.counted("gallery.found", all, {{"shown", texts.count(shown)}}) :
             texts.counted("gallery.count", all);
-    if (all == 0 && !gallery.isListing())
+    if (!gallery.tiles().empty())
+        content.empty_gallery.clear();
+    else if (all == 0 && !gallery.isListing())
         content.empty_gallery = "photos";
     else if (all > 0 && shown == 0)
     {
@@ -64,6 +66,10 @@ void describeGallery(WindowContent & content, const Texts & texts, const Gallery
         content.not_found = gallery.filter().isEmpty() ? texts("gallery.not_found", {{"text", gallery.searchText()}}) :
             texts("gallery.nothing_fits");
     }
+    content.is_reading = gallery.isReadingInside();
+    if (gallery.isStopped() || (content.is_reading && gallery.readFolderCount() > 0))
+        content.reading_text = std::format("{}{} \u00B7 {}", gallery.isStopped() ? texts("gallery.not_complete") + " \u00B7 " : "",
+            texts.counted("gallery.folders_read", gallery.readFolderCount()), texts.counted("gallery.photos_found", all));
     if (const int position = gallery.positionOf(gallery.current()); position >= 0)
         content.position = std::format("{} / {}", texts.count(uint64_t(position) + 1), texts.count(shown));
     if (gallery.selectedCount() > 1)

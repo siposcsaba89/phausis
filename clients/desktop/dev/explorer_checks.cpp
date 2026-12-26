@@ -56,6 +56,12 @@ void checkExplorer(Application & application, Script & script, Report & report)
     SDL_SyncWindow(application.window());
     script.waitUntil([&] { return rowOf(tree, root) >= 0; });
     script.settle();
+    const bool was_included = explorer.settings().include_subfolders;
+    script.click(script.middleOf(script.find(".switch")));
+    script.settle();
+    report.check("photos in subfolders are only shown after the switch in the panel", !was_included &&
+        explorer.settings().include_subfolders);
+    script.settle();
     const int shown = rowOf(tree, root);
     report.check("the tree shows the way to the folder", shown >= 0 && tree.rows()[size_t(shown)].is_shown &&
         elementOf(script, folderLabel(root)));
@@ -159,7 +165,7 @@ void checkExplorer(Application & application, Script & script, Report & report)
     const auto saved = common::readSettings(disk, settings_file);
     report.check("the settings are saved and keep what the command line has changed", allowed && saved &&
         saved->mcp_folders == std::vector{root} && saved->gallery == explorer.settings() &&
-        saved->gallery.last_folder == folder && !saved->gallery.with_subfolders);
+        saved->gallery.last_folder == folder && !saved->gallery.include_subfolders);
 
     const float grid = script.find("#gallery")->GetClientWidth();
     script.key(SDLK_B, SDL_KMOD_LCTRL);
@@ -180,6 +186,7 @@ void checkExplorer(Application & application, Script & script, Report & report)
     report.check("removed folders and photos disappear", script.waitUntil([&] {
         return rowOf(tree, folder) < 0 && photo_named("renamed.CR2") < 0 && photo_named("b.CR2") < 0;
     }));
+    script.click(script.middleOf(script.find(".switch")));
     script.settle();
     report.check("only visible rows have elements", explorer.view().elements() < 40,
         std::format("{} rows, {} elements", tree.rows().size(), explorer.view().elements()));

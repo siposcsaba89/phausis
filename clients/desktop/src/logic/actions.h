@@ -15,6 +15,7 @@ struct KeyPress
 {
     enum Special : uint32_t
     {
+        Backspace = 8,
         Escape = 27,
         Return = 13,
         F11 = 0x10000,
@@ -142,6 +143,10 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "new_folder", .key = {'n', With::ControlShift}, .while_typing = true, .area = Area::Gallery},
     {.name = "collapse_folders"},
     {.name = "tidy_jpegs"},
+    {.name = "open_parent", .key = {KeyPress::Backspace}, .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "show_inside", .scope = Scope::Gallery, .area = Area::Gallery},
+    {.name = "stop_reading"},
+    {.name = "read_again"},
     {.name = "show_folder", .scope = Scope::Gallery, .area = Area::Gallery},
     {.name = "show_all", .scope = Scope::Gallery, .area = Area::Gallery},
     {.name = "filter_picked", .scope = Scope::Gallery, .area = Area::Gallery},

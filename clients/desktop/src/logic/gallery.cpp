@@ -6,6 +6,7 @@
 #include <iterator>
 #include <ranges>
 #include <system_error>
+#include <tuple>
 #include <type_traits>
 #include <unordered_set>
 #include <utility>
@@ -13,6 +14,7 @@
 #include <core/file_system.h>
 #include <core/param_list.h>
 #include <log/log.h>
+#include "logic/folder_tree.h"
 #include "logic/messages.h"
 
 namespace fs = std::filesystem;
@@ -29,6 +31,7 @@ constexpr std::chrono::milliseconds DETAILS_PAUSE{1000};
 constexpr std::chrono::milliseconds SHARPNESS_PAUSE{3000}; /// so the photos do not move all the time
 constexpr size_t MOST_PREPARED = 5000; /// a larger folder would push everything else out of the cache
 constexpr int MOST_TRIES = 4;
+constexpr size_t PICTURES_ON_TILE = 4;
 constexpr std::chrono::milliseconds FIRST_PAUSE{1000}; /// doubled after every try
 
 std::string toText(const model::ParamValue & value)
@@ -63,6 +66,14 @@ std::shared_ptr<const EditLook> lookOf(const core::Document & document)
     return std::make_shared<const EditLook>(std::move(look));
 }
 
+std::vector<fs::path> tilesOf(const fs::path & folder, const ListFolders & folders)
+{
+    std::vector<fs::path> tiles;
+    for (const fs::path & name : withoutTidied(folder, folders(folder).value_or(std::vector<fs::path>())))
+        tiles.push_back(folder / name);
+    return tiles;
+}
+
 /// The places of many folders, for one question for each photo.
 class PlaceSet
 {
@@ -90,6 +101,9 @@ private:
 struct Gallery::Scan
 {
     std::atomic<uint64_t> wanted = 0;
+    std::atomic<uint64_t> stopped = 0;
+
+    bool goesOn(uint64_t list) const { return wanted == list && stopped != list; }
 };
 
 std::string describeLook(const model::RenderRequest & request)
@@ -127,10 +141,11 @@ void Gallery::openFolder(const fs::path & folder, bool with_subfolders)
 {
     m_to_visit.reset();
     m_to_select.clear();
+    m_is_only_here = false;
     open(folder, with_subfolders);
 }
 
-void Gallery::showPhotos(const fs::path & folder, bool with_subfolders, const std::vector<fs::path> & photos)
+void Gallery::showPhotos(const fs::path & folder, bool with_subfolders, const std::vector<fs::path> & photos, bool only_here)
 {
     m_to_visit.reset();
     m_to_select.clear();
@@ -139,15 +154,36 @@ void Gallery::showPhotos(const fs::path & folder, bool with_subfolders, const st
         m_to_visit = model::PhotoId{photos.front()};
     for (const fs::path & photo : photos)
         m_to_select.insert(photo.native());
+    m_is_only_here = only_here;
     open(folder, with_subfolders);
 }
 
-void Gallery::includeSubfolders(bool with_subfolders)
+void Gallery::includeSubfolders(bool with_subfolders, bool only_here)
 {
+    m_is_only_here = only_here;
     if (!m_folder || (with_subfolders == m_with_subfolders && !m_shows_all))
         return;
     keepSelection();
     open(fs::path(*m_folder), with_subfolders);
+}
+
+void Gallery::readAgain()
+{
+    if (!m_folder || m_shows_all)
+        return;
+    keepSelection();
+    const std::string search = m_search;
+    open(fs::path(*m_folder), m_with_subfolders);
+    this->search(search);
+}
+
+void Gallery::stopReading()
+{
+    if (!isReadingInside())
+        return;
+    m_scan->stopped = m_list;
+    m_is_stopped = true;
+    finishListing(m_list, std::nullopt);
 }
 
 void Gallery::keepSelection()
@@ -183,6 +219,7 @@ void Gallery::follow(const model::PhotoId & photo)
     m_to_visit = photo;
     m_to_select.clear();
     m_filter = {};
+    m_is_only_here = false;
     open(photo.path.parent_path(), false);
 }
 
@@ -192,6 +229,16 @@ void Gallery::clear()
     ++m_view_number;
     m_root.clear();
     m_shows_all = false;
+    m_is_stopped = false;
+    m_read = std::make_shared<FolderNames>();
+    m_tiles.clear();
+    m_tile_pictures.clear();
+    m_without_pictures.clear();
+    m_finds_pictures = false;
+    m_tiles_outdated = false;
+    ++m_tiles_number;
+    m_current_tile = -1;
+    m_tile_to_visit.clear();
     m_waiting_roots = 0;
     m_edited.clear();
     m_reorder_at.reset();
@@ -269,7 +316,8 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
     m_folder = folder;
     m_with_subfolders = with_subfolders;
     m_drives.run(folder, [this, post = m_post, scan = m_scan, list = m_list, folder, with_subfolders,
-        watch = m_callbacks.watch, files = m_workspace.services().files, catalogue = m_workspace.services().catalogue] {
+        watch = m_callbacks.watch, folders = with_subfolders ? ListFolders() : m_callbacks.folders,
+        files = m_workspace.services().files, catalogue = m_workspace.services().catalogue] {
         using Clock = std::chrono::steady_clock;
         if (scan->wanted != list)
             return;
@@ -296,13 +344,16 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
                     [this, post, list, place](const FolderChanges & changes) {
                         const std::vector<ListedPlace> places = placesOf(changes, place);
                         const std::vector<fs::path> edited = editedPhotosOf(changes);
-                        if (!places.empty() || !edited.empty())
-                            post([this, list, places, edited] { noteChanges(list, places, edited); });
+                        const bool other_folders = !changes.folders.empty();
+                        if (!places.empty() || !edited.empty() || other_folders)
+                            post([this, list, places, edited, other_folders] { noteChanges(list, places, edited, other_folders); });
                     })] {
                     if (list == m_list)
                         m_watch = watched;
                 });
-            problem = listPhotos(*files, catalogue.get(), place, listing, [&] { return scan->wanted == list; }, [&] {
+            if (folders)
+                post([this, list, tiles = tilesOf(place.folder, folders)] { setTiles(list, tiles); });
+            problem = listPhotos(*files, catalogue.get(), place, listing, [&] { return scan->goesOn(list); }, [&] {
                 if (Clock::now() - last_post > BATCH_TIME)
                     send();
             }).problem;
@@ -315,15 +366,102 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
 
 void Gallery::add(uint64_t list, const PhotoListing & listing)
 {
-    if (list != m_list)
+    if (list != m_list || !m_listing)
         return;
+    noteFolders(listing);
     for (const core::CataloguedPhoto & photo : listing.photos)
         if (!m_by_path.contains(photo.photo.photo.path.native()))
             append(photo);
     noteJpegs(listing);
-    if (listing.photos.empty())
+    if (!listing.photos.empty())
+        reorder();
+    m_callbacks.on_change();
+}
+
+void Gallery::noteFolders(const PhotoListing & listing)
+{
+    for (const fs::path & folder : listing.folders)
+        m_read->insert(folder.native());
+}
+
+void Gallery::setTiles(uint64_t list, const std::vector<fs::path> & folders)
+{
+    if (list != m_list)
         return;
-    reorder();
+    const int cursor = std::exchange(m_current_tile, -1);
+    const fs::path visited = cursor >= 0 ? m_tiles[size_t(cursor)].path : m_tile_to_visit;
+    std::vector<FolderTile> tiles;
+    for (const fs::path & folder : folders)
+    {
+        const auto known = std::ranges::find(m_tiles, folder, &FolderTile::path);
+        if (known != m_tiles.end())
+        {
+            tiles.push_back(std::move(*known));
+            continue;
+        }
+        const std::string name = folderLabel(folder);
+        tiles.push_back({folder, name, sortName(name)});
+        m_without_pictures.insert(folder);
+    }
+    std::ranges::sort(tiles, {}, [](const FolderTile & tile) { return std::tie(tile.sort_name, tile.name); });
+    m_tiles = std::move(tiles);
+    ++m_tiles_number;
+    if (!visited.empty())
+        visitFolder(visited);
+    m_tile_to_visit.clear();
+    if (cursor >= 0 && m_current_tile < 0)
+        m_current_tile = std::min(cursor, int(m_tiles.size()) - 1);
+    if (!m_listing)
+        findTilePictures();
+    m_callbacks.on_change();
+}
+
+void Gallery::findTilePictures()
+{
+    const auto catalogue = m_workspace.services().catalogue;
+    if (!catalogue || m_without_pictures.empty())
+        return;
+    m_finds_pictures = true;
+    m_drives.run({}, [this, post = m_post, scan = m_scan, list = m_list, catalogue,
+        folders = std::exchange(m_without_pictures, {})] {
+        using Clock = std::chrono::steady_clock;
+        std::vector<TilePictures> found;
+        auto last_post = Clock::now();
+        for (const fs::path & folder : folders)
+        {
+            if (scan->wanted != list)
+                return;
+            std::vector<catalog::FileStamp> photos;
+            for (const core::CataloguedPhoto & photo : catalogue->findNewest(folder, PICTURES_ON_TILE))
+                photos.push_back(core::fileOf(photo.photo));
+            found.push_back({folder, std::move(photos)});
+            if (Clock::now() - last_post < BATCH_TIME)
+                continue;
+            post([this, list, found = std::exchange(found, {})] { setTilePictures(list, found); });
+            last_post = Clock::now();
+        }
+        post([this, list, found = std::move(found)] {
+            setTilePictures(list, found);
+            if (list == m_list)
+                m_finds_pictures = false;
+        });
+    });
+}
+
+void Gallery::setTilePictures(uint64_t list, const std::vector<TilePictures> & found)
+{
+    if (list != m_list)
+        return;
+    std::unordered_map<fs::path::string_type, FolderTile *> tiles;
+    for (FolderTile & tile : m_tiles)
+        tiles[tile.path.native()] = &tile;
+    for (const TilePictures & pictures : found)
+        if (const auto tile = tiles.find(pictures.folder.native()); tile != tiles.end())
+            for (const catalog::FileStamp & photo : pictures.photos)
+            {
+                m_tile_pictures.push_back(photo);
+                tile->second->pictures.push_back(-int(m_tile_pictures.size()));
+            }
     m_callbacks.on_change();
 }
 
@@ -353,13 +491,14 @@ void Gallery::append(const core::CataloguedPhoto & listed)
         m_selection.visit(index);
         m_to_visit.reset();
     }
+    leaveTile();
     if (const core::Document * document = m_workspace.find(listed.photo.photo))
         refresh(*document);
 }
 
 void Gallery::finishListing(uint64_t list, const std::optional<model::Error> & error)
 {
-    if (list != m_list)
+    if (list != m_list || !m_listing)
         return;
     m_listing = false;
     m_to_visit.reset();
@@ -368,17 +507,19 @@ void Gallery::finishListing(uint64_t list, const std::optional<model::Error> & e
     if (m_is_failed)
         m_callbacks.on_problem(couldNotOpenFolder(*m_folder, *error));
     else
-        logging::info("{} opened: {} photos, {:.0f} ms", m_shows_all ? "All photos" :
-            "Folder " + logging::quotedFolder(*m_folder), m_photos.size(), std::chrono::duration<double, std::milli>(
+        logging::info("{} {}: {} photos, {:.0f} ms", m_shows_all ? "All photos" :
+            "Folder " + logging::quotedFolder(*m_folder), m_is_stopped ? "stopped" : "opened", m_photos.size(), std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - m_listing_since).count());
     m_callbacks.on_change();
+    findTilePictures();
     listChanges();
 }
 
-void Gallery::noteChanges(uint64_t list, const std::vector<ListedPlace> & places, const std::vector<fs::path> & edited)
+void Gallery::noteChanges(uint64_t list, const std::vector<ListedPlace> & places, const std::vector<fs::path> & edited, bool other_folders)
 {
     if (list != m_list)
         return;
+    m_tiles_outdated |= other_folders || !places.empty();
     for (const fs::path & photo : edited)
         if (m_by_path.contains(photo.native()) && !m_workspace.find({photo}))
         {
@@ -392,15 +533,22 @@ void Gallery::noteChanges(uint64_t list, const std::vector<ListedPlace> & places
 
 void Gallery::listChanges()
 {
-    if (m_listing || m_listing_changes || m_changed.empty())
+    const bool with_tiles = m_tiles_outdated && !m_with_subfolders && !m_shows_all;
+    if (m_listing || m_listing_changes || (m_changed.empty() && !with_tiles))
         return;
     m_listing_changes = true;
-    const fs::path first = m_changed.front().folder;
+    m_tiles_outdated = false;
+    const fs::path first = m_changed.empty() ? m_root : m_changed.front().folder;
     m_drives.run(first, [this, post = m_post, scan = m_scan, list = m_list, files = m_workspace.services().files,
         catalogue = m_workspace.services().catalogue, changed = std::exchange(m_changed, {}), root = m_root,
-        with_subfolders = m_with_subfolders || m_shows_all]() mutable {
+        with_subfolders = m_with_subfolders || m_shows_all, shows_all = m_shows_all, read = m_read, is_complete = !m_is_stopped,
+        folders = with_tiles ? m_callbacks.folders : ListFolders()]() mutable {
         if (with_subfolders)
             addJpegFolders(changed);
+        if (!shows_all)
+            changed = placesToRead(changed, *read, is_complete);
+        if (folders)
+            post([this, list, tiles = tilesOf(root, folders)] { setTiles(list, tiles); });
         PhotoListing listing;
         listing.root = root;
         std::vector<ListedPlace> known;
@@ -421,6 +569,7 @@ void Gallery::merge(uint64_t list, const std::vector<ListedPlace> & places, cons
     m_listing_changes = false;
     if (std::exchange(m_is_list_outdated, false))
         return noteChanges(list, places);
+    noteFolders(listing);
     const PlaceSet place_set(places);
     std::erase_if(m_hidden_jpegs, [&](const auto & entry) { return place_set.contains(entry.first / "x"); });
     std::vector<catalog::FileStamp> stamps;
@@ -494,7 +643,9 @@ void Gallery::followFile(const core::Event & event)
     file.path = event.new_photo.path;
     const auto other = m_by_path.find(file.path.native());
     const bool is_known = other != m_by_path.end() && !m_photos[size_t(other->second)].is_gone;
-    if (event.type == core::EventType::PhotoMoved && (m_shows_all || ListedPlace{m_root, m_with_subfolders}.contains(file.path)) && !is_known)
+    const bool is_inside = ListedPlace{m_root, m_with_subfolders}.contains(file.path) &&
+        (!m_is_stopped || m_read->contains(file.path.parent_path().native()));
+    if (event.type == core::EventType::PhotoMoved && (m_shows_all || is_inside) && !is_known)
         rename(index, {event.new_photo, false, m_photos[size_t(index)].mark, m_photos[size_t(index)].is_edited, file.size, file.time});
     else
         remove({index});
@@ -585,7 +736,11 @@ void Gallery::search(const std::string & text)
 {
     if (text == m_search)
         return;
+    if (text.empty() != m_search.empty())
+        ++m_tiles_number;
     m_search = text;
+    if (!text.empty())
+        m_current_tile = -1;
     ++m_view_number;
     reorder();
     m_callbacks.on_change();
@@ -684,6 +839,44 @@ bool Gallery::hasSubfolders() const
     return m_with_subfolders;
 }
 
+bool Gallery::isOnlyHere() const
+{
+    return m_is_only_here;
+}
+
+bool Gallery::isReadingInside() const
+{
+    return m_listing && m_with_subfolders && !m_shows_all;
+}
+
+bool Gallery::isStopped() const
+{
+    return m_is_stopped;
+}
+
+size_t Gallery::readFolderCount() const
+{
+    return m_read->size();
+}
+
+std::vector<fs::path> Gallery::readFolders() const
+{
+    std::vector<fs::path> folders(m_read->begin(), m_read->end());
+    std::ranges::sort(folders);
+    return folders;
+}
+
+const std::vector<FolderTile> & Gallery::tiles() const
+{
+    static const std::vector<FolderTile> NONE;
+    return m_search.empty() ? m_tiles : NONE;
+}
+
+uint64_t Gallery::tilesNumber() const
+{
+    return m_tiles_number;
+}
+
 const fs::path & Gallery::root() const
 {
     return m_root;
@@ -766,6 +959,32 @@ int Gallery::current() const
     return m_selection.current();
 }
 
+int Gallery::currentTile() const
+{
+    return m_current_tile;
+}
+
+void Gallery::visitTile(int tile)
+{
+    m_to_visit.reset();
+    m_to_select.clear();
+    m_tile_to_visit.clear();
+    m_selection.choose(-1);
+    m_current_tile = tile;
+    m_callbacks.on_change();
+}
+
+void Gallery::visitFolder(const fs::path & folder)
+{
+    const auto tile = std::ranges::find_if(tiles(), [&](const FolderTile & other) {
+        return isSamePath(other.path.filename(), folder.filename());
+    });
+    if (tile != tiles().end())
+        visitTile(int(tile - tiles().begin()));
+    else
+        m_tile_to_visit = folder;
+}
+
 bool Gallery::isSelected(int photo) const
 {
     return m_selection.contains(photo);
@@ -783,10 +1002,17 @@ std::vector<int> Gallery::selection() const
     return photos;
 }
 
+void Gallery::leaveTile()
+{
+    if (current() >= 0)
+        m_current_tile = -1;
+}
+
 void Gallery::select(int photo)
 {
     const bool changes = photo != current() || selectedCount() > 1;
     m_selection.choose(photo);
+    leaveTile();
     if (changes)
         m_callbacks.on_change();
 }
@@ -795,6 +1021,7 @@ void Gallery::visit(int photo)
 {
     const bool changes = photo != current();
     m_selection.visit(photo);
+    leaveTile();
     if (changes)
         m_callbacks.on_change();
 }
@@ -802,18 +1029,21 @@ void Gallery::visit(int photo)
 void Gallery::toggle(int photo)
 {
     m_selection.toggle(photo, m_shown);
+    leaveTile();
     m_callbacks.on_change();
 }
 
 void Gallery::selectTo(int photo, bool keeps_others)
 {
     m_selection.extendTo(photo, m_shown, keeps_others);
+    leaveTile();
     m_callbacks.on_change();
 }
 
 void Gallery::selectAll()
 {
     m_selection.chooseAll(m_shown);
+    leaveTile();
     m_callbacks.on_change();
 }
 
@@ -857,6 +1087,11 @@ void Gallery::schedule()
     std::vector<ThumbnailJob> jobs;
     for (const int index : m_wanted)
     {
+        if (index < 0)
+        {
+            jobs.push_back({{m_list, index, 0}, m_tile_pictures[size_t(-1 - index)], nullptr, true});
+            continue;
+        }
         const GalleryPhoto & photo = m_photos[size_t(index)];
         if ((photo.is_edited || photo.has_no_preview) && !photo.look)
             loadLook(index);
@@ -989,6 +1224,8 @@ std::vector<ThumbnailResult> Gallery::takeThumbnails(size_t limit)
     std::erase_if(results, [&](const ThumbnailResult & result) {
         if (result.id.list != m_list)
             return true;
+        if (result.id.photo < 0)
+            return false;
         GalleryPhoto & photo = m_photos[size_t(result.id.photo)];
         if (result.id.version != photo.version)
             return true;
@@ -1016,6 +1253,6 @@ bool Gallery::hasThumbnails() const
 
 bool Gallery::isIdle() const
 {
-    return !m_listing && !m_listing_changes && !m_reorder_at && m_loading.empty() && m_failed.empty() && m_loader.isIdle();
+    return !m_listing && !m_listing_changes && !m_finds_pictures && !m_reorder_at && m_loading.empty() && m_failed.empty() && m_loader.isIdle();
 }
 }

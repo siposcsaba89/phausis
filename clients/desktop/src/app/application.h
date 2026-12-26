@@ -181,6 +181,7 @@ private:
     void chooseCropRatio(const std::string & name) override;
     void turnWheel(float steps, model::Point point) override;
     void clickPhoto(int photo, PhotoClick click) override;
+    void clickTile(int tile, PhotoClick click) override;
     void clickStar(int photo, int star) override;
     void clickStar(int star) override;
     void clickFilterStar(int star) override;

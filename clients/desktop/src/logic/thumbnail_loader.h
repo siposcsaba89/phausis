@@ -51,6 +51,7 @@ struct ThumbnailJob
     ThumbnailId id;
     catalog::FileStamp file;
     std::shared_ptr<const EditLook> look; /// null for the preview stored in the file
+    bool only_cached = false;
 };
 
 /// Upright, with three colours.

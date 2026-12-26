@@ -25,6 +25,7 @@
 #include "logic/log_error.h"
 #include "logic/messages.h"
 #include "logic/photo_formats.h"
+#include "system/folders.h"
 #include "system/system.h"
 
 namespace desktop
@@ -248,7 +249,8 @@ void Application::startCore(common::DataLock lock)
                 if (m_in_gallery && m_explorer->settings().folders_shown)
                     m_reasons.add(DrawReason::Gallery);
             },
-            .show = [this](const std::filesystem::path & folder) { showFolder(folder); }});
+            .show = [this](const std::filesystem::path & folder) { showFolder(folder); },
+            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); }});
     m_curve = std::make_unique<CurveTool>(*m_editor);
     m_picker = std::make_unique<PickerTool>([this](model::Point point) { pickWhiteBalance(point); });
     m_crop = std::make_unique<CropTool>(*m_editor);
@@ -268,7 +270,8 @@ void Application::startCore(common::DataLock lock)
             .on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .on_problem = [this](Message problem) { m_editor->showNotice(std::move(problem)); },
             .on_ready = m_wake_up.signal(),
-            .watch = m_explorer->watch()});
+            .watch = m_explorer->watch(),
+            .folders = system::folderNames});
     m_photo_data = std::make_unique<PhotoData>(*m_workspace, [this] { m_reasons.add(DrawReason::Gallery); });
     m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
     m_progress = std::make_unique<JobProgress>(*m_workspace, *m_dialogs, [this] { m_reasons.add(DrawReason::Gallery); });
@@ -549,13 +552,14 @@ void Application::openFolder(const std::filesystem::path & folder)
 {
     m_paths_done = ++m_path_number;
     showGallery();
-    m_gallery->openFolder(folder, m_explorer->settings().with_subfolders);
+    m_gallery->openFolder(folder, m_explorer->includesSubfolders(folder));
 }
 
 void Application::showFolder(const std::filesystem::path & folder)
 {
-    if (!m_gallery->folder() || m_gallery->isFailed() || m_gallery->showsAll() ||
-        m_gallery->hasSubfolders() != m_explorer->settings().with_subfolders || !isSamePath(*m_gallery->folder(), folder))
+    const bool has_other_photos = !m_gallery->isOnlyHere() && m_gallery->hasSubfolders() != m_explorer->includesSubfolders(folder);
+    if (!m_gallery->folder() || m_gallery->isFailed() || m_gallery->showsAll() || has_other_photos ||
+        !isSamePath(*m_gallery->folder(), folder))
         openFolder(folder);
 }
 
@@ -599,6 +603,16 @@ void Application::clickPhoto(int photo, PhotoClick click)
     case PhotoClick::SelectTo: m_gallery->selectTo(photo, false); break;
     case PhotoClick::AddTo: m_gallery->selectTo(photo, true); break;
     }
+}
+
+void Application::clickTile(int tile, PhotoClick click)
+{
+    if (tile >= int(m_gallery->tiles().size()))
+        return;
+    if (click == PhotoClick::Open)
+        openFolder(std::filesystem::path(m_gallery->tiles()[size_t(tile)].path));
+    else
+        m_gallery->visitTile(tile);
 }
 
 void Application::clickStar(int photo, int star)
@@ -675,19 +689,21 @@ void Application::search(const std::string & text)
 
 void Application::leaveSearch()
 {
-    if (m_gallery->positionOf(m_gallery->current()) < 0)
+    if (m_gallery->positionOf(m_gallery->current()) < 0 && m_gallery->currentTile() < 0)
         m_ui->gallery().move(*m_gallery, GridMove::First);
 }
 
 void Application::showImported(const core::Job & job, const std::filesystem::path & root)
 {
-    const bool with_subfolders = m_explorer->settings().with_subfolders;
-    const auto photos = importedPhotos(job, root, with_subfolders);
+    const auto photos = importedPhotos(job, root);
     if (!photos)
         return;
     m_paths_done = ++m_path_number;
     showGallery();
-    m_gallery->showPhotos(photos->folder, with_subfolders, photos->photos);
+    m_gallery->showPhotos(photos->folder, photos->has_several_days || m_explorer->includesSubfolders(photos->folder), photos->photos,
+        photos->has_several_days);
+    if (!photos->other_days.empty())
+        m_editor->showNotice(alsoImported(photos->other_days));
 }
 
 model::Size Application::windowPixels() const
@@ -757,7 +773,6 @@ WindowContent Application::content() const
     splitSections(content);
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
-    content.with_subfolders = m_explorer->settings().with_subfolders;
     content.info_shown = m_explorer->settings().info_shown;
     if (m_in_gallery ? content.info_shown : content.is_jpeg)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
@@ -1172,7 +1187,11 @@ void Application::addActions()
         m_ui->focusSearch();
     }});
     m_actions.add("open_selected", {[this] {
-        if (!m_explorer->openRow() && m_gallery->positionOf(m_gallery->current()) >= 0)
+        if (m_explorer->openRow())
+            return;
+        if (m_gallery->currentTile() >= 0)
+            clickTile(m_gallery->currentTile(), PhotoClick::Open);
+        else if (m_gallery->positionOf(m_gallery->current()) >= 0)
             openPhoto(m_gallery->current());
     }});
     const auto open = [this](int step) {

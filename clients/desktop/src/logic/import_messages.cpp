@@ -196,7 +196,7 @@ Message describeCollection(const core::Job & job)
     };
 }
 
-std::optional<ImportedPhotos> importedPhotos(const core::Job & job, const fs::path & root, bool with_subfolders)
+std::optional<ImportedPhotos> importedPhotos(const core::Job & job, const fs::path & root)
 {
     std::set<fs::path> folders;
     std::vector<fs::path> photos;
@@ -224,12 +224,27 @@ std::optional<ImportedPhotos> importedPhotos(const core::Job & job, const fs::pa
     };
     while (around.has_relative_path() && !std::ranges::all_of(folders, contains))
         around = around.parent_path();
-    if (folders.size() > 1 && (!with_subfolders || isSamePath(around, root) || !around.has_relative_path()))
+    ImportedPhotos imported{.has_several_days = folders.size() > 1};
+    if (imported.has_several_days && (isSamePath(around, root) || !around.has_relative_path()))
     {
         around = last;
+        imported.has_several_days = false;
+        imported.other_days.assign(folders.begin(), std::prev(folders.end()));
         std::erase_if(photos, [&](const fs::path & photo) { return photo.parent_path() != last; });
     }
     std::ranges::sort(photos, std::greater());
-    return ImportedPhotos{around, std::move(photos)};
+    imported.folder = std::move(around);
+    imported.photos = std::move(photos);
+    return imported;
+}
+
+Message alsoImported(const std::vector<fs::path> & other_days)
+{
+    return [other_days](const Texts & texts) {
+        std::vector<model::PhotoId> days;
+        for (const fs::path & day : other_days)
+            days.push_back({day});
+        return texts.counted("import.other_days", days.size(), {{"days", namesOf(days)}});
+    };
 }
 }

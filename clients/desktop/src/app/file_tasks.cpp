@@ -262,7 +262,7 @@ void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
                 m_shared.redraw();
             }}};
     if (row.is_shown)
-        items.push_back({.label = texts("menu.tidy"), .action = [this] { tidyJpegs(); }});
+        items.push_back({.label = texts("menu.tidy"), .action = [this] { tidyJpegs(); }, .is_enabled = canTidy()});
     items.push_back({.label = texts("menu.collapse"), .action = [this] { collapseFolders(); }, .starts_group = true});
     if (folder.has_relative_path())
         items.push_back({.label = texts("menu.delete_folder"),
@@ -438,9 +438,14 @@ void FileTasks::deleteFolder(const fs::path & folder)
     }));
 }
 
+bool FileTasks::canTidy() const
+{
+    return m_gallery.folder() && !m_gallery.isListing() && !m_gallery.isStopped();
+}
+
 void FileTasks::tidyJpegs()
 {
-    if (!m_gallery.folder())
+    if (!canTidy())
         return;
     const fs::path folder = m_gallery.root().empty() ? *m_gallery.folder() : m_gallery.root();
     m_dialogs.show([this, name = folderLabel(folder)](const Texts & texts) {
@@ -449,7 +454,10 @@ void FileTasks::tidyJpegs()
             .buttons = {{.label = texts("button.cancel"), .action = closing(), .is_default = true}},
             .cancel = closing()};
     });
-    core::listPairedJpegs(m_workspace, folder, m_gallery.hasSubfolders(), ifAlive([this, folder,
+    std::vector<fs::path> folders = m_gallery.readFolders();
+    if (folders.empty())
+        folders.push_back(folder);
+    core::listPairedJpegs(m_workspace, std::move(folders), ifAlive([this, folder,
         number = m_dialogs.number()](model::Result<core::PairedJpegs> found) {
         if (m_dialogs.number() != number)
             return;
@@ -530,7 +538,7 @@ void FileTasks::describe(WindowContent & content) const
     const Texts & texts = m_ui.texts();
     if (const size_t count = m_gallery.hiddenJpegs(); count > 0)
         content.hidden_jpegs = texts.counted("gallery.jpegs_hidden", count);
-    content.can_tidy = m_gallery.hasPairedJpegs();
+    content.can_tidy = canTidy() && m_gallery.hasPairedJpegs();
     if (m_away && !m_shared.is_in_gallery())
         content.position.clear();
 }

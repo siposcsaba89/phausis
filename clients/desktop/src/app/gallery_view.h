@@ -10,7 +10,7 @@
 #include "app/thumbnail_store.h"
 #include "gpu/thumbnail_atlas.h"
 #include "logic/gallery.h"
-#include "logic/grid.h"
+#include "logic/grid_sections.h"
 #include "logic/texts.h"
 
 namespace desktop
@@ -24,8 +24,8 @@ enum class PhotoClick
     AddTo /// with Ctrl and Shift
 };
 
-/// The grid of the gallery. It has elements only for the visible rows and one around them, and textures for some more
-/// rows, mostly ahead in the direction of scrolling. Both are used again.
+/// The grid of the gallery, with the subfolders above the photos. It has elements only for the visible rows and one around
+/// them, and textures for some more rows, mostly ahead in the direction of scrolling. Both are used again.
 class GalleryView final : private Rml::EventListener
 {
 public:
@@ -36,9 +36,10 @@ public:
     {
         std::function<void(int, PhotoClick)> on_click;
         std::function<void(int, int)> on_star; /// the photo and 1 to 5
+        std::function<void(int, PhotoClick)> on_tile; /// Select or Open
     };
 
-    /// The first child of .cells is the pattern for all cells.
+    /// The first child of .cells is the pattern for all cells, the second one that for the tiles.
     GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts, Callbacks callbacks);
     ~GalleryView() override;
 
@@ -53,70 +54,91 @@ public:
     bool sync(Gallery & gallery);
     /// The gallery is not visible now. It keeps its scroll position.
     void hide(Gallery & gallery);
-    void scrollTo(int photo);
-    /// Selects the photo there, or all the way to it.
+    /// Selects the photo there, or all the way to it. Without that it can also go to a tile.
     void move(Gallery & gallery, GridMove direction, bool extends = false);
 
-    /// Visible photos that have neither a thumbnail nor a problem yet.
+    /// Visible photos and pictures on tiles that have neither a thumbnail nor a problem yet.
     int missing(const Gallery & gallery) const;
     int visible() const;
     /// The index of a photo, or -1.
     int photoAt(const Rml::Element * element) const;
     /// Null while the photo is not visible.
     Rml::Element * elementOf(int photo) const;
+    Rml::Element * elementOfTile(int tile) const;
     size_t cells() const;
 private:
-    struct Cell
+    struct Element
     {
         Rml::Element * root = nullptr;
+        int position = -1;
+    };
+    struct Cell : Element
+    {
         ThumbnailElement * picture = nullptr;
         Rml::ElementText * name = nullptr;
         Rml::ElementText * time = nullptr;
+        Rml::ElementText * folder = nullptr;
         StarsElement * stars = nullptr;
         int rating = 0;
-        int position = -1;
         int photo = -1;
         std::optional<gpu::ThumbnailAtlas::Place> shown;
         int shown_version = 0;
+    };
+    struct Tile : Element
+    {
+        std::vector<ThumbnailElement *> pictures;
+        Rml::ElementText * name = nullptr;
+        std::optional<std::vector<std::pair<int, gpu::ThumbnailAtlas::Place>>> shown;
     };
 
     void attach(Rml::Element & viewport);
     void detach();
     void ProcessEvent(Rml::Event & event) override;
-    Grid fit(int count) const;
+    GridSections fit(const Gallery & gallery) const;
+    /// Of the tile or photo with the cursor, or -1.
+    int cursorOf(const Gallery & gallery) const;
     float topPadding() const;
     void setTop(float top, bool smooth);
     /// The scroll position after a change of the grid or the order.
-    float topAfterChange(const Gallery & gallery, const Grid & old_grid, float top) const;
+    float topAfterChange(const Gallery & gallery, const GridSections & old_grid, int old_tiles, float top) const;
     void dropSlots();
     void takeThumbnails(Gallery & gallery);
     void askForThumbnails(Gallery & gallery);
-    void assignCells(const Gallery & gallery, CellRange range, bool replace_all);
+    /// Gives the elements of one kind their places in the range, and makes and removes some when needed.
+    template <typename T>
+    void assign(std::vector<T> & elements, CellRange range, bool replace_all, T (GalleryView::*create)());
     void refreshCell(Cell & cell, const Gallery & gallery);
-    void place(const Cell & cell);
+    void refreshTile(Tile & tile, const Gallery & gallery);
+    void place(const Element & element);
     Cell createCell();
+    Tile createTile();
 
     Rml::Element * m_viewport = nullptr;
     Rml::Element * m_content = nullptr;
     Rml::ElementPtr m_pattern;
+    Rml::ElementPtr m_tile_pattern;
     ThumbnailStore m_thumbnails;
     const Texts & m_texts;
     Callbacks m_callbacks;
 
     float m_cell_width = 208.0f;
-    Grid m_grid;
+    GridSections m_grid;
+    int m_tile_count = 0; /// the positions before the photos
     std::vector<Cell> m_cells;
-    std::vector<int> m_near; /// positions whose thumbnails are kept, the most important first
+    std::vector<Tile> m_tiles;
+    std::vector<int> m_near; /// photos and pictures of tiles whose thumbnails are kept, the most important first
     CellRange m_visible;
     std::vector<int> m_visible_photos;
+    std::vector<int> m_visible_pictures;
 
     uint64_t m_list = 0;
     uint64_t m_order_number = 0;
     uint64_t m_view_number = 0;
+    uint64_t m_tiles_number = 0;
     float m_top = 0.0f;
     bool m_downwards = true;
     bool m_was_hidden = true;
     bool m_was_moved = false; /// to another document, while it was visible
-    std::optional<int> m_scroll_to;
+    bool m_scrolls_to_cursor = false;
 };
 }

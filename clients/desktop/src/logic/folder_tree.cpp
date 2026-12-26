@@ -50,6 +50,20 @@ bool isSamePath(const fs::path & a, const fs::path & b)
     return isSameName(tidyPath(a), tidyPath(b));
 }
 
+fs::path driveOf(const fs::path & folder)
+{
+#ifdef _WIN32
+    if (folder.root_name().native().starts_with(L"\\\\") && folder.has_relative_path())
+        return folder.root_path() / *folder.relative_path().begin();
+#endif
+    return folder.root_path();
+}
+
+bool isDrive(const fs::path & folder)
+{
+    return isSamePath(folder, driveOf(folder));
+}
+
 std::string folderLabel(const fs::path & folder)
 {
     return core::toUtf8(folder.has_filename() ? folder.filename() : folder);

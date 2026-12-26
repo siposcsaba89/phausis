@@ -140,6 +140,16 @@ TEST_F(Looks, CheckingChangesNothing)
     EXPECT_TRUE(looks->looks.empty() && fitter->request.photos.empty());
 }
 
+TEST_F(Looks, HiddenFoldersAreLeftOut)
+{
+    const fs::path hidden = fs::path("D:/photos/hidden"), visible = fs::path("D:/photos/trip");
+    files->files[hidden / "x.CR2"] = files->files[visible / "y.CR2"] = "x";
+    files->hidden_folders = {hidden};
+    ASSERT_TRUE(call("check_look_photos", {{"folder", "D:/photos"}, {"subfolders", true}}));
+    EXPECT_TRUE(std::ranges::contains(fitter->photos, model::PhotoId{visible / "y.CR2"}));
+    EXPECT_FALSE(std::ranges::contains(fitter->photos, model::PhotoId{hidden / "x.CR2"}));
+}
+
 TEST(Parallel, WorksInsideItsOwnPoolAndPassesExceptionsOn)
 {
     core::WorkerThreads pool(1);

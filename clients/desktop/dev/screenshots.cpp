@@ -19,7 +19,8 @@ void showGallery(Application & application, Script & script, const std::string &
 {
     if (application.gallery().shown().empty())
         return save("no_photos_" + name);
-    for (const SDL_Keycode key : {SDLK_HOME, SDLK_4, SDLK_P, SDLK_RIGHT, SDLK_X, SDLK_RIGHT, SDLK_2, SDLK_LEFT})
+    script.goToFirstPhoto();
+    for (const SDL_Keycode key : {SDLK_4, SDLK_P, SDLK_RIGHT, SDLK_X, SDLK_RIGHT, SDLK_2, SDLK_LEFT})
     {
         script.key(key);
         script.settle();
@@ -60,7 +61,7 @@ void showGallery(Application & application, Script & script, const std::string &
         std::filesystem::create_directory(folder / "gone");
         std::filesystem::remove(folder / "gone");
         script.waitUntil([&] { return tree.rows()[3].is_unreadable; });
-        script.key(SDLK_HOME);
+        script.goToFirstPhoto();
         script.settle();
         script.key(SDLK_DOWN);
         script.key(SDLK_DOWN);

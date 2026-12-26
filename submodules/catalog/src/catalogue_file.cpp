@@ -26,9 +26,13 @@ CREATE TABLE IF NOT EXISTS photos (folder INTEGER NOT NULL, name TEXT NOT NULL, 
 CREATE INDEX IF NOT EXISTS photos_by_content ON photos (content);
 )";
 
-constexpr const char * PHOTO_COLUMNS = "SELECT p.name, c.size, c.time, p.has_edit, p.is_edited, p.rating, p.flag, c.is_read, "
-    "c.capture_time, c.camera, c.lens, c.iso, c.shutter, c.aperture, c.focal_length, c.is_measured, c.sharpness "
-    "FROM photos p JOIN contents c ON c.id = p.content WHERE p.folder = ? ORDER BY p.name";
+const std::string PHOTO_COLUMNS = "SELECT p.name, c.size, c.time, p.has_edit, p.is_edited, p.rating, p.flag, c.is_read, "
+    "c.capture_time, c.camera, c.lens, c.iso, c.shutter, c.aperture, c.focal_length, c.is_measured, c.sharpness";
+constexpr int PATH_COLUMN = 17; /// after those
+const std::string PHOTOS_IN_FOLDER = PHOTO_COLUMNS + " FROM photos p JOIN contents c ON c.id = p.content WHERE p.folder = ? ORDER BY p.name";
+/// All that begins with a folder and "/" is between it and the folder with the next character, "0".
+const std::string NEWEST_INSIDE = PHOTO_COLUMNS + ", f.path FROM folders f JOIN photos p ON p.folder = f.id JOIN contents c ON c.id = p.content "
+    "WHERE f.path = ?1 OR (f.path > ?2 || '/' AND f.path < ?2 || '0') ORDER BY c.capture_time DESC, f.path DESC, p.name DESC LIMIT ?3";
 
 std::string keyOf(const fs::path & path)
 {
@@ -69,7 +73,7 @@ core::CataloguedPhoto readPhoto(const Database::Query & query, const fs::path & 
 std::vector<core::CataloguedPhoto> photosIn(Database & database, int64_t folder, const fs::path & path)
 {
     std::vector<core::CataloguedPhoto> photos;
-    Database::Query query(database, PHOTO_COLUMNS);
+    Database::Query query(database, PHOTOS_IN_FOLDER.c_str());
     query.bind(folder);
     while (query.next())
         photos.push_back(readPhoto(query, path));
@@ -291,6 +295,19 @@ public:
             std::vector<core::CataloguedPhoto> photos;
             for (const auto & [id, folder] : folders)
                 photos.append_range(photosIn(database, id, folder));
+            return photos;
+        });
+    }
+
+    std::vector<core::CataloguedPhoto> findNewest(const fs::path & root, size_t limit) override
+    {
+        return m_file.use([&](Database & database) {
+            const std::string key = keyOf(root);
+            std::vector<core::CataloguedPhoto> photos;
+            Database::Query query(database, NEWEST_INSIDE.c_str());
+            query.bind(key).bind(key.ends_with('/') ? key.substr(0, key.size() - 1) : key).bind(int64_t(limit));
+            while (query.next())
+                photos.push_back(readPhoto(query, toPath(query.text(PATH_COLUMN))));
             return photos;
         });
     }

@@ -26,6 +26,7 @@ std::vector<Drive> drives();
 std::optional<std::string> driveLabel(const Drive & drive);
 
 model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder);
+/// Of a folder that begins with very many files, only that there can be folders in it.
 FolderContent contentOf(const std::filesystem::path & folder);
 
 /// Tells about changes on the disk without asking for them. Changes that come close together are told once, when it is

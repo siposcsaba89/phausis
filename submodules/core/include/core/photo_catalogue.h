@@ -73,6 +73,8 @@ public:
     virtual std::vector<std::filesystem::path> folders() = 0;
     /// The photos in a folder and everything inside it, or without a folder all.
     virtual std::vector<CataloguedPhoto> find(const std::filesystem::path & root) = 0;
+    /// At most this many of them, the newest first.
+    virtual std::vector<CataloguedPhoto> findNewest(const std::filesystem::path & root, size_t limit) = 0;
 };
 
 /// The maker is left out when the name of the model starts with it.

@@ -158,7 +158,7 @@ GallerySettings toGallery(const Json & json)
     read_paths("recent_folders", gallery.recent);
     read("folders_shown", gallery.folders_shown);
     read_number("folders_width", gallery.folders_width);
-    read("with_subfolders", gallery.with_subfolders);
+    read("include_subfolders", gallery.include_subfolders);
     read("info_shown", gallery.info_shown);
     read_number("thumbnail_size", gallery.thumbnail_size);
     if (json.contains("sort_by"))
@@ -179,7 +179,8 @@ void store(Json & json, const GallerySettings & gallery)
     json["recent_folders"] = toJson(gallery.recent);
     json["folders_shown"] = gallery.folders_shown;
     json["folders_width"] = gallery.folders_width;
-    json["with_subfolders"] = gallery.with_subfolders;
+    json["include_subfolders"] = gallery.include_subfolders;
+    json.erase("with_subfolders");
     json["info_shown"] = gallery.info_shown;
     json["thumbnail_size"] = gallery.thumbnail_size;
     for (const auto & [order, name] : ORDERS)

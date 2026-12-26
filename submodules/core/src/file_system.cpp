@@ -217,6 +217,33 @@ model::Result<std::vector<NameInFolder>> namesWithStart(const fs::path & folder,
     return result;
 }
 
+model::Result<std::vector<Subfolder>> readSubfolders(const fs::path & folder)
+{
+    WIN32_FIND_DATAW found;
+    const HANDLE search = FindFirstFileExW((folder / L"*").c_str(), FindExInfoBasic, &found, FindExSearchNameMatch, nullptr,
+        FIND_FIRST_EX_LARGE_FETCH);
+    if (search == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_NOT_FOUND)
+        return {};
+    if (search == INVALID_HANDLE_VALUE)
+        return failure("read", folder, lastError());
+    std::vector<Subfolder> result;
+    do
+    {
+        const std::wstring_view name = found.cFileName;
+        if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || name == L"." || name == L"..")
+            continue;
+        const bool is_link = found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT && IsReparseTagNameSurrogate(found.dwReserved0);
+        result.push_back({name, (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0, is_link});
+    }
+    while (FindNextFileW(search, &found));
+    const DWORD error = GetLastError();
+    FindClose(search);
+    SetLastError(error);
+    if (error != ERROR_NO_MORE_FILES)
+        return failure("read", folder, lastError());
+    return result;
+}
+
 model::Result<std::vector<ListedFile>> readFolder(const fs::path & folder)
 {
     WIN32_FIND_DATAW found;
@@ -506,6 +533,21 @@ model::Result<std::vector<NameInFolder>> namesWithStart(const fs::path & folder,
     return result;
 }
 
+model::Result<std::vector<Subfolder>> readSubfolders(const fs::path & folder)
+{
+    std::error_code error, ignored;
+    std::vector<Subfolder> result;
+    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
+        if (fs::path name = it->path().filename(); it->is_directory(ignored))
+        {
+            const bool is_hidden = name.native().starts_with('.');
+            result.push_back({std::move(name), is_hidden, it->is_symlink(ignored)});
+        }
+    if (error)
+        return failure("read", folder, error);
+    return result;
+}
+
 model::Result<std::vector<ListedFile>> readFolder(const fs::path & folder)
 {
     std::error_code error;
@@ -734,6 +776,11 @@ model::Result<std::vector<fs::path>> DiskFileSystem::folderNames(const fs::path 
     if (error)
         return failure("read", folder, error);
     return result;
+}
+
+model::Result<std::vector<Subfolder>> DiskFileSystem::subfolders(const fs::path & folder)
+{
+    return readSubfolders(folder);
 }
 
 model::Result<std::vector<ListedFile>> DiskFileSystem::listFiles(const fs::path & folder)

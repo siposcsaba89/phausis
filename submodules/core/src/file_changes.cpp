@@ -673,6 +673,22 @@ void searchNext(Workspace & workspace, Command & command, const std::shared_ptr<
             searchNext(workspace, command, search, false);
         })] { resume(withoutExceptions([&] { return searchFolder(*search, folder); })); });
 }
+
+void listPairs(Workspace & workspace, std::deque<fs::path> folders, bool with_subfolders,
+    std::function<void(model::Result<PairedJpegs>)> done)
+{
+    const Services & services = workspace.services();
+    const auto search = std::make_shared<PairSearch>(std::move(folders), with_subfolders,
+        JpegPairs(services.disk, services.source, services.exports), services.disk);
+    workspace.submit({}, [&workspace, search](Command & command) {
+        if (const auto checked = checkServices(workspace.services()); !checked)
+            return command.finish(std::unexpected(checked.error()));
+        searchNext(workspace, command, search, true);
+    }, [search, done = std::move(done)](const model::Result<CommandResult> & result) {
+        if (done)
+            done(result.transform([&](const CommandResult &) { return std::move(search->result); }));
+    });
+}
 }
 
 void renameFiles(Workspace & workspace, const RenameStep & step, std::function<void(model::Result<RenamedFiles>)> done)
@@ -743,17 +759,12 @@ model::Result<uint64_t> startRecycling(Workspace & workspace, std::vector<model:
 void listPairedJpegs(Workspace & workspace, fs::path folder, bool with_subfolders,
     std::function<void(model::Result<PairedJpegs>)> done)
 {
-    const Services & services = workspace.services();
-    const auto search = std::make_shared<PairSearch>(std::deque{std::move(folder)}, with_subfolders,
-        JpegPairs(services.disk, services.source, services.exports), services.disk);
-    workspace.submit({}, [&workspace, search](Command & command) {
-        if (const auto checked = checkServices(workspace.services()); !checked)
-            return command.finish(std::unexpected(checked.error()));
-        searchNext(workspace, command, search, true);
-    }, [search, done = std::move(done)](const model::Result<CommandResult> & result) {
-        if (done)
-            done(result.transform([&](const CommandResult &) { return std::move(search->result); }));
-    });
+    listPairs(workspace, {std::move(folder)}, with_subfolders, std::move(done));
+}
+
+void listPairedJpegs(Workspace & workspace, std::vector<fs::path> folders, std::function<void(model::Result<PairedJpegs>)> done)
+{
+    listPairs(workspace, std::deque<fs::path>(std::from_range, std::move(folders)), false, std::move(done));
 }
 
 model::Result<uint64_t> startMovingJpegs(Workspace & workspace, std::vector<fs::path> jpegs, std::string subfolder)

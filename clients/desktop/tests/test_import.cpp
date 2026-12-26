@@ -77,15 +77,22 @@ TEST(Import, TheGalleryOpensTheNewPhotos)
 {
     const fs::path root = "D:/photos", year = root / "2020";
     core::Job job;
-    EXPECT_FALSE(importedPhotos(job, root, true));
+    EXPECT_FALSE(importedPhotos(job, root));
     job.items = {copied(year / "2020_08_01/a.CR2"), copied(year / "2020_08_01/JPEG/a.JPG")};
-    EXPECT_EQ(importedPhotos(job, root, true)->folder, year / "2020_08_01");
+    EXPECT_EQ(importedPhotos(job, root)->folder, year / "2020_08_01");
+    EXPECT_FALSE(importedPhotos(job, root)->has_several_days);
     job.items.push_back(copied(year / "2020_08_02/b.CR2"));
-    EXPECT_EQ(importedPhotos(job, root, true)->folder, year);
-    EXPECT_EQ(importedPhotos(job, root, true)->photos, (std::vector<fs::path>{year / "2020_08_02/b.CR2", year / "2020_08_01/a.CR2"}));
-    EXPECT_EQ(importedPhotos(job, root, false)->folder, year / "2020_08_02");
+    EXPECT_EQ(importedPhotos(job, root)->folder, year);
+    EXPECT_TRUE(importedPhotos(job, root)->has_several_days);
+    EXPECT_TRUE(importedPhotos(job, root)->other_days.empty());
+    EXPECT_EQ(importedPhotos(job, root)->photos, (std::vector<fs::path>{year / "2020_08_02/b.CR2", year / "2020_08_01/a.CR2"}));
     job.items.push_back(copied(root / "2021/2021_01_01/c.CR2"));
-    EXPECT_EQ(importedPhotos(job, root, true)->folder, root / "2021/2021_01_01") << "not the whole collection";
+    const auto last = importedPhotos(job, root);
+    EXPECT_EQ(last->folder, root / "2021/2021_01_01") << "not the whole collection";
+    EXPECT_FALSE(last->has_several_days);
+    EXPECT_EQ(last->photos, std::vector<fs::path>{root / "2021/2021_01_01/c.CR2"});
+    const std::string others = alsoImported(last->other_days)(ENGLISH);
+    EXPECT_NE(others.find("2020_08_01, 2020_08_02"), std::string::npos) << others;
 }
 
 TEST(Import, TheSummaryNamesFailedFiles)

@@ -43,6 +43,17 @@ struct GalleryPhoto : ListedFile
     bool isJpeg() const { return model::isJpegName(stamp.path); }
 };
 
+/// A subfolder of the shown folder. It is no photo, so nothing that is done with photos concerns it.
+struct FolderTile
+{
+    std::filesystem::path path;
+    std::string name;
+    std::string sort_name;
+    std::vector<int> pictures; /// for want(), below zero. Nobody has read those that are not in the cache
+};
+
+using ListFolders = std::function<model::Result<std::vector<std::filesystem::path>>(const std::filesystem::path & folder)>;
+
 /// The photos of a folder in the order they are shown, and their thumbnails. Photos are named by an index that stays the
 /// same until another folder is opened. Changes on the disk appear by themselves. Belongs to the main thread, and must end before the workspace.
 class Gallery
@@ -54,6 +65,7 @@ public:
         std::function<void(Message)> on_problem; /// for the user
         std::function<void()> on_ready; /// from any thread: update() has something to do
         WatchFolder watch = {}; /// optional
+        ListFolders folders = {}; /// the names of those in a folder that get tiles, optional. Runs on a worker
     };
 
     Gallery(core::Workspace & workspace, ThumbnailServices services, Callbacks callbacks);
@@ -61,11 +73,15 @@ public:
     Gallery(const Gallery &) = delete;
     Gallery & operator=(const Gallery &) = delete;
 
-    void openFolder(const std::filesystem::path & folder, bool with_subfolders = true);
-    /// Opens a folder and selects these photos in it. The first one is the current one.
-    void showPhotos(const std::filesystem::path & folder, bool with_subfolders, const std::vector<std::filesystem::path> & photos);
+    void openFolder(const std::filesystem::path & folder, bool with_subfolders = false);
+    /// Opens a folder and selects these photos in it. The first one is the current one. See isOnlyHere() for the last value.
+    void showPhotos(const std::filesystem::path & folder, bool with_subfolders, const std::vector<std::filesystem::path> & photos,
+        bool only_here = false);
     /// Reads the folder again and keeps the selection.
-    void includeSubfolders(bool with_subfolders);
+    void includeSubfolders(bool with_subfolders, bool only_here = false);
+    void readAgain();
+    /// What was found stays. Until the folder is read again, the list takes changes only from the folders it has read.
+    void stopReading();
     /// Makes the photo of the editor the current one. If it is not in the gallery, its folder is opened.
     void follow(const model::PhotoId & photo);
     /// Shows the photos of all folders in the catalogue, or the folder again. Keeps the search and the selection.
@@ -80,7 +96,18 @@ public:
     const std::filesystem::path & root() const;
     bool showsAll() const;
     bool hasSubfolders() const;
+    /// With or without subfolders was chosen for this folder, whatever the settings say.
+    bool isOnlyHere() const;
     bool isListing() const;
+    /// Goes through subfolders now, which can take long.
+    bool isReadingInside() const;
+    bool isStopped() const;
+    size_t readFolderCount() const;
+    /// Sorted, so the shown folder is the first one.
+    std::vector<std::filesystem::path> readFolders() const;
+    /// Of the shown folder without the photos in its subfolders. A text search hides them.
+    const std::vector<FolderTile> & tiles() const;
+    uint64_t tilesNumber() const;
     /// The folder could not be opened.
     bool isFailed() const;
     /// Also those that are gone.
@@ -111,6 +138,11 @@ public:
 
     /// The one photo that is meant when there can be only one, or -1. It can be a photo that the search hides.
     int current() const;
+    /// The tile that has the cursor, or -1. There is no current photo meanwhile.
+    int currentTile() const;
+    void visitTile(int tile);
+    /// The same as soon as there is a tile for this folder.
+    void visitFolder(const std::filesystem::path & folder);
     /// The current photo is always one of them.
     bool isSelected(int photo) const;
     size_t selectedCount() const;
@@ -127,7 +159,7 @@ public:
     /// Of the current photo, among the shown ones. Empty at the end.
     std::optional<int> neighbour(int step) const;
 
-    /// The photos without a thumbnail that are needed now, the most important first. All others are dropped.
+    /// The photos without a thumbnail that are needed now, the most important first, and pictures of tiles. All others are dropped.
     void want(std::vector<int> photos);
     /// Lets the thumbnails of the other shown photos be made for later, or stops that. Edited photos are left out, because
     /// they need the graphics chip.
@@ -138,7 +170,7 @@ public:
     void update();
     /// When update() must be called without another reason.
     std::optional<core::Time> nextDeadline() const;
-    /// Results for a look that is not the current one are left out.
+    /// Results for a look that is not the current one are left out. Those for a tile have its number and version 0.
     std::vector<ThumbnailResult> takeThumbnails(size_t limit);
     bool hasThumbnails() const;
     bool isIdle() const;
@@ -148,6 +180,14 @@ private:
     /// Forgets all photos and starts another list.
     void clear();
     void open(const std::filesystem::path & folder, bool with_subfolders);
+    struct TilePictures
+    {
+        std::filesystem::path folder;
+        std::vector<catalog::FileStamp> photos;
+    };
+    void setTiles(uint64_t list, const std::vector<std::filesystem::path> & folders);
+    void setTilePictures(uint64_t list, const std::vector<TilePictures> & found);
+    void findTilePictures();
     void openAll();
     void addRoot(uint64_t list, const PhotoListing & listing, const std::vector<ListedPlace> & places);
     void keepSelection();
@@ -161,9 +201,11 @@ private:
     void remove(const std::vector<int> & photos);
     void readFacts(int photo);
     void finishListing(uint64_t list, const std::optional<model::Error> & error);
-    void noteChanges(uint64_t list, const std::vector<ListedPlace> & places, const std::vector<std::filesystem::path> & edited = {});
+    void noteChanges(uint64_t list, const std::vector<ListedPlace> & places, const std::vector<std::filesystem::path> & edited = {},
+        bool other_folders = false);
     void listChanges();
     void noteJpegs(const PhotoListing & listing);
+    void noteFolders(const PhotoListing & listing);
     /// PixelLight itself has moved the photo or put it into the recycle bin, and the disk tells the same later.
     void followFile(const core::Event & event);
     void merge(uint64_t list, const std::vector<ListedPlace> & places, const PhotoListing & listing);
@@ -177,6 +219,7 @@ private:
     void refresh(const core::Document & document);
     void loadLook(int photo);
     void schedule();
+    void leaveTile();
 
     core::Workspace & m_workspace;
     Callbacks m_callbacks;
@@ -190,7 +233,18 @@ private:
     uint64_t m_list = 0;
     bool m_listing = false;
     std::chrono::steady_clock::time_point m_listing_since;
-    bool m_with_subfolders = true;
+    bool m_with_subfolders = false;
+    bool m_is_only_here = false;
+    bool m_is_stopped = false;
+    std::shared_ptr<FolderNames> m_read = std::make_shared<FolderNames>(); /// changed only while no thread has it
+    std::vector<FolderTile> m_tiles;
+    std::vector<catalog::FileStamp> m_tile_pictures; /// number -1 is the first one
+    std::set<std::filesystem::path> m_without_pictures; /// tiles whose pictures were not looked for yet
+    bool m_finds_pictures = false;
+    bool m_tiles_outdated = false;
+    uint64_t m_tiles_number = 0;
+    int m_current_tile = -1;
+    std::filesystem::path m_tile_to_visit;
     bool m_shows_all = false;
     size_t m_waiting_roots = 0; /// drives whose photos are not added yet
     bool m_is_failed = false;

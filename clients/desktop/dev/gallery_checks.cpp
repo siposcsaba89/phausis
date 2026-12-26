@@ -134,7 +134,7 @@ void checkLanguages(Application & application, Script & script, Report & report)
     SDL_SetWindowSize(application.window(), 900, 500);
     SDL_SyncWindow(application.window());
     script.settle();
-    script.key(SDLK_HOME);
+    script.goToFirstPhoto();
     script.settle();
     while (gallery.photos()[size_t(gallery.current())].stamp.size < 1'000'000)
         gallery.select(*gallery.neighbour(1));
@@ -204,7 +204,7 @@ void checkPhotoData(Application & application, Script & script, Report & report)
                 text += element->GetInnerRML() + " | ";
         return text;
     };
-    script.key(SDLK_HOME);
+    script.goToFirstPhoto();
     script.settle();
     while (!is_photo())
         gallery.select(*gallery.neighbour(1));
@@ -268,7 +268,7 @@ void checkGrid(Application & application, Script & script, Report & report)
     SDL_SetWindowSize(application.window(), 700, 500);
     SDL_SyncWindow(application.window());
     script.settle();
-    script.key(SDLK_HOME);
+    script.goToFirstPhoto();
     script.settle();
     report.check("Home selects the first photo", gallery.positionOf(gallery.current()) == 0);
     script.key(SDLK_RIGHT);
@@ -369,7 +369,7 @@ void checkOnePhoto(Application & application, Script & script, Report & report)
 int runGalleryChecks(Application & application, Script & script, Part part)
 {
     static constexpr std::array CHECKS{checkOnePhoto, checkExplorer, checkFiles, checkGalleryExport,
-        checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos, checkSettings, checkLooks};
+        checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos, checkSettings, checkLooks, checkTiles};
     Report report;
     if (std::ranges::none_of(application.gallery().photos(), [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; }))
     {
@@ -394,7 +394,7 @@ int runScrollCheck(Application & application, Script & script, bool prepares)
     script.waitUntil([&] { return application.isSettled(); }, 60000.0);
     std::printf("%zu photos, %d visible, %zu cells\n", application.gallery().photos().size(),
         application.ui().gallery().visible(), application.ui().gallery().cells());
-    script.key(SDLK_HOME);
+    script.goToFirstPhoto();
     script.waitUntil([&] { return application.isSettled(); }, 60000.0);
     const double start = now();
     const int frames_before = application.framesDrawn();

@@ -332,7 +332,7 @@ void showJpeg(Application & application, Script & script, const std::string & na
     script.key(SDLK_E, SDL_KMOD_LCTRL);
     save("jpeg_export_" + name);
     script.key(SDLK_ESCAPE);
-    script.key(SDLK_HOME);
+    script.goToFirstPhoto();
     script.settle();
 }
 }

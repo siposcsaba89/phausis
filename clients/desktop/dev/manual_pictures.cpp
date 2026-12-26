@@ -146,7 +146,7 @@ int takeManualPictures(Application & application, Script & script, const std::fi
     script.key(SDLK_ESCAPE);
     script.key(SDLK_G);
     pictures.select("IMG_5635.CR3");
-    script.key(SDLK_HOME);
+    script.goToFirstPhoto();
     pictures.select("IMG_5635.CR3");
     script.move({});
     pictures.save("gallery");

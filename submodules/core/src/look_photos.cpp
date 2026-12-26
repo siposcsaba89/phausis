@@ -23,11 +23,11 @@ model::Result<void> addPhotos(FileSystem & disk, const fs::path & folder, bool w
             photos.push_back({folder / name});
     if (!with_subfolders)
         return {};
-    auto inside = disk.folderNames(folder).value_or(std::vector<fs::path>());
-    std::ranges::sort(inside);
-    for (const fs::path & name : inside)
-        if (!stop && !name.native().starts_with('$')) // the recycle bin and other folders of Windows
-            static_cast<void>(addPhotos(disk, folder / name, true, stop, photos));
+    auto inside = disk.subfolders(folder).value_or(std::vector<Subfolder>());
+    std::ranges::sort(inside, {}, &Subfolder::name);
+    for (const Subfolder & subfolder : inside)
+        if (!stop && !subfolder.is_hidden && !subfolder.is_link)
+            static_cast<void>(addPhotos(disk, folder / subfolder.name, true, stop, photos));
     return {};
 }
 }

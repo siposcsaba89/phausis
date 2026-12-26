@@ -72,7 +72,7 @@ void openFolder(Application & application, Script & script, const fs::path & fol
 
 void checkFilters(Application & application, Script & script, Report & report, const Filtering & window)
 {
-    window.press(SDLK_HOME);
+    script.goToFirstPhoto();
     window.press(SDLK_4);
     window.press(SDLK_RIGHT);
     window.press(SDLK_2);

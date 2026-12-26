@@ -45,6 +45,8 @@ add_library(desktop_logic STATIC
     src/logic/gallery.h
     src/logic/grid.cpp
     src/logic/grid.h
+    src/logic/grid_sections.cpp
+    src/logic/grid_sections.h
     src/logic/histogram.cpp
     src/logic/histogram.h
     src/logic/history_list.cpp
@@ -371,6 +373,7 @@ if (BUILD_DESKTOP_DEV)
         dev/script.cpp
         dev/script.h
         dev/selection_checks.cpp
+        dev/tile_checks.cpp
     )
     target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)
@@ -399,12 +402,14 @@ if (BUILD_UNIT_TESTS)
         tests/test_curve.cpp
         tests/test_editor.cpp
         tests/test_files.cpp
+        tests/test_folder_reading.cpp
         tests/test_folders.cpp
         tests/test_gallery.cpp
+        tests/test_grid_sections.cpp
         tests/test_histogram.cpp
         tests/test_history_list.cpp
-    tests/test_key_table.cpp
         tests/test_import.cpp
+        tests/test_key_table.cpp
         tests/test_manual.cpp
         tests/test_overview_map.cpp
         tests/test_photo_data.cpp

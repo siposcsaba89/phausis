@@ -41,6 +41,13 @@ struct ListedFile
     std::optional<std::chrono::local_seconds> modified = {};
 };
 
+struct Subfolder
+{
+    std::filesystem::path name;
+    bool is_hidden = false;
+    bool is_link = false;
+};
+
 /// A file that is being written. Without finish() a part of it can be left.
 class NewFile
 {
@@ -86,6 +93,8 @@ public:
     /// The same for folders. Leaves out links.
     virtual model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder,
         const std::filesystem::path & start = {}) = 0;
+    /// Also hidden ones and links to folders.
+    virtual model::Result<std::vector<Subfolder>> subfolders(const std::filesystem::path & folder) = 0;
     /// Files and folders with their data, without links.
     virtual model::Result<std::vector<ListedFile>> listFiles(const std::filesystem::path & folder) = 0;
     /// Reads from start to end. From the drive means not from the memory of the system.
@@ -136,6 +145,7 @@ public:
         const std::filesystem::path & start = {}) override;
     model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesystem::path & folder,
         const std::filesystem::path & start = {}) override;
+    model::Result<std::vector<Subfolder>> subfolders(const std::filesystem::path & folder) override;
     model::Result<std::vector<ListedFile>> listFiles(const std::filesystem::path & folder) override;
     model::Result<void> stream(const std::filesystem::path & file, bool from_drive, const DataSink & sink) override;
     model::Result<std::unique_ptr<NewFile>> createFile(const std::filesystem::path & file) override;

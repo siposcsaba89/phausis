@@ -36,7 +36,7 @@
 <h2 id="start">First steps</h2>
 <p>Five minutes are enough for the first finished photo.</p>
 <ol>
-<li><b>Open a folder.</b> Click the folder button at the top right, press <kbd>Ctrl+O</kbd>, or drop a folder onto the window. The photos in its subfolders are shown too.</li>
+<li><b>Open a folder.</b> Click the folder button at the top right, press <kbd>Ctrl+O</kbd>, or drop a folder onto the window. Its subfolders are tiles above the photos: a double-click opens one.</li>
 <li><b>Look around.</b> One click selects a photo and shows its data on the right. A double-click opens it for editing.</li>
 <li><b>Try these sliders,</b> in this order: <b>Exposure</b> for the overall brightness, <b>Highlights</b> to the left when the sky is too bright, <b>Shadows</b> to the right when dark parts hide too much, <b>Temperature</b> when the photo looks too blue or too yellow, and <b>Vibrance</b> for stronger colours.</li>
 <li><b>Compare.</b> Press <kbd>Y</kbd> to see the photo before your edits, and again to return. A double-click on a slider sets it back.</li>
@@ -90,12 +90,14 @@
 
 <h2 id="gallery">Finding and sorting photos</h2>
 <h3>Folders</h3>
-<p>The folders of your computer are on the left (<kbd>Ctrl+B</kbd> hides and shows them). Right-click a folder to add it to the favourites or to create a new one inside. <b>Include subfolders</b> at the bottom decides whether you also see the photos of the folders inside.</p>
+<p>The folders of your computer are on the left (<kbd>Ctrl+B</kbd> hides and shows them). Right-click a folder to add it to the favourites or to create a new one inside.</p>
+<p>The gallery shows the photos of one folder, and its subfolders as tiles above them. Double-click a tile to open it, and press <kbd>Backspace</kbd> to go back to the folder around it. The arrow keys go from the tiles to the photos and back, and <kbd>Enter</kbd> opens a tile too. The small pictures on a tile are of photos that PixelLight has shown before.</p>
+<p><b>Show all photos inside</b> above the photos adds those of all subfolders until you open another folder. Each photo then also tells its folder. In a large folder this can take a while: the line above the photos says how far it is, and <b>Stop</b> ends it. What was found stays, and <b>Read again</b> starts once more. If you always want to see the photos of subfolders, switch on <b>Include subfolders</b> below the folders. That switch does not count for a whole drive. Hidden folders are left out, unless you open one yourself.</p>
 <h3>Stars and flags</h3>
 <p>Press <kbd>1</kbd> to <kbd>5</kbd> to give a photo stars, <kbd>0</kbd> to take them away, <kbd>P</kbd> to flag it as a pick and <kbd>X</kbd> to reject it. <kbd>U</kbd> removes the flag. Rejecting deletes nothing.</p>
 <p class="tip">After an outing, go through the photos once with the arrow keys and use only <kbd>P</kbd> and <kbd>X</kbd>. Then show only the picks and start editing there.</p>
 <h3>Filter and search</h3>
-<p>The row above the photos filters by stars, flag and edits. Under <b>More</b> you find camera, lens, ISO, date and file type. <b>All photos</b> searches all folders that you have opened in PixelLight, not only the present one. <kbd>Ctrl+F</kbd> searches in file names.</p>
+<p>The row above the photos filters by stars, flag and edits. Under <b>More</b> you find camera, lens, ISO, date and file type. <b>All photos</b> searches all folders that you have opened in PixelLight, not only the present one. To add your whole collection, open its folder once and choose <b>Show all photos inside</b>. <kbd>Ctrl+F</kbd> searches in file names.</p>
 <h3>The sharpest of a series</h3>
 <p>Choose <b>Sharpness</b> under <b>Sort by</b>, and click <b>Calculate</b>. This helps to find the best one of several similar photos. It is only an order, not a judgement: a photo of fog comes behind one of leaves even when it is in focus.</p>
 <h3>Several photos at once</h3>
@@ -117,7 +119,7 @@
 <li>Click the import button at the top, or press <kbd>Ctrl+I</kbd>.</li>
 <li>Under <b>To</b>, choose the folder with all your photos. Each day gets its own folder in it, for example <code>2020/2020_08_01</code>.</li>
 <li>Remove the tick of days you don’t want. Click the arrow of a day to see its photos and untick single ones.</li>
-<li>Click <b>Import</b>.</li>
+<li>Click <b>Import</b>. Afterwards the gallery shows the new photos, those of several days together.</li>
 </ol>
 <figure><img src="pictures/en/import.jpg" width="1125" height="920" alt="The import window with the photos of one day, two of them without a tick"><figcaption>Two photos of this day have no tick and stay in the camera.</figcaption></figure>
 <h3>What counts as already imported</h3>
@@ -231,8 +233,9 @@
 </table>
 <h3>Gallery</h3>
 <table class="keys">
-<tr data-actions="open_selected"><td><kbd>Enter</kbd></td><td>Open the selected photo</td></tr>
-<tr data-actions="go_left go_right go_up go_down go_page_up go_page_down go_first go_last"><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Go to another photo</td></tr>
+<tr data-actions="open_selected"><td><kbd>Enter</kbd></td><td>Open the selected photo or folder</td></tr>
+<tr data-actions="open_parent"><td><kbd>Backspace</kbd></td><td>Open the folder around this one</td></tr>
+<tr data-actions="go_left go_right go_up go_down go_page_up go_page_down go_first go_last"><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Go to another photo or folder</td></tr>
 <tr data-actions="select_left select_right select_up select_down select_page_up select_page_down select_first select_last"><td><kbd>Shift+←</kbd> <kbd>Shift+→</kbd> <kbd>Shift+↑</kbd> <kbd>Shift+↓</kbd> <kbd>Shift+Page Up</kbd> <kbd>Shift+Page Down</kbd> <kbd>Shift+Home</kbd> <kbd>Shift+End</kbd></td><td>Select up to there</td></tr>
 <tr data-actions="select_all"><td><kbd>Ctrl+A</kbd></td><td>Select all</td></tr>
 <tr data-actions="toggle_folders toggle_info"><td><kbd>Ctrl+B</kbd> <kbd>I</kbd></td><td>Show or hide the folders, the photo data</td></tr>
@@ -255,6 +258,7 @@
 <div class="table">
 <table class="keys">
 <tr><td>Double-click a photo in the gallery</td><td>Open it for editing</td></tr>
+<tr><td>Double-click a folder in the gallery</td><td>Show its photos</td></tr>
 <tr><td>Double-click the photo in the editor</td><td>Switch between the whole photo and 100%</td></tr>
 <tr><td>Wheel on the photo</td><td>Zoom in and out</td></tr>
 <tr><td>Double-click a slider</td><td>Set it back</td></tr>

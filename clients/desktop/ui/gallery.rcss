@@ -21,6 +21,8 @@
 #filters .opener { color: var(--text-soft); max-width: 220dp; box-sizing: border-box; }
 #filters .opener .chosen, .sorting .opener .chosen { flex: 0 1 auto; white-space: nowrap; text-overflow: ellipsis; }
 #filters .opener.on { color: var(--accent); }
+#filters #show-inside { max-width: none; }
+#show-inside .switch { margin-right: 7dp; }
 #gallery {
     flex: 1 1 0;
     min-height: 0;
@@ -83,7 +85,7 @@
 }
 .card.edited .mark { display: block; }
 .card .mark icon { width: 12dp; height: 12dp; }
-.card .name, .card .time {
+.card .name, .card .time, .card .from {
     height: 17dp;
     line-height: 17dp;
     font-size: 12dp;
@@ -92,7 +94,44 @@
     text-overflow: ellipsis;
 }
 .card .name { margin-top: 5dp; font-weight: 600; }
-.card .time { color: var(--text-dim); }
+.card .time, .card .from { color: var(--text-dim); }
+.card .from { display: none; }
+.with-folders .card .from { display: block; }
+
+.folder-tile {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: 8dp 8dp 7dp 8dp;
+    border: 2dp transparent;
+    border-radius: 10dp;
+    background-color: #1f1f22;
+    cursor: pointer;
+    transition: background-color border-color 0.12s cubic-out;
+}
+.folder-tile:hover { background-color: #2a2a2e; }
+.folder-tile.current { border-color: var(--accent); }
+.folder-tile .pictures { position: relative; flex: 1 1 0; min-height: 0; }
+.folder-tile thumbnail { display: block; position: absolute; left: 0; top: 0; width: 49%; height: 49%; }
+.folder-tile thumbnail:nth-child(2n) { left: 51%; }
+.folder-tile thumbnail:nth-child(3), .folder-tile thumbnail:nth-child(4) { top: 51%; }
+.folder-tile.one thumbnail { width: 100%; height: 100%; }
+.folder-tile .plain { display: none; position: absolute; left: 50%; top: 50%; width: 48dp; height: 48dp; margin: -24dp 0 0 -24dp; color: #55555c; }
+.folder-tile.plain .plain { display: block; }
+.folder-tile .label { display: flex; align-items: center; height: 17dp; margin-top: 6dp; }
+.folder-tile .label icon { width: 13dp; height: 13dp; flex-shrink: 0; margin-right: 6dp; color: var(--text-soft); }
+.folder-tile .name {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 17dp;
+    line-height: 17dp;
+    font-size: 12dp;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 
 .card stars { width: 75dp; height: 15dp; margin: 3dp 0 0 -1dp; visibility: hidden; }
 .card.rated stars, .card:hover stars, .card.current stars { visibility: visible; }

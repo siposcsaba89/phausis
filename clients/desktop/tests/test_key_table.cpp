@@ -53,9 +53,23 @@ TEST(Keys, AreSavedAndReadBack)
     keys.set("export", {*KeyTable::keyFor(CTRL_K)});
     keys.set("rename", {});
     keys.set("next", {*KeyTable::keyFor({.key = 0x151, .shift = true})});
+    keys.set("select_all", {*KeyTable::keyFor({.key = KeyPress::Backspace, .shift = true})});
     const KeyTable::Entries entries = keys.entries();
-    EXPECT_EQ(entries, (KeyTable::Entries{{"export", {"ctrl+k"}}, {"next", {"shift+\u0151"}}, {"rename", {}}}));
+    EXPECT_EQ(entries, (KeyTable::Entries{{"export", {"ctrl+k"}}, {"next", {"shift+\u0151"}}, {"rename", {}},
+        {"select_all", {"shift+backspace"}}}));
     EXPECT_EQ(KeyTable(entries), keys);
+}
+
+TEST(Keys, BackspaceCanBeChangedAndStaysWithTextFields)
+{
+    KeyTable keys;
+    constexpr KeyPress BACKSPACE{.key = KeyPress::Backspace};
+    EXPECT_EQ(textOf(keys.keysOf("open_parent")), "Backspace");
+    EXPECT_EQ(found(keys, BACKSPACE, Scope::Gallery), "open_parent");
+    keys.set("toggle_info", {*KeyTable::keyFor(BACKSPACE)});
+    EXPECT_EQ(found(keys, BACKSPACE, Scope::Gallery), "toggle_info");
+    EXPECT_EQ(found(keys, BACKSPACE, Scope::Gallery, true), "");
+    EXPECT_FALSE(KeyTable::keyFor({.key = ' '}));
 }
 
 TEST(Keys, UnknownEntriesAreIgnoredAndKept)

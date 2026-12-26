@@ -66,6 +66,31 @@ TEST_F(Catalogue, KeepsWhatWasFoundOutWhileTheFileIsTheSame)
     EXPECT_EQ(catalogue->find(HOME)[1].photo.mark.rating, 1);
 }
 
+TEST_F(Catalogue, FindsTheNewestPhotosOfAFolder)
+{
+    const auto add = [&](const fs::path & path, int day) {
+        list(path.parent_path(), {photo(path)});
+        PhotoDetails details = DETAILS;
+        details.capture_time = std::chrono::local_days(std::chrono::days(day));
+        catalogue->storeDetails(fileOf(photo(path)), details);
+    };
+    add(HOME / "a/1.CR2", 1);
+    add(HOME / "a/b/3.CR2", 3);
+    add(HOME / "a/c/2.CR2", 2);
+    add(HOME / "a b/4.CR2", 4);
+    add(HOME / "a0/5.CR2", 5);
+    const auto names = [&](const fs::path & folder, size_t limit) {
+        std::vector<fs::path> found;
+        for (const CataloguedPhoto & photo : catalogue->findNewest(folder, limit))
+            found.push_back(photo.photo.photo.path);
+        return found;
+    };
+    EXPECT_EQ(names(HOME / "a", 2), (std::vector<fs::path>{HOME / "a/b/3.CR2", HOME / "a/c/2.CR2"}));
+    EXPECT_EQ(names(HOME / "a", 9).size(), 3u) << "nothing of its neighbours";
+    EXPECT_EQ(names(HOME.root_path(), 9).size(), 5u);
+    EXPECT_TRUE(names(HOME / "nothing", 9).empty());
+}
+
 TEST_F(Catalogue, FollowsMovedPhotosAndForgetsWhatIsGone)
 {
     const fs::path a = HOME / "a", b = HOME / "b";

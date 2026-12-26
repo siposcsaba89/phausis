@@ -43,6 +43,7 @@ struct DevOptions
     bool hide_window = false; /// also for the measurements, whose times then leave out the compositor
     std::optional<std::filesystem::path> checks;
     std::optional<std::filesystem::path> catalogue;
+    std::optional<std::filesystem::path> folder; /// to measure
     std::optional<std::filesystem::path> screenshots;
     std::optional<std::filesystem::path> manual_pictures;
     std::optional<std::filesystem::path> screen_colours;
@@ -99,6 +100,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.start.settings_file = fromUtf8(arguments[++i]);
         else if (next && argument == "--measure-catalogue")
             options.catalogue = fromUtf8(arguments[++i]);
+        else if (next && argument == "--measure-folder")
+            options.folder = fromUtf8(arguments[++i]);
         else if (next && argument == "--catalogue")
             options.start.catalogue = fromUtf8(arguments[++i]);
         else if (next && argument == "--language")
@@ -208,6 +211,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
     script.settle();
     int result = options.checks ? dev::runChecks(application, script, test_renderer, *options.checks) :
         options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
+        options.folder ? dev::measureFolder(application, script, *options.folder) :
         options.panel ? dev::runPanelCheck(application, script, options.panel_restarted) :
         options.report ? dev::runReportCheck(application, script) :
         options.chip ? dev::runGraphicsChipCheck(application, script, *options.chip) :
@@ -264,7 +268,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
-    if (options.checks || options.panel || options.catalogue || options.measure || options.compare || options.spots || options.browse || options.next || options.slider ||
+    if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.slider ||
         options.gallery || options.report || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));

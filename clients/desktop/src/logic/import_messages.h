@@ -35,9 +35,12 @@ struct ImportedPhotos
 {
     std::filesystem::path folder;
     std::vector<std::filesystem::path> photos; /// raw files that were copied now, the newest first
+    bool has_several_days = false; /// they are in subfolders
+    std::vector<std::filesystem::path> other_days; /// folders with imported photos that are not shown
 };
 
 /// Where the gallery shows them: the folder of the day, or the one around several days. The folder of the last day when that
-/// would be the root with all photos, or when the photos in subfolders are not shown. Empty when nothing was copied.
-std::optional<ImportedPhotos> importedPhotos(const core::Job & job, const std::filesystem::path & root, bool with_subfolders);
+/// would be the root with all photos. Empty when nothing was copied.
+std::optional<ImportedPhotos> importedPhotos(const core::Job & job, const std::filesystem::path & root);
+Message alsoImported(const std::vector<std::filesystem::path> & other_days);
 }

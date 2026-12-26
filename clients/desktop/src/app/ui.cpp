@@ -426,7 +426,8 @@ bool Ui::findElements(Rml::ElementDocument & document)
     else
         m_gallery = std::make_unique<GalleryView>(*gallery, m_thumbnails, m_texts, GalleryView::Callbacks{
             .on_click = [this](int index, PhotoClick click) { m_events.clickPhoto(index, click); },
-            .on_star = [this](int index, int star) { m_events.clickStar(index, star); }});
+            .on_star = [this](int index, int star) { m_events.clickStar(index, star); },
+            .on_tile = [this](int tile, PhotoClick click) { m_events.clickTile(tile, click); }});
     m_model.DirtyVariable("cell_size");
     m_photo = photo;
     m_photo->attach(m_picture, m_picture_before);

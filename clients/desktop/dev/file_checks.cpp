@@ -380,6 +380,9 @@ void checkFiles(Application & application, Script & script, Report & report)
     fs::create_directories(folder / "target");
     for (const char * name : {"a.CR2", "b.CR2", "c.CR2", "d.CR2"})
         fs::copy_file(source, folder / name);
+    SDL_SetWindowSize(application.window(), 900, 700);
+    SDL_SyncWindow(application.window());
+    application.explorer().toggleSubfolders();
     openFolder(application, script, folder);
     checkFolders(application, script, report, folder);
     checkPhotos(application, script, report, folder);
@@ -389,6 +392,7 @@ void checkFiles(Application & application, Script & script, Report & report)
     if (fs::exists(root / "pairs"))
         checkJpegs(application, script, report, root / "pairs");
     application.editor().dismissNotice();
+    application.explorer().toggleSubfolders();
     openFolder(application, script, root);
     fs::remove_all(folder);
 }
@@ -419,7 +423,7 @@ void showFileDialogs(Application & application, Script & script, const std::stri
     save("new_folder_" + name);
     close();
     script.key(SDLK_ESCAPE);
-    script.key(SDLK_HOME);
+    script.goToFirstPhoto();
     script.settle();
     script.rightClick(script.middleOf(application.ui().gallery().elementOf(gallery.current())));
     script.settle();

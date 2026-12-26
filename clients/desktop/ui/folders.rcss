@@ -114,6 +114,8 @@
     color: var(--text-soft);
     white-space: nowrap;
 }
+.subfolders.off .switch { pointer-events: none; opacity: 0.4; }
+.subfolders.off span { color: var(--text-dim); }
 .subfolders span { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #folders-edge {
     position: relative;
