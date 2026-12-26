@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <variant>
+#include <vector>
 #include <model/error.h>
 #include <model/image.h>
 #include "gpu/device.h"
@@ -18,6 +19,7 @@ namespace desktop::gpu
 struct GraphicsOptions
 {
     bool validation = false;
+    std::string chip; /// see chooseDevice()
     bool shares_pictures = true; /// false is for tests: as if the chip of the window could not run the kernels
 };
 
@@ -44,6 +46,8 @@ public:
 
     Instance & instance();
     Device & device();
+    /// The chips that the user can choose for the next start.
+    std::vector<DeviceInfo> choices() const;
     UiRenderer & renderer();
     Screen & screen();
     const UiTexture & picture(PictureSide side = PictureSide::Edited) const;

@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <string_view>
 #include <utility>
+#include <SDL3/SDL_stdinc.h>
 #include <napalm/napalm.h>
 
 namespace desktop::gpu
@@ -50,6 +52,11 @@ std::pair<bool, int> rank(const DeviceInfo & device)
     return {device.runs_kernels, speed()};
 }
 
+bool isChoice(const DeviceInfo & device)
+{
+    return isUsable(device) && device.runs_kernels && !device.id.empty();
+}
+
 DeviceInfo describe(VkPhysicalDevice device, VkSurfaceKHR surface)
 {
     DeviceInfo info{.handle = device};
@@ -60,10 +67,13 @@ DeviceInfo describe(VkPhysicalDevice device, VkSurfaceKHR surface)
     info.type = basic.deviceType;
     if (info.version >= VK_API_VERSION_1_2)
     {
-        VkPhysicalDeviceDriverProperties driver{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceIDProperties ids{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
+        VkPhysicalDeviceDriverProperties driver{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES, .pNext = &ids};
         VkPhysicalDeviceProperties2 all{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &driver};
         vkGetPhysicalDeviceProperties2(device, &all);
         info.driver = std::format("{} {}", driver.driverName, driver.driverInfo);
+        for (const uint8_t byte : ids.deviceUUID)
+            info.id += std::format("{:02x}", byte);
         info.runs_kernels = napalm::vulkan::describeDevice(device).missing.empty();
         info.kernel_family = napalm::vulkan::computeFamily(device);
     }
@@ -95,8 +105,20 @@ bool isUsable(const DeviceInfo & device)
         device.extensions.contains(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 }
 
-const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices)
+std::vector<DeviceInfo> choicesOf(std::span<const DeviceInfo> devices)
 {
+    std::vector<DeviceInfo> choices;
+    std::ranges::copy_if(devices, std::back_inserter(choices), isChoice);
+    return choices;
+}
+
+const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, std::string_view wanted)
+{
+    const std::string name(wanted);
+    if (!wanted.empty())
+        for (const DeviceInfo & device : devices)
+            if (isChoice(device) && (device.id == wanted || SDL_strcasestr(device.name.c_str(), name.c_str())))
+                return &device;
     const DeviceInfo * best = nullptr;
     for (const DeviceInfo & device : devices)
     {

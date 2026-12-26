@@ -23,6 +23,8 @@ bool readOption(StartOptions & options, std::string_view argument)
         options.graphics.validation = true;
     else if (constexpr std::string_view NAME = "--screen-colours="; argument.starts_with(NAME))
         options.screen_choice = findScreenChoice(argument.substr(NAME.size()));
+    else if (constexpr std::string_view CHIP = "--graphics-chip="; argument.starts_with(CHIP))
+        options.graphics.chip = argument.substr(CHIP.size());
     else if (!argument.starts_with("--"))
         options.path = fullPath(argument);
     else

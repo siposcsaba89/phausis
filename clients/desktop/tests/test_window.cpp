@@ -87,6 +87,21 @@ TEST(ChooseDevice, PrefersTheOneThatRunsTheKernels)
     EXPECT_EQ(gpu::chooseDevice(devices), &devices[0]);
 }
 
+TEST(ChooseDevice, TheChosenOneIsUsedWhenItCanBe)
+{
+    std::vector devices{device("integrated", VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, true),
+                        device("card", VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, true),
+                        device("old card", VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, false)};
+    devices[0].id = "a";
+    devices[1].id = "b";
+    devices[2].id = "c";
+    EXPECT_EQ(gpu::chooseDevice(devices, "a"), &devices[0]);
+    EXPECT_EQ(gpu::chooseDevice(devices, "c"), &devices[1]);
+    EXPECT_EQ(gpu::chooseDevice(devices, "gone"), &devices[1]);
+    EXPECT_EQ(gpu::chooseDevice(devices, "INTEG"), &devices[0]);
+    EXPECT_EQ(gpu::choicesOf(devices).size(), 2u);
+}
+
 TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
 {
     const std::string rml = readUi("main.rml") + readUi("section.rml");

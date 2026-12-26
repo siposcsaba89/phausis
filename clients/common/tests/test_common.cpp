@@ -169,6 +169,7 @@ TEST_F(ClientFiles, ExportSettingsAreKeptAndBadOnesIgnored)
         settings.exporting = wanted;
         settings.importing = importing;
         settings.screen_colours = {{"a screen", "standard"}};
+        settings.graphics_chip = {"0a1b", "A chip"};
         settings.renaming = {.has_date = false, .number = core::NumberPart::Counter};
         return {};
     }));
@@ -176,6 +177,7 @@ TEST_F(ClientFiles, ExportSettingsAreKeptAndBadOnesIgnored)
     EXPECT_EQ(common::readSettings(disk, file)->importing, importing);
     EXPECT_EQ(common::readSettings(disk, file)->renaming, (common::RenameSettings{false, core::NumberPart::Counter}));
     EXPECT_EQ(common::readSettings(disk, file)->screen_colours.at("a screen"), "standard");
+    EXPECT_EQ(common::readSettings(disk, file)->graphics_chip, (common::GraphicsChip{"0a1b", "A chip"}));
     EXPECT_NE(disk.read(file, 10000)->find("other"), std::string::npos);
 }
 

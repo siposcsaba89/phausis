@@ -205,6 +205,8 @@ add_library(desktop_app STATIC
     src/app/folder_view.h
     src/app/gallery_view.cpp
     src/app/gallery_view.h
+    src/app/graphics_tasks.cpp
+    src/app/graphics_tasks.h
     src/app/help_tasks.cpp
     src/app/help_tasks.h
     src/app/histogram_element.cpp

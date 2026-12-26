@@ -263,6 +263,10 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
         for (const auto & [screen, choice] : json["screen_colours"].items())
             if (choice.is_string())
                 settings.screen_colours[screen] = choice.get<std::string>();
+    if (json.contains("graphics_chip") && json["graphics_chip"].is_object())
+        if (const Json & chip = json["graphics_chip"]; chip.contains("id") && chip["id"].is_string() && chip.contains("name") &&
+            chip["name"].is_string())
+            settings.graphics_chip = {chip["id"].get<std::string>(), chip["name"].get<std::string>()};
     if (json.contains("keys") && json["keys"].is_object())
         for (const auto & [action, keys] : json["keys"].items())
             if (keys.is_array())
@@ -338,6 +342,8 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         (*json)["language"] = settings->language;
     if (settings->screen_colours != old.screen_colours)
         (*json)["screen_colours"] = settings->screen_colours;
+    if (settings->graphics_chip != old.graphics_chip)
+        (*json)["graphics_chip"] = {{"id", settings->graphics_chip.id}, {"name", settings->graphics_chip.name}};
     if (settings->keys != old.keys)
         store((*json)["keys"], old.keys, settings->keys);
     if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)

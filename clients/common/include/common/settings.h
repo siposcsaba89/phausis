@@ -83,6 +83,15 @@ struct ImportSettings
     bool operator==(const ImportSettings &) const = default;
 };
 
+/// Empty: the program chooses.
+struct GraphicsChip
+{
+    std::string id;
+    std::string name; /// to tell the user when it is missing
+
+    bool operator==(const GraphicsChip &) const = default;
+};
+
 struct Settings
 {
     /// Real paths of the folders that AI programs can use through MCP. Empty: none.
@@ -94,6 +103,7 @@ struct Settings
     ImportSettings importing = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
     std::map<std::string, std::string> screen_colours = {}; /// the choice of the user for a screen, by names of the window
+    GraphicsChip graphics_chip = {}; /// of the window, from its next start on
     /// The changed keys of an action of the window, such as ctrl+shift+z. An empty list: it has none.
     std::map<std::string, std::vector<std::string>> keys = {};
 

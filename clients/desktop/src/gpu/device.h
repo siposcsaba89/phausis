@@ -7,6 +7,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <napalm/vulkan/device.h>
 #include "gpu/memory.h"
@@ -18,6 +19,7 @@ struct DeviceInfo
     static constexpr uint32_t NO_FAMILY = UINT32_MAX;
 
     VkPhysicalDevice handle = nullptr;
+    std::string id; /// the same after a restart and with another driver. Empty when it is not known
     std::string name;
     std::string driver;
     VkPhysicalDeviceType type = VK_PHYSICAL_DEVICE_TYPE_OTHER;
@@ -29,8 +31,11 @@ struct DeviceInfo
 };
 
 bool isUsable(const DeviceInfo & device);
-/// The fastest kind that can show pictures, and one that also runs the kernels first. Null when there is none.
-const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices);
+/// Those that a user can choose.
+std::vector<DeviceInfo> choicesOf(std::span<const DeviceInfo> devices);
+/// The wanted one, by its id or a part of its name, when the user could choose it. Otherwise the fastest kind that can show
+/// pictures, and one that also runs the kernels first. Null when there is none.
+const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, std::string_view wanted = {});
 
 struct ValidationLog
 {

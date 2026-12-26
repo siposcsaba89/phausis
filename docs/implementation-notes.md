@@ -394,7 +394,7 @@ Not checked: other graphics chips, Linux and macOS.
 
 | Program | Use |
 |---|---|
-| `pixellight.exe [photo or folder]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate` |
+| `pixellight.exe [photo or folder]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate`, `--graphics-chip=intel` (a part of the name, or `automatic`; goes before the setting) |
 | `pixellight_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--delay 250` makes it slow. |
 | `pixellight_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
 
@@ -484,7 +484,7 @@ The own title bar works on Windows (`src/title_bar.cpp` there). What it needed:
 
 Not tested for the title bar: two screens with different scaling, and a taskbar that hides itself. Linux and macOS need their own code.
 
-Not tested: integrated graphics, AMD, Intel, Linux, macOS, RmlUi on Vulkan, and scaling other than 100 % beyond one view at 150 %.
+Intel graphics (Arc Pro 140T) ran `--check` and `--check-gallery` in December 2026. Not tested: AMD, Linux, macOS, RmlUi on Vulkan, and scaling other than 100 % beyond one view at 150 %.
 
 Qt Quick was not tried. Building it with vcpkg filled the drive: the debug build alone needs about 30 GB. Use ready-made packages if Qt is
 ever needed.

@@ -12,6 +12,7 @@
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
 #include <render/lens_measurement.h>
+#include "app/graphics_tasks.h"
 #include "app/help_tasks.h"
 #include "app/key_press.h"
 #include "app/language_tasks.h"
@@ -164,7 +165,15 @@ model::Result<void> Application::start()
             "minutes after its last request" : "")});
     if (!createWindow())
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, SDL_GetError()});
+    if (m_options.graphics.chip.empty())
+        m_options.graphics.chip = m_settings->now().graphics_chip.id;
     auto graphics = gpu::Graphics::create(m_window.get(), m_options.graphics);
+    if (!graphics && !m_options.graphics.chip.empty())
+    {
+        logError("The chosen graphics chip cannot be used", graphics.error());
+        m_options.graphics.chip.clear();
+        graphics = gpu::Graphics::create(m_window.get(), m_options.graphics);
+    }
     if (!graphics)
         return std::unexpected(graphics.error());
     m_graphics = std::move(*graphics);
@@ -309,6 +318,7 @@ void Application::startParts()
 {
     addPart<LanguageTasks>(m_texts, m_options.language);
     addPart<ScreenColourTasks>(m_window.get(), *m_graphics, m_options.screen_choice, m_options.read_screen);
+    addPart<GraphicsTasks>(*m_graphics);
     m_panel = &addPart<PanelTasks>(*m_curve, m_counts, m_map);
     addPart<HelpTasks>();
     addPart<SettingsWindow>(m_parts);

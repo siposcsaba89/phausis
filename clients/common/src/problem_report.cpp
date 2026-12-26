@@ -33,13 +33,14 @@ struct Text
     std::string content;
 };
 
-void addFolders(PrivateNames & names, const Settings & settings)
+void addSettings(PrivateNames & names, const Settings & settings)
 {
     for (const auto & folders : {settings.mcp_folders, settings.gallery.favourites, settings.gallery.recent})
         for (const fs::path & folder : folders)
             names.addFolder(folder);
     for (const auto & folder : {settings.gallery.last_folder, settings.exporting.folder, settings.importing.folder})
         names.addFolder(folder.value_or(fs::path()));
+    names.addWord(std::wstring(settings.graphics_chip.id.begin(), settings.graphics_chip.id.end()), "<graphics chip>");
 }
 
 std::string describeSystem()
@@ -71,7 +72,7 @@ model::Result<fs::path> writeProblemReport(const ReportOptions & options)
     constexpr size_t EVERYTHING = std::numeric_limits<size_t>::max();
     PrivateNames names = privateNamesOfThisComputer();
     if (const auto settings = readSettings(*files, options.settings_file))
-        addFolders(names, *settings);
+        addSettings(names, *settings);
 
     std::vector<Text> texts{{"system.txt", describeSystem()}};
     if (auto settings = files->read(options.settings_file, EVERYTHING))
