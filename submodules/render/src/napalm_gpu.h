@@ -11,6 +11,7 @@
 #include <CVLight/highlights.h>
 #include <CVLight/hue_sat_map_correction.h>
 #include <CVLight/light_base.h>
+#include <CVLight/picture.h>
 #include <CVLight/retouch.h>
 #include <CVLight/rgb_linearize.h>
 #include <CVLight/tone_mapping.h>
@@ -86,11 +87,18 @@ private:
         BufferPtr buffer;
     };
 
-    /// Images with the size of a strip.
+    struct Inputs
+    {
+        const napalm::Img & photo;
+        const napalm::Img * light_base = nullptr;
+        WhiteSetup white;
+    };
+
+    /// Images with the size of a strip, only for pictures that do not go to the window.
     struct Stages
     {
         ImgPtr colour;
-        ImgPtr tone; /// only for pictures that do not go to the window
+        ImgPtr tone;
     };
 
     struct KnownNoise
@@ -120,9 +128,11 @@ private:
     /// The photo in the size that the setup asks for. The halves are kept until the white balance changes.
     const napalm::Img & sourceImage(const GpuPhoto & photo, const RenderSetup & setup);
     const napalm::Img & lightBase(const GpuPhoto & photo);
-    /// The strip begins at the first row of the output.
-    void calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, napalm::Img & target,
-        const cvl::ToneOutput & output);
+    Inputs prepare(const GpuPhoto & photo, const RenderSetup & setup);
+    /// The target holds only the strip.
+    void calculate(const Inputs & inputs, const RenderSetup & setup, const Strip & strip, napalm::Img & target);
+    /// The target holds the whole picture.
+    void calculateForWindow(const Inputs & inputs, const RenderSetup & setup, const Strip & strip, napalm::Img & target);
     void startStatistics(const napalm::Img & image, const cvl::HistogramRows & rows);
     void readStatistics(StripStatistics & statistics);
     Stages & stages(int32_t width, int32_t rows);
@@ -145,6 +155,7 @@ private:
     std::vector<BufferPtr> m_free_buffers; /// for what is under the spots
     cvl::HSVCorrection m_colour;
     cvl::ToneMapping m_tone;
+    cvl::Picture m_picture;
     cvl::Convert m_convert;
     cvl::Histogram m_histogram;
 

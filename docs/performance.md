@@ -64,13 +64,17 @@ and demosaicing on the graphics chip, 10 ms for the picture, the rest for the wi
 - The colour fringes are measured before the first picture when the photo was not read ahead, 29-44 ms on 32 threads. Small processors need far longer.
 - `NapalmGpu::render` waits twice for each strip when it counts the histogram.
 - `LosslessJpeg::decode` uses one thread.
-- At rest in the gallery the program woke 191 times in 135 s before these changes, and 55 and 337 times in two runs after them, without a frame.
-  The cause is not known.
+- At rest in the gallery the program woke 52 times in 135 s, but only at three moments, for its own timers in the first 20 s. Then it slept 115 s without a
+  break. Windows ends a wait up to 1 ms too early, and until the timer is due the main loop goes round without sleeping, up to 45 times within 1 ms. The higher
+  counts from before (55 to 337) were not traced, but probably have the same cause. Not worth a change.
 - `pixellight_dev.exe --fake-renderer --check` fails at two checks and then hangs, before these changes too.
 - `--graphics-memory` tells the program about less memory, but allocations do not fail.
 - Never tested: full graphics memory, few processor cores, energy in watts.
 
 ## Copies on graphics chips that share the main memory
+
+The goal is no copy wherever the memory is shared, also where this computer gains little: other systems, Android above all, can gain more, and each copy that is
+left out saves its memory. Opening 24 MP needs 48 MB less, a picture for the window up to 32 MB. A way that is slower on a chip is not used there.
 
 ### Pictures for the window: built
 
@@ -88,12 +92,40 @@ Laptop with both chips, on mains, December 2026, medians in ms, old -> new:
 | Slider step in PixelLight without the screen, 1920 x 1200, four pairs of runs | 13.2 -> 12.0 | 5.8 -> 5.6, not clear |
 | The same, 3840 x 2160 | 23.7 -> 21.8 | 9.1 -> 8.6, one pair of four was slower |
 
-- The first three rows changed between old and new at each step, with 40 steps each. The gain in the whole program is smaller than there. Why is not known.
+- The first three rows changed between old and new at each step, with 40 steps each. The gain in the whole program is smaller than there.
 - Two long runs of each version showed no gain on Intel, because two runs of the same version differed by up to 3.5 ms.
 - Not measured: energy.
-- The colour kernel still writes an image with 16 bytes for each pixel, which the tone kernel reads. One kernel for both would save that too.
 
-### Opening and export: not built
+Then the colour and the tone kernel became one (`cvl::Picture`), without the image of 16 bytes for each pixel between them. The pixels are the same. Medians in ms,
+two kernels -> one:
+
+| | Intel Arc Pro 140T | NVIDIA RTX PRO 1000 |
+|---|---|---|
+| Calculation with histogram, 1920 x 1200 | 3.4 -> 2.9 | 1.8 -> 1.8 |
+| Calculation with histogram, 3840 x 2160 | 11.0 -> 9.4 | 7.1 -> 6.9 |
+| Slider step in PixelLight without the screen, 3840 x 2160, four pairs of runs | 23.4 -> 23.4 | 7.4 -> 7.1 |
+
+The calculation is only a part of a slider step. The whole window is drawn again after it, and on Intel that costs more than the calculation. One step of
+3840 x 2160 without the screen, in another run without pauses:
+
+| ms | Intel | NVIDIA |
+|---|---|---|
+| Calculation | 5.2 | 3.6 |
+| Waiting for the window to be drawn | 7.3 | 1.2 |
+| All | 15.4 | 7.2 |
+
+The times on Intel depend on the run: 15 to 25 ms for the same step, and more with pauses between the steps.
+
+### Opening: built, export: not worth it
+
+`linearize()` reads the decoded sensor data where the decoder put it (`napalm::vulkan::borrowMemory`, with VK_EXT_external_memory_host). Chips without that extension
+get a copy as before. `GpuBorrowedMemory.GivesTheSameResults` checks that both ways give the same. `NapalmGpu::load` for 24 MP: Intel 33.9 -> 28.6 ms,
+NVIDIA 23.0 -> 20.3 ms.
+
+The same for the finished pixels of an export was tried and removed: no gain on Intel and twice as slow on NVIDIA, also when the memory was reserved only once
+for the whole picture. One block that stays reserved, from which the encoder reads, was not tried.
+
+Measured before that:
 
 A separate test program made only the copies, on battery, three runs of 40 rounds (medians in ms). It did not fill the buffers it copied from, so the numbers are
 too small rather than too large:
@@ -111,8 +143,5 @@ too small rather than too large:
 
 The ideas:
 
-- **Opening**: the processor copies the decoded sensor data (48 MB for 24 MP) into staging memory (`VulkanImage::write`), and the chip copies it into the image
-  `mosaic`, which only `linearize()` reads. With shared memory the decoder could write into a mapped buffer that `linearize()` reads. This saves both copies,
-  once for each opened photo.
 - **Export and small pictures**: `m_pixels` goes to staging and then to main memory. A result buffer that the processor can read would save one copy.
 - The photo and the images between the steps should stay images with optimal tiling. Reading neighbours is faster that way, also with shared memory.

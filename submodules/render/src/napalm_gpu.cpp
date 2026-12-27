@@ -202,6 +202,7 @@ NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener, std
     m_retouch(*m_context),
     m_colour(*m_context),
     m_tone(*m_context),
+    m_picture(*m_context),
     m_convert(*m_context),
     m_histogram(*m_context),
     m_clipped(m_context->createBuffer(sizeof(uint32_t)))
@@ -234,8 +235,6 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
     const napalm::DataType type = cvl::toNapalm(sensor.mosaic.data_format);
     const int32_t width = levels.active_area.w, height = levels.active_area.h;
 
-    ImgPtr mosaic = createImage(napalm::IMG_CHANNEL_FORMAT_R, type, sensor.size.width, sensor.size.height);
-    mosaic->write(samples.data());
     BufferPtr table;
     if (!levels.linearization_table.empty())
     {
@@ -243,9 +242,21 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
         table->write(levels.linearization_table.data());
     }
     ImgPtr linear = createImage(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_UNORM_INT16, width, height);
-    m_demosaic.linearize(mosaic.get(), linear.get(), levels, table.get(), true);
+    napalm::vulkan::BorrowedMemory borrowed;
+    if (type == napalm::DATA_TYPE_UNORM_INT16)
+        borrowed = napalm::vulkan::borrowMemory(*m_context, const_cast<std::byte *>(samples.data()), samples.size());
+    ImgPtr mosaic;
+    if (borrowed.buffer)
+        m_demosaic.linearize(*borrowed.buffer, borrowed.first_byte, sensor.size.width, *linear, levels, table.get(), true);
+    else
+    {
+        mosaic = createImage(napalm::IMG_CHANNEL_FORMAT_R, type, sensor.size.width, sensor.size.height);
+        mosaic->write(samples.data());
+        m_demosaic.linearize(mosaic.get(), linear.get(), levels, table.get(), true);
+    }
     m_context->finish(0);
     mosaic.reset();
+    borrowed = {};
     show(Stage::Linear, *linear);
 
     auto photo = std::make_unique<NapalmPhoto>();
@@ -532,7 +543,7 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
     std::span<std::byte> pixels, StripStatistics * statistics)
 {
     napalm::Img & tone = toneImage(setup.output_size.width, strip.rows);
-    calculate(photo, setup, strip, tone, {});
+    calculate(prepare(photo, setup), setup, strip, tone);
     show(Stage::Tone, tone, strip.first_row);
 
     const size_t bytes = size_t(setup.output_size.width) * strip.rows * pixelSize(setup.format);
@@ -555,7 +566,7 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
 {
     const ImgPtr picture = napalm::vulkan::borrowImage(*m_context, target.image(), target.view(),
         napalm::ImgRegion(setup.output_size.width, setup.output_size.height), strip.first_row == 0);
-    calculate(photo, setup, strip, *picture, {.first_row = strip.first_row, .in_8_bits = true});
+    calculateForWindow(prepare(photo, setup), setup, strip, *picture);
     if (statistics)
         startStatistics(*picture, {strip.first_row, strip.rows});
     if (strip.first_row + strip.rows == setup.output_size.height)
@@ -565,8 +576,7 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
     m_context->finish(0);
 }
 
-void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, napalm::Img & target,
-    const cvl::ToneOutput & output)
+NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup & setup)
 {
     repairSpots(photo, setup.spots);
     const std::array<float, 3> scales = static_cast<const NapalmPhoto &>(photo).scales();
@@ -586,19 +596,48 @@ void NapalmGpu::calculate(const GpuPhoto & photo, const RenderSetup & setup, con
     if (light_base)
         upload(m_base, baseNumbers(setup, imageOf(photo).img_size, white.limit,
             demosaicMultipliers(static_cast<const NapalmPhoto &>(photo).info), scales));
+    return {sourceImage(photo, setup), light_base, white};
+}
 
-    const napalm::Img & source = sourceImage(photo, setup);
+void NapalmGpu::calculate(const Inputs & inputs, const RenderSetup & setup, const Strip & strip, napalm::Img & target)
+{
+    const WhiteSetup & white = inputs.white;
     Stages & images = stages(setup.output_size.width, strip.rows);
-    m_colour(&source, images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_camera_white.buffer.get(),
+    m_colour(&inputs.photo, images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_camera_white.buffer.get(),
         m_output_to_source.buffer.get(), m_hue_sat_map.image.get(), white.white, white.black, white.black, m_look_table.image.get(),
-        0, strip.first_row, white.headroom, light_base, m_base.buffer.get());
+        0, strip.first_row, white.headroom, inputs.light_base, m_base.buffer.get());
     show(Stage::Colour, *images.colour, strip.first_row);
     if (m_look_curve.image)
         m_tone.applyLook(images.colour.get(), &target, white.exposure, m_look_curve.image.get(),
-            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(), output);
+            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
     else
         m_tone(images.colour.get(), &target, white.exposure, m_tone_curve.image.get(),
-            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(), output);
+            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
+}
+
+void NapalmGpu::calculateForWindow(const Inputs & inputs, const RenderSetup & setup, const Strip & strip, napalm::Img & target)
+{
+    m_picture({.photo = inputs.photo,
+                  .camera_to_pro_photo = *m_camera_to_pro_photo.buffer,
+                  .camera_white = *m_camera_white.buffer,
+                  .output_to_photo = *m_output_to_source.buffer,
+                  .pro_photo_to_output = *m_pro_photo_to_output.buffer,
+                  .curve = m_look_curve.image ? *m_look_curve.image : *m_tone_curve.image,
+                  .light_base = inputs.light_base,
+                  .base = inputs.light_base ? m_base.buffer.get() : nullptr,
+                  .hue_sat_map = m_hue_sat_map.image.get(),
+                  .look_table = m_look_table.image.get(),
+                  .look_stage = m_look_curve.image ? m_look_stage.buffer.get() : nullptr,
+                  .user_curve = m_user_curve.image.get(),
+                  .light = m_light.buffer.get(),
+                  .first_row = strip.first_row,
+                  .size = napalm::ImgRegion(setup.output_size.width, strip.rows),
+                  .headroom = inputs.white.headroom,
+                  .white = inputs.white.white,
+                  .black = inputs.white.black,
+                  .exposure = inputs.white.exposure,
+                  .keeps_hue = setup.keeps_hue},
+        target);
 }
 
 void NapalmGpu::startStatistics(const napalm::Img & image, const cvl::HistogramRows & rows)

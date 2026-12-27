@@ -139,7 +139,7 @@ std::vector<VkPhysicalDevice> allDevices()
 
 struct WindowDevice
 {
-    explicit WindowDevice(VkPhysicalDevice physical)
+    explicit WindowDevice(VkPhysicalDevice physical, bool borrows_memory = false)
     {
         const uint32_t family = napalm::vulkan::computeFamily(physical);
         const napalm::vulkan::KernelFeatures features;
@@ -147,7 +147,9 @@ struct WindowDevice
         const VkDeviceQueueCreateInfo queue{.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = family,
             .queueCount = 1, .pQueuePriorities = &priority};
         const VkDeviceCreateInfo info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &features.basic,
-            .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue};
+            .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue, .enabledExtensionCount = borrows_memory ? 1u : 0u,
+            .ppEnabledExtensionNames = &napalm::vulkan::BORROWING_EXTENSION};
+        shared.borrows_memory = borrows_memory;
         shared.physical = physical;
         shared.family = family;
         check(vkCreateDevice(physical, &info, nullptr, &shared.device));
@@ -411,6 +413,35 @@ TEST(GpuWindowImage, IsTheSamePictureAsWithoutAWindow)
         }
     }
     EXPECT_GT(devices, 0);
+}
+
+TEST(GpuBorrowedMemory, GivesTheSameResults)
+{
+    model::PhotoInfo plain = testInfo(SENSOR.width, SENSOR.height), with_table = plain;
+    for (int i = 0; i < 40000; ++i)
+        with_table.sensor.linearization.linearization_table.push_back(uint16_t(std::sqrt(i / 40000.0) * 16000));
+    const std::vector<std::byte> samples = noise(SENSOR, 1);
+    int devices = 0;
+    for (const VkPhysicalDevice physical : allDevices())
+    {
+        const napalm::DeviceInfo described = napalm::vulkan::describeDevice(physical);
+        if (!described.missing.empty() || !napalm::vulkan::canBorrowMemory(physical))
+            continue;
+        SCOPED_TRACE(described.name);
+        ++devices;
+        const WindowDevice copying(physical), borrowing(physical, true);
+        render::NapalmGpu usual({.cache_folder = {}, .vulkan_device = &copying.shared});
+        render::NapalmGpu direct({.cache_folder = {}, .vulkan_device = &borrowing.shared});
+        for (const model::PhotoInfo & info : {plain, with_table})
+        {
+            const auto expected = usual.load(info, samples, false), photo = direct.load(info, samples, false);
+            const color::Rect2i & area = info.sensor.linearization.active_area;
+            const render::PixelRect all{0, 0, area.w, area.h};
+            EXPECT_TRUE(direct.readSensor(*photo, all) == usual.readSensor(*expected, all));
+        }
+    }
+    if (devices == 0)
+        GTEST_SKIP() << "no graphics device can use the memory of the program";
 }
 
 TEST(GpuStrips, SchedulerGivesTheSameImage)

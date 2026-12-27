@@ -211,7 +211,10 @@ std::shared_ptr<ValidationLog> Instance::log() const
 Device::Device(const Instance & instance, const DeviceInfo & info) :
     m_info(info)
 {
-    const std::array extensions{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    std::vector extensions{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    const bool borrows_memory = m_info.runs_kernels && napalm::vulkan::canBorrowMemory(m_info.handle);
+    if (borrows_memory)
+        extensions.push_back(napalm::vulkan::BORROWING_EXTENSION);
     const VkPhysicalDeviceVulkan12Features only_window{
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
         .timelineSemaphore = VK_TRUE};
@@ -239,7 +242,8 @@ Device::Device(const Instance & instance, const DeviceInfo & info) :
             .physical = m_info.handle,
             .device = m_device,
             .family = m_info.kernel_family,
-            .queue_mutex = m_info.kernel_family == m_info.family ? &m_queue_mutex : nullptr};
+            .queue_mutex = m_info.kernel_family == m_info.family ? &m_queue_mutex : nullptr,
+            .borrows_memory = borrows_memory};
         vkGetDeviceQueue(m_device, m_info.kernel_family, 0, &m_for_kernels.queue);
     }
 
