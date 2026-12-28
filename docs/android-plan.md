@@ -63,6 +63,11 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 No code checks that one piece of memory has at most 1 GiB on this chip. In A5 the driver also gave images of 1.5 GiB that kept their content. The largest
 supported camera, with 102 MP, needs 779 MiB for one image. Only DNG files from 134 MP on come above 1 GiB.
 
+**An older phone, only read, nothing tried (2026-12-28):** the Galaxy S10e (Exynos 9820, Mali-G76, 5.3 GB, Android 12) has Vulkan 1.1.177. Everything in `missingFeature()` and
+`timelineSemaphore` is there: 8-bit values, `float16_int8` and timeline semaphores as extensions of 1.1, and linear filters for 32-bit values. Our kernels are SPIR-V 1.3, which Vulkan 1.1 takes.
+To run there PixelLight must accept 1.1 with these extensions in `napalm_Vulkan` and `gpu/device.cpp`, and be built for API 31: only `backtrace` in `crash_linux.cpp` is known to need 33.
+Limits to check: 384 threads in a group, 32 KB of shared memory, buffers of at most 256 MiB. Whether the Mali driver calculates correctly is open; the one of the tablet did not at first.
+
 ## Questions that decide everything
 
 The first three have a test before the decision. The fourth is answered in B3a and B3b.
