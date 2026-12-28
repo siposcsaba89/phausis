@@ -79,7 +79,9 @@ core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std:
     return {
         .source = source,
         .renderer = std::move(renderer),
-        .files = std::make_shared<core::EditFiles>(files, core::defaultEditFolder()),
+        .files = std::make_shared<core::EditFiles>(files, core::defaultEditFolder(), [](const fs::path & file, const std::string & reason) {
+            logging::warning("The stars in {} cannot be read: {}", logging::quoted(file), reason);
+        }),
         .workers = std::make_shared<core::WorkerThreads>(WORKER_THREADS),
         .profiles = looks->store(),
         .writer = std::make_shared<rawio::JpegFiles>(),

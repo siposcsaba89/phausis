@@ -2508,3 +2508,27 @@ camera in `camera_matrices.cpp` would end this. More hot pixels than 0.01 % are 
 | Scrolling, 99 % of the frames | 13.6 to 16.6 ms | 13.3 to 16.8 ms |
 | Scrolling, longest | 16.6 to 34.8 ms | 16.6 to 34.3 ms |
 | Longest frame while a list arrives | 33 to 50 ms | 33 to 50 ms |
+
+## Stars in XMP files (package G6)
+
+| File | Job |
+|---|---|
+| `core/src/xmp_rating.*` | `readXmpRating()`: the property `xmp:Rating` from the text of a file |
+| `core/src/xmp_marks.*` | `XmpMarks`: which file belongs to a photo, and the report about one that cannot be read |
+| `EditFiles` | `listPhotos()` and `load()` ask it only when the photo has no readable small file of PixelLight, so every client gets the same mark |
+
+- Expat reads the files. It is a library of its own in `vcpkg.json` now, but was part of the program before, because the XMP toolkit uses it. The toolkit has to be started and stopped
+  for the whole process, which `rawio` does for the DNG SDK, and builds a tree of everything. An own reader would need namespaces, entities, UTF-16 and a check of the whole file.
+- A file with a DTD is refused, so no entities can be declared. More than 16 MB are not read. The whole file must be well-formed, also behind the rating, because another program may
+  just be writing it. Only `rdf:Description` directly in `rdf:RDF` counts: deeper ones can be about pictures the photo was made from.
+- `IMG_1.CR2.xmp` counts before `IMG_1.xmp`. When it has no valid rating, the other one is asked. A rating of 0 is valid.
+- `IMG_1.xmp` counts for every raw file with this name, so for `IMG_1.CR2` and `IMG_1.DNG`. A JPEG gets it only when it has no raw file.
+- An edit is saved together with the stars from the XMP file. From then on the small file counts, and later changes in the other program are not seen. Just before the first
+  save the XMP file is read again, because the photo may have been loaded long ago.
+- The folder watcher looks at `.xmp` files too, and the folder is listed again. `Workspace::noteForeignMark()` gives the new stars to a loaded photo, unless it has a mark of its own. A list over
+  the command line or MCP does the same. "All photos" is not watched, as before. While a file is damaged, a loaded photo keeps its stars and others have none.
+- Renaming a photo leaves `IMG_1.xmp` behind when another raw file has the same name (package A8), so the renamed photo loses these stars. The result names the file.
+- Not read: colour labels, and stars inside of DNG and JPEG files, where Lightroom keeps them for these two kinds.
+
+A folder with 1,000 small DNG files, `--measure-folder`: 84 ms until the photos are shown, and 0.53 s with an XMP file of 7.6 KB for each. The very first time it was 0.12 and 1.27 s.
+Four files of FastRawViewer in `H:\Pictures` were read. All have a rating of 0.

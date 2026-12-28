@@ -385,11 +385,14 @@ void listPhotos(Workspace & workspace, std::filesystem::path folder,
             if (!listed)
                 return command.finish(std::unexpected(listed.error()));
             for (ListedPhoto & photo : *listed)
+            {
+                workspace.noteForeignMark(photo);
                 if (const Document * document = workspace.find(photo.photo))
                 {
                     photo.has_edit = document->hasEdit();
                     photo.mark = document->mark();
                 }
+            }
             *photos = std::move(*listed);
             command.finish(CommandResult());
         };

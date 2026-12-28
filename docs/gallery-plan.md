@@ -1,6 +1,6 @@
 # Plan: the gallery for sorting out photos
 
-Written on 2026-12-26, after the first beta was tried on a laptop, and corrected after a review. G1 to G3 are built, see "Packages". The gallery of today is described in
+Written on 2026-12-26, after the first beta was tried on a laptop, and corrected after a review. G1 to G3 and G6 are built, see "Packages". The gallery of today is described in
 [implementation-notes.md](implementation-notes.md), from "Work package C1" on.
 
 ## Goal
@@ -263,7 +263,7 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 | G3 | Headings for days | G1b | Done |
 | G4 | Groups for bursts | G3, Trial | |
 | G5 | Comparing photos | G2d, Trial | |
-| G6 | Reading stars from XMP files | | |
+| G6 | Reading stars from XMP files | | Done, not yet tried with real files of Lightroom and darktable that have stars |
 
 G1 comes first, because it repairs something that disturbed in the beta. Its three packages are released together: without the tiles, a year folder
 would look empty. G2 is the largest gain for sorting out. G6 is small and can be done at any time.

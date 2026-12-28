@@ -189,6 +189,9 @@ public:
     /// Needs a loaded photo.
     model::Result<EditSession> begin(const model::PhotoId & photo, Action action, Actor actor,
         GroupId group = GroupId::None);
+    /// Tells what was just read from the disk, because another program can change its stars at any time. It changes only a
+    /// loaded photo without a saved edit or mark.
+    void noteForeignMark(const ListedPhoto & listed);
     void setProfileStore(std::shared_ptr<const color::ProfileStore> store);
     model::Renderer & renderer() const;
     const Services & services() const;
@@ -262,10 +265,11 @@ private:
     void report(EventType type, const model::PhotoId & photo, std::string message = {});
     void deliverEvents();
 
+    static bool hasOwnMark(const Photo & photo);
     static bool isUnsaved(const Photo & photo);
     void startDueSaves();
     void startSave(const model::PhotoId & id, Photo & photo);
-    void saved(const model::PhotoId & id, uint64_t revision, Mark mark, model::Result<SaveResult> result);
+    void saved(const model::PhotoId & id, uint64_t revision, Mark mark, Mark saved_mark, model::Result<SaveResult> result);
     void continueAfterSave(const model::PhotoId & id, Photo & photo, model::Result<void> result);
     static bool isInUse(const Photo & photo);
     void releaseDocuments();

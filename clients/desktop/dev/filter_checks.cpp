@@ -70,6 +70,50 @@ void openFolder(Application & application, Script & script, const fs::path & fol
     script.settle();
 }
 
+void writeXmp(const fs::path & file, int rating)
+{
+    std::ofstream(file) << std::format("<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description "
+        "xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmp:Rating=\"{}\"/></rdf:RDF>", rating);
+}
+
+void checkXmpFiles(Application & application, Script & script, Report & report, const Filtering & window, const fs::path & folder)
+{
+    const auto mark = [&](const char * name) {
+        return std::ranges::find_if(window.gallery().photos(), [&](const GalleryPhoto & photo) {
+            return photo.stamp.path.filename() == name;
+        })->mark;
+    };
+    writeXmp(folder / "c.xmp", 4);
+    writeXmp(folder / "d.CR2.xmp", -1);
+    script.waitUntil([&] { return mark("c.CR2").rating == 4 && mark("d.CR2").flag == core::Flag::Rejected; });
+    script.settle();
+    application.gallery().filter({.min_rating = 4});
+    script.settle();
+    const std::string filtered = window.names();
+    application.gallery().filter({});
+    application.gallery().sort({SortBy::Rating, true});
+    script.settle();
+    const std::string sorted = window.names();
+    application.gallery().sort({SortBy::Name, false});
+    report.check("stars from XMP files appear, also in the filter and the sorting", filtered == "c" && sorted.starts_with("c") &&
+        mark("d.CR2").flag == core::Flag::Rejected, filtered + " / " + sorted);
+
+    const model::PhotoId photo{fs::canonical(folder / "b.CR2")};
+    core::load(application.workspace(), photo, nullptr);
+    script.waitUntil([&] { return application.workspace().find(photo) != nullptr; });
+    writeXmp(folder / "b.xmp", 2);
+    script.waitUntil([&] { return mark("b.CR2").rating == 2; });
+    const core::Document * document = application.workspace().find(photo);
+    const bool is_changed = mark("b.CR2").rating == 2 && document && document->mark().rating == 2;
+    for (const char * name : {"b.xmp", "c.xmp", "d.CR2.xmp"})
+        fs::remove(folder / name);
+    const auto has_no_marks = [&] { return mark("b.CR2") == core::Mark() && mark("c.CR2") == core::Mark() && mark("d.CR2") == core::Mark(); };
+    script.waitUntil(has_no_marks);
+    script.settle();
+    report.check("a change of an XMP file is seen, also for a loaded photo, and so is its end", is_changed &&
+        has_no_marks() && !fs::exists(folder / "b.CR2.pixellight.json"));
+}
+
 void checkFilters(Application & application, Script & script, Report & report, const Filtering & window)
 {
     script.goToFirstPhoto();
@@ -209,6 +253,7 @@ void checkFilterBar(Application & application, Script & script, Report & report)
     application.gallery().sort({SortBy::Name, false});
     script.settle();
     const Filtering window(application, script);
+    checkXmpFiles(application, script, report, window, folder);
     checkFilters(application, script, report, window);
     script.waitUntil([&] { return application.workspace().unsavedPhotos().empty(); });
     checkCatalogue(application, script, report, window, folder);

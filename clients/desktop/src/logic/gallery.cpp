@@ -494,6 +494,7 @@ void Gallery::append(const core::CataloguedPhoto & listed)
         m_to_visit.reset();
     }
     leaveTile();
+    m_workspace.noteForeignMark(listed.photo);
     if (const core::Document * document = m_workspace.find(listed.photo.photo))
         refresh(*document);
 }
@@ -617,6 +618,7 @@ void Gallery::merge(uint64_t list, const std::vector<ListedPlace> & places, cons
     remove(changes.removed);
     for (const core::CataloguedPhoto & now : listing.photos)
     {
+        m_workspace.noteForeignMark(now.photo);
         const auto known_photo = m_by_path.find(now.photo.photo.path.native());
         if (known_photo == m_by_path.end() || m_workspace.find(now.photo.photo))
             continue;

@@ -204,12 +204,15 @@ void searchPhotos(Workspace & workspace, PhotoSearch search, std::chrono::millis
         if (result)
         {
             for (CataloguedPhoto & photo : result->photos)
+            {
+                workspace.noteForeignMark(photo.photo);
                 if (const Document * document = workspace.find(photo.photo.photo))
                 {
                     photo.photo.mark = document->mark();
                     photo.photo.has_edit = document->hasEdit();
                     photo.photo.is_edited = document->isEdited();
                 }
+            }
             chooseAndSort(*result, search);
         }
         done(std::move(result));

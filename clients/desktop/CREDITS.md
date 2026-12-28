@@ -12,7 +12,7 @@ The window uses the work of others. The licence texts are in the folder `licence
 | SDL 3 | zlib | https://libsdl.org |
 | Adobe DNG SDK. This product includes DNG technology under license by Adobe. | DNG SDK License Agreement and DNG Specification patent licence | https://helpx.adobe.com/camera-raw/digital-negative.html |
 | Adobe XMP Toolkit, used by the DNG SDK | BSD 3-Clause | https://github.com/adobe/XMP-Toolkit-SDK |
-| Expat, used by the XMP Toolkit | MIT | https://libexpat.github.io |
+| Expat, also used by the XMP Toolkit | MIT | https://libexpat.github.io |
 | libjxl, used by the DNG SDK | BSD 3-Clause | https://github.com/libjxl/libjxl |
 | Little CMS, used by libjxl | MIT | https://www.littlecms.com |
 | Highway, used by libjxl | Apache 2.0 or BSD 3-Clause | https://github.com/google/highway |

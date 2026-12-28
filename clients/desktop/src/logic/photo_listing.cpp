@@ -104,7 +104,8 @@ std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPla
         for (const fs::path & folder : changes.folders)
             addPlace(places, {folder, true});
     for (const fs::path & file : changes.files)
-        if (core::isPhotoName(file.filename()) || core::isJpegName(file.filename()))
+        if (core::isPhotoName(file.filename()) || core::isJpegName(file.filename()) ||
+            core::isSameName(file.extension(), ".xmp"))
             addPlace(places, {file.parent_path(), false});
     return places;
 }

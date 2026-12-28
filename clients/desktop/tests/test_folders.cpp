@@ -177,6 +177,7 @@ TEST(ChangedPlaces, OnlyPhotosAndFoldersCount)
     const ListedPlace root{"photos", true};
     const fs::path a = root.folder / "a", b = root.folder / "b";
     EXPECT_TRUE(placesOf({.files = {a / "1.CR2.json", a / "1.CR2.json.tmp", a}}, root).empty());
+    EXPECT_EQ(placesOf({.files = {a / "1.xmp", b / "3.dng.XMP", b / "3.dng.xmp.tmp"}}, root), (std::vector<ListedPlace>{{a, false}, {b, false}}));
     EXPECT_EQ(placesOf({.files = {a / "1.CR2", a / "2.cr2", b / "3.dng"}}, root),
         (std::vector<ListedPlace>{{a, false}, {b, false}}));
     EXPECT_EQ(placesOf({.files = {a / "x" / "1.CR2", b / "3.dng"}, .folders = {a, a / "x"}}, root),

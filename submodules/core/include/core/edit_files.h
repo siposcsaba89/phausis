@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -18,6 +19,8 @@
 
 namespace core
 {
+class XmpMarks;
+
 struct SavedEdit
 {
     std::vector<HistoryEntry> history; /// empty when the photo has a mark but no edit
@@ -43,6 +46,7 @@ struct LoadedEdit
     std::optional<PhotoFingerprint> fingerprint;
     bool read_only = false; /// saved by a newer version
     std::optional<model::Error> problem; /// the edit could not be read
+    Mark foreign_mark = {}; /// as EditFiles::foreignMark(), when nothing readable is saved
 };
 
 struct SaveResult
@@ -61,6 +65,7 @@ struct ListedPhoto
     bool is_edited = false; /// it looks different from the unedited photo
     uint64_t size = 0; /// of the file, 0 when it cannot be read
     int64_t time = 0; /// when it was written, see FileSystem::modified()
+    bool has_foreign_mark = false; /// nothing is saved for the photo, so the mark is the one of another program or empty
 };
 
 /// The names of saved edits without their photo beside them, in each folder that was read. Reading a large folder only once for
@@ -103,12 +108,17 @@ class EditFiles
 {
 public:
     /// The fallback folder holds the edits of photos in folders that are read-only.
-    EditFiles(std::shared_ptr<FileSystem> files, std::filesystem::path fallback_folder);
+    /// The report gets a file of another program that cannot be read, and the reason. It can come from any thread.
+    EditFiles(std::shared_ptr<FileSystem> files, std::filesystem::path fallback_folder,
+        std::function<void(const std::filesystem::path &, const std::string &)> report = {});
 
     model::Result<LoadedEdit> load(const model::PhotoId & photo);
     /// The content is the one of the last load or save.
     model::Result<SaveResult> save(const model::PhotoId & photo, const SavedEdit & edit,
         const std::optional<PhotoFingerprint> & fingerprint, std::optional<uint64_t> content);
+    /// What another program has written into an XMP file beside the photo. It counts only while nothing is saved here. Empty when
+    /// such a file cannot be read.
+    std::optional<Mark> foreignMark(const model::PhotoId & photo);
     /// What copyForMove() would do. Fails with AlreadyExists when there is an edit for the new path.
     model::Result<EditCopy> planMove(const model::PhotoId & from, const model::PhotoId & to, LostEdits * lost_edits = nullptr);
     /// The first step of moving a photo, while its file is still in the old place: gives the new path a copy of the edit,
@@ -161,5 +171,6 @@ private:
 
     std::shared_ptr<FileSystem> m_files;
     std::filesystem::path m_fallback_folder;
+    std::shared_ptr<XmpMarks> m_xmp;
 };
 }

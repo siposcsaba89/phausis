@@ -7,6 +7,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <xmp_marks.h>
 #include "core/jpeg_pairs.h"
 #include "edit_format.h"
 #include "text.h"
@@ -85,8 +86,10 @@ fs::path defaultEditFolder()
     return applicationDataFolder() / "edits";
 }
 
-EditFiles::EditFiles(std::shared_ptr<FileSystem> files, fs::path fallback_folder) :
-    m_files(std::move(files)), m_fallback_folder(std::move(fallback_folder))
+EditFiles::EditFiles(std::shared_ptr<FileSystem> files, fs::path fallback_folder,
+    std::function<void(const fs::path &, const std::string &)> report) :
+    m_files(std::move(files)), m_fallback_folder(std::move(fallback_folder)),
+    m_xmp(std::make_shared<XmpMarks>(m_files, std::move(report)))
 {
 }
 
@@ -104,13 +107,17 @@ model::Result<LoadedEdit> EditFiles::load(const model::PhotoId & photo)
     if (!found && result.fingerprint)
         found = takeFromRenamedPhoto(photo, *result.fingerprint);
     if (!found)
+    {
+        result.foreign_mark = foreignMark(photo).value_or(Mark());
         return result;
+    }
 
     const auto & [path, text] = *found;
     auto parsed = parseEdit(text);
     if (!parsed)
     {
         result.problem = unreadable(path, parsed.error().message, moveAside(path));
+        result.foreign_mark = foreignMark(photo).value_or(Mark());
         return result;
     }
     result.content = hashOf(text);
@@ -187,6 +194,12 @@ model::Result<SaveResult> EditFiles::save(const model::PhotoId & photo, const Sa
         return std::unexpected(written.error());
     result.content = hashOf(text);
     return result;
+}
+
+std::optional<Mark> EditFiles::foreignMark(const model::PhotoId & photo)
+{
+    const auto names = m_files->fileNames(photo.path.parent_path(), photo.path.stem());
+    return names ? m_xmp->read(photo, XmpMarks::namesIn(*names)) : std::nullopt;
 }
 
 model::Result<EditCopy> EditFiles::planMove(const model::PhotoId & from, const model::PhotoId & to, LostEdits * lost_edits)
@@ -270,6 +283,7 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
         for (ListedFile & file : *listed)
             files.emplace(file.name, std::move(file));
 
+    const XmpMarks::Names xmp_names = XmpMarks::namesIn(*names);
     std::vector<ListedPhoto> result;
     for (const fs::path & name : *names)
     {
@@ -277,23 +291,28 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
         if (!is_jpeg && !isPhotoName(name))
             continue;
         const model::PhotoId photo{folder / name};
-        std::optional<Found> found;
+        model::Result<std::optional<Found>> found = std::nullopt;
         const fs::path key = inFallbackFolder(photo).filename().replace_extension().replace_extension();
         const auto first = std::ranges::lower_bound(fallback_names, key);
         if (first != fallback_names.end() && first->native().starts_with(key.native()))
         {
-            if (const auto places = readPlaces(photo, fingerprint(photo)))
-                found = places->current();
+            found = readPlaces(photo, fingerprint(photo)).transform([](const Places & places) { return places.current(); });
         }
         else if (std::ranges::binary_search(*names, besidePhoto(photo).filename()))
-            found = read(besidePhoto(photo)).value_or(std::nullopt);
+            found = read(besidePhoto(photo));
 
         ListedPhoto listed{photo};
-        if (const auto parsed = found ? parseEdit(found->text) : ParsedEdit(); parsed && found)
+        const bool is_saved = found && *found;
+        if (const auto parsed = is_saved ? parseEdit((*found)->text) : ParsedEdit(); is_saved && parsed)
         {
             listed.has_edit = !is_jpeg && (!parsed->edit || !parsed->edit->history.empty());
             listed.mark = parsed->edit ? parsed->edit->mark : Mark();
             listed.is_edited = !is_jpeg && (!parsed->edit || isEdited(*parsed->edit));
+        }
+        else if (const auto mark = found ? m_xmp->read(photo, xmp_names) : std::nullopt)
+        {
+            listed.mark = *mark;
+            listed.has_foreign_mark = true;
         }
         if (const auto file = files.find(name); file != files.end() && file->second.times.modified)
         {

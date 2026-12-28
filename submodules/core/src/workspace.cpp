@@ -187,6 +187,18 @@ model::Result<EditSession> Workspace::begin(const model::PhotoId & id, Action ac
     return document.begin(action, actor, group);
 }
 
+void Workspace::noteForeignMark(const ListedPhoto & listed)
+{
+    const auto known = listed.has_foreign_mark ? m_photos.find(listed.photo) : m_photos.end();
+    if (known == m_photos.end())
+        return;
+    Photo & photo = known->second;
+    if (!photo.document || photo.document->isReadOnly() || photo.saving || hasOwnMark(photo))
+        return;
+    photo.saved_mark = listed.mark;
+    static_cast<void>(photo.document->setMark(listed.mark));
+}
+
 void Workspace::setProfileStore(std::shared_ptr<const color::ProfileStore> store)
 {
     m_services.profiles = std::move(store);
@@ -314,6 +326,7 @@ void Workspace::loaded(const model::PhotoId & id, uint64_t load_number, model::R
     Photo & photo = it->second;
     LoadedEdit & edit = result->edit;
     std::optional<History> history;
+    photo.saved_mark = edit.foreign_mark;
     if (edit.edit)
     {
         if (!edit.edit->history.empty())
@@ -525,6 +538,11 @@ void Workspace::deliverEvents()
                 listener(event);
 }
 
+bool Workspace::hasOwnMark(const Photo & photo)
+{
+    return photo.saved_content || photo.document->mark() != photo.saved_mark;
+}
+
 bool Workspace::isUnsaved(const Photo & photo)
 {
     if (!photo.document || photo.document->isReadOnly())
@@ -550,18 +568,23 @@ void Workspace::startSave(const model::PhotoId & id, Photo & photo)
     if (document.hasEdit())
         edit.history = document.history().entries();
     m_services.workers->run(WorkKind::Save, [this, id, queue = m_queue, files = m_services.files,
-        edit = std::move(edit), fingerprint = photo.fingerprint, content = photo.saved_content,
-        revision = document.revision(), is_edited = document.isEdited(), catalogue = m_services.catalogue] {
-        auto result = withoutExceptions([&] { return files->save(id, edit, fingerprint, content); });
+        edit = std::move(edit), has_own_mark = hasOwnMark(photo), fingerprint = photo.fingerprint, content = photo.saved_content,
+        revision = document.revision(), is_edited = document.isEdited(), catalogue = m_services.catalogue]() mutable {
+        const Mark mark = edit.mark;
+        auto result = withoutExceptions([&] {
+            if (!has_own_mark)
+                edit.mark = files->foreignMark(id).value_or(mark);
+            return files->save(id, edit, fingerprint, content);
+        });
         if (catalogue && result && !result->external_change)
             catalogue->storeEdit(id, !edit.history.empty(), is_edited, edit.mark);
-        queue->post([this, id, revision, mark = edit.mark, result = std::move(result)]() mutable {
-            saved(id, revision, mark, std::move(result));
+        queue->post([this, id, revision, mark, saved_mark = edit.mark, result = std::move(result)]() mutable {
+            saved(id, revision, mark, saved_mark, std::move(result));
         });
     });
 }
 
-void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, model::Result<SaveResult> result)
+void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, Mark saved_mark, model::Result<SaveResult> result)
 {
     const auto known = m_photos.find(id);
     if (known == m_photos.end())
@@ -598,7 +621,9 @@ void Workspace::saved(const model::PhotoId & id, uint64_t revision, Mark mark, m
         return continueAfterSave(id, photo, {});
     }
     photo.saved_revision = revision;
-    photo.saved_mark = mark;
+    photo.saved_mark = saved_mark;
+    if (photo.document->mark() == mark)
+        static_cast<void>(photo.document->setMark(saved_mark));
     if (!isUnsaved(photo))
         photo.save_at.reset();
     else if (!photo.save_at)

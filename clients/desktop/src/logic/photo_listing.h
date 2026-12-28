@@ -48,7 +48,7 @@ using FolderNames = std::unordered_set<std::filesystem::path::string_type>;
 
 /// Adds a place unless it is covered already, and removes those it covers.
 void addPlace(std::vector<ListedPlace> & places, ListedPlace place);
-/// Where photos can have changed. Other files change nothing.
+/// Where photos can have changed, or their stars in an XMP file. Other files change nothing.
 std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPlace & watched);
 /// The folders for JPEGs inside those places, because a raw file decides which JPEGs there are photos of their own.
 void addJpegFolders(std::vector<ListedPlace> & places);

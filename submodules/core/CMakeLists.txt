@@ -14,6 +14,7 @@ endif()
 if (NOT TARGET ::model)
     find_package(model REQUIRED)
 endif()
+find_package(expat CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
@@ -164,11 +165,15 @@ add_library(${PROJECT_NAME} STATIC
     src/value.cpp
     src/workers.cpp
     src/workspace.cpp
+    src/xmp_marks.cpp
+    src/xmp_marks.h
+    src/xmp_rating.cpp
+    src/xmp_rating.h
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_link_libraries(${PROJECT_NAME}
     PUBLIC ::model ::color
-    PRIVATE Threads::Threads $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
+    PRIVATE Threads::Threads expat::expat $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
 if (WIN32)
     target_link_libraries(${PROJECT_NAME} PRIVATE cfgmgr32 ole32 PortableDeviceGuids)
 endif()
@@ -237,9 +242,10 @@ if (BUILD_UNIT_TESTS)
         tests/test_spots.cpp
         tests/test_threads.cpp
         tests/test_workspace.cpp
+        tests/test_xmp_marks.cpp
     )
     target_compile_definitions(core_tests PRIVATE CORE_SOURCES="${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_include_directories(core_tests PRIVATE src)
+    target_include_directories(core_tests PRIVATE src tests)
     target_link_libraries(core_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main)
     set_target_properties(core_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(core_tests)
