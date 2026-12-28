@@ -306,7 +306,7 @@ Next to `results.txt` lie `samples.csv` with the memory, the battery and the the
 
 ### The trial of picked folders
 
-Built, tried on the emulator, waits for the tablet. Without commands `MeasureActivity` shows a page for the finger, in Hungarian. **A long press on the icon of PixelLight offers it as
+Built, tried on the emulator and by the owner in an empty folder of the tablet. Open: `DCIM/Camera`, a card and a USB drive. Without commands `MeasureActivity` shows a page for the finger, in Hungarian. **A long press on the icon of PixelLight offers it as
 "Mappák próbája".** It is a task of its own beside the window. The results stand on the page and in `files/folder_trial.txt`:
 
 ```sh
@@ -357,16 +357,16 @@ A kill does not show what a power cut or a pulled drive does: `fsync` reaches th
 
 | | Emulator, internal | Emulator, card | Tablet, internal | Tablet, `DCIM/Camera` | Tablet, card | Tablet, USB drive |
 |---|---|---|---|---|---|---|
-| 1,000 files, first and second list | 1098 and 837 ms | | | not offered | | |
-| The same with paths | 46 ms | | | not offered | | |
-| Creating one of them | 38 ms | | | not offered | | |
+| 1,000 files, first and second list | 1098 and 837 ms | | 618 and 623 ms, later 525 and 509 | not offered | | |
+| The same with paths | 46 ms | | 42 ms | not offered | | |
+| Creating one of them | 38 ms | | 10 ms | not offered | | |
 | The folder of the owner: files, first and second list | | | | | | |
-| Opening a raw file with a descriptor, with a path | 9.4 and 0.7 ms | 7.4 and 0.4 ms | | | | |
-| Reading all of it the first time | not useful | not useful | | | | |
-| One safe save with searching | 110 ms | 86 ms | | not offered | | |
-| Creating, writing, one rename, deleting | 11, 8, 15, 12 ms | 11, 7, 10, 9 ms | | not offered | | |
-| Creating or renaming to an existing name | " (1)" | " (1)" | | not offered | | |
-| All kills "JÓ" | yes | yes | | not offered | | |
+| Opening a raw file with a descriptor, with a path | 9.4 and 0.7 ms | 7.4 and 0.4 ms | 3.1 to 6.1 and 0.2 to 0.5 ms, only with files of 1 KB | | | |
+| Reading all of it the first time | not useful | not useful | no raw file in the folder | | | |
+| One safe save with searching | 110 ms | 86 ms | 51 ms, at most 58 | not offered | | |
+| Creating, writing, one rename, deleting | 11, 8, 15, 12 ms | 11, 7, 10, 9 ms | 4, 2, 9, 7 ms | not offered | | |
+| Creating or renaming to an existing name | " (1)" | " (1)" | " (1)" | not offered | | |
+| A complete file, or none for a first save that was cut off, after each kill and repair | yes | yes | yes, all 10, twice. The page said "HIBA", because its check counted the folder of button 4 as a leftover; corrected | not offered | | |
 | Permission after a new start, after pulling the drive | yes, – | yes, – | | | | |
 
 ## What the tablet taught us

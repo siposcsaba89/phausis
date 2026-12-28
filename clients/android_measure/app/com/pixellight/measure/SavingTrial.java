@@ -165,6 +165,7 @@ class SavingTrial {
         boolean whole = before.contains("egész");
         repair(folder, name);
         List<FolderReader.Entry> left = folder.files();
+        left.removeIf(entry -> entry.folder);
         boolean nothing = !replaces && stop == 1 && left.isEmpty();
         boolean good = died && (nothing || left.size() == 1 && left.get(0).name.equals(name) && version(folder.read(name)) > 0) && (whole || !replaces);
         report.accept((good ? "JÓ" : "HIBA") + (died ? "" : " (nem sikerült kilőni)") + " – " + (replaces ? "mentés" : "első mentés") + " kilőve, amikor "
