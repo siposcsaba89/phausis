@@ -366,9 +366,9 @@ A kill does not show what a power cut or a pulled drive does: `fsync` reaches th
 | 1,000 files, first and second list | 1098 and 837 ms | | 618 and 623 ms, later 525 and 509 | not offered | | |
 | The same with paths | 46 ms | | 42 ms | not offered | | |
 | Creating one of them | 38 ms | | 10 ms | not offered | | |
-| The folder of the owner: files, first and second list | | | | | | |
-| Opening a raw file with a descriptor, with a path | 9.4 and 0.7 ms | 7.4 and 0.4 ms | 3.1 to 6.1 and 0.2 to 0.5 ms, only with files of 1 KB | | | |
-| Reading all of it the first time | not useful | not useful | no raw file in the folder | | | |
+| The folder of the owner: files, first and second list | | | 31 files, 24 of them raw: 33 and 23 ms, with paths 2 | | | |
+| Opening a raw file with a descriptor, with a path | 9.4 and 0.7 ms | 7.4 and 0.4 ms | 129 MB: 386 ms the first time, then 17 to 21, and 0.4. Files of 1 KB: 3.1 to 6.1 and 0.2 to 0.5 | | | |
+| Reading all of it the first time | not useful | not useful | 129 MB in 59 ms with a descriptor; 53 MB in 30 ms with a path | | | |
 | One safe save with searching | 110 ms | 86 ms | 51 ms, at most 58 | not offered | | |
 | Creating, writing, one rename, deleting | 11, 8, 15, 12 ms | 11, 7, 10, 9 ms | 4, 2, 9, 7 ms | not offered | | |
 | Creating or renaming to an existing name | " (1)" | " (1)" | " (1)" | not offered | | |
@@ -389,6 +389,9 @@ A kill does not show what a power cut or a pulled drive does: `fsync` reaches th
 | MediaStore with `READ_MEDIA_IMAGES` | 4 to 8 ms, paths 17 to 25 ms | No CR3, RWL, `.xmp` or edit files. Google Play wants a declaration |
 | Paths or MediaStore without a permission | 0 files | A picked folder does not open its paths for `readdir` |
 
+- **On the tablet** (Android 17, 1,000 files, medians): today's query 595 ms, **without flags 282**, only the ids 267, four at once 428 for all four, the folder's time 0.8, `stat` for 1,000 known
+  names 6.8, the open folder 69 ms to open and 23 for each reading. The folder's time changed after a new file. The permission for all files was on, so whether `stat` works without it on this
+  tablet is not known. The first opening of the 129 MB file took 386 ms, once; the reason is not known. If it is so for every photo, P5 must open the next ones early.
 - **Why it is slow:** for each file `ExternalStorageProvider.isRestrictedPath` compares every folder above it with `Android/data`, `obb` and `sandbox`. That is about 30 file calls, more in deeper
   folders (four levels more cost 100 to 200 ms). It is the same in the source of Android 17. It is skipped for USB drives, so they should be faster; not measured.
 - **Noticing changes:** `notifyChange` for the children, a kept cursor and a `FileObserver` on the path all told of new, changed, renamed and deleted files at once while the app ran.
