@@ -67,6 +67,8 @@ public:
     virtual ~FileSystem() = default;
 
     virtual bool exists(const std::filesystem::path & file) = 0;
+    /// Also a link to one.
+    virtual bool isFolder(const std::filesystem::path & path) = 0;
     virtual model::Result<uint64_t> size(const std::filesystem::path & file) = 0;
     /// A number that changes when the file is written again.
     virtual model::Result<int64_t> modified(const std::filesystem::path & file) = 0;
@@ -133,6 +135,7 @@ class DiskFileSystem : public FileSystem
 {
 public:
     bool exists(const std::filesystem::path & file) override;
+    bool isFolder(const std::filesystem::path & path) override;
     model::Result<uint64_t> size(const std::filesystem::path & file) override;
     model::Result<int64_t> modified(const std::filesystem::path & file) override;
     model::Result<std::filesystem::path> realPath(const std::filesystem::path & file) override;

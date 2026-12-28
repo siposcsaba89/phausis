@@ -642,6 +642,12 @@ bool DiskFileSystem::exists(const fs::path & file)
     return fs::exists(file, error);
 }
 
+bool DiskFileSystem::isFolder(const fs::path & path)
+{
+    std::error_code error;
+    return fs::is_directory(path, error);
+}
+
 model::Result<uint64_t> DiskFileSystem::size(const fs::path & file)
 {
     std::error_code error;

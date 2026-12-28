@@ -30,6 +30,13 @@ public:
         const std::lock_guard lock(mutex);
         return files.contains(file);
     }
+    bool isFolder(const fs::path & path) override
+    {
+        const std::lock_guard lock(mutex);
+        return folders.contains(path) || std::ranges::any_of(files, [&](const auto & file) {
+            return file.first != path && std::ranges::mismatch(file.first, path).in2 == path.end();
+        });
+    }
     model::Result<uint64_t> size(const fs::path & file) override
     {
         const auto text = read(file, std::string::npos);
