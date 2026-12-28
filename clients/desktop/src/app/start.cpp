@@ -1,6 +1,7 @@
 #include "app/start.h"
 
 #include <log/log.h>
+#include <logic/layout.h>
 #include "app/resources.h"
 
 namespace desktop
@@ -25,6 +26,9 @@ bool readOption(StartOptions & options, std::string_view argument)
         options.screen_choice = findScreenChoice(argument.substr(NAME.size()));
     else if (constexpr std::string_view CHIP = "--graphics-chip="; argument.starts_with(CHIP))
         options.graphics.chip = argument.substr(CHIP.size());
+    else if (constexpr std::string_view LAYOUT = "--layout="; argument.starts_with(LAYOUT) &&
+             isLayoutChoice(argument.substr(LAYOUT.size())))
+        options.layout = argument.substr(LAYOUT.size());
     else if (!argument.starts_with("--"))
         options.path = fullPath(argument);
     else

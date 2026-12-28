@@ -1,16 +1,13 @@
 #include <chrono>
-#include <fstream>
 #include <future>
-#include <regex>
-#include <set>
 #include <gtest/gtest.h>
 #include <core/param_list.h>
+#include <layout_files.h>
 #include "app/icon_element.h"
 #include "app/picture_source.h"
 #include "app/resources.h"
 #include "dev/preview_renderer.h"
 #include "gpu/device.h"
-#include "logic/actions.h"
 
 using namespace std::chrono_literals;
 using namespace desktop;
@@ -23,21 +20,6 @@ gpu::DeviceInfo device(const char * name, VkPhysicalDeviceType type, bool runs_k
         .family = 0};
     info.extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     return info;
-}
-
-std::string readUi(const std::string & name)
-{
-    std::ifstream file(std::string(UI_FOLDER) + "/" + name);
-    return {std::istreambuf_iterator<char>(file), {}};
-}
-
-std::set<std::string> findAll(const std::string & text, const std::string & pattern)
-{
-    const std::regex regex(pattern);
-    std::set<std::string> found;
-    for (auto it = std::sregex_iterator(text.begin(), text.end(), regex); it != std::sregex_iterator(); ++it)
-        found.insert((*it)[1]);
-    return found;
 }
 
 class GreyPreview : public model::PhotoSource
@@ -103,19 +85,15 @@ TEST(ChooseDevice, TheChosenOneIsUsedWhenItCanBe)
     EXPECT_EQ(gpu::choicesOf(devices).size(), 2u);
 }
 
-TEST(UiFiles, UseOnlyActionsAndIconsThatExist)
+TEST(UiFiles, UseOnlyIconsThatExist)
 {
-    const std::string rml = readUi("main.rml") + readUi("section.rml");
-    const std::set<std::string> actions = findAll(rml, R"(act\('(\w+)'\))");
-    EXPECT_GE(actions.size(), 48u);
-    for (const std::string & action : actions)
-        EXPECT_TRUE(Action::find(action)) << action;
-    for (const std::string & action : findAll(rml, R"rx("!?(?:on|enabled)_(\w+)")rx"))
-        EXPECT_TRUE(Action::find(action)) << action;
-    const std::set<std::string> icons = findAll(rml, R"rx(<icon name="(\w+)")rx");
-    EXPECT_GE(icons.size(), 8u);
-    for (const std::string & icon : icons)
-        EXPECT_TRUE(IconElement::isKnown(icon)) << icon;
+    for (const Layout & layout : LAYOUTS)
+    {
+        const std::set<std::string> icons = findAll(readLayout(layout), R"rx(<icon name="(\w+)")rx");
+        EXPECT_GE(icons.size(), 8u);
+        for (const std::string & icon : icons)
+            EXPECT_TRUE(IconElement::isKnown(icon)) << layout.name << ": " << icon;
+    }
 }
 
 TEST(PictureSource, TheNewestRequestWins)

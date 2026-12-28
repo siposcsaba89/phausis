@@ -8,6 +8,7 @@
 #include <log/log.h>
 #include "app/icon_element.h"
 #include "app/stars_element.h"
+#include <logic/layout.h>
 #include "logic/photo_formats.h"
 #include "system/system.h"
 
@@ -15,7 +16,6 @@ namespace desktop
 {
 namespace
 {
-constexpr const char * MAIN_FILE = "ui/main.rml";
 constexpr const char * SHOWN = "shown"; /// the text a field got from us
 constexpr const char * PARAM = "param";
 constexpr const char * TOPIC = "topic"; /// of a help button and of its text
@@ -118,18 +118,19 @@ void Ui::SystemInterface::SetMouseCursor(const Rml::String & name)
 
 model::Result<std::unique_ptr<Ui>> Ui::create(SDL_Window * window, gpu::UiRenderer & renderer,
     const gpu::UiTexture & picture, const gpu::UiTexture & picture_before, const gpu::UiTexture & picture_map,
-    gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events)
+    gpu::ThumbnailAtlas & thumbnails, const Texts & texts, const Layout & layout, UiEvents & events)
 {
-    std::unique_ptr<Ui> ui(new Ui(window, picture, picture_before, picture_map, thumbnails, texts, events));
+    std::unique_ptr<Ui> ui(new Ui(window, picture, picture_before, picture_map, thumbnails, texts, layout, events));
     if (const auto started = ui->start(renderer); !started)
         return std::unexpected(started.error());
     return ui;
 }
 
 Ui::Ui(SDL_Window * window, const gpu::UiTexture & picture, const gpu::UiTexture & picture_before,
-    const gpu::UiTexture & picture_map, gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events) :
+    const gpu::UiTexture & picture_map, gpu::ThumbnailAtlas & thumbnails, const Texts & texts, const Layout & layout,
+    UiEvents & events) :
     m_window(window), m_picture(picture), m_picture_before(picture_before), m_picture_map(picture_map),
-    m_thumbnails(thumbnails), m_texts(texts), m_events(events), m_system(window)
+    m_thumbnails(thumbnails), m_texts(texts), m_layout(&layout), m_events(events), m_system(window)
 {
 }
 
@@ -182,9 +183,10 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer)
 
 bool Ui::loadDocument()
 {
-    const std::optional<std::string> rml = readFile(programFolder() / MAIN_FILE);
+    const std::string file = std::string(m_layout->folder) + "/main.rml";
+    const std::optional<std::string> rml = readFile(programFolder() / file);
     Rml::ElementDocument * document = rml ?
-        m_context->LoadDocumentFromMemory(m_texts.translateRml(*rml, {{"formats", rawFormatNames()}}), MAIN_FILE) : nullptr;
+        m_context->LoadDocumentFromMemory(m_texts.translateRml(*rml, {{"formats", rawFormatNames()}}), file) : nullptr;
     if (!document)
         return false;
     if (!findElements(*document))
@@ -422,19 +424,16 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
 
 bool Ui::findElements(Rml::ElementDocument & document)
 {
-    Rml::Element * gallery = document.GetElementById("gallery");
-    auto * photo = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("photo"));
-    auto * histogram = rmlui_dynamic_cast<HistogramElement *>(document.GetElementById("histogram"));
-    auto * curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
-    auto * behind = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("behind"));
-    auto * crop = rmlui_dynamic_cast<CropElement *>(document.GetElementById("crop"));
-    auto * spots = rmlui_dynamic_cast<SpotElement *>(document.GetElementById("spots"));
-    Rml::Element * label = document.GetElementById("label"), * map = document.GetElementById("map");
-    Rml::Element * canvas = photo ? photo->Closest(".canvas") : nullptr;
-    if (!gallery || !gallery->QuerySelector(".cells") || !document.GetElementById("tree") || !photo || !behind || !histogram ||
-        !curve || !crop || !spots || !label || !map || !canvas || !document.GetElementById("compare-line") ||
-        !document.GetElementById("side-before") || !document.GetElementById("side-after"))
+    bool is_complete = true;
+    for (const char * selector : ELEMENTS)
+        if (!document.QuerySelector(selector))
+        {
+            logging::error("The layout {} has no {}", m_layout->name, selector);
+            is_complete = false;
+        }
+    if (!is_complete)
         return false;
+    Rml::Element * gallery = document.GetElementById("gallery");
     if (m_gallery)
         m_gallery->moveTo(*gallery);
     else
@@ -444,18 +443,18 @@ bool Ui::findElements(Rml::ElementDocument & document)
             .on_tile = [this](int tile, PhotoClick click) { m_events.clickTile(tile, click); },
             .on_day = [this](const PhotoDay & day, bool adds) { m_events.clickDay(day, adds); }});
     m_model.DirtyVariable("cell_size");
-    m_photo = photo;
+    m_photo = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("photo"));
     m_photo->attach(m_picture, m_picture_before);
-    m_behind = behind;
+    m_behind = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("behind"));
     m_behind->attach(m_picture_map, m_picture_map);
-    m_map = std::make_unique<MapView>(*map);
-    m_canvas = canvas;
+    m_map = std::make_unique<MapView>(*document.GetElementById("map"));
+    m_canvas = m_photo->Closest(".canvas");
     m_split.reset();
-    m_histogram = histogram;
-    m_curve = curve;
-    m_crop = crop;
-    m_spots = spots;
-    m_label = label;
+    m_histogram = rmlui_dynamic_cast<HistogramElement *>(document.GetElementById("histogram"));
+    m_curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
+    m_crop = rmlui_dynamic_cast<CropElement *>(document.GetElementById("crop"));
+    m_spots = rmlui_dynamic_cast<SpotElement *>(document.GetElementById("spots"));
+    m_label = document.GetElementById("label");
     return true;
 }
 

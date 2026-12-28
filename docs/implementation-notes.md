@@ -401,7 +401,7 @@ Not checked: other graphics chips, Linux and macOS.
 
 | Program | Use |
 |---|---|
-| `pixellight.exe [photo or folder]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate`, `--graphics-chip=intel` (a part of the name, or `automatic`; goes before the setting) |
+| `pixellight.exe [photo or folder]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate`, `--graphics-chip=intel` (a part of the name, or `automatic`; goes before the setting), `--layout=computer` (or `automatic`) |
 | `pixellight_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--delay 250` makes it slow. |
 | `pixellight_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
 
@@ -2617,6 +2617,16 @@ The settings file was new for each run, because "Include subfolders" would be re
 | Scrolling, longest | 17.1 ms | 16.5 to 16.6 ms | 16.2 to 16.6 ms |
 | Longest frame while a list arrives | 43 ms | 38 to 51 ms | 34 to 40 ms |
 | New order by time | | 2.5 ms | 2.9 to 3.4 ms |
+
+## Layouts (step T1 of the plan for two layouts)
+
+- `logic/layout.h` has the list of layouts, what each leaves out with the reason, and `ELEMENTS`, what C++ looks for in every document. There is one layout:
+  `computer`, in the folder `ui`.
+- The choice (`StartOptions::layout`, a name or `automatic`) and the layout in use are two things. `layoutFor()` decides from the choice and the device. An unknown
+  name counts as automatic. There is no setting for users until a second layout exists. `--layout=<name>` is for developers.
+- `Ui` loads the `main.rml` of the layout and writes every missing element into the log. Without all of them the window does not start.
+- `tests/test_layout.cpp` compares each document with the actions, values, events and ids in the code, in both directions. A new action needs a place in every document or
+  a reason in `logic/layout.h`. It does not see which child elements the views take out of a pattern, such as `.name` in a card.
 
 ## Photos side by side (package G5)
 

@@ -64,6 +64,8 @@ struct StartOptions
     std::optional<std::filesystem::path> catalogue;
     std::optional<std::filesystem::path> settings_file; /// also instead of the one of the user
     std::string language; /// a code such as hu. Empty: the choice of the user
+    std::string layout; /// the name of one, or automatic
+    bool is_touch_device = false;
     bool native_title_bar = false;
     bool log_frames = false; /// names the reason of each frame
     bool offers_report = false; /// when the program ended unexpectedly the last time

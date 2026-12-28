@@ -2,6 +2,12 @@
 
 Written on 2026-12-28 from the code of `devel` (e0ae20e). Nothing was built or run for it; the counts come from searches of the source.
 
+**State:** T1 is done (2026-12-28), see "Layouts" in [implementation-notes.md](implementation-notes.md).
+
+**Wishes of the owner since then:** at most three layouts: computer, tablet, later phone. Smaller wishes become settings inside a layout. Every device can
+choose its layout: "automatic" or a named one, so a tablet with a monitor, a mouse and a keyboard can use the one for computers. The setting appears in
+the window together with the second layout.
+
 ## 1. What stands in the way of a second layout
 
 Already shared, so it is not written twice:
@@ -20,7 +26,7 @@ What is in the way:
 | b | Ids and classes that a document must have are spread over 14 files and written down nowhere. `main.rml` has 57 ids, the checks in `dev/` use all of them | `ui.cpp:425-436` (16, checked); `folder_view.cpp:51-55`, `large_view.cpp:237-240`, `side_by_side_view.cpp:399-412`, `file_tasks.cpp:140,146,178`, `application.cpp:1459`, `gallery_view.cpp:67-69` (templates taken by position) | crash or do nothing without a message. Not checked before use: `ui.cpp:539` (`help`), `:631` (`search`), `:665` (`.settings`), `folder_view.cpp:53` |
 | c | Sizes that RCSS and C++ must agree on are constants in C++ | `gallery_view.cpp:18-26`, `gallery_view.h:35-36` (and again in `main.rml:344`), `folder_view.cpp:15`, `folder_view.h:20-22`, `day_headings.h:16`, `dialogs.cpp:20-30`, `dialog_tiles.cpp:14-17` | be written twice, or larger cells and rows overlap in the lists that C++ places |
 | d | Fingers are one mouse. Other fingers are thrown away, and there is no long press | `touch_input.cpp:31-33`, `touch_gesture.h:17-33` | give no zoom with two fingers and no context menu |
-| e | 45 of 120 actions have no button, only a key or the context menu (`recycle`, `rename`, `rate_0` to `rate_5`, `pick`, `ungroup`, `search`, all `go_*` and `select_*`) | `logic/actions.h`, against `act('…')` in `main.rml` | be unreachable. Selecting needs Ctrl and Shift (`gallery_view.cpp:523-564`). About 100 tips appear only under a mouse (`ui.cpp:560-582`) |
+| e | 50 of 120 actions have no button, only a key or the context menu (`recycle`, `rename`, `rate_0` to `rate_5`, `pick`, `ungroup`, `search`, all `go_*` and `select_*`) | `logic/actions.h`, against `act('…')` in `main.rml` | be unreachable. Selecting needs Ctrl and Shift (`gallery_view.cpp:523-564`). About 100 tips appear only under a mouse (`ui.cpp:560-582`) |
 | f | The checks in `dev/` (31 files) find elements 238 times by selector, press keys 414 times, right-click 21 times, and use the actions directly twice | `dev/script.cpp:176-246` | not run with a touch document, as C2 asks |
 
 Smaller than it looks:
@@ -53,8 +59,8 @@ Each step is merged alone. T is for touch, P for picked folders.
 
 | # | What | Why now | Files | Checked by | Size | Needed for |
 |---|---|---|---|---|---|---|
-| T1 | **A layout is a value, with one list of what a document must offer.** New `logic/layout.h`: `Layout`, its folder (`ui`, `ui/touch`), the ids that code uses, and for each layout the actions it does not offer, each with a reason. `Ui` loads the document of the layout and checks the ids in one place. `StartOptions::layout`, `--layout=`. The two tests of the UI files go through all layouts and enforce the rule of section 5 | It is C2 in small. Without it the first touch document is unchecked | `logic/layout.h` (new), `app/ui.cpp`, `ui.h`, `application.h`, `start.cpp`, `tests/test_window.cpp`, `tests/test_texts.cpp`, `CMakeLists.txt` | `ctest -R "UiFiles\|TextFiles"`, and one start of the window | small | C3, C4 |
-| T2 | **Long press and two fingers.** *Done, see `android-plan.md`.* `TouchGesture` gets a long press and a second finger. `TouchInput` gets two more callbacks. `openContextMenu` takes a point. Two fingers call `shownView().zoomBy()` and `pan()` | It does not depend on the design, and it makes the present layout usable on the tablet (B1 is being tried) | `logic/touch_gesture.*`, `app/touch_input.*`, `application.cpp` (`connectTouch`, `openContextMenu`), `tests/test_touch.cpp` | `--gtest_filter=Touch*`, then the owner's hand on the tablet | medium | C3 |
+| T1 (done) | **A layout is a value, with one list of what a document must offer.** New `logic/layout.h`: `Layout`, its folder (`ui`, `ui/touch`), the ids that code uses, and for each layout the actions it does not offer, each with a reason. `Ui` loads the document of the layout and checks the ids in one place. `StartOptions::layout`, `--layout=`. The two tests of the UI files go through all layouts and enforce the rule of section 5 | It is C2 in small. Without it the first touch document is unchecked | `logic/layout.h` (new), `app/ui.cpp`, `ui.h`, `application.h`, `start.cpp`, `tests/test_window.cpp`, `tests/test_texts.cpp`, `CMakeLists.txt` | `ctest -R "UiFiles\|TextFiles"`, and one start of the window | small | C3, C4 |
+| T2 (done) | **Long press and two fingers.** See `android-plan.md`. `TouchGesture` gets a long press and a second finger. `TouchInput` gets two more callbacks. `openContextMenu` takes a point. Two fingers call `shownView().zoomBy()` and `pan()` | It does not depend on the design, and it makes the present layout usable on the tablet (B1 is being tried) | `logic/touch_gesture.*`, `app/touch_input.*`, `application.cpp` (`connectTouch`, `openContextMenu`), `tests/test_touch.cpp` | `--gtest_filter=Touch*`, then the owner's hand on the tablet | medium | C3 |
 | T3 | **The lists take their sizes from the document.** Each view reads its sizes from attributes of its own element, with today's numbers as the default, so `main.rml` does not change | Only when C4 starts. The editor (C3) does not need it | `gallery_view.*`, `folder_view.*`, `day_headings.*`, `dialogs.cpp`, `dialog_tiles.cpp` | `pixellight_dev --check-gallery` once | small | C4 |
 | P1 | **One file system for photo folders, and a test that counts.** The eight private `DiskFileSystem` and the nine questions of the clients use the one of `Program`. `FileSystem` gets "is this a folder". A new test searches the source for direct access outside a list of allowed files | It is on the desktop, away from the design, and it makes "nothing past `core::FileSystem`" (E2) a number that only goes down | `photo_listing.cpp`, `gallery.cpp`, `editor.cpp`, `application.cpp:194-217,572-625`, `core/file_system.*`, `cli/src/run.cpp`, `mcp/src/main.cpp`, one new test | The new test, and `--gtest_filter="Folder*:Gallery*:Files*"` of `desktop_tests` | small to medium | P3, P4, P5 |
 | P2 | **The trial of B3b, and the dead packing goes.** Commands in `MeasureActivity` time a picked tree: list 1,000 photos, open one, write an edit under another name and rename it; on the internal storage, a card and a USB drive. Remove `clients/android_measure/build_app.sh` and its manifest | It decides whether the gallery must change and how large P5 is. No shared code | `clients/android_measure/app/…/MeasureActivity.java`, `clients/android/build_app.sh`, `docs/android-plan.md` | On the tablet, by the owner. Numbers go into `android-plan.md` | small to medium | P5, decision 2 |
@@ -93,7 +99,7 @@ Also leave alone:
 
 ## 5. The rule against drifting apart
 
-**A layout document contains only names from the shared lists, and must contain everything from them that its list of exceptions does not name.** The shared lists are actions, values of `WindowContent`, event callbacks, ids, texts and icons. The exceptions are in `logic/layout.h`, each with its reason ("by scrolling", "in the menu", "no keys on touch"). C++ asks for the layout only in `logic/layout.h`, `app/ui.cpp` and `app/touch_input.cpp`.
+**A layout document contains only names from the shared lists, and must contain everything from them that its list of exceptions does not name.** The shared lists are actions, values of `WindowContent`, event callbacks, ids, texts and icons. The exceptions are in `logic/layout.h`, each with its reason ("by scrolling", "in the menu", "no keys on touch"). Ids have no exceptions, because the code uses them without asking. Only `app/start.cpp` (the option), `app/application.cpp` (the choice) and `app/ui.cpp` (the document) include `logic/layout.h`; `app/touch_input.cpp` may join them.
 
 So a new feature that adds an action or an id fails the test until it has a place in both documents or a written reason.
 
@@ -102,12 +108,14 @@ The cheapest check is the text test of T1, without a window or a graphics card, 
 - `act('…')`, `on_…` and `enabled_…` with `ACTIONS`, in both directions, minus the exceptions;
 - `{{…}}` and `data-…` names with `forEachField`;
 - event names with the list in `ui.cpp`;
-- `id="…"` with the required ids;
+- `id="…"` with the required ids (`ELEMENTS`), and the ids that `src/app` looks up with the same list;
 - text keys and icons, as today.
 
-One more search in the same test finds `Layout::` outside the three files.
+One more test finds other files that include `logic/layout.h`.
 
 ## 6. Decisions of the owner
+
+Not decided yet. Until then the work assumes the suggestions for 1 and 3. 2 is open.
 
 1. **Must all checks of the window pass with the touch layout, as C2 says?** They click desktop elements with mouse and keys, so this means writing most of the 31 files again. Suggested: no. The logic tests and the test of section 5 run for both, and the touch layout gets one short tour of its own in C3.
 2. **Does the first download version (D1) still ask for all files?** If not, P3 to P5 must be finished before D1 and run beside C3 and C4. If yes, they can wait for Google Play. Suggested: do P1 and P2 now in any case, and decide with the numbers of P2.

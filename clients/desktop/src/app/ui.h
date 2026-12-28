@@ -27,6 +27,8 @@
 
 namespace desktop
 {
+struct Layout;
+
 /// What the user does with the elements of the window.
 class UiEvents
 {
@@ -85,7 +87,7 @@ class Ui
 public:
     static model::Result<std::unique_ptr<Ui>> create(SDL_Window * window, gpu::UiRenderer & renderer,
         const gpu::UiTexture & picture, const gpu::UiTexture & picture_before, const gpu::UiTexture & picture_map,
-        gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events);
+        gpu::ThumbnailAtlas & thumbnails, const Texts & texts, const Layout & layout, UiEvents & events);
     ~Ui();
     Ui(const Ui &) = delete;
     Ui & operator=(const Ui &) = delete;
@@ -171,7 +173,8 @@ private:
     };
 
     Ui(SDL_Window * window, const gpu::UiTexture & picture, const gpu::UiTexture & picture_before,
-        const gpu::UiTexture & picture_map, gpu::ThumbnailAtlas & thumbnails, const Texts & texts, UiEvents & events);
+        const gpu::UiTexture & picture_map, gpu::ThumbnailAtlas & thumbnails, const Texts & texts, const Layout & layout,
+        UiEvents & events);
     model::Result<void> start(gpu::UiRenderer & renderer);
     bool loadFonts();
     bool createModel();
@@ -193,6 +196,7 @@ private:
     const gpu::UiTexture & m_picture_map;
     gpu::ThumbnailAtlas & m_thumbnails;
     const Texts & m_texts;
+    const Layout * m_layout;
     UiEvents & m_events;
     ProgramFiles m_files;
     SystemInterface m_system;

@@ -1,10 +1,8 @@
-#include <fstream>
-#include <regex>
-#include <set>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include <core/action.h>
 #include <core/param_list.h>
+#include <layout_files.h>
 #include "text_support.h"
 
 using namespace desktop;
@@ -16,33 +14,23 @@ using Table = std::map<std::string, std::string>;
 
 const fs::path FOLDER(DESKTOP_FOLDER);
 
-std::string read(const fs::path & file)
-{
-    std::ifstream stream(file, std::ios::binary);
-    return {std::istreambuf_iterator<char>(stream), {}};
-}
-
 Table tableOf(const std::string & language)
 {
-    return nlohmann::json::parse(read(FOLDER / "ui" / "texts" / (language + ".json"))).get<Table>();
-}
-
-std::set<std::string> findAll(const std::string & text, const std::string & pattern)
-{
-    const std::regex regex(pattern);
-    std::set<std::string> found;
-    for (auto it = std::sregex_iterator(text.begin(), text.end(), regex); it != std::sregex_iterator(); ++it)
-        found.insert((*it)[1]);
-    return found;
+    return nlohmann::json::parse(readText(FOLDER / "ui" / "texts" / (language + ".json"))).get<Table>();
 }
 
 std::set<std::string> usedKeys()
 {
-    std::set<std::string> keys = findAll(read(FOLDER / "ui" / "main.rml"), R"(\[\[([^\]]*)\]\])");
-    keys.merge(findAll(read(FOLDER / "ui" / "section.rml"), R"rx('([^']*)' \| text)rx"));
+    std::set<std::string> keys;
+    for (const Layout & layout : LAYOUTS)
+    {
+        const std::string rml = readLayout(layout);
+        keys.merge(findAll(rml, R"(\[\[([^\]]*)\]\])"));
+        keys.merge(findAll(rml, R"rx('([^']*)' \| text)rx"));
+    }
     for (const char * folder : {"src/app", "src/logic", "../android/src"})
         for (const fs::directory_entry & file : fs::directory_iterator(FOLDER / folder))
-            keys.merge(findAll(read(file.path()), R"rx("([a-z_]+(?:\.[a-z0-9_]+)+)")rx"));
+            keys.merge(findAll(readText(file.path()), R"rx("([a-z_]+(?:\.[a-z0-9_]+)+)")rx"));
     for (const char * selector : {"icon.kind", "input.value"})
         keys.erase(selector);
     for (int month = 1; month <= 12; ++month)

@@ -43,6 +43,7 @@ int main(int count, char ** arguments)
     options.offers_report = true;
     options.report_folder = fs::path(SHARED_STORAGE) / "Download";
     options.fits_scale = true;
+    options.is_touch_device = true;
     common::startLog("tablet");
     for (int i = 1; i < count; ++i)
         if (!desktop::readOption(options, arguments[i]))

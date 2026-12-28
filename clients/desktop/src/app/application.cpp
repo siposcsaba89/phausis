@@ -23,6 +23,7 @@
 #include "app/screen_notes.h"
 #include "logic/history_list.h"
 #include "logic/key_texts.h"
+#include <logic/layout.h>
 #include "logic/log_error.h"
 #include "logic/messages.h"
 #include "logic/photo_formats.h"
@@ -182,9 +183,11 @@ model::Result<void> Application::start()
         return std::unexpected(graphics.error());
     m_graphics = std::move(*graphics);
     noteScreens(m_window.get());
+    const Layout & layout = layoutFor(m_options.layout, {.is_touch = m_options.is_touch_device});
+    logging::fact("Layout of the window: " + std::string(layout.name));
     auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(gpu::PictureSide::Edited),
         m_graphics->picture(gpu::PictureSide::Before), m_graphics->picture(gpu::PictureSide::Map), m_graphics->thumbnails(),
-        m_texts, *this);
+        m_texts, layout, *this);
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);

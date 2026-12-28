@@ -59,6 +59,8 @@ add_library(desktop_logic STATIC
     src/logic/key_table.h
     src/logic/key_texts.cpp
     src/logic/key_texts.h
+    src/logic/layout.cpp
+    src/logic/layout.h
     src/logic/linked_views.cpp
     src/logic/linked_views.h
     src/logic/log_error.cpp
@@ -471,6 +473,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_history_list.cpp
         tests/test_import.cpp
         tests/test_key_table.cpp
+        tests/test_layout.cpp
         tests/test_manual.cpp
         tests/test_overview_map.cpp
         tests/test_photo_data.cpp
@@ -488,14 +491,15 @@ if (BUILD_UNIT_TESTS)
     if (NOT WIN32)
         target_sources(desktop_tests PRIVATE tests/test_folder_watcher.cpp)
     endif()
-    target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)
+    target_include_directories(desktop_tests PRIVATE tests ${REPOSITORY}/submodules/core/tests)
     target_compile_definitions(desktop_tests PRIVATE DESKTOP_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(desktop_tests PRIVATE desktop_logic ::rawdecode nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main)
     gtest_discover_tests(desktop_tests)
 
     if (BUILD_DESKTOP_DEV)
         add_executable(desktop_window_tests tests/test_window.cpp)
-        target_compile_definitions(desktop_window_tests PRIVATE UI_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/ui")
+        target_include_directories(desktop_window_tests PRIVATE tests)
+        target_compile_definitions(desktop_window_tests PRIVATE DESKTOP_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(desktop_window_tests PRIVATE desktop_dev GTest::gtest GTest::gtest_main)
         gtest_discover_tests(desktop_window_tests)
     endif()
