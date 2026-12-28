@@ -349,6 +349,8 @@ DialogContent ImportDialog::describe(const Texts & texts)
                 .is_default = true, .is_enabled = can_act && m_settings.folder && hasFormat()},
             {.label = texts("button.cancel"), .action = close_dialog}},
         .cancel = close_dialog};
+    if (m_settings.folder && !m_workspace.services().disk->keepsDates(*m_settings.folder))
+        content.lines.push_back(texts("import.no_dates"));
     if (m_question.news)
         content.lines.push_back(m_question.news(texts));
     return content;

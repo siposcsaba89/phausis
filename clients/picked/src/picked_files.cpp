@@ -140,6 +140,11 @@ bool PickedFiles::replacesInOneStep(const fs::path & file) const
     return !isPicked(file);
 }
 
+bool PickedFiles::keepsDates(const fs::path & folder) const
+{
+    return !isPicked(folder);
+}
+
 model::Result<void> PickedFiles::replace(const fs::path & from, const fs::path & to)
 {
     if (isPicked(from) || isPicked(to))
@@ -243,6 +248,13 @@ model::Result<bool> PickedFiles::isSameDrive(const fs::path & file, const fs::pa
 model::Result<uint64_t> PickedFiles::freeSpace(const fs::path & folder)
 {
     return DiskFileSystem::freeSpace(isPicked(folder) ? driveOf(folder) : folder);
+}
+
+model::Result<core::FileStamp> PickedFiles::copy(const fs::path & file, const fs::path & new_file, const core::CopyProgress & progress)
+{
+    if (!keepsDates(new_file))
+        return std::unexpected(model::Error{model::ErrorCode::AccessDenied, core::toUtf8(new_file) + " cannot get the date of the original"});
+    return DiskFileSystem::copy(file, new_file, progress);
 }
 
 std::vector<core::LeftFile> PickedFiles::removeCopied(const std::vector<core::VerifiedCopy> & copies)

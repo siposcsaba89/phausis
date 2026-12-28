@@ -292,29 +292,50 @@ public class PickedFolders {
                     throw missing(from);
                 if (find(to) != null)
                     throw new Failure(OsConstants.EEXIST);
-                if (!folderOf(from).equals(folderOf(to)))
-                    return move(from, to);
-                Uri renamed = DocumentsContract.renameDocument(resolver, uriOf(from), nameOf(to));
-                if (renamed == null)
-                    throw new Failure(OsConstants.EIO);
-                if (nameOf(renamed).equals(nameOf(to)))
-                    return 0;
-                Uri back = DocumentsContract.renameDocument(resolver, renamed, nameOf(from));
-                if (back == null || !nameOf(back).equals(nameOf(from)))
-                    Log.e(TAG, "A file could not get its name back");
-                throw new Failure(find(to) != null ? OsConstants.EEXIST : OsConstants.EINVAL);
+                if (folderOf(from).equals(folderOf(to)))
+                    giveName(from, to);
+                else
+                    move(from, to);
+                return 0;
             }
         });
     }
 
-    /** Android refuses a taken name here. */
-    private int move(String from, String to) throws Failure, FileNotFoundException {
-        if (!nameOf(from).equals(nameOf(to)))
+    private void giveName(String from, String to) throws Failure, FileNotFoundException {
+        Uri renamed = DocumentsContract.renameDocument(resolver, uriOf(from), nameOf(to));
+        if (renamed == null)
+            throw new Failure(OsConstants.EIO);
+        if (nameOf(renamed).equals(nameOf(to)))
+            return;
+        Uri back = DocumentsContract.renameDocument(resolver, renamed, nameOf(from));
+        if (back == null || !nameOf(back).equals(nameOf(from)))
+            Log.e(TAG, "A file could not get its name back");
+        throw new Failure(find(to) != null ? OsConstants.EEXIST : OsConstants.EINVAL);
+    }
+
+    private void move(String from, String to) throws Failure, FileNotFoundException {
+        String moved = folderOf(to) + "/" + nameOf(from);
+        if (!moved.equals(to) && find(moved) != null)
             throw new Failure(OsConstants.ENOTSUP);
         if (find(folderOf(to)) == null)
             throw missing(folderOf(to));
-        Uri moved = DocumentsContract.moveDocument(resolver, uriOf(from), uriOf(folderOf(from)), uriOf(folderOf(to)));
-        return moved == null ? -OsConstants.EIO : 0;
+        changeFolder(from, moved);
+        if (moved.equals(to))
+            return;
+        boolean isNamed = false;
+        try {
+            giveName(moved, to);
+            isNamed = true;
+        } finally {
+            if (!isNamed && find(moved) != null)
+                changeFolder(moved, from);
+        }
+    }
+
+    /** Android refuses a taken name here. */
+    private void changeFolder(String from, String to) throws Failure, FileNotFoundException {
+        if (DocumentsContract.moveDocument(resolver, uriOf(from), uriOf(folderOf(from)), uriOf(folderOf(to))) == null)
+            throw new Failure(OsConstants.EIO);
     }
 
     public int remove(String path) {

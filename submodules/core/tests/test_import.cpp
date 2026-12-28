@@ -311,6 +311,55 @@ TEST_F(Import, CopiesPairsToTheirDaysAndRemembersThem)
     }
 }
 
+TEST_F(Import, IntoAFolderThatCannotKeepDates)
+{
+    addPair("IMG_1");
+    const fs::path left = DAY_FOLDER / "IMG_1.CR2.0000abcd-1.pixellight-copying", other = DAY_FOLDER / "IMG_1.CR2.0000abcd-2.pixellight-copying";
+    files->files[left] = files->files[DCIM / "IMG_1.CR2"];
+    files->files[other] = "not the same";
+    files->keeps_dates = false;
+    for (const core::JobItem & item : run().items)
+        ASSERT_TRUE(*item.result) << item.result->error().message;
+    EXPECT_EQ(files->files[DAY_FOLDER / "IMG_1.CR2"], files->files[DCIM / "IMG_1.CR2"]);
+    EXPECT_NE(files->times[DAY_FOLDER / "IMG_1.CR2"], files->times[DCIM / "IMG_1.CR2"] + 1);
+    EXPECT_FALSE(files->files.contains(left));
+    EXPECT_TRUE(files->files.contains(other));
+    EXPECT_EQ(files->files.size(), 5u);
+    imported->entries.clear();
+    EXPECT_EQ(list()->counts.newFiles().chosen(PairChoice::Both).files, 0u) << "the photos themselves tell the time";
+}
+
+TEST_F(Import, WithoutDatesNamesStayAndNothingComesTwice)
+{
+    files->keeps_dates = false;
+    addPair("IMG_1");
+    addPair("IMG_2");
+    files->files[DCIM / "IMG_3.JPG"] = "no date inside";
+    files->times[DCIM / "IMG_3.JPG"] = NOON.time_since_epoch().count();
+    const std::string other = add(DAY_FOLDER / "IMG_2.CR2", "", NOON + 5min);
+    ASSERT_EQ(other.size(), files->files[DCIM / "IMG_2.CR2"].size());
+    files->times[DAY_FOLDER / "IMG_2.CR2"] = NOON.time_since_epoch().count();
+    EXPECT_EQ(list()->counts.newFiles().chosen(PairChoice::Both).files, 5u) << "the date of the file there tells nothing";
+    run();
+    const std::set<fs::path> expected{"2020/2020_08_01/IMG_1.CR2", "2020/2020_08_01/IMG_1.JPG", "2020/2020_08_01/IMG_2.CR2",
+        "2020/2020_08_01/IMG_2 (2).CR2", "2020/2020_08_01/IMG_2 (2).JPG", "2020/2020_08_01/IMG_3.JPG"};
+    EXPECT_EQ(imports(), expected);
+    EXPECT_EQ(files->files[DAY_FOLDER / "IMG_2.CR2"], other);
+    EXPECT_EQ(files->files[DAY_FOLDER / "IMG_2 (2).CR2"], files->files[DCIM / "IMG_2.CR2"]);
+
+    const auto copied = files->files;
+    imported->entries.clear();
+    EXPECT_EQ(list()->counts.known().files, 2u) << "only the pair with its own name";
+    for (const bool again : {false, true})
+    {
+        const core::Job & job = run({.again = again});
+        EXPECT_EQ(job.items.size(), again ? 5u : 3u);
+        for (const core::JobItem & item : job.items)
+            EXPECT_TRUE(*item.result && (*item.result)->was_there);
+        EXPECT_EQ(files->files, copied);
+    }
+}
+
 TEST_F(Import, ASecondCameraWithTheSameNumbersIsNotHidden)
 {
     add(DCIM / "IMG_1.CR2", "one");

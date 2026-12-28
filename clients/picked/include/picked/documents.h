@@ -32,7 +32,8 @@ Answer<Document> find(const std::filesystem::path & path);
 Answer<std::vector<Document>> list(const std::filesystem::path & folder);
 /// Like open() of the system, with errno. O_EXCL never opens a file that was there.
 int open(const std::filesystem::path & file, int flags);
-/// Never replaces, and gives file_exists for a taken name. Another folder and another name at once are not supported.
+/// Never replaces, and gives file_exists for a taken name. Another folder and another name at once take two steps: a crash
+/// between them leaves the file in the new folder with its old name, which must be free there.
 std::error_code rename(const std::filesystem::path & from, const std::filesystem::path & to);
 /// Only files.
 std::error_code remove(const std::filesystem::path & file);

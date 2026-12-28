@@ -86,6 +86,10 @@ public:
     {
         return replaces || file.parent_path() == FALLBACK;
     }
+    bool keepsDates(const fs::path &) const override
+    {
+        return keeps_dates;
+    }
     model::Result<void> replace(const fs::path & from, const fs::path & to) override
     {
         const std::lock_guard lock(mutex);
@@ -302,6 +306,7 @@ public:
     std::set<fs::path> unreadable;
     bool disk_full = false;
     bool replaces = true;
+    bool keeps_dates = true;
     bool crash_before_replace = false;
     int writes = 0;
     int questions = 0; /// calls of exists()
@@ -340,6 +345,8 @@ private:
             const std::lock_guard lock(m_disk.mutex);
             if (m_disk.fails())
                 return error(ErrorCode::IoFailure);
+            if (!m_disk.keeps_dates && (times.created || times.modified))
+                return error(ErrorCode::AccessDenied);
             if (m_disk.bad_copies)
                 m_disk.files[m_file].back() ^= 1;
             m_disk.times[m_file] = times.modified.value_or(0);

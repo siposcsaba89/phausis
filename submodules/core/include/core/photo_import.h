@@ -22,7 +22,8 @@ struct ImportOptions
 /// the source, when there is not enough room for everything, and while another import runs.
 ///
 /// Each file gets a temporary name, is read back from the drive and compared, and only then it gets its name and its entry. The
-/// raw file of a photo comes last. Nothing is replaced: a name that is taken gets a number, the same for all files of a photo,
+/// raw file of a photo comes last. It has the times of the original where the folder can keep them, see
+/// FileSystem::keepsDates(). Nothing is replaced: a name that is taken gets a number, the same for all files of a photo,
 /// and a file that is there already with the same content only gets its entry. When a file fails, the others go on. A cancel
 /// keeps the finished files.
 void startImport(Workspace & workspace, std::shared_ptr<ImportSource> source, std::vector<ImportPhoto> photos,

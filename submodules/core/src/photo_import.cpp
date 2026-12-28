@@ -110,7 +110,7 @@ public:
     void run()
     {
         for (const fs::path & name : m_disk->fileNames(m_folder).value_or(std::vector<fs::path>()))
-            m_names_at_start.push_back(name);
+            m_old_files.push_back(m_folder / name);
         size_t item = 0;
         for (const ImportPhoto & photo : m_import.photos)
         {
@@ -198,7 +198,7 @@ private:
         if (size != file.size)
             return error(model::ErrorCode::IoFailure, std::format("the source gave {} bytes of {} instead of {}", size,
                 toUtf8(file.path), file.size));
-        if (const auto finished = (*writer)->finish(file.times); !finished)
+        if (const auto finished = (*writer)->finish(m_disk->keepsDates(m_folder) ? file.times : FileTimes()); !finished)
             return std::unexpected(finished.error());
         writer->reset();
 
@@ -315,7 +315,10 @@ private:
                 places.push_back({file, exists});
             }
             if (places.size() == copies.size())
+            {
+                rememberOldCopies(copies, places);
                 return places;
+            }
         }
         return error(model::ErrorCode::AlreadyExists, "too many photos in the folder have this name");
     }
@@ -367,15 +370,27 @@ private:
         return JobResult{.file = place.file, .changed = !place.is_there, .was_there = place.is_there, .note = copy.note};
     }
 
+    /// A crash can leave them in the folder of the day too, where a file moves in one step and gets its name in another.
+    void rememberOldCopies(const std::vector<FinishedCopy *> & copies, const std::vector<Place> & places)
+    {
+        for (size_t i = 0; i < copies.size(); ++i)
+        {
+            const fs::path folder = places[i].file.parent_path(), name = copies[i]->file->file.path.filename();
+            for (const fs::path & there : m_disk->fileNames(folder, name).value_or(std::vector<fs::path>()))
+                if (isOldCopy(there, name))
+                    m_old_files.push_back(folder / there);
+        }
+    }
+
     /// Those a crash has left, when they are the start of the same file.
     void removeOldCopies(const fs::path & name, const fs::path & file)
     {
-        for (const fs::path & old : m_names_at_start)
-            if (isOldCopy(old, name))
+        for (const fs::path & old : m_old_files)
+            if (isOldCopy(old.filename(), name))
             {
-                const auto size = m_disk->size(m_folder / old);
-                if (size && m_disk->countEqual(file, m_folder / old, [](uint64_t) { return true; }) == *size)
-                    static_cast<void>(m_disk->remove(m_folder / old));
+                const auto size = m_disk->size(old);
+                if (size && m_disk->countEqual(file, old, [](uint64_t) { return true; }) == *size)
+                    static_cast<void>(m_disk->remove(old));
             }
     }
 
@@ -383,7 +398,7 @@ private:
     ImportSource & m_source;
     std::shared_ptr<FileSystem> m_disk;
     fs::path m_folder;
-    std::vector<fs::path> m_names_at_start;
+    std::vector<fs::path> m_old_files; /// perhaps left by a crash
     std::chrono::steady_clock::time_point m_next_report = {};
     std::optional<model::Error> m_source_is_gone = {};
 };

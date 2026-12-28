@@ -22,6 +22,7 @@ public:
     model::Result<int64_t> modified(const std::filesystem::path & file) override;
     model::Result<std::filesystem::path> realPath(const std::filesystem::path & file) override;
     bool replacesInOneStep(const std::filesystem::path & file) const override;
+    bool keepsDates(const std::filesystem::path & folder) const override;
     model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> rename(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> remove(const std::filesystem::path & file) override;
@@ -37,6 +38,8 @@ public:
     model::Result<std::vector<core::ListedFile>> listFiles(const std::filesystem::path & folder) override;
     model::Result<bool> isSameDrive(const std::filesystem::path & file, const std::filesystem::path & folder) override;
     model::Result<uint64_t> freeSpace(const std::filesystem::path & folder) override;
+    model::Result<core::FileStamp> copy(const std::filesystem::path & file, const std::filesystem::path & new_file,
+        const core::CopyProgress & progress) override;
     /// Originals in a picked folder all stay, because nothing can hold them unchanged until they are deleted.
     std::vector<core::LeftFile> removeCopied(const std::vector<core::VerifiedCopy> & copies) override;
 private:

@@ -90,7 +90,7 @@ public:
         return &m_folders.emplace(day, std::move(folder)).first->second;
     }
 
-    /// Other programs change the times of a file, so then the photo itself is asked.
+    /// Other programs change the times of a file, and some folders cannot keep them. Then the photo itself is asked.
     bool contains(FilesByName & files, const ListedImport & wanted)
     {
         const auto found = files.find(nameKey(wanted.file.path.filename()));
@@ -115,13 +115,14 @@ private:
         const auto files = m_disk->listFiles(folder);
         if (!files && files.error().code != model::ErrorCode::NotFound)
             return std::unexpected(files.error());
+        const bool has_dates = m_disk->keepsDates(folder);
         for (const ListedFile & file : files.value_or(std::vector<ListedFile>()))
             if (!file.is_folder)
             {
                 FolderFile & known = names[nameKey(file.name)];
                 known = {folder / file.name, file.size};
                 for (const auto & time : {file.created, file.modified})
-                    if (time)
+                    if (time && has_dates)
                         known.times.push_back(*time);
             }
         return {};

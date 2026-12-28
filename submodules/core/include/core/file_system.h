@@ -89,6 +89,9 @@ public:
     /// False when this file must go before another can take its name. Then replace() does nothing and gives Unsupported. Always
     /// true in the program's own folders.
     virtual bool replacesInOneStep(const std::filesystem::path & file) const = 0;
+    /// By the path alone. False where every new file has the time of its writing. Then copy() is refused with AccessDenied, and
+    /// so is NewFile::finish() with a time, so a caller that can do without must ask first and give none.
+    virtual bool keepsDates(const std::filesystem::path & folder) const = 0;
     /// Replaces a file in one step: a crash leaves the old or the new one.
     virtual model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) = 0;
     /// Fails when the new name exists.
@@ -157,6 +160,7 @@ public:
     model::Result<std::unique_ptr<model::FileReader>> open(const std::filesystem::path & file) override;
     model::Result<void> write(const std::filesystem::path & file, std::string_view data) override;
     bool replacesInOneStep(const std::filesystem::path &) const override { return true; }
+    bool keepsDates(const std::filesystem::path &) const override { return true; }
     model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> rename(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> remove(const std::filesystem::path & file) override;
