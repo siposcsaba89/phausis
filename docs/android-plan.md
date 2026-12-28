@@ -1,6 +1,6 @@
 # Plan: PixelLight on Android tablets
 
-Written on 2026-12-28 and changed after two reviews on the same day. Only E1a and a part of E1b are built, on the desktop.
+Written on 2026-12-28 and changed after two reviews on the same day. Built so far: A2, A3, E1a and a part of E1b. Nothing has run on the tablet yet.
 
 ## Goal
 
@@ -33,16 +33,16 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 
 | Part | State |
 |---|---|
-| Compiled so far | For Windows, and since 2026-12-28 for Linux with GCC 14 |
+| Compiled so far | For Windows, and since 2026-12-28 for Linux with GCC 14 and for Android, there without the window |
 | Processor | No code for Intel or AMD processors, so ARM needs no rewrite. `char` has no sign on ARM, so it is compiled with `-fsigned-char`, as on the desktop |
-| C++ library of the NDK r30 | Small samples compile with `append_range`, `std::jthread`, `std::expected`, `std::format` and `from_chars` for floats. **Missing:** time zones (`camera_source.cpp`, `problem_report.cpp`, `zip_file.cpp`) and `clock_cast` (`camera_source.cpp`, `photo_order.cpp`) |
+| C++ library of the NDK r30 | Small samples compile with `append_range`, `std::jthread`, `std::expected`, `std::format` and `from_chars` for floats. **Missing:** time zones and `clock_cast`. `core/local_time.h` stands in for both on every system |
 | Kernels | Finished SPIR-V files. Nothing has to be compiled for the tablet, but its driver has to accept them |
 | Needed from the graphics chip | Vulkan 1.2, 8- and 16-bit integers and buffers, writing images of any format, linear filters for 32-bit values (`missingFeature()` in `napalm_Vulkan`). Also needed but not checked at the start: `robustBufferAccess`, and `timelineSemaphore` for the window |
 | Files | `core::FileSystem` is an interface, so another one can stand behind it. But it promises to replace a file in one step, a recycle bin and real paths. SQLite, `rawdecode`, `rawio`, the lens and look files open files past it |
 | System | `clients/desktop/src/system` holds what differs: windows, title bar, folders, file browser, colours of the screen, power |
 | Interface | RmlUi documents and styles in `clients/desktop/ui`. All sizes are already in `dp`, and fingers already reach RmlUi. `Ui`, the dialogs and the checks look up about 140 elements by their id in one main document. Its files are read from beside the program, but in an app they are inside the package |
-| Libraries | Those of `vcpkg.json`. vcpkg has a triplet for Android on ARM. `dng-sdk` is our own port and was never built for it |
-| Learned from Linux | `napalm` and `napalm_Vulkan` need each other as static libraries, which `CMakeLists.txt` must say. `dng-sdk` needs `qDNGThreadSafe=1`, because Adobe switches its locks off on other systems, and `jxl_cms` when libjxl is static. Its branch for Android writes `-qAndroid=1`, probably instead of `-DqAndroid=1`. About 60 tests use paths such as `D:/photos` and fail on other systems |
+| Libraries | Those of `vcpkg.json`. All are built for Android on ARM, see [Building for Android](#building-for-android) |
+| Learned from Linux | `napalm` and `napalm_Vulkan` need each other as static libraries, which `CMakeLists.txt` must say. `dng-sdk` needs `qDNGThreadSafe=1`, because Adobe switches its locks off on other systems, and `jxl_cms` when libjxl is static. About 60 tests use paths such as `D:/photos` and fail on other systems |
 
 [A report](https://vulkan.gpuinfo.org/displayreport.php?id=39709) for the Adreno 830 has every feature that is needed. It comes from Linux in a
 virtual machine, not from the driver on the tablet, so it proves nothing yet. It allows at most 1 GiB in one piece, which no code checks.
@@ -107,7 +107,7 @@ tried with a file of a phone.** What the Pro mode saves, and whether the tablet 
   the neutral point work. Noise reduction, sharpening and highlights are switched off with a message. Fringes are not measured, and looks cannot be learned.
 - **E1c, ordinary Bayer files of phones:** many should open today, but corrections that a phone stores in `OpcodeList2`, such as for dark corners, are not read.
 
-The DNG SDK is already built with JPEG XL on Windows. For Android, A2 also has to build libjxl.
+The DNG SDK is already built with JPEG XL on Windows. For Android, too.
 
 ## Two layouts
 
@@ -174,8 +174,8 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | # | Package | Depends on | Finished when |
 |---|---|---|---|
 | A1 | Read the tablet over the cable: Android version, features, extensions and memory of Vulkan, paths of a card reader | Tablet connected | The list is in this plan |
-| A2 | Libraries for Android on ARM into `E:\vcpkg` | | All of `vcpkg.json` build, first of all `dng-sdk`, with 16 KB pages |
-| A3 | Fixes for other systems: time zones and file times without the missing parts of the library, `glslc` of the computer that builds | | Everything except the window compiles for Android |
+| A2 (built) | Libraries for Android on ARM into `E:\vcpkg` | | All of `vcpkg.json` build, first of all `dng-sdk`, with 16 KB pages |
+| A3 (built) | Fixes for other systems: time zones and file times without the missing parts of the library, `glslc` of the computer that builds | | Everything except the window compiles for Android |
 | A4 | The core as a program without a window, started over the cable, with the unit tests | A1, A2, A3 | The tests pass on the tablet, and a raw photo becomes a JPEG that matches the desktop |
 | A5 | The same in a small app without an interface, in the foreground: time, memory, warm tablet, largest photo, cost of the copy, and the tests for files in the shared storage | A4 | Questions 1 to 3 are answered |
 | **Decision** | Go on, change the plan, or stop | A5 | The owner decides |
@@ -197,6 +197,45 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 
 A4 comes before any window, because it needs the least work to find errors in the driver and in our own code. It says nothing about speed, memory or
 permissions: a program started over the cable is not treated like an app. That is why A5 follows.
+
+## Building for Android
+
+Needed: the NDK r30, ninja, and a vcpkg that is a full git clone. The paths come from the environment, here those of the owner's computer:
+
+```sh
+export VCPKG_ROOT=E:/vcpkg
+export VCPKG_DEFAULT_HOST_TRIPLET=x64-windows
+export ANDROID_NDK_HOME=E:/tools/android-sdk/ndk/30.0.16248370
+cmake --preset release-android -DVCPKG_MANIFEST_MODE=OFF
+cmake --build --preset release-android
+```
+
+`VCPKG_MANIFEST_MODE=OFF` takes the libraries that are installed in `VCPKG_ROOT`. Without it vcpkg builds them into the build folder, as with the
+other presets. That way was only planned by vcpkg (`--dry-run`), not built. It needs the new `dng-sdk` and `xmp-toolkit-sdk` in `vcpkg-configuration.json`, or
+until then `VCPKG_OVERLAY_PORTS` with the folder `ports` of `vcpkg_custom_ports`, branch `android`.
+
+The libraries were installed into `E:\vcpkg` with this, from a folder without a `vcpkg.json`:
+
+```sh
+vcpkg install eigen3 nlohmann-json spirv-headers "libjpeg-turbo[turbojpeg]" dng-sdk rmlui "sdl3[core]" "spdlog[core]" sqlite3 volk \
+    vulkan-headers vulkan-memory-allocator zlib gtest --triplet=arm64-android-pixellight --host-triplet=x64-windows \
+    --overlay-triplets=<PixelLight>/cmake/triplets --overlay-ports=<vcpkg_custom_ports>/ports \
+    --clean-buildtrees-after-build --clean-packages-after-build
+```
+
+- **The oldest Android is 13** (API 33), in the triplet and in the preset. The list of calls after a crash (`backtrace`) needs it.
+- **The C++ library is inside the programs** (`c++_static`), so each is one file for A4. In the app, only one of our own libraries may use C++ then.
+- Libraries and programs have pages of 16 KB, checked in the finished files.
+- `dng-sdk` needed `qAndroid=1`, its locks, a repaired error message and `liblog`, which libjxl uses. The XMP toolkit needed `ANDROID_ENV=1`.
+- Meson refuses paths with a drive letter when it builds for Android on Windows. The triplet works around it.
+- `shaderc` is a library of the building computer in `vcpkg.json`, and `find_program` finds its `glslc`.
+- The recycle bin and the places to import from answer as on other unknown systems: not supported, and none.
+
+For A4:
+
+- The programs carry debug information, `pixellight-cli` has 295 MB with it. `llvm-strip` of the NDK removes it before copying to the tablet.
+- Over the cable `HOME` is probably not writable. `XDG_DATA_HOME` decides where the settings and the catalogue go.
+- Tests that read files of the repository (`profiles`, `lenses`, sources) have the path of the building computer compiled in and will not find them.
 
 ## Not planned now
 
