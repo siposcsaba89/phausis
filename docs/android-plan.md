@@ -33,7 +33,7 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 
 | Part | State |
 |---|---|
-| Compiled so far | Only for Windows. The Linux version is being made on a branch of its own, and is merged first, because Android can use a part of its fixes |
+| Compiled so far | For Windows, and since 2026-12-28 for Linux with GCC 14, on a branch of its own that is merged first |
 | Processor | No code for Intel or AMD processors, so ARM needs no rewrite. `char` has no sign on ARM, so it is compiled with `-fsigned-char`, as on the desktop |
 | C++ library of the NDK r30 | Small samples compile with `append_range`, `std::jthread`, `std::expected`, `std::format` and `from_chars` for floats. **Missing:** time zones (`camera_source.cpp`, `problem_report.cpp`, `zip_file.cpp`) and `clock_cast` (`camera_source.cpp`, `photo_order.cpp`) |
 | Kernels | Finished SPIR-V files. Nothing has to be compiled for the tablet, but its driver has to accept them |
@@ -42,6 +42,7 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 | System | `clients/desktop/src/system` holds what differs: windows, title bar, folders, file browser, colours of the screen, power |
 | Interface | RmlUi documents and styles in `clients/desktop/ui`. All sizes are already in `dp`, and fingers already reach RmlUi. `Ui`, the dialogs and the checks look up about 140 elements by their id in one main document. Its files are read from beside the program, but in an app they are inside the package |
 | Libraries | Those of `vcpkg.json`. vcpkg has a triplet for Android on ARM. `dng-sdk` is our own port and was never built for it |
+| Learned from Linux | `napalm` and `napalm_Vulkan` need each other as static libraries, which `CMakeLists.txt` must say. `dng-sdk` needs `qDNGThreadSafe=1`, because Adobe switches its locks off on other systems, and `jxl_cms` when libjxl is static. Its branch for Android writes `-qAndroid=1`, probably instead of `-DqAndroid=1`. About 60 tests use paths such as `D:/photos` and fail on other systems |
 
 [A report](https://vulkan.gpuinfo.org/displayreport.php?id=39709) for the Adreno 830 has every feature that is needed. It comes from Linux in a
 virtual machine, not from the driver on the tablet, so it proves nothing yet. It allows at most 1 GiB in one piece, which no code checks.
