@@ -9,6 +9,7 @@
 #include <gpu/free_memory.h>
 #include <logic/key_texts.h>
 #include <logic/messages.h>
+#include <system/system.h>
 
 namespace desktop
 {
@@ -87,6 +88,7 @@ void SideBySideView::open()
         m_gallery.toggleGroup(current);
     m_list = m_gallery.listNumber();
     m_was_large = m_large.isOpen();
+    m_direction = 1;
     m_photos.start(std::move(photos), current);
     m_gallery.select(current);
     m_large.close();
@@ -134,6 +136,7 @@ void SideBySideView::activate(size_t place)
 
 void SideBySideView::exchange(int direction)
 {
+    m_direction = direction;
     m_photos.exchange(direction);
     activate(m_photos.activePlace());
 }
@@ -184,7 +187,22 @@ void SideBySideView::keepWhole()
             photo->showOnlyParts();
             std::erase(photos, photo->key(photo->photo()));
         }
+    if (const std::optional<KeptPhotos::Wanted> next = nextToKeep(photos))
+        photos.push_back(*next);
     m_kept.want(photos);
+}
+
+std::optional<KeptPhotos::Wanted> SideBySideView::nextToKeep(std::vector<KeptPhotos::Wanted> shown) const
+{
+    const std::optional<int> next = m_photos.other(m_direction);
+    if (!next || m_is_key_held || !m_gallery.photos()[size_t(*next)].is_edited)
+        return std::nullopt;
+    for (size_t i = 0; i < m_photos.shown().size(); ++i)
+        if (const ShownPhoto & photo = m_places[i].photo; !photo.showsKept() && (!photo.showsPreview() || photo.shouldBeKept()))
+            return std::nullopt;
+    const KeptPhotos::Wanted key = m_places[0].photo.key(*next);
+    shown.push_back(key);
+    return m_kept.has(key) || (system::hasSpareMemory() && canKeep(shown)) ? std::optional(key) : std::nullopt;
 }
 
 void SideBySideView::dropKept()

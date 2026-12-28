@@ -2627,7 +2627,8 @@ The settings file was new for each run, because "Include subfolders" would be re
   asked for together with the first picture, with the priority of an export: the renderer makes the visible pictures first, works in strips, and does not
   give the photo back in between. Before that, two photos with 24 MP did not fit into the 256 MB of the renderer together, and each new region read and denoised
   both again. Without enough graphics memory only the visible part is rendered. The large view does the same once it is zoomed in.
-- Not there yet: reading the next photo ahead, exposure data, and the button for the map.
+- When both photos are finished, the next edited one in the direction of the last Up or Down is rendered the same way, if there is memory for three.
+- Not there yet: reading the next stored preview ahead, exposure data, and the button for the map.
 - `dev/side_by_side_checks.cpp` is part 17 of `--check-gallery`: it presses the keys of all other actions and looks at the files, the marks and the selection.
   `--measure-side-by-side <folder>` and `--screenshots <folder> --only-side-by-side` only read.
 

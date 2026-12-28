@@ -104,6 +104,8 @@ private:
     bool canKeep(const std::vector<KeptPhotos::Wanted> & photos) const;
     /// Asked early, so that the renderer does not give the photos back and load them again. It does this after the visible pictures.
     void keepWhole();
+    /// The photo that Up or Down brings next, after the shown ones are finished.
+    std::optional<KeptPhotos::Wanted> nextToKeep(std::vector<KeptPhotos::Wanted> shown) const;
     /// When the graphics memory got short.
     void dropKept();
     void findElements();
@@ -124,6 +126,7 @@ private:
     ViewThumbnails m_thumbnails;
     std::array<Place, SideBySide::PLACES> m_places;
     uint64_t m_list = 0;
+    int m_direction = 1; /// of the last Up or Down
     bool m_was_large = false;
     bool m_is_key_held = false;
     std::optional<uint64_t> m_assumed_memory;
