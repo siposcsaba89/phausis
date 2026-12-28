@@ -307,9 +307,8 @@ void Explorer::showDrives()
     for (const Drive & drive : m_drives)
         if (!drive.can_be_empty || drive.is_ready.value_or(false))
             places.push_back({drive.path, drive.label});
-    const fs::path root = m_folder.root_path();
-    if (!root.empty() && !m_drives.empty() && std::ranges::none_of(m_drives, [&](const Drive & drive) {
-        return isSamePath(drive.path, root);
+    if (m_folder.has_root_path() && !m_drives.empty() && std::ranges::none_of(m_drives, [&](const Drive & drive) {
+        return isInside(m_folder, drive.path);
     }))
         places.push_back({driveOf(m_folder), core::toUtf8(driveOf(m_folder))});
     if (places == m_places)

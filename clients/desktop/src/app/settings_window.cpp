@@ -7,6 +7,7 @@
 #include <model/append.h>
 #include "app/dialogs.h"
 #include "app/resources.h"
+#include <system/file_browser.h>
 
 namespace desktop
 {
@@ -80,10 +81,12 @@ void SettingsWindow::describeAbout(const Texts & texts, DialogContent & content)
 {
     content.fields = {{.label = texts("about.version"), .value = std::string(common::version())},
         {.label = texts("about.publisher"), .value = PUBLISHER},
-        {.label = texts("about.licences"), .note = texts("about.licences_note"), .button = texts("about.open_folder"),
-            .press = [this] { m_shared.showInExplorer(programFolder() / "licences", true); }},
         {.label = texts("about.libraw"), .note = texts("about.libraw_note"), .button = std::string(LIBRAW_SITE),
             .press = [] { SDL_OpenURL(LIBRAW_PAGE.data()); }}};
+    if (system::hasFileBrowser())
+        content.fields.insert(content.fields.begin() + 2,
+            DialogField{.label = texts("about.licences"), .note = texts("about.licences_note"), .button = texts("about.open_folder"),
+                .press = [this] { m_shared.showInExplorer(programFolder() / "licences", true); }});
     std::vector<DialogRow> rows;
     std::vector<std::string> pages;
     std::set<std::string> licences;

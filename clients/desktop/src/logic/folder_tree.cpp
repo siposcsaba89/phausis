@@ -50,6 +50,11 @@ bool isSamePath(const fs::path & a, const fs::path & b)
     return isSameName(tidyPath(a), tidyPath(b));
 }
 
+bool isInside(const fs::path & path, const fs::path & folder)
+{
+    return wayBetween(tidyPath(folder), tidyPath(path)).has_value();
+}
+
 fs::path driveOf(const fs::path & folder)
 {
 #ifdef _WIN32

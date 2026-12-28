@@ -17,6 +17,8 @@ namespace desktop
 std::filesystem::path tidyPath(const std::filesystem::path & path);
 /// On Windows, capital letters do not matter.
 bool isSamePath(const std::filesystem::path & a, const std::filesystem::path & b);
+/// Also true for the folder itself.
+bool isInside(const std::filesystem::path & path, const std::filesystem::path & folder);
 /// The drive, or the shared folder on another computer.
 std::filesystem::path driveOf(const std::filesystem::path & folder);
 bool isDrive(const std::filesystem::path & folder);

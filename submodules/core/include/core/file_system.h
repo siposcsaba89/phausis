@@ -126,6 +126,9 @@ public:
     virtual std::vector<LeftFile> removeCopied(const std::vector<VerifiedCopy> & copies) = 0;
 };
 
+/// False on a system without one. Then nothing can be recycled there.
+bool hasRecycleBin();
+
 class DiskFileSystem : public FileSystem
 {
 public:

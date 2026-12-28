@@ -312,6 +312,7 @@
     "error.wrong_name": "This name cannot be used. Leave out \\ / : * ? \" < > | and do not end with a dot or space.",
     "error.drive": "Check that the drive is connected and has free space.",
     "error.not_recyclable": "The recycle bin could not keep it.",
+    "error.no_recycle_bin": "PixelLight only deletes into a recycle bin, and there is none on this device. The file stays where it is.",
     "error.not_movable": "The photo or the folder is only a link.",
     "error.jpeg_is_doubtful": "It is not sure that it belongs to the photo.",
     "error.folder_exists": "A folder or file with this name exists already.",
@@ -350,7 +351,7 @@
     "dialog.all_files": "All files",
 
     "error.not_found": "The file does not exist.",
-    "error.unsupported": "This kind of file is not supported.",
+    "error.unsupported": "PixelLight does not know this file type, or the way the camera has saved this photo, for example High Efficiency or a small raw.",
     "error.corrupt": "The file is damaged or not complete.",
     "error.access_denied": "You do not have permission to read it.",
     "error.io_failure": "The file could not be read. Check that the drive is connected.",
@@ -391,6 +392,10 @@
 
     "close.unsaved_photo": "The edits of {name} could not be saved. Check that the drive is connected and has free space.",
     "close.unsaved_photos.other": "The edits of {count} photos could not be saved. Check that the drive is connected and has free space.",
+    "file_access.title": "Access to your photos",
+    "file_access.text": "PixelLight works with the photos where they are and saves your edits beside them. For this it needs access to all files.\n\nOn the next page, turn on the switch for PixelLight, then come back.",
+    "file_access.open": "Open settings",
+    "file_access.later": "Not now",
     "close.try_again": "Try again",
     "close.without_saving": "Close without saving",
 
@@ -509,6 +514,7 @@
     "import.source": "From",
     "import.no_source": "No camera or card found",
     "import.no_source_note": "Switch on the camera and connect it with the cable. Wi-Fi in the camera must be off. If it still does not appear, close EOS Utility.",
+    "import.no_places_note": "PixelLight cannot find cameras and cards on this device by itself. Put the card into a reader and choose its folder here.",
     "import.looking.other": "Looking for photos… {count} so far",
     "import.looking.one": "Looking for photos… {count} so far",
     "import.looking_in_camera.one": "Looking for photos… {count} so far. The first look into a camera takes some seconds.",

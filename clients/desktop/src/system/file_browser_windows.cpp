@@ -26,6 +26,11 @@ private:
 };
 }
 
+bool hasFileBrowser()
+{
+    return true;
+}
+
 void showFile(const std::filesystem::path & file)
 {
     const ComSession com;

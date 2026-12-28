@@ -360,7 +360,7 @@ DialogField ImportDialog::describeSource(const Texts & texts)
         .choice = m_question.place ? m_question.place->name : texts("import.no_source"),
         .list = [this, &texts] { return sources(texts); }};
     if (!m_question.place)
-        field.note = texts("import.no_source_note");
+        field.note = texts(m_workspace.services().places ? "import.no_source_note" : "import.no_places_note");
     else if (m_question.list_problem)
     {
         field.note = m_question.list_problem(texts);

@@ -299,6 +299,7 @@
     "error.wrong_name": "Ez a név nem használható. Ne legyen benne \\ / : * ? \" < > |, és ne végződjön pontra vagy szóközre.",
     "error.drive": "Ellenőrizd, hogy csatlakozik-e a meghajtó, és van-e rajta szabad hely.",
     "error.not_recyclable": "A Lomtár nem tudná megőrizni.",
+    "error.no_recycle_bin": "A PixelLight csak Lomtárba töröl, és ezen az eszközön nincs Lomtár. A fájl a helyén marad.",
     "error.not_movable": "A fotó vagy a mappa csak hivatkozás.",
     "error.jpeg_is_doubtful": "Nem biztos, hogy a fotóhoz tartozik.",
     "error.folder_exists": "Már van ilyen nevű mappa vagy fájl.",
@@ -336,7 +337,7 @@
     "dialog.all_files": "Minden fájl",
 
     "error.not_found": "A fájl nem létezik.",
-    "error.unsupported": "Ez a fájltípus nem támogatott.",
+    "error.unsupported": "A PixelLight nem ismeri ezt a fájltípust, vagy azt a módot, ahogyan a gép ezt a fotót mentette, például High Efficiency vagy kis méretű raw.",
     "error.corrupt": "A fájl sérült vagy hiányos.",
     "error.access_denied": "Nincs jogosultság az olvasásához.",
     "error.io_failure": "A fájl nem olvasható. Ellenőrizd, hogy csatlakozik-e a meghajtó.",
@@ -377,6 +378,10 @@
 
     "close.unsaved_photo": "Nem sikerült menteni a módosításokat: {name}. Ellenőrizd, hogy csatlakozik-e a meghajtó, és van-e rajta szabad hely.",
     "close.unsaved_photos.other": "{count} fotó módosításait nem sikerült menteni. Ellenőrizd, hogy csatlakozik-e a meghajtó, és van-e rajta szabad hely.",
+    "file_access.title": "Hozzáférés a fotóidhoz",
+    "file_access.text": "A PixelLight ott dolgozik a fotókkal, ahol vannak, és melléjük menti a módosításaidat. Ehhez minden fájlhoz hozzá kell férnie.\n\nA következő oldalon kapcsold be a PixelLight kapcsolóját, majd gyere vissza.",
+    "file_access.open": "Beállítások megnyitása",
+    "file_access.later": "Most nem",
     "close.try_again": "Újra",
     "close.without_saving": "Bezárás mentés nélkül",
 
@@ -481,6 +486,7 @@
     "import.source": "Honnan",
     "import.no_source": "Nincs fényképezőgép vagy kártya",
     "import.no_source_note": "Kapcsold be a fényképezőgépet, és csatlakoztasd a kábellel. A gépben a Wi-Fi legyen kikapcsolva. Ha így sem jelenik meg, zárd be az EOS Utility programot.",
+    "import.no_places_note": "Ezen az eszközön a PixelLight nem találja meg magától a fényképezőgépet és a kártyát. Tedd a kártyát egy olvasóba, és válaszd ki itt a mappáját.",
     "import.looking.other": "Fotók keresése… eddig {count}",
     "import.looking_in_camera.other": "Fotók keresése… eddig {count}. A fényképezőgép első beolvasása néhány másodpercig tart.",
     "import.not_listed": "A fotók nem listázhatók. {reason}",

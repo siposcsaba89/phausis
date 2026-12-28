@@ -9,6 +9,7 @@
 #include "logic/file_messages.h"
 #include "logic/key_texts.h"
 #include "logic/messages.h"
+#include <system/file_browser.h>
 
 namespace fs = std::filesystem;
 
@@ -16,17 +17,6 @@ namespace desktop
 {
 namespace
 {
-bool isInside(const fs::path & path, const fs::path & folder)
-{
-    for (fs::path around = path; ; around = around.parent_path())
-    {
-        if (isSamePath(around, folder))
-            return true;
-        if (!around.has_relative_path())
-            return false;
-    }
-}
-
 bool isPartOf(const Rml::Element * element, const std::string & id)
 {
     while (element && element->GetId() != id)
@@ -242,8 +232,9 @@ void FileTasks::showPhotoMenu(model::Point place)
     flag("menu.no_flag", core::Flag::None, "unflag");
     items.push_back({.label = texts("menu.export"), .action = [this, with_groups] { m_others.exporting.ask(with_groups); },
         .keys = m_shared.keyOf("export"), .starts_group = true, .is_enabled = has_raw});
-    items.push_back({.label = texts("menu.show_in_explorer"),
-        .action = [this, current] { m_shared.showInExplorer(current.front().path, false); }});
+    if (system::hasFileBrowser())
+        items.push_back({.label = texts("menu.show_in_explorer"),
+            .action = [this, current] { m_shared.showInExplorer(current.front().path, false); }});
     items.push_back({.label = texts("menu.rename"), 
         .action = [this, current, is_group = photos.size() > 1] { is_group ? askNames() : askName(current.front()); },
         .keys = m_shared.keyOf("rename"),
@@ -277,12 +268,14 @@ void FileTasks::showFolderMenu(const FolderRow & row, model::Point place)
     });
     std::vector<MenuItem> items{
         {.label = texts("menu.new_folder"), .action = [this, folder] { askFolderName(folder); }, .keys = m_shared.keyOf("new_folder")},
-        {.label = texts("menu.show_in_explorer"), .action = [this, folder] { m_shared.showInExplorer(folder, true); }},
         {.label = texts(is_favourite ? "menu.remove_favourite" : "menu.add_favourite"),
             .action = [this, folder] {
                 m_explorer.tree().toggleFavourite(folder);
                 m_shared.redraw();
             }}};
+    if (system::hasFileBrowser())
+        items.insert(items.begin() + 1,
+            MenuItem{.label = texts("menu.show_in_explorer"), .action = [this, folder] { m_shared.showInExplorer(folder, true); }});
     if (row.is_shown)
         items.push_back({.label = texts("menu.tidy"), .action = [this] { tidyJpegs(); }, .is_enabled = canTidy()});
     items.push_back({.label = texts("menu.collapse"), .action = [this] { collapseFolders(); }, .starts_group = true});
@@ -394,6 +387,8 @@ void FileTasks::startMove(const Photos & photos, const fs::path & folder, bool i
 
 void FileTasks::askToRecycle(const Photos & photos)
 {
+    if (!core::hasRecycleBin())
+        return tell(simple("error.no_recycle_bin"));
     const auto recycle = [this, photos] {
         m_dialogs.close();
         track(core::startRecycling(m_workspace, photos), {});

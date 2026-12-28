@@ -10,6 +10,11 @@ std::unexpected<model::Error> unsupported()
 }
 }
 
+bool hasRecycleBin()
+{
+    return false;
+}
+
 model::Result<void> canRecycleFile(const std::filesystem::path &)
 {
     return unsupported();

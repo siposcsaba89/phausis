@@ -36,7 +36,7 @@ std::string_view reasonOf(core::JobKind kind, model::ErrorCode code, const fs::p
     if (code == model::ErrorCode::AlreadyExists && kind == core::JobKind::Move && model::isJpegName(photo))
         return "error.jpeg_name_taken";
     if (code == model::ErrorCode::Unsupported && kind == core::JobKind::Recycle)
-        return "error.not_recyclable";
+        return core::hasRecycleBin() ? "error.not_recyclable" : "error.no_recycle_bin";
     if (code == model::ErrorCode::Unsupported && kind == core::JobKind::Move)
         return "error.not_movable";
     if (code == model::ErrorCode::InvalidValue && kind == core::JobKind::MoveJpegs)

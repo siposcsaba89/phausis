@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 #include <utility>
+#include <core/file_system.h>
 #include "logic/log_error.h"
 #include "logic/messages.h"
 
@@ -234,7 +235,7 @@ Message whyNotChanged(const model::Error & error)
     case model::ErrorCode::NotFound: return simple("look.gone");
     case model::ErrorCode::InvalidValue: return simple("look.wrong_name");
     case model::ErrorCode::AccessDenied: return simple("error.no_permission");
-    case model::ErrorCode::Unsupported: return simple("error.not_recyclable");
+    case model::ErrorCode::Unsupported: return simple(core::hasRecycleBin() ? "error.not_recyclable" : "error.no_recycle_bin");
     default: return simple("error.drive");
     }
 }

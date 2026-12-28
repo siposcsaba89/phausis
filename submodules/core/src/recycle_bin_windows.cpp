@@ -163,6 +163,11 @@ HRESULT moveToBin(const fs::path & file, OnlyRecycle & sink)
 }
 }
 
+bool hasRecycleBin()
+{
+    return true;
+}
+
 model::Result<void> canRecycleFile(const fs::path & file)
 {
     std::error_code error;

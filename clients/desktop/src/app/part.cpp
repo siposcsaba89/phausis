@@ -50,6 +50,8 @@ std::string Shared::keyOf(Action action) const
 
 void Shared::showInExplorer(const std::filesystem::path & path, bool is_folder) const
 {
+    if (!system::hasFileBrowser())
+        return;
     workspace.services().workers->run(core::WorkKind::Load, [path, is_folder] {
         is_folder ? system::showFolder(path) : system::showFile(path);
     });

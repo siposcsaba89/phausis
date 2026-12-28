@@ -173,6 +173,11 @@ int moveWithoutReplacing(const fs::path & from, const fs::path & to)
 }
 }
 
+bool hasRecycleBin()
+{
+    return true;
+}
+
 model::Result<void> canRecycleFile(const fs::path & file)
 {
     return findTrash(file).transform([](const Trash &) {});

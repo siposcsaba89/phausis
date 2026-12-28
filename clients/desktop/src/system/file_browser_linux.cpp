@@ -32,6 +32,11 @@ bool selectInFileManager(const std::filesystem::path & file)
 }
 }
 
+bool hasFileBrowser()
+{
+    return true;
+}
+
 void showFile(const std::filesystem::path & file)
 {
     if (!selectInFileManager(file))

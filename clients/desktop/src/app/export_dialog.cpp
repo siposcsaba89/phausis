@@ -10,6 +10,7 @@
 #include "logic/folder_tree.h"
 #include "logic/messages.h"
 #include "logic/photo_listing.h"
+#include <system/file_browser.h>
 
 namespace fs = std::filesystem;
 
@@ -273,7 +274,7 @@ void ExportDialog::finish(const core::Job & job)
         DialogContent content{.title = texts(!file ? "export.failed" : stopped ? "export.stopped" : "export.done"),
             .lines = {result(texts)},
             .cancel = close};
-        if (file)
+        if (file && system::hasFileBrowser())
             content.buttons.push_back({.label = texts("menu.show_in_explorer"), .action = [this, file] {
                 m_dialogs.close();
                 m_shared.showInExplorer(*file, false);
