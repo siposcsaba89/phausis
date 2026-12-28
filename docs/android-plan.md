@@ -154,16 +154,21 @@ The first part of B3b (step P5b) is done. At the first start the user picks a fo
 
 What is not possible or not done:
 
-- **Android does not let us set the date of a file in a picked folder** (error 13). A copy with a wrong date is not made, so importing or moving photos from another drive into a picked folder is refused.
-  Moving out of one to another drive leaves the originals.
+- **Android does not let us set the date of a file in a picked folder** (error 13); `FileSystem::keepsDates()` says so. Only the import does without the date, and its window tells it. Moving photos
+  from another drive into a picked folder is refused, and moving out of one to another drive leaves the originals.
+- **The import** keeps the names; a name that another photo has gets a number, as everywhere. The date of a file there never decides whether a photo is known: the date inside the photo does. A photo
+  without one is offered again when the record is lost, but the copy is compared with the file there and nothing comes twice. The gallery shows it under the day of the import.
+- Android moves and renames in two steps. A crash between them leaves a whole copy with its temporary name in the folder of the day, and the next import of that photo removes it.
 - Deleting a folder is refused, because Android would delete its content too. There is no recycle bin.
 - Left: the remembered list, lists in the background, the problem report by sharing, taking a picked folder off the list, allowing all files later from inside the app, showing "Pictures/Trip" and
   not `/picked/primary/Pictures/Trip` in texts, picking one file (a look) without the permission.
 
 `MeasureActivity` has the trial for it: `picked FOLDER OWN` checks every promise of the file system, `picked_kill FOLDER STEP` and `picked_kill_in_the_middle FOLDER STEP` end the program inside a save
-and an export, `picked_after FOLDER` checks what is left, and `picked_times FOLDER PHOTO` measures. FOLDER is a made-up path of an empty test folder. On the emulator (Android 16), with every
-step of a save killed, the edit and the export were whole each time. Medians: 1,000 files 707 ms, one look whether a file is there 3.0, opening a photo 9.3, one safe save 71. Not tried: Android 12, a real
-tablet, a USB drive.
+and an export, `picked_after FOLDER` checks what is left, and `picked_times FOLDER PHOTO` measures. `picked_import CARD FOLDER`, `picked_import_other`, `picked_import_kill CARD FOLDER STEP`,
+`picked_import_kill_in_the_middle` and `picked_import_after` do the same for the import. FOLDER is a made-up path of an empty test folder. On the emulator (Android 16), with every
+step of a save killed, the edit and the export were whole each time. Medians: 1,000 files 707 ms, one look whether a file is there 3.0, opening a photo 9.3, one safe save 71. The import was killed at 12 points, also in the
+middle of a photo and between the two steps: no half photo had its name, and the next import brought the rest. Not tried: Android 12, a real tablet, a USB drive, an import from a real card, a
+power cut, and an edit in a picked folder that cannot be written.
 
 ### One way to read photos
 
