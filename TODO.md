@@ -42,7 +42,7 @@ The list below has what is not in a plan.
 for Android 12 and newer with the touch layout of the editor. The app runs on the owner's Xiaomi Pad 8 Pro and Galaxy S10e.
 - Also in `devel`, but not tried on a device yet: smaller moving pictures (their gain on the S10e is not measured) and folders picked on Android with the
   import into them (part 1 of P5b, tested on the emulator with Android 16 only).
-- Next: part 2 of P5b, the touch layout for sorting and the gallery, less work for noise reduction on slow devices, then K7, K8 and the rest of K5.
+- Next: the tone curve, crop, spots and other things to grab react to a finger like the sliders ("Still open" in `docs/android-plan.md`). Then part 2 of P5b, the touch layout for sorting and the gallery, less work for noise reduction on slow devices, then K7, K8 and the rest of K5.
 - Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).
 - Before the next beta: a Linux build of all of this, the manual, all tests once, an installer.
 

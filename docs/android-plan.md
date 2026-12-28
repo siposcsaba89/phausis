@@ -700,5 +700,15 @@ reader and the permission of an app were not tried.
 
 ## Still open
 
+- **Everything else a finger can grab should feel like the sliders** (asked for by the owner, 2026-12-28: the sliders are good now, but the setting does nothing for the
+  tone curve). Only the target `Sideways` uses `slider_hold` and takes the slip of the finger away (`TouchGesture::grabSlider()`). `Free` and `Photo` still wait for the
+  full 12 dp and then jump by that way. To do:
+  - The points of the tone curve, the frame and corners of the crop, the spots, the line of the comparison and the handle between two photos take hold after
+    `slider_hold`, or earlier when the finger moves, and without a jump. A point of the curve must be settable by single pixels.
+  - Say in `TouchGesture` what a target needs (a hold time, no slip) instead of asking for `Sideways`. The curve chooses its target itself (`on_curve`): the panel
+    must still scroll from an empty part of it.
+  - Moving the photo itself, scroll bars and the folder tree need no hold, and a finger that rests on the photo must still open the menu after 0.5 s.
+  - The texts of the setting ("Hold on sliders") then have to name more than sliders, in the program and the manual.
+  - Tests in `test_touch_gesture.cpp`, then the check with simulated fingers, then the owner on the tablet.
 - The paths of a card reader or USB drive on the tablet: connect one and look again.
 - Sample files: one of the tablet, and daylight photos of the Galaxy S25. Two from Expert RAW and one from the Pro mode are there, all taken indoors.
