@@ -30,6 +30,7 @@ public class MainActivity extends SDLActivity {
     private static final int CHOOSE = 7001;
     private static final String DOCUMENTS = "com.android.externalstorage.documents";
 
+    private boolean hidesBars;
     private volatile CountDownLatch returned;
     private final SynchronousQueue<String[]> chosen = new SynchronousQueue<>();
 
@@ -69,9 +70,30 @@ public class MainActivity extends SDLActivity {
         window.setNavigationBarContrastEnforced(false);
         window.setStatusBarContrastEnforced(false);
         WindowInsetsController bars = window.getInsetsController();
-        if (bars != null)
-            bars.setSystemBarsAppearance(0,
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS | WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+        if (bars == null)
+            return;
+        bars.setSystemBarsAppearance(0,
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS | WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+        bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (hidesBars)
+            bars.hide(WindowInsets.Type.systemBars());
+        else
+            bars.show(WindowInsets.Type.systemBars());
+    }
+
+    public void hideBars() {
+        setBars(true);
+    }
+
+    public void showBars() {
+        setBars(false);
+    }
+
+    private void setBars(boolean areHidden) {
+        runOnUiThread(() -> {
+            hidesBars = areHidden;
+            darkenBars();
+        });
     }
 
     @Override
