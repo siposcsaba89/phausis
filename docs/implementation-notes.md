@@ -2452,6 +2452,8 @@ So the previews of these Sony cameras are too small for a 4K screen and for 100 
   through `Workspace::submit()`. The whole photo and the visible part are two sides of `PictureDisplay`, so the whole one fills the gaps while the photo moves.
 - Nothing is rendered while a key repeats (`holdKey()`), because a calculation cannot be stopped. Rendered photos are not read ahead yet.
 - The view has its own `View`, so the wheel, dragging and the animation work as in the editor. The place stays for the next photo.
+- Nothing is rendered during the zoom animation either, only when it has arrived. A kept zoom that would show the next photo smaller than at fit shows it at fit.
+- Undoing or repeating an edit in this view shows the thumbnail for a moment, until the new version is rendered. The old picture is not kept for that time.
 - `RestingPhoto` does not count while the view is open. Otherwise the renderer would load the photo again after each pause.
 - "Next photo after a mark" shows no notice, unlike planned: the filmstrip shows the photo that was left, with its mark, right beside the middle.
 - `Gallery::holdOrder()` keeps the order while the view is open, `releaseOrder()` makes it again. New photos in the folder appear only then.

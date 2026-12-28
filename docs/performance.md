@@ -73,6 +73,11 @@ and demosaicing on the graphics chip, 10 ms for the picture, the rest for the wi
 - `pixellight_dev.exe --fake-renderer --check` fails at two checks and then hangs, before these changes too.
 - `--graphics-memory` tells the program about less memory, but allocations do not fail.
 - Never tested: full graphics memory, few processor cores, energy in watts.
+- **A slowed-down NVIDIA chip loses the device.** Seen on 2026-12-28 with the command line tool, on battery at 13 % with the battery saver on: its power limit
+  held the RTX PRO 1000 at 367 of 3090 MHz (`nvidia-smi`, reason 0x4). Pictures of an ORF and a NEF failed in all four tries with "the connection to the graphics
+  device was lost", and Windows logged `nvlddmkm` 153 each time. The same ORF worked on the Intel chip, and so did a linear DNG on NVIDIA, which has no detail work.
+  Probably one step of the calculation takes longer than Windows allows. Not confirmed: which step, and that it works again on mains. The idea is to choose the
+  size of the steps from their measured time. The window takes the integrated chip on battery, so it is concerned only when the user has chosen NVIDIA.
 
 ## Energy on battery
 
