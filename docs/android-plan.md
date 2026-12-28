@@ -462,7 +462,8 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
   emulator with plain Android 16 never showed that, only the layer, which was dark there. So the cause is not proven; HyperOS probably chose the colour itself. With this change the
   bar is dark there too, and the owner finds two-finger zoom and the long press good (2026-12-28).
 - **Leaving the screen** ends a drag and saves at once (`Workspace::saveNow()`). An edit was still there when the app was killed 0.7 s later.
-- **Fingers:** `TouchGesture` decides once for each touch, after 12 dp, whether it scrolls or moves something, and presses nothing before. An element says with the
+- **Fingers:** `TouchGesture` decides once for each touch, after 12 dp, whether it scrolls or moves something, and presses nothing before. A slider starts after 6 dp when the
+  finger goes clearly sideways, because the owner found it slow to grab. An element says with the
   attribute `touch` what a finger can move there: `sideways` for sliders, `free` for photos and frames. The touch code of RmlUi presses at once, which would change a slider
   whenever somebody scrolls. A pen is still a mouse.
 - **Two fingers** zoom and move a photo where an element says `photo` under both of them, in the editor, the large view and with two photos (`View::pinch()`), with the limits of the

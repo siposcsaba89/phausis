@@ -57,6 +57,19 @@ TEST(Touch, ASliderMovesOnlyWhenTheFingerGoesSideways)
     EXPECT_EQ(drag(TouchTarget::Free, {0, 200}), slides);
 }
 
+TEST(Touch, ASliderStartsEarlyWhenTheFingerClearlyGoesSideways)
+{
+    const auto first = [](TouchTarget target, model::Point to) {
+        TouchGesture touch;
+        touch.down(FIRST, START, target, 0.0);
+        return touch.move(FIRST, to, 10.0).kind;
+    };
+    EXPECT_EQ(first(TouchTarget::Sideways, {507, 502}), Kind::Press);
+    EXPECT_EQ(first(TouchTarget::Sideways, {505, 500}), Kind::None) << "a tap may slip a little";
+    EXPECT_EQ(first(TouchTarget::Sideways, {507, 504}), Kind::None) << "it could become scrolling";
+    EXPECT_EQ(first(TouchTarget::Scroll, {507, 500}), Kind::None);
+}
+
 TEST(Touch, TheDecisionStays)
 {
     TouchGesture touch;

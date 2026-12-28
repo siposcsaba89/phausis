@@ -10,6 +10,8 @@ namespace
 {
 constexpr float DECISION_DISTANCE = 12.0f; /// dp, about 2 mm
 constexpr float SIDEWAYS = 1.5f; /// so much more sideways than up or down
+constexpr float EARLY_DISTANCE = 6.0f; /// dp, about 1 mm, for a finger that clearly moves a slider and does not scroll
+constexpr float CLEARLY_SIDEWAYS = 3.0f;
 constexpr float DOUBLE_TAP_DISTANCE = 48.0f; /// dp, about 8 mm
 constexpr double DOUBLE_TAP_TIME = 500.0; /// as RmlUi has it
 constexpr double SPEED_TIME = 100.0;
@@ -24,6 +26,11 @@ constexpr float SMALLEST_SPREAD = 24.0f; /// dp; nearer fingers would zoom wildl
 float distance(model::Point a, model::Point b)
 {
     return std::hypot(a.x - b.x, a.y - b.y);
+}
+
+bool isSideways(model::Point from, model::Point to, float times)
+{
+    return std::abs(to.x - from.x) >= times * std::abs(to.y - from.y);
 }
 }
 
@@ -115,12 +122,13 @@ TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
     case State::Undecided: break;
     }
     remember(point.y, time);
-    if (distance(point, m_start) < DECISION_DISTANCE * m_scale)
+    const bool grabs_early = m_target == TouchTarget::Sideways && isSideways(m_start, point, CLEARLY_SIDEWAYS);
+    if (distance(point, m_start) < (grabs_early ? EARLY_DISTANCE : DECISION_DISTANCE) * m_scale)
         return {};
     m_hold_due.reset();
     m_last_tap.reset();
     m_last = point;
-    const bool is_sideways = std::abs(point.x - m_start.x) >= SIDEWAYS * std::abs(point.y - m_start.y);
+    const bool is_sideways = isSideways(m_start, point, SIDEWAYS);
     if (m_target == TouchTarget::Free || m_target == TouchTarget::Photo || (m_target == TouchTarget::Sideways && is_sideways))
     {
         m_state = State::Moving;
