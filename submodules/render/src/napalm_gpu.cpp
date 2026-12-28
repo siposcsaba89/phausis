@@ -106,8 +106,9 @@ struct NapalmPhoto : GpuPhoto, DetailResult
 
 cvl::Highlights::Photo NapalmPhoto::clipped() const
 {
+    const model::SensorNoise noise = sensorNoise(info);
     return {linear.get(), info.sensor.mosaic, black(), (levels.highest - levels.black) / (levels.white - levels.black),
-        demosaicMultipliers(info), bright_areas ? &*bright_areas : nullptr};
+        demosaicMultipliers(info), bright_areas ? &*bright_areas : nullptr, noise.scale, noise.offset};
 }
 
 namespace
@@ -335,9 +336,12 @@ void NapalmGpu::demosaic(NapalmPhoto & photo, bool with_highlights)
         m_highlights.markBlown(photo.clipped(), *photo.image);
     }
     else
+    {
+        const model::SensorNoise noise = sensorNoise(photo.info);
         m_demosaic.demosaic(photo.linear.get(), photo.image.get(), photo.info.sensor.mosaic,
             {.black = photo.black(), .white = photo.white(), .brightest = photo.white(), .multipliers = demosaicMultipliers(photo.info),
-                .output_black = photo.stored_black});
+                .output_black = photo.stored_black, .noise_scale = noise.scale, .noise_offset = noise.offset});
+    }
     m_context->finish(0);
     photo.detail = {.highlights = with_highlights};
 }
@@ -595,7 +599,8 @@ const cvl::DetailNoise & NapalmGpu::noiseOf(const model::PhotoInfo & info)
     const ImgPtr mosaic = createImage(napalm::IMG_CHANNEL_FORMAT_R, napalm::DATA_TYPE_FLOAT, side, side);
     const ImgPtr colours = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_FLOAT, side, side);
     mosaic->write(noisePatches(sensor, relative, info.sensor.mosaic).mosaic.data());
-    m_demosaic.demosaic(mosaic.get(), colours.get(), info.sensor.mosaic, {.multipliers = multipliers, .lowest = -10.0f, .highest = 10.0f});
+    m_demosaic.demosaic(mosaic.get(), colours.get(), info.sensor.mosaic,
+        {.multipliers = multipliers, .lowest = -10.0f, .highest = 10.0f, .noise_scale = sensor.scale, .noise_offset = sensor.offset});
     std::vector<float> values(size_t(side) * side * 4);
     colours->read(values.data());
     if (m_known_noise.size() >= MAX_KNOWN_NOISE)

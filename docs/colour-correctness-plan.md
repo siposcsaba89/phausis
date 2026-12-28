@@ -1,6 +1,6 @@
 # Plan: correct colours and quantities for professional use
 
-Written on 2026-12-28. K1, the white level for each camera and K3 are built, see [implementation-notes.md](implementation-notes.md). It is the result of three reviews of the raw development code: two by one
+Written on 2026-12-28. K1, the white level for each camera, K3 and K6 are built, see [implementation-notes.md](implementation-notes.md). It is the result of three reviews of the raw development code: two by one
 reviewer, then an independent one that judged the code first and this plan second, and a discussion of every point where they
 disagreed. The code was read and the matrices and constants were calculated again; nothing was built, run or measured on photos.
 
@@ -268,6 +268,10 @@ Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac frin
 **Areas for highlights and shadows, done on 2026-12-28.** The smallest variance counts for the exposed brightness, so a dark photo with more exposure gets the same areas as a
 bright one of the same scene. Nothing changes at 0 EV. The noise is left out: the mean of a cell has about a hundredth of the smallest variance at ISO 6400, and a tenth at +3 EV.
 
+**X-Trans, done on 2026-12-28.** Greens count as similar within four standard deviations of the noise at their brightness, instead of 0.02. On six Bayer photos sampled as X-Trans
+this gains 0.2 dB of brightness three stops under at ISO 200 and less than 0.1 dB elsewhere, and loses at most 0.1 dB at ISO 6400. On real photos it is hardly visible. The noise number of the direction
+stays as it is: between 0.02 and 0.3 standard deviations the numbers do not change, it only keeps the division away from 0.
+
 ### K7. Colour spaces of files (M1, M5; D8)
 
 Packages W1 and W2 of [colour-output-plan.md](colour-output-plan.md), wider:
@@ -298,7 +302,7 @@ Package M3 of [colour-output-plan.md](colour-output-plan.md), with three correct
 | K3 | Medium | Done |
 | K4 | Medium in code, large in looking | Done: the first step is in, the others were rejected |
 | K5 | Medium | Sample DNGs with gain maps from the owner |
-| K6 | Medium | In work |
+| K6 | Medium | Done |
 | K7 | Large | After K6 |
 | K8 | Small | After K7 or alone |
 

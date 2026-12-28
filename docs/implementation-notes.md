@@ -2200,7 +2200,7 @@ That needs step 2 in two parts, first along the line, then across. The tile is 3
 
 - The table goes in as three `uint`, shifted by the origin of the tile (`calculateTile()` in `detail.cpp`).
 - Outside of the picture the mosaic goes on with the nearest place that is a multiple of 6 away. A mirror, as for Bayer, gives wrong colours.
-- Input is white-balanced. The constants of the direction and green noise are for black 0 and white 1.
+- Input is white-balanced. The constant of the direction is for black 0 and white 1. The noise of green comes with `DemosaicSettings` since image version 25.
 - `checkSensor()` has to accept the pattern, and the hot-pixel limit of `detail_repair` has to be off.
 - DNG files with X-Trans are refused in `dng_photo.cpp`.
 

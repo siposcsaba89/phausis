@@ -64,7 +64,7 @@ def demosaic_both(carrier, truths, noise):
             samples = with_noise(samples, noise, random)
             stored = np.clip(np.round(samples * (HIGHEST - black) + black), 0, HIGHEST)
             sensor[area] = stored
-            ours.append(prototype.demosaic((stored - black) / (HIGHEST - black), colours[area][:6, :6]))
+            ours.append(prototype.demosaic((stored - black) / (HIGHEST - black), colours[area][:6, :6], noise))
         picture = file.postprocess(output_color=rawpy.ColorSpace.raw, gamma=(1, 1), no_auto_bright=True, output_bps=16,
                                    user_wb=[1, 1, 1, 1], user_flip=0, user_black=black, user_sat=HIGHEST, adjust_maximum_thr=0,
                                    demosaic_algorithm=rawpy.DemosaicAlgorithm.AHD)

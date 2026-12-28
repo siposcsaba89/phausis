@@ -17,7 +17,9 @@ OWN_COLOUR_SHARE = 1 / 3
 COLOUR_RADIUS = 2
 COLOUR_SIGMA = 1.6
 COLOUR_STRETCH = 2.0
-GREEN_NOISE = 0.02
+SIMILAR_GREEN = 4.0
+SMALLEST_NOISE = 1e-4
+USUAL_NOISE = (8e-5, 1.2e-7)
 SECOND_GREEN_SHARE = 0.6
 
 
@@ -71,23 +73,24 @@ def change_on_line(mosaic, colours, horizontal):
     return change / count
 
 
-def spread_colour(difference, is_known, green, horizontal_share):
+def spread_colour(difference, is_known, green, horizontal_share, noise):
     """Mean of the known colour differences around, more of those along the edge and with the same green."""
     total, weights = np.zeros_like(green), np.zeros_like(green)
+    noise = SMALLEST_NOISE + SIMILAR_GREEN * np.sqrt(noise[0] * np.maximum(green, 0) + noise[1])
     for y in range(-COLOUR_RADIUS, COLOUR_RADIUS + 1):
         for x in range(-COLOUR_RADIUS, COLOUR_RADIUS + 1):
             horizontal = x * x / COLOUR_STRETCH + y * y * COLOUR_STRETCH
             vertical = x * x * COLOUR_STRETCH + y * y / COLOUR_STRETCH
             distance = horizontal_share * horizontal + (1 - horizontal_share) * vertical
             weight = moved(is_known, x, y) * np.exp(-distance / (2 * COLOUR_SIGMA ** 2)) / (
-                GREEN_NOISE + np.abs(moved(green, x, y) - green))
+                noise + np.abs(moved(green, x, y) - green))
             total += weight * moved(difference, x, y)
             weights += weight
     return total / weights
 
 
-def demosaic(mosaic, layout):
-    """White-balanced samples, black is 0 and white 1. Gives height x width x 3."""
+def demosaic(mosaic, layout, noise=USUAL_NOISE):
+    """White-balanced samples, black is 0 and white 1. Noise is the slope and offset of the variance of green. Gives height x width x 3."""
     rows, columns = (padded_places(size) for size in mosaic.shape)
     mosaic = mosaic[np.ix_(rows, columns)].astype(np.float32)
     colours = colours_of(layout, mosaic.shape)
@@ -97,7 +100,7 @@ def demosaic(mosaic, layout):
     green = np.where(colours == GREEN, mosaic, green)
 
     def differences(green):
-        return [spread_colour(np.where(colours == colour, mosaic - green, 0), colours == colour, green, share)
+        return [spread_colour(np.where(colours == colour, mosaic - green, 0), colours == colour, green, share, noise)
                 for colour in (RED, BLUE)]
 
     red, blue = differences(green)
