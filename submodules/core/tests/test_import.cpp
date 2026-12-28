@@ -16,7 +16,7 @@ using std::chrono::local_seconds;
 
 const std::chrono::year_month_day DAY = std::chrono::year(2020) / 8 / 1;
 const local_seconds NOON = std::chrono::local_days(DAY) + 12h;
-const fs::path CARD = "E:/", PHOTOS = "D:/pictures", DCIM = "E:/DCIM/100CANON", DAY_FOLDER = "D:/pictures/2020/2020_08_01";
+const fs::path CARD = testPath("E:/"), PHOTOS = testPath("D:/pictures"), DCIM = testPath("E:/DCIM/100CANON"), DAY_FOLDER = testPath("D:/pictures/2020/2020_08_01");
 
 /// Gives the files of the card as a camera does: without another way to look at them.
 class Camera : public core::ImportSource
@@ -105,7 +105,7 @@ protected:
     {
         std::set<fs::path> result;
         for (const auto & [file, text] : files->files)
-            if (file.root_name() == "D:")
+            if (driveOf(file) == "D:")
                 result.insert(file.lexically_relative(PHOTOS).generic_string());
         return result;
     }
@@ -114,7 +114,7 @@ protected:
     {
         std::map<fs::path, std::string> result;
         for (const auto & [file, text] : files->files)
-            if (file.root_name() == "E:")
+            if (driveOf(file) == "E:")
                 result.emplace(file, text);
         return result;
     }
@@ -125,7 +125,7 @@ protected:
         EXPECT_EQ(card(), originals);
         std::set<std::string> complete;
         for (const auto & [file, text] : files->files)
-            if (file.root_name() == "D:" && file.extension() != ".pixellight-copying")
+            if (driveOf(file) == "D:" && file.extension() != ".pixellight-copying")
             {
                 EXPECT_EQ(text, originals.at(DCIM / file.filename())) << file;
                 complete.insert(file.filename().string());
@@ -165,12 +165,12 @@ TEST_F(Import, FolderFormat)
     const auto find = [&](std::string_view format = core::DEFAULT_FOLDER_FORMAT) {
         return *core::findFolderOf(*files, PHOTOS, format, DAY);
     };
-    files->files["D:/pictures/2020/2020_08_011/x"] = "";
+    files->files[testPath("D:/pictures/2020/2020_08_011/x")] = "";
     EXPECT_EQ(find(), DAY_FOLDER);
-    files->files["D:/pictures/2020/2020_08_01 Balaton/x"] = "";
+    files->files[testPath("D:/pictures/2020/2020_08_01 Balaton/x")] = "";
     EXPECT_EQ(find(), PHOTOS / "2020/2020_08_01 Balaton");
     EXPECT_EQ(find("{year}/{year}_{month}"), PHOTOS / "2020/2020_08") << "a folder of a day is not the one of its month";
-    files->files["D:/pictures/2020/2020_08_01-b/x"] = "";
+    files->files[testPath("D:/pictures/2020/2020_08_01-b/x")] = "";
     EXPECT_EQ(find(), DAY_FOLDER) << "nobody knows which one";
 }
 
@@ -181,8 +181,8 @@ TEST_F(Import, ListsWhatIsNewForEachDay)
     add(DCIM / "IMG_3.JPG", "alone", NOON + 24h);
     files->files[DCIM / "MVI_4.MP4"] = "video";
     files->times[DCIM / "MVI_4.MP4"] = NOON.time_since_epoch().count();
-    files->files["E:/MISC/x.CTG"] = "?";
-    files->files["E:/System Volume Information/x"] = "?";
+    files->files[testPath("E:/MISC/x.CTG")] = "?";
+    files->files[testPath("E:/System Volume Information/x")] = "?";
     files->files[DAY_FOLDER / "IMG_2.CR2"] = files->files[DCIM / "IMG_2.CR2"];
     files->files[DAY_FOLDER / "jpg/IMG_2.JPG"] = files->files[DCIM / "IMG_2.JPG"];
     const auto found = list();
@@ -210,7 +210,7 @@ TEST_F(Import, ListsWhatIsNewForEachDay)
     EXPECT_TRUE(imported->entries.empty());
 
     std::optional<model::Result<core::ImportList>> other;
-    core::changeTarget(*workspace, *found, {"D:/other"}, [&](auto changed) { other = std::move(changed); });
+    core::changeTarget(*workspace, *found, {testPath("D:/other")}, [&](auto changed) { other = std::move(changed); });
     settle();
     EXPECT_EQ((*other)->counts.known().files, 0u);
 
@@ -299,10 +299,10 @@ TEST_F(Import, CopiesPairsToTheirDaysAndRemembersThem)
         EXPECT_EQ(imported->entries[1].hash.size(), 16u);
         EXPECT_EQ(files->times[DAY_FOLDER / "IMG_1.CR2"], files->times[DCIM / "IMG_1.CR2"] + 1);
         EXPECT_TRUE(run().items.empty()) << "nothing is new any more";
-        std::erase_if(files->files, [](const auto & file) { return file.first.root_name() == "D:"; });
+        std::erase_if(files->files, [](const auto & file) { return driveOf(file.first) == "D:"; });
         EXPECT_TRUE(run().items.empty()) << "deleted photos do not come back";
         EXPECT_EQ(run({.choice = PairChoice::Raw, .again = true}).items.size(), 2u);
-        std::erase_if(files->files, [](const auto & file) { return file.first.root_name() == "D:"; });
+        std::erase_if(files->files, [](const auto & file) { return driveOf(file.first) == "D:"; });
         imported->entries.clear();
     }
 }
@@ -353,7 +353,7 @@ TEST_F(Import, ACrashAtAnyMomentLeavesNoHalfFileAndNoFalseEntry)
     {
         SCOPED_TRACE(moment);
         ASSERT_LT(moment, 100);
-        std::erase_if(files->files, [](const auto & file) { return file.first.root_name() == "D:"; });
+        std::erase_if(files->files, [](const auto & file) { return driveOf(file.first) == "D:"; });
         imported->entries.clear();
         imported->is_broken = false;
         const auto job = begin({}, true);
@@ -516,7 +516,7 @@ TEST_F(Import, RefusesAFolderOnTheSourceAndASecondImport)
         }
         return *job;
     };
-    EXPECT_EQ(start_to("E:/photos").error().code, ErrorCode::InvalidValue);
+    EXPECT_EQ(start_to(testPath("E:/photos")).error().code, ErrorCode::InvalidValue);
     ASSERT_TRUE(start_to(PHOTOS));
     const auto waiting = std::exchange(workers->waiting, {});
     EXPECT_EQ(start_to(PHOTOS).error().code, ErrorCode::Busy);
@@ -526,10 +526,10 @@ TEST_F(Import, RefusesAFolderOnTheSourceAndASecondImport)
 
 TEST_F(Import, ReadsTheCollectionOnce)
 {
-    add("D:/pictures/2020/2020_08_01/Balaton_1.CR2");
-    add("D:/pictures/2020/2020_08_01/jpg/Balaton_1.JPG");
-    files->files["D:/pictures/2020/2020_08_01/broken.CR2"] = "?";
-    files->files["D:/pictures/notes.txt"] = "?";
+    add(testPath("D:/pictures/2020/2020_08_01/Balaton_1.CR2"));
+    add(testPath("D:/pictures/2020/2020_08_01/jpg/Balaton_1.JPG"));
+    files->files[testPath("D:/pictures/2020/2020_08_01/broken.CR2")] = "?";
+    files->files[testPath("D:/pictures/notes.txt")] = "?";
     const uint64_t job = *core::startReadingCollection(*workspace, PHOTOS);
     settle();
     const auto & result = *workspace->jobs().find(job)->items.at(0).result;
@@ -538,7 +538,7 @@ TEST_F(Import, ReadsTheCollectionOnce)
     EXPECT_EQ(result->collection.added, 3u);
     EXPECT_EQ(result->collection.unreadable, 1u);
     addPair("IMG_1");
-    EXPECT_EQ(list({"D:/other"})->counts.known().files, 2u) << "they were renamed";
+    EXPECT_EQ(list({testPath("D:/other")})->counts.known().files, 2u) << "they were renamed";
 }
 
 TEST_F(Import, OnARealDisk)

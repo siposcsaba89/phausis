@@ -47,7 +47,7 @@ TEST(PhotoFilters, APhotoMustFitEverything)
 {
     PhotoDetails details{.camera = "Canon EOS 6D", .lens = "EF50", .iso = 800};
     details.capture_time = std::chrono::local_days(std::chrono::year(2020) / 8 / 1) + std::chrono::hours(23);
-    const core::ListedPhoto photo{.photo = {"D:/photos/a.CR2"}, .mark = {3, Flag::Picked}, .is_edited = true};
+    const core::ListedPhoto photo{.photo = {testPath("D:/photos/a.CR2")}, .mark = {3, Flag::Picked}, .is_edited = true};
     const auto fits = [&](const PhotoFilter & filter) { return filter.matches(photo, &details); };
     EXPECT_TRUE(fits({}));
     EXPECT_TRUE(fits({.min_rating = 3, .max_rating = 3, .flags = {Flag::None, Flag::Picked}, .is_edited = true, .camera = "Canon EOS 6D",

@@ -10,6 +10,7 @@
 #include <color/profile_store.h>
 #include <core/document.h>
 #include <model/render.h>
+#include "test_path.h"
 
 namespace param = model::param;
 using core::Actor;
@@ -86,7 +87,7 @@ inline model::PhotoInfo photoInfo()
 inline std::unique_ptr<core::Document> document(model::PhotoInfo info = photoInfo(),
     std::shared_ptr<const color::ProfileStore> profiles = store())
 {
-    return core::Document::create({"D:/photos/IMG_1.CR2"}, std::move(info), std::move(profiles)).value();
+    return core::Document::create({testPath("D:/photos/IMG_1.CR2")}, std::move(info), std::move(profiles)).value();
 }
 
 inline CommitResult change(core::Document & photo, model::ParamId id, const model::ParamValue & value,

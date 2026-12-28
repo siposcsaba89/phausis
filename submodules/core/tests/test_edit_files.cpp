@@ -309,9 +309,9 @@ TEST_F(EditFiles, CrashBetweenWritingAndReplacingKeepsTheOldFile)
 
 TEST_F(EditFiles, ReadOnlyFolderUsesTheFallbackFolder)
 {
-    const model::PhotoId same_name{"D:/other/a.CR2"};
+    const model::PhotoId same_name{testPath("D:/other/a.CR2")};
     files->files[same_name.path] = "pixels";
-    files->read_only_folders = {"D:/photos", "D:/other"};
+    files->read_only_folders = {testPath("D:/photos"), testPath("D:/other")};
     save(A, edit(1.0f));
     save(same_name, edit(2.0f));
     EXPECT_FALSE(files->files.contains(editOf(A)));
@@ -328,7 +328,7 @@ TEST_F(EditFiles, ReadOnlyFolderUsesTheFallbackFolder)
 
 TEST_F(EditFiles, ReusedCardGivesEachPhotoItsOwnEdit)
 {
-    files->read_only_folders = {"D:/photos"};
+    files->read_only_folders = {testPath("D:/photos")};
     const std::string first = files->files[A.path], second = "another photo";
     save(A, edit(1.0f));
     const auto only_first = files->files;
@@ -355,7 +355,7 @@ TEST_F(EditFiles, ReusedCardGivesEachPhotoItsOwnEdit)
 
 TEST_F(EditFiles, SameStartWithAnotherSizeIsAnotherPhoto)
 {
-    files->read_only_folders = {"D:/photos"};
+    files->read_only_folders = {testPath("D:/photos")};
     files->files[A.path] = std::string(70000, 'x');
     save(A, edit(1.0f));
     EXPECT_EQ(exposure(A), 1.0f);
@@ -365,7 +365,7 @@ TEST_F(EditFiles, SameStartWithAnotherSizeIsAnotherPhoto)
 
 TEST_F(EditFiles, WritingBesideThePhotoKeepsTheFallbackOfAnotherPhoto)
 {
-    files->read_only_folders = {"D:/photos"};
+    files->read_only_folders = {testPath("D:/photos")};
     const std::string first = files->files[A.path];
     save(A, edit(1.0f));
     files->files[A.path] = "another photo";
@@ -381,7 +381,7 @@ TEST_F(EditFiles, WritingBesideThePhotoKeepsTheFallbackOfAnotherPhoto)
 
 TEST_F(EditFiles, PhotoWithAnUnknownFingerprintUsesTheEditOfItsPathAndLeavesItsOwner)
 {
-    files->read_only_folders = {"D:/photos"};
+    files->read_only_folders = {testPath("D:/photos")};
     const std::string first = files->files[A.path];
     save(A, edit(1.0f));
     files->unreadable.insert(A.path);
@@ -405,7 +405,7 @@ TEST_F(EditFiles, PhotoWithAnUnknownFingerprintUsesTheEditOfItsPathAndLeavesItsO
 
 TEST_F(EditFiles, FallbackSavedWithoutAFingerprintIsUsed)
 {
-    files->read_only_folders = {"D:/photos"};
+    files->read_only_folders = {testPath("D:/photos")};
     files->unreadable.insert(A.path);
     save(A, edit(1.0f));
     files->unreadable.clear();
@@ -415,7 +415,7 @@ TEST_F(EditFiles, FallbackSavedWithoutAFingerprintIsUsed)
 TEST_F(EditFiles, FallbackIsUsedUntilTheFileBesideThePhotoChanges)
 {
     save(A, edit(1.0f));
-    files->read_only_folders = {"D:/photos"};
+    files->read_only_folders = {testPath("D:/photos")};
     save(A, edit(2.0f));
     EXPECT_EQ(exposure(A), 2.0f);
     save(A, edit(3.0f));
@@ -430,7 +430,7 @@ TEST_F(EditFiles, FallbackIsUsedUntilTheFileBesideThePhotoChanges)
 TEST_F(EditFiles, UnreadableEditInAReadOnlyFolderStaysAndTheFallbackIsUsed)
 {
     files->files[editOf(A)] = "broken";
-    files->read_only_folders = {"D:/photos"};
+    files->read_only_folders = {testPath("D:/photos")};
     EXPECT_TRUE(load(A).problem);
     EXPECT_TRUE(edits.save(A, edit(2.0f), {}, {})->problem);
     EXPECT_EQ(files->files[editOf(A)], "broken");
@@ -462,7 +462,7 @@ TEST_F(EditFiles, RenamedPhotoInAReadOnlyFolder)
 {
     save(A, edit(1.0f));
     ASSERT_TRUE(files->rename(A.path, C.path));
-    files->read_only_folders = {"D:/photos"};
+    files->read_only_folders = {testPath("D:/photos")};
     const core::LoadedEdit loaded = load(C);
     ASSERT_TRUE(loaded.edit);
     EXPECT_FALSE(edits.save(C, edit(2.0f), loaded.fingerprint, loaded.content)->external_change);

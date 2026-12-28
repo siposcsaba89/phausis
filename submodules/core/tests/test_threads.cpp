@@ -15,7 +15,7 @@ protected:
     {
         for (int i = 0; i < PHOTOS; ++i)
         {
-            photos.push_back({fs::path("D:/photos") / (std::to_string(i) + ".CR2")});
+            photos.push_back({fs::path(testPath("D:/photos")) / (std::to_string(i) + ".CR2")});
             addPhoto(photos.back());
         }
         restart(4);
@@ -120,13 +120,13 @@ TEST_F(Threads, CloseWaitsForSaves)
 
 TEST_F(Threads, CloseDuringAnExportLeavesOnlyFilesWithAResult)
 {
-    const uint64_t number = core::startExport(*workspace, photos, {"D:/exports"}).value();
+    const uint64_t number = core::startExport(*workspace, photos, {testPath("D:/exports")}).value();
     runUntil([&] { return workspace->jobs().find(number)->finishedItems() >= 3; });
     workspace->waitUntilClosed();
     const core::Job & job = *workspace->jobs().find(number);
     EXPECT_TRUE(job.isFinished());
     EXPECT_EQ(std::ranges::count_if(job.items, [](const core::JobItem & item) { return item.result->has_value(); }),
-        std::ranges::count(files->files, fs::path("D:/exports"), [](const auto & file) { return file.first.parent_path(); }));
+        std::ranges::count(files->files, fs::path(testPath("D:/exports")), [](const auto & file) { return file.first.parent_path(); }));
 }
 
 TEST_F(Threads, DestroyingWhileLoadsAndProbesRun)
@@ -156,7 +156,7 @@ TEST_F(Threads, DestroyingWhileLoadsAndProbesRun)
 
 TEST_F(Threads, WorkThatGoesOnDoesNotKeepTheWorkers)
 {
-    const fs::path unread = "D:/photos/unread.CR2";
+    const fs::path unread = testPath("D:/photos/unread.CR2");
     files->files[unread] = "pixels";
     std::latch reading(1), go(1);
     source->metadata_of = [&](const fs::path &) -> std::optional<model::Metadata> {

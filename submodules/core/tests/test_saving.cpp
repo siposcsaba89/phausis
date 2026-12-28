@@ -321,7 +321,7 @@ TEST_F(Saving, RenamedPhotoKeepsItsHistory)
 {
     setExposure(A, 1.0f);
     waitForSave();
-    const model::PhotoId renamed{"D:/photos/renamed.CR2"};
+    const model::PhotoId renamed{testPath("D:/photos/renamed.CR2")};
     source->photos[renamed] = photoInfo();
     files->files[renamed.path] = files->files[A.path];
     files->files.erase(A.path);

@@ -22,7 +22,7 @@ using core::CommandResult;
 using core::EventType;
 using namespace std::chrono_literals;
 
-const fs::path PRESETS = "D:/data/presets";
+const fs::path PRESETS = testPath("D:/data/presets");
 
 class FakeSource : public model::PhotoSource
 {

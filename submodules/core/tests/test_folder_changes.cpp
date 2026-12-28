@@ -8,24 +8,24 @@ TEST_F(WorkspaceTest, FoldersAreMadeWithGoodNamesOnly)
 {
     std::vector<model::Result<fs::path>> results;
     for (const char * name : {"trip", "trip", "a/b", "..", "NUL"})
-        core::createFolder(*workspace, "D:/photos", name, [&](auto result) { results.push_back(std::move(result)); });
+        core::createFolder(*workspace, testPath("D:/photos"), name, [&](auto result) { results.push_back(std::move(result)); });
     settle();
     ASSERT_EQ(results.size(), 5u);
-    EXPECT_EQ(results[0].value(), "D:/photos/trip");
+    EXPECT_EQ(results[0].value(), testPath("D:/photos/trip"));
     EXPECT_EQ(results[1].error().code, ErrorCode::AlreadyExists);
     for (size_t i = 2; i < 5; ++i)
         EXPECT_EQ(results[i].error().code, ErrorCode::InvalidValue);
-    EXPECT_EQ(files->folders, std::set<fs::path>{"D:/photos/trip"});
+    EXPECT_EQ(files->folders, std::set<fs::path>{testPath("D:/photos/trip")});
 }
 
 TEST_F(WorkspaceTest, FoldersAreListedWithFullPathsAndByName)
 {
-    for (const char * file : {"D:/photos/trip/a.CR2", "D:/photos/2020/08/b.CR2", "D:/photos/c.CR2"})
+    for (const std::string & file : {testPath("D:/photos/trip/a.CR2"), testPath("D:/photos/2020/08/b.CR2"), testPath("D:/photos/c.CR2")})
         files->files[file] = "";
     std::vector<fs::path> listed;
-    core::listFolders(*workspace, "D:/photos", [&](auto result) { listed = std::move(result).value(); });
+    core::listFolders(*workspace, testPath("D:/photos"), [&](auto result) { listed = std::move(result).value(); });
     settle();
-    EXPECT_EQ(listed, (std::vector<fs::path>{"D:/photos/2020", "D:/photos/trip"}));
+    EXPECT_EQ(listed, (std::vector<fs::path>{testPath("D:/photos/2020"), testPath("D:/photos/trip")}));
 }
 
 TEST(FoldersOnTheDisk, OnlyEmptyOnesAreRemoved)

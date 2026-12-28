@@ -9,8 +9,8 @@ namespace
 using core::MovedFiles;
 using core::PairDoubt;
 
-const fs::path JPEG = "D:/photos/a.JPG";
-const model::PhotoId NEW{"D:/other/a.CR2"}, RENAMED{"D:/photos/beach.CR2"};
+const fs::path JPEG = testPath("D:/photos/a.JPG");
+const model::PhotoId NEW{testPath("D:/other/a.CR2")}, RENAMED{testPath("D:/photos/beach.CR2")};
 const model::CaptureTime NOON{std::chrono::local_days(std::chrono::year(2020) / 5 / 17) + 12h};
 const int64_t SECOND = std::chrono::duration_cast<fs::file_time_type::duration>(1s).count();
 
@@ -60,7 +60,7 @@ protected:
         return workspace->jobs().find(job.value())->items.at(0).result.value();
     }
 
-    model::Result<MovedFiles> move(const fs::path & folder = "D:/other")
+    model::Result<MovedFiles> move(const fs::path & folder = testPath("D:/other"))
     {
         return finish(core::startMoving(*workspace, {A}, folder)).transform([](const core::JobResult & result) { return result.moved; });
     }
@@ -89,7 +89,7 @@ protected:
     std::optional<PairDoubt> doubtOfA()
     {
         core::JpegPairs pairs(files, source, services().exports);
-        const auto found = pairs.find("D:/photos");
+        const auto found = pairs.find(testPath("D:/photos"));
         EXPECT_EQ(found->size(), 1u);
         return found->at(0).doubt;
     }
@@ -100,20 +100,20 @@ TEST_F(FileChanges, MoveTakesEditSidecarsAndTheCamerasJpeg)
 {
     addEdit();
     addJpeg();
-    files->files["D:/photos/a.xmp"] = files->files["D:/photos/a.CR2.xmp"] = "xmp";
-    files->files["D:/photos/a.CR2.pp3"] = "pp3";
+    files->files[testPath("D:/photos/a.xmp")] = files->files[testPath("D:/photos/a.CR2.xmp")] = "xmp";
+    files->files[testPath("D:/photos/a.CR2.pp3")] = "pp3";
     const uint64_t revision = loaded(A).revision();
     const auto moved = move();
     ASSERT_TRUE(moved) << moved.error().message;
     EXPECT_EQ(moved->photo, NEW.path);
     EXPECT_EQ(moved->others.size(), 4u);
     ASSERT_EQ(moved->left.size(), 1u);
-    EXPECT_EQ(moved->left[0].file, "D:/photos/a.CR2.pp3");
+    EXPECT_EQ(moved->left[0].file, testPath("D:/photos/a.CR2.pp3"));
     EXPECT_TRUE(moved->isComplete());
     for (const char * name : {"a.CR2", "a.CR2.pixellight.json", "a.JPG", "a.xmp", "a.CR2.xmp"})
     {
-        EXPECT_TRUE(files->files.contains(fs::path("D:/other") / name)) << name;
-        EXPECT_FALSE(files->files.contains(fs::path("D:/photos") / name)) << name;
+        EXPECT_TRUE(files->files.contains(fs::path(testPath("D:/other")) / name)) << name;
+        EXPECT_FALSE(files->files.contains(fs::path(testPath("D:/photos")) / name)) << name;
     }
     ASSERT_EQ(count(EventType::PhotoMoved), 1);
     const auto event = std::ranges::find(events, EventType::PhotoMoved, &core::Event::type);
@@ -128,12 +128,12 @@ TEST_F(FileChanges, RenameKeepsTheEndings)
 {
     addEdit();
     addJpeg();
-    files->files["D:/photos/a.CR2.xmp"] = "xmp";
+    files->files[testPath("D:/photos/a.CR2.xmp")] = "xmp";
     const auto renamed = rename("beach");
     ASSERT_TRUE(renamed) << renamed.error().message;
     EXPECT_EQ(renamed->photo, RENAMED.path);
     for (const char * name : {"beach.CR2", "beach.CR2.pixellight.json", "beach.JPG", "beach.CR2.xmp"})
-        EXPECT_TRUE(files->files.contains(fs::path("D:/photos") / name)) << name;
+        EXPECT_TRUE(files->files.contains(fs::path(testPath("D:/photos")) / name)) << name;
     EXPECT_EQ(loaded(RENAMED).state()->tone.exposure, 1.0f);
 }
 
@@ -141,7 +141,7 @@ TEST_F(FileChanges, ACrashOrFailureAtAnyStepLosesNothing)
 {
     addEdit();
     addJpeg();
-    files->files["D:/photos/a.xmp"] = "xmp";
+    files->files[testPath("D:/photos/a.xmp")] = "xmp";
     const auto before = files->files;
     for (const bool crash : {true, false})
         for (int step = 0; step < 6; ++step)
@@ -165,7 +165,7 @@ TEST_F(FileChanges, ACrashOrFailureAtAnyStepLosesNothing)
             else if (!crash)
                 EXPECT_EQ(files->files, before);
             for (const char * name : {"a.JPG", "a.xmp"})
-                EXPECT_NE(files->files.contains(fs::path("D:/other") / name), files->files.contains(fs::path("D:/photos") / name));
+                EXPECT_NE(files->files.contains(fs::path(testPath("D:/other")) / name), files->files.contains(fs::path(testPath("D:/photos")) / name));
             start();
             EXPECT_EQ(loaded(is_there ? NEW : A).state()->tone.exposure, 1.0f);
         }
@@ -178,12 +178,12 @@ TEST_F(FileChanges, NothingIsReplaced)
     for (const char * name : {"a.CR2", "a.JPG", "a.CR2.pixellight.json"})
     {
         SCOPED_TRACE(name);
-        files->files[fs::path("D:/other") / name] = "of somebody else";
+        files->files[fs::path(testPath("D:/other")) / name] = "of somebody else";
         expectRefused([&] { return move(); }, ErrorCode::AlreadyExists);
-        files->files.erase(fs::path("D:/other") / name);
+        files->files.erase(fs::path(testPath("D:/other")) / name);
     }
-    files->files["E:/other/a.JPG"] = "of somebody else";
-    expectRefused([&] { return move("E:/other"); }, ErrorCode::AlreadyExists);
+    files->files[testPath("E:/other/a.JPG")] = "of somebody else";
+    expectRefused([&] { return move(testPath("E:/other")); }, ErrorCode::AlreadyExists);
     expectRefused([&] { return rename("A"); }, ErrorCode::AlreadyExists);
     expectRefused([&] { return rename("b"); }, ErrorCode::AlreadyExists);
     EXPECT_EQ(workspace->find(A)->state()->tone.exposure, 1.0f);
@@ -205,7 +205,7 @@ TEST_F(FileChanges, OpenSessionMakesThePhotoBusy)
     expectRefused([&] { return move(); }, ErrorCode::Busy);
     session->cancel();
 
-    ASSERT_TRUE(core::startMoving(*workspace, {A}, "D:/other"));
+    ASSERT_TRUE(core::startMoving(*workspace, {A}, testPath("D:/other")));
     startFilesMoving();
     EXPECT_EQ(workspace->begin(A, param::exposure, Actor::User).error().code, ErrorCode::Busy);
     Outcome late;
@@ -241,7 +241,7 @@ TEST_F(FileChanges, WhenSavingFailsThePhotoStays)
 TEST_F(FileChanges, ClosingFinishesAMoveThatHasStarted)
 {
     addEdit();
-    ASSERT_TRUE(core::startMoving(*workspace, {A, B}, "D:/other"));
+    ASSERT_TRUE(core::startMoving(*workspace, {A, B}, testPath("D:/other")));
     startFilesMoving();
     workspace->close();
     workspace->runPending();
@@ -254,7 +254,7 @@ TEST_F(FileChanges, ClosingFinishesAMoveThatHasStarted)
 
 TEST_F(FileChanges, FallbackEditMovesToThePhoto)
 {
-    files->read_only_folders.insert("D:/photos");
+    files->read_only_folders.insert(testPath("D:/photos"));
     setExposure(A, 1.0f);
     waitForSave();
     ASSERT_FALSE(files->files.contains(editOf(A)));
@@ -266,7 +266,7 @@ TEST_F(FileChanges, FallbackEditMovesToThePhoto)
 
 TEST_F(FileChanges, TheTidiedJpegFollows)
 {
-    const fs::path tidied = "D:/photos/JPEG/a.JPG";
+    const fs::path tidied = testPath("D:/photos/JPEG/a.JPG");
     const auto expectAt = [&](const fs::path & jpeg) {
         const auto found = std::ranges::find_if(files->files, [](const auto & file) { return core::isJpegName(file.first); });
         ASSERT_NE(found, files->files.end());
@@ -274,23 +274,23 @@ TEST_F(FileChanges, TheTidiedJpegFollows)
     };
     addJpeg(tidied);
     ASSERT_TRUE(rename("beach"));
-    expectAt("D:/photos/JPEG/beach.JPG");
+    expectAt(testPath("D:/photos/JPEG/beach.JPG"));
     addPhoto(A, source->photos[A]);
     files->times[A.path] = 0;
-    files->files.erase("D:/photos/JPEG/beach.JPG");
+    files->files.erase(testPath("D:/photos/JPEG/beach.JPG"));
 
     addJpeg(tidied);
     ASSERT_TRUE(move());
-    expectAt("D:/other/JPEG/a.JPG");
-    EXPECT_TRUE(files->folders.contains("D:/other/JPEG"));
-    files->files.erase("D:/other/JPEG/a.JPG");
+    expectAt(testPath("D:/other/JPEG/a.JPG"));
+    EXPECT_TRUE(files->folders.contains(testPath("D:/other/JPEG")));
+    files->files.erase(testPath("D:/other/JPEG/a.JPG"));
     files->files.erase(NEW.path);
 
     addPhoto(A, source->photos[A]);
     addJpeg(tidied);
-    ASSERT_TRUE(move("D:/photos/JPEG"));
+    ASSERT_TRUE(move(testPath("D:/photos/JPEG")));
     expectAt(tidied);
-    files->files.erase("D:/photos/JPEG/a.CR2");
+    files->files.erase(testPath("D:/photos/JPEG/a.CR2"));
 
     addPhoto(A, source->photos[A]);
     files->not_recyclable.insert(tidied);
@@ -302,21 +302,21 @@ TEST_F(FileChanges, TheTidiedJpegFollows)
 
 TEST_F(FileChanges, ADoubtfulTidiedJpegStays)
 {
-    const fs::path tidied = "D:/photos/JPEG/a.JPG";
+    const fs::path tidied = testPath("D:/photos/JPEG/a.JPG");
     addJpeg(tidied);
     const auto left = [&](const fs::path & extra) {
         files->files[extra] = "x";
-        const auto names = files->fileNames("D:/photos").value();
+        const auto names = files->fileNames(testPath("D:/photos")).value();
         core::JpegPairs pairs(files, source, services().exports);
         const auto found = pairs.findWithTidied(A, names).value();
         files->files.erase(extra);
         return found.back().doubt;
     };
-    EXPECT_EQ(left("D:/photos/b.txt"), std::nullopt);
-    EXPECT_EQ(left("D:/photos/a.jpg"), PairDoubt::SeveralJpegs);
-    EXPECT_EQ(left("D:/photos/JPEG/a.CR2"), PairDoubt::SeveralPhotos);
-    EXPECT_EQ(left("D:/photos/JPEG/a.JPG.xmp"), PairDoubt::HasOwnFiles);
-    EXPECT_EQ(left("D:/photos/JPEG/a.xmp"), PairDoubt::HasOwnFiles);
+    EXPECT_EQ(left(testPath("D:/photos/b.txt")), std::nullopt);
+    EXPECT_EQ(left(testPath("D:/photos/a.jpg")), PairDoubt::SeveralJpegs);
+    EXPECT_EQ(left(testPath("D:/photos/JPEG/a.CR2")), PairDoubt::SeveralPhotos);
+    EXPECT_EQ(left(testPath("D:/photos/JPEG/a.JPG.xmp")), PairDoubt::HasOwnFiles);
+    EXPECT_EQ(left(testPath("D:/photos/JPEG/a.xmp")), PairDoubt::HasOwnFiles);
 
     source->jpegs[tidied].software = "PixelLight";
     const auto moved = move();
@@ -329,13 +329,13 @@ TEST_F(FileChanges, ADoubtfulTidiedJpegStays)
 
 TEST_F(FileChanges, PhotosInTheJpegFolderKeepTheirOwnJpeg)
 {
-    const model::PhotoId inside{"D:/photos/JPEG/a.CR2"};
-    const fs::path jpeg = "D:/photos/JPEG/a.JPG";
+    const model::PhotoId inside{testPath("D:/photos/JPEG/a.CR2")};
+    const fs::path jpeg = testPath("D:/photos/JPEG/a.JPG");
     addPhoto(inside, source->photos[A]);
     addJpeg(jpeg);
     core::JpegPairs pairs(files, source, services().exports);
     const auto doubt = [&] {
-        return pairs.findWithTidied(inside, files->fileNames("D:/photos/JPEG").value()).value().at(0).doubt;
+        return pairs.findWithTidied(inside, files->fileNames(testPath("D:/photos/JPEG")).value()).value().at(0).doubt;
     };
     EXPECT_EQ(doubt(), PairDoubt::SeveralPhotos);
     files->files.erase(A.path);
@@ -348,15 +348,15 @@ TEST_F(FileChanges, APhotoThatCannotBeReadMovesWithItsEdit)
     for (const std::string text : {"{\"format_version\": 1, \"cut off", "{\"format_version\": 99}"})
     {
         files->files[editOf(A)] = text;
-        files->files["D:/photos/a.CR2.pixellight.json.corrupt"] = "older";
+        files->files[testPath("D:/photos/a.CR2.pixellight.json.corrupt")] = "older";
         const auto moved = move();
         ASSERT_TRUE(moved) << moved.error().message;
         EXPECT_TRUE(moved->isComplete());
         EXPECT_EQ(files->files[editOf(NEW)], text);
-        EXPECT_TRUE(files->files.contains("D:/other/a.CR2.pixellight.json.corrupt"));
+        EXPECT_TRUE(files->files.contains(testPath("D:/other/a.CR2.pixellight.json.corrupt")));
         EXPECT_FALSE(files->files.contains(A.path) || files->files.contains(editOf(A)));
         files->files[A.path] = files->files[NEW.path];
-        std::erase_if(files->files, [](const auto & file) { return file.first.parent_path() == "D:/other"; });
+        std::erase_if(files->files, [](const auto & file) { return file.first.parent_path() == testPath("D:/other"); });
     }
     files->files[editOf(A)] = "x";
     ASSERT_TRUE(rename("beach"));
@@ -370,7 +370,7 @@ TEST_F(FileChanges, APhotoThatCannotBeReadMovesWithItsEdit)
 
 TEST_F(FileChanges, AnUnreadablePhotoGetsNoEditOfAnotherOne)
 {
-    files->read_only_folders.insert("D:/photos");
+    files->read_only_folders.insert(testPath("D:/photos"));
     setExposure(A, 1.0f);
     waitForSave();
     files->read_only_folders.clear();
@@ -443,14 +443,14 @@ TEST_F(FileChanges, GroupUndoReachesAMovedPhoto)
 
 TEST_F(FileChanges, SidecarOfTwoRawFilesStays)
 {
-    files->files["D:/photos/a.xmp"] = "xmp";
-    files->files["D:/photos/A.nef"] = "raw";
+    files->files[testPath("D:/photos/a.xmp")] = "xmp";
+    files->files[testPath("D:/photos/A.nef")] = "raw";
     addJpeg();
     const auto moved = move();
     ASSERT_TRUE(moved);
     EXPECT_TRUE(moved->others.empty());
     EXPECT_EQ(moved->left.size(), 2u);
-    EXPECT_TRUE(files->files.contains("D:/photos/a.xmp"));
+    EXPECT_TRUE(files->files.contains(testPath("D:/photos/a.xmp")));
     EXPECT_TRUE(files->files.contains(JPEG));
 }
 
@@ -477,15 +477,17 @@ TEST_F(FileChanges, EveryReasonForADoubtfulPair)
         files->files.erase(extra);
         return doubt;
     };
-    EXPECT_EQ(with("D:/photos/A.rw2"), PairDoubt::SeveralPhotos);
-    EXPECT_EQ(with("D:/photos/A.jpeg"), PairDoubt::SeveralJpegs);
-    EXPECT_EQ(with("D:/photos/a.jpg.xmp"), PairDoubt::HasOwnFiles);
+    EXPECT_EQ(with(testPath("D:/photos/A.rw2")), PairDoubt::SeveralPhotos);
+    EXPECT_EQ(with(testPath("D:/photos/A.jpeg")), PairDoubt::SeveralJpegs);
+    EXPECT_EQ(with(testPath("D:/photos/a.jpg.xmp")), PairDoubt::HasOwnFiles);
     files->times[JPEG] = files->times[A.path] + 60 * SECOND;
     EXPECT_EQ(doubtOfA(), PairDoubt::OtherFileTime);
     files->times[JPEG] = files->times[A.path] + 3 * SECOND;
     EXPECT_EQ(doubtOfA(), std::nullopt);
 
-    files->files[EXPORT_LIST] = R"({"files": [{"path": "D:\\photos\\a.JPG", "size": 1, "time": 2}]})";
+    std::ostringstream exported;
+    exported << R"({"files": [{"path": )" << fs::path(testPath("D:/photos/a.JPG")).make_preferred() << R"(, "size": 1, "time": 2}]})";
+    files->files[EXPORT_LIST] = exported.str();
     EXPECT_EQ(doubtOfA(), PairDoubt::Exported);
     files->files[EXPORT_LIST] = "{";
     EXPECT_EQ(doubtOfA(), PairDoubt::ExportsUnknown);
@@ -517,30 +519,30 @@ TEST_F(FileChanges, EveryReasonForADoubtfulPair)
 TEST_F(FileChanges, JpegsAreListedAndCheckedAgainBeforeTheyMove)
 {
     addJpeg();
-    files->files["D:/photos/2020/b.jpg"] = files->files["D:/photos/2020/b.CR2"] = "x";
+    files->files[testPath("D:/photos/2020/b.jpg")] = files->files[testPath("D:/photos/2020/b.CR2")] = "x";
     std::optional<core::PairedJpegs> listed;
-    core::listPairedJpegs(*workspace, "D:/photos", true, [&](auto result) { listed = std::move(*result); });
+    core::listPairedJpegs(*workspace, testPath("D:/photos"), true, [&](auto result) { listed = std::move(*result); });
     settle();
     ASSERT_EQ(listed->pairs.size(), 2u);
     EXPECT_FALSE(listed->pairs[0].doubt);
     EXPECT_TRUE(listed->pairs[1].doubt);
-    files->files["D:/photos/2021/c.jpg"] = files->files["D:/photos/2021/c.CR2"] = "x";
-    core::listPairedJpegs(*workspace, std::vector<fs::path>{"D:/photos", "D:/photos/2021"}, [&](auto result) { listed = std::move(*result); });
+    files->files[testPath("D:/photos/2021/c.jpg")] = files->files[testPath("D:/photos/2021/c.CR2")] = "x";
+    core::listPairedJpegs(*workspace, std::vector<fs::path>{testPath("D:/photos"), testPath("D:/photos/2021")}, [&](auto result) { listed = std::move(*result); });
     settle();
     ASSERT_EQ(listed->pairs.size(), 2u);
-    EXPECT_EQ(listed->pairs[1].jpeg, fs::path("D:/photos/2021/c.jpg")) << "nothing below the named folders";
+    EXPECT_EQ(listed->pairs[1].jpeg, fs::path(testPath("D:/photos/2021/c.jpg"))) << "nothing below the named folders";
 
     source->jpegs[JPEG].metadata.model = "changed";
     EXPECT_FALSE(finish(core::startMovingJpegs(*workspace, {JPEG}, "JPEG")));
     EXPECT_TRUE(files->files.contains(JPEG));
     EXPECT_FALSE(core::startMovingJpegs(*workspace, {JPEG}, "../x"));
     addJpeg();
-    files->files["D:/photos/JPEG/a.JPG"] = "older";
+    files->files[testPath("D:/photos/JPEG/a.JPG")] = "older";
     EXPECT_EQ(finish(core::startMovingJpegs(*workspace, {JPEG}, "JPEG")).error().code, ErrorCode::AlreadyExists);
-    files->files.erase("D:/photos/JPEG/a.JPG");
+    files->files.erase(testPath("D:/photos/JPEG/a.JPG"));
     const auto moved = finish(core::startMovingJpegs(*workspace, {JPEG}, "JPEG"));
     ASSERT_TRUE(moved) << moved.error().message;
-    EXPECT_TRUE(files->files.contains("D:/photos/JPEG/a.JPG"));
+    EXPECT_TRUE(files->files.contains(testPath("D:/photos/JPEG/a.JPG")));
 }
 
 class ToAnotherDrive : public FileChanges
@@ -551,7 +553,7 @@ protected:
         source->photos[THERE] = source->photos[A];
         addEdit();
         addJpeg(TIDIED);
-        files->files["D:/photos/a.xmp"] = "xmp";
+        files->files[testPath("D:/photos/a.xmp")] = "xmp";
         files->times[TIDIED] = files->times[A.path] = 7;
         for (const auto & [from, to] : PLACES)
             originals[from] = files->files[from];
@@ -560,7 +562,7 @@ protected:
 
     model::Result<MovedFiles> moveThere()
     {
-        return move("E:/other");
+        return move(testPath("E:/other"));
     }
 
     void expectWhole(bool in_old_place)
@@ -585,10 +587,10 @@ protected:
         start();
     }
 
-    const fs::path TIDIED = "D:/photos/JPEG/a.JPG";
-    const model::PhotoId THERE{"E:/other/a.CR2"};
+    const fs::path TIDIED = testPath("D:/photos/JPEG/a.JPG");
+    const model::PhotoId THERE{testPath("E:/other/a.CR2")};
     const std::map<fs::path, fs::path> PLACES = {{A.path, THERE.path}, {editOf(A), editOf(THERE)},
-        {TIDIED, "E:/other/JPEG/a.JPG"}, {"D:/photos/a.xmp", "E:/other/a.xmp"}};
+        {TIDIED, testPath("E:/other/JPEG/a.JPG")}, {testPath("D:/photos/a.xmp"), testPath("E:/other/a.xmp")}};
     std::map<fs::path, std::string> originals, before;
 };
 
@@ -604,7 +606,7 @@ TEST_F(ToAnotherDrive, EverythingGoesAlongAndTheOriginalsAreDeleted)
     EXPECT_FALSE(hasTemporaryFiles());
     EXPECT_TRUE(files->recycled.empty());
     EXPECT_EQ(files->times[THERE.path], 7);
-    EXPECT_EQ(files->times["E:/other/JPEG/a.JPG"], 7);
+    EXPECT_EQ(files->times[testPath("E:/other/JPEG/a.JPG")], 7);
     EXPECT_EQ(count(EventType::PhotoMoved), 1);
     EXPECT_EQ(loaded(THERE).state()->tone.exposure, 1.0f);
 }
@@ -643,7 +645,7 @@ TEST_F(ToAnotherDrive, ACrashOrFailureAtAnyStepLosesNothing)
             {
                 EXPECT_EQ(moved->is_copy, is_old);
                 EXPECT_EQ(moved->isComplete(), !is_old && !files->files.contains(TIDIED) && !files->files.contains(editOf(A)) &&
-                    !files->files.contains("D:/photos/a.xmp"));
+                    !files->files.contains(testPath("D:/photos/a.xmp")));
             }
             else if (!crash)
                 EXPECT_EQ(files->files, before);
@@ -670,7 +672,7 @@ TEST_F(ToAnotherDrive, WhenTheOriginalsCannotBeDeletedBothArePhotos)
             EXPECT_EQ(files->files[to], originals[from]) << to;
         EXPECT_EQ(count(EventType::PhotoMoved), 0);
         EXPECT_EQ(workspace->find(A), &document);
-        std::erase_if(files->files, [](const auto & other) { return other.first.root_name() == "E:"; });
+        std::erase_if(files->files, [](const auto & other) { return driveOf(other.first) == "E:"; });
         files->folders.clear();
     }
     files->write_protected = {A.path};
@@ -693,7 +695,7 @@ TEST_F(ToAnotherDrive, AFileThatChangesIsNeverDeleted)
     files->before_removing = nullptr;
 
     again();
-    ASSERT_TRUE(core::startMoving(*workspace, {A}, "E:/other"));
+    ASSERT_TRUE(core::startMoving(*workspace, {A}, testPath("E:/other")));
     startFilesMoving();
     files->files[TIDIED] = "changed";
     settle();
@@ -701,9 +703,9 @@ TEST_F(ToAnotherDrive, AFileThatChangesIsNeverDeleted)
     EXPECT_FALSE(files->files.contains(THERE.path) || hasTemporaryFiles());
 
     again();
-    ASSERT_TRUE(core::startMoving(*workspace, {A}, "E:/other"));
+    ASSERT_TRUE(core::startMoving(*workspace, {A}, testPath("E:/other")));
     startFilesMoving();
-    files->files["D:/photos/a.CR2.xmp"] = "new";
+    files->files[testPath("D:/photos/a.CR2.xmp")] = "new";
     settle();
     expectWhole(true);
     EXPECT_FALSE(files->files.contains(THERE.path) || hasTemporaryFiles());
@@ -723,7 +725,7 @@ TEST_F(ToAnotherDrive, NothingHappensWhenACopyIsNotTheSameOrHasNoRoom)
 
 TEST_F(ToAnotherDrive, EditingGoesOnUntilTheCopyIsThere)
 {
-    ASSERT_TRUE(core::startMoving(*workspace, {A}, "E:/other"));
+    ASSERT_TRUE(core::startMoving(*workspace, {A}, testPath("E:/other")));
     workspace->runPending();
     ASSERT_EQ(workers->waiting.size(), 1u);
     setExposure(A, 3.0f);
@@ -736,10 +738,10 @@ TEST_F(ToAnotherDrive, EditingGoesOnUntilTheCopyIsThere)
 
 TEST_F(ToAnotherDrive, CancelStopsInTheMiddleOfAPhoto)
 {
-    const uint64_t job = core::startMoving(*workspace, {A, B}, "E:/other").value();
+    const uint64_t job = core::startMoving(*workspace, {A, B}, testPath("E:/other")).value();
     for (const bool is_copied : {false, true})
     {
-        const uint64_t number = is_copied ? core::startMoving(*workspace, {A}, "E:/other").value() : job;
+        const uint64_t number = is_copied ? core::startMoving(*workspace, {A}, testPath("E:/other")).value() : job;
         workspace->runPending();
         ASSERT_EQ(workers->waiting.size(), 1u);
         if (is_copied)
@@ -758,8 +760,8 @@ TEST_F(ToAnotherDrive, CancelStopsInTheMiddleOfAPhoto)
 
 TEST_F(ToAnotherDrive, OldTemporaryFilesAreRemovedOnlyWhenTheirContentIsSafe)
 {
-    const fs::path part = "E:/other/a.CR2.12345678-1.pixellight-copying", other = "E:/other/a.CR2.12345678-2.pixellight-copying",
-        of_another = "E:/other/b.CR2.12345678-3.pixellight-copying";
+    const fs::path part = testPath("E:/other/a.CR2.12345678-1.pixellight-copying"), other = testPath("E:/other/a.CR2.12345678-2.pixellight-copying"),
+        of_another = testPath("E:/other/b.CR2.12345678-3.pixellight-copying");
     files->files[part] = originals[A.path].substr(0, 5);
     files->files[other] = "something else";
     files->files[of_another] = "x";
@@ -880,12 +882,12 @@ TEST_F(FileChanges, OnARealDisk)
 
 TEST_F(FileChanges, AJpegInAFolderNamedJpgGoesWithItsPhotoAndANewFolderIsNamedJPEG)
 {
-    const fs::path tidied = "D:/photos/jpg/a.JPG";
+    const fs::path tidied = testPath("D:/photos/jpg/a.JPG");
     addJpeg(tidied);
     const auto moved = move();
     ASSERT_TRUE(moved) << moved.error().message;
     EXPECT_FALSE(files->files.contains(tidied));
-    EXPECT_TRUE(files->files.contains("D:/other/JPEG/a.JPG"));
-    files->files["D:/photos/jpg/x.JPG"] = files->files["D:/photos/jpeg/x.JPG"] = "";
-    EXPECT_EQ(core::findJpegSubfolder(*files, "D:/photos"), fs::path("D:/photos/jpeg"));
+    EXPECT_TRUE(files->files.contains(testPath("D:/other/JPEG/a.JPG")));
+    files->files[testPath("D:/photos/jpg/x.JPG")] = files->files[testPath("D:/photos/jpeg/x.JPG")] = "";
+    EXPECT_EQ(core::findJpegSubfolder(*files, testPath("D:/photos")), fs::path(testPath("D:/photos/jpeg")));
 }

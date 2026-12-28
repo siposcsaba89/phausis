@@ -18,7 +18,7 @@ using core::Value;
 using std::chrono::local_seconds;
 
 const local_seconds NOON = std::chrono::local_days(std::chrono::year(2020) / 8 / 1) + 12h;
-const fs::path PHOTOS = "D:/pictures", DAY_FOLDER = "D:/pictures/2020/2020_08_01";
+const fs::path PHOTOS = testPath("D:/pictures"), DAY_FOLDER = testPath("D:/pictures/2020/2020_08_01");
 
 class CameraTest : public WorkspaceTest
 {
@@ -267,13 +267,13 @@ TEST_F(CameraTest, CommandsFindTheCamera)
     };
     EXPECT_TRUE(call("list_import_sources", {}));
     EXPECT_EQ(camera->opened, 0) << "only the list of new photos opens it";
-    EXPECT_TRUE(call("list_new_photos", {{"source", "camera"}, {"folder", "D:/pictures"}}));
+    EXPECT_TRUE(call("list_new_photos", {{"source", "camera"}, {"folder", testPath("D:/pictures")}}));
     EXPECT_EQ(camera->opened, 1);
-    EXPECT_FALSE(call("list_new_photos", {{"source", "camera:Nikon"}, {"folder", "D:/pictures"}}));
+    EXPECT_FALSE(call("list_new_photos", {{"source", "camera:Nikon"}, {"folder", testPath("D:/pictures")}}));
     cameras->connect("Canon EOS R6", camera);
-    EXPECT_FALSE(call("list_new_photos", {{"source", "camera"}, {"folder", "D:/pictures"}})) << "which one?";
-    EXPECT_TRUE(call("list_new_photos", {{"source", "camera:Canon EOS R6"}, {"folder", "D:/pictures"}}));
-    const Value::Object from_camera{{"source", "camera:Canon EOS R6"}, {"folder", "D:/pictures"}};
+    EXPECT_FALSE(call("list_new_photos", {{"source", "camera"}, {"folder", testPath("D:/pictures")}})) << "which one?";
+    EXPECT_TRUE(call("list_new_photos", {{"source", "camera:Canon EOS R6"}, {"folder", testPath("D:/pictures")}}));
+    const Value::Object from_camera{{"source", "camera:Canon EOS R6"}, {"folder", testPath("D:/pictures")}};
     const auto with = [&](Value::Object more) {
         model::append(more, from_camera);
         return more;
@@ -291,7 +291,7 @@ TEST_F(CameraTest, CommandsFindTheCamera)
     EXPECT_FALSE(call("mark_days_imported", {{"source", "camera:Canon EOS R6"}})) << "of what?";
     EXPECT_TRUE(call("mark_days_imported", {{"source", "camera:Canon EOS R6"}, {"photos", Value::List{file}}}));
     EXPECT_EQ(imported->entries.size(), 4u);
-    EXPECT_FALSE(call("list_new_photos", {{"source", "Canon EOS R6"}, {"folder", "D:/pictures"}})) << "not a full path";
+    EXPECT_FALSE(call("list_new_photos", {{"source", "Canon EOS R6"}, {"folder", testPath("D:/pictures")}})) << "not a full path";
 }
 
 TEST_F(CameraTest, PreviewsShowPhotosBeforeTheImport)
@@ -360,7 +360,7 @@ TEST_F(CameraTest, ImportEndsWhenTheCameraIsSilentAndKeepsWhatIsComplete)
     std::optional<model::Result<Value>> answer;
     const auto call = [&](const char * command) {
         answer.reset();
-        core::run(*workspace, command, {{"source", "camera"}, {"folder", "D:/pictures"}}, Actor::Ai,
+        core::run(*workspace, command, {{"source", "camera"}, {"folder", testPath("D:/pictures")}}, Actor::Ai,
             [&](model::Result<Value> result) { answer = std::move(result); });
         runUntil([&] { return answer.has_value(); });
     };

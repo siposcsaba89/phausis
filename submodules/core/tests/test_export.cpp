@@ -8,8 +8,8 @@ namespace
 {
 using core::Value;
 
-const fs::path FOLDER = "D:/exports";
-const model::PhotoId SAME_NAME{"D:/photos/a.DNG"};
+const fs::path FOLDER = testPath("D:/exports");
+const model::PhotoId SAME_NAME{testPath("D:/photos/a.DNG")};
 
 class Export : public WorkspaceTest
 {
@@ -50,8 +50,8 @@ protected:
 
 TEST_F(Export, JobWritesEveryPhotoItCanReadAndNoEditFile)
 {
-    const Value started = call("export_start", {{"photos", Value::List{"D:/photos/a.CR2", "D:/photos/missing.CR2",
-        "D:/photos/b.CR2"}}, {"folder", "D:/exports/"}, {"longest_side", 300}, {"quality", 80}});
+    const Value started = call("export_start", {{"photos", Value::List{testPath("D:/photos/a.CR2"), testPath("D:/photos/missing.CR2"),
+        testPath("D:/photos/b.CR2")}}, {"folder", testPath("D:/exports/")}, {"longest_side", 300}, {"quality", 80}});
     EXPECT_EQ(*started.find("state"), Value("running"));
     const Value status = call("job_status", {{"job", *started.find("job")}});
     EXPECT_EQ(*status.find("state"), Value("finished"));
@@ -69,7 +69,7 @@ TEST_F(Export, JobWritesEveryPhotoItCanReadAndNoEditFile)
 TEST_F(Export, TiffIsMadeFromSixteenBits)
 {
     files->files[FOLDER / "a.tif"] = "foreign";
-    call("export_start", {{"photos", Value::List{"D:/photos/a.CR2"}}, {"folder", "D:/exports/"}, {"longest_side", 300},
+    call("export_start", {{"photos", Value::List{testPath("D:/photos/a.CR2")}}, {"folder", testPath("D:/exports/")}, {"longest_side", 300},
         {"format", "tiff"}});
     EXPECT_EQ(files->files.at(FOLDER / "a (2).tif"), "300x200 16 bits sRGB, metadata");
     EXPECT_EQ(files->files.at(FOLDER / "a.tif"), "foreign");
@@ -123,7 +123,7 @@ TEST_F(Export, ClosingFinishesTheFileBeingWrittenAndCancelsTheRest)
 TEST_F(Export, TwoAtOnceKeepTheirErrorsNamesAndTheCancel)
 {
     renderer->has_little_memory = false;
-    const model::PhotoId missing{"D:/photos/missing.CR2"};
+    const model::PhotoId missing{testPath("D:/photos/missing.CR2")};
     const uint64_t with_error = core::startExport(*workspace, {A, missing, B}, {FOLDER}).value();
     workspace->runPending();
     ASSERT_EQ(workers->waiting.size(), 2u);
@@ -197,7 +197,7 @@ TEST_F(Export, PreviewIsEncodedOnAWorker)
     EXPECT_EQ(preview->revision, loaded(A).revision());
     EXPECT_EQ(renderer->requests.back().region, (model::Rect{0.5f, 0.0f, 0.5f, 1.0f}));
 
-    const Value large = call("render_preview", {{"photo", "D:/photos/a.CR2"}, {"longest_side", 5000}});
+    const Value large = call("render_preview", {{"photo", testPath("D:/photos/a.CR2")}, {"longest_side", 5000}});
     EXPECT_EQ(*large.find("width"), Value(600));
     EXPECT_FALSE(std::get<Value::Bytes>(large.find("image")->data).empty());
     EXPECT_EQ(std::get<Value::List>(large.find("histogram")->find("red")->data).size(), 256u);
@@ -205,7 +205,7 @@ TEST_F(Export, PreviewIsEncodedOnAWorker)
 
 TEST_F(Export, PhotoInfoHasTheUprightSize)
 {
-    const Value info = call("get_photo_info", {{"photo", "D:/photos/b.CR2"}});
+    const Value info = call("get_photo_info", {{"photo", testPath("D:/photos/b.CR2")}});
     EXPECT_EQ(*info.find("width"), Value(400));
     EXPECT_EQ(*info.find("height"), Value(600));
 }
@@ -214,13 +214,13 @@ TEST_F(Export, ListPhotosFindsSavedEditsAndLoadsNothing)
 {
     setExposure(B, 1.0f);
     waitForSave();
-    files->read_only_folders.insert("D:/photos");
+    files->read_only_folders.insert(testPath("D:/photos"));
     setExposure(C, 1.0f);
     waitForSave();
-    files->files["D:/photos/notes.txt"] = "";
+    files->files[testPath("D:/photos/notes.txt")] = "";
     const std::map<model::PhotoId, int> reads = source->reads;
     std::vector<std::pair<std::string, bool>> photos;
-    const Value listed = call("list_photos", {{"folder", "D:/photos/"}});
+    const Value listed = call("list_photos", {{"folder", testPath("D:/photos/")}});
     for (const Value & photo : std::get<Value::List>(listed.find("photos")->data))
         photos.push_back({core::toUtf8(fs::path(std::get<std::string>(photo.find("photo")->data)).filename()),
             std::get<bool>(photo.find("has_edit")->data)});

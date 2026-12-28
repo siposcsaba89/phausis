@@ -87,13 +87,13 @@ protected:
 
     bool busy = false;
     int opened = 0;
-    std::vector<fs::path> folders{"D:/photos"};
+    std::vector<fs::path> folders{testPath("D:/photos")};
     std::vector<Json> sent;
     std::weak_ptr<core::Workspace> current;
     std::unique_ptr<mcp::Server> server;
 };
 
-const Json PHOTO{{"photo", "D:/photos/a.CR2"}};
+const Json PHOTO{{"photo", testPath("D:/photos/a.CR2")}};
 }
 
 TEST_F(ServerTest, SameScriptAsWithTheFunctionsGivesTheSameEdits)
@@ -165,8 +165,8 @@ TEST_F(ServerTest, MalformedMessagesGiveErrors)
     for (int i = 0; i < 1000; ++i)
         deep = Json::array({deep});
     for (const Json & arguments : {Json::object(), Json{{"photo", 5}}, Json{{"photo", "a.CR2"}}, Json{{"photo", deep}},
-             Json{{"photo", "D:/photos/a.CR2"}, {"more", 1}}, Json{{"photo", std::string("D:/photos/\0a", 12)}},
-             Json{{"photo", "D:/other/a.CR2"}}, Json{{"photo", "\\\\server\\photos\\a.CR2"}}})
+             Json{{"photo", testPath("D:/photos/a.CR2")}, {"more", 1}}, Json{{"photo", std::string("D:/photos/\0a", 12)}},
+             Json{{"photo", testPath("D:/other/a.CR2")}}, Json{{"photo", "\\\\server\\photos\\a.CR2"}}})
         EXPECT_TRUE(ask(toolCall("undo", arguments))["result"]["isError"].get<bool>()) << arguments.dump().substr(0, 100);
 
     sent.clear();
@@ -227,14 +227,14 @@ TEST_F(ServerTest, NeedsAFolderAndTheLock)
     EXPECT_TRUE(result["isError"].get<bool>());
     EXPECT_NE(result["content"][0]["text"].get<std::string>().find("mcp_allow"), std::string::npos);
 
-    folders = {"D:/photos"};
+    folders = {testPath("D:/photos")};
     busy = true;
     result = ask(toolCall("get_edit", PHOTO))["result"];
     EXPECT_EQ(result["structuredContent"]["error"]["message"].get<std::string>(), common::ALREADY_RUNNING);
     busy = false;
     EXPECT_FALSE(ask(toolCall("get_edit", PHOTO))["result"]["isError"].get<bool>());
 
-    ask(toolCall("set_params", {{"photo", "D:/photos/a.CR2"}, {"params", {{"exposure", 1.5}}}}));
+    ask(toolCall("set_params", {{"photo", testPath("D:/photos/a.CR2")}, {"params", {{"exposure", 1.5}}}}));
     EXPECT_FALSE(current.expired());
     now += 1h;
     finish();
@@ -247,9 +247,9 @@ TEST_F(ServerTest, NeedsAFolderAndTheLock)
 TEST_F(ServerTest, RecyclingIsNotOffered)
 {
     ASSERT_TRUE(core::findCommand("recycle_photos")->needs_confirmation);
-    EXPECT_EQ(errorOf(toolCall("recycle_photos", {{"photos", {"D:/photos/a.CR2"}}})), -32602);
+    EXPECT_EQ(errorOf(toolCall("recycle_photos", {{"photos", {testPath("D:/photos/a.CR2")}}})), -32602);
     EXPECT_TRUE(files->files.contains(A.path));
-    const Json outside = ask(toolCall("move_photos", {{"photos", {"D:/photos/a.CR2"}}, {"folder", "D:/other"}}))["result"];
+    const Json outside = ask(toolCall("move_photos", {{"photos", {testPath("D:/photos/a.CR2")}}, {"folder", testPath("D:/other")}}))["result"];
     EXPECT_EQ(outside["structuredContent"]["error"]["code"], "access_denied");
 }
 
@@ -266,8 +266,8 @@ TEST_F(ServerTest, CancelledCallsGetNoAnswer)
 TEST_F(ServerTest, PreviewsOfNewPhotosAreSeveralPictures)
 {
     source->pictures[A] = source->pictures[B] = {{2, 1}, model::OutputFormat::Rgb8, std::vector<std::byte>(6)};
-    const Json result = ask(toolCall("preview_new_photos", {{"source", "D:/photos"},
-        {"photos", {"D:/photos/a.CR2", "D:/photos/c.CR2", "D:/photos/b.CR2"}}}))["result"];
+    const Json result = ask(toolCall("preview_new_photos", {{"source", testPath("D:/photos")},
+        {"photos", {testPath("D:/photos/a.CR2"), testPath("D:/photos/c.CR2"), testPath("D:/photos/b.CR2")}}}))["result"];
     ASSERT_FALSE(result["isError"].get<bool>()) << result.dump();
     const Json & content = result["content"];
     ASSERT_EQ(content.size(), 5u);
@@ -277,12 +277,12 @@ TEST_F(ServerTest, PreviewsOfNewPhotosAreSeveralPictures)
     const Json & pictures = result["structuredContent"]["pictures"];
     EXPECT_FALSE(pictures[0].contains("image"));
     EXPECT_EQ(pictures[1]["state"], "failed");
-    EXPECT_TRUE(ask(toolCall("preview_new_photos", {{"source", "D:/other"}, {"photos", {"D:/other/a.CR2"}}}))["result"]["isError"].get<bool>());
+    EXPECT_TRUE(ask(toolCall("preview_new_photos", {{"source", testPath("D:/other")}, {"photos", {testPath("D:/other/a.CR2")}}}))["result"]["isError"].get<bool>());
 }
 
 TEST_F(ServerTest, PreviewIsAPictureWithNumbers)
 {
-    const Json result = ask(toolCall("render_preview", {{"photo", "D:/photos/a.CR2"}, {"longest_side", 800}}))["result"];
+    const Json result = ask(toolCall("render_preview", {{"photo", testPath("D:/photos/a.CR2")}, {"longest_side", 800}}))["result"];
     ASSERT_FALSE(result["isError"].get<bool>()) << result.dump();
     EXPECT_EQ(result["content"][0]["type"], "image");
     EXPECT_EQ(result["content"][0]["mimeType"], "image/jpeg");

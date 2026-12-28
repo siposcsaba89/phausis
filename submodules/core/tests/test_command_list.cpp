@@ -8,7 +8,7 @@ namespace
 {
 using core::Value;
 
-const std::string PHOTO = "D:/photos/a.CR2", OTHER = "D:/photos/b.CR2";
+const std::string PHOTO = testPath("D:/photos/a.CR2"), OTHER = testPath("D:/photos/b.CR2");
 /// They change files or jobs, but no edit.
 const std::set<std::string_view> CHANGE_NO_EDIT = {"export_start", "job_cancel", "move_photos", "rename_photo",
     "rename_photos", "recycle_photos", "move_paired_jpegs", "create_folder", "delete_empty_folder",
@@ -159,31 +159,31 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"get_history", {{"photo", PHOTO}}},
         {"go_to_history", {{"photo", PHOTO}, {"position", 0}}},
         {"copy_settings", {{"from", PHOTO}, {"to", OTHER}, {"settings", Value::List{"exposure", "tint"}}}},
-        {"list_photos", {{"folder", "D:/photos"}}},
-        {"list_folders", {{"folder", "D:/photos"}}},
+        {"list_photos", {{"folder", testPath("D:/photos")}}},
+        {"list_folders", {{"folder", testPath("D:/photos")}}},
         {"render_preview", {{"photo", PHOTO}, {"longest_side", 800}}},
-        {"export_start", {{"photos", Value::List{PHOTO}}, {"folder", "D:/exports"}}},
+        {"export_start", {{"photos", Value::List{PHOTO}}, {"folder", testPath("D:/exports")}}},
         {"copy_settings_many", {{"from", OTHER}, {"photos", Value::List{PHOTO}}, {"settings", Value::List{"exposure"}}}},
         {"set_params_many", {{"photos", Value::List{PHOTO}}, {"params", Value::Object{{"exposure", 4}}}}},
         {"reset_params_many", {{"photos", Value::List{PHOTO}}, {"params", Value::List{"exposure"}}}},
         {"auto_white_balance_many", {{"photos", Value::List{PHOTO}}}},
         {"rate_photos", {{"photos", Value::List{PHOTO}}, {"rating", 3}}},
-        {"move_photos", {{"photos", Value::List{"D:/photos/c.CR2"}}, {"folder", "D:/other"}}},
+        {"move_photos", {{"photos", Value::List{testPath("D:/photos/c.CR2")}}, {"folder", testPath("D:/other")}}},
         {"rename_photo", {{"photo", OTHER}, {"name", "x"}}},
-        {"preview_rename_photos", {{"photos", Value::List{"D:/photos/x.CR2"}}, {"date", false}, {"place", "y"}, {"number", "none"}}},
-        {"rename_photos", {{"photos", Value::List{"D:/photos/x.CR2"}}, {"date", false}, {"place", "y"}, {"number", "none"}}},
-        {"recycle_photos", {{"photos", Value::List{"D:/photos/c.CR2"}}}},
-        {"list_paired_jpegs", {{"folder", "D:/photos"}, {"subfolders", true}}},
-        {"move_paired_jpegs", {{"jpegs", Value::List{"D:/photos/a.jpg"}}}},
-        {"create_folder", {{"folder", "D:/photos"}, {"name", "new"}}},
-        {"delete_empty_folder", {{"folder", "D:/photos/new"}}},
+        {"preview_rename_photos", {{"photos", Value::List{testPath("D:/photos/x.CR2")}}, {"date", false}, {"place", "y"}, {"number", "none"}}},
+        {"rename_photos", {{"photos", Value::List{testPath("D:/photos/x.CR2")}}, {"date", false}, {"place", "y"}, {"number", "none"}}},
+        {"recycle_photos", {{"photos", Value::List{testPath("D:/photos/c.CR2")}}}},
+        {"list_paired_jpegs", {{"folder", testPath("D:/photos")}, {"subfolders", true}}},
+        {"move_paired_jpegs", {{"jpegs", Value::List{testPath("D:/photos/a.jpg")}}}},
+        {"create_folder", {{"folder", testPath("D:/photos")}, {"name", "new"}}},
+        {"delete_empty_folder", {{"folder", testPath("D:/photos/new")}}},
         {"list_import_sources", {}},
-        {"list_new_photos", {{"source", "D:/photos"}, {"folder", "D:/other"}}},
-        {"preview_new_photos", {{"source", "D:/photos"}, {"photos", Value::List{PHOTO}}}},
-        {"import_photos", {{"source", "D:/photos"}, {"folder", "D:/other"}}},
-        {"read_collection", {{"folder", "D:/photos"}}},
-        {"mark_days_imported", {{"source", "D:/photos"}, {"days", Value::List{"2020-08-01"}}}},
-        {"find_photos", {{"folder", "D:/photos"}, {"min_iso", 100}}},
+        {"list_new_photos", {{"source", testPath("D:/photos")}, {"folder", testPath("D:/other")}}},
+        {"preview_new_photos", {{"source", testPath("D:/photos")}, {"photos", Value::List{PHOTO}}}},
+        {"import_photos", {{"source", testPath("D:/photos")}, {"folder", testPath("D:/other")}}},
+        {"read_collection", {{"folder", testPath("D:/photos")}}},
+        {"mark_days_imported", {{"source", testPath("D:/photos")}, {"days", Value::List{"2020-08-01"}}}},
+        {"find_photos", {{"folder", testPath("D:/photos")}, {"min_iso", 100}}},
         {"measure_sharpness", {{"photos", Value::List{PHOTO}}}},
         {"list_presets", {}},
         {"save_preset", {{"photo", PHOTO}, {"name", "Soft"}}},
@@ -195,8 +195,8 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"use_look", {{"id", "Mine #0@1"}}},
         {"rename_look", {{"id", "Mine #0@1"}, {"label", "Soft"}}},
         {"delete_look", {{"id", "Mine #0@1"}}},
-        {"import_look", {{"file", "D:/photos/look.json"}}},
-        {"export_look", {{"id", "Mine #0@1"}, {"folder", "D:/other"}}},
+        {"import_look", {{"file", testPath("D:/photos/look.json")}}},
+        {"export_look", {{"id", "Mine #0@1"}, {"folder", testPath("D:/other")}}},
         {"check_look_photos", {{"photos", Value::List{PHOTO}}}},
         {"learn_look", {{"photos", Value::List{PHOTO}}}},
         {"job_status", {{"job", 1}}},
@@ -397,10 +397,10 @@ TEST_F(CommandList, CopyReportsWhatWasSkipped)
 TEST_F(CommandList, WrongNamesAndMissingArgumentsAreNamed)
 {
     expectError("export_all", {{"photo", PHOTO}}, "export_all", ErrorCode::NotFound);
-    expectError("export_start", {{"photos", Value::List{}}, {"folder", "D:/exports"}}, "photos needs");
-    expectError("export_start", {{"photos", Value::List{"a.CR2"}}, {"folder", "D:/exports"}}, "photos[0] must be the full");
+    expectError("export_start", {{"photos", Value::List{}}, {"folder", testPath("D:/exports")}}, "photos needs");
+    expectError("export_start", {{"photos", Value::List{"a.CR2"}}, {"folder", testPath("D:/exports")}}, "photos[0] must be the full");
     expectError("export_start", {{"photos", Value::List{PHOTO}}, {"folder", "exports"}}, "folder must be the full");
-    expectError("export_start", {{"photos", Value::List{PHOTO}}, {"folder", "D:/exports"}, {"replace", 1}}, "true or false");
+    expectError("export_start", {{"photos", Value::List{PHOTO}}, {"folder", testPath("D:/exports")}, {"replace", 1}}, "true or false");
     expectError("render_preview", {{"photo", PHOTO}, {"longest_side", 800}, {"region", Value::Object{{"x", 0}}}},
         "region.y is missing");
     expectError("job_status", {{"job", 7}}, "no job 7", ErrorCode::NotFound);
@@ -424,8 +424,8 @@ TEST_F(CommandList, WrongTypesAreNamed)
     expectError("undo", {{"photo", Value()}}, "photo must be a text");
     expectError("undo", {{"photo", "a.CR2"}}, "photo must be the full path");
     expectError("undo", {{"photo", ""}}, "photo must be the full path");
-    expectError("undo", {{"photo", "D:/photos/"}}, "photo must be the full path");
-    expectError("undo", {{"photo", std::string("D:/photos/a.CR2\0.jpg", 20)}}, "photo must not contain control");
+    expectError("undo", {{"photo", testPath("D:/photos/")}}, "photo must be the full path");
+    expectError("undo", {{"photo", testPath(std::string_view("D:/photos/a.CR2\0.jpg", 20))}}, "photo must not contain control");
     expectError("set_params", {{"photo", PHOTO}, {"params", 1}}, "params must be an object");
     expectError("reset_params", {{"photo", PHOTO}, {"params", "exposure"}}, "params must be a list");
     expectBadParam("exposure", "1.0", "params.exposure must be a number");
@@ -481,7 +481,7 @@ TEST_F(CommandList, InvalidUtf8IsRejectedAndNeverRepeated)
     {
         const std::pair<std::string, Value::Object> calls[] = {
             {"undo" + bad, {{"photo", PHOTO}}},
-            {"undo", {{"photo", "D:/photos/" + bad}}},
+            {"undo", {{"photo", testPath("D:/photos/") + bad}}},
             {"undo", {{"photo", PHOTO}, {bad, 1}}},
             {"set_profile", {{"photo", PHOTO}, {"profile", bad + "@1"}}},
             {"set_params", {{"photo", PHOTO}, {"params", Value::Object{{bad, 1}}}}},
@@ -494,7 +494,7 @@ TEST_F(CommandList, InvalidUtf8IsRejectedAndNeverRepeated)
             EXPECT_EQ(result.error().message.find(bad), std::string::npos) << result.error().message;
         }
     }
-    const model::PhotoId photo{fs::path(u8"D:/photos/Árvíztűrő 照片.CR2")};
+    const model::PhotoId photo{fs::path(testPath("D:/photos")) / fs::path(u8"Árvíztűrő 照片.CR2")};
     addPhoto(photo);
     EXPECT_EQ(text(*get("get_photo_info", {{"photo", core::toUtf8(photo.path)}}).find("name")),
               core::toUtf8(photo.path.filename()));
@@ -517,14 +517,14 @@ TEST_F(CommandList, TextFromFilesIsLimitedAndCleaned)
     const Value edit = get("get_edit");
     EXPECT_LT(text(*edit.find("settings")->find("profile")).size(), 210u);
     EXPECT_EQ(*edit.find("profile_missing"), Value(true));
-    const auto failed = call("undo", {{"photo", "D:/photos/" + std::string(5000, 'n')}});
+    const auto failed = call("undo", {{"photo", testPath("D:/photos/") + std::string(5000, 'n')}});
     ASSERT_FALSE(failed);
     EXPECT_LT(failed.error().message.size(), 1010u);
 }
 
 TEST_F(CommandList, AJpegIsOnlyShown)
 {
-    const model::PhotoId photo{"D:/photos/lone.JPG"};
+    const model::PhotoId photo{testPath("D:/photos/lone.JPG")};
     model::PhotoInfo info = photoInfo();
     info.is_finished = true;
     info.sensor.size = {4, 2};
@@ -532,16 +532,16 @@ TEST_F(CommandList, AJpegIsOnlyShown)
     info.orientation = color::Orientation::Rotate90;
     addPhoto(photo, info);
     source->pictures[photo] = {{4, 2}, model::OutputFormat::Rgb8, std::vector(4 * 2 * 3, std::byte(255))};
-    const Value::Object arguments{{"photo", "D:/photos/lone.JPG"}};
-    for (const Value & described : {get("get_photo_info", arguments), list(*get("list_photos", {{"folder", "D:/photos"}}).find("photos")).back(),
-             list(*get("find_photos", {{"folder", "D:/photos"}, {"kind", "jpeg"}}).find("photos")).back()})
+    const Value::Object arguments{{"photo", testPath("D:/photos/lone.JPG")}};
+    for (const Value & described : {get("get_photo_info", arguments), list(*get("list_photos", {{"folder", testPath("D:/photos")}}).find("photos")).back(),
+             list(*get("find_photos", {{"folder", testPath("D:/photos")}, {"kind", "jpeg"}}).find("photos")).back()})
     {
         EXPECT_EQ(*described.find("kind"), Value("jpeg"));
         EXPECT_EQ(*described.find("editable"), Value(false));
     }
     EXPECT_EQ(*get("get_photo_info").find("editable"), Value(true));
 
-    const Value preview = get("render_preview", {{"photo", "D:/photos/lone.JPG"}, {"longest_side", 800}, {"region",
+    const Value preview = get("render_preview", {{"photo", testPath("D:/photos/lone.JPG")}, {"longest_side", 800}, {"region",
         Value::Object{{"x", 0.0}, {"y", 0.5}, {"width", 1.0}, {"height", 0.5}}}});
     EXPECT_EQ(*preview.find("width"), Value(2));
     EXPECT_EQ(*preview.find("height"), Value(2));
@@ -574,7 +574,7 @@ TEST_F(CommandList, WaitsForItsPlaceAndReportsClosing)
     core::run(*workspace, "undo", {}, Actor::User, nullptr);
     settle();
     workspace->close();
-    for (const char * photo : {"D:/photos/a.CR2", "bad"})
+    for (const std::string & photo : {testPath("D:/photos/a.CR2"), std::string("bad")})
         core::run(*workspace, "undo", {{"photo", photo}}, Actor::User, [&](const auto & result) {
             EXPECT_EQ(result.error().code, ErrorCode::Cancelled);
             ++calls;

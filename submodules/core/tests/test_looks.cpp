@@ -9,7 +9,7 @@ namespace
 {
 using core::Value;
 
-const std::string PHOTO = "D:/photos/a.CR2";
+const std::string PHOTO = testPath("D:/photos/a.CR2");
 
 class Looks : public WorkspaceTest
 {
@@ -69,7 +69,7 @@ TEST_F(Looks, AnEditedPhotoKeepsItsLookAndADeletedOneComesBack)
 
 TEST_F(Looks, LearningReportsAndSavesWithoutUsing)
 {
-    const Value::Object arguments{{"folder", "D:/photos"}};
+    const Value::Object arguments{{"folder", testPath("D:/photos")}};
     const auto job = call("learn_look", arguments);
     ASSERT_TRUE(job) << job.error().message;
     const auto status = call("job_status", {{"job", *job->find("job")}});
@@ -131,7 +131,7 @@ TEST_F(Looks, TheWishChoosesTheGroup)
 
 TEST_F(Looks, CheckingChangesNothing)
 {
-    const auto job = call("check_look_photos", {{"folder", "D:/photos"}});
+    const auto job = call("check_look_photos", {{"folder", testPath("D:/photos")}});
     ASSERT_TRUE(job) << job.error().message;
     const auto status = call("job_status", {{"job", *job->find("job")}});
     const Value & result = std::get<Value::List>(status->find("photos")->data).at(0);
@@ -142,10 +142,10 @@ TEST_F(Looks, CheckingChangesNothing)
 
 TEST_F(Looks, HiddenFoldersAreLeftOut)
 {
-    const fs::path hidden = fs::path("D:/photos/hidden"), visible = fs::path("D:/photos/trip");
+    const fs::path hidden = fs::path(testPath("D:/photos/hidden")), visible = fs::path(testPath("D:/photos/trip"));
     files->files[hidden / "x.CR2"] = files->files[visible / "y.CR2"] = "x";
     files->hidden_folders = {hidden};
-    ASSERT_TRUE(call("check_look_photos", {{"folder", "D:/photos"}, {"subfolders", true}}));
+    ASSERT_TRUE(call("check_look_photos", {{"folder", testPath("D:/photos")}, {"subfolders", true}}));
     EXPECT_TRUE(std::ranges::contains(fitter->photos, model::PhotoId{visible / "y.CR2"}));
     EXPECT_FALSE(std::ranges::contains(fitter->photos, model::PhotoId{hidden / "x.CR2"}));
 }

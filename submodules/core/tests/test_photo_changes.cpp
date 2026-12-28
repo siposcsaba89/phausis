@@ -4,7 +4,7 @@
 
 namespace
 {
-const model::PhotoId MISSING{"D:/photos/missing.CR2"};
+const model::PhotoId MISSING{testPath("D:/photos/missing.CR2")};
 
 class PhotoChanges : public WorkspaceTest
 {
@@ -47,7 +47,7 @@ protected:
     core::ListedPhoto listed(const model::PhotoId & photo)
     {
         core::ListedPhoto found;
-        core::listPhotos(*workspace, "D:/photos", [&](const auto & photos) {
+        core::listPhotos(*workspace, testPath("D:/photos"), [&](const auto & photos) {
             found = *std::ranges::find(photos.value(), photo, &core::ListedPhoto::photo);
         });
         settle();
@@ -90,7 +90,7 @@ TEST_F(PhotoChanges, OnlySomePhotosAreLoadedAtOnceAndCancelKeepsTheOthersUnchang
     std::vector<model::PhotoId> photos;
     for (int i = 0; i < 40; ++i)
     {
-        photos.push_back({std::format("D:/photos/many{:02}.CR2", i)});
+        photos.push_back({testPath(std::format("D:/photos/many{:02}.CR2", i))});
         addPhoto(photos.back());
     }
     const uint64_t number = core::startChange(*workspace, photos, Actor::User,

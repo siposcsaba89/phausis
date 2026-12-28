@@ -163,7 +163,7 @@ public:
             return taken;
         if (in_the_middle)
             in_the_middle(file);
-        if (missing_folders.contains(file.root_path()))
+        if (missing_folders.contains(testPath(driveOf(file).string() + "/")))
             return error(ErrorCode::IoFailure);
         return sink(std::string_view(*text).substr(half));
     }
@@ -178,7 +178,7 @@ public:
     }
     model::Result<bool> isSameDrive(const fs::path & file, const fs::path & folder) override
     {
-        return file.root_name() == folder.root_name();
+        return driveOf(file) == driveOf(folder);
     }
     model::Result<void> canRecycle(const fs::path & file) override
     {
@@ -343,8 +343,8 @@ private:
     }
 };
 
-inline const model::PhotoId A{"D:/photos/a.CR2"}, B{"D:/photos/b.CR2"}, C{"D:/photos/c.CR2"};
-inline const fs::path FALLBACK = "C:/app data", EXPORT_LIST = "C:/app data/exports.json";
+inline const model::PhotoId A{testPath("D:/photos/a.CR2")}, B{testPath("D:/photos/b.CR2")}, C{testPath("D:/photos/c.CR2")};
+inline const fs::path FALLBACK = testPath("C:/app data"), EXPORT_LIST = testPath("C:/app data/exports.json");
 
 inline fs::path editOf(const model::PhotoId & photo)
 {

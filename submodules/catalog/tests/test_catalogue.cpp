@@ -87,7 +87,7 @@ TEST_F(Catalogue, FindsTheNewestPhotosOfAFolder)
     };
     EXPECT_EQ(names(HOME / "a", 2), (std::vector<fs::path>{HOME / "a/b/3.CR2", HOME / "a/c/2.CR2"}));
     EXPECT_EQ(names(HOME / "a", 9).size(), 3u) << "nothing of its neighbours";
-    EXPECT_EQ(names(HOME.root_path(), 9).size(), 5u);
+    EXPECT_EQ(names(HOME.parent_path(), 9).size(), 5u);
     EXPECT_TRUE(names(HOME / "nothing", 9).empty());
 }
 

@@ -14,7 +14,7 @@ const std::chrono::local_seconds NOON = std::chrono::local_days(std::chrono::yea
 
 model::PhotoId photo(const std::string & name)
 {
-    const std::string path = "D:/photos/" + name;
+    const std::string path = testPath("D:/photos/") + name;
     return {std::u8string(path.begin(), path.end())};
 }
 
@@ -118,7 +118,7 @@ TEST_F(PhotoNames, TakenNamesGetANumberAndKeepItLater)
     add("IMG_7784.CR2");
     add("DSC7784.ARW");
     add("P7784.CR2");
-    files->files["D:/photos/2020-08-01_7784 (2).mp4"] = "";
+    files->files[testPath("D:/photos/2020-08-01_7784 (2).mp4")] = "";
     EXPECT_EQ(preview({}), (Names{"2020-08-01_7784", "2020-08-01_7784 (3)", "2020-08-01_7784 (4)"}));
     rename({});
     group = {{photo("2020-08-01_7784 (4).CR2"), NOON}, {photo("2020-08-01_7784 (3).ARW"), NOON},
@@ -135,14 +135,14 @@ TEST_F(PhotoNames, NamesCanBeSwappedAndChangeOnlyTheirCase)
     add("1.CR2");
     add("5.CR2");
     add("4.CR2");
-    files->files["D:/photos/3.xmp"] = "of 3";
+    files->files[testPath("D:/photos/3.xmp")] = "of 3";
     setExposure(photo("2.CR2"), 1.0f);
     waitForSave();
     const auto before = filesNow();
     const core::GroupId names = rename(COUNTER);
     for (const auto & [from, to] : std::map<std::string, std::string>{{"2", "1"}, {"3", "2"}, {"1", "3"}, {"5", "4"}, {"4", "5"}})
         EXPECT_EQ(files->files[photo(to + ".CR2").path], before.at(photo(from + ".CR2").path));
-    EXPECT_EQ(files->files["D:/photos/2.xmp"], "of 3");
+    EXPECT_EQ(files->files[testPath("D:/photos/2.xmp")], "of 3");
     EXPECT_EQ(loaded(photo("1.CR2")).state()->tone.exposure, 1.0f);
     EXPECT_EQ(filesNow().size(), before.size());
 
@@ -150,7 +150,7 @@ TEST_F(PhotoNames, NamesCanBeSwappedAndChangeOnlyTheirCase)
     EXPECT_EQ(filesNow(), before);
     EXPECT_EQ(loaded(photo("2.CR2")).state()->tone.exposure, 1.0f);
     run(core::startRedo(*workspace, names).value());
-    EXPECT_EQ(files->files["D:/photos/2.xmp"], "of 3");
+    EXPECT_EQ(files->files[testPath("D:/photos/2.xmp")], "of 3");
 
     group.clear();
     add("őrség_7.CR2");
@@ -256,16 +256,16 @@ TEST_F(PhotoNames, CancelAndClosingLeaveNoPhotoBetweenTwoNames)
     workspace->close();
     settle();
     EXPECT_TRUE(workspace->isClosed());
-    EXPECT_EQ(files->files[photo("1.CR2").path], "pixels of D:/photos/2.CR2");
-    EXPECT_EQ(files->files[photo("2.CR2").path], "pixels of D:/photos/1.CR2");
-    EXPECT_EQ(files->files[photo("4.CR2").path], "pixels of D:/photos/4.CR2");
+    EXPECT_EQ(files->files[photo("1.CR2").path], "pixels of " + testPath("D:/photos/2.CR2"));
+    EXPECT_EQ(files->files[photo("2.CR2").path], "pixels of " + testPath("D:/photos/1.CR2"));
+    EXPECT_EQ(files->files[photo("4.CR2").path], "pixels of " + testPath("D:/photos/4.CR2"));
     EXPECT_EQ(workspace->jobs().find(number)->items[2].result->error().code, ErrorCode::Cancelled);
 }
 
 TEST_F(PhotoNames, RenamingOnePhotoCanBeUndoneAsAGroup)
 {
     add("one.CR2");
-    files->files["D:/photos/one.xmp"] = "of one";
+    files->files[testPath("D:/photos/one.xmp")] = "of one";
     setExposure(photo("one.CR2"), 1.0f);
     waitForSave();
     const auto before = filesNow();
@@ -283,12 +283,12 @@ TEST_F(PhotoNames, RenamingOnePhotoCanBeUndoneAsAGroup)
     EXPECT_EQ(filesNow(), before);
     EXPECT_EQ(loaded(photo("one.CR2")).state()->tone.exposure, 1.0f);
     EXPECT_TRUE(run(core::startRedo(*workspace, first).value()).items[0].result->value().changed);
-    EXPECT_EQ(files->files["D:/photos/two.xmp"], "of one");
+    EXPECT_EQ(files->files[testPath("D:/photos/two.xmp")], "of one");
 
-    files->files["D:/photos/one.CR2"] = "new";
+    files->files[testPath("D:/photos/one.CR2")] = "new";
     EXPECT_EQ(undo(first).error().code, ErrorCode::AlreadyExists);
-    files->files.erase("D:/photos/one.CR2");
-    files->files["D:/photos/two.CR2"] = "another photo";
+    files->files.erase(testPath("D:/photos/one.CR2"));
+    files->files[testPath("D:/photos/two.CR2")] = "another photo";
     EXPECT_FALSE(undo(first)->changed);
 }
 
@@ -299,13 +299,13 @@ TEST_F(PhotoNames, UndoLeavesPhotosThatWereChangedSince)
     const core::GroupId names = rename({.place = "x"});
     core::renamePhoto(*workspace, photo("2020-08-01_x_1.CR2"), "other", nullptr);
     settle();
-    files->files["D:/photos/a2.CR2"] = "new";
+    files->files[testPath("D:/photos/a2.CR2")] = "new";
     files->files[photo("2020-08-01_x_3.CR2").path] = "another photo";
     const core::Job & job = run(core::startUndo(*workspace, names).value());
     EXPECT_FALSE(job.items[0].result->value().changed);
     EXPECT_EQ(job.items[1].result->error().code, ErrorCode::AlreadyExists);
     EXPECT_FALSE(job.items[2].result->value().changed);
     EXPECT_TRUE(files->files.contains(photo("a4.CR2").path));
-    EXPECT_EQ(files->files["D:/photos/a2.CR2"], "new");
+    EXPECT_EQ(files->files[testPath("D:/photos/a2.CR2")], "new");
     EXPECT_TRUE(files->files.contains(photo("2020-08-01_x_2.CR2").path));
 }
