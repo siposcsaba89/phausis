@@ -150,7 +150,7 @@ model::Result<std::shared_ptr<core::Workspace>> openProgram(const std::shared_pt
     if (!lock)
         return std::unexpected(lock.error());
     const auto program = std::make_shared<common::Program>(std::move(*lock), files,
-        std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
+        std::make_shared<render::GpuRenderer>(common::openPhotoFiles(files),
             render::RendererOptions{.log = [](const std::string & note) { logging::info("{}", note); }}), [inbox] { inbox->wake(); }, gallery);
     return std::shared_ptr<core::Workspace>(program, &program->workspace());
 }

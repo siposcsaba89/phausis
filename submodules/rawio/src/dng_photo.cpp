@@ -5,11 +5,11 @@
 #include <cmath>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <utility>
 #include <dng_camera_profile.h>
 #include <dng_exceptions.h>
 #include <dng_exif.h>
-#include <dng_file_stream.h>
 #include <dng_host.h>
 #include <dng_ifd.h>
 #include <dng_image.h>
@@ -20,12 +20,14 @@
 #include <dng_opcode_list.h>
 #include <dng_pixel_buffer.h>
 #include <dng_shared.h>
+#include <dng_stream.h>
 #include <dng_tag_types.h>
 #include <dng_tag_values.h>
 #include <color/levels.h>
 #include "capture.h"
 #include <dng_corrections.h>
 #include <dng_gain_table.h>
+#include <failure.h>
 #include "preview_choice.h"
 
 namespace rawio
@@ -79,12 +81,26 @@ auto withSdkErrors(F function)
     }
 }
 
-void checkIsTiff(std::FILE * file)
+class ReaderStream : public dng_stream
+{
+public:
+    explicit ReaderStream(const model::FileReader & file) : dng_stream(static_cast<dng_abort_sniffer *>(nullptr), kDefaultBufferSize, 0), m_file(file) {}
+protected:
+    uint64 DoGetLength() override { return m_file.size(); }
+    void DoRead(void * data, uint32 count, uint64 offset) override
+    {
+        const auto done = m_file.read(offset, {static_cast<std::byte *>(data), count});
+        if (!done || *done != count)
+            ThrowReadFile();
+    }
+private:
+    const model::FileReader & m_file;
+};
+
+void checkIsTiff(const model::FileReader & file)
 {
     std::array<char, 4> magic{};
-    const size_t count = std::fread(magic.data(), 1, magic.size(), file);
-    if (std::ferror(file))
-        throw Failure(model::ErrorCode::IoFailure, "cannot read the file");
+    const size_t count = readPiece(file, 0, std::as_writable_bytes(std::span(magic)));
     if (count == 0)
         corrupt("the file is empty");
     for (const char * known : {"II\x2a\0", "MM\0\x2a", "II\x2b\0", "MM\0\x2b"})
@@ -96,15 +112,13 @@ void checkIsTiff(std::FILE * file)
 class Dng
 {
 public:
-    explicit Dng(FilePtr file)
+    explicit Dng(const model::FileReader & file) : m_stream(file)
     {
-        checkIsTiff(file.get());
-        m_stream.emplace(file.get());
-        file.release();
+        checkIsTiff(file);
         m_host.ValidateSizes();
         try
         {
-            m_info.Parse(m_host, *m_stream);
+            m_info.Parse(m_host, m_stream);
             m_info.PostParse(m_host);
         }
         catch (const dng_exception & e)
@@ -122,8 +136,8 @@ public:
     dng_negative & readNegative()
     {
         m_negative.reset(m_host.Make_dng_negative());
-        m_negative->Parse(m_host, *m_stream, m_info);
-        m_negative->PostParse(m_host, *m_stream, m_info);
+        m_negative->Parse(m_host, m_stream, m_info);
+        m_negative->PostParse(m_host, m_stream, m_info);
         return *m_negative;
     }
 
@@ -136,7 +150,7 @@ private:
     bool hasDngVersion() const { return m_info.fShared.Get() && m_info.fShared->fDNGVersion != 0; }
 
     DngHost m_host;
-    std::optional<dng_file_stream> m_stream;
+    ReaderStream m_stream;
     dng_info m_info;
     std::unique_ptr<dng_negative> m_negative;
 };
@@ -476,7 +490,7 @@ model::PhotoInfo Dng::info()
         }
     }
     const color::Rect2i & area = info.sensor.linearization.active_area;
-    DngCorrections corrections = readCorrections(m_host, *m_stream, rawIfd(), negative, info.sensor.mosaic.pattern, {area.w, area.h});
+    DngCorrections corrections = readCorrections(m_host, m_stream, rawIfd(), negative, info.sensor.mosaic.pattern, {area.w, area.h});
     info.lens = std::move(corrections.lens);
     info.gains = std::move(corrections.gains);
     info.not_applied = std::move(corrections.not_applied);
@@ -501,14 +515,14 @@ std::vector<std::byte> Dng::samples()
     checkSensor(rawIfd(), negative);
     const uint32 planes = rawIfd().fSamplesPerPixel;
     uint32 pixel_type = rawIfd().PixelType();
-    negative.ReadStage1Image(m_host, *m_stream, m_info);
+    negative.ReadStage1Image(m_host, m_stream, m_info);
     const dng_image * image = negative.Stage1Image();
     if (!image || image->Planes() != planes || image->PixelType() != pixel_type || image->Bounds() != rawIfd().Bounds())
         corrupt("the raw image does not match its description");
     if (isLinear(rawIfd()))
     {
         readLevels(negative.GetLinearizationInfo(), sizeOf(image->Bounds()));
-        negative.ReadOpcodeLists(m_host, *m_stream, m_info);
+        negative.ReadOpcodeLists(m_host, m_stream, m_info);
         negative.BuildStage2Image(m_host);
         image = negative.Stage2Image();
         pixel_type = ttShort;
@@ -543,7 +557,7 @@ model::Image Dng::preview(int32_t preferred_width)
         unsupported("this kind of preview is not supported");
 
     const std::unique_ptr<dng_image> pixels(m_host.Make_dng_image(ifd.Bounds(), ifd.fSamplesPerPixel, ifd.PixelType()));
-    ifd.ReadImage(m_host, *m_stream, *pixels);
+    ifd.ReadImage(m_host, m_stream, *pixels);
     model::Image image;
     image.size = sizeOf(ifd.Bounds());
     image.format = model::OutputFormat::Rgb8;
@@ -554,25 +568,25 @@ model::Image Dng::preview(int32_t preferred_width)
 }
 }
 
-model::PhotoInfo dngInfo(FilePtr file)
+model::PhotoInfo dngInfo(const model::FileReader & file)
 {
-    return withSdkErrors([&] { return Dng(std::move(file)).info(); });
+    return withSdkErrors([&] { return Dng(file).info(); });
 }
 
-std::vector<std::byte> dngSamples(FilePtr file)
+std::vector<std::byte> dngSamples(const model::FileReader & file)
 {
-    return withSdkErrors([&] { return Dng(std::move(file)).samples(); });
+    return withSdkErrors([&] { return Dng(file).samples(); });
 }
 
-model::Image dngPreview(FilePtr file, int32_t preferred_width)
+model::Image dngPreview(const model::FileReader & file, int32_t preferred_width)
 {
-    return withSdkErrors([&] { return Dng(std::move(file)).preview(preferred_width); });
+    return withSdkErrors([&] { return Dng(file).preview(preferred_width); });
 }
 
-model::StoredThumbnail dngThumbnail(FilePtr file, int32_t preferred_width)
+model::StoredThumbnail dngThumbnail(const model::FileReader & file, int32_t preferred_width)
 {
     return withSdkErrors([&] {
-        Dng dng(std::move(file));
+        Dng dng(file);
         const color::Orientation orientation = dng.info().orientation;
         return model::StoredThumbnail{dng.preview(preferred_width), orientation};
     });

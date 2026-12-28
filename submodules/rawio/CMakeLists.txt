@@ -136,7 +136,7 @@ if (BUILD_UNIT_TESTS)
     target_compile_definitions(rawio_tests PRIVATE SHIPPED_PROFILES="${CMAKE_CURRENT_SOURCE_DIR}/../../profiles"
         SHIPPED_LENSES="${CMAKE_CURRENT_SOURCE_DIR}/../../lenses/lensfun")
     target_include_directories(rawio_tests PRIVATE tests)
-    target_link_libraries(rawio_tests PRIVATE ::${PROJECT_NAME} ::rawdecode nlohmann_json::nlohmann_json ZLIB::ZLIB
+    target_link_libraries(rawio_tests PRIVATE ::${PROJECT_NAME} ::core ::rawdecode nlohmann_json::nlohmann_json ZLIB::ZLIB
         $<IF:$<TARGET_EXISTS:libjpeg-turbo::turbojpeg>,libjpeg-turbo::turbojpeg,libjpeg-turbo::turbojpeg-static>
         GTest::gtest GTest::gtest_main)
     set_target_properties(rawio_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)

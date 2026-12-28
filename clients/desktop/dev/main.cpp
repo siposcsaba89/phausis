@@ -292,7 +292,7 @@ int main(int count, char ** arguments)
     if (options.fake_renderer)
     {
         options.start.badge = "TEST RENDERER";
-        test_renderer = std::make_shared<dev::PreviewRenderer>(common::openPhotoFiles(),
+        test_renderer = std::make_shared<dev::PreviewRenderer>(common::openPhotoFiles(options.start.files),
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }

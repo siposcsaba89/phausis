@@ -3,7 +3,6 @@
 #include "rawdecode/rawdecode.h"
 
 #include <cstddef>
-#include <fstream>
 #include <map>
 #include <stdexcept>
 
@@ -31,16 +30,15 @@ protected:
     virtual void readInto(uint64_t offset, size_t count, uint8_t * out) = 0;
 };
 
-class FileReader : public Reader
+class SourceReader : public Reader
 {
 public:
-    explicit FileReader(const std::filesystem::path & path);
-    uint64_t size() const override { return m_size; }
+    explicit SourceReader(std::unique_ptr<Source> source);
+    uint64_t size() const override { return m_source->size(); }
 
 private:
     void readInto(uint64_t offset, size_t count, uint8_t * out) override;
-    std::ifstream m_stream;
-    uint64_t m_size = 0;
+    std::unique_ptr<Source> m_source;
 };
 
 class MemoryReader : public Reader

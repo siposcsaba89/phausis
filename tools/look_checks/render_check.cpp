@@ -8,6 +8,7 @@
 #include <vector>
 #include <color/camera_look.h>
 #include <color/conversion.h>
+#include <core/file_system.h>
 #include <core/picture_tools.h>
 #include <model/geometry.h>
 #include <rawio/photo_files.h>
@@ -21,7 +22,7 @@ const int WIDTH = 1200;
 
 rawio::ProfileFiles readProfiles(const std::filesystem::path & path)
 {
-    auto files = rawio::readProfileFiles({&path, 1});
+    auto files = rawio::readProfileFiles(core::opener(std::make_shared<core::DiskFileSystem>()), {&path, 1});
     for (const std::string & problem : files.problems)
         printf("%s\n", problem.c_str());
     return files;
@@ -159,8 +160,8 @@ int main(int c, char ** v)
             return 2;
         }
         const std::string looks = v[2];
-        const rawio::ProfileFiles profiles = looks == "-" ? rawio::readProfileFiles({}) : readProfiles(looks);
-        const auto photos = std::make_shared<rawio::PhotoFiles>();
+        const rawio::ProfileFiles profiles = looks == "-" ? rawio::readProfileFiles({}, {}) : readProfiles(looks);
+        const auto photos = std::make_shared<rawio::PhotoFiles>(core::opener(std::make_shared<core::DiskFileSystem>()));
         render::GpuRenderer renderer(photos);
         for (int a = 3; a < c; ++a)
             renderPhoto(renderer, *photos, *profiles.store, {v[a]}, std::string(v[1]) + "/" + std::to_string(a - 3) + (looks == "-" ? "b" : "l"));

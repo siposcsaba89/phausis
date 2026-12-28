@@ -1,8 +1,11 @@
 #include "exif_reader.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <cstring>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,8 +21,7 @@ const uint16_t TEXT = 2, SHORT = 3, LONG = 4, FRACTION = 5;
 const uint8_t FIRST_APP_SEGMENT = 0xE1, START_OF_SCAN = 0xDA, END_OF_IMAGE = 0xD9;
 const uint8_t FIRST_FRAME = 0xC0, LAST_FRAME = 0xCF;
 const uint8_t NO_FRAMES[] = {0xC4, 0xC8, 0xCC};
-const size_t BLOCK = 1 << 20;
-const size_t MAX_FILE_SIZE = size_t(1) << 29;
+const uint64_t MAX_FILE_SIZE = uint64_t(1) << 29;
 
 [[noreturn]] void corrupt(const char * message)
 {
@@ -131,40 +133,68 @@ color::Orientation orientationIn(const Tiff & tiff, uint32_t root)
     return orientation >= 1 && orientation <= 8 ? color::Orientation(orientation) : color::Orientation::Normal;
 }
 
-uint8_t readByte(std::FILE & file)
+/// Reads forward, with one call for many small pieces.
+class Forward
 {
-    const int value = std::fgetc(&file);
-    if (value == EOF)
-        corrupt("the JPEG is not complete");
-    return uint8_t(value);
-}
+public:
+    explicit Forward(const model::FileReader & file) : m_file(file) {}
+
+    uint8_t byte()
+    {
+        if (m_at == m_count)
+        {
+            m_count = readPiece(m_file, m_offset, m_block);
+            m_offset += m_count;
+            m_at = 0;
+            if (m_count == 0)
+                corrupt("the JPEG is not complete");
+        }
+        return std::to_integer<uint8_t>(m_block[m_at++]);
+    }
+    std::string text(size_t size)
+    {
+        std::string data(size, '\0');
+        const size_t known = std::min(size, m_count - m_at);
+        std::memcpy(data.data(), m_block.data() + m_at, known);
+        m_at += known;
+        const auto rest = std::as_writable_bytes(std::span(data)).subspan(known);
+        if (!rest.empty() && readPiece(m_file, m_offset, rest) != rest.size())
+            corrupt("the JPEG is not complete");
+        m_offset += rest.size();
+        return data;
+    }
+private:
+    const model::FileReader & m_file;
+    std::array<std::byte, 4096> m_block;
+    uint64_t m_offset = 0; /// behind the block
+    size_t m_at = 0;
+    size_t m_count = 0;
+};
 }
 
 namespace
 {
 /// Calls the function with each segment before the image, until it returns true.
 template <typename Function>
-void readSegments(std::FILE & file, Function use)
+void readSegments(const model::FileReader & file, Function use)
 {
-    if (readByte(file) != 0xFF || readByte(file) != 0xD8)
+    Forward input(file);
+    if (input.byte() != 0xFF || input.byte() != 0xD8)
         corrupt("this is not a JPEG");
     for (;;)
     {
-        if (readByte(file) != 0xFF)
+        if (input.byte() != 0xFF)
             corrupt("the JPEG is damaged");
         uint8_t marker = 0xFF;
         while (marker == 0xFF)
-            marker = readByte(file);
+            marker = input.byte();
         if (marker == START_OF_SCAN || marker == END_OF_IMAGE)
             return;
-        const uint32_t high = readByte(file);
-        const uint32_t length = high << 8 | readByte(file);
+        const uint32_t high = input.byte();
+        const uint32_t length = high << 8 | input.byte();
         if (length < 2)
             corrupt("the JPEG is damaged");
-        std::string data(length - 2, '\0');
-        if (std::fread(data.data(), 1, data.size(), &file) != data.size())
-            corrupt("the JPEG is not complete");
-        if (use(marker, data))
+        if (use(marker, input.text(length - 2)))
             return;
     }
 }
@@ -174,7 +204,7 @@ bool isExif(uint8_t marker, std::string_view data)
     return marker == FIRST_APP_SEGMENT && data.starts_with(EXIF_START);
 }
 
-std::optional<std::string> readExif(std::FILE & file)
+std::optional<std::string> readExif(const model::FileReader & file)
 {
     std::optional<std::string> exif;
     readSegments(file, [&](uint8_t marker, const std::string & data) {
@@ -220,23 +250,16 @@ JpegThumbnail thumbnailIn(std::string_view exif)
 
 }
 
-std::vector<uint8_t> readAll(std::FILE & file)
+std::vector<uint8_t> readAll(const model::FileReader & file)
 {
-    std::vector<uint8_t> data;
-    std::rewind(&file);
-    for (size_t count = 1; count > 0;)
-    {
-        const size_t size = data.size();
-        data.resize(size + BLOCK);
-        count = std::fread(data.data() + size, 1, BLOCK, &file);
-        data.resize(size + count);
-        if (data.size() > MAX_FILE_SIZE)
-            throw Failure(model::ErrorCode::Unsupported, "the file is too large");
-    }
+    if (file.size() > MAX_FILE_SIZE)
+        throw Failure(model::ErrorCode::Unsupported, "the file is too large");
+    std::vector<uint8_t> data(size_t(file.size()));
+    data.resize(readPiece(file, 0, std::as_writable_bytes(std::span(data))));
     return data;
 }
 
-JpegHeader readJpegHeader(std::FILE & file)
+JpegHeader readJpegHeader(const model::FileReader & file)
 {
     JpegHeader header;
     std::string exif;
@@ -262,12 +285,12 @@ JpegHeader readJpegHeader(std::FILE & file)
     return header;
 }
 
-model::JpegInfo readJpegInfo(std::FILE & file)
+model::JpegInfo readJpegInfo(const model::FileReader & file)
 {
     return readExif(file).transform(parseExif).value_or(model::JpegInfo());
 }
 
-JpegThumbnail readJpegThumbnail(std::FILE & file)
+JpegThumbnail readJpegThumbnail(const model::FileReader & file)
 {
     JpegThumbnail result = readExif(file).transform(thumbnailIn).value_or(JpegThumbnail());
     if (result.jpeg.empty())

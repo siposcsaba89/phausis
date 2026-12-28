@@ -25,7 +25,7 @@ std::vector<fs::path> profilePaths(const fs::path & path)
 }
 }
 
-ReadLooks readLooks(std::span<const fs::path> paths)
+ReadLooks readLooks(const model::OpenFile & open, std::span<const fs::path> paths)
 {
     ReadLooks result;
     for (const fs::path & path : paths)
@@ -37,7 +37,7 @@ ReadLooks readLooks(std::span<const fs::path> paths)
             continue;
         }
         for (const fs::path & file : *files)
-            if (auto look = guarded(file, [&] { return parseLook(readSmallJson(file)); }))
+            if (auto look = guarded(file, [&] { return parseLook(readSmallJson(open, file)); }))
                 result.looks.push_back({std::make_shared<const LookFile>(std::move(*look)), file});
             else
                 result.problems.push_back(look.error().message);
@@ -60,9 +60,9 @@ std::vector<std::shared_ptr<const LookFile>> uniqueLooks(ReadLooks & read)
     return looks;
 }
 
-ProfileFiles readProfileFiles(std::span<const fs::path> paths)
+ProfileFiles readProfileFiles(const model::OpenFile & open, std::span<const fs::path> paths)
 {
-    ReadLooks read = readLooks(paths);
+    ReadLooks read = readLooks(open, paths);
     std::vector<StoredLook> stored;
     for (auto & file : uniqueLooks(read))
         stored.push_back({file, file->info});

@@ -8,6 +8,7 @@
 #include <thread>
 #include <vector>
 #include <nlohmann/json.hpp>
+#include <core/file_system.h>
 #include <rawio/photo_files.h>
 #include "learn_look.h"
 #ifdef _WIN32
@@ -96,7 +97,7 @@ int main(int argc, char ** argv)
                      "The list has one path per line.\n";
         return 2;
     }
-    rawio::PhotoFiles source;
+    rawio::PhotoFiles source(core::opener(std::make_shared<core::DiskFileSystem>()));
     model::LookRequest request;
     std::set<std::string> cameras;
     std::ifstream list(argv[1]);

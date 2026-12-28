@@ -1,4 +1,4 @@
-#include <rawdecode/rawdecode.h>
+#include <rawdecode/file_source.h>
 
 #include <chrono>
 #include <cstdio>
@@ -19,7 +19,7 @@ int main(int argc, char ** argv)
     for (int i = 1; i < argc; ++i)
     {
         rawdecode::RawFile raw;
-        rawdecode::Status status = raw.open(argv[i]);
+        rawdecode::Status status = raw.open(rawdecode::openSource(argv[i]));
         const rawdecode::Info & info = raw.info();
         std::vector<uint16_t> mosaic;
         const auto start = std::chrono::steady_clock::now();

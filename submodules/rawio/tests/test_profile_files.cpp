@@ -29,7 +29,7 @@ color::CameraProfile testCamera()
 
 rawio::ProfileFiles read(const fs::path & path)
 {
-    return rawio::readProfileFiles(std::array{path});
+    return rawio::readProfileFiles(fromDisk(), std::array{path});
 }
 }
 

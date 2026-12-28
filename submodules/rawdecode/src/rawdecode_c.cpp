@@ -1,5 +1,5 @@
 #include "rawdecode/rawdecode_c.h"
-#include "rawdecode/rawdecode.h"
+#include <rawdecode/file_source.h>
 
 #include <algorithm>
 #include <cstring>
@@ -36,7 +36,7 @@ int rawdecode_open(const char * path, rawdecode_file ** file)
     try
     {
         *file = new rawdecode_file();
-        return int((*file)->raw.open(path));
+        return int((*file)->raw.open(rawdecode::openSource(path)));
     }
     catch (const std::bad_alloc &)
     {

@@ -70,7 +70,7 @@ public:
     OpenPhoto(model::PhotoSource & source, const fs::path & file)
     {
         static const auto profiles = std::make_shared<rawio::UserLookFiles>(common::programFolder() / "profiles",
-            fs::temp_directory_path() / "looks", [](const fs::path &) { return model::Result<void>(); });
+            fs::temp_directory_path() / "looks", core::opener(std::make_shared<core::DiskFileSystem>()), [](const fs::path &) { return model::Result<void>(); });
         m_document = need(core::Document::create({file}, need(source.readInfo({file})), profiles->store()));
     }
 
@@ -91,7 +91,7 @@ private:
 class Viewer
 {
 public:
-    Viewer() : m_source(common::openPhotoFiles()),
+    Viewer() : m_source(common::openPhotoFiles(std::make_shared<core::DiskFileSystem>())),
         m_renderer(m_source, {.display = m_images, .log = [](const std::string & note) { report("note: {}", note); }})
     {
     }
@@ -120,7 +120,7 @@ std::string describe(const model::PhotoInfo & info)
 
 void openInStages(int repeats, const fs::path & file)
 {
-    const auto source = common::openPhotoFiles();
+    const auto source = common::openPhotoFiles(std::make_shared<core::DiskFileSystem>());
     common::readLensData();
     WindowImages images;
     Stopwatch start;
@@ -262,7 +262,7 @@ void open(int repeats, const Files & photos)
 {
     for (const fs::path & file : photos)
     {
-        report("open {}, {}", core::toUtf8(file), describe(need(common::openPhotoFiles()->readInfo({file}))));
+        report("open {}, {}", core::toUtf8(file), describe(need(common::openPhotoFiles(std::make_shared<core::DiskFileSystem>())->readInfo({file}))));
         openWithRenderer(repeats, file);
         openInStages(repeats, file);
     }
@@ -275,7 +275,7 @@ void copy(int repeats, const Files & photos)
         napalm::createContext("Vulkan", {.cache_folder = {}, .vulkan_device = &images.device()}), napalm::destroyContext);
     for (const fs::path & file : photos)
     {
-        const auto source = common::openPhotoFiles();
+        const auto source = common::openPhotoFiles(std::make_shared<core::DiskFileSystem>());
         const model::PhotoInfo info = need(source->readInfo({file}));
         const std::vector<std::byte> samples = need(source->readSensorData({file}));
         const model::Size size = info.sensor.size;

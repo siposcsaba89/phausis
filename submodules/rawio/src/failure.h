@@ -1,11 +1,14 @@
 #pragma once
 
-#include <cstdio>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <model/error.h>
+#include <model/file_reader.h>
 
 namespace rawio
 {
@@ -19,14 +22,10 @@ private:
     model::ErrorCode m_code;
 };
 
-struct CloseFile
-{
-    void operator()(std::FILE * file) const { std::fclose(file); }
-};
-using FilePtr = std::unique_ptr<std::FILE, CloseFile>;
-
 std::string toUtf8(const std::filesystem::path & path);
-FilePtr openForReading(const std::filesystem::path & path);
+/// Both throw a Failure. As in the reader, fewer bytes than asked mean the end of the file.
+std::unique_ptr<model::FileReader> openForReading(const model::OpenFile & open, const std::filesystem::path & path);
+size_t readPiece(const model::FileReader & file, uint64_t offset, std::span<std::byte> out);
 model::Error currentError(const std::filesystem::path & file);
 
 /// Messages start with the name of the file.

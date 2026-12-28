@@ -31,12 +31,12 @@ bool LookChoices::forget(const color::ProfileId & id)
     return choices + std::erase_if(labels, [&](const LookLabel & label) { return label.id == id; }) > 0;
 }
 
-LookChoices readChoices(const fs::path & file)
+LookChoices readChoices(const model::OpenFile & open, const fs::path & file)
 {
     json root;
     try
     {
-        root = readSmallJson(file);
+        root = readSmallJson(open, file);
     }
     catch (const Failure & failure)
     {

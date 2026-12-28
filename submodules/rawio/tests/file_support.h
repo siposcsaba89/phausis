@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <vector>
+#include <core/file_system.h>
 #include <gtest/gtest.h>
 
 namespace fs = std::filesystem;
@@ -46,6 +47,11 @@ public:
 
     fs::path path;
 };
+
+inline model::OpenFile fromDisk()
+{
+    return core::opener(std::make_shared<core::DiskFileSystem>());
+}
 
 inline Bytes readBytes(const fs::path & file)
 {

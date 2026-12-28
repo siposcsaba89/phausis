@@ -64,7 +64,7 @@ protected:
     }
 
     TemporaryFolder folder;
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
 };
 
 const std::vector<float> TWICE_IN_A_CORNER{2.0f, 1.0f, 1.0f, 1.0f}, ONES(4, 1.0f);

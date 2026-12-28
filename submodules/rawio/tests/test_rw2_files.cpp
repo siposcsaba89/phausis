@@ -16,7 +16,7 @@ protected:
     model::PhotoId save(const Bytes & data) { return {folder.write("a.RW2", data)}; }
 
     TemporaryFolder folder;
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
 };
 }
 
@@ -72,7 +72,7 @@ TEST(Rw2Samples, AreTheKnownOnesInEachRawFormat)
     for (const Kind & kind : {Kind{4, 1666266554, true}, Kind{5, 3087745242, false}, Kind{6, 4154863723, true}, Kind{8, 3637261706, false}})
     {
         SCOPED_TRACE(kind.raw_format);
-        const auto samples = rawio::PhotoFiles().readSensorData({folder.write("a.RW2", makeRw2(rw2Samples(kind.raw_format != 8), kind.raw_format))});
+        const auto samples = rawio::PhotoFiles(fromDisk()).readSensorData({folder.write("a.RW2", makeRw2(rw2Samples(kind.raw_format != 8), kind.raw_format))});
 #ifndef RAWDECODE_PANASONIC_DIFFERENCE_CODING
         if (kind.has_differences)
         {
@@ -89,7 +89,7 @@ TEST(Rw2Samples, AreTheKnownOnesInEachRawFormat)
 TEST(OtherRw2Files, AreRefused)
 {
     TemporaryFolder folder;
-    const auto info = rawio::PhotoFiles().readInfo({folder.write("a.RW2", makeRw2(rw2Samples(), 7))});
+    const auto info = rawio::PhotoFiles(fromDisk()).readInfo({folder.write("a.RW2", makeRw2(rw2Samples(), 7))});
     ASSERT_FALSE(info);
     EXPECT_EQ(info.error().code, model::ErrorCode::Unsupported);
     EXPECT_NE(info.error().message.find("RawFormat 7"), std::string::npos);

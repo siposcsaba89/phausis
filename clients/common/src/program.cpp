@@ -41,7 +41,7 @@ const std::shared_ptr<const rawio::LensList> & lensList()
 
 std::shared_ptr<rawio::UserLookFiles> openLooks(std::shared_ptr<core::FileSystem> files)
 {
-    return std::make_shared<rawio::UserLookFiles>(programFolder() / "profiles", core::defaultLookFolder(),
+    return std::make_shared<rawio::UserLookFiles>(programFolder() / "profiles", core::defaultLookFolder(), core::opener(files),
         [files = std::move(files)](const fs::path & file) {
             return files->canRecycle(file).and_then([&] { return files->recycle(file); }).transform([](const fs::path &) {});
         });
@@ -74,7 +74,7 @@ core::Services Program::services(std::shared_ptr<core::FileSystem> files, std::s
     std::function<void()> wake, std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places,
     std::optional<fs::path> catalogue)
 {
-    const auto source = openPhotoFiles();
+    const auto source = openPhotoFiles(files);
     const auto looks = openLooks(files);
     m_profile_problems = looks->programProblems();
     const size_t background_threads = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u);
@@ -132,9 +132,9 @@ fs::path programFolder()
 #endif
 }
 
-std::shared_ptr<model::PhotoSource> openPhotoFiles()
+std::shared_ptr<model::PhotoSource> openPhotoFiles(std::shared_ptr<core::FileSystem> files)
 {
-    return std::make_shared<rawio::PhotoFiles>(lensList());
+    return std::make_shared<rawio::PhotoFiles>(core::opener(std::move(files)), lensList());
 }
 
 void readLensData()

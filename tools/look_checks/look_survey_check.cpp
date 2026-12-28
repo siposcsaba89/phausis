@@ -7,6 +7,7 @@
 #include <thread>
 #include <vector>
 #include <lookfit/camera_look_fitter.h>
+#include <core/file_system.h>
 #include <rawio/photo_files.h>
 
 namespace
@@ -46,7 +47,7 @@ int main(int argc, char ** argv)
         if (!line.empty())
             request.photos.push_back({line});
     }
-    lookfit::CameraLookFitter fitter(std::make_shared<rawio::PhotoFiles>(), onThreads(argc > 3 ? std::stoi(argv[3]) : 1));
+    lookfit::CameraLookFitter fitter(std::make_shared<rawio::PhotoFiles>(core::opener(std::make_shared<core::DiskFileSystem>())), onThreads(argc > 3 ? std::stoi(argv[3]) : 1));
     const std::atomic<bool> stop = false;
     const auto begin = std::chrono::steady_clock::now();
     const auto survey = fitter.survey(request, stop, {});

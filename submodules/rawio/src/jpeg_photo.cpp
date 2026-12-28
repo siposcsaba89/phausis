@@ -25,7 +25,7 @@ color::CameraProfile neutralProfile()
 }
 }
 
-model::PhotoInfo jpegInfo(std::FILE & file)
+model::PhotoInfo jpegInfo(const model::FileReader & file)
 {
     JpegHeader header = readJpegHeader(file);
     model::PhotoInfo info;
@@ -38,7 +38,7 @@ model::PhotoInfo jpegInfo(std::FILE & file)
     return info;
 }
 
-model::Image jpegPicture(std::FILE & file, int32_t preferred_width)
+model::Image jpegPicture(const model::FileReader & file, int32_t preferred_width)
 {
     const bool is_adobe_rgb = readJpegHeader(file).is_adobe_rgb;
     std::vector<uint8_t> icc;

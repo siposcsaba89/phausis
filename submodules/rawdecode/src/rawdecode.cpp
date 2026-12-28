@@ -210,12 +210,12 @@ RawFile::~RawFile() = default;
 RawFile::RawFile(RawFile &&) noexcept = default;
 RawFile & RawFile::operator=(RawFile &&) noexcept = default;
 
-Status RawFile::open(const std::filesystem::path & path)
+Status RawFile::open(std::unique_ptr<Source> source)
 {
     m_impl.reset(new Impl());
     Impl & d = *m_impl;
     const Status status = d.guard([&]() {
-        d.reader.reset(new FileReader(path));
+        d.reader.reset(new SourceReader(std::move(source)));
         if (d.reader->size() >= 8)
         {
             for (const FormatType & type : formatTypes())

@@ -1,15 +1,15 @@
 #pragma once
 
 #include <cstdint>
-#include <filesystem>
 #include <optional>
+#include <model/file_reader.h>
 #include <model/photo.h>
 #include <rawdecode/rawdecode.h>
 
 namespace rawio
 {
-/// Empty when the file has another format.
-std::optional<rawdecode::RawFile> openNative(const std::filesystem::path & path);
+/// Empty when the file has another format. The reader must live as long as the result.
+std::optional<rawdecode::RawFile> openNative(const model::FileReader & file);
 
 model::PhotoInfo nativeInfo(const rawdecode::RawFile & file);
 std::vector<std::byte> nativeSamples(rawdecode::RawFile & file);

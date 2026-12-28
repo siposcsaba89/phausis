@@ -315,7 +315,7 @@ int measureLargeView(Application & application, Script & script)
 
 int measurePreviews(const fs::path & folder)
 {
-    const auto source = common::openPhotoFiles();
+    const auto source = common::openPhotoFiles(std::make_shared<core::DiskFileSystem>());
     const auto time = [](const auto & function) {
         const auto start = std::chrono::steady_clock::now();
         function();

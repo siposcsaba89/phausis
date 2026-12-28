@@ -99,7 +99,7 @@ protected:
     }
 
     TemporaryFolder folder;
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
 };
 }
 

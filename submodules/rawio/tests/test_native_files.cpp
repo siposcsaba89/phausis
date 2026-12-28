@@ -12,7 +12,7 @@ protected:
     model::PhotoId save(const char * name, const Bytes & data) { return {folder.write(name, data)}; }
 
     TemporaryFolder folder;
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
 };
 
 void expectSize(const model::Result<model::Image> & image, model::Size size)

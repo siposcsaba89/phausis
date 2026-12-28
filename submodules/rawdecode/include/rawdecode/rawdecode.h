@@ -2,9 +2,9 @@
 
 #include <array>
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -99,6 +99,16 @@ struct Info
     std::vector<Preview> previews; /// embedded JPEGs
 };
 
+/// The bytes of a file. They are only read by the thread that calls RawFile.
+class Source
+{
+public:
+    virtual ~Source() = default;
+    virtual uint64_t size() const = 0;
+    /// Only asks for bytes before size(). False when not all of them could be read.
+    virtual bool read(uint64_t offset, std::span<uint8_t> out) = 0;
+};
+
 class RawFile
 {
 public:
@@ -107,8 +117,8 @@ public:
     RawFile(RawFile && other) noexcept;
     RawFile & operator=(RawFile && other) noexcept;
 
-    /// Reads metadata only.
-    Status open(const std::filesystem::path & path);
+    /// Reads metadata only. Without a source the result is OpenFailed.
+    Status open(std::unique_ptr<Source> source);
     const Info & info() const;
 
     /// Writes info().width * info().height values.

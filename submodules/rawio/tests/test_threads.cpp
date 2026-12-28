@@ -25,7 +25,7 @@ TEST(Threads, OneObjectReadsManyPhotosAtOnce)
         {folder.write("a.ORF", makeOrf(samples))},
         {folder.write("a.dng", makeDng(samples))},
     };
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
     std::atomic<int> good = 0;
     onThreads([&](int thread) {
         for (int i = 0; i < 40; ++i)
@@ -47,7 +47,7 @@ TEST(Threads, ObjectsStartAndStopTheLibraryAtAnyTime)
     std::atomic<int> good = 0;
     onThreads([&](int) {
         for (int i = 0; i < 40; ++i)
-            good += rawio::PhotoFiles().readInfo(file).has_value();
+            good += rawio::PhotoFiles(fromDisk()).readInfo(file).has_value();
     });
     EXPECT_EQ(good, THREADS * 40);
 }

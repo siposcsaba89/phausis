@@ -151,10 +151,11 @@ struct UserLookFiles::Content
     }
 };
 
-UserLookFiles::UserLookFiles(const fs::path & program_folder, fs::path user_folder, Recycle recycle) :
-    m_folder(std::move(user_folder)), m_recycle(std::move(recycle))
+UserLookFiles::UserLookFiles(const fs::path & program_folder, fs::path user_folder, model::OpenFile open,
+    Recycle recycle) :
+    m_folder(std::move(user_folder)), m_open(std::move(open)), m_recycle(std::move(recycle))
 {
-    ReadLooks read = readLooks({&program_folder, 1});
+    ReadLooks read = readLooks(m_open, {&program_folder, 1});
     auto program = std::make_unique<Content>();
     program->program = uniqueLooks(read);
     program->problems = std::move(read.problems);
@@ -181,7 +182,7 @@ UserLookFiles::Content UserLookFiles::read() const
     std::ranges::sort(paths);
 
     Content content;
-    ReadLooks read = readLooks(paths);
+    ReadLooks read = readLooks(m_open, paths);
     leaveOutProgramNames(read);
     content.program = m_program->program;
     content.own = uniqueLooks(read);
@@ -191,7 +192,7 @@ UserLookFiles::Content UserLookFiles::read() const
         content.problems.push_back(listed.error().message);
     try
     {
-        content.choices = readChoices(choicesFile());
+        content.choices = readChoices(m_open, choicesFile());
     }
     catch (const Failure & failure)
     {
@@ -317,7 +318,7 @@ model::Result<void> UserLookFiles::remove(const color::ProfileId & id)
 model::Result<model::SavedLook> UserLookFiles::importFile(const fs::path & path, const std::string & mark)
 {
     return locked([&] {
-        const auto given = guarded(path, [&] { return parseLook(readSmallJson(path)); });
+        const auto given = guarded(path, [&] { return parseLook(readSmallJson(m_open, path)); });
         if (!given)
             throw Failure(given.error().code, given.error().message);
         json shared = sharedContent(given->content);

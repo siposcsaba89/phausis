@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace rawdecode
 {
@@ -36,19 +37,15 @@ std::vector<uint8_t> Reader::read(uint64_t offset, uint64_t count)
     return data;
 }
 
-FileReader::FileReader(const std::filesystem::path & path) : m_stream(path, std::ios::binary | std::ios::ate)
+SourceReader::SourceReader(std::unique_ptr<Source> source) : m_source(std::move(source))
 {
-    const std::streamoff size = m_stream ? std::streamoff(m_stream.tellg()) : -1;
-    if (size < 0)
+    if (!m_source)
         throw Error(Status::OpenFailed, "cannot open the file");
-    m_size = uint64_t(size);
 }
 
-void FileReader::readInto(uint64_t offset, size_t count, uint8_t * out)
+void SourceReader::readInto(uint64_t offset, size_t count, uint8_t * out)
 {
-    m_stream.clear();
-    m_stream.seekg(std::streamoff(offset));
-    if (!m_stream.read(reinterpret_cast<char *>(out), std::streamsize(count)))
+    if (!m_source->read(offset, {out, count}))
         throw Error(Status::ReadFailed, "cannot read the file");
 }
 

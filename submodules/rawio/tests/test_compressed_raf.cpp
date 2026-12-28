@@ -1,4 +1,4 @@
-#include <rawdecode/rawdecode.h>
+#include <rawdecode/file_source.h>
 #include <zlib.h>
 #include "photo_builder.h"
 
@@ -16,7 +16,7 @@ TEST(CompressedRaf, GivesTheKnownSamples)
         SCOPED_TRACE(testing::Message() << "lossy " << kind.is_lossy << ", X-Trans " << kind.is_xtrans);
         rawdecode::RawFile raw;
         std::vector<uint16_t> samples;
-        ASSERT_EQ(raw.open(folder.write("a.RAF", makeCompressedRaf(kind.is_lossy, kind.is_xtrans))), rawdecode::Status::Ok) << raw.message();
+        ASSERT_EQ(raw.open(rawdecode::openSource(folder.write("a.RAF", makeCompressedRaf(kind.is_lossy, kind.is_xtrans)))), rawdecode::Status::Ok) << raw.message();
         ASSERT_EQ(raw.decode(samples), rawdecode::Status::Ok) << raw.message();
         ASSERT_EQ(samples.size(), size_t(COMPRESSED_RAF_SIZE.width) * COMPRESSED_RAF_SIZE.height);
         EXPECT_EQ(crc32(0, reinterpret_cast<const Bytef *>(samples.data()), uInt(samples.size() * sizeof(uint16_t))), kind.checksum);

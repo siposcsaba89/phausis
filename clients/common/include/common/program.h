@@ -51,7 +51,7 @@ std::filesystem::path programFolder();
 void setProgramFolder(std::filesystem::path folder);
 
 /// Reads the photos. All of them use the same lens data.
-std::shared_ptr<model::PhotoSource> openPhotoFiles();
+std::shared_ptr<model::PhotoSource> openPhotoFiles(std::shared_ptr<core::FileSystem> files);
 /// Reads the lens data, which otherwise the first photo waits for. Blocks, so it belongs on a worker.
 void readLensData();
 

@@ -209,7 +209,7 @@ model::Result<void> Application::start()
     if (!m_dialogs)
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
     useLayout();
-    m_read_ahead = std::make_shared<ReadAhead>(common::openPhotoFiles(), m_options.files,
+    m_read_ahead = std::make_shared<ReadAhead>(common::openPhotoFiles(m_options.files), m_options.files,
         render::measureLens);
     m_renderer = m_create_renderer(*m_graphics, m_read_ahead);
     startCore(std::move(*lock));

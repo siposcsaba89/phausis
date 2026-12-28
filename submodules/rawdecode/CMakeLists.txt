@@ -12,6 +12,7 @@ option(PIXELLIGHT_PANASONIC_DIFFERENCE_CODING
 option(BUILD_EXAMPLES "Build ${PROJECT_NAME} examples!" OFF)
 
 set(PUBLIC_HDRS
+    include/${PROJECT_NAME}/file_source.h
     include/${PROJECT_NAME}/rawdecode.h
 )
 
@@ -29,6 +30,7 @@ add_library(${PROJECT_NAME} STATIC
     src/cr3.cpp
     src/crx.cpp
     src/crx.h
+    src/file_source.cpp
     src/formats.cpp
     src/formats.h
     src/lossless_jpeg.cpp

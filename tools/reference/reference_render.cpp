@@ -6,6 +6,7 @@
 #include <CVLight/histogram.h>
 #include <model/geometry.h>
 #include <model/tone.h>
+#include <core/file_system.h>
 #include <rawio/photo_files.h>
 #include <rawio/profile_files.h>
 #include "napalm_gpu.h"
@@ -473,14 +474,15 @@ int main(int argc, char ** argv)
                   << "Selected device name: " << device.name << std::endl;
         const std::string out = std::string(argv[3]) + "/";
         const std::filesystem::path profile_folder = argv[4];
-        const rawio::ProfileFiles profiles = rawio::readProfileFiles({&profile_folder, 1});
+        const model::OpenFile open = core::opener(std::make_shared<core::DiskFileSystem>());
+        const rawio::ProfileFiles profiles = rawio::readProfileFiles(open, {&profile_folder, 1});
         for (const std::string & problem : profiles.problems)
             std::cerr << problem << std::endl;
         renderSynthetic(*ctx, out + "synthetic/");
         ctx.reset();
 
         StageImages stages;
-        const auto source = std::make_shared<rawio::PhotoFiles>();
+        const auto source = std::make_shared<rawio::PhotoFiles>(open);
         render::Scheduler renderer(source, [&] {
             return std::make_unique<render::NapalmGpu>(options, std::bind_front(&StageImages::add, &stages));
         }, PHOTO_MEMORY);

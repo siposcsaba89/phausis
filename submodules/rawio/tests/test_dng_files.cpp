@@ -13,7 +13,7 @@ protected:
     model::PhotoId save(const ChangeTags & change) { return save(makeDng(testSamples(), change)); }
 
     TemporaryFolder folder;
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
 };
 
 const std::vector<double> SECOND_MATRIX = {0.7, -0.1, -0.05, -0.4, 1.2, 0.2, -0.05, 0.2, 0.7};

@@ -4,9 +4,9 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <format>
 #include <limits>
+#include <span>
 #include <utility>
 #include <color/look_check.h>
 #include "failure.h"
@@ -27,15 +27,13 @@ const size_t MAX_MODEL = 64;
 const size_t MAX_STYLE = 64;
 const size_t MAX_CAMERAS = 32;
 
-std::string readText(const fs::path & path)
+std::string readText(const model::OpenFile & open, const fs::path & path)
 {
-    const FilePtr file = openForReading(path);
-    std::string text(MAX_FILE_SIZE + 1, '\0');
-    text.resize(std::fread(text.data(), 1, text.size(), file.get()));
-    if (std::ferror(file.get()))
-        throw Failure(model::ErrorCode::IoFailure, "cannot read the file");
-    if (text.size() > MAX_FILE_SIZE)
+    const auto file = openForReading(open, path);
+    if (file->size() > MAX_FILE_SIZE)
         reject("the file is too large");
+    std::string text(size_t(file->size()), '\0');
+    text.resize(readPiece(*file, 0, std::as_writable_bytes(std::span(text))));
     return text;
 }
 
@@ -148,11 +146,11 @@ void reject(const std::string & message)
     throw Failure(model::ErrorCode::InvalidValue, message);
 }
 
-json readSmallJson(const fs::path & path)
+json readSmallJson(const model::OpenFile & open, const fs::path & path)
 {
     try
     {
-        return json::parse(readText(path), [](int depth, json::parse_event_t, const json &) {
+        return json::parse(readText(open, path), [](int depth, json::parse_event_t, const json &) {
             if (depth > MAX_DEPTH)
                 reject("the file is nested too deeply");
             return true;

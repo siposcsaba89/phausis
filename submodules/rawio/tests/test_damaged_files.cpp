@@ -69,7 +69,7 @@ protected:
     }
 
     TemporaryFolder folder;
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
     int opened = 0;
 };
 }
@@ -101,7 +101,7 @@ INSTANTIATE_TEST_SUITE_P(Formats, DamagedFiles, testing::Range(0, FORMATS));
 TEST(OtherFiles, GiveTheRightError)
 {
     TemporaryFolder folder;
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
     const auto code = [&](const fs::path & path) {
         const ErrorCode result = photos.readInfo({path}).error().code;
         EXPECT_EQ(photos.readSensorData({path}).error().code, result);

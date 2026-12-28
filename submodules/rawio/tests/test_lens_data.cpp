@@ -132,7 +132,7 @@ TEST(LensData, TheOpcodesOfADngAreUsed)
     const model::PhotoId photo{folder.write("a.dng", makeDng(testSamples(), [&](Directory & root) {
         root.bytes(0xC74E, opcodes, 7);
     }))};
-    const auto info = rawio::PhotoFiles().readInfo(photo);
+    const auto info = rawio::PhotoFiles(fromDisk()).readInfo(photo);
     ASSERT_TRUE(info) << info.error().message;
     ASSERT_TRUE(info->lens.fringes);
     EXPECT_EQ(info->lens.fringes_source, model::LensDataSource::File);

@@ -158,8 +158,8 @@ int runOwnCommand(const Call & call, const std::shared_ptr<core::FileSystem> & f
 class Session
 {
 public:
-    Session(common::DataLock lock, std::shared_ptr<core::FileSystem> files) :
-        m_program(std::move(lock), std::move(files), std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
+    Session(common::DataLock lock, const std::shared_ptr<core::FileSystem> & files) :
+        m_program(std::move(lock), files, std::make_shared<render::GpuRenderer>(common::openPhotoFiles(files),
             render::RendererOptions{.log = [](const std::string & note) { logging::info("{}", note); }}),
             [signal = m_signal] { signal->give(); })
     {

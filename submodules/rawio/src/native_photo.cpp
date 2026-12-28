@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <span>
 #include <utility>
 #include <color/camera_look.h>
@@ -25,6 +26,20 @@ const float UNKNOWN_TEMPERATURE = 5000.0f;
 const std::array<float, 9> FALLBACK_MATRIX{{1.68522f, -0.93164f, 0.24642f,
                                             -0.27098f, 1.63978f, -0.36881f,
                                             -0.06802f, -0.39439f, 1.46240f}};
+
+class ReaderSource : public rawdecode::Source
+{
+public:
+    explicit ReaderSource(const model::FileReader & file) : m_file(file) {}
+    uint64_t size() const override { return m_file.size(); }
+    bool read(uint64_t offset, std::span<uint8_t> out) override
+    {
+        const auto count = m_file.read(offset, std::as_writable_bytes(out));
+        return count && *count == out.size();
+    }
+private:
+    const model::FileReader & m_file;
+};
 
 model::ErrorCode toErrorCode(rawdecode::Status status)
 {
@@ -170,14 +185,14 @@ color::CameraProfile makeProfile(const rawdecode::Info & info)
 }
 }
 
-std::optional<rawdecode::RawFile> openNative(const std::filesystem::path & path)
+std::optional<rawdecode::RawFile> openNative(const model::FileReader & file)
 {
-    rawdecode::RawFile file;
-    const rawdecode::Status status = file.open(path);
+    rawdecode::RawFile raw;
+    const rawdecode::Status status = raw.open(std::make_unique<ReaderSource>(file));
     if (status == rawdecode::Status::NotRecognised)
         return std::nullopt;
-    check(file, status);
-    return file;
+    check(raw, status);
+    return raw;
 }
 
 model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)

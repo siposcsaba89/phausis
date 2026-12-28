@@ -122,7 +122,7 @@ TEST_F(JpegFiles, ProfileAndMetadataAreAddedOnlyWhenAsked)
 TEST_F(JpegFiles, CameraAndTimeAreReadBack)
 {
     using namespace std::chrono;
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
     model::JpegOptions options;
     options.metadata.emplace();
     options.metadata->make = "Canon";
@@ -143,7 +143,7 @@ TEST_F(JpegFiles, CameraAndTimeAreReadBack)
 
 TEST_F(JpegFiles, TheThumbnailComesFromTheExifData)
 {
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
     const Bytes small = testJpeg(16, 12), large = testJpeg(400, 300);
     std::string tiff("II\x2A\0\x08\0\0\0" "\x01\0\x12\x01\x03\0\x01\0\0\0\x08\0\0\0" "\x1A\0\0\0"
         "\x02\0\x01\x02\x04\0\x01\0\0\0\x38\0\0\0" "\x02\x02\x04\0\x01\0\0\0" "????" "\0\0\0\0", 56);
@@ -166,7 +166,7 @@ TEST_F(JpegFiles, TheThumbnailComesFromTheExifData)
 
 TEST_F(JpegFiles, DamagedExifIsAnError)
 {
-    rawio::PhotoFiles photos;
+    rawio::PhotoFiles photos{fromDisk()};
     model::JpegOptions options;
     options.metadata.emplace();
     options.metadata->model = "Canon EOS 77D";

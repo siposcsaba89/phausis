@@ -6,6 +6,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <model/file_reader.h>
 #include <model/look_library.h>
 
 namespace rawio
@@ -17,7 +18,8 @@ public:
     /// The functions must not call this object.
     using Recycle = std::function<model::Result<void>(const std::filesystem::path &)>;
 
-    UserLookFiles(const std::filesystem::path & program_folder, std::filesystem::path user_folder, Recycle recycle);
+    UserLookFiles(const std::filesystem::path & program_folder, std::filesystem::path user_folder, model::OpenFile open,
+        Recycle recycle);
     ~UserLookFiles() override;
 
     /// One message for each file of the program that was left out.
@@ -43,6 +45,7 @@ private:
     auto locked(Function function) -> model::Result<decltype(function())>;
 
     std::filesystem::path m_folder;
+    model::OpenFile m_open;
     Recycle m_recycle;
     std::unique_ptr<const Content> m_program;
     std::mutex m_mutex;

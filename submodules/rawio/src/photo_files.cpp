@@ -16,21 +16,21 @@ namespace
 const int32_t BELOW_THUMBNAIL = 159;
 
 template <typename Native, typename Dng>
-auto readPhoto(const model::PhotoId & photo, const DngSdk & sdk, Native native, Dng dng)
+auto readPhoto(const model::OpenFile & open, const model::PhotoId & photo, const DngSdk & sdk, Native native, Dng dng)
 {
     return guarded(photo.path, [&] {
-        FilePtr file = openForReading(photo.path);
-        if (auto raw = openNative(photo.path))
+        const auto file = openForReading(open, photo.path);
+        if (auto raw = openNative(*file))
             return native(*raw);
         if (!sdk.isRunning())
             throw Failure(model::ErrorCode::Unsupported, "the library for DNG files could not be started");
-        return dng(std::move(file));
+        return dng(*file);
     });
 }
 }
 
-PhotoFiles::PhotoFiles(std::shared_ptr<const LensList> lenses) :
-    m_dng_sdk(std::make_unique<DngSdk>()), m_lenses(std::move(lenses))
+PhotoFiles::PhotoFiles(model::OpenFile open, std::shared_ptr<const LensList> lenses) :
+    m_open(std::move(open)), m_dng_sdk(std::make_unique<DngSdk>()), m_lenses(std::move(lenses))
 {
 }
 PhotoFiles::~PhotoFiles() = default;
@@ -38,8 +38,8 @@ PhotoFiles::~PhotoFiles() = default;
 model::Result<model::PhotoInfo> PhotoFiles::readInfo(const model::PhotoId & photo)
 {
     if (model::isJpegName(photo.path))
-        return guarded(photo.path, [&] { return jpegInfo(*openForReading(photo.path)); });
-    model::Result<model::PhotoInfo> info = readPhoto(photo, *m_dng_sdk, nativeInfo, dngInfo);
+        return guarded(photo.path, [&] { return jpegInfo(*openForReading(m_open, photo.path)); });
+    model::Result<model::PhotoInfo> info = readPhoto(m_open, photo, *m_dng_sdk, nativeInfo, dngInfo);
     if (!info || !m_lenses)
         return info;
     const color::Rect2i & area = info->sensor.linearization.active_area;
@@ -65,33 +65,33 @@ model::Result<model::PhotoInfo> PhotoFiles::readInfo(const model::PhotoId & phot
 
 model::Result<std::vector<std::byte>> PhotoFiles::readSensorData(const model::PhotoId & photo)
 {
-    return readPhoto(photo, *m_dng_sdk, nativeSamples, dngSamples);
+    return readPhoto(m_open, photo, *m_dng_sdk, nativeSamples, dngSamples);
 }
 
 model::Result<model::Image> PhotoFiles::readPreview(const model::PhotoId & photo, int32_t preferred_width)
 {
     if (model::isJpegName(photo.path))
-        return guarded(photo.path, [&] { return jpegPicture(*openForReading(photo.path), preferred_width); });
-    return readPhoto(photo, *m_dng_sdk,
+        return guarded(photo.path, [&] { return jpegPicture(*openForReading(m_open, photo.path), preferred_width); });
+    return readPhoto(m_open, photo, *m_dng_sdk,
         [&](rawdecode::RawFile & raw) { return nativePreview(raw, preferred_width); },
-        [&](FilePtr file) { return dngPreview(std::move(file), preferred_width); });
+        [&](const model::FileReader & file) { return dngPreview(file, preferred_width); });
 }
 
 model::Result<model::JpegInfo> PhotoFiles::readJpegInfo(const std::filesystem::path & jpeg)
 {
-    return guarded(jpeg, [&] { return rawio::readJpegInfo(*openForReading(jpeg)); });
+    return guarded(jpeg, [&] { return rawio::readJpegInfo(*openForReading(m_open, jpeg)); });
 }
 
 model::Result<model::StoredThumbnail> PhotoFiles::readThumbnail(const std::filesystem::path & file, bool is_raw)
 {
     if (is_raw)
-        return readPhoto({file}, *m_dng_sdk,
+        return readPhoto(m_open, {file}, *m_dng_sdk,
             [](rawdecode::RawFile & raw) {
                 return model::StoredThumbnail{nativePreview(raw, BELOW_THUMBNAIL), nativeOrientation(raw)};
             },
-            [](FilePtr dng) { return dngThumbnail(std::move(dng), BELOW_THUMBNAIL); });
+            [](const model::FileReader & dng) { return dngThumbnail(dng, BELOW_THUMBNAIL); });
     return guarded(file, [&] {
-        const FilePtr jpeg = openForReading(file);
+        const auto jpeg = openForReading(m_open, file);
         const JpegThumbnail stored = readJpegThumbnail(*jpeg);
         return model::StoredThumbnail{decodeJpeg(stored.jpeg, BELOW_THUMBNAIL), stored.orientation};
     });

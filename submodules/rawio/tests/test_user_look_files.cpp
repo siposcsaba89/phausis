@@ -45,7 +45,7 @@ struct UserLooks : testing::Test
 
     TemporaryFolder folder;
     fs::path user = folder.path / "looks", bin = folder.path / "bin.json";
-    rawio::UserLookFiles library{SHIPPED_PROFILES, user, [this](const fs::path & file) -> model::Result<void> {
+    rawio::UserLookFiles library{SHIPPED_PROFILES, user, fromDisk(), [this](const fs::path & file) -> model::Result<void> {
         fs::rename(file, bin);
         return {};
     }};
