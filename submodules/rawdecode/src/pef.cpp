@@ -270,7 +270,7 @@ std::unique_ptr<Format> openPef(Reader & reader, Info & info)
         pef->codes = CodeTable(notes->bytes(0x0220, 14), notes->byteOrder());
 
     const std::vector<int64_t> black = notes->values(0x0200, 4);
-    std::ranges::transform(std::span(black).first(4), info.black.begin(), [](int64_t v) { return float(v); });
+    setBayerBlack(info, {float(black[0]), float(black[1]), float(black[2]), float(black[3])});
     const std::vector<int64_t> balance = notes->values(0x0201, 4);
     setWhiteBalance(info, double(balance[0]), (balance[1] + balance[2]) / 2.0, double(balance[3]));
     readPresets(info, *notes);

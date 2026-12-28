@@ -49,6 +49,15 @@ void setBayerPattern(Info & info, const std::array<uint8_t, 4> & pattern)
     std::ranges::copy(pattern, info.cfa.begin());
 }
 
+void setBayerBlack(Info & info, const std::array<float, 4> & black)
+{
+    for (size_t i = 0; i < 4; ++i)
+    {
+        const bool is_row_of_red = info.cfa[i] == 0 || info.cfa[i ^ 1] == 0;
+        info.black[i] = info.cfa[i] == 0 ? black[0] : info.cfa[i] == 2 ? black[3] : is_row_of_red ? black[1] : black[2];
+    }
+}
+
 bool readBayerPattern(Info & info, const Ifd & exif)
 {
     const uint16_t pattern = 0xA302;

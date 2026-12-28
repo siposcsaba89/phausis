@@ -48,6 +48,7 @@ TEST_F(NativeFiles, Cr2IsReadCompletely)
     EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_GRBG);
     expectArea(info->sensor.linearization.active_area, 5, 2, 56, 44);
     EXPECT_EQ(info->sensor.linearization.black_level, 511.5f);
+    EXPECT_EQ(info->sensor.linearization.black_offsets.pattern, (std::vector{0.5f, -0.5f, 0.5f, -0.5f})) << "from the corner of the active area";
     EXPECT_EQ(info->sensor.linearization.white_level, 14000.0f);
     ASSERT_TRUE(info->as_shot_neutral);
     EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);

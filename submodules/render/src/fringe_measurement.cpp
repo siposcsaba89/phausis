@@ -8,6 +8,7 @@
 #include <vector>
 #include "checks.h"
 #include "render/lens_measurement.h"
+#include <color/levels.h>
 #include <color/mosaic.h>
 #include <model/append.h>
 
@@ -57,25 +58,8 @@ struct Sample
 struct Raw
 {
     const model::SensorInfo & sensor;
-    std::span<const std::byte> samples;
-    float black;
-    float scale;
+    color::SampleReader samples;
     std::array<int32_t, 2> red_site; /// x and y, blue is on the other diagonal place
-
-    float at(int32_t x, int32_t y) const
-    {
-        const color::Rect2i & area = sensor.linearization.active_area;
-        const size_t index = size_t(area.y + y) * sensor.size.width + (area.x + x);
-        uint32_t value;
-        if (sensor.mosaic.data_format == color::SampleType::UInt8)
-            value = std::to_integer<uint32_t>(samples[index]);
-        else
-            value = std::to_integer<uint32_t>(samples[2 * index]) | std::to_integer<uint32_t>(samples[2 * index + 1]) << 8;
-        const std::vector<uint16_t> & table = sensor.linearization.linearization_table;
-        if (!table.empty())
-            value = table[std::min<size_t>(value, table.size() - 1)];
-        return (float(value) - black) * scale;
-    }
 };
 
 std::array<int32_t, 2> redSite(color::MosaicInfo::Pattern pattern)
@@ -176,11 +160,10 @@ void measureBlock(const Raw & raw, int32_t left, int32_t top, const std::array<S
     std::array<std::array<float, PATCH>, PATCH> patch;
     float brightest = 0.0f;
     for (int32_t j = 0; j < PATCH; ++j)
-        for (int32_t i = 0; i < PATCH; ++i)
-        {
-            patch[j][i] = raw.at(left - REACH + i, top - REACH + j);
-            brightest = std::max(brightest, patch[j][i]);
-        }
+    {
+        raw.samples.read(left - REACH, top - REACH + j, patch[j]);
+        brightest = std::max(brightest, *std::ranges::max_element(patch[j]));
+    }
     if (brightest > CLIPPED)
         return;
     const auto greenAt = [&](int32_t i, int32_t j) {
@@ -340,7 +323,7 @@ std::optional<color::Fringes> measureFringes(const model::SensorInfo & sensor, s
     if (!color::isBayer(sensor.mosaic))
         return std::nullopt;
     const color::LinearizationInfo & levels = sensor.linearization;
-    const Raw raw{sensor, samples, levels.black_level, 1.0f / (levels.white_level - levels.black_level), redSite(sensor.mosaic.pattern)};
+    const Raw raw{sensor, color::SampleReader(sensor.mosaic, levels, samples, sensor.size.width), redSite(sensor.mosaic.pattern)};
     std::array<Shift, 2> shifts;
     Samples found;
     for (int round = 0; round < 2; ++round)

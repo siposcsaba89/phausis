@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numeric>
 #include <span>
 #include <utility>
 #include <color/camera_look.h>
+#include <color/levels.h>
 #include <color/mosaic.h>
 #include "capture.h"
 #include "failure.h"
@@ -71,6 +71,16 @@ color::MosaicInfo mosaicOf(const rawdecode::Info & info)
         for (int32_t x = 0; x < side; ++x)
             mosaic.xtrans[size_t(y * side + x)] = info.cfa[size_t((info.crop.y + y) % side * side + (info.crop.x + x) % side)];
     return mosaic;
+}
+
+color::BlackOffsets blackOf(const rawdecode::Info & info)
+{
+    const int32_t side = info.cfa_size;
+    color::BlackOffsets black{.pattern_columns = side, .pattern_rows = side, .pattern = {}};
+    for (int32_t y = 0; y < side; ++y)
+        for (int32_t x = 0; x < side; ++x)
+            black.pattern.push_back(info.black[size_t((info.crop.y + y) % side * side + (info.crop.x + x) % side)]);
+    return black;
 }
 
 Eigen::Vector3f neutralFromGain(const std::array<float, 3> & gain)
@@ -182,7 +192,7 @@ model::PhotoInfo nativeInfo(const rawdecode::RawFile & file)
     info.sensor.mosaic = mosaicOf(raw);
     color::LinearizationInfo & levels = info.sensor.linearization;
     levels.active_area = color::Rect2i(raw.crop.x, raw.crop.y, raw.crop.width, raw.crop.height);
-    levels.black_level = std::accumulate(raw.black.begin(), raw.black.end(), 0.0f) / raw.black.size();
+    color::setBlack(levels, blackOf(raw));
     levels.white_level = raw.white;
 
     if (raw.distortion)

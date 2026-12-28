@@ -27,12 +27,21 @@ struct MosaicInfo
     std::array<uint8_t, 36> xtrans{};
 };
 
+/// The black of a sample is the black level and the sum of these three at its place.
+struct BlackOffsets
+{
+    int32_t pattern_columns = 1;
+    int32_t pattern_rows = 1;
+    std::vector<float> pattern{0.0f}; /// row by row, repeats from the corner of the active area
+    std::vector<float> columns; /// of the active area, or empty
+    std::vector<float> rows;
+};
+
 struct LinearizationInfo
 {
-    float black_level = 0.0f;
+    float black_level = 0.0f; /// the mean of all samples, see setBlack()
     float white_level = 0.0f;
-    float black_delta_h = 0.0f;
-    float black_delta_v = 0.0f;
+    BlackOffsets black_offsets;
     Rect2i active_area;
     std::vector<uint16_t> linearization_table;
 };

@@ -93,8 +93,8 @@ void readCr2ColourData(const Ifd & notes, const std::function<int()> & sample_bi
 
     const int bits = layout->level_bits || !layout->white ? sample_bits() : 0;
     const float scale = layout->level_bits ? 1.0f / float(1 << std::max(layout->level_bits - bits, 0)) : 1.0f;
-    for (size_t i = 0; i < 4; ++i)
-        info.black[i] = float(v[layout->black + i]) * scale;
+    const int64_t * black = &v[layout->black];
+    setBayerBlack(info, {float(black[0]) * scale, float(black[1]) * scale, float(black[2]) * scale, float(black[3]) * scale});
     if (layout->white)
         info.white = float(v[layout->white]) * scale;
     else

@@ -73,6 +73,30 @@ TEST_F(DngFiles, EightBitSamplesStayEightBit)
         ASSERT_EQ(std::to_integer<int>((*data)[i]), samples[i]);
 }
 
+TEST_F(DngFiles, ReadsTheBlackOfEveryPlace)
+{
+    std::vector<double> columns(60, 0.0), rows(44, 1.0);
+    columns[7] = 6.0;
+    rows[3] = -10.0;
+    const auto change = [&](Directory & root) {
+        root.shorts(0xC619, {2, 2}).longs(0xC61A, {200, 210, 220, 250}).fractions(0xC61B, columns).fractions(0xC61C, rows);
+    };
+    const auto info = photos.readInfo(save(change));
+    ASSERT_TRUE(info) << info.error().message;
+    const color::LinearizationInfo & levels = info->sensor.linearization;
+    const color::BlackOffsets & offsets = levels.black_offsets;
+    ASSERT_EQ(offsets.pattern.size(), 4u);
+    ASSERT_EQ(offsets.columns.size(), 60u);
+    ASSERT_EQ(offsets.rows.size(), 44u);
+    EXPECT_NEAR(levels.black_level + offsets.pattern[2] + offsets.columns[0] + offsets.rows[0], 221.0f, 1e-3f);
+    EXPECT_NEAR(levels.black_level + offsets.pattern[3] + offsets.columns[7] + offsets.rows[3], 246.0f, 1e-3f);
+
+    columns.pop_back();
+    const auto damaged = photos.readInfo(save(change));
+    ASSERT_FALSE(damaged);
+    EXPECT_EQ(damaged.error().code, ErrorCode::Corrupt);
+}
+
 TEST_F(DngFiles, EveryBayerPatternIsRecognised)
 {
     const std::pair<Bytes, color::MosaicInfo::Pattern> patterns[] = {

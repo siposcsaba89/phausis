@@ -272,8 +272,7 @@ std::unique_ptr<Format> openArw(Reader & reader, Info & info)
     const Ifd sr2(sr2_reader, 0, -sr2_offset);
 
     const std::vector<int64_t> black = (sr2.has(0x7310) ? sr2 : raw).values(0x7310, 4);
-    for (int i = 0; i < 4; ++i)
-        info.black[i] = float(black[i]);
+    setBayerBlack(info, {float(black[0]), float(black[1]), float(black[2]), float(black[3])});
     info.white = float(sr2.value(0x787F, MAX_14BIT));
     const std::vector<int64_t> wb = (sr2.has(0x7313) ? sr2 : raw).values(0x7313, 4);
     setWhiteBalance(info, double(wb[0]), (wb[1] + wb[2]) / 2.0, double(wb[3]));

@@ -5,8 +5,8 @@
 #include <limits>
 #include <utility>
 #include <CVLight/cv_light.h>
+#include <color/levels.h>
 #include <color/mosaic.h>
-#include "highest_value.h"
 #include "noise_model.h"
 
 namespace render
@@ -72,7 +72,7 @@ struct NapalmPhoto : GpuPhoto, DetailResult
 
     model::PhotoInfo info;
     std::unique_ptr<napalm::Img> linear; /// null for a photo without raw data
-    float highest_value = 0.0f; /// of the sensor, 1 in the linear image
+    color::EvenLevels levels; /// the highest value is 1 in the linear image
     std::unique_ptr<napalm::Buffer> bright_colours; /// null until highlights are rebuilt
 
     struct Work
@@ -91,13 +91,8 @@ struct NapalmPhoto : GpuPhoto, DetailResult
     std::optional<Work> work;
 
     /// In the linear image.
-    float black() const { return blackLevel() / highest_value; }
-    float white() const { return info.sensor.linearization.white_level / highest_value; }
-    float blackLevel() const
-    {
-        const color::LinearizationInfo & levels = info.sensor.linearization;
-        return levels.black_level + levels.black_delta_h + levels.black_delta_v;
-    }
+    float black() const { return levels.black / levels.highest; }
+    float white() const { return levels.white / levels.highest; }
     /// The colours in the image are multiplied by them.
     std::array<float, 3> scales() const { return detail.highlights ? clipped().scales() : std::array{1.0f, 1.0f, 1.0f}; }
     cvl::Highlights::Photo clipped() const;
@@ -105,7 +100,7 @@ struct NapalmPhoto : GpuPhoto, DetailResult
 
 cvl::Highlights::Photo NapalmPhoto::clipped() const
 {
-    return {linear.get(), info.sensor.mosaic, black(), (highest_value - blackLevel()) / (info.sensor.linearization.white_level - blackLevel()),
+    return {linear.get(), info.sensor.mosaic, black(), (levels.highest - levels.black) / (levels.white - levels.black),
         demosaicMultipliers(info), bright_colours.get()};
 }
 
@@ -235,7 +230,7 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
     if (sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR)
         return loadLinear(info, samples);
     color::LinearizationInfo levels = sensor.linearization;
-    levels.white_level = highestValue(sensor, samples);
+    levels.white_level = color::clipLevel(sensor.mosaic, sensor.linearization, samples, sensor.size.width);
     const napalm::DataType type = cvl::toNapalm(sensor.mosaic.data_format);
     const int32_t width = levels.active_area.w, height = levels.active_area.h;
 
@@ -267,7 +262,8 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
     photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, width, height);
     photo->info = info;
     photo->linear = std::move(linear);
-    photo->highest_value = levels.white_level;
+    photo->levels = color::evenLevels(sensor.linearization, levels.white_level);
+    photo->info.noise = noiseUpTo(photo->levels, info);
     demosaic(*photo, with_highlights);
     show(Stage::Demosaiced, *photo->image);
     return photo;

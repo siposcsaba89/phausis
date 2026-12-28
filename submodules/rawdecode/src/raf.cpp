@@ -177,7 +177,9 @@ void readSamples(Reader & reader, const Header & header, const Ifd & tags, const
 void readLevels(Info & info, const Ifd & tags)
 {
     const std::vector<int64_t> black = tags.values(0xF00A);
-    if (black.size() == 4)
+    if (info.cfa_size == 2 && black.size() == 4)
+        setBayerBlack(info, {float(black[0]), float(black[1]), float(black[2]), float(black[3])});
+    else if (info.cfa_size == 6 && black.size() == 36)
         std::ranges::transform(black, info.black.begin(), [](int64_t v) { return float(v); });
     else
     {

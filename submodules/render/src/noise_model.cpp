@@ -191,6 +191,14 @@ model::SensorNoise sensorNoise(const model::PhotoInfo & photo)
     return {between(a.noise.scale, b.noise.scale), between(a.noise.offset, b.noise.offset)};
 }
 
+model::SensorNoise noiseUpTo(const color::EvenLevels & levels, const model::PhotoInfo & photo)
+{
+    const color::LinearizationInfo & file = photo.sensor.linearization;
+    const float share = (levels.white - levels.black) / (file.white_level - color::largestOffset(file.black_offsets) - levels.black);
+    const model::SensorNoise noise = sensorNoise(photo);
+    return {noise.scale / share, noise.offset / (share * share)};
+}
+
 NoisePatches noisePatches(const model::SensorNoise & noise, const std::array<float, 3> & multipliers, const color::MosaicInfo & mosaic)
 {
     const std::vector<float> & normal = normalNumbers();

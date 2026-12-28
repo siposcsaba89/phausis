@@ -26,7 +26,7 @@ typedef struct rawdecode_info
     int32_t crop[4];
     int32_t cfa_size;
     int32_t cfa[36];
-    float black[4];
+    float black[36];
     float white;
     float baseline_exposure;
     float wb_gain[3];

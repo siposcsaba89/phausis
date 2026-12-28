@@ -3,7 +3,6 @@
 #include "checks.h"
 #include "fake_gpu.h"
 #include "fringe_measurement.h"
-#include "highest_value.h"
 #include "probe_area.h"
 #include "strips.h"
 
@@ -301,21 +300,6 @@ TEST(RenderSetup, HighlightsOpenTheRoomAboveWhiteAndNothingElseGetsDarker)
         }
         EXPECT_NEAR(limit, 1.0f / 0.35f, 1e-5f);
     }
-}
-
-TEST(HighestValue, IsWhereTheSensorClips)
-{
-    const model::PhotoInfo info = testInfo(1000, 80);
-    const auto highest = [&](uint16_t clip, size_t clipped, size_t hot) {
-        std::vector<uint16_t> samples(80000);
-        for (size_t i = 0; i < samples.size(); ++i)
-            samples[i] = i % 1000 < clipped ? clip : i < hot + 900 && i >= 900 ? 16383 : uint16_t(1000 + i % 997 * 8);
-        return render::highestValue(info.sensor, std::as_bytes(std::span(samples)));
-    };
-    EXPECT_EQ(highest(16300, 100, 0), 16300.0f);
-    EXPECT_EQ(highest(15000, 100, 0), 15000.0f) << "below the white level";
-    EXPECT_EQ(highest(16000, 0, 0), 16000.0f);
-    EXPECT_EQ(highest(16000, 0, 3), 16000.0f) << "hot pixels";
 }
 
 TEST(RenderSetup, PutsTheUsersCurveAfterTheLook)

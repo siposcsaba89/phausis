@@ -22,6 +22,7 @@
 #include <dng_shared.h>
 #include <dng_tag_types.h>
 #include <dng_tag_values.h>
+#include <color/levels.h>
 #include "capture.h"
 #include "preview_choice.h"
 
@@ -188,23 +189,37 @@ void checkSensor(const dng_ifd & raw, const dng_negative & negative)
         corrupt("the raw image is empty");
 }
 
+std::vector<float> readList(const dng_memory_block * list)
+{
+    if (!list)
+        return {};
+    const real64 * first = list->Buffer_real64();
+    return {first, first + list->LogicalSize() / sizeof(real64)};
+}
+
+color::BlackOffsets readBlack(const dng_linearization_info & source)
+{
+    color::BlackOffsets black{.pattern_columns = int32_t(source.fBlackLevelRepeatCols), .pattern_rows = int32_t(source.fBlackLevelRepeatRows),
+        .pattern = {}, .columns = readList(source.fBlackDeltaH.Get()), .rows = readList(source.fBlackDeltaV.Get())};
+    for (int32_t row = 0; row < black.pattern_rows; ++row)
+        for (int32_t column = 0; column < black.pattern_columns; ++column)
+            black.pattern.push_back(float(source.fBlackLevel[row][column][0]));
+    return black;
+}
+
 color::LinearizationInfo readLevels(const dng_linearization_info * source, model::Size size)
 {
     if (!source)
         corrupt("the DNG file has no black and white levels");
     color::LinearizationInfo levels;
-    if (source->fBlackDeltaH.Get())
-        levels.black_delta_h = float(source->fBlackDeltaH->Buffer_real64()[0]);
-    if (source->fBlackDeltaV.Get())
-        levels.black_delta_v = float(source->fBlackDeltaV->Buffer_real64()[0]);
-    levels.black_level = float(source->fBlackLevel[0][0][0]);
     levels.white_level = float(source->fWhiteLevel[0]);
     const dng_rect & area = source->fActiveArea;
     if (area.t < 0 || area.l < 0 || area.b <= area.t || area.r <= area.l || area.b > size.height || area.r > size.width)
         corrupt("the active area of the sensor is not valid");
-    if (!(levels.white_level > levels.black_level))
-        corrupt("the black and white levels are not valid");
     levels.active_area = color::Rect2i(area.l, area.t, area.r - area.l, area.b - area.t);
+    color::setBlack(levels, readBlack(*source));
+    if (!color::areUsable(levels))
+        corrupt("the black and white levels are not valid");
     if (const dng_memory_block * table = source->fLinearizationTable.Get())
         levels.linearization_table.assign(table->Buffer_uint16(),
             table->Buffer_uint16() + table->LogicalSize() / sizeof(uint16));

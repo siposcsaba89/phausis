@@ -17,7 +17,7 @@ class _Info(ctypes.Structure):
     _fields_ = [("make", ctypes.c_char * 64), ("model", ctypes.c_char * 64),
                 ("width", ctypes.c_int32), ("height", ctypes.c_int32), ("orientation", ctypes.c_int32),
                 ("crop", ctypes.c_int32 * 4), ("cfa_size", ctypes.c_int32), ("cfa", ctypes.c_int32 * 36),
-                ("black", ctypes.c_float * 4), ("white", ctypes.c_float),
+                ("black", ctypes.c_float * 36), ("white", ctypes.c_float),
                 ("baseline_exposure", ctypes.c_float), ("wb_gain", ctypes.c_float * 3),
                 ("has_maker_matrix", ctypes.c_int32), ("maker_matrix", ctypes.c_float * 9)]
 
@@ -78,6 +78,6 @@ def decode(path):
     matrix = np.array(info.maker_matrix, float).reshape(3, 3)
     return {"bayer": bayer, "cfa": np.array(info.cfa)[:info.cfa_size ** 2].reshape(info.cfa_size, -1),
             "crop": tuple(info.crop), "orientation": info.orientation, "model": info.model.decode("latin1"),
-            "black": float(np.mean(info.black)), "white": float(info.white), "wb": np.array(info.wb_gain, float),
+            "black": float(np.mean(info.black[:info.cfa_size ** 2])), "white": float(info.white), "wb": np.array(info.wb_gain, float),
             "baseline_exposure": float(info.baseline_exposure),
             "maker_matrix": matrix if info.has_maker_matrix else None}

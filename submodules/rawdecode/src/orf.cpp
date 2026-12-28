@@ -117,8 +117,7 @@ void readFileMatrix(const Ifd & ifd, uint16_t tag, Info & info)
 void setBlack(const Ifd & ifd, uint16_t tag, Info & info)
 {
     const std::vector<int64_t> black = ifd.values(tag, 4);
-    for (size_t i = 0; i < 4; ++i)
-        info.black[i] = float(black[i]);
+    setBayerBlack(info, {float(black[0]), float(black[1]), float(black[2]), float(black[3])});
 }
 
 const double UNITY = 256.0;

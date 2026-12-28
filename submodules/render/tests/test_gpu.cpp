@@ -10,6 +10,7 @@
 #include <Windows.h>
 #include <Psapi.h>
 #endif
+#include <color/levels.h>
 #include <color/mosaic.h>
 #include <model/geometry.h>
 #include <render/gpu_renderer.h>
@@ -582,6 +583,63 @@ TEST(GpuDemosaic, XTransKeepsSmoothColoursInEveryTile)
                 worst = std::max(worst, (colours[size_t(y) * size.width + x] - colour_at(x, y)).cwiseAbs().maxCoeff());
         EXPECT_LT(worst, 1e-3f) << (has_detail ? "with detail work" : "without detail work");
     }
+}
+
+TEST(GpuLevels, GreyIsGreyWithAnotherBlackAtEachPlace)
+{
+    const model::Size size{120, 90};
+    for (const color::MosaicInfo & mosaic : {RGGB, XTRANS})
+    {
+        model::PhotoInfo info = testInfo(size.width, size.height);
+        info.sensor.mosaic = mosaic;
+        const int32_t side = mosaic.pattern == XTRANS.pattern ? 6 : 2;
+        color::BlackOffsets black{.pattern_columns = side, .pattern_rows = side, .pattern = {}};
+        for (int32_t i = 0; i < side * side; ++i)
+            black.pattern.push_back(float(500 + i * 7 % 40));
+        for (int32_t x = 0; x < size.width; ++x)
+            black.columns.push_back(float(x % 5));
+        for (int32_t y = 0; y < size.height; ++y)
+            black.rows.push_back(float(y % 3));
+        std::vector<uint16_t> samples;
+        for (int32_t y = 0; y < size.height; ++y)
+            for (int32_t x = 0; x < size.width; ++x)
+                samples.push_back(uint16_t(150 + black.pattern[size_t(y % side * side + x % side)] + black.columns[size_t(x)] + black.rows[size_t(y)]));
+        const float grey = 150.0f / (16000.0f - color::largestOffset(black));
+        color::setBlack(info.sensor.linearization, black);
+
+        render::NapalmGpu gpu(NO_CACHE);
+        const auto photo = gpu.load(info, std::as_bytes(std::span(samples)), false);
+        const render::PixelRect all{0, 0, size.width, size.height};
+        for (const Eigen::Vector3f & colour : gpu.read(*photo, all))
+            ASSERT_LT((colour.array() - grey).abs().maxCoeff(), 3e-5f) << colour.transpose();
+        std::vector<float> row(size_t(size.width));
+        color::SampleReader(mosaic, info.sensor.linearization, std::as_bytes(std::span(samples)), size.width).read(0, 7, row);
+        for (const float value : row)
+            ASSERT_NEAR(value, grey, 1e-6f);
+    }
+}
+
+TEST(GpuLevels, BlownAreaBelowTheWhiteLevelIsNeutralWithoutRepair)
+{
+    const model::Size size{400, 80};
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    info.as_shot_neutral = {0.5f, 1.0f, 0.7f};
+    const std::vector<std::byte> samples = mosaic(size, [&](int32_t x, int32_t) {
+        return x < size.width / 2 ? std::array<uint16_t, 3>{14000, 14000, 14000} : std::array<uint16_t, 3>{2512, 4512, 3312};
+    });
+    const auto source = std::make_shared<TestSource>();
+    source->add(PHOTO, info, samples);
+    render::GpuRenderer renderer(source);
+    auto wanted = request(PHOTO, size);
+    auto profile = testProfile();
+    wanted.white_balance = color::asShotWhiteBalance(info.as_shot_neutral, *profile);
+    wanted.format = OutputFormat::Rgb8;
+    ImageAnswer answer;
+    renderer.render(wanted, answer.done());
+    const auto & pixels = answer.get().value().image.pixels;
+    const size_t at = (size_t(40) * size.width + 100) * 3;
+    for (size_t channel = 0; channel < 3; ++channel)
+        EXPECT_EQ(std::to_integer<int>(pixels[at + channel]), 255);
 }
 
 class GpuHighlights : public testing::TestWithParam<color::MosaicInfo>

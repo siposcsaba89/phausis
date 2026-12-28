@@ -85,7 +85,7 @@ struct Info
     Rect crop;
     int32_t cfa_size = 2; /// 2 for Bayer, 6 for X-Trans
     std::array<uint8_t, 36> cfa{{0, 1, 1, 2}}; /// 0 red, 1 green, 2 blue; row-major cfa_size x cfa_size from the mosaic origin
-    std::array<float, 4> black{{0, 0, 0, 0}};
+    std::array<float, 36> black{}; /// of the place with the same index in cfa
     float white = 0.0f;
     float baseline_exposure = 0.0f; /// in stops, by which the camera wants the photo to be brighter
     std::array<float, 3> wb_gain{{1, 1, 1}}; /// as shot, green = 1

@@ -28,6 +28,8 @@ std::span<const FormatType> formatTypes();
 void setBayerPattern(Info & info, const std::array<uint8_t, 4> & pattern);
 /// From the EXIF. False when it is not there.
 bool readBayerPattern(Info & info, const Ifd & exif);
+/// Of red, green in the row of red, green in the row of blue, and blue, as most makers store it. Needs the pattern.
+void setBayerBlack(Info & info, const std::array<float, 4> & black);
 void checkGeometry(const Info & info);
 void setWhiteBalance(Info & info, double r, double g, double b);
 void addPreset(Info & info, float temperature, double r, double g, double b);

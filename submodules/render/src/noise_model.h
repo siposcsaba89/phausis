@@ -3,12 +3,15 @@
 #include <span>
 #include <vector>
 #include <CVLight/detail.h>
+#include <color/levels.h>
 #include <model/photo.h>
 
 namespace render
 {
 /// From the photo, else from the ISO.
 model::SensorNoise sensorNoise(const model::PhotoInfo & photo);
+/// The same, for values up to the white of these levels, which can be below the one of the file.
+model::SensorNoise noiseUpTo(const color::EvenLevels & levels, const model::PhotoInfo & photo);
 float isoOf(const model::PhotoInfo & photo);
 
 /// Flat areas with artificial noise, the same in every call. What the demosaic makes of them shows how the noise of the

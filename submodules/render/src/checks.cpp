@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include <color/levels.h>
 #include "render_setup.h"
 
 namespace render
@@ -125,8 +126,7 @@ model::Result<void> checkSensor(const model::SensorInfo & sensor)
     const bool is_linear = mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR && mosaic.data_format == color::SampleType::UInt16;
     if (!is_xtrans && !is_linear && (mosaic.pattern < color::MosaicInfo::PATTERN_RGGB || mosaic.pattern > color::MosaicInfo::PATTERN_BGGR))
         return error(model::ErrorCode::Unsupported, "this colour pattern of the sensor is not supported");
-    const color::LinearizationInfo & levels = sensor.linearization;
-    if (!(levels.white_level - levels.black_level - levels.black_delta_h - levels.black_delta_v > 0.0f))
+    if (!color::areUsable(sensor.linearization))
         return error(model::ErrorCode::Corrupt, "the black and white levels are wrong");
     return {};
 }

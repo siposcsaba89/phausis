@@ -388,8 +388,8 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
     if (notes.has(0x003D))
     {
         const std::vector<int64_t> black = notes.values(0x003D, 4);
-        for (size_t i = 0; i < 4; ++i)
-            info.black[i] = float(black[i]) / float(1 << (14 - nef->bits));
+        const float scale = 1.0f / float(1 << (14 - nef->bits));
+        setBayerBlack(info, {float(black[0]) * scale, float(black[1]) * scale, float(black[2]) * scale, float(black[3]) * scale});
     }
     else if (!listed)
         throwUnsupported("the black level of the " + info.model + " is not known");

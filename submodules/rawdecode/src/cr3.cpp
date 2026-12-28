@@ -172,9 +172,9 @@ void readColorData(const Ifd & notes, Info & info)
         if (p[1] > 0 && p[2] > 0 && p[3] >= 2000 && p[3] <= 12000)
             addPreset(info, float(p[3]), 1024.0 / double(p[1]), 1.0, 1024.0 / double(p[2]));
     }
-    for (size_t i = 0; i < 4; ++i)
-        info.black[i] = float(v[layout->black + i]);
-    info.white = std::min(info.black[0] + float(v[layout->black + SATURATION]), LARGEST_VALUE);
+    const int64_t * black = &v[layout->black];
+    setBayerBlack(info, {float(black[0]), float(black[1]), float(black[2]), float(black[3])});
+    info.white = std::min(float(black[0]) + float(black[SATURATION]), LARGEST_VALUE);
 }
 
 /// The colour data are in one of the maker notes in the records of this track.

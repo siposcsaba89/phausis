@@ -17,6 +17,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/curve.h
     include/${PROJECT_NAME}/geometry.h
     include/${PROJECT_NAME}/lens.h
+    include/${PROJECT_NAME}/levels.h
     include/${PROJECT_NAME}/look_check.h
     include/${PROJECT_NAME}/profile.h
     include/${PROJECT_NAME}/profile_store.h
@@ -35,6 +36,7 @@ add_library(${PROJECT_NAME} STATIC
     src/geometry.cpp
     src/interpolate.h
     src/lens.cpp
+    src/levels.cpp
     src/look_check.cpp
     src/profile.cpp
     src/profile_store.cpp
@@ -79,6 +81,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_conversion.cpp
         tests/test_curve.cpp
         tests/test_geometry.cpp
+        tests/test_levels.cpp
         tests/test_look_check.cpp
         tests/test_mosaic.cpp
         tests/test_profile.cpp
