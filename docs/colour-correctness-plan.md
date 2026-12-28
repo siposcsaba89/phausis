@@ -234,6 +234,9 @@ of the curve towards its old place between the other two: the whole way, or half
 - The largest channel grows steadily with the chroma (126,000 colours tried), so halving 12 times finds the one place where it is 1.
 - The matrices are for linear sRGB, the only output today. Another output space (K7) needs its own: from it to XYZ, D50 to D65 with Bradford, then to the cones of Oklab.
 
+- Its price: bright red petals turn to orange. With the repair on this is at most 27 of 255 in the photos tried. With the repair off, where each channel was clipped before, a rose at +1 EV
+  changes by up to 126 and shows patches.
+
 **Not solved:** strong blue still turns lilac when it gets very bright, only later. The hue from Oklab in place of the RGB planes would solve it: 0 degrees away in place of 43 for the blue
 of sRGB at the brightness of middle grey. In the model it is steady, and noise does not grow. But red roses change by up to 46 of 255 and the blue car by 24, so it would have to be only for blue and
 violet. Worth it only when photos with such light matter.
