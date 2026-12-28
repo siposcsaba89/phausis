@@ -75,6 +75,14 @@ void runOne(const std::vector<std::string> & words)
         pickedKill(words.at(1), int(number(2)), command != "picked_kill");
     else if (command == "picked_after")
         pickedAfterKill(words.at(1));
+    else if (command == "picked_import")
+        pickedImport(words.at(1), words.at(2));
+    else if (command == "picked_import_kill" || command == "picked_import_kill_in_the_middle")
+        pickedImport(words.at(1), words.at(2), int(number(3)), command != "picked_import_kill");
+    else if (command == "picked_import_other")
+        pickedImportOfOther(words.at(1), words.at(2));
+    else if (command == "picked_import_after")
+        pickedImportAfterKill(words.at(1), words.at(2));
     else if (command == "picked_times")
         pickedTimes(words.at(1), words.at(2));
 #endif

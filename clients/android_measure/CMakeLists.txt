@@ -34,6 +34,6 @@ if (ANDROID)
     # its name and functions are known to the Java files
     add_library(measure SHARED src/app.cpp src/read_file.cpp)
     target_sources(measure_logic PRIVATE src/picked_trial.cpp src/picked_trial.h)
-    target_link_libraries(measure_logic PRIVATE android picked)
+    target_link_libraries(measure_logic PRIVATE android picked ::catalog)
     target_link_libraries(measure PRIVATE measure_logic)
 endif()

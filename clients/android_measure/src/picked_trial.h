@@ -13,4 +13,10 @@ void pickedKill(const std::filesystem::path & folder, int step, bool in_the_midd
 void pickedAfterKill(const std::filesystem::path & folder);
 /// Times for listing, opening and saving.
 void pickedTimes(const std::filesystem::path & folder, const std::filesystem::path & photo);
+/// Copies the photos of a card with the import of the program. With a step it is killed there.
+void pickedImport(const std::filesystem::path & card, const std::filesystem::path & folder, int step = -1, bool in_the_middle = false);
+/// Copies photos whose names are taken there by others.
+void pickedImportOfOther(const std::filesystem::path & card, const std::filesystem::path & folder);
+/// Everything with a final name must be whole, and another import must bring the rest and leave nothing old.
+void pickedImportAfterKill(const std::filesystem::path & card, const std::filesystem::path & folder);
 }

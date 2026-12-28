@@ -5,16 +5,23 @@
 #include <chrono>
 #include <csignal>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <thread>
 #include <vector>
 #include <unistd.h>
+#include <catalog/imported_files.h>
+#include <common/program.h>
 #include <core/edit_files.h>
 #include <core/file_saver.h>
+#include <core/import_source.h>
+#include <core/photo_import.h>
+#include <core/workers.h>
 #include <files.h>
 #include <picked/picked_files.h>
 #include <report.h>
@@ -111,8 +118,9 @@ public:
                 static_cast<void>((*part)->append(std::string_view(NEW).substr(0, NEW.size() / 2)));
         return std::unexpected(stop().error());
     }
-private:
+protected:
     bool isDue() { return m_count++ == m_step; }
+    bool endsInTheMiddle() const { return m_end == End::KillInTheMiddle; }
     model::Result<void> stop()
     {
         if (m_end != End::Fail)
@@ -120,10 +128,128 @@ private:
         return std::unexpected(model::Error{ErrorCode::IoFailure, "on purpose"});
     }
 
+private:
     const int m_step;
     const End m_end;
     int m_count = 0;
 };
+
+/// The same for an import: also in the middle of a photo, and between the two steps of a move with another name.
+class ImportSteps : public Steps
+{
+public:
+    using Steps::Steps;
+
+    model::Result<std::unique_ptr<core::NewFile>> createFile(const fs::path & file) override
+    {
+        if (isDue())
+            return std::unexpected(stop().error());
+        return PickedFiles::createFile(file).transform([&](std::unique_ptr<core::NewFile> && made) -> std::unique_ptr<core::NewFile> {
+            return std::make_unique<Writer>(*this, std::move(made));
+        });
+    }
+    model::Result<void> rename(const fs::path & from, const fs::path & to) override
+    {
+        if (!isDue())
+            return PickedFiles::rename(from, to);
+        if (endsInTheMiddle())
+            static_cast<void>(PickedFiles::rename(from, to.parent_path() / from.filename()));
+        return stop();
+    }
+    model::Result<void> createFolder(const fs::path & folder) override
+    {
+        return isDue() ? stop() : PickedFiles::createFolder(folder);
+    }
+private:
+    class Writer : public core::NewFile
+    {
+    public:
+        Writer(ImportSteps & steps, std::unique_ptr<core::NewFile> file) : m_steps(steps), m_file(std::move(file)) {}
+        model::Result<void> append(std::string_view data) override
+        {
+            const bool is_second = ++m_pieces == 2;
+            if (!is_second || !m_steps.isDue())
+                return m_file->append(data);
+            static_cast<void>(m_file->append(data.substr(0, data.size() / 2)));
+            return m_steps.stop();
+        }
+        model::Result<void> rewriteStart(std::string_view data) override { return m_file->rewriteStart(data); }
+        model::Result<void> finish(const core::FileTimes & times) override
+        {
+            return m_steps.isDue() ? m_steps.stop() : m_file->finish(times);
+        }
+    private:
+        ImportSteps & m_steps;
+        std::unique_ptr<core::NewFile> m_file;
+        int m_pieces = 0;
+    };
+};
+
+std::string contentOf(core::FileSystem & disk, const fs::path & file)
+{
+    return disk.read(file).value_or("unreadable " + core::toUtf8(file));
+}
+
+/// Everything below the folder by its name alone.
+std::map<std::string, fs::path> filesBelow(core::FileSystem & disk, const fs::path & folder)
+{
+    std::map<std::string, fs::path> result;
+    for (const auto found = disk.listFiles(folder).value_or(std::vector<core::ListedFile>()); const core::ListedFile & file : found)
+        if (file.is_folder)
+            result.merge(filesBelow(disk, folder / file.name));
+        else
+            result.emplace(core::toUtf8(file.name), folder / file.name);
+    return result;
+}
+
+/// What was offered as new and what became of all files, or the first problem.
+std::string importFrom(const std::shared_ptr<core::FileSystem> & disk, const fs::path & card, const fs::path & folder, const fs::path & entries)
+{
+    const auto photos = common::openPhotoFiles(disk);
+    core::Workspace workspace({.source = photos, .files = std::make_shared<core::EditFiles>(disk, fs::path()),
+        .workers = std::make_shared<core::WorkerThreads>(2), .disk = disk, .imported = catalog::openImportedFiles(entries)});
+    const auto wait = [&](const auto & is_done) {
+        while (!is_done())
+        {
+            workspace.runPending();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    const std::shared_ptr<core::ImportSource> source = core::openFolderSource(disk, photos, card);
+    std::optional<model::Result<core::ImportList>> list;
+    core::listImport(workspace, source, {folder}, nullptr, nullptr, [&](auto found) { list = std::move(found); });
+    wait([&] { return list.has_value(); });
+    if (!*list)
+        return answer(*list);
+    std::optional<model::Result<uint64_t>> job;
+    core::startImport(workspace, source, core::choosePhotos(**list, {.again = true}), {{folder}, true}, [&](auto number) { job = number; });
+    wait([&] { return job.has_value(); });
+    if (!*job)
+        return answer(*job);
+    wait([&] { return workspace.jobs().find(**job)->isFinished(); });
+    size_t copied = 0, there = 0;
+    for (const core::JobItem & item : workspace.jobs().find(**job)->items)
+    {
+        if (!*item.result)
+            return answer(*item.result);
+        ++((*item.result)->was_there ? there : copied);
+    }
+    return std::format("{} new, {} copied, {} there", (*list)->counts.newFiles().chosen(core::PairChoice::Both).files, copied, there);
+}
+
+/// Every photo of the card is there and the same, and nothing else.
+bool hasAll(core::FileSystem & disk, const fs::path & card, const fs::path & folder)
+{
+    const auto originals = filesBelow(disk, card), copies = filesBelow(disk, folder);
+    return !originals.empty() && std::ranges::equal(originals, copies, [&](const auto & original, const auto & copy) {
+        return original.first == copy.first && contentOf(disk, original.second) == contentOf(disk, copy.second);
+    });
+}
+
+fs::path entriesOf(const fs::path & card)
+{
+    return card.parent_path() / "trial_imported.db";
+}
 
 void promises(picked::PickedFiles & disk, const fs::path & folder, const fs::path & own)
 {
@@ -190,7 +316,16 @@ void promises(picked::PickedFiles & disk, const fs::path & folder, const fs::pat
     }
     static_cast<void>(core::DiskFileSystem().write(own / "copy.CR2", OLD));
     const auto copied = disk.copy(own / "copy.CR2", folder / "copy.CR2", [](uint64_t) { return true; });
-    check("a copy cannot get its time, so it is refused", isCode(copied, ErrorCode::AccessDenied) && disk.exists(own / "copy.CR2"), answer(copied));
+    check("a copy cannot get its time, so it is refused", isCode(copied, ErrorCode::AccessDenied) && !disk.keepsDates(folder) && disk.keepsDates(own) &&
+        disk.exists(own / "copy.CR2") && !disk.exists(folder / "copy.CR2"), answer(copied));
+    static_cast<void>(put("d.txt", "both"));
+    const auto both = disk.rename(folder / "d.txt", folder / "one" / "e.txt");
+    check("a move with another name", both && text("one/e.txt") == "both" && !disk.exists(folder / "d.txt") && !disk.exists(folder / "one" / "d.txt"), answer(both));
+    static_cast<void>(put("d.txt", "third"));
+    const auto wrong_name = disk.rename(folder / "d.txt", folder / "one" / "a:b?.txt");
+    check("a move with a name that Android changes is taken back", !wrong_name && text("d.txt") == "third" && names(disk, folder / "one") == std::set<std::string>{"c.txt", "e.txt", "file.txt", "two"}, answer(wrong_name));
+    const auto taken_name = disk.rename(folder / "d.txt", folder / "one" / "e.txt");
+    check("a move with a taken name", isCode(taken_name, ErrorCode::AlreadyExists) && text("d.txt") == "third" && text("one/e.txt") == "both", answer(taken_name));
     const auto space = disk.freeSpace(folder);
     check("free space", space && *space > 0, space ? std::to_string(*space >> 20) + " MB" : answer(space));
     const auto bin = disk.canRecycle(folder / "b.txt");
@@ -312,6 +447,65 @@ void pickedAfterKill(const fs::path & folder)
     check("nothing old is left", std::ranges::none_of(names(*disk, folder), [](const std::string & name) {
         return name.ends_with(".pixellight-old") || name.ends_with(".json.tmp");
     }), "looked");
+}
+
+void pickedImport(const fs::path & card, const fs::path & folder, int step, bool in_the_middle)
+{
+    const auto disk = std::make_shared<ImportSteps>(step, in_the_middle ? Steps::End::KillInTheMiddle : Steps::End::Kill);
+    static_cast<void>(picked::createFolder(folder));
+    std::error_code ignored;
+    fs::remove(entriesOf(card), ignored);
+    Stopwatch watch;
+    check("before the kill", true, "");
+    std::fflush(nullptr);
+    const std::string copied = importFrom(disk, card, folder, entriesOf(card));
+    const double time = watch.lap();
+    check("an import keeps all names", hasAll(*disk, card, folder), std::format("{} in {:.0f} ms, {} steps", copied, time, disk->count()));
+    if (step >= 0)
+        return report("  not killed, there are only {} steps", disk->count());
+    fs::remove(entriesOf(card), ignored);
+    const std::string again = importFrom(disk, card, folder, entriesOf(card));
+    check("a second import without the record copies nothing", hasAll(*disk, card, folder) && again.contains(" 0 copied"), again);
+}
+
+void pickedImportOfOther(const fs::path & card, const fs::path & folder)
+{
+    const auto disk = std::make_shared<picked::PickedFiles>();
+    const auto before = filesBelow(*disk, folder), originals = filesBelow(*disk, card);
+    std::map<std::string, std::string> contents;
+    for (const auto & [name, file] : before)
+        contents[name] = contentOf(*disk, file);
+    for (const bool is_second : {false, true})
+    {
+        std::error_code ignored;
+        fs::remove(entriesOf(card), ignored);
+        const std::string copied = importFrom(disk, card, folder, entriesOf(card));
+        auto expected = contents;
+        for (const auto & [name, file] : originals)
+            expected[contents.contains(name) ? std::format("{} (2){}", fs::path(name).stem().string(), fs::path(name).extension().string()) : name] =
+                contentOf(*disk, file);
+        const auto now = filesBelow(*disk, folder);
+        check(is_second ? "and nothing comes twice" : "other photos with taken names get a number", std::ranges::equal(expected, now,
+            [&](const auto & wanted, const auto & found) { return wanted.first == found.first && wanted.second == contentOf(*disk, found.second); }), copied);
+    }
+}
+
+void pickedImportAfterKill(const fs::path & card, const fs::path & folder)
+{
+    const auto disk = std::make_shared<picked::PickedFiles>();
+    const auto originals = filesBelow(*disk, card);
+    std::string left;
+    bool is_whole = true;
+    for (const auto & [name, file] : filesBelow(*disk, folder))
+    {
+        left += name + " ";
+        if (!name.ends_with(".pixellight-copying"))
+            is_whole = is_whole && originals.contains(name) && contentOf(*disk, file) == contentOf(*disk, originals.at(name));
+    }
+    report("  left: {}", left);
+    check("no half photo has its name", is_whole, left);
+    const std::string copied = importFrom(disk, card, folder, entriesOf(card));
+    check("the next import brings the rest and leaves nothing old", hasAll(*disk, card, folder), copied);
 }
 
 void pickedTimes(const fs::path & folder, const fs::path & photo)
