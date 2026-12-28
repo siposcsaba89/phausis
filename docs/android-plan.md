@@ -368,6 +368,10 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
   They go into the package with `jar`: `aapt2` writes `\` into their names on Windows, and Android does not find them.
 - **The window** comes and goes with the app. `Graphics::leaveWindow()` gives it back, and the next frame opens it again. Its size is the one SDL tells,
   because the driver may still tell the old one after the tablet was turned.
+- **The bars of Android** are dark with light buttons, also when Android itself is light. The theme `PixelLight` (`app/res/values/styles.xml`) says so, and `darkenBars()` says
+  it again whenever the window comes back or turns. The colour of the bars, the window behind them and our own layout are all set to the
+  dark ground, although plain Android 16 ignores the first. Android's own layer for contrast behind the three buttons is off. On the owner's tablet the bar had turned white. An
+  emulator with plain Android 16 never showed that, only the layer, which was dark there. So the cause is not proven; HyperOS probably chose the colour itself.
 - **Leaving the screen** ends a drag and saves at once (`Workspace::saveNow()`). An edit was still there when the app was killed 0.7 s later.
 - **Fingers:** `TouchGesture` decides once for each touch, after 12 dp, whether it scrolls or moves something, and presses nothing before. An element says with the
   attribute `touch` what a finger can move there: `sideways` for sliders, `free` for photos and frames. The touch code of RmlUi presses at once, which would change a slider

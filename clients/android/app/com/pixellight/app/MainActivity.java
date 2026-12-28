@@ -4,8 +4,9 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
+import android.content.res.Configuration;
 import android.graphics.Insets;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -14,7 +15,9 @@ import android.os.storage.StorageVolume;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -25,7 +28,6 @@ import org.libsdl.app.SDLActivity;
 /** The functions without a use here are called by system/android_calls.cpp. */
 public class MainActivity extends SDLActivity {
     private static final int CHOOSE = 7001;
-    private static final int GROUND = Color.rgb(16, 16, 17);
     private static final String DOCUMENTS = "com.android.externalstorage.documents";
 
     private volatile CountDownLatch returned;
@@ -45,14 +47,44 @@ public class MainActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        darkenBars();
         if (mLayout == null)
             return;
-        mLayout.setBackgroundColor(GROUND);
         mLayout.setOnApplyWindowInsetsListener((view, insets) -> {
             Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return insets;
         });
+    }
+
+    /** Repeated whenever the window comes back, because the maker of the device may have changed them meanwhile. */
+    private void darkenBars() {
+        Window window = getWindow();
+        int ground = getColor(R.color.ground);
+        window.setBackgroundDrawable(new ColorDrawable(ground));
+        window.setNavigationBarColor(ground);
+        window.setStatusBarColor(ground);
+        if (mLayout != null)
+            mLayout.setBackgroundColor(ground);
+        window.setNavigationBarContrastEnforced(false);
+        window.setStatusBarContrastEnforced(false);
+        WindowInsetsController bars = window.getInsetsController();
+        if (bars != null)
+            bars.setSystemBarsAppearance(0,
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS | WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus)
+            darkenBars();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        darkenBars();
     }
 
     @Override
@@ -75,6 +107,7 @@ public class MainActivity extends SDLActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        darkenBars();
         if (returned != null)
             returned.countDown();
     }

@@ -8,7 +8,7 @@ platform=$ANDROID_HOME/platforms/android-36/android.jar
 desktop=$1/clients/desktop/Release
 work=$1/app
 key=$2/debug.keystore
-export PATH="$JAVA_HOME/bin:$PATH"
+PATH="$(cd "$JAVA_HOME/bin" && pwd):$PATH"
 
 # SDL refuses to start when its Java files are of another version than its library
 header=$VCPKG_ROOT/installed/arm64-android-pixellight/include/SDL3/SDL_version.h
@@ -30,7 +30,7 @@ name=$(sed -n '/buildVersion/,$s/.*return "\(.*\)";.*/\1/p' "$1/clients/common/v
 code=$(($(date +%s) / 60))
 
 rm -rf "$work"
-mkdir -p "$work/package/assets/program" "$work/classes" "$work/package/lib/arm64-v8a" "$work/sdl"
+mkdir -p "$work/package/assets/program" "$work/classes" "$work/package/lib/arm64-v8a" "$work/sdl" "$work/generated"
 tar -xzf - -C "$work/sdl" --strip-components=1 "SDL-release-$version/android-project" < "$source"
 for part in ui fonts manual profiles lenses licences CREDITS.md; do
     cp -r "$desktop/$part" "$work/package/assets/program"
@@ -38,13 +38,13 @@ done
 strip=$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip*)
 "$strip" "$library" -o "$work/package/lib/arm64-v8a/libpixellight.so"
 "$strip" "$1/clients/android_measure/Release/libmeasure.so" -o "$work/package/lib/arm64-v8a/libmeasure.so"
-javac -nowarn --release 17 -classpath "$platform" -d "$work/classes" "$here"/app/com/pixellight/app/*.java \
+"$tools/aapt2" compile --dir "$here/app/res" -o "$work/resources.zip"
+"$tools/aapt2" link -o "$work/unsigned.apk" --java "$work/generated" -I "$platform" --manifest "$here/app/AndroidManifest.xml" \
+    --version-code "$code" --version-name "$name" "$work/resources.zip"
+javac -nowarn --release 17 -classpath "$platform" -d "$work/classes" "$here"/app/com/pixellight/app/*.java "$work/generated/com/pixellight/app/R.java" \
     "$here/../android_measure/app/com/pixellight/measure/MeasureActivity.java" "$work"/sdl/android-project/app/src/main/java/org/libsdl/app/*.java
 jar cf "$work/classes.jar" -C "$work/classes" .
 java -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 33 --lib "$platform" --output "$work/package" "$work/classes.jar"
-"$tools/aapt2" compile --dir "$here/app/res" -o "$work/resources.zip"
-"$tools/aapt2" link -o "$work/unsigned.apk" -I "$platform" --manifest "$here/app/AndroidManifest.xml" \
-    --version-code "$code" --version-name "$name" "$work/resources.zip"
 # not with aapt2 -A, which on Windows writes "\" into the names
 (cd "$work/package" && jar uf ../unsigned.apk classes.dex lib assets)
 "$tools/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"
