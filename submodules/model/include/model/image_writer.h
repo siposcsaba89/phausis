@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <vector>
+#include <model/file_writer.h>
 #include "model/error.h"
 #include "model/image.h"
 #include "model/metadata.h"
@@ -27,12 +28,6 @@ struct TiffOptions
     std::optional<Metadata> metadata;
 
     bool operator==(const TiffOptions &) const = default;
-};
-
-enum class ExistingFile
-{
-    Keep, /// writing fails with AlreadyExists
-    Replace
 };
 
 /// Calls block, so they belong on a worker, and can come from several workers at once.

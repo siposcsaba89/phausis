@@ -79,9 +79,15 @@ public:
         times[file] = writes;
         return {};
     }
+    bool replacesInOneStep() const override
+    {
+        return replaces;
+    }
     model::Result<void> replace(const fs::path & from, const fs::path & to) override
     {
         const std::lock_guard lock(mutex);
+        if (!replaces)
+            return error(ErrorCode::Unsupported);
         if (crash_before_replace)
             throw std::runtime_error("crash");
         return fails() ? error(ErrorCode::IoFailure) : move(from, to);
@@ -284,6 +290,7 @@ public:
     std::set<fs::path> read_only_folders;
     std::set<fs::path> unreadable;
     bool disk_full = false;
+    bool replaces = true;
     bool crash_before_replace = false;
     int writes = 0;
     int changes = 0;
@@ -305,6 +312,14 @@ private:
             if (m_disk.disk_full || m_disk.fails())
                 return error(ErrorCode::IoFailure);
             m_disk.files[m_file] += data;
+            return {};
+        }
+        model::Result<void> rewriteStart(std::string_view data) override
+        {
+            const std::lock_guard lock(m_disk.mutex);
+            if (m_disk.disk_full || m_disk.fails())
+                return error(ErrorCode::IoFailure);
+            m_disk.files[m_file].replace(0, data.size(), data);
             return {};
         }
         model::Result<void> finish(const core::FileTimes & times) override

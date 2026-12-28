@@ -65,7 +65,8 @@ std::unexpected<model::Error> failure(const char * action, const fs::path & file
     model::ErrorCode code = model::ErrorCode::IoFailure;
     if (error == std::errc::no_such_file_or_directory)
         code = model::ErrorCode::NotFound;
-    else if (error == std::errc::permission_denied || error == std::errc::read_only_file_system)
+    else if (error == std::errc::permission_denied || error == std::errc::operation_not_permitted ||
+        error == std::errc::read_only_file_system)
         code = model::ErrorCode::AccessDenied;
     else if (error == std::errc::file_exists)
         code = model::ErrorCode::AlreadyExists;
@@ -77,12 +78,21 @@ std::unexpected<model::Error> failure(const char * action, const fs::path & file
         std::format("cannot {} {} (system error {})", action, toUtf8(file), error.value())});
 }
 
+std::unexpected<model::Error> writeFailure(const fs::path & file, const std::error_code & error)
+{
+    if (error == std::errc::no_space_on_device)
+        return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the disk is full"});
+    return failure("write", file, error);
+}
+
 std::unexpected<model::Error> cancelled()
 {
     return std::unexpected(model::Error{model::ErrorCode::Cancelled, "the job was cancelled"});
 }
 
 #ifdef _WIN32
+const size_t WRITE_AT_ONCE = 1 << 24; /// some network drives take no more
+
 std::error_code lastError()
 {
     const DWORD error = GetLastError();
@@ -90,6 +100,8 @@ std::error_code lastError()
         return std::make_error_code(std::errc::permission_denied);
     if (error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION)
         return std::make_error_code(std::errc::device_or_resource_busy);
+    if (error == ERROR_DISK_FULL || error == ERROR_HANDLE_DISK_FULL)
+        return std::make_error_code(std::errc::no_space_on_device);
     return std::error_code(static_cast<int>(error), std::system_category());
 }
 
@@ -153,8 +165,25 @@ public:
     }
     bool write(const char * data, size_t size)
     {
-        DWORD count = 0;
-        return WriteFile(m_handle, data, static_cast<DWORD>(size), &count, nullptr) && count == size;
+        while (size > 0)
+        {
+            const DWORD part = static_cast<DWORD>(std::min(size, WRITE_AT_ONCE));
+            DWORD count = 0;
+            if (!WriteFile(m_handle, data, part, &count, nullptr))
+                return false;
+            if (count != part)
+            {
+                SetLastError(ERROR_DISK_FULL);
+                return false;
+            }
+            data += count;
+            size -= count;
+        }
+        return true;
+    }
+    bool goToStart()
+    {
+        return SetFilePointerEx(m_handle, {}, nullptr, FILE_BEGIN);
     }
     bool flush()
     {
@@ -172,6 +201,8 @@ public:
     }
     bool setTimes(const FileTimes & times)
     {
+        if (!times.created && !times.modified)
+            return true;
         const auto toFileTime = [](int64_t time) { return FILETIME{DWORD(uint64_t(time)), DWORD(uint64_t(time) >> 32)}; };
         const FILETIME created = toFileTime(times.created.value_or(0)), changed = toFileTime(times.modified.value_or(0));
         return SetFileTime(m_handle, times.created ? &created : nullptr, nullptr, times.modified ? &changed : nullptr);
@@ -463,6 +494,10 @@ public:
         }
         return true;
     }
+    bool goToStart()
+    {
+        return ::lseek(m_file, 0, SEEK_SET) == 0;
+    }
     bool flush()
     {
         return ::fsync(m_file) == 0;
@@ -534,6 +569,18 @@ bool move(const fs::path & from, const fs::path & to, bool replace)
     if (!moved && !replace && errno != EINVAL && errno != ENOSYS)
         return false;
 #endif
+    if (!moved && !replace && ::link(from.c_str(), to.c_str()) == 0)
+    {
+        moved = ::unlink(from.c_str()) == 0 || errno == ENOENT;
+        if (const int reason = errno; !moved)
+        {
+            ::unlink(to.c_str());
+            errno = reason;
+            return false;
+        }
+    }
+    else if (!moved && !replace && errno == EEXIST)
+        return false;
     if (!moved && !replace && fs::exists(to, error))
     {
         errno = EEXIST;
@@ -637,6 +684,11 @@ bool readDrive(const fs::path & path, uint64_t & drive)
 }
 #endif
 
+std::error_code missingWithoutFolder(const std::error_code & error)
+{
+    return error == std::errc::not_a_directory ? std::make_error_code(std::errc::no_such_file_or_directory) : error;
+}
+
 class DiskFile : public NewFile
 {
 public:
@@ -650,15 +702,21 @@ public:
     {
         m_waiting += data.size();
         if (!m_file.write(data.data(), data.size()) || (m_waiting >= FLUSH_EVERY && !m_file.flush()))
-            return failure("write", m_path, lastError());
+            return writeFailure(m_path, lastError());
         if (m_waiting >= FLUSH_EVERY)
             m_waiting = 0;
+        return {};
+    }
+    model::Result<void> rewriteStart(std::string_view data) override
+    {
+        if (!m_file.goToStart() || !m_file.write(data.data(), data.size()))
+            return writeFailure(m_path, lastError());
         return {};
     }
     model::Result<void> finish(const FileTimes & times) override
     {
         if (!m_file.setTimes(times) || !m_file.flush())
-            return failure("write", m_path, lastError());
+            return writeFailure(m_path, lastError());
         return {};
     }
 private:
@@ -770,11 +828,9 @@ model::Result<std::unique_ptr<model::FileReader>> DiskFileSystem::open(const fs:
     auto reader = std::make_unique<DiskReader>(path);
     if (reader->isOpen())
         return reader;
-    std::error_code error = lastError();
+    const std::error_code error = missingWithoutFolder(lastError());
     if (isFolder(path))
         return std::unexpected(model::Error{model::ErrorCode::Unsupported, std::format("{} is a folder", toUtf8(path))});
-    if (error == std::errc::not_a_directory)
-        error = std::make_error_code(std::errc::no_such_file_or_directory);
     return failure("read", path, error);
 }
 
@@ -905,7 +961,7 @@ model::Result<std::unique_ptr<NewFile>> DiskFileSystem::createFile(const fs::pat
 {
     auto file = std::make_unique<DiskFile>(path);
     if (!file->isOpen())
-        return failure("write", path, lastError());
+        return writeFailure(path, missingWithoutFolder(lastError()));
     return file;
 }
 

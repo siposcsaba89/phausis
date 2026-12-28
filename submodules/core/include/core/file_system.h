@@ -56,6 +56,8 @@ public:
     virtual ~NewFile() = default;
 
     virtual model::Result<void> append(std::string_view data) = 0;
+    /// Replaces what was written first, with as many bytes or fewer. Only finish() can follow.
+    virtual model::Result<void> rewriteStart(std::string_view data) = 0;
     /// Everything is on the disk when it returns.
     virtual model::Result<void> finish(const FileTimes & times) = 0;
 };
@@ -82,6 +84,8 @@ public:
     virtual model::Result<std::unique_ptr<model::FileReader>> open(const std::filesystem::path & file) = 0;
     /// The data is on the disk when it returns.
     virtual model::Result<void> write(const std::filesystem::path & file, std::string_view data) = 0;
+    /// False when a file with this name must go before another can take it. Then replace() does nothing and gives Unsupported.
+    virtual bool replacesInOneStep() const = 0;
     /// Replaces a file in one step: a crash leaves the old or the new one.
     virtual model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) = 0;
     /// Fails when the new name exists.
@@ -145,6 +149,7 @@ public:
     model::Result<std::string> read(const std::filesystem::path & file, size_t limit) override;
     model::Result<std::unique_ptr<model::FileReader>> open(const std::filesystem::path & file) override;
     model::Result<void> write(const std::filesystem::path & file, std::string_view data) override;
+    bool replacesInOneStep() const override { return true; }
     model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> rename(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> remove(const std::filesystem::path & file) override;

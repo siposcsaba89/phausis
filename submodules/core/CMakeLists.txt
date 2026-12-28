@@ -30,6 +30,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/export.h
     include/${PROJECT_NAME}/export_files.h
     include/${PROJECT_NAME}/file_changes.h
+    include/${PROJECT_NAME}/file_saver.h
     include/${PROJECT_NAME}/file_system.h
     include/${PROJECT_NAME}/folder_changes.h
     include/${PROJECT_NAME}/gallery_history.h
@@ -95,6 +96,7 @@ add_library(${PROJECT_NAME} STATIC
     src/file_commands.h
     src/file_names.cpp
     src/file_names.h
+    src/file_saver.cpp
     src/file_system.cpp
     src/folder_changes.cpp
     src/folder_source.cpp
@@ -225,6 +227,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_export.cpp
         tests/test_file_changes.cpp
         tests/test_file_reader.cpp
+        tests/test_file_saver.cpp
         tests/test_folder_changes.cpp
         tests/test_history.cpp
         tests/test_import.cpp
