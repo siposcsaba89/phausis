@@ -17,6 +17,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/append.h
     include/${PROJECT_NAME}/edit.h
     include/${PROJECT_NAME}/error.h
+    include/${PROJECT_NAME}/file_reader.h
     include/${PROJECT_NAME}/geometry.h
     include/${PROJECT_NAME}/image.h
     include/${PROJECT_NAME}/image_writer.h

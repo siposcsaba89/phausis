@@ -7,6 +7,7 @@
 #include <memory>
 #include <new>
 #include <optional>
+#include <span>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -33,6 +34,7 @@ namespace
 {
 const size_t BLOCK_SIZE = 1 << 16;
 const size_t COPY_BLOCK = 1 << 20;
+const size_t MOST_AT_ONCE = 1 << 30; /// more does not fit into one call of the systems
 const uint64_t FLUSH_EVERY = 16 << 20; /// so that the progress is that of the drive
 const std::align_val_t SECTOR{4096}; /// reading without the memory of the system needs it
 const int TRIES = 20; /// while another part of the program or a virus scanner reads the file
@@ -133,6 +135,21 @@ public:
         const bool ok = ReadFile(m_handle, data, static_cast<DWORD>(size), &result, nullptr);
         count = result;
         return ok;
+    }
+    bool readAt(uint64_t offset, std::byte * data, size_t size, size_t & count) const
+    {
+        OVERLAPPED place{};
+        place.Offset = static_cast<DWORD>(offset);
+        place.OffsetHigh = static_cast<DWORD>(offset >> 32);
+        DWORD result = 0;
+        const bool ok = ReadFile(m_handle, data, static_cast<DWORD>(size), &result, &place) || GetLastError() == ERROR_HANDLE_EOF;
+        count = result;
+        return ok;
+    }
+    std::optional<uint64_t> size() const
+    {
+        LARGE_INTEGER result;
+        return GetFileSizeEx(m_handle, &result) ? std::optional(uint64_t(result.QuadPart)) : std::nullopt;
     }
     bool write(const char * data, size_t size)
     {
@@ -419,6 +436,21 @@ public:
         count = result > 0 ? static_cast<size_t>(result) : 0;
         return result >= 0;
     }
+    bool readAt(uint64_t offset, std::byte * data, size_t size, size_t & count) const
+    {
+        ssize_t result;
+        do
+            result = ::pread(m_file, data, size, static_cast<off_t>(offset));
+        while (result < 0 && errno == EINTR);
+        count = result > 0 ? static_cast<size_t>(result) : 0;
+        return result >= 0;
+    }
+    /// Nothing for a folder, which can be opened here.
+    std::optional<uint64_t> size() const
+    {
+        struct stat info;
+        return ::fstat(m_file, &info) == 0 && !S_ISDIR(info.st_mode) ? std::optional(uint64_t(info.st_size)) : std::nullopt;
+    }
     bool write(const char * data, size_t size)
     {
         while (size > 0)
@@ -634,6 +666,43 @@ private:
     File m_file;
     uint64_t m_waiting = 0;
 };
+
+class DiskReader : public model::FileReader
+{
+public:
+    explicit DiskReader(const fs::path & path) : m_path(path), m_file(path, Open::Read),
+        m_size(m_file.isOpen() ? m_file.size() : std::nullopt)
+    {
+    }
+
+    bool isOpen() const
+    {
+        return m_size.has_value();
+    }
+    uint64_t size() const override
+    {
+        return *m_size;
+    }
+    std::string name() const override
+    {
+        return toUtf8(m_path.filename());
+    }
+    model::Result<size_t> read(uint64_t offset, std::span<std::byte> out) const override
+    {
+        if (offset >= *m_size)
+            return 0;
+        const size_t wanted = static_cast<size_t>(std::min<uint64_t>(out.size(), *m_size - offset));
+        size_t done = 0;
+        for (size_t count = 1; done < wanted && count > 0; done += count)
+            if (!m_file.readAt(offset + done, out.data() + done, std::min(wanted - done, MOST_AT_ONCE), count))
+                return failure("read", m_path, lastError());
+        return done;
+    }
+private:
+    fs::path m_path;
+    File m_file;
+    std::optional<uint64_t> m_size;
+};
 }
 
 bool DiskFileSystem::exists(const fs::path & file)
@@ -694,6 +763,19 @@ model::Result<std::string> DiskFileSystem::read(const fs::path & path, size_t li
             break;
     }
     return result;
+}
+
+model::Result<std::unique_ptr<model::FileReader>> DiskFileSystem::open(const fs::path & path)
+{
+    auto reader = std::make_unique<DiskReader>(path);
+    if (reader->isOpen())
+        return reader;
+    std::error_code error = lastError();
+    if (isFolder(path))
+        return std::unexpected(model::Error{model::ErrorCode::Unsupported, std::format("{} is a folder", toUtf8(path))});
+    if (error == std::errc::not_a_directory)
+        error = std::make_error_code(std::errc::no_such_file_or_directory);
+    return failure("read", path, error);
 }
 
 model::Result<void> DiskFileSystem::write(const fs::path & path, std::string_view data)
@@ -956,6 +1038,11 @@ std::vector<LeftFile> DiskFileSystem::removeCopied(const std::vector<VerifiedCop
             problem = reason;
     }
     return left;
+}
+
+model::OpenFile opener(std::shared_ptr<FileSystem> files)
+{
+    return [files = std::move(files)](const fs::path & file) { return files->open(file); };
 }
 
 model::Result<void> writeNewFile(FileSystem & files, const fs::path & file, std::string_view data)

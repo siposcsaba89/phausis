@@ -61,6 +61,10 @@ public:
             return error(ErrorCode::NotFound);
         return it->second.substr(0, limit);
     }
+    model::Result<std::unique_ptr<model::FileReader>> open(const fs::path &) override
+    {
+        return error(ErrorCode::Unsupported);
+    }
     model::Result<void> write(const fs::path & file, std::string_view data) override
     {
         const std::lock_guard lock(mutex);

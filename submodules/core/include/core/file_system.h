@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 #include <model/error.h>
+#include <model/file_reader.h>
 #include "core/moved_files.h"
 #include "core/verified_copy.h"
 
@@ -77,6 +78,8 @@ public:
     /// Returns at most limit bytes from the start.
     virtual model::Result<std::string> read(const std::filesystem::path & file,
         size_t limit = std::numeric_limits<size_t>::max()) = 0;
+    /// For large files and pieces of them. A folder gives Unsupported.
+    virtual model::Result<std::unique_ptr<model::FileReader>> open(const std::filesystem::path & file) = 0;
     /// The data is on the disk when it returns.
     virtual model::Result<void> write(const std::filesystem::path & file, std::string_view data) = 0;
     /// Replaces a file in one step: a crash leaves the old or the new one.
@@ -140,6 +143,7 @@ public:
     model::Result<int64_t> modified(const std::filesystem::path & file) override;
     model::Result<std::filesystem::path> realPath(const std::filesystem::path & file) override;
     model::Result<std::string> read(const std::filesystem::path & file, size_t limit) override;
+    model::Result<std::unique_ptr<model::FileReader>> open(const std::filesystem::path & file) override;
     model::Result<void> write(const std::filesystem::path & file, std::string_view data) override;
     model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> rename(const std::filesystem::path & from, const std::filesystem::path & to) override;
@@ -166,6 +170,9 @@ public:
         const CopyProgress & progress) override;
     std::vector<LeftFile> removeCopied(const std::vector<VerifiedCopy> & copies) override;
 };
+
+/// For modules that only read files and do not know the file system.
+model::OpenFile opener(std::shared_ptr<FileSystem> files);
 
 /// Writes a temporary file and then gives it the name, so a crash leaves the old or the new file. Fails with AccessDenied
 /// only when nothing can be written in the folder.

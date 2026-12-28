@@ -224,6 +224,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_edit_session.cpp
         tests/test_export.cpp
         tests/test_file_changes.cpp
+        tests/test_file_reader.cpp
         tests/test_folder_changes.cpp
         tests/test_history.cpp
         tests/test_import.cpp
