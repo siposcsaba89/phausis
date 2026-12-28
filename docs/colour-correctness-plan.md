@@ -265,6 +265,9 @@ Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac frin
   a Pentax K-7 at ISO 3200 got colour speckles otherwise.
 - Cameras that are not in the list (such as the OM-1, E-M1X, SX70 HS, PowerShot V1) and high resolution shots made of several ones keep the figures of the 77D.
 
+**Areas for highlights and shadows, done on 2026-12-28.** The smallest variance counts for the exposed brightness, so a dark photo with more exposure gets the same areas as a
+bright one of the same scene. Nothing changes at 0 EV. The noise is left out: the mean of a cell has about a hundredth of the smallest variance at ISO 6400, and a tenth at +3 EV.
+
 ### K7. Colour spaces of files (M1, M5; D8)
 
 Packages W1 and W2 of [colour-output-plan.md](colour-output-plan.md), wider:

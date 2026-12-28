@@ -90,7 +90,7 @@ std::optional<LightSetup> lightOf(const model::EditState & state)
     const auto share = [](float value) { return std::clamp(value / 100.0f, -1.0f, 1.0f); };
     const model::Tone & tone = state.tone;
     const LightSetup light{share(tone.contrast), share(tone.highlights), share(tone.shadows), share(tone.whites),
-        share(state.colour.vibrance), share(state.colour.saturation)};
+        share(state.colour.vibrance), share(state.colour.saturation), std::exp2(tone.exposure)};
     const bool is_used = light.usesBase() || light.contrast != 0.0f || light.whites != 0.0f || light.vibrance != 0.0f ||
         light.saturation != 0.0f;
     return is_used ? std::optional(light) : std::nullopt;

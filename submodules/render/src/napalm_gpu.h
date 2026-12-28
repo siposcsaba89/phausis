@@ -134,7 +134,7 @@ private:
     BufferPtr bufferFor(size_t size);
     /// The photo in the size that the setup asks for. The halves are kept until the white balance changes.
     const napalm::Img & sourceImage(const GpuPhoto & photo, const RenderSetup & setup);
-    const napalm::Img & lightBase(const GpuPhoto & photo);
+    const napalm::Img & lightBase(const GpuPhoto & photo, float exposure);
     Inputs prepare(const GpuPhoto & photo, const RenderSetup & setup);
     /// The target holds only the strip.
     void calculate(const Inputs & inputs, const RenderSetup & setup, const Strip & strip, napalm::Img & target);

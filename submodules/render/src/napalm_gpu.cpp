@@ -52,7 +52,9 @@ struct DetailResult
     std::unique_ptr<napalm::Img> image;
     mutable std::vector<std::unique_ptr<napalm::Img>> halves; /// each half as wide and high as the one before
     mutable size_t finished_halves = 0;
-    mutable std::unique_ptr<napalm::Img> light_base; /// of the image, null until highlights or shadows need it
+    mutable std::unique_ptr<napalm::Img> measured_light; /// of the image, null until highlights or shadows need it
+    mutable std::unique_ptr<napalm::Img> light_base; /// the same for one exposure
+    mutable float light_base_exposure = 0.0f;
     mutable std::array<float, 4> halves_white{}; /// the colours in the halves are clipped to it, see clipToWhite()
     mutable std::vector<RepairedGroup> repaired; /// in the image, the halves and the light base
     DetailSettings detail; /// of the image
@@ -319,6 +321,7 @@ void NapalmGpu::prepareImage(NapalmPhoto & photo, const DetailSettings & setting
         replaceImage(photo, createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, photo.image->img_size.x,
             photo.image->img_size.y), other);
     photo.finished_halves = 0;
+    photo.measured_light.reset();
     photo.light_base.reset();
     photo.repaired.clear();
     photo.detail = {.highlights = !settings.highlights}; // it is not ready when the next step fails
@@ -685,7 +688,7 @@ NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup &
     upload(m_user_curve, setup.user_curve);
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
     upload(m_light, lightNumbers(setup, white.headroom));
-    const napalm::Img * light_base = setup.light && setup.light->usesBase() ? &lightBase(photo) : nullptr;
+    const napalm::Img * light_base = setup.light && setup.light->usesBase() ? &lightBase(photo, setup.light->exposure) : nullptr;
     if (light_base)
         upload(m_base, baseNumbers(setup, imageOf(photo).img_size, white.limit,
             demosaicMultipliers(known.info), scales));
@@ -825,6 +828,7 @@ void NapalmGpu::repairSpots(const GpuPhoto & photo, const model::Spots & spots)
     }
     if (changed.empty())
         return;
+    original.measured_light.reset();
     original.light_base.reset();
     updateHalves(photo, changed);
 }
@@ -873,12 +877,17 @@ const napalm::Img & NapalmGpu::sourceImage(const GpuPhoto & photo, const RenderS
     return *original.halves[needed - 1];
 }
 
-const napalm::Img & NapalmGpu::lightBase(const GpuPhoto & photo)
+const napalm::Img & NapalmGpu::lightBase(const GpuPhoto & photo, float exposure)
 {
     const NapalmPhoto & original = static_cast<const NapalmPhoto &>(photo);
-    if (!original.light_base)
-        original.light_base = m_light_base.calculate(*original.image, baseScales(demosaicMultipliers(original.info), original.scales()),
+    if (!original.measured_light)
+        original.measured_light = m_light_base.measure(*original.image, baseScales(demosaicMultipliers(original.info), original.scales()),
             original.detail.highlights ? std::numeric_limits<float>::max() : 1.0f, original.stored_black);
+    if (!original.light_base || original.light_base_exposure != exposure)
+    {
+        original.light_base = m_light_base.calculate(*original.measured_light, exposure);
+        original.light_base_exposure = exposure;
+    }
     return *original.light_base;
 }
 

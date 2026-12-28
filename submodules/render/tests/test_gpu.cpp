@@ -1403,6 +1403,37 @@ TEST_F(GpuLight, HighlightsStartWithoutAJump)
     }
 }
 
+TEST_F(GpuLight, ADarkPhotoWithMoreExposureGetsTheSameAreasAsABrightOne)
+{
+    const model::Size size{256, 256};
+    const auto photoWith = [&](float share) {
+        std::vector<uint16_t> colours;
+        for (int32_t y = 0; y < size.height; ++y)
+            for (int32_t x = 0; x < size.width; ++x)
+            {
+                const float light = (x < 128 ? 0.05f : 0.4f) * (1.0f + 0.5f * std::sin(float(x + y) * 0.2f));
+                const uint16_t value = uint16_t(std::lround(light * share * 65535.0f));
+                colours.insert(colours.end(), {value, value, value, 65535});
+            }
+        return gpu.loadDemosaiced(size, colours);
+    };
+    const auto drawWith = [&](const render::GpuPhoto & photo, float exposure) {
+        const auto change = [&](model::EditState & state) {
+            state.tone.exposure = exposure;
+            state.tone.shadows = 80.0f;
+        };
+        render::RenderSetup setup = withoutProfile(setupOf(change, size, {}, size));
+        setup.blown = std::exp2(exposure);
+        return draw(photo, setup);
+    };
+    const auto bright = photoWith(1.0f), dark = photoWith(0.25f);
+    const std::vector<uint16_t> expected = drawWith(*bright, 0.0f), found = drawWith(*dark, 2.0f);
+    int largest = 0;
+    for (size_t i = 0; i < expected.size(); ++i)
+        largest = std::max(largest, std::abs(int(expected[i]) - int(found[i])));
+    EXPECT_LT(largest, 100);
+}
+
 TEST_F(GpuLight, FollowsTheDetailOfThePhoto)
 {
     const auto source = testSource();

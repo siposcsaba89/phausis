@@ -1774,6 +1774,7 @@ Design, constants, times and weak points: `light-colour-plan.md`.
 - A saved edit without `"blacks"` is older than B11: its `shadows` is the black point and becomes blacks. The name `shadows` now means the local setting.
 - The base (`NapalmPhoto::light_base`) belongs to the place on the sensor. So strips, regions and the whole picture agree bit for bit. It has to be dropped where the image
   changes: in `demosaic()` and at the end of `takeDetailStep()`. A new white balance does not change it.
+- The exposure of the edit changes it since image version 24. Reading the photo is the slow part, so its result is kept (`measured_light`) and only the second half is done again.
 - The colour step writes the brightness around the pixel into alpha of the colour image, and there colours can be up to `WhiteSetup::headroom` above white.
 - Highlights below 0 raises the limit in `whiteSetup()` and gives the darkening back in `white` and `black` of the ramp.
 - Tables on the GPU are read with 8 bits between two entries. A test with a tone curve of two entries measures only this rounding.

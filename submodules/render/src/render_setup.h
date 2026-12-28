@@ -34,6 +34,7 @@ struct LightSetup
     float whites = 0.0f;
     float vibrance = 0.0f;
     float saturation = 0.0f;
+    float exposure = 1.0f; /// the factor that the user has set, for the areas
 
     /// They depend on the brightness of the area around a pixel.
     bool usesBase() const { return highlights != 0.0f || shadows != 0.0f; }
