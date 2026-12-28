@@ -282,21 +282,14 @@ To compare pictures, export the same photos on both as TIFF with 16 bits. JPEG h
 
 ### Measuring on a tablet
 
-`clients/android_measure` measures the core. It is one program for the cable, `pixellight-measure`, and one small app, `com.pixellight.measure`, with the
-same commands. It is built with the preset for Android and never on a desktop. The app is packed with the tools of the SDK alone:
+`clients/android_measure` measures the core. It is one program for the cable, `pixellight-measure`, and the activity `MeasureActivity` inside the app, with the
+same commands. It is built with the preset for Android and never on a desktop. `clients/android/build_app.sh` packs it, see [The window on Android](#the-window-on-android).
 
 ```sh
-export ANDROID_HOME=E:/tools/android-sdk JAVA_HOME=/e/tools/jdk-21
-sh clients/android_measure/build_app.sh <repository>/build/release-android E:/tools/android-debug-key
-adb install build/release-android/android_app/measure.apk
-adb shell appops set com.pixellight.measure MANAGE_EXTERNAL_STORAGE allow
 adb push <photos> /sdcard/PixelLight-test/
-adb shell "am start -n com.pixellight.measure/.MeasureActivity --ei sample 500 --es commands 'open 5 /sdcard/PixelLight-test/a.ARW ; steady 10 0 /sdcard/PixelLight-test/a.ARW'"
-adb exec-out run-as com.pixellight.measure cat files/results.txt
+adb shell "am start -n com.pixellight.app/com.pixellight.measure.MeasureActivity --ei sample 500 --es commands 'open 5 /sdcard/PixelLight-test/a.ARW ; steady 10 0 /sdcard/PixelLight-test/a.ARW'"
+adb exec-out run-as com.pixellight.app cat files/results.txt
 ```
-
-The second folder of the script gets a key for testing and stays outside of the repository. Xiaomi installs over the cable only when "Install via USB" is on in the
-developer options, and asks on the screen each time.
 
 | Command | What it does |
 |---|---|
@@ -310,6 +303,71 @@ developer options, and asks on the screen each time.
 | `cli WORDS` | A command of `pixellight-cli` |
 
 Next to `results.txt` lie `samples.csv` with the memory, the battery and the thermal status, and `exits.txt`, which says how Android ended the app before.
+
+### The trial of picked folders
+
+Built, tried on the emulator, waits for the tablet. Without commands `MeasureActivity` shows a page for the finger, in Hungarian. **A long press on the icon of PixelLight offers it as
+"Mappák próbája".** It is a task of its own beside the window. The results stand on the page and in `files/folder_trial.txt`:
+
+```sh
+adb exec-out run-as com.pixellight.app cat files/folder_trial.txt
+```
+
+| Button | What it measures |
+|---|---|
+| 1. Mappa kiválasztása | Android's own dialog. The permission is kept, and each start of the page says which ones are still there and can be read |
+| 2. Fájlok listázása | One query with all columns, twice, then with all subfolders (at most about 20,000 files) |
+| 3. Legnagyobb nyers kép olvasása | Opening, the first MB and everything: through Java, with `pread` on the descriptor, through `/proc/self/fd`, and with the path when all files are allowed |
+| 4. 1000 próbafájl készítése és listázása | Makes 1,000 files of 1 KB in the test folder and lists them |
+| 5. Biztonságos mentés próbája | What happens when a name exists, 20 safe saves, and a save that is killed after each step (`SaverProvider` is a process of its own that ends itself) and then repaired |
+| 6. Próbamappa törlése | The test folders in all picked folders |
+
+**The owner's files are safe by construction.** Only `TestFolder` writes, renames and deletes. It takes names, not documents, and finds them in its own folder
+`PixelLight-proba-<mark>`. Each name must begin with the mark, which is random for each installation. A folder is deleted only when a new list of it is empty. Below `DCIM` and
+outside of Android's own storage it refuses to work. The results name no file or folder of the owner.
+
+**What the emulator showed** (Android 16; the internal storage and a virtual card with vfat behave the same, with and without the permission for all files):
+
+- **Nothing replaces a file.** Creating a file with a name that exists and renaming to it both succeed, but the file is then called `proba (1).xmp` and the old one stays. No error tells it,
+  so the returned document must be asked for its name. Moving to a folder that has the name is refused, and nothing changes.
+- **`"rwt"` loses data.** The file has 0 bytes as soon as it is open. A kill there left an empty file.
+- **`/proc/self/fd` cannot be opened** (error 13), also with the permission for all files. Libraries need the descriptor itself or our reader, not a path made of it.
+- **The root of the card** cannot be picked, as documented.
+- **Listing is the slow part:** about 1 ms for each file, and the second time is not faster. 1,000 files take 20 times as long as with paths.
+- **Every search by name lists the whole folder.** The first version did that for each of the 1,000 files it deleted and was stopped after minutes. P5 must keep the document ids of a list.
+
+**Safe order for saving,** which left a complete file after a kill at each of the six steps:
+
+1. Create `x.new`, write, `fsync`, close. Check that it got this name.
+2. Rename `x` to `x.old`, if there is one.
+3. Rename `x.new` to `x`. Check the name.
+4. Delete `x.old`.
+
+Repair before reading or saving, when a list shows `.new` or `.old`:
+
+| There is | Do |
+|---|---|
+| `x` | It is complete. Delete `x.new` and `x.old` |
+| No `x`, a complete `x.new` | Rename it to `x`, then delete `x.old` |
+| No `x`, `x.new` missing or not complete, `x.old` | Rename `x.old` to `x`, then delete `x.new` |
+| Only an `x.new` that is not complete | The very first save was cut off. Delete it |
+
+So an edit must show whether it is complete, by a checksum or an end mark. Between 2 and 3 other programs, such as the desktop on a synchronised folder, see no `x` for a moment.
+A kill does not show what a power cut or a pulled drive does: `fsync` reaches the content, but nothing reaches the renames.
+
+| | Emulator, internal | Emulator, card | Tablet, internal | Tablet, `DCIM/Camera` | Tablet, card | Tablet, USB drive |
+|---|---|---|---|---|---|---|
+| 1,000 files, first and second list | 1098 and 837 ms | | | not offered | | |
+| The same with paths | 46 ms | | | not offered | | |
+| Creating one of them | 38 ms | | | not offered | | |
+| The folder of the owner: files, first and second list | | | | | | |
+| Opening a raw file with a descriptor, with a path | 9.4 and 0.7 ms | 7.4 and 0.4 ms | | | | |
+| Reading all of it the first time | not useful | not useful | | | | |
+| One safe save with searching | 110 ms | 86 ms | | not offered | | |
+| Creating, writing, one rename, deleting | 11, 8, 15, 12 ms | 11, 7, 10, 9 ms | | not offered | | |
+| Creating or renaming to an existing name | " (1)" | " (1)" | | not offered | | |
+| All kills "JÓ" | yes | yes | | not offered | | |
+| Permission after a new start, after pulling the drive | yes, – | yes, – | | | | |
 
 ## What the tablet taught us
 

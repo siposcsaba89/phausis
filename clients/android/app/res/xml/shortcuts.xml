@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="folders" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/folder_trial">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.pixellight.app"
+            android:targetClass="com.pixellight.measure.MeasureActivity" />
+    </shortcut>
+</shortcuts>

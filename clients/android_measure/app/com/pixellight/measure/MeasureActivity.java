@@ -25,6 +25,7 @@ public class MeasureActivity extends Activity {
     private TextView text;
     private File data;
     private volatile boolean finished = false;
+    private FolderPage page;
 
     static {
         System.loadLibrary("measure");
@@ -36,17 +37,17 @@ public class MeasureActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        final String commands = getIntent().getStringExtra("commands");
+        if (commands == null) {
+            page = new FolderPage(this);
+            return;
+        }
         text = new TextView(this);
         text.setTextSize(20);
         text.setPadding(60, 160, 60, 60);
         setContentView(text);
         data = getFilesDir();
-        final String commands = getIntent().getStringExtra("commands");
         final int pause = getIntent().getIntExtra("sample", 0);
-        if (commands == null) {
-            show("PixelLight measures only when it is started over the cable");
-            return;
-        }
         if (pause > 0)
             new Thread(() -> sample(pause)).start();
         new Thread(() -> {
@@ -59,6 +60,13 @@ public class MeasureActivity extends Activity {
             }
             finished = true;
         }).start();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (page != null)
+            page.picked(request, result, data);
     }
 
     public void show(String line) {

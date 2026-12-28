@@ -42,7 +42,7 @@ strip=$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip*)
 "$tools/aapt2" link -o "$work/unsigned.apk" --java "$work/generated" -I "$platform" --manifest "$here/app/AndroidManifest.xml" \
     --version-code "$code" --version-name "$name" "$work/resources.zip"
 javac -nowarn --release 17 -classpath "$platform" -d "$work/classes" "$here"/app/com/pixellight/app/*.java "$work/generated/com/pixellight/app/R.java" \
-    "$here/../android_measure/app/com/pixellight/measure/MeasureActivity.java" "$work"/sdl/android-project/app/src/main/java/org/libsdl/app/*.java
+    "$here/../android_measure/app/com/pixellight/measure/"*.java "$work"/sdl/android-project/app/src/main/java/org/libsdl/app/*.java
 jar cf "$work/classes.jar" -C "$work/classes" .
 java -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 33 --lib "$platform" --output "$work/package" "$work/classes.jar"
 # not with aapt2 -A, which on Windows writes "\" into the names

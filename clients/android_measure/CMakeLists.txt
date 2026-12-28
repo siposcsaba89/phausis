@@ -31,8 +31,8 @@ target_link_libraries(pixellight-measure PRIVATE measure_logic)
 set_target_properties(pixellight-measure PROPERTIES FOLDER clients)
 
 if (ANDROID)
-    # its name is known to MeasureActivity.java
-    add_library(measure SHARED src/app.cpp)
+    # its name and functions are known to the Java files
+    add_library(measure SHARED src/app.cpp src/read_file.cpp)
     target_link_libraries(measure_logic PRIVATE android)
     target_link_libraries(measure PRIVATE measure_logic)
 endif()
