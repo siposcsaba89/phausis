@@ -10,6 +10,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 #include <vector>
 #include <model/error.h>
 #include <model/file_reader.h>
@@ -142,6 +144,10 @@ bool hasRecycleBin();
 class DiskFileSystem : public FileSystem
 {
 public:
+    /// Gives a descriptor or an error like the function open() of the system. Not used on Windows.
+    using OpenFile = std::function<int(const std::filesystem::path & file, int flags)>;
+    explicit DiskFileSystem(OpenFile open = {}) : m_open(std::move(open)) {}
+
     bool exists(const std::filesystem::path & file) override;
     bool isFolder(const std::filesystem::path & path) override;
     model::Result<uint64_t> size(const std::filesystem::path & file) override;
@@ -175,7 +181,12 @@ public:
     model::Result<uint64_t> countEqual(const std::filesystem::path & file, const std::filesystem::path & copy,
         const CopyProgress & progress) override;
     std::vector<LeftFile> removeCopied(const std::vector<VerifiedCopy> & copies) override;
+private:
+    OpenFile m_open;
 };
+
+/// The error that DiskFileSystem makes of one of the system.
+std::unexpected<model::Error> diskFailure(const char * action, const std::filesystem::path & file, const std::error_code & error);
 
 /// For modules that only read files and do not know the file system.
 model::OpenFile opener(std::shared_ptr<FileSystem> files);

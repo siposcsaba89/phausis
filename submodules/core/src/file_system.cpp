@@ -31,6 +31,24 @@ namespace fs = std::filesystem;
 
 namespace core
 {
+std::unexpected<model::Error> diskFailure(const char * action, const fs::path & file, const std::error_code & error)
+{
+    model::ErrorCode code = model::ErrorCode::IoFailure;
+    if (error == std::errc::no_such_file_or_directory)
+        code = model::ErrorCode::NotFound;
+    else if (error == std::errc::permission_denied || error == std::errc::operation_not_permitted ||
+        error == std::errc::read_only_file_system)
+        code = model::ErrorCode::AccessDenied;
+    else if (error == std::errc::file_exists)
+        code = model::ErrorCode::AlreadyExists;
+    else if (error == std::errc::directory_not_empty)
+        code = model::ErrorCode::NotEmpty;
+    else if (error == std::errc::device_or_resource_busy)
+        code = model::ErrorCode::Busy;
+    return std::unexpected(model::Error{code,
+        std::format("cannot {} {} (system error {})", action, toUtf8(file), error.value())});
+}
+
 namespace
 {
 const size_t BLOCK_SIZE = 1 << 16;
@@ -61,23 +79,7 @@ enum class Open
     WriteNew
 };
 
-std::unexpected<model::Error> failure(const char * action, const fs::path & file, const std::error_code & error)
-{
-    model::ErrorCode code = model::ErrorCode::IoFailure;
-    if (error == std::errc::no_such_file_or_directory)
-        code = model::ErrorCode::NotFound;
-    else if (error == std::errc::permission_denied || error == std::errc::operation_not_permitted ||
-        error == std::errc::read_only_file_system)
-        code = model::ErrorCode::AccessDenied;
-    else if (error == std::errc::file_exists)
-        code = model::ErrorCode::AlreadyExists;
-    else if (error == std::errc::directory_not_empty)
-        code = model::ErrorCode::NotEmpty;
-    else if (error == std::errc::device_or_resource_busy)
-        code = model::ErrorCode::Busy;
-    return std::unexpected(model::Error{code,
-        std::format("cannot {} {} (system error {})", action, toUtf8(file), error.value())});
-}
+constexpr auto failure = &diskFailure;
 
 std::unexpected<model::Error> writeFailure(const fs::path & file, const std::error_code & error)
 {
@@ -120,7 +122,7 @@ FileStamp toStamp(const BY_HANDLE_FILE_INFORMATION & info)
 class File
 {
 public:
-    File(const fs::path & path, Open mode)
+    File(const fs::path & path, Open mode, const DiskFileSystem::OpenFile & = {})
     {
         const bool writes = mode == Open::Write || mode == Open::WriteNew;
         const DWORD share = writes ? 0 : FILE_SHARE_READ | FILE_SHARE_DELETE | (mode == Open::ReadLocked ? 0 : FILE_SHARE_WRITE);
@@ -440,11 +442,11 @@ FileStamp toStamp(const struct stat & info)
 class File
 {
 public:
-    File(const fs::path & path, Open mode)
+    File(const fs::path & path, Open mode, const DiskFileSystem::OpenFile & open = {})
     {
         const int flags = mode == Open::Write ? O_WRONLY | O_CREAT | O_TRUNC :
             mode == Open::WriteNew ? O_WRONLY | O_CREAT | O_EXCL : O_RDONLY;
-        m_file = ::open(path.c_str(), flags, 0666);
+        m_file = open ? open(path, flags) : ::open(path.c_str(), flags, 0666);
 #ifdef POSIX_FADV_DONTNEED
         if (isOpen() && mode == Open::ReadFromDrive)
             ::posix_fadvise(m_file, 0, 0, POSIX_FADV_DONTNEED);
@@ -693,7 +695,7 @@ std::error_code missingWithoutFolder(const std::error_code & error)
 class DiskFile : public NewFile
 {
 public:
-    explicit DiskFile(const fs::path & path) : m_path(path), m_file(path, Open::WriteNew) {}
+    DiskFile(const fs::path & path, const DiskFileSystem::OpenFile & open) : m_path(path), m_file(path, Open::WriteNew, open) {}
 
     bool isOpen() const
     {
@@ -729,7 +731,7 @@ private:
 class DiskReader : public model::FileReader
 {
 public:
-    explicit DiskReader(const fs::path & path) : m_path(path), m_file(path, Open::Read),
+    DiskReader(const fs::path & path, const DiskFileSystem::OpenFile & open) : m_path(path), m_file(path, Open::Read, open),
         m_size(m_file.isOpen() ? m_file.size() : std::nullopt)
     {
     }
@@ -805,7 +807,7 @@ model::Result<fs::path> DiskFileSystem::realPath(const fs::path & file)
 
 model::Result<std::string> DiskFileSystem::read(const fs::path & path, size_t limit)
 {
-    File file(path, Open::Read);
+    File file(path, Open::Read, m_open);
     if (!file.isOpen())
         return failure("read", path, lastError());
     std::string result;
@@ -826,7 +828,7 @@ model::Result<std::string> DiskFileSystem::read(const fs::path & path, size_t li
 
 model::Result<std::unique_ptr<model::FileReader>> DiskFileSystem::open(const fs::path & path)
 {
-    auto reader = std::make_unique<DiskReader>(path);
+    auto reader = std::make_unique<DiskReader>(path, m_open);
     if (reader->isOpen())
         return reader;
     const std::error_code error = missingWithoutFolder(lastError());
@@ -837,7 +839,7 @@ model::Result<std::unique_ptr<model::FileReader>> DiskFileSystem::open(const fs:
 
 model::Result<void> DiskFileSystem::write(const fs::path & path, std::string_view data)
 {
-    File file(path, Open::Write);
+    File file(path, Open::Write, m_open);
     if (!file.isOpen() || !file.write(data.data(), data.size()) || !file.flush())
         return failure("write", path, lastError());
     return {};
@@ -943,7 +945,7 @@ model::Result<std::vector<ListedFile>> DiskFileSystem::listFiles(const fs::path 
 
 model::Result<void> DiskFileSystem::stream(const fs::path & path, bool from_drive, const DataSink & sink)
 {
-    File file(path, from_drive ? Open::ReadFromDrive : Open::Read);
+    File file(path, from_drive ? Open::ReadFromDrive : Open::Read, m_open);
     if (!file.isOpen())
         return failure("read", path, lastError());
     const Block block = makeBlock();
@@ -960,7 +962,7 @@ model::Result<void> DiskFileSystem::stream(const fs::path & path, bool from_driv
 
 model::Result<std::unique_ptr<NewFile>> DiskFileSystem::createFile(const fs::path & path)
 {
-    auto file = std::make_unique<DiskFile>(path);
+    auto file = std::make_unique<DiskFile>(path, m_open);
     if (!file->isOpen())
         return writeFailure(path, missingWithoutFolder(lastError()));
     return file;
@@ -997,7 +999,7 @@ model::Result<uint64_t> DiskFileSystem::freeSpace(const fs::path & folder)
 
 model::Result<FileStamp> DiskFileSystem::stamp(const fs::path & path)
 {
-    File file(path, Open::Read);
+    File file(path, Open::Read, m_open);
     const auto stamp = file.isOpen() ? file.stamp() : std::nullopt;
     if (!stamp)
         return failure("read", path, lastError());
@@ -1006,11 +1008,11 @@ model::Result<FileStamp> DiskFileSystem::stamp(const fs::path & path)
 
 model::Result<FileStamp> DiskFileSystem::copy(const fs::path & path, const fs::path & new_path, const CopyProgress & progress)
 {
-    File from(path, Open::ReadLocked);
+    File from(path, Open::ReadLocked, m_open);
     const auto stamp = from.isOpen() ? from.stamp() : std::nullopt;
     if (!stamp)
         return failure("read", path, lastError());
-    File to(new_path, Open::WriteNew);
+    File to(new_path, Open::WriteNew, m_open);
     if (!to.isOpen())
         return failure("write", new_path, lastError());
     const Block block = makeBlock();
@@ -1037,7 +1039,7 @@ model::Result<FileStamp> DiskFileSystem::copy(const fs::path & path, const fs::p
 
 model::Result<uint64_t> DiskFileSystem::countEqual(const fs::path & path, const fs::path & copy, const CopyProgress & progress)
 {
-    File first(path, Open::Read), second(copy, Open::ReadFromDrive);
+    File first(path, Open::Read, m_open), second(copy, Open::ReadFromDrive, m_open);
     if (!first.isOpen())
         return failure("read", path, lastError());
     if (!second.isOpen())
