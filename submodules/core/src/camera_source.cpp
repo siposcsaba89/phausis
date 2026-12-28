@@ -10,6 +10,7 @@
 #include <thread>
 #include <utility>
 #include "core/file_system.h"
+#include <core/local_time.h>
 #include "text.h"
 
 namespace fs = std::filesystem;
@@ -66,18 +67,9 @@ fs::path safeName(std::string name)
 
 std::optional<int64_t> toFileTime(std::optional<std::chrono::local_seconds> time)
 {
-    if (!time)
-        return std::nullopt;
-    try
-    {
-        const auto system = std::chrono::current_zone()->to_sys(*time, std::chrono::choose::earliest);
-        return std::chrono::duration_cast<fs::file_time_type::duration>(
-            std::chrono::clock_cast<fs::file_time_type::clock>(system).time_since_epoch()).count();
-    }
-    catch (const std::runtime_error &) // no time zones on this computer
-    {
-        return std::nullopt;
-    }
+    return time.and_then(fromLocalTime).transform([](std::chrono::sys_seconds system) {
+        return int64_t(core::toFileTime(system).time_since_epoch().count());
+    });
 }
 
 class CameraSource final : public ImportSource

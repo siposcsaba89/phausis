@@ -5,6 +5,7 @@
 #include <utility>
 #include <SDL3/SDL_stdinc.h>
 #include <core/file_system.h>
+#include <core/local_time.h>
 #include "system/collation.h"
 
 namespace desktop
@@ -29,8 +30,7 @@ std::chrono::local_seconds ListedFile::time() const
     if (capture_time)
         return *capture_time;
     const std::filesystem::file_time_type time{std::filesystem::file_time_type::duration(stamp.time)};
-    const auto system = std::chrono::clock_cast<std::chrono::system_clock>(time);
-    return std::chrono::local_seconds(std::chrono::floor<std::chrono::seconds>(system).time_since_epoch());
+    return std::chrono::local_seconds(core::toSystemTime(time).time_since_epoch());
 }
 
 std::string sortName(std::string_view name)

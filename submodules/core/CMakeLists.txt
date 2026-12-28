@@ -41,6 +41,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/imported_store.h
     include/${PROJECT_NAME}/jobs.h
     include/${PROJECT_NAME}/jpeg_pairs.h
+    include/${PROJECT_NAME}/local_time.h
     include/${PROJECT_NAME}/looks.h
     include/${PROJECT_NAME}/mark.h
     include/${PROJECT_NAME}/moved_files.h
@@ -77,6 +78,7 @@ add_library(${PROJECT_NAME} STATIC
     src/document.cpp
     src/drive_copy.cpp
     src/drive_copy.h
+    src/earliest_time.h
     src/edit_commands.cpp
     src/edit_commands.h
     src/edit_files.cpp
@@ -114,6 +116,7 @@ add_library(${PROJECT_NAME} STATIC
     src/jpeg_preview.cpp
     src/jpeg_preview.h
     src/learn_look.cpp
+    src/local_time.cpp
     src/look_commands.cpp
     src/look_commands.h
     src/look_photos.cpp
@@ -179,6 +182,8 @@ target_include_directories(${PROJECT_NAME}
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+    PRIVATE
+        src
 )
 
 include(CMakePackageConfigHelpers)
@@ -216,6 +221,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_import.cpp
         tests/test_jobs.cpp
         tests/test_jpeg_photos.cpp
+        tests/test_local_time.cpp
         tests/test_looks.cpp
         tests/test_param_list.cpp
         tests/test_photo_changes.cpp
@@ -230,6 +236,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_workspace.cpp
     )
     target_compile_definitions(core_tests PRIVATE CORE_SOURCES="${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_include_directories(core_tests PRIVATE src)
     target_link_libraries(core_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main)
     set_target_properties(core_tests PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER tests)
     gtest_discover_tests(core_tests)
