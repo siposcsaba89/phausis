@@ -37,8 +37,9 @@ The two grey text colours are lighter than on the desktop (`#b4b4bc`, `#93939c`)
 - A landscape photo with tools open is 764 x 509 sideways and 777 x 518 upright. Upright it is about 467 x 311 today, so it gets almost three times
   the area. Without tools it is 991 x 661 sideways.
 - Upright the sliders stand in two columns, so that a group fits without scrolling.
-- While a slider moves, its value stands above the finger and everything but the photo, this slider and the histogram fades away. The knob moves
-  with the finger from where it is and does not jump to it. Up or down scrolls, as now.
+- While a slider moves, its value stands above the finger and everything but the photo, this slider and the histogram fades to half, as a trial
+  (`--faded` in `ui/touch/editor.rcss`, 1 switches it off). The knob moves with the finger from where it is and does not jump to it. Up or down
+  scrolls, as now.
 - A double tap on a slider resets it. A tap on its value opens − and + for small steps, and "Alaphelyzet".
 - An orange dot at a name says that something was changed there.
 - White balance picker and spots show a magnifier above the finger, because the finger covers the place.

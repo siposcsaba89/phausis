@@ -156,9 +156,10 @@
 }
 .slider-value div { font-size: 24dp; line-height: 28dp; font-weight: 600; }
 
-.sliding .key, .sliding .key.off, .sliding .crumb, .sliding .position, .sliding .name, .sliding .names .line, .sliding .names button.off,
-.sliding .clipping, .sliding .panel-head, .sliding .choice, .sliding .note, .sliding .ratios, .sliding .slides:not(.moved) { opacity: 0.13; }
-#topbar.sliding .window-buttons { opacity: 0.13; }
+body { --faded: 0.5; }
+.sliding .key:not(.off), .sliding .crumb, .sliding .position, .sliding:not(.locked) .name, .sliding .names .line,
+.sliding .clipping, .sliding .panel-head, .sliding .choice, .sliding .note, .sliding .ratios, .sliding .slides:not(.moved) { opacity: var(--faded); }
+#topbar.sliding .window-buttons { opacity: var(--faded); }
 
 @media (orientation: portrait) {
     #topbar .key .name { display: none; }
