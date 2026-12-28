@@ -358,7 +358,7 @@ Repair before reading or saving, when a list shows `.new` or `.old`:
 | No `x`, `x.new` missing or not complete, `x.old` | Rename `x.old` to `x`, then delete `x.new` |
 | Only an `x.new` that is not complete | The very first save was cut off. Delete it |
 
-So an edit must show whether it is complete, by a checksum or an end mark. Between 2 and 3 other programs, such as the desktop on a synchronised folder, see no `x` for a moment.
+PixelLight does it more simply and needs no mark: a temporary file is never read, only the old one gets its name back (`core/src/file_replacing.cpp`). Between 2 and 3 other programs, such as the desktop on a synchronised folder, see no `x` for a moment.
 A kill does not show what a power cut or a pulled drive does: `fsync` reaches the content, but nothing reaches the renames.
 
 | | Emulator, internal | Emulator, card | Tablet, internal | Tablet, `DCIM/Camera` | Tablet, card | Tablet, USB drive |
