@@ -18,6 +18,11 @@ add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>)
 if (NOT MSVC)
     add_compile_options(-fsigned-char) # char has no sign on ARM
 endif()
+if (ANDROID)
+    # rounding as on the desktop, because edits name a colour profile by a hash of its numbers
+    add_compile_options(-ffp-contract=off)
+    add_compile_definitions(EIGEN_DONT_VECTORIZE)
+endif()
 
 #these are loacal submodules, but repositories will be created for them
 add_subdirectory(submodules/rawdecode)
