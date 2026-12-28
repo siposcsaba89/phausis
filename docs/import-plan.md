@@ -105,6 +105,6 @@ Not tried yet: a camera that switches itself off, and the same card in a reader.
 | I4 (done, not tried with the real camera) | Source for the camera on the cable |
 | I5 (done) | Videos. The MCP commands came with I2 |
 | I6 (done, not tried with the real camera) | Thumbnails in the import window, from the camera and from cards: a day opens to show its photos, single photos can be unticked. Loaded only for visible photos, never during the copying, because the camera sends one thing at a time |
-| Later | Renaming during the import, phones, Linux and macOS |
+| Later | Renaming during the import, phones, the camera on the cable on Linux, macOS |
 
 I0 comes first, because its results can change the key and I4.

@@ -1,6 +1,6 @@
 # Plan: the gallery for sorting out photos
 
-Written on 2026-12-26, after the first beta was tried on a laptop, and corrected after a review. Nothing is built. The gallery of today is described in
+Written on 2026-12-26, after the first beta was tried on a laptop, and corrected after a review. G1 and most of G2 are built, see "Packages". The gallery of today is described in
 [implementation-notes.md](implementation-notes.md), from "Work package C1" on.
 
 ## Goal
@@ -250,20 +250,20 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 
 ## Packages
 
-| # | Package | Depends on |
-|---|---|---|
-| G1a | Setting off by default, reading that can be stopped, hidden folders, `contentOf()`, import of several days | |
-| G1b | Sections in the grid, a cursor for tiles, a name for Backspace | |
-| G1c | Tiles, "Show all photos inside", folder on the photo | G1a, G1b |
-| G2a | Tool that measures the stored previews of the test photos | |
-| G2b | A name for Space, one photo for all actions, an order that stands still | |
-| G2c | Large view, first version, with the bar and the filmstrip that the owner asked for | G2a, G2b |
-| G2d | Version for the trial: 100 %, rendering, the switch for the next photo after a mark, the other actions | G2c |
-| Trial | Three to five photographers sort a real shoot | G2d |
-| G3 | Headings for days | G1b |
-| G4 | Groups for bursts | G3, Trial |
-| G5 | Comparing photos | G2d, Trial |
-| G6 | Reading stars from XMP files | |
+| # | Package | Depends on | State |
+|---|---|---|---|
+| G1a | Setting off by default, reading that can be stopped, hidden folders, `contentOf()`, import of several days | | Done |
+| G1b | Sections in the grid, a cursor for tiles, a name for Backspace | | Done |
+| G1c | Tiles, "Show all photos inside", folder on the photo | G1a, G1b | Done |
+| G2a | Tool that measures the stored previews of the test photos | | Done |
+| G2b | A name for Space, one photo for all actions, an order that stands still | | Done |
+| G2c | Large view, first version, with the bar and the filmstrip that the owner asked for | G2a, G2b | Done |
+| G2d | Version for the trial: 100 %, rendering, the switch for the next photo after a mark, the other actions | G2c | Partly done. Delete, renaming, pasting and export are still blocked in the view |
+| Trial | Three to five photographers sort a real shoot | G2d | |
+| G3 | Headings for days | G1b | |
+| G4 | Groups for bursts | G3, Trial | |
+| G5 | Comparing photos | G2d, Trial | |
+| G6 | Reading stars from XMP files | | |
 
 G1 comes first, because it repairs something that disturbed in the beta. Its three packages are released together: without the tiles, a year folder
 would look empty. G2 is the largest gain for sorting out. G6 is small and can be done at any time.

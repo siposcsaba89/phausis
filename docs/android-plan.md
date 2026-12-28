@@ -1,6 +1,6 @@
 # Plan: PixelLight on Android tablets
 
-Written on 2026-12-28 and changed after two reviews on the same day. Nothing is built yet.
+Written on 2026-12-28 and changed after two reviews on the same day. Only E1a and a part of E1b are built, on the desktop.
 
 ## Goal
 
@@ -33,7 +33,7 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 
 | Part | State |
 |---|---|
-| Compiled so far | For Windows, and since 2026-12-28 for Linux with GCC 14, on a branch of its own that is merged first |
+| Compiled so far | For Windows, and since 2026-12-28 for Linux with GCC 14 |
 | Processor | No code for Intel or AMD processors, so ARM needs no rewrite. `char` has no sign on ARM, so it is compiled with `-fsigned-char`, as on the desktop |
 | C++ library of the NDK r30 | Small samples compile with `append_range`, `std::jthread`, `std::expected`, `std::format` and `from_chars` for floats. **Missing:** time zones (`camera_source.cpp`, `problem_report.cpp`, `zip_file.cpp`) and `clock_cast` (`camera_source.cpp`, `photo_order.cpp`) |
 | Kernels | Finished SPIR-V files. Nothing has to be compiled for the tablet, but its driver has to accept them |
@@ -175,14 +175,14 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 |---|---|---|---|
 | A1 | Read the tablet over the cable: Android version, features, extensions and memory of Vulkan, paths of a card reader | Tablet connected | The list is in this plan |
 | A2 | Libraries for Android on ARM into `E:\vcpkg` | | All of `vcpkg.json` build, first of all `dng-sdk`, with 16 KB pages |
-| A3 | Fixes for other systems: the Linux branch, time zones and file times without the missing parts of the library, `glslc` of the computer that builds | Linux branch merged | Everything except the window compiles for Android |
+| A3 | Fixes for other systems: time zones and file times without the missing parts of the library, `glslc` of the computer that builds | | Everything except the window compiles for Android |
 | A4 | The core as a program without a window, started over the cable, with the unit tests | A1, A2, A3 | The tests pass on the tablet, and a raw photo becomes a JPEG that matches the desktop |
 | A5 | The same in a small app without an interface, in the foreground: time, memory, warm tablet, largest photo, cost of the copy, and the tests for files in the shared storage | A4 | Questions 1 to 3 are answered |
 | **Decision** | Go on, change the plan, or stop | A5 | The owner decides |
 | E1a | Linear DNG files: open and show | Sample files | Photos of the owner's phone open and look right |
 | E1b | Linear DNG files: everything that expects a mosaic | E1a | Each tool works or says why not |
 | E1c | Corrections in the Bayer files of phones | Sample files | No dark corners |
-| E2 | One way to read and write photos, on the desktop | G2 of the [gallery plan](gallery-plan.md), Linux branch | Nothing gives a path to the system past `core::FileSystem`, and opening is as fast as before |
+| E2 | One way to read and write photos, on the desktop | G2 of the [gallery plan](gallery-plan.md) | Nothing gives a path to the system past `core::FileSystem`, and opening is as fast as before |
 | B1 | The window: permission for all files, rotation, pace of the frames, resources from the package, the present desktop layout | A5 | The editor runs on the tablet with a mouse, in both directions |
 | B2 | Going to the background and back, saving at that moment | B1 | A change made just before switching to another program is there after a new start |
 | B3a | Files with the permission: cards, USB drives, times for 1,000 photos | B1 | The gallery works with a real folder of the owner |
@@ -214,7 +214,6 @@ permissions: a program started over the cable is not treated like an app. That i
 | Google Play refuses the permission for all files | Direct download first, picked folders for the store |
 | The same photo is edited on two devices | As today: PixelLight does not overwrite an edit that it has not read. The other one is shown, and its own becomes a step to undo. A second edit file made by a synchronising program is never deleted |
 | Exports fail on cards and shared storage, because `file_writer.cpp` uses a hard link, which they probably do not have | The tests for files run there in A5 |
-| The Linux branch and the gallery change the same files | The gallery goes into `devel` first, then the Linux branch |
 | Some code only fails while it runs, because it was never used on this system | The unit tests run on the tablet in A4 |
 | Two layouts drift apart | One list of actions and the test for it |
 | The desktop version stands still meanwhile | The packages are small, and only A3 and the E packages change shared code before the decision, and the desktop gains from them too |

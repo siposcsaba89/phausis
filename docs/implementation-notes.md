@@ -24,7 +24,7 @@ Steps are numbered as in section 9 of the architecture.
 | 10. Command line and MCP server | Done |
 | 11. Editor complete | Done |
 | 12. Gallery | Done |
-| 13. Catalogue, blur detection, Linux, macOS, AI models | The catalogue and the measured sharpness are done. Linux, macOS and AI models are not started |
+| 13. Catalogue, blur detection, Linux, macOS, AI models | The catalogue, the measured sharpness and Linux are done. macOS and AI models are not started |
 
 ## Decided by the owner
 
@@ -206,7 +206,7 @@ For the next parts:
 
 - A change by another program is noticed only when the photo is loaded again or before the next write, as designed. While a photo stays
   loaded without new edits, the old version is shown.
-- The Linux and macOS part of `file_system.cpp` was never compiled.
+- The macOS part of `file_system.cpp` was never compiled.
 
 ## Step 5, part 3: parameter and command lists
 
@@ -315,7 +315,7 @@ For `render` and the next parts:
 - `encodeJpeg` takes 8-bit images only. Rounding to 8 bits is the job of the renderer.
 - The JPEG writer does not check whether the target is a raw photo or the source. This safety rule belongs to the core.
 
-Not checked: the Linux and macOS part of `file_writer.cpp` was never compiled.
+Not checked: the macOS part of `file_writer.cpp` was never compiled.
 
 The tool `mosaic_train_data_gen` and `CVLIGHT_DATA_COLLECTION` were removed on 2026-12-23: the owner does not need them, and the kernel
 `sub_sampling_demosaic_image` stopped on the GTX 1080 and probably restarted the graphics driver. The last commit with the tool is `2f95925`.
@@ -423,7 +423,7 @@ How it is divided:
 | `src/logic` | Controls from the parameter list, the change in progress, zoom, reasons to draw. No window, no GPU |
 | `src/gpu` | Device, swapchain, our RmlUi renderer, the images the renderer writes into, or a picture from memory |
 | `src/app` | RmlUi elements, main loop, `PictureFlow` |
-| `src/system` | One file for Windows and one for Linux. The Linux file was never compiled. |
+| `src/system` | One file for Windows and one for Linux. |
 | `ui` | Layout and style. They name no setting; the style may add colours to a rail. |
 | `dev` | Test renderer and checks. Not part of `pixellight.exe` |
 
@@ -492,7 +492,7 @@ The own title bar works on Windows (`src/title_bar.cpp` there). What it needed:
 - SDL still counts the height of the system title bar. The window size is corrected at the start and after full screen, and
   `WM_GETDPISCALEDSIZE` is answered with `FALSE`.
 
-Not tested for the title bar: two screens with different scaling, and a taskbar that hides itself. Linux and macOS need their own code.
+Not tested for the title bar: two screens with different scaling, and a taskbar that hides itself. Linux has its own code (`system_linux.cpp`), macOS needs it.
 
 Intel graphics (Arc Pro 140T) ran `--check` and `--check-gallery` in December 2026. Not tested: AMD, Linux, macOS, RmlUi on Vulkan, and scaling other than 100 % beyond one view at 150 %.
 
@@ -610,14 +610,13 @@ Image quality:
 - Bright blue skies can become cyan close to white, because the camera look bends each channel by itself. The clipping is not the reason any more.
 - White balances near the limits (for example 1700 K with tint 100) give a useless matrix for a profile without forward matrices. Profiles from
   `rawio` always have them.
-- Exports have no colour profile and no EXIF data.
 - `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
 
 Loading and GPU:
 
 - `updateCameraProfile` reads two colour matrices and two temperatures also when the profile has only one
-  (`color/src/profile.cpp:59-62, 77-78`). Profiles from `rawio` always have two.
+  (`color/src/profile.cpp`). Profiles from `rawio` always have two.
 - `UserCameraProfile` keeps a plain pointer to its profile (`color/include/color/profile.h`), which must not outlive a list of profiles.
 - `calculateLookUpTable` divides by zero for two curve points with the same x. The core and the renderer refuse such curves.
 - After a real reset of the graphics driver, the renderer cannot recover on the device of the window, which is lost too: the window saves and closes.
@@ -996,8 +995,8 @@ Rules:
 - The checks and screenshots use their own settings file; `--settings <file>` names another one.
 
 Not tested: safe removal of a real USB drive, card readers, a mapped network drive, a real memory card copy. An address that does not
-answer was tried as last folder and favourite: the window worked and closed at once. Linux: changes on the disk are missing (no inotify), and
-the file for Linux was never compiled.
+answer was tried as last folder and favourite: the window worked and closed at once. Linux has one watch
+for each folder, so there the panel watches only its open folders.
 
 ## Work packages C6 and C7 without the window
 
@@ -1169,7 +1168,6 @@ language is then in the menu. A language with more plural forms than one and oth
 - The choice is `language` in the settings file; empty means the language of the system.
 - Names are sorted by the rules of the system's region, not of the chosen language, so the order does not change with the language.
 - `pixellight_dev.exe` runs in English; `--language hu` runs it in Hungarian. The language checks are part of `--check-gallery`.
-- Not tested: Linux (`collation_linux.cpp` was never compiled).
 
 ## Work package B6: the user's curve on top of the standard curve
 
@@ -2426,7 +2424,7 @@ with `<photos1>` and so on, and the names of the user and the computer. Dumps an
 `pixellight_dev --crash read|throw|worker|stack|abort|kill` crashes on purpose, and `--check-report` with the same data folder then checks the notice and writes a
 report into `desktop` of the data folder.
 
-## Large view of the gallery (packages G2a, G2b and G2c)
+## Large view of the gallery (packages G2a to G2c, and most of G2d)
 
 **Stored previews**, measured on 2026-12-28 with `--measure-previews build/db/raw`, two photos per camera, files already in the memory of Windows:
 

@@ -32,7 +32,7 @@ Update the state column when a package is merged.
 | C5c | Export dialog with progress. Uses the dialog of C11. First one shared drop-down list for profile, language and file format | A3, C11 | Done, merged. The core writes JPEG only |
 | C6 | Selection, copy style to many, group undo, batch export; the same as MCP tools | C1, A3 | Done |
 | C7 | Ratings and flags (also in the file next to the photo), catalogue, sorting by sharpness | C1, A7 | Done. See "Work package C7: the window, the catalogue and sharpness" in the notes |
-| C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged. On Linux changes on the disk are not noticed |
+| C8 | Folder explorer in the gallery: tree, favourites, last folder, changes on the disk | C1 | Done, merged |
 | C9 | Languages: texts of the window in one flat JSON file per language, English and Hungarian | C2-C4, C8 | Done, merged |
 | C10 | Photo data panel in the gallery: opened by an i button and the key I, for the selected photo. No popup on hovering a photo. | C9 | Done, merged |
 | C11 | File functions in the window: collapse all, show in Explorer, new folder, RAW+JPG mark, number of JPEGs not shown, move, rename, recycle, tidy JPEGs | A8, C6, C9 | Done, merged. Dragging photos onto a folder is left out |
@@ -83,6 +83,7 @@ Decided by the owner on 2026-12-23:
 - JPEGs without a raw file are shown in the gallery for viewing only, with a "JPG" mark and without editing. Done as C16.
 
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
-open window, Linux and macOS (cannot be tested here), AI models.
+open window, macOS (cannot be tested here), AI models.
 
-After C12 comes the import from the camera, with its own packages in `import-plan.md`.
+Work with its own list of packages: the import from the camera in `import-plan.md` (built, not tried with the real camera), the gallery in
+`gallery-plan.md` (G1 and most of G2 done), Android in `android-plan.md` (only E1a and a part of E1b done).

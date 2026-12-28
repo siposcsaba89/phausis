@@ -35,16 +35,11 @@ State of the work on branch `devel`, December 2026. Read "Setting up another mac
 
 ## Next, in the suggested order
 
-### 1. Fit profiles inside PixelLight ("Learn my camera's look")
-The user picks a folder of their own raw files and gets a profile for their camera. The calculation is done (`submodules/lookfit`). Plan, results
-and what is missing: `docs/learn-look-plan.md`.
-- First version without HueSatMap.
-- Reuse the photo selection rules of `collect.py`: one picture style, adaptive tone settings off when at least 5 such
-  photos exist, repeated scenes counted once, extreme scenes left out.
-- Tell the user why a photo was skipped and what is missing (for example a bright outdoor scene).
-- Show before/after next to the camera JPEG with a quality grade. Never silently replace a better built-in profile.
-- Reject files whose preview is no longer the camera's own (DNGs from a converter).
-- It copies the camera's JPEG look. Do not call it a colour calibration, which needs a colour chart.
+The packages and their state are in `docs/work-packages.md`. Next is Q1, the plan for correct colours. This list has what is not in a plan.
+
+### 1. Learning the look of the own camera
+Done, see `docs/learn-look-plan.md`. Left: the HueSatMap (P13), thumbnails in the list of the photos left out, and the step in the answer of `job_status`.
+It copies the camera's JPEG look. Do not call it a colour calibration, which needs a colour chart.
 
 ### 2. More cameras
 91 models have at least 5 usable forum threads. Largest that we can already decode or nearly: ILCE-6000, EOS 70D,
@@ -69,6 +64,7 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the dev
 2. Dark corners of Panasonic's compact cameras. Their distortion is corrected, but no tag for the light is known.
 
 ### 4. Colour model
+The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and K6).
 - Black level: only one average value is used, not the per-row, per-column or per-pixel levels of DNG files.
 - Very saturated colours outside sRGB are still off. A gamut compression step is missing from the model.
 - The 77D, 800D and 700D use an approximate matrix below their looks. Changing it means fitting the looks again.
@@ -76,15 +72,8 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the dev
 - Sony files contain lens corrections (distortion, vignetting, colour fringing). They are not used yet.
 - Two very dark Canon photos got 0.2 to 0.4 Delta E worse with the camera look than with the built-in colours.
 
-### 5. Viewer
-- Show profile credits and licences inside the app (`fitted_from` in each JSON file).
-- Native file dialogs, for example nativefiledialog-extended.
-
 ## Longer term
-- `cl_khr_gl_sharing` is no longer developed. Plan a Vulkan image path in napalm. See steps 6 and 12
-  in `docs/architecture.md`; the final UI library is RmlUi.
-- A generic preset in `CMakePresets.json` that reads tool paths from environment variables.
-- Open a pull request to `master`. CVLight has to be merged first.
+- Merge the working branches of the submodules: `fix/clang-cl-build-and-bugs` of CVLight and `cpp23-remove-cuda` of napalm.
 
 ## Decisions to keep
 - Colour matrices of cameras: `camera_matrices.cpp` of rawdecode is shipped. It is the table of LibRaw under the CDDL 1.0, and
@@ -102,7 +91,8 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the dev
 
 ## Licensing questions for a lawyer, before selling
 - Whether a fitted profile is bound by the licence of the photos. Probably not, but there is no ruling.
-- Patents on raw compression (RED and Canon) before adding CR3. Not analysed.
+- Patents on raw compression (RED, Canon and Nikon). CR3 and NEF are read already. A first look on 2026-12-24 found none that covers reading them, but it was
+  not complete.
 - US patent 8,275,207, which may cover decoding Panasonic's RawFormat 4 and 6 until about January 2030. A CMake option leaves them out, see `docs/release.md`.
 - Reading Sony's scrambled SR2 block, for a US release (DMCA section 1201).
 - Names such as "Velvia" or "Picture Style" as product names. Avoid them.
