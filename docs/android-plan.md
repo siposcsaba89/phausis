@@ -366,6 +366,20 @@ promises no result (`clSetKernelArg`). So did `detail_finish`; no other kernel d
 
 - The pixels of the Sony that are left are the same each time, single ones at strong edges. Their cause was not searched.
 - With 102 MP it costs 23 MB, and about 60 ms of the 13 s until the finished picture: `detail_finish` 36 to 73 ms, `highlight_mark` 275 to 302 ms (median of 3).
+- **Since then it costs less than before the repair.** `highlight_mark` works only near clipped pixels and is left out for a photo without any. Moving the
+  sharpening slider copies and marks nothing, because the marks are kept with the reduced noise; only the brightness goes through a strip. All pictures are the
+  same bits as with the copies, on both chips. Medians in ms: with the undefined results, with the copies, and now:
+
+| | GTX 1080, ILCE-7M4 | GTX 1080, GFX100S | Tablet, ILCE-7M4 | Tablet, GFX100S |
+|---|---|---|---|---|
+| `highlight_mark` for the finished picture | 36 / 39 / 6 | 110 / 120 / 0 | 91 / 110 / 25 | 277 / 311 / 0 |
+| `detail_finish` | 3 / 7 / 7 | 10 / 19 / 19 | 15 / 33 / 32 | 37 / 79 / 79 |
+| Until the first picture | 265 / 270 / 238 | 753 / 765 / 652 | 651 / 680 / 555 | 1862 / 1914 / 1480 |
+| Until the finished picture | 755 / 770 / 708 | 2200 / 2231 / 2000 | 4546 / 4626 / 4402 | 13279 / 13069 / 12507 |
+| A step of the sharpening slider, without drawing | 49 / 56 / 15 | not kept, see below | 118 / 150 / 31 | not kept |
+
+- The GFX100S has no clipped pixel. With a large white sky (EOS, 24 MP, GTX 1080) `highlight_mark` still needs 22 ms instead of 26, and the slider 11 instead of 36.
+- With 102 MP the reduced noise is too large to be kept, so each change of the sharpening does the whole detail work again: 1.4 s and 11 s.
 
 **Opening** in ms, the file read from the storage each time, median (worst) of 10, with 102 MP of 6:
 

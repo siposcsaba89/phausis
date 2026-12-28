@@ -76,7 +76,7 @@ struct NapalmPhoto : GpuPhoto, DetailResult
     model::PhotoInfo info;
     std::unique_ptr<napalm::Img> linear; /// null for a photo without raw data
     color::EvenLevels levels; /// the highest value is 1 in the linear image
-    std::unique_ptr<napalm::Buffer> bright_colours; /// null until highlights are rebuilt
+    std::optional<cvl::Highlights::Areas> bright_areas; /// empty until highlights are rebuilt
 
     struct Work
     {
@@ -105,7 +105,7 @@ struct NapalmPhoto : GpuPhoto, DetailResult
 cvl::Highlights::Photo NapalmPhoto::clipped() const
 {
     return {linear.get(), info.sensor.mosaic, black(), (levels.highest - levels.black) / (levels.white - levels.black),
-        demosaicMultipliers(info), bright_colours.get()};
+        demosaicMultipliers(info), bright_areas ? &*bright_areas : nullptr};
 }
 
 namespace
@@ -341,8 +341,8 @@ void NapalmGpu::demosaic(NapalmPhoto & photo, bool with_highlights)
 
 cvl::Highlights::Photo NapalmGpu::clippedPhoto(NapalmPhoto & photo)
 {
-    if (!photo.bright_colours)
-        photo.bright_colours = m_highlights.findColours(photo.clipped());
+    if (!photo.bright_areas)
+        photo.bright_areas = m_highlights.findAreas(photo.clipped());
     return photo.clipped();
 }
 
@@ -474,8 +474,6 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
         photo.work.reset();
         prepareImage(photo, settings, other);
         m_detail.sharpen(photo.reduced_noise->kept, detailValues(settings, isoOf(photo.info)).sharpening, *photo.image, photo.stored_black);
-        if (settings.highlights)
-            m_highlights.markBlown(clippedPhoto(photo), *photo.image);
         m_context->finish(0);
         photo.detail = settings;
         return;
@@ -519,6 +517,8 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
     if (work.kept)
     {
         m_detail.finish(*work.kept);
+        if (settings.highlights)
+            m_highlights.markBlown(clippedPhoto(photo), *work.kept->colours);
         photo.reduced_noise = {work.settings, std::move(*work.kept)};
         photo.work.reset();
         return;
