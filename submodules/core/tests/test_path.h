@@ -15,7 +15,7 @@ inline std::string testPath(std::string_view path)
 #endif
 }
 
-inline std::filesystem::path driveOf(const std::filesystem::path & path)
+inline std::filesystem::path testDrive(const std::filesystem::path & path)
 {
 #ifdef _WIN32
     return path.root_name();

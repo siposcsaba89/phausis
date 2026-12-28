@@ -163,7 +163,7 @@ public:
             return taken;
         if (in_the_middle)
             in_the_middle(file);
-        if (missing_folders.contains(testPath(driveOf(file).string() + "/")))
+        if (missing_folders.contains(testPath(testDrive(file).string() + "/")))
             return error(ErrorCode::IoFailure);
         return sink(std::string_view(*text).substr(half));
     }
@@ -178,7 +178,7 @@ public:
     }
     model::Result<bool> isSameDrive(const fs::path & file, const fs::path & folder) override
     {
-        return driveOf(file) == driveOf(folder);
+        return testDrive(file) == testDrive(folder);
     }
     model::Result<void> canRecycle(const fs::path & file) override
     {

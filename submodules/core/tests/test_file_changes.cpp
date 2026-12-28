@@ -672,7 +672,7 @@ TEST_F(ToAnotherDrive, WhenTheOriginalsCannotBeDeletedBothArePhotos)
             EXPECT_EQ(files->files[to], originals[from]) << to;
         EXPECT_EQ(count(EventType::PhotoMoved), 0);
         EXPECT_EQ(workspace->find(A), &document);
-        std::erase_if(files->files, [](const auto & other) { return driveOf(other.first) == "E:"; });
+        std::erase_if(files->files, [](const auto & other) { return testDrive(other.first) == "E:"; });
         files->folders.clear();
     }
     files->write_protected = {A.path};

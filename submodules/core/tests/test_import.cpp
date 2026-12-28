@@ -105,7 +105,7 @@ protected:
     {
         std::set<fs::path> result;
         for (const auto & [file, text] : files->files)
-            if (driveOf(file) == "D:")
+            if (testDrive(file) == "D:")
                 result.insert(file.lexically_relative(PHOTOS).generic_string());
         return result;
     }
@@ -114,7 +114,7 @@ protected:
     {
         std::map<fs::path, std::string> result;
         for (const auto & [file, text] : files->files)
-            if (driveOf(file) == "E:")
+            if (testDrive(file) == "E:")
                 result.emplace(file, text);
         return result;
     }
@@ -125,7 +125,7 @@ protected:
         EXPECT_EQ(card(), originals);
         std::set<std::string> complete;
         for (const auto & [file, text] : files->files)
-            if (driveOf(file) == "D:" && file.extension() != ".pixellight-copying")
+            if (testDrive(file) == "D:" && file.extension() != ".pixellight-copying")
             {
                 EXPECT_EQ(text, originals.at(DCIM / file.filename())) << file;
                 complete.insert(file.filename().string());
@@ -299,10 +299,10 @@ TEST_F(Import, CopiesPairsToTheirDaysAndRemembersThem)
         EXPECT_EQ(imported->entries[1].hash.size(), 16u);
         EXPECT_EQ(files->times[DAY_FOLDER / "IMG_1.CR2"], files->times[DCIM / "IMG_1.CR2"] + 1);
         EXPECT_TRUE(run().items.empty()) << "nothing is new any more";
-        std::erase_if(files->files, [](const auto & file) { return driveOf(file.first) == "D:"; });
+        std::erase_if(files->files, [](const auto & file) { return testDrive(file.first) == "D:"; });
         EXPECT_TRUE(run().items.empty()) << "deleted photos do not come back";
         EXPECT_EQ(run({.choice = PairChoice::Raw, .again = true}).items.size(), 2u);
-        std::erase_if(files->files, [](const auto & file) { return driveOf(file.first) == "D:"; });
+        std::erase_if(files->files, [](const auto & file) { return testDrive(file.first) == "D:"; });
         imported->entries.clear();
     }
 }
@@ -353,7 +353,7 @@ TEST_F(Import, ACrashAtAnyMomentLeavesNoHalfFileAndNoFalseEntry)
     {
         SCOPED_TRACE(moment);
         ASSERT_LT(moment, 100);
-        std::erase_if(files->files, [](const auto & file) { return driveOf(file.first) == "D:"; });
+        std::erase_if(files->files, [](const auto & file) { return testDrive(file.first) == "D:"; });
         imported->entries.clear();
         imported->is_broken = false;
         const auto job = begin({}, true);
