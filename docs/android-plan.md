@@ -208,7 +208,7 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | E1c | Corrections in the Bayer files of phones | Sample files | No dark corners |
 | E2 | One way to read and write photos, on the desktop | G2 of the [gallery plan](gallery-plan.md) | Nothing gives a path to the system past `core::FileSystem`, and opening is as fast as before |
 | B1 (built, being tried on the tablet) | The window: permission for all files, rotation, pace of the frames, resources from the package, the present desktop layout | A5 | The editor runs on the tablet with a mouse, in both directions |
-| B2 (built, tried in the emulator) | Going to the background and back, saving at that moment, little memory | B1 | A change made just before switching to another program is there after a new start |
+| B2 (done) | Going to the background and back, saving at that moment, little memory | B1 | A change made just before switching to another program is there after a new start |
 | B3a | Files with the permission: cards, USB drives, times for 1,000 photos | B1 | The gallery works with a real folder of the owner |
 | B3b | Files of picked folders, as the normal way and for Google Play. First a small trial, right after B2 | E2, B3a | The same photos open without the permission |
 | C1 | Design of the touch layout, on paper, tried by the owner | A5 | The owner agrees with the editor and the gallery |
@@ -402,7 +402,20 @@ twice in the real app; at least 1.35 GB of the tablet stayed available. Android 
   `SDL_PeepEvents()`; before that, leaving with an unsaved edit could block the program for good.
 - Windows and Linux know no such limit: `spareMemory()` is empty there, and nothing of this happens.
 
-In the emulator the GFX100S gave back 1.24 GB of graphics memory 3 s after Home, and its picture was there 0.4 s after the return.
+**Measured on the tablet** with the GFX100S, `MemAvailable` in MB:
+
+| | Available |
+|---|---|
+| Before opening | 2752 |
+| Lowest while opening | 947 |
+| Finished picture on the screen | 2010 |
+| 3 s after Home | 3200 |
+| Back in the editor | 2160 |
+| Lowest during its export while another photo was open | 1198 |
+| The same with 870 MB taken by another program | 750 |
+
+The driver gives back 1.2 GB within 80 ms, so the renderer looks once more after 150 ms before it says that memory is missing. With 2130 MB before opening, the photo was
+shown without noise reduction, and its export failed with the message and left no file. Android ended nothing. Its own memory limit (Android 17) is off on this tablet.
 
 ## What A5 found
 
