@@ -229,8 +229,10 @@ TEST_F(CameraTest, AThumbnailThatHangsIsGivenUp)
     const auto from = connect();
     const auto found = list(from);
     std::atomic<bool> goes_on = false;
+    std::atomic<bool> is_reading = false;
     std::atomic<int> thumbnails = 0;
     camera->before_read = [&](const std::string &, size_t) {
+        is_reading = true;
         while (!goes_on)
             std::this_thread::sleep_for(5ms);
     };
@@ -242,7 +244,9 @@ TEST_F(CameraTest, AThumbnailThatHangsIsGivenUp)
         threads.emplace_back(std::move(workers->waiting.front()));
         workers->waiting.pop_front();
     }
-    std::this_thread::sleep_for(20ms);
+    for (const auto start = std::chrono::steady_clock::now(); !is_reading && std::chrono::steady_clock::now() < start + 10s;)
+        std::this_thread::sleep_for(5ms);
+    EXPECT_TRUE(is_reading);
     std::optional<bool> is_free;
     reader.finish([&](bool free) { is_free = free; });
     const auto start = std::chrono::steady_clock::now();
