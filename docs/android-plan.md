@@ -1,8 +1,8 @@
 # Plan: PixelLight on Android tablets
 
 Written on 2026-12-28 and changed after two reviews on the same day. Done so far: A1 except for the card reader, A2, A3, A4, E1a and a part
-of E1b. A5 is measured from the cable, but not inside the app, because the tablet refused the installation. The core runs on the tablet. **Photos with blown
-areas get wrong pixels there**, see [What A5 found](#what-a5-found). There is no window yet.
+of E1b. A5 is measured from the cable, but not inside the app, because the tablet refused the installation. The core runs on the tablet. See
+[What A5 found](#what-a5-found). There is no window yet.
 
 ## Goal
 
@@ -67,7 +67,7 @@ supported camera, with 102 MP, needs 779 MiB for one image. Only DNG files from 
 
 The first three have a test before the decision. The fourth is answered in B3a and B3b.
 
-1. **Does the driver run the kernels correctly?** Not yet: three kernels were repaired in A4, and A5 found a fourth, `highlight_mark`. Not only without an error: the pictures must match those of the desktop. Chips differ in
+1. **Does the driver run the kernels correctly?** Yes, after repairs: three kernels in A4 and `highlight_mark` after A5. Not only without an error: the pictures must match those of the desktop. Chips differ in
    rounding, as Intel and NVIDIA have shown, so the comparison allows a small difference, and larger ones are looked at.
 2. **Is it fast enough?** Opening a photo and moving a slider at the full size of the screen, also after some minutes, when the tablet is warm.
    From the cable with the screen off: opening yes, the slider only at half the size. To be repeated in the app.
@@ -351,12 +351,21 @@ Measured on 2026-12-28 with `pixellight-measure`, **started over the cable, with
 `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. An app in the foreground gets other clocks and less memory, so times and memory have to be repeated in it.
 During the measurements the two fast cores stayed at 1.0 GHz. The clock of the graphics chip cannot be read.
 
-**Photos with blown areas get wrong pixels, other ones each time.** Two exports of the same Sony photo as TIFF with 16 bits differ in about 59,000 of 33 million
-pixels, half of them strongly: black, white and coloured dots at the edges of a blown sky. Also with the GFX100S; the X-T5 and the EOS R6 gave the same file each time. The
-cause is `highlight_mark` in CVLight, which reads and writes the same image. Without that step three exports were identical, and also when it read from a copy of the
-image. Waiting before and after it did not help. The repair is not made, because a copy of the whole photo needs 0.8 GB more with 102 MP: copy in strips, or read
-and write through one `read_write` image. `detail_finish` uses one image in the same way. It showed no error with the Sony, but should change too. The result has not
-been compared with the desktop.
+**Photos with blown areas got wrong pixels, other ones each time; this is repaired.** `highlight_mark` got the same image to read and to write, for which OpenCL
+promises no result (`clSetKernelArg`). So did `detail_finish`; no other kernel does. Both now read a copy of 256 rows and write into the photo, strip after strip
+(`strips.h` in CVLight). One `read_write` image would need `shaderStorageImageReadWithoutFormat`, which about 14 % of the Windows entries on gpuinfo.org do not have.
+
+- Three exports as TIFF with 16 bits are the same file, with the Sony and with the GFX100S. All 247 reference images of the desktop are identical.
+- Against the desktop, in steps of 8 bits:
+
+| Photo | Mean difference | Largest | Pixels above 1 step |
+|---|---|---|---|
+| ILCE-7M4 | 0.010 | 51 | 1,225 of 33 million, 11 of them above 10 (before the repair 30,972 and 19,111) |
+| GFX100S | 0.006 | 3.7 | 8 of 102 million |
+| X-T5 | 0.009 | 1.5 | 7 of 40 million |
+
+- The pixels of the Sony that are left are the same each time, single ones at strong edges. Their cause was not searched.
+- With 102 MP it costs 23 MB, and about 60 ms of the 13 s until the finished picture: `detail_finish` 36 to 73 ms, `highlight_mark` 275 to 302 ms (median of 3).
 
 **Opening** in ms, the file read from the storage each time, median (worst) of 10, with 102 MP of 6:
 
@@ -422,7 +431,7 @@ reader and the permission of an app were not tried.
 
 | Risk | What we do |
 |---|---|
-| The driver has errors with our kernels | A4 found three and they are repaired. A5 found a fourth, which is open. Another chip or a new driver can have others: the GPU tests and the comparison of 16-bit pictures run again there |
+| The driver has errors with our kernels | A4 found three and they are repaired. A fourth, found in A5, was an error of ours and is repaired. Another chip or a new driver can have others: the GPU tests and the comparison of 16-bit pictures run again there |
 | Google Play refuses the permission for all files | Direct download first, picked folders for the store |
 | The same photo is edited on two devices | As today: PixelLight does not overwrite an edit that it has not read. The other one is shown, and its own becomes a step to undo. A second edit file made by a synchronising program is never deleted |
 | Exports fail on cards and shared storage, because they may know neither `renameat2` without replacing nor hard links | The shared storage of the tablet knows `renameat2` (A5). Cards are open until B3a, and older versions of Android were not tried |
