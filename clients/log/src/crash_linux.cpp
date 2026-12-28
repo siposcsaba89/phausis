@@ -8,13 +8,18 @@
 #include <cstdlib>
 #include <ctime>
 #include <exception>
+#include <span>
 #include <string>
 #include <string_view>
 #include <dlfcn.h>
-#include <execinfo.h>
 #include <fcntl.h>
 #include <ucontext.h>
 #include <unistd.h>
+#if defined(__ANDROID__) && __ANDROID_API__ < 33
+#include <unwind.h>
+#else
+#include <execinfo.h>
+#endif
 #include "catch_crashes.h"
 #include "log/log.h"
 #include "log/log_files.h"
@@ -129,10 +134,34 @@ const void * placeOf(const void * context)
 #endif
 }
 
+#if defined(__ANDROID__) && __ANDROID_API__ < 33
+int readStack(std::span<void *> stack)
+{
+    struct Read
+    {
+        std::span<void *> stack;
+        size_t count;
+    } read{stack, 0};
+    _Unwind_Backtrace([](_Unwind_Context * context, void * data) {
+        Read & to = *static_cast<Read *>(data);
+        if (to.count == to.stack.size())
+            return _URC_END_OF_STACK;
+        to.stack[to.count++] = reinterpret_cast<void *>(_Unwind_GetIP(context));
+        return _URC_NO_REASON;
+    }, &read);
+    return int(read.count);
+}
+#else
+int readStack(std::span<void *> stack)
+{
+    return ::backtrace(stack.data(), int(stack.size()));
+}
+#endif
+
 void writeStack(int file, const void * place)
 {
     std::array<void *, 100> stack;
-    const int count = ::backtrace(stack.data(), int(stack.size()));
+    const int count = readStack(stack);
     int first = 0; // without the frames of this handler
     while (first < count && stack[size_t(first)] != place)
         ++first;
@@ -206,7 +235,7 @@ void catchCrashes(const fs::path & log)
     keepNewest(log.parent_path(), CRASH_ENDING, {}, MOST_CRASHES - 1);
     prepared = new Prepared{log.native(), fs::path(log).replace_extension(CRASH_ENDING).native(), fromUtc()};
     std::array<void *, 1> stack;
-    ::backtrace(stack.data(), int(stack.size())); // the first call loads a library
+    readStack(stack); // the first call loads a library
 
     static std::array<char, 64 << 10> own_stack; // for a crash that has used up the normal one
     const stack_t place{.ss_sp = own_stack.data(), .ss_flags = 0, .ss_size = own_stack.size()};
