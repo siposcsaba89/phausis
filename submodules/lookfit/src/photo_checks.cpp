@@ -22,10 +22,10 @@ std::optional<model::SkipReason> checkPhoto(const model::PhotoInfo & info)
     const color::Rect2i & area = info.sensor.linearization.active_area;
     if (info.is_finished || !info.as_shot_neutral || info.own_profiles.empty() || area.w <= 0 || area.h <= 0)
         return model::SkipReason::Unreadable;
-    if (!color::isBayer(info.sensor.mosaic))
-        return model::SkipReason::OtherSensor;
     if (!info.has_camera_previews)
         return model::SkipReason::ConvertedFile;
+    if (!color::isBayer(info.sensor.mosaic))
+        return model::SkipReason::OtherSensor;
     if (isMonochrome(info.metadata.picture_style.value_or("")))
         return model::SkipReason::Monochrome;
     if (info.metadata.has_creative_filter.value_or(false))

@@ -5,6 +5,7 @@
 #include <limits>
 #include <utility>
 #include <CVLight/cv_light.h>
+#include <color/mosaic.h>
 #include "highest_value.h"
 #include "noise_model.h"
 
@@ -17,6 +18,7 @@ const napalm::DeviceRequirements REQUIREMENTS{16200, 256};
 
 const int32_t LARGE_TILE = 1024;
 const int32_t SMALLEST_TILE = 256;
+const int32_t ROWS_IN_UPLOAD = 256;
 const uint64_t MUCH_MEMORY = uint64_t(4) << 30;
 const size_t MOST_FREE_BUFFERS = 16;
 const size_t LARGEST_FREE_BUFFER = size_t(1) << 20;
@@ -230,6 +232,8 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
     bool with_highlights)
 {
     const model::SensorInfo & sensor = info.sensor;
+    if (sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR)
+        return loadLinear(info, samples);
     color::LinearizationInfo levels = sensor.linearization;
     levels.white_level = highestValue(sensor, samples);
     const napalm::DataType type = cvl::toNapalm(sensor.mosaic.data_format);
@@ -265,6 +269,40 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
     photo->linear = std::move(linear);
     photo->highest_value = levels.white_level;
     demosaic(*photo, with_highlights);
+    show(Stage::Demosaiced, *photo->image);
+    return photo;
+}
+
+std::unique_ptr<GpuPhoto> NapalmGpu::loadLinear(const model::PhotoInfo & info, std::span<const std::byte> samples)
+{
+    const color::LinearizationInfo & levels = info.sensor.linearization;
+    const color::Rect2i & area = levels.active_area;
+    std::vector<uint16_t> shares(65536);
+    for (size_t i = 0; i < shares.size(); ++i)
+        shares[i] = uint16_t(std::lround(std::clamp((float(i) - levels.black_level) / (levels.white_level - levels.black_level), 0.0f, 1.0f) * 65535.0f));
+
+    auto photo = std::make_unique<NapalmPhoto>();
+    photo->info = info;
+    photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, area.w, area.h);
+    const uint16_t * values = reinterpret_cast<const uint16_t *>(samples.data());
+    std::vector<uint16_t> strip(size_t(area.w) * std::min(area.h, ROWS_IN_UPLOAD) * 4);
+    for (int32_t first = 0; first < area.h; first += ROWS_IN_UPLOAD)
+    {
+        const int32_t rows = std::min(area.h - first, ROWS_IN_UPLOAD);
+        uint16_t * pixel = strip.data();
+        for (int32_t y = 0; y < rows; ++y)
+        {
+            const uint16_t * colour = values + (size_t(area.y + first + y) * info.sensor.size.width + area.x) * 3;
+            for (int32_t x = 0; x < area.w; ++x, pixel += 4, colour += 3)
+            {
+                pixel[0] = shares[colour[0]];
+                pixel[1] = shares[colour[1]];
+                pixel[2] = shares[colour[2]];
+                pixel[3] = 65535;
+            }
+        }
+        photo->image->write(strip.data(), napalm::ImgRegion(0, first, 0), napalm::ImgRegion(area.w, rows));
+    }
     show(Stage::Demosaiced, *photo->image);
     return photo;
 }
@@ -668,7 +706,14 @@ std::vector<float> NapalmGpu::readSensor(const GpuPhoto & photo, const PixelRect
 {
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
     if (!known.linear)
-        throw napalm::Error("a photo without raw data has no samples");
+    {
+        const std::vector<Eigen::Vector3f> colours = read(photo, area);
+        const color::MosaicInfo mosaic{.pattern = color::MosaicInfo::PATTERN_RGGB};
+        std::vector<float> values(colours.size());
+        for (size_t i = 0; i < values.size(); ++i)
+            values[i] = colours[i][color::colourAt(mosaic, area.x + int32_t(i) % area.width, area.y + int32_t(i) / area.width)];
+        return values;
+    }
     std::vector<uint16_t> samples(size_t(area.width) * area.height);
     known.linear->read(samples.data(), napalm::ImgRegion(area.x, area.y, 0), napalm::ImgRegion(area.width, area.height));
     const float black = known.black(), scale = 1.0f / (known.white() - black);

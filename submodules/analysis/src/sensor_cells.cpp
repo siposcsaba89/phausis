@@ -91,6 +91,27 @@ SensorCells build(const model::SensorInfo & sensor, const std::byte * samples)
         block.mean /= float(SensorCells::BLOCK_SIDE * SensorCells::BLOCK_SIDE);
     return cells;
 }
+
+model::SensorInfo asMosaic(model::SensorInfo sensor)
+{
+    sensor.mosaic.pattern = color::MosaicInfo::PATTERN_RGGB;
+    return sensor;
+}
+
+/// Only the colour that a sensor with a mosaic would have at each place.
+std::vector<std::byte> mosaicSamples(const model::SensorInfo & sensor, std::span<const std::byte> colours)
+{
+    const color::MosaicInfo mosaic = asMosaic(sensor).mosaic;
+    const color::Rect2i & area = sensor.linearization.active_area;
+    std::vector<std::byte> samples(colours.size() / 3);
+    for (int32_t y = 0; y < area.h; ++y)
+        for (int32_t x = 0; x < area.w; ++x)
+        {
+            const size_t at = size_t(area.y + y) * sensor.size.width + area.x + x;
+            std::memcpy(&samples[at * 2], &colours[(at * 3 + size_t(color::colourAt(mosaic, x, y))) * 2], 2);
+        }
+    return samples;
+}
 }
 
 model::Result<SensorCells> readCells(const model::SensorInfo & sensor, std::span<const std::byte> samples)
@@ -99,11 +120,15 @@ model::Result<SensorCells> readCells(const model::SensorInfo & sensor, std::span
     const bool is_wide = sensor.mosaic.data_format == color::SampleType::UInt16;
     if (sensor.mosaic.pattern == color::MosaicInfo::PATTERN_NON_SET)
         return std::unexpected(model::Error{model::ErrorCode::Unsupported, "the sensor has no colour mosaic"});
+    const size_t colours = sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR ? 3 : 1;
     if (sensor.size.width <= 0 || sensor.size.height <= 0 || area.x < 0 || area.y < 0 || area.w < color::cellSide(sensor.mosaic) || area.h < color::cellSide(sensor.mosaic) ||
         area.w > sensor.size.width - area.x || area.h > sensor.size.height - area.y ||
         !(sensor.linearization.white_level > sensor.linearization.black_level) ||
-        samples.size() != size_t(sensor.size.width) * sensor.size.height * (is_wide ? 2 : 1))
+        samples.size() != size_t(sensor.size.width) * sensor.size.height * (is_wide ? 2 : 1) * colours)
         return std::unexpected(model::Error{model::ErrorCode::InvalidValue, "the samples do not match the sensor"});
+    if (colours == 3)
+        return is_wide ? readCells(asMosaic(sensor), mosaicSamples(sensor, samples)) :
+            std::unexpected(model::Error{model::ErrorCode::Unsupported, "colours with 8 bits are not supported"});
     if (sensor.mosaic.pattern == color::MosaicInfo::PATTERN_XTRANS)
         return is_wide ? build<3, uint16_t>(sensor, samples.data()) : build<3, uint8_t>(sensor, samples.data());
     return is_wide ? build<2, uint16_t>(sensor, samples.data()) : build<2, uint8_t>(sensor, samples.data());

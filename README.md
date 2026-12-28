@@ -2,6 +2,16 @@ PixelLight
 
 GPU accelerated raw image processing application.
 
+- **Gallery:** browse folders, rate with stars and flags, filter, search, and sort by sharpness
+- **Large view:** one photo over the whole window with a filmstrip and 100% zoom
+- **Editing without changing the original:** light, colour, tone curve, sharpening, noise reduction, crop, spot removal and lens corrections, with undo
+  and a comparison of before and after
+- **Colours:** profiles for each camera, and looks learned from the camera's own JPEGs
+- **Import** from cameras and cards, and **export** as JPEG or TIFF
+- **Raw files** of Canon, Nikon, Sony, Fujifilm, Olympus/OM System, Panasonic, Leica and Pentax, and DNG
+
+The [manual](manual/en.html) ([magyarul](manual/hu.html)) explains all of it and lists the supported cameras.
+
 ## Build on Linux
 
 Tested on Debian 13 with GCC 14. You need GCC 14 or later, CMake 3.25 or later, and a [vcpkg](https://github.com/microsoft/vcpkg)

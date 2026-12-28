@@ -8,6 +8,7 @@
 #include <vector>
 #include "checks.h"
 #include "render/lens_measurement.h"
+#include <color/mosaic.h>
 #include <model/append.h>
 
 namespace render
@@ -336,7 +337,7 @@ Eigen::Vector2d offsetFor(const Shift & shift)
 
 std::optional<color::Fringes> measureFringes(const model::SensorInfo & sensor, std::span<const std::byte> samples)
 {
-    if (sensor.mosaic.pattern == color::MosaicInfo::PATTERN_XTRANS)
+    if (!color::isBayer(sensor.mosaic))
         return std::nullopt;
     const color::LinearizationInfo & levels = sensor.linearization;
     const Raw raw{sensor, samples, levels.black_level, 1.0f / (levels.white_level - levels.black_level), redSite(sensor.mosaic.pattern)};

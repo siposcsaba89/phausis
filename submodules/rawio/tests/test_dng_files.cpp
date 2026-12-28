@@ -98,7 +98,6 @@ TEST_F(DngFiles, OtherMosaicsAreUnsupported)
         [&](Directory & root) { root.shorts(0x828D, {4, 4}).bytes(0x828E, {0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2}); },
         [&](Directory & root) { root.bytes(0x828E, {0, 1, 2, 1}); },
         [&](Directory & root) { root.shorts(0xC617, {2}); },
-        [&](Directory & root) { root.shorts(0x0106, {34892}).shorts(0x0102, {16, 16, 16}).shorts(0x0115, {3}).remove(0xC61A).remove(0xC61D); },
     };
     for (const ChangeTags & change : changes)
     {
@@ -110,6 +109,32 @@ TEST_F(DngFiles, OtherMosaicsAreUnsupported)
         const auto data = photos.readSensorData(photo);
         ASSERT_FALSE(data);
         EXPECT_EQ(data.error().code, ErrorCode::Unsupported) << data.error().message;
+    }
+}
+
+TEST_F(DngFiles, FinishedColoursAreReadWithTheLevelsOfEachColour)
+{
+    const std::array black{100, 200, 300}, white{10000, 12000, 14000};
+    std::vector<uint16_t> colours;
+    for (int i = 0; i < RAW_WIDTH * RAW_HEIGHT * 3; ++i)
+        colours.push_back(uint16_t(i * 37 % 15000));
+    const auto photo = save(makeDng(colours, [&](Directory & root) {
+        root.shorts(0x0106, {34892}).shorts(0x0102, {16, 16, 16}).shorts(0x0115, {3}).remove(0x828D).remove(0x828E)
+            .longs(0xC61A, {100, 200, 300}).longs(0xC61D, {10000, 12000, 14000});
+    }));
+    const auto info = photos.readInfo(photo);
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_EQ(info->sensor.mosaic.pattern, color::MosaicInfo::PATTERN_LINEAR);
+    ASSERT_EQ(info->sensor.size, (model::Size{60, 44}));
+    const auto data = photos.readSensorData(photo);
+    ASSERT_TRUE(data) << data.error().message;
+    const std::vector<uint16_t> read = toShorts(*data);
+    ASSERT_EQ(read.size(), 60u * 44u * 3u);
+    for (size_t i = 0; i < read.size(); ++i)
+    {
+        const size_t colour = i % 3, x = i / 3 % 60 + 4, y = i / 180 + 2;
+        const double share = double(colours[(y * RAW_WIDTH + x) * 3 + colour] - black[colour]) / (white[colour] - black[colour]);
+        ASSERT_NEAR(read[i], std::clamp(share, 0.0, 1.0) * 65535.0, 1.0) << i;
     }
 }
 

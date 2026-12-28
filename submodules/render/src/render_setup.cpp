@@ -116,7 +116,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
         setup.vignetting = photo.lens.vignetting;
     setup.camera_to_pro_photo = toRows(user.T_RGB_Cam);
     setup.camera_white = {user.camera_white.x(), user.camera_white.y(), user.camera_white.z()};
-    setup.keeps_hue = request.state->detail.highlights;
+    setup.keeps_hue = request.state->detail.highlights && photo.sensor.mosaic.pattern != color::MosaicInfo::PATTERN_LINEAR;
     setup.removes_purple = setup.keeps_hue && request.state->lens.fringes;
     if (!profile.hue_sat_map.empty())
         setup.hue_sat_map = toTable(user.hue_sat_map_I);

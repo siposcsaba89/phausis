@@ -122,7 +122,8 @@ model::Result<void> checkSensor(const model::SensorInfo & sensor)
         return error(model::ErrorCode::Corrupt, "the size of the sensor is wrong");
     const color::MosaicInfo & mosaic = sensor.mosaic;
     const bool is_xtrans = mosaic.pattern == color::MosaicInfo::PATTERN_XTRANS && std::ranges::max(mosaic.xtrans) <= 2;
-    if (!is_xtrans && (mosaic.pattern < color::MosaicInfo::PATTERN_RGGB || mosaic.pattern > color::MosaicInfo::PATTERN_BGGR))
+    const bool is_linear = mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR && mosaic.data_format == color::SampleType::UInt16;
+    if (!is_xtrans && !is_linear && (mosaic.pattern < color::MosaicInfo::PATTERN_RGGB || mosaic.pattern > color::MosaicInfo::PATTERN_BGGR))
         return error(model::ErrorCode::Unsupported, "this colour pattern of the sensor is not supported");
     const color::LinearizationInfo & levels = sensor.linearization;
     if (!(levels.white_level - levels.black_level - levels.black_delta_h - levels.black_delta_v > 0.0f))
@@ -133,6 +134,7 @@ model::Result<void> checkSensor(const model::SensorInfo & sensor)
 size_t sampleBytes(const model::SensorInfo & sensor)
 {
     const size_t sample = sensor.mosaic.data_format == color::SampleType::UInt8 ? 1 : 2;
-    return size_t(sensor.size.width) * sensor.size.height * sample;
+    const size_t colours = sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR ? 3 : 1;
+    return size_t(sensor.size.width) * sensor.size.height * sample * colours;
 }
 }

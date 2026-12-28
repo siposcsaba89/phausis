@@ -87,7 +87,9 @@ int takeManualPictures(Application & application, Script & script, const std::fi
     FolderTree & tree = application.explorer().tree();
     std::filesystem::create_directories(folder);
     application.drawToImage(WINDOW, SCALE);
-    script.waitUntil([&] { return gallery.count() > 0 && !tree.rows().empty(); });
+    script.waitUntil([&] { return gallery.folder() && !tree.rows().empty(); });
+    application.explorer().toggleSubfolders();
+    script.waitUntil([&] { return gallery.count() > 0; });
     script.settle();
     const std::filesystem::path photos = *gallery.folder();
     tree.setPlaces({{photos, core::toUtf8(photos.filename())}});
@@ -150,6 +152,12 @@ int takeManualPictures(Application & application, Script & script, const std::fi
     pictures.select("IMG_5635.CR3");
     script.move({});
     pictures.save("gallery");
+    pictures.select("DSC_1883.NEF");
+    script.key(SDLK_SPACE);
+    script.settle();
+    pictures.save("large");
+    script.key(SDLK_ESCAPE);
+    pictures.select("IMG_5635.CR3");
     script.key(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     script.key(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     script.settle();

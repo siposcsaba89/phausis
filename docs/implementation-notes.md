@@ -267,6 +267,13 @@ reader for camera looks are removed from `CVLight`.
 - Each call opens the file again, and `readInfo` does not decode the pixels.
 - All values and samples are those of the loader before the move. `rawdecode` now also reads the lens and the picture style.
 - Every error is a `model::Error` that starts with the file name. Files with X-Trans, other mosaics or no mosaic give `Unsupported`.
+- Since then, linear DNG files open: `PATTERN_LINEAR`, three 16-bit values for each pixel. The DNG SDK applies the levels of each colour, the
+  linearization table and the opcodes up to `OpcodeList2`, so black is 0 and white 65535, and the image is the active area.
+  - `NapalmGpu` writes them straight into the image that otherwise comes out of the demosaic step. There is no linear image, so noise reduction, sharpening and
+    rebuilt highlights are skipped, and the panel says so. Fringes are corrected only with data from the file or the lens list.
+  - The source of a spot and the sharpness are found on one colour for each pixel, as if there were an RGGB mosaic.
+  - Checked with files of the Adobe DNG Converter against the originals, with the same look (OM-1): the mean of each colour differs by less than 2 of 255, the
+    sharpness by 2 to 4 %. Files of the 7M3, X-T50 and Z 6 were only looked at. Not tried: files of phones, JPEG XL, 8-bit files, picking the neutral point.
 
 Compared with the loader before the move, on real files outside git:
 

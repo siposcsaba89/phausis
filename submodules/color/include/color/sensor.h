@@ -16,6 +16,7 @@ struct MosaicInfo
         PATTERN_GBRG = 2,
         PATTERN_GRBG = 1,
         PATTERN_XTRANS = 4,
+        PATTERN_LINEAR = 5, /// no mosaic, every pixel has red, green and blue
         PATTERN_NON_SET = 256
     };
 

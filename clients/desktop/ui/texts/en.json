@@ -360,6 +360,7 @@
     "error.folder_unreadable": "It could not be read. Check that the drive is connected.",
 
     "lens.not_measurable": "Not measurable",
+    "detail.finished_colours": "Not for linear DNG",
     "lens.no_data": "No data for this lens",
     "notice.dismiss_tip": "Close this message (Esc)",
     "notice.not_opened": "{name} could not be opened. {reason}",

@@ -96,15 +96,15 @@ A reader needs only three things: the size, a piece from any place, and a name f
 
 ### Raw files of phones
 
-PixelLight only opens DNG files with an ordinary Bayer pattern (`bayerPattern()` in `dng_photo.cpp`). Samsung's Expert RAW saves finished colours for each pixel
+PixelLight opens DNG files with an ordinary Bayer pattern, and since E1a linear ones with finished colours (`dng_photo.cpp`). Samsung's Expert RAW saves finished colours for each pixel
 ([linear DNG with 16 bits](https://www.samsung.com/ca/support/mobile-devices/professional-photography-with-galaxy-expert-raw-app/)), on newer phones
-[compressed with JPEG XL](https://r2.community.samsung.com/t5/CamCyclopedia/JPEG-XL-Image-Codec/ba-p/15356525). **Such photos are refused today, on the desktop
-too.** What the Pro mode saves, and whether the tablet saves raw files at all, is not confirmed. Sample files decide it. Three packages, all for the desktop too:
+[compressed with JPEG XL](https://r2.community.samsung.com/t5/CamCyclopedia/JPEG-XL-Image-Codec/ba-p/15356525). **Neither kind was
+tried with a file of a phone.** What the Pro mode saves, and whether the tablet saves raw files at all, is not confirmed. Sample files decide it. Three packages, all for the desktop too:
 
-- **E1a, open and show:** three values for each pixel in `dng_photo.cpp`, levels for each colour, a sensor without a mosaic in `model`, and a kernel that skips
+- **E1a, open and show (built, not tried with files of a phone):** three values for each pixel in `dng_photo.cpp`, levels for each colour, a sensor without a mosaic in `model`, and an upload that skips
   the demosaicing.
-- **E1b, what expects a mosaic:** noise reduction, highlights, fringes, spots, sharpness, the neutral point and learning a look. Each is adapted or
-  switched off with a message.
+- **E1b, what expects a mosaic:** noise reduction, highlights, fringes, spots, sharpness, the neutral point and learning a look. Spots, sharpness and
+  the neutral point work. Noise reduction, sharpening and highlights are switched off with a message. Fringes are not measured, and looks cannot be learned.
 - **E1c, ordinary Bayer files of phones:** many should open today, but corrections that a phone stores in `OpcodeList2`, such as for dark corners, are not read.
 
 The DNG SDK is already built with JPEG XL on Windows. For Android, A2 also has to build libjxl.

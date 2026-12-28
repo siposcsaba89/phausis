@@ -346,6 +346,7 @@
     "error.folder_unreadable": "Nem olvasható. Ellenőrizd, hogy csatlakozik-e a meghajtó.",
 
     "lens.not_measurable": "Nem mérhető",
+    "detail.finished_colours": "Lineáris DNG-nél nem",
     "lens.no_data": "Nincs adat az objektívhez",
     "notice.dismiss_tip": "Üzenet bezárása (Esc)",
     "notice.not_opened": "Nem nyitható meg: {name}. {reason}",

@@ -47,6 +47,7 @@ public:
     bool hasHighlights(const GpuPhoto & photo, bool rebuilt) const override;
     /// RGBA values. For the tool that compares the colour steps with the Python model.
     std::unique_ptr<GpuPhoto> loadDemosaiced(model::Size size, std::span<const uint16_t> colours);
+    std::unique_ptr<GpuPhoto> loadLinear(const model::PhotoInfo & info, std::span<const std::byte> samples);
     bool hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const override;
     void chooseDetail(GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) override;
     bool hasTwoDetails(const GpuPhoto & photo) const override;

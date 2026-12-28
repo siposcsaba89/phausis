@@ -142,9 +142,14 @@ model::Size sizeOf(const dng_rect & area)
     return {int32_t(area.W()), int32_t(area.H())};
 }
 
+bool isLinear(const dng_ifd & raw)
+{
+    return raw.fPhotometricInterpretation == piLinearRaw && raw.fSamplesPerPixel == 3;
+}
+
 color::SampleType sampleType(const dng_ifd & raw)
 {
-    if (raw.fSamplesPerPixel != 1)
+    if (raw.fSamplesPerPixel != 1 && !isLinear(raw))
         unsupported("raw files with several samples per pixel are not supported");
     switch (raw.PixelType())
     {
@@ -176,7 +181,8 @@ color::MosaicInfo::Pattern bayerPattern(const dng_mosaic_info * mosaic)
 
 void checkSensor(const dng_ifd & raw, const dng_negative & negative)
 {
-    bayerPattern(negative.GetMosaicInfo());
+    if (!isLinear(raw))
+        bayerPattern(negative.GetMosaicInfo());
     sampleType(raw);
     if (raw.Bounds().IsEmpty())
         corrupt("the raw image is empty");
@@ -203,6 +209,17 @@ color::LinearizationInfo readLevels(const dng_linearization_info * source, model
         levels.linearization_table.assign(table->Buffer_uint16(),
             table->Buffer_uint16() + table->LogicalSize() / sizeof(uint16));
     return levels;
+}
+
+/// Of the image that the DNG SDK makes with the levels of each colour applied, only of the active area.
+model::SensorInfo linearSensor(const color::Rect2i & area)
+{
+    model::SensorInfo sensor;
+    sensor.size = {area.w, area.h};
+    sensor.mosaic = {.pattern = color::MosaicInfo::PATTERN_LINEAR, .data_format = color::SampleType::UInt16};
+    sensor.linearization.white_level = 65535.0f;
+    sensor.linearization.active_area = color::Rect2i(0, 0, area.w, area.h);
+    return sensor;
 }
 
 Eigen::Matrix3f toMatrix(const dng_matrix & source)
@@ -452,8 +469,11 @@ model::PhotoInfo Dng::info()
     model::PhotoInfo info;
     info.sensor.size = sizeOf(rawIfd().Bounds());
     info.sensor.mosaic.data_format = sampleType(rawIfd());
-    info.sensor.mosaic.pattern = bayerPattern(negative.GetMosaicInfo());
+    if (!isLinear(rawIfd()))
+        info.sensor.mosaic.pattern = bayerPattern(negative.GetMosaicInfo());
     info.sensor.linearization = readLevels(negative.GetLinearizationInfo(), info.sensor.size);
+    if (isLinear(rawIfd()))
+        info.sensor = linearSensor(info.sensor.linearization.active_area);
     info.own_profiles = readProfiles(negative);
     if (negative.HasCameraNeutral())
     {
@@ -498,15 +518,26 @@ std::vector<std::byte> Dng::samples()
 {
     dng_negative & negative = readNegative();
     checkSensor(rawIfd(), negative);
-    const uint32 pixel_type = rawIfd().PixelType();
+    const uint32 planes = rawIfd().fSamplesPerPixel;
+    uint32 pixel_type = rawIfd().PixelType();
     negative.ReadStage1Image(m_host, *m_stream, m_info);
     const dng_image * image = negative.Stage1Image();
-    if (!image || image->Planes() != 1 || image->PixelType() != pixel_type || image->Bounds() != rawIfd().Bounds())
+    if (!image || image->Planes() != planes || image->PixelType() != pixel_type || image->Bounds() != rawIfd().Bounds())
         corrupt("the raw image does not match its description");
+    if (isLinear(rawIfd()))
+    {
+        readLevels(negative.GetLinearizationInfo(), sizeOf(image->Bounds()));
+        negative.ReadOpcodeLists(m_host, *m_stream, m_info);
+        negative.BuildStage2Image(m_host);
+        image = negative.Stage2Image();
+        pixel_type = ttShort;
+        if (!image || image->Planes() != planes || image->PixelType() != pixel_type)
+            corrupt("the raw image does not match its description");
+    }
 
     const model::Size size = sizeOf(image->Bounds());
-    std::vector<std::byte> samples(size_t(size.width) * size_t(size.height) * TagTypeSize(pixel_type));
-    dng_pixel_buffer buffer(image->Bounds(), 0, 1, pixel_type, pcInterleaved, samples.data());
+    std::vector<std::byte> samples(size_t(size.width) * size_t(size.height) * planes * TagTypeSize(pixel_type));
+    dng_pixel_buffer buffer(image->Bounds(), 0, planes, pixel_type, pcInterleaved, samples.data());
     image->Get(buffer);
     return samples;
 }
