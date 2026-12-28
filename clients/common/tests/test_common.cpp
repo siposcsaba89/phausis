@@ -210,6 +210,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
         settings.editor = {.curve_background = "off", .folded = std::vector<std::string>{"light", "from a newer version"},
             .section_order = {"curve", "light"}, .histogram_area = "visible_part", .map_shown = false};
         settings.language = "hu";
+        settings.layout = "touch";
         return {};
     }));
     const auto read = common::readSettings(disk, file);
@@ -220,6 +221,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     EXPECT_EQ(read->editor.histogram_area, "visible_part");
     EXPECT_FALSE(read->editor.map_shown);
     EXPECT_EQ(read->language, "hu");
+    EXPECT_EQ(read->layout, "touch");
     EXPECT_EQ(read->mcp_folders, std::vector{allowed});
     EXPECT_NE(disk.read(file, 10000)->find("dark"), std::string::npos);
 }

@@ -106,6 +106,7 @@ struct Settings
     RenameSettings renaming = {};
     ImportSettings importing = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
+    std::string layout = {}; /// of the window. Empty: the one that fits the device
     std::map<std::string, std::string> screen_colours = {}; /// the choice of the user for a screen, by names of the window
     GraphicsChip graphics_chip = {}; /// of the window, from its next start on
     /// The changed keys of an action of the window, such as ctrl+shift+z. An empty list: it has none.

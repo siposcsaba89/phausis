@@ -271,6 +271,8 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
         settings.importing = toImporting(json["import"]);
     if (json.contains("language") && json["language"].is_string())
         settings.language = json["language"].get<std::string>();
+    if (json.contains("layout") && json["layout"].is_string())
+        settings.layout = json["layout"].get<std::string>();
     if (json.contains("screen_colours") && json["screen_colours"].is_object())
         for (const auto & [screen, choice] : json["screen_colours"].items())
             if (choice.is_string())
@@ -352,6 +354,8 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         store((*json)["import"], settings->importing);
     if (settings->language != old.language)
         (*json)["language"] = settings->language;
+    if (settings->layout != old.layout)
+        (*json)["layout"] = settings->layout;
     if (settings->screen_colours != old.screen_colours)
         (*json)["screen_colours"] = settings->screen_colours;
     if (settings->graphics_chip != old.graphics_chip)
