@@ -8,7 +8,7 @@
 
 namespace render
 {
-/// From the photo, else from the ISO.
+/// From the photo, else from the ISO and the size of a pixel.
 model::SensorNoise sensorNoise(const model::PhotoInfo & photo);
 /// The same, for values up to the white of these levels, which can be below the one of the file.
 model::SensorNoise noiseUpTo(const color::EvenLevels & levels, const model::PhotoInfo & photo);

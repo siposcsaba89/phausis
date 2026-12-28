@@ -3,6 +3,7 @@
 #include "checks.h"
 #include "fake_gpu.h"
 #include "fringe_measurement.h"
+#include <noise_model.h>
 #include "probe_area.h"
 #include "strips.h"
 
@@ -448,4 +449,22 @@ TEST_F(AverageColour, ReadsLargeAreasInParts)
     EXPECT_NEAR(colour.x(), 1499.5f, 0.01f);
     EXPECT_NEAR(colour.y(), 999.5f, 0.01f);
     EXPECT_GT(state.steps().size(), 5u);
+}
+
+TEST(NoiseModel, LargerPixelsHaveLessNoise)
+{
+    model::PhotoInfo photo;
+    photo.metadata.iso = 1600;
+    photo.sensor.linearization.active_area = color::Rect2i(0, 0, 6000, 4000);
+    const auto scaleWith = [&](std::optional<float> pitch) {
+        photo.sensor.pixel_pitch = pitch;
+        return render::sensorNoise(photo).scale;
+    };
+    const float measured = scaleWith({});
+    EXPECT_EQ(scaleWith(3.72f), measured);
+    EXPECT_NEAR(scaleWith(2.63f) / measured, 2.0f, 0.01f);
+    EXPECT_FLOAT_EQ(scaleWith(5.95f), 0.5f * measured);
+    EXPECT_FLOAT_EQ(scaleWith(1.2f), 4.0f * measured);
+    photo.sensor.linearization.active_area = color::Rect2i(0, 0, 4672, 3104);
+    EXPECT_FLOAT_EQ(scaleWith(5.0f), measured);
 }

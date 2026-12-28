@@ -30,6 +30,7 @@ struct SensorInfo
     Size size;
     color::MosaicInfo mosaic;
     color::LinearizationInfo linearization;
+    std::optional<float> pixel_pitch; /// in micrometres, if the size of the sensor is known
 };
 
 /// The variance of a value x, from black to white as 0 to 1, is scale * x + offset.

@@ -145,3 +145,18 @@ TEST(LensData, TheOpcodesOfADngAreUsed)
     EXPECT_NEAR(info->lens.vignetting->light.at(1.0), 0.5, 1e-3);
     EXPECT_NEAR(info->lens.vignetting->light.at(0.5), 1.0 / (1.0 + 0.6 / 4 + 0.3 / 16 + 0.1 / 1024), 1e-3);
 }
+
+TEST(LensData, TheShippedListKnowsTheSizeOfAPixel)
+{
+    const rawio::LensList list(SHIPPED_LENSES);
+    const auto pitch = [&](const std::string & make, const std::string & model, int width, int height) {
+        model::Metadata metadata;
+        metadata.make = make;
+        metadata.model = model;
+        return list.pixelPitch(metadata, {width, height});
+    };
+    EXPECT_EQ(pitch("Canon", "Canon EOS 77D", 6000, 4000), 3.72f);
+    EXPECT_NEAR(pitch("NIKON CORPORATION", "NIKON D750", 6016, 4016).value(), 5.95f, 0.05f);
+    EXPECT_FALSE(pitch("OLYMPUS CORPORATION", "E-M5MarkII", 10368, 7776));
+    EXPECT_FALSE(pitch("Canon", "Unknown", 6000, 4000));
+}

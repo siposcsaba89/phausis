@@ -14,6 +14,9 @@ namespace
 {
 const double CROP_TOLERANCE = 1.02;
 const double NO_NUMBER = -1.0;
+const double FULL_FRAME_DIAGONAL = 43.27; /// in millimetres
+const double LARGEST_COMPACT_CROP = 2.5;
+const double SMALLEST_PITCH_OF_LARGE_SENSORS = 2.5; /// in micrometres
 const double USUAL_DISTANCE = 1000.0; /// photos rarely tell the real one
 
 struct Tag
@@ -289,6 +292,19 @@ model::LensInfo LensList::find(const model::Metadata & metadata, const Eigen::Ve
             }
         }
     return result;
+}
+
+std::optional<float> LensList::pixelPitch(const model::Metadata & metadata, const Eigen::Vector2i & sensor_size) const
+{
+    prepare();
+    const auto camera = m_cameras.find(plainName(metadata.model, metadata.make));
+    if (camera == m_cameras.end() || sensor_size.minCoeff() <= 0)
+        return std::nullopt;
+    const double pitch = FULL_FRAME_DIAGONAL / camera->second / sensor_size.cast<double>().norm() * 1000.0;
+    const bool is_of_several_shots = camera->second < LARGEST_COMPACT_CROP && pitch < SMALLEST_PITCH_OF_LARGE_SENSORS;
+    if (is_of_several_shots)
+        return std::nullopt;
+    return float(std::round(pitch * 100.0) / 100.0);
 }
 
 void LensList::read() const

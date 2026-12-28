@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 #include <model/photo.h>
@@ -20,6 +21,8 @@ public:
     void prepare() const;
     /// What is known about the lens of a photo. The size is of the active area of the sensor.
     model::LensInfo find(const model::Metadata & metadata, const Eigen::Vector2i & sensor_size) const;
+    /// Of the camera, in micrometres.
+    std::optional<float> pixelPitch(const model::Metadata & metadata, const Eigen::Vector2i & sensor_size) const;
 private:
     struct Setting /// of the zoom
     {

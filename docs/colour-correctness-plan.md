@@ -255,6 +255,16 @@ Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac frin
 - When another file has fewer than two presets, the listed matrix is used instead of 5000 K for every light.
 - So a saved custom white balance shows the same picture as before for every camera but these two.
 
+**Noise figures, done on 2026-12-28.** They go by the size of a pixel, not by a measurement on the photo:
+
+- Measured in flat blocks of the photo, the factor to the figures of the 77D should be 1 for the 77D. In 14 series of it, it was 0.8 to 3, and up to 1.4 against 1.0
+  inside of a series, because fine texture looks like noise. On single samples of other cameras it was off by more. So photos of a series would get different noise reduction.
+- A pixel of half the area has twice the noise at the same ISO. The crop factor of the camera in the Lensfun list and the size of the photo give the area. Against the measured
+  noise of 133 files the usual error falls from a factor of 1.56 to 1.39.
+- The factor stays between 0.5 and 4. With fewer than 15 million pixels it is never below 1, because old sensors with large pixels are as noisy as small pixels of today:
+  a Pentax K-7 at ISO 3200 got colour speckles otherwise.
+- Cameras that are not in the list (such as the OM-1, E-M1X, SX70 HS, PowerShot V1) and high resolution shots made of several ones keep the figures of the 77D.
+
 ### K7. Colour spaces of files (M1, M5; D8)
 
 Packages W1 and W2 of [colour-output-plan.md](colour-output-plan.md), wider:

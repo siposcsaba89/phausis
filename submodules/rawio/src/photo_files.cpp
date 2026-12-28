@@ -44,6 +44,7 @@ model::Result<model::PhotoInfo> PhotoFiles::readInfo(const model::PhotoId & phot
         return info;
     const color::Rect2i & area = info->sensor.linearization.active_area;
     const model::LensInfo known = m_lenses->find(info->metadata, {area.w, area.h});
+    info->sensor.pixel_pitch = m_lenses->pixelPitch(info->metadata, {area.w, area.h});
     if (!info->lens.distortion)
     {
         info->lens.distortion = known.distortion;

@@ -20,8 +20,8 @@ struct MeasuredNoise
     model::SensorNoise noise;
 };
 
-/// Canon EOS 77D, for a white level of 14338 and a black level of 2048, at ISO 100 of 511. Other cameras without a noise
-/// profile use it too, because their noise differs less than that of two neighbouring values here.
+/// Canon EOS 77D, for a white level of 14338 and a black level of 2048, at ISO 100 of 511. For other cameras without a
+/// noise profile it goes by the area of a pixel.
 constexpr std::array MEASURED{
     MeasuredNoise{100.0f, {3.9e-5f, 4.0e-8f}},
     MeasuredNoise{800.0f, {3.34e-4f, 9.3e-7f}},
@@ -29,6 +29,10 @@ constexpr std::array MEASURED{
     MeasuredNoise{3200.0f, {1.2e-3f, 7.8e-6f}},
     MeasuredNoise{6400.0f, {2.14e-3f, 2.7e-5f}},
 };
+constexpr float MEASURED_PITCH = 3.72f;
+constexpr float LEAST_NOISE = 0.5f, MOST_NOISE = 4.0f;
+/// With fewer pixels the sensor is mostly an old one, whose large pixels have as much noise as the small ones of today.
+constexpr int32_t PIXELS_OF_OLD_SENSORS = 15'000'000;
 constexpr float UNKNOWN_ISO = 400.0f;
 
 constexpr int32_t SIDE = NoisePatches::SIDE;
@@ -37,6 +41,16 @@ constexpr int32_t BORDER = 60; /// of a small patch that is not used, because it
 constexpr std::array<std::array<float, 3>, 8> PATCH_COLOURS{{{0.0f, 0.0f, 0.0f}, {0.3f, 0.3f, 0.3f}, {0.4f, 0.2f, 0.08f},
     {0.1f, 0.3f, 0.1f}, {0.1f, 0.2f, 0.4f}, {0.5f, 0.1f, 0.1f}, {0.05f, 0.05f, 0.05f}, {0.2f, 0.4f, 0.4f}}};
 constexpr std::array<float, 2> PATCH_GREYS{0.05f, 0.3f};
+
+float noiseFactor(const model::SensorInfo & sensor)
+{
+    if (!sensor.pixel_pitch)
+        return 1.0f;
+    const float ratio = MEASURED_PITCH / *sensor.pixel_pitch;
+    const color::Rect2i & area = sensor.linearization.active_area;
+    const float least = area.w * area.h < PIXELS_OF_OLD_SENSORS ? 1.0f : LEAST_NOISE;
+    return std::clamp(ratio * ratio, least, MOST_NOISE);
+}
 
 /// Normal distribution. The one of the standard library gives other numbers with other compilers.
 const std::vector<float> & normalNumbers()
@@ -188,7 +202,8 @@ model::SensorNoise sensorNoise(const model::PhotoInfo & photo)
     const MeasuredNoise & b = MEASURED[upper];
     const float share = std::log(iso / a.iso) / std::log(b.iso / a.iso);
     const auto between = [&](float x, float y) { return x * std::pow(y / x, share); };
-    return {between(a.noise.scale, b.noise.scale), between(a.noise.offset, b.noise.offset)};
+    const float factor = noiseFactor(photo.sensor);
+    return {factor * between(a.noise.scale, b.noise.scale), factor * between(a.noise.offset, b.noise.offset)};
 }
 
 model::SensorNoise noiseUpTo(const color::EvenLevels & levels, const model::PhotoInfo & photo)

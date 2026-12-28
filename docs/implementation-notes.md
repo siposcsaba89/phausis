@@ -1546,6 +1546,9 @@ pixels from its middle, is the only reference image with it on.
 | `render/src/napalm_gpu.*` | `hasDetail()` and `improveDetail()`, which does one short step |
 | `render/src/scheduler.*` | Runs these steps before the first strip of a request that needs them |
 
+- **Noise of files without a noise profile** (image version 23): the table of the 77D by ISO, times a factor for the area of a pixel (`noiseFactor()`). `LensList::pixelPitch()` gets
+  the size of a pixel from the crop factor of the camera, rounded to 0.01 micrometres, so cameras with the sensor of the 77D have exactly its figures. The strengths still go by ISO only.
+  Why it is not measured on the photo is under K6 in [colour-correctness-plan.md](colour-correctness-plan.md).
 - A window request has `may_be_unfinished`. It is rendered at once, and when the detail work was missing, `RenderResult::finished` is false. Then the window
   sends the same request without the flag. Until its first strip a newer request of the view can replace it; tiles that are done are kept unless the
   detail settings changed.
