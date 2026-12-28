@@ -1,0 +1,114 @@
+# Plan: ready for a second layout and for picked folders
+
+Written on 2026-12-28 from the code of `devel` (e0ae20e). Nothing was built or run for it; the counts come from searches of the source.
+
+## 1. What stands in the way of a second layout
+
+Already shared, so it is not written twice:
+
+- **Values:** one struct and one data model (`logic/window_content.h:46`, bound in `app/ui.cpp:285`).
+- **Actions:** one table (`logic/actions.h:108`).
+- **Events:** 25 callbacks (`app/ui.cpp:306-421`).
+- **Dialogs and menus:** made from data (`app/dialogs.h:85`).
+- **Loading another document:** `Application::reloadWindow()` (`application.cpp:375`) already does it, and the views attach again (`Explorer::moveTo`, `GalleryView::moveTo`, `forgetElements`).
+
+What is in the way:
+
+| # | Problem | Where | Today it would |
+|---|---|---|---|
+| a | One document is fixed, and the two tests of the UI files read it by name | `ui.cpp:18`, `ui.cpp:183`, `tests/test_window.cpp:108`, `tests/test_texts.cpp:41` | leave a second document unchecked: texts, actions, icons |
+| b | Ids and classes that a document must have are spread over 14 files and written down nowhere. `main.rml` has 57 ids, the checks in `dev/` use all of them | `ui.cpp:425-436` (16, checked); `folder_view.cpp:51-55`, `large_view.cpp:237-240`, `side_by_side_view.cpp:399-412`, `file_tasks.cpp:140,146,178`, `application.cpp:1459`, `gallery_view.cpp:67-69` (templates taken by position) | crash or do nothing without a message. Not checked before use: `ui.cpp:539` (`help`), `:631` (`search`), `:665` (`.settings`), `folder_view.cpp:53` |
+| c | Sizes that RCSS and C++ must agree on are constants in C++ | `gallery_view.cpp:18-26`, `gallery_view.h:35-36` (and again in `main.rml:344`), `folder_view.cpp:15`, `folder_view.h:20-22`, `day_headings.h:16`, `dialogs.cpp:20-30`, `dialog_tiles.cpp:14-17` | be written twice, or larger cells and rows overlap in the lists that C++ places |
+| d | Fingers are one mouse. Other fingers are thrown away, and there is no long press | `touch_input.cpp:31-33`, `touch_gesture.h:17-33` | give no zoom with two fingers and no context menu |
+| e | 45 of 120 actions have no button, only a key or the context menu (`recycle`, `rename`, `rate_0` to `rate_5`, `pick`, `ungroup`, `search`, all `go_*` and `select_*`) | `logic/actions.h`, against `act('…')` in `main.rml` | be unreachable. Selecting needs Ctrl and Shift (`gallery_view.cpp:523-564`). About 100 tips appear only under a mouse (`ui.cpp:560-582`) |
+| f | The checks in `dev/` (31 files) find elements 238 times by selector, press keys 414 times, right-click 21 times, and use the actions directly twice | `dev/script.cpp:176-246` | not run with a touch document, as C2 asks |
+
+Smaller than it looks:
+
+- **Sliders:** `Editor::pressSlider` (`logic/editor.cpp:164`) already moves relative to the finger when the press is inside `half_thumb`. A touch document only has to pass a large value in `Ui::press` (`ui.cpp:479`) to get "drag anywhere on the row".
+- **Zoom:** `View::zoomBy` at a point exists (`application.cpp:1803`), so two fingers need no new logic.
+- **Two sizes of shared elements:** RmlUi 6.3 has `Context::ActivateTheme`, and the style sheets already use `@media`. A theme block in `controls.rcss` and `dialogs.rcss` should do, but this was not tried.
+
+## 2. What stands in the way of picked folders
+
+46 lines in 17 files give a path to the system past `core::FileSystem`, where the path can be a photo folder of the user. Another 51 lines touch only private or program files and stay as they are: log, kernel cache, SQLite, settings lock, `ui`, texts, profiles, lenses, own looks. The implementation itself, `file_system.cpp` and the recycle bins, is not counted.
+
+| Group | Lines | Where |
+|---|---|---|
+| Reading a photo | 7 | `rawio/src/failure.cpp:28,49,52` (`openForReading`, 7 callers in `photo_files.cpp` and `look_reader.cpp:32`); `rawdecode/src/reader.h:42` and `rawdecode.cpp:213` (from `native_photo.cpp:174`); `dng_photo.cpp:136` takes the open file |
+| Writing an export or a look | 10 | `rawio/src/file_writer.cpp:55,98,125,168,175,197`; `jpeg_files.cpp:20,31`; `clients/cli/src/run.cpp:226,248` |
+| Questions of the clients | 9 | `application.cpp:210,577,617`; `logic/editor.cpp:80`; `logic/gallery.cpp:299,336`; `logic/photo_listing.cpp:201`; `cli/src/run.cpp:102`; `clients/android/src/main.cpp:51` |
+| Folder tree, drives, watching, file manager | 10 | `system/folders_windows.cpp:23,83`; `folders_linux.cpp:25,39`; `folder_watcher_linux.cpp:110,131,167`; `folder_watcher_windows.cpp:57,151`; `file_browser_windows.cpp:47`. Android compiles the two Linux files |
+| Cameras and cards | 10 | `core/src/import_places_linux.cpp` (8), `import_places_windows.cpp` (2). Android answers "none" |
+
+Three more things that the count does not show:
+
+- **Eight private file systems.** `core::DiskFileSystem` is made on the spot for photo folders at `photo_listing.cpp:34,115,128,161,206`, `application.cpp:194`, `cli/src/run.cpp:346` and `mcp/src/main.cpp:160`. Another one given to `Program` (`common/src/program.cpp:75`) would not reach them.
+- **The picker throws the document away.** `MainActivity.java:160-172` (`pathOf`) turns the picked tree into a path, and `folder_dialog_android.cpp:21` reports "the chosen place has no path" otherwise.
+- **The problem report** is written with `std::ofstream` (`common/src/zip_file.h:31`) to `Download` (`clients/android/src/main.cpp:42`). Picked folders cannot give that folder.
+
+## 3. Steps
+
+Each step is merged alone. T is for touch, P for picked folders.
+
+| # | What | Why now | Files | Checked by | Size | Needed for |
+|---|---|---|---|---|---|---|
+| T1 | **A layout is a value, with one list of what a document must offer.** New `logic/layout.h`: `Layout`, its folder (`ui`, `ui/touch`), the ids that code uses, and for each layout the actions it does not offer, each with a reason. `Ui` loads the document of the layout and checks the ids in one place. `StartOptions::layout`, `--layout=`. The two tests of the UI files go through all layouts and enforce the rule of section 5 | It is C2 in small. Without it the first touch document is unchecked | `logic/layout.h` (new), `app/ui.cpp`, `ui.h`, `application.h`, `start.cpp`, `tests/test_window.cpp`, `tests/test_texts.cpp`, `CMakeLists.txt` | `ctest -R "UiFiles\|TextFiles"`, and one start of the window | small | C3, C4 |
+| T2 | **Long press and two fingers.** `TouchGesture` gets a long press and a second finger. `TouchInput` gets two more callbacks. `openContextMenu` takes a point. Two fingers call `shownView().zoomBy()` and `pan()` | It does not depend on the design, and it makes the present layout usable on the tablet (B1 is being tried) | `logic/touch_gesture.*`, `app/touch_input.*`, `application.cpp` (`connectTouch`, `openContextMenu`), `tests/test_touch.cpp` | `--gtest_filter=Touch*`, then the owner's hand on the tablet | medium | C3 |
+| T3 | **The lists take their sizes from the document.** Each view reads its sizes from attributes of its own element, with today's numbers as the default, so `main.rml` does not change | Only when C4 starts. The editor (C3) does not need it | `gallery_view.*`, `folder_view.*`, `day_headings.*`, `dialogs.cpp`, `dialog_tiles.cpp` | `pixellight_dev --check-gallery` once | small | C4 |
+| P1 | **One file system for photo folders, and a test that counts.** The eight private `DiskFileSystem` and the nine questions of the clients use the one of `Program`. `FileSystem` gets "is this a folder". A new test searches the source for direct access outside a list of allowed files | It is on the desktop, away from the design, and it makes "nothing past `core::FileSystem`" (E2) a number that only goes down | `photo_listing.cpp`, `gallery.cpp`, `editor.cpp`, `application.cpp:194-217,572-625`, `core/file_system.*`, `cli/src/run.cpp`, `mcp/src/main.cpp`, one new test | The new test, and `--gtest_filter="Folder*:Gallery*:Files*"` of `desktop_tests` | small to medium | P3, P4, P5 |
+| P2 | **The trial of B3b, and the dead packing goes.** Commands in `MeasureActivity` time a picked tree: list 1,000 photos, open one, write an edit under another name and rename it; on the internal storage, a card and a USB drive. Remove `clients/android_measure/build_app.sh` and its manifest | It decides whether the gallery must change and how large P5 is. No shared code | `clients/android_measure/app/…/MeasureActivity.java`, `clients/android/build_app.sh`, `docs/android-plan.md` | On the tablet, by the owner. Numbers go into `android-plan.md` | small to medium | P5, decision 2 |
+| P3 | **Readers** (first half of E2). The interface with size, a piece and a name goes into `model`. `FileSystem::open()` returns one, `rawio::PhotoFiles` gets the opening function. The DNG SDK reads through it; JPEGs are decoded from memory | After P1 | `model` (one header), `core/file_system.*`, `rawio/src/failure.*`, `photo_files.cpp`, `native_photo.cpp`, `dng_photo.cpp`, `look_reader.cpp`, `common/src/program.cpp` | Tests of `rawio`. Reference images once at the end. Time to open, because the plan forbids it to get slower | medium | P5 |
+| P4 | **Writers** (second half of E2). Exports and looks are written through the file system, also where a file cannot be replaced in one step. A TIFF goes back to its start, which `core::NewFile` cannot do yet | After P3, same files | `rawio/src/file_writer.*`, `jpeg_files.cpp`, `look_writer.cpp`, `core/file_system.*`, `core` export | Tests of `rawio` and of the export in `core`, plus one new test with a file system that cannot replace. Never skipped: it writes the user's files | medium to large | P5 |
+| P5 | **Picked folders on Android** (B3b). A file system for made-up roots beside the one for paths, the picker returns the tree, watching by reading again when the app returns, the problem report by sharing | Last | `clients/android` (C++ and Java), `folder_dialog_android.cpp`, `drives_android.cpp` | The tests of `core` for files against it on the tablet, and the owner's folder without the permission | large | D2, and D1 by decision 2 |
+
+Order by use for touch: T1, T2, then C3 itself; T3 before C4. C3 adds files (`ui/touch/*`), texts and perhaps fields in `window_content.h`.
+
+**At the same time, in three working folders:**
+
+| Lane | Steps | Fights over |
+|---|---|---|
+| Touch | T1, T2, T3, C3 | `application.cpp` with the files lane: T1 changes line 184, P1 lines 194-217, so one small conflict by hand. `clients/desktop/CMakeLists.txt` (list of files). `ui/texts/*.json` with every feature that adds a text |
+| Files on the desktop | P1, P3, P4, one after the other | Among themselves `core/file_system.h`, `rawio`, `program.cpp`, so not in parallel |
+| Android | P2, later P5 | `clients/android/build_app.sh` and `MainActivity.java` between P2 and P5. `docs/android-plan.md` with everybody, so each lane writes only its own section |
+
+## 4. What should not be cleaned up
+
+| Suspicion | Verdict |
+|---|---|
+| `application.cpp` does too much and most features touch it | **Half right, and no reason for a split.** 22 of the 47 commits since 2026-12-24 touched it, 11 of them with at most 6 lines. The five large ones (30 to 48 lines) were new views of the whole window and the first touch code. T1 and T2 need about 30 lines in it. A split would conflict with every open branch and help neither work |
+| The two `main.cpp` repeat the start | **Wrong.** About 10 lines of 27 and 61: the loop over the options and the function that makes the renderer. The rest is in `start.cpp` |
+| The two `build_app.sh` repeat the packing | **Right, but the answer is to delete one** (P2). About 12 lines are the same. `clients/android/build_app.sh:28-30` already packs `libmeasure.so` and `MeasureActivity` into the app |
+| `android_measure` may no longer be needed | **The folder is needed, its own app is not.** Keep `src`, the cable program and `MeasureActivity.java`: P2 needs them. Lost with the script: an app with its own private storage, and the tests of `core` and `rawio` inside an app (`build_app.sh:18-20`). The second is three lines in the other script if B3a wants it. Measuring inside the real app shares its settings, catalogue and data lock |
+| The name `clients/desktop` is wrong | **Right, and not worth it now.** 362 files have `namespace desktop`, 97 use `desktop::`, 22 places outside name the folder. If ever: only the folder and the targets, on a day without open branches |
+
+Also leave alone:
+
+- `main.rml` in one piece.
+- The `Ui` class.
+- One class for all element lookups: the views keep their own, and T1 only lists and checks the ids.
+- The 51 private file accesses.
+- The checks in `dev/`: they stay checks of the desktop layout (decision 1).
+- SQLite.
+
+## 5. The rule against drifting apart
+
+**A layout document contains only names from the shared lists, and must contain everything from them that its list of exceptions does not name.** The shared lists are actions, values of `WindowContent`, event callbacks, ids, texts and icons. The exceptions are in `logic/layout.h`, each with its reason ("by scrolling", "in the menu", "no keys on touch"). C++ asks for the layout only in `logic/layout.h`, `app/ui.cpp` and `app/touch_input.cpp`.
+
+So a new feature that adds an action or an id fails the test until it has a place in both documents or a written reason.
+
+The cheapest check is the text test of T1, without a window or a graphics card, in milliseconds. For each layout it reads the RML files and compares:
+
+- `act('…')`, `on_…` and `enabled_…` with `ACTIONS`, in both directions, minus the exceptions;
+- `{{…}}` and `data-…` names with `forEachField`;
+- event names with the list in `ui.cpp`;
+- `id="…"` with the required ids;
+- text keys and icons, as today.
+
+One more search in the same test finds `Layout::` outside the three files.
+
+## 6. Decisions of the owner
+
+1. **Must all checks of the window pass with the touch layout, as C2 says?** They click desktop elements with mouse and keys, so this means writing most of the 31 files again. Suggested: no. The logic tests and the test of section 5 run for both, and the touch layout gets one short tour of its own in C3.
+2. **Does the first download version (D1) still ask for all files?** If not, P3 to P5 must be finished before D1 and run beside C3 and C4. If yes, they can wait for Google Play. Suggested: do P1 and P2 now in any case, and decide with the numbers of P2.
+3. **Do dialogs and menus get a touch document of their own, or the same one with larger sizes?** Suggested: the same one. They are made from data, and a second document would double every dialog for good. The designer who draws the touch layout should know this now.
