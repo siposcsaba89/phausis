@@ -1,6 +1,6 @@
 # Plan: correct colours and quantities for professional use
 
-Written on 2026-12-28. Nothing of it is built. It is the result of three reviews of the raw development code: two by one
+Written on 2026-12-28. Only K1 is built, see [implementation-notes.md](implementation-notes.md). It is the result of three reviews of the raw development code: two by one
 reviewer, then an independent one that judged the code first and this plan second, and a discussion of every point where they
 disagreed. The code was read and the matrices and constants were calculated again; nothing was built, run or measured on photos.
 
@@ -55,7 +55,7 @@ code of the look fitter.
 | E13 | The look fitter reads the raw file on its own path, with the mean black and the nominal white | `lookfit/raw_planes.cpp` | E1 and E2 are baked into fitted looks. They must be fitted again after K1 |
 | E14 | `CCT2xy` gives (0, 0) outside 1600 to 20000 K | `color/conversion.cpp:79` | Nothing today |
 
-Suspected, not shown: many saturated hot pixels in a long exposure could move the measured clip level above the real one, so real
+Confirmed and fixed in K1: many saturated hot pixels in a long exposure could move the measured clip level above the real one, so real
 blown areas go unrepaired (`highest_value.cpp`). X-Trans has no limit for hot pixels (`detail.cpp:316`).
 
 ## 3. Missing for professional work
@@ -97,13 +97,22 @@ only `process_version` 0 today, so nothing has to be kept.
 
 ### K1. Levels (E1, E2, E13)
 
+**Done on 2026-12-28**, except fitting looks again. What was different from the plan:
+
+- Most makers store the four blacks by colour (red, green beside red, green beside blue, blue), not by place. `rawdecode` puts them in place now.
+- The effect of E1 is small in the files at hand: 1 to 3 raw steps between two blacks, and none in the DNG files of the owner (141 of 1687 looked at).
+- `linerize()` in `CVLight/cv_light.cpp` had no caller and is removed.
+- The suspicion about hot pixels at the end of section 2 is true: they hid the real clip level in 7 of 533 photos of the owner.
+- Only the looks of Olympus and OM System can contain E1 or E2. The Canon CR2 and Sony ARW photos looked at have four equal blacks
+  and never clip below their white level.
+
 - `color::LinearizationInfo` gets the black of each place in the repeat pattern and the lists for rows and columns. Native files
   pass `rawdecode::Info::black`; DNG reads all of `fBlackLevel` and both lists. X-Trans needs the place of each black.
 - All four lineariser kernels move each sample by its own black minus the mean, before the clamp. One scale for all channels,
   from white to the largest black. Everything behind the lineariser keeps one black.
 - The four other readers of raw samples named under E1 use the same function.
 - One white for both highlight paths: the smaller of the nominal white and the measured clip level.
-- Fit the camera looks again.
+- Fit the camera looks again: open, needs the photo database. Only Olympus and OM System, see above.
 - Tests: a synthetic mosaic with four blacks and a grey scene gives equal channels. A blown area below the nominal white is
   neutral with highlight repair off.
 
@@ -200,7 +209,7 @@ Package M3 of [colour-output-plan.md](colour-output-plan.md), with three correct
 
 | Package | Size | Needs |
 |---|---|---|
-| K1 | Small | Nothing. Do first |
+| K1 | Small | Done |
 | K2 | Small | Chart photos from the owner |
 | K3 | Medium | D1, D2 |
 | K4 | Medium in code, large in looking | D3, D4. Right after K3, one round of new reference images for both |
@@ -212,7 +221,7 @@ Package M3 of [colour-output-plan.md](colour-output-plan.md), with three correct
 ## 8. Open questions
 
 - How often do the owner's files have a negative baseline exposure?
-- Do hot pixels really reach above the white level?
+- Do hot pixels really reach above the white level? Yes, see K1.
 - Which white balance presets does each file parser deliver?
 - Is the zero bias of E5 visible at high ISO on a real photo once K3 is in? The calculation says yes at +3 EV and ISO 6400
   without noise reduction, and no at ISO 100.

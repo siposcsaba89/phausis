@@ -1709,7 +1709,7 @@ larger, there is no new image.
 
 | File | Job |
 |---|---|
-| `render/src/highest_value.*` | Finds the raw value at which the sensor really clips |
+| `color/levels.*` | `clipLevel()` finds the raw value at which the sensor really clips |
 | `CVLight/highlights.*`, `kernels/highlights.cl` | Rebuilds clipped pixels of the mosaic |
 | `render/src/render_setup.cpp` | `photoHeadroom()` and `whiteSetup()`: how much of the range above white is used |
 | `CVLight/kernels/hsv_map_correct.cl` | `clipToWhite()` with the hue kept, `readWithoutPurple()` |
@@ -2006,7 +2006,7 @@ On 2026-12-24, 119 files of CR2, CR3, NEF, ARW and ORF were compared with LibRaw
 two rows, as before. In the file 6932 of the ILCE-7M4 it is 57,978 samples that are 16383 for us and more than that for LibRaw. All are above the white level
 of the camera (15360). The reason: the file is not lossless, but in the older compression of Sony
 (32767) with a curve, whose last points go beyond 14 bits. `buildCurve()` in `arw.cpp` stops at 16383, LibRaw does not.
-Without the limit the samples are identical, but `highestValue()` then finds a higher white and the photo looks different, so the limit stays.
+Without the limit the samples are identical, but `clipLevel()` then finds a higher white and the photo looks different, so the limit stays.
 
 ## PEF, older ORF and approximate colours (packages A2, A3, A7)
 
@@ -2041,7 +2041,7 @@ Checked on 2026-12-24 against LibRaw 0.22.2, with 29 new CC0 files: samples, siz
 - **Packing:** words of 16 bits, or 12 and 14 bits packed. The tag 0xF006 tells the order: 1 is words of 32 bits that are turned, with the high bits first, 0 is low bits first.
 - **Colour filter:** record 0x130, two bits for each place, or the 6 x 6 table in record 0x131, which is stored backwards.
 - **Brightness:** `baseline_exposure` comes from the RawExposureBias (record 0x9650), counted from -0.72, see "Brightness of RAF".
-- **White level:** not in the file, so all bits, and `highestValue()` corrects it. EXIF, turn and preview are those of the JPEG in the file.
+- **White level:** not in the file, so all bits, and `clipLevel()` corrects it. EXIF, turn and preview are those of the JPEG in the file.
 - **Refused, each with its own message:** EXR (a second sensor block) and Super CCD (a turned mosaic).
 
 Checked on 2026-12-24 against LibRaw 0.22.2, with CC0 files. Samples, colour filter, size, turn, black level and white balance are identical in all 13:
@@ -2459,3 +2459,30 @@ So the previews of these Sony cameras are too small for a 4K screen and for 100 
 - `PictureDisplay` chooses only descriptor sets that no side is showing. Otherwise a few photos in the large view would take the one of the small map in the editor.
 - Thumbnails in Adobe RGB are converted too, so the key of stored previews in the photo cache has changed: thumbnails of unedited photos are made once more.
   Those of a camera on the cable or a card before the import are not converted, because their colours are not known there.
+
+## Black and white levels (package K1)
+
+Image version 16. `color/levels.h` has everything about levels, for the kernels and for the processor.
+
+- **Black:** `LinearizationInfo` has the mean as `black_level` and in `black_offsets` what each place is above it: a repeating pattern, a list for the columns and one for
+  the rows. `setBlack()` makes both. The kernels in `linearize.cl` take the offset away before they cut anything. Behind them there is one black.
+- **`rawdecode::Info::black`** belongs to the places of `cfa`. Makers store red, green beside red, green beside blue, blue: `setBayerBlack()` puts them in place. The dark border
+  of the EOS R, R100 and M50 confirms this order, always with RGGB. For other patterns it is the order that LibRaw uses. The 36 values of X-Trans were equal in all 23 files, so where they begin is not confirmed.
+- **Scale:** one for all channels, up to the white level minus the largest offset, so a clipped sample of every channel is white.
+- **White:** the smaller of the white level of the file and `clipLevel()`, with and without highlight repair. The noise profile is converted to it.
+- **`clipLevel()`** goes down from the highest value until it finds a narrow peak with more than 0.01 % of the pixels. Up to 0.01 % may lie above, these are hot pixels. Without a
+  peak the white level stays. It takes 3 ms for 24 MP.
+- **`SampleReader`** gives the same values on the processor: analysis, fringe measurement and look fitter use it. DNG files with finished colours have no measured clip level.
+
+Changed pictures, in steps of 255, without a look:
+
+| Photos | Change |
+|---|---|
+| Four equal blacks, white level reached: Canon CR2, Sony, X-T5, S5 | None. All 244 reference images are identical |
+| Blacks that differ by 1 or 2 (EOS R, R50, M50, E-M1X, X100, K-5, K-r, GH5S) | Dark areas by up to 1.6 on average, up to 4 at +2 EV |
+| Clips a little below the white level (Nikon D750, K-70) | 0.05 to 0.2 brighter |
+| E-M5, clips at 3794 of 4095 | 0.11 EV brighter |
+| Hot pixels above the clip level (6 photos of the 77D and one of the TZ100, of 533) | Only in blown areas with highlight repair |
+
+Known limits: a photo without blown areas cannot show that its sensor clips lower. With the E-M5 it is therefore 0.11 EV darker than the next one with a blown lamp. A white level for the
+camera in `camera_matrices.cpp` would end this. More hot pixels than 0.01 % are taken for clipped ones.
