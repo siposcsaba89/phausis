@@ -139,6 +139,32 @@ desktop. They do not travel with the photos then.
 Whether a card reader gives ordinary paths is not known. The documents of Android contradict each other there. It has to be tried with a card reader on the
 tablet, at the latest in B3a.
 
+### Picked folders in the app
+
+The first part of B3b (step P5b) is done. At the first start the user picks a folder, or allows all files. More folders come with the button for opening a folder. Android keeps the permissions.
+
+- **`clients/picked` is the file system.** `PickedFiles` is a `core::DiskFileSystem`, so ordinary paths work as before. A picked folder has a made-up path: `/picked/primary/DCIM/Camera` is the
+  document `primary:DCIM/Camera`. The id is computed from the path, so no map can be out of date and no folder is searched for a name. This works only for Android's own storage, cards and drives.
+  Folders of cloud programs are refused.
+- **C++ reads and writes with the descriptor.** Only names, lists, creating, renaming and deleting go through `PickedFolders.java`.
+- **"name (1)":** the name is looked up first, one change at a time, and the name of the returned document is compared after it. A wrong one is taken back, and the answer is AlreadyExists. Another program
+  can still take the name in between; this too is noticed and nothing is replaced.
+- **Missing or not readable:** a file is only called missing when Android says so. A pulled drive or a lost permission is an error, so no edit is taken for deleted.
+- **When the app returns** to the front, the open folder and the tree are read again.
+
+What is not possible or not done:
+
+- **Android does not let us set the date of a file in a picked folder** (error 13). A copy with a wrong date is not made, so importing or moving photos from another drive into a picked folder is refused.
+  Moving out of one to another drive leaves the originals.
+- Deleting a folder is refused, because Android would delete its content too. There is no recycle bin.
+- Left: the remembered list, lists in the background, the problem report by sharing, taking a picked folder off the list, allowing all files later from inside the app, showing "Pictures/Trip" and
+  not `/picked/primary/Pictures/Trip` in texts, picking one file (a look) without the permission.
+
+`MeasureActivity` has the trial for it: `picked FOLDER OWN` checks every promise of the file system, `picked_kill FOLDER STEP` and `picked_kill_in_the_middle FOLDER STEP` end the program inside a save
+and an export, `picked_after FOLDER` checks what is left, and `picked_times FOLDER PHOTO` measures. FOLDER is a made-up path of an empty test folder. On the emulator (Android 16), with every
+step of a save killed, the edit and the export were whole each time. Medians: 1,000 files 707 ms, one look whether a file is there 3.0, opening a photo 9.3, one safe save 71. Not tried: Android 12, a real
+tablet, a USB drive.
+
 ### One way to read photos
 
 A reader needs only three things: the size, a piece from any place, and a name for messages. `rawdecode::Reader` is already nearly that. So:
