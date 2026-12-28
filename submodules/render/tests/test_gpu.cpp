@@ -1172,6 +1172,43 @@ TEST_F(GpuLight, ExposureIsAFactorWithAndWithoutALook)
             }
 }
 
+TEST_F(GpuLight, TheStandardCurveKeepsTheHueAndHalfOfItInWarmColours)
+{
+    const model::Size size{1024, 6};
+    const float low = 0.1f, high = 0.8f;
+    const auto curve = [](float x) { return std::sqrt(x); };
+    std::vector<uint16_t> colours;
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+        {
+            std::array<float, 3> colour{low, low, low};
+            const std::array<std::array<size_t, 3>, 6> orders{{{0, 1, 2}, {1, 0, 2}, {1, 2, 0}, {2, 1, 0}, {2, 0, 1}, {0, 2, 1}}};
+            colour[orders[size_t(y)][0]] = high;
+            colour[orders[size_t(y)][1]] = low + (high - low) * float(x) / 1023.0f;
+            for (const float value : colour)
+                colours.push_back(uint16_t(std::lround(value * 65535.0f)));
+            colours.push_back(65535);
+        }
+    auto setup = withoutProfile(setupOf([](auto &) {}, size, {}, size));
+    for (size_t i = 0; i < setup.tone_curve.size(); ++i)
+        setup.tone_curve[i] = curve(float(i) / 4096.0f);
+    setup.pro_photo_to_output = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    const std::vector<uint16_t> values = draw(*gpu.loadDemosaiced(size, colours), setup);
+    for (size_t y = 0; y < 6; ++y)
+        for (size_t x = 0; x < 1024; ++x)
+        {
+            std::array<float, 3> shown;
+            for (size_t i = 0; i < 3; ++i)
+                shown[i] = fromSrgb(values[(y * 1024 + x) * 3 + i]);
+            std::ranges::sort(shown);
+            const float place = float(x) / 1023.0f, kept = curve(low) + (curve(high) - curve(low)) * place;
+            const float in_channel = curve(low + (high - low) * place);
+            ASSERT_NEAR(shown[0], curve(low), 1e-3f) << x << ", " << y;
+            ASSERT_NEAR(shown[1], y == 0 ? 0.5f * (kept + in_channel) : kept, 1e-3f) << x << ", " << y;
+            ASSERT_NEAR(shown[2], curve(high), 1e-3f) << x << ", " << y;
+        }
+}
+
 TEST_F(GpuLight, BlackMakesNoStepInTheChromaOfStrongColours)
 {
     const model::Size size{1024, 16};
@@ -1361,12 +1398,12 @@ TEST_F(GpuLight, HighlightsStartWithoutAJump)
             }, SENSOR));
         };
         const std::vector<uint16_t> before = draws(0.0f);
-        const std::vector<uint16_t> after = draws(-0.1f);
+        const std::vector<uint16_t> after = draws(-0.01f);
         int worst = 0;
         for (size_t i = 0; i < before.size(); ++i)
             worst = std::max(worst, std::abs(int(before[i]) - after[i]));
         EXPECT_GT(worst, 0) << rebuilt;
-        EXPECT_LT(worst, 260) << rebuilt;
+        EXPECT_LT(worst, 60) << rebuilt;
     }
 }
 
