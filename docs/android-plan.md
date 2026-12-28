@@ -65,8 +65,23 @@ supported camera, with 102 MP, needs 779 MiB for one image. Only DNG files from 
 
 **An older phone, only read, nothing tried (2026-12-28):** the Galaxy S10e (Exynos 9820, Mali-G76, 5.3 GB, Android 12) has Vulkan 1.1.177. Everything in `missingFeature()` and
 `timelineSemaphore` is there: 8-bit values, `float16_int8` and timeline semaphores as extensions of 1.1, and linear filters for 32-bit values. Our kernels are SPIR-V 1.3, which Vulkan 1.1 takes.
-To run there PixelLight must accept 1.1 with these extensions in `napalm_Vulkan` and `gpu/device.cpp`, and be built for API 31: only `backtrace` in `crash_linux.cpp` is known to need 33.
-Limits to check: 384 threads in a group, 32 KB of shared memory, buffers of at most 256 MiB. Whether the Mali driver calculates correctly is open; the one of the tablet did not at first.
+Its limits: 384 threads in a group and 32 KB of shared memory, of which the kernels need 256 and 16 KB, and buffers of at most 256 MiB, where `napalm` gives an error for a larger one. **Whether its driver calculates correctly is still open:** nothing has run on the phone yet.
+
+What is done for it (branch `older-phones`):
+
+- `napalm_Vulkan` accepts Vulkan 1.1 with `VK_KHR_8bit_storage` and `VK_KHR_shader_float16_int8`. A device with 1.2 is made exactly as before.
+- With 1.1 the instructions of clspv that only describe the kernels are left out, because they need an extension there. All kernels are valid for Vulkan 1.1 with and without them (`spirv-val`).
+- Tried on the PC by treating the GTX 1080 as a device with 1.1: the tests of `napalm_Vulkan` and `render` pass, and two exports are the same files.
+- The triplet `arm64-android31-pixellight` has the libraries for Android 12. With `-DANDROID_PLATFORM=android-31 -DVCPKG_TARGET_TRIPLET=arm64-android31-pixellight`
+  the preset builds the tests, `pixellight-cli` and `pixellight-measure`. Below API 33 the crash report uses `_Unwind_Backtrace`.
+
+What the app needs besides, found while building and reading:
+
+| Where | What |
+|---|---|
+| `collation_android.cpp` | `ucol_*` of the system exist only from API 33, so the window does not build for 31. Below 33 the names must be sorted another way, for example with `java.text.Collator` |
+| `gpu/device.cpp` | It asks for 1.2. With 1.1: timeline semaphores and their functions as extensions (`vkWaitSemaphoresKHR`), VMA told 1.1, and the extensions of `KernelFeatures` |
+| `AndroidManifest.xml`, `build_app.sh` | API 33 as the oldest, and Vulkan 1.2 as a required feature |
 
 ## Questions that decide everything
 
