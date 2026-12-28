@@ -167,9 +167,14 @@ void TitleBar::remove()
     m_window = nullptr;
 }
 
+bool TitleBar::isHovered() const
+{
+    return m_over_bar;
+}
+
 bool TitleBar::isMaximiseHovered() const
 {
-    return m_hovered;
+    return m_over_maximise;
 }
 
 bool TitleBar::isMaximisePressed() const

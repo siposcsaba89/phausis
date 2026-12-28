@@ -31,16 +31,19 @@ private:
     {
         Rml::Element * root = nullptr;
         ThumbnailElement * picture = nullptr;
+        Rml::Element * marks = nullptr; /// as large as the picture, holds the stars and flags
         StarsElement * stars = nullptr;
         int photo = -1;
         int rating = 0;
         float left = 0.0f;
+        Rml::Vector2f marks_place, marks_size;
         std::optional<gpu::ThumbnailAtlas::Place> shown;
         int shown_version = 0;
     };
 
     Cell createCell();
     void hide(Cell & cell);
+    bool placeMarks(Cell & cell, model::Size picture);
 
     Rml::Element * m_strip = nullptr;
     Rml::ElementPtr m_pattern;
@@ -48,6 +51,7 @@ private:
     std::vector<int> m_photos;
     float m_cell_width = 0.0f;
     float m_width = 0.0f;
+    Rml::Vector2f m_picture_place, m_picture_size; /// in a cell
     int m_around = 0; /// photos on each side of the current one
 };
 }

@@ -28,6 +28,8 @@ public:
     /// False when the window keeps its native title bar. The positions are pixels in the window.
     bool install(SDL_Window * window, std::function<Area(int x, int y)> area_at, std::function<void()> on_change);
     void remove();
+    /// The system handles the mouse over the part that moves the window, so its look has to come from here too.
+    bool isHovered() const;
     /// The system handles the mouse over the maximise button, so its look has to come from here.
     bool isMaximiseHovered() const;
     bool isMaximisePressed() const;
@@ -38,12 +40,13 @@ public:
 private:
     struct Native;
 
-    void setMaximise(bool hovered, bool pressed);
+    void setMouse(bool over_bar, bool over_maximise, bool pressed);
 
     void * m_window = nullptr;
     std::function<Area(int x, int y)> m_area_at;
     std::function<void()> m_on_change;
-    bool m_hovered = false;
+    bool m_over_bar = false;
+    bool m_over_maximise = false;
     bool m_pressed = false;
     std::vector<std::byte> m_placement;
 };

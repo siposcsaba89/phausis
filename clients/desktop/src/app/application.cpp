@@ -799,12 +799,17 @@ WindowContent Application::content() const
     if (m_in_gallery ? content.info_shown && !isLarge() : content.is_jpeg)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
     if (isLarge() && content.info_shown && m_gallery->positionOf(m_gallery->current()) >= 0)
-        content.large_details = photoDetailsLine(m_texts, m_gallery->photos()[size_t(m_gallery->current())], *m_photo_data);
+    {
+        const GalleryPhoto & photo = m_gallery->photos()[size_t(m_gallery->current())];
+        content.large_date = photo.capture_time ? m_texts.date(*photo.capture_time) : std::string();
+        content.large_details = photoDetailsLine(m_texts, photo, *m_photo_data);
+    }
     for (const auto & part : m_parts)
         part->describe(content);
     content.own_title_bar = m_own_title_bar;
     content.maximised = flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN);
     content.active = m_image_size || flags & SDL_WINDOW_INPUT_FOCUS;
+    content.title_bar_hovered = m_title_bar.isHovered();
     content.maximise_hovered = m_title_bar.isMaximiseHovered();
     content.maximise_pressed = m_title_bar.isMaximisePressed();
     content.actions = m_actions.states();

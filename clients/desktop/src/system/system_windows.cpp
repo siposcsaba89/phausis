@@ -174,31 +174,31 @@ struct TitleBar::Native
             }
             case WM_NCMOUSEMOVE:
             {
-                const bool hovered = wparam == HTMAXBUTTON;
-                if (hovered && !bar.m_hovered)
+                const bool over_maximise = wparam == HTMAXBUTTON, over_bar = over_maximise || wparam == HTCAPTION || wparam == HTTOP;
+                if (over_bar && !bar.m_over_bar)
                 {
                     TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE | TME_NONCLIENT, window, 0};
                     TrackMouseEvent(&track);
                 }
-                bar.setMaximise(hovered, hovered && bar.m_pressed);
+                bar.setMouse(over_bar, over_maximise, over_maximise && bar.m_pressed);
                 break;
             }
             case WM_NCMOUSELEAVE:
             case WM_MOUSEMOVE:
-                bar.setMaximise(false, false);
+                bar.setMouse(false, false, false);
                 break;
             case WM_NCLBUTTONDOWN:
             case WM_NCLBUTTONDBLCLK:
                 if (wparam != HTMAXBUTTON)
                     break;
-                bar.setMaximise(true, true);
+                bar.setMouse(true, true, true);
                 return 0;
             case WM_NCLBUTTONUP:
                 if (wparam != HTMAXBUTTON)
                     break;
                 if (bar.m_pressed)
                     PostMessageW(window, WM_SYSCOMMAND, IsZoomed(window) ? SC_RESTORE : SC_MAXIMIZE, 0);
-                bar.setMaximise(false, false);
+                bar.setMouse(false, false, false);
                 return 0;
             case WM_NCRBUTTONUP:
                 if (wparam != HTCAPTION)
@@ -256,9 +256,14 @@ void TitleBar::remove()
     m_window = nullptr;
 }
 
+bool TitleBar::isHovered() const
+{
+    return m_over_bar;
+}
+
 bool TitleBar::isMaximiseHovered() const
 {
-    return m_hovered;
+    return m_over_maximise;
 }
 
 bool TitleBar::isMaximisePressed() const
@@ -283,11 +288,12 @@ void TitleBar::restorePlacement()
     m_placement.clear();
 }
 
-void TitleBar::setMaximise(bool hovered, bool pressed)
+void TitleBar::setMouse(bool over_bar, bool over_maximise, bool pressed)
 {
-    if (hovered == m_hovered && pressed == m_pressed)
+    if (over_bar == m_over_bar && over_maximise == m_over_maximise && pressed == m_pressed)
         return;
-    m_hovered = hovered;
+    m_over_bar = over_bar;
+    m_over_maximise = over_maximise;
     m_pressed = pressed;
     m_on_change();
 }

@@ -151,9 +151,9 @@ std::string shutterText(const Texts & texts, double seconds)
 
 std::string photoDetailsLine(const Texts & texts, const GalleryPhoto & photo, const PhotoData & data)
 {
-    std::string line = photo.capture_time ? texts.date(*photo.capture_time) : std::string();
     if (!data.isKnown(photo.stamp) || !data.data())
-        return line;
+        return {};
+    std::string line;
     const CaptureTexts capture = textsOf(texts, data.data()->metadata);
     const std::string iso = capture.iso.empty() ? std::string() : std::format("{} {}", texts("info.iso"), capture.iso);
     for (const std::string & part : {capture.shutter, capture.aperture, iso, capture.focal_length, capture.camera, capture.lens})

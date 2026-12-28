@@ -107,7 +107,8 @@ struct WindowContent
     std::string large_position; /// "12 of 340"
     std::string large_folder;
     std::string large_path; /// of the folder
-    std::string large_details; /// date, exposure, camera and lens in one line
+    std::string large_date;
+    std::string large_details; /// exposure, camera and lens in one line
     bool filmstrip_shown = false;
     std::string large_sign; /// why the picture is not the final one, or empty
     bool large_edited = false;
@@ -129,6 +130,7 @@ struct WindowContent
     bool own_title_bar = false;
     bool maximised = false;
     bool active = true; /// has the keyboard
+    bool title_bar_hovered = false;
     bool maximise_hovered = false;
     bool maximise_pressed = false;
 
@@ -196,6 +198,7 @@ void forEachField(Visitor visit)
     visit("large_position", &WindowContent::large_position);
     visit("large_folder", &WindowContent::large_folder);
     visit("large_path", &WindowContent::large_path);
+    visit("large_date", &WindowContent::large_date);
     visit("large_details", &WindowContent::large_details);
     visit("filmstrip_shown", &WindowContent::filmstrip_shown);
     visit("large_sign", &WindowContent::large_sign);
@@ -217,6 +220,7 @@ void forEachField(Visitor visit)
     visit("own_title_bar", &WindowContent::own_title_bar);
     visit("maximised", &WindowContent::maximised);
     visit("active", &WindowContent::active);
+    visit("title_bar_hovered", &WindowContent::title_bar_hovered);
     visit("maximise_hovered", &WindowContent::maximise_hovered);
     visit("maximise_pressed", &WindowContent::maximise_pressed);
 }

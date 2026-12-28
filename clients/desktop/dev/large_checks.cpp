@@ -107,6 +107,13 @@ void checkLargeView(Application & application, Script & script, Report & report)
     script.click(button);
     script.settle();
     const bool by_button = application.large().isOpen() && gallery.current() == before[1];
+    script.move(script.middleOf(script.find("#large-top")));
+    script.settle();
+    const bool shows_buttons = script.find("#large-top .close")->IsVisible(true);
+    script.click(script.middleOf(script.find("#large-top .back")));
+    script.settle();
+    report.check("the top edge shows the buttons of the window, and Gallery closes the view", shows_buttons && !application.large().isOpen());
+    press(SDLK_SPACE);
     press(SDLK_G);
     const bool closed = !application.large().isOpen() && application.isInGallery();
     press(SDLK_SPACE);
@@ -287,6 +294,10 @@ void showLargeView(Application & application, Script & script, const std::string
         save(std::format("large_{}_{}", i + 1, name));
         script.key(SDLK_RIGHT);
     }
+    script.key(SDLK_HOME);
+    script.settle();
+    script.move(script.middleOf(script.find("#large-top")));
+    save("large_window_buttons_" + name);
     script.key(SDLK_F);
     save("large_no_filmstrip_" + name);
     script.key(SDLK_I);

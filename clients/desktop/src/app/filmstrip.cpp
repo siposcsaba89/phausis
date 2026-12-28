@@ -21,6 +21,9 @@ void Filmstrip::fit(const Gallery & gallery)
     m_photos.clear();
     m_width = m_strip->IsVisible(true) ? m_strip->GetClientWidth() : 0.0f;
     m_cell_width = m_cells.front().root->GetOffsetWidth();
+    ThumbnailElement & picture = *m_cells.front().picture;
+    m_picture_place = {picture.GetOffsetLeft(), picture.GetOffsetTop()};
+    m_picture_size = picture.GetBox().GetSize();
     const int current = gallery.positionOf(gallery.current());
     if (m_width <= 0.0f || m_cell_width <= 0.0f || current < 0)
         return;
@@ -91,6 +94,8 @@ bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore
             cell.picture->clear();
         else if (other_photo || cell.shown != place || cell.shown_version != slot->version)
             store->show(*cell.picture, *slot);
+        if (place)
+            is_changed |= placeMarks(cell, slot->size);
         cell.shown = place;
         cell.shown_version = slot ? slot->version : 0;
     }
@@ -111,11 +116,27 @@ Rml::Element * Filmstrip::elementOf(int photo) const
     return photo >= 0 && cell != m_cells.end() ? cell->root : nullptr;
 }
 
+bool Filmstrip::placeMarks(Cell & cell, model::Size picture)
+{
+    const Rml::Vector2f size(float(picture.width), float(picture.height));
+    const Rml::Vector2f shown = (size * std::min(m_picture_size.x / size.x, m_picture_size.y / size.y)).Round();
+    const Rml::Vector2f place = (m_picture_place + (m_picture_size - shown) * 0.5f).Round();
+    if (cell.marks_place == place && cell.marks_size == shown)
+        return false;
+    cell.marks_place = place;
+    cell.marks_size = shown;
+    for (const auto & [property, value] : {std::pair(Rml::PropertyId::Left, place.x), {Rml::PropertyId::Top, place.y},
+             {Rml::PropertyId::Width, shown.x}, {Rml::PropertyId::Height, shown.y}})
+        cell.marks->SetProperty(property, Rml::Property(value, Rml::Unit::PX));
+    return true;
+}
+
 Filmstrip::Cell Filmstrip::createCell()
 {
     Cell cell;
     cell.root = m_strip->AppendChild(m_pattern->Clone());
     cell.picture = rmlui_dynamic_cast<ThumbnailElement *>(cell.root->QuerySelector("thumbnail"));
+    cell.marks = cell.root->QuerySelector(".over");
     cell.stars = rmlui_dynamic_cast<StarsElement *>(cell.root->QuerySelector("stars"));
     return cell;
 }

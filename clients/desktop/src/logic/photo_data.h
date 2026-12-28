@@ -60,7 +60,7 @@ private:
 
 /// Such as 1/250 s.
 std::string shutterText(const Texts & texts, double seconds);
-/// Date, exposure, camera and lens in one line, the most important first. Only what is known already.
+/// Exposure, camera and lens in one line, the most important first. Only what is known already.
 std::string photoDetailsLine(const Texts & texts, const GalleryPhoto & photo, const PhotoData & data);
 void describePhotoData(WindowContent & content, const Texts & texts, const Gallery & gallery, const PhotoData & data);
 }

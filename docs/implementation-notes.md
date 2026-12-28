@@ -2433,8 +2433,10 @@ So the previews of these Sony cameras are too small for a 4K screen and for 100 
 - `app/filmstrip.*` has elements only for the photos in sight. A photo keeps its element while it moves, so a step changes the content of one and the place of
   the others. The sizes are in `gallery.rcss`, the code measures them. The view asks for the thumbnails: first those of the shown photo and its neighbours, then
   the others from the middle outwards, and takes the ones that the grid still has. A click counts by its place, because the elements move under the pointer.
-- `photoDetailsLine()` begins with the date and the exposure, so a narrow window cuts the camera and the lens, and the tip has everything. Until the file is read,
-  after `PhotoData::PAUSE`, only the date is there.
+- The bar has equal sides, so the marks and the counter stay in the middle under the shown photo of the filmstrip. A narrow window leaves out the
+  date and the folder and cuts the camera and the lens, and the tip has everything. Until the file is read, after `PhotoData::PAUSE`, only the date is there.
+- `#large-top` moves the window and holds the way back. The buttons of the window appear there while the mouse is over it: on Windows `TitleBar::isHovered()` tells
+  that, because the system takes the mouse there. The way back is not at the right, where a double click would also close the program.
 - An edited photo, or one without a preview, shows its thumbnail enlarged, with a sign. Nothing is rendered yet.
 - `Gallery::holdOrder()` keeps the order while the view is open, `releaseOrder()` makes it again. New photos in the folder appear only then.
 - `Shared::chosenPhotos()` gives only the shown photo while the view is open, whatever is selected. Actions with `ActionInfo::in_large = false` are blocked and say so.

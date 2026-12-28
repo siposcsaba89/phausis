@@ -52,7 +52,7 @@
         <button class="round" id="manual-button" data-event-click="open_list('help')"><icon name="help"/><div class="tip">[[topbar.help_tip]]</div></button>
         <div class="window-buttons" data-if="own_title_bar">
             <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">[[topbar.minimise]]</div></button>
-            <button id="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>
+            <button id="maximise" class="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>
             <button class="close" data-event-click="act('close')"><icon name="close"/><div class="tip">[[topbar.close]]</div></button>
         </div>
     </div>
@@ -368,34 +368,44 @@
     <div class="shown">
         <thumbnail/>
         <photo class="ready"/>
-        <div id="large-top"/>
-        <div class="badge" data-if="large_sign != ''"><icon name="edit" data-if="large_edited"/>{{large_sign}}</div>
-    </div>
-    <div id="filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><stars/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div></div>
-    <div class="strip">
-        <button class="tool" data-event-click="act('large_view')"><icon name="gallery"/><span class="label">[[large.back]]</span><div class="tip">[[large.back_tip]]</div></button>
-        <div class="place">
-            <button data-class-off="!enabled_large_previous" data-event-click="act('large_previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
-            <span class="position">{{large_position}}</span>
-            <button data-class-off="!enabled_large_next" data-event-click="act('large_next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
+        <div id="large-top" data-class-hovered="title_bar_hovered">
+            <button class="tool back" data-event-click="act('large_view')"><icon name="back"/>[[large.back]]<div class="tip">[[large.back_tip]]</div></button>
+            <div class="badge" data-if="large_sign != ''"><icon name="edit" data-if="large_edited"/>{{large_sign}}</div>
+            <div class="window-buttons" data-if="own_title_bar">
+                <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">[[topbar.minimise]]</div></button>
+                <button class="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>
+                <button class="close" data-event-click="act('close')"><icon name="close"/><div class="tip">[[topbar.close]]</div></button>
+            </div>
         </div>
+    </div>
+    <div id="filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div></div></div>
+    <div class="strip">
         <div class="about">
             <div class="names">
                 <div class="name">{{large_name | rml}}</div>
                 <div class="parent-folder"><icon name="open"/><div class="text">{{large_folder | rml}}</div><div class="tip">{{large_path | rml}}</div></div>
             </div>
-            <div class="details" data-if="info_shown"><div class="text">{{large_details | rml}}</div><div class="tip">{{large_details | rml}}</div></div>
+            <div class="details" data-if="info_shown">
+                <div class="date">{{large_date | rml}}</div>
+                <div class="dot" data-if="large_date != '' &amp;&amp; large_details != ''">·</div>
+                <div class="text">{{large_details | rml}}</div>
+                <div class="tip">{{large_date | rml}}<br/>{{large_details | rml}}</div>
+            </div>
         </div>
-        <div class="marks">
+        <div class="middle">
             <stars data-attr-rating="rating" data-class-rated="rating > 0" data-event-click="click_star"><div class="tip">[[editor.stars_tip]]</div></stars>
             <button class="pick" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
             <button class="reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+            <div class="divider"/>
+            <button class="step" data-class-off="!enabled_large_previous" data-event-click="act('large_previous')"><icon name="previous"/><div class="tip">[[editor.previous_tip]]</div></button>
+            <span class="position">{{large_position}}</span>
+            <button class="step" data-class-off="!enabled_large_next" data-event-click="act('large_next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
         </div>
-        <div class="marks">
+        <div class="side">
             <button class="info" data-class-on="on_toggle_info" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>
             <button class="film" data-class-on="on_toggle_filmstrip" data-event-click="act('toggle_filmstrip')"><icon name="filmstrip"/><div class="tip">[[large.filmstrip_tip]]</div></button>
+            <button class="tool" data-event-click="act('show_editor')"><icon name="edit"/><span class="label">[[topbar.edit]]</span><div class="tip">[[large.edit_tip]]</div></button>
         </div>
-        <button class="tool" data-event-click="act('show_editor')"><icon name="edit"/><span class="label">[[topbar.edit]]</span><div class="tip">[[large.edit_tip]]</div></button>
     </div>
 </div>
 <div class="notice" data-if="notice != ''" data-class-in-gallery="in_gallery" data-class-beside="in_gallery &amp;&amp; folders_shown" data-class-over-photo="is_large">

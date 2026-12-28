@@ -748,7 +748,7 @@ system::TitleBar::Area Ui::titleBarArea(int x, int y) const
     for (const Rml::Element * element = m_context->GetElementAtPoint(point, nullptr, m_document); element;
          element = element->GetParentNode())
     {
-        if (element->GetId() == "maximise")
+        if (element->IsClassSet("maximise"))
             return Area::Maximise;
         if (element->GetTagName() == "button" || element->GetTagName() == "input")
             return Area::Content;
