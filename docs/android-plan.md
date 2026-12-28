@@ -1,6 +1,7 @@
 # Plan: PixelLight on Android tablets
 
-Written on 2026-12-28 and changed after two reviews on the same day. Built so far: A2, A3, E1a and a part of E1b. Nothing has run on the tablet yet.
+Written on 2026-12-28 and changed after two reviews on the same day. Done so far: A1 except for the card reader, A2, A3, A4, E1a and a part
+of E1b. The core runs on the tablet and makes the same pictures as the desktop. There is no app and no window yet.
 
 ## Goal
 
@@ -24,8 +25,22 @@ Suggested, not decided: RmlUi stays, and native Android code does only what need
 
 ## The test device
 
-Xiaomi Pad 8 Pro: Snapdragon 8 Elite, Adreno 830, 8 or 12 GB of memory for processor and graphics together, 11.2 inch screen with 3200 x 2136 at up to
-144 Hz ([maker](https://www.mi.com/global/xiaomi-pad-8-pro/specs/)). Its Android version is not known yet.
+Xiaomi Pad 8 Pro, read over the cable on 2026-12-28 ([maker](https://www.mi.com/global/xiaomi-pad-8-pro/specs/)):
+
+| | |
+|---|---|
+| System | Android 17 (API 37), HyperOS 4, Linux 6.6, memory pages of 4 KB |
+| Processor | Snapdragon 8 Elite (SM8750P), 6 cores up to 3.5 GHz and 2 up to 4.3 GHz |
+| Memory | 8 GB, 7.2 of them for the system and programs, about 2 free with nothing of ours running |
+| Screen | 11.2 inch, 3200 x 2136, up to 144 Hz, density 440 |
+| Graphics | Adreno 830, Vulkan 1.3.284, driver of Qualcomm from May 2026, compiler E031.47.18.56 |
+| Needed features | All there: everything in `missingFeature()`, `robustBufferAccess`, `timelineSemaphore`, linear filters and writing for 32-bit images |
+| **Missing** | `VK_EXT_external_memory_host`, so the decoded photo is copied. `VK_ANDROID_external_memory_android_hardware_buffer` is there. No 64-bit floats, which nothing uses |
+| Limits | 1 GiB in one piece of memory, 2 GiB in one buffer, images up to 16384 x 16384, 32 KB of shared memory in a group, 1024 pixels in a group |
+| Memory types | One is visible to the processor, cached and in the graphics memory at the same time, as the decoder would need it |
+| Queues | One of its own only for calculations |
+
+No card reader was connected, so its paths are still unknown.
 
 The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 7 ms.
 
@@ -36,7 +51,7 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 | Compiled so far | For Windows, and since 2026-12-28 for Linux with GCC 14 and for Android, there without the window |
 | Processor | No code for Intel or AMD processors, so ARM needs no rewrite. `char` has no sign on ARM, so it is compiled with `-fsigned-char`, as on the desktop |
 | C++ library of the NDK r30 | Small samples compile with `append_range`, `std::jthread`, `std::expected`, `std::format` and `from_chars` for floats. **Missing:** time zones and `clock_cast`. `core/local_time.h` stands in for both on every system |
-| Kernels | Finished SPIR-V files. Nothing has to be compiled for the tablet, but its driver has to accept them |
+| Kernels | Finished SPIR-V files. Nothing has to be compiled for the tablet. Its driver accepts all of them since three were rewritten, see [What the tablet taught us](#what-the-tablet-taught-us) |
 | Needed from the graphics chip | Vulkan 1.2, 8- and 16-bit integers and buffers, writing images of any format, linear filters for 32-bit values (`missingFeature()` in `napalm_Vulkan`). Also needed but not checked at the start: `robustBufferAccess`, and `timelineSemaphore` for the window |
 | Files | `core::FileSystem` is an interface, so another one can stand behind it. But it promises to replace a file in one step, a recycle bin and real paths. SQLite, `rawdecode`, `rawio`, the lens and look files open files past it |
 | System | `clients/desktop/src/system` holds what differs: windows, title bar, folders, file browser, colours of the screen, power |
@@ -44,14 +59,13 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 | Libraries | Those of `vcpkg.json`. All are built for Android on ARM, see [Building for Android](#building-for-android) |
 | Learned from Linux | `napalm` and `napalm_Vulkan` need each other as static libraries, which `CMakeLists.txt` must say. `dng-sdk` needs `qDNGThreadSafe=1`, because Adobe switches its locks off on other systems, and `jxl_cms` when libjxl is static. About 60 tests use paths such as `D:/photos` and fail on other systems |
 
-[A report](https://vulkan.gpuinfo.org/displayreport.php?id=39709) for the Adreno 830 has every feature that is needed. It comes from Linux in a
-virtual machine, not from the driver on the tablet, so it proves nothing yet. It allows at most 1 GiB in one piece, which no code checks.
+No code checks that one piece of memory has at most 1 GiB on this chip.
 
 ## Questions that decide everything
 
 The first three have a test before the decision. The fourth is answered in B3a and B3b.
 
-1. **Does the driver run the kernels correctly?** Not only without an error: the pictures must match those of the desktop. Chips differ in
+1. **Does the driver run the kernels correctly?** Yes, after repairs in three kernels (A4). Not only without an error: the pictures must match those of the desktop. Chips differ in
    rounding, as Intel and NVIDIA have shown, so the comparison allows a small difference, and larger ones are looked at.
 2. **Is it fast enough?** Opening a photo and moving a slider at the full size of the screen, also after some minutes, when the tablet is warm.
 3. **Does the memory suffice?** The largest photo that PixelLight supports and an export, with 8 GB for everything. Android ends programs that take too much.
@@ -75,7 +89,8 @@ The catalogue, the thumbnails and the settings lie in the private storage of the
 edits beside the photos are not. Edits of photos on a card that can only be read go to the private storage too, as they go to a folder of the program on the
 desktop. They do not travel with the photos then.
 
-Whether a card reader gives ordinary paths is not known. The documents of Android contradict each other there, so A1 tries it.
+Whether a card reader gives ordinary paths is not known. The documents of Android contradict each other there. It has to be tried with a card reader on the
+tablet, at the latest in B3a.
 
 ### One way to read photos
 
@@ -161,8 +176,8 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 - The desktop version already calculates straight into the picture of the window, and reads the decoded photo from the memory it was decoded into when
   the driver has `VK_EXT_external_memory_host`. Without it, or when the driver refuses the memory, the photo is
   copied, so it always works. All this is in the Vulkan layer (`borrowMemory()`), and nothing above it knows the
-  system. Only samples of 16 bits that fit into one buffer are used that way. A1 shows whether the tablet has it. If not, the decoder can write straight into
-  memory that Vulkan reserved and both can use. That needs no extension, but **it does not exist yet**. A5 first measures
+  system. Only samples of 16 bits that fit into one buffer are used that way. **The tablet does not have it.** The decoder can write straight into
+  memory that Vulkan reserved and both can use, and the tablet has such memory. That needs no extension, but **it does not exist yet**. A5 first measures
   what the copy costs, because the change reaches into everything that keeps the decoded photo.
 - Mobile chips draw in tiles. Multisampling that never leaves the tile costs little there, so the way the window is drawn is measured again and not
   taken over from the desktop.
@@ -173,10 +188,10 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 
 | # | Package | Depends on | Finished when |
 |---|---|---|---|
-| A1 | Read the tablet over the cable: Android version, features, extensions and memory of Vulkan, paths of a card reader | Tablet connected | The list is in this plan |
+| A1 (done, except for the card reader) | Read the tablet over the cable: Android version, features, extensions and memory of Vulkan, paths of a card reader | Tablet connected | The list is in this plan |
 | A2 (built) | Libraries for Android on ARM into `E:\vcpkg` | | All of `vcpkg.json` build, first of all `dng-sdk`, with 16 KB pages |
 | A3 (built) | Fixes for other systems: time zones and file times without the missing parts of the library, `glslc` of the computer that builds | | Everything except the window compiles for Android |
-| A4 | The core as a program without a window, started over the cable, with the unit tests | A1, A2, A3 | The tests pass on the tablet, and a raw photo becomes a JPEG that matches the desktop |
+| A4 (done) | The core as a program without a window, started over the cable, with the unit tests | A1, A2, A3 | The tests pass on the tablet, and a raw photo becomes a JPEG that matches the desktop |
 | A5 | The same in a small app without an interface, in the foreground: time, memory, warm tablet, largest photo, cost of the copy, and the tests for files in the shared storage | A4 | Questions 1 to 3 are answered |
 | **Decision** | Go on, change the plan, or stop | A5 | The owner decides |
 | E1a | Linear DNG files: open and show | Sample files | Photos of the owner's phone open and look right |
@@ -211,8 +226,8 @@ cmake --build --preset release-android
 ```
 
 `VCPKG_MANIFEST_MODE=OFF` takes the libraries that are installed in `VCPKG_ROOT`. Without it vcpkg builds them into the build folder, as with the
-other presets. That way was only planned by vcpkg (`--dry-run`), not built. It needs the new `dng-sdk` and `xmp-toolkit-sdk` in `vcpkg-configuration.json`, or
-until then `VCPKG_OVERLAY_PORTS` with the folder `ports` of `vcpkg_custom_ports`, branch `android`.
+other presets. That needs `dng-sdk` 1.7.1#1 and `xmp-toolkit-sdk` 2025.03#1, which are on the branch `android` of `vcpkg_custom_ports`. Until they are
+pushed and `baseline` in `vcpkg-configuration.json` names their commit, set `VCPKG_OVERLAY_PORTS` to the folder `ports` of that branch.
 
 The libraries were installed into `E:\vcpkg` with this, from a folder without a `vcpkg.json`:
 
@@ -226,16 +241,73 @@ vcpkg install eigen3 nlohmann-json spirv-headers "libjpeg-turbo[turbojpeg]" dng-
 - **The oldest Android is 13** (API 33), in the triplet and in the preset. The list of calls after a crash (`backtrace`) needs it.
 - **The C++ library is inside the programs** (`c++_static`), so each is one file for A4. In the app, only one of our own libraries may use C++ then.
 - Libraries and programs have pages of 16 KB, checked in the finished files.
-- `dng-sdk` needed `qAndroid=1`, its locks, a repaired error message and `liblog`, which libjxl uses. The XMP toolkit needed `ANDROID_ENV=1`.
+- `dng-sdk` needs `qAndroid=1`, its locks, a repaired error message and `liblog`, which libjxl uses. Both need `ANDROID_ENV=1` for XMP.
+- Our code is compiled without joined multiplications and without the vector code of Eigen (`CMakeLists.txt`), so that it rounds like the desktop.
 - Meson refuses paths with a drive letter when it builds for Android on Windows. The triplet works around it.
 - `shaderc` is a library of the building computer in `vcpkg.json`, and `find_program` finds its `glslc`.
 - The recycle bin and the places to import from answer as on other unknown systems: not supported, and none.
 
-For A4:
+### Running the tests on a tablet
 
-- The programs carry debug information, `pixellight-cli` has 295 MB with it. `llvm-strip` of the NDK removes it before copying to the tablet.
-- Over the cable `HOME` is probably not writable. `XDG_DATA_HOME` decides where the settings and the catalogue go.
-- Tests that read files of the repository (`profiles`, `lenses`, sources) have the path of the building computer compiled in and will not find them.
+Everything lies in `/data/local/tmp/pixellight`, where programs started over the cable may write and run. USB debugging must be on. In Git Bash, set
+`MSYS_NO_PATHCONV=1`, or it changes the paths of the tablet.
+
+1. Remove the debug information of each `*_tests` and of `pixellight-cli` with `llvm-strip` of the NDK (295 MB become 11), copy them to `bin` with
+   `adb push` and make them executable.
+2. Copy `profiles` and `lenses` to `bin`, beside the programs.
+3. Some tests read files of the repository, whose path on the building computer is compiled in. On the tablet a path like `D:/Projects/PixelLight` is
+   relative. So copy `profiles`, `lenses` and `submodules/core/src` to a folder of that name below the working folder.
+4. `HOME` is not writable there, so start each program like this:
+
+```sh
+cd /data/local/tmp/pixellight && mkdir -p tmp home
+export TMPDIR=$PWD/tmp HOME=$PWD/home XDG_DATA_HOME=$PWD/home/data XDG_CACHE_HOME=$PWD/home/cache XDG_CONFIG_HOME=$PWD/home/config
+bin/core_tests
+```
+
+The tests of the window are not built for Android. `GpuBorrowedMemory` is skipped without `VK_EXT_external_memory_host`, and `GpuRendererMemory` runs only
+on Windows. All others pass.
+
+To compare pictures, export the same photos on both as TIFF with 16 bits. JPEG hides small errors behind those of its compression.
+
+## What the tablet taught us
+
+**The driver calculates wrong with small arrays in a kernel whose index is only known while it runs.** Three kernels were affected:
+
+| Kernel | What happened | Now |
+|---|---|---|
+| `highlight_repair` (and `highlight_mark`, which shares its loop) | It did not compile (error -13). With only that array replaced, it gave white and wrong places | `float3` instead of `float[3]` |
+| `detail_add_larger`, part of the noise reduction | **It ran and passed all tests, but was wrong.** Brightness noise was left in the picture, up to 22 of 255 steps with X-Trans | `float4` instead of `float[4]` |
+| `kernel_histogram` | The sum was right, but pixels were counted in the wrong colours, because the index had 8 bits | An index with 32 bits |
+
+- The desktop gives the same bits as before: all 247 reference images are identical.
+- Other arrays work: those with a fixed index once the loops are unrolled, those shared by a group, and those of `retouch_fit`, `highlight_colours` and
+  `detail_dct`. New kernels should avoid the first kind.
+- An error like the second one is only found by running a kernel alone on both chips with the same input, or by comparing 16-bit pictures. Test pictures that
+  only have to look right let it through.
+
+**Pictures of the tablet and the desktop** (GTX 1080), with `IMAGE_VERSION` 19, in steps of 8 bits. Untouched, edited, with three repaired spots, and with less
+exposure and more whites:
+
+| Photo | Mean difference | Largest | Pixels above 1 step |
+|---|---|---|---|
+| Nikon Z 6 | 0.007 to 0.013 | 1.6 | at most 53 of 24 million |
+| Canon EOS R6 | 0.007 to 0.013 | 0.8 | none |
+| Fujifilm X-T2 (X-Trans) | 0.009 to 0.023 | 2.5 | at most 6,774 of 24 million, when edited |
+
+What remains is rounding: each noise reduction kernel alone differs only in the last bits of its 32-bit numbers. Finished JPEGs differ by up to 8 steps in single
+pixels, because the compression rounds once more.
+
+**In our own code:**
+
+- Android does not let programs make hard links in this folder, so new files could not be finished there. They now get their name with `renameat2`, which also never replaces
+  another file. A hard link is only tried where that is unknown. **The shared storage was not tried**, that is part of A5.
+- A profile is recognised by a hash of its numbers. ARM rounded them differently, so an edit from the desktop would not have found its profile on the tablet. See
+  the compiler settings above.
+- The file system does not tell when a file was created.
+
+**Times seen,** started over the cable, not a measurement: one photo from the start of the program to the finished JPEG 4.4 s (Z 6), 1.9 s (EOS R6) and 4.8 s (X-T2).
+The first use of a kernel costs up to 0.3 s for its compilation.
 
 ## Not planned now
 
@@ -249,11 +321,11 @@ For A4:
 
 | Risk | What we do |
 |---|---|
-| The driver has errors with our kernels | A4 and A5 find out before the interface costs anything |
+| The driver has errors with our kernels | A4 found three and they are repaired. Another chip or a new driver can have others: the GPU tests and the comparison of 16-bit pictures run again there |
 | Google Play refuses the permission for all files | Direct download first, picked folders for the store |
 | The same photo is edited on two devices | As today: PixelLight does not overwrite an edit that it has not read. The other one is shown, and its own becomes a step to undo. A second edit file made by a synchronising program is never deleted |
-| Exports fail on cards and shared storage, because `file_writer.cpp` uses a hard link, which they probably do not have | The tests for files run there in A5 |
-| Some code only fails while it runs, because it was never used on this system | The unit tests run on the tablet in A4 |
+| Exports fail on cards and shared storage, because they may know neither `renameat2` without replacing nor hard links | The tests for files run there in A5 |
+| Some code only fails while it runs, because it was never used on this system | The unit tests pass on the tablet. The window follows in B1 |
 | Two layouts drift apart | One list of actions and the test for it |
 | The desktop version stands still meanwhile | The packages are small, and only A3 and the E packages change shared code before the decision, and the desktop gains from them too |
 
@@ -267,4 +339,5 @@ For A4:
 
 ## Still open
 
+- The paths of a card reader or USB drive on the tablet: connect one and look again.
 - Sample files of the Galaxy S25, one from Expert RAW and one from the Pro mode, and one of the tablet. E1a to E1c wait for them, nothing else does.
