@@ -95,6 +95,9 @@ TEST_F(EditorTest, ADragIsOneEntryWithTheNameOfTheSetting)
     openFirst();
     drag({0.51f, 0.52f, 0.55f});
     EXPECT_FLOAT_EQ(exposure(), 1.0f);
+    const int before = changes;
+    editor->moveSlider(0.55f);
+    EXPECT_EQ(changes, before) << "the same value needs no new frame";
     EXPECT_EQ(editor->document()->state()->tone.exposure, 0.0f);
     EXPECT_EQ(entries(), 1u);
     editor->releaseSlider();

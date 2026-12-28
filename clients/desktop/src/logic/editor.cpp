@@ -179,8 +179,12 @@ void Editor::moveSlider(float pointer)
 {
     if (!isChanging() || m_change->by_key)
         return;
-    if (const core::NumberRange * range = rangeOf(*core::findParam(*m_change->id)))
-        setInChange(*m_change->id, valueAt(*range, pointer + m_change->grab));
+    const core::NumberRange * range = rangeOf(*core::findParam(*m_change->id));
+    if (!range)
+        return;
+    const float value = valueAt(*range, pointer + m_change->grab);
+    if (value != std::get<float>(core::currentValue(*shownState(), *m_change->id, document()->profiles())))
+        setInChange(*m_change->id, value);
 }
 
 void Editor::releaseSlider()
