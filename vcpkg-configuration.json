@@ -3,13 +3,13 @@
     "default-registry": {
         "kind": "git",
         "repository": "https://github.com/Microsoft/vcpkg",
-        "baseline": "d0ea64a3e4df914ed4c7338015edfee54def1a87"
+        "baseline": "5b16b55b2d45d8db0433a00bedbccefbee4aeff1"
     },
     "registries": [
         {
             "kind": "git",
             "repository": "https://github.com/siposcsaba89/vcpkg_custom_ports",
-            "baseline": "ac744b37063df03e79289fa0fe9f36fece2898bd",
+            "baseline": "68d27e7b01e993ef4edaf9fa8a15646272bdb5b5",
             "packages": [
                 "xmp-toolkit-sdk",
                 "dng-sdk",

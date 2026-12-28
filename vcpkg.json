@@ -40,7 +40,7 @@
         },
         "kernels": {
             "description": "To compile the kernels of CVLight, only when they are changed",
-            "supports": "windows & x64",
+            "supports": "(windows | linux) & x64",
             "dependencies": [ { "name": "clspv", "host": true } ]
         }
     }
