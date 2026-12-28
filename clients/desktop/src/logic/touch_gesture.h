@@ -12,7 +12,7 @@ namespace desktop
 enum class TouchTarget
 {
     Scroll, /// only the area around it
-    Sideways, /// a slider when it goes sideways, otherwise the area around it
+    Sideways, /// a slider when it goes sideways or has rested on it, otherwise the area around it
     Free, /// what lies there, in every direction
     Photo /// the same, and two fingers zoom it
 };
@@ -56,7 +56,7 @@ public:
     /// The system took the fingers away.
     TouchAction cancel();
 
-    /// When a finger that rests becomes a Hold.
+    /// When a finger that rests becomes a Hold, or takes hold of a slider.
     std::optional<double> holdDue() const;
     /// Once for each touch.
     TouchAction hold(double time);
@@ -95,6 +95,9 @@ private:
     };
 
     TouchAction addFinger(TouchTarget target);
+    /// What the finger does from here on begins at the start, so a slider does not jump.
+    TouchAction grabSlider(model::Point point);
+    model::Point withoutSlip(model::Point point) const;
     TouchAction pinch(Finger & finger, model::Point point);
     /// Of the two oldest fingers.
     model::Point middle() const;
@@ -111,6 +114,7 @@ private:
     bool m_is_zooming = false; /// the fingers have moved apart or together, not only aside
     model::Point m_start{};
     model::Point m_last{};
+    model::Point m_slip{}; /// how far the finger had gone before it took hold of a slider
     bool m_ends_run_on = false;
     std::deque<Sample> m_samples; /// the last moments of scrolling
     std::optional<Tap> m_last_tap;

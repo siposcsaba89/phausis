@@ -70,6 +70,28 @@ TEST(Touch, ASliderStartsEarlyWhenTheFingerClearlyGoesSideways)
     EXPECT_EQ(first(TouchTarget::Scroll, {507, 500}), Kind::None);
 }
 
+TEST(Touch, AFingerThatRestsOnASliderMovesItFinely)
+{
+    TouchGesture touch;
+    touch.down(FIRST, START, TouchTarget::Sideways, 1000.0);
+    EXPECT_EQ(touch.move(FIRST, {503, 502}, 1100.0).kind, Kind::None);
+    EXPECT_EQ(touch.hold(1250.0).kind, Kind::None);
+    const TouchAction press = touch.hold(1300.0);
+    EXPECT_EQ(press.kind, Kind::Press);
+    EXPECT_EQ(press.point, START);
+    EXPECT_FALSE(touch.holdDue());
+    const TouchAction move = touch.move(FIRST, {504, 502}, 1400.0);
+    EXPECT_EQ(move.kind, Kind::Move);
+    EXPECT_EQ(move.point.x, START.x + 1);
+    const TouchAction release = touch.up(FIRST, {504, 502}, 1500.0);
+    EXPECT_EQ(release.kind, Kind::Release);
+    EXPECT_EQ(release.point.x, START.x + 1);
+
+    touch.down(FIRST, START, TouchTarget::Sideways, 2000.0);
+    EXPECT_EQ(touch.move(FIRST, {500, 520}, 2100.0).kind, Kind::Scroll);
+    EXPECT_EQ(touch.hold(2400.0).kind, Kind::None) << "it scrolls already";
+}
+
 TEST(Touch, TheDecisionStays)
 {
     TouchGesture touch;
@@ -83,8 +105,10 @@ TEST(Touch, TheDecisionStays)
     const TouchAction press = touch.move(FIRST, {520, 502}, 1010.0);
     EXPECT_EQ(press.kind, Kind::Press);
     EXPECT_EQ(press.start.x, START.x);
-    EXPECT_EQ(press.point.x, 520);
-    EXPECT_EQ(touch.move(FIRST, {520, 900}, 1020.0).kind, Kind::Move);
+    EXPECT_EQ(press.point.x, START.x) << "the value does not jump";
+    const TouchAction move = touch.move(FIRST, {521, 900}, 1020.0);
+    EXPECT_EQ(move.kind, Kind::Move);
+    EXPECT_EQ(move.point.x, START.x + 1);
     EXPECT_EQ(touch.cancel().kind, Kind::Release);
     EXPECT_EQ(touch.up(FIRST, {520, 900}, 1030.0).kind, Kind::None);
 }

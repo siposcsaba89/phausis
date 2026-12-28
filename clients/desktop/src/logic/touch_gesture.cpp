@@ -21,6 +21,7 @@ constexpr float FASTEST_THROW = 8.0f;
 constexpr float SLOWEST_RUN = 0.02f;
 constexpr double RUN_ON_TIME = 325.0;
 constexpr double HOLD_TIME = 500.0;
+constexpr double GRAB_TIME = 300.0; /// until a finger that rests on a slider has it
 constexpr float SMALLEST_SPREAD = 24.0f; /// dp; nearer fingers would zoom wildly
 
 float distance(model::Point a, model::Point b)
@@ -50,10 +51,11 @@ TouchAction TouchGesture::down(uint64_t finger, model::Point point, TouchTarget 
     m_state = State::Undecided;
     m_target = target;
     m_start = m_last = point;
+    m_slip = {};
     m_samples.clear();
     remember(point.y, time);
     if (!m_ends_run_on)
-        m_hold_due = time + HOLD_TIME;
+        m_hold_due = time + (target == TouchTarget::Sideways ? GRAB_TIME : HOLD_TIME);
     return {};
 }
 
@@ -68,6 +70,20 @@ TouchAction TouchGesture::addFinger(TouchTarget target)
     const bool is_on_photo = m_target == TouchTarget::Photo && target == TouchTarget::Photo;
     const State before = std::exchange(m_state, is_on_photo ? State::Pinching : State::Ignored);
     return {.kind = before == State::Moving ? TouchAction::Kind::TakeBack : TouchAction::Kind::None, .start = m_start, .point = m_last};
+}
+
+TouchAction TouchGesture::grabSlider(model::Point point)
+{
+    m_state = State::Moving;
+    m_last_tap.reset();
+    m_slip = {point.x - m_start.x, point.y - m_start.y};
+    m_last = m_start;
+    return {.kind = TouchAction::Kind::Press, .start = m_start, .point = m_start};
+}
+
+model::Point TouchGesture::withoutSlip(model::Point point) const
+{
+    return {point.x - m_slip.x, point.y - m_slip.y};
 }
 
 TouchAction TouchGesture::pinch(Finger & finger, model::Point point)
@@ -113,8 +129,8 @@ TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
     case State::Pinching:
     case State::Ignored: return {};
     case State::Moving:
-        m_last = point;
-        return {.kind = TouchAction::Kind::Move, .start = m_start, .point = point};
+        m_last = withoutSlip(point);
+        return {.kind = TouchAction::Kind::Move, .start = m_start, .point = m_last};
     case State::Scrolling:
         m_last = point;
         remember(point.y, time);
@@ -129,7 +145,9 @@ TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
     m_last_tap.reset();
     m_last = point;
     const bool is_sideways = isSideways(m_start, point, SIDEWAYS);
-    if (m_target == TouchTarget::Free || m_target == TouchTarget::Photo || (m_target == TouchTarget::Sideways && is_sideways))
+    if (m_target == TouchTarget::Sideways && is_sideways)
+        return grabSlider(point);
+    if (m_target == TouchTarget::Free || m_target == TouchTarget::Photo)
     {
         m_state = State::Moving;
         return {.kind = TouchAction::Kind::Press, .start = m_start, .point = point};
@@ -151,7 +169,7 @@ TouchAction TouchGesture::up(uint64_t finger, model::Point point, double time)
     m_hold_due.reset();
     const State state = std::exchange(m_state, State::Idle);
     if (state == State::Moving)
-        return {.kind = TouchAction::Kind::Release, .start = m_start, .point = point};
+        return {.kind = TouchAction::Kind::Release, .start = m_start, .point = withoutSlip(point)};
     if (state == State::Pinching)
         return {.kind = TouchAction::Kind::PinchEnd};
     if (state == State::Scrolling)
@@ -201,6 +219,8 @@ TouchAction TouchGesture::hold(double time)
     if (!m_hold_due || time < *m_hold_due)
         return {};
     m_hold_due.reset();
+    if (m_target == TouchTarget::Sideways)
+        return grabSlider(m_fingers.front().point);
     return {.kind = TouchAction::Kind::Hold, .start = m_start, .point = m_start};
 }
 
