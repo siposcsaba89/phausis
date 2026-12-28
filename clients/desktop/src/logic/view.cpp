@@ -41,6 +41,11 @@ model::Size View::canvas() const
     return m_canvas;
 }
 
+model::Size View::photo() const
+{
+    return m_photo;
+}
+
 double View::fitZoom() const
 {
     if (m_photo.width <= 0 || m_photo.height <= 0 || m_canvas.width <= 0 || m_canvas.height <= 0)

@@ -53,6 +53,7 @@ public:
     void openParent();
     void toggleInfo();
     void toggleFilmstrip();
+    void toggleNextAfterMark();
     /// Drives can come and go, and nobody tells.
     void refreshDrives();
     void addActions(Actions & actions);

@@ -37,7 +37,7 @@ TEST(Keys, AChangedKeyIsTakenFromTheOtherAction)
 TEST(Keys, WorkOnlyInTheirPlace)
 {
     KeyTable keys;
-    EXPECT_TRUE(keys.usersOf({*KeyTable::keyFor({.key = 'z'})}, "toggle_info")->empty()) << "z zooms only in the editor";
+    EXPECT_TRUE(keys.usersOf({*KeyTable::keyFor({.key = 'm'})}, "toggle_info")->empty()) << "m belongs only to the editor";
     EXPECT_FALSE(keys.usersOf({*KeyTable::keyFor({.key = KeyPress::F10, .shift = true})}, "undo")) << "opens the menu";
     EXPECT_FALSE(KeyTable::keyFor({.key = KeyPress::Escape}));
     EXPECT_FALSE(KeyTable::keyFor({.key = KeyPress::Left, .control = true}));

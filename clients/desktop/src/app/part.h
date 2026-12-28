@@ -8,6 +8,7 @@
 #include <RmlUi/Core/Element.h>
 #include <SDL3/SDL_events.h>
 #include <common/settings_store.h>
+#include <core/photo_changes.h>
 #include <core/workspace.h>
 #include "logic/dialog_content.h"
 #include "logic/key_table.h"
@@ -51,6 +52,7 @@ struct Shared
     std::function<void(Message)> tell;
     std::function<bool()> is_in_gallery;
     std::function<bool()> is_large; /// the large view of the gallery is open
+    std::function<void(const core::MarkPatch &)> on_mark; /// the chosen photos are getting it
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
     std::function<bool()> finish_edits;
     /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.

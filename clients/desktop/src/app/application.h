@@ -187,6 +187,8 @@ private:
     void clickStar(int photo, int star) override;
     void clickStar(int star) override;
     void clickFilmstrip(float x) override;
+    void pressLarge(model::Point point) override;
+    void turnWheelOnLarge(float steps, model::Point point) override;
     void clickFilterStar(int star) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
@@ -244,6 +246,9 @@ private:
     bool isPaused() const;
     /// The large view of the gallery is open.
     bool isLarge() const;
+    /// Of the photo that fills the window.
+    View & shownView();
+    const View & shownView() const;
     bool isMoving() const;
     /// The pointer moves the visible part.
     bool isPanning() const;

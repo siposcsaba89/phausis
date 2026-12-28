@@ -10,9 +10,12 @@ namespace desktop
 {
 namespace
 {
+constexpr double FULL_SIZE = 0.95;
+
 struct Preview
 {
     model::Image image;
+    model::Size photo; /// upright
     bool is_largest = false;
 };
 
@@ -22,15 +25,17 @@ model::Result<Preview> readPreview(model::PhotoSource & source, const std::files
     if (!info)
         return std::unexpected(info.error());
     const model::Size stored = info->sensor.size;
-    const model::Size upright = color::Geometry{{stored.width, stored.height}, info->orientation}.imageSize().x() == stored.width ?
-        window : model::Size{window.height, window.width};
-    const int32_t width = int32_t(std::ceil(std::min(double(upright.width), double(upright.height) * stored.width / stored.height)));
+    const auto turned = [is_upright = color::Geometry{{stored.width, stored.height}, info->orientation}.imageSize().x() == stored.width](
+        model::Size size) { return is_upright ? size : model::Size{size.height, size.width}; };
+    const model::Size lying = turned(window);
+    const int32_t width = int32_t(std::ceil(std::min({double(lying.width), double(lying.height) * stored.width / stored.height,
+        double(stored.width)})));
     return source.readPreview({photo}, width).transform([&](model::Image && image) {
         const bool is_largest = image.size.width <= width;
         image = core::upright(core::reduced(std::move(image), largest_side), info->orientation);
         if (info->preview_colours == model::PreviewColours::AdobeRgb)
             image = core::srgbFromAdobe(std::move(image));
-        return Preview{std::move(image), is_largest};
+        return Preview{std::move(image), turned(stored), is_largest};
     });
 }
 
@@ -46,6 +51,11 @@ auto withoutExceptions(model::ErrorCode code, Function function) -> decltype(fun
         return std::unexpected(model::Error{code, error.what()});
     }
 }
+}
+
+bool PreviewPictures::Stored::isFullSize() const
+{
+    return texture->size().width >= FULL_SIZE * photo.width;
 }
 
 bool PreviewPictures::Entry::serves(const Wanted & wanted) const
@@ -102,7 +112,7 @@ void PreviewPictures::want(const std::vector<Wanted> & photos)
             auto picture = withoutExceptions(model::ErrorCode::GpuFailure, [&]() -> model::Result<Picture> {
                 if (!preview)
                     return std::unexpected(preview.error());
-                return std::make_shared<gpu::PhotoTexture>(*link->device, preview->image);
+                return std::make_shared<const Stored>(std::make_shared<gpu::PhotoTexture>(*link->device, preview->image), preview->photo);
             });
             {
                 const std::lock_guard entry_lock(link->mutex);

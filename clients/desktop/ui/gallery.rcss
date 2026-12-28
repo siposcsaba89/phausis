@@ -358,7 +358,8 @@
 
 #large { flex-direction: column; background-color: var(--ground); }
 #large .shown { position: relative; flex: 1 1 0; min-height: 0; }
-#large .shown thumbnail { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#large-photo { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; clip: always; }
+#large-photo thumbnail { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 #large photo { position: absolute; left: 0; top: 0; transition: none; }
 #large-top { position: absolute; left: 0; top: 0; width: 100%; height: 52dp; display: flex; align-items: center; }
 #large-top .back { flex-shrink: 0; margin: 0 10dp 0 16dp; background-color: #101011d8; }
@@ -401,7 +402,8 @@
 .film-cell stars { display: none; position: absolute; left: 0; bottom: 0; width: 50dp; height: 10dp; padding: 2dp; border-radius: 4dp; background-color: #101011d8; color: #dcdce1; }
 .film-cell.rated stars { display: block; }
 .film-cell icon { display: none; position: absolute; right: 0; top: 0; width: 10dp; height: 10dp; padding: 3dp; border-radius: 8dp; background-color: #101011d8; color: #dcdce1; }
-.film-cell.picked .picked, .film-cell.rejected .rejected { display: block; }
+.film-cell.picked .picked, .film-cell.rejected .rejected, .film-cell.edited .changed { display: block; }
+.film-cell .changed { right: auto; left: 0; color: var(--accent); }
 .film-cell .rejected { color: var(--problem); }
 
 #large .strip {
@@ -420,6 +422,7 @@
 #large .side .tool { margin-left: 8dp; }
 #large .position { display: block; min-width: 96dp; line-height: 30dp; font-size: 21dp; font-weight: 600; text-align: center; white-space: nowrap; color: var(--text); }
 #large .names { display: flex; align-items: center; }
+#large .names .changed { flex-shrink: 0; width: 13dp; height: 13dp; margin-left: 8dp; color: var(--accent); }
 #large .name { flex: 0 1 auto; min-width: 0; line-height: 24dp; font-size: 16dp; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 #large .parent-folder { display: flex; align-items: center; flex: 0 1000 auto; min-width: 0; overflow: hidden; margin-left: 14dp; font-size: 13dp; color: var(--text-soft); }
 #large .parent-folder .text { flex: 0 1 auto; min-width: 0; }
@@ -430,14 +433,15 @@
 #large .details .date { flex: 0 0 auto; }
 #large .details .dot { flex-shrink: 0; margin: 0 8dp; }
 #large .middle stars { width: 100dp; height: 20dp; margin: 0 8dp 0 0; }
-#large .middle button, #large .side .info, #large .side .film { width: 28dp; height: 28dp; line-height: 28dp; padding: 0; border-radius: 6dp; text-align: center; color: var(--text-soft); }
-#large .side .info, #large .side .film { box-sizing: border-box; line-height: 26dp; margin-left: 4dp; border: 1dp transparent; }
-#large .middle button:hover, #large .side .info:hover, #large .side .film:hover { background-color: var(--raised-hover); color: var(--text); }
+#large .middle button, #large .side .toggle { width: 28dp; height: 28dp; line-height: 28dp; padding: 0; border-radius: 6dp; text-align: center; color: var(--text-soft); }
+#large .side .toggle { box-sizing: border-box; line-height: 26dp; margin-left: 4dp; border: 1dp transparent; }
+#large .middle button:hover, #large .side .toggle:hover { background-color: var(--raised-hover); color: var(--text); }
 #large .middle button.on { background-color: #ffffff24; color: var(--text); }
-#large .side .info.on, #large .side .film.on { border-color: #6a6a72; background-color: var(--raised); color: var(--text); }
+#large .side .toggle.on { border-color: #6a6a72; background-color: var(--raised); color: var(--text); }
+#large .side .toggle.zoom { width: 46dp; font-size: 12dp; }
 #large .middle .reject.on { color: var(--problem); }
 #large .strip icon { position: relative; top: -1dp; }
-#large .middle .pick icon, #large .middle .reject icon, #large .info icon, #large .film icon { width: 15dp; height: 15dp; }
+#large .middle .pick icon, #large .middle .reject icon, #large .toggle icon { width: 15dp; height: 15dp; }
 #large .middle .step icon { width: 12dp; height: 12dp; }
 @media (max-width: 1080dp) {
     #large .strip .label { display: none; }

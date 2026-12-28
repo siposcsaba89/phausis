@@ -19,7 +19,15 @@ namespace desktop
 class PreviewPictures
 {
 public:
-    using Picture = std::shared_ptr<gpu::PhotoTexture>;
+    struct Stored
+    {
+        std::shared_ptr<gpu::PhotoTexture> texture;
+        model::Size photo; /// upright
+
+        /// Practically as many pixels as the photo. Cameras cut off a small border.
+        bool isFullSize() const;
+    };
+    using Picture = std::shared_ptr<const Stored>;
     struct Wanted
     {
         std::filesystem::path photo;

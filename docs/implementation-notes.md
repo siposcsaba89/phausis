@@ -2437,7 +2437,13 @@ So the previews of these Sony cameras are too small for a 4K screen and for 100 
   date and the folder and cuts the camera and the lens, and the tip has everything. Until the file is read, after `PhotoData::PAUSE`, only the date is there.
 - `#large-top` moves the window and holds the way back. The buttons of the window appear there while the mouse is over it: on Windows `TitleBar::isHovered()` tells
   that, because the system takes the mouse there. The way back is not at the right, where a double click would also close the program.
-- An edited photo, or one without a preview, shows its thumbnail enlarged, with a sign. Nothing is rendered yet.
+- `app/rendered_photo.*` gets pictures from the renderer: of an edited photo, of one without a preview, and at 100 % when the preview has clearly fewer pixels
+  than the photo (`PreviewPictures::Stored::isFullSize()`), as with Sony. Until then the thumbnail or the preview is there, enlarged, with a sign. It loads the edits
+  through `Workspace::submit()`. The whole photo and the visible part are two sides of `PictureDisplay`, so the whole one fills the gaps while the photo moves.
+- Nothing is rendered while a key repeats (`holdKey()`), because a calculation cannot be stopped. Rendered photos are not read ahead yet.
+- The view has its own `View`, so the wheel, dragging and the animation work as in the editor. The place stays for the next photo.
+- `RestingPhoto` does not count while the view is open. Otherwise the renderer would load the photo again after each pause.
+- "Next photo after a mark" shows no notice, unlike planned: the filmstrip shows the photo that was left, with its mark, right beside the middle.
 - `Gallery::holdOrder()` keeps the order while the view is open, `releaseOrder()` makes it again. New photos in the folder appear only then.
 - `Shared::chosenPhotos()` gives only the shown photo while the view is open, whatever is selected. Actions with `ActionInfo::in_large = false` are blocked and say so.
 - `PictureDisplay` chooses only descriptor sets that no side is showing. Otherwise a few photos in the large view would take the one of the small map in the editor.

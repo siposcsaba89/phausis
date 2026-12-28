@@ -117,7 +117,7 @@ the editor from there. In the grid, Enter and a double-click still open the edit
 | Left, Right, Home, End | Another photo of the shown ones. Up and Down do the same as Left and Right |
 | 0 to 5, P, X, U | The mark, as everywhere |
 | Z or a click | 100 % at this place and back. The place stays when going to the next photo |
-| Wheel | 100 % at the pointer and back |
+| Wheel | Zooms at the pointer, as in the editor |
 | I | Time, camera and exposure, with the same setting as the panel in the gallery |
 | F | The filmstrip |
 
@@ -141,7 +141,7 @@ the editor from there. In the grid, Enter and a double-click still open the edit
   On battery or while the computer saves energy: only the next stored preview, never a render, because that photo is almost surely wanted and the
   work is only done earlier. At 100 % only the next one. Never when memory is short.
 - **Next photo after a mark** is off by default, because the same keys would otherwise behave differently in the grid, here and in the editor.
-  A switch in the strip turns it on, only in this view, and it is remembered. A notice then names the photo that was left and its mark.
+  A switch in the strip turns it on, only in this view, and it is remembered. The filmstrip shows the photo that was left with its mark.
 - **Only the shown one.** In this view every action goes to the photo on the screen, also when several are selected in the grid: marks, Delete,
   renaming, copying and pasting settings, export. `Shared::chosenPhotos()` decides that for all, not each action. A selection of several
   stays until another photo is shown, which ends it, as an arrow key does in the grid.

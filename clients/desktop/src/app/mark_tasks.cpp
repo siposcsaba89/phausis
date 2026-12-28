@@ -82,5 +82,6 @@ void MarkTasks::set(const Photos & photos, const core::MarkPatch & patch)
             return describeChange(job, {});
         });
     });
+    m_shared.on_mark(patch);
 }
 }

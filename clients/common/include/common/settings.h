@@ -26,6 +26,7 @@ struct GallerySettings
     bool include_subfolders = false;
     bool info_shown = true; /// the data of the selected photo
     bool filmstrip_shown = true; /// the small photos in the large view
+    bool next_after_mark = false; /// the large view goes on when the photo gets stars or a flag
     float thumbnail_size = 208.0f;
     core::SortBy sort_by = core::SortBy::Time;
     bool descending = true;

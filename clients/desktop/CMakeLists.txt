@@ -260,6 +260,8 @@ add_library(desktop_app STATIC
     src/app/preset_tasks.h
     src/app/preview_pictures.cpp
     src/app/preview_pictures.h
+    src/app/rendered_photo.cpp
+    src/app/rendered_photo.h
     src/app/rename_dialog.cpp
     src/app/rename_dialog.h
     src/app/report_tasks.cpp

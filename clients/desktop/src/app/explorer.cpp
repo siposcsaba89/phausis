@@ -128,6 +128,12 @@ void Explorer::toggleFilmstrip()
     m_callbacks.on_change();
 }
 
+void Explorer::toggleNextAfterMark()
+{
+    m_settings.next_after_mark = !m_settings.next_after_mark;
+    m_callbacks.on_change();
+}
+
 void Explorer::toggleSubfolders()
 {
     if (isDriveShown())
@@ -327,6 +333,7 @@ void Explorer::addActions(Actions & actions)
         .is_enabled = [this] { return !m_gallery->showsAll(); }});
     actions.add("stop_reading", {[this] { m_gallery->stopReading(); }});
     actions.add("read_again", {[this] { m_gallery->readAgain(); }});
+    actions.add("next_after_mark", {.run = [this] { toggleNextAfterMark(); }, .is_on = [this] { return m_settings.next_after_mark; }});
     actions.add("toggle_filmstrip", {.run = [this] { toggleFilmstrip(); }, .is_on = [this] { return m_settings.filmstrip_shown; }});
     actions.add("toggle_info", {.run = [this] { toggleInfo(); }, .is_on = [this] { return m_settings.info_shown; }});
 

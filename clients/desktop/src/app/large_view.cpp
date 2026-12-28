@@ -1,6 +1,7 @@
 #include "app/large_view.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <limits>
 #include <utility>
@@ -17,7 +18,8 @@ LargeView::LargeView(const Shared & shared, gpu::Graphics & graphics, std::funct
     m_shared(shared),
     m_gallery(shared.gallery),
     m_graphics(graphics),
-    m_pictures(graphics.device(), shared.workspace.services().source, std::move(on_ready)),
+    m_pictures(graphics.device(), shared.workspace.services().source, on_ready),
+    m_rendered(shared, std::move(on_ready)),
     m_thumbnails(std::make_unique<ThumbnailStore>(graphics.thumbnails()))
 {
 }
@@ -37,6 +39,8 @@ void LargeView::addActions(Actions & actions)
     actions.add("large_previous", step(-1));
     actions.add("large_next", step(1));
     actions.add("large_first", {[this] { goTo(m_gallery.shown().front(), 1); }});
+    actions.add("large_zoom", {.run = [this] { toggleZoom({float(m_view.canvas().width) * 0.5f, float(m_view.canvas().height) * 0.5f}); },
+        .is_on = [this] { return !m_view.isFit(); }});
     actions.add("large_last", {[this] { goTo(m_gallery.shown().back(), -1); }});
 }
 
@@ -50,6 +54,7 @@ void LargeView::open()
     m_is_open = true;
     m_list = m_gallery.listNumber();
     m_direction = 1;
+    m_view = {};
     m_gallery.holdOrder();
     m_shared.redraw();
 }
@@ -59,17 +64,19 @@ void LargeView::close()
     if (!std::exchange(m_is_open, false))
         return;
     m_photo = -1;
-    m_reads_ahead = false;
     m_pictures.want({});
-    m_shown.reset();
+    startPhoto();
     m_near.clear();
     m_thumbnails->clear();
     if (m_picture_element)
-        m_picture_element->fit({});
-    if (m_thumbnail_element)
+    {
+        m_picture_element->place({});
+        m_detail_element->place({});
         m_thumbnail_element->clear();
-    if (const auto hidden = m_graphics.hide(gpu::PictureSide::Large); !hidden)
-        logError("The large photo was not hidden", hidden.error());
+    }
+    for (const gpu::PictureSide side : {gpu::PictureSide::Large, gpu::PictureSide::LargeDetail})
+        if (const auto hidden = m_graphics.hide(side); !hidden)
+            logError("The large photo was not hidden", hidden.error());
     m_gallery.want({});
     m_gallery.releaseOrder();
     m_shared.redraw();
@@ -109,6 +116,8 @@ bool LargeView::hasPreview(int photo) const
 PreviewPictures::Wanted LargeView::wanted(int photo) const
 {
     const GalleryPhoto & other = m_gallery.photos()[size_t(photo)];
+    if (!m_view.isFit())
+        return {other.stamp.path, other.version, {std::numeric_limits<int32_t>::max(), std::numeric_limits<int32_t>::max()}};
     const Rml::Vector2i window = m_shared.ui.context().GetDimensions();
     return {other.stamp.path, other.version, {window.x, window.y}};
 }
@@ -125,6 +134,69 @@ bool LargeView::isPreviewMissing() const
         return true;
     const auto * found = m_pictures.find(wanted(m_photo));
     return found && !*found;
+}
+
+bool LargeView::needsRendering() const
+{
+    if (isPreviewMissing())
+        return true;
+    const PreviewPictures::Picture stored = picture();
+    return !m_view.isFit() && stored && !stored->isFullSize();
+}
+
+bool LargeView::isFinal() const
+{
+    return showsRendered() || (m_shown && (m_view.isFit() || m_shown->isFullSize()));
+}
+
+void LargeView::startPhoto()
+{
+    m_reads_ahead = false;
+    m_shown.reset();
+    m_has_whole = false;
+    m_detail.reset();
+    m_rendered.close();
+}
+
+void LargeView::press(model::Point point)
+{
+    m_pressed = onCanvas(point);
+}
+
+void LargeView::click()
+{
+    toggleZoom(m_pressed);
+}
+
+void LargeView::toggleZoom(model::Point point)
+{
+    m_view.zoomTo(m_view.isFit() ? 1.0 : 0.0, point);
+}
+
+void LargeView::zoomBy(double factor, model::Point point)
+{
+    m_view.zoomBy(factor, onCanvas(point));
+}
+
+model::Point LargeView::onCanvas(model::Point point) const
+{
+    if (!m_canvas)
+        return {};
+    const Rml::Vector2f corner = m_canvas->GetAbsoluteOffset(Rml::BoxArea::Content);
+    return {point.x - corner.x, point.y - corner.y};
+}
+
+void LargeView::holdKey(bool is_held)
+{
+    if (std::exchange(m_is_key_held, is_held) && !is_held && m_is_open)
+        m_shared.redraw();
+}
+
+void LargeView::marked(const core::MarkPatch & patch)
+{
+    const bool is_set = patch.rating.value_or(0) > 0 || patch.flag.value_or(core::Flag::None) != core::Flag::None;
+    if (m_is_open && is_set && m_shared.explorer.settings().next_after_mark)
+        goTo(m_gallery.neighbour(1), 1);
 }
 
 ThumbnailStore * LargeView::storeOf(int photo, bool with_old) const
@@ -148,8 +220,12 @@ void LargeView::prepare()
     const int current = m_gallery.current();
     if (!m_shared.is_in_gallery() || m_list != m_gallery.listNumber() || m_gallery.positionOf(current) < 0)
         return close();
-    if (std::exchange(m_photo, current) != current)
-        m_reads_ahead = false;
+    const int version = m_gallery.photos()[size_t(current)].version;
+    const bool is_same = m_photo == current && m_version == version;
+    m_photo = current;
+    m_version = version;
+    if (!is_same)
+        startPhoto();
     std::vector<PreviewPictures::Wanted> pictures;
     if (hasPreview(current))
         pictures.push_back(wanted(current));
@@ -157,6 +233,33 @@ void LargeView::prepare()
         pictures.push_back(wanted(*next));
     m_pictures.want(pictures);
     m_is_missing = isPreviewMissing();
+    takePictures();
+}
+
+void LargeView::takePictures()
+{
+    const auto show = [this](gpu::Picture shown, gpu::PictureSide side) {
+        const auto done = m_graphics.show(std::move(shown), side);
+        if (!done)
+            logError("The large photo was not shown", done.error());
+        return done.has_value();
+    };
+    if (PreviewPictures::Picture now = picture(); now && now != m_shown && show(now->texture, gpu::PictureSide::Large))
+    {
+        m_shown = std::move(now);
+        m_has_whole = false;
+    }
+    std::optional<FinishedPicture> made = m_rendered.take();
+    if (!made)
+        return;
+    m_has_rendered = true;
+    const bool is_whole = made->render.region == model::Rect();
+    if (!show(std::move(*made->picture), is_whole ? gpu::PictureSide::Large : gpu::PictureSide::LargeDetail))
+        return;
+    if (is_whole)
+        m_has_whole = true;
+    else
+        m_detail = made->render.region;
 }
 
 void LargeView::painted()
@@ -169,8 +272,12 @@ void LargeView::painted()
 
 void LargeView::update()
 {
+    if (!m_is_open)
+        m_rendered.take();
     if (!m_is_open || m_list != m_gallery.listNumber() || m_photo < 0)
         return;
+    if (m_rendered.hasPicture())
+        m_shared.redraw();
     takeThumbnails();
     if (const PreviewPictures::Picture now = picture(); (now && now != m_shown) || isPreviewMissing() != m_is_missing)
         m_shared.redraw();
@@ -218,10 +325,15 @@ void LargeView::findElements()
     Rml::ElementDocument & document = m_shared.ui.document();
     if (std::exchange(m_document, &document) == &document)
         return;
-    m_picture_element = rmlui_dynamic_cast<PhotoElement *>(document.QuerySelector("#large photo"));
-    m_thumbnail_element = rmlui_dynamic_cast<ThumbnailElement *>(document.QuerySelector("#large .shown thumbnail"));
-    const gpu::UiTexture & texture = m_graphics.picture(gpu::PictureSide::Large);
-    m_picture_element->attach(texture, texture);
+    m_picture_element = rmlui_dynamic_cast<PhotoElement *>(document.QuerySelector("#large-photo .whole"));
+    m_thumbnail_element = rmlui_dynamic_cast<ThumbnailElement *>(document.QuerySelector("#large-photo thumbnail"));
+    m_canvas = document.GetElementById("large-photo");
+    m_detail_element = rmlui_dynamic_cast<PhotoElement *>(document.QuerySelector("#large-photo .detail"));
+    m_thumbnail_place = {};
+    const gpu::UiTexture & whole = m_graphics.picture(gpu::PictureSide::Large);
+    const gpu::UiTexture & detail = m_graphics.picture(gpu::PictureSide::LargeDetail);
+    m_picture_element->attach(whole, whole);
+    m_detail_element->attach(detail, detail);
     m_filmstrip.attach(*document.GetElementById("filmstrip"));
 }
 
@@ -232,21 +344,55 @@ bool LargeView::sync()
     findElements();
     m_filmstrip.fit(m_gallery);
     askForThumbnails();
-    if (PreviewPictures::Picture now = picture(); now != m_shown)
-    {
-        m_shown = std::move(now);
-        if (m_shown)
-            if (const auto shown = m_graphics.show(m_shown, gpu::PictureSide::Large); !shown)
-                logError("The large photo was not shown", shown.error());
-    }
-    m_picture_element->fit(m_shown ? m_shown->size() : model::Size(), true);
-    ThumbnailStore * store = m_shown ? nullptr : storeOf(m_photo, true);
+    const Rml::Vector2f canvas = m_canvas->GetBox().GetSize().Round();
+    m_view.setCanvas({int32_t(canvas.x), int32_t(canvas.y)});
+    const bool is_rendering = needsRendering() && !m_is_key_held;
+    if (is_rendering)
+        m_rendered.open({photo().stamp.path}, photo().version);
+    m_view.setPhotoSize(photoSize());
+    if (is_rendering)
+        m_rendered.request(m_view);
+    const bool is_placed = place();
+    return m_filmstrip.show(m_gallery, [this](int photo) { return storeOf(photo, true); }) || is_placed;
+}
+
+model::Size LargeView::photoSize() const
+{
+    if (const std::optional<model::Size> size = m_rendered.size())
+        return *size;
+    if (m_shown)
+        return m_shown->isFullSize() ? m_shown->texture->size() : m_shown->photo;
+    const model::Size before = m_view.photo();
+    ThumbnailStore * store = storeOf(m_photo, true);
     const ThumbnailStore::Slot * slot = store ? store->find(m_photo) : nullptr;
-    if (slot && slot->place)
-        store->show(*m_thumbnail_element, *slot);
-    else
+    if (!slot || !slot->place)
+        return before.width > 0 ? before : m_view.canvas();
+    // about as large as the photo before, so that the place stays while the zoom is on
+    const double longest = std::max({before.width, before.height, m_view.canvas().width, m_view.canvas().height});
+    const double scale = longest / std::max(slot->size.width, slot->size.height);
+    return {std::max(1, int(std::lround(slot->size.width * scale))), std::max(1, int(std::lround(slot->size.height * scale)))};
+}
+
+bool LargeView::place()
+{
+    const PixelRect whole = m_view.place({});
+    const bool has_picture = m_shown || m_has_whole;
+    m_picture_element->place(has_picture ? outlineOf(whole) : PictureOutline());
+    m_detail_element->place(m_detail && !m_view.isFit() ? outlineOf(m_view.place(*m_detail)) : PictureOutline());
+    ThumbnailStore * store = has_picture ? nullptr : storeOf(m_photo, true);
+    const ThumbnailStore::Slot * slot = store ? store->find(m_photo) : nullptr;
+    if (!slot || !slot->place)
+    {
         m_thumbnail_element->clear();
-    return m_filmstrip.show(m_gallery, [this](int photo) { return storeOf(photo, true); });
+        return false;
+    }
+    store->show(*m_thumbnail_element, *slot);
+    if (std::exchange(m_thumbnail_place, whole) == whole)
+        return false;
+    for (const auto & [property, value] : {std::pair(Rml::PropertyId::Left, whole.x), {Rml::PropertyId::Top, whole.y},
+             {Rml::PropertyId::Width, whole.width}, {Rml::PropertyId::Height, whole.height}})
+        m_thumbnail_element->SetProperty(property, Rml::Property(value, Rml::Unit::PX));
+    return true;
 }
 
 bool LargeView::isShown() const
@@ -257,7 +403,7 @@ bool LargeView::isShown() const
 
 bool LargeView::isIdle() const
 {
-    return isShown() && m_pictures.isIdle();
+    return isShown() && m_pictures.isIdle() && m_rendered.isIdle() && !m_view.isMoving();
 }
 
 void LargeView::describe(WindowContent & content) const
@@ -275,7 +421,7 @@ void LargeView::describe(WindowContent & content) const
         {"count", texts.count(m_gallery.shown().size())}});
     content.rating = shown.mark.rating;
     content.large_edited = shown.is_edited;
-    if (!isPreviewMissing())
+    if (isFinal() || (!isPreviewMissing() && m_view.isFit()))
         return;
     const ThumbnailStore * store = storeOf(m_photo);
     content.large_sign = texts(store && !store->find(m_photo)->place ? "gallery.unreadable" : "large.not_final");

@@ -83,6 +83,7 @@ bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore
         set("current", position == current);
         set("rated", photo.mark.rating > 0);
         set("picked", photo.mark.flag == core::Flag::Picked);
+        set("edited", photo.is_edited);
         set("rejected", photo.mark.flag == core::Flag::Rejected);
         if (std::exchange(cell.rating, photo.mark.rating) != photo.mark.rating)
             cell.stars->SetAttribute("rating", photo.mark.rating);

@@ -133,6 +133,40 @@ void checkLargeView(Application & application, Script & script, Report & report)
     script.settle();
     report.check("F hides the filmstrip, it stays hidden, and the button brings it back", stays_hidden && !film.photos().empty() &&
         application.explorer().settings().filmstrip_shown);
+    const LargeView & large = application.large();
+    press(SDLK_Z);
+    const bool is_stored = !large.view().isFit() && large.showsPreview() && !large.showsRendered();
+    const model::Rect place = large.view().region();
+    press(SDLK_LEFT);
+    const bool stays = !large.view().isFit() && large.view().region() == place;
+    script.click(script.middleOf(script.find("#large-photo")));
+    script.settle();
+    report.check("Z shows the stored picture at 100 %, the place stays for the next photo, and a click leads back",
+        is_stored && stays && large.view().isFit(), std::format("{} {}", is_stored, stays));
+    const model::PhotoId photo{gallery.photos()[size_t(gallery.current())].stamp.path};
+    const model::EditPatch brighter{{{model::ParamId::exposure, 1.0f}}};
+    application.workspace().submit({photo}, [&](core::Command & command) {
+        command.finish(command.document().apply(brighter, core::actionOf(brighter), core::Actor::User).transform(
+            [](const core::CommitResult &) { return core::CommandResult{true}; }));
+    }, [](const auto &) {});
+    script.waitUntil([&] { return gallery.photos()[size_t(gallery.current())].is_edited && large.showsRendered(); });
+    script.settle();
+    const bool is_whole = large.showsRendered() && !script.find("#large .badge")->IsVisible(true) &&
+        script.find("#large .names .changed")->IsVisible(true);
+    press(SDLK_Z);
+    const bool has_detail = !large.view().isFit() && large.showsRendered();
+    press(SDLK_Z);
+    report.check("an edited photo has its mark and is rendered, as a whole and at 100 %", is_whole && has_detail,
+        std::format("{} {}", is_whole, has_detail));
+    script.click(script.middleOf(script.find("#large .follow")));
+    script.settle();
+    press(SDLK_HOME);
+    const int marked_photo = gallery.current();
+    press(SDLK_3);
+    report.check("with the button on, stars lead to the next photo", gallery.current() == gallery.shown()[1] &&
+        gallery.photos()[size_t(marked_photo)].mark.rating == 3);
+    script.click(script.middleOf(script.find("#large .follow")));
+    script.settle();
     press(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery(); });
     script.settle();
@@ -292,6 +326,10 @@ void showLargeView(Application & application, Script & script, const std::string
     for (size_t i = 0; i < application.gallery().shown().size(); ++i)
     {
         save(std::format("large_{}_{}", i + 1, name));
+        script.key(SDLK_Z);
+        save(std::format("large_{}_zoom_{}", i + 1, name));
+        script.key(SDLK_Z);
+        script.settle();
         script.key(SDLK_RIGHT);
     }
     script.key(SDLK_HOME);

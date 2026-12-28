@@ -298,6 +298,7 @@ void Application::startCore(common::DataLock lock)
         .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
         .is_in_gallery = [this] { return m_in_gallery; },
         .is_large = [this] { return isLarge(); },
+        .on_mark = [this](const core::MarkPatch & patch) { m_large->marked(patch); },
         .finish_edits = [this] { return finishEdits(); },
         .choose_folder = [this](const auto & start, auto chosen) {
             chooseFolder(m_window.get(), start, m_dialog_open, answerLater(std::move(chosen)));
@@ -431,9 +432,19 @@ bool Application::isLarge() const
     return m_large && m_large->isOpen();
 }
 
+View & Application::shownView()
+{
+    return isLarge() ? m_large->view() : m_view;
+}
+
+const View & Application::shownView() const
+{
+    return isLarge() ? m_large->view() : m_view;
+}
+
 bool Application::isMoving() const
 {
-    return m_editor->isChanging() || m_view.isMoving() || isPanning();
+    return m_editor->isChanging() || shownView().isMoving() || isPanning();
 }
 
 bool Application::isPanning() const
@@ -466,7 +477,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     {
         if (m_prepared)
             wait = std::min(wait, m_hold_until - now());
-        else if (m_reasons.any() || m_view.isMoving())
+        else if (m_reasons.any() || shownView().isMoving())
             wait = 0.0;
         else
         {
@@ -509,8 +520,11 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         tool->update();
     updatePhotoData();
     m_idle_thumbnails->update(m_in_gallery && !isPaused() && !m_dialogs->isOpen() && m_workspace->jobs().isIdle());
-    if (m_resting_photo->update(m_in_gallery && m_editor->document()))
+    if (m_resting_photo->update(m_in_gallery && !isLarge() && (m_editor->document() || m_large->hasRendered())))
+    {
         m_flow->loadAgain();
+        m_large->forgetRendered();
+    }
     if (paused || !m_running)
         return m_running;
     if (m_in_gallery && !isLarge() && m_gallery->hasThumbnails())
@@ -525,7 +539,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         m_ui->showLabel();
         m_reasons.add(DrawReason::UiTimer);
     }
-    if (m_view.isMoving())
+    if (shownView().isMoving())
         m_reasons.add(DrawReason::Zoom);
     if (!m_prepared && (m_flow->hasNewPicture() || m_flow->hasSmallPictures()))
         m_reasons.add(DrawReason::Picture);
@@ -644,6 +658,19 @@ void Application::clickStar(int star)
 void Application::clickFilmstrip(float x)
 {
     m_large->clickFilmstrip(x);
+}
+
+void Application::pressLarge(model::Point point)
+{
+    m_large->press(point);
+    m_pick = m_ui->canvasPoint(point.x, point.y);
+    if (!m_large->view().isFit())
+        m_panning = m_pick;
+}
+
+void Application::turnWheelOnLarge(float steps, model::Point point)
+{
+    m_large->zoomBy(std::pow(WHEEL_ZOOM, steps), point);
 }
 
 void Application::clickFilterStar(int star)
@@ -819,7 +846,7 @@ WindowContent Application::content() const
 void Application::prepare()
 {
     const double start = now();
-    m_view.animate(m_last_frame > 0.0 ? start - m_last_frame : 0.0);
+    shownView().animate(m_last_frame > 0.0 ? start - m_last_frame : 0.0);
     m_last_frame = start;
     m_frame_reasons = m_reasons.take();
     if (m_window_is_outdated)
@@ -992,6 +1019,8 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED: m_running = false; break;
     case SDL_EVENT_KEY_DOWN: handleKey(event); break;
     case SDL_EVENT_KEY_UP:
+        m_large->holdKey(false);
+        [[fallthrough]];
     case SDL_EVENT_TEXT_INPUT:
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
         if (m_ui->isTyping())
@@ -1005,8 +1034,10 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (event.button.button == SDL_BUTTON_LEFT)
         {
-            if (m_pick)
+            if (m_pick && !isLarge())
                 photoTool().click(*m_pick);
+            else if (m_pick && event.button.clicks <= 1)
+                m_large->click();
             stopPointer();
         }
         [[fallthrough]];
@@ -1050,6 +1081,7 @@ void Application::handle(SDL_Event & event)
         stopPointer();
         hideLabel();
         finishKeys();
+        m_large->holdKey(false);
         m_dialogs->closeMenu();
         m_reasons.add(DrawReason::WindowState);
         break;
@@ -1073,6 +1105,7 @@ void Application::handleKey(SDL_Event & event)
         m_reasons.add(DrawReason::Key);
         return;
     }
+    m_large->holdKey(event.key.repeat);
     const std::optional<Action> action = actionFor(event.key);
     if (!action)
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
@@ -1125,7 +1158,7 @@ void Application::handleMotion(SDL_Event & event)
         m_pick.reset();
     if (m_panning && !m_pick)
     {
-        m_view.pan(point.x - m_panning->x, point.y - m_panning->y);
+        shownView().pan(point.x - m_panning->x, point.y - m_panning->y);
         m_panning = point;
         m_reasons.add(DrawReason::Zoom);
     }

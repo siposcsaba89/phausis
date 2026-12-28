@@ -20,7 +20,8 @@ enum class PictureSide
     Map, /// the small whole photo
     DialogUpper,
     DialogLower,
-    Large, /// the large view of the gallery
+    Large, /// the whole photo in the large view of the gallery
+    LargeDetail, /// the visible part of it while it is zoomed in
     Count
 };
 
