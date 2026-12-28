@@ -6,7 +6,6 @@
 #include <functional>
 #include <core/commands.h>
 #include <core/presets.h>
-#include <rawio/jpeg_files.h>
 #include "logic/messages.h"
 
 namespace desktop::dev
@@ -329,14 +328,7 @@ int runScreenshots(Application & application, Script & script, const std::filesy
     std::filesystem::create_directories(folder);
     const auto save = [&](const std::string & name) {
         script.settle();
-        const model::Image rgba = application.graphics().screen().readImage();
-        model::Image rgb{rgba.size, model::OutputFormat::Rgb8, {}};
-        for (size_t i = 0; i < rgba.pixels.size(); i += 4)
-            rgb.pixels.insert(rgb.pixels.end(), {rgba.pixels[i], rgba.pixels[i + 1], rgba.pixels[i + 2]});
-        const auto written = rawio::JpegFiles().writeJpeg(rgb, folder / (name + ".jpg"), {.quality = 97},
-            model::ExistingFile::Replace);
-        if (!written)
-            std::fprintf(stderr, "%s\n", written.error().message.c_str());
+        script.savePicture(folder / (name + ".jpg"));
     };
     if (only)
     {

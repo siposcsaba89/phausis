@@ -35,6 +35,7 @@ public:
     void keyDown(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
     void keyUp(SDL_Keycode key);
     void type(const char * text);
+    void savePicture(const std::filesystem::path & jpeg);
     /// With the keys, also when there are tiles above the photos.
     void goToFirstPhoto();
 
@@ -85,6 +86,7 @@ void checkBefore(Application & application, Script & script, class Report & repo
 void checkCounts(Application & application, Script & script, class Report & report);
 /// With two fingers and with one that rests. Needs an open photo in a folder that can be changed.
 int runTouchChecks(Application & application, Script & script);
+int runTouchTour(Application & application, Script & script, const std::filesystem::path & folder);
 void checkMap(Application & application, Script & script, class Report & report);
 /// Also with a renderer whose pictures come through main memory.
 void checkComparison(Application & application, Script & script, class Report & report);

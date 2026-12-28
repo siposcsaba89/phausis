@@ -440,7 +440,9 @@ if (BUILD_DESKTOP_DEV)
         dev/script.h
         dev/selection_checks.cpp
         dev/tile_checks.cpp
+        dev/fingers.h
         dev/touch_checks.cpp
+        dev/touch_tour.cpp
     )
     target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)
