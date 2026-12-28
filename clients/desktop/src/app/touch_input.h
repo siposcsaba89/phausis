@@ -35,6 +35,8 @@ public:
         std::function<void()> end_pinch;
         /// A finger rests there. False when nothing came of it, then it can still tap.
         std::function<bool(model::Point)> hold;
+        /// How long a finger rests on a slider until it has it, in milliseconds.
+        std::function<int()> slider_hold;
     };
 
     /// The last function says what lies at a point of the curve.

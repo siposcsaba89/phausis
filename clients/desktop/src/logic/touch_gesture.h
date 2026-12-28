@@ -49,6 +49,8 @@ class TouchGesture
 public:
     /// Pixels for each dp.
     void setScale(float scale);
+    /// Until a finger that rests on a slider has it.
+    void setSliderHold(double time);
 
     TouchAction down(uint64_t finger, model::Point point, TouchTarget target, double time);
     TouchAction move(uint64_t finger, model::Point point, double time);
@@ -106,6 +108,7 @@ private:
     float speedAt(double time) const;
 
     float m_scale = 1.0f;
+    double m_slider_hold = 300.0;
     State m_state = State::Idle;
     TouchTarget m_target = TouchTarget::Scroll;
     std::vector<Finger> m_fingers; /// all that touch, the oldest first

@@ -276,6 +276,8 @@ add_library(desktop_app STATIC
     src/app/large_view.h
     src/app/layout_tasks.cpp
     src/app/layout_tasks.h
+    src/app/touch_tasks.cpp
+    src/app/touch_tasks.h
     src/app/look_list.cpp
     src/app/look_list.h
     src/app/look_pictures.cpp

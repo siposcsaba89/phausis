@@ -52,6 +52,7 @@ void TouchInput::touchDown(uint64_t finger, model::Point point, double time)
     m_scrolled = scrolled ? scrolled->GetObserverPtr() : Rml::ObserverPtr<Rml::Element>();
     m_rest = 0.0f;
     m_gesture.setScale(m_context.GetDensityIndependentPixelRatio());
+    m_gesture.setSliderHold(m_gestures.slider_hold());
     follow(m_gesture.down(finger, point, targetAt(point, element), time));
 }
 

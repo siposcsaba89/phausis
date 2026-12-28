@@ -20,6 +20,7 @@
 #include "app/language_tasks.h"
 #include "app/look_tasks.h"
 #include <app/memory_tasks.h>
+#include <app/touch_tasks.h>
 #include "app/resources.h"
 #include "app/settings_window.h"
 #include "app/screen_notes.h"
@@ -358,6 +359,7 @@ void Application::startParts()
     for (const Layout & layout : LAYOUTS)
         layouts.push_back({std::string(layout.name), layout.text});
     m_layouts = &addPart<LayoutTasks>(std::move(layouts), m_options.layout);
+    addPart<TouchTasks>([this] { return m_options.is_touch_device || layout().name == "touch"; });
     addPart<ScreenColourTasks>(m_window.get(), *m_graphics, m_options.screen_choice, m_options.read_screen);
     addPart<GraphicsTasks>(*m_graphics);
     m_panel = &addPart<PanelTasks>(*m_curve, m_counts, m_map);
@@ -1349,7 +1351,8 @@ void Application::connectTouch()
         handle(event);
     };
     const TouchInput::Gestures gestures{[this] { takeBackPointer(); }, [this](const TouchAction & action) { pinch(action); },
-        [this] { endPinch(); }, [this](model::Point point) { return holdFinger(point); }};
+        [this] { endPinch(); }, [this](model::Point point) { return holdFinger(point); },
+        [this] { return m_settings->now().slider_hold; }};
     m_touch = std::make_unique<TouchInput>(m_ui->context(), TouchInput::Mouse{move, button}, gestures, [this](model::Point point) {
         const CurvePointer pointer = m_ui->pointerOnCurve(point.x, point.y);
         return findPoint(m_curve->points(), pointer) || findOnLine(m_curve->line(), pointer) ? TouchTarget::Free : TouchTarget::Scroll;

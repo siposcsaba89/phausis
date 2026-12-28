@@ -106,6 +106,8 @@
     "layout.automatic": "Automatic",
     "layout.computer": "Computer",
     "layout.touch": "Fingers",
+    "slider_hold.title": "Hold on sliders",
+    "slider_hold.note": "How long a finger rests on a slider before it moves it finely.",
     "notice.layout_not_loaded": "This layout could not be loaded, so the one before stays.",
 
     "crop.ratio": "Ratio",

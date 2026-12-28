@@ -211,6 +211,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
             .section_order = {"curve", "light"}, .histogram_area = "visible_part", .map_shown = false};
         settings.language = "hu";
         settings.layout = "touch";
+        settings.slider_hold = 500;
         return {};
     }));
     const auto read = common::readSettings(disk, file);
@@ -222,6 +223,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     EXPECT_FALSE(read->editor.map_shown);
     EXPECT_EQ(read->language, "hu");
     EXPECT_EQ(read->layout, "touch");
+    EXPECT_EQ(read->slider_hold, 500);
     EXPECT_EQ(read->mcp_folders, std::vector{allowed});
     EXPECT_NE(disk.read(file, 10000)->find("dark"), std::string::npos);
 }

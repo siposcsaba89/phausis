@@ -21,7 +21,6 @@ constexpr float FASTEST_THROW = 8.0f;
 constexpr float SLOWEST_RUN = 0.02f;
 constexpr double RUN_ON_TIME = 325.0;
 constexpr double HOLD_TIME = 500.0;
-constexpr double GRAB_TIME = 300.0; /// until a finger that rests on a slider has it
 constexpr float SMALLEST_SPREAD = 24.0f; /// dp; nearer fingers would zoom wildly
 
 float distance(model::Point a, model::Point b)
@@ -40,6 +39,11 @@ void TouchGesture::setScale(float scale)
     m_scale = scale;
 }
 
+void TouchGesture::setSliderHold(double time)
+{
+    m_slider_hold = time;
+}
+
 TouchAction TouchGesture::down(uint64_t finger, model::Point point, TouchTarget target, double time)
 {
     std::erase_if(m_fingers, [&](const Finger & other) { return other.id == finger; });
@@ -55,7 +59,7 @@ TouchAction TouchGesture::down(uint64_t finger, model::Point point, TouchTarget 
     m_samples.clear();
     remember(point.y, time);
     if (!m_ends_run_on)
-        m_hold_due = time + (target == TouchTarget::Sideways ? GRAB_TIME : HOLD_TIME);
+        m_hold_due = time + (target == TouchTarget::Sideways ? m_slider_hold : HOLD_TIME);
     return {};
 }
 
