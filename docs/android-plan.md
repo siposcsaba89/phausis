@@ -53,7 +53,7 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 | Processor | No code for Intel or AMD processors, so ARM needs no rewrite. `char` has no sign on ARM, so it is compiled with `-fsigned-char`, as on the desktop |
 | C++ library of the NDK r30 | Small samples compile with `append_range`, `std::jthread`, `std::expected`, `std::format` and `from_chars` for floats. **Missing:** time zones and `clock_cast`. `core/local_time.h` stands in for both on every system |
 | Kernels | Finished SPIR-V files. Nothing has to be compiled for the tablet. Its driver accepts all of them since three were rewritten, see [What the tablet taught us](#what-the-tablet-taught-us) |
-| Needed from the graphics chip | Vulkan 1.2, 8- and 16-bit integers and buffers, writing images of any format, linear filters for 32-bit values (`missingFeature()` in `napalm_Vulkan`). Also needed but not checked at the start: `robustBufferAccess`, and `timelineSemaphore` for the window |
+| Needed from the graphics chip | Vulkan 1.2 or 1.1 with extensions, 8- and 16-bit integers and buffers, writing images of any format, linear filters for 32-bit values (`missingFeature()` in `napalm_Vulkan`). Also needed but not checked at the start: `robustBufferAccess`, and `timelineSemaphore` for the window |
 | Files | `core::FileSystem` is an interface, so another one can stand behind it. But it promises to replace a file in one step, a recycle bin and real paths. SQLite, `rawdecode`, `rawio`, the lens and look files open files past it |
 | System | `clients/desktop/src/system` holds what differs: windows, title bar, folders, file browser, colours of the screen, power |
 | Interface | RmlUi documents and styles in `clients/desktop/ui`. All sizes are already in `dp`, and fingers already reach RmlUi. `Ui`, the dialogs and the checks look up about 140 elements by their id in one main document. Its files are read from beside the program, but in an app they are inside the package |
@@ -63,25 +63,31 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 No code checks that one piece of memory has at most 1 GiB on this chip. In A5 the driver also gave images of 1.5 GiB that kept their content. The largest
 supported camera, with 102 MP, needs 779 MiB for one image. Only DNG files from 134 MP on come above 1 GiB.
 
-**An older phone, only read, nothing tried (2026-12-28):** the Galaxy S10e (Exynos 9820, Mali-G76, 5.3 GB, Android 12) has Vulkan 1.1.177. Everything in `missingFeature()` and
+**An older phone (2026-12-28):** the Galaxy S10e (Exynos 9820, Mali-G76, 5.3 GB, Android 12) has Vulkan 1.1.177. Everything in `missingFeature()` and
 `timelineSemaphore` is there: 8-bit values, `float16_int8` and timeline semaphores as extensions of 1.1, and linear filters for 32-bit values. Our kernels are SPIR-V 1.3, which Vulkan 1.1 takes.
-Its limits: 384 threads in a group and 32 KB of shared memory, of which the kernels need 256 and 16 KB, and buffers of at most 256 MiB, where `napalm` gives an error for a larger one. **Whether its driver calculates correctly is still open:** nothing has run on the phone yet.
+Its limits: 384 threads in a group and 32 KB of shared memory, of which the kernels need 256 and 16 KB, and buffers of at most 256 MiB, where `napalm` gives an error for a larger one. Its driver calculates correctly: all tests of the kernels pass, and the first developed photo is the same as on the PC.
 
 What is done for it (branch `older-phones`):
 
 - `napalm_Vulkan` accepts Vulkan 1.1 with `VK_KHR_8bit_storage` and `VK_KHR_shader_float16_int8`. A device with 1.2 is made exactly as before.
 - With 1.1 the instructions of clspv that only describe the kernels are left out, because they need an extension there. All kernels are valid for Vulkan 1.1 with and without them (`spirv-val`).
 - Tried on the PC by treating the GTX 1080 as a device with 1.1: the tests of `napalm_Vulkan` and `render` pass, and two exports are the same files.
-- The triplet `arm64-android31-pixellight` has the libraries for Android 12. With `-DANDROID_PLATFORM=android-31 -DVCPKG_TARGET_TRIPLET=arm64-android31-pixellight`
-  the preset builds the tests, `pixellight-cli` and `pixellight-measure`. Below API 33 the crash report uses `_Unwind_Backtrace`.
+- The triplet `arm64-android31-pixellight` has the libraries for Android 12, and the preset uses it.
 
-What the app needs besides, found while building and reading:
+**The app is one for all devices** and can be installed from Android 12 and Vulkan 1.1 on. It chooses while it runs, and a device with the newer way uses exactly that:
 
-| Where | What |
-|---|---|
-| `collation_android.cpp` | `ucol_*` of the system exist only from API 33, so the window does not build for 31. Below 33 the names must be sorted another way, for example with `java.text.Collator` |
-| `gpu/device.cpp` | It asks for 1.2. With 1.1: timeline semaphores and their functions as extensions (`vkWaitSemaphoresKHR`), VMA told 1.1, and the extensions of `KernelFeatures` |
-| `AndroidManifest.xml`, `build_app.sh` | API 33 as the oldest, and Vulkan 1.2 as a required feature |
+| Where | Newer way | Older way, only where the newer is missing |
+|---|---|---|
+| `gpu/device.cpp` | Vulkan 1.2, as before. Such a chip is preferred when a computer has both | Vulkan 1.1 with `VK_KHR_timeline_semaphore` and the extensions of `KernelFeatures` |
+| `collation_android.cpp` | `ucol_*` of the system from API 33 on | `android.icu.text.Collator` through JNI (`java_collation_android.cpp`) |
+| `crash_linux.cpp` | `backtrace` from API 33 on | `_Unwind_Backtrace` |
+
+- The functions of API 33 are weak symbols behind `__builtin_available`, and the compiler refuses a call without that check. Apart from them the library needs the same 467 symbols
+  of the system as the one built for 33.
+- **On the phone** both ways of sorting give the same keys for 47 names (letters of Hungarian and German, digits, emoji, broken text) in three languages, 2.1 to 2.6 µs for each name instead of 0.3 to 0.4.
+  The test of the crash report passes with the older way.
+- **On the PC,** with the GTX 1080 treated as a device with 1.1, all 133 checks of the editor pass and the validation layer reports nothing.
+- **Still open:** the app is installed on the phone but was not started, because the screen was locked. The newer way of the app built for 31 has not run on Android 13 or later.
 
 ## Questions that decide everything
 
@@ -262,12 +268,12 @@ The libraries were installed into `E:\vcpkg` with this, from a folder without a 
 
 ```sh
 vcpkg install eigen3 nlohmann-json spirv-headers "libjpeg-turbo[turbojpeg]" dng-sdk rmlui "sdl3[core]" "spdlog[core]" sqlite3 volk \
-    vulkan-headers vulkan-memory-allocator zlib gtest --triplet=arm64-android-pixellight --host-triplet=x64-windows \
+    vulkan-headers vulkan-memory-allocator zlib gtest --triplet=arm64-android31-pixellight --host-triplet=x64-windows \
     --overlay-triplets=<PixelLight>/triplets --overlay-ports=<vcpkg_custom_ports>/ports \
     --clean-buildtrees-after-build --clean-packages-after-build
 ```
 
-- **The oldest Android is 13** (API 33), in the triplet and in the preset. The list of calls after a crash (`backtrace`) needs it.
+- **The oldest Android is 12** (API 31), in the triplet, the preset, the manifest and `build_app.sh`. A function of a newer API needs a check while running, in Java `SDK_INT`.
 - **The C++ library is inside the programs** (`c++_static`), so each is one file for A4. In the app, only one of our own libraries may use C++ then.
 - Libraries and programs have pages of 16 KB, checked in the finished files.
 - `dng-sdk` needs `qAndroid=1`, its locks, a repaired error message and `liblog`, which libjxl uses. Both need `ANDROID_ENV=1` for XMP.

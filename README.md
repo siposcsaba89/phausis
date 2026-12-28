@@ -39,6 +39,6 @@ cmake --install build/release-linux-shared --config Release --component release 
 The first build takes long, because vcpkg downloads and builds the libraries. The last step of the workflow runs the tests
 that need no graphics chip.
 
-PixelLight needs a Vulkan 1.2 driver with 8-bit and 16-bit numbers in its calculations. Without a graphics chip it runs on
+PixelLight needs a Vulkan 1.2 driver, or 1.1 with timeline semaphores, with 8-bit and 16-bit numbers in its calculations. Without a graphics chip it runs on
 the processor with llvmpipe (`mesa-vulkan-drivers`), which is slow. The Direct3D driver of WSL (dzn) cannot run it, so WSL
 uses llvmpipe too.
