@@ -268,6 +268,8 @@ add_library(desktop_app STATIC
     src/app/part.h
     src/app/photo_element.cpp
     src/app/photo_element.h
+    src/app/photo_map.cpp
+    src/app/photo_map.h
     src/app/picture_flow.cpp
     src/app/picture_flow.h
     src/app/picture_source.cpp

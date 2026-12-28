@@ -201,6 +201,26 @@ void checkSideBySide(Application & application, Script & script, Report & report
     script.settle();
     report.check("the wheel zooms both", window.view().view().zoom() < 1.0 && window.isTogether(),
         std::format("{:.3f}", window.view().view().zoom()));
+    Rml::Element * map = window.view().elementOf(1)->QuerySelector(".overview");
+    const auto inMap = [&](float x, float y) {
+        const Rml::Vector2f corner = map->GetAbsoluteOffset(Rml::BoxArea::Content), size = map->GetBox().GetSize();
+        return model::Point{corner.x + size.x * x, corner.y + size.y * y};
+    };
+    const bool only_active = map->IsVisible(true) && !window.view().elementOf(0)->QuerySelector(".overview")->IsVisible(true);
+    const double zoom = window.view().view().zoom();
+    script.press(inMap(0.6f, 0.6f));
+    script.settle();
+    const model::Point pressed = window.view().photos().views().view(0).centre();
+    script.move(inMap(0.0f, 0.0f), true);
+    script.release(inMap(0.0f, 0.0f));
+    script.settle();
+    report.check("the map over the active photo moves both, and changes nothing else", only_active && std::abs(pressed.x - 0.6f) < 0.03f &&
+        window.view().photos().views().view(0).region().x == 0.0f && window.isTogether() && window.view().view().zoom() == zoom &&
+        window.state() == "a [c] | c", std::format("{:.3f} {}", pressed.x, window.state()));
+    window.press(SDLK_M);
+    const bool is_hidden = !map->IsVisible(true) && window.notice() != application.texts()("notice.not_side_by_side");
+    window.press(SDLK_M);
+    report.check("M hides the map and shows it again", is_hidden && map->IsVisible(true));
     window.press(SDLK_Z);
     report.check("Z shows the whole photos again", window.view().view().isFit(), "");
 

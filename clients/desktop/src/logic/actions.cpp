@@ -4,14 +4,30 @@
 
 namespace desktop
 {
+namespace
+{
+constexpr int GRID = 1, LARGE = 2, BESIDE = 4, EDITOR = 8;
+
+int placesOf(Scope scope)
+{
+    switch (scope)
+    {
+    case Scope::Gallery: return GRID;
+    case Scope::Large: return LARGE;
+    case Scope::GalleryAndLarge: return GRID | LARGE;
+    case Scope::SideBySide: return BESIDE;
+    case Scope::WholeGallery: return GRID | LARGE | BESIDE;
+    case Scope::Editor: return EDITOR;
+    case Scope::OnePhoto: return BESIDE | EDITOR;
+    case Scope::Everywhere: break;
+    }
+    return GRID | LARGE | BESIDE | EDITOR;
+}
+}
+
 bool overlaps(Scope one, Scope other)
 {
-    const auto is_part = [](Scope place, Scope whole) {
-        return (whole == Scope::GalleryAndLarge && (place == Scope::Gallery || place == Scope::Large)) ||
-            (whole == Scope::WholeGallery && (place == Scope::Gallery || place == Scope::Large || place == Scope::GalleryAndLarge ||
-                place == Scope::SideBySide));
-    };
-    return one == other || one == Scope::Everywhere || other == Scope::Everywhere || is_part(one, other) || is_part(other, one);
+    return (placesOf(one) & placesOf(other)) != 0;
 }
 
 bool fits(const Key & key, const KeyPress & press)

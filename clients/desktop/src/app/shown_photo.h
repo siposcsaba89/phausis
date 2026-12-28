@@ -7,6 +7,7 @@
 #include <app/part.h>
 #include <app/photo_element.h>
 #include <app/preview_pictures.h>
+#include <app/thumbnail_element.h>
 #include <app/rendered_photo.h>
 #include <app/view_thumbnails.h>
 #include <gpu/graphics.h>
@@ -57,6 +58,16 @@ public:
     /// After the view has its size. True when the elements have to be updated again.
     bool place();
 
+    struct Whole
+    {
+        const gpu::UiTexture * texture;
+        model::Size pixels; /// of a texture without smaller levels, otherwise empty
+    };
+    /// The picture of the whole photo, when there is one.
+    std::optional<Whole> whole() const;
+    /// False without one.
+    bool showThumbnail(ThumbnailElement & element) const;
+
     /// The picture on the screen is the one that stays.
     bool isShown() const;
     bool isIdle() const { return isShown() && m_rendered.isIdle(); }
@@ -94,6 +105,7 @@ private:
     std::optional<int32_t> m_limit;
     PreviewPictures::Picture m_shown;
     bool m_has_whole = false; /// from the renderer
+    model::Size m_whole_size; /// of the one from the renderer
     std::optional<model::Rect> m_detail; /// the part of the photo that the renderer has made while it is zoomed in
     bool m_is_missing = false; /// as the window tells it
     bool m_is_rendering = false;

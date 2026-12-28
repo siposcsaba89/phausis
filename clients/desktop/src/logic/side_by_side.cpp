@@ -8,7 +8,7 @@ namespace desktop
 {
 namespace
 {
-constexpr Action ALLOWED[] = {"side_by_side", "beside_left", "beside_right", "beside_previous", "beside_next", "beside_zoom", "take_out",
+constexpr Action ALLOWED[] = {"side_by_side", "beside_left", "beside_right", "beside_previous", "beside_next", "beside_zoom", "toggle_map", "take_out",
     "rate_0", "rate_1", "rate_2", "rate_3", "rate_4", "rate_5", "pick", "reject", "unflag", "toggle_pick", "toggle_reject", "menu",
     "open_selected", "show_editor", "show_gallery", "cancel", "dismiss_notice", "full_screen", "open_manual", "minimise", "maximise", "close"};
 constexpr double BYTES_FOR_PIXEL = 4.0 * 4.0 / 3.0;

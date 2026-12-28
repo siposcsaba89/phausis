@@ -12,7 +12,6 @@ constexpr float LONGEST_WIDTH = 200.0f; /// dp
 constexpr float LONGEST_HEIGHT = 150.0f; /// dp
 constexpr float LARGEST_SHARE = 0.28f; /// of the canvas, so the handle of the comparison stays free
 constexpr float RIGHT = 12.0f; /// dp to the edge of the canvas
-constexpr float BOTTOM = 50.0f; /// dp, above the buttons for the zoom in the editor
 
 bool contains(const PixelRect & area, model::Point point)
 {
@@ -21,7 +20,7 @@ bool contains(const PixelRect & area, model::Point point)
 }
 
 OverviewMap::OverviewMap(View & view, std::function<void()> on_change) :
-    m_view(&view), m_bottom(BOTTOM), m_on_change(std::move(on_change))
+    m_view(&view), m_on_change(std::move(on_change))
 {
 }
 

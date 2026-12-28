@@ -8,6 +8,7 @@
 #include <app/large_view.h>
 #include <app/mark_tasks.h>
 #include <app/part.h>
+#include <app/photo_map.h>
 #include <app/preview_pictures.h>
 #include <app/shown_photo.h>
 #include <app/view_thumbnails.h>
@@ -23,7 +24,8 @@ class SideBySideView final : public Part
 {
 public:
     /// The function is called from another thread when update() has something to do.
-    SideBySideView(const Shared & shared, gpu::Graphics & graphics, LargeView & large, MarkTasks & marks, std::function<void()> on_ready);
+    SideBySideView(const Shared & shared, gpu::Graphics & graphics, LargeView & large, MarkTasks & marks, OverviewMap & map,
+        std::function<void()> on_ready);
 
     void addActions(Actions & actions) override;
     void describe(WindowContent & content) const override;
@@ -46,6 +48,10 @@ public:
     /// The view that the user moves. The others follow it.
     View & view() { return m_photos.views().leader(); }
     const View & view() const { return m_photos.views().leader(); }
+    /// The user moves the active photo.
+    void leadActive() { m_photos.views().lead(m_photos.activePlace()); }
+    /// From pixels of the window to those of its area.
+    model::Point onActive(model::Point point) const;
     /// In pixels of the window, like the next one. False beside the pictures.
     bool press(model::Point point);
     void zoomBy(double factor, model::Point point);
@@ -70,6 +76,7 @@ private:
     struct Place
     {
         ShownPhoto photo;
+        PhotoMap map = {}; /// visible over the active photo
         Rml::Element * root = nullptr;
         Rml::Element * area = nullptr; /// for the picture
         Rml::Element * name = nullptr;
@@ -102,6 +109,7 @@ private:
     gpu::Graphics & m_graphics;
     LargeView & m_large;
     MarkTasks & m_marks;
+    OverviewMap & m_map;
     SideBySide m_photos;
     PreviewPictures m_pictures;
     ViewThumbnails m_thumbnails;

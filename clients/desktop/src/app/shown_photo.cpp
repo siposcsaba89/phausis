@@ -161,7 +161,10 @@ void ShownPhoto::take()
     if (!show(std::move(*made->picture), is_whole ? m_place.whole : m_place.detail))
         return;
     if (is_whole)
+    {
         m_has_whole = true;
+        m_whole_size = made->render.output_size;
+    }
     else
         m_detail = made->render.region;
 }
@@ -186,6 +189,23 @@ model::Size ShownPhoto::measure(bool may_render)
     return {std::max(1, int(std::lround(slot->size.width * scale))), std::max(1, int(std::lround(slot->size.height * scale)))};
 }
 
+std::optional<ShownPhoto::Whole> ShownPhoto::whole() const
+{
+    if (!m_shown && !m_has_whole)
+        return std::nullopt;
+    return Whole{&m_graphics.picture(m_place.whole), m_has_whole ? m_whole_size : model::Size()};
+}
+
+bool ShownPhoto::showThumbnail(ThumbnailElement & element) const
+{
+    ThumbnailStore * store = m_thumbnails.storeOf(m_photo, true);
+    const ThumbnailStore::Slot * slot = store ? store->find(m_photo) : nullptr;
+    if (!slot || !slot->place)
+        return false;
+    store->show(element, *slot);
+    return true;
+}
+
 bool ShownPhoto::place()
 {
     if (m_is_rendering && !m_view.isMoving())
@@ -197,14 +217,11 @@ bool ShownPhoto::place()
     const bool has_picture = m_shown || m_has_whole;
     m_whole_element->place(has_picture ? outlineOf(whole) : PictureOutline());
     m_detail_element->place(m_detail && !showsWhole() ? outlineOf(m_view.place(*m_detail)) : PictureOutline());
-    ThumbnailStore * store = has_picture ? nullptr : m_thumbnails.storeOf(m_photo, true);
-    const ThumbnailStore::Slot * slot = store ? store->find(m_photo) : nullptr;
-    if (!slot || !slot->place)
+    if (has_picture || !showThumbnail(*m_thumbnail_element))
     {
         m_thumbnail_element->clear();
         return false;
     }
-    store->show(*m_thumbnail_element, *slot);
     if (std::exchange(m_thumbnail_place, whole) == whole)
         return false;
     for (const auto & [property, value] : {std::pair(Rml::PropertyId::Left, whole.x), {Rml::PropertyId::Top, whole.y},

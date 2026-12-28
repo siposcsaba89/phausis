@@ -12,10 +12,12 @@ namespace desktop
 class OverviewMap final : public PhotoTool
 {
 public:
+    static constexpr float BOTTOM = 50.0f; /// dp, above the buttons for the zoom in the editor
+
     OverviewMap(View & view, std::function<void()> on_change);
 
     /// Belongs to this view from now on, above so many dp at the lower edge of its canvas. The view has to stay at its address.
-    void follow(View & view, float bottom);
+    void follow(View & view, float bottom = BOTTOM);
 
     /// The user wants to see it. This belongs to the window and not to the edit.
     bool isOn() const;
@@ -35,7 +37,7 @@ public:
     bool cancelDrag() override;
 private:
     View * m_view;
-    float m_bottom;
+    float m_bottom = BOTTOM;
     std::function<void()> m_on_change;
     bool m_is_on = true;
     float m_scale = 1.0f;

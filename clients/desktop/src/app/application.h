@@ -244,6 +244,8 @@ private:
     void leaveCrop();
     /// The open one.
     PhotoTool & photoTool();
+    /// From pixels of the window to those of the photo area that is visible.
+    model::Point pointOnPhoto(model::Point point) const;
     void turn(int quarters);
     void pickWhiteBalance(model::Point point);
 

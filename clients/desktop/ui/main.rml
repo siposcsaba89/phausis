@@ -419,7 +419,7 @@
 </div>
 <div id="beside" class="view" data-class-active="is_side_by_side">
     <div class="shown">
-        <div id="beside-photos" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><div class="place"><div class="area"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="badge"/></div><div class="caption"><div class="name"/><icon class="changed" name="edit"/><stars/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div></div></div>
+        <div id="beside-photos" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><div class="place"><div class="area"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="badge"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div><div class="caption"><div class="name"/><icon class="changed" name="edit"/><stars/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div></div></div>
         <div id="beside-top" data-class-hovered="title_bar_hovered">
             <button class="tool back" data-event-click="act('side_by_side')"><icon name="back"/>[[button.back]]<div class="tip">[[beside.back_tip]]</div></button>
             <div class="window-buttons" data-if="own_title_bar">

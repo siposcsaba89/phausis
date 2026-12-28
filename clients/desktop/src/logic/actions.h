@@ -76,7 +76,8 @@ enum class Scope
     GalleryAndLarge,
     SideBySide, /// photos of the gallery next to each other
     WholeGallery, /// also with both views over it
-    Editor
+    Editor,
+    OnePhoto /// the editor and photos side by side
 };
 
 bool overlaps(Scope one, Scope other);
@@ -207,7 +208,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "zoom_fit", .key = {'0', With::ControlAnyShift}, .while_typing = true, .area = Area::Editor},
     {.name = "zoom_full", .key = {'1', With::ControlAnyShift}, .while_typing = true, .area = Area::Editor},
     {.name = "toggle_zoom", .key = {'z'}, .scope = Scope::Editor, .area = Area::Editor},
-    {.name = "toggle_map", .key = {'m'}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "toggle_map", .key = {'m'}, .scope = Scope::OnePhoto, .area = Area::Editor},
     {.name = "mark_clipping", .key = {'j'}, .scope = Scope::Editor, .area = Area::Editor},
     {.name = "count_visible", .scope = Scope::Editor, .area = Area::Editor},
     {.name = "show_before", .key = {'y'}, .other_key = {'\\'}, .scope = Scope::Editor, .area = Area::Editor},

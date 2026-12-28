@@ -349,7 +349,7 @@ void Application::startParts()
     m_report = &addPart<ReportTasks>(m_options.report_folder);
     addPart<LookTasks>(*m_graphics);
     m_large = &addPart<LargeView>(*m_graphics, m_wake_up.signal());
-    m_side_by_side = &addPart<SideBySideView>(*m_graphics, *m_large, *m_marks, m_wake_up.signal());
+    m_side_by_side = &addPart<SideBySideView>(*m_graphics, *m_large, *m_marks, m_map, m_wake_up.signal());
 }
 
 void Application::run()
@@ -679,11 +679,15 @@ void Application::clickFilmstrip(float x)
 
 void Application::pressLarge(model::Point point)
 {
+    if (isSideBySide())
+        m_side_by_side->leadActive();
+    if (isSideBySide() && m_map.press(pointOnPhoto(point)))
+        return;
     if (!isSideBySide())
         m_large->press(point);
     else if (!m_side_by_side->press(point))
         return;
-    m_pick = m_ui->canvasPoint(point.x, point.y);
+    m_pick = pointOnPhoto(point);
     if (!shownView().isFit())
         m_panning = m_pick;
 }
@@ -898,6 +902,9 @@ void Application::prepare()
     m_flow->updateBefore(m_in_gallery, m_tool);
     if (m_tool == Tool::Crop && !m_crop->isOpen()) // its photo was moved meanwhile
         setTool(Tool::None);
+    if (!m_in_gallery)
+        m_map.follow(m_view);
+    m_map.setScale(windowScale());
     m_large->prepare();
     m_side_by_side->prepare();
     if (const Message notice = m_editor->notice(); notice && ((!isLarge() && notice(m_texts) == m_texts("notice.not_in_large_view")) ||
@@ -1179,7 +1186,7 @@ void Application::handleMotion(SDL_Event & event)
         m_curve->move(m_ui->pointerOnCurve(pointer.x, pointer.y));
     else if (m_editor->isChanging())
         m_editor->moveSlider(m_ui->pointerOnSlider(pointer.x));
-    const model::Point point = m_ui->canvasPoint(pointer.x, pointer.y);
+    const model::Point point = pointOnPhoto(pointer);
     for (PhotoTool * tool : m_photo_tools)
         if (tool->isDragging())
             tool->move(point);
@@ -1235,6 +1242,11 @@ void Application::setTool(Tool tool, bool keep)
     m_tool = tool;
     if (!photoTool().start())
         m_tool = Tool::None;
+}
+
+model::Point Application::pointOnPhoto(model::Point point) const
+{
+    return isSideBySide() ? m_side_by_side->onActive(point) : isLarge() ? m_large->onCanvas(point) : m_ui->canvasPoint(point.x, point.y);
 }
 
 PhotoTool & Application::photoTool()

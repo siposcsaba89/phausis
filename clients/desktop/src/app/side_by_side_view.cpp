@@ -26,12 +26,13 @@ bool isInside(Rml::Element & element, model::Point point)
 }
 
 SideBySideView::SideBySideView(const Shared & shared, gpu::Graphics & graphics, LargeView & large, MarkTasks & marks,
-    std::function<void()> on_ready) :
+    OverviewMap & map, std::function<void()> on_ready) :
     m_shared(shared),
     m_gallery(shared.gallery),
     m_graphics(graphics),
     m_large(large),
     m_marks(marks),
+    m_map(map),
     m_pictures(graphics.device(), shared.workspace.services().source, on_ready),
     m_thumbnails(shared.gallery, shared.ui, graphics.thumbnails()),
     m_places{Place{{shared, graphics, m_pictures, m_thumbnails, m_photos.views().view(0), LEFT, on_ready}},
@@ -110,6 +111,7 @@ void SideBySideView::end(bool returns)
     for (Place & place : m_places)
     {
         place.photo.clear();
+        place.map.hide();
         place.photo.limit(std::nullopt);
     }
     m_thumbnails.clear();
@@ -175,6 +177,11 @@ model::Point SideBySideView::onCanvas(size_t place, model::Point point) const
 {
     const Rml::Vector2f corner = m_places[place].area->GetAbsoluteOffset(Rml::BoxArea::Content);
     return {point.x - corner.x, point.y - corner.y};
+}
+
+model::Point SideBySideView::onActive(model::Point point) const
+{
+    return m_places[m_photos.activePlace()].area ? onCanvas(m_photos.activePlace(), point) : model::Point();
 }
 
 bool SideBySideView::press(model::Point point)
@@ -327,6 +334,7 @@ void SideBySideView::findElements()
         place.shown_sign.clear();
         place.rating = 0;
         place.photo.attach(*place.area);
+        place.map.attach(*place.area->QuerySelector(".overview"));
     }
 }
 
@@ -337,6 +345,7 @@ void SideBySideView::forgetElements()
     {
         place.root = place.area = place.name = place.stars = place.sign = nullptr;
         place.photo.detach();
+        place.map.detach();
     }
 }
 
@@ -388,10 +397,15 @@ bool SideBySideView::sync()
         views.setPhotoSize(i, m_places[i].photo.measure(may_render));
     }
     views.follow();
+    m_map.follow(views.view(m_photos.activePlace()), PhotoMap::BOTTOM);
     bool is_changed = false;
     for (size_t i = 0; i < count; ++i)
     {
         is_changed |= m_places[i].photo.place();
+        if (i == m_photos.activePlace())
+            m_places[i].map.show(m_map, m_places[i].photo);
+        else
+            m_places[i].map.hide();
         is_changed |= showCaption(i);
     }
     return is_changed;

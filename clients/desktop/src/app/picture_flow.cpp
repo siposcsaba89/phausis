@@ -346,7 +346,6 @@ void PictureFlow::placePicture()
 
 void PictureFlow::placeMap()
 {
-    m_map.setScale(m_callbacks.scale());
     const std::optional<PixelRect> place = m_crop_view ? std::nullopt : m_map.place();
     const core::Document * document = m_editor.document();
     const bool is_jpeg = document && document->isOnlyShown();
