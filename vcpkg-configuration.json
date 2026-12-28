@@ -9,7 +9,7 @@
         {
             "kind": "git",
             "repository": "https://github.com/siposcsaba89/vcpkg_custom_ports",
-            "baseline": "d88264387a0c4dee26a1710bc5c4399810d250f1",
+            "baseline": "1bb7ab405328c18231917fcc4264a88f88d34585",
             "packages": [
                 "xmp-toolkit-sdk",
                 "dng-sdk",
