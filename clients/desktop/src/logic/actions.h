@@ -72,8 +72,12 @@ enum class Scope
 {
     Everywhere,
     Gallery,
+    Large, /// the large view of the gallery
+    GalleryAndLarge,
     Editor
 };
+
+bool overlaps(Scope one, Scope other);
 
 /// Where the user finds the keys of an action. Without an area nobody can change them.
 enum class Area
@@ -94,6 +98,7 @@ struct ActionInfo
     bool while_typing = false; /// otherwise the keys belong to the text field
     bool repeats = false; /// while the key is held
     Area area = Area::None;
+    bool in_large = true; /// false: not possible while the large view is open
 };
 
 /// Everything that a button or a key does, with the standard keys. See KeyTable for those of the user.
@@ -101,7 +106,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "open_folder", .key = {'o', With::Control}, .while_typing = true, .area = Area::Program},
     {.name = "open_photo", .key = {'o', With::ControlShift}, .while_typing = true, .area = Area::Program},
     {.name = "import", .key = {'i', With::Control}, .while_typing = true, .area = Area::Program},
-    {.name = "export", .key = {'e', With::Control}, .while_typing = true, .area = Area::Program},
+    {.name = "export", .key = {'e', With::Control}, .while_typing = true, .area = Area::Program, .in_large = false},
     {.name = "show_gallery", .key = {'g'}, .area = Area::Program},
     {.name = "show_editor", .key = {'e'}, .area = Area::Program},
     {.name = "undo", .key = {'z', With::Control}, .while_typing = true, .repeats = true, .area = Area::Program},
@@ -118,11 +123,11 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "close"},
 
     {.name = "copy_settings", .key = {'c', With::Control}, .area = Area::Photos},
-    {.name = "paste_settings", .key = {'v', With::Control}, .area = Area::Photos},
-    {.name = "choose_settings", .key = {'v', With::ControlShift}, .area = Area::Photos},
-    {.name = "rename", .key = {KeyPress::F2}, .area = Area::Photos},
-    {.name = "recycle", .key = {KeyPress::Delete}, .area = Area::Photos},
-    {.name = "menu", .key = {KeyPress::Menu, With::Anything}, .other_key = {KeyPress::F10, With::Shift}, .while_typing = true},
+    {.name = "paste_settings", .key = {'v', With::Control}, .area = Area::Photos, .in_large = false},
+    {.name = "choose_settings", .key = {'v', With::ControlShift}, .area = Area::Photos, .in_large = false},
+    {.name = "rename", .key = {KeyPress::F2}, .area = Area::Photos, .in_large = false},
+    {.name = "recycle", .key = {KeyPress::Delete}, .area = Area::Photos, .in_large = false},
+    {.name = "menu", .key = {KeyPress::Menu, With::Anything}, .other_key = {KeyPress::F10, With::Shift}, .while_typing = true, .in_large = false},
     {.name = "rate_0", .key = {'0'}, .area = Area::Photos}, /// takes the stars away
     {.name = "rate_1", .key = {'1'}, .area = Area::Photos},
     {.name = "rate_2", .key = {'2'}, .area = Area::Photos},
@@ -139,8 +144,8 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "clear_search"},
     {.name = "toggle_folders", .key = {'b', With::ControlAnyShift}, .scope = Scope::Gallery, .while_typing = true, .area = Area::Gallery},
     {.name = "toggle_subfolders", .scope = Scope::Gallery, .area = Area::Gallery},
-    {.name = "toggle_info", .key = {'i'}, .scope = Scope::Gallery, .area = Area::Gallery},
-    {.name = "new_folder", .key = {'n', With::ControlShift}, .while_typing = true, .area = Area::Gallery},
+    {.name = "toggle_info", .key = {'i'}, .scope = Scope::GalleryAndLarge, .area = Area::Gallery},
+    {.name = "new_folder", .key = {'n', With::ControlShift}, .while_typing = true, .area = Area::Gallery, .in_large = false},
     {.name = "collapse_folders"},
     {.name = "tidy_jpegs"},
     {.name = "open_parent", .key = {KeyPress::Backspace}, .scope = Scope::Gallery, .area = Area::Gallery},
@@ -157,7 +162,13 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "measure_sharpness"},
     {.name = "stop_measuring"},
     {.name = "screen_colours"},
-    {.name = "open_selected", .key = {KeyPress::Return}, .scope = Scope::Gallery},
+    {.name = "open_selected", .key = {KeyPress::Return}, .scope = Scope::GalleryAndLarge},
+    {.name = "large_view", .key = {' '}, .scope = Scope::GalleryAndLarge, .area = Area::Gallery}, /// opens and closes it
+    {.name = "large_previous", .key = {KeyPress::Left}, .other_key = {KeyPress::Up}, .scope = Scope::Large, .repeats = true},
+    {.name = "large_next", .key = {KeyPress::Right}, .other_key = {KeyPress::Down}, .scope = Scope::Large, .repeats = true},
+    {.name = "large_first", .key = {KeyPress::Home}, .scope = Scope::Large},
+    {.name = "large_last", .key = {KeyPress::End}, .scope = Scope::Large},
+    {.name = "toggle_filmstrip", .key = {'f'}, .scope = Scope::Large, .area = Area::Gallery},
     {.name = "go_left", .key = {KeyPress::Left}, .scope = Scope::Gallery, .repeats = true},
     {.name = "go_right", .key = {KeyPress::Right}, .scope = Scope::Gallery, .repeats = true},
     {.name = "go_up", .key = {KeyPress::Up}, .scope = Scope::Gallery, .repeats = true},

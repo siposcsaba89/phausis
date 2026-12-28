@@ -82,6 +82,9 @@ void ChangeSteps::step(bool back)
         m_done = 0;
         return end();
     }
-    follow(*job, [describe = group.describe, back](const core::Job & job) { return describe(job, back); });
+    follow(*job, [this, describe = group.describe, back](const core::Job & job) {
+        m_callbacks.on_step(job);
+        return describe(job, back);
+    });
 }
 }

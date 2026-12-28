@@ -248,7 +248,7 @@ void Application::startCore(common::DataLock lock)
     m_explorer = std::make_unique<Explorer>(*m_workspace, *m_settings, m_texts,
         Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .on_folders = [this] {
-                if (m_in_gallery && m_explorer->settings().folders_shown)
+                if (m_in_gallery && !isLarge() && m_explorer->settings().folders_shown)
                     m_reasons.add(DrawReason::Gallery);
             },
             .show = [this](const std::filesystem::path & folder) { showFolder(folder); },
@@ -279,7 +279,8 @@ void Application::startCore(common::DataLock lock)
     m_progress = std::make_unique<JobProgress>(*m_workspace, *m_dialogs, [this] { m_reasons.add(DrawReason::Gallery); });
     m_steps = std::make_unique<ChangeSteps>(*m_workspace, *m_progress,
         ChangeSteps::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
-            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); }});
+            .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
+            .on_step = [this](const core::Job & job) { m_large->showChanged(job); }});
     m_idle_thumbnails = std::make_unique<IdleThumbnails>(*m_gallery);
     m_shared.reset(new Shared{.workspace = *m_workspace,
         .settings = *m_settings,
@@ -296,6 +297,7 @@ void Application::startCore(common::DataLock lock)
         .redraw = [this] { m_reasons.add(DrawReason::Gallery); },
         .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
         .is_in_gallery = [this] { return m_in_gallery; },
+        .is_large = [this] { return isLarge(); },
         .finish_edits = [this] { return finishEdits(); },
         .choose_folder = [this](const auto & start, auto chosen) {
             chooseFolder(m_window.get(), start, m_dialog_open, answerLater(std::move(chosen)));
@@ -344,6 +346,7 @@ void Application::startParts()
     });
     m_report = &addPart<ReportTasks>(m_options.report_folder);
     addPart<LookTasks>(*m_graphics);
+    m_large = &addPart<LargeView>(*m_graphics, m_wake_up.signal());
 }
 
 void Application::run()
@@ -423,6 +426,11 @@ bool Application::isPaused() const
     return !m_image_size && SDL_GetWindowFlags(m_window.get()) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED);
 }
 
+bool Application::isLarge() const
+{
+    return m_large && m_large->isOpen();
+}
+
 bool Application::isMoving() const
 {
     return m_editor->isChanging() || m_view.isMoving() || isPanning();
@@ -438,6 +446,8 @@ bool Application::isSettled() const
     if (!m_editor->opening().empty() || m_paths_done != m_path_number || isMoving() || m_reasons.any() || m_prepared ||
         m_flow->isWaiting() || !m_gallery->isIdle() || !m_steps->isIdle())
         return false;
+    if (isLarge())
+        return m_photo_data->isIdle() && m_large->isIdle() && m_ui->context().GetNextUpdateDelay() > 0.1;
     if (m_in_gallery)
         return m_photo_data->isIdle() && m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
     return m_flow->showsLastRequest() && m_ui->context().GetNextUpdateDelay() > 0.1;
@@ -503,7 +513,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         m_flow->loadAgain();
     if (paused || !m_running)
         return m_running;
-    if (m_in_gallery && m_gallery->hasThumbnails())
+    if (m_in_gallery && !isLarge() && m_gallery->hasThumbnails())
         m_reasons.add(DrawReason::Thumbnails);
 
     if (!m_in_gallery && m_editor->saveState() != m_shown_save_state)
@@ -604,6 +614,10 @@ void Application::clickPhoto(int photo, PhotoClick click)
     case PhotoClick::Toggle: m_gallery->toggle(photo); break;
     case PhotoClick::SelectTo: m_gallery->selectTo(photo, false); break;
     case PhotoClick::AddTo: m_gallery->selectTo(photo, true); break;
+    case PhotoClick::Enlarge:
+        m_gallery->visit(photo);
+        m_large->open();
+        break;
     }
 }
 
@@ -625,6 +639,11 @@ void Application::clickStar(int photo, int star)
 void Application::clickStar(int star)
 {
     m_marks->clickStar(star);
+}
+
+void Application::clickFilmstrip(float x)
+{
+    m_large->clickFilmstrip(x);
 }
 
 void Application::clickFilterStar(int star)
@@ -661,6 +680,7 @@ void Application::openNeighbour(int step)
 void Application::showGallery()
 {
     m_show_opened = false;
+    m_large->close();
     if (m_in_gallery)
         return;
     m_help.clear();
@@ -776,8 +796,10 @@ WindowContent Application::content() const
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.info_shown = m_explorer->settings().info_shown;
-    if (m_in_gallery ? content.info_shown : content.is_jpeg)
+    if (m_in_gallery ? content.info_shown && !isLarge() : content.is_jpeg)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
+    if (isLarge() && content.info_shown && m_gallery->positionOf(m_gallery->current()) >= 0)
+        content.large_details = photoDetailsLine(m_texts, m_gallery->photos()[size_t(m_gallery->current())], *m_photo_data);
     for (const auto & part : m_parts)
         part->describe(content);
     content.own_title_bar = m_own_title_bar;
@@ -818,12 +840,23 @@ void Application::prepare()
     m_flow->updateBefore(m_in_gallery, m_tool);
     if (m_tool == Tool::Crop && !m_crop->isOpen()) // its photo was moved meanwhile
         setTool(Tool::None);
+    m_large->prepare();
+    if (const Message notice = m_editor->notice(); !isLarge() && notice && notice(m_texts) == m_texts("notice.not_in_large_view"))
+        m_editor->dismissNotice();
     m_explorer->prepare();
     m_dialogs->update();
     m_shown_save_state = m_editor->saveState();
     m_ui->show(content());
     m_ui->update();
     m_prepared = true;
+    if (isLarge())
+    {
+        m_hold_until = 0.0;
+        m_ui->gallery().hide(*m_gallery);
+        if (m_large->sync())
+            m_ui->update();
+        return;
+    }
     if (m_in_gallery)
     {
         m_hold_until = 0.0;
@@ -886,6 +919,7 @@ void Application::paint()
     if (!*drawn)
         return;
     ++m_frames;
+    m_large->painted();
     if (m_first_frame == 0.0)
     {
         m_first_frame = system::millisecondsSinceStart();
@@ -1045,12 +1079,13 @@ void Application::handleKey(SDL_Event & event)
 std::optional<Action> Application::actionFor(const SDL_KeyboardEvent & event) const
 {
     const KeyPress press = keyPressOf(event);
-    const std::optional<Action> action = m_keys.find(press, m_in_gallery ? Scope::Gallery : Scope::Editor, m_ui->isTyping());
+    const std::optional<Action> action = m_keys.find(press, isLarge() ? Scope::Large : m_in_gallery ? Scope::Gallery : Scope::Editor,
+        m_ui->isTyping());
     if (!action)
         return action;
     const bool is_for_curve = press.key == KeyPress::Left || press.key == KeyPress::Right || press.key == KeyPress::Delete;
     if ((is_for_curve && !m_in_gallery && m_ui->isOnCurve()) || (*action == "finish_crop" && m_tool != Tool::Crop) ||
-        (press.key == KeyPress::Return && m_ui->isOnButton()))
+        ((press.key == KeyPress::Return || press.key == ' ') && m_ui->isOnButton()))
         return std::nullopt;
     if (*action == "recycle" && m_tool == Tool::Spots)
         return Action("remove_spot");
@@ -1308,6 +1343,8 @@ void Application::zoomTo(double zoom)
 
 void Application::cancel()
 {
+    if (isLarge())
+        return m_large->close();
     if (m_in_gallery && m_explorer->leave())
         return;
     if (std::ranges::any_of(m_photo_tools, &PhotoTool::cancelDrag))
@@ -1397,7 +1434,7 @@ bool Application::finishEdits()
 
 void Application::openContextMenu(const SDL_MouseButtonEvent & event)
 {
-    if (m_dialogs->isOpen())
+    if (m_dialogs->isOpen() || isLarge())
         return;
     const float density = SDL_GetWindowPixelDensity(m_window.get());
     const model::Point point{event.x * density, event.y * density};
@@ -1445,6 +1482,8 @@ bool Application::isWaitingForPhoto()
 
 void Application::act(Action action)
 {
+    if (isLarge() && !action.info().in_large)
+        return m_editor->showNotice(simple("notice.not_in_large_view"));
     m_actions.run(action);
 }
 

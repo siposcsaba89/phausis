@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <ranges>
 
 namespace desktop::gpu
 {
@@ -156,7 +157,11 @@ void PictureDisplay::record(VkCommandBuffer commands, Side & side)
 void PictureDisplay::showPhoto(Side & side, std::shared_ptr<PhotoTexture> photo)
 {
     dropPhoto(side);
-    side.shown_set = &*std::ranges::min_element(m_photo_sets, {}, &PhotoSet::last_use);
+    const auto is_free = [this](const PhotoSet & set) {
+        return std::ranges::none_of(m_sides, [&](const Side & other) { return other.shown_photo && other.shown_set == &set; });
+    };
+    auto free = m_photo_sets | std::views::filter(is_free);
+    side.shown_set = &*std::ranges::min_element(free, {}, &PhotoSet::last_use);
     m_device.wait(side.shown_set->last_use);
     m_renderer.pointPictureSet(side.shown_set->set, photo->view(), m_sampler);
     side.texture.set = side.shown_set->set;

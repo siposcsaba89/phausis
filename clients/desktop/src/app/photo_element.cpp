@@ -35,21 +35,23 @@ void PhotoElement::place(PictureOutline outline)
     m_outdated = true;
 }
 
-void PhotoElement::fit(model::Size picture)
+void PhotoElement::fit(model::Size picture, bool is_centred)
 {
     m_fitted = picture;
+    m_is_centred = is_centred;
     if (picture.width <= 0 || picture.height <= 0)
         return place({});
     const Rml::Vector2f box = GetBox().GetSize(), size(float(picture.width), float(picture.height));
     const Rml::Vector2f shown = (size * std::min(box.x / size.x, box.y / size.y)).Round();
-    place(outlineOf({0.0f, 0.0f, shown.x, shown.y}));
+    const Rml::Vector2f corner = is_centred ? ((box - shown) * 0.5f).Round() : Rml::Vector2f();
+    place(outlineOf({corner.x, corner.y, shown.x, shown.y}));
 }
 
 void PhotoElement::OnResize()
 {
     Element::OnResize();
     if (m_fitted)
-        fit(*m_fitted);
+        fit(*m_fitted, m_is_centred);
 }
 
 void PhotoElement::average(int points, model::Point pixel)

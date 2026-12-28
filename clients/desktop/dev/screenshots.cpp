@@ -324,7 +324,7 @@ void showHistory(Application & application, Script & script, const std::string &
 }
 }
 
-int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder)
+int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder, bool only_large)
 {
     std::filesystem::create_directories(folder);
     const auto save = [&](const std::string & name) {
@@ -338,6 +338,15 @@ int runScreenshots(Application & application, Script & script, const std::filesy
         if (!written)
             std::fprintf(stderr, "%s\n", written.error().message.c_str());
     };
+    if (only_large)
+    {
+        for (const auto & [name, size, scale] : {std::tuple("100", model::Size{1600, 900}, 1.0f), {"125", model::Size{1920, 1200}, 1.25f}, {"small", model::Size{820, 520}, 1.0f}})
+        {
+            application.drawToImage(size, scale);
+            showLargeView(application, script, name, save);
+        }
+        return 0;
+    }
     const std::optional<std::filesystem::path> photo = application.editor().document() ?
         std::optional(application.editor().document()->photo().path) : std::nullopt;
     const bool has_photos = std::ranges::any_of(application.gallery().photos(),

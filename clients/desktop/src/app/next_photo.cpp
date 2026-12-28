@@ -5,11 +5,6 @@
 
 namespace desktop
 {
-namespace
-{
-constexpr size_t NEEDED_MEMORY = size_t(1) << 30;
-}
-
 NextPhoto::NextPhoto(std::shared_ptr<ReadAhead> photos, core::Workspace & workspace, const FileTasks & files,
     const Gallery & gallery) :
     m_photos(std::move(photos)), m_workspace(workspace), m_files(files), m_gallery(gallery)
@@ -26,7 +21,7 @@ void NextPhoto::prepare()
     if (!m_workspace.jobs().isIdle())
         return;
     const std::optional<int> neighbour = m_files.neighbour(m_step);
-    if (!neighbour || !system::hasSparePower() || system::freeMemory() < NEEDED_MEMORY)
+    if (!neighbour || !system::hasSparePower() || !system::hasSpareMemory())
         return drop();
     const model::PhotoId photo{m_gallery.photos()[size_t(*neighbour)].stamp.path};
     if (model::isJpegName(photo.path))

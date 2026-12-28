@@ -165,7 +165,10 @@ struct ThumbnailLoader::State
                 has_no_preview = !model::isJpegName(file.path);
                 return std::unexpected(preview.error());
             }
-            return keep(key, core::upright(core::reduced(std::move(*preview), SIZE), info->orientation));
+            model::Image image = core::upright(core::reduced(std::move(*preview), SIZE), info->orientation);
+            if (info->preview_colours == model::PreviewColours::AdobeRgb)
+                image = core::srgbFromAdobe(std::move(image));
+            return keep(key, std::move(image));
         });
     }
 

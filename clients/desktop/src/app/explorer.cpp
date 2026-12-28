@@ -122,6 +122,12 @@ void Explorer::toggleInfo()
     m_callbacks.on_change();
 }
 
+void Explorer::toggleFilmstrip()
+{
+    m_settings.filmstrip_shown = !m_settings.filmstrip_shown;
+    m_callbacks.on_change();
+}
+
 void Explorer::toggleSubfolders()
 {
     if (isDriveShown())
@@ -316,6 +322,7 @@ void Explorer::addActions(Actions & actions)
         .is_enabled = [this] { return !m_gallery->showsAll(); }});
     actions.add("stop_reading", {[this] { m_gallery->stopReading(); }});
     actions.add("read_again", {[this] { m_gallery->readAgain(); }});
+    actions.add("toggle_filmstrip", {.run = [this] { toggleFilmstrip(); }, .is_on = [this] { return m_settings.filmstrip_shown; }});
     actions.add("toggle_info", {.run = [this] { toggleInfo(); }, .is_on = [this] { return m_settings.info_shown; }});
 
     const auto go = [this](GridMove direction) {

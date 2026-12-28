@@ -199,6 +199,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     gallery.favourites = {allowed, folder / "secret"};
     gallery.sort_by = core::SortBy::Rating;
     gallery.info_shown = false;
+    gallery.filmstrip_shown = false;
     gallery.include_subfolders = true;
     gallery.folders_width = 300.0f;
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {

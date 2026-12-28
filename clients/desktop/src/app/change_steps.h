@@ -22,6 +22,7 @@ public:
     {
         std::function<void()> on_change;
         std::function<void(Message)> tell;
+        std::function<void(const core::Job &)> on_step; /// of Ctrl+Z or Ctrl+Y has ended
     };
     /// What a finished job has taken back or repeated.
     using Describe = std::function<Message(const core::Job & job, bool back)>;

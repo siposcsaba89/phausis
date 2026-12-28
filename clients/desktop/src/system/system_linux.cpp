@@ -103,6 +103,12 @@ size_t freeMemory()
     return 0;
 }
 
+bool hasSpareMemory()
+{
+    constexpr size_t NEEDED = size_t(1) << 30;
+    return freeMemory() >= NEEDED;
+}
+
 bool hasSparePower()
 {
     const SDL_PowerState state = SDL_GetPowerInfo(nullptr, nullptr);

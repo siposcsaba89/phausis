@@ -133,6 +133,12 @@ size_t freeMemory()
     return GlobalMemoryStatusEx(&memory) ? size_t(memory.ullAvailPhys) : 0;
 }
 
+bool hasSpareMemory()
+{
+    constexpr size_t NEEDED = size_t(1) << 30;
+    return freeMemory() >= NEEDED;
+}
+
 bool hasSparePower()
 {
     SYSTEM_POWER_STATUS power{};

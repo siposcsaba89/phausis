@@ -35,6 +35,8 @@ double millisecondsSinceStart();
 size_t privateMemory();
 /// Main memory that the computer has left, in bytes.
 size_t freeMemory();
+/// Enough of it for work that nobody asked for yet.
+bool hasSpareMemory();
 /// Work that nobody asked for needs it. False on battery and while the system saves energy.
 bool hasSparePower();
 }

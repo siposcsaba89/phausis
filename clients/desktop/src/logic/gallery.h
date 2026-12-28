@@ -89,6 +89,10 @@ public:
     void search(const std::string & text);
     void filter(const core::PhotoFilter & filter);
     void sort(const PhotoSort & sort);
+    /// Until releaseOrder() no photo moves, comes or is filtered out. Only those that are gone from the disk leave.
+    void holdOrder();
+    /// When the current photo does not fit the filter any more, its neighbour becomes the current one.
+    void releaseOrder();
 
     /// Null before the first folder. It stays while all photos are shown.
     const std::optional<std::filesystem::path> & folder() const;
@@ -269,6 +273,8 @@ private:
     core::Time m_ordered_at = {};
     core::Time m_facts_at = {}; /// then the next ones are taken
     std::optional<core::Time> m_reorder_at;
+    bool m_is_held = false;
+    bool m_is_order_outdated = false; /// while it is held
     PhotoSelection m_selection;
     std::optional<model::PhotoId> m_to_visit; /// as soon as it is listed
     std::unordered_set<std::filesystem::path::string_type> m_to_select;

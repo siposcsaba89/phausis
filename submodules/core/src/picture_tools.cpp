@@ -1,9 +1,11 @@
 #include "core/picture_tools.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <span>
 #include <vector>
+#include <color/srgb.h>
 
 namespace core
 {
@@ -122,5 +124,32 @@ model::Image reduced(model::Image image, int32_t longest_side)
 model::Image halved(const model::Image & image)
 {
     return resized(image, {(image.size.width + 1) / 2, (image.size.height + 1) / 2});
+}
+
+model::Image srgbFromAdobe(model::Image image)
+{
+    constexpr size_t STEPS = 1 << 14; // a step is less than one of the 255 values, also near black
+    static const auto linear = [] {
+        std::array<float, 256> table;
+        for (size_t i = 0; i < table.size(); ++i)
+            table[i] = std::pow(float(i) / 255.0f, 563.0f / 256.0f);
+        return table;
+    }();
+    static const auto encoded = [] {
+        std::array<std::byte, STEPS + 1> table;
+        for (size_t i = 0; i < table.size(); ++i)
+            table[i] = std::byte(std::lround(color::srgbEncode(float(i) / STEPS) * 255.0f));
+        return table;
+    }();
+    const auto encode = [](float value) { return encoded[size_t(std::clamp(value, 0.0f, 1.0f) * STEPS + 0.5f)]; };
+    for (size_t i = 0; i + CHANNELS <= image.pixels.size(); i += CHANNELS)
+    {
+        std::byte * pixel = image.pixels.data() + i;
+        const float red = linear[size_t(pixel[0])], green = linear[size_t(pixel[1])], blue = linear[size_t(pixel[2])];
+        pixel[0] = encode(1.3982833f * red - 0.3982833f * green);
+        pixel[1] = encode(green);
+        pixel[2] = encode(1.0429383f * blue - 0.0429383f * green);
+    }
+    return image;
 }
 }

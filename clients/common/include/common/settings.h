@@ -25,6 +25,7 @@ struct GallerySettings
     float folders_width = 240.0f; /// at 100 %
     bool include_subfolders = false;
     bool info_shown = true; /// the data of the selected photo
+    bool filmstrip_shown = true; /// the small photos in the large view
     float thumbnail_size = 208.0f;
     core::SortBy sort_by = core::SortBy::Time;
     bool descending = true;

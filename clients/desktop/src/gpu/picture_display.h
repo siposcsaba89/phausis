@@ -20,6 +20,7 @@ enum class PictureSide
     Map, /// the small whole photo
     DialogUpper,
     DialogLower,
+    Large, /// the large view of the gallery
     Count
 };
 
@@ -93,6 +94,6 @@ private:
     std::array<Side, size_t(PictureSide::Count)> m_sides;
     std::array<DisplaySet, DisplayPictures::COUNT> m_display_sets;
     OwnedSampler m_sampler; /// for photos
-    std::array<PhotoSet, COUNT> m_photo_sets;
+    std::array<PhotoSet, UiRenderer::FRAMES_IN_FLIGHT + size_t(PictureSide::Count)> m_photo_sets;
 };
 }

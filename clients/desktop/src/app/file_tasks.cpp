@@ -192,6 +192,9 @@ void FileTasks::showPhotoMenu(model::Point place)
                     m_callbacks.open_photo(photo);
             },
             .keys = "Enter"});
+    if (m_shared.is_in_gallery())
+        items.push_back({.label = texts("menu.large_view"), .action = [this] { m_shared.actions.run("large_view"); },
+            .keys = m_shared.keyOf("large_view")});
     const Photos current = m_shared.currentPhoto();
     const auto settings = [&](std::string_view label, SettingsAction action, const Photos & of, std::string keys, bool is_enabled) {
         items.push_back({.label = texts(label),

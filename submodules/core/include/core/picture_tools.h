@@ -14,4 +14,6 @@ model::Image withoutBars(model::Image image);
 model::Image reduced(model::Image image, int32_t longest_side);
 /// Odd sides are rounded up.
 model::Image halved(const model::Image & image);
+/// Colours that sRGB does not have are clipped.
+model::Image srgbFromAdobe(model::Image image);
 }

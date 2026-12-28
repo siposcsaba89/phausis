@@ -49,3 +49,17 @@ TEST(Thumbnail, IsTheMeanOfTheArea)
     EXPECT_EQ(reduced(numbered({30, 20}), 100).size, (model::Size{30, 20}));
     EXPECT_EQ(halved(numbered({5, 3})).size, (model::Size{3, 2}));
 }
+
+TEST(Thumbnail, ChangesFromAdobeRgbToSrgb)
+{
+    const auto converted = [](int red, int green, int blue) {
+        const auto pixels = srgbFromAdobe({{1, 1}, model::OutputFormat::Rgb8, {std::byte(red), std::byte(green), std::byte(blue)}}).pixels;
+        return std::vector{int(pixels[0]), int(pixels[1]), int(pixels[2])};
+    };
+    EXPECT_EQ(converted(0, 0, 0), (std::vector{0, 0, 0}));
+    EXPECT_EQ(converted(255, 255, 255), (std::vector{255, 255, 255}));
+    EXPECT_EQ(converted(0, 255, 0), (std::vector{0, 255, 0}));
+    const std::vector<int> red = converted(200, 100, 100);
+    EXPECT_GT(red[0], 220) << "the same number is a stronger red in Adobe RGB";
+    EXPECT_NEAR(red[1], 99, 2);
+}

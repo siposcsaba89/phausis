@@ -27,7 +27,7 @@ struct Shared
 {
     using Photos = std::vector<model::PhotoId>;
 
-    /// The selected photos of the gallery, or the open one.
+    /// The selected photos of the gallery, or the one that fills the window.
     Photos chosenPhotos() const;
     /// The current one of them, or nothing.
     Photos currentPhoto() const;
@@ -50,6 +50,7 @@ struct Shared
     std::function<void()> redraw;
     std::function<void(Message)> tell;
     std::function<bool()> is_in_gallery;
+    std::function<bool()> is_large; /// the large view of the gallery is open
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
     std::function<bool()> finish_edits;
     /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.

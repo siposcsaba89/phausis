@@ -148,7 +148,15 @@ int measureSlider(Application & application, Script & script);
 int measureBrowsing(Application & application, Script & script);
 /// Eight photos forward and back, then quick keys and 20 s at rest. For the first photo in a folder with ten.
 int measureNextPhoto(Application & application, Script & script);
-int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder);
+void checkLargeView(Application & application, Script & script, class Report & report);
+/// Opening the large view and going to the next photo. For a folder with some photos that have no edits. Only reads.
+int measureLargeView(Application & application, Script & script);
+/// The largest preview in two photos of each subfolder: its size, and the time to read and decode it. Needs no window.
+int measurePreviews(const std::filesystem::path & folder);
+/// All photos of the folder, so it should have only a few.
+void showLargeView(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
+int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder, bool only_large = false);
 /// For the user manual, from the photos that tools/manual_pictures.py prepares.
 int takeManualPictures(Application & application, Script & script, const std::filesystem::path & folder);
 }

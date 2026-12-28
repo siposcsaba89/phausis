@@ -1,0 +1,83 @@
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
+#include "app/filmstrip.h"
+#include "app/part.h"
+#include "app/photo_element.h"
+#include "app/preview_pictures.h"
+#include "app/thumbnail_store.h"
+#include "gpu/graphics.h"
+#include "logic/gallery.h"
+
+namespace desktop
+{
+/// The current photo of the gallery over the whole window. The order of the gallery stands still while it is open.
+class LargeView final : public Part
+{
+public:
+    /// The function is called from another thread when update() has something to do.
+    LargeView(const Shared & shared, gpu::Graphics & graphics, std::function<void()> on_ready);
+    ~LargeView() override;
+
+    void addActions(Actions & actions) override;
+    void describe(WindowContent & content) const override;
+    void update() override;
+
+    /// Does nothing without a current photo.
+    void open();
+    void close();
+    bool isOpen() const { return m_is_open; }
+    /// Closes when the photo has gone, and asks for the pictures. Before the elements are updated.
+    void prepare();
+    /// Puts the pictures into the elements. After they were updated. True when they have to be updated again.
+    bool sync();
+    /// Goes to the photo at this place of the filmstrip.
+    void clickFilmstrip(float x);
+    const Filmstrip & filmstrip() const { return m_filmstrip; }
+    /// The frame is on the screen, so there is time for the next photo.
+    void painted();
+    /// Goes to the photo that Ctrl+Z or Ctrl+Y has changed.
+    void showChanged(const core::Job & job);
+
+    /// The picture on the screen is the one that stays.
+    bool isShown() const;
+    /// Nothing is loading, also not the next photo.
+    bool isIdle() const;
+    /// The picture stored in the file is on the screen, not only the thumbnail.
+    bool showsPreview() const { return m_shown != nullptr; }
+private:
+    const GalleryPhoto & photo() const;
+    bool hasPreview(int photo) const;
+    PreviewPictures::Wanted wanted(int photo) const;
+    /// Null without a preview or while it is loading.
+    PreviewPictures::Picture picture() const;
+    bool isPreviewMissing() const;
+    void goTo(std::optional<int> photo, int direction);
+    void takeThumbnails();
+    void askForThumbnails();
+    /// In this view or in the grid. Null when it was not loaded.
+    ThumbnailStore * storeOf(int photo, bool with_old = false) const;
+    void findElements();
+
+    const Shared & m_shared;
+    Gallery & m_gallery;
+    gpu::Graphics & m_graphics;
+    PreviewPictures m_pictures;
+    std::unique_ptr<ThumbnailStore> m_thumbnails;
+    bool m_is_open = false;
+    uint64_t m_list = 0;
+    int m_photo = -1;
+    int m_direction = 1;
+    bool m_reads_ahead = false;
+    std::vector<int> m_near; /// photos whose thumbnails are kept, the most important first
+    PreviewPictures::Picture m_shown;
+    bool m_is_missing = false; /// as the window tells it
+    Rml::ElementDocument * m_document = nullptr;
+    PhotoElement * m_picture_element = nullptr;
+    ThumbnailElement * m_thumbnail_element = nullptr;
+    Filmstrip m_filmstrip;
+};
+}

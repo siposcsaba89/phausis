@@ -24,6 +24,7 @@
 #include "app/idle_thumbnails.h"
 #include "app/import_dialog.h"
 #include "app/job_progress.h"
+#include "app/large_view.h"
 #include "app/main_loop.h"
 #include "app/mark_tasks.h"
 #include "app/next_photo.h"
@@ -124,6 +125,7 @@ public:
     core::Workspace & workspace() { return *m_workspace; }
     Dialogs & dialogs() { return *m_dialogs; }
     const Shared & shared() const { return *m_shared; }
+    LargeView & large() { return *m_large; }
     bool isInGallery() const { return m_in_gallery; }
     Tool tool() const { return m_tool; }
     const View & view() const { return m_view; }
@@ -184,6 +186,7 @@ private:
     void clickTile(int tile, PhotoClick click) override;
     void clickStar(int photo, int star) override;
     void clickStar(int star) override;
+    void clickFilmstrip(float x) override;
     void clickFilterStar(int star) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
@@ -239,6 +242,8 @@ private:
     void pickWhiteBalance(model::Point point);
 
     bool isPaused() const;
+    /// The large view of the gallery is open.
+    bool isLarge() const;
     bool isMoving() const;
     /// The pointer moves the visible part.
     bool isPanning() const;
@@ -296,6 +301,7 @@ private:
     FileTasks * m_files = nullptr;
     ImportDialog * m_import = nullptr;
     ReportTasks * m_report = nullptr;
+    LargeView * m_large = nullptr;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureFlow> m_flow;
     std::unique_ptr<RestingPhoto> m_resting_photo;

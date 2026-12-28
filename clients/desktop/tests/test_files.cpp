@@ -1,9 +1,12 @@
 #include <format>
 #include <fstream>
 #include <set>
+#include <thread>
+#include <core/photo_changes.h>
 #include <gtest/gtest.h>
 #include <logic/editor.h>
 #include <logic/folder_tree.h>
+#include <logic/gallery.h>
 #include <logic/photo_listing.h>
 #include "text_support.h"
 #include "workspace_support.h"
@@ -62,6 +65,66 @@ TEST_F(FollowTest, ARemovedPhotoCloses)
     moveTo({});
     EXPECT_EQ(editor.document(), nullptr);
     EXPECT_GT(editor.photoNumber(), number);
+}
+
+class GalleryTest : public WorkspaceTest
+{
+protected:
+    GalleryTest() : folder(fs::temp_directory_path() / std::format("pixellight_gallery_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count()))
+    {
+        fs::create_directories(folder);
+        folder = fs::canonical(folder);
+        for (const char * name : {"a.CR2", "b.CR2", "c.CR2"})
+            addPhoto({folder / name});
+        gallery = std::make_unique<Gallery>(*workspace, ThumbnailServices{.source = source},
+            Gallery::Callbacks{.on_change = [] {}, .on_problem = [](Message) {}, .on_ready = [] {}});
+        gallery->sort({SortBy::Name, false});
+        gallery->openFolder(folder);
+        waitUntil([&] { return !gallery->isListing(); });
+    }
+    ~GalleryTest() override
+    {
+        gallery.reset();
+        fs::remove_all(folder);
+    }
+
+    void waitUntil(const std::function<bool()> & reached)
+    {
+        for (int i = 0; i < 1000 && !reached(); ++i)
+        {
+            settle();
+            gallery->update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        ASSERT_TRUE(reached());
+    }
+    void reject(int photo)
+    {
+        const std::vector<model::PhotoId> photos{{gallery->photos()[size_t(photo)].stamp.path}};
+        ASSERT_TRUE(core::startMarking(*workspace, photos, {.flag = core::Flag::Rejected}).has_value());
+        waitUntil([&] { return gallery->photos()[size_t(photo)].mark.flag == core::Flag::Rejected; });
+    }
+
+    fs::path folder;
+    std::unique_ptr<Gallery> gallery;
+};
+
+TEST_F(GalleryTest, TheOrderStandsStillWhileItIsHeld)
+{
+    gallery->filter({.flags = {core::Flag::None}});
+    const std::vector<int> before = gallery->shown();
+    ASSERT_EQ(before.size(), 3u);
+    gallery->select(before[1]);
+    gallery->holdOrder();
+    reject(before[1]);
+    EXPECT_FALSE(gallery->nextDeadline()) << "nothing may wake the window for an order that is held";
+    gallery->update();
+    EXPECT_EQ(gallery->shown(), before);
+    EXPECT_EQ(gallery->current(), before[1]);
+    gallery->releaseOrder();
+    EXPECT_EQ(gallery->shown(), (std::vector{before[0], before[2]}));
+    EXPECT_EQ(gallery->current(), before[2]);
 }
 
 TEST(FolderPanel, CollapsesAndShowsNewFolders)

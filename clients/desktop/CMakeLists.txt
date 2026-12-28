@@ -229,6 +229,9 @@ add_library(desktop_app STATIC
     src/app/key_page.h
     src/app/language_tasks.cpp
     src/app/language_tasks.h
+    src/app/filmstrip.cpp
+    src/app/large_view.cpp
+    src/app/large_view.h
     src/app/look_list.cpp
     src/app/look_list.h
     src/app/look_pictures.cpp
@@ -255,6 +258,8 @@ add_library(desktop_app STATIC
     src/app/picture_source.h
     src/app/preset_tasks.cpp
     src/app/preset_tasks.h
+    src/app/preview_pictures.cpp
+    src/app/preview_pictures.h
     src/app/rename_dialog.cpp
     src/app/rename_dialog.h
     src/app/report_tasks.cpp
@@ -357,6 +362,7 @@ if (BUILD_DESKTOP_DEV)
         dev/jpeg_checks.cpp
         dev/look_checks.cpp
         dev/manual_pictures.cpp
+        dev/large_checks.cpp
         dev/mark_checks.cpp
         dev/measure.cpp
         dev/overview_checks.cpp

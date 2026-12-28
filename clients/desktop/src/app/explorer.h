@@ -52,6 +52,7 @@ public:
     void toggleSubfolders();
     void openParent();
     void toggleInfo();
+    void toggleFilmstrip();
     /// Drives can come and go, and nobody tells.
     void refreshDrives();
     void addActions(Actions & actions);

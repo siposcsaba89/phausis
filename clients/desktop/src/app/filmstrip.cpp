@@ -1,0 +1,128 @@
+#include "app/filmstrip.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+#include <RmlUi/Core/ElementDocument.h>
+
+namespace desktop
+{
+void Filmstrip::attach(Rml::Element & strip)
+{
+    m_strip = &strip;
+    m_pattern = strip.RemoveChild(strip.GetFirstChild());
+    m_cells.clear();
+    m_cells.push_back(createCell());
+    m_strip->GetOwnerDocument()->UpdateDocument();
+}
+
+void Filmstrip::fit(const Gallery & gallery)
+{
+    m_photos.clear();
+    m_width = m_strip->IsVisible(true) ? m_strip->GetClientWidth() : 0.0f;
+    m_cell_width = m_cells.front().root->GetOffsetWidth();
+    const int current = gallery.positionOf(gallery.current());
+    if (m_width <= 0.0f || m_cell_width <= 0.0f || current < 0)
+        return;
+    m_around = std::max(0, int(std::ceil((m_width / m_cell_width - 1.0f) * 0.5f)));
+    m_photos.push_back(gallery.current());
+    for (int step = 1; step <= m_around; ++step)
+        for (const int position : {current + step, current - step})
+            if (position >= 0 && position < int(gallery.shown().size()))
+                m_photos.push_back(gallery.shown()[size_t(position)]);
+}
+
+bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore *(int photo)> & store_of)
+{
+    if (m_photos.empty())
+        return false;
+    bool is_changed = false;
+    const size_t count = size_t(2 * m_around + 1);
+    if (m_cells.size() != count)
+    {
+        for (; m_cells.size() > count; m_cells.pop_back())
+            m_strip->RemoveChild(m_cells.back().root);
+        for (Cell & cell : m_cells)
+            hide(cell);
+        while (m_cells.size() < count)
+            m_cells.push_back(createCell());
+        is_changed = true;
+    }
+    const int current = gallery.positionOf(gallery.current());
+    for (int position = current - m_around; position <= current + m_around; ++position)
+    {
+        Cell & cell = m_cells[size_t(position + int(count)) % count];
+        if (position < 0 || position >= int(gallery.shown().size()))
+        {
+            if (cell.photo >= 0)
+            {
+                hide(cell);
+                is_changed = true;
+            }
+            continue;
+        }
+        const int index = gallery.shown()[size_t(position)];
+        const GalleryPhoto & photo = gallery.photos()[size_t(index)];
+        const float left = std::round(m_width * 0.5f + (float(position - current) - 0.5f) * m_cell_width);
+        const bool other_photo = std::exchange(cell.photo, index) != index;
+        if (other_photo)
+            cell.root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Visible));
+        if (other_photo || cell.left != left)
+        {
+            cell.left = left;
+            cell.root->SetProperty(Rml::PropertyId::Left, Rml::Property(left, Rml::Unit::PX));
+            is_changed = true;
+        }
+        const auto set = [&](const char * name, bool is_set) {
+            is_changed |= cell.root->IsClassSet(name) != is_set;
+            cell.root->SetClass(name, is_set);
+        };
+        set("current", position == current);
+        set("rated", photo.mark.rating > 0);
+        set("picked", photo.mark.flag == core::Flag::Picked);
+        set("rejected", photo.mark.flag == core::Flag::Rejected);
+        if (std::exchange(cell.rating, photo.mark.rating) != photo.mark.rating)
+            cell.stars->SetAttribute("rating", photo.mark.rating);
+
+        ThumbnailStore * store = store_of(index);
+        const ThumbnailStore::Slot * slot = store ? store->find(index) : nullptr;
+        const std::optional<gpu::ThumbnailAtlas::Place> place = slot ? slot->place : std::nullopt;
+        if (!place)
+            cell.picture->clear();
+        else if (other_photo || cell.shown != place || cell.shown_version != slot->version)
+            store->show(*cell.picture, *slot);
+        cell.shown = place;
+        cell.shown_version = slot ? slot->version : 0;
+    }
+    return is_changed;
+}
+
+std::optional<int> Filmstrip::photoAt(const Gallery & gallery, float x) const
+{
+    if (m_photos.empty())
+        return std::nullopt;
+    const float from_middle = x - m_strip->GetAbsoluteOffset(Rml::BoxArea::Padding).x - m_width * 0.5f;
+    return gallery.neighbour(int(std::round(from_middle / m_cell_width)));
+}
+
+Rml::Element * Filmstrip::elementOf(int photo) const
+{
+    const auto cell = std::ranges::find(m_cells, photo, &Cell::photo);
+    return photo >= 0 && cell != m_cells.end() ? cell->root : nullptr;
+}
+
+Filmstrip::Cell Filmstrip::createCell()
+{
+    Cell cell;
+    cell.root = m_strip->AppendChild(m_pattern->Clone());
+    cell.picture = rmlui_dynamic_cast<ThumbnailElement *>(cell.root->QuerySelector("thumbnail"));
+    cell.stars = rmlui_dynamic_cast<StarsElement *>(cell.root->QuerySelector("stars"));
+    return cell;
+}
+
+void Filmstrip::hide(Cell & cell)
+{
+    cell.photo = -1;
+    cell.root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Hidden));
+}
+}

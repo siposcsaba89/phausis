@@ -404,6 +404,8 @@ folder; `--check-panel <photo>` and then `--check-panel-restarted <photo>`, both
 `--measure` and `--screenshots <folder>` do what they say. They use their own input events and ignore the real mouse.
 The checks and screenshots run without a visible window. `--show-window` shows it, which also checks maximising, full screen and minimising: use it after a
 change to the window itself. `--measure` and `--check-scrolling` always show it, because their times depend on the screen.
+`--measure-previews <folder>` reads the largest previews of two photos in each subfolder; `--measure-large-view <folder>` times the large view of the gallery,
+and `--screenshots <folder> --only-large-view <photos>` takes only its pictures; it gives marks and takes them back, so use copies.
 `--check-gallery <folder>` changes edits in that folder, so use copies; `--check-scrolling <folder>` only reads. `--cache <file>` keeps the
 thumbnails of the user out of all this.
 
@@ -2413,3 +2415,29 @@ with `<photos1>` and so on, and the names of the user and the computer. Dumps an
 
 `pixellight_dev --crash read|throw|worker|stack|abort|kill` crashes on purpose, and `--check-report` with the same data folder then checks the notice and writes a
 report into `desktop` of the data folder.
+
+## Large view of the gallery (packages G2a, G2b and G2c)
+
+**Stored previews**, measured on 2026-12-28 with `--measure-previews build/db/raw`, two photos per camera, files already in the memory of Windows:
+
+| Camera | Largest preview | Read and decode |
+|---|---|---|
+| Canon EOS 700D | 5184 x 3456 | 97 to 118 ms |
+| E-M10 Mark II, E-M1 Mark II | 3200 x 2400 | 35 to 57 ms |
+| ILCE-6300, 7M2, 7M3, 7M4 | 1616 x 1080, or 1920 x 1080 for 16:9 | 8 to 15 ms |
+
+So the previews of these Sony cameras are too small for a 4K screen and for 100 %. Changing Adobe RGB to sRGB takes about as long as decoding.
+
+- `app/large_view.*` is the view, `app/preview_pictures.*` reads the previews on a thread of their drive and puts them into textures there. Only the shown photo and,
+  after it was drawn, the next one in the direction of travel are kept. Nothing is read ahead while `system::hasSpareMemory()` is false.
+- `app/filmstrip.*` has elements only for the photos in sight. A photo keeps its element while it moves, so a step changes the content of one and the place of
+  the others. The sizes are in `gallery.rcss`, the code measures them. The view asks for the thumbnails: first those of the shown photo and its neighbours, then
+  the others from the middle outwards, and takes the ones that the grid still has. A click counts by its place, because the elements move under the pointer.
+- `photoDetailsLine()` begins with the date and the exposure, so a narrow window cuts the camera and the lens, and the tip has everything. Until the file is read,
+  after `PhotoData::PAUSE`, only the date is there.
+- An edited photo, or one without a preview, shows its thumbnail enlarged, with a sign. Nothing is rendered yet.
+- `Gallery::holdOrder()` keeps the order while the view is open, `releaseOrder()` makes it again. New photos in the folder appear only then.
+- `Shared::chosenPhotos()` gives only the shown photo while the view is open, whatever is selected. Actions with `ActionInfo::in_large = false` are blocked and say so.
+- `PictureDisplay` chooses only descriptor sets that no side is showing. Otherwise a few photos in the large view would take the one of the small map in the editor.
+- Thumbnails in Adobe RGB are converted too, so the key of stored previews in the photo cache has changed: thumbnails of unedited photos are made once more.
+  Those of a camera on the cable or a card before the import are not converted, because their colours are not known there.

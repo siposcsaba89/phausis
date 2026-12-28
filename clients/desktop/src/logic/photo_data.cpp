@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <format>
 #include <string_view>
 #include <utility>
 #include <core/file_system.h>
@@ -38,6 +39,29 @@ std::string shortNumber(const Texts & texts, double value)
 {
     const double rounded = std::round(value * 10.0) / 10.0;
     return texts.number(rounded, rounded == std::round(rounded) ? 0 : 1);
+}
+
+struct CaptureTexts
+{
+    std::string camera;
+    std::string lens;
+    std::string focal_length;
+    std::string shutter;
+    std::string aperture;
+    std::string iso;
+};
+
+CaptureTexts textsOf(const Texts & texts, const model::Metadata & metadata)
+{
+    const auto text = [&](std::string_view key, double value) {
+        return texts(key, {{"number", shortNumber(texts, value)}});
+    };
+    return {.camera = core::cameraName(metadata),
+        .lens = metadata.lens,
+        .focal_length = metadata.focal_length ? text("format.millimetres", *metadata.focal_length) : std::string(),
+        .shutter = metadata.shutter_seconds ? shutterText(texts, *metadata.shutter_seconds) : std::string(),
+        .aperture = metadata.aperture ? text("format.aperture", *metadata.aperture) : std::string(),
+        .iso = metadata.iso ? std::to_string(*metadata.iso) : std::string()};
 }
 }
 
@@ -125,6 +149,19 @@ std::string shutterText(const Texts & texts, double seconds)
     return texts("format.seconds", {{"number", seconds < 10.0 ? shortNumber(texts, seconds) : texts.number(seconds, 0)}});
 }
 
+std::string photoDetailsLine(const Texts & texts, const GalleryPhoto & photo, const PhotoData & data)
+{
+    std::string line = photo.capture_time ? texts.date(*photo.capture_time) : std::string();
+    if (!data.isKnown(photo.stamp) || !data.data())
+        return line;
+    const CaptureTexts capture = textsOf(texts, data.data()->metadata);
+    const std::string iso = capture.iso.empty() ? std::string() : std::format("{} {}", texts("info.iso"), capture.iso);
+    for (const std::string & part : {capture.shutter, capture.aperture, iso, capture.focal_length, capture.camera, capture.lens})
+        if (!part.empty())
+            line += std::format("{}{}", line.empty() ? "" : "  \xC2\xB7  ", part);
+    return line;
+}
+
 void describePhotoData(WindowContent & content, const Texts & texts, const Gallery & gallery, const PhotoData & data)
 {
     if (gallery.positionOf(gallery.current()) < 0)
@@ -146,24 +183,17 @@ void describePhotoData(WindowContent & content, const Texts & texts, const Galle
         if (!value.empty())
             content.info_rows.push_back({texts(label), is_known ? std::move(value) : std::string()});
     };
-    const auto text = [&](std::string_view key, double value) {
-        return texts(key, {{"number", shortNumber(texts, value)}});
-    };
     if (photo.capture_time)
         add("info.time", texts.date(*photo.capture_time));
     if (const std::optional<CaptureData> & read = data.data())
     {
-        const model::Metadata & metadata = read->metadata;
-        addRead("info.camera", core::cameraName(metadata));
-        addRead("info.lens", metadata.lens);
-        if (metadata.focal_length)
-            addRead("info.focal_length", text("format.millimetres", *metadata.focal_length));
-        if (metadata.shutter_seconds)
-            addRead("info.shutter", shutterText(texts, *metadata.shutter_seconds));
-        if (metadata.aperture)
-            addRead("info.aperture", text("format.aperture", *metadata.aperture));
-        if (metadata.iso)
-            addRead("info.iso", std::to_string(*metadata.iso));
+        const CaptureTexts capture = textsOf(texts, read->metadata);
+        addRead("info.camera", capture.camera);
+        addRead("info.lens", capture.lens);
+        addRead("info.focal_length", capture.focal_length);
+        addRead("info.shutter", capture.shutter);
+        addRead("info.aperture", capture.aperture);
+        addRead("info.iso", capture.iso);
         if (read->size.width > 0)
             addRead("info.size", texts("format.pixels", {{"width", std::to_string(read->size.width)},
                 {"height", std::to_string(read->size.height)}}));

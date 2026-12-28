@@ -10,13 +10,13 @@ namespace
 constexpr std::pair<uint32_t, std::string_view> SPECIAL_KEYS[] = {{KeyPress::F1, "f1"}, {KeyPress::F2, "f2"},
     {KeyPress::F3, "f3"}, {KeyPress::F4, "f4"}, {KeyPress::F5, "f5"}, {KeyPress::F6, "f6"}, {KeyPress::F7, "f7"},
     {KeyPress::F8, "f8"}, {KeyPress::F9, "f9"}, {KeyPress::F10, "f10"}, {KeyPress::F11, "f11"}, {KeyPress::F12, "f12"},
-    {KeyPress::Delete, "delete"}, {KeyPress::Backspace, "backspace"}};
+    {KeyPress::Delete, "delete"}, {KeyPress::Backspace, "backspace"}, {' ', "space"}};
 constexpr std::string_view CONTROL = "ctrl+";
 constexpr std::string_view SHIFT = "shift+";
 
 bool isFunctionKey(uint32_t key)
 {
-    return key != KeyPress::Delete && key != KeyPress::Backspace && !nameOfSpecialKey(key).empty();
+    return key != KeyPress::Delete && key != KeyPress::Backspace && key != ' ' && !nameOfSpecialKey(key).empty();
 }
 
 /// One bit for each of: nothing, Shift, Ctrl, Ctrl+Shift.
@@ -37,11 +37,6 @@ int heldWith(With with)
 bool overlaps(const Key & one, const Key & other)
 {
     return one.key == other.key && (heldWith(one.with) & heldWith(other.with)) != 0;
-}
-
-bool overlaps(Scope one, Scope other)
-{
-    return one == other || one == Scope::Everywhere || other == Scope::Everywhere;
 }
 
 std::string nameOf(const Key & key)
@@ -145,7 +140,7 @@ std::optional<Action> KeyTable::find(const KeyPress & press, Scope scope, bool t
     {
         const Action action = Action::at(i);
         const ActionInfo & info = action.info();
-        if ((info.scope != Scope::Everywhere && info.scope != scope) || (typing && !info.while_typing) ||
+        if (!overlaps(info.scope, scope) || (typing && !info.while_typing) ||
             std::ranges::none_of(m_keys[i], [&](const Key & key) { return fits(key, press); }))
             continue;
         if (!isChanged(action))

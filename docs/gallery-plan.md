@@ -119,10 +119,15 @@ the editor from there. In the grid, Enter and a double-click still open the edit
 | Z or a click | 100 % at this place and back. The place stays when going to the next photo |
 | Wheel | 100 % at the pointer and back |
 | I | Time, camera and exposure, with the same setting as the panel in the gallery |
+| F | The filmstrip |
 
 - **Everything has something visible.** A strip at the bottom shows the name, the place such as "12 of 340", and the stars and flag, which can be
   clicked. It has buttons to go back, for the editor and for "next photo after a mark". The way in is also a button on the cell under the
   pointer and a line in the context menu. A tablet version will need the same controls.
+- **The bar must be noticed.** The owner did not see the first one. The place among the photos is the largest text, then the name, and the folder beside it.
+  The data of the photo is a second line in the bar, so it hides nothing of the photo and is readable whatever the photo looks like.
+- **Filmstrip**, asked for by the owner on 2026-12-28 after the first version: the photos around the current one, which stays in the middle, above the
+  bar. A click goes there. F or a button hides it, which is remembered, and the photo gets the room.
 - **Which picture.** For a photo without edits the preview stored in the file. It has the look of the camera and can differ from the editor.
   That is accepted, because it is there at once. For a photo with edits a rendered picture, and until it is there its own thumbnail, enlarged,
   with a sign that it is not final. The preview of the camera is never shown for it, because crop and look would jump. Such a photo has the same
@@ -152,6 +157,7 @@ the editor from there. In the grid, Enter and a double-click still open the edit
 it takes the size of the sensor as the size of the picture, which is wrong for a preview.
 
 Before building: a tool measures, for the test photos of each camera, the size of the largest stored preview and the time to read and decode it.
+Done, see "Large view of the gallery" in implementation-notes.md: Canon has the full size, Olympus 3200 x 2400, Sony only 1616 x 1080.
 The aim depends on that.
 
 Aim, for photos without edits and with a stored preview, from an SSD: the next photo in 50 ms when it was read ahead, 200 ms otherwise.
@@ -238,7 +244,7 @@ Done when: the stars of a folder from Lightroom and one from darktable are right
 ## Later
 
 - Writing stars into XMP files. If it comes, it is off by default and changes only the rating in files that exist already.
-- A strip of small photos in the editor, albums, tags, one mark for a whole group at once, finding similar pictures by their content.
+- A filmstrip in the editor too (the large view has one), albums, tags, one mark for a whole group at once, finding similar pictures by their content.
 
 Not planned: faces, a map, search by words with an AI model, and rejecting photos automatically.
 
@@ -251,7 +257,7 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 | G1c | Tiles, "Show all photos inside", folder on the photo | G1a, G1b |
 | G2a | Tool that measures the stored previews of the test photos | |
 | G2b | A name for Space, one photo for all actions, an order that stands still | |
-| G2c | Large view, first version | G2a, G2b |
+| G2c | Large view, first version, with the bar and the filmstrip that the owner asked for | G2a, G2b |
 | G2d | Version for the trial: 100 %, rendering, the switch for the next photo after a mark, the other actions | G2c |
 | Trial | Three to five photographers sort a real shoot | G2d |
 | G3 | Headings for days | G1b |

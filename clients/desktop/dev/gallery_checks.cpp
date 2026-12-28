@@ -369,7 +369,7 @@ void checkOnePhoto(Application & application, Script & script, Report & report)
 int runGalleryChecks(Application & application, Script & script, Part part)
 {
     static constexpr std::array CHECKS{checkOnePhoto, checkExplorer, checkFiles, checkGalleryExport,
-        checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos, checkSettings, checkLooks, checkTiles};
+        checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos, checkSettings, checkLooks, checkTiles, checkLargeView};
     Report report;
     if (std::ranges::none_of(application.gallery().photos(), [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; }))
     {

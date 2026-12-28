@@ -130,7 +130,7 @@ std::string fileKey(const FileStamp & file)
 
 std::string thumbnailKey(const FileStamp & file)
 {
-    return fileKey(file) + "|preview";
+    return fileKey(file) + "|preview in sRGB";
 }
 
 std::string thumbnailKey(const FileStamp & file, std::string_view edit, int image_version)

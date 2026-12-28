@@ -374,6 +374,12 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
             m_events.clickStar(stars->starAt(mouseOf(event).x));
     });
+    bind("click_filmstrip", [this, is_second_click = false](Rml::Event & event, const Arguments &) mutable {
+        if (event == Rml::EventId::Dblclick)
+            is_second_click = true;
+        else if (!std::exchange(is_second_click, false))
+            m_events.clickFilmstrip(mouseOf(event).x);
+    });
     bind("click_filter_star", [this](Rml::Event & event, const Arguments &) {
         if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
             m_events.clickFilterStar(stars->starAt(mouseOf(event).x));
@@ -746,7 +752,7 @@ system::TitleBar::Area Ui::titleBarArea(int x, int y) const
             return Area::Maximise;
         if (element->GetTagName() == "button" || element->GetTagName() == "input")
             return Area::Content;
-        if (element->GetId() == "topbar")
+        if (element->GetId() == "topbar" || element->GetId() == "large-top")
             return Area::Drag;
     }
     return Area::Content;

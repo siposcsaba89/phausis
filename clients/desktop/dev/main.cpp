@@ -30,6 +30,8 @@ struct DevOptions
     bool browse = false;
     bool next = false;
     bool slider = false;
+    bool large = false;
+    bool show_large = false; /// only these pictures
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
     bool report = false;
@@ -44,6 +46,7 @@ struct DevOptions
     std::optional<std::filesystem::path> checks;
     std::optional<std::filesystem::path> catalogue;
     std::optional<std::filesystem::path> folder; /// to measure
+    std::optional<std::filesystem::path> previews; /// the same, of the photos of several cameras
     std::optional<std::filesystem::path> screenshots;
     std::optional<std::filesystem::path> manual_pictures;
     std::optional<std::filesystem::path> screen_colours;
@@ -68,6 +71,12 @@ DevOptions readOptions(int count, char ** arguments)
             options.spots = true;
         else if (argument == "--measure-slider")
             options.slider = true;
+        else if (argument == "--measure-large-view")
+            options.large = true;
+        else if (argument == "--only-large-view")
+            options.show_large = true;
+        else if (next && argument == "--measure-previews")
+            options.previews = fromUtf8(arguments[++i]);
         else if (argument == "--measure-next-photo")
             options.next = true;
         else if (argument == "--measure-browsing")
@@ -223,9 +232,10 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.slider ? dev::measureSlider(application, script) :
         options.browse ? dev::measureBrowsing(application, script) :
         options.next ? dev::measureNextPhoto(application, script) :
+        options.large ? dev::measureLargeView(application, script) :
         options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
         options.manual_pictures ? dev::takeManualPictures(application, script, *options.manual_pictures) :
-        dev::runScreenshots(application, script, *options.screenshots);
+        dev::runScreenshots(application, script, *options.screenshots, options.show_large);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();
     std::printf("Closed after %llu ms, edits %s\n", static_cast<unsigned long long>(SDL_GetTicks() - start),
@@ -255,6 +265,8 @@ int main(int count, char ** arguments)
     if (count == 3 && std::string_view(arguments[1]) == "--crash")
         dev::crashOnPurpose(arguments[2]);
     DevOptions options = readOptions(count, arguments);
+    if (options.previews)
+        return finished(dev::measurePreviews(*options.previews));
     CreateRenderer create_renderer = [&options](gpu::Graphics & graphics, auto photos) {
         return std::make_shared<render::GpuRenderer>(std::move(photos),
             render::RendererOptions{.display = graphics.display(),
@@ -268,7 +280,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
-    if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.slider ||
+    if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.large || options.slider ||
         options.gallery || options.report || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));

@@ -202,6 +202,7 @@ spots { display: none; position: absolute; left: 0; top: 0; width: 100%; height:
 }
 .notice.in-gallery { bottom: 82dp; }
 .notice.beside { left: 258dp; }
+.notice.over-photo { left: 16dp; top: 56dp; bottom: auto; }
 .notice p { flex: 1 1 auto; min-width: 0; }
 .notice button {
     width: 22dp;

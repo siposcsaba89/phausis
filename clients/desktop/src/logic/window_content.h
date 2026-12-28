@@ -102,6 +102,16 @@ struct WindowContent
     bool is_reading = false;
     std::string position; /// of the photo in the gallery, "3 / 120"
 
+    bool is_large = false; /// the large view of the gallery is open
+    std::string large_name;
+    std::string large_position; /// "12 of 340"
+    std::string large_folder;
+    std::string large_path; /// of the folder
+    std::string large_details; /// date, exposure, camera and lens in one line
+    bool filmstrip_shown = false;
+    std::string large_sign; /// why the picture is not the final one, or empty
+    bool large_edited = false;
+
     std::string selection; /// how many photos are selected, when there are several
 
     bool info_shown = false;
@@ -181,6 +191,15 @@ void forEachField(Visitor visit)
     visit("reading_text", &WindowContent::reading_text);
     visit("is_reading", &WindowContent::is_reading);
     visit("position", &WindowContent::position);
+    visit("is_large", &WindowContent::is_large);
+    visit("large_name", &WindowContent::large_name);
+    visit("large_position", &WindowContent::large_position);
+    visit("large_folder", &WindowContent::large_folder);
+    visit("large_path", &WindowContent::large_path);
+    visit("large_details", &WindowContent::large_details);
+    visit("filmstrip_shown", &WindowContent::filmstrip_shown);
+    visit("large_sign", &WindowContent::large_sign);
+    visit("large_edited", &WindowContent::large_edited);
     visit("rating", &WindowContent::rating);
     visit("selection", &WindowContent::selection);
     visit("info_shown", &WindowContent::info_shown);

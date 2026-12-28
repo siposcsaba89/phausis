@@ -495,6 +495,7 @@ void GalleryView::ProcessEvent(Rml::Event & event)
 {
     const bool with_shift = event.GetParameter("shift_key", 0) != 0;
     bool toggles = event.GetParameter("ctrl_key", 0) != 0;
+    bool enlarges = false;
     if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetTargetElement()))
     {
         if (const int photo = photoAt(stars); photo >= 0 && event == Rml::EventId::Click && !stars->isSecondClick())
@@ -505,12 +506,18 @@ void GalleryView::ProcessEvent(Rml::Event & event)
          element = element->GetParentNode())
     {
         toggles |= element->IsClassSet("tick");
+        enlarges |= element->IsClassSet("enlarge");
         if (const auto tile = std::ranges::find(m_tiles, element, &Tile::root); tile != m_tiles.end() && tile->position >= 0)
             return m_callbacks.on_tile(tile->position, event == Rml::EventId::Dblclick ? PhotoClick::Open : PhotoClick::Select);
         const auto cell = std::ranges::find(m_cells, element, &Cell::root);
         if (cell == m_cells.end() || cell->photo < 0)
             continue;
-        if (event != Rml::EventId::Dblclick)
+        if (enlarges)
+        {
+            if (event != Rml::EventId::Dblclick)
+                m_callbacks.on_click(cell->photo, PhotoClick::Enlarge);
+        }
+        else if (event != Rml::EventId::Dblclick)
             m_callbacks.on_click(cell->photo, with_shift ? (toggles ? PhotoClick::AddTo : PhotoClick::SelectTo) :
                 toggles ? PhotoClick::Toggle : PhotoClick::Select);
         else if (!with_shift && !toggles)

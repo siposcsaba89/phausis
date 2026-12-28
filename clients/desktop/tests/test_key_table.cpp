@@ -69,7 +69,22 @@ TEST(Keys, BackspaceCanBeChangedAndStaysWithTextFields)
     keys.set("toggle_info", {*KeyTable::keyFor(BACKSPACE)});
     EXPECT_EQ(found(keys, BACKSPACE, Scope::Gallery), "toggle_info");
     EXPECT_EQ(found(keys, BACKSPACE, Scope::Gallery, true), "");
-    EXPECT_FALSE(KeyTable::keyFor({.key = ' '}));
+}
+
+TEST(Keys, SpaceOpensTheLargeViewAndCanBeTakenFromIt)
+{
+    constexpr KeyPress SPACE{.key = ' '};
+    KeyTable keys;
+    for (const Scope scope : {Scope::Gallery, Scope::Large})
+        EXPECT_EQ(found(keys, SPACE, scope), "large_view");
+    EXPECT_EQ(found(keys, SPACE), "");
+    EXPECT_EQ(found(keys, SPACE, Scope::Gallery, true), "");
+    EXPECT_EQ(found(keys, {.key = KeyPress::Left, .shift = true}, Scope::Large), "");
+    EXPECT_EQ(found(keys, {.key = 'a', .control = true}, Scope::Large), "");
+    EXPECT_EQ(keys.usersOf({*KeyTable::keyFor({.key = 'i'})}, "large_view"), std::vector<Action>{"toggle_info"});
+    keys.set("large_view", {*KeyTable::keyFor(SPACE), *KeyTable::keyFor(CTRL_K)});
+    EXPECT_EQ(keys.entries(), (KeyTable::Entries{{"large_view", {"space", "ctrl+k"}}}));
+    EXPECT_EQ(KeyTable(keys.entries()), keys);
 }
 
 TEST(Keys, UnknownEntriesAreIgnoredAndKept)

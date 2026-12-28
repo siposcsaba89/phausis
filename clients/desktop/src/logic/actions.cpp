@@ -4,6 +4,14 @@
 
 namespace desktop
 {
+bool overlaps(Scope one, Scope other)
+{
+    const auto is_part = [](Scope place, Scope whole) {
+        return whole == Scope::GalleryAndLarge && (place == Scope::Gallery || place == Scope::Large);
+    };
+    return one == other || one == Scope::Everywhere || other == Scope::Everywhere || is_part(one, other) || is_part(other, one);
+}
+
 bool fits(const Key & key, const KeyPress & press)
 {
     if (key.key == 0 || key.key != press.key)

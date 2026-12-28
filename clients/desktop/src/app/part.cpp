@@ -9,7 +9,7 @@ namespace desktop
 {
 Shared::Photos Shared::chosenPhotos() const
 {
-    if (!is_in_gallery())
+    if (!is_in_gallery() || is_large())
         return currentPhoto();
     Photos photos;
     for (const int photo : gallery.selection())

@@ -160,6 +160,7 @@ GallerySettings toGallery(const Json & json)
     read_number("folders_width", gallery.folders_width);
     read("include_subfolders", gallery.include_subfolders);
     read("info_shown", gallery.info_shown);
+    read("filmstrip_shown", gallery.filmstrip_shown);
     read_number("thumbnail_size", gallery.thumbnail_size);
     if (json.contains("sort_by"))
         for (const auto & [order, name] : ORDERS)
@@ -182,6 +183,7 @@ void store(Json & json, const GallerySettings & gallery)
     json["include_subfolders"] = gallery.include_subfolders;
     json.erase("with_subfolders");
     json["info_shown"] = gallery.info_shown;
+    json["filmstrip_shown"] = gallery.filmstrip_shown;
     json["thumbnail_size"] = gallery.thumbnail_size;
     for (const auto & [order, name] : ORDERS)
         if (gallery.sort_by == order)

@@ -21,7 +21,8 @@ enum class PhotoClick
     Open, /// a double-click
     Toggle, /// with Ctrl, or on the check mark
     SelectTo, /// with Shift
-    AddTo /// with Ctrl and Shift
+    AddTo, /// with Ctrl and Shift
+    Enlarge /// on the button for the large view
 };
 
 /// The grid of the gallery, with the subfolders above the photos. It has elements only for the visible rows and one around
@@ -60,6 +61,8 @@ public:
     /// Visible photos and pictures on tiles that have neither a thumbnail nor a problem yet.
     int missing(const Gallery & gallery) const;
     int visible() const;
+    /// They stay while the gallery is not visible.
+    ThumbnailStore & thumbnails() { return m_thumbnails; }
     /// The index of a photo, or -1.
     int photoAt(const Rml::Element * element) const;
     /// Null while the photo is not visible.
