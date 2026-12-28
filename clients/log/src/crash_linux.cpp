@@ -12,13 +12,12 @@
 #include <string>
 #include <string_view>
 #include <dlfcn.h>
+#include <execinfo.h>
 #include <fcntl.h>
 #include <ucontext.h>
 #include <unistd.h>
-#if defined(__ANDROID__) && __ANDROID_API__ < 33
+#ifdef __ANDROID__
 #include <unwind.h>
-#else
-#include <execinfo.h>
 #endif
 #include "catch_crashes.h"
 #include "log/log.h"
@@ -134,8 +133,8 @@ const void * placeOf(const void * context)
 #endif
 }
 
-#if defined(__ANDROID__) && __ANDROID_API__ < 33
-int readStack(std::span<void *> stack)
+#ifdef __ANDROID__
+int readStackBefore33(std::span<void *> stack)
 {
     struct Read
     {
@@ -151,12 +150,18 @@ int readStack(std::span<void *> stack)
     }, &read);
     return int(read.count);
 }
-#else
+#endif
+
 int readStack(std::span<void *> stack)
 {
+#ifdef __ANDROID__
+    if (__builtin_available(android 33, *))
+        return ::backtrace(stack.data(), int(stack.size()));
+    return readStackBefore33(stack);
+#else
     return ::backtrace(stack.data(), int(stack.size()));
-}
 #endif
+}
 
 void writeStack(int file, const void * place)
 {

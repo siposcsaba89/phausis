@@ -136,7 +136,14 @@ if (WIN32)
     target_sources(desktop_logic PRIVATE src/system/collation_windows.cpp)
     target_compile_definitions(desktop_logic PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 elseif (ANDROID)
-    target_sources(desktop_logic PRIVATE src/system/collation_android.cpp src/system/folder_watcher_linux.cpp)
+    target_sources(desktop_logic PRIVATE
+        src/system/collation_android.cpp
+        src/system/folder_watcher_linux.cpp
+        src/system/java_collation_android.cpp
+        src/system/java_collation_android.h
+    )
+    set_source_files_properties(src/system/collation_android.cpp PROPERTIES
+        COMPILE_DEFINITIONS __ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ COMPILE_OPTIONS -Werror=unguarded-availability)
     target_link_libraries(desktop_logic PRIVATE icu)
 else()
     target_sources(desktop_logic PRIVATE src/system/collation_linux.cpp src/system/folder_watcher_linux.cpp)

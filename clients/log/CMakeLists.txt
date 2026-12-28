@@ -27,6 +27,10 @@ if (WIN32)
     target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 else()
     target_sources(${PROJECT_NAME} PRIVATE src/crash_linux.cpp)
+    if (ANDROID)
+        set_source_files_properties(src/crash_linux.cpp PROPERTIES
+            COMPILE_DEFINITIONS __ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ COMPILE_OPTIONS -Werror=unguarded-availability)
+    endif()
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER clients)
 
