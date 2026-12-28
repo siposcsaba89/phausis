@@ -298,8 +298,6 @@ std::unique_ptr<Format> openRaf(Reader & reader, Info & info)
     info.model = header.model;
     readJpeg(reader, header.jpeg, info);
     setListedMatrix(info);
-    if (info.wb_presets.size() >= 2)
-        info.xyz_to_camera.reset();
     return raf;
 }
 

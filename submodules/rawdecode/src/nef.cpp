@@ -313,6 +313,8 @@ void readWhiteBalance(Info & info, const Ifd & notes)
     if (notes.has(of_coolpix) && notes.count(of_coolpix) == 2560)
     {
         const std::vector<uint8_t> data = notes.bytes(of_coolpix, 2560);
+        for (const auto & [at, temperature] : {std::pair<size_t, float>{1284, 3000.0f}, {1256, 5200.0f}, {1324, 6000.0f}, {1380, 8000.0f}})
+            addPreset(info, temperature, u16(&data[at], ByteOrder::Big), 256.0, u16(&data[at + 2], ByteOrder::Big));
         return setWhiteBalance(info, u16(&data[1248], ByteOrder::Big), 256.0, u16(&data[1250], ByteOrder::Big));
     }
     throwUnsupported("no white balance in this NEF");

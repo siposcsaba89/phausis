@@ -19,6 +19,7 @@ Eigen::Matrix3f BradfordCromaticAdaptationMatrix(
     const Eigen::Vector3f & C_source_WXYZ,
     const Eigen::Vector3f & C_destination_WXYZ);
 
+/// Of a black body or daylight. From 1600 to 20000 K, the nearest of them for other temperatures.
 Eigen::Vector2f CCT2xy(float color_temperature);
 float xy2CCT(const Eigen::Vector2f & xy); ///color correlation temperature
 

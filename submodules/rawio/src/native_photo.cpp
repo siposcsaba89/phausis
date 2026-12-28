@@ -143,11 +143,13 @@ color::CameraProfile makeProfile(const rawdecode::Info & info)
             (info.has_maker_matrix ? info.maker_matrix : FALLBACK_MATRIX).data()));
     std::vector<std::pair<float, Eigen::Vector3f>> whites(2,
         std::make_pair(UNKNOWN_TEMPERATURE, neutralFromGain(info.wb_gain)));
+    bool has_presets = false;
     if (info.wb_presets.size() >= 2)
     {
         const auto & warm = nearestPreset(info.wb_presets, WARM_TEMPERATURE);
         const auto & daylight = nearestPreset(info.wb_presets, DAYLIGHT_TEMPERATURE);
-        if (warm.temperature < daylight.temperature)
+        has_presets = warm.temperature < daylight.temperature;
+        if (has_presets)
         {
             whites[0] = std::make_pair(warm.temperature, neutralFromGain(warm.gain));
             whites[1] = std::make_pair(daylight.temperature, neutralFromGain(daylight.gain));
@@ -156,7 +158,7 @@ color::CameraProfile makeProfile(const rawdecode::Info & info)
     for (const auto & white : whites)
     {
         profile.calibration_temperatures.push_back(white.first);
-        profile.T_ColorMatrices.push_back(info.xyz_to_camera ?
+        profile.T_ColorMatrices.push_back(info.xyz_to_camera && !has_presets ?
             Eigen::Matrix3f(Eigen::Map<const Eigen::Matrix<float, 3, 3, Eigen::RowMajor>>(info.xyz_to_camera->data())) :
             color::colorMatrixFromForward(forward, white.first, white.second));
         profile.T_ForwardMatrices.push_back(forward);

@@ -275,7 +275,6 @@ std::unique_ptr<Format> openPef(Reader & reader, Info & info)
     setWhiteBalance(info, double(balance[0]), (balance[1] + balance[2]) / 2.0, double(balance[3]));
     readPresets(info, *notes);
     setListedMatrix(info);
-    info.xyz_to_camera.reset();
     readPreviews(reader, ifd0, info);
     info.crop = pictureArea(info, *notes);
     checkGeometry(info);

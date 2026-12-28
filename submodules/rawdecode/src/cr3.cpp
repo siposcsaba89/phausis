@@ -290,7 +290,6 @@ std::unique_ptr<Format> openCr3(Reader & reader, Info & info)
         int32_t(sensor[8] - sensor[6] + 1)};
     readMetadataTrack(reader, *records, info);
     setListedMatrix(info);
-    info.xyz_to_camera.reset();
     checkGeometry(info);
 
     readCapture(info, exif);

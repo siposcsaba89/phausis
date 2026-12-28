@@ -246,6 +246,15 @@ Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac frin
 - Kelvin as in D7. `CCT2xy` clamps its range.
 - Test: the daylight and tungsten presets of a sample file come back as their temperatures.
 
+**Kelvin, done on 2026-12-28.** What was different from the plan:
+
+- All makers but Nikon already had the matrices from the presets of the camera. In 100 files of 80 cameras the two presets come back as their temperatures,
+  the ones between them within about 10 %, and with a tint of up to -16 for the daylight of Canon.
+- NEF files of DSLR and Z cameras hold no presets. LibRaw knows none either, and in the colour balance of the D40, D90, D200, D300, D700 and D7000, once decrypted, there is only
+  the balance as shot. They keep the listed daylight matrix for every light, so their Kelvin is an estimate. Only the Coolpix E8400 and E8800 have presets, which are read now.
+- When another file has fewer than two presets, the listed matrix is used instead of 5000 K for every light.
+- So a saved custom white balance shows the same picture as before for every camera but these two.
+
 ### K7. Colour spaces of files (M1, M5; D8)
 
 Packages W1 and W2 of [colour-output-plan.md](colour-output-plan.md), wider:

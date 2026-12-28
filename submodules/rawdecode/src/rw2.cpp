@@ -210,8 +210,6 @@ std::unique_ptr<Format> openRw2(Reader & reader, Info & info)
     readPresets(info, tags);
     info.distortion = optionalTag([&]() { return readDistortion(tags); });
     setListedMatrix(info);
-    if (info.wb_presets.size() >= 2)
-        info.xyz_to_camera.reset();
     optionalTag([&]() {
         readJpeg(reader, tags, info);
         return true;

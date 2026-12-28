@@ -610,7 +610,6 @@ Image quality:
 - Bright blue skies can become cyan close to white, because the camera look bends each channel by itself. The clipping is not the reason any more.
 - White balances near the limits (for example 1700 K with tint 100) give a useless matrix for a profile without forward matrices. Profiles from
   `rawio` always have them.
-- `CCT2xy` returns (0, 0) from 20000 K and below 1600 K (`color/src/conversion.cpp`).
 - The temperature slider starts at 1000 K, but the table ends near 1667 K (`color/src/color_temperature.cpp`, `temp_table`).
 
 Loading and GPU:

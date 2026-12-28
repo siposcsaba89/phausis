@@ -92,7 +92,7 @@ struct Info
     bool approximate_colours = false; /// the matrix is a guess, or fitted to pictures of the camera
     bool has_maker_matrix = false;
     std::array<float, 9> maker_matrix{{1, 0, 0, 0, 1, 0, 0, 0, 1}}; /// white-balanced camera RGB to linear sRGB, row-major
-    /// XYZ in daylight (D65) to camera RGB, row-major. Only for cameras without presets.
+    /// XYZ in daylight (D65) to camera RGB, row-major. The presets tell more about the light, but Nikon stores none in most files.
     std::optional<std::array<float, 9>> xyz_to_camera;
     std::vector<WhiteBalancePreset> wb_presets; /// ascending temperature
     std::optional<LensDistortion> distortion; /// if the file tells it. Not checked

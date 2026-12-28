@@ -27,6 +27,13 @@ TEST(Conversion, DaylightAndTungstenChromaticity)
     EXPECT_NEAR(color::xy2CCT(D65), 6504.0f, 10.0f);
 }
 
+TEST(Conversion, TemperaturesOutsideOfTheRangeGetItsEnds)
+{
+    expectNear(color::CCT2xy(20000.0f), Eigen::Vector2f(0.2565f, 0.2576f), 2e-3f);
+    EXPECT_EQ(color::CCT2xy(50000.0f), color::CCT2xy(20000.0f));
+    EXPECT_EQ(color::CCT2xy(1000.0f), color::CCT2xy(1600.0f));
+}
+
 TEST(Conversion, InterpolationIsLinearInInverseTemperature)
 {
     EXPECT_FLOAT_EQ(color::findLinearInterpolationCoefficient(3000.0f, 6000.0f, 2000.0f), 1.0f);

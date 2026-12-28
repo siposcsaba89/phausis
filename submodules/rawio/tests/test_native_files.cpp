@@ -156,6 +156,15 @@ TEST_F(NativeFiles, TheColoursFittedToPicturesOfCanonAreApproximate)
     EXPECT_EQ(info->own_profiles[0].name, "Built-in (approximate)");
 }
 
+TEST_F(NativeFiles, ThePresetsOfTheCameraHaveTheirTemperatures)
+{
+    const auto info = photos.readInfo(save("a.CR2", makeCr2(testSamples())));
+    ASSERT_TRUE(info) << info.error().message;
+    const Eigen::Vector3f tungsten(1024.0f / 1500.0f, 1.0f, 1024.0f / 2400.0f), shade(1024.0f / 2300.0f, 1.0f, 1024.0f / 1300.0f);
+    EXPECT_NEAR(color::asShotWhiteBalance(tungsten, info->own_profiles[0]).temperature(), 3200.0f, 10.0f);
+    EXPECT_NEAR(color::asShotWhiteBalance(shade, info->own_profiles[0]).temperature(), 7000.0f, 10.0f);
+}
+
 TEST_F(NativeFiles, AnUnknownCameraGetsTheUsualColoursOfItsMaker)
 {
     const auto known = photos.readInfo(save("a.NEF", makeNef(testSamples(), NefKind::Compressed)));

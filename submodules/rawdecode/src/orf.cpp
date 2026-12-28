@@ -136,10 +136,7 @@ void readProcessing(const Ifd & proc, Info & info)
     if (proc.has(0x0200))
         readFileMatrix(proc, 0x0200, info);
     else
-    {
         setListedMatrix(info);
-        info.xyz_to_camera.reset();
-    }
     setBlack(proc, 0x0600, info);
     info.crop = {int32_t(proc.value(0x0612)), int32_t(proc.value(0x0613)), int32_t(proc.value(0x0614)), int32_t(proc.value(0x0615))};
 }

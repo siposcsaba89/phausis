@@ -82,9 +82,9 @@ Eigen::Vector2f CCT2xy(float ct)
 
     double x = 0;
 
-    double ctd = ct;
+    double ctd = std::clamp(ct, 1600.0f, 20000.0f);
 
-    if (ctd >= 1600.0 && ctd < 4000.0)
+    if (ctd < 4000.0)
     {
         x =
             -0.2661239 * 1000000000 / (ctd * ctd * ctd)
@@ -92,7 +92,7 @@ Eigen::Vector2f CCT2xy(float ct)
             + 0.8776956f * 1000 / ctd
             + 0.17991f;
     }
-    else if (ctd >= 4000.0 && ctd < 20000.0)
+    else
     {
         x =
             -3.0258469 * 1000000000 / (ctd * ctd * ctd)
@@ -103,7 +103,7 @@ Eigen::Vector2f CCT2xy(float ct)
     }
 
     double y = 0.0;
-    if (ctd >= 1600.0 && ctd < 2222.0)
+    if (ctd < 2222.0)
     {
         y =
             -1.1063814 * x * x * x
@@ -111,7 +111,7 @@ Eigen::Vector2f CCT2xy(float ct)
             + 2.18555832 * x
             - 0.20219683;
     }
-    else if (ctd >= 2222.0 && ctd < 4000.0)
+    else if (ctd < 4000.0)
     {
         y =
             -0.9549476 * x * x * x
@@ -119,7 +119,7 @@ Eigen::Vector2f CCT2xy(float ct)
             + 2.09137015 * x
             - 0.16748867;
     }
-    else if (ctd >= 4000.0 && ctd < 20000.0)
+    else
     {
         y =
             3.081758 * x * x * x

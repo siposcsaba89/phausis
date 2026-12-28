@@ -86,7 +86,6 @@ void readCr2ColourData(const Ifd & notes, const std::function<int()> & sample_bi
         setListedMatrix(info);
     else
         info.approximate_colours = true;
-    info.xyz_to_camera.reset();
 
     const int bits = layout->level_bits || !layout->white ? sample_bits() : 0;
     const float scale = layout->level_bits ? 1.0f / float(1 << std::max(layout->level_bits - bits, 0)) : 1.0f;
