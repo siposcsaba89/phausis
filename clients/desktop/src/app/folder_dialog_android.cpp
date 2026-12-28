@@ -15,7 +15,7 @@ void ask(const char * method, const std::filesystem::path & start, std::shared_p
     if (is_open->exchange(true))
         return;
     std::thread([method, start = core::toUtf8(start), is_open = std::move(is_open), answer = std::move(answer)] {
-        const std::optional<std::string> path = system::android::askText(method, start);
+        const std::optional<std::string> path = system::android::askText(method, {start});
         is_open->store(false);
         if (path && path->empty())
             answer(std::unexpected(model::Error{model::ErrorCode::Unsupported, "the chosen place has no path"}));

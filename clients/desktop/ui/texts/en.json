@@ -416,10 +416,11 @@
 
     "close.unsaved_photo": "The edits of {name} could not be saved. Check that the drive is connected and has free space.",
     "close.unsaved_photos.other": "The edits of {count} photos could not be saved. Check that the drive is connected and has free space.",
-    "file_access.title": "Access to your photos",
-    "file_access.text": "PixelLight works with the photos where they are and saves your edits beside them. For this it needs access to all files.\n\nOn the next page, turn on the switch for PixelLight, then come back.",
-    "file_access.open": "Open settings",
-    "file_access.later": "Not now",
+    "photo_access.title": "Where are your photos?",
+    "photo_access.text": "Choose a folder with photos, such as DCIM. PixelLight then sees only this folder and what is in it, and saves your edits beside the photos. You can add more folders later with “Open folder”.\n\nOr allow all files: on the next page, turn on the switch for PixelLight, then come back.",
+    "photo_access.pick": "Choose a folder",
+    "photo_access.all": "Allow all files",
+    "photo_access.later": "Not now",
     "close.try_again": "Try again",
     "close.without_saving": "Close without saving",
 

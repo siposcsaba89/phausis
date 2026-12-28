@@ -18,7 +18,7 @@ bool isVisibleFolder(const fs::directory_entry & entry)
 }
 }
 
-model::Result<std::vector<fs::path>> folderNames(const fs::path & folder)
+model::Result<std::vector<fs::path>> folderNames(core::FileSystem &, const fs::path & folder)
 {
     std::vector<fs::path> names;
     std::error_code error;
@@ -32,7 +32,7 @@ model::Result<std::vector<fs::path>> folderNames(const fs::path & folder)
         error.message()});
 }
 
-FolderContent contentOf(const fs::path & folder)
+FolderContent contentOf(core::FileSystem &, const fs::path & folder)
 {
     std::error_code error;
     size_t entries = 0;

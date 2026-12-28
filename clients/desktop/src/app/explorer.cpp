@@ -161,7 +161,8 @@ void Explorer::openParent()
 
 bool Explorer::canOpenParent() const
 {
-    return m_gallery->folder() && !m_gallery->showsAll() && !isDriveShown();
+    return m_gallery->folder() && !m_gallery->showsAll() && !isDriveShown() &&
+        std::ranges::none_of(m_drives, [&](const Drive & drive) { return drive.is_picked && isSamePath(drive.path, *m_gallery->folder()); });
 }
 
 void Explorer::load(const fs::path & folder)
@@ -170,7 +171,8 @@ void Explorer::load(const fs::path & folder)
     const bool is_watched = m_watches.contains(watched_folder);
     if (!is_watched)
         m_watches[watched_folder] = nullptr;
-    m_threads.run(folder, [this, post = m_post, folder, watched_folder, is_watched, watch = watch(), rows = m_rows] {
+    m_threads.run(folder, [this, post = m_post, folder, watched_folder, is_watched, watch = watch(), rows = m_rows,
+        files = m_workspace.services().disk] {
         const auto on_change = [this, post, rows](const FolderChanges & changes) {
             FolderChanges seen{.lost_track = changes.lost_track};
             {
@@ -191,7 +193,7 @@ void Explorer::load(const fs::path & folder)
                 else
                     m_watches.erase(watched_folder);
             });
-        post([this, folder, names = system::folderNames(folder)] {
+        post([this, folder, names = system::folderNames(*files, folder)] {
             const uint64_t number = m_tree.number();
             m_tree.setFolders(folder, names);
             look(m_tree.unknownIn(folder));
@@ -206,13 +208,13 @@ void Explorer::look(std::vector<fs::path> folders)
     if (folders.empty())
         return;
     const fs::path first = folders.front();
-    m_threads.run(first, [this, post = m_post, folders = std::move(folders)] {
+    m_threads.run(first, [this, post = m_post, folders = std::move(folders), files = m_workspace.services().disk] {
         const core::Time end = std::chrono::steady_clock::now() + LONGEST_LOOK;
         std::vector<std::pair<fs::path, FolderContent>> contents;
         do
         {
             const fs::path & folder = folders[contents.size()];
-            contents.push_back({folder, system::contentOf(folder)});
+            contents.push_back({folder, system::contentOf(*files, folder)});
         }
         while (contents.size() < folders.size() && std::chrono::steady_clock::now() < end);
         post([this, contents, rest = std::vector(folders.begin() + std::ptrdiff_t(contents.size()), folders.end())] {
@@ -266,7 +268,7 @@ void Explorer::takeDrives(const std::vector<system::Drive> & drives)
         const auto old = std::ranges::find(known, drive.path, &system::Drive::path);
         const bool is_new = old == known.end();
         m_drives.push_back(is_new ? Drive{drive, std::nullopt} : std::move(*old));
-        if (is_new || drive.can_be_empty)
+        if (is_new || drive.can_be_empty || drive.is_picked)
             m_threads.run(drive.path, [this, post = m_post, drive] {
                 post([this, path = drive.path, label = system::driveLabel(drive)] { takeLabel(path, label); });
             });
@@ -284,6 +286,7 @@ void Explorer::takeLabel(const fs::path & path, const std::optional<std::string>
     if (drive == m_drives.end())
         return;
     const bool was_known = drive->is_ready.has_value();
+    const bool is_back = label && was_known && !*drive->is_ready;
     const bool is_changed = drive->is_ready != label.has_value() || (label && drive->label != *label);
     drive->is_ready = label.has_value();
     if (label)
@@ -296,6 +299,8 @@ void Explorer::takeLabel(const fs::path & path, const std::optional<std::string>
         m_watches.erase(path);
         m_tree.setContents({{path, FolderContent::Unreadable}});
     }
+    else if (is_back)
+        m_tree.setContents({{path, FolderContent::Unknown}});
     if (was_known)
         m_tree.reload(path);
     m_callbacks.on_folders();

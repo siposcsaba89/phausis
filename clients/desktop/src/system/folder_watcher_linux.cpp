@@ -15,6 +15,10 @@
 #include <sys/eventfd.h>
 #include <sys/inotify.h>
 #include <unistd.h>
+#ifdef __ANDROID__
+#include <picked/documents.h>
+#include <system/return_android.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -333,6 +337,10 @@ WatchFolder FolderWatcher::function() const
 {
     return [state = m_state](const fs::path & folder, WatchOptions options,
         std::function<void(FolderChanges)> on_change) -> std::shared_ptr<void> {
+#ifdef __ANDROID__
+        if (picked::isPicked(folder))
+            return android::onReturn([on_change = std::move(on_change)] { on_change({.lost_track = true}); });
+#endif
         const WatchPtr watch = state->open(folder, options, std::move(on_change));
         if (!watch)
             return nullptr;

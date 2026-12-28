@@ -2,6 +2,7 @@ package com.pixellight.app;
 
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -21,6 +22,8 @@ import android.view.WindowInsetsController;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.SynchronousQueue;
 import org.libsdl.app.SDLActivity;
@@ -28,8 +31,8 @@ import org.libsdl.app.SDLActivity;
 /** The functions without a use here are called by system/android_calls.cpp. */
 public class MainActivity extends SDLActivity {
     private static final int CHOOSE = 7001;
-    private static final String DOCUMENTS = "com.android.externalstorage.documents";
 
+    private PickedFolders folders;
     private boolean hidesBars;
     private volatile CountDownLatch returned;
     private final SynchronousQueue<String[]> chosen = new SynchronousQueue<>();
@@ -113,6 +116,8 @@ public class MainActivity extends SDLActivity {
     protected void main() {
         try {
             new ProgramFiles(this).prepare();
+            folders = new PickedFolders(this);
+            folders.connect();
             super.main();
         } catch (IOException | PackageManager.NameNotFoundException e) {
             Log.e("PixelLight", "The files of the program cannot be copied", e);
@@ -134,21 +139,27 @@ public class MainActivity extends SDLActivity {
             returned.countDown();
     }
 
-    public boolean hasFileAccess() {
-        return Environment.isExternalStorageManager();
+    public boolean hasPhotos() {
+        return Environment.isExternalStorageManager() || !folders.roots().isEmpty();
     }
 
-    public void askForFileAccess(String title, String text, String open, String later) throws InterruptedException {
-        CountDownLatch answered = new CountDownLatch(1);
+    /** The picked folder. Null when there is none, perhaps because the user has allowed all files instead. */
+    public String askForPhotos(String title, String text, String pick, String all, String later) throws InterruptedException {
+        ArrayBlockingQueue<Integer> answer = new ArrayBlockingQueue<>(1);
+        DialogInterface.OnClickListener take = (dialog, button) -> answer.offer(button);
         runOnUiThread(() -> new AlertDialog.Builder(this).setTitle(title).setMessage(text).setCancelable(false)
-            .setPositiveButton(open, (dialog, button) -> {
-                returned = answered;
-                openFileAccess();
-            })
-            .setNegativeButton(later, (dialog, button) -> answered.countDown())
-            .show());
-        answered.await();
-        returned = null;
+            .setPositiveButton(pick, take).setNeutralButton(all, take).setNegativeButton(later, take).show());
+        int button = answer.take();
+        if (button == DialogInterface.BUTTON_POSITIVE)
+            return chooseFolder("");
+        if (button == DialogInterface.BUTTON_NEUTRAL) {
+            CountDownLatch back = new CountDownLatch(1);
+            returned = back;
+            runOnUiThread(this::openFileAccess);
+            back.await();
+            returned = null;
+        }
+        return null;
     }
 
     private void openFileAccess() {
@@ -162,11 +173,17 @@ public class MainActivity extends SDLActivity {
     /** Path and name of each. */
     public String[] drives() {
         ArrayList<String> drives = new ArrayList<>();
-        for (StorageVolume volume : getSystemService(StorageManager.class).getStorageVolumes()) {
-            if (volume.getDirectory() == null)
-                continue;
-            drives.add(volume.getDirectory().getPath());
-            drives.add(volume.getDescription(this));
+        List<String> roots = folders.roots();
+        if (Environment.isExternalStorageManager() || roots.isEmpty())
+            for (StorageVolume volume : getSystemService(StorageManager.class).getStorageVolumes()) {
+                if (volume.getDirectory() == null)
+                    continue;
+                drives.add(volume.getDirectory().getPath());
+                drives.add(volume.getDescription(this));
+            }
+        for (String root : roots) {
+            drives.add(root);
+            drives.add(folders.label(root));
         }
         return drives.toArray(new String[0]);
     }
@@ -182,9 +199,10 @@ public class MainActivity extends SDLActivity {
     /** Waits for the user. Null when nothing was chosen, empty when it has no path. */
     private String choose(Intent intent, String start) throws InterruptedException {
         String root = Environment.getExternalStorageDirectory().getPath() + "/";
-        if (start.startsWith(root))
-            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-                DocumentsContract.buildDocumentUri(DOCUMENTS, "primary:" + start.substring(root.length())));
+        String id = PickedFolders.isPicked(start) ? PickedFolders.idOf(start) :
+            start.startsWith(root) ? "primary:" + start.substring(root.length()) : null;
+        if (id != null)
+            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(PickedFolders.PROVIDER, id));
         runOnUiThread(() -> {
             try {
                 startActivityForResult(intent, CHOOSE);
@@ -212,7 +230,17 @@ public class MainActivity extends SDLActivity {
             return;
         }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-        answer(uri == null ? null : pathOf(uri));
+        answer(uri == null ? null : DocumentsContract.isTreeUri(uri) && !Environment.isExternalStorageManager() ? keep(uri) : pathOf(uri));
+    }
+
+    private String keep(Uri tree) {
+        try {
+            String path = folders.keep(tree);
+            return path == null ? "" : path;
+        } catch (SecurityException e) {
+            Log.w("PixelLight", "The permission for a picked folder cannot be kept", e);
+            return "";
+        }
     }
 
     private static String pathOf(Uri uri) {
@@ -220,7 +248,7 @@ public class MainActivity extends SDLActivity {
         if (id.startsWith("raw:"))
             return id.substring(4);
         int colon = id.indexOf(':');
-        if (!DOCUMENTS.equals(uri.getAuthority()) || colon < 0)
+        if (!PickedFolders.PROVIDER.equals(uri.getAuthority()) || colon < 0)
             return "";
         String volume = id.substring(0, colon);
         File root = volume.equals("primary") ? Environment.getExternalStorageDirectory() : new File("/storage", volume);

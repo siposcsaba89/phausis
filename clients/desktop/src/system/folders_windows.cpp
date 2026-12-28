@@ -89,7 +89,7 @@ std::optional<std::string> driveLabel(const Drive & drive)
     return core::toUtf8(drive.path.root_name());
 }
 
-model::Result<std::vector<fs::path>> folderNames(const fs::path & folder)
+model::Result<std::vector<fs::path>> folderNames(core::FileSystem &, const fs::path & folder)
 {
     std::vector<fs::path> names;
     const auto read = forEachFolder(folder, std::numeric_limits<size_t>::max(), [&](const wchar_t * name) {
@@ -105,7 +105,7 @@ model::Result<std::vector<fs::path>> folderNames(const fs::path & folder)
         std::format("cannot read the folder (system error {})", error)});
 }
 
-FolderContent contentOf(const fs::path & folder)
+FolderContent contentOf(core::FileSystem &, const fs::path & folder)
 {
     bool has_folders = false;
     const auto read_all = forEachFolder(folder, MOST_ENTRIES, [&](const wchar_t * name) { return !(has_folders = isText(name)); });

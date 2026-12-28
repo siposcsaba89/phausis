@@ -402,10 +402,11 @@
 
     "close.unsaved_photo": "Nem sikerült menteni a módosításokat: {name}. Ellenőrizd, hogy csatlakozik-e a meghajtó, és van-e rajta szabad hely.",
     "close.unsaved_photos.other": "{count} fotó módosításait nem sikerült menteni. Ellenőrizd, hogy csatlakozik-e a meghajtó, és van-e rajta szabad hely.",
-    "file_access.title": "Hozzáférés a fotóidhoz",
-    "file_access.text": "A PixelLight ott dolgozik a fotókkal, ahol vannak, és melléjük menti a módosításaidat. Ehhez minden fájlhoz hozzá kell férnie.\n\nA következő oldalon kapcsold be a PixelLight kapcsolóját, majd gyere vissza.",
-    "file_access.open": "Beállítások megnyitása",
-    "file_access.later": "Most nem",
+    "photo_access.title": "Hol vannak a fotóid?",
+    "photo_access.text": "Válassz egy mappát, amelyben fotók vannak, például a DCIM mappát. A PixelLight csak ezt a mappát látja és azt, ami benne van, a módosításaidat pedig a fotók mellé menti. Később is hozzáadhatsz mappákat a „Mappa megnyitása” gombbal.\n\nVagy engedélyezz minden fájlt: a következő oldalon kapcsold be a PixelLight kapcsolóját, majd gyere vissza.",
+    "photo_access.pick": "Mappa választása",
+    "photo_access.all": "Minden fájl",
+    "photo_access.later": "Most nem",
     "close.try_again": "Újra",
     "close.without_saving": "Bezárás mentés nélkül",
 

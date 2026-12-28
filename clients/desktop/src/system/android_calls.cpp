@@ -1,5 +1,6 @@
 #include <system/android_calls.h>
 
+#include <filesystem>
 #include <jni.h>
 #include <SDL3/SDL_system.h>
 
@@ -36,14 +37,23 @@ public:
         const jmethodID method = m_activity ? m_java->GetMethodID(m_java->GetObjectClass(m_activity), name, types.c_str()) : nullptr;
         return method;
     }
+    /// The functions of Java for UTF-8 use another form of it and end the program for some letters.
     std::string text(jobject object) const
     {
         const auto java_text = static_cast<jstring>(object);
-        const char * characters = java_text ? m_java->GetStringUTFChars(java_text, nullptr) : nullptr;
-        if (!characters)
-            return {};
-        std::string result = characters;
-        m_java->ReleaseStringUTFChars(java_text, characters);
+        std::u16string wide(java_text ? size_t(m_java->GetStringLength(java_text)) : 0, u'\0');
+        if (java_text)
+            m_java->GetStringRegion(java_text, 0, jsize(wide.size()), reinterpret_cast<jchar *>(wide.data()));
+        return std::filesystem::path(wide).string();
+    }
+    std::vector<jvalue> values(std::initializer_list<std::string> texts) const
+    {
+        std::vector<jvalue> result;
+        for (const std::string & text : texts)
+        {
+            const std::u16string wide = std::filesystem::path(text).u16string();
+            result.push_back({.l = m_java->NewString(reinterpret_cast<const jchar *>(wide.data()), jsize(wide.size()))});
+        }
         return result;
     }
 private:
@@ -52,6 +62,14 @@ private:
     JNIEnv * m_java;
     jobject m_activity = nullptr;
 };
+
+std::string typesOf(std::initializer_list<std::string> texts, const char * answer)
+{
+    std::string types = "(";
+    for (size_t i = 0; i < texts.size(); ++i)
+        types += "Ljava/lang/String;";
+    return types + ")" + answer;
+}
 }
 
 bool ask(const char * method)
@@ -64,15 +82,8 @@ bool ask(const char * method)
 void call(const char * method, std::initializer_list<std::string> texts)
 {
     const Activity activity;
-    std::string types = "(";
-    std::vector<jvalue> values;
-    for (const std::string & text : texts)
-    {
-        types += "Ljava/lang/String;";
-        values.push_back({.l = activity->NewStringUTF(text.c_str())});
-    }
-    if (const jmethodID id = activity.method(method, types + ")V"))
-        activity->CallVoidMethodA(activity, id, values.data());
+    if (const jmethodID id = activity.method(method, typesOf(texts, "V")))
+        activity->CallVoidMethodA(activity, id, activity.values(texts).data());
 }
 
 std::vector<std::string> askTexts(const char * method)
@@ -87,11 +98,11 @@ std::vector<std::string> askTexts(const char * method)
     return result;
 }
 
-std::optional<std::string> askText(const char * method, const std::string & text)
+std::optional<std::string> askText(const char * method, std::initializer_list<std::string> texts)
 {
     const Activity activity;
-    const jmethodID id = activity.method(method, "(Ljava/lang/String;)Ljava/lang/String;");
-    const jobject answer = id ? activity->CallObjectMethod(activity, id, activity->NewStringUTF(text.c_str())) : nullptr;
+    const jmethodID id = activity.method(method, typesOf(texts, "Ljava/lang/String;"));
+    const jobject answer = id ? activity->CallObjectMethodA(activity, id, activity.values(texts).data()) : nullptr;
     return answer && !activity->ExceptionCheck() ? std::optional(activity.text(answer)) : std::nullopt;
 }
 }

@@ -143,10 +143,12 @@ elseif (ANDROID)
         src/system/folder_watcher_linux.cpp
         src/system/java_collation_android.cpp
         src/system/java_collation_android.h
+        src/system/return_android.cpp
+        src/system/return_android.h
     )
     set_source_files_properties(src/system/collation_android.cpp PROPERTIES
         COMPILE_DEFINITIONS __ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ COMPILE_OPTIONS -Werror=unguarded-availability)
-    target_link_libraries(desktop_logic PRIVATE icu)
+    target_link_libraries(desktop_logic PRIVATE icu picked)
 else()
     target_sources(desktop_logic PRIVATE src/system/collation_linux.cpp src/system/folder_watcher_linux.cpp)
 endif()
@@ -371,8 +373,9 @@ if (WIN32)
     target_link_libraries(desktop_app PUBLIC cfgmgr32 dxgi gdi32)
 elseif (ANDROID)
     target_sources(desktop_app PRIVATE src/app/folder_dialog_android.cpp src/system/android_calls.cpp src/system/android_calls.h
-        src/system/bars_android.cpp src/system/drives_android.cpp src/system/file_browser_android.cpp src/system/folders_linux.cpp
+        src/system/bars_android.cpp src/system/file_browser_android.cpp src/system/folders_android.cpp
         src/system/screen_colours_linux.cpp)
+    target_link_libraries(desktop_app PRIVATE picked)
 else()
     target_sources(desktop_app PRIVATE src/app/folder_dialog.cpp src/system/drives_linux.cpp src/system/file_browser_linux.cpp
         src/system/folders_linux.cpp src/system/screen_colours_linux.cpp)

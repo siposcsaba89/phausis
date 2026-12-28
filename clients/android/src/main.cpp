@@ -6,8 +6,9 @@
 #include <app/start.h>
 #include <common/program.h>
 #include <common/start_log.h>
-#include <file_access.h>
 #include <log/log.h>
+#include <photo_access.h>
+#include <picked/picked_files.h>
 #include <render/gpu_renderer.h>
 #include <system/system.h>
 
@@ -40,6 +41,7 @@ int main(int count, char ** arguments)
 {
     useFolders(SDL_GetAndroidInternalStoragePath());
     desktop::StartOptions options;
+    options.files = std::make_shared<picked::PickedFiles>();
     options.offers_report = true;
     options.report_folder = fs::path(SHARED_STORAGE) / "Download";
     options.fits_scale = true;
@@ -48,7 +50,8 @@ int main(int count, char ** arguments)
     for (int i = 1; i < count; ++i)
         if (!desktop::readOption(options, arguments[i]))
             logging::warning("Unknown option: {}", arguments[i]);
-    android_app::askForFileAccess();
+    if (const auto folder = android_app::askForPhotos())
+        options.path = folder;
     if (const fs::path photos = fs::path(SHARED_STORAGE) / TEST_PHOTOS;
         !options.path && !hasLastFolder() && options.files->isFolder(photos))
         options.path = photos;

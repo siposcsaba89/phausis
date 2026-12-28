@@ -303,7 +303,7 @@ void Application::startCore(common::DataLock lock)
             .on_problem = [this](Message problem) { m_editor->showNotice(std::move(problem)); },
             .on_ready = m_wake_up.signal(),
             .watch = m_explorer->watch(),
-            .folders = system::folderNames});
+            .folders = [files = m_options.files](const std::filesystem::path & folder) { return system::folderNames(*files, folder); }});
     m_photo_data = std::make_unique<PhotoData>(*m_workspace, [this] { m_reasons.add(DrawReason::Gallery); });
     m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
     m_progress = std::make_unique<JobProgress>(*m_workspace, *m_dialogs, [this] { m_reasons.add(DrawReason::Gallery); });

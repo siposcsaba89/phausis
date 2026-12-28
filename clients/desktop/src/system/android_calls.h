@@ -12,5 +12,5 @@ bool ask(const char * method);
 void call(const char * method, std::initializer_list<std::string> texts);
 std::vector<std::string> askTexts(const char * method);
 /// Nothing when the answer is null.
-std::optional<std::string> askText(const char * method, const std::string & text);
+std::optional<std::string> askText(const char * method, std::initializer_list<std::string> texts);
 }
