@@ -1,5 +1,8 @@
+#include <csignal>
 #include <fstream>
 #include <iterator>
+#include <stdexcept>
+#include <thread>
 #include <gtest/gtest.h>
 #include <log/log.h>
 #include <log/log_files.h>
@@ -63,12 +66,31 @@ TEST_F(LogFolder, TellsEachUnexpectedEndOnce)
     write("2026-01-02_10-00-00_window_7.log", "opened a photo\n");
     write("2026-01-03_10-00-00_cli_7.log", "stopped with Ctrl+C\n");
     write("2026-01-04_10-00-00_mcp_7.log", "crashed\n");
-    write("2026-01-04_10-00-00_mcp_7.dmp");
+    write("2026-01-04_10-00-00_mcp_7" + std::string(logging::CRASH_ENDING));
     EXPECT_EQ(logging::takeUnexpectedEnds(folder).size(), 2u);
     EXPECT_TRUE(logging::takeUnexpectedEnds(folder).empty());
     logging::finish();
     EXPECT_TRUE(logging::takeUnexpectedEnds(folder).empty());
 }
+
+#ifndef _WIN32
+TEST_F(LogFolder, ACrashLeavesItsPlace)
+{
+    const auto crash = [&](auto how) {
+        logging::start({.folder = folder, .program = "cli"});
+        how();
+    };
+    EXPECT_EXIT(crash([] { ::raise(SIGSEGV); }), testing::KilledBySignal(SIGSEGV), "");
+    const auto crashes = logging::filesIn(folder, logging::CRASH_ENDING);
+    ASSERT_EQ(crashes.size(), 1u);
+    EXPECT_TRUE(read(crashes[0]).contains("log_tests+0x")) << read(crashes[0]);
+    EXPECT_FALSE(read(crashes[0]).contains("/")) << "folders are private";
+    EXPECT_TRUE(read(logging::filesIn(folder, logging::LOG_ENDING)[0]).contains("The program crashed: access violation"));
+    EXPECT_EQ(logging::takeUnexpectedEnds(folder).size(), 1u);
+    EXPECT_EXIT(crash([] { std::thread([] { throw std::runtime_error("no paper"); }).join(); }), testing::KilledBySignal(SIGABRT), "");
+    EXPECT_TRUE(read(logging::filesIn(folder, logging::LOG_ENDING)[0]).contains("no paper"));
+}
+#endif
 
 TEST_F(LogFolder, ALongLogKeepsItsFactsAndItsEnd)
 {

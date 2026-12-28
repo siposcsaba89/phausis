@@ -8,7 +8,12 @@
 /// and a crash file has the name of its log.
 namespace logging
 {
-inline constexpr std::string_view LOG_ENDING = ".log", CRASH_ENDING = ".dmp";
+inline constexpr std::string_view LOG_ENDING = ".log";
+#ifdef _WIN32
+inline constexpr std::string_view CRASH_ENDING = ".dmp";
+#else
+inline constexpr std::string_view CRASH_ENDING = ".crash"; /// a text with the place of the crash and the calls that led to it
+#endif
 
 /// The newest first. Without a program those of all programs.
 std::vector<std::filesystem::path> filesIn(const std::filesystem::path & folder, std::string_view ending, std::string_view program = {});

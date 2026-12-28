@@ -26,7 +26,7 @@ if (WIN32)
     target_sources(${PROJECT_NAME} PRIVATE src/crash_text_windows.cpp src/crash_text_windows.h src/crash_windows.cpp)
     target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 else()
-    target_sources(${PROJECT_NAME} PRIVATE src/crash_other.cpp)
+    target_sources(${PROJECT_NAME} PRIVATE src/crash_linux.cpp)
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER clients)
 
