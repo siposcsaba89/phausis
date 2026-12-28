@@ -353,13 +353,17 @@ The first use of a kernel costs up to 0.3 s for its compilation.
 ## The window on Android
 
 `clients/android` makes the app `com.pixellight.app` from `clients/desktop`. SDL's Java files come from the source of the same SDL version that vcpkg has built,
-because SDL refuses to start with others. After `cmake` has built the targets `pixellight_app` and `measure`:
+because SDL refuses to start with others. After `cmake` has configured the folder, this builds what is missing and packs it:
 
 ```sh
 sh clients/android/build_app.sh <repository>/build/release-android E:/tools/android-debug-key
 ```
 
 - **Installing** on the owner's tablet: copy `app/PixelLight.apk` to `/sdcard/PixelLight-test` and tap it in the file manager. `adb install` is refused there.
+- **Version:** the script gives the library the number of GitVersion, such as `1.0.0-alpha.647`, and `versionName` is what the library shows. With changed tracked files,
+  or without GitVersion (`dotnet tool restore` installs it), it is the daily name, such as `0.0.0-dev (1857360)`. Two branches with as many commits have the same number.
+- **`versionCode`** is the time of packing in minutes since 1970. Android refuses to install a smaller one over a larger one, and removing the app first would lose the
+  settings, the catalogue and the edits that are not beside their photos. With the number of commits this would happen with every older branch. So what was packed last can always be installed. To go back to an older file, pack that commit again.
 - **Files of the program** are copied from the package to the private storage once after each installation, because our libraries open them as ordinary files.
   They go into the package with `jar`: `aapt2` writes `\` into their names on Windows, and Android does not find them.
 - **The window** comes and goes with the app. `Graphics::leaveWindow()` gives it back, and the next frame opens it again. Its size is the one SDL tells,

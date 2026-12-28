@@ -53,6 +53,9 @@ submodule, were changed. `cmake/build_version.cmake` finds it in every build and
 downloaded archive, the commit is left out. File properties, the installer and the name of a problem report have only the plain version, and a
 version given with `-DPIXELLIGHT_VERSION` is shown everywhere as it is.
 
+The Android app has the number of GitVersion, such as `1.0.0-alpha.647`, inside and in the settings of Android. See "The window on Android" in
+[android-plan.md](android-plan.md).
+
 GitVersion stays at 6.8.2, because version 7 needs .NET 10.
 
 ## The runner
