@@ -264,7 +264,7 @@
 @media (max-width: 2000dp) {
     .search input { width: 160dp; }
 }
-@media (max-width: 1910dp) {
+@media (max-width: 1930dp) {
     .search ~ .tool:not(.export) .label { display: none; }
     .search ~ .tool:not(.export) icon { margin-right: 0; }
     .search ~ .tool:not(.export) { padding: 0 9dp; }

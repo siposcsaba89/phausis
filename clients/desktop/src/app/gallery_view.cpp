@@ -22,7 +22,7 @@ constexpr float TILE_RATIO = 0.6f;
 constexpr float TILE_TEXT_HEIGHT = 40.0f;
 /// The bar for the selected photos gives up these parts of the footer when the gallery is narrower, in dp.
 constexpr float WITH_SORTING = 1040.0f;
-constexpr float WITH_LABELS = 840.0f;
+constexpr float WITH_LABELS = 880.0f;
 constexpr float WITH_SIZE = 560.0f;
 constexpr int ROWS_AROUND = 1;
 constexpr int ROWS_AHEAD = 8;
