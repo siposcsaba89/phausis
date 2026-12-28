@@ -153,6 +153,8 @@ struct UserCameraProfile
 
     const CameraProfile * camera_profile = nullptr;
 
+    /// The default part gets smaller together with a negative exposure of the edit, so shadows do not sink into black. What the user adds stays a
+    /// share of the exposed white.
     float black() const;
     float exposure(float room) const;
 

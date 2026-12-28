@@ -280,9 +280,10 @@ void UserCameraProfile::updateCameraProfile(const CameraProfile & cam_profile)
 }
 float UserCameraProfile::black() const
 {
+    // the fitted curve of a look already contains the default black point
+    const float kept = camera_profile->look ? 0.0f : std::min(std::exp2(color_params.exposure), 1.0f);
     ColorParameters params = color_params;
-    if (camera_profile->look)
-        params.shadows -= ColorParameters().shadows; // the fitted curve already contains the default black point
+    params.shadows -= ColorParameters().shadows * (1.0f - kept);
     return params.calculateBlack();
 }
 float UserCameraProfile::exposure(float room) const
