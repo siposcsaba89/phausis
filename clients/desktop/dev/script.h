@@ -157,6 +157,13 @@ void checkBursts(Application & application, Script & script, class Report & repo
 /// For a folder with a burst. Only reads.
 void showBursts(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
+/// Above all that nothing there reaches a file or another photo than the active one. Makes a folder of its own.
+void checkSideBySide(Application & application, Script & script, class Report & report);
+/// Two photos of the same shape, then a portrait beside a landscape, when the folder has them. Only reads.
+void showSideBySide(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
+/// Zooming and dragging the first two photos of the folder, and the graphics memory. Only reads.
+int measureSideBySide(Application & application, Script & script);
 /// Renames photos in the large view and puts four files of a few bytes into the recycle bin.
 void checkLargeFiles(Application & application, Script & script, class Report & report);
 /// Opening the large view and going to the next photo. For a folder with some photos that have no edits. Only reads.

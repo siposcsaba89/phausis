@@ -129,6 +129,20 @@ void View::centreOn(model::Point point)
     limitCentre();
 }
 
+model::Point View::centre() const
+{
+    return {float(m_centre_x), float(m_centre_y)};
+}
+
+void View::show(double zoom, model::Point centre)
+{
+    m_moving = false;
+    m_zoom = zoom <= 0.0 ? 0.0 : std::max(zoom, fitZoom());
+    m_centre_x = centre.x;
+    m_centre_y = centre.y;
+    limitCentre();
+}
+
 model::Rect View::region() const
 {
     const Axis x = axis(m_photo.width, m_canvas.width, m_centre_x);

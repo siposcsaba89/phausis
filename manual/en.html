@@ -115,6 +115,11 @@
 <p>Press <kbd>B</kbd> or click the number to open a group, and press <kbd>B</kbd> again to close it. On top of a closed group is a photo flagged as a pick, or else the one with the most stars. So open the group, go through it with the arrow keys, flag the best one and close it. If PixelLight has put photos together that do not belong together, right-click them and choose <b>Do not group these</b>. That lasts until you open another folder.</p>
 <p><b>Find the sharpest</b> in the same menu calculates the sharpness of the photos in the group and marks the sharpest one. Take it as a hint: a sharp background can count more than a face that is out of focus.</p>
 <p>With a closed group, pasting or resetting settings, presets and exporting apply to <b>all photos</b> of it. The bar below tells how many there are. Stars, flags, renaming, moving and deleting apply <b>only to the photo on top</b>. To do that with all photos, open the group and click its number.</p>
+<h3>Two photos side by side</h3>
+<p>To find the better one of two similar photos, select both and press <kbd>C</kbd>, or right-click and choose <b>Show side by side</b>. The active photo has an orange frame. Choose it with <kbd>←</kbd> and <kbd>→</kbd> or with a click. Stars and flags are always for the active photo.</p>
+<p>A click on the active photo or <kbd>Z</kbd> shows both at 100%. The wheel and dragging move both together, so you always see the same place in both.</p>
+<p>It also works with more photos: select them, or press <kbd>C</kbd> on one photo of a group. You see two of them, and <kbd>↑</kbd> and <kbd>↓</kbd> bring another one to the place of the active photo, while the other stays. So keep the best one on one side and go through the rest on the other. <kbd>Delete</kbd> only takes the active photo out of this view. <b>The file stays where it is.</b></p>
+<p><kbd>Esc</kbd> or <kbd>C</kbd> leads back, and the active photo is selected there. <kbd>Enter</kbd> opens it for editing. Renaming, moving, deleting, exporting, pasting settings and undoing are not possible while photos are side by side.</p>
 <h3>Renaming, moving and deleting</h3>
 <p>Right-click the selected photos:</p>
 <ul>
@@ -234,7 +239,7 @@
 <tr data-actions="rate_0 rate_1 rate_2 rate_3 rate_4 rate_5"><td><kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>No stars, one to five stars</td></tr>
 <tr data-actions="pick reject unflag"><td><kbd>P</kbd> <kbd>X</kbd> <kbd>U</kbd></td><td>Flag as pick, flag as rejected, remove flag</td></tr>
 <tr data-actions="rename"><td><kbd>F2</kbd></td><td>Rename</td></tr>
-<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Move to the recycle bin; in the spots tool, remove the selected circle</td></tr>
+<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Move to the recycle bin; in the spots tool, remove the selected circle; side by side, only take the photo out of the view</td></tr>
 <tr data-actions="search"><td><kbd>Ctrl+F</kbd></td><td>Search file names</td></tr>
 <tr data-actions="new_folder"><td><kbd>Ctrl+Shift+N</kbd></td><td>New folder</td></tr>
 <tr data-actions="menu"><td><kbd>Menu</kbd> <kbd>Shift+F10</kbd></td><td>Menu, as with a right-click</td></tr>
@@ -250,6 +255,10 @@
 <tr data-actions="large_previous large_next large_first large_last"><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>While it is large: previous photo (two keys), next photo (two keys), first, last</td></tr>
 <tr data-actions="large_zoom"><td><kbd>Z</kbd></td><td>While it is large: 100% and back</td></tr>
 <tr data-actions="toggle_filmstrip"><td><kbd>F</kbd></td><td>While it is large: show or hide the filmstrip</td></tr>
+<tr data-actions="side_by_side"><td><kbd>C</kbd></td><td>Show photos side by side, and back</td></tr>
+<tr data-actions="beside_left beside_right"><td><kbd>←</kbd> <kbd>→</kbd></td><td>While they are side by side: make the left or the right one active</td></tr>
+<tr data-actions="beside_previous beside_next"><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>While they are side by side: another photo in place of the active one</td></tr>
+<tr data-actions="beside_zoom"><td><kbd>Z</kbd></td><td>While they are side by side: 100% and back</td></tr>
 <tr data-actions="toggle_group"><td><kbd>B</kbd></td><td>Open or close a group</td></tr>
 <tr data-actions="open_parent"><td><kbd>Backspace</kbd></td><td>Open the folder around this one</td></tr>
 <tr data-actions="go_left go_right go_up go_down go_page_up go_page_down go_first go_last"><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Go to another photo or folder</td></tr>

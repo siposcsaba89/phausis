@@ -115,6 +115,9 @@ struct WindowContent
     std::string large_group; /// how many photos are in the group of the shown one, or its place in the open group, or empty
     bool large_group_open = false;
 
+    bool is_side_by_side = false; /// some photos fill the window instead of the gallery
+    std::string beside_position; /// "3 of 12", of the active one, or empty when all have a place
+
     std::string selection; /// how many photos are selected, when there are several or a closed group
     bool selects_several = false;
 
@@ -208,6 +211,8 @@ void forEachField(Visitor visit)
     visit("large_edited", &WindowContent::large_edited);
     visit("large_group", &WindowContent::large_group);
     visit("large_group_open", &WindowContent::large_group_open);
+    visit("is_side_by_side", &WindowContent::is_side_by_side);
+    visit("beside_position", &WindowContent::beside_position);
     visit("rating", &WindowContent::rating);
     visit("selection", &WindowContent::selection);
     visit("selects_several", &WindowContent::selects_several);

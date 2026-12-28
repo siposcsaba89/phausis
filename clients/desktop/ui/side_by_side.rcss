@@ -1,0 +1,50 @@
+#beside { flex-direction: column; background-color: var(--ground); }
+#beside .shown { position: relative; flex: 1 1 0; min-height: 0; }
+#beside-photos { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; }
+#beside .place { display: none; flex: 1 1 0; min-width: 0; box-sizing: border-box; flex-direction: column; border: 2dp transparent; }
+#beside .place.used { display: flex; }
+#beside .place.active { border-color: var(--accent); }
+#beside .area { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; clip: always; }
+#beside .area thumbnail { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#beside photo { position: absolute; left: 0; top: 0; transition: none; }
+#beside .area .badge { display: none; position: absolute; left: 10dp; bottom: 10dp; max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#beside .unfinished .badge { display: block; }
+#beside .caption { flex-shrink: 0; display: flex; align-items: center; height: 32dp; padding: 0 12dp; background-color: var(--surface); color: var(--text-soft); }
+#beside .active .caption { background-color: #2b2723; color: var(--text); }
+#beside .caption .name { flex: 0 1 auto; min-width: 0; margin-right: 10dp; line-height: 32dp; font-size: 14dp; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#beside .caption icon { display: none; flex-shrink: 0; width: 13dp; height: 13dp; margin-right: 10dp; }
+#beside .caption .changed { color: var(--accent); }
+#beside .caption .rejected { color: var(--problem); }
+#beside .edited .caption .changed, #beside .picked .caption .picked, #beside .rejected .caption .rejected { display: block; }
+#beside .caption stars { display: none; flex-shrink: 0; width: 75dp; height: 15dp; margin-right: 10dp; }
+#beside .rated .caption stars { display: block; }
+
+#beside-top { position: absolute; left: 0; top: 0; width: 100%; height: 52dp; display: flex; align-items: center; }
+#beside-top .back { flex-shrink: 0; margin: 0 10dp 0 16dp; background-color: #101011d8; }
+#beside-top .back:hover { background-color: var(--raised-hover); }
+#beside-top .back icon { width: 14dp; height: 14dp; color: var(--text); position: relative; top: -1dp; }
+#beside-top .window-buttons { visibility: hidden; pointer-events: none; margin-left: auto; background-color: #101011d8; }
+#beside-top:hover .window-buttons, #beside-top.hovered .window-buttons { visibility: visible; pointer-events: auto; }
+
+#beside .strip { flex-shrink: 0; display: flex; align-items: center; height: 46dp; padding: 0 12dp; background-color: var(--surface); border-top: 1dp var(--line); }
+#beside .more, #beside .side { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+#beside .side { justify-content: flex-end; }
+#beside .steps, #beside .marks { display: flex; align-items: center; flex-shrink: 0; }
+#beside .position { display: block; min-width: 64dp; line-height: 30dp; font-size: 15dp; font-weight: 600; text-align: center; white-space: nowrap; color: var(--text); }
+#beside .marks stars { width: 100dp; height: 20dp; margin: 0 8dp 0 0; }
+#beside .steps button, #beside .marks button, #beside .zoom { width: 28dp; height: 28dp; line-height: 28dp; padding: 0; border-radius: 6dp; text-align: center; color: var(--text-soft); }
+#beside .steps button:hover, #beside .marks button:hover, #beside .zoom:hover { background-color: var(--raised-hover); color: var(--text); }
+#beside .marks button.on { background-color: #ffffff24; color: var(--text); }
+#beside .marks .reject.on { color: var(--problem); }
+#beside .side button { flex-shrink: 0; }
+#beside .zoom { box-sizing: border-box; width: 46dp; line-height: 26dp; font-size: 12dp; border: 1dp transparent; }
+#beside .zoom.on { border-color: #6a6a72; background-color: var(--raised); color: var(--text); }
+#beside .take-out { margin-left: 8dp; }
+#beside .strip icon { position: relative; top: -1dp; }
+#beside .steps icon { width: 12dp; height: 12dp; }
+#beside .marks icon { width: 15dp; height: 15dp; }
+@media (max-width: 960dp) {
+    #beside .take-out { padding: 0 9dp; }
+    #beside .take-out .label { display: none; }
+    #beside .take-out icon { margin-right: 0; }
+}

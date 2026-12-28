@@ -143,7 +143,7 @@ void checkMenu(Application & application, Script & script, Report & report, cons
     window.press(SDLK_ESCAPE);
     const bool stays = window.shows("z.CR2") && !application.dialogs().isOpen() && application.large().view().isFit();
     window.press(SDLK_F10, SDL_KMOD_LSHIFT);
-    report.check("a right click and the key open the menu, and Escape closes only that", items == 15 && stays && window.menuItems() == items,
+    report.check("a right click and the key open the menu, and Escape closes only that", items == 16 && stays && window.menuItems() == items,
         std::format("{} items", items));
     window.press(SDLK_ESCAPE);
     window.press(SDLK_E, SDL_KMOD_LCTRL);

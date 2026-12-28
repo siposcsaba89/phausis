@@ -761,7 +761,7 @@ system::TitleBar::Area Ui::titleBarArea(int x, int y) const
             return Area::Maximise;
         if (element->GetTagName() == "button" || element->GetTagName() == "input")
             return Area::Content;
-        if (element->GetId() == "topbar" || element->GetId() == "large-top")
+        if (element->GetId() == "topbar" || element->GetId() == "large-top" || element->GetId() == "beside-top")
             return Area::Drag;
     }
     return Area::Content;

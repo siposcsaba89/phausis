@@ -35,6 +35,7 @@
 #include "app/report_tasks.h"
 #include "app/resting_photo.h"
 #include "app/screen_colour_tasks.h"
+#include <app/side_by_side_view.h>
 #include "app/ui.h"
 #include "gpu/graphics.h"
 #include "logic/key_table.h"
@@ -127,6 +128,7 @@ public:
     Dialogs & dialogs() { return *m_dialogs; }
     const Shared & shared() const { return *m_shared; }
     LargeView & large() { return *m_large; }
+    SideBySideView & sideBySide() { return *m_side_by_side; }
     bool isInGallery() const { return m_in_gallery; }
     Tool tool() const { return m_tool; }
     const View & view() const { return m_view; }
@@ -248,6 +250,9 @@ private:
     bool isPaused() const;
     /// The large view of the gallery is open.
     bool isLarge() const;
+    bool isSideBySide() const;
+    /// One of the two views fills the window.
+    bool isGalleryCovered() const { return isLarge() || isSideBySide(); }
     /// Of the photo that fills the window.
     View & shownView();
     const View & shownView() const;
@@ -310,6 +315,7 @@ private:
     ImportDialog * m_import = nullptr;
     ReportTasks * m_report = nullptr;
     LargeView * m_large = nullptr;
+    SideBySideView * m_side_by_side = nullptr;
     std::optional<double> m_waiting_since;
     std::unique_ptr<PictureFlow> m_flow;
     std::unique_ptr<RestingPhoto> m_resting_photo;

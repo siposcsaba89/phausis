@@ -5,12 +5,13 @@
     <link type="text/rcss" href="controls.rcss"/>
     <link type="text/rcss" href="layout.rcss"/>
     <link type="text/rcss" href="gallery.rcss"/>
+    <link type="text/rcss" href="side_by_side.rcss"/>
     <link type="text/rcss" href="folders.rcss"/>
     <link type="text/template" href="section.rml"/>
 </head>
 <body data-model="window">
 
-<div id="topbar" data-if="!is_large" data-class-inactive="!active">
+<div id="topbar" data-if="!is_large &amp;&amp; !is_side_by_side" data-class-inactive="!active">
     <div class="side">
         <div class="mark"><div class="stem"/><div class="violet"/><div class="red"/><div class="white"/><div class="yellow"/><div class="cyan"/><div class="green"/></div>
         <button class="tool bare folders-button" data-if="in_gallery" data-class-on="on_toggle_folders" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip">[[topbar.folders_tip]]</div></button>
@@ -215,7 +216,7 @@
     </div>
 </div>
 
-<div id="library" class="view" data-class-active="in_gallery &amp;&amp; !is_large">
+<div id="library" class="view" data-class-active="in_gallery &amp;&amp; !is_large &amp;&amp; !is_side_by_side">
 <div id="folders" data-class-closed="!folders_shown">
     <div class="folders-head">
         <span class="strong">[[folders.title]]</span>
@@ -329,6 +330,7 @@
         </div>
         <div id="selection" data-if="selection != ''">
             <span class="strong">{{selection}}</span>
+            <button class="quiet" id="compare-photos" data-if="selects_several" data-event-click="act('side_by_side')"><icon name="side_by_side"/><div class="tip">[[selection.side_by_side_tip]]</div></button>
             <button class="quiet" data-event-click="act('copy_settings')"><icon name="copy"/><span class="label">[[menu.copy_settings]]</span><div class="tip">[[selection.copy_tip]]</div></button>
             <button class="quiet" data-class-off="!enabled_paste_settings" data-event-click="act('paste_settings')"><icon name="paste"/><span class="label">[[menu.paste_settings]]</span><div class="tip">[[selection.paste_tip]]</div></button>
             <button class="quiet" id="selection-presets" data-event-click="open_list('presets')"><icon name="presets"/><div class="tip">[[selection.presets_tip]]</div></button>
@@ -415,7 +417,38 @@
         </div>
     </div>
 </div>
-<div class="notice" data-if="notice != ''" data-class-in-gallery="in_gallery" data-class-beside="in_gallery &amp;&amp; folders_shown" data-class-over-photo="is_large">
+<div id="beside" class="view" data-class-active="is_side_by_side">
+    <div class="shown">
+        <div id="beside-photos" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><div class="place"><div class="area"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="badge"/></div><div class="caption"><div class="name"/><icon class="changed" name="edit"/><stars/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div></div></div>
+        <div id="beside-top" data-class-hovered="title_bar_hovered">
+            <button class="tool back" data-event-click="act('side_by_side')"><icon name="back"/>[[button.back]]<div class="tip">[[beside.back_tip]]</div></button>
+            <div class="window-buttons" data-if="own_title_bar">
+                <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">[[topbar.minimise]]</div></button>
+                <button class="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>
+                <button class="close" data-event-click="act('close')"><icon name="close"/><div class="tip">[[topbar.close]]</div></button>
+            </div>
+        </div>
+    </div>
+    <div class="strip">
+        <div class="more">
+            <div class="steps" data-if="beside_position != ''">
+                <button class="step" data-class-off="!enabled_beside_previous" data-event-click="act('beside_previous')"><icon name="up"/><div class="tip">[[beside.previous_tip]]</div></button>
+                <span class="position">{{beside_position}}</span>
+                <button class="step" data-class-off="!enabled_beside_next" data-event-click="act('beside_next')"><icon name="down"/><div class="tip">[[beside.next_tip]]</div></button>
+            </div>
+        </div>
+        <div class="marks">
+            <stars data-attr-rating="rating" data-class-rated="rating > 0" data-event-click="click_star"><div class="tip">[[beside.stars_tip]]</div></stars>
+            <button class="pick" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
+            <button class="reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+        </div>
+        <div class="side">
+            <button class="toggle zoom" data-class-on="on_beside_zoom" data-event-click="act('beside_zoom')">100%<div class="tip">[[beside.zoom_tip]]</div></button>
+            <button class="tool take-out" data-class-off="!enabled_take_out" data-event-click="act('take_out')"><icon name="dismiss"/><span class="label">[[menu.take_out]]</span><div class="tip">[[beside.take_out_tip]]</div></button>
+        </div>
+    </div>
+</div>
+<div class="notice" data-if="notice != ''" data-class-in-gallery="in_gallery" data-class-beside="in_gallery &amp;&amp; folders_shown" data-class-over-photo="is_large || is_side_by_side">
     <p>{{notice | rml}}</p>
     <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/><div class="tip">[[notice.dismiss_tip]]</div></button>
 </div>

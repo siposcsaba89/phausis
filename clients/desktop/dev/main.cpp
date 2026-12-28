@@ -31,6 +31,7 @@ struct DevOptions
     bool next = false;
     bool slider = false;
     bool large = false;
+    bool side_by_side = false;
     dev::ShowPart show_only = nullptr; /// only these pictures
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
@@ -77,6 +78,10 @@ DevOptions readOptions(int count, char ** arguments)
             options.show_only = dev::showLargeView;
         else if (argument == "--only-groups")
             options.show_only = dev::showBursts;
+        else if (argument == "--only-side-by-side")
+            options.show_only = dev::showSideBySide;
+        else if (argument == "--measure-side-by-side")
+            options.side_by_side = true;
         else if (next && argument == "--measure-previews")
             options.previews = fromUtf8(arguments[++i]);
         else if (argument == "--measure-next-photo")
@@ -235,6 +240,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.browse ? dev::measureBrowsing(application, script) :
         options.next ? dev::measureNextPhoto(application, script) :
         options.large ? dev::measureLargeView(application, script) :
+        options.side_by_side ? dev::measureSideBySide(application, script) :
         options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
         options.manual_pictures ? dev::takeManualPictures(application, script, *options.manual_pictures) :
         dev::runScreenshots(application, script, *options.screenshots, options.show_only);
@@ -282,7 +288,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
-    if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.large || options.slider ||
+    if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.large || options.side_by_side || options.slider ||
         options.gallery || options.report || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));

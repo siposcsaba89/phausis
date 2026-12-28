@@ -37,6 +37,10 @@ public:
     void pan(float x, float y);
     /// This point of the photo, 0 to 1, comes as near to the middle as possible.
     void centreOn(model::Point point);
+    /// The middle of what is visible, 0 to 1 of the photo.
+    model::Point centre() const;
+    /// At once. 0 fits the photo into the canvas. It goes as near to this centre as possible.
+    void show(double zoom, model::Point centre);
 
     /// The visible part of the photo and its size on the screen, in whole pixels.
     model::Rect region() const;

@@ -59,6 +59,8 @@ add_library(desktop_logic STATIC
     src/logic/key_table.h
     src/logic/key_texts.cpp
     src/logic/key_texts.h
+    src/logic/linked_views.cpp
+    src/logic/linked_views.h
     src/logic/log_error.cpp
     src/logic/log_error.h
     src/logic/look_credits.cpp
@@ -104,6 +106,8 @@ add_library(desktop_logic STATIC
     src/logic/screen_matrix.h
     src/logic/section_order.cpp
     src/logic/section_order.h
+    src/logic/side_by_side.cpp
+    src/logic/side_by_side.h
     src/logic/spot_tool.cpp
     src/logic/spot_tool.h
     src/logic/texts.cpp
@@ -148,6 +152,8 @@ add_library(desktop_gpu STATIC
     src/gpu/device_notes.h
     src/gpu/display_pictures.cpp
     src/gpu/display_pictures.h
+    src/gpu/free_memory.cpp
+    src/gpu/free_memory.h
     src/gpu/graphics.cpp
     src/gpu/graphics.h
     src/gpu/memory.cpp
@@ -294,6 +300,8 @@ add_library(desktop_app STATIC
     src/app/shapes.h
     src/app/shown_photo.cpp
     src/app/shown_photo.h
+    src/app/side_by_side_view.cpp
+    src/app/side_by_side_view.h
     src/app/start.cpp
     src/app/start.h
     src/app/spot_element.cpp
@@ -394,6 +402,7 @@ if (BUILD_DESKTOP_DEV)
         dev/screen_colour_checks.cpp
         dev/screenshots.cpp
         dev/settings_checks.cpp
+        dev/side_by_side_checks.cpp
         dev/spot_checks.cpp
         dev/script.cpp
         dev/script.h
@@ -447,6 +456,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_screen_colours.cpp
         tests/test_section_order.cpp
         tests/test_selection.cpp
+        tests/test_side_by_side.cpp
         tests/test_texts.cpp
         tests/test_window_logic.cpp
     )

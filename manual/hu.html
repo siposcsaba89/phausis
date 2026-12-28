@@ -115,6 +115,11 @@
 <p>A csoportot a <kbd>B</kbd> billentyűvel vagy a számra kattintva nyithatod meg, és a <kbd>B</kbd> be is zárja. A zárt csoport tetején a kiválasztottként megjelölt fotó van, ha nincs ilyen, akkor a legtöbb csillagot kapott. Nyisd meg tehát a csoportot, nézd végig a nyílbillentyűkkel, jelöld meg a legjobbat, és zárd be. Ha nem összetartozó fotók kerültek egy csoportba, kattints rájuk a jobb gombbal, és válaszd az <b>Ezeket ne csoportosítsa</b> lehetőséget. Ez addig érvényes, amíg másik mappát nem nyitsz meg.</p>
 <p>Ugyanebben a menüben a <b>Legélesebb megkeresése</b> kiszámítja a csoport fotóinak élességét, és megjelöli a legélesebbet. Vedd ezt támpontnak: egy éles háttér többet számíthat, mint egy életlen arc.</p>
 <p>Zárt csoportnál a beállítások beillesztése és alaphelyzetbe állítása, a stílusok és az exportálás a csoport <b>összes fotójára</b> vonatkozik. Az alsó sáv mutatja, hány fotó ez. A csillagok, a jelölések, az átnevezés, az áthelyezés és a törlés <b>csak a legfelső fotóra</b> vonatkozik. Ha ezt mindegyikkel szeretnéd megtenni, nyisd meg a csoportot, és kattints a számára.</p>
+<h3>Két fotó egymás mellett</h3>
+<p>Ha két hasonló fotó közül a jobbat keresed, jelöld ki mindkettőt, és nyomd meg a <kbd>C</kbd> billentyűt, vagy kattints rájuk a jobb gombbal, és válaszd a <b>Megtekintés egymás mellett</b> lehetőséget. Az aktív fotónak narancssárga kerete van. A <kbd>←</kbd> és a <kbd>→</kbd> billentyűvel vagy kattintással választhatod ki. A csillagok és a jelölések mindig az aktív fotóra vonatkoznak.</p>
+<p>Ha az aktív fotóra kattintasz, vagy megnyomod a <kbd>Z</kbd> billentyűt, mindkettő 100%-on látszik. A görgővel és húzással a kettő együtt mozog, így mindig ugyanazt a részt látod mindkettőn.</p>
+<p>Több fotóval is működik: jelöld ki őket, vagy nyomd meg a <kbd>C</kbd> billentyűt egy csoport egyik fotóján. Egyszerre kettőt látsz, és a <kbd>↑</kbd> meg a <kbd>↓</kbd> másik fotót hoz az aktív helyére, miközben a másik oldal marad. Tartsd tehát az egyik oldalon az eddigi legjobbat, és a másikon nézd végig a többit. A <kbd>Delete</kbd> itt csak a nézetből veszi ki az aktív fotót. <b>A fájl a helyén marad.</b></p>
+<p>Az <kbd>Esc</kbd> vagy a <kbd>C</kbd> visszavisz, és ott az aktív fotó lesz kijelölve. Az <kbd>Enter</kbd> megnyitja szerkesztésre. Amíg a fotók egymás mellett vannak, nem lehet átnevezni, áthelyezni, törölni, exportálni, beállításokat beilleszteni és visszavonni.</p>
 <h3>Átnevezés, áthelyezés, törlés</h3>
 <p>Kattints a kijelölt fotókra a jobb gombbal:</p>
 <ul>
@@ -234,7 +239,7 @@
 <tr data-actions="rate_0 rate_1 rate_2 rate_3 rate_4 rate_5"><td><kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>Nincs csillag, egy–öt csillag</td></tr>
 <tr data-actions="pick reject unflag"><td><kbd>P</kbd> <kbd>X</kbd> <kbd>U</kbd></td><td>Kiválasztott, elutasított, jelölés törlése</td></tr>
 <tr data-actions="rename"><td><kbd>F2</kbd></td><td>Átnevezés</td></tr>
-<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Áthelyezés a Lomtárba; a Foltok eszközben a kijelölt kör törlése</td></tr>
+<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Áthelyezés a Lomtárba; a Foltok eszközben a kijelölt kör törlése; egymás mellett csak kivétel a nézetből</td></tr>
 <tr data-actions="search"><td><kbd>Ctrl+F</kbd></td><td>Keresés fájlnévre</td></tr>
 <tr data-actions="new_folder"><td><kbd>Ctrl+Shift+N</kbd></td><td>Új mappa</td></tr>
 <tr data-actions="menu"><td><kbd>Menu</kbd> <kbd>Shift+F10</kbd></td><td>Menü, mint a jobb gombbal</td></tr>
@@ -250,6 +255,10 @@
 <tr data-actions="large_previous large_next large_first large_last"><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Nagyban: előző fotó (két billentyű), következő fotó (két billentyű), első, utolsó</td></tr>
 <tr data-actions="large_zoom"><td><kbd>Z</kbd></td><td>Nagyban: 100% és vissza</td></tr>
 <tr data-actions="toggle_filmstrip"><td><kbd>F</kbd></td><td>Nagyban: a filmszalag megjelenítése vagy elrejtése</td></tr>
+<tr data-actions="side_by_side"><td><kbd>C</kbd></td><td>Fotók egymás mellett, majd vissza</td></tr>
+<tr data-actions="beside_left beside_right"><td><kbd>←</kbd> <kbd>→</kbd></td><td>Egymás mellett: a bal vagy a jobb oldali fotó legyen az aktív</td></tr>
+<tr data-actions="beside_previous beside_next"><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Egymás mellett: másik fotó az aktív helyére</td></tr>
+<tr data-actions="beside_zoom"><td><kbd>Z</kbd></td><td>Egymás mellett: 100% és vissza</td></tr>
 <tr data-actions="toggle_group"><td><kbd>B</kbd></td><td>Csoport megnyitása vagy bezárása</td></tr>
 <tr data-actions="open_parent"><td><kbd>Backspace</kbd></td><td>A befoglaló mappa megnyitása</td></tr>
 <tr data-actions="go_left go_right go_up go_down go_page_up go_page_down go_first go_last"><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Ugrás másik fotóra vagy mappára</td></tr>

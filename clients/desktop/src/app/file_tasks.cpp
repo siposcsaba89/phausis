@@ -210,6 +210,9 @@ void FileTasks::showPhotoMenu(model::Point place)
         items.push_back({.label = texts("menu.large_view"), .action = [this] { m_shared.actions.run("large_view"); },
             .keys = m_shared.keyOf("large_view")});
     if (m_shared.is_in_gallery())
+        items.push_back({.label = texts("menu.side_by_side"), .action = [this] { m_shared.actions.run("side_by_side"); },
+            .keys = m_shared.keyOf("side_by_side")});
+    if (m_shared.is_in_gallery())
         model::append(items, m_others.groups.menuItems());
     const Photos current = m_shared.currentPhoto();
     const auto settings = [&](std::string_view label, SettingsAction action, const Photos & of, std::string keys, bool is_enabled) {

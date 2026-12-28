@@ -74,6 +74,8 @@ enum class Scope
     Gallery,
     Large, /// the large view of the gallery
     GalleryAndLarge,
+    SideBySide, /// photos of the gallery next to each other
+    WholeGallery, /// also with both views over it
     Editor
 };
 
@@ -165,7 +167,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "measure_sharpness"},
     {.name = "stop_measuring"},
     {.name = "screen_colours"},
-    {.name = "open_selected", .key = {KeyPress::Return}, .scope = Scope::GalleryAndLarge},
+    {.name = "open_selected", .key = {KeyPress::Return}, .scope = Scope::WholeGallery},
     {.name = "large_view", .key = {' '}, .scope = Scope::GalleryAndLarge, .area = Area::Gallery}, /// opens and closes it
     {.name = "large_previous", .key = {KeyPress::Left}, .other_key = {KeyPress::Up}, .scope = Scope::Large, .repeats = true},
     {.name = "large_next", .key = {KeyPress::Right}, .other_key = {KeyPress::Down}, .scope = Scope::Large, .repeats = true},
@@ -174,6 +176,13 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "large_zoom", .key = {'z'}, .scope = Scope::Large, .area = Area::Gallery},
     {.name = "toggle_filmstrip", .key = {'f'}, .scope = Scope::Large, .area = Area::Gallery},
     {.name = "next_after_mark", .scope = Scope::Large, .area = Area::Gallery},
+    {.name = "side_by_side", .key = {'c'}, .scope = Scope::WholeGallery, .area = Area::Gallery}, /// opens and closes it
+    {.name = "beside_left", .key = {KeyPress::Left}, .scope = Scope::SideBySide},
+    {.name = "beside_right", .key = {KeyPress::Right}, .scope = Scope::SideBySide},
+    {.name = "beside_previous", .key = {KeyPress::Up}, .scope = Scope::SideBySide, .repeats = true},
+    {.name = "beside_next", .key = {KeyPress::Down}, .scope = Scope::SideBySide, .repeats = true},
+    {.name = "beside_zoom", .key = {'z'}, .scope = Scope::SideBySide, .area = Area::Gallery},
+    {.name = "take_out"}, /// of the photos side by side, with the key of "recycle"
     {.name = "go_left", .key = {KeyPress::Left}, .scope = Scope::Gallery, .repeats = true},
     {.name = "go_right", .key = {KeyPress::Right}, .scope = Scope::Gallery, .repeats = true},
     {.name = "go_up", .key = {KeyPress::Up}, .scope = Scope::Gallery, .repeats = true},

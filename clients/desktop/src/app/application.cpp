@@ -248,7 +248,7 @@ void Application::startCore(common::DataLock lock)
     m_explorer = std::make_unique<Explorer>(*m_workspace, *m_settings, m_texts,
         Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .on_folders = [this] {
-                if (m_in_gallery && !isLarge() && m_explorer->settings().folders_shown)
+                if (m_in_gallery && !isGalleryCovered() && m_explorer->settings().folders_shown)
                     m_reasons.add(DrawReason::Gallery);
             },
             .show = [this](const std::filesystem::path & folder) { showFolder(folder); },
@@ -297,7 +297,7 @@ void Application::startCore(common::DataLock lock)
         .redraw = [this] { m_reasons.add(DrawReason::Gallery); },
         .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
         .is_in_gallery = [this] { return m_in_gallery; },
-        .is_large = [this] { return isLarge(); },
+        .is_large = [this] { return isGalleryCovered(); },
         .on_mark = [this](const core::MarkPatch & patch) { m_large->marked(patch); },
         .finish_edits = [this] { return finishEdits(); },
         .choose_folder = [this](const auto & start, auto chosen) {
@@ -349,6 +349,7 @@ void Application::startParts()
     m_report = &addPart<ReportTasks>(m_options.report_folder);
     addPart<LookTasks>(*m_graphics);
     m_large = &addPart<LargeView>(*m_graphics, m_wake_up.signal());
+    m_side_by_side = &addPart<SideBySideView>(*m_graphics, *m_large, *m_marks, m_wake_up.signal());
 }
 
 void Application::run()
@@ -379,6 +380,7 @@ void Application::reloadWindow()
         return;
     m_explorer->moveTo(m_ui->document());
     m_large->forgetElements();
+    m_side_by_side->forgetElements();
     m_dialogs->pullToFront();
     m_flow->showAgain();
 }
@@ -434,14 +436,19 @@ bool Application::isLarge() const
     return m_large && m_large->isOpen();
 }
 
+bool Application::isSideBySide() const
+{
+    return m_side_by_side && m_side_by_side->isOpen();
+}
+
 View & Application::shownView()
 {
-    return isLarge() ? m_large->view() : m_view;
+    return isSideBySide() ? m_side_by_side->view() : isLarge() ? m_large->view() : m_view;
 }
 
 const View & Application::shownView() const
 {
-    return isLarge() ? m_large->view() : m_view;
+    return isSideBySide() ? m_side_by_side->view() : isLarge() ? m_large->view() : m_view;
 }
 
 bool Application::isMoving() const
@@ -459,8 +466,8 @@ bool Application::isSettled() const
     if (!m_editor->opening().empty() || m_paths_done != m_path_number || isMoving() || m_reasons.any() || m_prepared ||
         m_flow->isWaiting() || !m_gallery->isIdle() || !m_steps->isIdle())
         return false;
-    if (isLarge())
-        return m_photo_data->isIdle() && m_large->isIdle() && m_ui->context().GetNextUpdateDelay() > 0.1;
+    if (isGalleryCovered())
+        return m_photo_data->isIdle() && (isLarge() ? m_large->isIdle() : m_side_by_side->isIdle()) && m_ui->context().GetNextUpdateDelay() > 0.1;
     if (m_in_gallery)
         return m_photo_data->isIdle() && m_ui->gallery().missing(*m_gallery) == 0 && m_ui->context().GetNextUpdateDelay() > 0.1;
     return m_flow->showsLastRequest() && m_ui->context().GetNextUpdateDelay() > 0.1;
@@ -522,14 +529,16 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         tool->update();
     updatePhotoData();
     m_idle_thumbnails->update(m_in_gallery && !isPaused() && !m_dialogs->isOpen() && m_workspace->jobs().isIdle());
-    if (m_resting_photo->update(m_in_gallery && !isLarge() && (m_editor->document() || m_large->hasRendered())))
+    if (m_resting_photo->update(m_in_gallery && !isGalleryCovered() &&
+        (m_editor->document() || m_large->hasRendered() || m_side_by_side->hasRendered())))
     {
         m_flow->loadAgain();
         m_large->forgetRendered();
+        m_side_by_side->forgetRendered();
     }
     if (paused || !m_running)
         return m_running;
-    if (m_in_gallery && !isLarge() && m_gallery->hasThumbnails())
+    if (m_in_gallery && !isGalleryCovered() && m_gallery->hasThumbnails())
         m_reasons.add(DrawReason::Thumbnails);
 
     if (!m_in_gallery && m_editor->saveState() != m_shown_save_state)
@@ -670,15 +679,19 @@ void Application::clickFilmstrip(float x)
 
 void Application::pressLarge(model::Point point)
 {
-    m_large->press(point);
+    if (!isSideBySide())
+        m_large->press(point);
+    else if (!m_side_by_side->press(point))
+        return;
     m_pick = m_ui->canvasPoint(point.x, point.y);
-    if (!m_large->view().isFit())
+    if (!shownView().isFit())
         m_panning = m_pick;
 }
 
 void Application::turnWheelOnLarge(float steps, model::Point point)
 {
-    m_large->zoomBy(std::pow(WHEEL_ZOOM, steps), point);
+    const double factor = std::pow(WHEEL_ZOOM, steps);
+    isSideBySide() ? m_side_by_side->zoomBy(factor, point) : m_large->zoomBy(factor, point);
 }
 
 void Application::clickFilterStar(int star)
@@ -715,6 +728,7 @@ void Application::openNeighbour(int step)
 void Application::showGallery()
 {
     m_show_opened = false;
+    m_side_by_side->leave();
     m_large->close();
     if (m_in_gallery)
         return;
@@ -835,7 +849,7 @@ WindowContent Application::content() const
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.info_shown = m_explorer->settings().info_shown;
-    if (m_in_gallery ? content.info_shown && !isLarge() : content.is_jpeg)
+    if (m_in_gallery ? content.info_shown && !isGalleryCovered() : content.is_jpeg)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
     if (isLarge() && content.info_shown && m_gallery->positionOf(m_gallery->current()) >= 0)
     {
@@ -885,7 +899,9 @@ void Application::prepare()
     if (m_tool == Tool::Crop && !m_crop->isOpen()) // its photo was moved meanwhile
         setTool(Tool::None);
     m_large->prepare();
-    if (const Message notice = m_editor->notice(); !isLarge() && notice && notice(m_texts) == m_texts("notice.not_in_large_view"))
+    m_side_by_side->prepare();
+    if (const Message notice = m_editor->notice(); notice && ((!isLarge() && notice(m_texts) == m_texts("notice.not_in_large_view")) ||
+            (!isSideBySide() && (notice(m_texts) == m_texts("notice.not_side_by_side") || notice(m_texts) == m_texts("beside.last_photo")))))
         m_editor->dismissNotice();
     m_explorer->prepare();
     m_dialogs->update();
@@ -893,11 +909,11 @@ void Application::prepare()
     m_ui->show(content());
     m_ui->update();
     m_prepared = true;
-    if (isLarge())
+    if (isGalleryCovered())
     {
         m_hold_until = 0.0;
         m_ui->gallery().hide(*m_gallery);
-        if (m_large->sync())
+        if (isLarge() ? m_large->sync() : m_side_by_side->sync())
             m_ui->update();
         return;
     }
@@ -1032,6 +1048,7 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_KEY_DOWN: handleKey(event); break;
     case SDL_EVENT_KEY_UP:
         m_large->holdKey(false);
+        m_side_by_side->holdKey(false);
         [[fallthrough]];
     case SDL_EVENT_TEXT_INPUT:
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
@@ -1046,10 +1063,10 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (event.button.button == SDL_BUTTON_LEFT)
         {
-            if (m_pick && !isLarge())
+            if (m_pick && !isGalleryCovered())
                 photoTool().click(*m_pick);
             else if (m_pick && event.button.clicks <= 1)
-                m_large->click();
+                isSideBySide() ? m_side_by_side->click() : m_large->click();
             stopPointer();
         }
         [[fallthrough]];
@@ -1094,6 +1111,7 @@ void Application::handle(SDL_Event & event)
         hideLabel();
         finishKeys();
         m_large->holdKey(false);
+        m_side_by_side->holdKey(false);
         m_dialogs->closeMenu();
         m_reasons.add(DrawReason::WindowState);
         break;
@@ -1118,6 +1136,7 @@ void Application::handleKey(SDL_Event & event)
         return;
     }
     m_large->holdKey(event.key.repeat);
+    m_side_by_side->holdKey(event.key.repeat);
     const std::optional<Action> action = actionFor(event.key);
     if (!action)
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
@@ -1129,7 +1148,7 @@ void Application::handleKey(SDL_Event & event)
 std::optional<Action> Application::actionFor(const SDL_KeyboardEvent & event) const
 {
     const KeyPress press = keyPressOf(event);
-    const std::optional<Action> action = m_keys.find(press, isLarge() ? Scope::Large : m_in_gallery ? Scope::Gallery : Scope::Editor,
+    const std::optional<Action> action = m_keys.find(press, isSideBySide() ? Scope::SideBySide : isLarge() ? Scope::Large : m_in_gallery ? Scope::Gallery : Scope::Editor,
         m_ui->isTyping());
     if (!action)
         return action;
@@ -1139,6 +1158,8 @@ std::optional<Action> Application::actionFor(const SDL_KeyboardEvent & event) co
         return std::nullopt;
     if (*action == "recycle" && m_tool == Tool::Spots)
         return Action("remove_spot");
+    if (*action == "recycle" && isSideBySide())
+        return Action("take_out");
     return action;
 }
 
@@ -1393,6 +1414,8 @@ void Application::zoomTo(double zoom)
 
 void Application::cancel()
 {
+    if (isSideBySide())
+        return m_side_by_side->close();
     if (isLarge())
         return m_large->close();
     if (m_in_gallery && m_explorer->leave())
@@ -1489,12 +1512,16 @@ void Application::openContextMenu(const SDL_MouseButtonEvent & event)
     const float density = SDL_GetWindowPixelDensity(m_window.get());
     const model::Point point{event.x * density, event.y * density};
     Rml::Element * element = m_ui->context().GetElementAtPoint({point.x, point.y});
-    if (!showSectionMenu(element, point))
+    if (isSideBySide())
+        m_side_by_side->openMenu(point);
+    else if (!showSectionMenu(element, point))
         m_files->openMenu(element, point);
 }
 
 void Application::openMenuByKey()
 {
+    if (isSideBySide())
+        return m_side_by_side->openMenuByKey();
     if (Rml::Element * focus = m_ui->context().GetFocusElement())
     {
         const Rml::Vector2f middle = focus->GetAbsoluteOffset(Rml::BoxArea::Border) +
@@ -1532,6 +1559,8 @@ bool Application::isWaitingForPhoto()
 
 void Application::act(Action action)
 {
+    if (isSideBySide() && !worksSideBySide(action))
+        return m_editor->showNotice(simple("notice.not_side_by_side"));
     if (isLarge() && !action.info().in_large)
         return m_editor->showNotice(simple("notice.not_in_large_view"));
     m_actions.run(action);

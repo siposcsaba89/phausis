@@ -22,6 +22,10 @@ enum class PictureSide
     DialogLower,
     Large, /// the whole photo in the large view of the gallery
     LargeDetail, /// the visible part of it while it is zoomed in
+    BesideLeft, /// the same for photos next to each other
+    BesideLeftDetail,
+    BesideRight,
+    BesideRightDetail,
     Count
 };
 

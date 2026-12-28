@@ -1,0 +1,117 @@
+#pragma once
+
+#include <array>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+#include <app/large_view.h>
+#include <app/mark_tasks.h>
+#include <app/part.h>
+#include <app/preview_pictures.h>
+#include <app/shown_photo.h>
+#include <app/view_thumbnails.h>
+#include <gpu/graphics.h>
+#include <logic/gallery.h>
+#include <logic/side_by_side.h>
+
+namespace desktop
+{
+/// Photos of the gallery next to each other over the whole window. The active one is the current and only selected photo of the gallery, so
+/// that no action can reach another one. The order of the gallery stands still meanwhile.
+class SideBySideView final : public Part
+{
+public:
+    /// The function is called from another thread when update() has something to do.
+    SideBySideView(const Shared & shared, gpu::Graphics & graphics, LargeView & large, MarkTasks & marks, std::function<void()> on_ready);
+
+    void addActions(Actions & actions) override;
+    void describe(WindowContent & content) const override;
+    void update() override;
+    /// The window has a new document.
+    void forgetElements();
+
+    /// The selected photos, or those of the group of the current one. Otherwise a notice tells what is possible.
+    void open();
+    /// To the gallery or to the large view, wherever it was opened.
+    void close();
+    /// To what the window shows now.
+    void leave();
+    bool isOpen() const { return m_photos.isOpen(); }
+    /// Leaves when the photos have gone, and asks for the pictures. Before the elements are updated.
+    void prepare();
+    /// Puts the pictures into the elements. After they were updated. True when they have to be updated again.
+    bool sync();
+
+    /// The view that the user moves. The others follow it.
+    View & view() { return m_photos.views().leader(); }
+    const View & view() const { return m_photos.views().leader(); }
+    /// In pixels of the window, like the next one. False beside the pictures.
+    bool press(model::Point point);
+    void zoomBy(double factor, model::Point point);
+    /// Where it was pressed: makes the photo the active one, or shows it at 100 % there when it was already.
+    void click();
+    void openMenu(model::Point place);
+    void openMenuByKey();
+    /// Nothing is rendered while the user runs through the photos.
+    void holdKey(bool is_held);
+
+    const SideBySide & photos() const { return m_photos; }
+    const ShownPhoto & picture(size_t place) const { return m_places[place].photo; }
+    Rml::Element * elementOf(size_t place) const { return m_places[place].root; }
+    /// Nothing is loading.
+    bool isIdle() const;
+    /// The renderer was asked for a photo of this view since forgetRendered().
+    bool hasRendered() const;
+    void forgetRendered();
+    /// Instead of the real one, for tests.
+    void assumeFreeMemory(std::optional<uint64_t> bytes) { m_assumed_memory = bytes; }
+private:
+    struct Place
+    {
+        ShownPhoto photo;
+        Rml::Element * root = nullptr;
+        Rml::Element * area = nullptr; /// for the picture
+        Rml::Element * name = nullptr;
+        Rml::Element * stars = nullptr;
+        Rml::Element * sign = nullptr;
+        std::string shown_name = {};
+        std::string shown_sign = {};
+        int rating = 0;
+    };
+
+    void end(bool returns);
+    /// After the photos of the gallery have changed.
+    void followGallery();
+    std::vector<int> chosen() const;
+    void activate(size_t place);
+    void exchange(int direction);
+    void takeOut();
+    void toggleZoom(size_t place, model::Point point);
+    /// Before the zoom leaves the whole photo.
+    void limitPictures();
+    void askForPreviews();
+    void findElements();
+    bool showCaption(size_t place);
+    std::optional<size_t> placeAt(model::Point point) const;
+    model::Point onCanvas(size_t place, model::Point point) const;
+    void showStarMenu(int photo, model::Point place);
+
+    const Shared & m_shared;
+    Gallery & m_gallery;
+    gpu::Graphics & m_graphics;
+    LargeView & m_large;
+    MarkTasks & m_marks;
+    SideBySide m_photos;
+    PreviewPictures m_pictures;
+    ViewThumbnails m_thumbnails;
+    std::array<Place, SideBySide::PLACES> m_places;
+    uint64_t m_list = 0;
+    bool m_was_large = false;
+    bool m_is_key_held = false;
+    std::optional<uint64_t> m_assumed_memory;
+    size_t m_pressed_place = 0;
+    std::optional<model::Point> m_pressed; /// in the picture area. Empty: on the name
+    Rml::ElementDocument * m_document = nullptr;
+};
+}
