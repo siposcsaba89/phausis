@@ -54,8 +54,7 @@ Message withReason(std::string_view key, std::string_view reason)
 
 std::string dayText(const Texts & texts, const std::optional<std::chrono::year_month_day> & day)
 {
-    return !day ? texts("import.unknown_day") : texts("format.day", {{"year", std::to_string(int(day->year()))},
-        {"month", texts("month." + std::to_string(unsigned(day->month())))}, {"day", std::to_string(unsigned(day->day()))}});
+    return day ? texts.day(*day) : texts("import.unknown_day");
 }
 
 bool isFailed(const core::JobItem & item)

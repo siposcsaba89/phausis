@@ -432,6 +432,10 @@ void checkSelection(Application & application, Script & script, Report & report)
     const fs::path other = root / "tiny" / "small.dng";
     const bool has_other_camera = fs::exists(other);
     fs::copy_file(has_other_camera ? other : source, folder / (has_other_camera ? "e.dng" : "e.CR2"));
+    SDL_SetWindowSize(application.window(), 1100, 700);
+    SDL_SyncWindow(application.window());
+    const float width = application.ui().gallery().cellWidth();
+    application.ui().gallery().setCellWidth(GalleryView::SMALLEST_CELL);
     openFolder(application, script, folder);
     const Selecting window(application, script);
     checkSelecting(application, script, report, window);
@@ -442,6 +446,7 @@ void checkSelection(Application & application, Script & script, Report & report)
     application.editor().dismissNotice();
     openFolder(application, script, root);
     application.gallery().sort(sorting);
+    application.ui().gallery().setCellWidth(width);
     fs::remove_all(folder, ignored);
     fs::remove_all(many, ignored);
 }

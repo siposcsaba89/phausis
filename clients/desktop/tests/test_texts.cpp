@@ -47,6 +47,8 @@ std::set<std::string> usedKeys()
         keys.erase(selector);
     for (int month = 1; month <= 12; ++month)
         keys.insert("month." + std::to_string(month));
+    for (int day = 1; day <= 7; ++day)
+        keys.insert("weekday." + std::to_string(day));
     for (const core::ParamInfo & info : core::paramList())
     {
         keys.insert("setting." + std::string(info.name));

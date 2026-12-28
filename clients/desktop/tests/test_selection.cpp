@@ -52,6 +52,20 @@ TEST(Selection, ShiftSelectsFromTheLastChosenPhoto)
     EXPECT_EQ(selected(selection), Photos{3});
 }
 
+TEST(Selection, ARangeCanBeAddedAndStartsWithItsFirstPhoto)
+{
+    PhotoSelection selection;
+    selection.choose(1);
+    selection.chooseRange(2, 3, SHOWN, false);
+    EXPECT_EQ(selected(selection), (Photos{0, 2, 3}));
+    EXPECT_EQ(selection.current(), 2);
+    selection.chooseRange(4, 4, SHOWN, true);
+    EXPECT_EQ(selected(selection), (Photos{0, 2, 3, 4}));
+    EXPECT_EQ(selection.current(), 4);
+    selection.chooseRange(1, 1, SHOWN, false);
+    EXPECT_EQ(selected(selection), Photos{1});
+}
+
 TEST(Selection, OpeningOneOfThemKeepsTheOthers)
 {
     PhotoSelection selection;

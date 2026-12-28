@@ -57,6 +57,7 @@ public:
     std::string count(uint64_t value) const;
     std::string percent(double value, int decimals = 0) const;
     std::string date(std::chrono::local_seconds time) const;
+    std::string day(std::chrono::year_month_day day) const;
 private:
     using Table = std::map<std::string, std::string, std::less<>>;
 

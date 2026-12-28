@@ -74,6 +74,8 @@ add_library(desktop_logic STATIC
     src/logic/photo_counts.h
     src/logic/photo_data.cpp
     src/logic/photo_data.h
+    src/logic/photo_days.cpp
+    src/logic/photo_days.h
     src/logic/photo_formats.cpp
     src/logic/photo_formats.h
     src/logic/photo_listing.cpp
@@ -188,6 +190,8 @@ add_library(desktop_app STATIC
     src/app/crop_element.h
     src/app/curve_element.cpp
     src/app/curve_element.h
+    src/app/day_headings.cpp
+    src/app/day_headings.h
     src/app/dialog_tiles.cpp
     src/app/dialog_tiles.h
     src/app/dialogs.cpp
@@ -353,6 +357,7 @@ if (BUILD_DESKTOP_DEV)
         dev/crash_on_purpose.cpp
         dev/crash_on_purpose.h
         dev/crop_checks.cpp
+        dev/day_checks.cpp
         dev/explorer_checks.cpp
         dev/export_checks.cpp
         dev/file_checks.cpp
@@ -424,6 +429,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_manual.cpp
         tests/test_overview_map.cpp
         tests/test_photo_data.cpp
+        tests/test_photo_days.cpp
         tests/test_photo_formats.cpp
         tests/test_read_ahead.cpp
         tests/test_screen_colours.cpp

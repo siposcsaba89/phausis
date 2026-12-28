@@ -646,6 +646,11 @@ void Application::clickTile(int tile, PhotoClick click)
         m_gallery->visitTile(tile);
 }
 
+void Application::clickDay(const PhotoDay & day, bool adds)
+{
+    m_gallery->selectDay(day, adds);
+}
+
 void Application::clickStar(int photo, int star)
 {
     m_marks->clickStar(photo, star);

@@ -15,6 +15,7 @@
 #include <core/photo_filter.h>
 #include <core/workspace.h>
 #include "logic/drive_threads.h"
+#include <logic/photo_days.h>
 #include "logic/photo_listing.h"
 #include "logic/photo_order.h"
 #include "logic/photo_selection.h"
@@ -123,6 +124,8 @@ public:
     size_t hiddenJpegs() const;
     bool hasPairedJpegs() const;
     const std::vector<int> & shown() const;
+    /// Of the shown photos. Empty when they are not sorted by time, and until all capture times are known for the first time.
+    const std::vector<PhotoDay> & days() const;
     /// Another one for each opened folder.
     uint64_t listNumber() const;
     /// Grows when the shown photos or their order change.
@@ -161,6 +164,8 @@ public:
     /// Selects all from the photo that was chosen last.
     void selectTo(int photo, bool keeps_others);
     void selectAll();
+    /// Does nothing when the day has changed meanwhile.
+    void selectDay(const PhotoDay & day, bool keeps_others);
     /// Of the current photo, among the shown ones. Empty at the end.
     std::optional<int> neighbour(int step) const;
 
@@ -266,6 +271,8 @@ private:
     std::unordered_map<std::filesystem::path::string_type, int> m_by_path;
     std::vector<int> m_shown;
     std::vector<int> m_positions;
+    std::vector<PhotoDay> m_days;
+    bool m_times_known = false; /// stays when more photos come
     uint64_t m_order_number = 0;
     uint64_t m_view_number = 0;
     std::string m_search;

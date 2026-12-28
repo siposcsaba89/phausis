@@ -213,7 +213,7 @@ void checkGroups(Application & application, Script & script, Report & report, co
     window.gallery().filter(filter);
     script.settle();
     report.check("the filter hides the JPEGs and they are counted", window.names() == "a.CR2 pair.CR2" &&
-        window.gallery().hiddenJpegs() == 4 && window.isVisible(".jpegs span"), window.names());
+        window.gallery().hiddenJpegs() == 4 && window.isVisible("#hidden-jpegs span"), window.names());
     window.gallery().filter({});
     script.settle();
 }

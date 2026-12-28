@@ -7,19 +7,20 @@
 
 namespace desktop
 {
-GridSections::GridSections(const std::vector<Grid> & grids, float gap)
+GridSections::GridSections(const std::vector<GridBlock> & blocks, float gap)
 {
-    for (const Grid & grid : grids)
+    m_sections.reserve(blocks.size());
+    for (const auto & [grid, heading] : blocks)
     {
         if (grid.count == 0)
             continue;
-        Section section{.grid = grid};
+        Section section{.grid = grid, .top = heading, .heading = heading};
         if (!m_sections.empty())
         {
             const Section & above = m_sections.back();
             section.first = above.first + above.grid.count;
             section.first_row = above.first_row + above.grid.rows();
-            section.top = above.top + above.grid.height() + gap;
+            section.top = above.top + above.grid.height() + gap + heading;
         }
         m_sections.push_back(section);
     }
@@ -105,7 +106,10 @@ std::vector<int> GridSections::toLoad(float top, float page, bool downwards, int
 float GridSections::topToShow(int position, float top, float page) const
 {
     const Section & section = sectionOf(position);
-    return section.top + section.grid.topToShow(position - section.first, top - section.top, page);
+    const float cell = section.top + section.grid.topToShow(position - section.first, top - section.top, page);
+    const float with_heading = std::min(cell, section.top - section.heading);
+    const bool has_room = with_heading + page >= section.top + section.grid.cell_height;
+    return position - section.first < section.grid.columns && has_room ? with_heading : cell;
 }
 
 int GridSections::nearest(int row, float middle) const

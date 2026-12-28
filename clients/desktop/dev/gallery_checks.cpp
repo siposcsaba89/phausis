@@ -266,6 +266,7 @@ void checkGrid(Application & application, Script & script, Report & report)
     const auto unreadable = std::ranges::find_if(gallery.photos(), [](const GalleryPhoto & photo) {
         return photo.stamp.path.filename() == "broken.CR2";
     });
+    script.goToFirstPhoto();
     report.check("a file that cannot be read has a placeholder", unreadable == gallery.photos().end() ||
         script.find(".card.unreadable .broken"));
 
@@ -340,6 +341,7 @@ void checkGrid(Application & application, Script & script, Report & report)
     script.settle();
     report.check("a dropped folder opens", gallery.listNumber() != list && !gallery.shown().empty());
 
+    script.goToFirstPhoto();
     const model::Point card = script.middleOf(view.elementOf(gallery.shown().front()));
     gallery.openFolder(std::filesystem::path(*gallery.folder()));
     script.doubleClick(card); // the photos are gone, but this is not drawn yet
@@ -393,7 +395,7 @@ int runGalleryChecks(Application & application, Script & script, Part part)
 {
     static constexpr std::array CHECKS{checkOnePhoto, checkExplorer, checkFiles, checkGalleryExport,
         checkSelection, checkMarks, checkFilterBar, checkImport, checkJpegPhotos, checkSettings, checkLooks, checkTiles, checkLargeView,
-        checkLargeFiles};
+        checkLargeFiles, checkDays};
     Report report;
     if (std::ranges::none_of(application.gallery().photos(), [](const GalleryPhoto & photo) { return photo.stamp.size > 1'000'000; }))
     {

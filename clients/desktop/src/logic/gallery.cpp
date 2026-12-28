@@ -254,6 +254,7 @@ void Gallery::clear()
     m_try_later.clear();
     m_gone = 0;
     m_unknown_times = 0;
+    m_times_known = false;
     m_photos.clear();
     m_by_path.clear();
     m_search.clear();
@@ -511,6 +512,8 @@ void Gallery::finishListing(uint64_t list, const std::optional<model::Error> & e
         logging::info("{} {}: {} photos, {:.0f} ms", m_shows_all ? "All photos" :
             "Folder " + logging::quotedFolder(*m_folder), m_is_stopped ? "stopped" : "opened", m_photos.size(), std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - m_listing_since).count());
+    if (m_unknown_times == 0)
+        reorder();
     m_callbacks.on_change();
     findTilePictures();
     listChanges();
@@ -854,6 +857,12 @@ void Gallery::reorder()
     for (size_t i = 0; i < m_shown.size(); ++i)
         m_positions[size_t(m_shown[i])] = int(i);
     m_selection.keep(m_shown);
+    m_times_known |= !m_listing && m_unknown_times == 0;
+    m_days.clear();
+    if (m_times_known && m_sort.by == SortBy::Time)
+        m_days = daysOf(int(m_shown.size()), [this](int position) -> const ListedFile & {
+            return m_photos[size_t(m_shown[size_t(position)])];
+        }, m_root);
     ++m_order_number;
 }
 
@@ -950,6 +959,11 @@ bool Gallery::hasPairedJpegs() const
 const std::vector<int> & Gallery::shown() const
 {
     return m_shown;
+}
+
+const std::vector<PhotoDay> & Gallery::days() const
+{
+    return m_days;
 }
 
 uint64_t Gallery::listNumber() const
@@ -1071,6 +1085,15 @@ void Gallery::selectTo(int photo, bool keeps_others)
 void Gallery::selectAll()
 {
     m_selection.chooseAll(m_shown);
+    leaveTile();
+    m_callbacks.on_change();
+}
+
+void Gallery::selectDay(const PhotoDay & day, bool keeps_others)
+{
+    if (!std::ranges::contains(m_days, day))
+        return;
+    m_selection.chooseRange(m_shown[size_t(day.first)], m_shown[size_t(day.first + day.count - 1)], m_shown, keeps_others);
     leaveTile();
     m_callbacks.on_change();
 }

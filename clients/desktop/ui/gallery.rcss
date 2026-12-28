@@ -133,6 +133,28 @@
     text-overflow: ellipsis;
 }
 
+.day-heading {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    padding: 0 10dp;
+    border-radius: 6dp;
+    font-size: 12dp;
+    white-space: nowrap;
+    color: var(--text-dim);
+    cursor: pointer;
+}
+.day-heading:hover { background-color: #19191b; }
+.day-heading .date { flex-shrink: 0; font-size: 14dp; font-weight: 600; color: var(--text); }
+.day-heading .count { flex-shrink: 0; margin-left: 12dp; }
+.day-heading .from-folder { display: none; align-items: center; flex: 0 1 auto; min-width: 0; margin-left: 12dp; }
+.day-heading.with-folder .from-folder { display: flex; }
+.day-heading .from-folder icon { flex-shrink: 0; width: 13dp; height: 13dp; margin-right: 6dp; }
+.day-heading .text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
 .card stars { width: 75dp; height: 15dp; margin: 3dp 0 0 -1dp; visibility: hidden; }
 .card.rated stars, .card:hover stars, .card.current stars { visibility: visible; }
 .card stars:hover { color: var(--accent); }

@@ -78,3 +78,18 @@ TEST(GridSections, KeysGoFromOneToTheOther)
     for (int position = 0; position < 3; ++position)
         EXPECT_GT(move(position, GridMove::PageDown, 1.0f), 2) << "a page is at least one row";
 }
+
+TEST(GridSections, AHeadingHasRoomAboveItsGridAndIsShownWithTheFirstRow)
+{
+    constexpr float HEADING = 20.0f, PAGE = 200.0f;
+    const GridSections sections({TILES, {PHOTOS, HEADING}, {PHOTOS, HEADING}}, GAP);
+    const float first = TILES.height() + GAP + HEADING, second = first + PHOTOS.height() + GAP + HEADING;
+    EXPECT_EQ(sections.origin(5).y, first);
+    EXPECT_EQ(sections.origin(12).y, second);
+    EXPECT_EQ(sections.height(), second + PHOTOS.height());
+    EXPECT_EQ(sections.topToShow(13, sections.height(), PAGE), second - HEADING);
+    EXPECT_EQ(sections.topToShow(14, sections.height(), PAGE), sections.origin(14).y);
+    EXPECT_EQ(sections.topToShow(12, 0.0f, PAGE), second + PHOTOS.cell_height - PAGE);
+    EXPECT_EQ(sections.topToShow(12, sections.height(), PHOTOS.cell_height), second) << "without room for both the photo counts";
+    EXPECT_EQ(GridSections({{PHOTOS, HEADING}}, GAP).origin(0).y, HEADING);
+}

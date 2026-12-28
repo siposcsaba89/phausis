@@ -48,6 +48,7 @@ int versionOf(const Gallery & gallery, int photo)
 
 GalleryView::GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts,
     Callbacks callbacks) :
+    m_headings(texts),
     m_thumbnails(atlas),
     m_texts(texts),
     m_callbacks(std::move(callbacks))
@@ -66,6 +67,7 @@ void GalleryView::attach(Rml::Element & viewport)
     m_content = viewport.QuerySelector(".cells");
     m_pattern = m_content->RemoveChild(m_content->GetFirstChild());
     m_tile_pattern = m_content->RemoveChild(m_content->GetFirstChild());
+    m_headings.attach(*m_content);
     for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick})
         m_viewport->AddEventListener(event, this);
 }
@@ -80,6 +82,7 @@ void GalleryView::detach()
         m_content->RemoveChild(tile.root);
     m_cells.clear();
     m_tiles.clear();
+    m_headings.detach();
 }
 
 void GalleryView::moveTo(Rml::Element & viewport)
@@ -107,10 +110,15 @@ GridSections GalleryView::fit(const Gallery & gallery) const
     GridStyle style{.cell_width = std::round(m_cell_width * dp),
         .gap = std::round(GAP * dp),
         .text_height = std::round((TEXT_HEIGHT + (with_folder ? FOLDER_HEIGHT : 0.0f)) * dp)};
-    const Grid photos = Grid::fit(int(gallery.shown().size()), width, style);
-    style.picture_ratio = TILE_RATIO;
-    style.text_height = std::round(TILE_TEXT_HEIGHT * dp);
-    return {{Grid::fit(int(gallery.tiles().size()), width, style), photos}, style.gap};
+    GridStyle tiles = style;
+    tiles.picture_ratio = TILE_RATIO;
+    tiles.text_height = std::round(TILE_TEXT_HEIGHT * dp);
+    std::vector<GridBlock> blocks{Grid::fit(int(gallery.tiles().size()), width, tiles)};
+    for (const PhotoDay & day : gallery.days())
+        blocks.push_back({Grid::fit(day.count, width, style), headingHeight()});
+    if (gallery.days().empty())
+        blocks.push_back(Grid::fit(int(gallery.shown().size()), width, style));
+    return {blocks, style.gap};
 }
 
 int GalleryView::cursorOf(const Gallery & gallery) const
@@ -124,6 +132,11 @@ int GalleryView::cursorOf(const Gallery & gallery) const
 float GalleryView::topPadding() const
 {
     return m_viewport->GetBox().GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Top);
+}
+
+float GalleryView::headingHeight() const
+{
+    return std::round(DayHeadings::HEIGHT * Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport));
 }
 
 void GalleryView::setTop(float top, bool smooth)
@@ -239,6 +252,7 @@ bool GalleryView::sync(Gallery & gallery)
         assign(m_tiles, {}, false, &GalleryView::createTile);
         assign(m_cells, {}, false, &GalleryView::createCell);
     }
+    m_headings.show(gallery.days(), m_grid, m_tile_count, headingHeight(), start, start + page);
     for (Tile & tile : m_tiles)
         if (tile.position >= 0)
             refreshTile(tile, gallery);
@@ -346,8 +360,13 @@ void GalleryView::assign(std::vector<T> & elements, CellRange range, bool replac
         if (std::exchange(elements[i].position, -1) >= 0)
             elements[i].root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Hidden));
 
-    const size_t columns = range.first < range.last ? size_t(m_grid.gridOf(range.first).columns) : 0;
-    const size_t most = size_t(range.last - range.first) + 2 * columns;
+    size_t most = size_t(range.last - range.first);
+    if (most > 0)
+    {
+        const Grid & grid = m_grid.gridOf(range.first);
+        const size_t rows = size_t(m_viewport->GetClientHeight() / (grid.cell_height + grid.gap)) + 2 * ROWS_AROUND + 2;
+        most = std::max(most, rows * size_t(grid.columns)) + 2 * size_t(grid.columns);
+    }
     while (elements.size() > most)
     {
         const auto spare = std::ranges::find(elements, -1, &T::position);
@@ -509,6 +528,12 @@ void GalleryView::ProcessEvent(Rml::Event & event)
         enlarges |= element->IsClassSet("enlarge");
         if (const auto tile = std::ranges::find(m_tiles, element, &Tile::root); tile != m_tiles.end() && tile->position >= 0)
             return m_callbacks.on_tile(tile->position, event == Rml::EventId::Dblclick ? PhotoClick::Open : PhotoClick::Select);
+        if (const PhotoDay * day = m_headings.dayOf(element))
+        {
+            if (event != Rml::EventId::Dblclick)
+                m_callbacks.on_day(PhotoDay(*day), toggles);
+            return;
+        }
         const auto cell = std::ranges::find(m_cells, element, &Cell::root);
         if (cell == m_cells.end() || cell->photo < 0)
             continue;

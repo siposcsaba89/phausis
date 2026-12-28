@@ -25,6 +25,8 @@ public:
     void toggle(int photo, const std::vector<int> & shown);
     /// All from the photo that was chosen last.
     void extendTo(int photo, const std::vector<int> & shown, bool keeps_others);
+    /// These two and all between them. The first one becomes the current one.
+    void chooseRange(int first, int last, const std::vector<int> & shown, bool keeps_others);
     void chooseAll(const std::vector<int> & shown);
 
     /// The others leave the selection. A single photo stays, so it is still there after a search.

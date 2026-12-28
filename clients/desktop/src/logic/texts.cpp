@@ -199,4 +199,11 @@ std::string Texts::date(std::chrono::local_seconds time) const
         {"day", std::to_string(unsigned(date.day()))},
         {"time", std::format("{:02}:{:02}", clock.hours().count(), clock.minutes().count())}});
 }
+
+std::string Texts::day(std::chrono::year_month_day day) const
+{
+    return (*this)("format.day", {{"year", std::to_string(int(day.year()))},
+        {"month", (*this)("month." + std::to_string(unsigned(day.month())))},
+        {"day", std::to_string(unsigned(day.day()))}});
+}
 }

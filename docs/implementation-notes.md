@@ -2490,3 +2490,21 @@ Changed pictures, in steps of 255, without a look:
 
 Known limits: a photo without blown areas cannot show that its sensor clips lower. With the E-M5 it is therefore 0.11 EV darker than the next one with a blown lamp. A white level for the
 camera in `camera_matrices.cpp` would end this. More hot pixels than 0.01 % are taken for clipped ones.
+
+## Headings for days (package G3)
+
+- `logic/photo_days.*` divides the order of the gallery into days and writes the title. `Gallery::days()` is empty when the order is not by time, and until the
+  list has ended and all capture times are known. After that the headings stay when more photos arrive.
+- Each day is a `GridBlock` in `GridSections`: a `Grid` and the height of its heading. `app/day_headings.*` has elements only for the headings in sight.
+- A photo without a capture time has the time of its file, as in the sorting. That is UTC, so near midnight it can be in the day beside it.
+- A short day leaves its row half empty, so fewer photos fit into the window. `GalleryView::assign()` keeps spare cells for full rows, otherwise scrolling over days
+  of different length would make and remove elements all the time. Checks that need a certain photo in sight sort by name or use the smallest cells.
+- The first photo of a day that was clicked becomes the current one. Ctrl and a click add the day.
+
+`--measure-catalogue H:\Pictures`, 9,815 photos, everything known, three runs of each version in turn on a computer that other work used too:
+
+| | Before | With headings |
+|---|---|---|
+| Scrolling, 99 % of the frames | 13.6 to 16.6 ms | 13.3 to 16.8 ms |
+| Scrolling, longest | 16.6 to 34.8 ms | 16.6 to 34.3 ms |
+| Longest frame while a list arrives | 33 to 50 ms | 33 to 50 ms |

@@ -103,6 +103,17 @@ void PhotoSelection::extendTo(int photo, const std::vector<int> & shown, bool ke
     tidy();
 }
 
+void PhotoSelection::chooseRange(int first, int last, const std::vector<int> & shown, bool keeps_others)
+{
+    if (keeps_others && std::ranges::contains(shown, m_current))
+        add(first);
+    else
+        m_several.clear();
+    visit(first);
+    extendTo(last, shown, keeps_others);
+    visit(first);
+}
+
 void PhotoSelection::chooseAll(const std::vector<int> & shown)
 {
     if (shown.empty())

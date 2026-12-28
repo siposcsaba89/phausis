@@ -281,6 +281,7 @@
                 </div>
                 <div class="label"><icon name="open"/><div class="name"/></div>
             </div>
+            <div class="day-heading"><div class="date"/><div class="count"/><div class="from-folder"><icon name="open"/><div class="text"/></div><div class="tip">[[gallery.day_tip]]</div></div>
         </div>
     </div>
     <div class="empty" data-if="empty_gallery == 'folder'">
@@ -307,7 +308,7 @@
         <button class="quiet" data-if="is_reading" data-event-click="act('stop_reading')">[[gallery.stop]]</button>
         <button class="quiet" data-if="!is_reading" data-event-click="act('read_again')">[[gallery.read_again]]</button>
     </div>
-    <div class="jpegs" data-if="empty_gallery != 'folder' &amp;&amp; (hidden_jpegs != '' || can_tidy)">
+    <div class="jpegs" id="hidden-jpegs" data-if="empty_gallery != 'folder' &amp;&amp; (hidden_jpegs != '' || can_tidy)">
         <span>{{hidden_jpegs}}</span>
         <button class="quiet" id="tidy" data-if="can_tidy" data-event-click="act('tidy_jpegs')">[[menu.tidy]]</button>
     </div>

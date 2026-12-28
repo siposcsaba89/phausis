@@ -1,6 +1,6 @@
 # Plan: the gallery for sorting out photos
 
-Written on 2026-12-26, after the first beta was tried on a laptop, and corrected after a review. G1 and G2 are built, see "Packages". The gallery of today is described in
+Written on 2026-12-26, after the first beta was tried on a laptop, and corrected after a review. G1 to G3 are built, see "Packages". The gallery of today is described in
 [implementation-notes.md](implementation-notes.md), from "Work package C1" on.
 
 ## Goal
@@ -260,7 +260,7 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 | G2c | Large view, first version, with the bar and the filmstrip that the owner asked for | G2a, G2b | Done |
 | G2d | Version for the trial: 100 %, rendering, the switch for the next photo after a mark, the other actions | G2c | Done |
 | Trial | Three to five photographers sort a real shoot | G2d | |
-| G3 | Headings for days | G1b | |
+| G3 | Headings for days | G1b | Done |
 | G4 | Groups for bursts | G3, Trial | |
 | G5 | Comparing photos | G2d, Trial | |
 | G6 | Reading stars from XMP files | | |

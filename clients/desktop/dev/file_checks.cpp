@@ -347,12 +347,14 @@ void checkRecycleBin(Application & application, Script & script, Report & report
 void checkJpegs(Application & application, Script & script, Report & report, const fs::path & folder)
 {
     Popup popup(application, script);
+    const PhotoSort sorting = application.gallery().sorting();
+    application.gallery().sort({SortBy::Name, false});
     openFolder(application, script, folder);
     Rml::ElementList marks;
     script.find("#gallery")->QuerySelectorAll(marks, ".raw-jpeg");
     report.check("photos with a JPEG have a mark, and the others are counted",
         std::ranges::count_if(marks, [](Rml::Element * mark) { return mark->IsVisible(true); }) == 3 &&
-        application.gallery().hiddenJpegs() == 0, script.find(".jpegs span")->GetInnerRML());
+        application.gallery().hiddenJpegs() == 0, script.find("#hidden-jpegs span")->GetInnerRML());
     script.click(script.middleOf(script.find("#tidy")));
     script.waitUntil([&] { return !popup.text(".dialog-row").empty(); });
     script.settle();
@@ -365,6 +367,7 @@ void checkJpegs(Application & application, Script & script, Report & report, con
     }) && fs::exists(folder / "IMG_7677.JPG") && !fs::exists(folder / "IMG_7405.JPG"), noticeOf(application));
     script.waitUntil([&] { return application.gallery().photos()[0].has_jpeg != application.gallery().photos()[2].has_jpeg; });
     report.check("and are not counted as JPEGs without a photo", application.gallery().hiddenJpegs() == 0);
+    application.gallery().sort(sorting);
 }
 }
 

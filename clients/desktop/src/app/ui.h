@@ -63,6 +63,7 @@ public:
     /// The index of the gallery.
     virtual void clickPhoto(int photo, PhotoClick click) = 0;
     virtual void clickTile(int tile, PhotoClick click) = 0;
+    virtual void clickDay(const PhotoDay & day, bool adds) = 0;
     /// 1 to 5, on the photo of the gallery or on the open one.
     virtual void clickStar(int photo, int star) = 0;
     virtual void clickStar(int star) = 0;

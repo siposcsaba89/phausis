@@ -6,6 +6,7 @@
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementText.h>
 #include <RmlUi/Core/EventListener.h>
+#include <app/day_headings.h>
 #include "app/stars_element.h"
 #include "app/thumbnail_store.h"
 #include "gpu/thumbnail_atlas.h"
@@ -25,7 +26,7 @@ enum class PhotoClick
     Enlarge /// on the button for the large view
 };
 
-/// The grid of the gallery, with the subfolders above the photos. It has elements only for the visible rows and one around
+/// The grid of the gallery, with the subfolders above the photos and headings for days. It has elements only for the visible rows and one around
 /// them, and textures for some more rows, mostly ahead in the direction of scrolling. Both are used again.
 class GalleryView final : private Rml::EventListener
 {
@@ -38,9 +39,11 @@ public:
         std::function<void(int, PhotoClick)> on_click;
         std::function<void(int, int)> on_star; /// the photo and 1 to 5
         std::function<void(int, PhotoClick)> on_tile; /// Select or Open
+        std::function<void(const PhotoDay &, bool)> on_day; /// true with Ctrl, which adds the photos to the selected ones
     };
 
-    /// The first child of .cells is the pattern for all cells, the second one that for the tiles.
+    /// The first child of .cells is the pattern for all cells, the second one that for the tiles, the third one that
+    /// for the headings.
     GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts, Callbacks callbacks);
     ~GalleryView() override;
 
@@ -69,6 +72,7 @@ public:
     Rml::Element * elementOf(int photo) const;
     Rml::Element * elementOfTile(int tile) const;
     size_t cells() const;
+    const DayHeadings & headings() const { return m_headings; }
 private:
     struct Element
     {
@@ -101,6 +105,7 @@ private:
     /// Of the tile or photo with the cursor, or -1.
     int cursorOf(const Gallery & gallery) const;
     float topPadding() const;
+    float headingHeight() const;
     void setTop(float top, bool smooth);
     /// The scroll position after a change of the grid or the order.
     float topAfterChange(const Gallery & gallery, const GridSections & old_grid, int old_tiles, float top) const;
@@ -120,6 +125,7 @@ private:
     Rml::Element * m_content = nullptr;
     Rml::ElementPtr m_pattern;
     Rml::ElementPtr m_tile_pattern;
+    DayHeadings m_headings;
     ThumbnailStore m_thumbnails;
     const Texts & m_texts;
     Callbacks m_callbacks;
