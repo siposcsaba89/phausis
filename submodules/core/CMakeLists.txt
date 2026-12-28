@@ -96,6 +96,8 @@ add_library(${PROJECT_NAME} STATIC
     src/file_commands.h
     src/file_names.cpp
     src/file_names.h
+    src/file_replacing.cpp
+    src/file_replacing.h
     src/file_saver.cpp
     src/file_system.cpp
     src/folder_changes.cpp

@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <utility>
+#include <file_replacing.h>
 #include "core/edit_files.h"
 #include "drive_copy.h"
 #include "exceptions.h"
@@ -51,7 +52,7 @@ struct NewPlaces
     fs::path new_subfolder; /// must be made for the JPEG, or empty
 };
 
-const std::string_view UNREADABLE_EDIT = ".pixellight.json.corrupt";
+const std::string_view EDIT = ".pixellight.json", UNREADABLE_EDIT = ".pixellight.json.corrupt";
 
 bool startsWith(const fs::path & name, const fs::path & start)
 {
@@ -204,10 +205,11 @@ model::Result<void> PhotoMover::checkFree(const fs::path & file)
 
 model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & photo)
 {
-    const auto names = m_disk->fileNames(photo.path.parent_path(), photo.path.stem());
+    const fs::path folder = photo.path.parent_path(), own_name = photo.path.filename(), stem = photo.path.stem();
+    auto names = m_disk->fileNames(folder, stem);
     if (!names)
         return std::unexpected(names.error());
-    const fs::path folder = photo.path.parent_path(), own_name = photo.path.filename(), stem = photo.path.stem();
+    bringBackAll(*m_disk, folder, *names);
     const bool is_jpeg = isJpegName(own_name);
     const bool is_shared = std::ranges::any_of(*names, [&](const fs::path & name) {
         return name != own_name && (isRawName(name) || (is_jpeg && !isSameName(name.extension(), ".xmp"))) &&
@@ -227,7 +229,8 @@ model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & phot
     }
     for (const fs::path & name : *names)
     {
-        if (startsWith(name, own_name + UNREADABLE_EDIT))
+        if (startsWith(name, own_name + UNREADABLE_EDIT) || isSameName(name, nameOfOld(own_name)) ||
+            isSameName(name, nameOfOld(own_name + EDIT)))
             result.files.push_back(folder / name);
         else if (!isSameName(name.extension(), ".xmp"))
         {

@@ -124,6 +124,17 @@ TEST_F(FileChanges, MoveTakesEditSidecarsAndTheCamerasJpeg)
     EXPECT_GT(loaded(NEW).revision(), revision);
 }
 
+TEST_F(FileChanges, AnOldEditThatACrashHasLeftGoesWithItsPhoto)
+{
+    addEdit();
+    const fs::path old = editOf(A) += ".pixellight-old", new_old = editOf(NEW) += ".pixellight-old";
+    files->files[old] = "old";
+    ASSERT_TRUE(move());
+    EXPECT_FALSE(files->files.contains(old));
+    EXPECT_EQ(files->files.at(new_old), "old");
+    EXPECT_EQ(loaded(NEW).state()->tone.exposure, 1.0f);
+}
+
 TEST_F(FileChanges, RenameKeepsTheEndings)
 {
     addEdit();

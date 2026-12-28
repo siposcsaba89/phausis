@@ -11,6 +11,7 @@
 #include <system_error>
 #include <thread>
 #include <utility>
+#include <file_replacing.h>
 #include "file_names.h"
 #include "recycle_bin.h"
 
@@ -1120,7 +1121,7 @@ model::Result<void> writeInOneStep(FileSystem & files, const fs::path & file, st
     auto result = files.write(temporary, data);
     if (result)
     {
-        result = files.replace(temporary, file);
+        result = replaceFile(files, temporary, file);
         if (!result)
             result.error().code = model::ErrorCode::IoFailure;
     }

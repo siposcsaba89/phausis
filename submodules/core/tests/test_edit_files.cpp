@@ -1,8 +1,10 @@
 #include "file_support.h"
 #include <cmath>
 #include <cstring>
+#include <format>
 #include <fstream>
 #include <random>
+#include <file_replacing.h>
 #include <model/tone.h>
 #ifdef _WIN32
 #include <process.h>
@@ -305,6 +307,96 @@ TEST_F(EditFiles, CrashBetweenWritingAndReplacingKeepsTheOldFile)
     save(A, edit(3.0f));
     EXPECT_EQ(exposure(A), 3.0f);
     EXPECT_FALSE(files->files.contains(editOf(A) += ".tmp"));
+}
+
+TEST_F(EditFiles, WhereNothingCanBeReplacedACrashOrFailureAtAnyStepLeavesAWholeEdit)
+{
+    files->replaces = false;
+    const auto without_edit = files->files;
+    save(A, edit(1.0f));
+    const auto saved_once = files->files;
+    auto left_by_crash = saved_once;
+    left_by_crash[core::nameOfOld(editOf(A))] = left_by_crash.at(editOf(A));
+    for (const auto & [before, old] : {std::pair(without_edit, 0.0f), {saved_once, 1.0f}, {left_by_crash, 1.0f}})
+    {
+        files->files = before;
+        files->changes = 0;
+        save(A, edit(2.0f));
+        EXPECT_EQ(files->files.size(), 3u);
+        const int steps = files->changes;
+        ASSERT_GE(steps, 2);
+        for (const bool crash : {true, false})
+            for (int step = 0; step < steps; ++step)
+            {
+                SCOPED_TRACE(std::format("{} {} {}", crash ? "crash" : "failure", old, step));
+                files->files = before;
+                const core::LoadedEdit loaded = load(A);
+                files->changes = 0;
+                files->fail_at = step;
+                files->fail_from_there = crash;
+                const bool is_saved = edits.save(A, edit(2.0f), loaded.fingerprint, loaded.content).has_value();
+                files->fail_at.reset();
+                const auto left = files->files;
+                const float now = exposure(A);
+                EXPECT_TRUE(now == 2.0f || (now == old && !is_saved)) << now;
+                files->files = left;
+                const auto listed = edits.listPhotos(A.path.parent_path()).value();
+                ASSERT_EQ(listed.size(), 2u);
+                EXPECT_EQ(listed[0].is_edited, now != 0.0f);
+                EXPECT_FALSE(listed[1].has_edit);
+                EXPECT_EQ(exposure(A), now);
+                save(A, edit(3.0f));
+                EXPECT_EQ(exposure(A), 3.0f);
+                EXPECT_EQ(files->files.size(), 3u);
+            }
+    }
+}
+
+TEST_F(EditFiles, ReadingBetweenTwoStepsOfSavingFindsTheOldEditAndDoesNotStopTheSaving)
+{
+    files->replaces = false;
+    core::EditFiles other(files, FALLBACK);
+    for (const bool is_listed : {true, false})
+        for (const int times : {1, 100})
+        {
+            SCOPED_TRACE(std::format("{} {}", is_listed, times));
+            save(A, edit(1.0f));
+            const core::LoadedEdit loaded = load(A);
+            int reads = 0;
+            files->after_rename = [&](const fs::path & name) {
+                if (name != core::nameOfOld(editOf(A)) || reads >= times)
+                    return;
+                ++reads;
+                EXPECT_TRUE(is_listed ? other.listPhotos(A.path.parent_path()).value()[0].is_edited : other.load(A).value().edit.has_value());
+            };
+            const auto saved = edits.save(A, edit(2.0f), loaded.fingerprint, loaded.content);
+            files->after_rename = nullptr;
+            EXPECT_EQ(saved.has_value(), times == 1);
+            EXPECT_EQ(exposure(A), times == 1 ? 2.0f : 1.0f);
+            EXPECT_EQ(files->files.size(), 3u);
+        }
+}
+
+TEST_F(EditFiles, AListFindsFilesWithTheirOtherNameAndAsksNothingWithoutOne)
+{
+    const fs::path folder = A.path.parent_path(), jpeg = folder / "c.jpg";
+    save(A, edit(1.0f));
+    files->files[jpeg] = "jpeg";
+    files->questions = 0;
+    ASSERT_EQ(edits.listPhotos(folder).value().size(), 3u);
+    EXPECT_EQ(files->questions, 0);
+    const auto whole = files->files;
+    for (const bool replaces : {true, false})
+    {
+        files->replaces = replaces;
+        for (const fs::path & file : {editOf(A), jpeg})
+            files->files[core::nameOfOld(file)] = files->files.extract(file).mapped();
+        const auto listed = edits.listPhotos(folder).value();
+        ASSERT_EQ(listed.size(), 3u);
+        EXPECT_TRUE(listed[0].is_edited);
+        EXPECT_EQ(listed[2].photo.path, jpeg);
+        EXPECT_EQ(files->files, whole);
+    }
 }
 
 TEST_F(EditFiles, ReadOnlyFolderUsesTheFallbackFolder)

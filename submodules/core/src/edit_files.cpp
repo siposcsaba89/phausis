@@ -7,6 +7,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <file_replacing.h>
 #include <xmp_marks.h>
 #include "core/jpeg_pairs.h"
 #include "edit_format.h"
@@ -272,6 +273,7 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
     auto names = m_files->fileNames(folder);
     if (!names)
         return std::unexpected(names.error());
+    bringBackAll(*m_files, folder, *names);
     std::ranges::sort(*names);
     auto fallback_names = m_files->fileNames(m_fallback_folder).value_or(std::vector<fs::path>());
     std::ranges::sort(fallback_names);
@@ -292,14 +294,15 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
             continue;
         const model::PhotoId photo{folder / name};
         model::Result<std::optional<Found>> found = std::nullopt;
+        const bool is_beside = std::ranges::binary_search(*names, besidePhoto(photo).filename());
         const fs::path key = inFallbackFolder(photo).filename().replace_extension().replace_extension();
         const auto first = std::ranges::lower_bound(fallback_names, key);
         if (first != fallback_names.end() && first->native().starts_with(key.native()))
         {
-            found = readPlaces(photo, fingerprint(photo)).transform([](const Places & places) { return places.current(); });
+            found = readPlaces(photo, fingerprint(photo), is_beside).transform([](const Places & places) { return places.current(); });
         }
-        else if (std::ranges::binary_search(*names, besidePhoto(photo).filename()))
-            found = read(besidePhoto(photo));
+        else if (is_beside)
+            found = readBeside(photo);
 
         ListedPhoto listed{photo};
         const bool is_saved = found && *found;
@@ -406,10 +409,17 @@ model::Result<std::optional<EditFiles::Found>> EditFiles::read(const fs::path & 
     return std::unexpected(text.error());
 }
 
-model::Result<EditFiles::Places> EditFiles::readPlaces(const model::PhotoId & photo,
-    const std::optional<PhotoFingerprint> & fingerprint)
+model::Result<std::optional<EditFiles::Found>> EditFiles::readBeside(const model::PhotoId & photo)
 {
-    auto beside = read(besidePhoto(photo));
+    const fs::path path = besidePhoto(photo);
+    auto found = read(path);
+    return found && !*found && bringBack(*m_files, path) ? read(path) : found;
+}
+
+model::Result<EditFiles::Places> EditFiles::readPlaces(const model::PhotoId & photo,
+    const std::optional<PhotoFingerprint> & fingerprint, bool is_expected_beside)
+{
+    auto beside = is_expected_beside ? readBeside(photo) : read(besidePhoto(photo));
     if (!beside)
         return std::unexpected(beside.error());
     const fs::path usual = inFallbackFolder(photo);
@@ -441,6 +451,7 @@ model::Result<std::vector<fs::path>> EditFiles::findLostEdits(const fs::path & f
     auto names = m_files->fileNames(folder);
     if (!names)
         return std::unexpected(names.error());
+    bringBackAll(*m_files, folder, *names);
     std::ranges::sort(*names);
     const fs::path suffix(SUFFIX);
     std::vector<fs::path> lost;

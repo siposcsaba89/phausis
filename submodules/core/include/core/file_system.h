@@ -84,8 +84,9 @@ public:
     virtual model::Result<std::unique_ptr<model::FileReader>> open(const std::filesystem::path & file) = 0;
     /// The data is on the disk when it returns.
     virtual model::Result<void> write(const std::filesystem::path & file, std::string_view data) = 0;
-    /// False when a file with this name must go before another can take it. Then replace() does nothing and gives Unsupported.
-    virtual bool replacesInOneStep() const = 0;
+    /// False when this file must go before another can take its name. Then replace() does nothing and gives Unsupported. Always
+    /// true in the program's own folders.
+    virtual bool replacesInOneStep(const std::filesystem::path & file) const = 0;
     /// Replaces a file in one step: a crash leaves the old or the new one.
     virtual model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) = 0;
     /// Fails when the new name exists.
@@ -149,7 +150,7 @@ public:
     model::Result<std::string> read(const std::filesystem::path & file, size_t limit) override;
     model::Result<std::unique_ptr<model::FileReader>> open(const std::filesystem::path & file) override;
     model::Result<void> write(const std::filesystem::path & file, std::string_view data) override;
-    bool replacesInOneStep() const override { return true; }
+    bool replacesInOneStep(const std::filesystem::path &) const override { return true; }
     model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> rename(const std::filesystem::path & from, const std::filesystem::path & to) override;
     model::Result<void> remove(const std::filesystem::path & file) override;
@@ -179,8 +180,9 @@ public:
 /// For modules that only read files and do not know the file system.
 model::OpenFile opener(std::shared_ptr<FileSystem> files);
 
-/// Writes a temporary file and then gives it the name, so a crash leaves the old or the new file. Fails with AccessDenied
-/// only when nothing can be written in the folder.
+/// Writes a temporary file and then gives it the name, so a crash leaves the old or the new file. Where nothing can be
+/// replaced in one step it takes several, and the old file can be left under another name, which EditFiles finds. Fails with
+/// AccessDenied only when nothing can be written in the folder.
 model::Result<void> writeInOneStep(FileSystem & files, const std::filesystem::path & file, std::string_view data);
 
 /// The same for a file that must not exist yet. It is never replaced.

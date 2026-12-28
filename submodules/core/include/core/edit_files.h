@@ -130,9 +130,9 @@ public:
     std::vector<std::filesystem::path> removeOriginals(const EditCopy & copy);
     /// All files with the edit of this photo.
     model::Result<EditsOfPhoto> filesOf(const model::PhotoId & photo);
-    /// The photos directly in a folder, sorted by name. It changes no file, so an edit whose photo was renamed counts only
-    /// after the photo was loaded. JPEGs without a raw file are photos too. Inside a larger listing, exported ones belong to
-    /// their raw file in the folder around.
+    /// The photos directly in a folder, sorted by name. It only gives files back the name that a crash while saving has taken
+    /// from them, so an edit whose photo was renamed counts only after the photo was loaded. JPEGs without a raw file are
+    /// photos too. Inside a larger listing, exported ones belong to their raw file in the folder around.
     model::Result<std::vector<ListedPhoto>> listPhotos(const std::filesystem::path & folder, bool is_inside = false);
 private:
     struct Found
@@ -163,7 +163,11 @@ private:
     std::optional<PhotoFingerprint> fingerprint(const model::PhotoId & photo);
     model::Result<OwnEdits> ownEdits(const model::PhotoId & photo, const PhotoFingerprint & fingerprint, LostEdits * lost_edits = nullptr);
     model::Result<std::optional<Found>> read(const std::filesystem::path & path);
-    model::Result<Places> readPlaces(const model::PhotoId & photo, const std::optional<PhotoFingerprint> & fingerprint);
+    /// Also an edit that a crash while saving has left under its other name.
+    model::Result<std::optional<Found>> readBeside(const model::PhotoId & photo);
+    /// Not expected means that a list of the folder has no edit beside the photo. That saves looking for the other name.
+    model::Result<Places> readPlaces(const model::PhotoId & photo, const std::optional<PhotoFingerprint> & fingerprint,
+        bool is_expected_beside = true);
     std::optional<Found> takeFromRenamedPhoto(const model::PhotoId & photo, const PhotoFingerprint & fingerprint,
         LostEdits * lost_edits = nullptr);
     model::Result<std::vector<std::filesystem::path>> findLostEdits(const std::filesystem::path & folder);

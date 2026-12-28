@@ -22,12 +22,15 @@ inline bool startsWith(const fs::path & name, const fs::path & start)
     return std::ranges::mismatch(name.native(), start.native(), {}, ::towlower, ::towlower).in2 == start.native().end();
 }
 
+inline const fs::path FALLBACK = testPath("C:/app data"), EXPORT_LIST = testPath("C:/app data/exports.json");
+
 class FakeFiles : public core::FileSystem
 {
 public:
     bool exists(const fs::path & file) override
     {
         const std::lock_guard lock(mutex);
+        ++questions;
         return files.contains(file);
     }
     bool isFolder(const fs::path & path) override
@@ -79,14 +82,14 @@ public:
         times[file] = writes;
         return {};
     }
-    bool replacesInOneStep() const override
+    bool replacesInOneStep(const fs::path & file) const override
     {
-        return replaces;
+        return replaces || file.parent_path() == FALLBACK;
     }
     model::Result<void> replace(const fs::path & from, const fs::path & to) override
     {
         const std::lock_guard lock(mutex);
-        if (!replaces)
+        if (!replacesInOneStep(to))
             return error(ErrorCode::Unsupported);
         if (crash_before_replace)
             throw std::runtime_error("crash");
@@ -94,10 +97,18 @@ public:
     }
     model::Result<void> rename(const fs::path & from, const fs::path & to) override
     {
-        const std::lock_guard lock(mutex);
-        if (fails())
-            return error(ErrorCode::IoFailure);
-        return files.contains(to) ? error(ErrorCode::AlreadyExists) : move(from, to);
+        {
+            const std::lock_guard lock(mutex);
+            if (fails())
+                return error(ErrorCode::IoFailure);
+            if (files.contains(to))
+                return error(ErrorCode::AlreadyExists);
+            if (const auto moved = move(from, to); !moved)
+                return moved;
+        }
+        if (after_rename)
+            after_rename(to);
+        return {};
     }
     model::Result<void> remove(const fs::path & file) override
     {
@@ -293,6 +304,8 @@ public:
     bool replaces = true;
     bool crash_before_replace = false;
     int writes = 0;
+    int questions = 0; /// calls of exists()
+    std::function<void(const fs::path &)> after_rename; /// gets the new name
     int changes = 0;
     std::optional<int> fail_at; /// this change of the disk
     bool fail_from_there = false; /// and all later ones, as after a crash
@@ -370,8 +383,6 @@ private:
 };
 
 inline const model::PhotoId A{testPath("D:/photos/a.CR2")}, B{testPath("D:/photos/b.CR2")}, C{testPath("D:/photos/c.CR2")};
-inline const fs::path FALLBACK = testPath("C:/app data"), EXPORT_LIST = testPath("C:/app data/exports.json");
-
 inline fs::path editOf(const model::PhotoId & photo)
 {
     return fs::path(photo.path) += ".pixellight.json";
