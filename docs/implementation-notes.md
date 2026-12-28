@@ -2466,14 +2466,14 @@ So the previews of these Sony cameras are too small for a 4K screen and for 100 
 
 ## Black and white levels (package K1)
 
-Image version 16. `color/levels.h` has everything about levels, for the kernels and for the processor.
+Image version 16, and 17 with the white level for each camera. `color/levels.h` has everything about levels, for the kernels and for the processor.
 
 - **Black:** `LinearizationInfo` has the mean as `black_level` and in `black_offsets` what each place is above it: a repeating pattern, a list for the columns and one for
   the rows. `setBlack()` makes both. The kernels in `linearize.cl` take the offset away before they cut anything. Behind them there is one black.
 - **`rawdecode::Info::black`** belongs to the places of `cfa`. Makers store red, green beside red, green beside blue, blue: `setBayerBlack()` puts them in place. The dark border
   of the EOS R, R100 and M50 confirms this order, always with RGGB. For other patterns it is the order that LibRaw uses. The 36 values of X-Trans were equal in all 23 files, so where they begin is not confirmed.
 - **Scale:** one for all channels, up to the white level minus the largest offset, so a clipped sample of every channel is white.
-- **White:** the smaller of the white level of the file and `clipLevel()`, with and without highlight repair. The noise profile is converted to it.
+- **White:** the smaller of the white level and `clipLevel()`, with and without highlight repair. The noise profile is converted to it.
 - **`clipLevel()`** goes down from the highest value until it finds a narrow peak with more than 0.01 % of the pixels. Up to 0.01 % may lie above, these are hot pixels. Without a
   peak the white level stays. It takes 3 ms for 24 MP.
 - **`SampleReader`** gives the same values on the processor: analysis, fringe measurement and look fitter use it. DNG files with finished colours have no measured clip level.
@@ -2488,8 +2488,23 @@ Changed pictures, in steps of 255, without a look:
 | E-M5, clips at 3794 of 4095 | 0.11 EV brighter |
 | Hot pixels above the clip level (6 photos of the 77D and one of the TZ100, of 533) | Only in blown areas with highlight repair |
 
-Known limits: a photo without blown areas cannot show that its sensor clips lower. With the E-M5 it is therefore 0.11 EV darker than the next one with a blown lamp. A white level for the
-camera in `camera_matrices.cpp` would end this. More hot pixels than 0.01 % are taken for clipped ones.
+Known limit: more hot pixels than 0.01 % are taken for clipped ones.
+
+### White level for each camera
+
+- `rawdecode/src/clip_levels.cpp` has the cameras that clip below the white level of their files: Canon 30D, 50D and M3, Nikon D1H, D40, D200 and D700,
+  Fujifilm X70, Panasonic GM1S, Olympus E-M5. Our own measurements, so it is not a part of `camera_matrices.cpp`, which is from LibRaw. The white level of
+  the file tells the kind of raw file. `Info::white` is already the listed value, so everything behind it, also the noise figures, follows it.
+- Each of them was seen in one or two files at one ISO. Whether another ISO clips lower or higher is not known, except for the 77D: it clips at
+  the end of the range from ISO 100 to 6400. The GM1S was at ISO 100, below its lowest normal ISO. The other ISOs probably clip at the end of the range, and
+  photos of this camera are now 0.32 EV brighter than before.
+- Differences up to 0.5 % (0.01 EV) are not listed: D3400, D5600, D750, 1 J5, K-70, 645Z, FZ28, GF1, GH2.
+- `clipLevel()` counts each place of the 2 x 2 mosaic alone, for X-Trans each colour. Green of the D700 clips 5 % below red and blue, its two
+  greens each spread over 1 %, so there no peak is found. The list still makes its blown areas white.
+- A clipped peak needs 10 times more pixels for each value than just below it, before it was 25 times. Noisy photos have many bright pixels below the peak.
+- A listed white level of a Nikon with 14 bits was also used for its files with 12 bits (D600). It now follows the bits.
+- `RendererOptions::log` tells when a photo clips more than 0.5 % below S.
+- Files that clip above their white level (Canon, Sony): the white level of the file is the scale, blown areas or not.
 
 ## Headings for days (package G3)
 

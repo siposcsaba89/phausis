@@ -21,6 +21,8 @@ add_library(${PROJECT_NAME} STATIC
     src/bits.h
     src/camera_matrices.cpp
     src/camera_matrices.h
+    src/clip_levels.cpp
+    src/clip_levels.h
     src/cr2.cpp
     src/cr2_colour_data.cpp
     src/cr2_colour_data.h
@@ -73,6 +75,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
     DEBUG_POSTFIX _d
     RELWITHDEBINFO_POSTFIX _rd
     FOLDER libs)
+target_include_directories(${PROJECT_NAME} PRIVATE src)
 target_include_directories(${PROJECT_NAME}
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

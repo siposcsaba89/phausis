@@ -1,6 +1,6 @@
 # Plan: correct colours and quantities for professional use
 
-Written on 2026-12-28. Only K1 is built, see [implementation-notes.md](implementation-notes.md). It is the result of three reviews of the raw development code: two by one
+Written on 2026-12-28. K1 and the white level for each camera are built, see [implementation-notes.md](implementation-notes.md). It is the result of three reviews of the raw development code: two by one
 reviewer, then an independent one that judged the code first and this plan second, and a discussion of every point where they
 disagreed. The code was read and the matrices and constants were calculated again; nothing was built, run or measured on photos.
 
@@ -115,6 +115,15 @@ only `process_version` 0 today, so nothing has to be kept.
 - Fit the camera looks again: open, needs the photo database. Only Olympus and OM System, see above.
 - Tests: a synthetic mosaic with four blacks and a grey scene gives equal channels. A blown area below the nominal white is
   neutral with highlight repair off.
+
+**White level for each camera, decided and done on 2026-12-28.** Two numbers that K1 still mixed:
+
+- **The scale S:** what counts as white. One for each camera and kind of raw file (bits), never from the content of a photo and never for
+  each ISO, because the light meter puts middle grey at a fixed share of the nominal range. It is the lowest level at which the camera is known to
+  clip, measured from sample files, else the white level of the file.
+- **The threshold T:** what counts as blown. Measured in each photo for each colour of the mosaic, and the lowest one is used for all.
+- When T is below S, the camera is not in the list or the list is wrong. Then this photo is scaled to T, and the log says so. This is
+  the only place where the brightness of a photo depends on its content.
 
 ### K2. A straight rendering and the chart check (M4)
 

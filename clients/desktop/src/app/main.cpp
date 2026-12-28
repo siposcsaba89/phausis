@@ -19,7 +19,8 @@ int main(int count, char ** arguments)
             logging::warning("Unknown option: {}", arguments[i]);
     const int result = desktop::runDesktop(std::move(options), [](desktop::gpu::Graphics & graphics, auto photos) {
         return std::make_shared<render::GpuRenderer>(std::move(photos),
-            render::RendererOptions{.display = graphics.display()});
+            render::RendererOptions{.display = graphics.display(),
+                .log = [](const std::string & note) { logging::info("{}", note); }});
     });
     logging::finish();
     return result;

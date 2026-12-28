@@ -86,7 +86,7 @@ struct Info
     int32_t cfa_size = 2; /// 2 for Bayer, 6 for X-Trans
     std::array<uint8_t, 36> cfa{{0, 1, 1, 2}}; /// 0 red, 1 green, 2 blue; row-major cfa_size x cfa_size from the mosaic origin
     std::array<float, 36> black{}; /// of the place with the same index in cfa
-    float white = 0.0f;
+    float white = 0.0f; /// of the file, or where the camera is known to clip when that is lower
     float baseline_exposure = 0.0f; /// in stops, by which the camera wants the photo to be brighter
     std::array<float, 3> wb_gain{{1, 1, 1}}; /// as shot, green = 1
     bool approximate_colours = false; /// the matrix is a guess, because the camera is not known

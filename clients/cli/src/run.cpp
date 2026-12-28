@@ -159,7 +159,8 @@ class Session
 {
 public:
     Session(common::DataLock lock) :
-        m_program(std::move(lock), std::make_shared<render::GpuRenderer>(common::openPhotoFiles()),
+        m_program(std::move(lock), std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
+            render::RendererOptions{.log = [](const std::string & note) { logging::info("{}", note); }}),
             [signal = m_signal] { signal->give(); })
     {
         for (const std::string & problem : m_program.profileProblems())

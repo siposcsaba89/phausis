@@ -3,8 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <model/photo.h>
 #include <model/render.h>
 
@@ -25,6 +27,8 @@ struct RendererOptions
     std::shared_ptr<Display> display;
     /// Bytes of graphics memory to work with, for tests. Not set: what the device has.
     std::optional<uint64_t> graphics_memory;
+    /// Gets what was unusual about a photo, from the render thread.
+    std::function<void(const std::string &)> log;
 };
 
 /// Uses the device of the window or the best one of the computer. The graphics context is created with the first request.

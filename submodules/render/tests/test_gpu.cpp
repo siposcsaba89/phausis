@@ -619,13 +619,13 @@ TEST(GpuLevels, GreyIsGreyWithAnotherBlackAtEachPlace)
     }
 }
 
-TEST(GpuLevels, BlownAreaBelowTheWhiteLevelIsNeutralWithoutRepair)
+TEST(GpuLevels, BlownAreaIsNeutralWithoutRepairWhenGreenClipsFirst)
 {
     const model::Size size{400, 80};
     model::PhotoInfo info = testInfo(size.width, size.height);
     info.as_shot_neutral = {0.5f, 1.0f, 0.7f};
     const std::vector<std::byte> samples = mosaic(size, [&](int32_t x, int32_t) {
-        return x < size.width / 2 ? std::array<uint16_t, 3>{14000, 14000, 14000} : std::array<uint16_t, 3>{2512, 4512, 3312};
+        return x < size.width / 2 ? std::array<uint16_t, 3>{14000, 13440, 14000} : std::array<uint16_t, 3>{2512, 4512, 3312};
     });
     const auto source = std::make_shared<TestSource>();
     source->add(PHOTO, info, samples);

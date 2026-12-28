@@ -1,3 +1,4 @@
+#include <clip_levels.h>
 #include "formats.h"
 
 #include <algorithm>
@@ -223,6 +224,7 @@ Status RawFile::open(const std::filesystem::path & path)
         }
         if (!d.format)
             throw Error(Status::NotRecognised, toString(Status::NotRecognised));
+        d.info.white = clippedWhite(d.info.model, d.info.white);
         std::stable_sort(d.info.wb_presets.begin(), d.info.wb_presets.end(),
             [](const WhiteBalancePreset & a, const WhiteBalancePreset & b) { return a.temperature < b.temperature; });
     });

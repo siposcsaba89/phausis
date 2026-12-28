@@ -12,8 +12,8 @@ void setBlack(LinearizationInfo & levels, BlackOffsets black);
 float largestOffset(const BlackOffsets & offsets);
 bool areUsable(const LinearizationInfo & levels);
 
-/// The raw value at which the sensor clips. Files often tell a white level below it, and what is between them is as good as
-/// the rest. Some cameras clip below the white level. The white level, when the photo does not show anything else.
+/// The raw value at which the first colour of the sensor clips. Files often tell a white level below it, and what is between them
+/// is as good as the rest. Without clipped samples the brightest value, but at least the white level.
 float clipLevel(const MosaicInfo & mosaic, const LinearizationInfo & levels, std::span<const std::byte> samples, int32_t samples_per_row);
 
 /// For samples without their black offsets.

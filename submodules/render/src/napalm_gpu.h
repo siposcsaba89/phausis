@@ -38,7 +38,8 @@ class NapalmGpu : public Gpu
 {
 public:
     /// The memory is for tests. Not set: what the device has.
-    explicit NapalmGpu(napalm::ContextOptions options, StageListener listener = {}, std::optional<uint64_t> memory = {});
+    explicit NapalmGpu(napalm::ContextOptions options, StageListener listener = {}, std::optional<uint64_t> memory = {},
+        std::function<void(const std::string &)> log = {});
     ~NapalmGpu() override;
 
     model::Size maxImageSize() const override;
@@ -146,6 +147,7 @@ private:
     std::unique_ptr<napalm::Context, DestroyContext> m_context;
     const uint64_t m_memory;
     StageListener m_listener;
+    std::function<void(const std::string &)> m_log;
     cvl::RGBLinearize m_demosaic;
     cvl::Highlights m_highlights;
     cvl::Detail m_detail;

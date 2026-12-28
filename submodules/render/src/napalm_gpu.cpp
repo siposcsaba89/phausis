@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <utility>
 #include <CVLight/cv_light.h>
@@ -24,6 +25,7 @@ const size_t MOST_FREE_BUFFERS = 16;
 const size_t LARGEST_FREE_BUFFER = size_t(1) << 20;
 const uint64_t MEMORY_FOR_TILES = uint64_t(200) << 20; /// about, for the large ones
 const size_t MAX_KNOWN_NOISE = 64;
+const float LOWER_CLIP_LEVEL = 0.995f; /// of the white level, for the log
 
 bool isOutOfMemory(const napalm::Error & error)
 {
@@ -188,10 +190,12 @@ std::vector<Eigen::Vector3f> toColours(const napalm::Img & image, const PixelRec
 }
 }
 
-NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener, std::optional<uint64_t> memory) :
+NapalmGpu::NapalmGpu(napalm::ContextOptions options, StageListener listener, std::optional<uint64_t> memory,
+    std::function<void(const std::string &)> log) :
     m_context(napalm::createContext("Vulkan", withRequirements(std::move(options)))),
     m_memory(memory.value_or(m_context->getDevice().global_memory)),
     m_listener(std::move(listener)),
+    m_log(std::move(log)),
     m_demosaic(*m_context),
     m_highlights(*m_context),
     m_detail(*m_context),
@@ -231,6 +235,9 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
         return loadLinear(info, samples);
     color::LinearizationInfo levels = sensor.linearization;
     levels.white_level = color::clipLevel(sensor.mosaic, sensor.linearization, samples, sensor.size.width);
+    if (m_log && levels.white_level < LOWER_CLIP_LEVEL * sensor.linearization.white_level)
+        m_log(std::format("A photo of the camera {} clips at {}, below its white level {}. It is shown brighter than photos of this camera "
+            "without clipped areas.", info.metadata.model, levels.white_level, sensor.linearization.white_level));
     const napalm::DataType type = cvl::toNapalm(sensor.mosaic.data_format);
     const int32_t width = levels.active_area.w, height = levels.active_area.h;
 

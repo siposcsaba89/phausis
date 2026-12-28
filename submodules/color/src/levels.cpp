@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <numeric>
+#include <optional>
 
 namespace color
 {
@@ -13,7 +15,7 @@ constexpr int32_t ROW_STEP = 8;
 constexpr int64_t FEWEST_PIXELS = 8; /// fewer ones can be hot pixels
 constexpr int64_t PIXELS_FOR_EACH_HOT_ONE = 1000000;
 constexpr float SMALLEST_SHARE = 1e-4f; /// of all pixels
-constexpr int64_t PEAK = 5; /// this many times more pixels than just below
+constexpr int64_t PEAK = 2; /// this many times more pixels than in a range below it that is 5 times as wide
 constexpr float PEAK_WIDTH = 0.998f;
 
 float takeMean(std::vector<float> & values)
@@ -31,23 +33,67 @@ float largest(const std::vector<float> & values)
     return values.empty() ? 0.0f : *std::ranges::max_element(values);
 }
 
-/// How many samples have at least this value, for each value.
-std::vector<int64_t> countFromAbove(const Rect2i & area, std::span<const std::byte> samples, int32_t samples_per_row)
+/// How many samples of each place of the mosaic have at least this value, for each value. X-Trans has one entry for each colour.
+std::vector<std::vector<int64_t>> countFromAbove(const MosaicInfo & mosaic, const Rect2i & area, std::span<const std::byte> samples,
+    int32_t samples_per_row)
 {
+    const bool is_xtrans = mosaic.pattern == MosaicInfo::PATTERN_XTRANS;
+    const int32_t period = is_xtrans ? 6 : 2;
     const uint16_t * values = reinterpret_cast<const uint16_t *>(samples.data());
-    std::vector<int32_t> counts(65536);
+    std::vector<std::vector<int64_t>> from(is_xtrans ? 3 : 4, std::vector<int64_t>(65537));
     for (int32_t y = 0; y < area.h; ++y)
     {
         if (y % ROW_STEP > 1)
             continue;
         const uint16_t * row = values + size_t(area.y + y) * samples_per_row + area.x;
-        for (int32_t x = 0; x < area.w; ++x)
-            ++counts[row[x]];
+        for (int32_t first = 0; first < period; ++first)
+        {
+            const int32_t place = y % period * period + first;
+            std::vector<int64_t> & counts = from[is_xtrans ? mosaic.xtrans[size_t(place)] : size_t(place)];
+            for (int32_t x = first; x < area.w; x += period)
+                ++counts[row[x]];
+        }
     }
-    std::vector<int64_t> from(65537);
-    for (size_t i = counts.size(); i-- > 0;)
-        from[i] = from[i + 1] + counts[i];
+    for (std::vector<int64_t> & counts : from)
+        for (size_t i = counts.size() - 1; i-- > 0;)
+            counts[i] += counts[i + 1];
     return from;
+}
+
+int64_t fewOf(const std::vector<int64_t> & from)
+{
+    return std::max(FEWEST_PIXELS, from[0] / PIXELS_FOR_EACH_HOT_ONE);
+}
+
+int32_t highestOf(const std::vector<int64_t> & from)
+{
+    const int64_t few = fewOf(from);
+    int32_t highest = 65535;
+    while (highest > 0 && from[size_t(highest)] < few)
+        --highest;
+    return highest;
+}
+
+std::optional<float> clippedAt(const std::vector<int64_t> & from, float lowest)
+{
+    const int64_t few = fewOf(from);
+    const float share = SMALLEST_SHARE * float(from[0]);
+    const int32_t highest = highestOf(from);
+    // Hot pixels of a long exposure can be above the value at which everything else clips.
+    for (int32_t value = highest; float(value) > lowest && float(from[size_t(value) + 1]) <= share; --value)
+    {
+        const int32_t end_of_peak = int32_t(PEAK_WIDTH * float(value));
+        const int64_t above = value == highest ? 0 : from[size_t(value) + 1];
+        const int64_t peak = from[size_t(end_of_peak)] - above;
+        const int64_t below = from[size_t(0.988f * float(value))] - from[size_t(end_of_peak)];
+        if (float(peak) <= share || peak <= PEAK * below)
+            continue;
+        int32_t clip = value;
+        while (from[size_t(clip)] - above < few)
+            --clip;
+        return float(clip);
+    }
+    return std::nullopt;
 }
 }
 
@@ -76,29 +122,16 @@ float clipLevel(const MosaicInfo & mosaic, const LinearizationInfo & levels, std
 {
     if (mosaic.data_format != SampleType::UInt16 || mosaic.pattern == MosaicInfo::PATTERN_LINEAR || !levels.linearization_table.empty())
         return levels.white_level;
-    const std::vector<int64_t> from = countFromAbove(levels.active_area, samples, samples_per_row);
-    const int64_t few = std::max(FEWEST_PIXELS, from[0] / PIXELS_FOR_EACH_HOT_ONE);
-    const float share = SMALLEST_SHARE * float(from[0]);
-    int32_t highest = 65535;
-    while (highest > 0 && from[size_t(highest)] < few)
-        --highest;
-
-    // Hot pixels of a long exposure can be above the value at which everything else clips.
     const float lowest = std::lerp(levels.black_level + largestOffset(levels.black_offsets), levels.white_level, 0.7f);
-    for (int32_t value = highest; float(value) > lowest && float(from[size_t(value) + 1]) <= share; --value)
+    std::optional<float> clipped;
+    std::vector<int64_t> all(65537);
+    for (const std::vector<int64_t> & from : countFromAbove(mosaic, levels.active_area, samples, samples_per_row))
     {
-        const int32_t end_of_peak = int32_t(PEAK_WIDTH * float(value));
-        const int64_t above = value == highest ? 0 : from[size_t(value) + 1];
-        const int64_t peak = from[size_t(end_of_peak)] - above;
-        const int64_t below = from[size_t(0.988f * float(value))] - from[size_t(end_of_peak)];
-        if (float(peak) <= share || peak <= PEAK * below)
-            continue;
-        int32_t clip = value;
-        while (from[size_t(clip)] - above < few)
-            --clip;
-        return float(clip);
+        std::ranges::transform(all, from, all.begin(), std::plus());
+        if (const std::optional<float> level = clippedAt(from, lowest))
+            clipped = std::min(clipped.value_or(*level), *level);
     }
-    return std::max(float(highest), levels.white_level);
+    return clipped.value_or(std::max(float(highestOf(all)), levels.white_level));
 }
 
 EvenLevels evenLevels(const LinearizationInfo & levels, float clip_level)

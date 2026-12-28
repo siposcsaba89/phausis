@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -396,7 +397,7 @@ std::unique_ptr<Format> openNef(Reader & reader, Info & info)
     readWhiteBalance(info, notes);
     setListedMatrix(info);
     if (listed && listed->white)
-        info.white = float(listed->white);
+        info.white = std::ldexp(float(listed->white), nef->bits - std::bit_width(listed->white));
     info.crop = pictureArea(info, notes);
     checkGeometry(info);
 
