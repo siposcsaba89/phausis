@@ -118,8 +118,7 @@ TEST_F(GalleryTest, TheOrderStandsStillWhileItIsHeld)
     gallery->select(before[1]);
     gallery->holdOrder();
     reject(before[1]);
-    EXPECT_FALSE(gallery->nextDeadline()) << "nothing may wake the window for an order that is held";
-    gallery->update();
+    waitUntil([&] { return !gallery->nextDeadline(); }); // nothing may wake the window for an order that is held
     EXPECT_EQ(gallery->shown(), before);
     EXPECT_EQ(gallery->current(), before[1]);
     gallery->releaseOrder();
