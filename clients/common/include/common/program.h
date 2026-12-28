@@ -44,6 +44,8 @@ private:
 
 /// The folder of the program file, with the folders "profiles" and "lenses" in it.
 std::filesystem::path programFolder();
+/// For an app of Android, whose program file belongs to the system. Before anything else of PixelLight is used.
+void setProgramFolder(std::filesystem::path folder);
 
 /// Reads the photos. All of them use the same lens data.
 std::shared_ptr<model::PhotoSource> openPhotoFiles();

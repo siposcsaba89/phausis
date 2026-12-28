@@ -29,6 +29,8 @@ namespace common
 {
 namespace
 {
+fs::path given_program_folder; /// empty: beside the program file
+
 constexpr size_t WORKER_THREADS = 3; /// two write exported photos, so one is free for the photo the user opens
 
 const std::shared_ptr<const rawio::LensList> & lensList()
@@ -110,8 +112,15 @@ const std::vector<std::string> & Program::profileProblems() const
     return m_profile_problems;
 }
 
+void setProgramFolder(fs::path folder)
+{
+    given_program_folder = std::move(folder);
+}
+
 fs::path programFolder()
 {
+    if (!given_program_folder.empty())
+        return given_program_folder;
 #ifdef _WIN32
     std::wstring file(32768, L'\0');
     file.resize(GetModuleFileNameW(nullptr, file.data(), DWORD(file.size())));
