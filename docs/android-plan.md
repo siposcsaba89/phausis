@@ -1,7 +1,8 @@
 # Plan: PixelLight on Android tablets
 
 Written on 2026-12-28 and changed after two reviews on the same day. Done so far: A1 except for the card reader, A2, A3, A4, E1a and a part
-of E1b. The core runs on the tablet and makes the same pictures as the desktop. There is no app and no window yet.
+of E1b. A5 is measured from the cable, but not inside the app, because the tablet refused the installation. The core runs on the tablet. **Photos with blown
+areas get wrong pixels there**, see [What A5 found](#what-a5-found). There is no window yet.
 
 ## Goal
 
@@ -59,16 +60,19 @@ The window has three times the pixels of 1920 x 1200, and at 144 Hz a frame has 
 | Libraries | Those of `vcpkg.json`. All are built for Android on ARM, see [Building for Android](#building-for-android) |
 | Learned from Linux | `napalm` and `napalm_Vulkan` need each other as static libraries, which `CMakeLists.txt` must say. `dng-sdk` needs `qDNGThreadSafe=1`, because Adobe switches its locks off on other systems, and `jxl_cms` when libjxl is static. About 60 tests use paths such as `D:/photos` and fail on other systems |
 
-No code checks that one piece of memory has at most 1 GiB on this chip.
+No code checks that one piece of memory has at most 1 GiB on this chip. In A5 the driver also gave images of 1.5 GiB that kept their content. The largest
+supported camera, with 102 MP, needs 779 MiB for one image. Only DNG files from 134 MP on come above 1 GiB.
 
 ## Questions that decide everything
 
 The first three have a test before the decision. The fourth is answered in B3a and B3b.
 
-1. **Does the driver run the kernels correctly?** Yes, after repairs in three kernels (A4). Not only without an error: the pictures must match those of the desktop. Chips differ in
+1. **Does the driver run the kernels correctly?** Not yet: three kernels were repaired in A4, and A5 found a fourth, `highlight_mark`. Not only without an error: the pictures must match those of the desktop. Chips differ in
    rounding, as Intel and NVIDIA have shown, so the comparison allows a small difference, and larger ones are looked at.
 2. **Is it fast enough?** Opening a photo and moving a slider at the full size of the screen, also after some minutes, when the tablet is warm.
+   From the cable with the screen off: opening yes, the slider only at half the size. To be repeated in the app.
 3. **Does the memory suffice?** The largest photo that PixelLight supports and an export, with 8 GB for everything. Android ends programs that take too much.
+   From the cable yes, also with 102 MP. Whether Android lets an app take that much is open.
 4. **How do we get at the photos?** See below.
 
 ## Files: the largest open question
@@ -177,8 +181,9 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
   the driver has `VK_EXT_external_memory_host`. Without it, or when the driver refuses the memory, the photo is
   copied, so it always works. All this is in the Vulkan layer (`borrowMemory()`), and nothing above it knows the
   system. Only samples of 16 bits that fit into one buffer are used that way. **The tablet does not have it.** The decoder can write straight into
-  memory that Vulkan reserved and both can use, and the tablet has such memory. That needs no extension, but **it does not exist yet**. A5 first measures
-  what the copy costs, because the change reaches into everything that keeps the decoded photo.
+  memory that Vulkan reserved and both can use, and the tablet has such memory. That needs no extension, but **it does not exist yet**. **A5 measured the copy:**
+  10 to 19 ms for 20 to 40 MP and 61 ms for 102 MP, 2 to 3 % of the time to the first picture, and for that moment the size of the sensor data once more (41 to
+  207 MB). That is not worth the change now, because it reaches into everything that keeps the decoded photo.
 - Mobile chips draw in tiles. Multisampling that never leaves the tile costs little there, so the way the window is drawn is measured again and not
   taken over from the desktop.
 - Nothing is drawn at rest. While a finger moves, one frame for each new picture.
@@ -192,7 +197,7 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | A2 (built) | Libraries for Android on ARM into `E:\vcpkg` | | All of `vcpkg.json` build, first of all `dng-sdk`, with 16 KB pages |
 | A3 (built) | Fixes for other systems: time zones and file times without the missing parts of the library, `glslc` of the computer that builds | | Everything except the window compiles for Android |
 | A4 (done) | The core as a program without a window, started over the cable, with the unit tests | A1, A2, A3 | The tests pass on the tablet, and a raw photo becomes a JPEG that matches the desktop |
-| A5 | The same in a small app without an interface, in the foreground: time, memory, warm tablet, largest photo, cost of the copy, and the tests for files in the shared storage | A4 | Questions 1 to 3 are answered |
+| A5 (from the cable; the app is built but not installed) | The same in a small app without an interface, in the foreground: time, memory, warm tablet, largest photo, cost of the copy, and the tests for files in the shared storage | A4 | Questions 1 to 3 are answered |
 | **Decision** | Go on, change the plan, or stop | A5 | The owner decides |
 | E1a | Linear DNG files: open and show | Sample files | Photos of the owner's phone open and look right |
 | E1b | Linear DNG files: everything that expects a mosaic | E1a | Each tool works or says why not |
@@ -256,7 +261,7 @@ Everything lies in `/data/local/tmp/pixellight`, where programs started over the
    `adb push` and make them executable.
 2. Copy `profiles` and `lenses` to `bin`, beside the programs.
 3. Some tests read files of the repository, whose path on the building computer is compiled in. On the tablet a path like `D:/Projects/PixelLight` is
-   relative. So copy `profiles`, `lenses` and `submodules/core/src` to a folder of that name below the working folder.
+   relative. So copy `profiles`, `lenses`, `submodules/core/src` and the test files of `submodules/rawio` to a folder of that name below the working folder.
 4. `HOME` is not writable there, so start each program like this:
 
 ```sh
@@ -269,6 +274,37 @@ The tests of the window are not built for Android. `GpuBorrowedMemory` is skippe
 on Windows. All others pass.
 
 To compare pictures, export the same photos on both as TIFF with 16 bits. JPEG hides small errors behind those of its compression.
+
+### Measuring on a tablet
+
+`clients/android_measure` measures the core. It is one program for the cable, `pixellight-measure`, and one small app, `com.pixellight.measure`, with the
+same commands. It is built with the preset for Android and never on a desktop. The app is packed with the tools of the SDK alone:
+
+```sh
+export ANDROID_HOME=E:/tools/android-sdk JAVA_HOME=/e/tools/jdk-21
+sh clients/android_measure/build_app.sh <repository>/build/release-android E:/tools/android-debug-key
+adb install build/release-android/android_app/measure.apk
+adb shell appops set com.pixellight.measure MANAGE_EXTERNAL_STORAGE allow
+adb push <photos> /sdcard/PixelLight-test/
+adb shell "am start -n com.pixellight.measure/.MeasureActivity --ei sample 500 --es commands 'open 5 /sdcard/PixelLight-test/a.ARW ; steady 10 0 /sdcard/PixelLight-test/a.ARW'"
+adb exec-out run-as com.pixellight.measure cat files/results.txt
+```
+
+The second folder of the script gets a key for testing and stays outside of the repository. Xiaomi installs over the cable only when "Install via USB" is on in the
+developer options, and asks on the screen each time.
+
+| Command | What it does |
+|---|---|
+| `open N FILES` | Opens each photo N times, with the time of each stage |
+| `copy N FILES` | Only the copy of the sensor data into graphics memory |
+| `slider N SCALE PAUSE FILE` | N pictures for each control. SCALE 0.5 is half the size of the screen, PAUSE the ms from one picture to the next, 0 for none |
+| `steady MINUTES PAUSE FILE` | The same for minutes, with the thermal status |
+| `hold SECONDS FILES` | Opens the photos and keeps the last one, to read the memory meanwhile |
+| `images`, `limit MB` | Reserves very large images; lets the program have only so much more memory |
+| `files SHARED OWN`, `folder N PARENT`, `watch SECONDS FOLDER` | The core's own functions for files, in new folders below the ones given |
+| `cli WORDS` | A command of `pixellight-cli` |
+
+Next to `results.txt` lie `samples.csv` with the memory, the battery and the thermal status, and `exits.txt`, which says how Android ended the app before.
 
 ## What the tablet taught us
 
@@ -301,13 +337,78 @@ pixels, because the compression rounds once more.
 **In our own code:**
 
 - Android does not let programs make hard links in this folder, so new files could not be finished there. They now get their name with `renameat2`, which also never replaces
-  another file. A hard link is only tried where that is unknown. **The shared storage was not tried**, that is part of A5.
+  another file. A hard link is only tried where that is unknown. The shared storage knows it too (A5).
 - A profile is recognised by a hash of its numbers. ARM rounded them differently, so an edit from the desktop would not have found its profile on the tablet. See
   the compiler settings above.
 - The file system does not tell when a file was created.
 
 **Times seen,** started over the cable, not a measurement: one photo from the start of the program to the finished JPEG 4.4 s (Z 6), 1.9 s (EOS R6) and 4.8 s (X-T2).
 The first use of a kernel costs up to 0.3 s for its compilation.
+
+## What A5 found
+
+Measured on 2026-12-28 with `pixellight-measure`, **started over the cable, with the screen off and locked**. The installation of the app was refused with
+`INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. An app in the foreground gets other clocks and less memory, so times and memory have to be repeated in it.
+During the measurements the two fast cores stayed at 1.0 GHz. The clock of the graphics chip cannot be read.
+
+**Photos with blown areas get wrong pixels, other ones each time.** Two exports of the same Sony photo as TIFF with 16 bits differ in about 59,000 of 33 million
+pixels, half of them strongly: black, white and coloured dots at the edges of a blown sky. Also with the GFX100S; the X-T5 and the EOS R6 gave the same file each time. The
+cause is `highlight_mark` in CVLight, which reads and writes the same image. Without that step three exports were identical, and also when it read from a copy of the
+image. Waiting before and after it did not help. The repair is not made, because a copy of the whole photo needs 0.8 GB more with 102 MP: copy in strips, or read
+and write through one `read_write` image. `detail_finish` uses one image in the same way. It showed no error with the Sony, but should change too. The result has not
+been compared with the desktop.
+
+**Opening** in ms, the file read from the storage each time, median (worst) of 10, with 102 MP of 6:
+
+| | EOS R6, 20 MP | ILCE-7M4, 33 MP | X-T5, 40 MP | GFX100S, 102 MP |
+|---|---|---|---|---|
+| Decoding | 120 (126) | 142 (145) | 218 (245) | 386 (397) |
+| Colour fringes | 83 (95) | 123 (134) | none | 311 (338) |
+| Copy and demosaic | 201 (209) | 320 (341) | 604 (635) | 954 (972) |
+| First picture | 25 (26) | 39 (41) | 36 (39) | 92 (97) |
+| **Until the first picture** | **453 (494)** | **663 (684)** | **907 (940)** | **1814 (1869)** |
+| Noise reduction | 2433 (2494) | 3852 (3871) | 5298 (5403) | 11361 (11439) |
+| **Until the finished picture** | **2892 (3017)** | **4558 (4706)** | **6245 (6328)** | **13146 (13220)** |
+| First picture, new program, 5 times | 478 (522) | 653 (674) | 907 (946) | 1840 (1875) |
+| First picture, kernels not compiled yet, 3 times, worst | 1254 | 1210 | 1855 | 2821 |
+
+**Slider** in ms, ILCE-7M4 with a camera look, 200 pictures each without a pause, median (worst):
+
+| | 3200 x 2133 | 1600 x 1067 |
+|---|---|---|
+| Exposure | 42.6 (46.0) | 11.2 (18.7) |
+| Shadows | 43.6 (49.6) | 11.2 (15.1) |
+| Curve | 44.4 (48.5) | 11.0 (14.4) |
+| Temperature | 44.0 (50.5) | 14.3 (26.9) |
+| Above 16.7 ms | all | 1 of 200, with temperature 47 of 200 |
+
+No setting stays below 8.3 ms. The desktop needs 6.5 ms (NVIDIA) and 11.3 ms (Intel) for the full size. Without the histogram and in one piece instead of four strips the
+full size takes 32 ms instead of 37 (3 times each).
+
+**After ten minutes without a pause** the slider went from 42.4 to 44.2 ms (4 % slower), the first picture from 654 to 821 ms (26 %, 3 times each) and the finished one from
+4.5 to 4.9 s. The surface went from 35.4 to at most 44.4 °C, the battery from 30.4 to 36.9 °C, and the thermal status stayed 0. The battery lost 192 mAh, about 2 %, although
+the cable was charging it.
+
+**Memory** in MB, the peak of the program with its graphics memory: 592 (R6), 841 (7M4), 2181 (GFX100S), an export of the GFX100S 2162. About 3540 were free
+before. Three photos in a row give the memory back each time. With less address space PixelLight leaves out the noise reduction or ends with "not enough graphics
+memory"; only with 300 MB more than at the start did a library of Android end the program. **Not tried:** a large photo on the screen while another one is exported, about 4 GB by estimate.
+
+**Files in the shared storage**, with the functions of the core:
+
+| Operation | Result |
+|---|---|
+| Edit beside a photo; replacing in one step, 300 times while another thread reads | Works, never missing or half written |
+| Export as JPEG and TIFF without replacing | Works with `renameat2`. Hard links are refused there |
+| Renaming, moving inside, to the private storage and back | Works, the edit comes along, the photo keeps its bytes |
+| Changing only upper and lower case of a name; names with `:` or `?` | Refused, nothing is lost |
+| Deleting a photo | Refused: there is no recycle bin on Android. It needs one of its own |
+| Changes in a folder | Seen when the folder is read again. Nothing reports them by itself |
+| 1,000 photos as the gallery lists them, 20 times | 205 ms (222), in the private storage 7 |
+
+All tests of `rawio` pass there. Of 18 tests of `core` one fails, `ToAnotherDrive.OnARealDisk`, because this storage has no write protection. Power loss, a card
+reader and the permission of an app were not tried.
+
+**Ideas for speed:** half the size while a finger moves (42 to 11 ms), no histogram during the movement and one strip (about 5 ms).
 
 ## Not planned now
 
@@ -321,10 +422,10 @@ The first use of a kernel costs up to 0.3 s for its compilation.
 
 | Risk | What we do |
 |---|---|
-| The driver has errors with our kernels | A4 found three and they are repaired. Another chip or a new driver can have others: the GPU tests and the comparison of 16-bit pictures run again there |
+| The driver has errors with our kernels | A4 found three and they are repaired. A5 found a fourth, which is open. Another chip or a new driver can have others: the GPU tests and the comparison of 16-bit pictures run again there |
 | Google Play refuses the permission for all files | Direct download first, picked folders for the store |
 | The same photo is edited on two devices | As today: PixelLight does not overwrite an edit that it has not read. The other one is shown, and its own becomes a step to undo. A second edit file made by a synchronising program is never deleted |
-| Exports fail on cards and shared storage, because they may know neither `renameat2` without replacing nor hard links | The tests for files run there in A5 |
+| Exports fail on cards and shared storage, because they may know neither `renameat2` without replacing nor hard links | The shared storage of the tablet knows `renameat2` (A5). Cards are open until B3a, and older versions of Android were not tried |
 | Some code only fails while it runs, because it was never used on this system | The unit tests pass on the tablet. The window follows in B1 |
 | Two layouts drift apart | One list of actions and the test for it |
 | The desktop version stands still meanwhile | The packages are small, and only A3 and the E packages change shared code before the decision, and the desktop gains from them too |
