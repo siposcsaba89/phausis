@@ -208,7 +208,7 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | E1c | Corrections in the Bayer files of phones | Sample files | No dark corners |
 | E2 | One way to read and write photos, on the desktop | G2 of the [gallery plan](gallery-plan.md) | Nothing gives a path to the system past `core::FileSystem`, and opening is as fast as before |
 | B1 (built, being tried on the tablet) | The window: permission for all files, rotation, pace of the frames, resources from the package, the present desktop layout | A5 | The editor runs on the tablet with a mouse, in both directions |
-| B2 | Going to the background and back, saving at that moment | B1 | A change made just before switching to another program is there after a new start |
+| B2 (built, tried in the emulator) | Going to the background and back, saving at that moment, little memory | B1 | A change made just before switching to another program is there after a new start |
 | B3a | Files with the permission: cards, USB drives, times for 1,000 photos | B1 | The gallery works with a real folder of the owner |
 | B3b | Files of picked folders, as the normal way and for Google Play. First a small trial, right after B2 | E2, B3a | The same photos open without the permission |
 | C1 | Design of the touch layout, on paper, tried by the owner | A5 | The owner agrees with the editor and the gallery |
@@ -386,7 +386,23 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
 A slider step takes 39 to 41 ms at 3200 x 2133 and 9 to 14 ms at half of that, as from the cable. The window shows its first frame 0.3 s after the start. The GFX100S opened
 twice in the real app; at least 1.35 GB of the tablet stayed available. Android ended the app once (`LOW_MEMORY`) with this photo while another program calculated one of the same size.
 
-**Still missing:** the reaction to little memory and the back button inside the program (B2), handles large enough for fingers (C1), the licences in the About page (D1).
+**Still missing:** the back button inside the program, handles large enough for fingers (C1), the licences in the About page (D1).
+
+## Little memory, and leaving the program
+
+- **Android hardly warns any more.** Since Android 14 a program gets `onTrimMemory` only when its window disappears and when it is in the background. Android 17 also limits the
+  memory of each program. So PixelLight looks at `MemAvailable` itself (`system::spareMemory()`, 512 MB less than Android says) and does not wait for a warning.
+- **In front,** `MemoryTasks` gives back in steps (`reliefFor()`): prepared photos, kept pictures, kept noise reduction, other photos. Never edits or the visible picture.
+- **Before each heavy step** the renderer asks whether the memory is there (`Scheduler::makeRoom()`) and gives back the same things first. When it is still not enough, the screen
+  shows the photo without noise reduction and sharpening, with the notice for it. An export fails with a message instead.
+- **An export of another photo** may take the memory of the visible one, but only after nobody has used that for 5 s. It waits until then.
+- **In the background,** after 3 s, all photos leave the graphics memory and only exports go on. Android stops the whole program some seconds later, and an export goes on after
+  the return. The finished picture stays, so it is there at once after the return, and the photo is loaded behind it.
+- **SDL tells these events only to a watcher,** never through the queue. While a watcher runs, `SDL_PushEvent()` of every other thread waits. `WakeUp` therefore uses
+  `SDL_PeepEvents()`; before that, leaving with an unsaved edit could block the program for good.
+- Windows and Linux know no such limit: `spareMemory()` is empty there, and nothing of this happens.
+
+In the emulator the GFX100S gave back 1.24 GB of graphics memory 3 s after Home, and its picture was there 0.4 s after the return.
 
 ## What A5 found
 
