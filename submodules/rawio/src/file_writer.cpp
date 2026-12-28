@@ -13,6 +13,7 @@
 #include <Windows.h>
 #else
 #include <cerrno>
+#include <cstdio>
 #include <fcntl.h>
 #include <unistd.h>
 #endif
@@ -163,6 +164,12 @@ void giveName(const fs::path & from, const fs::path & to, model::ExistingFile ex
             throwSystemError();
         return;
     }
+#ifdef RENAME_NOREPLACE
+    if (::renameat2(AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE) == 0)
+        return;
+    if (errno != EINVAL && errno != ENOSYS)
+        throwSystemError();
+#endif
     if (::link(from.c_str(), to.c_str()) != 0)
         throwSystemError();
     ::unlink(from.c_str());

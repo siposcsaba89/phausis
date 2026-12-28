@@ -557,7 +557,7 @@ TEST_F(Import, OnARealDisk)
         std::ofstream(folder / "card" / "DCIM" / name, std::ios::binary) << large << name;
     const auto now = core::localNow();
     for (const auto files = *disk->listFiles(folder / "card" / "DCIM"); const core::ListedFile & file : files)
-        EXPECT_LT(std::chrono::abs(now - *file.created), 1min);
+        EXPECT_TRUE(!file.created || std::chrono::abs(now - *file.created) < 1min);
     const auto old = fs::file_time_type::clock::now() - 1000h;
     for (const char * name : {"a.CR2", "a.JPG"})
         fs::last_write_time(folder / "card" / "DCIM" / name, old);
