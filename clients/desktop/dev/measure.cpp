@@ -53,9 +53,9 @@ std::vector<double> drag(Application & application, Script & script, const char 
             application.shownPicture() == application.requestedPicture(); }, 1000.0);
         application.graphics().screen().waitForFrame();
         times.push_back(now() - start);
-        frames += application.framesDrawn() - drawn;
         if (pause > 0.0)
             script.runFor(pause);
+        frames += application.framesDrawn() - drawn;
     }
     std::printf("%.2f frames for each step\n", double(frames) / steps);
     script.key(SDLK_ESCAPE);

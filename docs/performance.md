@@ -24,6 +24,9 @@ times; runs began only below 25 % processor load. Medians, with the range in bra
   Photos whose names could collide go one after the other. `ExportFiles::write` reserves the name and encodes without the lock.
 - **Slider**: the old picture is drawn only when the new one needs more than 72 % of the time between two images of the screen, 12 ms at 60 Hz. This saves
   frames, not time, and only for pictures that need 8 to 12 ms.
+  Until 2026-12-28 a picture that arrived during this wait was drawn twice, because its arrival also asked for another frame. The measurement missed it: it
+  counted before the pause between two steps. With a pause of 20 ms, frames for each step, old and new in turn: Intel Arc Pro 140T 2.02 -> 1.03, NVIDIA RTX
+  PRO 1000 2.02 -> 1.12-1.18. The median time from the input to the picture stayed the same.
 - **Lens data** is read on a low-priority thread after the first frame. Who needs it earlier waits for it or reads it, once.
 - **Gallery**: the open photo leaves the graphics memory after two minutes, or after 20 s when `hasLittleMemory()`. The document, its edits and the undo stay.
   The rest of the 181 MB, against about 104 MB for a gallery that never had an open photo, was not looked into.
@@ -70,6 +73,18 @@ and demosaicing on the graphics chip, 10 ms for the picture, the rest for the wi
 - `pixellight_dev.exe --fake-renderer --check` fails at two checks and then hangs, before these changes too.
 - `--graphics-memory` tells the program about less memory, but allocations do not fail.
 - Never tested: full graphics memory, few processor cores, energy in watts.
+
+## Energy on battery
+
+Measured on 2026-12-28 on a laptop whose screen is wired to the Intel chip, before the second frame of each slider step was removed. Two rounds of about 50 s
+for each case, the second in the opposite order, taken from the charge that Windows reports. It changes in coarse steps, so only the direction is certain:
+
+| Taken from the battery | Intel Arc Pro 140T | NVIDIA RTX PRO 1000 |
+|---|---|---|
+| Slider, 30 steps each second | 156 and 94 mWh | 250 and 265 mWh |
+| Open photo at rest | 62 and 93 mWh | 234 and 171 mWh |
+
+Reading code on the same computer disturbed the start of the first round, mostly the slider on Intel. The values without PixelLight were not usable.
 
 ## Copies on graphics chips that share the main memory
 

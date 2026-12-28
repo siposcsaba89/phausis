@@ -515,7 +515,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     if (m_view.isMoving())
         m_reasons.add(DrawReason::Zoom);
-    if (m_flow->hasNewPicture() || m_flow->hasSmallPictures())
+    if (!m_prepared && (m_flow->hasNewPicture() || m_flow->hasSmallPictures()))
         m_reasons.add(DrawReason::Picture);
     if (isWaitingForPhoto())
         return m_running;
