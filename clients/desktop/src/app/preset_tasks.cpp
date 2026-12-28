@@ -7,6 +7,7 @@
 #include "app/element_pointer.h"
 #include "logic/messages.h"
 #include "logic/photo_listing.h"
+#include <model/append.h>
 
 namespace desktop
 {
@@ -124,7 +125,7 @@ void PresetTasks::askToSave(const model::PhotoId & photo)
                             .is_enabled = !question->is_answered && !question->name.empty() && !question->settings.empty()},
                 {.label = texts("button.cancel"), .action = closing()}},
             .cancel = closing()};
-        content.fields.append_range(settingSwitches(texts,
+        model::append(content.fields, settingSwitches(texts,
             std::shared_ptr<std::set<model::ParamId>>(question, &question->settings), false));
         return content;
     });

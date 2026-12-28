@@ -8,6 +8,7 @@
 #include <vector>
 #include "checks.h"
 #include "render/lens_measurement.h"
+#include <model/append.h>
 
 namespace render
 {
@@ -233,7 +234,7 @@ Samples measureBlocks(const Raw & raw, const std::array<Shift, 2> & known)
     Samples result = std::move(parts[0]);
     for (size_t part = 1; part < parts.size(); ++part)
         for (size_t colour = 0; colour < 2; ++colour)
-            result.colours[colour].append_range(parts[part].colours[colour]);
+            model::append(result.colours[colour], parts[part].colours[colour]);
     return result;
 }
 

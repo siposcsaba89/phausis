@@ -19,7 +19,7 @@ namespace fs = std::filesystem;
 
 inline bool startsWith(const fs::path & name, const fs::path & start)
 {
-    return std::ranges::starts_with(name.native(), start.native(), {}, ::towlower, ::towlower);
+    return std::ranges::mismatch(name.native(), start.native(), {}, ::towlower, ::towlower).in2 == start.native().end();
 }
 
 class FakeFiles : public core::FileSystem
@@ -132,7 +132,7 @@ public:
     model::Result<std::vector<core::Subfolder>> subfolders(const fs::path & folder) override
     {
         std::vector<core::Subfolder> result;
-        for (const fs::path & name : *folderNames(folder))
+        for (const auto names = *folderNames(folder); const fs::path & name : names)
             result.push_back({name, hidden_folders.contains(folder / name)});
         return result;
     }
@@ -142,7 +142,7 @@ public:
         if (missing_folders.contains(folder))
             return error(ErrorCode::NotFound);
         std::vector<core::ListedFile> result;
-        for (const fs::path & name : *folderNames(folder))
+        for (const auto names = *folderNames(folder); const fs::path & name : names)
             result.push_back({name, true});
         const std::lock_guard lock(mutex);
         for (const auto & [path, text] : files)

@@ -5,6 +5,7 @@
 #include "command_support.h"
 #include "job_commands.h"
 #include "text.h"
+#include <model/append.h>
 
 namespace core
 {
@@ -178,7 +179,7 @@ std::vector<ArgumentInfo> withPhotoArguments(std::vector<ArgumentInfo> others)
     photos.required = false;
     std::vector<ArgumentInfo> result{{"folder", "Full path of a folder with photos", ArgumentType::Folder, false},
         {"subfolders", "Also use the folders inside. Without it false.", ArgumentType::Boolean, false}, std::move(photos)};
-    result.append_range(std::move(others));
+    model::append(result, std::move(others));
     return result;
 }
 }

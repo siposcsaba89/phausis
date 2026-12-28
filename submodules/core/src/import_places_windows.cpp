@@ -10,6 +10,7 @@
 #include <utility>
 #include "camera_windows.h"
 #include "core/file_system.h"
+#include <model/append.h>
 
 namespace fs = std::filesystem;
 
@@ -94,7 +95,7 @@ public:
             places.emplace();
         if (!places)
             return places;
-        places->append_range(std::move(cards));
+        model::append(*places, std::move(cards));
         for (auto place = places->begin(); place != places->end(); ++place)
         {
             const std::string name = place->name;

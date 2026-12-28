@@ -7,6 +7,7 @@
 #include <core/import_places.h>
 #include <core/import_thumbnails.h>
 #include <core/photo_import.h>
+#include <model/append.h>
 #include "../src/import_previews.h"
 #include "simulated_camera.h"
 #include "workspace_support.h"
@@ -274,7 +275,7 @@ TEST_F(CameraTest, CommandsFindTheCamera)
     EXPECT_TRUE(call("list_new_photos", {{"source", "camera:Canon EOS R6"}, {"folder", "D:/pictures"}}));
     const Value::Object from_camera{{"source", "camera:Canon EOS R6"}, {"folder", "D:/pictures"}};
     const auto with = [&](Value::Object more) {
-        more.append_range(from_camera);
+        model::append(more, from_camera);
         return more;
     };
     const auto listed = call("list_new_photos", with({{"photos", true}, {"days", Value::List{"2020-08-01"}}}));

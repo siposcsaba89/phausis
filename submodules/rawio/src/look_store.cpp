@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <model/append.h>
 
 namespace rawio
 {
@@ -23,7 +24,7 @@ std::vector<color::ProfileInfo> LookStore::list(const std::string & camera_model
         if (look.is_own && !is_chosen)
             info.picture_style.reset();
     }
-    chosen.append_range(others);
+    model::append(chosen, others);
     return chosen;
 }
 

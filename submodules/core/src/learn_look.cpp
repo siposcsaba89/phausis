@@ -5,6 +5,7 @@
 #include "core/looks.h"
 #include "exceptions.h"
 #include "look_photos.h"
+#include <model/append.h>
 
 namespace fs = std::filesystem;
 
@@ -88,7 +89,7 @@ model::Result<LearnedLook> learn(const LookWork & work, const LookWish & wish)
     }
     else
         learned.report.refusal = "there are no suitable photos of this camera in this style";
-    learned.report.skipped.append_range(checked->survey.skipped);
+    model::append(learned.report.skipped, checked->survey.skipped);
     return learned;
 }
 

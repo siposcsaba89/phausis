@@ -8,6 +8,7 @@
 #include <RmlUi/Core/Factory.h>
 #include <RmlUi/Core/Event.h>
 #include <RmlUi/Core/StringUtilities.h>
+#include <model/append.h>
 #include "logic/folder_tree.h"
 
 namespace desktop
@@ -213,7 +214,7 @@ bool GalleryView::sync(Gallery & gallery)
         std::vector<int> pictures;
         for (const int position : positions)
             if (position < m_tile_count)
-                pictures.append_range(gallery.tiles()[size_t(position)].pictures);
+                model::append(pictures, gallery.tiles()[size_t(position)].pictures);
             else
                 pictures.push_back(gallery.shown()[size_t(position - m_tile_count)]);
         return pictures;

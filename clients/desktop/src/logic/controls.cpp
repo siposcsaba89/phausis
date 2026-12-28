@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <core/edit_rules.h>
+#include <model/append.h>
 #include "logic/messages.h"
 
 namespace desktop
@@ -159,8 +160,8 @@ std::vector<model::ParamId> settingsInOrder()
 {
     std::vector<model::ParamId> settings;
     for (const Section & section : SECTIONS)
-        settings.append_range(settingsOf(section));
-    settings.append_range(TOOL_SETTINGS);
+        model::append(settings, settingsOf(section));
+    model::append(settings, TOOL_SETTINGS);
     return settings;
 }
 

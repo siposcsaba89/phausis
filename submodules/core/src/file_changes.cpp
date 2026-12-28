@@ -14,6 +14,7 @@
 #include "exceptions.h"
 #include "file_names.h"
 #include "rename_steps.h"
+#include <model/append.h>
 
 namespace fs = std::filesystem;
 
@@ -313,7 +314,7 @@ model::Result<MovedFiles> PhotoMover::move(const model::PhotoId & photo, const m
     }
 
     MovedFiles result{new_photo.path, {}, std::move(companions->left)};
-    result.left.append_range(uncertainEdits(copy->uncertain));
+    model::append(result.left, uncertainEdits(copy->uncertain));
     if (!copy->file.empty())
         result.others.push_back(copy->file);
     const auto cleaned = withoutExceptions([&]() -> model::Result<void> {
@@ -397,7 +398,7 @@ model::Result<std::shared_ptr<DriveMove>> PhotoMover::copyToDrive(const model::P
     if (!*space.result)
         return std::unexpected(space.result->error());
     std::vector<std::pair<fs::path, fs::path>> files{{photo.path, new_photo.path}};
-    files.append_range(places->files);
+    model::append(files, places->files);
     uint64_t size = 0;
     for (const auto & [from, to] : files)
         size += m_disk->size(from).value_or(0);
@@ -458,8 +459,8 @@ model::Result<MovedFiles> PhotoMover::finishDriveMove(DriveMove & move)
             for (const fs::path & file : m_edits->removeOriginals(*edit))
                 result.left.push_back({file, "an older version of the edit, which could not be removed", true});
         }
-        result.left.append_range(companions->left);
-        result.left.append_range(uncertainEdits(edit->uncertain));
+        model::append(result.left, companions->left);
+        model::append(result.left, uncertainEdits(edit->uncertain));
         for (const fs::path & file : move.copy.removeOldCopies())
             result.left.push_back({file, "an unfinished copy from an earlier time"});
         return {};
@@ -478,14 +479,14 @@ model::Result<MovedFiles> PhotoMover::recycle(const model::PhotoId & photo)
     if (!edits)
         return std::unexpected(edits.error());
     std::vector<fs::path> files{photo.path};
-    files.append_range(edits->files);
-    files.append_range(companions->files);
+    model::append(files, edits->files);
+    model::append(files, companions->files);
     for (const fs::path & file : files)
         if (const auto possible = m_disk->canRecycle(file); !possible)
             return std::unexpected(possible.error());
 
     MovedFiles result{{}, {}, std::move(companions->left)};
-    result.left.append_range(uncertainEdits(edits->uncertain));
+    model::append(result.left, uncertainEdits(edits->uncertain));
     for (const fs::path & file : files)
     {
         const auto second_name = withoutExceptions([&] { return m_disk->recycle(file); });
@@ -764,7 +765,7 @@ void listPairedJpegs(Workspace & workspace, fs::path folder, bool with_subfolder
 
 void listPairedJpegs(Workspace & workspace, std::vector<fs::path> folders, std::function<void(model::Result<PairedJpegs>)> done)
 {
-    listPairs(workspace, std::deque<fs::path>(std::from_range, std::move(folders)), false, std::move(done));
+    listPairs(workspace, std::deque<fs::path>(folders.begin(), folders.end()), false, std::move(done));
 }
 
 model::Result<uint64_t> startMovingJpegs(Workspace & workspace, std::vector<fs::path> jpegs, std::string subfolder)

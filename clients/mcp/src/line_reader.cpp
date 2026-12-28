@@ -1,6 +1,7 @@
 #include "mcp/line_reader.h"
 
 #include <utility>
+#include <model/append.h>
 
 namespace mcp
 {
@@ -17,7 +18,7 @@ std::vector<Line> LineReader::add(std::string_view data)
             m_line.text += part;
         if (end == std::string_view::npos)
             break;
-        lines.append_range(finish());
+        model::append(lines, finish());
         data.remove_prefix(end + 1);
     }
     return lines;

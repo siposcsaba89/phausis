@@ -10,6 +10,7 @@
 #include <utility>
 #include "core/edit_files.h"
 #include "file_names.h"
+#include <model/append.h>
 
 namespace fs = std::filesystem;
 
@@ -190,7 +191,7 @@ model::Result<std::vector<PairedJpeg>> JpegPairs::findWithTidied(const model::Ph
     if (!tidied)
         return std::unexpected(tidied.error());
     std::vector<fs::path> all_names = names;
-    all_names.append_range(*tidied);
+    model::append(all_names, *tidied);
     if (isJpegSubfolder(folder.filename()))
     {
         const auto around = m_files->fileNames(folder.parent_path(), photo.path.stem());
@@ -199,7 +200,7 @@ model::Result<std::vector<PairedJpeg>> JpegPairs::findWithTidied(const model::Ph
         std::ranges::copy_if(*around, std::back_inserter(all_names), isRawName);
     }
     std::vector<PairedJpeg> result = pairsIn(folder, photo, names, all_names);
-    result.append_range(pairsIn(*subfolder, photo, *tidied, all_names));
+    model::append(result, pairsIn(*subfolder, photo, *tidied, all_names));
     return result;
 }
 

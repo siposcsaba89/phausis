@@ -29,7 +29,7 @@ std::optional<bool> anyOf(std::initializer_list<std::optional<bool>> settings)
 {
     if (std::ranges::find(settings, std::optional<bool>(true)) != settings.end())
         return true;
-    if (std::ranges::find(settings, std::nullopt) != settings.end())
+    if (std::ranges::find(settings, std::optional<bool>()) != settings.end())
         return std::nullopt;
     return false;
 }

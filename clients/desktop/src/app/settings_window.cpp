@@ -4,6 +4,7 @@
 #include <set>
 #include <SDL3/SDL_misc.h>
 #include <common/version.h>
+#include <model/append.h>
 #include "app/dialogs.h"
 #include "app/resources.h"
 
@@ -69,7 +70,7 @@ DialogContent SettingsWindow::describe(const Texts & texts)
 void SettingsWindow::describeGeneral(const Texts & texts, DialogContent & content) const
 {
     for (const auto & part : m_parts)
-        content.fields.append_range(part->settings(texts));
+        model::append(content.fields, part->settings(texts));
     content.fields.push_back({.label = texts("action_name.full_screen"),
         .is_on = m_shared.actions.state("full_screen").is_on,
         .toggle = [this](bool) { m_shared.actions.run("full_screen"); }});

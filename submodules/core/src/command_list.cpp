@@ -14,6 +14,7 @@
 #include "search_commands.h"
 #include "spot_commands.h"
 #include "text.h"
+#include <model/append.h>
 
 namespace core
 {
@@ -21,16 +22,16 @@ const std::vector<CommandInfo> & commandList()
 {
     static const std::vector<CommandInfo> list = [] {
         std::vector<CommandInfo> all = photoCommands();
-        all.append_range(editCommands());
-        all.append_range(groupCommands());
-        all.append_range(pictureCommands());
-        all.append_range(fileCommands());
-        all.append_range(jobCommands());
-        all.append_range(spotCommands());
-        all.append_range(presetCommands());
-        all.append_range(lookCommands());
-        all.append_range(searchCommands());
-        all.append_range(importCommands());
+        model::append(all, editCommands());
+        model::append(all, groupCommands());
+        model::append(all, pictureCommands());
+        model::append(all, fileCommands());
+        model::append(all, jobCommands());
+        model::append(all, spotCommands());
+        model::append(all, presetCommands());
+        model::append(all, lookCommands());
+        model::append(all, searchCommands());
+        model::append(all, importCommands());
         return all;
     }();
     return list;

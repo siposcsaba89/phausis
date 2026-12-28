@@ -187,7 +187,8 @@ model::Result<void> evaluate(ImportList & list, TargetFolders * folders)
         (file.isKnown() ? day.known : !is_pair ? day.new_files.alone : file.is_raw ? day.new_files.raws : day.new_files.jpegs)
             .add(file.file.size);
     }
-    list.counts.days.assign_range(std::move(days) | std::views::values);
+    const auto sorted = days | std::views::values;
+    list.counts.days.assign(sorted.begin(), sorted.end());
     return {};
 }
 

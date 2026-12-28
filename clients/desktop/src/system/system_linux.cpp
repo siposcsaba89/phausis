@@ -3,6 +3,7 @@
 
 #include <fstream>
 #include <string>
+#include <utility>
 #include <time.h>
 #include <unistd.h>
 #include <SDL3/SDL.h>
@@ -11,6 +12,8 @@ namespace desktop::system
 {
 namespace
 {
+constexpr float EDGE = 5.0f;
+
 bool isWayland()
 {
     return std::string(SDL_GetCurrentVideoDriver()) == "wayland";
@@ -59,6 +62,10 @@ std::filesystem::path systemFont(int)
     return {};
 }
 
+void onEndOfSession(SDL_Window *, void (*)())
+{
+}
+
 void useParentConsole()
 {
 }
@@ -102,15 +109,56 @@ bool hasSparePower()
     return state == SDL_POWERSTATE_NO_BATTERY || state == SDL_POWERSTATE_CHARGING || state == SDL_POWERSTATE_CHARGED;
 }
 
-TitleBar::~TitleBar() = default;
-
-bool TitleBar::install(SDL_Window *, std::function<Area(int x, int y)>, std::function<void()>)
+struct TitleBar::Native
 {
+    static SDL_HitTestResult SDLCALL hitTest(SDL_Window * window, const SDL_Point * point, void * data)
+    {
+        const TitleBar & bar = *static_cast<const TitleBar *>(data);
+        if (!(SDL_GetWindowFlags(window) & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN)))
+            if (const SDL_HitTestResult edge = edgeAt(window, *point); edge != SDL_HITTEST_NORMAL)
+                return edge;
+        const float density = SDL_GetWindowPixelDensity(window);
+        return bar.m_area_at(int(float(point->x) * density), int(float(point->y) * density)) == Area::Drag ?
+            SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
+    }
+
+    static SDL_HitTestResult edgeAt(SDL_Window * window, SDL_Point point)
+    {
+        int width = 0, height = 0;
+        SDL_GetWindowSize(window, &width, &height);
+        const int edge = int(EDGE * SDL_GetWindowDisplayScale(window) / SDL_GetWindowPixelDensity(window));
+        const bool left = point.x < edge, right = point.x >= width - edge;
+        if (point.y < edge)
+            return left ? SDL_HITTEST_RESIZE_TOPLEFT : right ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_TOP;
+        if (point.y >= height - edge)
+            return left ? SDL_HITTEST_RESIZE_BOTTOMLEFT : right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
+        return left ? SDL_HITTEST_RESIZE_LEFT : right ? SDL_HITTEST_RESIZE_RIGHT : SDL_HITTEST_NORMAL;
+    }
+};
+
+TitleBar::~TitleBar()
+{
+    remove();
+}
+
+bool TitleBar::install(SDL_Window * window, std::function<Area(int x, int y)> area_at, std::function<void()> on_change)
+{
+    m_area_at = std::move(area_at);
+    m_on_change = std::move(on_change);
+    if (!SDL_SetWindowHitTest(window, Native::hitTest, this))
+        return false;
+    m_window = window;
+    if (SDL_SetWindowBordered(window, false))
+        return true;
+    remove();
     return false;
 }
 
 void TitleBar::remove()
 {
+    if (m_window)
+        SDL_SetWindowHitTest(static_cast<SDL_Window *>(m_window), nullptr, nullptr);
+    m_window = nullptr;
 }
 
 bool TitleBar::isMaximiseHovered() const

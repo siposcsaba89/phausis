@@ -12,6 +12,7 @@
 #include "edit_format.h"
 #include "look_commands.h"
 #include "text.h"
+#include <model/append.h>
 
 namespace core
 {
@@ -54,7 +55,7 @@ Value describeItem(JobKind kind, const JobItem & item)
 {
     Value::Object result{{"photo", toUtf8(item.photo.path)}};
     if (!item.result && item.progress > 0.0f)
-        result.append_range(Value::Object{{"state", isAboutLooks(kind) ? "running" : "copying"},
+        model::append(result, Value::Object{{"state", isAboutLooks(kind) ? "running" : "copying"},
             {"progress", item.progress}});
     else if (!item.result)
         result.push_back({"state", "waiting"});
@@ -67,7 +68,7 @@ Value describeItem(JobKind kind, const JobItem & item)
         result.push_back({"skipped", namesOf((*item.result)->skipped)});
     }
     else if (*item.result && kind == JobKind::Import)
-        result.append_range(Value::Object{{"state", "done"}, {"file", toUtf8((*item.result)->file)},
+        model::append(result, Value::Object{{"state", "done"}, {"file", toUtf8((*item.result)->file)},
             {"was_there", (*item.result)->was_there},
             {"note", (*item.result)->note.empty() ? Value() : Value(safeText((*item.result)->note, MAX_MESSAGE))}});
     else if (*item.result && kind == JobKind::ReadCollection)
@@ -76,16 +77,16 @@ Value describeItem(JobKind kind, const JobItem & item)
         Value::List unread;
         for (const std::filesystem::path & folder : found.unread_folders)
             unread.push_back(toUtf8(folder));
-        result.append_range(Value::Object{{"state", "done"}, {"files", found.files}, {"added", found.added},
+        model::append(result, Value::Object{{"state", "done"}, {"files", found.files}, {"added", found.added},
             {"unreadable", found.unreadable}, {"unread_folders", std::move(unread)}});
     }
     else if (*item.result && kind == JobKind::Measure)
-        result.append_range(Value::Object{{"state", "done"},
+        model::append(result, Value::Object{{"state", "done"},
             {"sharpness", (*item.result)->sharpness ? Value(shortDouble(*(*item.result)->sharpness)) : Value()}});
     else if (*item.result && kind == JobKind::LearnLook)
-        result.append_range(describeLearnedLook(*(*item.result)->learned));
+        model::append(result, describeLearnedLook(*(*item.result)->learned));
     else if (*item.result && kind == JobKind::CheckLookPhotos)
-        result.append_range(describeLookPhotos(*(*item.result)->checked));
+        model::append(result, describeLookPhotos(*(*item.result)->checked));
     else if (*item.result && kind != JobKind::Export)
         result.push_back({"state", (*item.result)->changed ? "done" : "skipped"});
     else if (*item.result)

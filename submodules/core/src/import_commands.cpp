@@ -16,6 +16,7 @@
 #include "import_previews.h"
 #include "job_commands.h"
 #include "text.h"
+#include <model/append.h>
 
 namespace fs = std::filesystem;
 
@@ -219,13 +220,13 @@ Value dayToValue(const std::optional<std::chrono::year_month_day> & day)
 void addAmounts(Value::Object & object, const NewFiles & files, const FileAmount & known, PairChoice choice)
 {
     const FileAmount chosen = files.chosen(choice), left = files.left(choice);
-    object.append_range(Value::Object{{"new", chosen.files}, {"new_size", chosen.bytes}, {"known", known.files},
+    model::append(object, Value::Object{{"new", chosen.files}, {"new_size", chosen.bytes}, {"known", known.files},
         {"other_file_of_pair", left.files}});
 }
 
 void addVideos(Value::Object & object, const FileAmount & videos, const FileAmount & known)
 {
-    object.append_range(Value::Object{{"videos", videos.files}, {"videos_size", videos.bytes}, {"known_videos", known.files}});
+    model::append(object, Value::Object{{"videos", videos.files}, {"videos_size", videos.bytes}, {"known_videos", known.files}});
 }
 
 Value describePhoto(const ImportList & list, const SourcePhoto & photo)
@@ -280,7 +281,7 @@ Value describeList(const ImportList & list, const ListOptions & options)
     Value::Object result;
     addAmounts(result, list.counts.newFiles(), list.counts.known(), choice);
     addVideos(result, list.counts.videos, list.counts.known_videos);
-    result.append_range(Value::Object{{"others", list.counts.others.files}, {"remembered", list.counts.remembered},
+    model::append(result, Value::Object{{"others", list.counts.others.files}, {"remembered", list.counts.remembered},
         {"unread_folders", std::move(unread)}, {"days", std::move(days)}});
     return result;
 }
@@ -307,7 +308,7 @@ Value describePreviews(const std::vector<ImportPreview> & previews)
     {
         Value::Object picture{{"file", toUtf8(file)}, {"state", jpeg ? "done" : "failed"}};
         if (jpeg)
-            picture.append_range(Value::Object{{"width", jpeg->size.width}, {"height", jpeg->size.height},
+            model::append(picture, Value::Object{{"width", jpeg->size.width}, {"height", jpeg->size.height},
                 {"mime_type", "image/jpeg"}, {"image", jpeg->data}});
         else
             picture.push_back({"error", safeError(jpeg.error()).message});

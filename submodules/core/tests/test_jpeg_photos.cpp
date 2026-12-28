@@ -55,7 +55,7 @@ protected:
     std::vector<std::string> listed(const fs::path & folder, bool is_inside = false)
     {
         std::vector<std::string> names;
-        for (const core::ListedPhoto & photo : core::EditFiles(files, FALLBACK).listPhotos(folder, is_inside).value())
+        for (const auto photos = core::EditFiles(files, FALLBACK).listPhotos(folder, is_inside).value(); const core::ListedPhoto & photo : photos)
             names.push_back(core::toUtf8(photo.photo.path.filename()));
         return names;
     }

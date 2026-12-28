@@ -512,7 +512,7 @@ TEST_F(CommandList, TextFromFilesIsLimitedAndCleaned)
     EXPECT_LT(text(*photo.find("lens")).size(), 210u);
     EXPECT_EQ(text(*photo.find("make")), "Ca\uFFFDnon  ");
     EXPECT_LT(text(*list(*get("get_history").find("entries"))[0].find("label")).size(), 210u);
-    for (const Value & profile : list(*get("list_profiles").find("profiles")))
+    for (const Value profiles = get("list_profiles"); const Value & profile : list(*profiles.find("profiles")))
         EXPECT_LT(text(*profile.find("label")).size(), 210u);
     const Value edit = get("get_edit");
     EXPECT_LT(text(*edit.find("settings")->find("profile")).size(), 210u);

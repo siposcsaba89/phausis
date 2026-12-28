@@ -3,6 +3,7 @@
 #include <map>
 #include <utility>
 #include <core/file_system.h>
+#include <model/append.h>
 #include "cache_file.h"
 #include "catalog/photo_cache.h"
 
@@ -294,7 +295,7 @@ public:
             }
             std::vector<core::CataloguedPhoto> photos;
             for (const auto & [id, folder] : folders)
-                photos.append_range(photosIn(database, id, folder));
+                model::append(photos, photosIn(database, id, folder));
             return photos;
         });
     }
