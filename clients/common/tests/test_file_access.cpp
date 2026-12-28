@@ -32,6 +32,8 @@ const std::vector<Allowed> ALLOWED{
     {"submodules/core/src/file_system.cpp", ANY},
     {"submodules/core/src/recycle_bin_linux.cpp", ANY},
     {"submodules/core/src/recycle_bin_windows.cpp", ANY},
+    {"clients/picked/include/picked/picked_files.h", ANY},
+    {"clients/picked/src/picked_files.cpp", ANY},
     // Each program makes one and gives it to common::Program
     {"clients/cli/src/run.cpp", 1},
     {"clients/desktop/src/app/application.h", 1},
