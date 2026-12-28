@@ -45,6 +45,19 @@ TEST(CurvePoints, APointNeverPassesItsNeighbours)
     EXPECT_EQ(limitPoint(points, 2, {0.0f, 0.8f}), points[2]);
 }
 
+TEST(CurvePoints, AFingerFindsTheNearestPlaceOnTheLine)
+{
+    CurvePointer pointer = at(0.6f, 0.4f);
+    EXPECT_FALSE(findOnLine(curveLine({}), pointer));
+    pointer.line_reach = 30.0f;
+    const auto place = findOnLine(curveLine({}), pointer);
+    ASSERT_TRUE(place);
+    EXPECT_NEAR(place->x(), 0.5f, 0.01f);
+    EXPECT_NEAR(place->y(), 0.5f, 0.01f);
+    pointer.position = {0.7f, 0.4f};
+    EXPECT_FALSE(findOnLine(curveLine({}), pointer));
+}
+
 TEST(CurvePoints, AClickAddsAPointInOrder)
 {
     for (const float x : {0.0f, 0.001f, 0.3f, 0.5f, 0.999f, 1.0f})

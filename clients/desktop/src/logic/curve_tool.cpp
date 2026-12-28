@@ -44,7 +44,9 @@ void CurveTool::press(const CurvePointer & pointer)
     {
         Eigen::Vector2f position = pointer.position;
         const float on_line = valueOf(line(), position.x());
-        if (std::abs(on_line - position.y()) * pointer.size.y() < SNAP)
+        if (const auto nearest = findOnLine(line(), pointer))
+            position = *nearest;
+        else if (std::abs(on_line - position.y()) * pointer.size.y() < SNAP)
             position.y() = on_line;
         index = addPoint(points, position);
         if (!index)

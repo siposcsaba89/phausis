@@ -95,7 +95,7 @@
     "spots.remove_tip": "Remove the selected circle{hint.recycle}",
 
     "touch.pick_hint": "Tap a grey or white area",
-    "touch.curve_hint": "New point: tap the curve. You can also drag a point from beside it, so your finger does not cover it.",
+    "touch.curve_hint": "New point: tap, or drag the line of the curve. You can also drag a point from beside it, so your finger does not cover it.",
     "touch.remove_point": "Delete point",
     "touch.spots_hint": "Tap a spot, and the program repairs it with an area nearby. The circles can be dragged.",
     "touch.smaller": "Smaller",

@@ -94,7 +94,7 @@
     "spots.remove_tip": "A kijelölt kör törlése{hint.recycle}",
 
     "touch.pick_hint": "Koppints egy szürke vagy fehér részre",
-    "touch.curve_hint": "Új pont: koppints a görbére. Egy pontot a közelében kezdve is húzhatsz, így az ujjad nem takarja el.",
+    "touch.curve_hint": "Új pont: koppints, vagy húzd el a görbe vonalát. Egy pontot a közelében kezdve is húzhatsz, így az ujjad nem takarja el.",
     "touch.remove_point": "Pont törlése",
     "touch.spots_hint": "Koppints egy foltra, és a program egy közeli részlettel javítja ki. A körök húzással mozgathatók.",
     "touch.smaller": "Kisebb",

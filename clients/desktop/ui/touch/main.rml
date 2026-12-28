@@ -10,7 +10,7 @@
     <link type="text/rcss" href="targets.rcss"/>
     <link type="text/rcss" href="editor.rcss"/>
 </head>
-<body data-model="window" crop_margin="34" crop_reach="30" crop_handle="30" crop_handle_width="5" curve_reach="40" spot_reach="24" line_margin="30">
+<body data-model="window" crop_margin="34" crop_reach="30" crop_handle="30" crop_handle_width="5" curve_reach="40" curve_line_reach="30" spot_reach="24" line_margin="30">
 
 <div id="topbar" data-if="!is_large &amp;&amp; !is_side_by_side" data-class-inactive="!active" data-class-editing="!in_gallery" data-class-sliding="slider.name != ''">
     <div class="side">

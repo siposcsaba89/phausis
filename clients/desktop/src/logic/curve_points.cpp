@@ -56,6 +56,25 @@ std::optional<size_t> findPoint(const CurvePoints & points, const CurvePointer &
     return nearest;
 }
 
+std::optional<Eigen::Vector2f> findOnLine(const std::vector<float> & line, const CurvePointer & pointer)
+{
+    std::optional<Eigen::Vector2f> nearest;
+    float distance = pointer.line_reach;
+    const int steps = int(std::ceil(pointer.size.x()));
+    for (int i = 0; i <= steps; ++i)
+    {
+        const float x = float(i) / float(steps);
+        const Eigen::Vector2f place(x, valueOf(line, x));
+        const float d = (place - pointer.position).cwiseProduct(pointer.size).norm();
+        if (d < distance)
+        {
+            nearest = place;
+            distance = d;
+        }
+    }
+    return nearest;
+}
+
 std::optional<size_t> addPoint(CurvePoints & points, Eigen::Vector2f position)
 {
     auto after = std::ranges::upper_bound(points, position.x(), {}, [](const Eigen::Vector2f & p) { return p.x(); });

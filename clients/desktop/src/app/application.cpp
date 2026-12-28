@@ -1350,8 +1350,8 @@ void Application::connectTouch()
     const TouchInput::Gestures gestures{[this] { takeBackPointer(); }, [this](const TouchAction & action) { pinch(action); },
         [this] { endPinch(); }, [this](model::Point point) { return holdFinger(point); }};
     m_touch = std::make_unique<TouchInput>(m_ui->context(), TouchInput::Mouse{move, button}, gestures, [this](model::Point point) {
-        const bool is_on_point = findPoint(m_curve->points(), m_ui->pointerOnCurve(point.x, point.y)).has_value();
-        return is_on_point ? TouchTarget::Free : TouchTarget::Scroll;
+        const CurvePointer pointer = m_ui->pointerOnCurve(point.x, point.y);
+        return findPoint(m_curve->points(), pointer) || findOnLine(m_curve->line(), pointer) ? TouchTarget::Free : TouchTarget::Scroll;
     });
 }
 

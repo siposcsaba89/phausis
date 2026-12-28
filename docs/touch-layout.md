@@ -25,6 +25,7 @@ All sizes are in dp. The tablet has 1164 x 777 sideways and 777 x 1164 upright. 
 | A slider, to be dragged anywhere on its row | 62 high |
 | Corners of the crop frame | 60 around the corner |
 | A point of the curve | can be taken from 40 away |
+| The line of the curve | can be taken from 30 away |
 | Top bar, bottom bar of the editor | 56, 60 |
 | Names of the tools | 96 wide at the right, or 76 high at the bottom |
 | Tools slid in | 304 wide at the right, or 324 high at the bottom |
@@ -40,6 +41,8 @@ The two grey text colours are lighter than on the desktop (`#b4b4bc`, `#93939c`)
 - While a slider moves, its value stands above the finger and everything but the photo, this slider and the histogram fades to half, as a trial
   (`--faded` in `ui/touch/editor.rcss`, 1 switches it off). The knob moves with the finger from where it is and does not jump to it. Up or down
   scrolls, as now.
+- A tap on the curve adds a point, and a finger that goes down on the line or near it adds one and moves it. A drag that begins elsewhere in the box only
+  scrolls. A double tap on a point removes it.
 - A double tap on a slider resets it. A tap on its value opens − and + for small steps, and "Alaphelyzet".
 - An orange dot at a name says that something was changed there.
 - White balance picker and spots show a magnifier above the finger, because the finger covers the place.

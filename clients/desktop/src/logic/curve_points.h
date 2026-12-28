@@ -17,6 +17,7 @@ struct CurvePointer
     Eigen::Vector2f position{0.0f, 0.0f};
     Eigen::Vector2f size{1.0f, 1.0f};
     float reach = 14.0f; /// dp to a point
+    float line_reach = 0.0f; /// dp to the line, for fingers
 };
 
 /// The same values the renderer uses.
@@ -30,6 +31,8 @@ color::ToneCurve curveOf(CurvePoints points);
 
 /// The nearest point within reach.
 std::optional<size_t> findPoint(const CurvePoints & points, const CurvePointer & pointer);
+/// The nearest place on the line within line_reach.
+std::optional<Eigen::Vector2f> findOnLine(const std::vector<float> & line, const CurvePointer & pointer);
 /// Returns the index, or nothing when there is no room between two points.
 std::optional<size_t> addPoint(CurvePoints & points, Eigen::Vector2f position);
 /// The place nearest to the wanted one where the point stays between its neighbours.

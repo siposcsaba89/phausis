@@ -728,6 +728,7 @@ CurvePointer Ui::pointerOnCurve(float x, float y) const
     const float dp = m_context->GetDensityIndependentPixelRatio();
     CurvePointer pointer{{place.x, 1.0f - place.y}, {size.x / dp, size.y / dp}};
     pointer.reach = m_document->GetAttribute<float>("curve_reach", pointer.reach);
+    pointer.line_reach = m_document->GetAttribute<float>("curve_line_reach", pointer.line_reach);
     return pointer;
 }
 

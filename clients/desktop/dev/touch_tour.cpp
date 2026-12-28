@@ -55,6 +55,16 @@ public:
         m_script.key(SDLK_ESCAPE);
         m_script.settle();
     }
+
+    void scrollCurve()
+    {
+        const model::EditState start = state();
+        openGroup("curve");
+        m_script.settle();
+        const model::Point empty = m_script.onCurve(0.25f, 0.8f);
+        drag(empty, {empty.x, empty.y - 60.0f * m_dp}, {});
+        m_report.check(m_direction + ", beside its line the curve scrolls", state() == start && m_script.find(".settings")->GetScrollTop() > 0.0f);
+    }
 private:
     model::EditState state() const { return *m_application.editor().shownState(); }
     bool isOpen() { return m_script.find("#editor.open"); }
@@ -147,13 +157,53 @@ private:
     void useCurve(const model::EditState & start)
     {
         openGroup("curve");
+        const auto count = [&] { return m_application.curve().points().size(); };
+        const auto dots = [&] {
+            Rml::ElementList found;
+            m_script.find("#curve")->QuerySelectorAll(found, ".point");
+            return found.size();
+        };
+        const model::Point empty = m_script.onCurve(0.25f, 0.8f), on_line = m_script.onCurve(0.5f, 0.5f);
+        const model::Point near_line{on_line.x + 14.0f * m_dp, on_line.y + 14.0f * m_dp};
+        m_fingers.down(FIRST, empty);
+        m_script.runFor(700);
+        m_fingers.up(FIRST, {empty.x + 8.0f * m_dp, empty.y});
+        m_script.settle();
+        m_report.check(m_direction + ", a slow tap adds a point to the curve", count() == 3 && dots() == 3);
+        tap(".bar icon[name=\"undo\"]");
+        m_script.runFor(550);
+        for (const size_t points : {3, 2})
+        {
+            m_fingers.tap(empty);
+            m_fingers.tap(empty);
+            m_script.rest();
+            m_report.check(m_direction + (points == 3 ? ", a double tap on an empty place adds one" : ", and on a point removes it"), count() == points);
+            m_script.runFor(550);
+        }
+
+        drag(near_line, {near_line.x, near_line.y - 40.0f * m_dp}, {});
+        const auto points = m_application.curve().points();
+        const float moved = points.size() == 3 ? (points[1].y() - points[1].x()) * m_script.find("#curve")->GetClientHeight() / m_dp : 0.0f;
+        m_report.check(m_direction + ", a finger near the line adds a point and moves it", std::abs(moved - 40.0f) < 1.5f, std::format("{:.1f} dp", moved));
+        save("4_curve");
+        tap(".bar icon[name=\"undo\"]");
+        m_report.check(m_direction + ", which is one change", state() == start);
+
+        m_fingers.down(FIRST, near_line);
+        m_fingers.move(FIRST, near_line, {near_line.x, near_line.y - 40.0f * m_dp});
+        const bool has_changed = state() != start;
+        m_fingers.down(SECOND, empty);
+        m_fingers.up(FIRST, near_line);
+        m_fingers.up(SECOND, empty);
+        m_script.settle();
+        m_report.check(m_direction + ", a second finger takes the point back", has_changed && state() == start);
+
         m_fingers.tap(m_script.onCurve(0.6f, 0.6f));
         m_script.rest();
         const model::Point point = m_script.onCurve(0.6f, 0.6f);
         const model::Point beside{point.x + 25.0f * m_dp, point.y + 15.0f * m_dp};
         drag(beside, {beside.x, beside.y - 30.0f * m_dp}, {});
-        save("4_curve");
-        m_report.check(m_direction + ", a point of the curve moves", state() != start);
+        m_report.check(m_direction + ", a point of the curve moves", count() == 3 && state() != start);
         tap(".curve-group .two button");
         m_report.check(m_direction + ", the point goes away", state() == start);
     }
@@ -286,6 +336,13 @@ int runTouchTour(Application & application, Script & script, const std::filesyst
         script.rest();
         Tour(application, script, report, folder, direction, SCALE).run();
     }
+    application.drawToImage(model::Size{int32_t(1000 * SCALE), int32_t(560 * SCALE)}, SCALE);
+    script.key(SDLK_E);
+    script.waitUntil([&] { return application.editor().document() != nullptr && !application.isInGallery(); });
+    script.rest();
+    Tour(application, script, report, folder, "low", SCALE).scrollCurve();
+    script.key(SDLK_G);
+    script.settle();
     chooseLayouts(application, script, report, folder);
     report.check("no problem in the documents", application.ui().warnings() == 0, std::to_string(application.ui().warnings()));
     return report.finish();
