@@ -41,7 +41,8 @@ const std::shared_ptr<const rawio::LensList> & lensList()
 
 std::shared_ptr<rawio::UserLookFiles> openLooks(std::shared_ptr<core::FileSystem> files)
 {
-    return std::make_shared<rawio::UserLookFiles>(programFolder() / "profiles", core::defaultLookFolder(), core::opener(files),
+    model::OpenFile open = core::opener(files);
+    return std::make_shared<rawio::UserLookFiles>(programFolder() / "profiles", core::defaultLookFolder(), std::move(open),
         [files = std::move(files)](const fs::path & file) {
             return files->canRecycle(file).and_then([&] { return files->recycle(file); }).transform([](const fs::path &) {});
         });
