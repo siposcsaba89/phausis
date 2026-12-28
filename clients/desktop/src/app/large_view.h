@@ -48,6 +48,7 @@ public:
     /// Where it was pressed. 100 % there or the whole photo.
     void click();
     void zoomBy(double factor, model::Point point);
+    void pinch(double factor, model::Point from, model::Point to);
     /// Nothing is rendered while the user runs through the photos.
     void holdKey(bool is_held);
     /// The shown photo is getting this mark, so the next one can come.

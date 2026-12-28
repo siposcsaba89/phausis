@@ -243,6 +243,10 @@ private:
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
     void stopPointer();
+    /// What the pointer is changing gets the value from before. A photo stays where it was moved to.
+    void takeBackPointer();
+    void pinch(const TouchAction & action);
+    void endPinch();
     void connectTouch();
     /// Without a photo that can be changed there is only Tool::None. Leaving the crop tool commits the crop.
     void setTool(Tool tool, bool keep = true);

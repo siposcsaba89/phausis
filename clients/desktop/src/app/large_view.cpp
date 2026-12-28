@@ -119,6 +119,11 @@ void LargeView::zoomBy(double factor, model::Point point)
     m_view.zoomBy(factor, onCanvas(point));
 }
 
+void LargeView::pinch(double factor, model::Point from, model::Point to)
+{
+    m_view.pinch(factor, onCanvas(from), onCanvas(to));
+}
+
 model::Point LargeView::onCanvas(model::Point point) const
 {
     if (!m_canvas)

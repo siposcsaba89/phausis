@@ -36,6 +36,7 @@ struct DevOptions
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
     bool report = false;
+    bool touch = false;
     std::optional<std::string> chip; /// to choose in the settings
     dev::Part part;
     bool panel = false;
@@ -94,6 +95,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.graphics_memory = uint64_t(std::atoll(arguments[++i])) << 20;
         else if (argument == "--check-gallery")
             options.gallery = true;
+        else if (argument == "--check-touch")
+            options.touch = true;
         else if (argument == "--check-report")
             options.report = true;
         else if (next && argument == "--check-graphics-chip")
@@ -229,6 +232,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.catalogue ? dev::measureCatalogue(application, script, *options.catalogue) :
         options.folder ? dev::measureFolder(application, script, *options.folder) :
         options.panel ? dev::runPanelCheck(application, script, options.panel_restarted) :
+        options.touch ? dev::runTouchChecks(application, script) :
         options.report ? dev::runReportCheck(application, script) :
         options.chip ? dev::runGraphicsChipCheck(application, script, *options.chip) :
         options.gallery ? dev::runGalleryChecks(application, script, options.part) :
@@ -289,7 +293,7 @@ int main(int count, char ** arguments)
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
     if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.large || options.side_by_side || options.slider ||
-        options.gallery || options.report || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
+        options.gallery || options.touch || options.report || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));
 }

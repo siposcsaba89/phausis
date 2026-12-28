@@ -17,8 +17,9 @@ double milliseconds(uint64_t nanoseconds)
 }
 }
 
-TouchInput::TouchInput(Rml::Context & context, Mouse mouse, std::function<TouchTarget(model::Point)> on_curve) :
-    m_context(context), m_mouse(std::move(mouse)), m_on_curve(std::move(on_curve))
+TouchInput::TouchInput(Rml::Context & context, Mouse mouse, Gestures gestures,
+    std::function<TouchTarget(model::Point)> on_curve) :
+    m_context(context), m_mouse(std::move(mouse)), m_gestures(std::move(gestures)), m_on_curve(std::move(on_curve))
 {
 }
 
@@ -28,36 +29,33 @@ bool TouchInput::take(const SDL_Event & event)
         event.type != SDL_EVENT_FINGER_CANCELED)
         return false;
     const SDL_TouchFingerEvent & touch = event.tfinger;
-    const bool comes_as_mouse_too = touch.touchID == SDL_MOUSE_TOUCHID || touch.touchID == SDL_PEN_TOUCHID;
-    if (comes_as_mouse_too || (m_finger ? *m_finger != touch.fingerID : event.type != SDL_EVENT_FINGER_DOWN))
+    if (touch.touchID == SDL_MOUSE_TOUCHID || touch.touchID == SDL_PEN_TOUCHID) // these come as the mouse too
         return true;
     const Rml::Vector2i window = m_context.GetDimensions();
     const model::Point point{touch.x * float(window.x), touch.y * float(window.y)};
     const double time = milliseconds(touch.timestamp);
-    if (event.type == SDL_EVENT_FINGER_DOWN)
+    switch (event.type)
     {
-        m_finger = touch.fingerID;
-        Rml::Element * const element = m_context.GetElementAtPoint({point.x, point.y});
-        Rml::Element * const scrolled = element ? element->GetClosestScrollableContainer() : nullptr;
-        m_scrolled = scrolled ? scrolled->GetObserverPtr() : Rml::ObserverPtr<Rml::Element>();
-        m_rest = 0.0f;
-        m_gesture.setScale(m_context.GetDensityIndependentPixelRatio());
-        m_gesture.down(point, targetAt(point, element), time);
-        return true;
-    }
-    if (event.type == SDL_EVENT_FINGER_MOTION)
-        follow(m_gesture.move(point, time));
-    else
-    {
-        m_finger.reset();
-        follow(event.type == SDL_EVENT_FINGER_UP ? m_gesture.up(point, time) : m_gesture.cancel());
+    case SDL_EVENT_FINGER_DOWN: touchDown(touch.fingerID, point, time); break;
+    case SDL_EVENT_FINGER_MOTION: follow(m_gesture.move(touch.fingerID, point, time)); break;
+    case SDL_EVENT_FINGER_UP: follow(m_gesture.up(touch.fingerID, point, time)); break;
+    default: follow(m_gesture.cancel()); break;
     }
     return true;
 }
 
+void TouchInput::touchDown(uint64_t finger, model::Point point, double time)
+{
+    Rml::Element * const element = m_context.GetElementAtPoint({point.x, point.y});
+    Rml::Element * const scrolled = element ? element->GetClosestScrollableContainer() : nullptr;
+    m_scrolled = scrolled ? scrolled->GetObserverPtr() : Rml::ObserverPtr<Rml::Element>();
+    m_rest = 0.0f;
+    m_gesture.setScale(m_context.GetDensityIndependentPixelRatio());
+    follow(m_gesture.down(finger, point, targetAt(point, element), time));
+}
+
 void TouchInput::stop()
 {
-    m_finger.reset();
     follow(m_gesture.cancel());
 }
 
@@ -82,6 +80,8 @@ TouchTarget TouchInput::targetAt(model::Point point, Rml::Element * element) con
             return TouchTarget::Sideways;
         if (touch == "free")
             return TouchTarget::Free;
+        if (touch == "photo")
+            return TouchTarget::Photo;
         if (touch == "curve")
             return m_on_curve(point);
         can_be_dragged |= element->GetTagName() == "scrollbarvertical" ||
@@ -110,7 +110,13 @@ void TouchInput::follow(const TouchAction & action)
         m_mouse.move(action.point);
         m_mouse.button(false, 1);
         break;
+    case TouchAction::Kind::TakeBack:
+        m_gestures.take_back();
+        m_mouse.button(false, 1);
+        break;
     case TouchAction::Kind::Scroll: scrollBy(action.distance); break;
+    case TouchAction::Kind::Pinch: m_gestures.pinch(action); break;
+    case TouchAction::Kind::PinchEnd: m_gestures.end_pinch(); break;
     }
 }
 

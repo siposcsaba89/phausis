@@ -376,6 +376,9 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
 - **Fingers:** `TouchGesture` decides once for each touch, after 12 dp, whether it scrolls or moves something, and presses nothing before. An element says with the
   attribute `touch` what a finger can move there: `sideways` for sliders, `free` for photos and frames. The touch code of RmlUi presses at once, which would change a slider
   whenever somebody scrolls. A pen is still a mouse.
+- **Two fingers** zoom and move a photo where an element says `photo` under both of them, in the editor, the large view and with two photos (`View::pinch()`), with the limits of the
+  wheel and not while cropping. Everywhere else they do nothing. The second finger takes back what the first one is just changing: a slider, a point of the curve, a crop or a
+  spot. So a hand laid down by accident changes nothing, but a slider has to be moved again. After one of the two is lifted, the other goes on moving the photo.
 - **While a slider moves** the picture has at most 1.75 megapixels (`pictureSize()`), on Android only.
 - **Off or explained:** deleting (no recycle bin yet), showing a file in a file manager, finding cameras and cards. A card can be chosen as a folder.
 - **An emulator** with an ARM64 app and the graphics card of the computer is good for trying everything except speed, memory and the driver.

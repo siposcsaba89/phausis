@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace desktop
 {
@@ -17,7 +18,7 @@ void View::setPhoto(model::Size size)
     m_photo = size;
     m_zoom = m_target = 0.0;
     m_centre_x = m_centre_y = 0.5;
-    m_moving = false;
+    m_moving = m_held = false;
 }
 
 void View::setPhotoSize(model::Size size)
@@ -65,6 +66,11 @@ bool View::isFit() const
 
 bool View::isMoving() const
 {
+    return m_moving || m_held;
+}
+
+bool View::isAnimated() const
+{
     return m_moving;
 }
 
@@ -89,6 +95,36 @@ void View::zoomBy(double factor, model::Point anchor)
     zoomTo(next <= fitZoom() ? 0.0 : next, anchor);
 }
 
+void View::pinch(double factor, model::Point from, model::Point to)
+{
+    if (m_photo.width <= 0)
+        return;
+    m_moving = false;
+    m_held = true;
+    if (factor != 1.0)
+    {
+        zoomBy(factor, from);
+        m_moving = false;
+        setZoom(m_target > 0.0 ? m_target : fitZoom());
+        if (m_target <= 0.0)
+            m_zoom = 0.0;
+    }
+    pan(to.x - from.x, to.y - from.y);
+}
+
+void View::letGo()
+{
+    m_held = false;
+}
+
+void View::setZoom(double zoom)
+{
+    const double old = std::exchange(m_zoom, zoom);
+    m_centre_x += (m_anchor.x - m_canvas.width * 0.5) * (1.0 / old - 1.0 / zoom) / m_photo.width;
+    m_centre_y += (m_anchor.y - m_canvas.height * 0.5) * (1.0 / old - 1.0 / zoom) / m_photo.height;
+    limitCentre();
+}
+
 void View::animate(double milliseconds)
 {
     if (!m_moving)
@@ -99,10 +135,7 @@ void View::animate(double milliseconds)
     const bool arrived = std::abs(std::log(next / goal)) < 0.003;
     if (arrived)
         next = goal;
-    m_centre_x += (m_anchor.x - m_canvas.width * 0.5) * (1.0 / old - 1.0 / next) / m_photo.width;
-    m_centre_y += (m_anchor.y - m_canvas.height * 0.5) * (1.0 / old - 1.0 / next) / m_photo.height;
-    m_zoom = next;
-    limitCentre();
+    setZoom(next);
     if (arrived)
     {
         m_moving = false;
@@ -136,7 +169,7 @@ model::Point View::centre() const
 
 void View::show(double zoom, model::Point centre)
 {
-    m_moving = false;
+    m_moving = m_held = false;
     m_zoom = zoom <= 0.0 ? 0.0 : std::max(zoom, fitZoom());
     m_centre_x = centre.x;
     m_centre_y = centre.y;

@@ -301,6 +301,16 @@ void SideBySideView::zoomBy(double factor, model::Point point)
     view().zoomBy(factor, onCanvas(*place, point));
 }
 
+void SideBySideView::pinch(double factor, model::Point from, model::Point to)
+{
+    const std::optional<size_t> place = placeAt(from);
+    if (!place)
+        return;
+    limitPictures();
+    m_photos.views().lead(*place);
+    view().pinch(factor, onCanvas(*place, from), onCanvas(*place, to));
+}
+
 void SideBySideView::holdKey(bool is_held)
 {
     if (std::exchange(m_is_key_held, is_held) && !is_held && isOpen())

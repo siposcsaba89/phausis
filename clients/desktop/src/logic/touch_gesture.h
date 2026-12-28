@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <deque>
 #include <optional>
+#include <vector>
 #include <model/image.h>
 
 namespace desktop
@@ -11,7 +13,8 @@ enum class TouchTarget
 {
     Scroll, /// only the area around it
     Sideways, /// a slider when it goes sideways, otherwise the area around it
-    Free /// what lies there, in every direction
+    Free, /// what lies there, in every direction
+    Photo /// the same, and two fingers zoom it
 };
 
 struct TouchAction
@@ -23,7 +26,10 @@ struct TouchAction
         Press, /// at the start, and then a move to the point
         Move,
         Release,
-        Scroll
+        TakeBack, /// a second finger has come: what was pressed ends as if it had not begun
+        Scroll,
+        Pinch, /// from the start to the point, larger by the factor
+        PinchEnd
     };
 
     Kind kind = Kind::None;
@@ -31,20 +37,22 @@ struct TouchAction
     model::Point point = {};
     int taps = 1; /// 2 for a double tap
     float distance = 0.0f; /// to scroll down by
+    double factor = 1.0;
 };
 
 /// Decides once for each touch whether a finger taps, moves something or scrolls. Nothing is pressed before that is
-/// certain, so scrolling never changes a setting. Times are in milliseconds.
+/// certain, so scrolling never changes a setting. A second finger ends that. Two fingers zoom a photo when both began on it, and otherwise do
+/// nothing. After them nothing is pressed until all have gone. Times are in milliseconds.
 class TouchGesture
 {
 public:
     /// Pixels for each dp.
     void setScale(float scale);
 
-    void down(model::Point point, TouchTarget target, double time);
-    TouchAction move(model::Point point, double time);
-    TouchAction up(model::Point point, double time);
-    /// The system took the finger away.
+    TouchAction down(uint64_t finger, model::Point point, TouchTarget target, double time);
+    TouchAction move(uint64_t finger, model::Point point, double time);
+    TouchAction up(uint64_t finger, model::Point point, double time);
+    /// The system took the fingers away.
     TouchAction cancel();
 
     /// After a finger has let go while it scrolled.
@@ -59,7 +67,13 @@ private:
         Undecided,
         Moving,
         Scrolling,
+        Pinching,
         Ignored
+    };
+    struct Finger
+    {
+        uint64_t id = 0;
+        model::Point point;
     };
     struct Sample
     {
@@ -72,12 +86,20 @@ private:
         double time = 0.0;
     };
 
+    TouchAction addFinger(TouchTarget target);
+    TouchAction pinch(Finger & finger, model::Point point);
+    /// Of the two oldest fingers.
+    model::Point middle() const;
+    float spread() const;
     void remember(float y, double time);
     float speedAt(double time) const;
 
     float m_scale = 1.0f;
     State m_state = State::Idle;
     TouchTarget m_target = TouchTarget::Scroll;
+    std::vector<Finger> m_fingers; /// all that touch, the oldest first
+    float m_first_spread = 0.0f;
+    bool m_is_zooming = false; /// the fingers have moved apart or together, not only aside
     model::Point m_start{};
     model::Point m_last{};
     bool m_ends_run_on = false;

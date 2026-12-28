@@ -29,10 +29,15 @@ public:
     double fitZoom() const;
     double zoom() const; /// screen pixels for each pixel of the photo
     bool isFit() const;
+    /// The zoom changes, by itself or between two fingers.
     bool isMoving() const;
+    bool isAnimated() const;
     /// 0 fits the photo into the canvas. The point under the anchor stays where it is.
     void zoomTo(double zoom, model::Point anchor);
     void zoomBy(double factor, model::Point anchor);
+    /// At once: what was under the first point comes under the second one, larger by the factor. Until letGo() the view counts as moving.
+    void pinch(double factor, model::Point from, model::Point to);
+    void letGo();
     void animate(double milliseconds);
     void pan(float x, float y);
     /// This point of the photo, 0 to 1, comes as near to the middle as possible.
@@ -60,6 +65,7 @@ private:
 
     Axis axis(int photo, int canvas, double centre) const;
     void limitCentre();
+    void setZoom(double zoom);
 
     model::Size m_photo;
     model::Size m_canvas;
@@ -69,5 +75,6 @@ private:
     double m_target = 0.0;
     model::Point m_anchor;
     bool m_moving = false;
+    bool m_held = false; /// by two fingers
 };
 }

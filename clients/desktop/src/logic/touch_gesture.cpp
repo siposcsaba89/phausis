@@ -18,6 +18,7 @@ constexpr float LEAST_THROW = 0.05f; /// dp for each millisecond
 constexpr float FASTEST_THROW = 8.0f;
 constexpr float SLOWEST_RUN = 0.02f;
 constexpr double RUN_ON_TIME = 325.0;
+constexpr float SMALLEST_SPREAD = 24.0f; /// dp; nearer fingers would zoom wildly
 
 float distance(model::Point a, model::Point b)
 {
@@ -30,8 +31,12 @@ void TouchGesture::setScale(float scale)
     m_scale = scale;
 }
 
-void TouchGesture::down(model::Point point, TouchTarget target, double time)
+TouchAction TouchGesture::down(uint64_t finger, model::Point point, TouchTarget target, double time)
 {
+    std::erase_if(m_fingers, [&](const Finger & other) { return other.id == finger; });
+    m_fingers.push_back({finger, point});
+    if (m_fingers.size() > 1)
+        return addFinger(target);
     m_ends_run_on = isRunningOn();
     stopRunningOn();
     m_state = State::Undecided;
@@ -39,14 +44,62 @@ void TouchGesture::down(model::Point point, TouchTarget target, double time)
     m_start = m_last = point;
     m_samples.clear();
     remember(point.y, time);
+    return {};
 }
 
-TouchAction TouchGesture::move(model::Point point, double time)
+TouchAction TouchGesture::addFinger(TouchTarget target)
 {
+    m_last_tap.reset();
+    m_is_zooming = false;
+    m_first_spread = spread();
+    if (m_state == State::Pinching || m_state == State::Ignored)
+        return {};
+    const bool is_on_photo = m_target == TouchTarget::Photo && target == TouchTarget::Photo;
+    const State before = std::exchange(m_state, is_on_photo ? State::Pinching : State::Ignored);
+    return {.kind = before == State::Moving ? TouchAction::Kind::TakeBack : TouchAction::Kind::None, .start = m_start, .point = m_last};
+}
+
+TouchAction TouchGesture::pinch(Finger & finger, model::Point point)
+{
+    const model::Point from = middle();
+    const float spread_before = spread();
+    finger.point = point;
+    const model::Point to = middle();
+    double factor = 1.0;
+    if (m_is_zooming)
+        factor = spread() / spread_before;
+    else if (m_fingers.size() > 1)
+        m_is_zooming = std::abs(spread() - m_first_spread) >= DECISION_DISTANCE * m_scale;
+    if (from.x == to.x && from.y == to.y && factor == 1.0)
+        return {};
+    return {.kind = TouchAction::Kind::Pinch, .start = from, .point = to, .factor = factor};
+}
+
+model::Point TouchGesture::middle() const
+{
+    const model::Point a = m_fingers.front().point, b = m_fingers.size() > 1 ? m_fingers[1].point : a;
+    return {(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f};
+}
+
+float TouchGesture::spread() const
+{
+    const float apart = m_fingers.size() > 1 ? distance(m_fingers[0].point, m_fingers[1].point) : 0.0f;
+    return std::max(apart, SMALLEST_SPREAD * m_scale);
+}
+
+TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
+{
+    const auto moving = std::ranges::find(m_fingers, finger, &Finger::id);
+    if (moving == m_fingers.end())
+        return {};
+    if (m_state == State::Pinching)
+        return pinch(*moving, point);
+    moving->point = point;
     const float moved = m_last.y - point.y;
     switch (m_state)
     {
     case State::Idle:
+    case State::Pinching:
     case State::Ignored: return {};
     case State::Moving:
         m_last = point;
@@ -63,7 +116,7 @@ TouchAction TouchGesture::move(model::Point point, double time)
     m_last_tap.reset();
     m_last = point;
     const bool is_sideways = std::abs(point.x - m_start.x) >= SIDEWAYS * std::abs(point.y - m_start.y);
-    if (m_target == TouchTarget::Free || (m_target == TouchTarget::Sideways && is_sideways))
+    if (m_target == TouchTarget::Free || m_target == TouchTarget::Photo || (m_target == TouchTarget::Sideways && is_sideways))
     {
         m_state = State::Moving;
         return {.kind = TouchAction::Kind::Press, .start = m_start, .point = point};
@@ -72,11 +125,21 @@ TouchAction TouchGesture::move(model::Point point, double time)
     return {.kind = is_sideways ? TouchAction::Kind::None : TouchAction::Kind::Scroll, .start = m_start, .point = point};
 }
 
-TouchAction TouchGesture::up(model::Point point, double time)
+TouchAction TouchGesture::up(uint64_t finger, model::Point point, double time)
 {
+    if (std::erase_if(m_fingers, [&](const Finger & other) { return other.id == finger; }) == 0)
+        return {};
+    if (!m_fingers.empty())
+    {
+        m_is_zooming = false;
+        m_first_spread = spread();
+        return {};
+    }
     const State state = std::exchange(m_state, State::Idle);
     if (state == State::Moving)
         return {.kind = TouchAction::Kind::Release, .start = m_start, .point = point};
+    if (state == State::Pinching)
+        return {.kind = TouchAction::Kind::PinchEnd};
     if (state == State::Scrolling)
     {
         const float speed = speedAt(time);
@@ -104,7 +167,11 @@ TouchAction TouchGesture::cancel()
 {
     stopRunningOn();
     m_last_tap.reset();
-    if (std::exchange(m_state, State::Idle) != State::Moving)
+    m_fingers.clear();
+    const State state = std::exchange(m_state, State::Idle);
+    if (state == State::Pinching)
+        return {.kind = TouchAction::Kind::PinchEnd};
+    if (state != State::Moving)
         return {};
     return {.kind = TouchAction::Kind::Release, .start = m_start, .point = m_last};
 }

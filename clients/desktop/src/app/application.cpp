@@ -498,7 +498,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     {
         if (m_prepared)
             wait = std::min(wait, m_hold_until - now());
-        else if (m_reasons.any() || shownView().isMoving() || m_touch->isRunningOn())
+        else if (m_reasons.any() || shownView().isAnimated() || m_touch->isRunningOn())
             wait = 0.0;
         else
         {
@@ -562,7 +562,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         m_ui->showLabel();
         m_reasons.add(DrawReason::UiTimer);
     }
-    if (shownView().isMoving())
+    if (shownView().isAnimated())
         m_reasons.add(DrawReason::Zoom);
     if (!m_prepared && m_touch->isRunningOn())
     {
@@ -1255,6 +1255,33 @@ void Application::stopPointer()
     m_pick.reset();
 }
 
+void Application::takeBackPointer()
+{
+    finishKeys();
+    for (PhotoTool * tool : m_photo_tools)
+        tool->cancelDrag();
+    m_editor->cancelChange();
+    stopPointer();
+}
+
+void Application::pinch(const TouchAction & action)
+{
+    if (isSideBySide())
+        m_side_by_side->pinch(action.factor, action.start, action.point);
+    else if (isLarge())
+        m_large->pinch(action.factor, action.start, action.point);
+    else if (!m_in_gallery && m_editor->document() && m_tool != Tool::Crop)
+        m_view.pinch(action.factor, pointOnPhoto(action.start), pointOnPhoto(action.point));
+    m_reasons.add(DrawReason::Zoom);
+}
+
+void Application::endPinch()
+{
+    m_view.letGo();
+    shownView().letGo();
+    m_reasons.add(DrawReason::Zoom);
+}
+
 void Application::connectTouch()
 {
     const SDL_MouseID mouse = m_options.only_input_from.value_or(SDL_TOUCH_MOUSEID);
@@ -1272,7 +1299,9 @@ void Application::connectTouch()
             .which = mouse, .button = SDL_BUTTON_LEFT, .down = is_down, .clicks = Uint8(clicks), .x = place->x, .y = place->y}};
         handle(event);
     };
-    m_touch = std::make_unique<TouchInput>(m_ui->context(), TouchInput::Mouse{move, button}, [this](model::Point point) {
+    const TouchInput::Gestures gestures{[this] { takeBackPointer(); }, [this](const TouchAction & action) { pinch(action); },
+        [this] { endPinch(); }};
+    m_touch = std::make_unique<TouchInput>(m_ui->context(), TouchInput::Mouse{move, button}, gestures, [this](model::Point point) {
         const bool is_on_point = findPoint(m_curve->points(), m_ui->pointerOnCurve(point.x, point.y)).has_value();
         return is_on_point ? TouchTarget::Free : TouchTarget::Scroll;
     });

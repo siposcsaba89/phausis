@@ -31,6 +31,7 @@ public:
     void rightClick(model::Point point);
     void wheel(float steps, model::Point point);
     void key(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
+    void finger(SDL_EventType type, SDL_FingerID finger, model::Point point);
     void keyDown(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
     void keyUp(SDL_Keycode key);
     void type(const char * text);
@@ -82,6 +83,8 @@ int measureSpots(Application & application, Script & script);
 void checkBefore(Application & application, Script & script, class Report & report);
 /// Of the histogram, with an open photo.
 void checkCounts(Application & application, Script & script, class Report & report);
+/// With two fingers. Needs an open photo in a folder that can be changed.
+int runTouchChecks(Application & application, Script & script);
 void checkMap(Application & application, Script & script, class Report & report);
 /// Also with a renderer whose pictures come through main memory.
 void checkComparison(Application & application, Script & script, class Report & report);

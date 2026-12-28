@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <logic/touch_gesture.h>
+#include <logic/view.h>
 
 using namespace desktop;
 using Kind = TouchAction::Kind;
@@ -7,6 +8,7 @@ using Kind = TouchAction::Kind;
 namespace
 {
 constexpr model::Point START{500, 500};
+constexpr uint64_t FIRST = 7, SECOND = 3;
 
 /// Moves in small steps, as a finger does, and gives every kind of action that came.
 std::vector<Kind> drag(TouchGesture & touch, TouchTarget target, model::Point way, double & time)
@@ -16,10 +18,10 @@ std::vector<Kind> drag(TouchGesture & touch, TouchTarget target, model::Point wa
         if (action.kind != Kind::None && (kinds.empty() || kinds.back() != action.kind))
             kinds.push_back(action.kind);
     };
-    touch.down(START, target, time);
+    touch.down(FIRST, START, target, time);
     for (int i = 1; i <= 20; ++i)
-        add(touch.move({START.x + way.x * i / 20, START.y + way.y * i / 20}, time += 8.0));
-    add(touch.up({START.x + way.x, START.y + way.y}, time += 8.0));
+        add(touch.move(FIRST, {START.x + way.x * i / 20, START.y + way.y * i / 20}, time += 8.0));
+    add(touch.up(FIRST, {START.x + way.x, START.y + way.y}, time += 8.0));
     return kinds;
 }
 
@@ -49,20 +51,20 @@ TEST(Touch, ASliderMovesOnlyWhenTheFingerGoesSideways)
 TEST(Touch, TheDecisionStays)
 {
     TouchGesture touch;
-    touch.down(START, TouchTarget::Sideways, 0.0);
-    EXPECT_EQ(touch.move({505, 503}, 10.0).kind, Kind::None);
-    EXPECT_EQ(touch.move({502, 520}, 20.0).kind, Kind::Scroll);
-    EXPECT_EQ(touch.move({900, 520}, 30.0).kind, Kind::Scroll);
-    EXPECT_EQ(touch.up({900, 520}, 500.0).kind, Kind::None);
+    touch.down(FIRST, START, TouchTarget::Sideways, 0.0);
+    EXPECT_EQ(touch.move(FIRST, {505, 503}, 10.0).kind, Kind::None);
+    EXPECT_EQ(touch.move(FIRST, {502, 520}, 20.0).kind, Kind::Scroll);
+    EXPECT_EQ(touch.move(FIRST, {900, 520}, 30.0).kind, Kind::Scroll);
+    EXPECT_EQ(touch.up(FIRST, {900, 520}, 500.0).kind, Kind::None);
 
-    touch.down(START, TouchTarget::Sideways, 1000.0);
-    const TouchAction press = touch.move({520, 502}, 1010.0);
+    touch.down(FIRST, START, TouchTarget::Sideways, 1000.0);
+    const TouchAction press = touch.move(FIRST, {520, 502}, 1010.0);
     EXPECT_EQ(press.kind, Kind::Press);
     EXPECT_EQ(press.start.x, START.x);
     EXPECT_EQ(press.point.x, 520);
-    EXPECT_EQ(touch.move({520, 900}, 1020.0).kind, Kind::Move);
+    EXPECT_EQ(touch.move(FIRST, {520, 900}, 1020.0).kind, Kind::Move);
     EXPECT_EQ(touch.cancel().kind, Kind::Release);
-    EXPECT_EQ(touch.up({520, 900}, 1030.0).kind, Kind::None);
+    EXPECT_EQ(touch.up(FIRST, {520, 900}, 1030.0).kind, Kind::None);
 }
 
 TEST(Touch, ADoubleTapMayMissBySomeMillimetres)
@@ -70,8 +72,8 @@ TEST(Touch, ADoubleTapMayMissBySomeMillimetres)
     TouchGesture touch;
     touch.setScale(2.0f);
     const auto tap = [&](model::Point point, double time) {
-        touch.down(point, TouchTarget::Scroll, time);
-        return touch.up(point, time + 50.0);
+        touch.down(FIRST, point, TouchTarget::Scroll, time);
+        return touch.up(FIRST, point, time + 50.0);
     };
     EXPECT_EQ(tap(START, 0.0).taps, 1);
     const TouchAction second = tap({560, 560}, 250.0);
@@ -92,11 +94,11 @@ TEST(Touch, ATapThatEndsTheRunOnPressesNothing)
     const float first = touch.runOn(time += 16.0);
     EXPECT_GT(first, 0.0f);
     EXPECT_LT(touch.runOn(time += 16.0), first);
-    touch.down(START, TouchTarget::Scroll, time);
+    touch.down(FIRST, START, TouchTarget::Scroll, time);
     EXPECT_FALSE(touch.isRunningOn());
-    EXPECT_EQ(touch.up(START, time += 50.0).kind, Kind::None);
-    touch.down(START, TouchTarget::Scroll, time += 50.0);
-    EXPECT_EQ(touch.up(START, time += 50.0).kind, Kind::Tap);
+    EXPECT_EQ(touch.up(FIRST, START, time += 50.0).kind, Kind::None);
+    touch.down(FIRST, START, TouchTarget::Scroll, time += 50.0);
+    EXPECT_EQ(touch.up(FIRST, START, time += 50.0).kind, Kind::Tap);
 
     drag(touch, TouchTarget::Scroll, {0, -300}, time);
     for (int i = 0; i < 400 && touch.isRunningOn(); ++i)
@@ -107,8 +109,115 @@ TEST(Touch, ATapThatEndsTheRunOnPressesNothing)
 TEST(Touch, AFingerThatRestsDoesNotThrow)
 {
     TouchGesture touch;
-    touch.down(START, TouchTarget::Scroll, 0.0);
-    touch.move({500, 400}, 50.0);
-    touch.up({500, 400}, 300.0);
+    touch.down(FIRST, START, TouchTarget::Scroll, 0.0);
+    touch.move(FIRST, {500, 400}, 50.0);
+    touch.up(FIRST, {500, 400}, 300.0);
     EXPECT_FALSE(touch.isRunningOn());
+}
+
+TEST(Touch, ASecondFingerTakesBackWhatTheFirstOneMoves)
+{
+    for (const TouchTarget target : {TouchTarget::Sideways, TouchTarget::Free, TouchTarget::Photo})
+    {
+        TouchGesture touch;
+        touch.down(FIRST, START, target, 0.0);
+        ASSERT_EQ(touch.move(FIRST, {560, 500}, 20.0).kind, Kind::Press);
+        ASSERT_EQ(touch.move(FIRST, {600, 500}, 300.0).kind, Kind::Move);
+        EXPECT_EQ(touch.down(SECOND, {900, 500}, TouchTarget::Sideways, 400.0).kind, Kind::TakeBack);
+        EXPECT_EQ(touch.move(FIRST, {700, 500}, 420.0).kind, Kind::None);
+        EXPECT_EQ(touch.move(SECOND, {1000, 500}, 430.0).kind, Kind::None);
+        EXPECT_EQ(touch.up(FIRST, {700, 500}, 440.0).kind, Kind::None);
+        EXPECT_EQ(touch.down(FIRST, START, target, 450.0).kind, Kind::None) << "the other finger is still there";
+        EXPECT_EQ(touch.up(FIRST, START, 460.0).kind, Kind::None);
+        EXPECT_EQ(touch.up(SECOND, {1000, 500}, 470.0).kind, Kind::None);
+        touch.down(FIRST, START, target, 1500.0);
+        EXPECT_EQ(touch.up(FIRST, START, 1550.0).kind, Kind::Tap);
+    }
+    TouchGesture touch;
+    touch.down(FIRST, START, TouchTarget::Scroll, 0.0);
+    ASSERT_EQ(touch.move(FIRST, {500, 400}, 20.0).kind, Kind::Scroll);
+    EXPECT_EQ(touch.down(SECOND, {900, 500}, TouchTarget::Scroll, 30.0).kind, Kind::None);
+    touch.up(SECOND, {900, 500}, 35.0);
+    touch.up(FIRST, {500, 300}, 40.0);
+    EXPECT_FALSE(touch.isRunningOn());
+}
+
+TEST(Touch, TwoFingersKeepWhatLiesUnderThem)
+{
+    View view;
+    view.setPhoto({6000, 4000});
+    view.setCanvas({1200, 800});
+    TouchGesture touch;
+    const auto follow = [&](const TouchAction & action) {
+        if (action.kind == Kind::Pinch)
+            view.pinch(action.factor, action.start, action.point);
+        else if (action.kind == Kind::PinchEnd)
+            view.letGo();
+        else
+            EXPECT_EQ(action.kind, Kind::None);
+    };
+    model::Point a{500, 300}, b{700, 400};
+    follow(touch.down(FIRST, a, TouchTarget::Photo, 0.0));
+    follow(touch.down(SECOND, b, TouchTarget::Photo, 5.0));
+    double time = 10.0;
+    const auto moveBoth = [&](model::Point first, model::Point second) {
+        for (int i = 1; i <= 50; ++i)
+        {
+            const auto between = [i](model::Point from, model::Point to) {
+                return model::Point{from.x + (to.x - from.x) * float(i) / 50.0f, from.y + (to.y - from.y) * float(i) / 50.0f};
+            };
+            follow(touch.move(FIRST, between(a, first), time += 4.0));
+            follow(touch.move(SECOND, between(b, second), time += 4.0));
+        }
+        a = first;
+        b = second;
+    };
+    moveBoth({502, 302}, {702, 402});
+    EXPECT_TRUE(view.isFit()) << "fingers that only tremble do not zoom";
+    moveBoth({200, 200}, {900, 600});
+    EXPECT_TRUE(view.isMoving());
+    EXPECT_FALSE(view.isAnimated());
+    const double zoom = view.zoom();
+    EXPECT_GT(zoom, view.fitZoom() * 3.0);
+    const model::Point middle{(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f};
+    const model::Point under = *view.photoPoint(middle);
+    moveBoth({150, 150}, {1000, 650});
+    const model::Point moved = *view.photoPoint({(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f});
+    EXPECT_NEAR(moved.x, under.x, 0.001f);
+    EXPECT_NEAR(moved.y, under.y, 0.001f);
+
+    const PixelRect before = view.place({});
+    follow(touch.up(FIRST, a, time += 4.0));
+    follow(touch.move(SECOND, {b.x + 1.0f, b.y}, time += 4.0));
+    EXPECT_NEAR(view.place({}).x, before.x + 1.0f, 1.01f);
+    EXPECT_NEAR(view.place({}).y, before.y, 1.01f);
+    EXPECT_EQ(view.place({}).width, before.width);
+    follow(touch.down(FIRST, {100, 700}, TouchTarget::Photo, time += 4.0));
+    EXPECT_NEAR(view.place({}).x, before.x + 1.0f, 1.01f);
+    follow(touch.up(SECOND, b, time += 4.0));
+    follow(touch.up(FIRST, {100, 700}, time += 4.0));
+    EXPECT_FALSE(view.isMoving());
+    EXPECT_EQ(view.place({}).width, before.width);
+}
+
+TEST(Touch, TwoFingersZoomAsFarAsTheWheel)
+{
+    View pinched, wheeled;
+    for (View * view : {&pinched, &wheeled})
+    {
+        view->setPhoto({6000, 4000});
+        view->setCanvas({1200, 800});
+    }
+    const model::Point middle{600, 400};
+    for (int i = 0; i < 100; ++i)
+    {
+        pinched.pinch(1.1, middle, middle);
+        wheeled.zoomBy(1.1, middle);
+    }
+    while (wheeled.isAnimated())
+        wheeled.animate(20.0);
+    EXPECT_DOUBLE_EQ(pinched.zoom(), wheeled.zoom());
+    for (int i = 0; i < 200; ++i)
+        pinched.pinch(0.9, middle, {610, 410});
+    EXPECT_TRUE(pinched.isFit());
 }

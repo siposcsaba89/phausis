@@ -141,6 +141,19 @@ void Script::wheel(float steps, model::Point point)
     send(event);
 }
 
+void Script::finger(SDL_EventType type, SDL_FingerID finger, model::Point point)
+{
+    const Rml::Vector2i window = m_application.ui().context().GetDimensions();
+    SDL_Event event{};
+    event.type = type;
+    event.tfinger.timestamp = SDL_GetTicksNS();
+    event.tfinger.touchID = 1;
+    event.tfinger.fingerID = finger;
+    event.tfinger.x = point.x / float(window.x);
+    event.tfinger.y = point.y / float(window.y);
+    send(event);
+}
+
 void Script::keyDown(SDL_Keycode key, SDL_Keymod modifiers)
 {
     SDL_Event event{};
