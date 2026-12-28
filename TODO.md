@@ -40,9 +40,9 @@ The list below has what is not in a plan.
 
 **Where the work stands (2026-12-28).** In `devel`: burst groups, comparing two photos, the colour packages K1, K3, K4 and K6, the first part of K5, the app
 for Android 12 and newer with the touch layout of the editor. The app runs on the owner's Xiaomi Pad 8 Pro and Galaxy S10e.
-- Built on branches that are not pushed: `slow-devices` (smaller moving pictures, not measured on the S10e yet), `slider-hold` (how long a finger rests on a
-  slider, as a setting), `picked-folders-android` (part 1 of P5b, not tried on a device yet; import into picked folders is being added).
-- After that: part 2 of P5b, the touch layout for sorting and the gallery, less work for noise reduction on slow devices, then K7, K8 and the rest of K5.
+- Also in `devel`, but not tried on a device yet: smaller moving pictures (their gain on the S10e is not measured) and folders picked on Android with the
+  import into them (part 1 of P5b, tested on the emulator with Android 16 only).
+- Next: part 2 of P5b, the touch layout for sorting and the gallery, less work for noise reduction on slow devices, then K7, K8 and the rest of K5.
 - Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).
 - Before the next beta: a Linux build of all of this, the manual, all tests once, an installer.
 
