@@ -1,5 +1,6 @@
 #include "rawio/jpeg_files.h"
 
+#include <utility>
 #include "failure.h"
 #include "file_writer.h"
 #include "jpeg.h"
@@ -7,6 +8,10 @@
 
 namespace rawio
 {
+JpegFiles::JpegFiles(model::SaveFile save) : m_save(std::move(save))
+{
+}
+
 model::Result<std::vector<std::byte>> JpegFiles::encodeJpeg(const model::Image & image, const model::JpegOptions & options)
 {
     return guarded({}, [&] { return rawio::encodeJpeg(image, options); });
@@ -16,10 +21,7 @@ model::Result<void> JpegFiles::writeJpeg(const model::Image & image, const std::
     const model::JpegOptions & options, model::ExistingFile existing)
 {
     return guarded(file, [&] {
-        std::error_code error;
-        if (existing == model::ExistingFile::Keep && std::filesystem::exists(file, error))
-            throwAlreadyExists();
-        writeFile(file, rawio::encodeJpeg(image, options), existing);
+        writeFile(m_save, file, rawio::encodeJpeg(image, options), existing);
     });
 }
 
@@ -27,12 +29,9 @@ model::Result<void> JpegFiles::writeTiff(const model::Image & image, const std::
     const model::TiffOptions & options, model::ExistingFile existing)
 {
     return guarded(file, [&] {
-        std::error_code error;
-        if (existing == model::ExistingFile::Keep && std::filesystem::exists(file, error))
-            throwAlreadyExists();
-        NewFile output(file);
-        rawio::writeTiff(output, image, options);
-        output.finish(existing);
+        const auto output = written(m_save(file, existing));
+        rawio::writeTiff(*output, image, options);
+        written(output->finish());
     });
 }
 

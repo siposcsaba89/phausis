@@ -15,6 +15,7 @@
 #endif
 #include <core/edit_files.h>
 #include <core/export_files.h>
+#include <core/file_saver.h>
 #include <core/file_system.h>
 #include <rawio/jpeg_files.h>
 #include <report.h>
@@ -124,7 +125,7 @@ public:
 
     void exporting()
     {
-        rawio::JpegFiles writer;
+        rawio::JpegFiles writer(core::saver(m_disk));
         const model::Image image{{64, 48}, model::OutputFormat::Rgb8, std::vector<std::byte>(64 * 48 * 3, std::byte(90))};
         const model::Image deep{{64, 48}, model::OutputFormat::Rgb16, std::vector<std::byte>(64 * 48 * 6, std::byte(90))};
         const fs::path file = m_folder / "picture.jpg";

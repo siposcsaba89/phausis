@@ -11,7 +11,7 @@ class JpegFiles : public testing::Test
 {
 protected:
     TemporaryFolder folder;
-    rawio::JpegFiles jpegs;
+    rawio::JpegFiles jpegs{toDisk()};
     model::Image image = testImage(100, 60);
 };
 }

@@ -10,6 +10,7 @@
 #include <zlib.h>
 #include "exif.h"
 #include "failure.h"
+#include <file_writer.h>
 #include "icc_profile.h"
 
 namespace rawio
@@ -80,7 +81,7 @@ Bytes makeHeader(const model::Image & image, const model::TiffOptions & options,
 }
 }
 
-void writeTiff(NewFile & file, const model::Image & image, const model::TiffOptions & options)
+void writeTiff(model::FileWriter & file, const model::Image & image, const model::TiffOptions & options)
 {
     if (image.format != model::OutputFormat::Rgb16)
         throw Failure(model::ErrorCode::InvalidValue, "a TIFF needs an image with 16 bits per colour");
@@ -96,7 +97,7 @@ void writeTiff(NewFile & file, const model::Image & image, const model::TiffOpti
     const size_t at_once = std::clamp(std::thread::hardware_concurrency() / 2, 1u, MAX_THREADS);
 
     const size_t header_size = makeHeader(image, options, strips).size();
-    file.write(std::vector<std::byte>(header_size));
+    written(file.append(std::vector<std::byte>(header_size)));
     uint64_t end = header_size;
     for (size_t first = 0; first < count; first += at_once)
     {
@@ -113,10 +114,10 @@ void writeTiff(NewFile & file, const model::Image & image, const model::TiffOpti
             end += strip.size();
             if (end > UINT32_MAX)
                 throw Failure(model::ErrorCode::InvalidValue, "the image is too large for a TIFF");
-            file.write(std::as_bytes(std::span(strip)));
+            written(file.append(std::as_bytes(std::span(strip))));
         }
     }
     const Bytes header = makeHeader(image, options, strips);
-    file.rewriteStart(std::as_bytes(std::span(header)));
+    written(file.rewriteStart(std::as_bytes(std::span(header))));
 }
 }

@@ -55,7 +55,7 @@ TEST(Threads, ObjectsStartAndStopTheLibraryAtAnyTime)
 TEST(Threads, OnlyOneOfManyWritersGetsTheName)
 {
     TemporaryFolder folder;
-    rawio::JpegFiles jpegs;
+    rawio::JpegFiles jpegs{toDisk()};
     const model::Image image = testImage(100, 60);
     std::atomic<int> written = 0, refused = 0;
     onThreads([&](int) {

@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <format>
 #include <core/commands.h>
-#include <rawio/jpeg_files.h>
+#include <dev/picture_files.h>
 
 namespace desktop::dev
 {
@@ -42,7 +42,7 @@ struct Pictures
                 const auto pixel = window.pixels.begin() + (ptrdiff_t(y) * window.size.width + x) * 4;
                 picture.pixels.insert(picture.pixels.end(), pixel, pixel + 3);
             }
-        if (const auto written = rawio::JpegFiles().writeJpeg(picture, folder / (name + ".jpg"), {.quality = 86},
+        if (const auto written = pictureFiles().writeJpeg(picture, folder / (name + ".jpg"), {.quality = 86},
                 model::ExistingFile::Replace); !written)
             std::fprintf(stderr, "%s\n", written.error().message.c_str());
     }

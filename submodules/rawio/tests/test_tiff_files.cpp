@@ -80,11 +80,27 @@ private:
     std::map<uint16_t, Entry> m_entries;
 };
 
+/// The disk is full after the header.
+class FullDisk : public model::FileWriter
+{
+public:
+    explicit FullDisk(std::unique_ptr<model::FileWriter> file) : m_file(std::move(file)) {}
+    model::Result<void> append(std::span<const std::byte> data) override
+    {
+        return m_appended++ == 0 ? m_file->append(data) : std::unexpected(model::Error{ErrorCode::IoFailure, "the disk is full"});
+    }
+    model::Result<void> rewriteStart(std::span<const std::byte> data) override { return m_file->rewriteStart(data); }
+    model::Result<void> finish() override { return m_file->finish(); }
+private:
+    std::unique_ptr<model::FileWriter> m_file;
+    int m_appended = 0;
+};
+
 class TiffFiles : public testing::Test
 {
 protected:
     TemporaryFolder folder;
-    rawio::JpegFiles writer;
+    rawio::JpegFiles writer{toDisk()};
 };
 }
 
@@ -134,5 +150,21 @@ TEST_F(TiffFiles, FailuresLeaveNothingBehindAndExistingFilesStay)
     EXPECT_EQ(fileCount(folder.path), 1u);
     ASSERT_TRUE(writer.writeTiff(image, file, {}, ExistingFile::Replace));
     EXPECT_EQ(Tiff(readBytes(file)).pixels(), image.pixels);
+    EXPECT_EQ(fileCount(folder.path), 1u);
+}
+
+TEST_F(TiffFiles, AFullDiskKeepsTheOldFile)
+{
+    const fs::path file = folder.write("a.tif", std::string("the older export"));
+    rawio::JpegFiles full([save = toDisk()](const fs::path & path, ExistingFile existing) {
+        return save(path, existing).transform([](std::unique_ptr<model::FileWriter> opened) -> std::unique_ptr<model::FileWriter> {
+            return std::make_unique<FullDisk>(std::move(opened));
+        });
+    });
+    const auto written = full.writeTiff(gradient(20, 10), file, {}, ExistingFile::Replace);
+    ASSERT_FALSE(written);
+    EXPECT_EQ(written.error().code, ErrorCode::IoFailure);
+    EXPECT_EQ(written.error().message, "a.tif: the disk is full");
+    EXPECT_EQ(readBytes(file).size(), 16u);
     EXPECT_EQ(fileCount(folder.path), 1u);
 }

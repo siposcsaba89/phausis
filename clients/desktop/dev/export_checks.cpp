@@ -4,7 +4,7 @@
 #include <format>
 #include <fstream>
 #include <common/settings.h>
-#include <rawio/jpeg_files.h>
+#include <dev/picture_files.h>
 #include "dev/report.h"
 
 namespace desktop::dev
@@ -62,7 +62,7 @@ model::Size sizeOf(const fs::path & jpeg)
 {
     std::ifstream file(jpeg, std::ios::binary);
     std::vector<char> data(std::istreambuf_iterator<char>(file), {});
-    const auto image = rawio::JpegFiles().decodeJpeg(std::as_bytes(std::span(data)));
+    const auto image = pictureFiles().decodeJpeg(std::as_bytes(std::span(data)));
     return image ? image->size : model::Size();
 }
 

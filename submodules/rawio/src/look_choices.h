@@ -5,6 +5,7 @@
 #include <vector>
 #include <color/profile.h>
 #include <model/file_reader.h>
+#include <model/file_writer.h>
 
 namespace rawio
 {
@@ -33,5 +34,5 @@ struct LookChoices
 
 /// These functions throw a Failure. A missing file is empty, a damaged one gives InvalidValue.
 LookChoices readChoices(const model::OpenFile & open, const std::filesystem::path & file);
-void writeChoices(const std::filesystem::path & file, const LookChoices & choices);
+void writeChoices(const model::SaveFile & save, const std::filesystem::path & file, const LookChoices & choices);
 }

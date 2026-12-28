@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <format>
-#include <rawio/jpeg_files.h>
+#include <dev/picture_files.h>
 #include "dev/report.h"
 #include "system/screen_colours.h"
 
@@ -119,7 +119,7 @@ public:
             rgb.pixels.insert(rgb.pixels.end(), {rgba.pixels[i], rgba.pixels[i + 1], rgba.pixels[i + 2]});
         std::string file = name + ".jpg";
         std::ranges::replace(file, ' ', '_');
-        if (const auto written = rawio::JpegFiles().writeJpeg(rgb, m_folder / file, {.quality = 97}, model::ExistingFile::Replace); !written)
+        if (const auto written = pictureFiles().writeJpeg(rgb, m_folder / file, {.quality = 97}, model::ExistingFile::Replace); !written)
             std::fprintf(stderr, "%s\n", written.error().message.c_str());
     }
 private:
@@ -161,7 +161,7 @@ void showPatches(Application & application, Script & script, const std::filesyst
             for (const int value : PATCHES[size_t(y / PATCH * COLUMNS + x / PATCH)])
                 image.pixels.push_back(std::byte(value));
     const std::filesystem::path file = folder / "patches.jpg";
-    if (const auto written = rawio::JpegFiles().writeJpeg(image, file, {.quality = 100}, model::ExistingFile::Replace); !written)
+    if (const auto written = pictureFiles().writeJpeg(image, file, {.quality = 100}, model::ExistingFile::Replace); !written)
         std::fprintf(stderr, "%s\n", written.error().message.c_str());
     application.open(file);
     script.waitUntil([&] {

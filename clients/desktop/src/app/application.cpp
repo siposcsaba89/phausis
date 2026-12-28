@@ -9,6 +9,7 @@
 #include <core/file_system.h>
 #include <log/log.h>
 #include <log/log_files.h>
+#include <core/file_saver.h>
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
 #include <render/lens_measurement.h>
@@ -286,7 +287,7 @@ void Application::startCore(common::DataLock lock)
     m_crop = std::make_unique<CropTool>(*m_editor);
     m_spots = std::make_unique<SpotTool>(*m_editor);
     m_photo_tools = {&m_no_tool, m_picker.get(), m_crop.get(), m_spots.get(), &m_map};
-    const auto jpegs = std::make_shared<rawio::JpegFiles>();
+    const auto jpegs = std::make_shared<rawio::JpegFiles>(core::saver(m_options.files));
     m_gallery = std::make_unique<Gallery>(*m_workspace, ThumbnailServices{
         .source = m_workspace->services().source,
         .renderer = m_renderer,

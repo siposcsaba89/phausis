@@ -116,7 +116,7 @@ TEST_F(JpegPhotos, TheDataOfAnotherCameraIsRead)
     options.metadata->shutter_seconds = 0.004;
     options.metadata->aperture = 5.6;
     options.metadata->focal_length = 18.0;
-    ASSERT_TRUE(rawio::JpegFiles().writeJpeg(testImage(WIDTH, HEIGHT), folder.path / "a.JPG", options));
+    ASSERT_TRUE(rawio::JpegFiles(toDisk()).writeJpeg(testImage(WIDTH, HEIGHT), folder.path / "a.JPG", options));
     const auto info = photos.readInfo({folder.path / "a.JPG"});
     ASSERT_TRUE(info) << info.error().message;
     EXPECT_TRUE(info->is_finished);

@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <vector>
+#include <core/file_saver.h>
 #include <core/file_system.h>
 #include <gtest/gtest.h>
 
@@ -51,6 +52,11 @@ public:
 inline model::OpenFile fromDisk()
 {
     return core::opener(std::make_shared<core::DiskFileSystem>());
+}
+
+inline model::SaveFile toDisk()
+{
+    return core::saver(std::make_shared<core::DiskFileSystem>());
 }
 
 inline Bytes readBytes(const fs::path & file)

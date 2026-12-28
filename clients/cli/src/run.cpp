@@ -8,12 +8,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <functional>
 #include <iostream>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <common/json_value.h>
 #include <common/problem_report.h>
 #include <common/program.h>
@@ -21,6 +21,7 @@
 #include <common/settings.h>
 #include <common/start_log.h>
 #include <common/version.h>
+#include <core/file_saver.h>
 #include <log/log.h>
 #include <render/gpu_renderer.h>
 #include "call.h"
@@ -221,11 +222,9 @@ bool isDone(const Value & photo)
     return *photo.find("state") == Value("done");
 }
 
-model::Result<void> writePicture(const Value::Bytes & picture, const fs::path & file)
+model::Result<void> writePicture(const Value::Bytes & picture, const fs::path & file, const std::shared_ptr<core::FileSystem> & files)
 {
-    std::ofstream stream(file, std::ios::binary | std::ios::noreplace);
-    stream.write(reinterpret_cast<const char *>(picture.data()), std::streamsize(picture.size()));
-    if (!stream.flush())
+    if (!model::saveWhole(core::saver(files), file, std::as_bytes(std::span(picture)), model::ExistingFile::Keep))
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, core::toUtf8(file) + " could not be written"});
     return {};
 }
@@ -242,10 +241,9 @@ std::optional<Value::Bytes> takeImage(Value & value)
 }
 
 /// The files are numbered, because two folders of a card can have the same name in them.
-model::Result<void> keepPictures(Value::List & pictures, const fs::path & folder)
+model::Result<void> keepPictures(Value::List & pictures, const fs::path & folder, const std::shared_ptr<core::FileSystem> & files)
 {
-    std::error_code error;
-    if (!folder.empty() && !fs::create_directory(folder, error))
+    if (!folder.empty() && !files->createFolder(folder))
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, core::toUtf8(folder) + " could not be made"});
     for (size_t i = 0; i < pictures.size(); ++i)
     {
@@ -254,7 +252,7 @@ model::Result<void> keepPictures(Value::List & pictures, const fs::path & folder
             continue;
         const fs::path name = toPath(std::get<std::string>(pictures[i].find("file")->data)).filename();
         const fs::path file = folder / toPath(std::format("{:02}_{}.jpg", i + 1, core::toUtf8(name)));
-        if (const auto written = writePicture(*image, file); !written)
+        if (const auto written = writePicture(*image, file, files); !written)
             return written;
         std::get<Value::Object>(pictures[i].data).push_back({"saved_as", core::toUtf8(file)});
     }
@@ -304,7 +302,7 @@ int runCommand(const Call & call, const std::shared_ptr<core::FileSystem> & file
         return fail(call, result.error());
     if (const auto image = takeImage(*result))
     {
-        const auto written = call.output.empty() ? model::Result<void>() : writePicture(*image, toPath(call.output));
+        const auto written = call.output.empty() ? model::Result<void>() : writePicture(*image, toPath(call.output), files);
         if (!written)
             return fail(call, written.error());
         if (call.output.empty())
@@ -315,7 +313,7 @@ int runCommand(const Call & call, const std::shared_ptr<core::FileSystem> & file
     {
         Value::List & pictures = std::get<Value::List>(found->value.data);
         succeeded = std::ranges::all_of(pictures, isDone);
-        if (const auto written = keepPictures(pictures, toPath(call.output)); !written)
+        if (const auto written = keepPictures(pictures, toPath(call.output), files); !written)
             return fail(call, written.error());
         if (call.output.empty())
             std::cerr << "The pictures were not kept. --output FOLDER writes them to a new folder.\n";

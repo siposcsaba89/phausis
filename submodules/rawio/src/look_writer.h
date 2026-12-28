@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <model/file_writer.h>
 #include <model/look_library.h>
 #include <nlohmann/json.hpp>
 #include "look_reader.h"
@@ -17,5 +18,5 @@ nlohmann::json lookContent(const model::NewLook & look);
 nlohmann::json sharedContent(const nlohmann::json & content);
 
 /// Takes another name when there is a file with this one, and never replaces it. Returns the file.
-std::filesystem::path writeNewLook(const std::filesystem::path & folder, const LookFile & look);
+std::filesystem::path writeNewLook(const model::SaveFile & save, const std::filesystem::path & folder, const LookFile & look);
 }

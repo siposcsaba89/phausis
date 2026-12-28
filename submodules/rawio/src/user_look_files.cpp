@@ -152,8 +152,8 @@ struct UserLookFiles::Content
 };
 
 UserLookFiles::UserLookFiles(const fs::path & program_folder, fs::path user_folder, model::OpenFile open,
-    Recycle recycle) :
-    m_folder(std::move(user_folder)), m_open(std::move(open)), m_recycle(std::move(recycle))
+    model::SaveFile save, Recycle recycle) :
+    m_folder(std::move(user_folder)), m_open(std::move(open)), m_save(std::move(save)), m_recycle(std::move(recycle))
 {
     ReadLooks read = readLooks(m_open, {&program_folder, 1});
     auto program = std::make_unique<Content>();
@@ -221,7 +221,7 @@ void UserLookFiles::saveChoices(const Content & content) const
         if (error)
             throw Failure(model::ErrorCode::IoFailure, "the damaged list of the looks in use cannot be renamed");
     }
-    writeChoices(choicesFile(), content.choices);
+    writeChoices(m_save, choicesFile(), content.choices);
 }
 
 void UserLookFiles::createFolder() const
@@ -265,7 +265,7 @@ model::Result<model::SavedLook> UserLookFiles::add(const model::NewLook & look)
         json content = lookContent(look);
         content["label"] = read().freeLabel(content["label"]);
         const LookFile file = parseLook(std::move(content));
-        writeNewLook(m_folder, file);
+        writeNewLook(m_save, m_folder, file);
         return read().describe(file.info.id);
     });
 }
@@ -340,7 +340,7 @@ model::Result<model::SavedLook> UserLookFiles::importFile(const fs::path & path,
         if (content.choices.forget(file.info.id))
             saveChoices(content);
         createFolder();
-        writeNewLook(m_folder, file);
+        writeNewLook(m_save, m_folder, file);
         return read().describe(file.info.id);
     });
 }
@@ -352,7 +352,7 @@ model::Result<fs::path> UserLookFiles::exportFile(const color::ProfileId & id, c
         const LookFile & look = content.ownAt(id);
         json shared = sharedContent(look.content);
         shared["label"] = content.labelOf(look);
-        return writeNewLook(folder, parseLook(std::move(shared)));
+        return writeNewLook(m_save, folder, parseLook(std::move(shared)));
     });
 }
 

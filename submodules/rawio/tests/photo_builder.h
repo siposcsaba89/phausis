@@ -36,7 +36,7 @@ inline model::Image testImage(int width, int height, model::OutputFormat format 
 
 inline Bytes testJpeg(int width, int height)
 {
-    const auto jpeg = rawio::JpegFiles().encodeJpeg(testImage(width, height), {90}).value();
+    const auto jpeg = rawio::JpegFiles(toDisk()).encodeJpeg(testImage(width, height), {90}).value();
     const uint8_t * data = reinterpret_cast<const uint8_t *>(jpeg.data());
     return Bytes(data, data + jpeg.size());
 }

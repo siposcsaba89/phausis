@@ -8,6 +8,7 @@
 #include <catalog/imported_files.h>
 #include <core/edit_files.h>
 #include <core/export_files.h>
+#include <core/file_saver.h>
 #include <core/file_system.h>
 #include <core/looks.h>
 #include <core/parallel.h>
@@ -42,7 +43,8 @@ const std::shared_ptr<const rawio::LensList> & lensList()
 std::shared_ptr<rawio::UserLookFiles> openLooks(std::shared_ptr<core::FileSystem> files)
 {
     model::OpenFile open = core::opener(files);
-    return std::make_shared<rawio::UserLookFiles>(programFolder() / "profiles", core::defaultLookFolder(), std::move(open),
+    model::SaveFile save = core::saver(files);
+    return std::make_shared<rawio::UserLookFiles>(programFolder() / "profiles", core::defaultLookFolder(), std::move(open), std::move(save),
         [files = std::move(files)](const fs::path & file) {
             return files->canRecycle(file).and_then([&] { return files->recycle(file); }).transform([](const fs::path &) {});
         });
@@ -88,7 +90,7 @@ core::Services Program::services(std::shared_ptr<core::FileSystem> files, std::s
         }),
         .workers = std::make_shared<core::WorkerThreads>(WORKER_THREADS),
         .profiles = looks->store(),
-        .writer = std::make_shared<rawio::JpegFiles>(),
+        .writer = std::make_shared<rawio::JpegFiles>(core::saver(files)),
         .exports = std::make_shared<core::ExportFiles>(files, core::defaultExportList()),
         .analysis = std::make_shared<analysis::PhotoAnalysis>(source),
         .disk = files,

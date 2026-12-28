@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <rawio/jpeg_files.h>
+#include <dev/picture_files.h>
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 
@@ -194,7 +194,7 @@ void Script::savePicture(const std::filesystem::path & jpeg)
     model::Image rgb{rgba.size, model::OutputFormat::Rgb8, {}};
     for (size_t i = 0; i < rgba.pixels.size(); i += 4)
         rgb.pixels.insert(rgb.pixels.end(), {rgba.pixels[i], rgba.pixels[i + 1], rgba.pixels[i + 2]});
-    const auto written = rawio::JpegFiles().writeJpeg(rgb, jpeg, {.quality = 97}, model::ExistingFile::Replace);
+    const auto written = pictureFiles().writeJpeg(rgb, jpeg, {.quality = 97}, model::ExistingFile::Replace);
     if (!written)
         std::fprintf(stderr, "%s\n", written.error().message.c_str());
 }

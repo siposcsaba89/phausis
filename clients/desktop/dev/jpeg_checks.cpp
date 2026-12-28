@@ -7,7 +7,7 @@
 #include <fstream>
 #include <core/file_system.h>
 #include <core/picture_tools.h>
-#include <rawio/jpeg_files.h>
+#include <dev/picture_files.h>
 #include "dev/report.h"
 
 namespace desktop::dev
@@ -101,7 +101,7 @@ void writeLarge(const fs::path & file)
     image.pixels.resize(size_t(8256) * 5504 * 3);
     for (size_t i = 0; i < image.pixels.size(); ++i)
         image.pixels[i] = std::byte((i / 3 % 8256 / 9 + i / (3 * 8256) / 7 + i % 3 * 40) % 256);
-    static_cast<void>(rawio::JpegFiles().writeJpeg(image, file, {.quality = 90}, model::ExistingFile::Replace));
+    static_cast<void>(pictureFiles().writeJpeg(image, file, {.quality = 90}, model::ExistingFile::Replace));
 }
 
 void checkLargeView(Application & application, Script & script, Report & report, const Jpegs & window, const fs::path & folder)

@@ -6,7 +6,7 @@
 #include <core/file_system.h>
 #include <core/presets.h>
 #include <dev/report.h>
-#include <rawio/jpeg_files.h>
+#include <dev/picture_files.h>
 
 namespace desktop::dev
 {
@@ -157,7 +157,7 @@ void makePhoto(const fs::path & file, int second)
     metadata.model = "Canon EOS 80D";
     metadata.capture_time = model::CaptureTime{std::chrono::local_days(std::chrono::year(2024) / 5 / 10) + std::chrono::hours(12) +
         std::chrono::seconds(second)};
-    static_cast<void>(rawio::JpegFiles().writeJpeg({size, model::OutputFormat::Rgb8, std::vector<std::byte>(size_t(size.width * size.height * 3), std::byte{90})},
+    static_cast<void>(pictureFiles().writeJpeg({size, model::OutputFormat::Rgb8, std::vector<std::byte>(size_t(size.width * size.height * 3), std::byte{90})},
         file, {.metadata = metadata}, model::ExistingFile::Replace));
 }
 

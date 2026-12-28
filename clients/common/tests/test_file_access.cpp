@@ -33,6 +33,7 @@ const std::vector<Allowed> ALLOWED{
     {"submodules/core/src/recycle_bin_linux.cpp", ANY},
     {"submodules/core/src/recycle_bin_windows.cpp", ANY},
     // Each program makes one and gives it to common::Program
+    {"clients/cli/src/run.cpp", 1},
     {"clients/desktop/src/app/application.h", 1},
     {"clients/mcp/src/main.cpp", 1},
     // Files of the program and of the system
@@ -59,10 +60,6 @@ const std::vector<Allowed> ALLOWED{
     {"submodules/rawio/src/user_look_files.cpp", 5},
     // For the C interface and the example of rawdecode. PixelLight gives it a source of its own
     {"submodules/rawdecode/src/file_source.cpp", 1},
-    // Step P4 of docs/two-layouts-plan.md: writing exports and pictures. One in run.cpp makes the file system of the command line
-    {"clients/cli/src/run.cpp", 3},
-    {"submodules/rawio/src/file_writer.cpp", 7},
-    {"submodules/rawio/src/jpeg_files.cpp", 2},
     // Step P5: problem reports, the folder tree, watching, the file manager and cards
     {"clients/common/src/zip_file.cpp", 1},
     {"clients/common/src/zip_file.h", 1},

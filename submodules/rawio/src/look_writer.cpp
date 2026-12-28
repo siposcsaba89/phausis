@@ -111,7 +111,7 @@ json sharedContent(const json & content)
     return result;
 }
 
-fs::path writeNewLook(const fs::path & folder, const LookFile & look)
+fs::path writeNewLook(const model::SaveFile & save, const fs::path & folder, const LookFile & look)
 {
     const std::string text = look.content.dump(2) + "\n";
     const std::string name = fileName(look.info.id);
@@ -119,7 +119,7 @@ fs::path writeNewLook(const fs::path & folder, const LookFile & look)
         try
         {
             const fs::path file = folder / (i == 1 ? name + ".json" : std::format("{} ({}).json", name, i));
-            writeFile(file, std::as_bytes(std::span(text)), model::ExistingFile::Keep);
+            writeFile(save, file, std::as_bytes(std::span(text)), model::ExistingFile::Keep);
             return file;
         }
         catch (const Failure & failure)

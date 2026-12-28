@@ -16,6 +16,7 @@
 #endif
 #include <common/program.h>
 #include <core/document.h>
+#include <core/file_saver.h>
 #include <core/file_system.h>
 #include <napalm_gpu.h>
 #include <rawio/user_look_files.h>
@@ -69,8 +70,9 @@ class OpenPhoto
 public:
     OpenPhoto(model::PhotoSource & source, const fs::path & file)
     {
+        static const auto disk = std::make_shared<core::DiskFileSystem>();
         static const auto profiles = std::make_shared<rawio::UserLookFiles>(common::programFolder() / "profiles",
-            fs::temp_directory_path() / "looks", core::opener(std::make_shared<core::DiskFileSystem>()), [](const fs::path &) { return model::Result<void>(); });
+            fs::temp_directory_path() / "looks", core::opener(disk), core::saver(disk), [](const fs::path &) { return model::Result<void>(); });
         m_document = need(core::Document::create({file}, need(source.readInfo({file})), profiles->store()));
     }
 

@@ -57,7 +57,7 @@ LookChoices readChoices(const model::OpenFile & open, const fs::path & file)
     return choices;
 }
 
-void writeChoices(const fs::path & file, const LookChoices & choices)
+void writeChoices(const model::SaveFile & save, const fs::path & file, const LookChoices & choices)
 {
     json root{{"format_version", FORMAT_VERSION}, {"in_use", json::array()}, {"labels", json::array()}};
     for (const LookChoice & choice : choices.in_use)
@@ -66,6 +66,6 @@ void writeChoices(const fs::path & file, const LookChoices & choices)
     for (const auto & [id, label] : choices.labels)
         root["labels"].push_back({{"name", id.name}, {"version", id.version}, {"label", label}});
     const std::string text = root.dump(2) + "\n";
-    writeFile(file, std::as_bytes(std::span(text)), model::ExistingFile::Replace);
+    writeFile(save, file, std::as_bytes(std::span(text)), model::ExistingFile::Replace);
 }
 }
