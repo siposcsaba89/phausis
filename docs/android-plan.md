@@ -89,7 +89,8 @@ What is done for it (branch `older-phones`):
 - **On the PC,** with the GTX 1080 treated as a device with 1.1, all 133 checks of the editor pass and the validation layer reports nothing.
 - **The app runs on the phone** (2026-12-28): the question for access, the window on Vulkan 1.1.177, folders and the editor, with raw files of the D7200, D750 and X-T2. The first picture
   came 2.9 s after opening the first photo. The owner was using it, so speed was not measured in the app.
-- **Still open:** the texts and handles on the small screen, photos above 24 MP, exports, and the app built for 31 on a device with Android 13 or later.
+- **Exports work** since names are given without `link()` or `renameat2()`, which the shared storage of Android 12 refuses. The same app runs on the tablet with Android 17 and Vulkan 1.3.
+- **Still open:** the texts and handles on the small screen, and photos above 24 MP.
 
 ## Questions that decide everything
 
@@ -229,19 +230,19 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | A2 (built) | Libraries for Android on ARM into `E:\vcpkg` | | All of `vcpkg.json` build, first of all `dng-sdk`, with 16 KB pages |
 | A3 (built) | Fixes for other systems: time zones and file times without the missing parts of the library, `glslc` of the computer that builds | | Everything except the window compiles for Android |
 | A4 (done) | The core as a program without a window, started over the cable, with the unit tests | A1, A2, A3 | The tests pass on the tablet, and a raw photo becomes a JPEG that matches the desktop |
-| A5 (from the cable; the app is built but not installed) | The same in a small app without an interface, in the foreground: time, memory, warm tablet, largest photo, cost of the copy, and the tests for files in the shared storage | A4 | Questions 1 to 3 are answered |
+| A5 (done) | The same in a small app without an interface, in the foreground: time, memory, warm tablet, largest photo, cost of the copy, and the tests for files in the shared storage | A4 | Questions 1 to 3 are answered |
 | **Decision** | Go on, change the plan, or stop | A5 | The owner decides |
 | E1a | Linear DNG files: open and show | Sample files | Photos of the owner's phone open and look right |
 | E1b | Linear DNG files: everything that expects a mosaic | E1a | Each tool works or says why not |
 | E1c | Corrections in the Bayer files of phones | Sample files | No dark corners |
 | E2 | One way to read and write photos, on the desktop | G2 of the [gallery plan](gallery-plan.md) | Nothing gives a path to the system past `core::FileSystem`, and opening is as fast as before |
-| B1 (built, being tried on the tablet) | The window: permission for all files, rotation, pace of the frames, resources from the package, the present desktop layout | A5 | The editor runs on the tablet with a mouse, in both directions |
+| B1 (done) | The window: permission for all files, rotation, pace of the frames, resources from the package, the present desktop layout | A5 | The editor runs on the tablet with a mouse, in both directions |
 | B2 (done) | Going to the background and back, saving at that moment, little memory | B1 | A change made just before switching to another program is there after a new start |
 | B3a | Files with the permission: cards, USB drives, times for 1,000 photos | B1 | The gallery works with a real folder of the owner |
 | B3b | Files of picked folders, as the normal way and for Google Play. First a small trial, right after B2 | E2, B3a | The same photos open without the permission |
 | C1 (done) | Design of the touch layout, on paper, tried by the owner | A5 | The owner agrees with the editor and the gallery |
-| C2 | What both documents must offer, and checks that run with either | C1 | The checks pass with the desktop layout as before |
-| C3 | Touch layout: editor | B2, C2 | A photo can be developed without keyboard and mouse |
+| C2 (done) | What both documents must offer, and checks that run with either | C1 | The checks pass with the desktop layout as before |
+| C3 (built, the owner is trying it) | Touch layout: editor | B2, C2 | A photo can be developed without keyboard and mouse |
 | C4 | Touch layout: gallery and large view | B3a, C3, G2 of the gallery plan | A shoot can be sorted with fingers |
 | C5 | Import from a card, export, sharing, notifications | B3a | Photos come from the card and go to other programs |
 | D1 | Release as a direct download: signing, licences, manual, problem reports | C4, C5, E1b | Beta users can install it |
@@ -659,4 +660,4 @@ reader and the permission of an app were not tried.
 ## Still open
 
 - The paths of a card reader or USB drive on the tablet: connect one and look again.
-- Sample files of the Galaxy S25, one from Expert RAW and one from the Pro mode, and one of the tablet. E1a to E1c wait for them, nothing else does.
+- Sample files: one of the tablet, and daylight photos of the Galaxy S25. Two from Expert RAW and one from the Pro mode are there, all taken indoors.

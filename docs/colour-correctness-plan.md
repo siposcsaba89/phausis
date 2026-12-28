@@ -332,7 +332,7 @@ Package M3 of [colour-output-plan.md](colour-output-plan.md), with three correct
 | K2 | Small | Chart photos from the owner |
 | K3 | Medium | Done |
 | K4 | Medium in code, large in looking | Done: the first step is in, the others were rejected |
-| K5 | Medium | Sample DNGs with gain maps from the owner |
+| K5 | Medium | First part done: gain maps, noise reduction for linear DNG files, the look "Natural". Daylight samples from the owner are missing |
 | K6 | Medium | Done |
 | K7 | Large | After K6 |
 | K8 | Small | After K7 or alone |

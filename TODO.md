@@ -35,7 +35,16 @@ State of the work on branch `devel`, December 2026. Read "Setting up another mac
 
 ## Next, in the suggested order
 
-The packages and their state are in `docs/work-packages.md`. Next is Q1, the plan for correct colours. This list has what is not in a plan.
+The packages and their state are in `docs/work-packages.md`, those of Android in `docs/android-plan.md` (steps) and `docs/two-layouts-plan.md` (T and P).
+The list below has what is not in a plan.
+
+**Where the work stands (2026-12-28).** In `devel`: burst groups, comparing two photos, the colour packages K1, K3, K4 and K6, the first part of K5, the app
+for Android 12 and newer with the touch layout of the editor. The app runs on the owner's Xiaomi Pad 8 Pro and Galaxy S10e.
+- Built on branches that are not pushed: `slow-devices` (smaller moving pictures, not measured on the S10e yet), `slider-hold` (how long a finger rests on a
+  slider, as a setting), `picked-folders-android` (part 1 of P5b, not tried on a device yet; import into picked folders is being added).
+- After that: part 2 of P5b, the touch layout for sorting and the gallery, less work for noise reduction on slow devices, then K7, K8 and the rest of K5.
+- Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).
+- Before the next beta: a Linux build of all of this, the manual, all tests once, an installer.
 
 ### 1. Learning the look of the own camera
 Done, see `docs/learn-look-plan.md`. Left: the HueSatMap (P13), thumbnails in the list of the photos left out, and the step in the answer of `job_status`.
@@ -73,7 +82,8 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - Two very dark Canon photos got 0.2 to 0.4 Delta E worse with the camera look than with the built-in colours.
 
 ## Longer term
-- Merge the working branches of the submodules: `fix/clang-cl-build-and-bugs` of CVLight and `cpp23-remove-cuda` of napalm.
+- Merge the working branches of the submodules, `linear-noise` of CVLight and `older-phones` of napalm, into their main branches.
+- Bring the fixes for Android from the branch `android` of `vcpkg_custom_ports` to `main`, after a build on Windows and Linux.
 
 ## Decisions to keep
 - Colour matrices of cameras: `camera_matrices.cpp` of rawdecode is shipped. It is the table of LibRaw under the CDDL 1.0, and
