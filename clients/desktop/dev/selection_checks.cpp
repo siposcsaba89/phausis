@@ -25,15 +25,25 @@ public:
     int at(int position) const { return gallery().shown().at(size_t(position)); }
     fs::path fileAt(int position) const { return gallery().photos()[size_t(at(position))].stamp.path; }
     Rml::Element * card(int position) const { return m_application.ui().gallery().elementOf(at(position)); }
+    /// The middle of the part that is not below the bar. A notice could cover it, so that is closed.
+    model::Point onCard(int position) const
+    {
+        m_application.editor().dismissNotice();
+        m_script.settle();
+        Rml::Element * element = card(position), * grid = m_script.find("#gallery");
+        const float top = element->GetAbsoluteTop(), bottom = top + element->GetOffsetHeight();
+        const float grid_top = grid->GetAbsoluteTop(), grid_bottom = grid_top + grid->GetOffsetHeight();
+        return {m_script.middleOf(element).x, (std::max(top, grid_top) + std::min(bottom, grid_bottom)) * 0.5f};
+    }
     void click(int position, SDL_Keymod modifiers) const
     {
-        m_script.click(m_script.middleOf(card(position)), modifiers);
+        m_script.click(onCard(position), modifiers);
         m_script.settle();
     }
     /// It is there only while the pointer is over the photo.
     model::Point tick(int position) const
     {
-        m_script.move(m_script.middleOf(card(position)));
+        m_script.move(onCard(position));
         m_script.settle();
         return m_script.middleOf(card(position)->QuerySelector(".tick"));
     }
@@ -206,7 +216,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
 
     script.goToFirstPhoto();
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
-    script.rightClick(script.middleOf(window.card(0)));
+    script.rightClick(window.onCard(0));
     script.settle();
     const bool for_all = window.positions() == "01" && window.buttons().size() == 16;
     script.click(script.middleOf(window.buttons()[5]));
@@ -214,7 +224,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
     report.check("the menu resets all selected photos", for_all && window.exposure(0) == 0.0f &&
         window.exposure(1) == 0.0f && window.exposure(3) == EXPOSURE, window.notice());
     window.press(SDLK_Z, SDL_KMOD_LCTRL);
-    script.rightClick(script.middleOf(window.card(3)));
+    script.rightClick(window.onCard(3));
     script.settle();
     const bool only_this = window.positions() == "3";
     window.press(SDLK_ESCAPE);

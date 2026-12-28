@@ -1326,7 +1326,7 @@ Not tested: a network drive, a removable drive, FAT and exFAT, a drive that is p
   to read the starts of the photos and the edits, 3 s for moves that are on the disk when they return, 1 s for writing edits. The order of the steps for each photo is the same.
   The program was killed at five moments of such a job: each photo had its own edit and `.xmp`, at most one `.tmp` file was left, and the next job went through.
 - `--check-gallery` needs a copy that keeps the times of the files (`cp -a`), because JPEGs are matched by time.
-- It must not be below a hidden folder such as `AppData`: the tree does not show it, and the checks crash. They also expect photos of a Canon EOS 77D, one with "ősz" in its name,
+- It must not be below a hidden folder such as `AppData`: the tree does not show it, and the checks crash. They also expect one photo with "ősz" in its name,
   and more photos than fit into the window.
 - `--part 1/3` runs a third of `--check-gallery`. The three parts and `--check` can run at the same time, in about 50 s instead of 155 s, when each has its own
   copy of the folder and its own `LOCALAPPDATA`. A check that needs the state another one leaves belongs in the same group in `runGalleryChecks()`.

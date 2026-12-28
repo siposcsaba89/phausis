@@ -11,6 +11,8 @@ namespace desktop::dev
 {
 namespace
 {
+namespace fs = std::filesystem;
+
 double now()
 {
     return double(SDL_GetTicksNS()) * 1e-6;
@@ -209,11 +211,13 @@ void checkPhotoData(Application & application, Script & script, Report & report)
     while (!is_photo())
         gallery.select(*gallery.neighbour(1));
     script.settle();
+    const auto read = application.workspace().services().source->readInfo({gallery.photos()[size_t(gallery.current())].stamp.path});
+    const std::string camera = read ? read->metadata.model : "a photo that can be read";
     const bool was_open = is_open();
     script.key(SDLK_I);
     script.settle();
     report.check("I opens the data of the selected photo", !was_open && is_open() && name() == nameOfSelected() &&
-        values().contains("Canon EOS 77D") && values().contains("1/") && values().contains(" MB"), values());
+        values().contains(camera) && values().contains("1/") && values().contains(" MB"), values());
     const int frames = application.framesDrawn();
     script.runFor(2000);
     report.check("the open data panel draws nothing", application.framesDrawn() == frames,
@@ -346,7 +350,22 @@ void checkGrid(Application & application, Script & script, Report & report)
 void checkIdleThumbnails(Application & application, Script & script, Report & report)
 {
     Gallery & gallery = application.gallery();
-    script.settle();
+    const fs::path root = *gallery.folder(), folder = root / "idle check";
+    const fs::path source = std::ranges::find_if(gallery.photos(), [](const GalleryPhoto & photo) {
+        return photo.stamp.size > 1'000'000 && !photo.is_gone;
+    })->stamp.path;
+    const auto open = [&](const fs::path & opened) {
+        application.open(opened);
+        script.waitUntil([&] { return gallery.folder() && isSamePath(*gallery.folder(), opened) && !gallery.isListing(); });
+        script.settle();
+    };
+    std::error_code ignored;
+    fs::remove_all(folder, ignored);
+    fs::create_directories(folder);
+    const int count = application.ui().gallery().cells() * 5;
+    for (int i = 0; i < count; ++i)
+        fs::create_hard_link(source, folder / std::format("{:04}{}", i, core::toUtf8(source.extension())));
+    open(folder);
     script.move(middleOfGrid(script));
     script.settle();
     const int frames = application.framesDrawn();
@@ -354,7 +373,11 @@ void checkIdleThumbnails(Application & application, Script & script, Report & re
     const bool is_prepared = script.waitUntil([&] { return gallery.isPrepared(); }, 15000.0);
     script.runFor(500);
     report.check("the other thumbnails are made while nothing happens, without a frame", !was_prepared && is_prepared &&
-        application.framesDrawn() == frames, std::format("{} frames", application.framesDrawn() - frames));
+        application.framesDrawn() == frames, std::format("{} photos, {} at the start, {} at the end, {} frames",
+            gallery.count(), was_prepared ? "ready" : "not ready", is_prepared ? "ready" : "not ready",
+            application.framesDrawn() - frames));
+    open(root);
+    fs::remove_all(folder, ignored);
 }
 
 void checkOnePhoto(Application & application, Script & script, Report & report)
