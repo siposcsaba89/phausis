@@ -16,6 +16,14 @@ const ThumbnailStore::Slot * ThumbnailStore::find(int photo) const
     return slot == m_slots.end() ? nullptr : &slot->second;
 }
 
+void ThumbnailStore::put(const ThumbnailId & id, model::Result<Thumbnail> thumbnail)
+{
+    if (thumbnail)
+        return put(id.photo, id.version, std::move(*thumbnail));
+    put(id.photo, id.version, std::nullopt);
+    m_slots[id.photo].problem = thumbnail.error().code;
+}
+
 void ThumbnailStore::put(int photo, int version, std::optional<Thumbnail> thumbnail)
 {
     Slot & slot = m_slots[photo];

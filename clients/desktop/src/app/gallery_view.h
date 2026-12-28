@@ -89,6 +89,7 @@ private:
         Rml::ElementText * time = nullptr;
         Rml::ElementText * folder = nullptr;
         Rml::ElementText * number = nullptr;
+        Rml::ElementText * problem = nullptr;
         StarsElement * stars = nullptr;
         int rating = 0;
         int photo = -1;

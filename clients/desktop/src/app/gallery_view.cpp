@@ -10,6 +10,7 @@
 #include <RmlUi/Core/StringUtilities.h>
 #include <model/append.h>
 #include "logic/folder_tree.h"
+#include <logic/messages.h>
 
 namespace desktop
 {
@@ -307,8 +308,7 @@ void GalleryView::takeThumbnails(Gallery & gallery)
 {
     for (ThumbnailResult & result : gallery.takeThumbnails(MOST_IN_FRAME))
         if (std::ranges::contains(m_near, result.id.photo))
-            m_thumbnails.put(result.id.photo, result.id.version,
-                result.thumbnail ? std::optional(std::move(*result.thumbnail)) : std::nullopt);
+            m_thumbnails.put(result.id, std::move(result.thumbnail));
 }
 
 void GalleryView::askForThumbnails(Gallery & gallery)
@@ -411,6 +411,9 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
     const std::optional<gpu::ThumbnailAtlas::Place> place = slot ? slot->place : std::nullopt;
     cell.root->SetClass("loaded", place.has_value());
     cell.root->SetClass("unreadable", slot && !place && !photo.is_arriving);
+    if (slot && slot->problem)
+        if (const std::string problem = m_texts(whyWithoutPicture(*slot->problem)); cell.problem->GetText() != problem)
+            cell.problem->SetText(problem);
     if (!place)
         cell.picture->clear();
     else if (other_photo || cell.shown != place || cell.shown_version != slot->version)
@@ -459,6 +462,7 @@ GalleryView::Cell GalleryView::createCell()
     cell.name = textIn(cell.root->QuerySelector(".name"));
     cell.time = textIn(cell.root->QuerySelector(".time"));
     cell.folder = textIn(cell.root->QuerySelector(".from"));
+    cell.problem = textIn(cell.root->QuerySelector(".broken p"));
     cell.number = textIn(cell.root->QuerySelector(".group .number"));
     cell.stars = rmlui_dynamic_cast<StarsElement *>(cell.root->QuerySelector("stars"));
     return cell;

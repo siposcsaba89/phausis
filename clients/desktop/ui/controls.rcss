@@ -204,7 +204,8 @@ histogram .area.on { color: var(--accent); }
 
 .tool-row { display: flex; margin-top: 8dp; padding: 2dp; border-radius: 8dp; background-color: #0f0f10; }
 .tool-row button {
-    flex: 1 1 0;
+    flex: 1 1 auto;
+    padding: 0 6dp;
     height: 24dp;
     line-height: 24dp;
     border-radius: 6dp;

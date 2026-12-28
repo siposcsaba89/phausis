@@ -48,7 +48,7 @@ std::vector<int> ViewThumbnails::take()
     {
         if (!std::ranges::contains(m_wanted, result.id.photo))
             continue;
-        m_store.put(result.id.photo, result.id.version, result.thumbnail ? std::optional(std::move(*result.thumbnail)) : std::nullopt);
+        m_store.put(result.id, std::move(result.thumbnail));
         photos.push_back(result.id.photo);
     }
     return photos;

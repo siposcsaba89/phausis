@@ -20,6 +20,7 @@ public:
         int version = 0;
         std::optional<gpu::ThumbnailAtlas::Place> place; /// empty when the photo cannot be shown
         model::Size size;
+        std::optional<model::ErrorCode> problem; /// why there is no place
     };
 
     explicit ThumbnailStore(gpu::ThumbnailAtlas & atlas);
@@ -30,6 +31,7 @@ public:
     const Slot * find(int photo) const;
     /// Replaces the old one. Empty when the photo cannot be shown.
     void put(int photo, int version, std::optional<Thumbnail> thumbnail);
+    void put(const ThumbnailId & id, model::Result<Thumbnail> thumbnail);
     void keepOnly(std::span<const int> photos);
     void clear();
     /// The slot must have a place.

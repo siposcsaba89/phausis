@@ -6,6 +6,7 @@
 #include <utility>
 #include <app/ui.h>
 #include <logic/log_error.h>
+#include <logic/messages.h>
 
 namespace desktop
 {
@@ -270,6 +271,9 @@ std::string ShownPhoto::sign() const
     if (isFinal() || (!isPreviewMissing() && m_view.isFit()))
         return {};
     const ThumbnailStore * store = m_thumbnails.storeOf(m_photo);
-    return m_shared.texts(store && !store->find(m_photo)->place ? "gallery.unreadable" : "large.not_final");
+    const ThumbnailStore::Slot * slot = store ? store->find(m_photo) : nullptr;
+    if (!slot || slot->place)
+        return m_shared.texts("large.not_final");
+    return m_shared.texts(slot->problem ? whyWithoutPicture(*slot->problem) : "gallery.unreadable");
 }
 }
