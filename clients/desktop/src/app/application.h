@@ -73,6 +73,7 @@ struct StartOptions
 
     model::Size window; /// empty for a size that fits the screen
     float scale = 0.0f; /// 0 for the one of the screen
+    bool fits_scale = false; /// draws everything smaller in a window that is too small, where the system has the last word on its size
     bool hidden = false;
     bool focus = true;
     std::shared_ptr<core::ImportPlaces> places; /// instead of the cameras and cards of this computer
@@ -197,8 +198,10 @@ private:
     void search(const std::string & text) override;
     void leaveSearch() override;
 
-    static bool SDLCALL watchResize(void * self, SDL_Event * event);
+    static bool SDLCALL watchSystem(void * self, SDL_Event * event);
     void handle(SDL_Event & event);
+    /// The system can end the program from now on.
+    void leaveScreen();
     bool isIgnored(const SDL_Event & event) const;
     void handleKey(SDL_Event & event);
     void handleMotion(SDL_Event & event);

@@ -40,8 +40,8 @@ std::set<std::string> usedKeys()
 {
     std::set<std::string> keys = findAll(read(FOLDER / "ui" / "main.rml"), R"(\[\[([^\]]*)\]\])");
     keys.merge(findAll(read(FOLDER / "ui" / "section.rml"), R"rx('([^']*)' \| text)rx"));
-    for (const char * folder : {"app", "logic"})
-        for (const fs::directory_entry & file : fs::directory_iterator(FOLDER / "src" / folder))
+    for (const char * folder : {"src/app", "src/logic", "../android/src"})
+        for (const fs::directory_entry & file : fs::directory_iterator(FOLDER / folder))
             keys.merge(findAll(read(file.path()), R"rx("([a-z_]+(?:\.[a-z0-9_]+)+)")rx"));
     for (const char * selector : {"icon.kind", "input.value"})
         keys.erase(selector);

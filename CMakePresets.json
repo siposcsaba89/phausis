@@ -122,7 +122,7 @@
         {
             "name": "release-android",
             "displayName": "Release for Android on ARM",
-            "description": "Without the window. With ninja in PATH, and VCPKG_ROOT, VCPKG_DEFAULT_HOST_TRIPLET and ANDROID_NDK_HOME set",
+            "description": "With ninja in PATH, and VCPKG_ROOT, VCPKG_DEFAULT_HOST_TRIPLET and ANDROID_NDK_HOME set",
             "generator": "Ninja Multi-Config",
             "binaryDir": "${sourceDir}/build/${presetName}",
             "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
@@ -139,6 +139,7 @@
                 "VCPKG_TARGET_TRIPLET": "arm64-android-pixellight",
                 "VCPKG_HOST_TRIPLET": "$env{VCPKG_DEFAULT_HOST_TRIPLET}",
                 "VCPKG_INSTALL_OPTIONS": "--clean-buildtrees-after-build;--clean-packages-after-build",
+                "BUILD_DESKTOP": "ON",
                 "BUILD_UNIT_TESTS": "ON",
                 "BUILD_EXAMPLES": "OFF"
             }

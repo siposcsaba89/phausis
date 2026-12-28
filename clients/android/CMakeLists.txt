@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.23)
+
+project(android_app CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
+
+# its name is known to MainActivity.java
+add_library(pixellight_app SHARED
+    src/file_access.cpp
+    src/file_access.h
+    src/main.cpp
+)
+target_include_directories(pixellight_app PRIVATE src)
+target_link_libraries(pixellight_app PRIVATE desktop_app ::render)
+target_link_options(pixellight_app PRIVATE -Wl,-u,JNI_OnLoad)
+set_target_properties(pixellight_app PROPERTIES OUTPUT_NAME pixellight FOLDER clients)
+add_dependencies(pixellight_app desktop_files)

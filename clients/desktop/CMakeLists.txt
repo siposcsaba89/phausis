@@ -127,6 +127,9 @@ target_link_libraries(desktop_logic PUBLIC clients_log ::catalog ::core ::model 
 if (WIN32)
     target_sources(desktop_logic PRIVATE src/system/collation_windows.cpp)
     target_compile_definitions(desktop_logic PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+elseif (ANDROID)
+    target_sources(desktop_logic PRIVATE src/system/collation_android.cpp src/system/folder_watcher_linux.cpp)
+    target_link_libraries(desktop_logic PRIVATE icu)
 else()
     target_sources(desktop_logic PRIVATE src/system/collation_linux.cpp src/system/folder_watcher_linux.cpp)
 endif()
@@ -182,8 +185,11 @@ if (WIN32)
     set_source_files_properties(src/system/system_windows.cpp PROPERTIES COMPILE_DEFINITIONS VK_USE_PLATFORM_WIN32_KHR)
     target_compile_definitions(desktop_gpu PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(desktop_gpu PUBLIC comctl32 dwmapi ole32 shell32 user32)
+elseif (ANDROID)
+    target_sources(desktop_gpu PRIVATE src/system/process_linux.cpp src/system/system_android.cpp)
+    set_source_files_properties(src/system/system_android.cpp PROPERTIES COMPILE_DEFINITIONS VK_USE_PLATFORM_ANDROID_KHR)
 else()
-    target_sources(desktop_gpu PRIVATE src/system/system_linux.cpp)
+    target_sources(desktop_gpu PRIVATE src/system/process_linux.cpp src/system/system_linux.cpp)
     set_source_files_properties(src/system/system_linux.cpp PROPERTIES
         COMPILE_DEFINITIONS "VK_USE_PLATFORM_WAYLAND_KHR;VK_USE_PLATFORM_XLIB_KHR")
 endif()
@@ -215,7 +221,6 @@ add_library(desktop_app STATIC
     src/app/file_tasks.h
     src/app/filter_tasks.cpp
     src/app/filter_tasks.h
-    src/app/folder_dialog.cpp
     src/app/folder_dialog.h
     src/app/folder_view.cpp
     src/app/folder_view.h
@@ -333,12 +338,16 @@ add_library(desktop_app STATIC
 target_include_directories(desktop_app SYSTEM PUBLIC third_party/rmlui)
 target_compile_definitions(desktop_app PUBLIC RMLUI_SDL_VERSION_MAJOR=3)
 if (WIN32)
-    target_sources(desktop_app PRIVATE src/system/file_browser_windows.cpp src/system/folder_watcher_windows.cpp
-        src/system/folders_windows.cpp src/system/screen_colours_windows.cpp)
+    target_sources(desktop_app PRIVATE src/app/folder_dialog.cpp src/system/file_browser_windows.cpp
+        src/system/folder_watcher_windows.cpp src/system/folders_windows.cpp src/system/screen_colours_windows.cpp)
     target_link_libraries(desktop_app PUBLIC cfgmgr32 dxgi gdi32)
-else()
-    target_sources(desktop_app PRIVATE src/system/file_browser_linux.cpp src/system/folders_linux.cpp
+elseif (ANDROID)
+    target_sources(desktop_app PRIVATE src/app/folder_dialog_android.cpp src/system/android_calls.cpp src/system/android_calls.h
+        src/system/drives_android.cpp src/system/file_browser_android.cpp src/system/folders_linux.cpp
         src/system/screen_colours_linux.cpp)
+else()
+    target_sources(desktop_app PRIVATE src/app/folder_dialog.cpp src/system/drives_linux.cpp src/system/file_browser_linux.cpp
+        src/system/folders_linux.cpp src/system/screen_colours_linux.cpp)
 endif()
 target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu clients_common ::rawio)
 
@@ -367,10 +376,12 @@ add_custom_target(desktop_files
     ${LICENCE_COMMANDS}
     VERBATIM)
 
-add_executable(pixellight WIN32 src/app/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
-target_link_libraries(pixellight PRIVATE desktop_app ::render)
-add_file_properties(pixellight "PixelLight")
-add_dependencies(pixellight desktop_files)
+if (NOT ANDROID) # clients/android has the start of the program there
+    add_executable(pixellight WIN32 src/app/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
+    target_link_libraries(pixellight PRIVATE desktop_app ::render)
+    add_file_properties(pixellight "PixelLight")
+    add_dependencies(pixellight desktop_files)
+endif()
 
 if (BUILD_DESKTOP_DEV)
     add_library(desktop_dev STATIC

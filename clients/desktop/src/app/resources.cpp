@@ -4,7 +4,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
-#include <SDL3/SDL_filesystem.h>
+#include <common/program.h>
 
 namespace desktop
 {
@@ -28,8 +28,7 @@ std::string fileUrl(const std::filesystem::path & file)
 
 std::filesystem::path programFolder()
 {
-    const char * folder = SDL_GetBasePath();
-    return folder ? fromUtf8(folder) : std::filesystem::path();
+    return common::programFolder();
 }
 
 std::optional<std::string> readFile(const std::filesystem::path & file)

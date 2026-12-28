@@ -94,7 +94,7 @@ Application::Application(StartOptions options, CreateRenderer create_renderer) :
 
 Application::~Application()
 {
-    SDL_RemoveEventWatch(watchResize, this);
+    SDL_RemoveEventWatch(watchSystem, this);
     if (m_ui)
         m_ui->leaveTextField();
     // The renderer can wait for an image of the window, and both need the device.
@@ -212,7 +212,7 @@ model::Result<void> Application::start()
     else
         openLastFolder();
     refreshSize();
-    SDL_AddEventWatch(watchResize, this);
+    SDL_AddEventWatch(watchSystem, this);
     m_reasons.add(DrawReason::Start);
     if (m_options.offers_report && !logging::takeUnexpectedEnds(common::logFolder()).empty())
         m_report->offerAfterCrash();
@@ -797,7 +797,11 @@ float Application::windowScale() const
     if (m_options.scale > 0.0f)
         return m_options.scale;
     const float scale = SDL_GetWindowDisplayScale(m_window.get());
-    return scale > 0.0f ? scale : 1.0f;
+    if (scale <= 0.0f)
+        return 1.0f;
+    const model::Size size = windowPixels();
+    return m_options.fits_scale && size.width > 0 && size.height > 0 ?
+        std::min({scale, float(size.width) / SMALLEST_SIZE.width, float(size.height) / SMALLEST_SIZE.height}) : scale;
 }
 
 void Application::refreshSize()
@@ -1006,7 +1010,17 @@ void Application::drawNow()
     paint();
 }
 
-bool SDLCALL Application::watchResize(void * self, SDL_Event * event)
+void Application::leaveScreen()
+{
+    stopPointer();
+    finishEdits();
+    m_explorer->save();
+    m_panel->save();
+    m_workspace->saveNow();
+    m_graphics->leaveWindow();
+}
+
+bool SDLCALL Application::watchSystem(void * self, SDL_Event * event)
 {
     // Windows does not return to the main loop while a window is resized.
     Application & application = *static_cast<Application *>(self);
@@ -1016,6 +1030,8 @@ bool SDLCALL Application::watchResize(void * self, SDL_Event * event)
         application.m_reasons.add(DrawReason::WindowSize);
         application.drawNow();
     }
+    if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND)
+        application.leaveScreen();
     return true;
 }
 
