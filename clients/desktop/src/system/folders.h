@@ -20,7 +20,7 @@ struct Drive
     bool can_be_empty = false; /// such as a card reader
 };
 
-/// On Linux the home folder and the root.
+/// On Linux the home folder and the root, on Android the shared storage.
 std::vector<Drive> drives();
 /// Empty when there is nothing in the drive, or it is not connected.
 std::optional<std::string> driveLabel(const Drive & drive);

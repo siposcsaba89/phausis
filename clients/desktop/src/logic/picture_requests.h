@@ -33,6 +33,12 @@ bool haveSameLook(const model::RenderRequest & request, const model::RenderReque
 /// The same part of the photo in the same size with the same settings.
 bool asksForSame(const model::RenderRequest & request, const model::RenderRequest & other);
 
-/// A picture that has to be copied to the graphics chip is smaller while something moves.
-model::Size pictureSize(model::Size visible, bool copied, bool moving);
+enum class PictureCost
+{
+    Low,
+    Copied, /// to the graphics chip
+    SlowChip
+};
+/// Unless the cost is low, a picture is smaller while something moves.
+model::Size pictureSize(model::Size visible, PictureCost cost, bool moving);
 }

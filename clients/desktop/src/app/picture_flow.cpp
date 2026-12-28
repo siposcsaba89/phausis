@@ -93,7 +93,7 @@ bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
     m_ui.showSpots(tool == Tool::Spots ? m_spots.marks() : std::vector<SpotMark>());
     model::RenderRequest request = document->renderRequest(state);
     request.region = m_crop_view ? model::Rect() : m_view.region();
-    request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures.copies(),
+    request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures.cost(),
         m_editor.isChanging() || m_view.isMoving() || is_dragged);
     const bool toggled = std::exchange(m_before_toggled, false);
     if (m_comparison.isOn())
@@ -129,7 +129,7 @@ bool PictureFlow::requestPair(const core::Document & document, model::RenderRequ
     m_pair_is_outdated = false;
     model::RenderRequest before = document.renderRequest(stateBefore());
     before.region = edited.region;
-    before.output_size = pictureSize(m_view.size(), m_pictures.copies(), m_view.isMoving() || is_dragged);
+    before.output_size = pictureSize(m_view.size(), m_pictures.cost(), m_view.isMoving() || is_dragged);
     m_comparison.prepare(edited, before);
     bool is_asked = false;
     const auto ask = [&](gpu::PictureSide side, PictureRequests & requests, model::RenderRequest request) {

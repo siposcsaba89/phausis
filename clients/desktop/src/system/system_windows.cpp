@@ -98,6 +98,11 @@ void onEndOfSession(SDL_Window * window, void (*function)())
     SetWindowSubclass(nativeWindow(window), process, 2, reinterpret_cast<DWORD_PTR>(function));
 }
 
+bool hasSlowGraphics()
+{
+    return false;
+}
+
 void useParentConsole()
 {
     const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);

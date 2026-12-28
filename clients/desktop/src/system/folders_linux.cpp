@@ -1,6 +1,5 @@
 #include "system/folders.h"
 
-#include <cstdlib>
 #include <system_error>
 #include <core/file_system.h>
 
@@ -17,20 +16,6 @@ bool isVisibleFolder(const fs::directory_entry & entry)
     std::error_code ignored;
     return entry.is_directory(ignored) && !entry.path().filename().native().starts_with('.');
 }
-}
-
-std::vector<Drive> drives()
-{
-    std::vector<Drive> drives;
-    if (const char * home = std::getenv("HOME"))
-        drives.push_back({home, "Home"});
-    drives.push_back({"/", "/"});
-    return drives;
-}
-
-std::optional<std::string> driveLabel(const Drive & drive)
-{
-    return drive.label;
 }
 
 model::Result<std::vector<fs::path>> folderNames(const fs::path & folder)

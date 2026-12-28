@@ -1,5 +1,7 @@
 #include "app/picture_source.h"
 
+#include <system/system.h>
+
 namespace desktop
 {
 PictureSource::PictureSource(std::shared_ptr<model::Renderer> renderer, std::function<void()> on_ready,
@@ -67,8 +69,8 @@ bool PictureSource::hasPicture() const
     return m_results->newest.isWaiting();
 }
 
-bool PictureSource::copies() const
+PictureCost PictureSource::cost() const
 {
-    return m_results->in_memory;
+    return m_results->in_memory ? PictureCost::Copied : system::hasSlowGraphics() ? PictureCost::SlowChip : PictureCost::Low;
 }
 }

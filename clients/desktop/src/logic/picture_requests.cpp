@@ -8,6 +8,7 @@ namespace desktop
 namespace
 {
 constexpr double LARGEST_MOVING_COPY = 1.0e6;
+constexpr double LARGEST_MOVING_ON_SLOW_CHIP = 1.75e6;
 }
 
 std::optional<uint64_t> PictureRequests::next(uint64_t photo_number, const model::RenderRequest & request)
@@ -46,12 +47,13 @@ bool asksForSame(const model::RenderRequest & request, const model::RenderReques
     return request.region == other.region && request.output_size == other.output_size && haveSameLook(request, other);
 }
 
-model::Size pictureSize(model::Size visible, bool copied, bool moving)
+model::Size pictureSize(model::Size visible, PictureCost cost, bool moving)
 {
     const double pixels = double(visible.width) * visible.height;
-    if (!copied || !moving || pixels <= LARGEST_MOVING_COPY)
+    const double most = cost == PictureCost::Copied ? LARGEST_MOVING_COPY : LARGEST_MOVING_ON_SLOW_CHIP;
+    if (cost == PictureCost::Low || !moving || pixels <= most)
         return visible;
-    const double scale = std::sqrt(LARGEST_MOVING_COPY / pixels);
+    const double scale = std::sqrt(most / pixels);
     return {std::max(1, int(visible.width * scale)), std::max(1, int(visible.height * scale))};
 }
 }

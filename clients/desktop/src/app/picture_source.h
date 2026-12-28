@@ -8,6 +8,7 @@
 #include <model/render.h>
 #include "gpu/graphics.h"
 #include "logic/newest.h"
+#include <logic/picture_requests.h>
 
 namespace desktop
 {
@@ -49,8 +50,8 @@ public:
     /// The newest finished picture, once. Pictures never come in the wrong order, but some are left out.
     std::optional<FinishedPicture> take();
     bool hasPicture() const;
-    /// Each picture is copied to the graphics chip, so size costs time. Known after the first one.
-    bool copies() const;
+    /// How much its size matters. Known after the first one.
+    PictureCost cost() const;
 private:
     struct Results
     {

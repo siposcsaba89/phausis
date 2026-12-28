@@ -7,7 +7,7 @@
 
 struct SDL_Window;
 
-/// Everything that differs between Windows and Linux.
+/// Everything that differs between Windows, Linux and Android.
 namespace desktop::system
 {
 /// waitForCompositor() paces the frames, so the swapchain does not have to wait.
@@ -31,6 +31,8 @@ void onEndOfSession(SDL_Window * window, void (*function)());
 /// Text output goes to the console the program was started from.
 void useParentConsole();
 double millisecondsSinceStart();
+/// Too slow for a picture of the whole screen in each frame.
+bool hasSlowGraphics();
 /// Memory that belongs to this program alone, in bytes.
 size_t privateMemory();
 /// Main memory that the computer has left, in bytes.
