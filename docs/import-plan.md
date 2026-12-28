@@ -26,6 +26,8 @@ they were only tested with a simulated one.
 - A file with the same name, size and time in the target folder counts as imported. Other programs change the times of files (of 300 raws of
   the collection 220 have no file time that fits), so then the time in the photo on the disk counts. Nothing is read from the source for this.
   It also covers a crash before the entry was written.
+- In a picked folder on Android a copy cannot keep the time of the file, so there the time must not decide whether a photo was imported. File names
+  stay as they are everywhere. See "Decided by the owner" in `android-plan.md`.
 - Entries stay when the photo is renamed, moved or deleted. Importing again is possible.
 - First use: the present collection can be read once. Whole days can be marked as imported, because deleted photos cannot be known.
 

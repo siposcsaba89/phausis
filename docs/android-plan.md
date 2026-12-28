@@ -22,6 +22,10 @@ Tablets come first. A phone version comes later and gets its own layout.
 - **One general way to read photos**, not one for each system, so that Android and perhaps one day iOS fit in.
 - The first test device is the owner's Xiaomi Pad 8 Pro. The build tools are in `E:\tools`, the libraries go to `E:\vcpkg`.
 
+- **Import into a picked folder may change the date of the file** (2026-12-28). Android does not let a program set it there, so the copy has the day of copying as
+  "modified". The name of the file and the date taken inside the photo stay as they are, and the import window says so. With access to all files, and on
+  computers, a copy keeps its date as before.
+
 Suggested, not decided: RmlUi stays, and native Android code does only what needs it.
 
 ## The test device
