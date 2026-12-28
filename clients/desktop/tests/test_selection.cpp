@@ -96,3 +96,21 @@ TEST(Selection, HiddenAndRemovedPhotosLeave)
     selection.remove([](int photo) { return photo != 1; }, {2, 0, 1});
     EXPECT_EQ(selected(selection), Photos{1});
 }
+
+TEST(Selection, AnotherPhotoCanTakeThePlaceOfOne)
+{
+    PhotoSelection selection;
+    selection.choose(1);
+    selection.replace(1, 2);
+    EXPECT_EQ(selection.current(), 2);
+    EXPECT_EQ(selection.count(), 1u);
+    selection.add(3);
+    selection.add(4);
+    selection.visit(3);
+    selection.replace(3, 2);
+    EXPECT_EQ(selection.current(), 2);
+    EXPECT_EQ(selection.count(), 2u);
+    selection.replace(4, 2);
+    EXPECT_EQ(selection.count(), 1u);
+    EXPECT_FALSE(selection.contains(3) || selection.contains(4));
+}

@@ -48,7 +48,7 @@ ExportDialog::ExportDialog(const Shared & shared) :
 
 void ExportDialog::addActions(Actions & actions)
 {
-    actions.add("export", {.run = [this] { ask(m_shared.chosenPhotos()); },
+    actions.add("export", {.run = [this] { ask(m_shared.chosenWithGroups()); },
         .is_enabled = [this] {
             const Gallery & gallery = m_shared.gallery;
             return m_shared.is_in_gallery() ? gallery.positionOf(gallery.current()) >= 0 : m_shared.editor.document() != nullptr;

@@ -143,17 +143,15 @@ Message describeChange(const core::Job & job, std::string_view success)
         }
     };
     const bool is_step = job.kind == core::JobKind::UndoGroup || job.kind == core::JobKind::RedoGroup;
-    Group done, left_out, without_profile, jpegs, failed;
+    Group done, same, left_out, without_profile, jpegs, failed;
     std::string_view reason;
-    bool has_changed = false;
     for (const core::JobItem & item : job.items)
     {
         if (!item.result)
             continue;
         if (*item.result)
         {
-            has_changed |= (*item.result)->changed;
-            (is_step && !(*item.result)->changed ? left_out : done).add(item.photo);
+            ((*item.result)->changed ? done : is_step ? left_out : same).add(item.photo);
             if (std::ranges::contains((*item.result)->skipped, model::ParamId::profile))
                 without_profile.add(item.photo);
         }
@@ -174,7 +172,9 @@ Message describeChange(const core::Job & job, std::string_view success)
                 return texts.counted(key, group.count, {{"name", group.name}});
             });
     };
-    add(success.empty() || is_step || has_changed ? success : "settings.same", done);
+    add(success, done);
+    if (done.count == 0 && !success.empty())
+        add("settings.same", same);
     add("settings.changed_since", left_out);
     add("settings.profile_left_out", without_profile);
     add("settings.jpegs_left_out", jpegs);

@@ -38,10 +38,10 @@ void LargeView::addActions(Actions & actions)
     };
     actions.add("large_previous", step(-1));
     actions.add("large_next", step(1));
-    actions.add("large_first", {[this] { goTo(m_gallery.shown().front(), 1); }});
+    actions.add("large_first", {[this] { goTo(m_gallery.entries().front(), 1); }});
     actions.add("large_zoom", {.run = [this] { toggleZoom({float(m_view.canvas().width) * 0.5f, float(m_view.canvas().height) * 0.5f}); },
         .is_on = [this] { return !m_view.isFit(); }});
-    actions.add("large_last", {[this] { goTo(m_gallery.shown().back(), -1); }});
+    actions.add("large_last", {[this] { goTo(m_gallery.entries().back(), -1); }});
 }
 
 void LargeView::open()
@@ -100,9 +100,11 @@ void LargeView::showChanged(const core::Job & job)
             return item.photo.path == path || (item.result && *item.result && (*item.result)->moved.photo == path);
         });
     };
-    const std::vector<int> & shown = m_gallery.shown();
-    if (const auto changed = std::ranges::find_if(shown, is_changed); changed != shown.end() && !is_changed(m_gallery.current()))
-        m_gallery.select(*changed);
+    if (is_changed(m_gallery.current()))
+        return;
+    for (const std::vector<int> & photos : {m_gallery.entries(), m_gallery.shown()})
+        if (const auto changed = std::ranges::find_if(photos, is_changed); changed != photos.end())
+            return m_gallery.select(*changed);
 }
 
 const GalleryPhoto & LargeView::photo() const
@@ -436,7 +438,7 @@ void LargeView::describe(WindowContent & content) const
     content.large_path = core::toUtf8(shown.stamp.path.parent_path());
     content.filmstrip_shown = m_shared.explorer.settings().filmstrip_shown;
     content.large_position = texts("large.position", {{"number", texts.count(uint64_t(m_gallery.positionOf(m_photo)) + 1)},
-        {"count", texts.count(m_gallery.shown().size())}});
+        {"count", texts.count(m_gallery.entries().size())}});
     content.rating = shown.mark.rating;
     content.large_edited = shown.is_edited;
     if (isFinal() || (!isPreviewMissing() && m_view.isFit()))

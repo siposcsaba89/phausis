@@ -201,6 +201,8 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     gallery.info_shown = false;
     gallery.filmstrip_shown = false;
     gallery.next_after_mark = true;
+    gallery.group_bursts = true;
+    gallery.burst_pause = 5;
     gallery.include_subfolders = true;
     gallery.folders_width = 300.0f;
     ASSERT_TRUE(common::changeSettings(disk, file, [&](common::Settings & settings) -> model::Result<void> {

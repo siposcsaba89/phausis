@@ -31,7 +31,7 @@ struct DevOptions
     bool next = false;
     bool slider = false;
     bool large = false;
-    bool show_large = false; /// only these pictures
+    dev::ShowPart show_only = nullptr; /// only these pictures
     std::optional<uint64_t> graphics_memory;
     bool gallery = false;
     bool report = false;
@@ -74,7 +74,9 @@ DevOptions readOptions(int count, char ** arguments)
         else if (argument == "--measure-large-view")
             options.large = true;
         else if (argument == "--only-large-view")
-            options.show_large = true;
+            options.show_only = dev::showLargeView;
+        else if (argument == "--only-groups")
+            options.show_only = dev::showBursts;
         else if (next && argument == "--measure-previews")
             options.previews = fromUtf8(arguments[++i]);
         else if (argument == "--measure-next-photo")
@@ -235,7 +237,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.large ? dev::measureLargeView(application, script) :
         options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
         options.manual_pictures ? dev::takeManualPictures(application, script, *options.manual_pictures) :
-        dev::runScreenshots(application, script, *options.screenshots, options.show_large);
+        dev::runScreenshots(application, script, *options.screenshots, options.show_only);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();
     std::printf("Closed after %llu ms, edits %s\n", static_cast<unsigned long long>(SDL_GetTicks() - start),

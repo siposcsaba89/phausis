@@ -23,6 +23,7 @@ enum class PhotoClick
     Toggle, /// with Ctrl, or on the check mark
     SelectTo, /// with Shift
     AddTo, /// with Ctrl and Shift
+    Group, /// on the number of a group
     Enlarge /// on the button for the large view
 };
 
@@ -61,6 +62,8 @@ public:
     /// Selects the photo there, or all the way to it. Without that it can also go to a tile.
     void move(Gallery & gallery, GridMove direction, bool extends = false);
 
+    /// Scrolls to the current photo with the next frame, when it is not in sight.
+    void showCursor() { m_scrolls_to_cursor = true; }
     /// Visible photos and pictures on tiles that have neither a thumbnail nor a problem yet.
     int missing(const Gallery & gallery) const;
     int visible() const;
@@ -85,6 +88,7 @@ private:
         Rml::ElementText * name = nullptr;
         Rml::ElementText * time = nullptr;
         Rml::ElementText * folder = nullptr;
+        Rml::ElementText * number = nullptr;
         StarsElement * stars = nullptr;
         int rating = 0;
         int photo = -1;
@@ -149,5 +153,6 @@ private:
     bool m_was_hidden = true;
     bool m_was_moved = false; /// to another document, while it was visible
     bool m_scrolls_to_cursor = false;
+    bool m_is_second_click = false; /// RmlUi sends Click again after Dblclick
 };
 }

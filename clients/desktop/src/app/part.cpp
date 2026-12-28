@@ -7,14 +7,29 @@
 
 namespace desktop
 {
+namespace
+{
+Shared::Photos idsOf(const Gallery & gallery, const std::vector<int> & photos)
+{
+    Shared::Photos ids;
+    for (const int photo : photos)
+        ids.push_back({gallery.photos()[size_t(photo)].stamp.path});
+    return ids;
+}
+}
+
 Shared::Photos Shared::chosenPhotos() const
 {
     if (!is_in_gallery() || is_large())
         return currentPhoto();
-    Photos photos;
-    for (const int photo : gallery.selection())
-        photos.push_back({gallery.photos()[size_t(photo)].stamp.path});
-    return photos;
+    return idsOf(gallery, gallery.selection());
+}
+
+Shared::Photos Shared::chosenWithGroups() const
+{
+    if (!is_in_gallery() || is_large())
+        return currentPhoto();
+    return idsOf(gallery, gallery.selectionWithGroups());
 }
 
 Shared::Photos Shared::currentPhoto() const

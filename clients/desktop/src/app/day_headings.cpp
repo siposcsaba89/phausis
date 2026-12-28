@@ -49,7 +49,7 @@ void DayHeadings::refresh(Heading & heading, const PhotoDay & day, float top, fl
         heading.root->QuerySelector(selector)->SetInnerRML(Rml::StringUtilities::EncodeRml(text));
     };
     write(".date", dayTitle(m_texts, day.day));
-    write(".count", m_texts.counted("gallery.count", uint64_t(day.count)));
+    write(".count", m_texts.counted("gallery.count", uint64_t(day.count + day.hidden)));
     write(".text", day.folder);
     heading.root->SetClass("with-folder", !day.folder.empty());
     heading.day = day;

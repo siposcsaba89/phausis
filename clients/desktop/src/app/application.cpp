@@ -333,11 +333,12 @@ void Application::startParts()
     auto & settings = addPart<SettingsTasks>();
     auto & presets = addPart<PresetTasks>(settings);
     m_marks = &addPart<MarkTasks>();
+    m_groups = &addPart<GroupTasks>();
     auto & sharpness = addPart<SharpnessTasks>();
     m_filters = &addPart<FilterTasks>(sharpness);
     m_export = &addPart<ExportDialog>();
     auto & renaming = addPart<RenameDialog>();
-    m_files = &addPart<FileTasks>(FileTasks::Others{*m_export, renaming, settings, presets, *m_marks},
+    m_files = &addPart<FileTasks>(FileTasks::Others{*m_export, renaming, settings, presets, *m_marks, *m_groups},
         FileTasks::Callbacks{.open_photo = [this](int photo) { openPhoto(photo); },
             .show_gallery = [this] { showGallery(); },
             .show_folder = [this](const std::filesystem::path & folder) { openFolder(folder); },
@@ -629,6 +630,7 @@ void Application::clickPhoto(int photo, PhotoClick click)
     case PhotoClick::Toggle: m_gallery->toggle(photo); break;
     case PhotoClick::SelectTo: m_gallery->selectTo(photo, false); break;
     case PhotoClick::AddTo: m_gallery->selectTo(photo, true); break;
+    case PhotoClick::Group: m_groups->clickNumber(photo); break;
     case PhotoClick::Enlarge:
         m_gallery->visit(photo);
         m_large->open();

@@ -71,6 +71,7 @@ void Explorer::attach(Gallery & gallery, GalleryView & grid, Rml::ElementDocumen
     m_gallery = &gallery;
     m_grid = &grid;
     m_gallery->sort({m_settings.sort_by, m_settings.descending});
+    m_gallery->group({m_settings.group_bursts, std::chrono::seconds(m_settings.burst_pause)});
     m_grid->setCellWidth(m_settings.thumbnail_size);
     createView(document);
 }
@@ -427,6 +428,8 @@ void Explorer::update()
     m_settings.thumbnail_size = m_grid->cellWidth();
     m_settings.sort_by = m_gallery->sorting().by;
     m_settings.descending = m_gallery->sorting().descending;
+    m_settings.group_bursts = m_gallery->grouping().is_on;
+    m_settings.burst_pause = int(m_gallery->grouping().longest_pause.count());
     if (std::exchange(m_rows_number, m_tree.number()) != m_tree.number())
     {
         std::unordered_set<fs::path::string_type> folders;

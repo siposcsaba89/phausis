@@ -151,6 +151,12 @@ int measureNextPhoto(Application & application, Script & script);
 void checkLargeView(Application & application, Script & script, class Report & report);
 /// The headings in the gallery. Makes a folder of its own.
 void checkDays(Application & application, Script & script, class Report & report);
+/// Closed and open groups, and which photos each action changes. Needs photos of two times. Makes a folder of its own and puts a small JPEG into
+/// the recycle bin.
+void checkBursts(Application & application, Script & script, class Report & report);
+/// For a folder with a burst. Only reads.
+void showBursts(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
 /// Renames photos in the large view and puts four files of a few bytes into the recycle bin.
 void checkLargeFiles(Application & application, Script & script, class Report & report);
 /// Opening the large view and going to the next photo. For a folder with some photos that have no edits. Only reads.
@@ -160,7 +166,9 @@ int measurePreviews(const std::filesystem::path & folder);
 /// All photos of the folder, so it should have only a few.
 void showLargeView(Application & application, Script & script, const std::string & name,
     const std::function<void(const std::string &)> & save);
-int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder, bool only_large = false);
+using ShowPart = void (*)(Application & application, Script & script, const std::string & name,
+    const std::function<void(const std::string &)> & save);
+int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder, ShowPart only = nullptr);
 /// For the user manual, from the photos that tools/manual_pictures.py prepares.
 int takeManualPictures(Application & application, Script & script, const std::filesystem::path & folder);
 }

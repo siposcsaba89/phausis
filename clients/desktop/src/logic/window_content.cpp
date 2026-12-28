@@ -71,8 +71,9 @@ void describeGallery(WindowContent & content, const Texts & texts, const Gallery
         content.reading_text = std::format("{}{} \u00B7 {}", gallery.isStopped() ? texts("gallery.not_complete") + " \u00B7 " : "",
             texts.counted("gallery.folders_read", gallery.readFolderCount()), texts.counted("gallery.photos_found", all));
     if (const int position = gallery.positionOf(gallery.current()); position >= 0)
-        content.position = std::format("{} / {}", texts.count(uint64_t(position) + 1), texts.count(shown));
-    if (gallery.selectedCount() > 1)
+        content.position = std::format("{} / {}", texts.count(uint64_t(position) + 1), texts.count(gallery.entries().size()));
+    content.selects_several = gallery.selectedCount() > 1;
+    if (content.selects_several)
         content.selection = texts.counted("gallery.selected", gallery.selectedCount());
 }
 }

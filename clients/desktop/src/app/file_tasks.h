@@ -17,6 +17,7 @@
 #include "app/export_dialog.h"
 #include "app/job_progress.h"
 #include "app/mark_tasks.h"
+#include <app/group_tasks.h>
 #include "app/part.h"
 #include "app/preset_tasks.h"
 #include "app/rename_dialog.h"
@@ -43,6 +44,7 @@ public:
         SettingsTasks & settings;
         PresetTasks & presets;
         MarkTasks & marks;
+        GroupTasks & groups;
     };
     struct Callbacks
     {

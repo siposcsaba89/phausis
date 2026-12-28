@@ -101,7 +101,8 @@ int measureCatalogue(Application & application, Script & script, const std::file
         change();
         const double calculated = since(before);
         steps.one(0.0);
-        std::printf("%-22s %6zu photos, %.1f ms, with the frame %.1f ms\n", what, gallery.shown().size(), calculated, since(before));
+        std::printf("%-22s %6zu photos on %zu cards, %.1f ms, with the frame %.1f ms\n", what, gallery.shown().size(),
+            gallery.entries().size(), calculated, since(before));
         script.settle();
     };
     std::string camera;

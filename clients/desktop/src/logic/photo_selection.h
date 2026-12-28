@@ -22,6 +22,8 @@ public:
     /// Makes it the current one. The others stay when it is one of them.
     void visit(int photo);
     void add(int photo);
+    /// Another one is selected instead of this one, or was already.
+    void replace(int photo, int by);
     void toggle(int photo, const std::vector<int> & shown);
     /// All from the photo that was chosen last.
     void extendTo(int photo, const std::vector<int> & shown, bool keeps_others);

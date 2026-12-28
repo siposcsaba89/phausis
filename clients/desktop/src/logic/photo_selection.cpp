@@ -63,6 +63,16 @@ void PhotoSelection::add(int photo)
     tidy();
 }
 
+void PhotoSelection::replace(int photo, int by)
+{
+    if (m_several.erase(photo) > 0)
+        m_several.insert(by);
+    for (int * place : {&m_current, &m_start})
+        if (*place == photo)
+            *place = by;
+    tidy();
+}
+
 void PhotoSelection::toggle(int photo, const std::vector<int> & shown)
 {
     if (!contains(photo))

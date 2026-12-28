@@ -217,6 +217,8 @@ add_library(desktop_app STATIC
     src/app/gallery_view.h
     src/app/graphics_tasks.cpp
     src/app/graphics_tasks.h
+    src/app/group_tasks.cpp
+    src/app/group_tasks.h
     src/app/help_tasks.cpp
     src/app/help_tasks.h
     src/app/histogram_element.cpp
@@ -368,6 +370,7 @@ if (BUILD_DESKTOP_DEV)
         dev/gallery_checks.cpp
         dev/history_checks.cpp
         dev/import_checks.cpp
+        dev/burst_checks.cpp
         dev/catalogue_measure.cpp
         dev/filter_checks.cpp
         dev/jpeg_checks.cpp

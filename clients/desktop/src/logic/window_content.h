@@ -112,8 +112,11 @@ struct WindowContent
     bool filmstrip_shown = false;
     std::string large_sign; /// why the picture is not the final one, or empty
     bool large_edited = false;
+    std::string large_group; /// how many photos are in the group of the shown one, or its place in the open group, or empty
+    bool large_group_open = false;
 
-    std::string selection; /// how many photos are selected, when there are several
+    std::string selection; /// how many photos are selected, when there are several or a closed group
+    bool selects_several = false;
 
     bool info_shown = false;
     std::string info_name; /// of the current photo, or empty
@@ -203,8 +206,11 @@ void forEachField(Visitor visit)
     visit("filmstrip_shown", &WindowContent::filmstrip_shown);
     visit("large_sign", &WindowContent::large_sign);
     visit("large_edited", &WindowContent::large_edited);
+    visit("large_group", &WindowContent::large_group);
+    visit("large_group_open", &WindowContent::large_group_open);
     visit("rating", &WindowContent::rating);
     visit("selection", &WindowContent::selection);
+    visit("selects_several", &WindowContent::selects_several);
     visit("info_shown", &WindowContent::info_shown);
     visit("info_name", &WindowContent::info_name);
     visit("info_edited", &WindowContent::info_edited);

@@ -16,6 +16,7 @@
 #include <core/workspace.h>
 #include "logic/drive_threads.h"
 #include <logic/photo_days.h>
+#include <logic/photo_groups.h>
 #include "logic/photo_listing.h"
 #include "logic/photo_order.h"
 #include "logic/photo_selection.h"
@@ -51,6 +52,15 @@ struct FolderTile
     std::string name;
     std::string sort_name;
     std::vector<int> pictures; /// for want(), below zero. Nobody has read those that are not in the cache
+};
+
+/// Photos taken quickly one after the other, see burstsOf().
+struct PhotoGrouping
+{
+    bool is_on = false;
+    std::chrono::seconds longest_pause{1};
+
+    bool operator==(const PhotoGrouping &) const = default;
 };
 
 using ListFolders = std::function<model::Result<std::vector<std::filesystem::path>>(const std::filesystem::path & folder)>;
@@ -90,6 +100,7 @@ public:
     void search(const std::string & text);
     void filter(const core::PhotoFilter & filter);
     void sort(const PhotoSort & sort);
+    void group(const PhotoGrouping & grouping);
     /// Until releaseOrder() no photo moves, comes or is filtered out. Only those that are gone from the disk leave. When the
     /// current one does, its neighbour becomes the only selected photo.
     void holdOrder();
@@ -123,20 +134,31 @@ public:
     /// JPEGs that the user cannot see: the filter leaves them out, or they belong to a raw file that is not shown.
     size_t hiddenJpegs() const;
     bool hasPairedJpegs() const;
+    /// All that fit the filter and the search, also the hidden ones of closed groups.
     const std::vector<int> & shown() const;
-    /// Of the shown photos. Empty when they are not sorted by time, and until all capture times are known for the first time.
+    /// The shown photos in the grid, with one for each closed group.
+    const std::vector<int> & entries() const;
+    /// Null when the photo is in none. There are only groups while days() are there too.
+    const PhotoGroup * groupOf(int photo) const;
+    /// Opens the group of a photo or closes it. A closed one has its best photo on top, which is selected when another one of it was.
+    void toggleGroup(int photo);
+    /// Until another folder is opened.
+    void takeGroupApart(int photo);
+    void selectGroup(int photo);
+    /// Of the entries. Empty when they are not sorted by time, and until all capture times are known for the first time.
     const std::vector<PhotoDay> & days() const;
     /// Another one for each opened folder.
     uint64_t listNumber() const;
-    /// Grows when the shown photos or their order change.
+    /// Grows when the entries or their order change.
     uint64_t orderNumber() const;
     /// Grows when the user asked for other photos, or for another order.
     uint64_t viewNumber() const;
-    /// The place among the shown photos, or -1.
+    /// The place among the entries, or -1.
     int positionOf(int photo) const;
     const std::string & searchText() const;
     const core::PhotoFilter & filter() const;
     const PhotoSort & sorting() const;
+    const PhotoGrouping & grouping() const;
     /// For the sharpness that was calculated for a photo.
     void setSharpness(const std::filesystem::path & photo, std::optional<float> sharpness);
     /// The shown raw photos without one.
@@ -154,9 +176,11 @@ public:
     /// The current photo is always one of them.
     bool isSelected(int photo) const;
     size_t selectedCount() const;
-    /// In the order they are shown.
+    /// In the order they are shown. Of a closed group only the photo on top.
     std::vector<int> selection() const;
-    /// Only this one.
+    /// The same with all photos of closed groups.
+    std::vector<int> selectionWithGroups() const;
+    /// Only this one. A closed group opens when the photo is hidden in it, also for the next one.
     void select(int photo);
     /// Makes it the current one. The others stay selected when it is one of them.
     void visit(int photo);
@@ -166,7 +190,7 @@ public:
     void selectAll();
     /// Does nothing when the day has changed meanwhile.
     void selectDay(const PhotoDay & day, bool keeps_others);
-    /// Of the current photo, among the shown ones. Empty at the end.
+    /// Of the current photo, among the entries. Empty at the end.
     std::optional<int> neighbour(int step) const;
 
     /// The photos without a thumbnail that are needed now, the most important first, and pictures of tiles. All others are dropped.
@@ -222,6 +246,14 @@ private:
     /// True when the failed photo is read again later.
     bool tryLater(int photo);
     void reorder();
+    /// Forms the groups of the shown photos, and with them the entries and the days.
+    void arrange();
+    std::vector<std::vector<int>> findBursts() const;
+    int bestIn(const std::vector<int> & photos) const;
+    /// Opens the closed group that hides the photo.
+    void reveal(int photo);
+    /// When no selected photo is left, the one at the place of the current one follows it, after the next arrange() at the latest.
+    void deselect(const std::function<bool(int)> & is_gone);
     /// Something about the photos has changed. Many changes lead to one new order.
     void reorderSoon(std::chrono::milliseconds pause);
     bool isFiltered(int photo) const;
@@ -270,7 +302,10 @@ private:
     std::vector<GalleryPhoto> m_photos;
     std::unordered_map<std::filesystem::path::string_type, int> m_by_path;
     std::vector<int> m_shown;
-    std::vector<int> m_positions;
+    PhotoGrouping m_grouping;
+    PhotoGroups m_groups;
+    std::vector<int> m_positions; /// among the entries
+    int m_lost_position = -1; /// of the current photo that has gone with the last one
     std::vector<PhotoDay> m_days;
     bool m_times_known = false; /// stays when more photos come
     uint64_t m_order_number = 0;

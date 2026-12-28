@@ -51,7 +51,7 @@ bool PresetTasks::openList(std::string_view name, Rml::Element & button)
     if (name != "presets")
         return false;
     if (m_shared.finish_edits())
-        read([this, button = ElementPointer(button), photos = m_shared.chosenPhotos(), current = m_shared.currentPhoto()](
+        read([this, button = ElementPointer(button), photos = m_shared.chosenWithGroups(), current = m_shared.currentPhoto()](
             const core::PresetList & list) {
             if (button.get())
                 m_dialogs.showList(*button.get(), itemsOf(list, photos, current));
@@ -62,7 +62,7 @@ bool PresetTasks::openList(std::string_view name, Rml::Element & button)
 void PresetTasks::showMenu(model::Point place)
 {
     if (m_shared.finish_edits())
-        read([this, place, photos = m_shared.chosenPhotos(), current = m_shared.currentPhoto()](const core::PresetList & list) {
+        read([this, place, photos = m_shared.chosenWithGroups(), current = m_shared.currentPhoto()](const core::PresetList & list) {
             m_dialogs.showMenu(itemsOf(list, photos, current), place);
         });
 }

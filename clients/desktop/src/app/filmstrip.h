@@ -33,6 +33,8 @@ private:
         ThumbnailElement * picture = nullptr;
         Rml::Element * marks = nullptr; /// as large as the picture, holds the stars and flags
         StarsElement * stars = nullptr;
+        Rml::Element * number = nullptr;
+        int group_count = 0;
         int photo = -1;
         int rating = 0;
         float left = 0.0f;

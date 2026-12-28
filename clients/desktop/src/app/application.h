@@ -26,6 +26,7 @@
 #include "app/job_progress.h"
 #include "app/large_view.h"
 #include "app/main_loop.h"
+#include <app/group_tasks.h>
 #include "app/mark_tasks.h"
 #include "app/next_photo.h"
 #include "app/panel_tasks.h"
@@ -302,6 +303,7 @@ private:
     std::vector<std::unique_ptr<Part>> m_parts;
     PanelTasks * m_panel = nullptr; /// this and the next ones are parts
     MarkTasks * m_marks = nullptr;
+    GroupTasks * m_groups = nullptr;
     FilterTasks * m_filters = nullptr;
     ExportDialog * m_export = nullptr;
     FileTasks * m_files = nullptr;

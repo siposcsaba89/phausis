@@ -16,6 +16,7 @@
 #include <log/log.h>
 #include "logic/folder_tree.h"
 #include "logic/messages.h"
+#include <logic/photo_bursts.h>
 
 namespace fs = std::filesystem;
 
@@ -259,6 +260,8 @@ void Gallery::clear()
     m_by_path.clear();
     m_search.clear();
     m_selection = {};
+    m_groups = {};
+    m_lost_position = -1;
     m_wanted.clear();
     m_loading.clear();
     m_failed.clear();
@@ -722,7 +725,7 @@ void Gallery::remove(const std::vector<int> & photos)
     }
     if (m_is_held && current() >= 0 && m_photos[size_t(current())].is_gone)
         m_selection.choose(current());
-    m_selection.remove([this](int photo) { return m_photos[size_t(photo)].is_gone; }, m_shown);
+    deselect([this](int photo) { return m_photos[size_t(photo)].is_gone; });
 }
 
 void Gallery::readFacts(int index)
@@ -841,7 +844,7 @@ void Gallery::releaseOrder()
 {
     if (!std::exchange(m_is_held, false) || !m_is_order_outdated)
         return;
-    m_selection.remove([this](int photo) { return isFiltered(photo); }, m_shown);
+    deselect([this](int photo) { return isFiltered(photo); });
     reorder();
     m_callbacks.on_change();
 }
@@ -855,17 +858,131 @@ void Gallery::reorder()
         m_shown = orderOf(m_photos, m_sort, m_search, [this](int photo) { return !m_photos[size_t(photo)].is_gone && !isFiltered(photo); });
     m_reorder_at.reset();
     m_ordered_at = std::chrono::steady_clock::now();
-    m_positions.assign(m_photos.size(), -1);
-    for (size_t i = 0; i < m_shown.size(); ++i)
-        m_positions[size_t(m_shown[i])] = int(i);
-    m_selection.keep(m_shown);
     m_times_known |= !m_listing && m_unknown_times == 0;
+    arrange();
+}
+
+void Gallery::arrange()
+{
+    m_groups.arrange(m_shown, findBursts(), [this](const std::vector<int> & photos) { return bestIn(photos); },
+        [this](int photo) { return isSelected(photo); });
+    m_positions.assign(m_photos.size(), -1);
+    for (size_t i = 0; i < entries().size(); ++i)
+        m_positions[size_t(entries()[i])] = int(i);
+    for (const int photo : m_shown)
+        if (positionOf(photo) < 0 && isSelected(photo))
+            m_selection.replace(photo, groupOf(photo)->top);
+    m_selection.keep(entries());
+    if (const int lost = std::exchange(m_lost_position, -1); lost >= 0 && current() < 0 && m_current_tile < 0 && !entries().empty())
+        m_selection.choose(entries()[std::min(size_t(lost), entries().size() - 1)]);
     m_days.clear();
     if (m_times_known && m_sort.by == SortBy::Time)
-        m_days = daysOf(int(m_shown.size()), [this](int position) -> const ListedFile & {
-            return m_photos[size_t(m_shown[size_t(position)])];
+        m_days = daysOf(int(entries().size()), [this](int position) -> const ListedFile & {
+            return m_photos[size_t(entries()[size_t(position)])];
         }, m_root);
+    for (PhotoDay & day : m_days)
+        for (int position = day.first; position < day.first + day.count; ++position)
+            if (const PhotoGroup * group = groupOf(entries()[size_t(position)]); group && !group->is_open)
+                day.hidden += int(group->photos.size()) - 1;
     ++m_order_number;
+}
+
+std::vector<std::vector<int>> Gallery::findBursts() const
+{
+    if (!m_grouping.is_on || !m_times_known || m_sort.by != SortBy::Time)
+        return {};
+    std::vector<BurstPhoto> photos;
+    for (const int index : m_shown)
+        if (const GalleryPhoto & photo = m_photos[size_t(index)]; photo.capture_time && photo.details && !photo.details->camera.empty())
+            photos.push_back({index, *photo.capture_time, photo.details->camera, photo.folder()});
+    return burstsOf(photos, m_grouping.longest_pause);
+}
+
+int Gallery::bestIn(const std::vector<int> & photos) const
+{
+    return bestOf(photos, [this](int photo) -> const ListedFile & { return m_photos[size_t(photo)]; });
+}
+
+void Gallery::deselect(const std::function<bool(int)> & is_gone)
+{
+    const int position = positionOf(current());
+    m_selection.remove(is_gone, entries());
+    if (position >= 0 && current() < 0)
+        m_lost_position = position;
+}
+
+void Gallery::reveal(int photo)
+{
+    const PhotoGroup * group = groupOf(photo);
+    if (!group || group->is_open || photo == group->top)
+        return;
+    m_groups.open(*group);
+    arrange();
+}
+
+const std::vector<int> & Gallery::entries() const
+{
+    return m_groups.entries();
+}
+
+const PhotoGroup * Gallery::groupOf(int photo) const
+{
+    return m_groups.groupOf(photo);
+}
+
+const PhotoGrouping & Gallery::grouping() const
+{
+    return m_grouping;
+}
+
+void Gallery::group(const PhotoGrouping & grouping)
+{
+    if (grouping == m_grouping)
+        return;
+    m_grouping = grouping;
+    arrange();
+    m_callbacks.on_change();
+}
+
+void Gallery::toggleGroup(int photo)
+{
+    const PhotoGroup * group = groupOf(photo);
+    if (!group)
+        return;
+    if (group->is_open)
+    {
+        const int top = bestIn(group->photos);
+        for (const int other : group->photos)
+            if (isSelected(other))
+                m_selection.replace(other, top);
+        m_groups.close(*group, top);
+    }
+    else
+        m_groups.open(*group);
+    arrange();
+    m_callbacks.on_change();
+}
+
+void Gallery::takeGroupApart(int photo)
+{
+    const PhotoGroup * group = groupOf(photo);
+    if (!group)
+        return;
+    m_groups.takeApart(*group);
+    arrange();
+    m_callbacks.on_change();
+}
+
+void Gallery::selectGroup(int photo)
+{
+    const PhotoGroup * group = groupOf(photo);
+    if (!group || !group->is_open)
+        return;
+    m_selection.choose(group->photos.front());
+    for (const int other : group->photos)
+        m_selection.add(other);
+    leaveTile();
+    m_callbacks.on_change();
 }
 
 const std::optional<fs::path> & Gallery::folder() const
@@ -1042,8 +1159,13 @@ size_t Gallery::selectedCount() const
 std::vector<int> Gallery::selection() const
 {
     std::vector<int> photos;
-    std::ranges::copy_if(m_shown, std::back_inserter(photos), [this](int photo) { return isSelected(photo); });
+    std::ranges::copy_if(entries(), std::back_inserter(photos), [this](int photo) { return isSelected(photo); });
     return photos;
+}
+
+std::vector<int> Gallery::selectionWithGroups() const
+{
+    return m_groups.withHidden(selection());
 }
 
 void Gallery::leaveTile()
@@ -1056,6 +1178,7 @@ void Gallery::select(int photo)
 {
     const bool changes = photo != current() || selectedCount() > 1;
     m_selection.choose(photo);
+    reveal(photo);
     leaveTile();
     if (changes)
         m_callbacks.on_change();
@@ -1065,6 +1188,7 @@ void Gallery::visit(int photo)
 {
     const bool changes = photo != current();
     m_selection.visit(photo);
+    reveal(photo);
     leaveTile();
     if (changes)
         m_callbacks.on_change();
@@ -1072,21 +1196,21 @@ void Gallery::visit(int photo)
 
 void Gallery::toggle(int photo)
 {
-    m_selection.toggle(photo, m_shown);
+    m_selection.toggle(photo, entries());
     leaveTile();
     m_callbacks.on_change();
 }
 
 void Gallery::selectTo(int photo, bool keeps_others)
 {
-    m_selection.extendTo(photo, m_shown, keeps_others);
+    m_selection.extendTo(photo, entries(), keeps_others);
     leaveTile();
     m_callbacks.on_change();
 }
 
 void Gallery::selectAll()
 {
-    m_selection.chooseAll(m_shown);
+    m_selection.chooseAll(entries());
     leaveTile();
     m_callbacks.on_change();
 }
@@ -1095,7 +1219,7 @@ void Gallery::selectDay(const PhotoDay & day, bool keeps_others)
 {
     if (!std::ranges::contains(m_days, day))
         return;
-    m_selection.chooseRange(m_shown[size_t(day.first)], m_shown[size_t(day.first + day.count - 1)], m_shown, keeps_others);
+    m_selection.chooseRange(entries()[size_t(day.first)], entries()[size_t(day.first + day.count - 1)], entries(), keeps_others);
     leaveTile();
     m_callbacks.on_change();
 }
@@ -1103,9 +1227,9 @@ void Gallery::selectDay(const PhotoDay & day, bool keeps_others)
 std::optional<int> Gallery::neighbour(int step) const
 {
     const int position = positionOf(current());
-    if (position < 0 || position + step < 0 || position + step >= int(m_shown.size()))
+    if (position < 0 || position + step < 0 || position + step >= int(entries().size()))
         return std::nullopt;
-    return m_shown[size_t(position + step)];
+    return entries()[size_t(position + step)];
 }
 
 void Gallery::want(std::vector<int> photos)
@@ -1249,7 +1373,7 @@ void Gallery::update()
         return;
     if (changes_order)
     {
-        m_selection.remove([this](int photo) { return isFiltered(photo); }, m_shown);
+        deselect([this](int photo) { return isFiltered(photo); });
         reorder();
     }
     else if (!found.empty() && m_unknown_times == 0 && m_sort.by != SortBy::Name)

@@ -74,9 +74,9 @@ SettingsTasks::SettingsTasks(const Shared & shared) :
 void SettingsTasks::addActions(Actions & actions)
 {
     actions.add("copy_settings", {[this] { run(SettingsAction::Copy, m_shared.currentPhoto()); }});
-    actions.add("paste_settings", {.run = [this] { run(SettingsAction::Paste, m_shared.chosenPhotos()); },
+    actions.add("paste_settings", {.run = [this] { run(SettingsAction::Paste, m_shared.chosenWithGroups()); },
         .is_enabled = [this] { return canPaste(); }});
-    actions.add("choose_settings", {[this] { run(SettingsAction::Choose, m_shared.chosenPhotos()); }});
+    actions.add("choose_settings", {[this] { run(SettingsAction::Choose, m_shared.chosenWithGroups()); }});
 }
 
 bool SettingsTasks::canPaste() const

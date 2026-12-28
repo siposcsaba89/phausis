@@ -31,8 +31,8 @@ void Filmstrip::fit(const Gallery & gallery)
     m_photos.push_back(gallery.current());
     for (int step = 1; step <= m_around; ++step)
         for (const int position : {current + step, current - step})
-            if (position >= 0 && position < int(gallery.shown().size()))
-                m_photos.push_back(gallery.shown()[size_t(position)]);
+            if (position >= 0 && position < int(gallery.entries().size()))
+                m_photos.push_back(gallery.entries()[size_t(position)]);
 }
 
 bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore *(int photo)> & store_of)
@@ -55,7 +55,7 @@ bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore
     for (int position = current - m_around; position <= current + m_around; ++position)
     {
         Cell & cell = m_cells[size_t(position + int(count)) % count];
-        if (position < 0 || position >= int(gallery.shown().size()))
+        if (position < 0 || position >= int(gallery.entries().size()))
         {
             if (cell.photo >= 0)
             {
@@ -64,7 +64,7 @@ bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore
             }
             continue;
         }
-        const int index = gallery.shown()[size_t(position)];
+        const int index = gallery.entries()[size_t(position)];
         const GalleryPhoto & photo = gallery.photos()[size_t(index)];
         const float left = std::round(m_width * 0.5f + (float(position - current) - 0.5f) * m_cell_width);
         const bool other_photo = std::exchange(cell.photo, index) != index;
@@ -84,6 +84,14 @@ bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore
         set("rated", photo.mark.rating > 0);
         set("picked", photo.mark.flag == core::Flag::Picked);
         set("edited", photo.is_edited);
+        const PhotoGroup * group = gallery.groupOf(index);
+        set("closed-group", group && !group->is_open);
+        set("open-group", group && group->is_open);
+        if (const int count = group ? int(group->photos.size()) : 0; std::exchange(cell.group_count, count) != count)
+        {
+            cell.number->SetInnerRML(std::to_string(count));
+            is_changed = true;
+        }
         set("rejected", photo.mark.flag == core::Flag::Rejected);
         if (std::exchange(cell.rating, photo.mark.rating) != photo.mark.rating)
             cell.stars->SetAttribute("rating", photo.mark.rating);
@@ -138,6 +146,7 @@ Filmstrip::Cell Filmstrip::createCell()
     cell.root = m_strip->AppendChild(m_pattern->Clone());
     cell.picture = rmlui_dynamic_cast<ThumbnailElement *>(cell.root->QuerySelector("thumbnail"));
     cell.marks = cell.root->QuerySelector(".over");
+    cell.number = cell.root->QuerySelector(".number");
     cell.stars = rmlui_dynamic_cast<StarsElement *>(cell.root->QuerySelector("stars"));
     return cell;
 }

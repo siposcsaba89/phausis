@@ -246,6 +246,7 @@
             <button id="show-all" data-class-on="on_show_all" data-event-click="act('show_all')">[[gallery.all_photos]]<div class="tip">[[filter.all_photos_tip]]</div></button>
         </div>
         <button id="show-inside" class="opener" data-class-on="on_show_inside" data-class-off="!enabled_show_inside" data-event-click="act('show_inside')"><div class="switch" data-class-on="on_show_inside"><div class="knob"/></div><span>[[filter.show_inside]]</span><div class="tip">[[filter.show_inside_tip]]</div></button>
+        <button id="group-photos" class="opener" data-class-on="on_group_photos" data-class-off="!enabled_group_photos" data-event-click="act('group_photos')"><div class="switch" data-class-on="on_group_photos"><div class="knob"/></div><span>[[filter.group_bursts]]</span><div class="tip">[[filter.group_bursts_tip]]</div></button>
         <stars data-attr-rating="filter_rating" data-class-on="filter_rating > 0" data-event-click="click_filter_star"><div class="tip">[[filter.stars_tip]]</div></stars>
         <div class="flags">
             <button class="picked" data-class-on="on_filter_picked" data-event-click="act('filter_picked')"><icon name="flag"/><div class="tip">[[filter.picked_tip]]</div></button>
@@ -266,6 +267,7 @@
                     <div class="flag"><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div>
                     <div class="raw-jpeg">[[gallery.raw_jpeg]]</div>
                     <div class="only-jpeg">[[gallery.jpeg]]</div>
+                    <div class="group"><icon name="group"/><div class="number"/><div class="tip">[[groups.number_tip]]</div></div>
                     <div class="tick"><div class="circle"><icon name="check"/></div><div class="tip">[[gallery.select_tip]]</div></div>
                 </div>
                 <div class="name"/>
@@ -330,7 +332,7 @@
             <button class="quiet" data-class-off="!enabled_paste_settings" data-event-click="act('paste_settings')"><icon name="paste"/><span class="label">[[menu.paste_settings]]</span><div class="tip">[[selection.paste_tip]]</div></button>
             <button class="quiet" id="selection-presets" data-event-click="open_list('presets')"><icon name="presets"/><div class="tip">[[selection.presets_tip]]</div></button>
             <button class="quiet" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
-            <button class="quiet clear" data-event-click="act('clear_selection')"><icon name="dismiss"/><div class="tip">[[selection.clear_tip]]</div></button>
+            <button class="quiet clear" data-if="selects_several" data-event-click="act('clear_selection')"><icon name="dismiss"/><div class="tip">[[selection.clear_tip]]</div></button>
         </div>
         <div class="size">
             <icon name="photo"/>
@@ -378,7 +380,7 @@
             </div>
         </div>
     </div>
-    <div id="filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div></div></div>
+    <div id="filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
     <div class="strip">
         <div class="about">
             <div class="names">
@@ -403,6 +405,7 @@
             <button class="step" data-class-off="!enabled_large_next" data-event-click="act('large_next')"><icon name="next"/><div class="tip">[[editor.next_tip]]</div></button>
         </div>
         <div class="side">
+            <button class="toggle group" data-if="large_group != ''" data-class-on="large_group_open" data-event-click="act('toggle_group')"><icon name="group"/><span>{{large_group}}</span><div class="tip">[[large.group_tip]]</div></button>
             <button class="toggle follow" data-class-on="on_next_after_mark" data-event-click="act('next_after_mark')"><icon name="follow"/><div class="tip">[[large.next_after_mark_tip]]</div></button>
             <button class="toggle zoom" data-class-on="on_large_zoom" data-event-click="act('large_zoom')">100%<div class="tip">[[large.zoom_tip]]</div></button>
             <button class="toggle info" data-class-on="on_toggle_info" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>

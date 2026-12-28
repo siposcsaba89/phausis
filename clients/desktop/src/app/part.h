@@ -28,8 +28,11 @@ struct Shared
 {
     using Photos = std::vector<model::PhotoId>;
 
-    /// The selected photos of the gallery, or the one that fills the window.
+    /// The selected photos of the gallery, or the one that fills the window. Of a closed group only the one on top: for marks, names and
+    /// the places of files.
     Photos chosenPhotos() const;
+    /// The same with all photos of closed groups: for settings and the export. The large view has only the shown photo here too.
+    Photos chosenWithGroups() const;
     /// The current one of them, or nothing.
     Photos currentPhoto() const;
     /// For a menu. Empty when it has none.

@@ -117,7 +117,7 @@ GridSections GalleryView::fit(const Gallery & gallery) const
     for (const PhotoDay & day : gallery.days())
         blocks.push_back({Grid::fit(day.count, width, style), headingHeight()});
     if (gallery.days().empty())
-        blocks.push_back(Grid::fit(int(gallery.shown().size()), width, style));
+        blocks.push_back(Grid::fit(int(gallery.entries().size()), width, style));
     return {blocks, style.gap};
 }
 
@@ -229,7 +229,7 @@ bool GalleryView::sync(Gallery & gallery)
             if (position < m_tile_count)
                 model::append(pictures, gallery.tiles()[size_t(position)].pictures);
             else
-                pictures.push_back(gallery.shown()[size_t(position - m_tile_count)]);
+                pictures.push_back(gallery.entries()[size_t(position - m_tile_count)]);
         return pictures;
     };
     m_visible_photos = pictures_at(std::views::iota(std::max(m_visible.first, m_tile_count), std::max(m_visible.last, m_tile_count)));
@@ -283,11 +283,11 @@ void GalleryView::move(Gallery & gallery, GridMove direction, bool extends)
         position = m_grid.move(position, direction, m_viewport->GetClientHeight());
     if (extends)
         position = std::max(position, tiles);
-    if (position < 0 || position >= tiles + int(gallery.shown().size()))
+    if (position < 0 || position >= tiles + int(gallery.entries().size()))
         return;
     if (position < tiles)
         gallery.visitTile(position);
-    else if (const int photo = gallery.shown()[size_t(position - tiles)]; extends)
+    else if (const int photo = gallery.entries()[size_t(position - tiles)]; extends)
         gallery.selectTo(photo, false);
     else
         gallery.select(photo);
@@ -377,7 +377,7 @@ void GalleryView::assign(std::vector<T> & elements, CellRange range, bool replac
 
 void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
 {
-    const int index = gallery.shown()[size_t(cell.position - m_tile_count)];
+    const int index = gallery.entries()[size_t(cell.position - m_tile_count)];
     const GalleryPhoto & photo = gallery.photos()[size_t(index)];
     const bool other_photo = std::exchange(cell.photo, index) != index;
     if (const std::string name = Rml::StringUtilities::EncodeRml(photo.name); cell.name->GetText() != name)
@@ -391,6 +391,12 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
         cell.folder->SetText(folder);
     cell.root->SetClass("current", index == gallery.current());
     cell.root->SetClass("selected", gallery.isSelected(index));
+    const PhotoGroup * group = gallery.groupOf(index);
+    cell.root->SetClass("closed-group", group && !group->is_open);
+    cell.root->SetClass("open-group", group && group->is_open);
+    cell.root->SetClass("group-start", group && group->photos.front() == index);
+    if (const std::string number = group ? m_texts.count(group->photos.size()) : std::string(); cell.number->GetText() != number)
+        cell.number->SetText(number);
     cell.root->SetClass("edited", photo.is_edited);
     cell.root->SetClass("with-jpeg", photo.has_jpeg);
     cell.root->SetClass("jpeg", photo.isJpeg());
@@ -452,6 +458,7 @@ GalleryView::Cell GalleryView::createCell()
     cell.name = textIn(cell.root->QuerySelector(".name"));
     cell.time = textIn(cell.root->QuerySelector(".time"));
     cell.folder = textIn(cell.root->QuerySelector(".from"));
+    cell.number = textIn(cell.root->QuerySelector(".group .number"));
     cell.stars = rmlui_dynamic_cast<StarsElement *>(cell.root->QuerySelector("stars"));
     return cell;
 }
@@ -514,7 +521,8 @@ void GalleryView::ProcessEvent(Rml::Event & event)
 {
     const bool with_shift = event.GetParameter("shift_key", 0) != 0;
     bool toggles = event.GetParameter("ctrl_key", 0) != 0;
-    bool enlarges = false;
+    bool enlarges = false, is_on_group = false;
+    const bool is_second_click = std::exchange(m_is_second_click, event == Rml::EventId::Dblclick);
     if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetTargetElement()))
     {
         if (const int photo = photoAt(stars); photo >= 0 && event == Rml::EventId::Click && !stars->isSecondClick())
@@ -526,6 +534,7 @@ void GalleryView::ProcessEvent(Rml::Event & event)
     {
         toggles |= element->IsClassSet("tick");
         enlarges |= element->IsClassSet("enlarge");
+        is_on_group |= element->IsClassSet("group");
         if (const auto tile = std::ranges::find(m_tiles, element, &Tile::root); tile != m_tiles.end() && tile->position >= 0)
             return m_callbacks.on_tile(tile->position, event == Rml::EventId::Dblclick ? PhotoClick::Open : PhotoClick::Select);
         if (const PhotoDay * day = m_headings.dayOf(element))
@@ -537,7 +546,12 @@ void GalleryView::ProcessEvent(Rml::Event & event)
         const auto cell = std::ranges::find(m_cells, element, &Cell::root);
         if (cell == m_cells.end() || cell->photo < 0)
             continue;
-        if (enlarges)
+        if (is_on_group)
+        {
+            if (event != Rml::EventId::Dblclick && !is_second_click)
+                m_callbacks.on_click(cell->photo, PhotoClick::Group);
+        }
+        else if (enlarges)
         {
             if (event != Rml::EventId::Dblclick)
                 m_callbacks.on_click(cell->photo, PhotoClick::Enlarge);

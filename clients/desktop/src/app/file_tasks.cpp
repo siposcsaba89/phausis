@@ -5,6 +5,7 @@
 #include <core/file_system.h>
 #include <core/jpeg_pairs.h>
 #include <core/folder_changes.h>
+#include <model/append.h>
 #include "logic/file_messages.h"
 #include "logic/key_texts.h"
 #include "logic/messages.h"
@@ -193,7 +194,7 @@ void FileTasks::openMenuByKey()
 void FileTasks::showPhotoMenu(model::Point place)
 {
     m_editor.finishKeys();
-    const Photos photos = m_shared.chosenPhotos();
+    const Photos photos = m_shared.chosenPhotos(), with_groups = m_shared.chosenWithGroups();
     if (photos.empty() || m_editor.isChanging())
         return;
     const Texts & texts = m_ui.texts();
@@ -208,6 +209,8 @@ void FileTasks::showPhotoMenu(model::Point place)
     if (m_shared.is_in_gallery() && !m_shared.is_large())
         items.push_back({.label = texts("menu.large_view"), .action = [this] { m_shared.actions.run("large_view"); },
             .keys = m_shared.keyOf("large_view")});
+    if (m_shared.is_in_gallery())
+        model::append(items, m_others.groups.menuItems());
     const Photos current = m_shared.currentPhoto();
     const auto settings = [&](std::string_view label, SettingsAction action, const Photos & of, std::string keys, bool is_enabled) {
         items.push_back({.label = texts(label),
@@ -216,12 +219,12 @@ void FileTasks::showPhotoMenu(model::Point place)
             .starts_group = action == SettingsAction::Copy && !items.empty(),
             .is_enabled = is_enabled});
     };
-    const bool has_raw = !withoutJpegs(photos).empty();
+    const bool has_raw = !withoutJpegs(with_groups).empty();
     const bool can_paste = has_raw && m_others.settings.canPaste();
     settings("menu.copy_settings", SettingsAction::Copy, current, m_shared.keyOf("copy_settings"), !withoutJpegs(current).empty());
-    settings("menu.paste_settings", SettingsAction::Paste, photos, m_shared.keyOf("paste_settings"), can_paste);
-    settings("menu.choose_settings", SettingsAction::Choose, photos, m_shared.keyOf("choose_settings"), can_paste);
-    settings("menu.reset_settings", SettingsAction::Reset, photos, "", has_raw);
+    settings("menu.paste_settings", SettingsAction::Paste, with_groups, m_shared.keyOf("paste_settings"), can_paste);
+    settings("menu.choose_settings", SettingsAction::Choose, with_groups, m_shared.keyOf("choose_settings"), can_paste);
+    settings("menu.reset_settings", SettingsAction::Reset, with_groups, "", has_raw);
     items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_others.presets.showMenu(place); },
         .is_enabled = has_raw});
     items.push_back({.label = texts("menu.stars"), .action = [this, photos, place] { showRatingMenu(photos, place); },
@@ -234,7 +237,7 @@ void FileTasks::showPhotoMenu(model::Point place)
     flag("menu.pick", core::Flag::Picked, "pick");
     flag("menu.reject", core::Flag::Rejected, "reject");
     flag("menu.no_flag", core::Flag::None, "unflag");
-    items.push_back({.label = texts("menu.export"), .action = [this, photos] { m_others.exporting.ask(photos); },
+    items.push_back({.label = texts("menu.export"), .action = [this, with_groups] { m_others.exporting.ask(with_groups); },
         .keys = m_shared.keyOf("export"), .starts_group = true, .is_enabled = has_raw});
     items.push_back({.label = texts("menu.show_in_explorer"),
         .action = [this, current] { m_shared.showInExplorer(current.front().path, false); }});
@@ -392,9 +395,15 @@ void FileTasks::askToRecycle(const Photos & photos)
         m_dialogs.close();
         track(core::startRecycling(m_workspace, photos), {});
     };
-    m_dialogs.show([this, photos, recycle](const Texts & texts) {
+    std::vector<std::string_view> notes{withoutJpegs(photos).empty() ? "recycle.jpegs" : "recycle.others"};
+    if (m_shared.chosenWithGroups().size() > photos.size())
+        notes.push_back("recycle.only_top");
+    m_dialogs.show([this, photos, recycle, notes](const Texts & texts) {
+        std::vector<std::string> lines{namesOf(photos)};
+        for (const std::string_view note : notes)
+            lines.push_back(texts(note));
         return DialogContent{.title = texts.counted("recycle.title", photos.size()),
-            .lines = {namesOf(photos), texts(withoutJpegs(photos).empty() ? "recycle.jpegs" : "recycle.others")},
+            .lines = std::move(lines),
             .buttons = {{.label = texts("button.recycle"), .action = recycle},
                 {.label = texts("button.cancel"), .action = closing(), .is_default = true}},
             .cancel = closing()};
