@@ -192,6 +192,20 @@ What the plan had wrong:
 For K4: `toProPhoto`, `exposed` and `applyLight` still cut each channel at white, and `toScreenColour` and `fadeToWhite` at 0.
 The mirrored standard curve goes away with a gain from the luminance.
 
+Open after a review of the before and after pictures (2026-12-28), to do before a public release, most important first:
+
+1. Repair off and exposure below 0 without a look: blown areas are grey with an olive rim, a blown sky drifts to teal. `clipToWhite` cuts each
+   channel alone, and pixels with one or two cut channels keep a false colour. Fade them to neutral, or calculate `highlight_mark` with the
+   repair off too, counting any cut channel.
+2. Without a look, -2 EV makes shadows darker than before: in the picture with lamps pure black rose from 6 % to 16 %. The black of 0.5 % is
+   taken after the exposure, so it is 2 % of the light there. To decide together with the standard curve (K4).
+3. Strong negative Blacks on dark saturated red and blue: speckled edges to black, because the toe is narrow. Try a wider toe or an amount
+   of light from a slightly blurred picture.
+4. Whites above 0 at a negative exposure brightens the middle tones by 0.6 to 1.05 EV, nearly like the exposure slider.
+5. Without a look and with the repair on, the core of the sun is a flat 242 of 255 at -2 EV.
+
+Not judged: moderate edits (-1 EV, Blacks -20 to -30), Blacks above 0, and pictures at full size.
+
 ### K4. Tone curve and one way into the output space (E4; D3, D4)
 
 - `standardTone`: gain = curve(Y) / Y, on all three channels. The fixed saturation factor of D3 through `withSaturation`.
