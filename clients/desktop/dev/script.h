@@ -83,7 +83,7 @@ int measureSpots(Application & application, Script & script);
 void checkBefore(Application & application, Script & script, class Report & report);
 /// Of the histogram, with an open photo.
 void checkCounts(Application & application, Script & script, class Report & report);
-/// With two fingers. Needs an open photo in a folder that can be changed.
+/// With two fingers and with one that rests. Needs an open photo in a folder that can be changed.
 int runTouchChecks(Application & application, Script & script);
 void checkMap(Application & application, Script & script, class Report & report);
 /// Also with a renderer whose pictures come through main memory.

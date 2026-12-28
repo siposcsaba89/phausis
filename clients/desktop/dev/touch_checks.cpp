@@ -43,6 +43,15 @@ public:
         m_script.settle();
         return view().place({}) == place && !view().isMoving() ? view().zoom() / before : 0.0;
     }
+    bool hold(model::Point point, Application & application)
+    {
+        down(FIRST, point);
+        m_script.runFor(650);
+        const bool is_open = application.dialogs().isMenu();
+        up(FIRST, point);
+        m_script.settle();
+        return is_open && application.dialogs().isMenu();
+    }
 private:
     void send(SDL_EventType type, SDL_FingerID finger, model::Point point)
     {
@@ -60,6 +69,17 @@ int runTouchChecks(Application & application, Script & script)
     Fingers fingers(script);
     Editor & editor = application.editor();
     const auto grown = [](double factor) { return std::format("{:.2f}", factor); };
+    const auto closeMenu = [&] {
+        application.dialogs().closeMenu();
+        script.settle();
+    };
+    const auto isInside = [&] {
+        Rml::Element * menu = application.dialogs().document().GetElementById("menu");
+        const Rml::Vector2f corner = menu->GetAbsoluteOffset(Rml::BoxArea::Border), size = menu->GetBox().GetSize(Rml::BoxArea::Border);
+        const Rml::Vector2i window = application.ui().context().GetDimensions();
+        return corner.x >= 0.0f && corner.y >= 0.0f && corner.x + size.x <= float(window.x) && corner.y + size.y <= float(window.y);
+    };
+
     script.settle();
     if (!editor.document())
     {
@@ -108,10 +128,14 @@ int runTouchChecks(Application & application, Script & script)
     script.key(SDLK_ESCAPE);
     script.settle();
 
+    report.check("a finger that rests opens the menu in the editor", fingers.hold(photo, application) && isInside());
+    closeMenu();
     script.key(SDLK_G);
     script.settle();
     Rml::Element * tile = application.ui().gallery().elementOf(application.gallery().current());
     const model::Point on_tile = script.middleOf(tile);
+    report.check("and on a photo of the gallery", fingers.hold(on_tile, application) && isInside());
+    closeMenu();
     fingers.down(FIRST, on_tile);
     fingers.down(SECOND, {on_tile.x + 50.0f, on_tile.y});
     script.runFor(650);
@@ -125,6 +149,8 @@ int runTouchChecks(Application & application, Script & script)
     const model::Point large = script.middleOf(script.find("#large-photo"));
     const double in_large = fingers.pinch([&]() -> const View & { return application.large().view(); }, large);
     report.check("two fingers zoom in the large view", in_large > 1.5, grown(in_large));
+    report.check("a finger that rests opens the menu there", fingers.hold(large, application) && isInside());
+    closeMenu();
     script.key(SDLK_ESCAPE);
     script.settle();
 

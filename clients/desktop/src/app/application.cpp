@@ -506,6 +506,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             wait = std::min(wait, ui_due - now());
         }
         wait = std::min(wait, m_label.due() - now());
+        if (const std::optional<double> due = m_touch->holdDue())
+            wait = std::min(wait, *due - now());
         if (m_waiting_since)
             wait = std::max(wait, WAIT_STEP);
     }
@@ -530,6 +532,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
             handle(event);
         while (SDL_PollEvent(&event));
     }
+    m_touch->holdIfDue();
     const SlowNote note("Bringing the window up to date");
     m_workspace->runPending();
     m_gallery->update();
@@ -1129,7 +1132,10 @@ void Application::handle(SDL_Event & event)
             m_label.move(nullptr, now());
         }
         if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_RIGHT)
-            openContextMenu(event.button);
+        {
+            const float density = SDL_GetWindowPixelDensity(m_window.get());
+            openContextMenu({event.button.x * density, event.button.y * density}, false);
+        }
         m_reasons.add(DrawReason::Pointer);
         break;
     case SDL_EVENT_DROP_FILE:
@@ -1282,6 +1288,17 @@ void Application::endPinch()
     m_reasons.add(DrawReason::Zoom);
 }
 
+bool Application::holdFinger(model::Point point)
+{
+    openContextMenu(point, true);
+    if (!m_dialogs->isMenu())
+        return false;
+    closePopups();
+    hideLabel();
+    m_reasons.add(DrawReason::Pointer);
+    return true;
+}
+
 void Application::connectTouch()
 {
     const SDL_MouseID mouse = m_options.only_input_from.value_or(SDL_TOUCH_MOUSEID);
@@ -1300,7 +1317,7 @@ void Application::connectTouch()
         handle(event);
     };
     const TouchInput::Gestures gestures{[this] { takeBackPointer(); }, [this](const TouchAction & action) { pinch(action); },
-        [this] { endPinch(); }};
+        [this] { endPinch(); }, [this](model::Point point) { return holdFinger(point); }};
     m_touch = std::make_unique<TouchInput>(m_ui->context(), TouchInput::Mouse{move, button}, gestures, [this](model::Point point) {
         const bool is_on_point = findPoint(m_curve->points(), m_ui->pointerOnCurve(point.x, point.y)).has_value();
         return is_on_point ? TouchTarget::Free : TouchTarget::Scroll;
@@ -1603,12 +1620,11 @@ bool Application::finishEdits()
     return !m_editor->isChanging();
 }
 
-void Application::openContextMenu(const SDL_MouseButtonEvent & event)
+void Application::openContextMenu(model::Point point, bool with_finger)
 {
     if (m_dialogs->isOpen())
         return;
-    const float density = SDL_GetWindowPixelDensity(m_window.get());
-    const model::Point point{event.x * density, event.y * density};
+    m_dialogs->setForFingers(with_finger);
     Rml::Element * element = m_ui->context().GetElementAtPoint({point.x, point.y});
     if (isSideBySide())
         m_side_by_side->openMenu(point);
@@ -1618,6 +1634,7 @@ void Application::openContextMenu(const SDL_MouseButtonEvent & event)
 
 void Application::openMenuByKey()
 {
+    m_dialogs->setForFingers(false);
     if (isSideBySide())
         return m_side_by_side->openMenuByKey();
     if (Rml::Element * focus = m_ui->context().GetFocusElement())

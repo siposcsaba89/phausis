@@ -33,6 +33,8 @@ public:
         /// With an action of the kind Pinch.
         std::function<void(const TouchAction &)> pinch;
         std::function<void()> end_pinch;
+        /// A finger rests there. False when nothing came of it, then it can still tap.
+        std::function<bool(model::Point)> hold;
     };
 
     /// The last function says what lies at a point of the curve.
@@ -45,6 +47,9 @@ public:
     bool isRunningOn() const;
     /// Before each frame.
     void runOn();
+    /// In milliseconds of SDL, when holdIfDue() has something to do.
+    std::optional<double> holdDue() const;
+    void holdIfDue();
 private:
     TouchTarget targetAt(model::Point point, Rml::Element * element) const;
     void touchDown(uint64_t finger, model::Point point, double time);

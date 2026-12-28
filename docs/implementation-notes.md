@@ -413,7 +413,7 @@ The checks and screenshots run without a visible window. `--show-window` shows i
 change to the window itself. `--measure` and `--check-scrolling` always show it, because their times depend on the screen.
 `--measure-previews <folder>` reads the largest previews of two photos in each subfolder; `--measure-large-view <folder>` times the large view of the gallery,
 and `--screenshots <folder> --only-large-view <photos>` takes only its pictures; it gives marks and takes them back, so use copies.
-`--check-touch <photo>` tries two fingers, in a folder with at least two photos.
+`--check-touch <photo>` tries two fingers and a resting finger, in a folder with at least two photos.
 `--check-gallery <folder>` changes edits in that folder, so use copies; `--check-scrolling <folder>` only reads. `--cache <file>` keeps the
 thumbnails of the user out of all this.
 

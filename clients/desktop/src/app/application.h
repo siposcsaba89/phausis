@@ -239,7 +239,7 @@ private:
     PathAnswer answerLater(std::function<void(std::filesystem::path)> chosen);
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
     bool finishEdits();
-    void openContextMenu(const SDL_MouseButtonEvent & event);
+    void openContextMenu(model::Point point, bool with_finger);
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
     void stopPointer();
@@ -247,6 +247,7 @@ private:
     void takeBackPointer();
     void pinch(const TouchAction & action);
     void endPinch();
+    bool holdFinger(model::Point point);
     void connectTouch();
     /// Without a photo that can be changed there is only Tool::None. Leaving the crop tool commits the crop.
     void setTool(Tool tool, bool keep = true);

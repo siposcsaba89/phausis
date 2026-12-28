@@ -221,3 +221,38 @@ TEST(Touch, TwoFingersZoomAsFarAsTheWheel)
         pinched.pinch(0.9, middle, {610, 410});
     EXPECT_TRUE(pinched.isFit());
 }
+
+TEST(Touch, AFingerThatRestsIsHeldOnce)
+{
+    TouchGesture touch;
+    const auto kindAt = [&](double time) { return touch.hold(time).kind; };
+    touch.down(FIRST, START, TouchTarget::Photo, 1000.0);
+    ASSERT_TRUE(touch.holdDue());
+    EXPECT_EQ(touch.move(FIRST, {505, 503}, 1200.0).kind, Kind::None);
+    EXPECT_EQ(kindAt(1400.0), Kind::None);
+    const TouchAction hold = touch.hold(1500.0);
+    EXPECT_EQ(hold.kind, Kind::Hold);
+    EXPECT_EQ(hold.point.x, START.x);
+    touch.holdWasUsed();
+    EXPECT_FALSE(touch.holdDue());
+    EXPECT_EQ(touch.move(FIRST, {700, 500}, 1600.0).kind, Kind::None);
+    EXPECT_EQ(touch.up(FIRST, {700, 500}, 1700.0).kind, Kind::None);
+
+    touch.down(FIRST, START, TouchTarget::Scroll, 2000.0);
+    EXPECT_EQ(kindAt(2600.0), Kind::Hold);
+    EXPECT_EQ(kindAt(3200.0), Kind::None);
+    EXPECT_EQ(touch.up(FIRST, START, 3300.0).kind, Kind::Tap) << "nothing came of it, as on a button";
+
+    for (const TouchTarget target : {TouchTarget::Scroll, TouchTarget::Sideways})
+    {
+        touch.down(FIRST, START, target, 5000.0);
+        touch.move(FIRST, target == TouchTarget::Scroll ? model::Point{500, 530} : model::Point{530, 500}, 5100.0);
+        EXPECT_EQ(kindAt(6000.0), Kind::None);
+        touch.cancel();
+    }
+    touch.down(FIRST, START, TouchTarget::Photo, 7000.0);
+    touch.down(SECOND, {600, 600}, TouchTarget::Photo, 7100.0);
+    EXPECT_EQ(kindAt(8000.0), Kind::None);
+    EXPECT_EQ(touch.cancel().kind, Kind::PinchEnd);
+    EXPECT_FALSE(touch.holdDue());
+}

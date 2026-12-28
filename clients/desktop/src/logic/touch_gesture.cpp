@@ -18,6 +18,7 @@ constexpr float LEAST_THROW = 0.05f; /// dp for each millisecond
 constexpr float FASTEST_THROW = 8.0f;
 constexpr float SLOWEST_RUN = 0.02f;
 constexpr double RUN_ON_TIME = 325.0;
+constexpr double HOLD_TIME = 500.0;
 constexpr float SMALLEST_SPREAD = 24.0f; /// dp; nearer fingers would zoom wildly
 
 float distance(model::Point a, model::Point b)
@@ -44,11 +45,14 @@ TouchAction TouchGesture::down(uint64_t finger, model::Point point, TouchTarget 
     m_start = m_last = point;
     m_samples.clear();
     remember(point.y, time);
+    if (!m_ends_run_on)
+        m_hold_due = time + HOLD_TIME;
     return {};
 }
 
 TouchAction TouchGesture::addFinger(TouchTarget target)
 {
+    m_hold_due.reset();
     m_last_tap.reset();
     m_is_zooming = false;
     m_first_spread = spread();
@@ -113,6 +117,7 @@ TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
     remember(point.y, time);
     if (distance(point, m_start) < DECISION_DISTANCE * m_scale)
         return {};
+    m_hold_due.reset();
     m_last_tap.reset();
     m_last = point;
     const bool is_sideways = std::abs(point.x - m_start.x) >= SIDEWAYS * std::abs(point.y - m_start.y);
@@ -135,6 +140,7 @@ TouchAction TouchGesture::up(uint64_t finger, model::Point point, double time)
         m_first_spread = spread();
         return {};
     }
+    m_hold_due.reset();
     const State state = std::exchange(m_state, State::Idle);
     if (state == State::Moving)
         return {.kind = TouchAction::Kind::Release, .start = m_start, .point = point};
@@ -167,6 +173,7 @@ TouchAction TouchGesture::cancel()
 {
     stopRunningOn();
     m_last_tap.reset();
+    m_hold_due.reset();
     m_fingers.clear();
     const State state = std::exchange(m_state, State::Idle);
     if (state == State::Pinching)
@@ -174,6 +181,25 @@ TouchAction TouchGesture::cancel()
     if (state != State::Moving)
         return {};
     return {.kind = TouchAction::Kind::Release, .start = m_start, .point = m_last};
+}
+
+std::optional<double> TouchGesture::holdDue() const
+{
+    return m_hold_due;
+}
+
+TouchAction TouchGesture::hold(double time)
+{
+    if (!m_hold_due || time < *m_hold_due)
+        return {};
+    m_hold_due.reset();
+    return {.kind = TouchAction::Kind::Hold, .start = m_start, .point = m_start};
+}
+
+void TouchGesture::holdWasUsed()
+{
+    m_state = State::Ignored;
+    m_last_tap.reset();
 }
 
 bool TouchGesture::isRunningOn() const

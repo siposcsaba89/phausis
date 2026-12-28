@@ -34,6 +34,7 @@ bool TouchInput::take(const SDL_Event & event)
     const Rml::Vector2i window = m_context.GetDimensions();
     const model::Point point{touch.x * float(window.x), touch.y * float(window.y)};
     const double time = milliseconds(touch.timestamp);
+    follow(m_gesture.hold(time)); // the window may have been busy until now
     switch (event.type)
     {
     case SDL_EVENT_FINGER_DOWN: touchDown(touch.fingerID, point, time); break;
@@ -68,6 +69,16 @@ void TouchInput::runOn()
 {
     if (m_gesture.isRunningOn())
         scrollBy(m_gesture.runOn(milliseconds(SDL_GetTicksNS())));
+}
+
+std::optional<double> TouchInput::holdDue() const
+{
+    return m_gesture.holdDue();
+}
+
+void TouchInput::holdIfDue()
+{
+    follow(m_gesture.hold(milliseconds(SDL_GetTicksNS())));
 }
 
 TouchTarget TouchInput::targetAt(model::Point point, Rml::Element * element) const
@@ -117,6 +128,10 @@ void TouchInput::follow(const TouchAction & action)
     case TouchAction::Kind::Scroll: scrollBy(action.distance); break;
     case TouchAction::Kind::Pinch: m_gestures.pinch(action); break;
     case TouchAction::Kind::PinchEnd: m_gestures.end_pinch(); break;
+    case TouchAction::Kind::Hold:
+        if (m_gestures.hold(action.point))
+            m_gesture.holdWasUsed();
+        break;
     }
 }
 

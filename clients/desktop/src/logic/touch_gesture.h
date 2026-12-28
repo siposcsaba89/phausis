@@ -29,7 +29,8 @@ struct TouchAction
         TakeBack, /// a second finger has come: what was pressed ends as if it had not begun
         Scroll,
         Pinch, /// from the start to the point, larger by the factor
-        PinchEnd
+        PinchEnd,
+        Hold /// a finger rests at the point
     };
 
     Kind kind = Kind::None;
@@ -54,6 +55,13 @@ public:
     TouchAction up(uint64_t finger, model::Point point, double time);
     /// The system took the fingers away.
     TouchAction cancel();
+
+    /// When a finger that rests becomes a Hold.
+    std::optional<double> holdDue() const;
+    /// Once for each touch.
+    TouchAction hold(double time);
+    /// The Hold did something, so nothing else follows from this touch. Without this call it can still become a tap or a movement.
+    void holdWasUsed();
 
     /// After a finger has let go while it scrolled.
     bool isRunningOn() const;
@@ -98,6 +106,7 @@ private:
     State m_state = State::Idle;
     TouchTarget m_target = TouchTarget::Scroll;
     std::vector<Finger> m_fingers; /// all that touch, the oldest first
+    std::optional<double> m_hold_due;
     float m_first_spread = 0.0f;
     bool m_is_zooming = false; /// the fingers have moved apart or together, not only aside
     model::Point m_start{};

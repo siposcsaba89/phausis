@@ -243,6 +243,7 @@ body#dialogs {
     border-radius: 6dp;
 }
 #menu button:hover, #menu button:focus-visible { background-color: var(--raised-hover); }
+.fingers #menu:not(.list) button { height: 40dp; line-height: 40dp; }
 #menu button.group { margin-top: 9dp; }
 #menu .name, #menu .keys, #menu icon { focus: none; }
 #menu .name { display: block; flex: 1 1 auto; }

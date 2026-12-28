@@ -379,6 +379,8 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
 - **Two fingers** zoom and move a photo where an element says `photo` under both of them, in the editor, the large view and with two photos (`View::pinch()`), with the limits of the
   wheel and not while cropping. Everywhere else they do nothing. The second finger takes back what the first one is just changing: a slider, a point of the curve, a crop or a
   spot. So a hand laid down by accident changes nothing, but a slider has to be moved again. After one of the two is lifted, the other goes on moving the photo.
+- **A finger that rests** for 0.5 s asks `TouchInput::Gestures::hold`, which now opens the context menu; the touch layout can do something else there. Where nothing opens, lifting
+  the finger is still a tap. The menu has items of 40 dp then.
 - **While a slider moves** the picture has at most 1.75 megapixels (`pictureSize()`), on Android only.
 - **Off or explained:** deleting (no recycle bin yet), showing a file in a file manager, finding cameras and cards. A card can be chosen as a folder.
 - **An emulator** with an ARM64 app and the graphics card of the computer is good for trying everything except speed, memory and the driver.

@@ -33,6 +33,8 @@ public:
     void show(DescribeDialog describe, std::optional<std::string> input = {});
     /// A context menu. It closes before an item runs. The place is in pixels.
     void showMenu(std::vector<MenuItem> items, model::Point place);
+    /// Context menus have higher items for a finger from now on.
+    void setForFingers(bool is_for_fingers);
     /// The drop-down list of a control of any document. The control has the class "open" meanwhile.
     void showList(Rml::Element & control, std::vector<MenuItem> items);
     /// Stays open when an item is chosen. The function is called before each frame.

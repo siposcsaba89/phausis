@@ -232,6 +232,11 @@ void Dialogs::showMenu(std::vector<MenuItem> items, model::Point place)
     m_place = place;
 }
 
+void Dialogs::setForFingers(bool is_for_fingers)
+{
+    m_document->SetClass("fingers", is_for_fingers);
+}
+
 void Dialogs::showList(Rml::Element & control, std::vector<MenuItem> items)
 {
     openMenu(std::move(items));
