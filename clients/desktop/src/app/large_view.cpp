@@ -226,14 +226,19 @@ void LargeView::prepare()
     m_version = version;
     if (!is_same)
         startPhoto();
+    askForPreviews();
+    m_is_missing = isPreviewMissing();
+    takePictures();
+}
+
+void LargeView::askForPreviews()
+{
     std::vector<PreviewPictures::Wanted> pictures;
-    if (hasPreview(current))
-        pictures.push_back(wanted(current));
+    if (hasPreview(m_photo))
+        pictures.push_back(wanted(m_photo));
     if (const std::optional<int> next = m_gallery.neighbour(m_direction); next && m_reads_ahead && hasPreview(*next))
         pictures.push_back(wanted(*next));
     m_pictures.want(pictures);
-    m_is_missing = isPreviewMissing();
-    takePictures();
 }
 
 void LargeView::takePictures()
@@ -252,7 +257,6 @@ void LargeView::takePictures()
     std::optional<FinishedPicture> made = m_rendered.take();
     if (!made)
         return;
-    m_has_rendered = true;
     const bool is_whole = made->render.region == model::Rect();
     if (!show(std::move(*made->picture), is_whole ? gpu::PictureSide::Large : gpu::PictureSide::LargeDetail))
         return;
@@ -267,7 +271,7 @@ void LargeView::painted()
     if (!m_is_open || m_reads_ahead || !isShown() || !system::hasSpareMemory())
         return;
     m_reads_ahead = true;
-    prepare();
+    askForPreviews();
 }
 
 void LargeView::update()
@@ -320,6 +324,14 @@ void LargeView::takeThumbnails()
     }
 }
 
+void LargeView::forgetElements()
+{
+    m_document = nullptr;
+    m_canvas = nullptr;
+    m_picture_element = m_detail_element = nullptr;
+    m_thumbnail_element = nullptr;
+}
+
 void LargeView::findElements()
 {
     Rml::ElementDocument & document = m_shared.ui.document();
@@ -350,8 +362,11 @@ bool LargeView::sync()
     if (is_rendering)
         m_rendered.open({photo().stamp.path}, photo().version);
     m_view.setPhotoSize(photoSize());
-    if (is_rendering)
+    if (is_rendering && !m_view.isMoving())
+    {
         m_rendered.request(m_view);
+        m_has_rendered = true;
+    }
     const bool is_placed = place();
     return m_filmstrip.show(m_gallery, [this](int photo) { return storeOf(photo, true); }) || is_placed;
 }
@@ -378,7 +393,7 @@ bool LargeView::place()
     const PixelRect whole = m_view.place({});
     const bool has_picture = m_shown || m_has_whole;
     m_picture_element->place(has_picture ? outlineOf(whole) : PictureOutline());
-    m_detail_element->place(m_detail && !m_view.isFit() ? outlineOf(m_view.place(*m_detail)) : PictureOutline());
+    m_detail_element->place(m_detail && !showsWhole() ? outlineOf(m_view.place(*m_detail)) : PictureOutline());
     ThumbnailStore * store = has_picture ? nullptr : storeOf(m_photo, true);
     const ThumbnailStore::Slot * slot = store ? store->find(m_photo) : nullptr;
     if (!slot || !slot->place)

@@ -55,7 +55,7 @@ double View::fitZoom() const
 
 double View::zoom() const
 {
-    return m_zoom > 0.0 ? m_zoom : fitZoom();
+    return std::max(m_zoom, fitZoom());
 }
 
 bool View::isFit() const

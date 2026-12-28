@@ -37,3 +37,15 @@ TEST(OverviewMap, MovesTheViewAndHidesWhenThePhotoFits)
     map.turnOn(false);
     EXPECT_FALSE(map.place());
 }
+
+TEST(View, APhotoWithFewerPixelsIsNotSmallerThanTheWindow)
+{
+    desktop::View view;
+    view.setCanvas({1200, 800});
+    view.setPhoto({4000, 6000});
+    view.zoomBy(1.2, {600.0f, 400.0f});
+    for (int i = 0; i < 100; ++i)
+        view.animate(20.0);
+    view.setPhotoSize({3000, 2000});
+    EXPECT_EQ(view.place({}).width, 1200);
+}

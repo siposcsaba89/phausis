@@ -27,6 +27,8 @@ public:
     void addActions(Actions & actions) override;
     void describe(WindowContent & content) const override;
     void update() override;
+    /// The window has a new document.
+    void forgetElements();
 
     /// Does nothing without a current photo.
     void open();
@@ -49,7 +51,7 @@ public:
     void holdKey(bool is_held);
     /// The shown photo is getting this mark, so the next one can come.
     void marked(const core::MarkPatch & patch);
-    /// The renderer has had a photo of this view since forgetRendered().
+    /// The renderer was asked for a photo of this view since forgetRendered().
     bool hasRendered() const { return m_has_rendered; }
     void forgetRendered() { m_has_rendered = false; }
     const Filmstrip & filmstrip() const { return m_filmstrip; }
@@ -65,7 +67,7 @@ public:
     /// The picture stored in the file is on the screen, not only the thumbnail.
     bool showsPreview() const { return m_shown != nullptr; }
     /// What is visible comes from the renderer.
-    bool showsRendered() const { return m_view.isFit() ? m_has_whole : m_detail.has_value(); }
+    bool showsRendered() const { return showsWhole() ? m_has_whole : m_detail.has_value(); }
 private:
     const GalleryPhoto & photo() const;
     bool hasPreview(int photo) const;
@@ -77,7 +79,10 @@ private:
     bool needsRendering() const;
     /// The visible picture is as sharp as it gets.
     bool isFinal() const;
+    /// Also when a photo with fewer pixels than the window is not at fit.
+    bool showsWhole() const { return m_view.region() == model::Rect(); }
     void startPhoto();
+    void askForPreviews();
     void takePictures();
     model::Size photoSize() const;
     /// True when an element has to be updated again.

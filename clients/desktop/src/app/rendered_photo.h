@@ -30,7 +30,6 @@ public:
     /// Nothing is on its way.
     bool isIdle() const;
     /// The photo cannot be rendered.
-    bool hasFailed() const { return m_has_failed; }
 private:
     struct Opened
     {

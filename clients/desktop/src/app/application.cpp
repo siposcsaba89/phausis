@@ -377,6 +377,7 @@ void Application::reloadWindow()
     if (!m_ui->reload())
         return;
     m_explorer->moveTo(m_ui->document());
+    m_large->forgetElements();
     m_dialogs->pullToFront();
     m_flow->showAgain();
 }
