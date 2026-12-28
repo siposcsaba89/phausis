@@ -64,17 +64,17 @@
     <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'" data-class-spotting="tool == 'spots'">
         <div class="frame">
             <photo id="behind" class="ready"/>
-            <photo id="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
-            <crop id="crop" data-event-mousedown="press_photo"/>
+            <photo id="photo" touch="free" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
+            <crop id="crop" touch="free" data-event-mousedown="press_photo"/>
             <spots id="spots"/>
             <div class="badge side" id="side-before">[[editor.side_before]]</div>
             <div class="badge side" id="side-after">[[editor.side_after]]</div>
-            <div id="map" class="overview" data-event-mousedown="press_photo" data-event-mousescroll="wheel_photo">
+            <div id="map" class="overview" touch="free" data-event-mousedown="press_photo" data-event-mousescroll="wheel_photo">
                 <photo class="ready"/>
                 <div class="edge"/>
                 <div class="visible"><div/></div>
             </div>
-            <div id="compare-line" data-event-mousedown="press_compare_line" data-event-dblclick="centre_compare_line" data-event-mousescroll="wheel_photo">
+            <div id="compare-line" touch="free" data-event-mousedown="press_compare_line" data-event-dblclick="centre_compare_line" data-event-mousescroll="wheel_photo">
                 <div class="stroke"/>
                 <div class="handle"><icon name="split_handle"/></div>
             </div>
@@ -163,7 +163,7 @@
                         <button data-class-on="curve_background == 'off'" data-event-click="choose_curve_background('off')">[[curve.off]]<div class="tip">[[curve.off_tip]]</div></button>
                     </div>
                 </div>
-                <curve id="curve" data-event-mousedown="press_curve" data-event-dblclick="double_click_curve" data-event-keydown="curve_key" data-event-keyup="arrow_key_up">
+                <curve id="curve" touch="curve" data-event-mousedown="press_curve" data-event-dblclick="double_click_curve" data-event-keydown="curve_key" data-event-keyup="arrow_key_up">
                     <div class="readout" data-class-active="curve_input != ''">
                         <span class="values">{{curve_input}} <icon name="next"/> {{curve_output}}</span>
                         <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
@@ -192,7 +192,7 @@
                         <label data-event-dblclick="reset(angle.name)">{{angle.label}}</label>
                         <input class="value" type="text" data-attr-param="angle.name" data-event-blur="leave_text(angle.name)" data-event-keydown="text_key(angle.name)" data-event-keyup="arrow_key_up"/>
                     </div>
-                    <div class="slider" data-event-mousedown="press(angle.name)" data-event-dblclick="reset(angle.name)">
+                    <div class="slider" touch="sideways" data-event-mousedown="press(angle.name)" data-event-dblclick="reset(angle.name)">
                         <div class="rail">
                             <div class="fill" data-style-left="angle.fill_start * 100 + '%'" data-style-width="angle.fill_size * 100 + '%'"/>
                             <div class="thumb" data-style-left="angle.position * 100 + '%'"/>
@@ -341,7 +341,7 @@
             <icon name="photo"/>
             <div class="size-slider range">
                 <div class="rail"/>
-                <input type="range" min="140" max="380" step="4" data-value="cell_size"/>
+                <input type="range" touch="sideways" min="140" max="380" step="4" data-value="cell_size"/>
             </div>
             <icon class="large" name="photo"/>
             <button id="screen-button" data-event-click="act('screen_colours')"><icon name="screen"/><div class="tip">[[screen.title]]</div></button>
@@ -372,7 +372,7 @@
 </div>
 <div id="large" class="view" data-class-active="is_large">
     <div class="shown">
-        <div id="large-photo" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div>
+        <div id="large-photo" touch="free" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div>
         <div id="large-top" data-class-hovered="title_bar_hovered">
             <button class="tool back" data-event-click="act('large_view')"><icon name="back"/>[[large.back]]<div class="tip">[[large.back_tip]]</div></button>
             <div class="badge" data-if="large_sign != ''"><icon name="edit" data-if="large_edited"/>{{large_sign}}</div>
@@ -419,7 +419,7 @@
 </div>
 <div id="beside" class="view" data-class-active="is_side_by_side">
     <div class="shown">
-        <div id="beside-photos" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><div class="place"><div class="area"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="badge"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div><div class="caption"><div class="name"/><icon class="changed" name="edit"/><stars/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div></div></div>
+        <div id="beside-photos" touch="free" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><div class="place"><div class="area"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="badge"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div><div class="caption"><div class="name"/><icon class="changed" name="edit"/><stars/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div></div></div>
         <div id="beside-top" data-class-hovered="title_bar_hovered">
             <button class="tool back" data-event-click="act('side_by_side')"><icon name="back"/>[[button.back]]<div class="tip">[[beside.back_tip]]</div></button>
             <div class="window-buttons" data-if="own_title_bar">

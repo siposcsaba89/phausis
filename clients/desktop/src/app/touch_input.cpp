@@ -1,0 +1,129 @@
+#include <app/touch_input.h>
+
+#include <cmath>
+#include <utility>
+#include <RmlUi/Core/ComputedValues.h>
+#include <RmlUi/Core/Context.h>
+#include <RmlUi/Core/Element.h>
+#include <SDL3/SDL_timer.h>
+
+namespace desktop
+{
+namespace
+{
+double milliseconds(uint64_t nanoseconds)
+{
+    return double(nanoseconds) * 1e-6;
+}
+}
+
+TouchInput::TouchInput(Rml::Context & context, Mouse mouse, std::function<TouchTarget(model::Point)> on_curve) :
+    m_context(context), m_mouse(std::move(mouse)), m_on_curve(std::move(on_curve))
+{
+}
+
+bool TouchInput::take(const SDL_Event & event)
+{
+    if (event.type != SDL_EVENT_FINGER_DOWN && event.type != SDL_EVENT_FINGER_MOTION && event.type != SDL_EVENT_FINGER_UP &&
+        event.type != SDL_EVENT_FINGER_CANCELED)
+        return false;
+    const SDL_TouchFingerEvent & touch = event.tfinger;
+    const bool comes_as_mouse_too = touch.touchID == SDL_MOUSE_TOUCHID || touch.touchID == SDL_PEN_TOUCHID;
+    if (comes_as_mouse_too || (m_finger ? *m_finger != touch.fingerID : event.type != SDL_EVENT_FINGER_DOWN))
+        return true;
+    const Rml::Vector2i window = m_context.GetDimensions();
+    const model::Point point{touch.x * float(window.x), touch.y * float(window.y)};
+    const double time = milliseconds(touch.timestamp);
+    if (event.type == SDL_EVENT_FINGER_DOWN)
+    {
+        m_finger = touch.fingerID;
+        Rml::Element * const element = m_context.GetElementAtPoint({point.x, point.y});
+        Rml::Element * const scrolled = element ? element->GetClosestScrollableContainer() : nullptr;
+        m_scrolled = scrolled ? scrolled->GetObserverPtr() : Rml::ObserverPtr<Rml::Element>();
+        m_rest = 0.0f;
+        m_gesture.setScale(m_context.GetDensityIndependentPixelRatio());
+        m_gesture.down(point, targetAt(point, element), time);
+        return true;
+    }
+    if (event.type == SDL_EVENT_FINGER_MOTION)
+        follow(m_gesture.move(point, time));
+    else
+    {
+        m_finger.reset();
+        follow(event.type == SDL_EVENT_FINGER_UP ? m_gesture.up(point, time) : m_gesture.cancel());
+    }
+    return true;
+}
+
+void TouchInput::stop()
+{
+    m_finger.reset();
+    follow(m_gesture.cancel());
+}
+
+bool TouchInput::isRunningOn() const
+{
+    return m_gesture.isRunningOn();
+}
+
+void TouchInput::runOn()
+{
+    if (m_gesture.isRunningOn())
+        scrollBy(m_gesture.runOn(milliseconds(SDL_GetTicksNS())));
+}
+
+TouchTarget TouchInput::targetAt(model::Point point, Rml::Element * element) const
+{
+    bool can_be_dragged = false;
+    for (; element; element = element->GetParentNode())
+    {
+        const Rml::String touch = element->GetAttribute<Rml::String>("touch", "");
+        if (touch == "sideways")
+            return TouchTarget::Sideways;
+        if (touch == "free")
+            return TouchTarget::Free;
+        if (touch == "curve")
+            return m_on_curve(point);
+        can_be_dragged |= element->GetTagName() == "scrollbarvertical" ||
+            element->GetComputedValues().drag() != Rml::Style::Drag::None;
+    }
+    return can_be_dragged ? TouchTarget::Free : TouchTarget::Scroll;
+}
+
+void TouchInput::follow(const TouchAction & action)
+{
+    switch (action.kind)
+    {
+    case TouchAction::Kind::None: break;
+    case TouchAction::Kind::Tap:
+        m_mouse.move(action.start);
+        m_mouse.button(true, action.taps);
+        m_mouse.button(false, action.taps);
+        break;
+    case TouchAction::Kind::Press:
+        m_mouse.move(action.start);
+        m_mouse.button(true, 1);
+        m_mouse.move(action.point);
+        break;
+    case TouchAction::Kind::Move: m_mouse.move(action.point); break;
+    case TouchAction::Kind::Release:
+        m_mouse.move(action.point);
+        m_mouse.button(false, 1);
+        break;
+    case TouchAction::Kind::Scroll: scrollBy(action.distance); break;
+    }
+}
+
+void TouchInput::scrollBy(float distance)
+{
+    const float whole = std::trunc(m_rest += distance);
+    m_rest -= whole;
+    if (whole == 0.0f)
+        return;
+    const float before = m_scrolled ? m_scrolled->GetScrollTop() : 0.0f;
+    if (m_scrolled)
+        m_scrolled->SetScrollTop(before + whole);
+    if (!m_scrolled || m_scrolled->GetScrollTop() == before)
+        m_gesture.stopRunningOn();
+}
+}

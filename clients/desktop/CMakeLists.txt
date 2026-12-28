@@ -111,6 +111,8 @@ add_library(desktop_logic STATIC
     src/logic/spot_tool.cpp
     src/logic/spot_tool.h
     src/logic/texts.cpp
+    src/logic/touch_gesture.cpp
+    src/logic/touch_gesture.h
     src/logic/texts.h
     src/logic/thumbnail_loader.cpp
     src/logic/thumbnail_loader.h
@@ -323,6 +325,8 @@ add_library(desktop_app STATIC
     src/app/thumbnail_element.h
     src/app/tone_source.cpp
     src/app/tone_source.h
+    src/app/touch_input.cpp
+    src/app/touch_input.h
     src/app/ui.cpp
     src/app/ui.h
     src/app/view_thumbnails.cpp
@@ -473,6 +477,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_selection.cpp
         tests/test_side_by_side.cpp
         tests/test_texts.cpp
+        tests/test_touch.cpp
         tests/test_window_logic.cpp
     )
     if (NOT WIN32)

@@ -21,7 +21,7 @@
                 <div data-for="choice : control.choices"><button data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label | rml}}</button></div>
             </div>
         </div>
-        <div class="slider" data-if="control.kind == 'slider'" data-event-mousedown="press(control.name)" data-event-dblclick="reset(control.name)">
+        <div class="slider" touch="sideways" data-if="control.kind == 'slider'" data-event-mousedown="press(control.name)" data-event-dblclick="reset(control.name)">
             <div class="rail">
                 <div class="fill" data-style-left="control.fill_start * 100 + '%'" data-style-width="control.fill_size * 100 + '%'"/>
                 <div class="thumb" data-style-left="control.position * 100 + '%'"/>

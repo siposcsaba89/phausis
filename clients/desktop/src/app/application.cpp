@@ -187,6 +187,7 @@ model::Result<void> Application::start()
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
+    connectTouch();
     m_dialogs = Dialogs::create(m_ui->context(), *m_graphics, m_texts);
     if (!m_dialogs)
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
@@ -486,7 +487,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     {
         if (m_prepared)
             wait = std::min(wait, m_hold_until - now());
-        else if (m_reasons.any() || shownView().isMoving())
+        else if (m_reasons.any() || shownView().isMoving() || m_touch->isRunningOn())
             wait = 0.0;
         else
         {
@@ -552,6 +553,11 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     }
     if (shownView().isMoving())
         m_reasons.add(DrawReason::Zoom);
+    if (!m_prepared && m_touch->isRunningOn())
+    {
+        m_touch->runOn();
+        m_reasons.add(DrawReason::Pointer);
+    }
     if (!m_prepared && (m_flow->hasNewPicture() || m_flow->hasSmallPictures()))
         m_reasons.add(DrawReason::Picture);
     if (isWaitingForPhoto())
@@ -1012,6 +1018,7 @@ void Application::drawNow()
 
 void Application::leaveScreen()
 {
+    m_touch->stop();
     stopPointer();
     finishEdits();
     m_explorer->save();
@@ -1062,6 +1069,8 @@ void Application::handle(SDL_Event & event)
         return;
     const SlowNote note("Handling an input");
     m_idle_thumbnails->pause();
+    if (m_touch->take(event))
+        return m_reasons.add(DrawReason::Pointer);
     for (const auto & part : m_parts)
         part->handle(event);
     switch (event.type)
@@ -1102,9 +1111,6 @@ void Application::handle(SDL_Event & event)
         }
         [[fallthrough]];
     case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-    case SDL_EVENT_FINGER_DOWN:
-    case SDL_EVENT_FINGER_MOTION:
-    case SDL_EVENT_FINGER_UP:
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
         if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
         {
@@ -1130,6 +1136,7 @@ void Application::handle(SDL_Event & event)
         m_reasons.add(DrawReason::WindowState);
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
+        m_touch->stop();
         stopPointer();
         hideLabel();
         finishKeys();
@@ -1235,6 +1242,29 @@ void Application::stopPointer()
         m_reasons.add(DrawReason::Zoom);
     m_panning.reset();
     m_pick.reset();
+}
+
+void Application::connectTouch()
+{
+    const SDL_MouseID mouse = m_options.only_input_from.value_or(SDL_TOUCH_MOUSEID);
+    const SDL_WindowID window = SDL_GetWindowID(m_window.get());
+    const auto place = std::make_shared<model::Point>();
+    const auto move = [this, mouse, window, place](model::Point point) {
+        const float density = SDL_GetWindowPixelDensity(m_window.get());
+        *place = {point.x / density, point.y / density};
+        SDL_Event event{.motion = {.type = SDL_EVENT_MOUSE_MOTION, .windowID = window, .which = mouse, .state = SDL_BUTTON_LMASK,
+            .x = place->x, .y = place->y}};
+        handle(event);
+    };
+    const auto button = [this, mouse, window, place](bool is_down, int clicks) {
+        SDL_Event event{.button = {.type = is_down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP, .windowID = window,
+            .which = mouse, .button = SDL_BUTTON_LEFT, .down = is_down, .clicks = Uint8(clicks), .x = place->x, .y = place->y}};
+        handle(event);
+    };
+    m_touch = std::make_unique<TouchInput>(m_ui->context(), TouchInput::Mouse{move, button}, [this](model::Point point) {
+        const bool is_on_point = findPoint(m_curve->points(), m_ui->pointerOnCurve(point.x, point.y)).has_value();
+        return is_on_point ? TouchTarget::Free : TouchTarget::Scroll;
+    });
 }
 
 void Application::setTool(Tool tool, bool keep)

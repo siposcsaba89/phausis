@@ -36,6 +36,7 @@
 #include "app/resting_photo.h"
 #include "app/screen_colour_tasks.h"
 #include <app/side_by_side_view.h>
+#include <app/touch_input.h>
 #include "app/ui.h"
 #include "gpu/graphics.h"
 #include "logic/key_table.h"
@@ -242,6 +243,7 @@ private:
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
     void stopPointer();
+    void connectTouch();
     /// Without a photo that can be changed there is only Tool::None. Leaving the crop tool commits the crop.
     void setTool(Tool tool, bool keep = true);
     void leaveCrop();
@@ -343,6 +345,7 @@ private:
     std::optional<model::Point> m_pick; /// the pressed point of a tool that takes clicks, until the pointer moves away from it
     std::string m_help;
     LabelTimer m_label;
+    std::unique_ptr<TouchInput> m_touch;
     /// The dialog answers from another thread, perhaps after the end of the window.
     std::shared_ptr<std::atomic<bool>> m_dialog_open = std::make_shared<std::atomic<bool>>(false);
     std::optional<model::Size> m_image_size;
