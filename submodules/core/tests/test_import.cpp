@@ -6,7 +6,7 @@
 #include <core/local_time.h>
 #include <core/photo_import.h>
 #include "workspace_support.h"
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 #include "../src/import_places_linux.h"
 #endif
 
@@ -594,7 +594,7 @@ TEST_F(Import, OnARealDisk)
     fs::remove_all(folder);
 }
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 TEST(LinuxImportPlaces, AreCardsAndCamerasWithPhotosOnly)
 {
     const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_places_{}",

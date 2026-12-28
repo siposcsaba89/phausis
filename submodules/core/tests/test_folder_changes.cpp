@@ -68,7 +68,7 @@ TEST(FoldersOnTheDisk, OnlyEmptyOnesAreRemoved)
     fs::remove_all(root);
 }
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 TEST(RecycleBinOnTheDisk, KeepsFilesOfTheSameNameAndWhereTheyWere)
 {
     const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_trash_{}",
