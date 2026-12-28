@@ -27,6 +27,7 @@ class FolderReader {
         String name;
         boolean folder;
         long size;
+        long changed;
 
         boolean isRaw() {
             return !folder && name.toLowerCase(Locale.ROOT).matches(RAW);
@@ -46,7 +47,7 @@ class FolderReader {
                 entry.name = rows.getString(1);
                 entry.folder = Document.MIME_TYPE_DIR.equals(rows.getString(2));
                 entry.size = rows.getLong(3);
-                rows.getLong(4);
+                entry.changed = rows.getLong(4);
                 rows.getInt(5);
                 entries.add(entry);
             }
@@ -92,4 +93,7 @@ class FolderReader {
 
     /** Nanoseconds to open, to read the first MB and to read all, then the bytes. A path, or the number of an open file. */
     static native long[] read(String path, int file);
+
+    /** The names in an open folder in UTF-8, null when they cannot be read. */
+    static native byte[][] names(int folder);
 }

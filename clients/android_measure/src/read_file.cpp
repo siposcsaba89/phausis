@@ -1,6 +1,8 @@
 #include <cerrno>
 #include <chrono>
+#include <string>
 #include <vector>
+#include <dirent.h>
 #include <fcntl.h>
 #include <jni.h>
 #include <unistd.h>
@@ -48,4 +50,36 @@ extern "C" JNIEXPORT jlongArray JNICALL Java_com_pixellight_measure_FolderReader
     if (count < 0)
         return toArray(java, {error});
     return toArray(java, {opened, first ? first : all, all, bytes});
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL Java_com_pixellight_measure_FolderReader_names(JNIEnv * java, jclass, jint folder)
+{
+    DIR * const entries = ::fdopendir(::dup(folder));
+    if (!entries)
+        return nullptr;
+    ::rewinddir(entries);
+    std::vector<std::string> names;
+    while (true)
+    {
+        errno = 0;
+        const dirent * const entry = ::readdir(entries);
+        if (!entry)
+            break;
+        if (const std::string name = entry->d_name; name != "." && name != "..")
+            names.push_back(name);
+    }
+    const bool failed = errno != 0;
+    ::closedir(entries);
+    if (failed)
+        return nullptr;
+    const jobjectArray array = java->NewObjectArray(static_cast<jsize>(names.size()), java->FindClass("[B"), nullptr);
+    for (jsize i = 0; i < static_cast<jsize>(names.size()); ++i)
+    {
+        const jsize length = static_cast<jsize>(names[i].size());
+        const jbyteArray name = java->NewByteArray(length);
+        java->SetByteArrayRegion(name, 0, length, reinterpret_cast<const jbyte *>(names[i].data()));
+        java->SetObjectArrayElement(array, i, name);
+        java->DeleteLocalRef(name);
+    }
+    return array;
 }

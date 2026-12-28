@@ -66,6 +66,7 @@ class FolderPage {
         addButton(column, "4. 1000 próbafájl készítése és listázása", () -> start(this::makePhotos));
         addButton(column, "5. Biztonságos mentés próbája", () -> start(this::trySaving));
         addButton(column, "6. Próbamappa törlése", () -> start(this::remove));
+        addButton(column, "7. Listázási módok összehasonlítása", () -> start(this::compareListing));
         status = addText(column, 20);
         text = addText(column, 16);
         text.setTextIsSelectable(true);
@@ -141,7 +142,7 @@ class FolderPage {
     private void showState() {
         boolean writable = tree != null && TestFolder.allowedIn(tree);
         for (int i = 0; i < buttons.size(); ++i)
-            buttons.get(i).setEnabled(i == 0 || i == 5 || tree != null && (i < 3 || writable));
+            buttons.get(i).setEnabled(i == 0 || i == 5 || tree != null && (i < 3 || i == 6 || writable));
         place.setText(tree == null ? "Még nincs mappa kiválasztva." : "A kiválasztott mappa helye: " + FolderReader.kind(activity, tree)
             + (writable ? "" : ". Itt csak listázni és olvasni lehet, írni nem."));
         status.setText("Kész.");
@@ -219,6 +220,27 @@ class FolderPage {
         for (File entry : entries == null ? new File[0] : entries)
             Files.readAttributes(entry.toPath(), java.nio.file.attribute.BasicFileAttributes.class);
         report("Ugyanez közvetlen úton: %d elem, %.0f ms", entries == null ? -1 : entries.length, since(start));
+    }
+
+    private void compareListing() throws IOException {
+        heading("Listázási módok: a kiválasztott mappa");
+        new ListingTrial(resolver, tree, DocumentsContract.getTreeDocumentId(tree), this::report).run();
+        TestFolder own = TestFolder.allowedIn(tree) ? TestFolder.open(resolver, tree, TestFolder.mark(activity), false) : null;
+        TestFolder photos = own == null ? null : own.subfolder(own.named("sok"), false);
+        if (photos == null) {
+            report("Az 1000 próbafájl nincs meg. Ha azzal is mérnéd, előbb a 4. gomb kell");
+            return;
+        }
+        heading("Listázási módok: az 1000 próbafájl");
+        ListingTrial trial = new ListingTrial(resolver, tree, photos.document(), this::report);
+        trial.run();
+        long[] before = trial.folderTimes();
+        android.os.SystemClock.sleep(2100);
+        String name = photos.named("valtozas.xmp");
+        photos.create(name, new byte[16], step -> {});
+        long[] after = trial.folderTimes();
+        photos.delete(name);
+        report("Új fájl után a mappa ideje változott-e: lekérdezve %s, útvonallal %s", before[0] != after[0] ? "igen" : "nem", before[1] != after[1] ? "igen" : "nem");
     }
 
     private int collect(List<FolderReader.Entry> files) throws IOException {

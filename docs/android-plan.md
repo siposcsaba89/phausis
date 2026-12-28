@@ -326,6 +326,7 @@ adb exec-out run-as com.pixellight.app cat files/folder_trial.txt
 | 4. 1000 próbafájl készítése és listázása | Makes 1,000 files of 1 KB in the test folder and lists them |
 | 5. Biztonságos mentés próbája | What happens when a name exists, 20 safe saves, and a save that is killed after each step (`SaverProvider` is a process of its own that ends itself) and then repaired |
 | 6. Próbamappa törlése | The test folders in all picked folders |
+| 7. Listázási módok összehasonlítása | The ways to list, five times each, in the picked folder and in the 1,000 files of button 4. It works without the permission for all files, and proves the ways with paths only without it |
 
 **The owner's files are safe by construction.** Only `TestFolder` writes, renames and deletes. It takes names, not documents, and finds them in its own folder
 `PixelLight-proba-<mark>`. Each name must begin with the mark, which is random for each installation. A folder is deleted only when a new list of it is empty. Below `DCIM` and
@@ -373,6 +374,27 @@ A kill does not show what a power cut or a pulled drive does: `fsync` reaches th
 | Creating or renaming to an existing name | " (1)" | " (1)" | " (1)" | not offered | | |
 | A complete file, or none for a first save that was cut off, after each kill and repair | yes | yes | yes, all 10, twice. The page said "HIBA", because its check counted the folder of button 4 as a leftover; corrected | not offered | | |
 | Permission after a new start, after pulling the drive | yes, – | yes, – | | | | |
+
+**Can a list be faster?** Not the first one, or only by a third. Every later one can: about 10 ms instead of 900. Measured on the emulator (Android 16) with 1,000 small files in
+`Pictures`, no permission for all files or for photos unless named, medians of 5 to 7 runs:
+
+| Way | Time | Notes |
+|---|---|---|
+| Today's query with six columns | 930 to 1030 ms | Our own loop is 3 ms of it. The provider fills all rows before it answers, so none can be shown earlier |
+| Without `COLUMN_FLAGS` | 660 to 740 ms | Asking for still fewer columns, or keeping a `ContentProviderClient`, gives nothing more |
+| Four queries at once | 1470 to 1740 ms for all four | Helps with several folders, not with one. On the virtual card only 3030 |
+| Only the folder's own document, for its time | 3 ms | Changes when a file is created, renamed or deleted, not when one is written in place |
+| `stat` by path for 1,000 known names | 6 ms, 214 ms right after a start of Android | Gives size and time, also of `.xmp`, though `readdir` shows nothing. Seen in the source, not promised by the documentation |
+| The folder opened with `openFileDescriptor(…, "r")`, read with `readdir` | 270 to 420 ms to open, 1800 to 2400 the first time, then 1.3 ms for each reading | Names only, new files included. Opening makes Android scan the folder with all its subfolders. Not documented |
+| MediaStore with `READ_MEDIA_IMAGES` | 4 to 8 ms, paths 17 to 25 ms | No CR3, RWL, `.xmp` or edit files. Google Play wants a declaration |
+| Paths or MediaStore without a permission | 0 files | A picked folder does not open its paths for `readdir` |
+
+- **Why it is slow:** for each file `ExternalStorageProvider.isRestrictedPath` compares every folder above it with `Android/data`, `obb` and `sandbox`. That is about 30 file calls, more in deeper
+  folders (four levels more cost 100 to 200 ms). It is the same in the source of Android 17. It is skipped for USB drives, so they should be faster; not measured.
+- **Noticing changes:** `notifyChange` for the children, a kept cursor and a `FileObserver` on the path all told of new, changed, renamed and deleted files at once while the app ran.
+- **For P5:** keep the last list with ids, sizes and times, and show it at once. Then read the folder's time and `stat` the known names. Query again, without flags, when the folder's time or a
+  size or time differs, when `stat` fails, and once in the background for each folder in a session. The last one is needed because the documentation does not promise `stat`, and because
+  other systems may not change the time of a folder on a card.
 
 ## What the tablet taught us
 
