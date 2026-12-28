@@ -8,7 +8,6 @@ namespace desktop
 {
 namespace
 {
-constexpr float REACH = 14.0f;
 constexpr float OUTSIDE = 28.0f;
 constexpr float GAP = 0.01f; /// so that two points can still be told apart
 }
@@ -44,7 +43,7 @@ color::ToneCurve curveOf(CurvePoints points)
 std::optional<size_t> findPoint(const CurvePoints & points, const CurvePointer & pointer)
 {
     std::optional<size_t> nearest;
-    float distance = REACH;
+    float distance = pointer.reach;
     for (size_t i = 0; i < points.size(); ++i)
     {
         const float d = (points[i] - pointer.position).cwiseProduct(pointer.size).norm();

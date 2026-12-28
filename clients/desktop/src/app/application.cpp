@@ -13,6 +13,7 @@
 #include <render/image_version.h>
 #include <render/lens_measurement.h>
 #include "app/graphics_tasks.h"
+#include <app/editor_menu.h>
 #include "app/help_tasks.h"
 #include "app/key_press.h"
 #include "app/language_tasks.h"
@@ -28,6 +29,7 @@
 #include "logic/messages.h"
 #include "logic/photo_formats.h"
 #include "system/folders.h"
+#include <system/bars.h>
 #include "system/system.h"
 
 namespace desktop
@@ -35,7 +37,6 @@ namespace desktop
 namespace
 {
 constexpr model::Size WANTED_SIZE{1600, 900};
-constexpr model::Size SMALLEST_SIZE{820, 520};
 /// A picture that is ready within this share of the time between two images of the screen appears in the same frame as the control
 /// that changed it.
 constexpr double HOLD_SHARE = 0.72;
@@ -122,6 +123,18 @@ Application::~Application()
     m_renderer.reset();
 }
 
+const Layout & Application::layout() const
+{
+    return layoutFor(m_layouts ? m_layouts->choice() : m_options.layout, {.is_touch = m_options.is_touch_device});
+}
+
+void Application::useLayout()
+{
+    logging::fact("Layout of the window: " + std::string(layout().name));
+    m_dialogs->useLargeTargets(layout().for_touch);
+    refreshSize();
+}
+
 bool Application::createWindow()
 {
     if (!m_options.focus)
@@ -140,8 +153,8 @@ bool Application::createWindow()
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN));
     if (!m_window)
         return false;
-    SDL_SetWindowMinimumSize(m_window.get(), std::min(size.width, int(SMALLEST_SIZE.width * scale)),
-        std::min(size.height, int(SMALLEST_SIZE.height * scale)));
+    SDL_SetWindowMinimumSize(m_window.get(), std::min(size.width, int(layout().smallest.width * scale)),
+        std::min(size.height, int(layout().smallest.height * scale)));
     system::useDarkFrame(m_window.get());
     system::onEndOfSession(m_window.get(), logging::finish);
     return true;
@@ -156,6 +169,8 @@ model::Result<void> Application::start()
     m_settings = std::make_unique<common::SettingsStore>(m_options.settings_file.value_or(common::defaultSettingsFile()));
     if (m_options.language.empty())
         m_options.language = m_settings->now().language;
+    if (m_options.layout.empty())
+        m_options.layout = isLayoutChoice(m_settings->now().layout) ? m_settings->now().layout : AUTOMATIC_LAYOUT;
     m_texts.choose(bestLanguage(m_texts, m_options.language));
     m_keys = KeyTable(m_settings->now().keys);
     putKeys(m_texts, m_keys);
@@ -183,11 +198,9 @@ model::Result<void> Application::start()
         return std::unexpected(graphics.error());
     m_graphics = std::move(*graphics);
     noteScreens(m_window.get());
-    const Layout & layout = layoutFor(m_options.layout, {.is_touch = m_options.is_touch_device});
-    logging::fact("Layout of the window: " + std::string(layout.name));
     auto ui = Ui::create(m_window.get(), m_graphics->renderer(), m_graphics->picture(gpu::PictureSide::Edited),
         m_graphics->picture(gpu::PictureSide::Before), m_graphics->picture(gpu::PictureSide::Map), m_graphics->thumbnails(),
-        m_texts, layout, *this);
+        m_texts, layout(), *this);
     if (!ui)
         return std::unexpected(ui.error());
     m_ui = std::move(*ui);
@@ -195,6 +208,7 @@ model::Result<void> Application::start()
     m_dialogs = Dialogs::create(m_ui->context(), *m_graphics, m_texts);
     if (!m_dialogs)
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
+    useLayout();
     m_read_ahead = std::make_shared<ReadAhead>(common::openPhotoFiles(), std::make_shared<core::DiskFileSystem>(),
         render::measureLens);
     m_renderer = m_create_renderer(*m_graphics, m_read_ahead);
@@ -340,10 +354,15 @@ void Application::startCore(common::DataLock lock)
 void Application::startParts()
 {
     addPart<LanguageTasks>(m_texts, m_options.language);
+    std::vector<LayoutTasks::Choice> layouts{{std::string(AUTOMATIC_LAYOUT), "layout.automatic"}};
+    for (const Layout & layout : LAYOUTS)
+        layouts.push_back({std::string(layout.name), layout.text});
+    m_layouts = &addPart<LayoutTasks>(std::move(layouts), m_options.layout);
     addPart<ScreenColourTasks>(m_window.get(), *m_graphics, m_options.screen_choice, m_options.read_screen);
     addPart<GraphicsTasks>(*m_graphics);
     m_panel = &addPart<PanelTasks>(*m_curve, m_counts, m_map);
     addPart<HelpTasks>();
+    addPart<EditorMenu>();
     addPart<SettingsWindow>(m_parts);
     auto & settings = addPart<SettingsTasks>();
     auto & presets = addPart<PresetTasks>(settings);
@@ -391,8 +410,11 @@ void Application::reloadWindow()
     m_window_is_outdated = false;
     putKeys(m_texts, m_keys);
     m_label.dismiss();
-    if (!m_ui->reload())
+    const bool is_loaded = m_ui->reload(layout());
+    m_layouts->loaded(is_loaded);
+    if (!is_loaded)
         return;
+    useLayout();
     m_explorer->moveTo(m_ui->document());
     m_large->forgetElements();
     m_side_by_side->forgetElements();
@@ -822,9 +844,9 @@ float Application::windowScale() const
     const float scale = SDL_GetWindowDisplayScale(m_window.get());
     if (scale <= 0.0f)
         return 1.0f;
-    const model::Size size = windowPixels();
+    const model::Size size = windowPixels(), smallest = layout().smallest;
     return m_options.fits_scale && size.width > 0 && size.height > 0 ?
-        std::min({scale, float(size.width) / SMALLEST_SIZE.width, float(size.height) / SMALLEST_SIZE.height}) : scale;
+        std::min({scale, float(size.width) / smallest.width, float(size.height) / smallest.height}) : scale;
 }
 
 void Application::refreshSize()
@@ -859,8 +881,14 @@ WindowContent Application::content() const
     content.shows_before = m_flow->isUnedited();
     content.tool = m_tool;
     describeCrop(content, m_texts, *m_editor, *m_crop);
-    if (m_editor->document())
-        content.spot_count = m_texts.counted("spots.count", m_editor->shownState()->spots.size());
+    if (const core::Document * document = m_editor->document())
+    {
+        const auto state = m_editor->shownState();
+        content.spot_count = m_texts.counted("spots.count", state->spots.size());
+        content.spots_changed = !state->spots.empty();
+        content.crop_changed = content.angle.changed ||
+            describeControl(m_texts, *core::findParam(model::ParamId::crop), document, state.get()).changed;
+    }
     if (const auto & counts = m_counts.current())
         describeClipping(content, m_texts, *counts);
     if (m_flow->isMissingFringes())
@@ -875,6 +903,8 @@ WindowContent Application::content() const
             showAsMissing(content.sections, model::ParamId::vignetting_correction, m_texts("lens.no_data"));
     }
     splitSections(content);
+    content.slider = controlNamed(content, m_slider);
+    content.fine = controlNamed(content, m_help);
     content.in_gallery = m_in_gallery;
     content.folders_shown = m_explorer->settings().folders_shown;
     content.info_shown = m_explorer->settings().info_shown;
@@ -937,6 +967,8 @@ void Application::prepare()
         m_editor->dismissNotice();
     m_explorer->prepare();
     m_dialogs->update();
+    if (const bool hides_bars = layout().for_touch && (!m_in_gallery || isLarge()); std::exchange(m_hides_bars, hides_bars) != hides_bars)
+        system::showBars(!hides_bars);
     m_shown_save_state = m_editor->saveState();
     m_ui->show(content());
     m_ui->update();
@@ -1226,7 +1258,7 @@ void Application::handleMotion(SDL_Event & event)
     if (m_curve->isDragging())
         m_curve->move(m_ui->pointerOnCurve(pointer.x, pointer.y));
     else if (m_editor->isChanging())
-        m_editor->moveSlider(m_ui->pointerOnSlider(pointer.x));
+        m_editor->moveSlider(m_ui->pointerOnSlider(pointer));
     const model::Point point = pointOnPhoto(pointer);
     for (PhotoTool * tool : m_photo_tools)
         if (tool->isDragging())
@@ -1253,6 +1285,7 @@ void Application::stopPointer()
 {
     m_curve->release();
     m_editor->releaseSlider();
+    m_slider.clear();
     for (PhotoTool * tool : m_photo_tools)
         tool->release();
     m_flow->comparison().line().release();
@@ -1346,6 +1379,8 @@ void Application::setTool(Tool tool, bool keep)
     m_tool = tool;
     if (!photoTool().start())
         m_tool = Tool::None;
+    if (m_tool == Tool::Crop || m_tool == Tool::Spots)
+        m_panel->closeGroup();
 }
 
 model::Point Application::pointOnPhoto(model::Point point) const
@@ -1552,6 +1587,8 @@ void Application::cancel()
         setTool(Tool::None, false);
     else if (!m_in_gallery && m_tool != Tool::Crop && m_curve->selected())
         m_curve->deselect();
+    else if (!m_in_gallery && m_tool == Tool::None && m_panel->closeGroup())
+        return;
     else if (m_in_gallery && !m_ui->isTyping() && m_gallery->selectedCount() > 1)
         m_gallery->select(m_gallery->current());
     else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
@@ -1685,7 +1722,10 @@ void Application::act(Action action)
 void Application::pressSlider(const std::string & param, float pointer, float half_thumb)
 {
     if (const auto id = idOf(param))
+    {
         m_editor->pressSlider(*id, pointer, half_thumb);
+        m_slider = m_editor->isChanging() ? param : std::string();
+    }
 }
 
 void Application::resetControl(const std::string & param)
@@ -1710,6 +1750,25 @@ void Application::toggleSection(const std::string & id)
 {
     leaveControls();
     m_panel->toggleSection(id);
+}
+
+void Application::openGroup(const std::string & id)
+{
+    if (m_tool == Tool::Crop)
+        return;
+    leaveControls();
+    setTool(Tool::None);
+    m_panel->openGroup(id);
+}
+
+void Application::resetGroup(const std::string & id)
+{
+    m_editor->reset(settingsOfGroup(id));
+}
+
+void Application::resizeSpot(int steps)
+{
+    m_spots->resizeSelected(float(steps));
 }
 
 void Application::leaveControls()

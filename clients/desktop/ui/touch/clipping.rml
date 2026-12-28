@@ -1,0 +1,5 @@
+<div class="clipping">
+    <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
+    <button class="key" data-class-on="on_mark_clipping" data-event-click="act('mark_clipping')"><icon name="clipping"/><span>[[editor.clipping]]</span></button>
+    <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
+</div>

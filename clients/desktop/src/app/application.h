@@ -27,6 +27,7 @@
 #include "app/large_view.h"
 #include "app/main_loop.h"
 #include <app/group_tasks.h>
+#include <app/layout_tasks.h>
 #include "app/mark_tasks.h"
 #include "app/next_photo.h"
 #include "app/panel_tasks.h"
@@ -153,6 +154,9 @@ private:
 
     Application(StartOptions options, CreateRenderer create_renderer);
     model::Result<void> start();
+    const Layout & layout() const;
+    /// After its document was loaded.
+    void useLayout();
     bool createWindow();
     void startCore(common::DataLock lock);
     void startPictures();
@@ -174,6 +178,9 @@ private:
     void openList(const std::string & name, Rml::Element & button) override;
     void toggleHelp(const std::string & topic) override;
     void toggleSection(const std::string & id) override;
+    void openGroup(const std::string & id) override;
+    void resetGroup(const std::string & id) override;
+    void resizeSpot(int steps) override;
     void chooseCurveBackground(const std::string & name) override;
     void enterText(const std::string & param, const std::string & text) override;
     void stepByKey(const std::string & param, int direction) override;
@@ -320,7 +327,8 @@ private:
     std::unique_ptr<IdleThumbnails> m_idle_thumbnails;
     std::unique_ptr<Shared> m_shared;
     std::vector<std::unique_ptr<Part>> m_parts;
-    PanelTasks * m_panel = nullptr; /// this and the next ones are parts
+    LayoutTasks * m_layouts = nullptr; /// this and the next ones are parts
+    PanelTasks * m_panel = nullptr;
     MarkTasks * m_marks = nullptr;
     GroupTasks * m_groups = nullptr;
     FilterTasks * m_filters = nullptr;
@@ -350,7 +358,9 @@ private:
     bool m_marks_clipping = false;
     Tool m_tool = Tool::None;
     std::optional<model::Point> m_pick; /// the pressed point of a tool that takes clicks, until the pointer moves away from it
+    bool m_hides_bars = false;
     std::string m_help;
+    std::string m_slider; /// that the pointer moves, or empty
     LabelTimer m_label;
     std::unique_ptr<TouchInput> m_touch;
     /// The dialog answers from another thread, perhaps after the end of the window.

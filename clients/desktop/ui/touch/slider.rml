@@ -1,0 +1,12 @@
+<div class="control slides" touch="sideways" grabs_anywhere="" data-attr-param="control.name" data-class-changed="control.changed" data-class-moved="control.name == slider.name" data-event-mousedown="press(control.name)">
+    <div class="row">
+        <label data-event-dblclick="reset(control.name)">{{control.label}}</label>
+        <button class="value" data-attr-topic="control.name" data-event-click="toggle_help">{{control.text}}</button>
+    </div>
+    <div class="slider" data-event-dblclick="reset(control.name)">
+        <div class="rail">
+            <div class="fill" data-style-left="control.fill_start * 100 + '%'" data-style-width="control.fill_size * 100 + '%'"/>
+            <div class="thumb" data-style-left="control.position * 100 + '%'"/>
+        </div>
+    </div>
+</div>

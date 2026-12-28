@@ -93,6 +93,20 @@
     "spots.remove": "Törlés",
     "spots.remove_tip": "A kijelölt kör törlése{hint.recycle}",
 
+    "touch.pick_hint": "Koppints egy szürke vagy fehér részre",
+    "touch.curve_hint": "Új pont: koppints a görbére. Egy pontot a közelében kezdve is húzhatsz, így az ujjad nem takarja el.",
+    "touch.remove_point": "Pont törlése",
+    "touch.spots_hint": "Koppints egy foltra, és a program egy közeli részlettel javítja ki. A körök húzással mozgathatók.",
+    "touch.smaller": "Kisebb",
+    "touch.larger": "Nagyobb",
+
+    "layout.title": "Elrendezés",
+    "layout.note": "Az „Ujjakhoz” nagyobb gombokat ad, érintőképernyőhöz.",
+    "layout.automatic": "Automatikus",
+    "layout.computer": "Számítógéphez",
+    "layout.touch": "Ujjakhoz",
+    "notice.layout_not_loaded": "Ezt az elrendezést nem sikerült betölteni, ezért marad az eddigi.",
+
     "crop.ratio": "Képarány",
     "crop.swap": "Csere",
     "crop.swap_tip": "Szélesség és magasság felcserélése",

@@ -1,0 +1,179 @@
+<rml>
+<head>
+    <title>PixelLight</title>
+    <link type="text/rcss" href="../theme.rcss"/>
+    <link type="text/rcss" href="../controls.rcss"/>
+    <link type="text/rcss" href="../layout.rcss"/>
+    <link type="text/rcss" href="../gallery.rcss"/>
+    <link type="text/rcss" href="../side_by_side.rcss"/>
+    <link type="text/rcss" href="../folders.rcss"/>
+    <link type="text/rcss" href="targets.rcss"/>
+    <link type="text/rcss" href="editor.rcss"/>
+</head>
+<body data-model="window" crop_margin="34" crop_reach="30" crop_handle="30" crop_handle_width="5" curve_reach="40" spot_reach="24" line_margin="30">
+
+<div id="topbar" data-if="!is_large &amp;&amp; !is_side_by_side" data-class-inactive="!active" data-class-editing="!in_gallery" data-class-sliding="slider.name != ''">
+    <div class="side">
+        <button class="key" data-if="!in_gallery &amp;&amp; tool != 'crop'" data-event-click="act('show_gallery')"><icon name="back"/><span>[[topbar.gallery]]</span></button>
+        <insert file="parts/gallery_title.rml"/>
+        <div class="crumb" data-if="!in_gallery &amp;&amp; has_photo &amp;&amp; tool != 'crop'">
+            <span class="strong">{{photo_name | rml}}</span>
+            <span class="save" data-class-problem="save_problem">{{save_text}}</span>
+        </div>
+        <div class="crumb" data-if="tool == 'crop'"><span class="strong">[[tools.crop]]</span></div>
+        <div class="crumb" data-if="in_gallery ? folder_name == '' : !has_photo"><span class="strong">PixelLight</span></div>
+    </div>
+    <div data-if="in_gallery"><insert file="parts/segments.rml"/></div>
+    <div class="side end">
+        <insert file="parts/gallery_tools.rml"/>
+        <div class="keys" data-if="!in_gallery &amp;&amp; !is_jpeg &amp;&amp; tool != 'crop'">
+            <button class="key" id="presets-button" data-class-off="!can_change" data-event-click="open_list('presets')"><icon name="presets"/><span class="name">[[topbar.presets]]</span></button>
+            <button class="key" id="history-button" data-class-off="!enabled_show_history" data-event-click="act('show_history')"><icon name="history"/></button>
+            <button class="key" data-class-off="!enabled_reset_all" data-event-click="act('reset_all')"><icon name="reset"/><span class="name">[[topbar.reset]]</span></button>
+            <button class="key" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="name">[[topbar.export]]</span></button>
+        </div>
+        <button class="key" data-if="!in_gallery &amp;&amp; tool != 'crop'" data-event-click="open_list('editor_more')"><icon name="more"/></button>
+        <div class="keys" data-if="in_gallery"><insert file="parts/program_buttons.rml"/></div>
+        <insert file="parts/window_buttons.rml"/>
+    </div>
+</div>
+
+<div id="content">
+<div id="editor" class="view" data-class-active="!in_gallery" data-class-open="group.id != '' || tool == 'crop' || tool == 'spots' || is_jpeg" data-class-locked="tool == 'crop'" data-class-sliding="slider.name != ''">
+    <div class="work">
+        <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'" data-class-spotting="tool == 'spots'">
+            <insert file="parts/photo_area.rml"/>
+            <div class="badges">
+                <div class="badge" data-if="badge != ''">{{badge | rml}}</div>
+                <div class="badge before" data-if="shows_before">[[editor.before]]</div>
+                <div class="badge" data-if="opening != ''">{{opening | rml}}</div>
+            </div>
+            <div class="say" data-if="tool == 'picker'"><div><span>[[touch.pick_hint]]</span><button class="key raised" data-event-click="act('pick_white_balance')"><span>[[crop.cancel]]</span></button></div></div>
+        </div>
+        <div class="bar" data-if="has_photo">
+            <div class="keys">
+                <button class="key" data-if="!is_jpeg" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/></button>
+                <button class="key" data-if="!is_jpeg" data-class-off="!enabled_redo" data-event-click="act('redo')"><icon name="redo"/></button>
+            </div>
+            <div class="keys" data-if="!is_jpeg &amp;&amp; tool != 'crop'">
+                <button class="key" data-class-on="on_show_before" data-class-off="!enabled_show_before" data-event-click="act('show_before')"><icon name="compare"/></button>
+                <button class="key" data-class-on="on_compare" data-class-off="!enabled_compare" data-event-click="act('compare')"><icon name="split"/></button>
+            </div>
+            <div class="keys" data-if="tool != 'crop'">
+                <button class="key" data-class-off="!enabled_previous" data-event-click="act('previous')"><icon name="previous"/></button>
+                <span class="position">{{position}}</span>
+                <button class="key" data-class-off="!enabled_next" data-event-click="act('next')"><icon name="next"/></button>
+            </div>
+            <div class="keys" data-if="tool != 'crop'">
+                <button class="key marks" topic="marks" data-class-off="!can_mark" data-event-click="toggle_help"><icon name="flag" data-if="on_toggle_pick"/><icon class="rejected" name="reject" data-if="on_toggle_reject"/><icon name="star" data-if="rating == 0"/><icon name="full_star" data-if="rating > 0"/><span data-if="rating > 0">{{rating}}</span></button>
+                <button class="key" data-event-click="act('toggle_zoom')"><span>100%</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel" data-class-cropping="tool == 'crop'" data-class-off="!can_change" data-class-no-photo="!has_photo" data-class-viewing="is_jpeg">
+        <insert file="parts/jpeg_viewer.rml"/>
+        <div class="scope">
+            <histogram id="histogram" topic="tones" data-event-click="toggle_help"/>
+            <insert file="touch/clipping.rml"/>
+        </div>
+        <div class="panel-head">
+            <span class="strong"><span data-if="tool == 'crop'">[[tools.crop]]</span><span data-if="tool == 'spots'">[[tools.spots]]</span><span data-if="tool != 'crop' &amp;&amp; tool != 'spots'">{{group.title}}</span></span>
+            <button class="key" data-if="tool == 'crop'" data-class-off="!enabled_reset_crop" data-event-click="act('reset_crop')"><span>[[crop.reset]]</span></button>
+            <button class="key" data-if="tool == 'spots'" data-event-click="act('toggle_spots')"><icon class="beside" name="dismiss"/><icon class="below" name="down"/></button>
+            <button class="key" data-if="group.id != ''" data-class-off="!group.changed" data-event-click="reset_group(group.id)"><icon name="reset"/></button>
+            <button class="key" data-if="group.id != ''" data-event-click="open_group(group.id)"><icon class="beside" name="dismiss"/><icon class="below" name="down"/></button>
+        </div>
+        <div class="settings">
+            <div class="cells" data-for="section : sections" data-if="section.id == group.id || (section.id == 'profile' &amp;&amp; group.id == 'colour')"><insert file="touch/group.rml"/></div>
+            <div class="cells" data-for="section : sections_below" data-if="section.id == group.id"><insert file="touch/group.rml"/></div>
+            <div class="cells curve-group" data-if="group.id == 'curve'">
+                <div class="cell"><insert file="parts/curve.rml"/></div>
+                <div class="cell" data-attr-param="curve.name">
+                    <p class="note">[[touch.curve_hint]]</p>
+                    <div class="choices">
+                        <div><button data-class-on="curve_background == 'before'" data-event-click="choose_curve_background('before')">[[curve.before]]</button></div>
+                        <div><button data-class-on="curve_background == 'before_after'" data-event-click="choose_curve_background('before_after')">[[curve.before_after]]</button></div>
+                        <div><button data-class-on="curve_background == 'off'" data-event-click="choose_curve_background('off')">[[curve.off]]</button></div>
+                    </div>
+                    <div class="two"><button class="key raised" data-class-off="curve_input == ''" data-event-click="remove_curve_point"><span>[[touch.remove_point]]</span></button></div>
+                </div>
+            </div>
+            <div class="cells spot-group" data-if="tool == 'spots'">
+                <div class="cell"><p class="note">[[touch.spots_hint]]</p></div>
+                <div class="cell">
+                    <div class="count"><span>{{spot_count}}</span><button class="key" data-class-on="on_toggle_circles" data-event-click="act('toggle_circles')"><icon name="clipping"/><span>[[spots.circles]]</span></button></div>
+                    <div class="two">
+                        <button class="key raised" data-class-off="!enabled_remove_spot" data-event-click="resize_spot(-1)"><span>[[touch.smaller]]</span></button>
+                        <button class="key raised" data-class-off="!enabled_remove_spot" data-event-click="resize_spot(1)"><span>[[touch.larger]]</span></button>
+                    </div>
+                    <div class="two"><button class="key raised" data-class-off="!enabled_remove_spot" data-event-click="act('remove_spot')"><span>[[spots.remove]]</span></button></div>
+                </div>
+            </div>
+        </div>
+        <div class="crop-panel">
+            <div class="cells">
+                <div class="cell">
+                    <div class="ratios"><button data-for="ratio : crop_ratios" data-class-on="ratio.chosen" data-event-click="choose_crop_ratio(ratio.name)">{{ratio.label}}</button></div>
+                    <div class="two">
+                        <button class="key raised" data-class-off="!enabled_swap_crop_sides" data-event-click="act('swap_crop_sides')"><icon name="swap"/><span>[[crop.swap]]</span></button>
+                        <button class="key raised" data-event-click="act('turn_left')"><icon name="turn_left"/><span>[[crop.left]]</span></button>
+                        <button class="key raised" data-event-click="act('turn_right')"><icon name="turn_right"/><span>[[crop.right]]</span></button>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div data-alias-control="angle"><insert file="touch/slider.rml"/></div>
+                    <div class="two">
+                        <button class="key raised" data-event-click="act('cancel_crop')"><span>[[crop.cancel]]</span></button>
+                        <button class="key done" data-event-click="act('finish_crop')"><span>[[crop.done]]</span></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="names" data-if="has_photo &amp;&amp; !is_jpeg">
+        <div class="name" data-for="section : sections" data-if="section.title != ''"><insert file="touch/name.rml"/></div>
+        <div class="name" data-alias-section="curve_section"><insert file="touch/name.rml"/></div>
+        <div class="name" data-for="section : sections_below"><insert file="touch/name.rml"/></div>
+        <div class="line"/>
+        <div class="name tool"><button data-class-on="on_crop" data-class-off="!enabled_crop" data-event-click="act('toggle_crop')"><icon name="crop"/><span>[[tools.crop]]</span><div class="dot" data-if="crop_changed"/></button></div>
+        <div class="name"><button data-class-on="on_spots" data-class-off="!enabled_spots" data-event-click="act('toggle_spots')"><icon name="spots"/><span>[[tools.spots]]</span><div class="dot" data-if="spots_changed"/></button></div>
+    </div>
+</div>
+
+<insert file="parts/library.rml"/>
+<insert file="parts/large.rml"/>
+<insert file="parts/beside.rml"/>
+<insert file="parts/notice.rml"/>
+</div>
+
+<div id="label" class="popup"/>
+<div id="help" class="popup" data-if="help != ''">
+    <insert file="parts/help_texts.rml"/>
+    <div data-if="fine.name != ''">
+        <p>{{fine.label}}</p>
+        <div class="fine">
+            <button class="key raised" data-event-click="step(fine.name, -1)"><span>−</span></button>
+            <input class="value" type="text" data-attr-param="fine.name" data-event-blur="leave_text(fine.name)" data-event-keydown="text_key(fine.name)" data-event-keyup="arrow_key_up"/>
+            <button class="key raised" data-event-click="step(fine.name, 1)"><span>+</span></button>
+        </div>
+        <div class="two"><button class="key raised" data-class-off="!fine.changed" data-event-click="reset(fine.name)"><icon name="reset"/><span>[[topbar.reset]]</span></button></div>
+    </div>
+    <div class="marks" data-if="help == 'marks'">
+        <stars data-attr-rating="rating" data-class-rated="rating > 0" data-event-click="click_star"/>
+        <button class="key" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/></button>
+        <button class="key reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/></button>
+    </div>
+    <div data-if="help == 'tones'">
+        <div class="choices">
+            <div><button data-class-on="!on_count_visible" data-event-click="act('count_visible')">[[editor.whole_photo]]</button></div>
+            <div><button data-class-on="on_count_visible" data-event-click="act('count_visible')">[[editor.visible_part]]</button></div>
+        </div>
+        <insert file="touch/clipping.rml"/>
+    </div>
+</div>
+<div class="slider-value" data-if="slider.name != ''">{{slider.label}}<div>{{slider.text}}</div></div>
+
+</body>
+</rml>

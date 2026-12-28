@@ -94,6 +94,20 @@
     "spots.remove": "Remove",
     "spots.remove_tip": "Remove the selected circle{hint.recycle}",
 
+    "touch.pick_hint": "Tap a grey or white area",
+    "touch.curve_hint": "New point: tap the curve. You can also drag a point from beside it, so your finger does not cover it.",
+    "touch.remove_point": "Delete point",
+    "touch.spots_hint": "Tap a spot, and the program repairs it with an area nearby. The circles can be dragged.",
+    "touch.smaller": "Smaller",
+    "touch.larger": "Larger",
+
+    "layout.title": "Layout",
+    "layout.note": "“Fingers” has larger buttons, for a touch screen.",
+    "layout.automatic": "Automatic",
+    "layout.computer": "Computer",
+    "layout.touch": "Fingers",
+    "notice.layout_not_loaded": "This layout could not be loaded, so the one before stays.",
+
     "crop.ratio": "Ratio",
     "crop.swap": "Swap",
     "crop.swap_tip": "Swap width and height",

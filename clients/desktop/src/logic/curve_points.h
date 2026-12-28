@@ -16,6 +16,7 @@ struct CurvePointer
 {
     Eigen::Vector2f position{0.0f, 0.0f};
     Eigen::Vector2f size{1.0f, 1.0f};
+    float reach = 14.0f; /// dp to a point
 };
 
 /// The same values the renderer uses.

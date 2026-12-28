@@ -86,6 +86,8 @@ public:
     /// The automatic white balance of this photo is being calculated.
     bool isMeasuring() const;
     void reset(model::ParamId id);
+    /// In one step of the history. Not for the settings of an open tool.
+    void reset(std::set<model::ParamId> ids);
     void resetAll();
     /// During a change they only cancel it. They do nothing while a tool is open.
     void undo();

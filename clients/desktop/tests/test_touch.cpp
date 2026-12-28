@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <logic/popup.h>
 #include <logic/touch_gesture.h>
 #include <logic/view.h>
 
@@ -32,6 +33,14 @@ std::vector<Kind> drag(TouchTarget target, model::Point way)
     double time = 1000.0;
     return drag(touch, target, way, time);
 }
+}
+
+TEST(Touch, TheValueIsAboveTheFingerAndInTheWindow)
+{
+    const model::Size window{1000, 800};
+    EXPECT_EQ(placeAboveFinger({500.0f, 400.0f}, 400.0f, {100.0f, 50.0f}, window, 1.0f), (model::Point{450.0f, 310.0f}));
+    EXPECT_EQ(placeAboveFinger({990.0f, 60.0f}, 60.0f, {100.0f, 50.0f}, window, 1.0f), (model::Point{892.0f, 8.0f}));
+    EXPECT_EQ(placeAboveFinger({10.0f, 430.0f}, 400.0f, {100.0f, 50.0f}, window, 1.0f), (model::Point{8.0f, 318.0f}));
 }
 
 TEST(Touch, ASliderMovesOnlyWhenTheFingerGoesSideways)

@@ -358,15 +358,19 @@ void Editor::reset(model::ParamId id)
         core::reset(m_workspace, *m_photo, {id}, core::Actor::User, report(couldNotChange));
 }
 
-void Editor::resetAll()
+void Editor::reset(std::set<model::ParamId> ids)
 {
     cancelChange();
-    if (!m_photo)
-        return;
+    if (m_photo)
+        core::reset(m_workspace, *m_photo, std::move(ids), core::Actor::User, report(couldNotChange));
+}
+
+void Editor::resetAll()
+{
     std::set<model::ParamId> all;
     for (const core::ParamInfo & info : core::paramList())
         all.insert(info.id);
-    core::reset(m_workspace, *m_photo, std::move(all), core::Actor::User, report(couldNotChange));
+    reset(std::move(all));
 }
 
 void Editor::undo()

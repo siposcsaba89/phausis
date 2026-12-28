@@ -21,6 +21,11 @@ public:
     const std::vector<std::string> & folded() const { return m_folded; }
     const SectionOrder & order() const { return m_order; }
     void toggleSection(const std::string & id);
+    /// Instead of all sections, for a layout that shows only one. The open one closes.
+    void openGroup(const std::string & id);
+    /// False when none was open.
+    bool closeGroup();
+    void describe(WindowContent & content) const override;
     /// Empty when it is not the title of a section that can be moved.
     std::vector<MenuItem> menuOf(Rml::Element * element);
     /// At the end of the program.
@@ -33,6 +38,7 @@ private:
     std::vector<std::string> m_folded{"curve", "lens"}; /// also names that only another version knows
     SectionOrder m_order; /// as it was saved, empty for the standard one
     common::EditorSettings m_saved;
+    std::string m_group; /// or empty
 
     common::EditorSettings toSave() const;
 };

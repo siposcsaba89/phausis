@@ -51,6 +51,8 @@ public:
     std::optional<core::Time> nextDeadline() const override;
     void update() override;
 
+    /// By the steps of a wheel.
+    void resizeSelected(float steps);
     void removeSelected();
     std::optional<size_t> selected() const;
     void toggleCircles();
@@ -77,6 +79,7 @@ private:
     model::Point onSensor(model::Point on_canvas) const;
     void set(const model::Spot & spot);
     void resize(float radius);
+    void resizeBy(size_t index, float steps);
 
     Editor & m_editor;
     PixelRect m_image;

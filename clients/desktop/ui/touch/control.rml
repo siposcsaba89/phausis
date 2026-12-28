@@ -1,0 +1,9 @@
+<div data-if="control.kind == 'slider'"><insert file="touch/slider.rml"/></div>
+<div class="control choice" data-class-short="control.label != section.title &amp;&amp; control.choices.size == 2" data-if="control.kind != 'slider'" data-attr-param="control.name">
+    <label data-if="control.label != section.title">{{control.label}}</label>
+    <span class="value" data-if="control.kind == 'text'">{{control.text | rml}}</span>
+    <button class="opener" data-if="control.kind == 'menu'" data-class-missing="control.missing" data-event-click="open_list(control.name)"><span class="chosen">{{control.text | rml}}</span><icon name="down"/></button>
+    <div class="choices" data-if="control.kind == 'choice'">
+        <div data-for="choice : control.choices"><button data-class-on="choice.chosen" data-event-click="choose(control.name, choice.name)">{{choice.label | rml}}</button></div>
+    </div>
+</div>

@@ -21,13 +21,13 @@ struct Section
 
 /// The standard order on the screen. Settings that are not listed appear in the last section.
 const std::vector<Section> SECTIONS{
-    {"profile", "", {model::ParamId::profile}},
+    {PROFILE_SECTION, "", {model::ParamId::profile}},
     {"white_balance", "setting.white_balance_mode",
         {model::ParamId::white_balance_mode, model::ParamId::temperature, model::ParamId::tint}},
     {"light", "section.light", {model::ParamId::exposure, model::ParamId::contrast, model::ParamId::highlights,
         model::ParamId::shadows, model::ParamId::whites, model::ParamId::blacks, model::ParamId::highlight_repair}},
     {CURVE_SECTION, "setting.tone_curve", {model::ParamId::tone_curve}},
-    {"colour", "section.colour", {model::ParamId::vibrance, model::ParamId::saturation}},
+    {COLOUR_SECTION, "section.colour", {model::ParamId::vibrance, model::ParamId::saturation}},
     {"detail", "section.detail", {model::ParamId::sharpening, model::ParamId::noise_reduction, model::ParamId::brightness_noise,
         model::ParamId::colour_noise}},
     {"lens", "section.lens",
@@ -164,6 +164,15 @@ std::vector<model::ParamId> settingsInOrder()
     for (const Section & section : SECTIONS)
         model::append(settings, settingsOf(section));
     model::append(settings, TOOL_SETTINGS);
+    return settings;
+}
+
+std::set<model::ParamId> settingsOfGroup(std::string_view id)
+{
+    std::set<model::ParamId> settings;
+    for (const Section & section : SECTIONS)
+        if (section.id == id || (section.id == PROFILE_SECTION && id == COLOUR_SECTION))
+            settings.insert_range(settingsOf(section));
     return settings;
 }
 

@@ -10,9 +10,10 @@ namespace desktop
 {
 namespace
 {
-constexpr float CROP_MARGIN = 14.0f; /// dp around the photo, for the handles
-constexpr float REACH = 12.0f; /// dp from the pointer to a frame or a circle
-constexpr float LINE_MARGIN = 17.0f; /// dp; the handle of the comparison stays on the photo
+/// In dp. A layout can say others.
+constexpr float CROP_MARGIN = 14.0f; /// around the photo, for the handles
+constexpr float REACH = 12.0f; /// from the pointer to a frame or a circle
+constexpr float LINE_MARGIN = 17.0f; /// the handle of the comparison stays on the photo
 }
 
 PictureFlow::PictureFlow(Parts parts, Callbacks callbacks) :
@@ -88,7 +89,7 @@ bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
     m_crop_view.reset();
     if (tool == Tool::Crop)
     {
-        m_crop.setCanvas(m_view.canvas(), CROP_MARGIN * m_callbacks.scale(), REACH * m_callbacks.scale());
+        m_crop.setCanvas(m_view.canvas(), m_ui.length("crop_margin", CROP_MARGIN), m_ui.length("crop_reach", REACH));
         m_crop_view = m_crop.view();
         m_ui.showCrop(m_crop.frame(), m_crop.isDragging() || m_editor.isChanging());
         model::EditState whole = *state;
@@ -99,7 +100,7 @@ bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
     }
     else
         m_view.setPhotoSize(document->imageSize(*state));
-    m_spots.setCanvas(m_view.place({}), REACH * m_callbacks.scale());
+    m_spots.setCanvas(m_view.place({}), m_ui.length("spot_reach", REACH));
     m_ui.showSpots(tool == Tool::Spots ? m_spots.marks() : std::vector<SpotMark>());
     model::RenderRequest request = document->renderRequest(state);
     request.region = m_crop_view ? model::Rect() : m_view.region();
@@ -350,7 +351,7 @@ void PictureFlow::placePicture()
     if (!m_comparison.isShown())
         return m_ui.splitPicture(std::nullopt);
     CompareLine & line = m_comparison.line();
-    line.setRoom(visiblePart(m_view.place({}), m_view.canvas()), LINE_MARGIN * m_callbacks.scale());
+    line.setRoom(visiblePart(m_view.place({}), m_view.canvas()), m_ui.length("line_margin", LINE_MARGIN));
     m_ui.splitPicture(Ui::Split{line.room(), line.position(), line.isDragging()});
 }
 

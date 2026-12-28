@@ -110,6 +110,16 @@ TEST_F(EditorTest, ADragIsOneEntryWithTheNameOfTheSetting)
     EXPECT_EQ(editor->document()->openSessions(), 0u);
 }
 
+TEST_F(EditorTest, AKnobHeldByAnywhereGoesAsFarAsTheFinger)
+{
+    openFirst();
+    editor->pressSlider(param::exposure, 0.2f, 2.0f);
+    EXPECT_EQ(exposure(), 0.0f);
+    editor->moveSlider(0.25f);
+    EXPECT_FLOAT_EQ(exposure(), 1.0f);
+    editor->releaseSlider();
+}
+
 TEST_F(EditorTest, CancelBringsTheOldValueBackAndIgnoresTheRestOfTheDrag)
 {
     openFirst();

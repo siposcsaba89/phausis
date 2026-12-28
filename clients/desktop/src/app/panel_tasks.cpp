@@ -37,6 +37,22 @@ void PanelTasks::toggleSection(const std::string & id)
         m_folded.push_back(id);
 }
 
+void PanelTasks::openGroup(const std::string & id)
+{
+    m_group = m_group == id ? std::string() : id;
+}
+
+bool PanelTasks::closeGroup()
+{
+    return !std::exchange(m_group, {}).empty();
+}
+
+void PanelTasks::describe(WindowContent & content) const
+{
+    if (!m_group.empty())
+        describeGroup(content, m_group);
+}
+
 std::vector<MenuItem> PanelTasks::menuOf(Rml::Element * element)
 {
     return sectionMenu(m_shared.texts, standardOrder(), m_order, m_shared.ui.sectionOfTitle(element),

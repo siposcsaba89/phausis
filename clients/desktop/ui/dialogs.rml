@@ -4,6 +4,7 @@
     <link type="text/rcss" href="theme.rcss"/>
     <link type="text/rcss" href="controls.rcss"/>
     <link type="text/rcss" href="dialogs.rcss"/>
+    <link type="text/rcss" href="touch/dialogs.rcss"/>
 </head>
 <body id="dialogs" data-model="dialogs">
 <div id="layer" data-if="is_dialog">

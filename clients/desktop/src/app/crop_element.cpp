@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/Mesh.h>
 #include <RmlUi/Core/MeshUtilities.h>
@@ -16,7 +17,7 @@ const Rml::Colourb LINE(255, 255, 255, 215);
 const Rml::Colourb GRID(255, 255, 255, 130);
 const Rml::Colourb GRID_SHADOW(0, 0, 0, 90); /// beside each line, for bright photos
 const Rml::Colourb HANDLE(255, 255, 255, 255);
-constexpr float HANDLE_LENGTH = 18.0f; /// dp
+constexpr float HANDLE_LENGTH = 18.0f; /// dp. A layout can say others
 constexpr float HANDLE_WIDTH = 3.0f; /// dp
 }
 
@@ -77,9 +78,12 @@ void CropElement::build(Rml::Mesh & mesh)
     fill({low.x - line, low.y}, {low.x, high.y}, LINE);
     fill({high.x, low.y}, {high.x + line, high.y}, LINE);
 
-    const float width = std::round(HANDLE_WIDTH * dp);
-    const Rml::Vector2f length(std::min(HANDLE_LENGTH * dp, m_frame.width / 4.0f),
-        std::min(HANDLE_LENGTH * dp, m_frame.height / 4.0f));
+    const auto size_of = [this, dp](const char * name, float usual) {
+        return GetOwnerDocument()->GetAttribute<float>(name, usual) * dp;
+    };
+    const float width = std::round(size_of("crop_handle_width", HANDLE_WIDTH));
+    const float handle = size_of("crop_handle", HANDLE_LENGTH);
+    const Rml::Vector2f length(std::min(handle, m_frame.width / 4.0f), std::min(handle, m_frame.height / 4.0f));
     const Rml::Vector2f middle = ((low + high) * 0.5f - length * 0.5f).Round();
     for (const bool at_end : {false, true})
     {

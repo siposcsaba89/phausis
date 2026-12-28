@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -49,6 +50,8 @@ struct Control
 };
 
 inline constexpr std::string_view CURVE_SECTION = "curve";
+inline constexpr std::string_view COLOUR_SECTION = "colour";
+inline constexpr std::string_view PROFILE_SECTION = "profile";
 /// The choices of a setting that is on or off.
 inline constexpr std::string_view SWITCH_ON = "on";
 inline constexpr std::string_view SWITCH_OFF = "off";
@@ -68,6 +71,9 @@ struct ControlSection
 SectionOrder standardOrder();
 /// Every setting in the standard order of the panel, those of the tools at the end.
 std::vector<model::ParamId> settingsInOrder();
+
+/// Of a section that is shown alone: the profile has no title, so it belongs to the colours then.
+std::set<model::ParamId> settingsOfGroup(std::string_view id);
 
 /// Every setting of the core except those of the tools, in the order on the screen. Without a document the controls
 /// have no values. Unknown names in the list of folded sections are ignored.

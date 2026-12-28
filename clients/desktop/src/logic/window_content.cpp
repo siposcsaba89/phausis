@@ -88,6 +88,29 @@ void splitSections(WindowContent & content)
     content.sections.erase(section, content.sections.end());
 }
 
+void describeGroup(WindowContent & content, std::string_view id)
+{
+    if (id == CURVE_SECTION)
+        content.group = content.curve_section;
+    for (const auto * sections : {&content.sections, &content.sections_below})
+        if (const auto section = std::ranges::find(*sections, id, &ControlSection::id); section != sections->end())
+            content.group = *section;
+    content.profile_changed = content.sections.front().changed;
+    if (id == COLOUR_SECTION)
+        content.group.changed |= content.profile_changed;
+}
+
+Control controlNamed(const WindowContent & content, std::string_view name)
+{
+    if (!name.empty() && name == content.angle.name)
+        return content.angle;
+    for (const auto * sections : {&content.sections, &content.sections_below})
+        for (const ControlSection & section : *sections)
+            if (const auto control = std::ranges::find(section.controls, name, &Control::name); control != section.controls.end())
+                return *control;
+    return {};
+}
+
 void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool)
 {
     content.curve_background = nameOf(tool.background());

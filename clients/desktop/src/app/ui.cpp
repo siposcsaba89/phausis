@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
@@ -21,6 +22,7 @@ constexpr const char * SHOWN = "shown"; /// the text a field got from us
 constexpr const char * PARAM = "param";
 constexpr const char * TOPIC = "topic"; /// of a help button and of its text
 constexpr const char * SECTION = "section";
+constexpr const char * GRABS_ANYWHERE = "grabs_anywhere"; /// a slider that never jumps to the pointer
 constexpr const char * TIP = "tip"; /// the class of the hidden text for the label of a control
 
 constexpr const char * ON = "on_"; /// before the name of an action, for its button
@@ -59,6 +61,12 @@ void setText(Rml::Element * field, const std::string & text)
 bool isWithin(Rml::Element * element, const char * selector)
 {
     return element && (element->Matches(selector) || element->Closest(selector));
+}
+
+void move(Rml::Element * element, model::Point place)
+{
+    element->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(place.x), Rml::Unit::PX));
+    element->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(place.y), Rml::Unit::PX));
 }
 
 const char * nameOf(ControlKind kind)
@@ -202,13 +210,17 @@ bool Ui::loadDocument()
     return true;
 }
 
-bool Ui::reload()
+bool Ui::reload(const Layout & layout)
 {
     leaveTextField();
     hideLabel();
     Rml::ElementDocument * old = m_document;
+    const Layout * before = std::exchange(m_layout, &layout);
     if (!loadDocument())
+    {
+        m_layout = before;
         return false;
+    }
     old->Close();
     return true;
 }
@@ -335,6 +347,16 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     bind("toggle_section", [this](Rml::Event &, const Arguments & arguments) {
         m_events.toggleSection(firstText(arguments));
     });
+    bind("open_group", [this](Rml::Event &, const Arguments & arguments) { m_events.openGroup(firstText(arguments)); });
+    bind("reset_group", [this](Rml::Event &, const Arguments & arguments) { m_events.resetGroup(firstText(arguments)); });
+    bind("step", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.stepByKey(firstText(arguments), arguments.size() > 1 ? arguments[1].Get<int>() : 0);
+        m_events.finishKeys();
+    });
+    bind("resize_spot", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.resizeSpot(arguments.empty() ? 0 : arguments[0].Get<int>());
+    });
+    bind("remove_curve_point", [this](Rml::Event &, const Arguments &) { m_events.removeCurvePoint(); });
     bind("choose_curve_background", [this](Rml::Event &, const Arguments & arguments) {
         m_events.chooseCurveBackground(firstText(arguments));
     });
@@ -486,7 +508,10 @@ void Ui::press(Rml::Event & event, const std::string & param)
         return;
     m_rail_start = rail->GetAbsoluteOffset(Rml::BoxArea::Content).x;
     m_rail_width = std::max(1.0f, rail->GetBox().GetSize().x);
-    m_events.pressSlider(param, pointerOnSlider(mouseOf(event).x), thumb->GetBox().GetSize().x * 0.5f / m_rail_width);
+    m_rail_top = rail->GetAbsoluteOffset(Rml::BoxArea::Content).y;
+    const bool grabs_anywhere = event.GetCurrentElement()->HasAttribute(GRABS_ANYWHERE);
+    m_events.pressSlider(param, pointerOnSlider({mouseOf(event).x, mouseOf(event).y}),
+        grabs_anywhere ? std::numeric_limits<float>::max() : thumb->GetBox().GetSize().x * 0.5f / m_rail_width);
 }
 
 Rml::Context & Ui::context()
@@ -526,10 +551,11 @@ void Ui::update()
     if (!m_content.in_gallery)
         refreshTextFields();
     m_context->Update();
-    if (m_content.help.empty() && !m_labelled)
+    if (m_content.help.empty() && !m_labelled && m_content.slider.name.empty())
         return;
     placeHelp();
     placeLabel();
+    placeSliderValue();
     m_context->Update();
 }
 
@@ -537,14 +563,26 @@ void Ui::placeHelp()
 {
     if (m_content.help.empty())
         return;
-    if (Rml::Element * button = m_document->QuerySelector(".help-button[topic=\"" + m_content.help + "\"]"))
-        place(m_document->GetElementById("help"), button, PopupSide::Left, HELP_GAP);
+    if (Rml::Element * button = m_document->QuerySelector("[topic=\"" + m_content.help + "\"]"))
+        place(m_document->GetElementById("help"), button, button->IsClassSet("help-button") ? PopupSide::Left : PopupSide::Below,
+            HELP_GAP);
 }
 
 void Ui::placeLabel()
 {
     if (m_labelled)
         place(m_label, m_labelled.get(), PopupSide::Below, LABEL_GAP);
+}
+
+void Ui::placeSliderValue()
+{
+    Rml::Element * value = m_content.slider.name.empty() ? nullptr : m_document->QuerySelector(".slider-value");
+    if (!value)
+        return;
+    const Rml::Vector2f size = value->GetBox().GetSize(Rml::BoxArea::Border);
+    const Rml::Vector2i window = m_context->GetDimensions();
+    move(value, placeAboveFinger(m_on_slider, m_rail_top, {size.x, size.y}, {window.x, window.y},
+        m_context->GetDensityIndependentPixelRatio()));
 }
 
 void Ui::place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap)
@@ -555,8 +593,7 @@ void Ui::place(Rml::Element * popup, Rml::Element * control, PopupSide side, flo
     const Rml::Vector2i window = m_context->GetDimensions();
     const model::Point point = placePopup({offset.x, offset.y, size.x, size.y}, {popup_size.x, popup_size.y},
         {window.x, window.y}, side, gap * m_context->GetDensityIndependentPixelRatio());
-    popup->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(point.x), Rml::Unit::PX));
-    popup->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(point.y), Rml::Unit::PX));
+    move(popup, point);
 }
 
 Rml::Element * Ui::findLabelled() const
@@ -602,6 +639,7 @@ void Ui::refreshTextFields()
                 setText(field, control.text);
         };
         refresh(m_content.angle);
+        refresh(m_content.fine);
         for (const auto * sections : {&m_content.sections, &m_content.sections_below})
             for (const ControlSection & section : *sections)
                 std::ranges::for_each(section.controls, refresh);
@@ -631,6 +669,11 @@ const Texts & Ui::texts() const
 void Ui::focusSearch()
 {
     m_document->GetElementById("search")->Focus();
+}
+
+float Ui::length(const char * name, float usual) const
+{
+    return m_document->GetAttribute<float>(name, usual) * m_context->GetDensityIndependentPixelRatio();
 }
 
 model::Size Ui::canvasSize() const
@@ -683,7 +726,9 @@ CurvePointer Ui::pointerOnCurve(float x, float y) const
     const Rml::Vector2f size = m_curve->GetBox().GetSize();
     const Rml::Vector2f place = (Rml::Vector2f(x, y) - m_curve->GetAbsoluteOffset(Rml::BoxArea::Content)) / size;
     const float dp = m_context->GetDensityIndependentPixelRatio();
-    return {{place.x, 1.0f - place.y}, {size.x / dp, size.y / dp}};
+    CurvePointer pointer{{place.x, 1.0f - place.y}, {size.x / dp, size.y / dp}};
+    pointer.reach = m_document->GetAttribute<float>("curve_reach", pointer.reach);
+    return pointer;
 }
 
 void Ui::placePicture(PictureOutline outline)
@@ -710,21 +755,17 @@ void Ui::splitPicture(const std::optional<Split> & split)
         return;
     if (is_new) // the labels get their size
         m_context->Update();
-    const auto move = [](Rml::Element * element, float left, float top) {
-        element->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(left), Rml::Unit::PX));
-        element->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(top), Rml::Unit::PX));
-    };
     const auto width = [](Rml::Element * element) { return element->GetBox().GetSize(Rml::BoxArea::Border).x; };
     const PixelRect & photo = split->photo;
     Rml::Element * line = m_document->GetElementById("compare-line");
-    move(line, split->line - width(line) * 0.5f, photo.y);
+    move(line, {split->line - width(line) * 0.5f, photo.y});
     line->SetProperty(Rml::PropertyId::Height, Rml::Property(photo.height, Rml::Unit::PX));
 
     const float gap = SIDE_GAP * m_context->GetDensityIndependentPixelRatio();
     Rml::Element * before = m_document->GetElementById("side-before"), * after = m_document->GetElementById("side-after");
     const float before_left = photo.x + gap, after_left = photo.x + photo.width - gap - width(after);
-    move(before, before_left, photo.y + gap);
-    move(after, after_left, photo.y + gap);
+    move(before, {before_left, photo.y + gap});
+    move(after, {after_left, photo.y + gap});
     before->SetClass("hidden", before_left + width(before) + gap > split->line);
     after->SetClass("hidden", after_left - gap < split->line);
 }
@@ -745,9 +786,10 @@ void Ui::showSpots(std::vector<SpotMark> marks)
     m_spots->show(std::move(marks));
 }
 
-float Ui::pointerOnSlider(float x) const
+float Ui::pointerOnSlider(model::Point point)
 {
-    return (x - m_rail_start) / m_rail_width;
+    m_on_slider = point;
+    return (point.x - m_rail_start) / m_rail_width;
 }
 
 system::TitleBar::Area Ui::titleBarArea(int x, int y) const
@@ -787,7 +829,7 @@ bool Ui::isOnCurve() const
 
 bool Ui::isInHelp() const
 {
-    return isWithin(m_context->GetHoverElement(), "#help, .help-button");
+    return isWithin(m_context->GetHoverElement(), "#help, [topic]");
 }
 
 bool Ui::isOnButton() const

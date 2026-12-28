@@ -61,11 +61,12 @@ TEST(UiFiles, OfferEverythingOrSayWhyNot)
         SCOPED_TRACE(layout.name);
         const std::string rml = readLayout(layout);
         Names left_out, known;
-        for (const LeftOut & one : layout.left_out)
-        {
-            EXPECT_TRUE(left_out.emplace(one.name).second) << one.name << " is left out twice";
-            EXPECT_FALSE(one.reason.empty()) << one.name;
-        }
+        for (const std::span<const LeftOut> list : {std::span<const LeftOut>(LEFT_OUT_EVERYWHERE), layout.left_out})
+            for (const LeftOut & one : list)
+            {
+                EXPECT_TRUE(left_out.emplace(one.name).second) << one.name << " is left out twice";
+                EXPECT_FALSE(one.reason.empty()) << one.name;
+            }
         for (const Shared & shared : sharedNames(rml))
         {
             for (const std::string & name : shared.used)
@@ -117,7 +118,8 @@ TEST(Layouts, TheChoiceGoesBeforeTheDevice)
     EXPECT_EQ(layoutFor("computer", tablet, both).name, "computer");
     EXPECT_EQ(layoutFor("tablet", computer, both).name, "tablet");
     EXPECT_EQ(layoutFor("phone", tablet, both).name, "tablet");
-    EXPECT_EQ(layoutFor(AUTOMATIC_LAYOUT, tablet).name, "computer");
+    EXPECT_EQ(layoutFor(AUTOMATIC_LAYOUT, tablet).name, "touch");
+    EXPECT_EQ(layoutFor(AUTOMATIC_LAYOUT, computer).name, "computer");
     EXPECT_TRUE(isLayoutChoice("tablet", both));
     EXPECT_FALSE(isLayoutChoice("phone", both));
 }

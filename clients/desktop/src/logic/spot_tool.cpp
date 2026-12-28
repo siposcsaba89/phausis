@@ -219,13 +219,24 @@ bool SpotTool::turnWheel(float steps, model::Point point)
         return false;
     if (m_editor.isChanging() && m_selected != found->index)
         m_editor.finishKeys();
-    m_selected = found->index;
-    if (!m_editor.isChanging() && !m_editor.beginSpot(found->index, true))
-        return true;
-    resize(spots()[found->index].radius * std::pow(WHEEL_SIZE, steps));
-    m_radius = spots()[found->index].radius;
-    m_wheel_end = std::chrono::steady_clock::now() + WHEEL_REST;
+    resizeBy(found->index, steps);
     return true;
+}
+
+void SpotTool::resizeSelected(float steps)
+{
+    if (const auto index = selected(); index && !m_drag)
+        resizeBy(*index, steps);
+}
+
+void SpotTool::resizeBy(size_t index, float steps)
+{
+    m_selected = index;
+    if (!m_editor.isChanging() && !m_editor.beginSpot(index, true))
+        return;
+    resize(spots()[index].radius * std::pow(WHEEL_SIZE, steps));
+    m_radius = spots()[index].radius;
+    m_wheel_end = std::chrono::steady_clock::now() + WHEEL_REST;
 }
 
 const char * SpotTool::cursorAt(model::Point point) const

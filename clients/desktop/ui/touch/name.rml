@@ -1,0 +1,1 @@
+<button data-class-on="section.id == group.id" data-event-click="open_group(section.id)"><icon data-attr-name="section.id"/><span>{{section.title}}</span><div class="dot" data-if="section.changed || (section.id == 'colour' &amp;&amp; profile_changed)"/></button>

@@ -436,6 +436,7 @@ change to the window itself. `--measure` and `--check-scrolling` always show it,
 `--measure-previews <folder>` reads the largest previews of two photos in each subfolder; `--measure-large-view <folder>` times the large view of the gallery,
 and `--screenshots <folder> --only-large-view <photos>` takes only its pictures; it gives marks and takes them back, so use copies.
 `--check-touch <photo>` tries two fingers and a resting finger, in a folder with at least two photos.
+`--layout=touch --touch-tour <folder for pictures> <photo>` opens every tool of the layout for fingers in both directions, saves a picture of each and changes the layout. It edits the photo.
 `--check-gallery <folder>` changes edits in that folder, so use copies; `--check-scrolling <folder>` only reads. `--cache <file>` keeps the
 thumbnails of the user out of all this.
 
@@ -2643,10 +2644,16 @@ The settings file was new for each run, because "Include subfolders" would be re
 
 ## Layouts (step T1 of the plan for two layouts)
 
-- `logic/layout.h` has the list of layouts, what each leaves out with the reason, and `ELEMENTS`, what C++ looks for in every document. There is one layout:
-  `computer`, in the folder `ui`.
+- `logic/layout.h` has the list of layouts, what each leaves out with the reason, and `ELEMENTS`, what C++ looks for in every document. There are two:
+  `computer` in the folder `ui`, and `touch` in `ui/touch` (step C3, see `touch-layout.md`).
 - The choice (`StartOptions::layout`, a name or `automatic`) and the layout in use are two things. `layoutFor()` decides from the choice and the device. An unknown
-  name counts as automatic. There is no setting for users until a second layout exists. `--layout=<name>` is for developers.
+  name counts as automatic. `app/layout_tasks.*` is the setting. It is saved only when the document could be loaded, otherwise the window keeps the layout before.
+- What both documents have is in `ui/parts`. `<insert file="parts/x.rml"/>` puts it in as text before RmlUi reads the document (`logic/insertions.*`), so it can use
+  the names of a surrounding `data-for`. The styles of the computer are loaded first, and the files in `ui/touch` change them.
+- Sizes that C++ needs are attributes of `body` (`crop_reach`, `curve_reach`, `spot_reach` and others). Without them the sizes of the computer count.
+- `grabs_anywhere` on a slider makes the knob go as far as the finger, wherever the row is touched.
+- In RmlUi, text directly in a flex container is not drawn. It needs a `span`.
+- A `data-for` over a list that becomes shorter writes warnings for the rows that go away. So all groups of the touch editor are in the document, and only one is visible.
 - `Ui` loads the `main.rml` of the layout and writes every missing element into the log. Without all of them the window does not start.
 - `tests/test_layout.cpp` compares each document with the actions, values, events and ids in the code, in both directions. A new action needs a place in every document or
   a reason in `logic/layout.h`. It does not see which child elements the views take out of a pattern, such as `.name` in a card.

@@ -2,6 +2,7 @@
 
 #include <span>
 #include <string_view>
+#include <model/image.h>
 
 namespace desktop
 {
@@ -15,9 +16,11 @@ struct LeftOut
 struct Layout
 {
     std::string_view name;
+    std::string_view text; /// the key of its name for the user
     std::string_view folder; /// of its main.rml, in the folder of the program
     bool for_touch = false;
-    std::span<const LeftOut> left_out;
+    model::Size smallest{820, 520}; /// in dp. A smaller window draws everything smaller where the system decides about its size
+    std::span<const LeftOut> left_out; /// besides LEFT_OUT_EVERYWHERE
 };
 
 struct Device
@@ -26,20 +29,21 @@ struct Device
 };
 
 inline constexpr std::string_view IN_MENU = "in the context menu";
-inline constexpr std::string_view IN_HELP = "in the list of the help button";
+inline constexpr std::string_view IN_LIST = "in the list of a button";
 inline constexpr std::string_view BY_KEY = "only for the keyboard";
+inline constexpr std::string_view SWITCHED = "one button opens and closes it";
+inline constexpr std::string_view FOR_FINGERS = "for a layout with one open section and fingers";
+inline constexpr std::string_view NO_LABEL = "fingers do not show labels";
 
-inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
+inline constexpr LeftOut LEFT_OUT_EVERYWHERE[] = {
     {"choose_settings", IN_MENU}, {"rename", IN_MENU}, {"recycle", IN_MENU}, {"ungroup", IN_MENU},
     {"rate_0", IN_MENU}, {"rate_1", IN_MENU}, {"rate_2", IN_MENU}, {"rate_3", IN_MENU}, {"rate_4", IN_MENU}, {"rate_5", IN_MENU},
     {"pick", IN_MENU}, {"reject", IN_MENU}, {"unflag", IN_MENU},
-    {"open_manual", IN_HELP}, {"problem_report", IN_HELP},
+    {"open_manual", IN_LIST}, {"problem_report", IN_LIST},
     {"full_screen", "in the settings"},
-    {"menu", "right click"},
+    {"menu", "right click, or a finger that rests"},
     {"open_selected", "double click"},
     {"search", "the search field is always visible"},
-    {"toggle_crop", "the button has crop"}, {"toggle_spots", "the button has spots"},
-    {"toggle_zoom", "the buttons have zoom_fit and zoom_full"},
     {"cancel", BY_KEY}, {"open_parent", BY_KEY}, {"select_all", BY_KEY},
     {"large_first", BY_KEY}, {"large_last", BY_KEY}, {"beside_left", BY_KEY}, {"beside_right", BY_KEY},
     {"go_left", BY_KEY}, {"go_right", BY_KEY}, {"go_up", BY_KEY}, {"go_down", BY_KEY},
@@ -48,9 +52,26 @@ inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
     {"select_page_up", BY_KEY}, {"select_page_down", BY_KEY}, {"select_first", BY_KEY}, {"select_last", BY_KEY},
 };
 
+inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
+    {"toggle_crop", "the button has crop"}, {"toggle_spots", "the button has spots"},
+    {"toggle_zoom", "the buttons have zoom_fit and zoom_full"},
+    {"group", FOR_FINGERS}, {"open_group", FOR_FINGERS}, {"reset_group", FOR_FINGERS},
+    {"profile_changed", FOR_FINGERS}, {"crop_changed", FOR_FINGERS}, {"spots_changed", FOR_FINGERS},
+    {"slider", FOR_FINGERS}, {"fine", FOR_FINGERS}, {"step", FOR_FINGERS},
+    {"resize_spot", "the wheel"}, {"remove_curve_point", BY_KEY},
+};
+
+inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {
+    {"adjust", "a name of the tools, or closing the open one"}, {"crop", SWITCHED}, {"spots", SWITCHED},
+    {"zoom_fit", SWITCHED}, {"zoom_full", SWITCHED}, {"zoom_text", "no room"},
+    {"toggle_map", IN_LIST}, {"toggle_section", "one section is open or none"},
+    {"photo_details", "no room"}, {"undo_hint", NO_LABEL}, {"redo_hint", NO_LABEL},
+};
+
 /// The first one is used where no other fits.
 inline constexpr Layout LAYOUTS[] = {
-    {.name = "computer", .folder = "ui", .left_out = LEFT_OUT_ON_COMPUTER},
+    {.name = "computer", .text = "layout.computer", .folder = "ui", .left_out = LEFT_OUT_ON_COMPUTER},
+    {.name = "touch", .text = "layout.touch", .folder = "ui/touch", .for_touch = true, .smallest = {600, 520}, .left_out = LEFT_OUT_FOR_FINGERS},
 };
 
 /// What C++ looks for. Every document must have all of them.

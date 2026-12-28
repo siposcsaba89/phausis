@@ -1,6 +1,6 @@
 # The layout for fingers (C1)
 
-Accepted by the owner on 2026-12-28 with the five answers below. Nothing of it is built yet. The drawings are in `build/touch_design` (not in the repository): `touch.html` can be
+Accepted by the owner on 2026-12-28 with the five answers below. The editor and the setting are built (step C3), see the end. The drawings are in `build/touch_design` (not in the repository): `touch.html` can be
 tapped through, `pictures` has every screen sideways (`fekvo`) and upright (`allo`). Colours, icons, names and texts are those of the program.
 
 All sizes are in dp. The tablet has 1164 x 777 sideways and 777 x 1164 upright. Today the system bars take 81 of the height.
@@ -156,3 +156,21 @@ in a row, and more of the top bar in ⋮. The large view stays as it is upright,
 - Whether the thumbs reach the fifth star and the undo button without a new grip.
 - `recycle` needs a bin for Android, which does not exist yet.
 - Texts with "Kattints" need a second form with "Koppints".
+
+## What is built (C3, 2026-12-28)
+
+The editor in both directions, the sliders, curve, crop, white balance picker, spots and before/after, the setting "Elrendezés" (Automatikus, Számítógéphez,
+Ujjakhoz), and Android's bars hidden in the editor and the large view. The gallery, the folders, the large view and two photos beside each other have the structure of the
+computer with bigger targets until C4 and C5. Upright, the gallery is crowded while both side panels are open.
+
+Not built: the magnifier, the swipe to the next photo, the tap on the photo that hides everything, and the back gesture of Android, which still sends the
+program to the background.
+
+Different from the drawing:
+
+- A small step of − and + is the step of the arrow keys, for example 0.1 EV instead of 0.05.
+- Two fingers zoom the photo also while spots are open. The size of a spot changes with "Kisebb" and "Nagyobb".
+- The curve fills its box to the edge, as on the computer.
+- "Csere", "Balra" and "Jobbra" are one row in both directions.
+- ⋮ has no entry for the data of the photo. The small steps open where the value is, also over the names.
+- The parts of the editor cannot be moved here, but the settings still have "Eredeti sorrend" with its text about the right mouse button.

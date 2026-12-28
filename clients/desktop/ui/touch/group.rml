@@ -1,0 +1,5 @@
+<div class="cell two" data-if="section.has_white_balance">
+    <button class="key raised" data-class-on="on_pick_white_balance" data-event-click="act('pick_white_balance')"><icon name="pipette"/><span>[[editor.pick]]</span></button>
+    <button class="key raised" data-class-off="!enabled_auto_white_balance" data-event-click="act('auto_white_balance')"><span>[[editor.auto]]</span></button>
+</div>
+<div class="cell" data-for="control : section.controls" data-class-wide="control.kind == 'menu'"><insert file="touch/control.rml"/></div>

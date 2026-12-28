@@ -13,6 +13,8 @@ enum class PopupSide
 /// Where a popup for a control goes. It is always inside the window.
 model::Point placePopup(const PixelRect & control, model::Point popup_size, model::Size window, PopupSide side,
     float gap);
+/// The value of a slider, seen above the finger that moves it.
+model::Point placeAboveFinger(model::Point finger, float rail_top, model::Point size, model::Size window, float dp);
 /// With a corner at the pointer, and always inside the window.
 model::Point placeMenu(model::Point pointer, model::Point menu_size, model::Size window);
 

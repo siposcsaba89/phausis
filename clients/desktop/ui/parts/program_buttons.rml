@@ -1,0 +1,2 @@
+<button class="round" id="settings-button" data-event-click="act('settings')"><icon name="settings"/><div class="tip">[[topbar.settings_tip]]</div></button>
+<button class="round" id="manual-button" data-event-click="open_list('help')"><icon name="help"/><div class="tip">[[topbar.help_tip]]</div></button>

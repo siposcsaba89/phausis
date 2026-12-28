@@ -220,6 +220,8 @@ add_library(desktop_app STATIC
     src/app/dialog_tiles.h
     src/app/dialogs.cpp
     src/app/dialogs.h
+    src/app/editor_menu.cpp
+    src/app/editor_menu.h
     src/app/element_pointer.h
     src/app/explorer.cpp
     src/app/explorer.h
@@ -263,6 +265,8 @@ add_library(desktop_app STATIC
     src/app/filmstrip.cpp
     src/app/large_view.cpp
     src/app/large_view.h
+    src/app/layout_tasks.cpp
+    src/app/layout_tasks.h
     src/app/look_list.cpp
     src/app/look_list.h
     src/app/look_pictures.cpp
@@ -341,6 +345,7 @@ add_library(desktop_app STATIC
     src/app/view_thumbnails.h
     src/app/whole_picture.cpp
     src/app/whole_picture.h
+    src/system/bars.h
     src/system/file_browser.h
     src/system/folders.h
     src/system/screen_colours.h
@@ -355,7 +360,7 @@ if (WIN32)
     target_link_libraries(desktop_app PUBLIC cfgmgr32 dxgi gdi32)
 elseif (ANDROID)
     target_sources(desktop_app PRIVATE src/app/folder_dialog_android.cpp src/system/android_calls.cpp src/system/android_calls.h
-        src/system/drives_android.cpp src/system/file_browser_android.cpp src/system/folders_linux.cpp
+        src/system/bars_android.cpp src/system/drives_android.cpp src/system/file_browser_android.cpp src/system/folders_linux.cpp
         src/system/screen_colours_linux.cpp)
 else()
     target_sources(desktop_app PRIVATE src/app/folder_dialog.cpp src/system/drives_linux.cpp src/system/file_browser_linux.cpp

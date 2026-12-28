@@ -75,6 +75,12 @@ struct WindowContent
     std::vector<ControlChoice> crop_ratios;
     std::string spot_count;
     Control angle;
+    ControlSection group; /// the section that is open alone, or without an id
+    bool profile_changed = false;
+    bool crop_changed = false;
+    bool spots_changed = false;
+    Control slider; /// the one that the pointer moves, or without a name
+    Control fine; /// the one whose small steps are open, or without a name
     std::string notice;
     std::string zoom_text;
     int rating = 0; /// of the open photo, or of the current one in the gallery
@@ -177,6 +183,12 @@ void forEachField(Visitor visit)
     visit("crop_ratios", &WindowContent::crop_ratios);
     visit("spot_count", &WindowContent::spot_count);
     visit("angle", &WindowContent::angle);
+    visit("group", &WindowContent::group);
+    visit("profile_changed", &WindowContent::profile_changed);
+    visit("crop_changed", &WindowContent::crop_changed);
+    visit("spots_changed", &WindowContent::spots_changed);
+    visit("slider", &WindowContent::slider);
+    visit("fine", &WindowContent::fine);
     visit("notice", &WindowContent::notice);
     visit("zoom_text", &WindowContent::zoom_text);
     visit("badge", &WindowContent::badge);
@@ -241,6 +253,10 @@ WindowContent describeWindow(const Texts & texts, const Editor & editor, const V
     const std::vector<std::string> & folded, const SectionOrder & order);
 /// Takes the curve and the sections below it out of the list.
 void splitSections(WindowContent & content);
+/// After the sections were split.
+void describeGroup(WindowContent & content, std::string_view id);
+/// Without a name when it is not there.
+Control controlNamed(const WindowContent & content, std::string_view name);
 void describeCurve(WindowContent & content, const Texts & texts, const CurveTool & tool);
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
 /// The steps of the crop tool replace those of the photo while it is open.

@@ -22,6 +22,13 @@ model::Point placePopup(const PixelRect & control, model::Point popup_size, mode
     return {inside(place.x, popup_size.x, window.width), inside(place.y, popup_size.y, window.height)};
 }
 
+model::Point placeAboveFinger(model::Point finger, float rail_top, model::Point size, model::Size window, float dp)
+{
+    const float edge = 8.0f * dp;
+    const float bottom = std::min(finger.y, rail_top + 8.0f * dp) - 40.0f * dp;
+    return {std::max(edge, std::min(finger.x - size.x * 0.5f, float(window.width) - edge - size.x)), std::max(edge, bottom - size.y)};
+}
+
 model::Point placeMenu(model::Point pointer, model::Point menu_size, model::Size window)
 {
     const auto place = [](float start, float length, int limit) {

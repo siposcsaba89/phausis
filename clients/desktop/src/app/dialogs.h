@@ -31,6 +31,7 @@ public:
 
     /// Replaces the dialog that is open. The function is called before each frame. With an input there is a text field.
     void show(DescribeDialog describe, std::optional<std::string> input = {});
+    void useLargeTargets(bool is_for_fingers);
     /// A context menu. It closes before an item runs. The place is in pixels.
     void showMenu(std::vector<MenuItem> items, model::Point place);
     /// Context menus have higher items for a finger from now on.

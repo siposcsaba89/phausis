@@ -1,0 +1,16 @@
+#dialogs.touch { font-size: 15dp; line-height: 20dp; }
+.touch button.tool, .touch .setting button.tool { height: 48dp; line-height: 48dp; min-width: 48dp; box-sizing: border-box; border-radius: 11dp; }
+.touch #menu button, .touch.fingers #menu:not(.list) button { height: 48dp; line-height: 48dp; padding: 0 14dp; border-radius: 9dp; }
+.touch #menu { min-width: 250dp; border-radius: 14dp; }
+.touch .setting .opener { height: 48dp; line-height: 48dp; border-radius: 11dp; }
+.touch .setting-label, .touch .setting.short .setting-label { padding-top: 14dp; padding-bottom: 14dp; }
+.touch .setting-plain { padding: 14dp 0; }
+.touch .setting-text input, .touch .dialog-field input { height: 24dp; padding-top: 11dp; padding-bottom: 11dp; border-radius: 11dp; }
+.touch .setting .switch { width: 46dp; height: 28dp; margin-top: 10dp; border-radius: 14dp; }
+.touch .switch .knob { left: 3dp; top: 3dp; width: 22dp; height: 22dp; border-radius: 11dp; }
+.touch .switch.on .knob { left: 21dp; }
+.touch .setting-slider, .touch .setting-rail.range, .touch .setting-rail input, .touch .setting-rail slidertrack { height: 48dp; }
+.touch .setting-rail .rail { top: 22dp; }
+.touch .setting-rail sliderbar { width: 23dp; height: 23dp; margin-top: 12dp; border-radius: 12dp; }
+.touch .dialog-tabs button { height: 46dp; line-height: 46dp; }
+.touch .choices button { height: 44dp; line-height: 44dp; }

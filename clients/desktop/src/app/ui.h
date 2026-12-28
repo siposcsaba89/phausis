@@ -44,10 +44,14 @@ public:
     virtual void toggleHelp(const std::string & topic) = 0;
     /// Folds a section of the panel or opens it.
     virtual void toggleSection(const std::string & id) = 0;
+    /// For a layout that shows one section at a time. A second call closes it.
+    virtual void openGroup(const std::string & id) = 0;
+    virtual void resetGroup(const std::string & id) = 0;
     virtual void chooseCurveBackground(const std::string & name) = 0;
     virtual void enterText(const std::string & param, const std::string & text) = 0;
     virtual void stepByKey(const std::string & param, int direction) = 0;
     virtual void finishKeys() = 0;
+    virtual void resizeSpot(int steps) = 0;
     virtual void pressCurve(const CurvePointer & pointer) = 0;
     virtual void doubleClickCurve() = 0;
     /// Up is positive.
@@ -94,7 +98,7 @@ public:
 
     /// Reads the files again, for another language. All elements are replaced. The gallery keeps its place, everything else
     /// must be shown again. Not for calls from UiEvents. False when nothing has changed because of a problem.
-    bool reload();
+    bool reload(const Layout & layout);
 
     Rml::Context & context();
     void setSize(model::Size size, float scale);
@@ -113,6 +117,8 @@ public:
     const Texts & texts() const;
     void focusSearch();
 
+    /// In pixels, from the body of the layout in dp, or else the usual one.
+    float length(const char * name, float usual) const;
     model::Size canvasSize() const;
     model::Point canvasPoint(float x, float y) const;
     void showHistogram(const std::optional<HistogramShape> & shape);
@@ -140,7 +146,7 @@ public:
     void showToolCursor(const char * cursor);
     void showSpots(std::vector<SpotMark> marks);
     /// Of the slider that was pressed last.
-    float pointerOnSlider(float x) const;
+    float pointerOnSlider(model::Point point);
     system::TitleBar::Area titleBarArea(int x, int y) const;
 
     bool isTyping() const;
@@ -186,6 +192,7 @@ private:
     void refreshTextFields();
     void placeHelp();
     void placeLabel();
+    void placeSliderValue();
     void place(Rml::Element * popup, Rml::Element * control, PopupSide side, float gap);
     Rml::Element * findLabelled() const;
     Rml::Element * textField() const;
@@ -222,5 +229,7 @@ private:
     WindowContent m_content;
     float m_rail_start = 0.0f;
     float m_rail_width = 1.0f;
+    float m_rail_top = 0.0f;
+    model::Point m_on_slider; /// the pointer
 };
 }
