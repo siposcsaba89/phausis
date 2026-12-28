@@ -244,7 +244,8 @@ void Application::startPictures()
         .load_again = [this] {
             if (!m_in_gallery)
                 m_flow->loadBehindPicture();
-        }});
+        },
+        .wake_up = m_wake_up.signal()});
 }
 
 void Application::startCore(common::DataLock lock)

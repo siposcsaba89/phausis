@@ -17,20 +17,33 @@ constexpr uint64_t MB = uint64_t(1) << 20;
 MemoryTasks::MemoryTasks(const Shared & shared, Callbacks callbacks) :
     m_shared(shared), m_callbacks(std::move(callbacks))
 {
+    SDL_AddEventWatch(watch, this);
 }
 
-void MemoryTasks::handle(const SDL_Event & event)
+MemoryTasks::~MemoryTasks()
 {
-    if (event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
-        m_left_at = std::chrono::steady_clock::now();
-    else if (event.type == SDL_EVENT_DID_ENTER_FOREGROUND)
-        returnToScreen();
-    else if (event.type == SDL_EVENT_LOW_MEMORY)
-        m_is_warned = true;
+    SDL_RemoveEventWatch(watch, this);
+}
+
+bool SDLCALL MemoryTasks::watch(void * self, SDL_Event * event)
+{
+    MemoryTasks & tasks = *static_cast<MemoryTasks *>(self);
+    if (event->type == SDL_EVENT_DID_ENTER_BACKGROUND)
+        tasks.m_left_at = std::chrono::steady_clock::now();
+    else if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND)
+        tasks.m_has_returned = true;
+    else if (event->type == SDL_EVENT_LOW_MEMORY)
+        tasks.m_is_warned = true;
+    else
+        return true;
+    tasks.m_callbacks.wake_up();
+    return true;
 }
 
 void MemoryTasks::update()
 {
+    if (std::exchange(m_has_returned, false))
+        returnToScreen();
     const std::optional<uint64_t> spare = system::spareMemory();
     const core::Time now = std::chrono::steady_clock::now();
     if (m_left_at)
