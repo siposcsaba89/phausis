@@ -5,7 +5,7 @@ State of the work on branch `devel`, December 2026. Read "Setting up another mac
 ## Setting up another machine
 
 1. Clone, check out `devel`, then run `git submodule update --init --recursive`. CVLight is on Azure DevOps and needs its own login.
-2. Clone `https://github.com/siposcsaba89/vcpkg_custom_ports`. Its dng-sdk port (1.7.0#1) contains the patch needed
+2. Clone `https://github.com/siposcsaba89/vcpkg_custom_ports`. Its dng-sdk port (1.7.1) contains the change needed
    for libjxl 0.9 and later. Manifest mode gets these ports by itself and doesn't need the clone.
 3. Install the packages listed in `vcpkg.json` in classic mode (not manifest mode), triplet `x64-windows`, with
    `vcpkg_custom_ports/ports` as overlay for dng-sdk and xmp-toolkit-sdk. The feature `tests` lists what
