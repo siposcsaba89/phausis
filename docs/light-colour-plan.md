@@ -1,7 +1,7 @@
 # Plan: contrast, highlights, shadows, whites, blacks, vibrance, saturation (package B11)
 
 Since package K3 of [colour-correctness-plan.md](colour-correctness-plan.md) the exposure is one factor on both tone paths, applied before the black
-and before the steps of this plan. What is written here about the exposure ramp and about negative exposure in the tone kernels is history.
+and before the steps of this plan. What is written here about the exposure ramp and about negative exposure in the tone kernels is history. Whites above 0 reaches further below exposure 0.
 
 Written on 2026-12-23 as a design and built the same day, see "What was built, and what differs". The formulas were tried in Python on seven photos of the 77D (`build/light_colour`, outside git).
 What the prototype did not cover is listed under "Open risks".

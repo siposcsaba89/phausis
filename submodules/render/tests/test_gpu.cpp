@@ -1289,6 +1289,35 @@ TEST_F(GpuLight, BlackAndWhiteStayAndTheOppositeContrastIsTheInverse)
     }
 }
 
+TEST_F(GpuLight, WhitesMakeBlownAreasWhiteAgainAndChangeNothingElseAtExposure0)
+{
+    const auto shown = [&](float exposure, float whites) {
+        const model::Size size{1024, 16};
+        std::vector<uint16_t> colours;
+        for (int32_t y = 0; y < size.height; ++y)
+            for (int32_t x = 0; x < size.width; ++x)
+                colours.insert(colours.end(), 4, uint16_t(x * 65535 / (size.width - 1)));
+        auto setup = withoutProfile(setupOf([=](model::EditState & state) { state.tone.whites = whites; }, size, {}, size));
+        setup.blown = std::exp2(exposure);
+        return draw(*gpu.loadDemosaiced(size, colours), setup);
+    };
+    for (const float exposure : {-1.0f, -2.0f, -3.0f})
+    {
+        const std::vector<uint16_t> values = shown(exposure, 100.0f);
+        EXPECT_GE(values[1023 * 3], 65500) << exposure;
+        EXPECT_LT(values[900 * 3], 65000) << exposure;
+        for (size_t x = 1; x < 1024; ++x)
+            ASSERT_GE(values[x * 3], values[x * 3 - 3]) << exposure << ", " << x;
+    }
+    const std::vector<uint16_t> usual = shown(0.0f, 60.0f);
+    for (size_t x = 0; x < 1024; ++x)
+    {
+        const float root = std::cbrt(float(x) / 1023.0f);
+        const float expected = std::min(std::pow(root * (1.0f + 0.12f * root * root), 3.0f), 1.0f);
+        ASSERT_NEAR(fromSrgb(usual[x * 3]), expected, 3e-4f) << x;
+    }
+}
+
 TEST_F(GpuLight, SaturationClipsNoChannel)
 {
     const model::Size size{64, 64};

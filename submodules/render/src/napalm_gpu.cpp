@@ -644,7 +644,7 @@ NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup &
     upload(m_tone_curve, setup.tone_curve);
     upload(m_user_curve, setup.user_curve);
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
-    upload(m_light, setup.light ? lightNumbers(*setup.light, white.headroom) : std::vector<float>());
+    upload(m_light, lightNumbers(setup, white.headroom));
     const napalm::Img * light_base = setup.light && setup.light->usesBase() ? &lightBase(photo) : nullptr;
     if (light_base)
         upload(m_base, baseNumbers(setup, imageOf(photo).img_size, white.limit,

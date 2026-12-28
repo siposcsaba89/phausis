@@ -83,7 +83,7 @@ Each has one recommendation that both reviewers agree on after the discussion.
 
 | # | Question | Recommendation | What the owner must know |
 |---|---|---|---|
-| D1 | What is exposure? | A pure factor of 2 per EV on linear light, in both directions and on both tone paths | Below 0, blown areas turn grey where the photo has no data above white. A way to keep them white was looked for and rejected: any curve that does it makes the unit untrue again, and a mask of blown pixels gives a white island with a hard rim. Highlight repair is the tool. **Accepted.** Exposure below 0 still uses the light above white first. No shoulder comes by itself |
+| D1 | What is exposure? | A pure factor of 2 per EV on linear light, in both directions and on both tone paths | Below 0, blown areas turn grey where the photo has no data above white. A way to keep them white was looked for and rejected: any curve that does it makes the unit untrue again, and a mask of blown pixels gives a white island with a hard rim. Highlight repair is the tool. **Accepted.** Exposure below 0 still uses the light above white first. No shoulder comes by itself. The slider Whites brings grey blown areas back to white, see K3 |
 | D2 | What is the black point? | A neutral amount of light taken away after the exposure, as a share of the exposed white: `(v - b) / (1 - b)` on all three channels. It is a black of the display, not a model of flare. Near black it becomes a soft toe with one gain, see K3. **Accepted** | Taking the same amount from every channel does not depend on the working space. A gain instead would not: it keeps the colour of dark tones that flare has washed out |
 | D3 | How does the standard curve treat colour? | One gain for all three channels, from the curve applied to the luminance Y. Luminance is the only brightness with a physical meaning and without primaries | Pictures get flatter in colour, because the per-channel curve added saturation in the middle tones. One fixed saturation factor in the standard rendering replaces it, set once by eye and declared a look. Strong bright colours get paler earlier: a full sRGB red comes out salmon. This needs the owner's eye more than anything else here |
 | D4 | How do colours get into the output space? | Once, at the end, in the output space: less chroma at the same lightness and hue in Oklab, with a soft knee, until the colour fits. Lightness above white is white | It replaces the fade to white, the clip of each channel and the clamp in `toProPhoto`. Oklab is a fit to how hue is seen, not physics, but a line to grey in linear RGB turns blue purple. Light of blue and violet LEDs can have a luminance near 0 in a camera matrix and needs a guard, or it becomes a black hole |
@@ -161,6 +161,13 @@ Before the rest, because it measures the rest.
 - `n = (X / Xw + Y + Z / Zw) / 3` with the white of ProPhoto, not Y, because Y makes dark blue black. It is calculated without negative
   channels: sodium light has such a strong negative blue in ProPhoto that lamps turned black.
 - The brightness of the area around, for highlights and shadows, goes through the same exposure and the same black.
+- **Whites above 0**, decided by the owner after D1: +100 reaches at least as far as before (1.2^3), and further where exposure or a file has made
+  blown areas grey, up to `1 / blown` and at most 8 (-3 EV). It is the same gain from the brightness as before,
+  `whitesGain()` in `tone_steps.h`: on the cube root `1 + W * sqrt(1 + m^2) * min(v / v_blown, 1)^2` with `m = (1 / v_blown - 1) / 0.2`.
+  The root of the squares makes the strength grow smoothly with the exposure and is never less than what is needed. Where blown is white already,
+  `m` is 0 and the slider is the old one over its whole range. It depends on S, baseline and exposure only, not on whether a photo has
+  blown pixels. Its price is in the middle tones: +100 makes middle grey 0.26 EV brighter at exposure 0, 0.78 EV at -2 EV and
+  1.2 EV at -3 EV. Whites at 0 and below did not change. A curve that lifts only the brightest tones would give a hard rim.
 - **The photo image** stores `P + (1 - P) * value`, P = 4096 / 65535, also in its halves. It is 0 for linear DNGs.
 - **Its alpha** is the share of a pixel that has a colour, 1 minus the share that was blown in every channel. The rest becomes neutral in the
   white balance of the render, before any average.

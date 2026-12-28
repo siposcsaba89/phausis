@@ -60,7 +60,7 @@ std::optional<ParamInfo> describe(ParamId id)
             FIELD<&EditState::tone, &model::Tone::shadows>};
     case ParamId::whites:
         return ParamInfo{id, "whites", "Whites", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
-            DefaultRule::Fixed, "above 0 makes more of the brightest tones white, below 0 makes white grey",
+            DefaultRule::Fixed, "above 0 makes more of the brightest tones white, also blown areas that exposure made grey, below 0 makes white grey",
             FIELD<&EditState::tone, &model::Tone::whites>};
     case ParamId::blacks:
         return ParamInfo{id, "blacks", "Blacks", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},

@@ -16,6 +16,7 @@ namespace
 constexpr int USER_CURVE_SIZE = 1025;
 constexpr float PURPLE_STEP = 2.0f; /// in pixels of the photo, the light reaches about 3 times as far
 constexpr float MAX_HEADROOM = 8.0f;
+constexpr float MAX_WHITES_GAIN = 8.0f; /// for blown areas that the exposure has darkened
 constexpr float SMALLEST_MULTIPLIER = 0.125f; /// smaller ones would lose too much in 16 bits
 
 Matrix toRows(const Eigen::Matrix3f & matrix)
@@ -187,11 +188,15 @@ WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & ph
     return result;
 }
 
-std::vector<float> lightNumbers(const LightSetup & light, float headroom)
+std::vector<float> lightNumbers(const RenderSetup & setup, float headroom)
 {
+    if (!setup.light)
+        return {};
+    const LightSetup & light = *setup.light;
+    const float blown = std::clamp((setup.blown - setup.black) / (1.0f - setup.black), 1.0f / MAX_WHITES_GAIN, 1.0f);
     return {light.shadows * (light.shadows > 0.0f ? 1.2f : 0.7f), light.highlights * (light.highlights > 0.0f ? 1.2f : 1.86f),
         std::exp2(0.7f * light.contrast), light.whites * (light.whites > 0.0f ? 0.2f : 0.3f), light.saturation,
-        light.vibrance, std::cbrt(headroom)};
+        light.vibrance, std::cbrt(headroom), std::cbrt(blown)};
 }
 
 std::array<float, 3> baseScales(const std::array<float, 3> & multipliers, const std::array<float, 3> & photo_scales)

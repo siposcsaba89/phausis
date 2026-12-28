@@ -2518,6 +2518,8 @@ The rules and their reasons are in [colour-correctness-plan.md](colour-correctne
   highlights. Without the repair each channel is cut at white, which is neutral anyway.
 - Everything that reads or writes the photo image gets its black: the demosaic (`DemosaicSettings::output_black`), `Detail::finish()` and
   `sharpen()`, `LightBase`, `Retouch`, and `NapalmGpu::read()` for the white balance picker.
+- `whitesGain()` in `tone_steps.h`: how far Whites above 0 reaches. `lightNumbers()` gives it the level of blown areas after the black, and the kernel
+  adds the contrast.
 - Images for `loadDemosaiced()` in tests need 65535 as the last channel, 0 would mean blown.
 
 What changes in pictures: nothing visible at exposure 0. Pushed photos without a camera look keep their shadows (a black of 0.5 % was 4 %

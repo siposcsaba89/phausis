@@ -86,8 +86,8 @@ float photoHeadroom(const RenderSetup & setup, const std::array<float, 3> & phot
 /// Highlights below 0 opens the rest of the room, and also what a positive exposure put above white.
 WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales, float stored_black = 0.0f);
 
-/// For applyLight() in tone_mapping.cl.
-std::vector<float> lightNumbers(const LightSetup & light, float headroom);
+/// For applyLight() in tone_steps.h. Empty when there is nothing to change.
+std::vector<float> lightNumbers(const RenderSetup & setup, float headroom);
 
 /// With them a photo that is neutral as shot has the same value in every channel, and 1 is its white.
 std::array<float, 3> baseScales(const std::array<float, 3> & multipliers, const std::array<float, 3> & photo_scales);
