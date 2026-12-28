@@ -11,7 +11,8 @@ key=$2/debug.keystore
 PATH="$(cd "$JAVA_HOME/bin" && pwd):$PATH"
 
 # SDL refuses to start when its Java files are of another version than its library
-header=$VCPKG_ROOT/installed/arm64-android-pixellight/include/SDL3/SDL_version.h
+triplet=$(sed -n 's/^VCPKG_TARGET_TRIPLET:[A-Z]*=//p' "$1/CMakeCache.txt" | tr -d '\r')
+header=$VCPKG_ROOT/installed/$triplet/include/SDL3/SDL_version.h
 number() { sed -n "s/^#define SDL_$1_VERSION *\([0-9]*\).*/\1/p" "$header"; }
 version=$(number MAJOR).$(number MINOR).$(number MICRO)
 source=$VCPKG_ROOT/downloads/libsdl-org-SDL-release-$version.tar.gz
@@ -44,7 +45,7 @@ strip=$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip*)
 javac -nowarn --release 17 -classpath "$platform" -d "$work/classes" "$here"/app/com/pixellight/app/*.java "$work/generated/com/pixellight/app/R.java" \
     "$here/../android_measure/app/com/pixellight/measure/"*.java "$work"/sdl/android-project/app/src/main/java/org/libsdl/app/*.java
 jar cf "$work/classes.jar" -C "$work/classes" .
-java -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 33 --lib "$platform" --output "$work/package" "$work/classes.jar"
+java -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 31 --lib "$platform" --output "$work/package" "$work/classes.jar"
 # not with aapt2 -A, which on Windows writes "\" into the names
 (cd "$work/package" && jar uf ../unsigned.apk classes.dex lib assets)
 "$tools/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"

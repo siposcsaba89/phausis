@@ -115,7 +115,9 @@ class TestFolder {
 
     byte[] read(String name) throws IOException {
         try (java.io.InputStream from = resolver.openInputStream(own(name))) {
-            return from.readAllBytes();
+            java.io.ByteArrayOutputStream content = new java.io.ByteArrayOutputStream();
+            android.os.FileUtils.copy(from, content);
+            return content.toByteArray();
         }
     }
 

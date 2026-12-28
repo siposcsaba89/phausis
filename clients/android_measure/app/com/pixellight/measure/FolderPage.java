@@ -320,7 +320,9 @@ class FolderPage {
         long start = System.nanoTime();
         try (InputStream from = resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, entry.id))) {
             long opened = System.nanoTime();
-            long bytes = from.readNBytes(buffer, 0, buffer.length);
+            long bytes = 0;
+            for (int count = 0; count >= 0 && bytes < buffer.length; count = from.read(buffer, (int) bytes, buffer.length - (int) bytes))
+                bytes += count;
             long first = System.nanoTime();
             for (int count = 0; count >= 0; count = from.read(buffer))
                 bytes += count;

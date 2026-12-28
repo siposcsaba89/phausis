@@ -17,7 +17,7 @@ public class SaverProvider extends ContentProvider {
             if (step == last) {
                 Process.killProcess(Process.myPid());
                 while (true)
-                    Thread.onSpinWait();
+                    android.os.SystemClock.sleep(1000);
             }
         };
         try {
