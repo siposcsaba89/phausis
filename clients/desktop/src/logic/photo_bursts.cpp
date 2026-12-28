@@ -60,4 +60,12 @@ int bestOf(const std::vector<int> & photos, const std::function<const ListedFile
     };
     return *std::ranges::min_element(photos, is_better);
 }
+
+int sharpestOf(const std::vector<int> & photos, const std::function<const ListedFile &(int)> & file_of)
+{
+    const auto sharpness = [&](int photo) { return file_of(photo).sharpness; };
+    if (std::ranges::count_if(photos, [&](int photo) { return sharpness(photo).has_value(); }) < 2)
+        return -1;
+    return *std::ranges::max_element(photos, {}, sharpness);
+}
 }

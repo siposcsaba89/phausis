@@ -185,7 +185,7 @@ Done when: scrolling and the longest frame stay within the numbers of "Work pack
 
 ## G4: groups for bursts
 
-State: done, without the mark for the sharpest photo. The files, and what was decided while building, are in `implementation-notes.md`.
+State: done. The files, and what was decided while building, are in `implementation-notes.md`.
 
 Photos of one camera and one folder that follow each other closely are one group, shown as one cell with a number. The key B opens and closes it.
 
@@ -265,7 +265,7 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 | G2d | Version for the trial: 100 %, rendering, the switch for the next photo after a mark, the other actions | G2c | Done |
 | Trial | Three to five photographers sort a real shoot | G2d | |
 | G3 | Headings for days | G1b | Done |
-| G4 | Groups for bursts | G3 | Done, without the mark for the sharpest photo |
+| G4 | Groups for bursts | G3 | Done |
 | G5 | Comparing photos | G2d, Trial | |
 | G6 | Reading stars from XMP files | | Done, not yet tried with real files of Lightroom and darktable that have stars |
 

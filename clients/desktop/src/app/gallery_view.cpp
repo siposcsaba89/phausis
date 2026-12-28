@@ -394,6 +394,7 @@ void GalleryView::refreshCell(Cell & cell, const Gallery & gallery)
     const PhotoGroup * group = gallery.groupOf(index);
     cell.root->SetClass("closed-group", group && !group->is_open);
     cell.root->SetClass("open-group", group && group->is_open);
+    cell.root->SetClass("sharpest", gallery.isSharpest(index));
     cell.root->SetClass("group-start", group && group->photos.front() == index);
     if (const std::string number = group ? m_texts.count(group->photos.size()) : std::string(); cell.number->GetText() != number)
         cell.number->SetText(number);

@@ -333,8 +333,8 @@ void Application::startParts()
     auto & settings = addPart<SettingsTasks>();
     auto & presets = addPart<PresetTasks>(settings);
     m_marks = &addPart<MarkTasks>();
-    m_groups = &addPart<GroupTasks>();
     auto & sharpness = addPart<SharpnessTasks>();
+    m_groups = &addPart<GroupTasks>(sharpness);
     m_filters = &addPart<FilterTasks>(sharpness);
     m_export = &addPart<ExportDialog>();
     auto & renaming = addPart<RenameDialog>();

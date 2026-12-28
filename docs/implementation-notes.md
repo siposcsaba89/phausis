@@ -2597,6 +2597,8 @@ Which photos an action takes on a closed group, in the gallery:
 - Photos of another camera or folder can be between those of a burst. The group is where its first photo is.
 - There are groups only while there are day headings: sorted by time, and when all capture times are known.
 - Taking photos out of the middle of a burst can split it, because the rule is applied again.
+- **Sharpest photo:** "Find the sharpest" in the menu of a group measures only its photos, with every order. `Gallery::isSharpest()` marks one when no raw photo of the group is
+  left to measure. Results from sorting by sharpness count too. The photo on top changes only when the group is closed again. The large view shows no mark.
 - "Do not group these" is kept by the index of the photo and ends with the next `open()`.
 
 `--measure-catalogue H:\Pictures`, 9,815 photos, everything known, three runs of each in turn while other work used the computer. With groups there are 9,537 cards.

@@ -108,6 +108,21 @@ public:
         m_script.click(m_script.middleOf(m_application.ui().gallery().elementOf(photo)->QuerySelector(part)));
         m_script.settle();
     }
+    /// From the menu of a photo. False when it is not there.
+    bool choose(int photo, const char * item) const
+    {
+        m_script.rightClick(m_script.middleOf(m_application.ui().gallery().elementOf(photo)));
+        m_script.settle();
+        Rml::ElementList items;
+        m_application.dialogs().document().QuerySelectorAll(items, "#menu button");
+        const std::string label = m_application.texts()(item);
+        const auto found = std::ranges::find_if(items, [&](Rml::Element * button) { return button->GetInnerRML().contains(label); });
+        if (found == items.end())
+            return false;
+        m_script.click(m_script.middleOf(*found));
+        m_script.settle();
+        return true;
+    }
     void open(const fs::path & folder) const
     {
         m_application.open(folder);
@@ -178,6 +193,15 @@ void checkGroups(Application & application, Script & script, Report & report, co
     window.press(SDLK_B);
     report.check("closing keeps only the photo on top selected", window.cards() == "a(4) e" && window.selected() == "a", window.cards());
 
+    const auto sharpest = [&] {
+        Rml::Element * card = application.ui().gallery().elementOf(gallery.entries()[0]);
+        return card->QuerySelector(".sharpest")->IsVisible(true);
+    };
+    const bool was_marked = sharpest();
+    const bool is_offered = window.choose(gallery.entries()[0], "menu.find_sharpest");
+    report.check("the sharpest photo gets a mark when it was asked for, also when sorted by time", !was_marked && is_offered &&
+        window.waitFor([&] { return sharpest(); }) && gallery.unmeasured().size() == 1, std::format("{} not measured", gallery.unmeasured().size()));
+
     gallery.sort({SortBy::Name, false});
     script.settle();
     const std::string by_name = window.cards();
@@ -203,15 +227,7 @@ void checkSettingsOfGroup(Application & application, Script & script, Report & r
     window.press(SDLK_Y, SDL_KMOD_LCTRL);
     const std::string repeated = window.brightened();
     window.click(window.photo("a.CR2"));
-    script.rightClick(script.middleOf(application.ui().gallery().elementOf(window.photo("a.CR2"))));
-    script.settle();
-    Rml::ElementList items;
-    application.dialogs().document().QuerySelectorAll(items, "#menu button");
-    const std::string reset = application.texts()("menu.reset_settings");
-    const auto found = std::ranges::find_if(items, [&](Rml::Element * item) { return item->GetInnerRML().contains(reset); });
-    if (found != items.end())
-        script.click(script.middleOf(*found));
-    script.settle();
+    window.choose(window.photo("a.CR2"), "menu.reset_settings");
     report.check("the menu resets all of them", repeated == "a b c d e" && window.brightened() == "e", window.brightened());
 
     window.click(window.photo("a.CR2"));
@@ -226,7 +242,7 @@ void checkSettingsOfGroup(Application & application, Script & script, Report & r
     script.click(script.middleOf(script.find("#selection-presets")));
     script.waitUntil([&] { return application.dialogs().isMenu(); });
     script.settle();
-    items.clear();
+    Rml::ElementList items;
     application.dialogs().document().QuerySelectorAll(items, "#menu button");
     const auto preset = std::ranges::find_if(items, [](Rml::Element * item) { return item->GetInnerRML().contains("Check bursts"); });
     if (preset != items.end())
@@ -405,6 +421,9 @@ void showBursts(Application & application, Script & script, const std::string & 
     window.press(SDLK_RIGHT);
     save("groups_large_open_" + name);
     window.press(SDLK_ESCAPE);
+    if (window.choose(gallery.current(), "menu.find_sharpest"))
+        window.waitFor([&] { return gallery.unmeasured(gallery.groupOf(gallery.current())->photos).empty(); });
+    script.key(SDLK_ESCAPE);
     save("groups_open_" + name);
     window.press(SDLK_B);
 }

@@ -145,6 +145,8 @@ public:
     /// Until another folder is opened.
     void takeGroupApart(int photo);
     void selectGroup(int photo);
+    /// Of its group. False while the sharpness of another one can still be calculated.
+    bool isSharpest(int photo) const;
     /// Of the entries. Empty when they are not sorted by time, and until all capture times are known for the first time.
     const std::vector<PhotoDay> & days() const;
     /// Another one for each opened folder.
@@ -163,6 +165,7 @@ public:
     void setSharpness(const std::filesystem::path & photo, std::optional<float> sharpness);
     /// The shown raw photos without one.
     std::vector<model::PhotoId> unmeasured() const;
+    std::vector<model::PhotoId> unmeasured(const std::vector<int> & photos) const;
     /// Photos whose data is still being read. No filter for it finds them.
     size_t unknownCount() const;
 

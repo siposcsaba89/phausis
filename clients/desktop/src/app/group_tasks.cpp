@@ -58,11 +58,14 @@ std::vector<MenuItem> GroupTasks::menuItems() const
     if (!group)
         return {};
     const Texts & texts = m_shared.texts;
-    return {{.label = texts(group->is_open ? "menu.close_group" : "menu.open_group"),
+    std::vector<MenuItem> items{{.label = texts(group->is_open ? "menu.close_group" : "menu.open_group"),
                 .action = [this] { m_shared.actions.run("toggle_group"); },
                 .keys = m_shared.keyOf("toggle_group"),
                 .starts_group = true},
         {.label = texts("menu.ungroup"), .action = [this] { m_shared.actions.run("ungroup"); }, .keys = m_shared.keyOf("ungroup")}};
+    if (!m_shared.is_large() && !m_sharpness.isRunning() && !m_shared.gallery.unmeasured(group->photos).empty())
+        items.push_back({.label = texts("menu.find_sharpest"), .action = [this, photos = group->photos] { m_sharpness.start(photos); }});
+    return items;
 }
 
 std::vector<DialogField> GroupTasks::settings(const Texts & texts)

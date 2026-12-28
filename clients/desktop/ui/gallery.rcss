@@ -329,7 +329,7 @@
     #export-button { padding: 0 9dp; }
 }
 
-.card .raw-jpeg, .card .only-jpeg {
+.card .raw-jpeg, .card .only-jpeg, .card .sharpest {
     display: none;
     position: absolute;
     left: 0;
@@ -343,7 +343,8 @@
     font-weight: 600;
     color: #dcdce1;
 }
-.card.with-jpeg .raw-jpeg, .card.jpeg .only-jpeg { display: block; }
+.card .sharpest { left: auto; right: 0; }
+.card.with-jpeg .raw-jpeg, .card.jpeg .only-jpeg, .card.sharpest .sharpest { display: block; }
 
 .jpegs {
     height: 28dp;

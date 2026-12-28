@@ -32,9 +32,19 @@ void SharpnessTasks::addActions(Actions & actions)
 
 void SharpnessTasks::start()
 {
-    std::vector<model::PhotoId> photos = m_gallery.unmeasured();
+    start(m_gallery.unmeasured(), true);
+}
+
+void SharpnessTasks::start(const std::vector<int> & photos)
+{
+    start(m_gallery.unmeasured(photos), false);
+}
+
+void SharpnessTasks::start(std::vector<model::PhotoId> photos, bool is_for_order)
+{
     if (isRunning() || photos.empty())
         return;
+    m_is_for_order = is_for_order;
     m_done = 0;
     m_total = photos.size();
     m_list = m_gallery.listNumber();
@@ -62,7 +72,7 @@ bool SharpnessTasks::isRunning() const
 
 void SharpnessTasks::update()
 {
-    if (m_gallery.listNumber() != m_list || m_gallery.sorting().by != SortBy::Sharpness)
+    if (m_gallery.listNumber() != m_list || (m_is_for_order && m_gallery.sorting().by != SortBy::Sharpness))
         stop();
 }
 
@@ -70,7 +80,7 @@ void SharpnessTasks::describe(WindowContent & content) const
 {
     const Texts & texts = m_shared.texts;
     content.sorts_by_sharpness = m_gallery.sorting().by == SortBy::Sharpness;
-    if (!content.sorts_by_sharpness || !m_gallery.folder())
+    if (!(content.sorts_by_sharpness || isRunning()) || !m_gallery.folder())
         return;
     content.is_measuring_sharpness = isRunning();
     if (isRunning())

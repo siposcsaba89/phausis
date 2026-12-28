@@ -92,6 +92,18 @@ TEST(Bursts, TheBestIsPickedThenRatedThenSharpThenTheFirst)
     EXPECT_EQ(best(), 2);
 }
 
+TEST(Bursts, TheSharpestNeedsTwoResults)
+{
+    std::vector<ListedFile> files{file("a", 0), file("b", 1), file("c", 2)};
+    const auto sharpest = [&] { return sharpestOf({0, 1, 2}, [&](int i) -> const ListedFile & { return files[size_t(i)]; }); };
+    files[1].sharpness = 5.0f;
+    EXPECT_EQ(sharpest(), -1);
+    files[2].sharpness = 7.0f;
+    EXPECT_EQ(sharpest(), 2);
+    files[0].sharpness = 7.0f;
+    EXPECT_EQ(sharpest(), 0);
+}
+
 TEST(Groups, AClosedOneIsOneEntryAndStandsForAllItsPhotos)
 {
     List test;

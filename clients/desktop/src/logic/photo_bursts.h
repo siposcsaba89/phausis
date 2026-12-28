@@ -23,4 +23,7 @@ std::vector<std::vector<int>> burstsOf(const std::vector<BurstPhoto> & photos, s
 
 /// The one that stands for the others: a picked one, then the most stars, then the sharpest, then the earliest.
 int bestOf(const std::vector<int> & photos, const std::function<const ListedFile &(int)> & file_of);
+
+/// The first one with the highest sharpness, or -1 when it is known for fewer than two.
+int sharpestOf(const std::vector<int> & photos, const std::function<const ListedFile &(int)> & file_of);
 }

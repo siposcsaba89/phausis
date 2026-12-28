@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <app/part.h>
+#include <app/sharpness_tasks.h>
 
 namespace desktop
 {
@@ -10,7 +11,7 @@ namespace desktop
 class GroupTasks final : public Part
 {
 public:
-    explicit GroupTasks(const Shared & shared) : m_shared(shared) {}
+    GroupTasks(const Shared & shared, SharpnessTasks & sharpness) : m_shared(shared), m_sharpness(sharpness) {}
 
     void addActions(Actions & actions) override;
     void describe(WindowContent & content) const override;
@@ -24,5 +25,6 @@ private:
     void toggleCurrent();
 
     const Shared & m_shared;
+    SharpnessTasks & m_sharpness;
 };
 }

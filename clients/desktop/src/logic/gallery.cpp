@@ -791,11 +791,23 @@ void Gallery::setSharpness(const fs::path & file, std::optional<float> sharpness
 
 std::vector<model::PhotoId> Gallery::unmeasured() const
 {
-    std::vector<model::PhotoId> photos;
-    for (const int photo : m_shown)
+    return unmeasured(m_shown);
+}
+
+std::vector<model::PhotoId> Gallery::unmeasured(const std::vector<int> & photos) const
+{
+    std::vector<model::PhotoId> result;
+    for (const int photo : photos)
         if (!m_photos[size_t(photo)].is_measured && !m_photos[size_t(photo)].isJpeg())
-            photos.push_back({m_photos[size_t(photo)].stamp.path});
-    return photos;
+            result.push_back({m_photos[size_t(photo)].stamp.path});
+    return result;
+}
+
+bool Gallery::isSharpest(int photo) const
+{
+    const PhotoGroup * group = groupOf(photo);
+    return group && m_photos[size_t(photo)].sharpness && unmeasured(group->photos).empty() &&
+        sharpestOf(group->photos, [this](int other) -> const ListedFile & { return m_photos[size_t(other)]; }) == photo;
 }
 
 size_t Gallery::unknownCount() const

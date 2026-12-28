@@ -267,6 +267,7 @@
                     <div class="flag"><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div>
                     <div class="raw-jpeg">[[gallery.raw_jpeg]]</div>
                     <div class="only-jpeg">[[gallery.jpeg]]</div>
+                    <div class="sharpest">[[groups.sharpest]]<div class="tip">[[groups.sharpest_tip]]</div></div>
                     <div class="group"><icon name="group"/><div class="number"/><div class="tip">[[groups.number_tip]]</div></div>
                     <div class="tick"><div class="circle"><icon name="check"/></div><div class="tip">[[gallery.select_tip]]</div></div>
                 </div>
