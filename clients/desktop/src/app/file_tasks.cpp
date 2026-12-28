@@ -26,6 +26,13 @@ bool isInside(const fs::path & path, const fs::path & folder)
     }
 }
 
+bool isPartOf(const Rml::Element * element, const std::string & id)
+{
+    while (element && element->GetId() != id)
+        element = element->GetParentNode();
+    return element != nullptr;
+}
+
 model::Point middleOf(Rml::Element & element)
 {
     const Rml::Vector2f corner = element.GetAbsoluteOffset(Rml::BoxArea::Border);
@@ -143,6 +150,12 @@ void FileTasks::openMenu(Rml::Element * element, model::Point place)
             showPhotoMenu(place);
         return;
     }
+    if (m_shared.is_large())
+    {
+        if (isPartOf(element, "large-photo"))
+            showPhotoMenu(place);
+        return;
+    }
     if (const int row = m_explorer.view().rowAt(element); row >= 0)
     {
         const FolderRow folder = m_explorer.tree().rows()[size_t(row)];
@@ -171,8 +184,8 @@ void FileTasks::openMenuByKey()
             showFolderMenu(m_explorer.tree().rows()[size_t(row)], middleOf(*element));
         return;
     }
-    Rml::Element * element = m_shared.is_in_gallery() ? m_ui.gallery().elementOf(m_gallery.current()) :
-        m_ui.document().GetElementById("photo");
+    Rml::Element * element = m_shared.is_large() ? m_ui.document().GetElementById("large-photo") :
+        m_shared.is_in_gallery() ? m_ui.gallery().elementOf(m_gallery.current()) : m_ui.document().GetElementById("photo");
     if (element)
         showPhotoMenu(middleOf(*element));
 }
@@ -192,7 +205,7 @@ void FileTasks::showPhotoMenu(model::Point place)
                     m_callbacks.open_photo(photo);
             },
             .keys = "Enter"});
-    if (m_shared.is_in_gallery())
+    if (m_shared.is_in_gallery() && !m_shared.is_large())
         items.push_back({.label = texts("menu.large_view"), .action = [this] { m_shared.actions.run("large_view"); },
             .keys = m_shared.keyOf("large_view")});
     const Photos current = m_shared.currentPhoto();

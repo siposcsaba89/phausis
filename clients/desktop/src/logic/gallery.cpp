@@ -715,6 +715,8 @@ void Gallery::remove(const std::vector<int> & photos)
         std::erase(m_wanted, index);
         ++m_gone;
     }
+    if (m_is_held && current() >= 0 && m_photos[size_t(current())].is_gone)
+        m_selection.choose(current());
     m_selection.remove([this](int photo) { return m_photos[size_t(photo)].is_gone; }, m_shown);
 }
 
@@ -1149,7 +1151,7 @@ void Gallery::loadLook(int index)
     });
 }
 
-void Gallery::refresh(const core::Document & document)
+void Gallery::refresh(const core::Document & document, bool is_new_edit)
 {
     const auto known = m_by_path.find(document.photo().path.native());
     if (known == m_by_path.end())
@@ -1159,7 +1161,7 @@ void Gallery::refresh(const core::Document & document)
     photo.is_edited = document.isEdited();
     photo.mark = document.mark();
     std::shared_ptr<const EditLook> look = photo.is_edited || photo.has_no_preview ? lookOf(document) : nullptr;
-    const bool first_look = was_rendered && !photo.look && look;
+    const bool first_look = was_rendered && !photo.look && look && !is_new_edit;
     const bool same_look = photo.look && look ? photo.look->text == look->text : first_look || (!was_rendered && !look);
     photo.look = std::move(look);
     if (!same_look)
@@ -1182,7 +1184,7 @@ void Gallery::handle(const core::Event & event)
         const core::Document * document = m_workspace.find(event.photo);
         if (!document || !m_by_path.contains(event.photo.path.native()))
             return;
-        refresh(*document);
+        refresh(*document, event.type == core::EventType::EditChanged);
         if (!m_filter.isEmpty() || m_sort.by == SortBy::Rating)
             reorderSoon(MARK_PAUSE);
     }

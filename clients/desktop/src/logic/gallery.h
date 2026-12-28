@@ -89,7 +89,8 @@ public:
     void search(const std::string & text);
     void filter(const core::PhotoFilter & filter);
     void sort(const PhotoSort & sort);
-    /// Until releaseOrder() no photo moves, comes or is filtered out. Only those that are gone from the disk leave.
+    /// Until releaseOrder() no photo moves, comes or is filtered out. Only those that are gone from the disk leave. When the
+    /// current one does, its neighbour becomes the only selected photo.
     void holdOrder();
     /// When the current photo does not fit the filter any more, its neighbour becomes the current one.
     void releaseOrder();
@@ -220,7 +221,7 @@ private:
     void reorderSoon(std::chrono::milliseconds pause);
     bool isFiltered(int photo) const;
     void handle(const core::Event & event);
-    void refresh(const core::Document & document);
+    void refresh(const core::Document & document, bool is_new_edit = false);
     void loadLook(int photo);
     void schedule();
     void leaveTile();

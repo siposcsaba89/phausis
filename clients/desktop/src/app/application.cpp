@@ -1477,7 +1477,7 @@ bool Application::finishEdits()
 
 void Application::openContextMenu(const SDL_MouseButtonEvent & event)
 {
-    if (m_dialogs->isOpen() || isLarge())
+    if (m_dialogs->isOpen())
         return;
     const float density = SDL_GetWindowPixelDensity(m_window.get());
     const model::Point point{event.x * density, event.y * density};

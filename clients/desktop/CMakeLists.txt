@@ -365,6 +365,7 @@ if (BUILD_DESKTOP_DEV)
         dev/look_checks.cpp
         dev/manual_pictures.cpp
         dev/large_checks.cpp
+        dev/large_file_checks.cpp
         dev/mark_checks.cpp
         dev/measure.cpp
         dev/overview_checks.cpp

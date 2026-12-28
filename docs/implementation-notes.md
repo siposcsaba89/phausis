@@ -2424,7 +2424,7 @@ with `<photos1>` and so on, and the names of the user and the computer. Dumps an
 `pixellight_dev --crash read|throw|worker|stack|abort|kill` crashes on purpose, and `--check-report` with the same data folder then checks the notice and writes a
 report into `desktop` of the data folder.
 
-## Large view of the gallery (packages G2a to G2c, and most of G2d)
+## Large view of the gallery (packages G2a to G2d)
 
 **Stored previews**, measured on 2026-12-28 with `--measure-previews build/db/raw`, two photos per camera, files already in the memory of Windows:
 
@@ -2455,7 +2455,11 @@ So the previews of these Sony cameras are too small for a 4K screen and for 100 
 - `RestingPhoto` does not count while the view is open. Otherwise the renderer would load the photo again after each pause.
 - "Next photo after a mark" shows no notice, unlike planned: the filmstrip shows the photo that was left, with its mark, right beside the middle.
 - `Gallery::holdOrder()` keeps the order while the view is open, `releaseOrder()` makes it again. New photos in the folder appear only then.
-- `Shared::chosenPhotos()` gives only the shown photo while the view is open, whatever is selected. Actions with `ActionInfo::in_large = false` are blocked and say so.
+- `Shared::chosenPhotos()` gives only the shown photo while the view is open, whatever is selected. Only a new folder is blocked (`ActionInfo::in_large = false`) and says so.
+- When the shown photo leaves the disk, the next one becomes the only selected one, or the one before at the end. The view closes with the last.
+- A renamed photo keeps its place and its picture while the file is read again under the new name. Undo looks for the old and the new name (`showChanged()`).
+- After a new name `GalleryPhoto::look` is empty until it is needed. An edit that comes meanwhile still makes a new version, so `refresh()` has to know about it.
+- The menu opens on the photo, not on the filmstrip, because it is always about the shown photo. `dev/large_file_checks.cpp` puts four small files into the recycle bin.
 - `PictureDisplay` chooses only descriptor sets that no side is showing. Otherwise a few photos in the large view would take the one of the small map in the editor.
 - Thumbnails in Adobe RGB are converted too, so the key of stored previews in the photo cache has changed: thumbnails of unedited photos are made once more.
   Those of a camera on the cable or a card before the import are not converted, because their colours are not known there.

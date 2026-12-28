@@ -95,7 +95,10 @@ void LargeView::showChanged(const core::Job & job)
     if (!m_is_open)
         return;
     const auto is_changed = [&](int photo) {
-        return std::ranges::contains(job.items, model::PhotoId{m_gallery.photos()[size_t(photo)].stamp.path}, &core::JobItem::photo);
+        const std::filesystem::path & path = m_gallery.photos()[size_t(photo)].stamp.path;
+        return std::ranges::any_of(job.items, [&](const core::JobItem & item) {
+            return item.photo.path == path || (item.result && *item.result && (*item.result)->moved.photo == path);
+        });
     };
     const std::vector<int> & shown = m_gallery.shown();
     if (const auto changed = std::ranges::find_if(shown, is_changed); changed != shown.end() && !is_changed(m_gallery.current()))

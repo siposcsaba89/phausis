@@ -90,9 +90,8 @@ void checkLargeView(Application & application, Script & script, Report & report)
     press(SDLK_LEFT);
     press(SDLK_Z, SDL_KMOD_LCTRL);
     report.check("Ctrl+Z goes to the photo that it changes", gallery.current() == gallery.shown()[2] && marks(gallery) == "4x0-0p0-");
-    for (const auto & [key, modifiers] : {std::pair(SDLK_DELETE, SDL_KMOD_NONE), {SDLK_F2, SDL_KMOD_NONE}, {SDLK_E, SDL_KMOD_LCTRL}})
-        press(key, modifiers);
-    report.check("Delete, renaming and export are blocked", !application.dialogs().isOpen() && application.large().isOpen());
+    press(SDLK_N, SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT);
+    report.check("a new folder is possible only in the gallery", !application.dialogs().isOpen() && application.large().isOpen());
     script.runFor(500);
     const int frames = application.framesDrawn();
     script.runFor(1500);
@@ -350,6 +349,14 @@ void showLargeView(Application & application, Script & script, const std::string
         script.settle();
     }
     script.key(SDLK_F2);
+    save("large_rename_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    script.rightClick(script.middleOf(script.find("#large-photo")));
+    save("large_menu_" + name);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    script.key(SDLK_N, SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT);
     save("large_marks_and_notice_" + name);
     for (int i = 0; i < 4; ++i)
     {
