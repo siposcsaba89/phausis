@@ -67,3 +67,40 @@ TEST(FoldersOnTheDisk, OnlyEmptyOnesAreRemoved)
     EXPECT_EQ(disk.removeEmptyFolder(folder).error().code, ErrorCode::NotFound);
     fs::remove_all(root);
 }
+
+#ifdef __linux__
+TEST(RecycleBinOnTheDisk, KeepsFilesOfTheSameNameAndWhereTheyWere)
+{
+    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_trash_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    const char * before = std::getenv("XDG_DATA_HOME");
+    const std::optional<std::string> old = before ? std::optional<std::string>(before) : std::nullopt;
+    ::setenv("XDG_DATA_HOME", (root / "data").c_str(), 1);
+    const auto read = [](const fs::path & file) {
+        std::ifstream stream(file);
+        return std::string(std::istreambuf_iterator<char>(stream), {});
+    };
+    const fs::path photo = root / fs::path(u8"\u0150rs\u00E9g 100%") / "a.CR2", bin = root / "data" / "Trash";
+    fs::create_directories(photo.parent_path());
+    fs::create_directories(bin / "files");
+    std::ofstream(bin / "files" / "a.2.CR2") << "without info";
+    core::DiskFileSystem disk;
+    for (const char * content : {"first", "second"})
+    {
+        std::ofstream(photo) << content;
+        ASSERT_TRUE(disk.canRecycle(photo));
+        const auto recycled = disk.recycle(photo);
+        ASSERT_TRUE(recycled) << recycled.error().message;
+        EXPECT_FALSE(fs::exists(photo));
+    }
+    EXPECT_EQ(read(bin / "files" / "a.CR2"), "first");
+    EXPECT_EQ(read(bin / "files" / "a.2.CR2"), "without info");
+    EXPECT_EQ(read(bin / "files" / "a.3.CR2"), "second");
+    EXPECT_FALSE(fs::exists(bin / "info" / "a.2.CR2.trashinfo"));
+    EXPECT_TRUE(read(bin / "info" / "a.3.CR2.trashinfo").starts_with(
+        "[Trash Info]\nPath=" + root.string() + "/%C5%90rs%C3%A9g%20100%25/a.CR2\nDeletionDate="));
+    EXPECT_FALSE(disk.canRecycle(photo.parent_path()));
+    old ? ::setenv("XDG_DATA_HOME", old->c_str(), 1) : ::unsetenv("XDG_DATA_HOME");
+    fs::remove_all(root);
+}
+#endif

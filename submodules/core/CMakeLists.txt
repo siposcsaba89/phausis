@@ -139,7 +139,9 @@ add_library(${PROJECT_NAME} STATIC
     src/preset_commands.h
     src/presets.cpp
     src/recycle_bin.h
-    $<IF:$<PLATFORM_ID:Windows>,src/recycle_bin_windows.cpp,src/recycle_bin_other.cpp>
+    $<$<PLATFORM_ID:Windows>:src/recycle_bin_windows.cpp>
+    $<$<PLATFORM_ID:Linux>:src/recycle_bin_linux.cpp>
+    $<$<NOT:$<PLATFORM_ID:Windows,Linux>>:src/recycle_bin_other.cpp>
     src/rename_steps.h
     src/renaming.cpp
     src/search_commands.cpp

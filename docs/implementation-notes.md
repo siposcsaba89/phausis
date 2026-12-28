@@ -1194,7 +1194,7 @@ language is then in the menu. A language with more plural forms than one and oth
 | `EditFiles::planMove()`, `copyForMove()`, `removeCopy()`, `removeOriginals()`, `filesOf()` | The edit, also the one in the application data folder |
 | `jpeg_pairs.h` | Which JPEG surely belongs to a raw file, and the reason when it is doubtful |
 | `file_names.h` | Which new names are allowed |
-| `recycle_bin_windows.cpp` | The recycle bin. Other systems answer `Unsupported` |
+| `recycle_bin_windows.cpp`, `recycle_bin_linux.cpp` | The recycle bin. Other systems answer `Unsupported` |
 | `rawio/src/exif_reader.cpp` | Camera, capture time and program from the EXIF of a JPEG file |
 
 | Command | Arguments |
@@ -1246,6 +1246,9 @@ The recycle bin takes the photo first, then the edit, the JPEG and the `.xmp` fi
   file gets its place back. A crash in between leaves the second name.
 - Refused before: drives that are not fixed, network folders, drives without hard links (exFAT), a bin that is turned off or has not enough room (Windows
   would drop older files from it), paths of 260 characters and more.
+- On Linux it is the trash of the freedesktop.org specification, from which the file managers restore: `~/.local/share/Trash`, or
+  `.Trash/USER` or `.Trash-USER` at the top of another drive. The file is only renamed, never copied or deleted, so no second name is needed. Its
+  `.trashinfo` is written first and reserves the name. A crash in between leaves that one small file.
 - `Renderer::forget()` is new: the renderer keeps pictures by path, so after a rename it would show and export the old photo under a name that is used again.
 - A move does not load the photo (`Command::m_needs_document`), so damaged photos and edits that cannot be read go along unchanged. A command that
   comes while it runs loads the photo only when the move has failed.
