@@ -228,6 +228,16 @@ that one. Delete takes it out of the comparison and never deletes a file here, w
 - `Comparison`, and the action `compare`, are for one photo before and after its edits. This gets a class and a name of its own.
 - Moving the pictures so that a subject is at the same place is not part of this.
 
+**First version (2026-12-28): two photos.** How it differs from the plan above:
+
+- C also works in the large view, and it leads back there. A closed group is opened.
+- More photos than places are possible. Left and Right choose the active one, Up and Down put another photo in its place while the other one stays.
+  So the best photo of a burst can stay on one side while the rest passes on the other.
+- Delete takes the active photo out, and the next one comes. The last one stays, so that a further Delete cannot reach the gallery and its recycle bin.
+- All actions that change files, settings or other photos are off with a notice, also undo, because it could change a photo that is not visible.
+- Afterwards only the active photo is selected.
+- The small map of the editor is there too, over the active photo.
+
 Done when: four photos zoom and move together without a frame over 33 ms on both chips of the development laptop, and the memory is free afterwards.
 
 ## G6: stars in XMP files
@@ -266,7 +276,7 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 | Trial | Three to five photographers sort a real shoot | G2d | |
 | G3 | Headings for days | G1b | Done |
 | G4 | Groups for bursts | G3 | Done |
-| G5 | Comparing photos | G2d, Trial | |
+| G5 | Comparing photos | G2d, Trial | First version: two photos. Not yet: three and four, and the laptop chips |
 | G6 | Reading stars from XMP files | | Done, not yet tried with real files of Lightroom and darktable that have stars |
 
 G1 comes first, because it repairs something that disturbed in the beta. Its three packages are released together: without the tiles, a year folder

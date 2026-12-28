@@ -2610,3 +2610,36 @@ The settings file was new for each run, because "Include subfolders" would be re
 | Scrolling, longest | 17.1 ms | 16.5 to 16.6 ms | 16.2 to 16.6 ms |
 | Longest frame while a list arrives | 43 ms | 38 to 51 ms | 34 to 40 ms |
 | New order by time | | 2.5 ms | 2.9 to 3.4 ms |
+
+## Photos side by side (package G5)
+
+- `logic/side_by_side.*` knows which photos have a place and which one is active. `logic/linked_views.*` keeps their views together: one leads, and the others get
+  the same length of the long side on the screen and the same middle as a share of the photo. The middle is kept where a photo ends earlier, so a
+  portrait beside a landscape does not lose the place. `app/side_by_side_view.*` is the window part.
+- `app/shown_photo.*` (one photo in an area: thumbnail, stored preview, rendered picture) and `app/view_thumbnails.*` came out of the large view, which uses them too.
+- The active photo is the current and only selected photo of the gallery. So everything that goes through `Shared::chosenPhotos()` can only reach that one.
+- `worksSideBySide()` is a list of the actions that are possible. All others only give a notice, also those that will be added. The key of `recycle` becomes `take_out`,
+  whatever key the user has chosen for it.
+- Three and four photos need more `PLACES`, two more sides of `PictureDisplay` and a `ViewId` for each, and rows in `side_by_side.rcss`.
+- With little graphics memory (`gpu::memoryOf()`) the stored previews get a shorter longest side, and nothing is rendered because of the size. A sign says so. This is decided
+  when the zoom leaves the whole photo, and half of the free memory is the limit.
+- Not there yet: reading the next photo ahead, exposure data, and the button for the map.
+- `dev/side_by_side_checks.cpp` is part 17 of `--check-gallery`: it presses the keys of all other actions and looks at the files, the marks and the selection.
+  `--measure-side-by-side <folder>` and `--screenshots <folder> --only-side-by-side` only read.
+
+**Small map** in the editor, in the large view and here: one `OverviewMap`, so M and `editor.map_shown` count for all three. `follow()` gives it the view that is
+visible. `MapView` draws it, and `app/photo_map.*` puts the pictures of a `ShownPhoto` into it: the whole one when it is there, otherwise the thumbnail. It never
+asks the renderer. M is for `Scope::OnePhoto`, so an action of the grid that also works in the large view cannot have the key too.
+
+Measured on a GTX 1080 at 1600 x 900 and 60 Hz, two photos with 24 MP, three rounds. The chips of the laptop were not measured.
+
+| | Stored previews | Edited photos, rendered |
+|---|---|---|
+| C until both are there | 67 to 100 ms | 0.7 s, the first time 1.8 s |
+| 100 % until both are sharp | 0.29 s | 1.4 s |
+| Longest frame while zooming | 18 ms | 24 ms |
+| Longest frame while dragging | 18 ms | 33.5 ms, once in 200 frames |
+| Graphics memory before, at 100 %, after leaving | 111, 377, 127 MiB | 111, 375, 375 MiB, and 139 MiB after two minutes |
+
+The renderer keeps its photos for two minutes in the gallery, as after the large view (`RestingPhoto`). The other 16 MiB stay once and do not grow.
+The edited photos were measured before the map was added. In the large view the next photo at 100 % takes 15 ms with the map and 17 ms without it (median).
