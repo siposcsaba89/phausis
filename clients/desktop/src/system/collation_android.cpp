@@ -5,6 +5,7 @@
 #include <mutex>
 #include <vector>
 #include <unicode/ucol.h>
+#include <unicode/uloc.h>
 #include <unicode/ustring.h>
 
 namespace desktop::system
@@ -18,8 +19,10 @@ struct Closer
 
 std::unique_ptr<UCollator, Closer> openCollator()
 {
+    // An app has the language of the user. A program started over the cable has this one, which sorts by bytes.
+    const std::string_view language = uloc_getDefault();
     UErrorCode error = U_ZERO_ERROR;
-    std::unique_ptr<UCollator, Closer> collator(ucol_open(nullptr, &error));
+    std::unique_ptr<UCollator, Closer> collator(ucol_open(language == "en_US_POSIX" ? "" : language.data(), &error));
     if (U_FAILURE(error))
         return nullptr;
     ucol_setStrength(collator.get(), UCOL_SECONDARY);

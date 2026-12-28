@@ -1,3 +1,4 @@
+#include <core/local_time.h>
 #include <gtest/gtest.h>
 #include <logic/photo_days.h>
 #include "text_support.h"
@@ -54,8 +55,7 @@ TEST(PhotoDays, LeaveOutAFolderNameThatIsOnlyADate)
 
 TEST(PhotoDays, APhotoWithoutACaptureTimeHasTheDayOfItsFile)
 {
-    const auto time = std::chrono::clock_cast<std::chrono::file_clock>(std::chrono::sys_days(std::chrono::year(2026) / 8 / 14) + 12h);
-    const int64_t ticks = std::chrono::duration_cast<std::filesystem::file_time_type::duration>(time.time_since_epoch()).count();
+    const int64_t ticks = core::toFileTime(std::chrono::sys_days(std::chrono::year(2026) / 8 / 14) + 12h).time_since_epoch().count();
     EXPECT_EQ(daysIn({taken("a.JPG", FRIDAY + 1h), taken("b.JPG", std::nullopt, ticks)}, {}).size(), 1u);
 }
 
