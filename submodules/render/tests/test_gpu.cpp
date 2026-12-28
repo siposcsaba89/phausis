@@ -1083,6 +1083,44 @@ TEST(GpuGeometry, DarkCornersGetTheirLightBackAndWhiteStaysWhite)
         }
 }
 
+TEST(GpuGeometry, AGainMapBrightensEachColourAtItsPlace)
+{
+    const model::Size size{128, 96};
+    std::vector<uint16_t> colours;
+    for (int32_t i = 0; i < size.width * size.height; ++i)
+        colours.insert(colours.end(), {13107, 13107, 6554, 65535});
+    std::vector<float> result;
+    render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
+        if (stage != render::Stage::Colour)
+            return;
+        result.resize(size_t(image.img_size.x) * image.img_size.y * 4);
+        image.read(result.data());
+    });
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    const color::GainMap gains{.grid = {3, 2, {0.0, 0.0}, {0.5, 1.0}},
+        .gains = {{2, 2, 2}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1.5f, 1, 3}}};
+    for (const model::Size output : {size, model::Size{32, 24}})
+    {
+        render::RenderSetup setup = render::prepareRender(request(PHOTO, output), testInfo(size.width, size.height));
+        setup.gains = gains;
+        setup.camera_white = {1.0f, 1.0f, 1.0f};
+        setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+        setup.blown = 1.0f;
+        setup.black = 0.0f;
+        renderInStrips(gpu, *photo, setup, output.height);
+        float worst = 0.0f;
+        for (int32_t y = 0; y < output.height; ++y)
+            for (int32_t x = 0; x < output.width; ++x)
+            {
+                const Eigen::Array3f gain = gains.at({(x + 0.5) / output.width, (y + 0.5) / output.height});
+                for (int32_t i = 0; i < 3; ++i)
+                    worst = std::max(worst, std::abs(result[(size_t(y) * output.width + x) * 4 + i] - gain[i] * (i == 2 ? 0.1f : 0.2f)));
+            }
+        EXPECT_LT(worst, 1e-3f) << output.width;
+        EXPECT_NEAR(result[0], 0.4f, 0.02f);
+    }
+}
+
 class GpuLight : public ::testing::Test
 {
 protected:

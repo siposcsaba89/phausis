@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <Eigen/Dense>
+#include <color/gain_map.h>
 #include <color/geometry.h>
 #include <color/lens.h>
 #include <color/profile.h>
@@ -77,6 +78,8 @@ struct PhotoInfo
     SensorInfo sensor;
     std::optional<SensorNoise> noise; /// if the file tells it
     LensInfo lens;
+    std::optional<color::GainMap> gains; /// that the file asks for
+    std::vector<std::string> not_applied; /// names of necessary corrections in the file that PixelLight cannot apply
     Metadata metadata;
     bool has_camera_previews = false; /// the pictures in the file are those of the camera, not of a converter
     std::optional<PreviewColours> preview_colours; /// of these pictures, if the file tells it

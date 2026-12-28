@@ -577,6 +577,8 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
             const ProbeWork & probe = std::get<ProbeWork>(job->work);
             const color::Rect2i & area = photo.info.sensor.linearization.active_area;
             colour = averageColour(gpu(), *photo.image, {area.w, area.h}, probe.point, probe.radius);
+            if (photo.info.gains)
+                colour->array() *= photo.info.gains->at({probe.point.x, probe.point.y});
         }
     }
     catch (const std::bad_alloc &)

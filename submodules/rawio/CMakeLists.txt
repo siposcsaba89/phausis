@@ -35,6 +35,8 @@ add_library(${PROJECT_NAME} STATIC
     ${PUBLIC_HDRS}
     src/capture.cpp
     src/capture.h
+    src/dng_corrections.cpp
+    src/dng_corrections.h
     src/dng_photo.cpp
     src/dng_photo.h
     src/dng_sdk.cpp
@@ -91,6 +93,7 @@ target_include_directories(${PROJECT_NAME}
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+    PRIVATE src
 )
 
 include(CMakePackageConfigHelpers)
@@ -116,6 +119,7 @@ if (BUILD_UNIT_TESTS)
     add_executable(rawio_tests
         tests/test_compressed_raf.cpp
         tests/test_damaged_files.cpp
+        tests/test_dng_corrections.cpp
         tests/test_dng_files.cpp
         tests/test_jpeg_files.cpp
         tests/test_jpeg_photos.cpp
@@ -129,6 +133,7 @@ if (BUILD_UNIT_TESTS)
     )
     target_compile_definitions(rawio_tests PRIVATE SHIPPED_PROFILES="${CMAKE_CURRENT_SOURCE_DIR}/../../profiles"
         SHIPPED_LENSES="${CMAKE_CURRENT_SOURCE_DIR}/../../lenses/lensfun")
+    target_include_directories(rawio_tests PRIVATE tests)
     target_link_libraries(rawio_tests PRIVATE ::${PROJECT_NAME} ::rawdecode nlohmann_json::nlohmann_json ZLIB::ZLIB
         $<IF:$<TARGET_EXISTS:libjpeg-turbo::turbojpeg>,libjpeg-turbo::turbojpeg,libjpeg-turbo::turbojpeg-static>
         GTest::gtest GTest::gtest_main)

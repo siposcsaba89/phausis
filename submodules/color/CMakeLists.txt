@@ -15,6 +15,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/color_temperature.h
     include/${PROJECT_NAME}/conversion.h
     include/${PROJECT_NAME}/curve.h
+    include/${PROJECT_NAME}/gain_map.h
     include/${PROJECT_NAME}/geometry.h
     include/${PROJECT_NAME}/lens.h
     include/${PROJECT_NAME}/levels.h
@@ -33,6 +34,7 @@ add_library(${PROJECT_NAME} STATIC
     src/color_temperature.cpp
     src/conversion.cpp
     src/curve.cpp
+    src/gain_map.cpp
     src/geometry.cpp
     src/interpolate.h
     src/lens.cpp

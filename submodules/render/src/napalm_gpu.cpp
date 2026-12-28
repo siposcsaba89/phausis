@@ -137,6 +137,15 @@ void appendChange(std::vector<float> & numbers, const color::RadialScale & scale
         numbers.push_back(float(scale.coefficients[i] - (i == 0 ? 1.0 : 0.0)));
 }
 
+/// For gridPlace() in colour_steps.h.
+void appendGrid(std::vector<float> & numbers, const color::PointGrid & grid, const napalm::ImgRegion & sensor, float scale)
+{
+    const Eigen::Vector2d size = Eigen::Vector2d(sensor.x, sensor.y) * double(scale);
+    const Eigen::Vector2d first = grid.first.cwiseProduct(size), step = grid.step.cwiseProduct(size);
+    for (const double value : {double(grid.columns), double(grid.rows), first.x(), first.y(), 1.0 / step.x(), 1.0 / step.y()})
+        numbers.push_back(float(value));
+}
+
 /// From output pixels to pixels of the halved photo, in the order that readPhoto() in hsv_map_correct.cl expects.
 std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRegion & sensor)
 {
@@ -147,7 +156,9 @@ std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRe
     const bool is_moved = setup.distortion || setup.fringes;
     numbers.push_back(is_moved ? 1.0f : 0.0f);
     numbers.push_back(setup.vignetting ? 1.0f : 0.0f);
-    if (!is_moved && !setup.vignetting)
+    const size_t gain_map = numbers.size();
+    numbers.push_back(0.0f);
+    if (!is_moved && !setup.vignetting && !setup.gains)
         return numbers;
     const auto append_centre = [&](const Eigen::Vector2d & centre, double unit) {
         numbers.push_back(float(centre.x() * sensor.x) * scale);
@@ -169,6 +180,13 @@ std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRe
     const color::Vignetting vignetting = setup.vignetting.value_or(color::Vignetting{});
     append_centre(vignetting.centre, vignetting.unit);
     appendChange(numbers, vignetting.light);
+    if (setup.gains)
+    {
+        numbers[gain_map] = float(numbers.size());
+        appendGrid(numbers, setup.gains->grid, sensor, scale);
+        for (const std::array<float, 3> & gain : setup.gains->gains)
+            numbers.insert(numbers.end(), gain.begin(), gain.end());
+    }
     return numbers;
 }
 

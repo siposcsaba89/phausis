@@ -13,7 +13,6 @@
 #include <dng_ifd.h>
 #include <dng_image.h>
 #include <dng_info.h>
-#include <dng_lens_correction.h>
 #include <dng_linearization_info.h>
 #include <dng_mosaic_info.h>
 #include <dng_negative.h>
@@ -24,6 +23,7 @@
 #include <dng_tag_values.h>
 #include <color/levels.h>
 #include "capture.h"
+#include <dng_corrections.h>
 #include "preview_choice.h"
 
 namespace rawio
@@ -132,7 +132,7 @@ public:
 private:
     bool hasDngVersion() const { return m_info.fShared.Get() && m_info.fShared->fDNGVersion != 0; }
 
-    dng_host m_host;
+    DngHost m_host;
     std::optional<dng_file_stream> m_stream;
     dng_info m_info;
     std::unique_ptr<dng_negative> m_negative;
@@ -403,78 +403,6 @@ void readCapture(const dng_exif & exif, model::Metadata & metadata)
     metadata.focal_length = checkedFocalLength(exif.fFocalLength.As_real64());
 }
 
-std::optional<color::Vignetting> readVignetting(const dng_opcode_list & opcodes, const Eigen::Vector2i & sensor_size)
-{
-    const int STEPS = 32;
-    for (uint32 i = 0; i < opcodes.Count(); ++i)
-    {
-        const auto * fix = dynamic_cast<const dng_opcode_FixVignetteRadial *>(&opcodes.Entry(i));
-        if (!fix || !fix->Params().IsValid())
-            continue;
-        const dng_vignette_radial_params & params = fix->Params();
-        std::vector<double> light;
-        for (int step = 0; step <= STEPS; ++step)
-        {
-            const double square = double(step * step) / (STEPS * STEPS);
-            double gain = 0.0;
-            for (size_t term = params.fParams.size(); term-- > 0;)
-                gain = (gain + params.fParams[term]) * square;
-            light.push_back(1.0 / (1.0 + gain));
-        }
-        const Eigen::Vector2d centre(params.fCenter.h, params.fCenter.v);
-        const color::Vignetting result{.centre = centre,
-            .unit = centre.cwiseMax(Eigen::Vector2d::Ones() - centre).cwiseProduct(sensor_size.cast<double>()).norm(),
-            .light = color::fitRadialScale(light)};
-        return result.isUsable(sensor_size) ? std::optional(result) : std::nullopt;
-    }
-    return std::nullopt;
-}
-
-/// The first opcode that moves the pixels. Its shares along a circle are left out, they are for tilted lenses.
-model::LensInfo readLens(const dng_opcode_list & opcodes, const dng_negative & negative, const Eigen::Vector2i & sensor_size)
-{
-    const int STEPS = 32;
-    model::LensInfo result;
-    for (uint32 i = 0; i < opcodes.Count(); ++i)
-    {
-        const auto * warp = dynamic_cast<const dng_opcode_BaseWarpRectilinear *>(&opcodes.Entry(i));
-        if (!warp)
-            continue;
-        const dng_warp_params_rectilinear & params = warp->Params();
-        if (!params.IsValid() || !params.IsValidForNegative(negative))
-            break;
-        const Eigen::Vector2d centre(params.fCenter.h, params.fCenter.v);
-        const Eigen::Vector2d sensor = sensor_size.cast<double>();
-        const double unit = centre.cwiseMax(Eigen::Vector2d::Ones() - centre).cwiseProduct(sensor).norm();
-        const uint32 green = params.fPlanes > 1 ? 1 : 0;
-        const auto ratio = [&](uint32 plane, double distance) { return params.EvaluateRatio(plane, distance * distance); };
-
-        std::array<std::vector<double>, 3> scales;
-        for (int step = 0; step <= STEPS; ++step)
-        {
-            const double on_sensor = double(step) / STEPS;
-            scales[1].push_back(ratio(green, on_sensor));
-            double straight = on_sensor;
-            for (int round = 0; round < 30; ++round)
-                straight = on_sensor / ratio(green, straight);
-            for (const uint32 plane : {0, 2})
-                scales[plane].push_back(ratio(params.fPlanes > 2 ? plane : green, straight) / ratio(green, straight));
-        }
-        if (!std::ranges::all_of(scales, [](const std::vector<double> & plane) {
-                return std::ranges::all_of(plane, [](double scale) { return scale > 0.5 && scale < 2.0; });
-            }))
-            break;
-        if (warp->HasDistort())
-            result.distortion = color::fillFrame(
-                {.centre = centre, .unit = unit, .scale = color::fitRadialScale(scales[1])}, sensor_size);
-        if (warp->HasLateralCA())
-            result.fringes = color::Fringes{.centre = centre, .unit = unit,
-                .red = color::fitRadialScale(scales[0]), .blue = color::fitRadialScale(scales[2])};
-        break;
-    }
-    return result;
-}
-
 model::PhotoInfo Dng::info()
 {
     dng_negative & negative = readNegative();
@@ -508,13 +436,10 @@ model::PhotoInfo Dng::info()
             info.noise = noise;
     }
     const color::Rect2i & area = info.sensor.linearization.active_area;
-    if (rawIfd().fOpcodeList3Count)
-    {
-        dng_opcode_list opcodes(3);
-        opcodes.Parse(m_host, *m_stream, rawIfd().fOpcodeList3Count, rawIfd().fOpcodeList3Offset);
-        info.lens = readLens(opcodes, negative, {area.w, area.h});
-        info.lens.vignetting = readVignetting(opcodes, {area.w, area.h});
-    }
+    DngCorrections corrections = readCorrections(m_host, *m_stream, rawIfd(), negative, info.sensor.mosaic.pattern, {area.w, area.h});
+    info.lens = std::move(corrections.lens);
+    info.gains = std::move(corrections.gains);
+    info.not_applied = std::move(corrections.not_applied);
     info.gain = float(negative.Stage3Gain());
     info.shadow_scale = float(negative.ShadowScale());
     if (negative.HasBaseOrientation() && negative.BaseOrientation().IsValid())
