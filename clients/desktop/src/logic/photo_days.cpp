@@ -9,14 +9,6 @@ namespace desktop
 {
 namespace
 {
-using PathText = std::basic_string_view<std::filesystem::path::value_type>;
-
-PathText folderOf(const ListedFile & photo)
-{
-    const PathText path = photo.stamp.path.native();
-    return path.substr(0, path.find_last_of(std::filesystem::path::preferred_separator));
-}
-
 bool isOnlyDate(std::string_view name)
 {
     std::string digits;
@@ -58,7 +50,7 @@ std::vector<PhotoDay> daysOf(int count, const std::function<const ListedFile &(i
         }
         PhotoDay & now = days.back();
         ++now.count;
-        has_one_folder = has_one_folder && folderOf(photo) == folderOf(photo_at(now.first));
+        has_one_folder = has_one_folder && photo.folder() == photo_at(now.first).folder();
     }
     finish();
     return days;

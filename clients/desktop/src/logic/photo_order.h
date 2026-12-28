@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <span>
@@ -23,6 +24,8 @@ struct PhotoSort
     bool operator==(const PhotoSort &) const = default;
 };
 
+using PathText = std::basic_string_view<std::filesystem::path::value_type>;
+
 struct ListedFile
 {
     catalog::FileStamp stamp;
@@ -35,6 +38,7 @@ struct ListedFile
     explicit ListedFile(catalog::FileStamp stamp);
     /// The time of the file as long as the one in the photo is not known.
     std::chrono::local_seconds time() const;
+    PathText folder() const;
 };
 
 /// Only to compare: IMG_10 comes after IMG_9, and accented letters are where the system has them.

@@ -72,12 +72,16 @@ add_library(desktop_logic STATIC
     src/logic/overview_map.h
     src/logic/photo_counts.cpp
     src/logic/photo_counts.h
+    src/logic/photo_bursts.cpp
+    src/logic/photo_bursts.h
     src/logic/photo_data.cpp
     src/logic/photo_data.h
     src/logic/photo_days.cpp
     src/logic/photo_days.h
     src/logic/photo_formats.cpp
     src/logic/photo_formats.h
+    src/logic/photo_groups.cpp
+    src/logic/photo_groups.h
     src/logic/photo_listing.cpp
     src/logic/photo_listing.h
     src/logic/photo_order.cpp
@@ -413,6 +417,7 @@ if (BUILD_UNIT_TESTS)
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
     add_executable(desktop_tests
+        tests/test_bursts.cpp
         tests/test_controls.cpp
         tests/test_crop.cpp
         tests/test_curve.cpp

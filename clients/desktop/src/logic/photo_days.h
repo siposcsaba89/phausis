@@ -10,13 +10,14 @@
 
 namespace desktop
 {
-/// Shown photos that follow each other and are from the same day of the camera's clock.
+/// Photos in the grid that follow each other and are from the same day of the camera's clock.
 struct PhotoDay
 {
     std::chrono::local_days day;
-    int first = 0; /// its place among the shown photos
+    int first = 0; /// its place in the grid
     int count = 0;
     std::string folder; /// the only one they come from. Empty when there are several, when it is the shown one, or when its name is only a date
+    int hidden = 0; /// more photos of the day, in closed groups
 
     bool operator==(const PhotoDay &) const = default;
 };

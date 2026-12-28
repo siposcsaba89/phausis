@@ -33,6 +33,12 @@ std::chrono::local_seconds ListedFile::time() const
     return std::chrono::local_seconds(core::toSystemTime(time).time_since_epoch());
 }
 
+PathText ListedFile::folder() const
+{
+    const PathText path = stamp.path.native();
+    return path.substr(0, path.find_last_of(std::filesystem::path::preferred_separator));
+}
+
 std::string sortName(std::string_view name)
 {
     std::string result;
