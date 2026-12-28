@@ -259,7 +259,7 @@ reader for camera looks are removed from `CVLight`.
 
 | Class | Job |
 |---|---|
-| `PhotoFiles` | Implements `model::PhotoSource`: CR2, ARW and ORF through `rawdecode`, DNG through the DNG SDK. |
+| `PhotoFiles` | Implements `model::PhotoSource`: CR2, ARW and ORF through `rawdecode`, DNG through the DNG SDK. It opens files only with the function it gets, normally `core::opener()`. |
 | `readProfileFiles` | Reads `profiles/*.json` into a `color::ProfileStore` and returns a message for each file it had to leave out. |
 | `JpegFiles` | Implements the new interface `model::ImageWriter`: a JPEG in memory or in a file. |
 

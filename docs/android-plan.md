@@ -109,13 +109,13 @@ tablet, at the latest in B3a.
 
 A reader needs only three things: the size, a piece from any place, and a name for messages. `rawdecode::Reader` is already nearly that. So:
 
-- The interface goes into `model`, because `rawio` and `rawdecode` do not know `core`. `core::FileSystem::open()` returns one, and `rawio::PhotoFiles` gets a
+- The interface goes into `model`, because `rawio` does not know `core`. `rawdecode` knows neither and has a small one of its own. `core::FileSystem::open()` returns one, and `rawio::PhotoFiles` gets a
   function for opening when it is made, as `UserLookFiles` gets its recycle bin.
 - Behind it stands a path, an open file that Android hands over for a picked folder, or a block of memory in tests. iOS would be one more.
 - **Names stay `std::filesystem::path`** and are taken apart as today, in more than 100 files. The rule is only: nothing except `core::FileSystem` gives a
   name to the system. For a picked folder the path is made up, a root for each folder and the names below it, and the part for Android finds the document.
-- **Readers to change:** raw files, the DNG SDK, JPEG information and thumbnails, profiles, and the looks and lenses of the user. All are cheap: the DNG SDK takes
-  an open file, and JPEGs are decoded from memory. SQLite stays as it is.
+- **Readers (done, step P3 of the [plan for two layouts](two-layouts-plan.md)):** raw files, the DNG SDK, JPEG information and
+  thumbnails, profiles and looks. The DNG SDK gets a stream of ours, and JPEGs are decoded from memory. SQLite and the lens data of the program stay as they are.
 - **Writers to change:** exported JPEG and TIFF files and looks (`file_writer.cpp`). That is the real work, because it writes under a temporary name, goes back
   in the file and renames it.
 - **A file that cannot be replaced in one step:** the new one is written completely under a temporary name and checked, the old one removed, the new one
