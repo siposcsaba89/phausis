@@ -17,7 +17,7 @@
 .key.raised { background-color: var(--raised); }
 .key.raised.on { background-color: #3a3026; }
 .key.done { background-color: var(--accent); color: #1d1206; font-weight: 600; }
-.keys { display: flex; align-items: center; flex-shrink: 0; }
+.key-row { display: flex; align-items: center; flex-shrink: 0; }
 .two { display: flex; gap: 8dp; padding: 4dp 12dp; }
 .two .key { flex: 1 1 0; font-size: 14dp; }
 
@@ -46,7 +46,7 @@
 #compare-line .handle { left: 6dp; width: 56dp; height: 56dp; margin-top: -30dp; border-radius: 30dp; }
 #compare-line .handle icon { width: 26dp; height: 26dp; margin-top: 15dp; }
 
-.names {
+#editor .names {
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -57,8 +57,8 @@
     border-left: 1dp var(--line);
     overflow-y: auto;
 }
-.names .name { flex: 0 1 68dp; min-height: 56dp; padding-bottom: 2dp; box-sizing: border-box; }
-.names button {
+#editor .names .name { flex: 0 1 68dp; min-height: 56dp; padding-bottom: 2dp; box-sizing: border-box; }
+#editor .names button {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -73,11 +73,11 @@
     line-height: 14dp;
     color: var(--text-soft);
 }
-.names icon { width: 22dp; height: 22dp; }
-.names button.on { background-color: var(--raised); color: var(--text); }
-.names button.on icon { color: var(--accent); }
-.names .dot { position: absolute; right: 22dp; top: 8dp; width: 7dp; height: 7dp; border-radius: 4dp; background-color: var(--accent); }
-.names .line { flex-shrink: 0; height: 1dp; margin: 4dp 10dp 5dp 10dp; background-color: var(--line); }
+#editor .names icon { width: 22dp; height: 22dp; }
+#editor .names button.on { background-color: var(--raised); color: var(--text); }
+#editor .names button.on icon { color: var(--accent); }
+#editor .names .dot { position: absolute; right: 22dp; top: 8dp; width: 7dp; height: 7dp; border-radius: 4dp; background-color: var(--accent); }
+#editor .names .line { flex-shrink: 0; height: 1dp; margin: 4dp 10dp 5dp 10dp; background-color: var(--line); }
 .locked .name { opacity: 0.3; pointer-events: none; }
 .locked .name.tool { opacity: 1; }
 
@@ -96,8 +96,8 @@
 .cells { padding: 0 6dp; }
 .settings { padding-bottom: 10dp; }
 .note { padding: 4dp 12dp 10dp 12dp; font-size: 13dp; line-height: 18dp; color: var(--text-soft); }
-.count { display: flex; align-items: center; justify-content: space-between; padding: 4dp 12dp; }
-.count .key { padding: 0 14dp; }
+.spot-group .count { display: flex; align-items: center; justify-content: space-between; padding: 4dp 12dp; }
+.spot-group .count .key { padding: 0 14dp; }
 
 #editor .control, #help .control { margin-bottom: 0; }
 .slides { height: 62dp; padding: 4dp 12dp 0 12dp; box-sizing: border-box; border-radius: 12dp; cursor: pointer; }
@@ -162,12 +162,12 @@
 
 @media (orientation: portrait) {
     #topbar .key .name { display: none; }
-    #topbar.editing .keys .key { padding: 0; }
+    #topbar.editing .key-row .key { padding: 0; }
     #editor.active { flex-direction: column; }
-    .names { flex-direction: row; width: 100%; height: 76dp; padding: 4dp; border-left-width: 0; border-top: 1dp var(--line); }
-    .names .name { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; }
-    .names .dot { right: 28dp; }
-    .names .line { width: 1dp; height: auto; margin: 12dp 2dp; }
+    #editor .names { flex-direction: row; width: 100%; height: 76dp; padding: 4dp; border-left-width: 0; border-top: 1dp var(--line); }
+    #editor .names .name { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; }
+    #editor .names .dot { right: 28dp; }
+    #editor .names .line { width: 1dp; height: auto; margin: 12dp 2dp; }
     .panel { width: 100%; height: 324dp; flex-direction: row; flex-wrap: wrap; align-content: flex-start; border-left-width: 0; border-top: 1dp #3a3a40; border-radius: 16dp 16dp 0 0; box-sizing: border-box; }
     .panel .scope { width: 236dp; height: 72dp; padding: 10dp 0 6dp 18dp; box-sizing: border-box; }
     #histogram { height: 56dp; }

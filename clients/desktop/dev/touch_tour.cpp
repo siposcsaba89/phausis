@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <dev/fingers.h>
@@ -45,6 +46,7 @@ public:
         tap("#topbar .key icon[name=\"back\"]");
         m_report.check(m_direction + ", back to the gallery", m_application.isInGallery());
         save("11_gallery");
+        useFolders();
         tap("#settings-button");
         save("12_settings");
         m_script.key(SDLK_ESCAPE);
@@ -156,6 +158,36 @@ private:
         m_report.check(m_direction + ", the point goes away", state() == start);
     }
 
+    void useFolders()
+    {
+        if (!m_application.explorer().settings().folders_shown)
+            tap("#topbar .folders-button");
+        const auto rows = [&] {
+            Rml::ElementList all, seen;
+            m_script.find("#tree")->QuerySelectorAll(all, ".folder");
+            for (Rml::Element * row : all)
+                if (row->IsVisible(true) && !row->IsClassSet("title"))
+                    seen.push_back(row);
+            std::ranges::sort(seen, {}, &Rml::Element::GetAbsoluteTop);
+            return seen;
+        };
+        const float width = m_script.find("#tree .rows")->GetClientWidth();
+        bool is_readable = width > 0.0f;
+        for (const auto & [place, part] : {std::pair(3, ".label"), {6, ".label"}, {2, ".arrow"}, {4, ".label"}, {1, ".label"}})
+        {
+            const Rml::ElementList before = rows();
+            if (before.empty())
+                break;
+            tap(m_script.middleOf(before[std::min(before.size() - 1, size_t(place))]->QuerySelector(part)));
+            m_script.runFor(200);
+            const Rml::ElementList after = rows();
+            is_readable &= !after.empty() && m_script.find("#tree .rows")->GetClientWidth() == width &&
+                std::ranges::all_of(after, [&](Rml::Element * row) { return row->QuerySelector(".label")->GetClientWidth() > 20.0f * m_dp; });
+        }
+        save("20_folders");
+        m_report.check(m_direction + ", the names of the folders stay after taps", is_readable);
+    }
+
     void useCrop(const model::EditState & start)
     {
         tap(".names icon[name=\"crop\"]");
@@ -242,7 +274,7 @@ void chooseLayouts(Application & application, Script & script, Report & report, 
 
 int runTouchTour(Application & application, Script & script, const std::filesystem::path & folder)
 {
-    constexpr float SCALE = 2.0f;
+    constexpr float SCALE = 2.75f;
     Report report;
     std::filesystem::create_directories(folder);
     for (const auto & [direction, size] : {std::pair("sideways", model::Size{1164, 777}), {"upright", model::Size{777, 1164}}})

@@ -26,14 +26,14 @@
     <div data-if="in_gallery"><insert file="parts/segments.rml"/></div>
     <div class="side end">
         <insert file="parts/gallery_tools.rml"/>
-        <div class="keys" data-if="!in_gallery &amp;&amp; !is_jpeg &amp;&amp; tool != 'crop'">
+        <div class="key-row" data-if="!in_gallery &amp;&amp; !is_jpeg &amp;&amp; tool != 'crop'">
             <button class="key" id="presets-button" data-class-off="!can_change" data-event-click="open_list('presets')"><icon name="presets"/><span class="name">[[topbar.presets]]</span></button>
             <button class="key" id="history-button" data-class-off="!enabled_show_history" data-event-click="act('show_history')"><icon name="history"/></button>
             <button class="key" data-class-off="!enabled_reset_all" data-event-click="act('reset_all')"><icon name="reset"/><span class="name">[[topbar.reset]]</span></button>
             <button class="key" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="name">[[topbar.export]]</span></button>
         </div>
         <button class="key" data-if="!in_gallery &amp;&amp; tool != 'crop'" data-event-click="open_list('editor_more')"><icon name="more"/></button>
-        <div class="keys" data-if="in_gallery"><insert file="parts/program_buttons.rml"/></div>
+        <div class="key-row" data-if="in_gallery"><insert file="parts/program_buttons.rml"/></div>
         <insert file="parts/window_buttons.rml"/>
     </div>
 </div>
@@ -51,20 +51,20 @@
             <div class="say" data-if="tool == 'picker'"><div><span>[[touch.pick_hint]]</span><button class="key raised" data-event-click="act('pick_white_balance')"><span>[[crop.cancel]]</span></button></div></div>
         </div>
         <div class="bar" data-if="has_photo">
-            <div class="keys">
+            <div class="key-row">
                 <button class="key" data-if="!is_jpeg" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/></button>
                 <button class="key" data-if="!is_jpeg" data-class-off="!enabled_redo" data-event-click="act('redo')"><icon name="redo"/></button>
             </div>
-            <div class="keys" data-if="!is_jpeg &amp;&amp; tool != 'crop'">
+            <div class="key-row" data-if="!is_jpeg &amp;&amp; tool != 'crop'">
                 <button class="key" data-class-on="on_show_before" data-class-off="!enabled_show_before" data-event-click="act('show_before')"><icon name="compare"/></button>
                 <button class="key" data-class-on="on_compare" data-class-off="!enabled_compare" data-event-click="act('compare')"><icon name="split"/></button>
             </div>
-            <div class="keys" data-if="tool != 'crop'">
+            <div class="key-row" data-if="tool != 'crop'">
                 <button class="key" data-class-off="!enabled_previous" data-event-click="act('previous')"><icon name="previous"/></button>
                 <span class="position">{{position}}</span>
                 <button class="key" data-class-off="!enabled_next" data-event-click="act('next')"><icon name="next"/></button>
             </div>
-            <div class="keys" data-if="tool != 'crop'">
+            <div class="key-row" data-if="tool != 'crop'">
                 <button class="key marks" topic="marks" data-class-off="!can_mark" data-event-click="toggle_help"><icon name="flag" data-if="on_toggle_pick"/><icon class="rejected" name="reject" data-if="on_toggle_reject"/><icon name="star" data-if="rating == 0"/><icon name="full_star" data-if="rating > 0"/><span data-if="rating > 0">{{rating}}</span></button>
                 <button class="key" data-event-click="act('toggle_zoom')"><span>100%</span></button>
             </div>
