@@ -218,7 +218,7 @@ Device::Device(const Instance & instance, const DeviceInfo & info) :
     const VkPhysicalDeviceVulkan12Features only_window{
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
         .timelineSemaphore = VK_TRUE};
-    napalm::vulkan::KernelFeatures with_kernels;
+    napalm::vulkan::KernelFeatures with_kernels(m_info.handle);
     with_kernels.version_1_2.timelineSemaphore = VK_TRUE;
     const float priority = 1.0f;
     std::vector<VkDeviceQueueCreateInfo> queues;

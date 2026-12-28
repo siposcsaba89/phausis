@@ -143,13 +143,16 @@ struct WindowDevice
     explicit WindowDevice(VkPhysicalDevice physical, bool borrows_memory = false)
     {
         const uint32_t family = napalm::vulkan::computeFamily(physical);
-        const napalm::vulkan::KernelFeatures features;
+        const napalm::vulkan::KernelFeatures features(physical);
+        std::vector<const char *> extensions(features.extensions.begin(), features.extensions.end());
+        if (borrows_memory)
+            extensions.push_back(napalm::vulkan::BORROWING_EXTENSION);
         const float priority = 1.0f;
         const VkDeviceQueueCreateInfo queue{.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = family,
             .queueCount = 1, .pQueuePriorities = &priority};
         const VkDeviceCreateInfo info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &features.basic,
-            .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue, .enabledExtensionCount = borrows_memory ? 1u : 0u,
-            .ppEnabledExtensionNames = &napalm::vulkan::BORROWING_EXTENSION};
+            .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue, .enabledExtensionCount = uint32_t(extensions.size()),
+            .ppEnabledExtensionNames = extensions.data()};
         shared.borrows_memory = borrows_memory;
         shared.physical = physical;
         shared.family = family;

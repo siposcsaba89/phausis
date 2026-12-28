@@ -56,13 +56,16 @@ public:
         shared.physical = usableDevice();
         shared.family = napalm::vulkan::computeFamily(shared.physical);
         shared.borrows_memory = napalm::vulkan::canBorrowMemory(shared.physical);
-        const napalm::vulkan::KernelFeatures features;
+        const napalm::vulkan::KernelFeatures features(shared.physical);
+        std::vector<const char *> extensions(features.extensions.begin(), features.extensions.end());
+        if (shared.borrows_memory)
+            extensions.push_back(napalm::vulkan::BORROWING_EXTENSION);
         const float priority = 1.0f;
         const VkDeviceQueueCreateInfo queue{.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = shared.family,
             .queueCount = 1, .pQueuePriorities = &priority};
         const VkDeviceCreateInfo info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &features.basic,
-            .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue, .enabledExtensionCount = shared.borrows_memory ? 1u : 0u,
-            .ppEnabledExtensionNames = &napalm::vulkan::BORROWING_EXTENSION};
+            .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue, .enabledExtensionCount = uint32_t(extensions.size()),
+            .ppEnabledExtensionNames = extensions.data()};
         check(vkCreateDevice(shared.physical, &info, nullptr, &shared.device), "opening the graphics chip");
         volkLoadDeviceTable(&vk, shared.device);
         vk.vkGetDeviceQueue(shared.device, shared.family, 0, &shared.queue);
