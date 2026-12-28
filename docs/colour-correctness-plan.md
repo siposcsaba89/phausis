@@ -77,16 +77,17 @@ tag is missing in the sRGB profile, but a version 2 profile with a D50 white and
 
 ## 5. Decisions for the owner
 
-D1 and D2 were accepted on 2026-12-28, as changed by a review of the same day. D3 to D8 are open.
+D1 and D2 were accepted on 2026-12-28, as changed by a review of the same day. D3 and D4 were written anew after a colour study. They are tried on the
+branch `tone-curve` and wait for the review of the pictures. D5 to D8 are open.
 
-Each has one recommendation that both reviewers agree on after the discussion.
+D1, D2 and D5 to D8 have one recommendation that both reviewers agree on after the discussion.
 
 | # | Question | Recommendation | What the owner must know |
 |---|---|---|---|
 | D1 | What is exposure? | A pure factor of 2 per EV on linear light, in both directions and on both tone paths | Below 0, blown areas turn grey where the photo has no data above white. A way to keep them white was looked for and rejected: any curve that does it makes the unit untrue again, and a mask of blown pixels gives a white island with a hard rim. Highlight repair is the tool. **Accepted.** Exposure below 0 still uses the light above white first. No shoulder comes by itself. The slider Whites brings grey blown areas back to white, see K3 |
 | D2 | What is the black point? | A neutral amount of light taken away after the exposure, as a share of the exposed white: `(v - b) / (1 - b)` on all three channels. It is a black of the display, not a model of flare. Near black it becomes a soft toe with one gain, see K3. **Accepted** | Taking the same amount from every channel does not depend on the working space. A gain instead would not: it keeps the colour of dark tones that flare has washed out |
-| D3 | How does the standard curve treat colour? | One gain for all three channels, from the curve applied to the luminance Y. Luminance is the only brightness with a physical meaning and without primaries | Pictures get flatter in colour, because the per-channel curve added saturation in the middle tones. One fixed saturation factor in the standard rendering replaces it, set once by eye and declared a look. Strong bright colours get paler earlier: a full sRGB red comes out salmon. This needs the owner's eye more than anything else here |
-| D4 | How do colours get into the output space? | Once, at the end, in the output space: less chroma at the same lightness and hue in Oklab, with a soft knee, until the colour fits. Lightness above white is white | It replaces the fade to white, the clip of each channel and the clamp in `toProPhoto`. Oklab is a fit to how hue is seen, not physics, but a line to grey in linear RGB turns blue purple. Light of blue and violet LEDs can have a luminance near 0 in a camera matrix and needs a guard, or it becomes a black hole |
+| D3 | How does the standard curve treat colour? | On each channel, as before, because this gives the saturation. The middle channel then goes back to its place between the other two, which keeps the hue. Between red and yellow it goes only half of the way. **Tried, waits for the review of the pictures** | Blue and green keep their hue longer when they get bright. Sunsets and orange flowers get a little pinker even with half of the way |
+| D4 | How do bright colours get to white? | A colour with a channel above 1 loses chroma at the same lightness and hue in Oklab until it fits. All others stay as they are. **Tried, waits for the review of the pictures** | Only for photos without a camera look. Bright reds go to white over salmon and orange, no longer over pink |
 | D5 | What does an embedded DNG profile mean? | Two choices, never a mix. "As its maker rendered it": matrices, both tables, its curve, its black, applied the way the format defines. "Colorimetric": matrices and the calibration table only, with our curve. The first is the default for a DNG | This is reading a file, not copying a pipeline. Some makers put look into the calibration table; that cannot be seen from outside |
 | D6 | Canon 77D, 800D, 700D | Mark "Built-in" as approximate now. Replace the matrix when a chart photo exists | The camera looks of these three depend on that matrix and are fitted again then |
 | D7 | Kelvin of native files | Colour matrices from the camera's tungsten and daylight presets wherever both exist. Parse the presets of Nikon files | Saved custom white balances of native files then show another picture for the same number. As-shot pictures stay the same: with a forward matrix the colour matrix cancels |
@@ -189,8 +190,7 @@ What the plan had wrong:
 - Colours outside of ProPhoto are no longer cut per channel, because the noise needs the same way. This is why a few pixels with a camera
   look change at the defaults: lamps and the sun. The look fitter never had this cut, so both now calculate the same.
 
-For K4: `toProPhoto`, `exposed` and `applyLight` still cut each channel at white, and `toScreenColour` and `fadeToWhite` at 0.
-The mirrored standard curve goes away with a gain from the luminance.
+`toProPhoto`, `exposed` and `applyLight` still cut each channel at white, and `toScreenColour`, `fadeToWhite` and `stepToWhite` at 0.
 
 Open after a review of the before and after pictures (2026-12-28), to do before a public release, most important first:
 
@@ -198,7 +198,7 @@ Open after a review of the before and after pictures (2026-12-28), to do before 
    channel alone, and pixels with one or two cut channels keep a false colour. Fade them to neutral, or calculate `highlight_mark` with the
    repair off too, counting any cut channel.
 2. Without a look, -2 EV makes shadows darker than before: in the picture with lamps pure black rose from 6 % to 16 %. The black of 0.5 % is
-   taken after the exposure, so it is 2 % of the light there. To decide together with the standard curve (K4).
+   taken after the exposure, so it is 2 % of the light there. **Done in step 1 of K4.**
 3. Strong negative Blacks on dark saturated red and blue: speckled edges to black, because the toe is narrow. Try a wider toe or an amount
    of light from a slightly blurred picture.
 4. Whites above 0 at a negative exposure brightens the middle tones by 0.6 to 1.05 EV, nearly like the exposure slider.
@@ -206,17 +206,41 @@ Open after a review of the before and after pictures (2026-12-28), to do before 
 
 Not judged: moderate edits (-1 EV, Blacks -20 to -30), Blacks above 0, and pictures at full size.
 
-### K4. Tone curve and one way into the output space (E4; D3, D4)
+### K4. Black, hue and white of photos without a camera look (E4; D3, D4)
 
-- `standardTone`: gain = curve(Y) / Y, on all three channels. The fixed saturation factor of D3 through `withSaturation`.
-- One function replaces `fadeToWhite`, the clamps of `toScreenColour` and the clamp of `toProPhoto`: to the output space, from
-  D50 to D65 with Bradford, to Oklab, chroma down with a knee until it fits, back. With the guard of D4.
-- `applyLight` uses the same brightness, so contrast and whites agree with the curve.
-- The user's curve stays last and per channel on the encoded values. It is the user's own tool.
-- The camera looks are fitted to today's steps before the look curve. Check on the look photos whether the fit holds, or fit again.
-- By eye: twelve photos before and after. Skin, sky, sunsets, strong single colours, and a photo of stage light.
-- Tests: patches of one chromaticity and rising brightness keep their xy up to the knee. A colour inside both sRGB and Display P3
-  gives the same XYZ in both files. A colour outside comes out with the Oklab hue and lightness it went in with.
+Three steps with a commit each, so that each can be taken back alone. Photos with a camera look stay bit-identical.
+
+**The first plan was dropped** after a colour study on 2026-12-28. It wanted one gain from the luminance and one fixed saturation factor, and then every
+colour brought into the output space in Oklab:
+
+- One factor cannot replace the saturation of the curve on each channel: that is 1.36 times in the dark tones and 0.46 times near white.
+- The exact hue in Oklab halves the colour of dark blues, because they lie outside of sRGB.
+
+**Step 1, done: the default black follows the exposure.** Without a look `black()` is `0.005 * min(1, 2^exposure)` plus the part of the user. Only the exposure of the
+edit counts, not the baseline exposure of the file. At 0 EV and above nothing changes. The part of the user stays a share of the exposed white. Pure black at -2 EV: portrait
+in the forest 46 % before, 3 % now; foliage 16 and 2 %; lamps 15 and 4 %.
+
+**Step 2, tried: the hue is kept in the curve** (`curveWithHue()` in `tone_steps.h`). The largest and the smallest channel get the curve. The middle one goes from its own value
+of the curve towards its old place between the other two: the whole way, or half of it (`WARM_HUE_KEPT`) when red >= green >= blue.
+
+- The value has no jump at any border, because the middle channel is equal to one of the others there. The slope changes: at red = green the hue moves up to 1.8 times as fast
+  behind the border. Every curve on channels has such bends, today's up to 4 times at green = blue.
+- A share that fades with the hue was tried. No photo showed a difference, so it was left out.
+
+**Step 3, tried: to white in Oklab** (`stepToWhite()`), in place of `fadeToWhite` and the clip, with highlight repair on or off. Lightness 1 and above is white.
+
+- The study had a soft knee from 90 % of the chroma. It gave the red rose speckled orange patches, up to 31 of 255 in green on a third of its red. The knee takes chroma from colours that
+  fit, and green rises steeply from 0. It would also give one colour two values in sRGB and Display P3. So there is **no knee**: what fits stays.
+- The largest channel grows steadily with the chroma (126,000 colours tried), so halving 12 times finds the one place where it is 1.
+- The matrices are for linear sRGB, the only output today. Another output space (K7) needs its own: from it to XYZ, D50 to D65 with Bradford, then to the cones of Oklab.
+
+**Not solved:** strong blue still turns lilac when it gets very bright, only later. The hue from Oklab in place of the RGB planes would solve it: 0 degrees away in place of 43 for the blue
+of sRGB at the brightness of middle grey. In the model it is steady, and noise does not grow. But red roses change by up to 46 of 255 and the blue car by 24, so it would have to be only for blue and
+violet. Worth it only when photos with such light matter.
+
+**Not part of this:** the clamp at 1 in `toProPhoto`. Without it rebuilt highlights with one channel above white would keep their hue at a negative exposure. It would also change photos with a camera look.
+
+Yellow has a short way to white, because its lightness is nearly 1 already.
 
 ### K5. DNG files read as defined (E7, E8, M3; D5)
 
@@ -268,7 +292,7 @@ Package M3 of [colour-output-plan.md](colour-output-plan.md), with three correct
 | K1 | Small | Done |
 | K2 | Small | Chart photos from the owner |
 | K3 | Medium | Done |
-| K4 | Medium in code, large in looking | D3, D4. Right after K3, one round of new reference images for both |
+| K4 | Medium in code, large in looking | Step 1 done, steps 2 and 3 wait for the review of the pictures |
 | K5 | Medium | D5, sample DNGs with gain maps |
 | K6 | Medium | D6, D7 |
 | K7 | Large | D8, after K4 |

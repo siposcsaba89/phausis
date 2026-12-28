@@ -2527,6 +2527,16 @@ What changes in pictures: nothing visible at exposure 0. Pushed photos without a
 at +3 EV). Below 0 they get darker in the bright tones, as they already did with a camera look, and blown areas turn grey where highlight
 repair is off or has nothing left. Dark noise is neither lifted nor tinted.
 
+## Black, hue and white without a camera look (package K4)
+
+The rules and their reasons are in [colour-correctness-plan.md](colour-correctness-plan.md), K4. Steps 2 and 3 wait for the review of the pictures.
+
+- Step 1 is `UserCameraProfile::black()`, with `IMAGE_VERSION` 20. Step 2 is `curveWithHue()` (21), step 3 `stepToWhite()` (22), both in `tone_steps.h`, only called by `standardTone()`.
+- `stepToWhite()` needs no matrix back from Oklab: the roots of the three cones lie on a line from grey, so a share of the chroma is a share of the difference from the lightness.
+- With step 3 the kernels of the standard curve get `keeps_hue` only for `applyLight()`. The argument stays, so that the step can be taken back alone.
+- To take step 2 or 3 back: `git revert` in both repositories, then compile the kernels again, and raise `IMAGE_VERSION`.
+- The tone kernel alone on a GTX 1080, before and after all steps: 0.25 and 0.25 ms for 1600 x 1067, 2.0 and 2.2 ms for 24 MP, 2.5 ms with many blown colours.
+
 ## Headings for days (package G3)
 
 - `logic/photo_days.*` divides the order of the gallery into days and writes the title. `Gallery::days()` is empty when the order is not by time, and until the
