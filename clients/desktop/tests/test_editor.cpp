@@ -4,6 +4,7 @@
 #include <core/param_list.h>
 #include <logic/editor.h>
 #include <logic/messages.h>
+#include <logic/window_content.h>
 #include "text_support.h"
 #include "workspace_support.h"
 
@@ -108,6 +109,16 @@ TEST_F(EditorTest, ADragIsOneEntryWithTheNameOfTheSetting)
     EXPECT_EQ(stepLabel(ENGLISH, editor->undoStep()), core::findParam(param::exposure)->label);
     EXPECT_EQ(editor->document()->history().current().actor, Actor::User);
     EXPECT_EQ(editor->document()->openSessions(), 0u);
+}
+
+TEST(WindowContentTest, AChangedProfileIsMarkedAlsoWithoutAnOpenGroup)
+{
+    WindowContent content;
+    content.sections = {{.id = std::string(PROFILE_SECTION), .controls = {Control()}, .changed = true},
+        {.id = std::string(CURVE_SECTION), .controls = {Control()}}, {.id = std::string(COLOUR_SECTION), .controls = {Control()}}};
+    splitSections(content);
+    EXPECT_TRUE(content.profile_changed);
+    EXPECT_TRUE(content.group.id.empty());
 }
 
 TEST_F(EditorTest, AKnobHeldByAnywhereGoesAsFarAsTheFinger)

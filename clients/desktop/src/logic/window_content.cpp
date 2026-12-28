@@ -86,6 +86,7 @@ void splitSections(WindowContent & content)
     content.curve_section = std::move(*section);
     content.sections_below.assign(std::make_move_iterator(section + 1), std::make_move_iterator(content.sections.end()));
     content.sections.erase(section, content.sections.end());
+    content.profile_changed = content.sections.front().changed;
 }
 
 void describeGroup(WindowContent & content, std::string_view id)
@@ -95,7 +96,6 @@ void describeGroup(WindowContent & content, std::string_view id)
     for (const auto * sections : {&content.sections, &content.sections_below})
         if (const auto section = std::ranges::find(*sections, id, &ControlSection::id); section != sections->end())
             content.group = *section;
-    content.profile_changed = content.sections.front().changed;
     if (id == COLOUR_SECTION)
         content.group.changed |= content.profile_changed;
 }
