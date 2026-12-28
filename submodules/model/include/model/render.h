@@ -90,6 +90,12 @@ public:
     virtual void forget(const PhotoId &) {}
     /// Gives back the graphics memory of all photos that no request needs, also of the visible one. Later requests load them again.
     virtual void releasePhotos() {}
+    /// Gives back what only saves time: noise reductions kept for the sharpening and for the other side of a comparison.
+    virtual void releaseKeptDetail() {}
+    /// Gives back the photos that no request needs, except the visible one.
+    virtual void releaseOtherPhotos() {}
+    /// While nobody sees the window, only exports go on. The other requests wait, and their photos leave the graphics memory.
+    virtual void pause(bool) {}
     /// The window shows the photo with both states side by side, so the noise reduction and the sharpening of both stay ready
     /// when there is enough graphics memory. Null for the second state ends it.
     virtual void compare(const PhotoId &, std::shared_ptr<const EditState>, std::shared_ptr<const EditState>) {}

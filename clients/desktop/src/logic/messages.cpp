@@ -23,6 +23,7 @@ std::string_view reasonOf(model::ErrorCode code)
     case model::ErrorCode::GpuFailure: return "error.gpu_failure";
     case model::ErrorCode::Busy: return "error.busy";
     case model::ErrorCode::ReadOnly: return "error.read_only";
+    case model::ErrorCode::OutOfMemory: return "error.out_of_memory";
     default: return "error.unknown";
     }
 }
@@ -224,6 +225,17 @@ Message couldNotShow(const model::Error & error)
     if (error.code == model::ErrorCode::Unsupported)
         return simple("notice.picture_not_supported");
     return withReason("notice.picture_not_shown", reasonOf(error.code));
+}
+
+std::string_view whyWithoutPicture(model::ErrorCode code)
+{
+    switch (code)
+    {
+    case model::ErrorCode::Unsupported: return "gallery.unsupported";
+    case model::ErrorCode::Corrupt: return "gallery.damaged";
+    case model::ErrorCode::OutOfMemory: return "gallery.no_memory";
+    default: return "gallery.unreadable";
+    }
 }
 
 Message detailSkipped()

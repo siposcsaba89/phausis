@@ -18,7 +18,7 @@ const int MAX_FAILURES = 2;
 
 model::Error notEnoughMemory()
 {
-    return {model::ErrorCode::IoFailure, "not enough memory"};
+    return {model::ErrorCode::OutOfMemory, "not enough memory"};
 }
 
 size_t bytesOnGpu(const model::SensorInfo & sensor, bool has_two_details = false)
@@ -32,6 +32,13 @@ size_t bytesOnGpu(const model::SensorInfo & sensor, bool has_two_details = false
     return (pixels * 8 + halves + light_base) * (has_two_details ? 2 : 1) + linear;
 }
 
+/// With the copy of the samples. A whole picture in full size needs no smaller versions.
+uint64_t bytesForLoading(const model::SensorInfo & sensor, size_t samples, model::Priority priority)
+{
+    const color::Rect2i & area = sensor.linearization.active_area;
+    return bytesOnGpu(sensor) + samples - (priority == model::Priority::Export ? size_t(area.w) * area.h * 8 / 3 : 0);
+}
+
 bool isThumbnail(const model::RenderRequest & request)
 {
     return request.priority == model::Priority::VisibleThumbnail;
@@ -39,9 +46,9 @@ bool isThumbnail(const model::RenderRequest & request)
 }
 
 Scheduler::Scheduler(std::shared_ptr<model::PhotoSource> source, CreateGpu create_gpu, size_t photo_memory,
-    std::shared_ptr<Display> display) :
+    std::shared_ptr<Display> display, MemoryRules memory) :
     m_source(std::move(source)), m_create_gpu(std::move(create_gpu)), m_photo_memory(photo_memory),
-    m_display(std::move(display))
+    m_display(std::move(display)), m_memory(std::move(memory))
 {
     m_reader_for_all = std::jthread([this] { runReader(false); });
     m_reader_for_visible = std::jthread([this] { runReader(true); });
@@ -149,6 +156,37 @@ void Scheduler::releasePhotos()
     m_render_work.notify_all();
 }
 
+void Scheduler::releaseKeptDetail()
+{
+    {
+        const Lock lock(m_mutex);
+        m_drops_kept_detail = true;
+    }
+    m_render_work.notify_all();
+}
+
+void Scheduler::releaseOtherPhotos()
+{
+    {
+        const Lock lock(m_mutex);
+        m_releases_photos = true;
+    }
+    m_render_work.notify_all();
+}
+
+void Scheduler::pause(bool is_paused)
+{
+    {
+        const Lock lock(m_mutex);
+        m_is_paused = is_paused;
+        m_releases_photos |= is_paused;
+        m_others_wait_until = {};
+        dropUnneededData();
+    }
+    m_render_work.notify_all();
+    m_read_work.notify_all();
+}
+
 void Scheduler::compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
     std::shared_ptr<const model::EditState> before)
 {
@@ -168,7 +206,7 @@ bool Scheduler::hasLittleMemory() const
 std::optional<DetailSettings> Scheduler::comparedDetail(const RenderWork & work, const Photo & photo) const
 {
     if (!m_comparison || m_comparison->photo != work.request.photo || m_comparison->edited == m_comparison->before ||
-        photo.too_large_for_detail)
+        photo.too_large_for_detail || photo.is_memory_short)
         return std::nullopt;
     const bool is_before = detailSettings(work.request.state->detail) == m_comparison->before;
     return is_before ? m_comparison->edited : m_comparison->before;
@@ -204,16 +242,26 @@ void Scheduler::runRenderThread()
     {
         // while the first file is being read, there is time to create the context
         const auto canPrepare = [this] { return !m_gpu && !m_gpu_was_prepared && !m_jobs.empty(); };
-        m_render_work.wait(lock, [&] {
-            return m_stop || m_releases_photos || !m_finished.empty() || nextJob() || canPrepare() ||
+        const auto hasWork = [&] {
+            return m_stop || m_releases_photos || m_drops_kept_detail || !m_finished.empty() || nextJob() || canPrepare() ||
                 std::ranges::any_of(m_photos, [this](const auto & entry) {
                     return canDrop(entry.first, entry.second) || hasUnneededDetail(entry.first, entry.second);
                 });
-        });
+        };
+        if (m_others_wait_until > Clock::now())
+            m_render_work.wait_until(lock, m_others_wait_until, hasWork);
+        else
+            m_render_work.wait(lock, hasWork);
         dropUnneededDetail(lock);
         dropOutdatedPhotos(lock);
+        if (std::exchange(m_drops_kept_detail, false))
+            dropKeptDetail(lock);
         if (std::exchange(m_releases_photos, false))
+        {
             freeMemory(lock, m_photo_memory + 1);
+            if (m_gpu && std::ranges::none_of(m_photos, [](const auto & entry) { return entry.second.state == PhotoState::OnGpu; }))
+                m_gpu->dropBuffers();
+        }
         if (m_stop)
         {
             while (!m_jobs.empty())
@@ -265,8 +313,11 @@ void Scheduler::deliver(Lock & lock)
 Scheduler::JobPtr Scheduler::nextJob() const
 {
     JobPtr later;
+    const bool others_wait = m_others_wait_until > Clock::now();
     for (const JobPtr & job : m_jobs)
     {
+        if (isPaused(*job) || (others_wait && job->priority != model::Priority::VisiblePreview))
+            continue;
         if (later && later->priority != job->priority)
             break;
         const auto photo = m_photos.find(job->photo);
@@ -304,12 +355,89 @@ size_t Scheduler::memoryOf(const Photo & photo) const
 DetailSettings Scheduler::possibleDetail(const RenderWork & work, const Photo & photo)
 {
     const DetailSettings settings = detailSettings(work.request.state->detail);
-    return photo.too_large_for_detail ? settings.withoutDetail() : settings;
+    return skipsDetail(work, photo) ? settings.withoutDetail() : settings;
+}
+
+bool Scheduler::skipsDetail(const RenderWork & work, const Photo & photo)
+{
+    return photo.too_large_for_detail || (photo.is_memory_short && work.request.priority != model::Priority::Export);
 }
 
 bool Scheduler::isNeeded(const model::PhotoId & photo) const
 {
-    return std::ranges::find(m_jobs, photo, &Job::photo) != m_jobs.end();
+    return std::ranges::any_of(m_jobs, [&](const JobPtr & job) { return job->photo == photo && !isPaused(*job); });
+}
+
+bool Scheduler::isPaused(const Job & job) const
+{
+    return m_is_paused && job.priority != model::Priority::Export;
+}
+
+uint64_t Scheduler::bytesForStep(const Job & job, const Photo & photo, bool only_detail, const DetailSettings * other) const
+{
+    const RenderWork * work = std::get_if<RenderWork>(&job.work);
+    if (!work)
+        return 0;
+    if (only_detail)
+    {
+        const DetailSettings wanted = possibleDetail(*work, photo);
+        return m_gpu->bytesForDetail(*photo.image, canBeUnfinished(*work, photo) ? wanted.withoutDetail() : wanted, other);
+    }
+    const model::Size size = work->request.output_size;
+    return job.priority == model::Priority::Export && work->next_row == 0 ?
+        uint64_t(size.width) * size.height * pixelSize(work->request.format) : 0;
+}
+
+Scheduler::Room Scheduler::makeRoom(Lock & lock, const Job & job, const Photo & photo, const std::function<uint64_t()> & needed)
+{
+    const auto isEnough = [&] {
+        const uint64_t bytes = needed();
+        return bytes == 0 || m_memory.spare() >= bytes;
+    };
+    if (!m_memory.spare || isEnough())
+        return Room::Enough;
+    dropKeptDetail(lock);
+    while (!isEnough())
+    {
+        auto next = m_photos.end();
+        for (auto it = m_photos.begin(); it != m_photos.end(); ++it)
+        {
+            if (it->second.state != PhotoState::OnGpu || it->second.outdated || &it->second == &photo)
+                continue;
+            const auto order = [&](const auto & entry) { return std::pair(entry.first == m_visible_photo, entry.second.last_used); };
+            if (next == m_photos.end() || order(*it) < order(*next))
+                next = it;
+        }
+        if (next == m_photos.end())
+            return Room::Short;
+        const Clock::time_point pause_end = m_visible_used + m_memory.pause_of_others;
+        if (next->first == m_visible_photo && job.priority != model::Priority::VisiblePreview && pause_end > Clock::now())
+        {
+            m_others_wait_until = pause_end;
+            return Room::Later;
+        }
+        std::unique_ptr<GpuPhoto> given_up = std::move(next->second.image);
+        m_photos.erase(next);
+        lock.unlock();
+        given_up.reset();
+        lock.lock();
+        m_read_work.notify_all();
+    }
+    return Room::Enough;
+}
+
+void Scheduler::dropKeptDetail(Lock & lock)
+{
+    for (auto & [id, photo] : m_photos)
+    {
+        if (photo.state != PhotoState::OnGpu)
+            continue;
+        lock.unlock();
+        m_gpu->dropKeptDetail(*photo.image);
+        lock.lock();
+        photo.has_two_details = false;
+        photo.bytes = memoryOf(photo);
+    }
 }
 
 bool Scheduler::isWaiting(const JobPtr & job) const
@@ -321,9 +449,18 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
 {
     const RenderWork * request = std::get_if<RenderWork>(&job->work);
     const bool with_highlights = !request || request->request.state->detail.highlights;
+    photo.state = PhotoState::Uploading;
+    const uint64_t needed = bytesForLoading(photo.data.info.sensor, photo.data.samples.size(), job->priority);
+    const Room room = makeRoom(lock, *job, photo, [&] { return needed; });
+    if (room == Room::Later || (room == Room::Short && job->priority == model::Priority::Export))
+    {
+        photo.state = PhotoState::Read;
+        if (room == Room::Short && isWaiting(job))
+            finish(job, notEnoughMemory());
+        return dropUnneededData();
+    }
     SensorData data = std::move(photo.data);
     photo.data = {};
-    photo.state = PhotoState::Uploading;
     m_read_work.notify_all();
     const size_t bytes = bytesOnGpu(data.info.sensor);
     freeMemory(lock, bytes);
@@ -371,12 +508,23 @@ void Scheduler::upload(Lock & lock, const JobPtr & job, Photo & photo)
 void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
 {
     const bool only_detail = needsDetail(*job, photo);
-    if (!only_detail)
-        job->started = true;
-    photo.last_used = ++m_uses;
+    const bool is_export = job->priority == model::Priority::Export;
     const RenderWork * asked = std::get_if<RenderWork>(&job->work);
     const std::optional<DetailSettings> compared = asked ? comparedDetail(*asked, photo) : std::nullopt;
     const DetailSettings * other = compared ? &*compared : nullptr;
+    const Room room = makeRoom(lock, *job, photo, [&] { return bytesForStep(*job, photo, only_detail, other); });
+    if (room == Room::Later || !isWaiting(job)) // it can be replaced while other photos are given up
+        return;
+    if (room == Room::Short && is_export)
+        return finish(job, notEnoughMemory());
+    if (room == Room::Short)
+    {
+        photo.is_memory_short = true;
+        return;
+    }
+    if (!only_detail)
+        job->started = true;
+    photo.last_used = ++m_uses;
     lock.unlock();
 
     std::optional<model::Error> error;
@@ -389,8 +537,13 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
             if (only_detail)
             {
                 const DetailSettings wanted = possibleDetail(*work, photo);
-                photo.too_large_for_detail |= !gpu().improveDetail(*photo.image,
+                const bool has_room = gpu().improveDetail(*photo.image,
                     canBeUnfinished(*work, photo) ? wanted.withoutDetail() : wanted, other);
+                if (!has_room && is_export && m_memory.spare)
+                    error = notEnoughMemory();
+                else
+                    photo.too_large_for_detail |= !has_room;
+                photo.is_memory_short &= !has_room || !is_export;
             }
             else if (work->request.output_size.width > gpu().maxImageSize().width)
                 error = {model::ErrorCode::InvalidValue, "the image is too wide for the graphics device"};
@@ -429,6 +582,8 @@ void Scheduler::work(Lock & lock, const JobPtr & job, Photo & photo)
     }
 
     lock.lock();
+    if (job->priority == model::Priority::VisiblePreview)
+        m_visible_used = Clock::now();
     if (error)
     {
         if (isWaiting(job))
@@ -494,7 +649,7 @@ std::optional<model::Error> Scheduler::renderStrip(RenderWork & work, const Phot
 
     if (work.request.may_be_unfinished && !gpu().hasDetail(*photo.image, possibleDetail(work, photo)))
         work.result.finished = false;
-    work.result.detail_skipped |= photo.too_large_for_detail && !detailSettings(work.request.state->detail).isOff() &&
+    work.result.detail_skipped |= skipsDetail(work, photo) && !detailSettings(work.request.state->detail).isOff() &&
         !isThumbnail(work.request);
 
     StripStatistics part;
@@ -533,7 +688,7 @@ void Scheduler::freeMemory(Lock & lock, size_t needed)
             if (it->second.state != PhotoState::OnGpu)
                 continue;
             total += it->second.bytes;
-            if (it->first != m_visible_photo && !isNeeded(it->first) &&
+            if ((it->first != m_visible_photo || m_is_paused) && !isNeeded(it->first) &&
                 (oldest == m_photos.end() || it->second.last_used < oldest->second.last_used))
                 oldest = it;
         }
@@ -688,7 +843,9 @@ Scheduler::JobPtr Scheduler::nextToRead(bool only_visible, const std::optional<m
         if (photo != m_photos.end() && photo->second.state == PhotoState::Read)
             return nullptr;
     }
-    const auto job = std::ranges::find_if(m_jobs, [this](const JobPtr & job) { return !m_photos.contains(job->photo); });
+    const auto job = std::ranges::find_if(m_jobs, [this](const JobPtr & job) {
+        return !m_photos.contains(job->photo) && !isPaused(*job);
+    });
     if (job == m_jobs.end() || (only_visible && (*job)->priority != model::Priority::VisiblePreview))
         return nullptr;
     return *job;

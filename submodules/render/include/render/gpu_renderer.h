@@ -27,6 +27,10 @@ struct RendererOptions
     std::shared_ptr<Display> display;
     /// Bytes of graphics memory to work with, for tests. Not set: what the device has.
     std::optional<uint64_t> graphics_memory;
+    /// Bytes of main memory that can still be taken before the system ends the program. Set only where a system does that and the graphics chip
+    /// uses the same memory. Then loaded photos give way to each other, a photo that is still too large is shown without its detail work, and
+    /// an export fails instead. It comes from the render thread.
+    std::function<uint64_t()> spare_memory;
     /// Gets what was unusual about a photo, from the render thread.
     std::function<void(const std::string &)> log;
 };
@@ -50,6 +54,9 @@ public:
         SpotsDone done) override;
     void forget(const model::PhotoId & photo) override;
     void releasePhotos() override;
+    void releaseKeptDetail() override;
+    void releaseOtherPhotos() override;
+    void pause(bool is_paused) override;
     void compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,
         std::shared_ptr<const model::EditState> before) override;
     bool hasLittleMemory() const override;

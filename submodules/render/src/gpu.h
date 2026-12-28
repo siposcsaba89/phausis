@@ -76,6 +76,12 @@ public:
     virtual bool canSharpen(const GpuPhoto & photo, const DetailSettings & settings) const = 0;
     /// Graphics memory for that.
     virtual size_t keptBytes(const GpuPhoto & photo) const = 0;
+    /// Memory that improveDetail() is about to reserve with these arguments. 0 while its work goes on.
+    virtual uint64_t bytesForDetail(const GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) const = 0;
+    /// Gives back a noise reduction that is kept and the other result of a comparison, and reserves none for this photo again.
+    virtual void dropKeptDetail(GpuPhoto & photo) = 0;
+    /// Gives back what does not belong to a photo. Detail work that is not finished starts again.
+    virtual void dropBuffers() = 0;
     /// Writes the packed rows of the strip. The statistics can be null.
     virtual void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip,
         std::span<std::byte> pixels, StripStatistics * statistics) = 0;

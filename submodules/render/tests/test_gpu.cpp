@@ -293,6 +293,12 @@ public:
         return m_gpu.canSharpen(photo, settings);
     }
     size_t keptBytes(const render::GpuPhoto & photo) const override { return m_gpu.keptBytes(photo); }
+    uint64_t bytesForDetail(const render::GpuPhoto & photo, const render::DetailSettings & settings, const render::DetailSettings * other) const override
+    {
+        return m_gpu.bytesForDetail(photo, settings, other);
+    }
+    void dropKeptDetail(render::GpuPhoto & photo) override { m_gpu.dropKeptDetail(photo); }
+    void dropBuffers() override { m_gpu.dropBuffers(); }
     void render(const render::GpuPhoto & photo, const render::RenderSetup & setup, const render::Strip & strip,
         std::span<std::byte> pixels, render::StripStatistics * statistics) override
     {

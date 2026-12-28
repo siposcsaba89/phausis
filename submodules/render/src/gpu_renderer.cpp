@@ -26,7 +26,7 @@ GpuRenderer::GpuRenderer(std::shared_ptr<model::PhotoSource> source, RendererOpt
         [context = std::move(context), memory = options.graphics_memory, log = std::move(options.log)] {
             return std::make_unique<NapalmGpu>(context, StageListener(), memory, log);
         }, options.photo_memory,
-        std::move(options.display));
+        std::move(options.display), MemoryRules{std::move(options.spare_memory)});
 }
 
 GpuRenderer::~GpuRenderer() = default;
@@ -55,6 +55,21 @@ void GpuRenderer::forget(const model::PhotoId & photo)
 void GpuRenderer::releasePhotos()
 {
     m_scheduler->releasePhotos();
+}
+
+void GpuRenderer::releaseKeptDetail()
+{
+    m_scheduler->releaseKeptDetail();
+}
+
+void GpuRenderer::releaseOtherPhotos()
+{
+    m_scheduler->releaseOtherPhotos();
+}
+
+void GpuRenderer::pause(bool is_paused)
+{
+    m_scheduler->pause(is_paused);
 }
 
 void GpuRenderer::compare(const model::PhotoId & photo, std::shared_ptr<const model::EditState> edited,

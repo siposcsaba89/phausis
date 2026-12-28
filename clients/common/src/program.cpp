@@ -182,6 +182,7 @@ std::string_view nameOf(model::ErrorCode code)
     case model::ErrorCode::Replaced: return "replaced";
     case model::ErrorCode::Cancelled: return "cancelled";
     case model::ErrorCode::Disconnected: return "disconnected";
+    case model::ErrorCode::OutOfMemory: return "out_of_memory";
     }
     std::unreachable();
 }

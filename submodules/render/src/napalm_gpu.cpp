@@ -412,6 +412,49 @@ size_t NapalmGpu::keptBytes(const GpuPhoto & photo) const
     return is_kept ? size_t(known.image->img_size.x) * known.image->img_size.y * cvl::Detail::Kept::BYTES : 0;
 }
 
+bool NapalmGpu::willKeep(const NapalmPhoto & photo, const DetailSettings & settings, bool has_two_details) const
+{
+    const auto only_sharpens = [&](const DetailResult & result) {
+        return !result.detail.isOff() && result.detail.differsOnlyInSharpening(settings);
+    };
+    return (only_sharpens(photo) || (photo.other && only_sharpens(*photo.other))) && hasRoomToKeep(photo, has_two_details);
+}
+
+uint64_t NapalmGpu::bytesForDetail(const GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) const
+{
+    const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
+    const bool goes_on = known.work && known.work->id == m_detail_work && known.work->suits(settings);
+    if (settings.isOff() || goes_on || canSharpen(photo, settings))
+        return 0;
+    const uint64_t pixels = uint64_t(known.image->img_size.x) * known.image->img_size.y;
+    const bool has_two = other && hasRoomForTwo(known);
+    return pixels * (willKeep(known, settings, has_two) ? cvl::Detail::Kept::BYTES : 8) + (has_two ? pixels * 8 + pixels * 8 / 3 : 0) +
+        (hasLittleMemory() ? MEMORY_FOR_TILES / 2 : MEMORY_FOR_TILES);
+}
+
+void NapalmGpu::dropKeptDetail(GpuPhoto & changed)
+{
+    NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
+    if (photo.work && photo.work->kept)
+    {
+        photo.work.reset();
+        m_detail.releaseMemory();
+    }
+    photo.reduced_noise.reset();
+    photo.other.reset();
+    photo.too_large_to_keep = true;
+    photo.too_large_for_two = true;
+}
+
+void NapalmGpu::dropBuffers()
+{
+    ++m_detail_work;
+    m_detail.releaseMemory();
+    m_free_buffers.clear();
+    m_pixels.reset();
+    m_stages = {};
+}
+
 void NapalmGpu::replaceImage(NapalmPhoto & photo, ImgPtr image, const DetailSettings * other)
 {
     DetailResult old = std::exchange(static_cast<DetailResult &>(photo), DetailResult{.image = std::move(image)});
@@ -483,10 +526,7 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
         ImgPtr image = photo.work ? std::move(photo.work->image) : nullptr;
         photo.work.reset();
         photo.reduced_noise.reset();
-        const auto only_sharpens = [&](const DetailResult & result) {
-            return !result.detail.isOff() && result.detail.differsOnlyInSharpening(settings);
-        };
-        const bool keeps = (only_sharpens(photo) || (photo.other && only_sharpens(*photo.other))) && hasRoomToKeep(photo, other);
+        const bool keeps = willKeep(photo, settings, other);
         if (keeps)
             image.reset();
         startDetail(photo.info, settings);

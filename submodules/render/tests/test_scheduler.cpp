@@ -30,10 +30,16 @@ protected:
         samples[0] = std::byte(photo.path.string()[0]);
         source->add(photo, testInfo(100, 80), std::move(samples));
     }
-    void start(size_t photo_memory = PHOTO_BYTES * 10)
+    void start(size_t photo_memory = PHOTO_BYTES * 10, render::MemoryRules memory = {})
     {
         renderer.reset();
-        renderer = std::make_unique<render::Scheduler>(source, [this] { return std::make_unique<FakeGpu>(gpu); }, photo_memory);
+        renderer = std::make_unique<render::Scheduler>(source, [this] { return std::make_unique<FakeGpu>(gpu); }, photo_memory, nullptr,
+            std::move(memory));
+    }
+    static model::RenderRequest withDetail(model::RenderRequest request)
+    {
+        request.state = std::make_shared<model::EditState>();
+        return request;
     }
     void load(const model::PhotoId & photo)
     {
@@ -590,7 +596,7 @@ TEST_F(SchedulerTest, TooLittleMemoryIsNotRepeated)
     };
     ImageAnswer answer;
     renderer->render(request(A), answer.done());
-    EXPECT_EQ(answer.error(), ErrorCode::IoFailure);
+    EXPECT_EQ(answer.error(), ErrorCode::OutOfMemory);
     EXPECT_EQ(gpu.created, 1);
 }
 
@@ -675,6 +681,58 @@ TEST_F(SchedulerTest, VisiblePhotoStaysDuringExports)
     EXPECT_EQ(gpu.photos, 1);
     load(B);
     EXPECT_EQ(gpu.photos, 1);
+}
+
+TEST_F(SchedulerTest, ExportTakesTheRoomOfTheVisiblePhotoWhenNobodyUsesItAnyMore)
+{
+    const auto pause = 200ms;
+    start(PHOTO_BYTES * 10, {[this] { return PHOTO_BYTES * 3 / 2 - uint64_t(gpu.photos) * PHOTO_BYTES; }, pause});
+    load(A);
+    const auto loaded = std::chrono::steady_clock::now();
+    ImageAnswer exported;
+    renderer->render(request(B, {60, 40}, Priority::Export), exported.done());
+    ASSERT_TRUE(exported.succeeded());
+    EXPECT_GE(std::chrono::steady_clock::now() - loaded, pause / 2);
+    load(A);
+    EXPECT_EQ(source->reads(A), 2);
+    EXPECT_EQ(gpu.most_photos, 1);
+}
+
+TEST_F(SchedulerTest, WithTooLittleMemoryThePhotoIsShownWithoutDetailButNotExported)
+{
+    std::atomic<uint64_t> spare = PHOTO_BYTES * 3;
+    start(PHOTO_BYTES * 10, {[&] { return spare.load(); }, 0ms});
+    gpu.has_detail_work = true;
+    gpu.bytes_for_detail = PHOTO_BYTES * 4;
+    ImageAnswer shown, exported, too_large, later;
+    renderer->render(withDetail(request(A)), shown.done());
+    ASSERT_TRUE(shown.succeeded());
+    EXPECT_TRUE(shown.get()->detail_skipped);
+    renderer->render(withDetail(request(A, {60, 40}, Priority::Export)), exported.done());
+    EXPECT_EQ(exported.error(), ErrorCode::OutOfMemory);
+    spare = PHOTO_BYTES / 2;
+    renderer->render(request(B, {60, 40}, Priority::Export), too_large.done());
+    EXPECT_EQ(too_large.error(), ErrorCode::OutOfMemory);
+    spare = PHOTO_BYTES * 5;
+    renderer->render(withDetail(request(A, {60, 40}, Priority::Export)), later.done());
+    ASSERT_TRUE(later.succeeded());
+    EXPECT_FALSE(later.get()->detail_skipped);
+}
+
+TEST_F(SchedulerTest, OnlyExportsGoOnWhileNobodySeesTheWindow)
+{
+    start(0);
+    load(A);
+    renderer->pause(true);
+    ImageAnswer visible, exported;
+    renderer->render(request(A), visible.done());
+    renderer->render(request(B, {60, 40}, Priority::Export), exported.done());
+    ASSERT_TRUE(exported.succeeded());
+    EXPECT_FALSE(visible.isThere(50ms));
+    EXPECT_EQ(gpu.photos, 0);
+    renderer->pause(false);
+    EXPECT_TRUE(visible.succeeded());
+    EXPECT_EQ(source->reads(A), 2);
 }
 
 TEST_F(SchedulerTest, ClosingCompletesEveryRequest)

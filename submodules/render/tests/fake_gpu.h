@@ -16,6 +16,7 @@ struct FakeGpuState
     bool has_detail_work = false;
     bool has_memory_for_detail = true;
     bool has_memory_for_two = true;
+    std::atomic<uint64_t> bytes_for_detail = 0;
     model::Size max_image_size{20000, 20000};
     std::atomic<int> created = 0;
     std::atomic<int> photos = 0;
@@ -127,6 +128,12 @@ public:
 
     bool canSharpen(const render::GpuPhoto &, const render::DetailSettings &) const override { return false; }
     size_t keptBytes(const render::GpuPhoto &) const override { return 0; }
+    uint64_t bytesForDetail(const render::GpuPhoto &, const render::DetailSettings & settings, const render::DetailSettings *) const override
+    {
+        return settings.isOff() ? 0 : m_state.bytes_for_detail.load();
+    }
+    void dropKeptDetail(render::GpuPhoto & photo) override { static_cast<Photo &>(photo).other.reset(); }
+    void dropBuffers() override {}
 
     void render(const render::GpuPhoto &, const render::RenderSetup & setup, const render::Strip & strip,
         const render::WindowImage &, render::StripStatistics * statistics) override

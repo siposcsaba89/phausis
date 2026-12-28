@@ -27,6 +27,7 @@ std::string_view reasonOf(model::ErrorCode code)
     case model::ErrorCode::AlreadyExists: return "error.already_exists";
     case model::ErrorCode::InvalidValue: return "error.wrong_name";
     case model::ErrorCode::Busy: return "error.busy";
+    case model::ErrorCode::OutOfMemory: return "error.out_of_memory";
     default: return "error.drive";
     }
 }
@@ -45,6 +46,8 @@ std::string_view reasonOf(core::JobKind kind, model::ErrorCode code, const fs::p
         return "error.unsupported";
     if (code == model::ErrorCode::GpuFailure && kind == core::JobKind::Export)
         return "error.gpu_failure";
+    if (code == model::ErrorCode::OutOfMemory && kind == core::JobKind::Export)
+        return "error.export_out_of_memory";
     return reasonOf(code);
 }
 

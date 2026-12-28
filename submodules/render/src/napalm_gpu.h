@@ -56,6 +56,9 @@ public:
     bool improveDetail(GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) override;
     bool canSharpen(const GpuPhoto & photo, const DetailSettings & settings) const override;
     size_t keptBytes(const GpuPhoto & photo) const override;
+    uint64_t bytesForDetail(const GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) const override;
+    void dropKeptDetail(GpuPhoto & photo) override;
+    void dropBuffers() override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, std::span<std::byte> pixels,
         StripStatistics * statistics) override;
     void render(const GpuPhoto & photo, const RenderSetup & setup, const Strip & strip, const WindowImage & target,
@@ -114,6 +117,8 @@ private:
     void takeDetailStep(NapalmPhoto & photo, const DetailSettings & settings, const DetailSettings * other);
     bool hasRoomForTwo(const NapalmPhoto & photo) const;
     bool hasRoomToKeep(const NapalmPhoto & photo, bool has_two_details) const;
+    /// The noise reduction for these settings will be kept, because only the sharpening has changed.
+    bool willKeep(const NapalmPhoto & photo, const DetailSettings & settings, bool has_two_details) const;
     /// The new image is the one that is shown. The old one stays when it is the best one for the other settings.
     void replaceImage(NapalmPhoto & photo, ImgPtr image, const DetailSettings * other);
     /// The image is about to be written again. When the one before is needed for the other settings, it gets a new one.
