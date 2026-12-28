@@ -40,7 +40,9 @@ The evidence is thin, so the order of the packages is a judgement and not a resu
   stacks that are too large, about stacks across folders, and about speed.
 - Tags are known and [rarely used](https://arxiv.org/pdf/1702.01745) (2017, not about professionals).
 
-Three to five photographers who sort a real shoot with G2 will tell more than this. That trial comes before G4 and G5.
+Three to five photographers who sort a real shoot with G2 will tell more than this. It was planned before G4 and G5.
+The owner postponed it (28 December 2026), so G4 is built before it. For groups the trial decides only whether they are on by default, and whether finer times
+and serial numbers are needed.
 
 ## Rules
 
@@ -183,10 +185,12 @@ Done when: scrolling and the longest frame stay within the numbers of "Work pack
 
 ## G4: groups for bursts
 
+State: done, without the mark for the sharpest photo. The files, and what was decided while building, are in `implementation-notes.md`.
+
 Photos of one camera and one folder that follow each other closely are one group, shown as one cell with a number. The key B opens and closes it.
 
-- **Off until the trial.** A button turns groups on. A portrait session with a photo every second would become one group, so the trial decides
-  whether they are on by default.
+- **Off by default.** A switch above the photos turns groups on, and the choice is remembered. A portrait session with a photo every second would become
+  one group, so the trial decides whether they are on by default.
 - **Rule.** Each photo is at most 1 s after the one before, and there are at least three. The time can be set to 1, 2 or 5 s. No picture is
   compared. That is fast and can be explained. Exposure brackets become groups too.
 - **Limit of the data.** Only whole seconds are read and stored, so 1 s can mean almost 2 s. Two cameras of the same model are mixed, because
@@ -261,7 +265,7 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 | G2d | Version for the trial: 100 %, rendering, the switch for the next photo after a mark, the other actions | G2c | Done |
 | Trial | Three to five photographers sort a real shoot | G2d | |
 | G3 | Headings for days | G1b | Done |
-| G4 | Groups for bursts | G3, Trial | |
+| G4 | Groups for bursts | G3 | Done, without the mark for the sharpest photo |
 | G5 | Comparing photos | G2d, Trial | |
 | G6 | Reading stars from XMP files | | Done, not yet tried with real files of Lightroom and darktable that have stars |
 

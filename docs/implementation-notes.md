@@ -2568,3 +2568,43 @@ repair is off or has nothing left. Dark noise is neither lifted nor tinted.
 
 A folder with 1,000 small DNG files, `--measure-folder`: 84 ms until the photos are shown, and 0.53 s with an XMP file of 7.6 KB for each. The very first time it was 0.12 and 1.27 s.
 Four files of FastRawViewer in `H:\Pictures` were read. All have a rating of 0.
+
+## Groups for bursts (package G4)
+
+| File | Job |
+|---|---|
+| `logic/photo_bursts.*` | The rule: `burstsOf()` finds the bursts, `bestOf()` the photo on top |
+| `logic/photo_groups.*` | `PhotoGroups`: which groups are open or taken apart, and `entries()`, the list with one entry for each closed group |
+| `Gallery` | `shown()` stays the list of all photos, `entries()` serves the grid, the selection, the days and the neighbours |
+| `app/group_tasks.*` | The switch, the key B, the menu, the setting and the texts |
+| `dev/burst_checks.cpp` | Part 16 of `--check-gallery`. `--only-groups --screenshots <folder>` takes pictures and only reads |
+
+Which photos an action takes on a closed group, in the gallery:
+
+| `Shared` | Actions |
+|---|---|
+| `chosenPhotos()`: the photo on top | Stars, flags, renaming, moving to a folder, recycle bin |
+| `chosenWithGroups()`: all | Pasting and choosing settings, presets, resetting, exporting |
+| `currentPhoto()`: the photo on top | Copying settings, showing in Explorer |
+
+- In the large view and in the editor every action is for the shown photo only, as before, also when it stands for a closed group.
+- Moving to a folder is not in the plan. It takes only the photo on top, like renaming. The question before the recycle bin says that the others stay.
+- **A selected photo is always visible.** Hidden photos are never selected. When a filter, a new photo or another order would put a selected photo below another one, the group
+  opens instead. Closing a group by hand keeps its photo on top selected.
+- The photo on top stays until the group is closed again or the photo has gone, so a mark moves nothing.
+- Photos without a capture time or a camera are in no group. Copying can give many files the same time.
+- **A day ends a group.** A burst over midnight becomes two groups, or loses a part with fewer than three photos. The heading of a day counts the hidden photos too.
+- Photos of another camera or folder can be between those of a burst. The group is where its first photo is.
+- There are groups only while there are day headings: sorted by time, and when all capture times are known.
+- Taking photos out of the middle of a burst can split it, because the rule is applied again.
+- "Do not group these" is kept by the index of the photo and ends with the next `open()`.
+
+`--measure-catalogue H:\Pictures`, 9,815 photos, everything known, three runs of each in turn while other work used the computer. With groups there are 9,537 cards.
+The settings file was new for each run, because "Include subfolders" would be remembered:
+
+| | C7 | Groups off | Groups on |
+|---|---|---|---|
+| Scrolling, 99 % of the frames | 13.4 ms | 13.0 to 13.4 ms | 13.1 to 13.3 ms |
+| Scrolling, longest | 17.1 ms | 16.5 to 16.6 ms | 16.2 to 16.6 ms |
+| Longest frame while a list arrives | 43 ms | 38 to 51 ms | 34 to 40 ms |
+| New order by time | | 2.5 ms | 2.9 to 3.4 ms |
