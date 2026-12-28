@@ -26,7 +26,7 @@ public:
     void update() override;
     std::optional<core::Time> nextDeadline() const override;
 private:
-    /// SDL tells these events only to a watcher, they never come through the queue.
+    /// SDL tells these events only to a watcher, they never come through the queue. It does so on the thread of the main loop.
     static bool SDLCALL watch(void * self, SDL_Event * event);
     void rest();
     void returnToScreen();

@@ -15,6 +15,7 @@ namespace render
 namespace
 {
 const int MAX_FAILURES = 2;
+const std::chrono::milliseconds MEMORY_COMES_BACK{150}; /// 1.2 GB needed 80 ms on a tablet
 
 model::Error notEnoughMemory()
 {
@@ -397,6 +398,7 @@ Scheduler::Room Scheduler::makeRoom(Lock & lock, const Job & job, const Photo & 
     if (!m_memory.spare || isEnough())
         return Room::Enough;
     dropKeptDetail(lock);
+    bool may_come_later = true;
     while (!isEnough())
     {
         auto next = m_photos.end();
@@ -409,7 +411,14 @@ Scheduler::Room Scheduler::makeRoom(Lock & lock, const Job & job, const Photo & 
                 next = it;
         }
         if (next == m_photos.end())
-            return Room::Short;
+        {
+            if (!std::exchange(may_come_later, false))
+                return Room::Short;
+            lock.unlock();
+            std::this_thread::sleep_for(MEMORY_COMES_BACK);
+            lock.lock();
+            continue;
+        }
         const Clock::time_point pause_end = m_visible_used + m_memory.pause_of_others;
         if (next->first == m_visible_photo && job.priority != model::Priority::VisiblePreview && pause_end > Clock::now())
         {
