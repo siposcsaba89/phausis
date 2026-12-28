@@ -37,6 +37,8 @@ add_library(${PROJECT_NAME} STATIC
     src/capture.h
     src/dng_corrections.cpp
     src/dng_corrections.h
+    src/dng_gain_table.cpp
+    src/dng_gain_table.h
     src/dng_photo.cpp
     src/dng_photo.h
     src/dng_sdk.cpp

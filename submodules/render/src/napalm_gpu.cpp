@@ -146,8 +146,9 @@ void appendGrid(std::vector<float> & numbers, const color::PointGrid & grid, con
         numbers.push_back(float(value));
 }
 
-/// From output pixels to pixels of the halved photo, in the order that readPhoto() in hsv_map_correct.cl expects.
-std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRegion & sensor)
+/// From output pixels to pixels of the halved photo, in the order that readPhoto() in hsv_map_correct.cl expects. The limit is the one of
+/// whiteSetup().
+std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRegion & sensor, float limit)
 {
     std::vector<float> numbers(setup.output_to_sensor.begin(), setup.output_to_sensor.end());
     const float scale = std::ldexp(1.0f, -setup.halvings);
@@ -156,9 +157,9 @@ std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRe
     const bool is_moved = setup.distortion || setup.fringes;
     numbers.push_back(is_moved ? 1.0f : 0.0f);
     numbers.push_back(setup.vignetting ? 1.0f : 0.0f);
-    const size_t gain_map = numbers.size();
-    numbers.push_back(0.0f);
-    if (!is_moved && !setup.vignetting && !setup.gains)
+    const size_t gain_map = numbers.size(), gain_table = gain_map + 1;
+    numbers.resize(gain_table + 1, 0.0f);
+    if (!is_moved && !setup.vignetting && !setup.gains && !setup.gain_table)
         return numbers;
     const auto append_centre = [&](const Eigen::Vector2d & centre, double unit) {
         numbers.push_back(float(centre.x() * sensor.x) * scale);
@@ -186,6 +187,16 @@ std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRe
         appendGrid(numbers, setup.gains->grid, sensor, scale);
         for (const std::array<float, 3> & gain : setup.gains->gains)
             numbers.insert(numbers.end(), gain.begin(), gain.end());
+    }
+    if (const color::GainTable * table = setup.gain_table.get())
+    {
+        numbers[gain_table] = float(numbers.size());
+        appendGrid(numbers, table->grid, sensor, scale);
+        numbers.push_back(float(table->levels));
+        for (const float weight : table->weights)
+            numbers.push_back(weight * limit);
+        numbers.push_back(table->gamma);
+        numbers.insert(numbers.end(), table->gains.begin(), table->gains.end());
     }
     return numbers;
 }
@@ -700,7 +711,7 @@ NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup &
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
     const std::array<float, 3> scales = known.scales();
     const WhiteSetup white = whiteSetup(setup, scales, known.stored_black);
-    upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size));
+    upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size, white.limit));
     upload(m_camera_to_pro_photo, white.camera_to_pro_photo);
     upload(m_camera_white, white.camera_white);
     upload(m_hue_sat_map, setup.hue_sat_map);

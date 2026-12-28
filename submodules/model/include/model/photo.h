@@ -3,6 +3,7 @@
 #include <compare>
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -79,6 +80,7 @@ struct PhotoInfo
     std::optional<SensorNoise> noise; /// if the file tells it
     LensInfo lens;
     std::optional<color::GainMap> gains; /// that the file asks for
+    std::shared_ptr<const color::GainTable> gain_table; /// the brightness of areas as the file asks for it, can be null
     std::vector<std::string> not_applied; /// names of necessary corrections in the file that PixelLight cannot apply
     Metadata metadata;
     bool has_camera_previews = false; /// the pictures in the file are those of the camera, not of a converter

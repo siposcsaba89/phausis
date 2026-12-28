@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <optional>
 #include <utility>
@@ -24,6 +25,7 @@
 #include <color/levels.h>
 #include "capture.h"
 #include <dng_corrections.h>
+#include <dng_gain_table.h>
 #include "preview_choice.h"
 
 namespace rawio
@@ -453,6 +455,7 @@ model::PhotoInfo Dng::info()
     info.gains = std::move(corrections.gains);
     info.not_applied = std::move(corrections.not_applied);
     info.gain = float(negative.Stage3Gain());
+    info.gain_table = readGainTable(negative, info.own_profiles.front().total_baseline_exposure - std::log2(info.gain));
     info.shadow_scale = float(negative.ShadowScale());
     if (negative.HasBaseOrientation() && negative.BaseOrientation().IsValid())
         info.orientation = color::Orientation(negative.BaseOrientation().GetTIFF());

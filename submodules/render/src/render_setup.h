@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 #include <model/image.h>
@@ -53,6 +54,7 @@ struct RenderSetup
     std::optional<color::Fringes> fringes;
     std::optional<color::Vignetting> vignetting;
     std::optional<color::GainMap> gains;
+    std::shared_ptr<const color::GainTable> gain_table; /// can be null
     Matrix camera_to_pro_photo{};
     std::array<float, 3> camera_white{1.0f, 1.0f, 1.0f}; /// what the matrix turns into white
     bool keeps_hue = false; /// of colours above white, instead of clipping each channel

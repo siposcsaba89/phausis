@@ -1121,6 +1121,36 @@ TEST(GpuGeometry, AGainMapBrightensEachColourAtItsPlace)
     }
 }
 
+TEST(GpuGeometry, AGainTableBrightensByPlaceAndBrightness)
+{
+    const model::Size size{128, 96};
+    std::vector<uint16_t> colours;
+    for (int32_t i = 0; i < size.width * size.height; ++i)
+        colours.insert(colours.end(), {6554, 13107, 3277, 65535});
+    std::vector<float> result;
+    render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
+        if (stage != render::Stage::Colour)
+            return;
+        result.resize(size_t(image.img_size.x) * image.img_size.y * 4);
+        image.read(result.data());
+    });
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    render::RenderSetup setup = render::prepareRender(request(PHOTO, size), testInfo(size.width, size.height));
+    setup.gain_table = std::make_shared<color::GainTable>(color::GainTable{.grid = {2, 1, {0.0, 0.0}, {1.0, 1.0}}, .levels = 2,
+        .weights = {0.0f, 1.0f, 0.0f, 0.0f, 0.25f}, .gamma = 1.0f, .gains = {1.0f, 3.0f, 1.0f, 1.0f}});
+    setup.camera_white = {1.0f, 1.0f, 1.0f};
+    setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    setup.blown = 1.0f;
+    setup.black = 0.0f;
+    renderInStrips(gpu, *photo, setup, size.height);
+    for (const int32_t x : {0, 64, 127})
+    {
+        const float gain = 2.0f - (x + 0.5f) / float(size.width);
+        EXPECT_NEAR(result[size_t(x) * 4], 0.1f * gain, 1e-3f) << x;
+        EXPECT_NEAR(result[size_t(x) * 4 + 1], 0.2f * gain, 1e-3f) << x;
+    }
+}
+
 class GpuLight : public ::testing::Test
 {
 protected:

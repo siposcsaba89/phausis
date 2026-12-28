@@ -122,6 +122,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     if (request.state->lens.vignetting)
         setup.vignetting = photo.lens.vignetting;
     setup.gains = photo.gains;
+    setup.gain_table = photo.gain_table;
     setup.camera_to_pro_photo = toRows(user.T_RGB_Cam);
     setup.camera_white = {user.camera_white.x(), user.camera_white.y(), user.camera_white.z()};
     setup.keeps_hue = request.state->detail.highlights && photo.sensor.mosaic.pattern != color::MosaicInfo::PATTERN_LINEAR;
