@@ -83,6 +83,7 @@ TEST(ChooseDevice, PrefersTheOneThatRunsTheKernels)
                         device("card", VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, true),
                         device("old card", VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, false)};
     EXPECT_EQ(gpu::chooseDevice(devices), &devices[1]);
+    EXPECT_EQ(gpu::chooseDevice(devices, {}, true), &devices[0]);
     devices[1].runs_kernels = false;
     EXPECT_EQ(gpu::chooseDevice(devices), &devices[0]);
 }

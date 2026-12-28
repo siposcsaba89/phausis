@@ -38,13 +38,13 @@ bool hasValidationLayer()
     });
 }
 
-std::pair<bool, int> rank(const DeviceInfo & device)
+std::pair<bool, int> rank(const DeviceInfo & device, bool saves_energy)
 {
     const auto speed = [&] {
         switch (device.type)
         {
         case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return 3;
-        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return 2;
+        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return saves_energy ? 4 : 2;
         case VK_PHYSICAL_DEVICE_TYPE_CPU: return 0;
         default: return 1;
         }
@@ -112,7 +112,7 @@ std::vector<DeviceInfo> choicesOf(std::span<const DeviceInfo> devices)
     return choices;
 }
 
-const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, std::string_view wanted)
+const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, std::string_view wanted, bool saves_energy)
 {
     const std::string name(wanted);
     if (!wanted.empty())
@@ -124,7 +124,7 @@ const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, std::string
     {
         if (!isUsable(device))
             continue;
-        if (!best || rank(device) > rank(*best))
+        if (!best || rank(device, saves_energy) > rank(*best, saves_energy))
             best = &device;
     }
     return best;

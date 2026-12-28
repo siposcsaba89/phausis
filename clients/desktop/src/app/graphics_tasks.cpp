@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <log/log.h>
+#include "system/system.h"
 
 namespace desktop
 {
@@ -20,10 +21,12 @@ void GraphicsTasks::choose(const common::GraphicsChip & chip)
 std::string GraphicsTasks::noteFor(const Texts & texts) const
 {
     const common::GraphicsChip & chosen = m_shared.settings.now().graphics_chip;
-    const std::string used = texts("graphics.used", {{"name", m_used.name}});
+    std::string used = texts("graphics.used", {{"name", m_used.name}});
+    if (chosen.id.empty())
+        used = texts("graphics.automatic_note") + " " + used;
     if (!chosen.id.empty() && !std::ranges::contains(m_chips, chosen.id, &gpu::DeviceInfo::id))
         return texts("graphics.missing", {{"name", chosen.name}}) + " " + used;
-    const gpu::DeviceInfo * next = gpu::chooseDevice(m_chips, chosen.id);
+    const gpu::DeviceInfo * next = gpu::chooseDevice(m_chips, chosen.id, !system::hasSparePower());
     return next && next->id != m_used.id ? used + " " + texts("graphics.next_start", {{"name", next->name}}) : used;
 }
 

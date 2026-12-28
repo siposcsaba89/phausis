@@ -84,6 +84,9 @@ for each case, the second in the opposite order, taken from the charge that Wind
 | Slider, 30 steps each second | 156 and 94 mWh | 250 and 265 mWh |
 | Open photo at rest | 62 and 93 mWh | 234 and 171 mWh |
 
+So the automatic choice of the graphics chip takes the integrated one when the program starts on battery or while the system saves energy. The chip does not
+change while the program runs.
+
 Reading code on the same computer disturbed the start of the first round, mostly the slider on Intel. The values without PixelLight were not usable.
 
 ## Copies on graphics chips that share the main memory

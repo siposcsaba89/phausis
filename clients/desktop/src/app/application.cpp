@@ -168,11 +168,13 @@ model::Result<void> Application::start()
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, SDL_GetError()});
     if (m_options.graphics.chip.empty())
         m_options.graphics.chip = m_settings->now().graphics_chip.id;
+    m_options.graphics.saves_energy = !system::hasSparePower();
     auto graphics = gpu::Graphics::create(m_window.get(), m_options.graphics);
-    if (!graphics && !m_options.graphics.chip.empty())
+    if (!graphics && (!m_options.graphics.chip.empty() || m_options.graphics.saves_energy))
     {
         logError("The chosen graphics chip cannot be used", graphics.error());
         m_options.graphics.chip.clear();
+        m_options.graphics.saves_energy = false;
         graphics = gpu::Graphics::create(m_window.get(), m_options.graphics);
     }
     if (!graphics)

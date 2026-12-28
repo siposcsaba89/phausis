@@ -4,6 +4,7 @@
     "language.tip": "Language",
     "graphics.title": "Graphics chip",
     "graphics.automatic": "Automatic",
+    "graphics.automatic_note": "Automatic chooses the chip that needs less power when PixelLight starts on battery.",
     "graphics.used": "PixelLight is using {name}.",
     "graphics.next_start": "From the next start it will use {name}.",
     "graphics.missing": "{name} is not available.",

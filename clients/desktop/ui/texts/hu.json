@@ -4,6 +4,7 @@
     "language.tip": "Nyelv",
     "graphics.title": "Grafikus chip",
     "graphics.automatic": "Automatikus",
+    "graphics.automatic_note": "Az automatikus beállítás akkumulátorról indítva a takarékosabb chipet választja.",
     "graphics.used": "A PixelLight most ezt használja: {name}.",
     "graphics.next_start": "A következő indítástól ezt fogja használni: {name}.",
     "graphics.missing": "Ez a chip most nem érhető el: {name}.",

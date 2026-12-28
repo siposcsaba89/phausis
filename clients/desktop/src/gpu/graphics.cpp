@@ -7,10 +7,10 @@ namespace desktop::gpu
 {
 namespace
 {
-DeviceInfo chooseFor(const Instance & instance, VkSurfaceKHR surface, const std::string & wanted)
+DeviceInfo chooseFor(const Instance & instance, VkSurfaceKHR surface, const GraphicsOptions & options)
 {
     const std::vector<DeviceInfo> devices = instance.devices(surface);
-    const DeviceInfo * chosen = chooseDevice(devices, wanted);
+    const DeviceInfo * chosen = chooseDevice(devices, options.chip, options.saves_energy);
     noteDevices(devices, chosen);
     if (!chosen)
         throw Failure("no graphics chip supports Vulkan 1.2 for this window");
@@ -56,7 +56,7 @@ model::Result<std::unique_ptr<Graphics>> Graphics::create(SDL_Window * window, c
 Graphics::Graphics(SDL_Window * window, const GraphicsOptions & options) :
     m_instance(system::surfaceExtensions(window), options.validation),
     m_surface(m_instance, window),
-    m_device(m_instance, chooseFor(m_instance, m_surface, options.chip)),
+    m_device(m_instance, chooseFor(m_instance, m_surface, options)),
     m_format(Screen::chooseFormat(m_device.info().handle, m_surface)),
     m_renderer(m_device, m_format),
     m_display(m_device.info().runs_kernels && options.shares_pictures ? std::make_shared<DisplayPictures>(m_device) : nullptr),

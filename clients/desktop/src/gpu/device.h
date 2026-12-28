@@ -34,8 +34,8 @@ bool isUsable(const DeviceInfo & device);
 /// Those that a user can choose.
 std::vector<DeviceInfo> choicesOf(std::span<const DeviceInfo> devices);
 /// The wanted one, by its id or a part of its name, when the user could choose it. Otherwise the fastest kind that can show
-/// pictures, and one that also runs the kernels first. Null when there is none.
-const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, std::string_view wanted = {});
+/// pictures, or the integrated one to save energy, and one that also runs the kernels first. Null when there is none.
+const DeviceInfo * chooseDevice(std::span<const DeviceInfo> devices, std::string_view wanted = {}, bool saves_energy = false);
 
 struct ValidationLog
 {

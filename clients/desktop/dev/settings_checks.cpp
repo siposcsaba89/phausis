@@ -4,6 +4,7 @@
 #include <array>
 #include <format>
 #include "dev/report.h"
+#include "system/system.h"
 
 namespace desktop::dev
 {
@@ -135,7 +136,7 @@ int runGraphicsChipCheck(Application & application, Script & script, const std::
     const auto note = [&] { return window.text(selector(".setting-note")); };
     const auto shown = [&] { return window.text(selector(".chosen")); };
     const auto isThere = [&](const std::string & id) { return std::ranges::contains(chips, id, &gpu::DeviceInfo::id); };
-    const gpu::DeviceInfo * automatic = gpu::chooseDevice(chips, {});
+    const gpu::DeviceInfo * automatic = gpu::chooseDevice(chips, {}, !system::hasSparePower());
     const common::GraphicsChip before = chosen();
     report.check("the chosen chip is used, or the best one without it", used.id == (isThere(before.id) ? before.id : automatic->id), used.name);
     report.check("the window says so", shown() == (before.id.empty() ? texts("graphics.automatic") : before.name) &&
@@ -151,7 +152,7 @@ int runGraphicsChipCheck(Application & application, Script & script, const std::
         return report.finish();
     script.click(script.middleOf(*item));
     script.settle();
-    const gpu::DeviceInfo * next = gpu::chooseDevice(chips, chosen().id);
+    const gpu::DeviceInfo * next = gpu::chooseDevice(chips, chosen().id, !system::hasSparePower());
     report.check("another one is used from the next start on", shown().contains(wanted) && application.graphics().device().info().id == used.id &&
         note().contains(texts("graphics.next_start", {{"name", next->name}})) == (next->id != used.id), shown() + " | " + note());
     return report.finish();

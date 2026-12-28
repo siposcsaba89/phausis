@@ -20,6 +20,7 @@ struct GraphicsOptions
 {
     bool validation = false;
     std::string chip; /// see chooseDevice()
+    bool saves_energy = false;
     bool shares_pictures = true; /// false is for tests: as if the chip of the window could not run the kernels
 };
 
