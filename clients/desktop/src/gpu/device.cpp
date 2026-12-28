@@ -75,7 +75,7 @@ DeviceInfo describe(VkPhysicalDevice device, VkSurfaceKHR surface)
         VkPhysicalDeviceProperties2 all{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
             .pNext = names_driver ? static_cast<void *>(&driver) : &ids};
         vkGetPhysicalDeviceProperties2(device, &all);
-        info.driver = std::format("{} {}", driver.driverName, driver.driverInfo);
+        info.driver = std::format("{} {}", std::string_view(driver.driverName), std::string_view(driver.driverInfo));
         for (const uint8_t byte : ids.deviceUUID)
             info.id += std::format("{:02x}", byte);
         info.runs_kernels = napalm::vulkan::describeDevice(device).missing.empty();
