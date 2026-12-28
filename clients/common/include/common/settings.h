@@ -107,7 +107,7 @@ struct Settings
     ImportSettings importing = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
     std::string layout = {}; /// of the window. Empty: the one that fits the device
-    int slider_hold = 300; /// milliseconds, until a finger that rests on a slider has it
+    int slider_hold = 100; /// milliseconds, until a finger that rests on a slider has it. 0: at once, so nobody can scroll from there
     std::map<std::string, std::string> screen_colours = {}; /// the choice of the user for a screen, by names of the window
     GraphicsChip graphics_chip = {}; /// of the window, from its next start on
     /// The changed keys of an action of the window, such as ctrl+shift+z. An empty list: it has none.

@@ -274,7 +274,7 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
     if (json.contains("layout") && json["layout"].is_string())
         settings.layout = json["layout"].get<std::string>();
     if (json.contains("slider_hold") && json["slider_hold"].is_number_integer())
-        settings.slider_hold = int(std::clamp<int64_t>(json["slider_hold"].get<int64_t>(), 100, 1000));
+        settings.slider_hold = int(std::clamp<int64_t>(json["slider_hold"].get<int64_t>(), 0, 500));
     if (json.contains("screen_colours") && json["screen_colours"].is_object())
         for (const auto & [screen, choice] : json["screen_colours"].items())
             if (choice.is_string())

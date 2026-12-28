@@ -96,6 +96,12 @@ TEST(Touch, AFingerThatRestsOnASliderMovesItFinely)
     touch.down(FIRST, START, TouchTarget::Sideways, 3000.0);
     EXPECT_EQ(touch.hold(3400.0).kind, Kind::None);
     EXPECT_EQ(touch.hold(3500.0).kind, Kind::Press);
+    touch.cancel();
+
+    touch.setSliderHold(0.0);
+    touch.down(FIRST, START, TouchTarget::Sideways, 4000.0);
+    EXPECT_EQ(touch.hold(4000.0).kind, Kind::Press);
+    EXPECT_EQ(touch.move(FIRST, {500, 540}, 4010.0).kind, Kind::Move) << "it does not scroll";
 }
 
 TEST(Touch, TheDecisionStays)

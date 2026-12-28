@@ -106,7 +106,8 @@
     "layout.computer": "Számítógéphez",
     "layout.touch": "Ujjakhoz",
     "slider_hold.title": "Csúszka megfogása",
-    "slider_hold.note": "Ennyi ideig kell az ujjadat a csúszkán tartanod, hogy finoman mozgathasd.",
+    "slider_hold.note": "Ennyi ideig kell az ujjadat a csúszkán tartanod, hogy finoman mozgathasd. Az „Azonnal” választásakor csúszkáról indulva nem lehet görgetni.",
+    "slider_hold.at_once": "Azonnal",
     "notice.layout_not_loaded": "Ezt az elrendezést nem sikerült betölteni, ezért marad az eddigi.",
 
     "crop.ratio": "Képarány",

@@ -6,10 +6,12 @@ namespace desktop
 {
 namespace
 {
-constexpr int HOLDS[] = {100, 200, 300, 400, 500, 800};
+constexpr int HOLDS[] = {0, 100, 200, 300, 400, 500};
 
 std::string holdText(const Texts & texts, int milliseconds)
 {
+    if (milliseconds == 0)
+        return texts("slider_hold.at_once");
     return texts("format.seconds", {{"number", texts.number(milliseconds / 1000.0, 1)}});
 }
 }
