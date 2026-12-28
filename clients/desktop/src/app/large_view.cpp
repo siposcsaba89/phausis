@@ -16,12 +16,13 @@ namespace
 constexpr ShownPhoto::Place PLACE{gpu::PictureSide::Large, gpu::PictureSide::LargeDetail, model::ViewId{6}};
 }
 
-LargeView::LargeView(const Shared & shared, gpu::Graphics & graphics, std::function<void()> on_ready) :
+LargeView::LargeView(const Shared & shared, gpu::Graphics & graphics, OverviewMap & map, std::function<void()> on_ready) :
     m_shared(shared),
     m_gallery(shared.gallery),
     m_pictures(graphics.device(), shared.workspace.services().source, on_ready),
     m_thumbnails(shared.gallery, shared.ui, graphics.thumbnails()),
-    m_shown(shared, graphics, m_pictures, m_thumbnails, m_view, PLACE, std::move(on_ready))
+    m_shown(shared, graphics, m_pictures, m_thumbnails, m_view, PLACE, std::move(on_ready)),
+    m_map(map)
 {
 }
 
@@ -62,6 +63,7 @@ void LargeView::close()
     m_reads_ahead = false;
     m_pictures.want({});
     m_shown.clear();
+    m_photo_map.hide();
     m_thumbnails.clear();
     m_gallery.releaseOrder();
     m_shared.redraw();
@@ -203,6 +205,7 @@ void LargeView::forgetElements()
     m_document = nullptr;
     m_canvas = nullptr;
     m_shown.detach();
+    m_photo_map.detach();
 }
 
 void LargeView::findElements()
@@ -212,6 +215,7 @@ void LargeView::findElements()
         return;
     m_canvas = document.GetElementById("large-photo");
     m_shown.attach(*m_canvas);
+    m_photo_map.attach(*m_canvas->QuerySelector(".overview"));
     m_filmstrip.attach(*document.GetElementById("filmstrip"));
 }
 
@@ -226,6 +230,8 @@ bool LargeView::sync()
     m_view.setCanvas({int32_t(canvas.x), int32_t(canvas.y)});
     m_view.setPhotoSize(m_shown.measure(!m_is_key_held));
     const bool is_placed = m_shown.place();
+    m_map.follow(m_view, PhotoMap::BOTTOM);
+    m_photo_map.show(m_map, m_shown);
     return m_filmstrip.show(m_gallery, [this](int photo) { return m_thumbnails.storeOf(photo, true); }) || is_placed;
 }
 

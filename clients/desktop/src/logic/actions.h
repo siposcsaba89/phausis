@@ -77,7 +77,7 @@ enum class Scope
     SideBySide, /// photos of the gallery next to each other
     WholeGallery, /// also with both views over it
     Editor,
-    OnePhoto /// the editor and photos side by side
+    OnePhoto /// the editor and both views: wherever a photo can be zoomed
 };
 
 bool overlaps(Scope one, Scope other);

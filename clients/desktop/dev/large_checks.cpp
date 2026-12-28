@@ -136,8 +136,43 @@ void checkLargeView(Application & application, Script & script, Report & report)
     press(SDLK_Z);
     const bool is_stored = !large.view().isFit() && large.showsPreview() && !large.showsRendered();
     const model::Rect place = large.view().region();
+    Rml::Element * map = script.find("#large .overview");
+    const auto inMap = [&](float x, float y) {
+        const Rml::Vector2f corner = map->GetAbsoluteOffset(Rml::BoxArea::Content), size = map->GetBox().GetSize();
+        return model::Point{corner.x + size.x * x, corner.y + size.y * y};
+    };
+    const auto isFree = [&] {
+        const Rml::Vector2f end = map->GetAbsoluteOffset(Rml::BoxArea::Border) + map->GetBox().GetSize(Rml::BoxArea::Border);
+        const float below = script.find("#large-photo")->GetAbsoluteOffset(Rml::BoxArea::Border).y +
+            script.find("#large-photo")->GetBox().GetSize(Rml::BoxArea::Border).y;
+        return map->IsVisible(true) && end.y < below;
+    };
+    const int shown = gallery.current();
+    const double zoom = large.view().zoom();
+    const bool above_filmstrip = isFree();
+    script.press(inMap(0.25f, 0.75f));
+    script.settle();
+    const model::Rect pressed = large.view().region();
+    script.move(inMap(1.0f, 1.0f), true);
+    script.release(inMap(1.0f, 1.0f));
+    script.settle();
+    const model::Rect dragged = large.view().region();
+    script.runFor(600);
+    script.click(inMap(0.5f, 0.5f));
+    script.settle();
+    report.check("a press and a drag in the map move the photo, and a click neither zooms nor changes it",
+        above_filmstrip && std::abs(pressed.x + pressed.width * 0.5f - 0.25f) < 0.03f && std::abs(dragged.x + dragged.width - 1.0f) < 0.001f &&
+        large.view().zoom() == zoom && gallery.current() == shown && large.view().region() == place,
+        std::format("{:.3f} {:.3f}", pressed.x + pressed.width * 0.5f, dragged.x + dragged.width));
+    press(SDLK_M);
+    const bool is_hidden = !map->IsVisible(true);
+    press(SDLK_M);
+    press(SDLK_F);
+    const bool without_filmstrip = isFree();
+    press(SDLK_F);
+    report.check("M hides the map, and it also has its place without the filmstrip", is_hidden && without_filmstrip && isFree());
     press(SDLK_LEFT);
-    const bool stays = !large.view().isFit() && large.view().region() == place;
+    const bool stays = !large.view().isFit() && large.view().region() == place && map->IsVisible(true);
     script.click(script.middleOf(script.find("#large-photo")));
     script.settle();
     report.check("Z shows the stored picture at 100 %, the place stays for the next photo, and a click leads back",
@@ -201,7 +236,7 @@ int measureLargeView(Application & application, Script & script)
         application.graphics().screen().waitForFrame();
         return now() - start;
     };
-    std::vector<double> opened, ahead, fresh, held, without;
+    std::vector<double> opened, ahead, fresh, held, without, zoomed, zoomed_without;
     script.goToFirstPhoto();
     script.settle();
     const int count = int(gallery.shown().size());
@@ -249,11 +284,27 @@ int measureLargeView(Application & application, Script & script)
         fresh.push_back(measure(SDLK_RIGHT));
         script.settle();
     }
+    const auto stepZoomed = [&](std::vector<double> & times) {
+        press(SDLK_HOME);
+        for (int i = 0; i + 1 < count; ++i)
+        {
+            times.push_back(measure(SDLK_RIGHT));
+            script.settle();
+        }
+    };
+    press(SDLK_Z);
+    stepZoomed(zoomed);
+    press(SDLK_M);
+    stepZoomed(zoomed_without);
+    press(SDLK_M);
+    press(SDLK_Z);
     const model::Size size = application.graphics().screen().size();
     std::printf("Window: %d x %d\n", size.width, size.height);
     print("Open", opened);
     print("Next photo, read ahead", ahead);
     print("Next photo, not read ahead", fresh);
+    print("Next photo at 100 % with the map", zoomed);
+    print("Next photo at 100 % without the map", zoomed_without);
     print("Frame of a held key", held);
     print("Frame of a held key without the filmstrip", without);
     const int frames = application.framesDrawn();

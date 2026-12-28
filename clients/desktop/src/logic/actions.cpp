@@ -18,7 +18,7 @@ int placesOf(Scope scope)
     case Scope::SideBySide: return BESIDE;
     case Scope::WholeGallery: return GRID | LARGE | BESIDE;
     case Scope::Editor: return EDITOR;
-    case Scope::OnePhoto: return BESIDE | EDITOR;
+    case Scope::OnePhoto: return LARGE | BESIDE | EDITOR;
     case Scope::Everywhere: break;
     }
     return GRID | LARGE | BESIDE | EDITOR;

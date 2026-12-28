@@ -38,7 +38,7 @@ TEST(Keys, WorkOnlyInTheirPlace)
 {
     KeyTable keys;
     EXPECT_TRUE(keys.usersOf({*KeyTable::keyFor({.key = 'j'})}, "toggle_info")->empty()) << "j belongs only to the editor";
-    for (const Scope scope : {Scope::SideBySide, Scope::Editor})
+    for (const Scope scope : {Scope::Large, Scope::SideBySide, Scope::Editor})
         EXPECT_EQ(found(keys, {.key = 'm'}, scope), "toggle_map");
     EXPECT_EQ(found(keys, {.key = 'm'}, Scope::Gallery), "");
     EXPECT_FALSE(keys.usersOf({*KeyTable::keyFor({.key = KeyPress::F10, .shift = true})}, "undo")) << "opens the menu";

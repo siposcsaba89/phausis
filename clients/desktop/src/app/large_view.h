@@ -5,6 +5,7 @@
 #include "app/filmstrip.h"
 #include "app/part.h"
 #include "app/preview_pictures.h"
+#include <app/photo_map.h>
 #include <app/shown_photo.h>
 #include <app/view_thumbnails.h>
 #include "gpu/graphics.h"
@@ -18,7 +19,7 @@ class LargeView final : public Part
 {
 public:
     /// The function is called from another thread when update() has something to do.
-    LargeView(const Shared & shared, gpu::Graphics & graphics, std::function<void()> on_ready);
+    LargeView(const Shared & shared, gpu::Graphics & graphics, OverviewMap & map, std::function<void()> on_ready);
 
     void addActions(Actions & actions) override;
     void describe(WindowContent & content) const override;
@@ -38,6 +39,7 @@ public:
     void clickFilmstrip(float x);
     View & view() { return m_view; }
     const View & view() const { return m_view; }
+    model::Point onCanvas(model::Point point) const;
     /// In pixels of the window, like the next one.
     void press(model::Point point);
     /// Where it was pressed. 100 % there or the whole photo.
@@ -67,7 +69,6 @@ public:
 private:
     void askForPreviews();
     void toggleZoom(model::Point point);
-    model::Point onCanvas(model::Point point) const;
     void goTo(std::optional<int> photo, int direction);
     void askForThumbnails();
     void findElements();
@@ -78,6 +79,8 @@ private:
     ViewThumbnails m_thumbnails;
     View m_view;
     ShownPhoto m_shown;
+    OverviewMap & m_map;
+    PhotoMap m_photo_map;
     model::Point m_pressed;
     bool m_is_key_held = false;
     bool m_is_open = false;

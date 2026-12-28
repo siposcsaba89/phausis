@@ -372,7 +372,7 @@
 </div>
 <div id="large" class="view" data-class-active="is_large">
     <div class="shown">
-        <div id="large-photo" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/></div>
+        <div id="large-photo" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div>
         <div id="large-top" data-class-hovered="title_bar_hovered">
             <button class="tool back" data-event-click="act('large_view')"><icon name="back"/>[[large.back]]<div class="tip">[[large.back_tip]]</div></button>
             <div class="badge" data-if="large_sign != ''"><icon name="edit" data-if="large_edited"/>{{large_sign}}</div>
