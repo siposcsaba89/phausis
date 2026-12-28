@@ -57,10 +57,11 @@ std::shared_ptr<model::LookFitter> makeLookFitter(std::shared_ptr<model::PhotoSo
 }
 }
 
-Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-    std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places, std::optional<fs::path> catalogue) :
-    m_lock(std::move(lock)), m_workspace(services(std::move(renderer), std::move(wake), std::move(gallery), std::move(places),
-        std::move(catalogue))),
+Program::Program(DataLock lock, std::shared_ptr<core::FileSystem> files, std::shared_ptr<model::Renderer> renderer,
+    std::function<void()> wake, std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places,
+    std::optional<fs::path> catalogue) :
+    m_lock(std::move(lock)), m_workspace(services(std::move(files), std::move(renderer), std::move(wake), std::move(gallery),
+        std::move(places), std::move(catalogue))),
     m_work_log(std::make_unique<WorkLog>(m_workspace))
 {
     for (const std::string & problem : m_profile_problems)
@@ -69,10 +70,10 @@ Program::Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::
 
 Program::~Program() = default;
 
-core::Services Program::services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-    std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places, std::optional<fs::path> catalogue)
+core::Services Program::services(std::shared_ptr<core::FileSystem> files, std::shared_ptr<model::Renderer> renderer,
+    std::function<void()> wake, std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places,
+    std::optional<fs::path> catalogue)
 {
-    const auto files = std::make_shared<core::DiskFileSystem>();
     const auto source = openPhotoFiles();
     const auto looks = openLooks(files);
     m_profile_problems = looks->programProblems();

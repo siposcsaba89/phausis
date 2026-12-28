@@ -99,7 +99,7 @@ int changeSettings(const Call & call, core::FileSystem & files)
         const auto real = files.realPath(given);
         if (call.command->name == ALLOW_MCP_FOLDER)
         {
-            if (!real || !fs::is_directory(*real))
+            if (!real || !files.isFolder(*real))
                 return std::unexpected(model::Error{model::ErrorCode::NotFound, "there is no such folder"});
             if (!std::ranges::contains(settings.mcp_folders, *real))
                 settings.mcp_folders.push_back(*real);
@@ -120,7 +120,7 @@ int changeSettings(const Call & call, core::FileSystem & files)
     return Done;
 }
 
-int writeReport(const Call & call, core::FileSystem & files)
+int writeReport(const Call & call, const std::shared_ptr<core::FileSystem> & files)
 {
     const auto pathOf = [&](std::string_view name) {
         const Value * value = core::find(call.arguments, name);
@@ -133,24 +133,24 @@ int writeReport(const Call & call, core::FileSystem & files)
     {
         if (!core::isPhotoName(photo) && !core::isJpegPhotoName(photo))
             return fail(call, {model::ErrorCode::InvalidValue, core::toUtf8(photo) + " is no photo"}, WrongUse);
-        const auto real = files.realPath(photo);
+        const auto real = files->realPath(photo);
         if (!real)
             return fail(call, real.error());
         options.photo = model::PhotoId{*real};
     }
-    const auto report = common::writeProblemReport(options);
+    const auto report = common::writeProblemReport(options, files);
     if (!report)
         return fail(call, report.error());
     print(call, Value::Object{{"file", core::toUtf8(*report)}});
     return Done;
 }
 
-int runOwnCommand(const Call & call, core::FileSystem & files)
+int runOwnCommand(const Call & call, const std::shared_ptr<core::FileSystem> & files)
 {
     if (call.command->name == PROBLEM_REPORT)
         return writeReport(call, files);
     if (call.command->arguments.size() == call.arguments.size())
-        return changeSettings(call, files);
+        return changeSettings(call, *files);
     return fail(call, {model::ErrorCode::InvalidValue, "folder is missing"}, WrongUse);
 }
 
@@ -158,8 +158,8 @@ int runOwnCommand(const Call & call, core::FileSystem & files)
 class Session
 {
 public:
-    Session(common::DataLock lock) :
-        m_program(std::move(lock), std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
+    Session(common::DataLock lock, std::shared_ptr<core::FileSystem> files) :
+        m_program(std::move(lock), std::move(files), std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
             render::RendererOptions{.log = [](const std::string & note) { logging::info("{}", note); }}),
             [signal = m_signal] { signal->give(); })
     {
@@ -272,25 +272,25 @@ bool isOnSource(const fs::path & output, const Value::Object & arguments, core::
     return place && std::mismatch(folder.begin(), folder.end(), place->begin(), place->end()).first == folder.end();
 }
 
-int runCommand(const Call & call, core::FileSystem & files)
+int runCommand(const Call & call, const std::shared_ptr<core::FileSystem> & files)
 {
     if (call.command->needs_confirmation && !call.confirmed)
         return fail(call, {model::ErrorCode::InvalidValue, std::format("{} moves files away, so it needs the option --{}",
             call.command->name, CONFIRMATION)}, WrongUse);
-    if (!call.output.empty() && files.exists(toPath(call.output)))
+    if (!call.output.empty() && files->exists(toPath(call.output)))
         return fail(call, {model::ErrorCode::AlreadyExists, call.output + " exists already"});
-    const auto arguments = common::withRealPaths(*call.command, call.arguments, files, std::nullopt);
+    const auto arguments = common::withRealPaths(*call.command, call.arguments, *files, std::nullopt);
     if (!arguments)
         return fail(call, arguments.error());
     if (const auto checked = core::checkCall(call.command->name, *arguments); !checked)
         return fail(call, checked.error(), WrongUse);
-    if (isOnSource(toPath(call.output), *arguments, files))
+    if (isOnSource(toPath(call.output), *arguments, *files))
         return fail(call, {model::ErrorCode::InvalidValue, "the output cannot be on the source of the photos"}, WrongUse);
     auto lock = common::DataLock::take();
     if (!lock)
         return fail(call, lock.error(), lock.error().code == model::ErrorCode::AccessDenied ? AlreadyRunning : Failed);
 
-    Session session(std::move(*lock));
+    Session session(std::move(*lock), files);
     auto result = session.call(call.command->name, *arguments);
     bool succeeded = result.has_value();
     if (result && call.command->long_running)
@@ -343,7 +343,7 @@ int run(const std::vector<std::string> & words)
         std::cout << helpText(call->command);
         return Done;
     }
-    core::DiskFileSystem files;
+    const auto files = std::make_shared<core::DiskFileSystem>();
     common::startLog("cli");
     logging::info("Command {}", call->command->name);
     const auto start = std::chrono::steady_clock::now();

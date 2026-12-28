@@ -4,7 +4,6 @@
 #include <chrono>
 #include <mutex>
 #include <set>
-#include <system_error>
 #include <utility>
 #include <core/commands.h>
 #include <core/edit_rules.h>
@@ -76,17 +75,15 @@ void Editor::open(const std::filesystem::path & file)
     m_opening = core::toUtf8(file.filename());
     m_loading.reset();
     m_notice = nullptr;
-    m_workers->run(core::WorkKind::Load, [link = m_link, file, number] {
-        std::error_code error;
-        const std::filesystem::path real = std::filesystem::canonical(file, error);
-        link->post([number, real, error](Editor & editor) {
+    m_workers->run(core::WorkKind::Load, [link = m_link, disk = m_workspace.services().disk, file, number] {
+        link->post([number, real = disk->realPath(file)](Editor & editor) {
             if (number != editor.m_open_number)
                 return;
-            if (error)
-                editor.failOpen({error == std::errc::permission_denied ? model::ErrorCode::AccessDenied :
-                    model::ErrorCode::NotFound, error.message()});
+            if (real)
+                editor.load(number, {*real});
             else
-                editor.load(number, {real});
+                editor.failOpen({real.error().code == model::ErrorCode::AccessDenied ? model::ErrorCode::AccessDenied :
+                    model::ErrorCode::NotFound, real.error().message});
         });
     });
     m_on_change();

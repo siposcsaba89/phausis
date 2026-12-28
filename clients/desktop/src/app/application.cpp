@@ -209,7 +209,7 @@ model::Result<void> Application::start()
     if (!m_dialogs)
         return std::unexpected(model::Error{model::ErrorCode::IoFailure, "the folder \"ui\" is missing or damaged"});
     useLayout();
-    m_read_ahead = std::make_shared<ReadAhead>(common::openPhotoFiles(), std::make_shared<core::DiskFileSystem>(),
+    m_read_ahead = std::make_shared<ReadAhead>(common::openPhotoFiles(), m_options.files,
         render::measureLens);
     m_renderer = m_create_renderer(*m_graphics, m_read_ahead);
     startCore(std::move(*lock));
@@ -224,8 +224,7 @@ model::Result<void> Application::start()
             });
     if (m_options.path)
     {
-        std::error_code ignored;
-        m_in_gallery = std::filesystem::is_directory(*m_options.path, ignored);
+        m_in_gallery = m_options.files->isFolder(*m_options.path);
         open(*m_options.path);
     }
     else
@@ -267,7 +266,7 @@ void Application::startPictures()
 
 void Application::startCore(common::DataLock lock)
 {
-    m_program = std::make_unique<common::Program>(std::move(lock), m_renderer, m_wake_up.signal(),
+    m_program = std::make_unique<common::Program>(std::move(lock), m_options.files, m_renderer, m_wake_up.signal(),
         std::make_shared<core::GalleryHistory>(), m_options.places ? m_options.places : core::systemImportPlaces(),
         m_options.catalogue);
     m_workspace = &m_program->workspace();
@@ -611,9 +610,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
 void Application::open(const std::filesystem::path & path)
 {
     const uint64_t number = ++m_path_number;
-    m_drives.run(path, [this, path, number, later = m_editor->later()] {
-        std::error_code ignored;
-        const bool is_folder = std::filesystem::is_directory(path, ignored);
+    m_drives.run(path, [this, path, number, files = m_options.files, later = m_editor->later()] {
+        const bool is_folder = files->isFolder(path);
         later([this, path, number, is_folder](Editor & editor) {
             if (number != m_path_number)
                 return;
@@ -651,9 +649,8 @@ void Application::openLastFolder()
     if (!folder)
         return;
     const uint64_t number = ++m_path_number;
-    m_drives.run(*folder, [this, folder = *folder, number, later = m_editor->later()] {
-        std::error_code ignored;
-        const bool is_there = std::filesystem::is_directory(folder, ignored);
+    m_drives.run(*folder, [this, folder = *folder, number, files = m_options.files, later = m_editor->later()] {
+        const bool is_there = files->isFolder(folder);
         later([this, folder, number, is_there](Editor &) {
             if (number != m_path_number)
                 return;

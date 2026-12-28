@@ -164,9 +164,10 @@ TEST(JpegMarks, ComeFromNamesOnly)
     for (const char * name : {"a.CR2", "a.jpg", "b.CR2", "alone.JPG", "c.CR3", "d.nef", "raw.srw", "raw.jpg",
              "JPEG/b.jpg", "JPEG/other.jpg", "Export/a.jpg"})
         std::ofstream(folder / name) << "x";
-    core::EditFiles files(std::make_shared<core::DiskFileSystem>(), folder / "data");
+    const auto disk = std::make_shared<core::DiskFileSystem>();
+    core::EditFiles files(disk, folder / "data");
     PhotoListing listing{.root = folder};
-    listPhotos(files, nullptr, {folder, true}, listing, [] { return true; }, [] {});
+    listPhotos(*disk, files, nullptr, {folder, true}, listing, [] { return true; }, [] {});
     std::set<std::string> photos;
     for (const core::CataloguedPhoto & photo : listing.photos)
         photos.insert(photo.photo.photo.path.lexically_relative(folder).generic_string());
@@ -181,7 +182,7 @@ TEST(JpegMarks, ComeFromNamesOnly)
     };
     EXPECT_EQ(hidden(listing), 1u) << "raw.jpg, because PixelLight cannot read raw.srw";
     PhotoListing inside{.root = folder / "JPEG"};
-    listPhotos(files, nullptr, {folder / "JPEG", false}, inside, [] { return true; }, [] {});
+    listPhotos(*disk, files, nullptr, {folder / "JPEG", false}, inside, [] { return true; }, [] {});
     EXPECT_EQ(inside.photos.size(), 1u);
     EXPECT_EQ(hidden(inside), 1u) << "b.jpg, whose raw photo is around the folder";
     fs::remove_all(folder);

@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <core/file_system.h>
 #include <core/import_places.h>
 #include <core/workspace.h>
 #include <model/photo.h>
@@ -21,8 +22,10 @@ class WorkLog;
 class Program
 {
 public:
-    /// For wake see core::Services. The catalogue is the file to use instead of the one of the user. With the gallery history of an earlier program its groups can still be undone.
-    Program(DataLock lock, std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
+    /// All photo folders are reached through the files. For wake see core::Services. The catalogue is the file to use instead
+    /// of the one of the user. With the gallery history of an earlier program its groups can still be undone.
+    Program(DataLock lock, std::shared_ptr<core::FileSystem> files, std::shared_ptr<model::Renderer> renderer,
+        std::function<void()> wake,
         std::shared_ptr<core::GalleryHistory> gallery = std::make_shared<core::GalleryHistory>(),
         std::shared_ptr<core::ImportPlaces> places = core::systemImportPlaces(),
         std::optional<std::filesystem::path> catalogue = {});
@@ -32,8 +35,8 @@ public:
     /// One message for each profile file that was left out.
     const std::vector<std::string> & profileProblems() const;
 private:
-    core::Services services(std::shared_ptr<model::Renderer> renderer, std::function<void()> wake,
-        std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places,
+    core::Services services(std::shared_ptr<core::FileSystem> files, std::shared_ptr<model::Renderer> renderer,
+        std::function<void()> wake, std::shared_ptr<core::GalleryHistory> gallery, std::shared_ptr<core::ImportPlaces> places,
         std::optional<std::filesystem::path> catalogue);
 
     DataLock m_lock;

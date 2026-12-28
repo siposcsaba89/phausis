@@ -154,7 +154,7 @@ protected:
     {
         PhotoListing listing{.root = folder};
         core::EditFiles edits(disk, root.parent_path() / "edits");
-        EXPECT_TRUE(listPhotos(edits, catalogue.get(), {folder, true}, listing, [] { return true; }, [] {}).is_complete);
+        EXPECT_TRUE(listPhotos(*disk, edits, catalogue.get(), {folder, true}, listing, [] { return true; }, [] {}).is_complete);
         return listing;
     }
 
@@ -213,9 +213,9 @@ TEST_F(FolderReading, ChangesAreOnlyTakenFromFoldersThatWereRead)
     const fs::path read = root / "read", known = read / "known";
     const FolderNames names{root.native(), read.native(), known.native()};
     const std::vector<ListedPlace> places{{read / "new", true}, {read / HIDDEN, true}, {known, false}, {root / "other", false}};
-    EXPECT_EQ(placesToRead(places, names, true), (std::vector<ListedPlace>{{read / "new", true}, {known, false}}));
-    EXPECT_EQ(placesToRead(places, names, false), (std::vector<ListedPlace>{{known, false}}));
-    EXPECT_EQ(placesToRead({{read, true}}, names, false), (std::vector<ListedPlace>{{read, false}, {known, false}}));
+    EXPECT_EQ(placesToRead(*disk, places, names, true), (std::vector<ListedPlace>{{read / "new", true}, {known, false}}));
+    EXPECT_EQ(placesToRead(*disk, places, names, false), (std::vector<ListedPlace>{{known, false}}));
+    EXPECT_EQ(placesToRead(*disk, {{read, true}}, names, false), (std::vector<ListedPlace>{{read, false}, {known, false}}));
 }
 
 TEST_F(FolderReading, AFolderForJpegsIsLeftOutWhenAllBelongToRawFiles)
@@ -223,7 +223,7 @@ TEST_F(FolderReading, AFolderForJpegsIsLeftOutWhenAllBelongToRawFiles)
     add("a.CR2");
     add("JPEG/a.JPG");
     add("export/a.JPG");
-    const auto left = [&] { return withoutTidied(root, {"JPEG", "export"}); };
+    const auto left = [&] { return withoutTidied(*disk, root, {"JPEG", "export"}); };
     EXPECT_EQ(left(), (std::vector<fs::path>{"export"}));
     add("JPEG/b.JPG");
     EXPECT_EQ(left(), (std::vector<fs::path>{"JPEG", "export"}));

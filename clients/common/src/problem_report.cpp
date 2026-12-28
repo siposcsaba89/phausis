@@ -66,9 +66,8 @@ ReportFiles findReportFiles(const fs::path & settings_file)
         .has_settings = fs::exists(settings_file, ignored)};
 }
 
-model::Result<fs::path> writeProblemReport(const ReportOptions & options)
+model::Result<fs::path> writeProblemReport(const ReportOptions & options, const std::shared_ptr<core::FileSystem> & files)
 {
-    const auto files = std::make_shared<core::DiskFileSystem>();
     constexpr size_t EVERYTHING = std::numeric_limits<size_t>::max();
     PrivateNames names = privateNamesOfThisComputer();
     if (const auto settings = readSettings(*files, options.settings_file))

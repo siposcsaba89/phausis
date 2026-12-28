@@ -49,9 +49,8 @@ int main(int count, char ** arguments)
         if (!desktop::readOption(options, arguments[i]))
             logging::warning("Unknown option: {}", arguments[i]);
     android_app::askForFileAccess();
-    std::error_code ignored;
     if (const fs::path photos = fs::path(SHARED_STORAGE) / TEST_PHOTOS;
-        !options.path && !hasLastFolder() && fs::is_directory(photos, ignored))
+        !options.path && !hasLastFolder() && options.files->isFolder(photos))
         options.path = photos;
     SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
     const int result = desktop::runDesktop(std::move(options), [](desktop::gpu::Graphics & graphics, auto photos) {

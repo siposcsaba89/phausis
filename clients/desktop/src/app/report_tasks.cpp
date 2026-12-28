@@ -91,8 +91,9 @@ void ReportTasks::write()
             if (alive.lock())
                 finish(report);
         });
-    m_shared.workspace.services().workers->run(core::WorkKind::Load, [options, done = std::move(done)] {
-        done(common::writeProblemReport(options));
+    m_shared.workspace.services().workers->run(core::WorkKind::Load, [options, disk = m_shared.workspace.services().disk,
+        done = std::move(done)] {
+        done(common::writeProblemReport(options, disk));
     });
 }
 

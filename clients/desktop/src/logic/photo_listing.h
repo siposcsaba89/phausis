@@ -10,6 +10,7 @@
 #include <vector>
 #include <catalog/photo_cache.h>
 #include <core/edit_files.h>
+#include <core/file_system.h>
 #include <core/photo_catalogue.h>
 #include <model/error.h>
 
@@ -51,12 +52,14 @@ void addPlace(std::vector<ListedPlace> & places, ListedPlace place);
 /// Where photos can have changed, or their stars in an XMP file. Other files change nothing.
 std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPlace & watched);
 /// The folders for JPEGs inside those places, because a raw file decides which JPEGs there are photos of their own.
-void addJpegFolders(std::vector<ListedPlace> & places);
+void addJpegFolders(core::FileSystem & disk, std::vector<ListedPlace> & places);
 /// The places that a list takes changes from: the folders it has read, and when it is complete also new ones in them that are not
 /// hidden. After a stop nothing below a folder is read again that was not read before.
-std::vector<ListedPlace> placesToRead(const std::vector<ListedPlace> & places, const FolderNames & read, bool is_complete);
+std::vector<ListedPlace> placesToRead(core::FileSystem & disk, const std::vector<ListedPlace> & places, const FolderNames & read,
+    bool is_complete);
 /// Leaves out a folder for JPEGs when all in it belong to raw files of the folder around, because the gallery shows them there.
-std::vector<std::filesystem::path> withoutTidied(const std::filesystem::path & folder, std::vector<std::filesystem::path> names);
+std::vector<std::filesystem::path> withoutTidied(core::FileSystem & disk, const std::filesystem::path & folder,
+    std::vector<std::filesystem::path> names);
 /// The photos whose saved edit was written or removed.
 std::vector<std::filesystem::path> editedPhotosOf(const FolderChanges & changes);
 
@@ -78,8 +81,8 @@ struct ListingEnd
 
 /// Reads until keep_going gives false. Leaves out hidden folders, but not when the place itself is one. After each folder it
 /// calls on_folder, which can take the photos found so far. The catalogue is optional and gets what was found.
-ListingEnd listPhotos(core::EditFiles & files, core::PhotoCatalogue * catalogue, const ListedPlace & place, PhotoListing & listing,
-    const std::function<bool()> & keep_going, const std::function<void()> & on_folder);
+ListingEnd listPhotos(core::FileSystem & disk, core::EditFiles & files, core::PhotoCatalogue * catalogue, const ListedPlace & place,
+    PhotoListing & listing, const std::function<bool()> & keep_going, const std::function<void()> & on_folder);
 
 struct KnownPhoto
 {

@@ -144,12 +144,12 @@ void readLines(Inbox & inbox)
 }
 
 model::Result<std::shared_ptr<core::Workspace>> openProgram(const std::shared_ptr<Inbox> & inbox,
-    const std::shared_ptr<core::GalleryHistory> & gallery)
+    const std::shared_ptr<core::FileSystem> & files, const std::shared_ptr<core::GalleryHistory> & gallery)
 {
     auto lock = common::DataLock::take();
     if (!lock)
         return std::unexpected(lock.error());
-    const auto program = std::make_shared<common::Program>(std::move(*lock),
+    const auto program = std::make_shared<common::Program>(std::move(*lock), files,
         std::make_shared<render::GpuRenderer>(common::openPhotoFiles(),
             render::RendererOptions{.log = [](const std::string & note) { logging::info("{}", note); }}), [inbox] { inbox->wake(); }, gallery);
     return std::shared_ptr<core::Workspace>(program, &program->workspace());
@@ -159,7 +159,7 @@ int runServer(Output & output, const std::shared_ptr<Inbox> & inbox)
 {
     const auto files = std::make_shared<core::DiskFileSystem>();
     mcp::Server server({
-        .open = [inbox, gallery = std::make_shared<core::GalleryHistory>()] { return openProgram(inbox, gallery); },
+        .open = [inbox, files, gallery = std::make_shared<core::GalleryHistory>()] { return openProgram(inbox, files, gallery); },
         .settings = [files] { return common::readSettings(*files, common::defaultSettingsFile()); },
         .files = files,
         .send = [&output](const std::string & message) { output.send(message); }});

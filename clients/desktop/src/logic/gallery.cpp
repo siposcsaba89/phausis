@@ -5,13 +5,11 @@
 #include <format>
 #include <iterator>
 #include <ranges>
-#include <system_error>
 #include <tuple>
 #include <type_traits>
 #include <unordered_set>
 #include <utility>
 #include <core/commands.h>
-#include <core/file_system.h>
 #include <core/param_list.h>
 #include <log/log.h>
 #include "logic/folder_tree.h"
@@ -67,10 +65,10 @@ std::shared_ptr<const EditLook> lookOf(const core::Document & document)
     return std::make_shared<const EditLook>(std::move(look));
 }
 
-std::vector<fs::path> tilesOf(const fs::path & folder, const ListFolders & folders)
+std::vector<fs::path> tilesOf(core::FileSystem & disk, const fs::path & folder, const ListFolders & folders)
 {
     std::vector<fs::path> tiles;
-    for (const fs::path & name : withoutTidied(folder, folders(folder).value_or(std::vector<fs::path>())))
+    for (const fs::path & name : withoutTidied(disk, folder, folders(folder).value_or(std::vector<fs::path>())))
         tiles.push_back(folder / name);
     return tiles;
 }
@@ -291,12 +289,11 @@ void Gallery::openAll()
             if (places.empty())
                 return finishListing(list, std::nullopt);
             for (const auto & [root, folders] : places)
-                m_drives.run(root, [this, post = m_post, list, scan, root, folders,
+                m_drives.run(root, [this, post = m_post, disk = m_workspace.services().disk, list, scan, root, folders,
                     listing = roots.contains(root) ? roots.at(root) : PhotoListing()] {
-                    std::error_code ignored;
                     if (scan->wanted != list)
                         return;
-                    const bool is_there = fs::exists(root, ignored);
+                    const bool is_there = disk->exists(root);
                     post([this, list, listing = is_there ? listing : PhotoListing(),
                         folders = is_there ? folders : std::vector<ListedPlace>()] { addRoot(list, listing, folders); });
                 });
@@ -322,7 +319,7 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
     m_with_subfolders = with_subfolders;
     m_drives.run(folder, [this, post = m_post, scan = m_scan, list = m_list, folder, with_subfolders,
         watch = m_callbacks.watch, folders = with_subfolders ? ListFolders() : m_callbacks.folders,
-        files = m_workspace.services().files, catalogue = m_workspace.services().catalogue] {
+        disk = m_workspace.services().disk, files = m_workspace.services().files, catalogue = m_workspace.services().catalogue] {
         using Clock = std::chrono::steady_clock;
         if (scan->wanted != list)
             return;
@@ -332,12 +329,12 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
             post([this, list, listing = std::exchange(listing, {.root = fs::path(listing.root)})] { add(list, listing); });
             last_post = Clock::now();
         };
-        std::error_code error;
-        const ListedPlace place{fs::canonical(folder, error), with_subfolders};
+        const auto real = disk->realPath(folder);
+        const ListedPlace place{real.value_or(fs::path()), with_subfolders};
         listing.root = place.folder;
         std::optional<model::Error> problem;
-        if (error)
-            problem = model::Error{model::ErrorCode::NotFound, error.message()};
+        if (!real)
+            problem = model::Error{model::ErrorCode::NotFound, real.error().message};
         else
         {
             post([this, list, root = place.folder] {
@@ -357,8 +354,8 @@ void Gallery::open(const fs::path & folder, bool with_subfolders)
                         m_watch = watched;
                 });
             if (folders)
-                post([this, list, tiles = tilesOf(place.folder, folders)] { setTiles(list, tiles); });
-            problem = listPhotos(*files, catalogue.get(), place, listing, [&] { return scan->goesOn(list); }, [&] {
+                post([this, list, tiles = tilesOf(*disk, place.folder, folders)] { setTiles(list, tiles); });
+            problem = listPhotos(*disk, *files, catalogue.get(), place, listing, [&] { return scan->goesOn(list); }, [&] {
                 if (Clock::now() - last_post > BATCH_TIME)
                     send();
             }).problem;
@@ -547,22 +544,22 @@ void Gallery::listChanges()
     m_listing_changes = true;
     m_tiles_outdated = false;
     const fs::path first = m_changed.empty() ? m_root : m_changed.front().folder;
-    m_drives.run(first, [this, post = m_post, scan = m_scan, list = m_list, files = m_workspace.services().files,
-        catalogue = m_workspace.services().catalogue, changed = std::exchange(m_changed, {}), root = m_root,
-        with_subfolders = m_with_subfolders || m_shows_all, shows_all = m_shows_all, read = m_read, is_complete = !m_is_stopped,
+    m_drives.run(first, [this, post = m_post, scan = m_scan, list = m_list, disk = m_workspace.services().disk,
+        files = m_workspace.services().files, catalogue = m_workspace.services().catalogue, changed = std::exchange(m_changed, {}),
+        root = m_root, with_subfolders = m_with_subfolders || m_shows_all, shows_all = m_shows_all, read = m_read, is_complete = !m_is_stopped,
         folders = with_tiles ? m_callbacks.folders : ListFolders()]() mutable {
         if (with_subfolders)
-            addJpegFolders(changed);
+            addJpegFolders(*disk, changed);
         if (!shows_all)
-            changed = placesToRead(changed, *read, is_complete);
+            changed = placesToRead(*disk, changed, *read, is_complete);
         if (folders)
-            post([this, list, tiles = tilesOf(root, folders)] { setTiles(list, tiles); });
+            post([this, list, tiles = tilesOf(*disk, root, folders)] { setTiles(list, tiles); });
         PhotoListing listing;
         listing.root = root;
         std::vector<ListedPlace> known;
         for (const ListedPlace & place : changed)
         {
-            const ListingEnd end = listPhotos(*files, catalogue.get(), place, listing, [&] { return scan->wanted == list; }, [] {});
+            const ListingEnd end = listPhotos(*disk, *files, catalogue.get(), place, listing, [&] { return scan->wanted == list; }, [] {});
             if (end.is_complete || (end.problem && end.problem->code == model::ErrorCode::NotFound))
                 known.push_back(place);
         }

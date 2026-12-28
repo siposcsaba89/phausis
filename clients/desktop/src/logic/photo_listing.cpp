@@ -4,10 +4,8 @@
 #include <iterator>
 #include <map>
 #include <set>
-#include <system_error>
 #include <unordered_map>
 #include <unordered_set>
-#include <core/file_system.h>
 #include <core/jpeg_pairs.h>
 #include <core/photo_search.h>
 
@@ -29,9 +27,8 @@ Name stemOf(const fs::path & file)
 }
 
 /// Only by the names, no file is opened.
-void noteJpegs(const fs::path & folder, PhotoListing & listing)
+void noteJpegs(core::FileSystem & disk, const fs::path & folder, PhotoListing & listing)
 {
-    core::DiskFileSystem disk;
     std::vector<fs::path> names = disk.fileNames(folder).value_or(std::vector<fs::path>());
     const auto raws = core::RawNames::read(disk, folder, names, folder != listing.root);
     std::erase_if(names, [](const fs::path & name) { return !core::isJpegName(name); });
@@ -50,15 +47,15 @@ void noteJpegs(const fs::path & folder, PhotoListing & listing)
     listing.hidden_jpegs.push_back({folder, size_t(std::ranges::count_if(names, is_hidden))});
 }
 
-std::optional<model::Error> addFolder(core::EditFiles & files, core::PhotoCatalogue * catalogue, const fs::path & folder,
-    PhotoListing & listing)
+std::optional<model::Error> addFolder(core::FileSystem & disk, core::EditFiles & files, core::PhotoCatalogue * catalogue,
+    const fs::path & folder, PhotoListing & listing)
 {
     listing.folders.push_back(folder);
     auto listed = core::listFolder(files, catalogue, folder, folder != listing.root);
     if (!listed)
         return listed.error();
     std::ranges::move(*listed, std::back_inserter(listing.photos));
-    noteJpegs(folder, listing);
+    noteJpegs(disk, folder, listing);
     return std::nullopt;
 }
 
@@ -110,9 +107,8 @@ std::vector<ListedPlace> placesOf(const FolderChanges & changes, const ListedPla
     return places;
 }
 
-void addJpegFolders(std::vector<ListedPlace> & places)
+void addJpegFolders(core::FileSystem & disk, std::vector<ListedPlace> & places)
 {
-    core::DiskFileSystem disk;
     std::vector<ListedPlace> inside;
     for (const ListedPlace & place : places)
         if (!place.with_subfolders)
@@ -123,9 +119,9 @@ void addJpegFolders(std::vector<ListedPlace> & places)
         addPlace(places, std::move(place));
 }
 
-std::vector<ListedPlace> placesToRead(const std::vector<ListedPlace> & places, const FolderNames & read, bool is_complete)
+std::vector<ListedPlace> placesToRead(core::FileSystem & disk, const std::vector<ListedPlace> & places, const FolderNames & read,
+    bool is_complete)
 {
-    core::DiskFileSystem disk;
     const auto is_visible = [&](const fs::path & folder) {
         const auto names = disk.subfolders(folder.parent_path());
         return names && std::ranges::any_of(*names, [&](const core::Subfolder & subfolder) {
@@ -156,9 +152,8 @@ std::vector<ListedPlace> placesToRead(const std::vector<ListedPlace> & places, c
     return wanted;
 }
 
-std::vector<fs::path> withoutTidied(const fs::path & folder, std::vector<fs::path> names)
+std::vector<fs::path> withoutTidied(core::FileSystem & disk, const fs::path & folder, std::vector<fs::path> names)
 {
-    core::DiskFileSystem disk;
     std::erase_if(names, [&](const fs::path & name) {
         if (!core::isJpegSubfolder(name))
             return false;
@@ -190,20 +185,15 @@ std::vector<fs::path> editedPhotosOf(const FolderChanges & changes)
     return photos;
 }
 
-ListingEnd listPhotos(core::EditFiles & files, core::PhotoCatalogue * catalogue, const ListedPlace & place, PhotoListing & listing,
-    const std::function<bool()> & keep_going, const std::function<void()> & on_folder)
+ListingEnd listPhotos(core::FileSystem & disk, core::EditFiles & files, core::PhotoCatalogue * catalogue, const ListedPlace & place,
+    PhotoListing & listing, const std::function<bool()> & keep_going, const std::function<void()> & on_folder)
 {
-    std::optional<model::Error> problem = addFolder(files, catalogue, place.folder, listing);
+    std::optional<model::Error> problem = addFolder(disk, files, catalogue, place.folder, listing);
     on_folder();
-    if (catalogue && problem && problem->code == model::ErrorCode::NotFound)
-    {
-        std::error_code ignored;
-        if (fs::exists(place.folder.root_path(), ignored))
-            catalogue->keepFolders(place.folder, {});
-    }
+    if (catalogue && problem && problem->code == model::ErrorCode::NotFound && disk.exists(place.folder.root_path()))
+        catalogue->keepFolders(place.folder, {});
     if (problem || !place.with_subfolders)
         return {std::move(problem), !problem};
-    core::DiskFileSystem disk;
     bool is_complete = true;
     std::set<fs::path> existing{place.folder};
     std::set<fs::path> left_out, links;
@@ -231,7 +221,7 @@ ListingEnd listPhotos(core::EditFiles & files, core::PhotoCatalogue * catalogue,
     {
         const fs::path folder = std::move(waiting.back());
         waiting.pop_back();
-        is_complete &= !addFolder(files, catalogue, folder, listing);
+        is_complete &= !addFolder(disk, files, catalogue, folder, listing);
         on_folder();
         if (!links.contains(folder))
             look_into(folder);

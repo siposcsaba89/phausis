@@ -14,6 +14,7 @@
 #include <SDL3/SDL.h>
 #include <common/program.h>
 #include <common/settings_store.h>
+#include <core/file_system.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
 #include "app/explorer.h"
@@ -60,6 +61,7 @@ namespace desktop
 {
 struct StartOptions
 {
+    std::shared_ptr<core::FileSystem> files = std::make_shared<core::DiskFileSystem>(); /// for all photo folders
     std::optional<std::filesystem::path> path; /// a photo or a folder
     std::optional<std::filesystem::path> thumbnail_cache; /// instead of the one of the user
     std::optional<std::filesystem::path> catalogue;
