@@ -124,7 +124,7 @@ endif()
 find_package(RmlUi CONFIG REQUIRED)
 find_package(volk CONFIG REQUIRED)
 find_path(VMA_INCLUDE_DIR vk_mem_alloc.h PATH_SUFFIXES vma REQUIRED)
-find_program(GLSLC glslc REQUIRED HINTS ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/shaderc)
+find_program(GLSLC glslc REQUIRED)
 
 set(SHADER_FOLDER ${CMAKE_CURRENT_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${SHADER_FOLDER})

@@ -15,6 +15,9 @@ if (BUILD_UNIT_TESTS)
 endif()
 include(cmake/program_version.cmake)
 add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>)
+if (NOT MSVC)
+    add_compile_options(-fsigned-char) # char has no sign on ARM
+endif()
 
 #these are loacal submodules, but repositories will be created for them
 add_subdirectory(submodules/rawdecode)
