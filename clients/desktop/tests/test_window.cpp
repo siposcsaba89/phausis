@@ -55,8 +55,12 @@ PictureRequest request(uint64_t number, float exposure = 0.0f)
 
 TEST(FileUrl, KeepsEveryNameReadable)
 {
+#ifdef _WIN32
     EXPECT_EQ(fileUrl(L"C:\\Users\\\u00C9va\\50% #1\\en.html"), "file:///C:/Users/\xC3\x89va/50%25%20%231/en.html");
     EXPECT_EQ(fileUrl(L"\\\\server\\photos\\en.html"), "file://server/photos/en.html");
+#else
+    EXPECT_EQ(fileUrl(L"/home/\u00C9va/50% #1/en.html"), "file:///home/\xC3\x89va/50%25%20%231/en.html");
+#endif
 }
 
 TEST(ChooseDevice, PrefersTheOneThatRunsTheKernels)
