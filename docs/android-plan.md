@@ -211,7 +211,7 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | B2 (done) | Going to the background and back, saving at that moment, little memory | B1 | A change made just before switching to another program is there after a new start |
 | B3a | Files with the permission: cards, USB drives, times for 1,000 photos | B1 | The gallery works with a real folder of the owner |
 | B3b | Files of picked folders, as the normal way and for Google Play. First a small trial, right after B2 | E2, B3a | The same photos open without the permission |
-| C1 | Design of the touch layout, on paper, tried by the owner | A5 | The owner agrees with the editor and the gallery |
+| C1 (done) | Design of the touch layout, on paper, tried by the owner | A5 | The owner agrees with the editor and the gallery |
 | C2 | What both documents must offer, and checks that run with either | C1 | The checks pass with the desktop layout as before |
 | C3 | Touch layout: editor | B2, C2 | A photo can be developed without keyboard and mouse |
 | C4 | Touch layout: gallery and large view | B3a, C3, G2 of the gallery plan | A shoot can be sorted with fingers |

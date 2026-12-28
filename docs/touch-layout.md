@@ -1,6 +1,6 @@
 # The layout for fingers (C1)
 
-A proposal. Nothing of it is built until the owner likes it. The drawings are in `build/touch_design` (not in the repository): `touch.html` can be
+Accepted by the owner on 2026-12-28 with the five answers below. Nothing of it is built yet. The drawings are in `build/touch_design` (not in the repository): `touch.html` can be
 tapped through, `pictures` has every screen sideways (`fekvo`) and upright (`allo`). Colours, icons, names and texts are those of the program.
 
 All sizes are in dp. The tablet has 1164 x 777 sideways and 777 x 1164 upright. Today the system bars take 81 of the height.
@@ -141,13 +141,13 @@ With a keyboard connected, the keys can keep working. That costs nothing in this
 Not drawn. It would be the upright layout with one column of sliders, a lower tool sheet, the names of the tools to be scrolled sideways, two photos
 in a row, and more of the top bar in ⋮. The large view stays as it is upright, with smaller gaps between the stars.
 
-## Questions for the owner
+## Decided by the owner
 
-1. Tablet sideways: should the tools stand beside the photo (A) or lie over a larger photo (B)?
-2. Sorting: are the buttons enough (A), or should pulling the photo up and down also mark it (B)?
-3. Should the next photo come by itself after a mark? The proposal is yes; on the PC it is off at first.
-4. Is it right that a tap in the gallery opens the large view, and the editor is one tap further?
-5. May the clock and battery bar of Android be hidden in the large view and the editor? The photo gets 81 dp more.
+1. Tablet sideways: the tools stand beside the photo (A).
+2. Sorting: the buttons mark. Pulling the photo up and down (B) is a setting that is off at first.
+3. The next photo comes by itself after a mark, with undo. On the PC this stays off at first.
+4. A tap in the gallery opens the large view, and the editor is one tap further.
+5. The bars of Android are hidden in the large view and the editor. A swipe from the edge brings them back.
 
 ## To be tried on the tablet
 
