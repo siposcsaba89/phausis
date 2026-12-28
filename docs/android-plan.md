@@ -87,7 +87,9 @@ What is done for it (branch `older-phones`):
 - **On the phone** both ways of sorting give the same keys for 47 names (letters of Hungarian and German, digits, emoji, broken text) in three languages, 2.1 to 2.6 µs for each name instead of 0.3 to 0.4.
   The test of the crash report passes with the older way.
 - **On the PC,** with the GTX 1080 treated as a device with 1.1, all 133 checks of the editor pass and the validation layer reports nothing.
-- **Still open:** the app is installed on the phone but was not started, because the screen was locked. The newer way of the app built for 31 has not run on Android 13 or later.
+- **The app runs on the phone** (2026-12-28): the question for access, the window on Vulkan 1.1.177, folders and the editor, with raw files of the D7200, D750 and X-T2. The first picture
+  came 2.9 s after opening the first photo. The owner was using it, so speed was not measured in the app.
+- **Still open:** the texts and handles on the small screen, photos above 24 MP, exports, and the app built for 31 on a device with Android 13 or later.
 
 ## Questions that decide everything
 
