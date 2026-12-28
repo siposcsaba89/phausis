@@ -3,3 +3,23 @@
 ## Code comments
 
 Do not write comments. Add one only when the code is not clear enough to explain itself, which should be rare.
+
+## Testing
+
+Test as little and as late as possible without putting the software at risk.
+
+- While working, only build. Test when a piece of work is finished, not after each edit.
+- Then run only the tests of what changed, chosen with `ctest -R` or `--gtest_filter`.
+- Do not run a test again that passed, unless code it covers has changed since. This also holds for tests that an agent has run.
+- Changes to documents, comments and texts need no tests, except the check of the language files when those change.
+- Compare the reference images only when the picture calculation changed (kernels, `render`, `napalm`, `color`, `rawio`), once at the end of the package.
+- Run all tests once before a release, not for each commit.
+- Measure speed only when a decision depends on it or the change is about speed.
+- Write few new tests: for a fixed bug, for calculations, and for code that could lose or damage the user's photos or edits.
+- Never skip the related tests for code that writes, moves or deletes files. Say what was not tested.
+- Give these rules to every agent you start.
+
+## Includes
+
+Always write `#include <...>`, never `#include "..."`, also for our own and private headers. This is for new and changed lines. Do not convert
+other lines along the way. When a module's private header is not found, add its `src` folder with `target_include_directories(... PRIVATE src)`.
