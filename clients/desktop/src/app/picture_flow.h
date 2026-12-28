@@ -16,6 +16,7 @@
 #include "logic/curve_tool.h"
 #include "logic/draw_reasons.h"
 #include "logic/editor.h"
+#include <logic/moving_size.h>
 #include "logic/overview_map.h"
 #include "logic/photo_counts.h"
 #include "logic/picture_place.h"
@@ -125,6 +126,7 @@ private:
     /// While the photo is compared. The request is for the edited side.
     bool requestPair(const core::Document & document, model::RenderRequest edited, bool is_dragged);
     bool requestJpeg(const core::Document & document);
+    void measure(FinishedPicture & picture);
     void requestTones(const core::Document & document, bool is_dragged);
     void requestWhole(const core::Document & document);
     void showCounts();
@@ -158,6 +160,7 @@ private:
     Comparison m_comparison;
 
     PictureRequests m_requests;
+    MovingSize m_moving_size;
     PictureRequest m_asked; /// the last one
     ShownPicture m_shown;
     std::optional<Before> m_before; /// while the photo is shown without its edits

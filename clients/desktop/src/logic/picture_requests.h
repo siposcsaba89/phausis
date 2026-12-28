@@ -39,6 +39,6 @@ enum class PictureCost
     Copied, /// to the graphics chip
     SlowChip
 };
-/// Unless the cost is low, a picture is smaller while something moves.
-model::Size pictureSize(model::Size visible, PictureCost cost, bool moving);
+/// While something moves, a picture is smaller when its cost is not low or when it has more pixels than the device can do.
+model::Size pictureSize(model::Size visible, PictureCost cost, bool moving, double most_pixels);
 }

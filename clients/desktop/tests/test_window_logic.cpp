@@ -1,8 +1,10 @@
+#include <limits>
 #include <memory>
 #include <gtest/gtest.h>
 #include <logic/key_table.h>
 #include <logic/compare_line.h>
 #include <logic/memory_relief.h>
+#include <logic/moving_size.h>
 #include <logic/newest.h>
 #include <logic/picture_requests.h>
 
@@ -128,6 +130,64 @@ TEST(Requests, OnlyForAnotherPicture)
     EXPECT_EQ(requests.next(2, other), 6u);
     EXPECT_FALSE(requests.next(2, other));
     EXPECT_EQ(requests.last(), 6u);
+}
+
+namespace
+{
+constexpr model::Size SCREEN{1600, 1065};
+
+/// The size of the last of some pictures of one movement.
+model::Size move(desktop::MovingSize & moving, double ms_per_megapixel, int pictures, bool is_exact = true)
+{
+    model::Size size;
+    for (int i = 0; i < pictures; ++i)
+    {
+        moving.setMoving(true);
+        size = desktop::pictureSize(SCREEN, desktop::PictureCost::SlowChip, true, moving.mostPixels());
+        model::RenderRequest picture = request(float(i));
+        picture.output_size = size;
+        picture.may_be_unfinished = true;
+        moving.add(picture, {size.width * size.height / 1e6 * ms_per_megapixel, is_exact});
+    }
+    moving.setMoving(false);
+    return size;
+}
+}
+
+TEST(MovingSize, FastDevicesKeepTheirSize)
+{
+    desktop::MovingSize moving;
+    EXPECT_EQ(move(moving, 8.0, 20), SCREEN);
+    move(moving, 80.0, 2);
+    EXPECT_EQ(move(moving, 8.0, 20), SCREEN) << "after a short pause";
+    EXPECT_EQ(move(moving, 80.0, 20, false), SCREEN) << "while something else is calculated";
+    for (const float sharpening : {10.0f, 20.0f, 30.0f, 40.0f, 50.0f})
+    {
+        model::RenderRequest picture = request();
+        model::EditState state = *picture.state;
+        state.detail.sharpening = sharpening;
+        picture.state = std::make_shared<const model::EditState>(state);
+        picture.may_be_unfinished = true;
+        moving.add(picture, {100.0, true});
+    }
+    EXPECT_EQ(moving.mostPixels(), std::numeric_limits<double>::infinity()) << "while the photo is sharpened for each picture";
+}
+
+TEST(MovingSize, SlowDevicesGetASmallerOneThatStays)
+{
+    desktop::MovingSize moving;
+    const model::Size size = move(moving, 82.0, 10);
+    EXPECT_NEAR(size.width * size.height / 1e6 * 82.0, 33.0, 1.0);
+    EXPECT_EQ(move(moving, 82.0, 50), size);
+    EXPECT_EQ(move(moving, 60.0, 50), size) << "a little faster";
+    EXPECT_EQ(move(moving, 95.0, 50), size) << "a little slower";
+    EXPECT_EQ(desktop::pictureSize(SCREEN, desktop::PictureCost::SlowChip, false, moving.mostPixels()), SCREEN);
+
+    EXPECT_EQ(move(moving, 8.0, 50), size) << "it does not grow while something moves";
+    EXPECT_EQ(move(moving, 8.0, 1), SCREEN);
+
+    const model::Size smallest = move(moving, 1000.0, 50);
+    EXPECT_NEAR(smallest.width * smallest.height, 0.3e6, 2000.0);
 }
 
 TEST(MemoryRelief, ComesInStepsAndAWarningAsksForEverything)

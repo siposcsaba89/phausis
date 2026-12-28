@@ -75,6 +75,8 @@ add_library(desktop_logic STATIC
     src/logic/memory_relief.h
     src/logic/messages.cpp
     src/logic/messages.h
+    src/logic/moving_size.cpp
+    src/logic/moving_size.h
     src/logic/newest.h
     src/logic/overview_map.cpp
     src/logic/overview_map.h

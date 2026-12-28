@@ -94,6 +94,12 @@ What is done for it (branch `older-phones`):
 - **The app runs on the phone** (2026-12-28): the question for access, the window on Vulkan 1.1.177, folders and the editor, with raw files of the D7200, D750 and X-T2. The first picture
   came 2.9 s after opening the first photo. The owner was using it, so speed was not measured in the app.
 - **Exports work** since names are given without `link()` or `renameat2()`, which the shared storage of Android 12 refuses. The same app runs on the tablet with Android 17 and Vulkan 1.3.
+- **Moving a slider:** one picture of 1600 x 1065 takes 0.14 s there. So `MovingSize` measures the pictures of the program itself. After three in a row
+  above 40 ms, a moving picture gets the number of pixels that needs about 33 ms, but at least 0.3 megapixels, because the small whole photo behind it is hardly less sharp than that.
+  During a movement the size only goes down. It can grow when the next one starts, after three pictures below 20 ms.
+  - Only pictures that began right after another one count as slow. Otherwise loading, noise reduction or an export would be in the time. Pictures with other settings for sharpening or noise never count.
+  - A device that is fast enough, such as the tablet with 9 to 14 ms, keeps the sizes it had. The log says when the size changes.
+  - By calculation the phone gets about 780 x 520. **Not measured there yet**, because the phone was unplugged. A comparison uses the size, but does not measure.
 - **Still open:** the texts and handles on the small screen, and photos above 24 MP.
 
 ## Questions that decide everything
@@ -500,7 +506,7 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
   spot. So a hand laid down by accident changes nothing, but a slider has to be moved again. After one of the two is lifted, the other goes on moving the photo.
 - **A finger that rests** for 0.5 s asks `TouchInput::Gestures::hold`, which now opens the context menu; the touch layout can do something else there. Where nothing opens, lifting
   the finger is still a tap. The menu has items of 40 dp then.
-- **While a slider moves** the picture has at most 1.75 megapixels (`pictureSize()`), on Android only.
+- **While a slider moves** the picture has at most 1.75 megapixels (`pictureSize()`), on Android only. A slow device gets fewer, see "An older phone" above.
 - **Off or explained:** deleting (no recycle bin yet), showing a file in a file manager, finding cameras and cards. A card can be chosen as a folder.
 - **An emulator** with an ARM64 app and the graphics card of the computer is good for trying everything except speed, memory and the driver.
 

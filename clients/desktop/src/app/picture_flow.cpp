@@ -104,8 +104,10 @@ bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
     m_ui.showSpots(tool == Tool::Spots ? m_spots.marks() : std::vector<SpotMark>());
     model::RenderRequest request = document->renderRequest(state);
     request.region = m_crop_view ? model::Rect() : m_view.region();
-    request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures.cost(),
-        m_editor.isChanging() || m_view.isMoving() || is_dragged);
+    const bool is_moving = m_editor.isChanging() || m_view.isMoving() || is_dragged;
+    m_moving_size.setMoving(is_moving);
+    request.output_size = pictureSize(m_crop_view ? m_crop_picture : m_view.size(), m_pictures.cost(), is_moving,
+        m_moving_size.mostPixels());
     const bool toggled = std::exchange(m_before_toggled, false);
     if (m_comparison.isOn())
         return requestPair(*document, std::move(request), is_dragged);
@@ -140,7 +142,8 @@ bool PictureFlow::requestPair(const core::Document & document, model::RenderRequ
     m_pair_is_outdated = false;
     model::RenderRequest before = document.renderRequest(stateBefore());
     before.region = edited.region;
-    before.output_size = pictureSize(m_view.size(), m_pictures.cost(), m_view.isMoving() || is_dragged);
+    before.output_size = pictureSize(m_view.size(), m_pictures.cost(), m_view.isMoving() || is_dragged,
+        m_moving_size.mostPixels());
     m_comparison.prepare(edited, before);
     bool is_asked = false;
     const auto ask = [&](gpu::PictureSide side, PictureRequests & requests, model::RenderRequest request) {
@@ -269,6 +272,7 @@ void PictureFlow::takePicture()
             finished = std::move(late);
         if (finished && finished->photo_number == m_editor.photoNumber())
         {
+            measure(*finished);
             const bool can_be_kept = finished->picture &&
                 std::holds_alternative<std::shared_ptr<gpu::DisplayPicture>>(*finished->picture);
             m_on_screen = can_be_kept ? finished : std::nullopt;
@@ -285,6 +289,17 @@ void PictureFlow::takePicture()
         }
     }
     placePicture();
+}
+
+void PictureFlow::measure(FinishedPicture & picture)
+{
+    const std::optional<PictureTime> time = std::exchange(picture.time, std::nullopt);
+    if (!time)
+        return;
+    const double before = m_moving_size.mostPixels();
+    m_moving_size.add(picture.render, *time);
+    if (const double most = m_moving_size.mostPixels(); most != before)
+        logging::info("A picture took {:.0f} ms, so moving ones have at most {:.2f} megapixels", time->ms, most / 1e6);
 }
 
 void PictureFlow::takePair()

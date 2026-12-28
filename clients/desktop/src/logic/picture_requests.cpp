@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace desktop
 {
@@ -47,11 +48,12 @@ bool asksForSame(const model::RenderRequest & request, const model::RenderReques
     return request.region == other.region && request.output_size == other.output_size && haveSameLook(request, other);
 }
 
-model::Size pictureSize(model::Size visible, PictureCost cost, bool moving)
+model::Size pictureSize(model::Size visible, PictureCost cost, bool moving, double most_pixels)
 {
     const double pixels = double(visible.width) * visible.height;
-    const double most = cost == PictureCost::Copied ? LARGEST_MOVING_COPY : LARGEST_MOVING_ON_SLOW_CHIP;
-    if (cost == PictureCost::Low || !moving || pixels <= most)
+    const double most = std::min(most_pixels, cost == PictureCost::Low ? std::numeric_limits<double>::infinity() :
+        cost == PictureCost::Copied ? LARGEST_MOVING_COPY : LARGEST_MOVING_ON_SLOW_CHIP);
+    if (!moving || pixels <= most)
         return visible;
     const double scale = std::sqrt(most / pixels);
     return {std::max(1, int(visible.width * scale)), std::max(1, int(visible.height * scale))};

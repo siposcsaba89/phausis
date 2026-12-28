@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -8,6 +9,7 @@
 #include <model/render.h>
 #include "gpu/graphics.h"
 #include "logic/newest.h"
+#include <logic/moving_size.h>
 #include <logic/picture_requests.h>
 
 namespace desktop
@@ -31,6 +33,7 @@ struct FinishedPicture
     bool has_detail = true; /// false: the same request without may_be_unfinished gives a better one
     bool detail_skipped = false;
     bool fringes_missing = false; /// they should be corrected, but could not be measured
+    std::optional<PictureTime> time;
 };
 
 /// The pictures of the renderer, as images of the graphics chip or as pixels in memory. Belongs to the main thread and
@@ -58,6 +61,7 @@ private:
         Newest<FinishedPicture> newest;
         std::function<void()> on_ready;
         std::atomic<bool> in_memory = false;
+        std::atomic<std::chrono::steady_clock::time_point> last_finished{};
     };
 
     std::shared_ptr<model::Renderer> m_renderer;
