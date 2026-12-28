@@ -118,6 +118,31 @@ TEST(Profile, CameraLookContainsTheDefaultBlackPoint)
     EXPECT_FLOAT_EQ(user.black(), 0.0f);
 }
 
+TEST(Profile, TheDefaultBlackFollowsANegativeExposureAndTheUsersPartDoesNot)
+{
+    const color::CameraProfile standard = srgbCamera(WARM, DAYLIGHT);
+    color::CameraProfile with_look = standard;
+    with_look.look = std::make_shared<color::CameraLook>();
+    const auto black = [](const color::CameraProfile & profile, float exposure, float change) {
+        color::UserCameraProfile user;
+        user.color_params.gain = 1.0f;
+        user.color_params.shadow_scale = 1.0f;
+        user.color_params.exposure = exposure;
+        user.color_params.shadows -= change;
+        user.updateCameraProfile(profile);
+        return user.black();
+    };
+    for (const float change : {0.0f, -31.464f, 24.9375f}) // Blacks at 0, -60 and +50
+    {
+        const float added = -0.001f * change;
+        EXPECT_NEAR(black(standard, -2.0f, change), 0.00125f + added, 1e-7f);
+        EXPECT_NEAR(black(standard, 0.0f, change), 0.005f + added, 1e-7f);
+        EXPECT_EQ(black(standard, 2.0f, change), black(standard, 0.0f, change));
+        for (const float exposure : {-2.0f, 0.0f, 2.0f})
+            EXPECT_NEAR(black(with_look, exposure, change), added, 1e-7f);
+    }
+}
+
 TEST(Profile, IlluminantTemperatures)
 {
     EXPECT_FLOAT_EQ(color::illuminantToTemperature(color::LIGHT_SOURCE_StandardLightA), 2850.0f);
