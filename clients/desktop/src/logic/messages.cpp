@@ -238,6 +238,13 @@ std::string_view whyWithoutPicture(model::ErrorCode code)
     }
 }
 
+Message correctionsNotApplied(const std::vector<std::string> & names)
+{
+    for (const std::string & name : names)
+        logging::warning("The photo needs the correction {}, which is not supported", name);
+    return simple("notice.not_applied");
+}
+
 Message detailSkipped()
 {
     return simple("notice.detail_skipped");

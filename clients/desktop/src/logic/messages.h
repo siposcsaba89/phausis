@@ -32,6 +32,7 @@ Message presetsLeftOut(const std::vector<core::UnreadablePreset> & presets);
 Message whyNoPreset(const model::Error & error);
 Message couldNotShow(const model::Error & error);
 Message detailSkipped();
+Message correctionsNotApplied(const std::vector<std::string> & names);
 /// The key of a very short reason, for the place of a thumbnail.
 std::string_view whyWithoutPicture(model::ErrorCode code);
 Message couldNotSave(const model::PhotoId & photo);

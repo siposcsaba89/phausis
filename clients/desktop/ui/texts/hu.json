@@ -370,6 +370,7 @@
     "notice.picture_not_supported": "A PixelLight jelenlegi verziója nem tudja megjeleníteni a képet. A módosítások ettől még mentve vannak.",
     "notice.picture_not_shown": "A kép nem jeleníthető meg. {reason}",
     "notice.approximate_colours": "A PixelLightnak még nincsenek mért színei ehhez a fényképezőgéphez, ezért a színek csak közelítők.",
+    "notice.not_applied": "Ehhez a fotóhoz olyan javítás kellene, amelyet a PixelLight még nem ismer, ezért nem biztos, hogy úgy látszik, ahogy kellene.",
     "notice.detail_skipped": "Ez a kép zajcsökkentés és élesítés nélkül látszik, mert a grafikus chipnek nincs hozzá elég memóriája.",
     "notice.not_saved": "Nem sikerült menteni a módosításokat: {name}. A PixelLight magától újra próbálkozik.",
     "notice.profile_missing": "A fotó színprofilja hiányzik, helyette az alapprofil látható: {name}",

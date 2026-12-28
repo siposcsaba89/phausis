@@ -121,6 +121,8 @@ private:
     };
 
     void load(uint64_t number, const model::PhotoId & photo);
+    /// Each time the photo is opened.
+    void tellNotApplied();
     /// Once for each camera, and not in place of another notice.
     void tellApproximateColours();
     void failOpen(const model::Error & error);

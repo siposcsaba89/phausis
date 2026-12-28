@@ -37,6 +37,14 @@ Value describeLens(const model::LensInfo & lens)
         {"vignetting_correction", lens.vignetting ? Value(nameOf(lens.vignetting_source)) : Value()}};
 }
 
+Value namesOf(const std::vector<std::string> & names)
+{
+    Value::List list;
+    for (const std::string & name : names)
+        list.push_back(name);
+    return list;
+}
+
 Value describePhoto(const Document & document)
 {
     const bool is_jpeg = document.isOnlyShown();
@@ -52,6 +60,7 @@ Value describePhoto(const Document & document)
         {"make", safeText(metadata.make, MAX_TEXT)},
         {"model", safeText(metadata.model, MAX_TEXT)},
         {"approximate_colours", document.info().colours_are_approximate},
+        {"not_applied", namesOf(document.info().not_applied)},
         {"lens", safeText(metadata.lens, MAX_TEXT)},
         {"lens_corrections", is_jpeg ? Value() : describeLens(document.info().lens)},
         {"picture_style", metadata.picture_style ? Value(safeText(*metadata.picture_style, MAX_TEXT)) : Value()},
@@ -123,7 +132,7 @@ std::vector<CommandInfo> photoCommands()
             }, true},
         {"get_photo_info", "Size of the finished image with its crop, camera, lens, picture style, capture time, exposure, rating and flag of a photo. "
             "kind is raw or jpeg, and only a raw photo is editable. approximate_colours is true when the colours of the camera were not "
-            "measured, so that the built-in profile is only an estimate.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
+            "measured, so that the built-in profile is only an estimate. not_applied lists necessary corrections of a DNG file that PixelLight cannot make.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
     };
 }
 

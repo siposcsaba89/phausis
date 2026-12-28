@@ -116,9 +116,17 @@ void Editor::load(uint64_t number, const model::PhotoId & photo)
         editor.m_loading.reset();
         editor.m_opening.clear();
         noteOpened(*editor.document(), start);
+        editor.tellNotApplied();
         editor.tellApproximateColours();
         editor.m_on_change();
     });
+}
+
+void Editor::tellNotApplied()
+{
+    const std::vector<std::string> & names = document()->info().not_applied;
+    if (!names.empty())
+        m_notice = m_notice ? joined({m_notice, correctionsNotApplied(names)}) : correctionsNotApplied(names);
 }
 
 void Editor::tellApproximateColours()
