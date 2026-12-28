@@ -73,6 +73,40 @@ TEST_F(Saving, CommitDuringASaveIsSavedToo)
     EXPECT_EQ(loaded(A).state()->tone.exposure, 2.0f);
 }
 
+namespace
+{
+class WorkersAtOnce : public core::Workers
+{
+public:
+    void run(core::WorkKind, std::function<void()> work) override
+    {
+        work();
+    }
+};
+}
+
+TEST_F(Saving, NowWaitsUntilTheFilesAreWritten)
+{
+    core::Services direct = services();
+    direct.workers = std::make_shared<WorkersAtOnce>();
+    workspace = std::make_unique<core::Workspace>(std::move(direct));
+    workspace->saveNow();
+    EXPECT_EQ(files->writes, 0);
+
+    core::load(*workspace, A, nullptr);
+    workspace->runPending();
+    setExposure(A, 1.0f);
+    workspace->saveNow();
+    EXPECT_EQ(files->writes, 1);
+    EXPECT_TRUE(workspace->unsavedPhotos().empty());
+    EXPECT_FALSE(workspace->nextDeadline());
+    EXPECT_FALSE(workspace->isClosed());
+
+    setExposure(A, 2.0f);
+    waitForSave();
+    EXPECT_EQ(files->writes, 2) << "it goes on as before";
+}
+
 TEST_F(Saving, HistoryIsRestoredAfterLoading)
 {
     const color::ToneCurve curve{{{0.0f, 0.1f}, {1.0f, 0.9f}}};

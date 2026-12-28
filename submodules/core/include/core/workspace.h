@@ -201,6 +201,8 @@ public:
     void unsubscribe(int subscription);
 
     std::vector<model::PhotoId> unsavedPhotos() const;
+    /// Saves at once and waits until it is done or has failed. For systems that can end the program without a word.
+    void saveNow();
     /// Cancels jobs and what waits for a file or the renderer, runs the other commands and saves. A file that is being
     /// written is finished. Later commands are cancelled.
     /// After a failed save it can be called again.

@@ -250,6 +250,23 @@ std::vector<model::PhotoId> Workspace::unsavedPhotos() const
     return result;
 }
 
+void Workspace::saveNow()
+{
+    if (m_running)
+        return;
+    const auto photos = m_photos | std::views::values;
+    runPending();
+    for (Photo & photo : photos)
+        if (isUnsaved(photo))
+            photo.save_at = m_services.now();
+    runPending();
+    while (std::ranges::any_of(photos, &Photo::saving))
+    {
+        m_queue->waitUntilNotEmpty();
+        runPending();
+    }
+}
+
 void Workspace::close()
 {
     m_closing = true;
