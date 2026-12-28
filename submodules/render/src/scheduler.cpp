@@ -27,7 +27,7 @@ size_t bytesOnGpu(const model::SensorInfo & sensor, bool has_two_details = false
     const color::Rect2i & area = sensor.linearization.active_area;
     const size_t pixels = size_t(area.w) * area.h;
     const size_t halves = pixels * 8 / 3; // all of them together, with 16 bits; most requests need only the first ones
-    const size_t linear = pixels * 2;
+    const size_t linear = pixels * (sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR ? 8 : 2);
     const size_t cell = size_t(cvl::LightBase::cellSize({area.w, area.h}));
     const size_t light_base = pixels / (cell * cell) * 32;
     return (pixels * 8 + halves + light_base) * (has_two_details ? 2 : 1) + linear;

@@ -248,7 +248,7 @@ What three photos of a Galaxy S25 show (two of Expert RAW, one of the Pro mode),
   SDK gives the same yellow picture with its standard curve. Without a curve the SDK comes close to the JPEG of the phone: mean chroma in Oklab 0.042 against
   0.040, with the curve 0.063. In Expert RAW the curve also raises the chroma, by 34 % and 18 %.
 - **The noise of the Pro mode is in the file.** On the grey wall it is 7 to 10 % of the value in red and green and 14 to 18 % in blue, and coarse, because the
-  phone has already demosaiced it. Files with finished colours get no noise reduction here.
+  phone has already demosaiced it. Files with finished colours got no noise reduction then; see part 2.
 - The dark shadows of Expert RAW came from the `ProfileGainTableMap`, which was not read. In one photo it brightens dark areas by up to 1.43, and the mean
   brightness is now that of the phone. In the other it only darkens, by 0.95 to 0.81, so that one is a little darker than before.
 
@@ -256,8 +256,9 @@ Left for part 2, in the order of their effect on these photos:
 
 1. A rendering without our curve. "Colorimetric" of D5 as described keeps our curve, so it would not change the yellow of the Pro mode. It needs
    a straight curve as a choice, or the curve on the brightness only, which D3 rejected for all photos but not for these.
-2. Noise reduction for finished colours. `Detail` starts from a mosaic. The noise model has to be measured on the photo, because the noise is no longer independent
-   from pixel to pixel, and the `NoiseProfile` of the Pro mode is about twice the real noise of a pixel.
+2. Done on 2026-12-28, image version 27: noise reduction and sharpening for finished colours. The kernels already take the noise per wavelet band and per frequency of a block,
+   so they can work with coarse noise; only the figures had to be measured on the photo. On the wall of the Pro mode the noise falls from 7 to 10 % to 2 to 3 % in red and green, and from
+   14 to 18 % to 3 to 5 % in blue. The Expert RAW photos change by 0.1 to 0.3 of 255 on average before the sharpening. Details are in [implementation-notes.md](implementation-notes.md).
 3. The two profile entries, tables with sRGB encoding, and files that are not scene-referred. None of the three photos needs them.
 
 ### K6. Numbers that must be honest (E9, E10, E11, E12, E14; D6, D7)

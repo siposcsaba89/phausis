@@ -126,7 +126,7 @@ private:
     void demosaic(NapalmPhoto & photo, bool with_highlights);
     cvl::Highlights::Photo clippedPhoto(NapalmPhoto & photo);
     const cvl::DetailNoise & noiseOf(const model::PhotoInfo & info);
-    void startDetail(const model::PhotoInfo & info, const DetailSettings & settings);
+    void startDetail(const NapalmPhoto & photo, const DetailSettings & settings);
     ImgPtr createImage(napalm::ImgChannelFormat channels, napalm::DataType type, int32_t width, int32_t height) const;
     /// The image has these spots repaired afterwards, and is the same as if they were the only ones ever.
     void repairSpots(const GpuPhoto & photo, const model::Spots & spots);

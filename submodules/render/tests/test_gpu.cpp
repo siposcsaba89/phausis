@@ -746,6 +746,52 @@ TEST(GpuDetail, RemovesNoiseAndCanBeTakenBack)
     EXPECT_TRUE(gpu.read(*photo, area) == before);
 }
 
+TEST(GpuDetail, RemovesCoarseNoiseOfAPhotoWithoutAMosaicAndCanBeTakenBack)
+{
+    const model::Size size{1100, 600}; // two tiles
+    std::mt19937 random(3);
+    std::normal_distribution<float> normal;
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    info.sensor.mosaic.pattern = color::MosaicInfo::PATTERN_LINEAR;
+    info.sensor.linearization.black_level = 0.0f;
+    info.sensor.linearization.white_level = 65535.0f;
+    std::vector<uint16_t> values(size_t(size.width) * size.height * 3);
+    for (int32_t y = 0; y < size.height; y += 2)
+        for (int32_t x = 0; x < size.width; x += 2)
+            for (size_t channel = 0; channel < 3; ++channel)
+            {
+                const uint16_t value = uint16_t((0.2f + 0.015f * normal(random)) * 65535.0f);
+                for (const int32_t place : {0, 1, size.width, size.width + 1})
+                    values[(size_t(y) * size.width + x + place) * 3 + channel] = value;
+            }
+    const auto bytes = std::as_bytes(std::span(values));
+    render::NapalmGpu gpu(NO_CACHE);
+    const auto photo = gpu.load(info, bytes, true);
+    const render::PixelRect area{0, 0, size.width, size.height};
+    const auto improve = [&](const render::DetailSettings & settings) {
+        for (int i = 0; i < 100 && !gpu.hasDetail(*photo, settings); ++i)
+            gpu.improveDetail(*photo, settings, nullptr);
+        EXPECT_TRUE(gpu.hasDetail(*photo, settings));
+    };
+    const auto statistics = [&](const std::vector<Eigen::Vector3f> & colours) {
+        double sum = 0.0, difference = 0.0;
+        for (const Eigen::Vector3f & colour : colours)
+        {
+            sum += colour.mean();
+            difference += std::pow(colour.x() - colour.y(), 2.0);
+        }
+        return std::pair(sum / double(colours.size()), std::sqrt(difference / double(colours.size())));
+    };
+    const auto before = gpu.read(*photo, area);
+    improve({1.0f, 1.0f, 1.0f, true});
+    const auto [mean_before, colour_before] = statistics(before);
+    const auto [mean, colour] = statistics(gpu.read(*photo, area));
+    EXPECT_NEAR(mean, mean_before, 0.002);
+    EXPECT_LT(colour, 0.3 * colour_before);
+    improve({.highlights = true});
+    EXPECT_TRUE(gpu.read(*photo, area) == before);
+}
+
 TEST(GpuDetail, TwoResultsAreTheSameAsEachAlone)
 {
     const model::PhotoInfo info = testInfo(SENSOR.width, SENSOR.height);

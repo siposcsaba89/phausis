@@ -9,6 +9,7 @@
 #include <color/levels.h>
 #include <color/mosaic.h>
 #include "noise_model.h"
+#include <photo_noise.h>
 
 namespace render
 {
@@ -76,7 +77,8 @@ struct NapalmPhoto : GpuPhoto, DetailResult
     bool too_large_to_keep = false;
 
     model::PhotoInfo info;
-    std::unique_ptr<napalm::Img> linear; /// null for a photo without raw data
+    std::unique_ptr<napalm::Img> linear; /// null for a photo without raw data, or when the memory is too small for finished colours
+    std::optional<cvl::DetailNoise> measured_noise; /// of finished colours
     color::EvenLevels levels; /// the highest value is 1 in the linear image
     std::optional<cvl::Highlights::Areas> bright_areas; /// empty until highlights are rebuilt
 
@@ -96,6 +98,14 @@ struct NapalmPhoto : GpuPhoto, DetailResult
     std::optional<Work> work;
 
     float stored_black = 0.0f; /// what the image and its halves hold for black, white is 1
+    bool hasFinishedColours() const { return info.sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR; }
+    /// Finished colours have no highlights to rebuild.
+    DetailSettings possible(DetailSettings settings) const
+    {
+        settings.highlights &= !hasFinishedColours();
+        return settings;
+    }
+    uint64_t linearBytes() const { return !linear ? 0 : uint64_t(linear->img_size.x) * linear->img_size.y * (hasFinishedColours() ? 8 : 2); }
     /// In the linear image.
     float black() const { return levels.black / levels.highest; }
     float white() const { return levels.white / levels.highest; }
@@ -321,6 +331,7 @@ std::unique_ptr<GpuPhoto> NapalmGpu::loadLinear(const model::PhotoInfo & info, s
 
     auto photo = std::make_unique<NapalmPhoto>();
     photo->info = info;
+    photo->levels = {0.0f, 1.0f, 1.0f};
     photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, area.w, area.h);
     const uint16_t * values = reinterpret_cast<const uint16_t *>(samples.data());
     std::vector<uint16_t> strip(size_t(area.w) * std::min(area.h, ROWS_IN_UPLOAD) * 4);
@@ -341,6 +352,22 @@ std::unique_ptr<GpuPhoto> NapalmGpu::loadLinear(const model::PhotoInfo & info, s
         }
         photo->image->write(strip.data(), napalm::ImgRegion(0, first, 0), napalm::ImgRegion(area.w, rows));
     }
+    try
+    {
+        photo->linear = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, area.w, area.h);
+        m_demosaic.copyColours(*photo->image, *photo->linear, napalm::ImgRegion(0, 0));
+        m_context->finish(0);
+    }
+    catch (const napalm::Error & error)
+    {
+        if (!isOutOfMemory(error))
+            throw;
+        photo->linear.reset();
+    }
+    std::array<float, 3> multipliers = demosaicMultipliers(info);
+    for (float & value : multipliers)
+        value /= demosaicMultipliers(info)[1];
+    photo->measured_noise = measureNoise({{values, samples.size() / sizeof(uint16_t)}, info.sensor.size.width, area}, multipliers, info.noise);
     show(Stage::Demosaiced, *photo->image);
     return photo;
 }
@@ -359,7 +386,9 @@ void NapalmGpu::prepareImage(NapalmPhoto & photo, const DetailSettings & setting
 
 void NapalmGpu::demosaic(NapalmPhoto & photo, bool with_highlights)
 {
-    if (with_highlights)
+    if (photo.hasFinishedColours())
+        m_demosaic.copyColours(*photo.linear, *photo.image, napalm::ImgRegion(0, 0));
+    else if (with_highlights)
     {
         m_highlights.demosaic(clippedPhoto(photo), *photo.image, m_demosaic, photo.stored_black);
         m_highlights.markBlown(photo.clipped(), *photo.image);
@@ -385,22 +414,24 @@ cvl::Highlights::Photo NapalmGpu::clippedPhoto(NapalmPhoto & photo)
 bool NapalmGpu::hasHighlights(const GpuPhoto & photo, bool rebuilt) const
 {
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
-    return !known.linear || known.detail.highlights == rebuilt || (known.other && known.other->detail.highlights == rebuilt);
+    return !known.linear || known.hasFinishedColours() || known.detail.highlights == rebuilt || (known.other && known.other->detail.highlights == rebuilt);
 }
 
-bool NapalmGpu::hasDetail(const GpuPhoto & photo, const DetailSettings & settings) const
+bool NapalmGpu::hasDetail(const GpuPhoto & photo, const DetailSettings & asked) const
 {
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
-    return !known.linear || known.detail == settings || (known.other && known.other->detail == settings);
+    const DetailSettings settings = known.possible(asked);
+    return (!known.linear && !known.hasFinishedColours()) || known.detail == settings || (known.other && known.other->detail == settings);
 }
 
-void NapalmGpu::chooseDetail(GpuPhoto & changed, const DetailSettings & settings, const DetailSettings * other)
+void NapalmGpu::chooseDetail(GpuPhoto & changed, const DetailSettings & asked, const DetailSettings * other)
 {
     NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
     if (!photo.other)
         return;
+    const DetailSettings settings = photo.possible(asked);
     const int shown = suits(photo, settings), hidden = suits(*photo.other, settings);
-    if (hidden > shown || (hidden == shown && other && photo.detail == *other))
+    if (hidden > shown || (hidden == shown && other && photo.detail == photo.possible(*other)))
         std::swap(static_cast<DetailResult &>(photo), *photo.other);
 }
 
@@ -422,7 +453,7 @@ bool NapalmGpu::hasRoomForTwo(const NapalmPhoto & photo) const
 {
     const uint64_t pixels = uint64_t(photo.image->img_size.x) * photo.image->img_size.y;
     const uint64_t result = pixels * 8 + pixels * 8 / 3;
-    return !photo.too_large_for_two && 2 * result + pixels * 2 + pixels * 8 + MEMORY_FOR_TILES <= m_memory / 2;
+    return !photo.too_large_for_two && 2 * result + photo.linearBytes() + pixels * 8 + MEMORY_FOR_TILES <= m_memory / 2;
 }
 
 /// Much less than half, because it only saves time.
@@ -432,13 +463,13 @@ bool NapalmGpu::hasRoomToKeep(const NapalmPhoto & photo, bool has_two_details) c
     const uint64_t result = pixels * 8 + pixels * 8 / 3;
     const uint64_t results = has_two_details ? 2 * result + pixels * 8 : result;
     return !photo.too_large_to_keep &&
-        results + pixels * 2 + pixels * cvl::Detail::Kept::BYTES + MEMORY_FOR_TILES <= m_memory / 4;
+        results + photo.linearBytes() + pixels * cvl::Detail::Kept::BYTES + MEMORY_FOR_TILES <= m_memory / 4;
 }
 
 bool NapalmGpu::canSharpen(const GpuPhoto & photo, const DetailSettings & settings) const
 {
-    const auto & reduced = static_cast<const NapalmPhoto &>(photo).reduced_noise;
-    return reduced && reduced->settings.differsOnlyInSharpening(settings);
+    const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
+    return known.reduced_noise && known.reduced_noise->settings.differsOnlyInSharpening(known.possible(settings));
 }
 
 size_t NapalmGpu::keptBytes(const GpuPhoto & photo) const
@@ -456,9 +487,10 @@ bool NapalmGpu::willKeep(const NapalmPhoto & photo, const DetailSettings & setti
     return (only_sharpens(photo) || (photo.other && only_sharpens(*photo.other))) && hasRoomToKeep(photo, has_two_details);
 }
 
-uint64_t NapalmGpu::bytesForDetail(const GpuPhoto & photo, const DetailSettings & settings, const DetailSettings * other) const
+uint64_t NapalmGpu::bytesForDetail(const GpuPhoto & photo, const DetailSettings & asked, const DetailSettings * other) const
 {
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
+    const DetailSettings settings = known.possible(asked);
     const bool goes_on = known.work && known.work->id == m_detail_work && known.work->suits(settings);
     if (settings.isOff() || goes_on || canSharpen(photo, settings))
         return 0;
@@ -504,10 +536,13 @@ void NapalmGpu::replaceImage(NapalmPhoto & photo, ImgPtr image, const DetailSett
     photo.halves = std::move(old.halves);
 }
 
-bool NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & settings, const DetailSettings * other)
+bool NapalmGpu::improveDetail(GpuPhoto & changed, const DetailSettings & asked, const DetailSettings * asked_other)
 {
     NapalmPhoto & photo = static_cast<NapalmPhoto &>(changed);
-    const DetailSettings * kept = other && hasRoomForTwo(photo) ? other : nullptr;
+    if (!photo.linear)
+        return false;
+    const DetailSettings settings = photo.possible(asked), other = photo.possible(asked_other ? *asked_other : asked);
+    const DetailSettings * kept = asked_other && hasRoomForTwo(photo) ? &other : nullptr;
     if (photo.reduced_noise && !hasRoomToKeep(photo, kept))
         photo.reduced_noise.reset();
     try
@@ -565,7 +600,7 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
         const bool keeps = willKeep(photo, settings, other);
         if (keeps)
             image.reset();
-        startDetail(photo.info, settings);
+        startDetail(photo, settings);
         if (settings.highlights)
             m_detail.repairHighlights(m_highlights, clippedPhoto(photo));
         photo.work = NapalmPhoto::Work{++m_detail_work, settings};
@@ -637,9 +672,10 @@ const cvl::DetailNoise & NapalmGpu::noiseOf(const model::PhotoInfo & info)
     return m_known_noise.emplace_back(sensor, multipliers, is_xtrans, measureNoise(values, sensor, relative)).noise;
 }
 
-void NapalmGpu::startDetail(const model::PhotoInfo & info, const DetailSettings & settings)
+void NapalmGpu::startDetail(const NapalmPhoto & photo, const DetailSettings & settings)
 {
-    const cvl::DetailNoise & noise = noiseOf(info);
+    const model::PhotoInfo & info = photo.info;
+    const cvl::DetailNoise & noise = photo.measured_noise ? *photo.measured_noise : noiseOf(info);
     const cvl::DetailValues values = detailValues(settings, isoOf(info));
     const color::Rect2i & area = info.sensor.linearization.active_area;
     for (int32_t tile = hasLittleMemory() ? LARGE_TILE / 2 : LARGE_TILE;; tile /= 2)
@@ -797,7 +833,7 @@ std::vector<Eigen::Vector3f> NapalmGpu::read(const GpuPhoto & photo, const Pixel
 std::vector<float> NapalmGpu::readSensor(const GpuPhoto & photo, const PixelRect & area)
 {
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
-    if (!known.linear)
+    if (!known.linear || known.hasFinishedColours())
     {
         const std::vector<Eigen::Vector3f> colours = read(photo, area);
         const color::MosaicInfo mosaic{.pattern = color::MosaicInfo::PATTERN_RGGB};

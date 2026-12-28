@@ -41,8 +41,12 @@ add_library(${PROJECT_NAME} STATIC
     src/gpu_renderer.cpp
     src/napalm_gpu.cpp
     src/napalm_gpu.h
+    src/noise_bands.cpp
+    src/noise_bands.h
     src/noise_model.cpp
     src/noise_model.h
+    src/photo_noise.cpp
+    src/photo_noise.h
     src/probe_area.cpp
     src/probe_area.h
     src/render_setup.cpp
@@ -69,6 +73,7 @@ target_include_directories(${PROJECT_NAME}
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+    PRIVATE src
 )
 
 include(CMakePackageConfigHelpers)

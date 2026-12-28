@@ -1,9 +1,12 @@
+#include <random>
 #include <cmath>
 #include <limits>
 #include "checks.h"
 #include "fake_gpu.h"
 #include "fringe_measurement.h"
+#include <noise_bands.h>
 #include <noise_model.h>
+#include <photo_noise.h>
 #include "probe_area.h"
 #include "strips.h"
 
@@ -467,4 +470,38 @@ TEST(NoiseModel, LargerPixelsHaveLessNoise)
     EXPECT_FLOAT_EQ(scaleWith(1.2f), 4.0f * measured);
     photo.sensor.linearization.active_area = color::Rect2i(0, 0, 4672, 3104);
     EXPECT_FLOAT_EQ(scaleWith(5.0f), measured);
+}
+
+TEST(PhotoNoise, OfNeighboursThatDependOnEachOtherIsMeasuredBesideTexture)
+{
+    const int32_t side = 1024;
+    std::mt19937 random(5);
+    std::normal_distribution<float> normal;
+    std::vector<render::Plane> noise;
+    for (int channel = 0; channel < 3; ++channel)
+        noise.push_back(render::smoothed(render::Plane::NullaryExpr(side, side, [&] { return normal(random); }), 1));
+    const auto levelOf = [](int32_t y) { return 0.05f + 0.1f * float(y / 128); };
+    std::vector<uint16_t> values;
+    for (int32_t y = 0; y < side; ++y)
+        for (int32_t x = 0; x < side; ++x)
+            for (const render::Plane & plane : noise)
+            {
+                const float level = levelOf(y), texture = x < side / 2 ? 0.0f : 0.02f * std::sin(float(x)) * std::cos(1.3f * float(y));
+                values.push_back(uint16_t(std::clamp(level + std::sqrt(1e-3f * level) * plane(y, x) + texture, 0.0f, 1.0f) * 65535.0f + 0.5f));
+            }
+    const render::ColourSamples samples{values, side, {0, 0, side, side}};
+    const cvl::DetailNoise measured = render::measureNoise(samples, {1.0f, 1.0f, 1.0f}, {});
+
+    render::Plane rest = 0.25f * (noise[0] + 2.0f * noise[1] + noise[2]);
+    for (size_t band = 0; band < 4; ++band)
+    {
+        const render::Plane smooth = render::smoothed(rest, 1 << band);
+        const float expected = 1e-3f * render::varianceOf(rest - smooth);
+        rest = smooth;
+        const auto & [red, green, blue, constant] = measured.bands[0][band];
+        for (const float level : {0.05f, 0.35f, 0.75f})
+            EXPECT_NEAR(((red + green + blue) * level + constant) / (expected * level), 1.0f, 0.25f) << band << " " << level;
+    }
+    const cvl::DetailNoise limited = render::measureNoise(samples, {1.0f, 1.0f, 1.0f}, model::SensorNoise{1e-5f, 0.0f});
+    EXPECT_LT(limited.bands[0][0][0] + limited.bands[0][0][1] + limited.bands[0][0][2], 2e-5f);
 }

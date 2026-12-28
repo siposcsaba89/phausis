@@ -868,9 +868,7 @@ WindowContent Application::content() const
     if (const core::Document * document = m_editor->document())
     {
         if (document->info().sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR)
-            for (const model::ParamId id : {model::ParamId::highlight_repair, model::ParamId::sharpening, model::ParamId::noise_reduction,
-                     model::ParamId::brightness_noise, model::ParamId::colour_noise})
-                showAsMissing(content.sections, id, m_texts("detail.finished_colours"));
+            showAsMissing(content.sections, model::ParamId::highlight_repair, m_texts("detail.finished_colours"));
         if (!document->info().lens.distortion)
             showAsMissing(content.sections, model::ParamId::distortion_correction, m_texts("lens.no_data"));
         if (!document->info().lens.vignetting)

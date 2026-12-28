@@ -269,11 +269,16 @@ reader for camera looks are removed from `CVLight`.
 - Every error is a `model::Error` that starts with the file name. Files with X-Trans, other mosaics or no mosaic give `Unsupported`.
 - Since then, linear DNG files open: `PATTERN_LINEAR`, three 16-bit values for each pixel. The DNG SDK applies the levels of each colour, the
   linearization table and the opcodes up to `OpcodeList2`, so black is 0 and white 65535, and the image is the active area.
-  - `NapalmGpu` writes them straight into the image that otherwise comes out of the demosaic step. There is no linear image, so noise reduction, sharpening and
-    rebuilt highlights are skipped, and the panel says so. Fringes are corrected only with data from the file or the lens list.
+  - `NapalmGpu` writes them straight into the image that otherwise comes out of the demosaic step. Highlights cannot be rebuilt,
+    and the panel says so. Fringes are corrected only with data from the file or the lens list.
   - The source of a spot and the sharpness are found on one colour for each pixel, as if there were an RGGB mosaic.
   - Checked with files of the Adobe DNG Converter against the originals, with the same look (OM-1): the mean of each colour differs by less than 2 of 255, the
     sharpness by 2 to 4 %. Files of the 7M3, X-T50 and Z 6 were only looked at. Not tried: 8-bit files, picking the neutral point.
+  - Noise reduction and sharpening, image version 27: a copy of the colours stays as the linear image (8 bytes per pixel instead of 2), and `RGBLinearize::copyColours()` takes
+    the place of the demosaic in `Detail`. When there is no memory for the copy, the photo is shown without the detail work.
+  - `photo_noise.cpp` measures the noise of these photos while they are loaded, in 30 to 60 ms: blocks of 64 x 64 pixels are sorted by brightness into 8 groups, and the 12 flattest of each give the
+    variance of each band. A band may only have a certain share of the finer one, else it is texture, and the `NoiseProfile` is an upper limit. In a photo without any flat place
+    fine texture can still be taken for noise.
 - Corrections in DNG files, image version 26 (`dng_corrections.cpp`, `dng_gain_table.cpp`):
   - `GainMap` of a mosaic (list 2) and of the three colours (list 3) becomes `PhotoInfo::gains`, one gain per colour on a grid. `readCorrected()` applies it at the
     place of green, after the detection of clipping and the noise reduction. Blown areas get the gain of green on all channels, so they stay neutral. Of finished colours the DNG SDK applies lists 1 and 2.
@@ -1556,6 +1561,7 @@ pixels from its middle, is the only reference image with it on.
 | `CVLight/detail.h`, `kernels/detail.cl`, `kernels/detail_dct.cl` | The work itself: `start()`, one `processTile()` for each tile, `finish()` |
 | `render/src/detail_settings.*` | From the settings of the user to strengths. All strengths are in one table over the ISO |
 | `render/src/noise_model.*` | Noise of the sensor, and what the demosaic makes of it |
+| `render/src/photo_noise.*` | Noise of photos with finished colours, measured on the photo |
 | `render/src/napalm_gpu.*` | `hasDetail()` and `improveDetail()`, which does one short step |
 | `render/src/scheduler.*` | Runs these steps before the first strip of a request that needs them |
 
