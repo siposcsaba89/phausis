@@ -237,6 +237,8 @@ add_library(desktop_app STATIC
     src/app/import_dialog.h
     src/app/job_progress.cpp
     src/app/job_progress.h
+    src/app/kept_photos.cpp
+    src/app/kept_photos.h
     src/app/jpeg_pictures.cpp
     src/app/jpeg_pictures.h
     src/app/key_press.cpp

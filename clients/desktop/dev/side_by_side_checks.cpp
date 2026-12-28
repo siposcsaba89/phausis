@@ -304,6 +304,27 @@ void checkSideBySide(Application & application, Script & script, Report & report
     report.check("with little graphics memory smaller pictures are shown, and a sign says so", is_small &&
         window.view().picture(0).sign().empty(), window.view().picture(0).sign());
 
+    const model::PhotoId edited{gallery.photos()[size_t(gallery.current())].stamp.path};
+    const model::EditPatch brighter{{{model::ParamId::exposure, 1.0f}}};
+    application.workspace().submit({edited}, [&](core::Command & command) {
+        command.finish(command.document().apply(brighter, core::actionOf(brighter), core::Actor::User).transform(
+            [](const core::CommitResult &) { return core::CommandResult{true}; }));
+    }, [](const auto &) {});
+    const ShownPhoto & rendered = window.view().picture(window.view().photos().activePlace());
+    const bool is_kept = script.waitUntil([&] { return rendered.showsKept(); });
+    if (window.view().view().isFit())
+        window.press(SDLK_Z);
+    const bool stays_kept = rendered.showsKept();
+    window.press(SDLK_Z);
+    window.view().assumeFreeMemory(0);
+    window.press(SDLK_Z);
+    script.waitUntil([&] { return window.view().isIdle(); });
+    const bool has_parts = !rendered.showsKept() && rendered.showsRendered();
+    window.view().assumeFreeMemory(std::nullopt);
+    window.press(SDLK_Z);
+    report.check("an edited photo is rendered once for every zoom, and only its visible part with little graphics memory",
+        is_kept && stays_kept && has_parts, std::format("{} {} {}", is_kept, stays_kept, has_parts));
+
     const std::string last_marks = window.marks();
     window.press(SDLK_RETURN);
     script.waitUntil([&] { return !application.isInGallery() && application.isSettled(); });
@@ -380,6 +401,9 @@ int measureSideBySide(Application & application, Script & script)
         finishFrame();
         std::printf("Open until both pictures are there: %.0f ms\n", now() - start);
         script.settle();
+        const auto isKept = [&] { return window.view().picture(0).showsKept() && window.view().picture(1).showsKept(); };
+        if (window.view().hasRendered() && script.waitUntil(isKept, 5000.0))
+            std::printf("Open until both are kept: %.0f ms\n", now() - start);
         memory("with both whole");
 
         const auto framesUntil = [&](std::vector<double> & times, const std::function<bool()> & done) {
@@ -423,6 +447,26 @@ int measureSideBySide(Application & application, Script & script)
         print("The wheel, each frame", wheeled);
         window.press(SDLK_ESCAPE);
         memory("after leaving");
+    }
+    if (application.gallery().shown().size() > SideBySide::PLACES)
+    {
+        script.goToFirstPhoto();
+        window.press(SDLK_A, SDL_KMOD_LCTRL);
+        window.press(SDLK_C);
+        window.press(SDLK_Z);
+        memory("with more photos");
+        for (const SDL_Keycode key : {SDLK_DOWN, SDLK_DOWN, SDLK_UP, SDLK_UP})
+        {
+            const int before = application.gallery().current();
+            const double start = now();
+            script.key(key);
+            script.waitUntil([&] { return application.gallery().current() != before && application.isSettled(); });
+            finishFrame();
+            std::printf("%s to the next photo at 100 %%: %.0f ms\n", key == SDLK_DOWN ? "Down" : "Up", now() - start);
+            script.runFor(1500);
+        }
+        memory("after the next photos");
+        window.press(SDLK_ESCAPE);
     }
     if (window.view().hasRendered())
     {

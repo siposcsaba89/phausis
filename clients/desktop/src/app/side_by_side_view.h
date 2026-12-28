@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <app/kept_photos.h>
 #include <app/large_view.h>
 #include <app/mark_tasks.h>
 #include <app/part.h>
@@ -98,6 +99,13 @@ private:
     /// Before the zoom leaves the whole photo.
     void limitPictures();
     void askForPreviews();
+    uint64_t freeMemory() const;
+    /// Whether these photos fit into the graphics memory. Those that are there already count as if they were not.
+    bool canKeep(const std::vector<KeptPhotos::Wanted> & photos) const;
+    /// Asked early, so that the renderer does not give the photos back and load them again. It does this after the visible pictures.
+    void keepWhole();
+    /// When the graphics memory got short.
+    void dropKept();
     void findElements();
     bool showCaption(size_t place);
     std::optional<size_t> placeAt(model::Point point) const;
@@ -112,6 +120,7 @@ private:
     OverviewMap & m_map;
     SideBySide m_photos;
     PreviewPictures m_pictures;
+    KeptPhotos m_kept;
     ViewThumbnails m_thumbnails;
     std::array<Place, SideBySide::PLACES> m_places;
     uint64_t m_list = 0;

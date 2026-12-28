@@ -57,4 +57,6 @@ bool worksSideBySide(Action action);
 
 /// The longest side of a picture, so that so many with all their smaller levels fit into a part of the free graphics memory.
 int32_t longestSideFor(uint64_t free_memory, size_t pictures);
+/// Of a picture with all its smaller levels.
+uint64_t textureBytes(model::Size picture);
 }

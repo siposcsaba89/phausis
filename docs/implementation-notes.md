@@ -2623,6 +2623,10 @@ The settings file was new for each run, because "Include subfolders" would be re
 - Three and four photos need more `PLACES`, two more sides of `PictureDisplay` and a `ViewId` for each, and rows in `side_by_side.rcss`.
 - With little graphics memory (`gpu::memoryOf()`) the stored previews get a shorter longest side, and nothing is rendered because of the size. A sign says so. This is decided
   when the zoom leaves the whole photo, and half of the free memory is the limit.
+- An edited photo is rendered once as a whole in full size (`app/kept_photos.*`) and then shown like a stored preview, so that zooming and dragging render nothing. It is
+  asked for together with the first picture, with the priority of an export: the renderer makes the visible pictures first, works in strips, and does not
+  give the photo back in between. Before that, two photos with 24 MP did not fit into the 256 MB of the renderer together, and each new region read and denoised
+  both again. Without enough graphics memory only the visible part is rendered. The large view does the same once it is zoomed in.
 - Not there yet: reading the next photo ahead, exposure data, and the button for the map.
 - `dev/side_by_side_checks.cpp` is part 17 of `--check-gallery`: it presses the keys of all other actions and looks at the files, the marks and the selection.
   `--measure-side-by-side <folder>` and `--screenshots <folder> --only-side-by-side` only read.

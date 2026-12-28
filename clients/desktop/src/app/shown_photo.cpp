@@ -9,12 +9,13 @@
 
 namespace desktop
 {
-ShownPhoto::ShownPhoto(const Shared & shared, gpu::Graphics & graphics, const PreviewPictures & pictures, const ViewThumbnails & thumbnails,
-    const View & view, Place place, std::function<void()> on_ready) :
+ShownPhoto::ShownPhoto(const Shared & shared, gpu::Graphics & graphics, const PreviewPictures & pictures, const KeptPhotos & kept,
+    const ViewThumbnails & thumbnails, const View & view, Place place, std::function<void()> on_ready) :
     m_shared(shared),
     m_gallery(shared.gallery),
     m_graphics(graphics),
     m_pictures(pictures),
+    m_kept(kept),
     m_thumbnails(thumbnails),
     m_view(view),
     m_place(place),
@@ -52,6 +53,7 @@ bool ShownPhoto::start(int photo)
         return false;
     m_photo = photo;
     m_version = version;
+    m_shows_only_parts = false;
     restart();
     return true;
 }
@@ -59,6 +61,7 @@ bool ShownPhoto::start(int photo)
 void ShownPhoto::restart()
 {
     m_shown.reset();
+    m_has_kept = false;
     m_has_whole = false;
     m_detail.reset();
     m_is_rendering = false;
@@ -78,6 +81,27 @@ void ShownPhoto::clear()
     for (const gpu::PictureSide side : {m_place.whole, m_place.detail})
         if (const auto hidden = m_graphics.hide(side); !hidden)
             logError("The large photo was not hidden", hidden.error());
+}
+
+KeptPhotos::Wanted ShownPhoto::key(int photo) const
+{
+    const GalleryPhoto & other = m_gallery.photos()[size_t(photo)];
+    return {other.stamp.path, other.version};
+}
+
+bool ShownPhoto::shouldBeKept() const
+{
+    return m_photo >= 0 && !m_shows_only_parts && (m_rendered.size() || m_kept.has(key(m_photo)));
+}
+
+void ShownPhoto::showOnlyParts()
+{
+    m_shows_only_parts = true;
+    if (!m_has_kept)
+        return;
+    restart();
+    if (const auto hidden = m_graphics.hide(m_place.whole); !hidden)
+        logError("The large photo was not hidden", hidden.error());
 }
 
 bool ShownPhoto::hasPreview(int photo) const
@@ -100,6 +124,8 @@ std::optional<PreviewPictures::Wanted> ShownPhoto::wanted(int photo) const
 
 PreviewPictures::Picture ShownPhoto::picture() const
 {
+    if (PreviewPictures::Picture kept = m_shows_only_parts ? nullptr : m_kept.find(key(m_photo)))
+        return kept;
     const auto needed = wanted(m_photo);
     const auto * found = needed ? m_pictures.find(*needed) : nullptr;
     return found && *found ? **found : nullptr;
@@ -116,9 +142,9 @@ bool ShownPhoto::isPreviewMissing() const
 
 bool ShownPhoto::needsRendering() const
 {
-    if (isPreviewMissing())
-        return true;
     const PreviewPictures::Picture stored = picture();
+    if (!stored && isPreviewMissing())
+        return true;
     return !m_view.isFit() && !m_limit && stored && !stored->isFullSize();
 }
 
@@ -153,9 +179,13 @@ void ShownPhoto::take()
     {
         m_shown = std::move(now);
         m_has_whole = false;
+        m_has_kept = m_shown == m_kept.find(key(m_photo));
+        if (m_has_kept && std::exchange(m_detail, std::nullopt))
+            if (const auto hidden = m_graphics.hide(m_place.detail); !hidden)
+                logError("The large photo was not hidden", hidden.error());
     }
     std::optional<FinishedPicture> made = m_rendered.take();
-    if (!made)
+    if (!made || m_has_kept)
         return;
     const bool is_whole = made->render.region == model::Rect();
     if (!show(std::move(*made->picture), is_whole ? m_place.whole : m_place.detail))

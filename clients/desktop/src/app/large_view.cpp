@@ -6,7 +6,9 @@
 #include <core/file_system.h>
 #include "app/explorer.h"
 #include "app/ui.h"
+#include <gpu/free_memory.h>
 #include "logic/folder_tree.h"
+#include <logic/side_by_side.h>
 #include "system/system.h"
 
 namespace desktop
@@ -19,9 +21,11 @@ constexpr ShownPhoto::Place PLACE{gpu::PictureSide::Large, gpu::PictureSide::Lar
 LargeView::LargeView(const Shared & shared, gpu::Graphics & graphics, OverviewMap & map, std::function<void()> on_ready) :
     m_shared(shared),
     m_gallery(shared.gallery),
+    m_graphics(graphics),
     m_pictures(graphics.device(), shared.workspace.services().source, on_ready),
+    m_kept(shared, graphics.device(), on_ready),
     m_thumbnails(shared.gallery, shared.ui, graphics.thumbnails()),
-    m_shown(shared, graphics, m_pictures, m_thumbnails, m_view, PLACE, std::move(on_ready)),
+    m_shown(shared, graphics, m_pictures, m_kept, m_thumbnails, m_view, PLACE, std::move(on_ready)),
     m_map(map)
 {
 }
@@ -62,6 +66,7 @@ void LargeView::close()
         return;
     m_reads_ahead = false;
     m_pictures.want({});
+    m_kept.want({});
     m_shown.clear();
     m_photo_map.hide();
     m_thumbnails.clear();
@@ -146,6 +151,22 @@ void LargeView::prepare()
         m_reads_ahead = false;
     askForPreviews();
     m_shown.take();
+    keepWhole();
+}
+
+void LargeView::keepWhole()
+{
+    const KeptPhotos::Wanted photo = m_shown.key(m_shown.photo());
+    if (m_kept.has(photo))
+        return;
+    m_kept.want({});
+    if (m_is_key_held || m_view.isFit() || !m_shown.showsRendered() || !m_shown.shouldBeKept())
+        return;
+    const model::Size size = m_view.photo();
+    if (longestSideFor(gpu::memoryOf(m_graphics.device().info()).free, 1) < std::max(size.width, size.height))
+        m_shown.showOnlyParts();
+    else
+        m_kept.want({photo});
 }
 
 void LargeView::askForPreviews()

@@ -34,9 +34,10 @@ SideBySideView::SideBySideView(const Shared & shared, gpu::Graphics & graphics, 
     m_marks(marks),
     m_map(map),
     m_pictures(graphics.device(), shared.workspace.services().source, on_ready),
+    m_kept(shared, graphics.device(), on_ready),
     m_thumbnails(shared.gallery, shared.ui, graphics.thumbnails()),
-    m_places{Place{{shared, graphics, m_pictures, m_thumbnails, m_photos.views().view(0), LEFT, on_ready}},
-        Place{{shared, graphics, m_pictures, m_thumbnails, m_photos.views().view(1), RIGHT, on_ready}}}
+    m_places{Place{{shared, graphics, m_pictures, m_kept, m_thumbnails, m_photos.views().view(0), LEFT, on_ready}},
+        Place{{shared, graphics, m_pictures, m_kept, m_thumbnails, m_photos.views().view(1), RIGHT, on_ready}}}
 {
 }
 
@@ -108,6 +109,7 @@ void SideBySideView::end(bool returns)
 {
     m_photos.clear();
     m_pictures.want({});
+    m_kept.want({});
     for (Place & place : m_places)
     {
         place.photo.clear();
@@ -143,12 +145,67 @@ void SideBySideView::takeOut()
     activate(m_photos.activePlace());
 }
 
+uint64_t SideBySideView::freeMemory() const
+{
+    return m_assumed_memory.value_or(gpu::memoryOf(m_graphics.device().info()).free);
+}
+
+bool SideBySideView::canKeep(const std::vector<KeptPhotos::Wanted> & photos) const
+{
+    uint64_t free = freeMemory();
+    for (const KeptPhotos::Wanted & photo : photos)
+        if (const PreviewPictures::Picture kept = m_kept.find(photo))
+            free += textureBytes(kept->photo);
+    int32_t longest = 0;
+    for (size_t i = 0; i < m_photos.shown().size(); ++i)
+    {
+        const model::Size photo = m_photos.views().view(i).photo();
+        longest = std::max({longest, photo.width, photo.height});
+    }
+    return longestSideFor(free, photos.size()) >= longest;
+}
+
+void SideBySideView::keepWhole()
+{
+    std::vector<KeptPhotos::Wanted> photos;
+    std::vector<ShownPhoto *> added;
+    for (size_t i = 0; i < m_photos.shown().size(); ++i)
+    {
+        ShownPhoto & photo = m_places[i].photo;
+        if (!photo.shouldBeKept())
+            continue;
+        photos.push_back(photo.key(photo.photo()));
+        if (!m_kept.has(photos.back()))
+            added.push_back(&photo);
+    }
+    if (!added.empty() && !canKeep(photos))
+        for (ShownPhoto * photo : added)
+        {
+            photo->showOnlyParts();
+            std::erase(photos, photo->key(photo->photo()));
+        }
+    m_kept.want(photos);
+}
+
+void SideBySideView::dropKept()
+{
+    std::vector<KeptPhotos::Wanted> photos;
+    for (const int photo : m_photos.shown())
+        if (const KeptPhotos::Wanted key = m_places[0].photo.key(photo); m_kept.has(key))
+            photos.push_back(key);
+    if (photos.empty() || canKeep(photos))
+        return;
+    for (Place & place : m_places)
+        place.photo.showOnlyParts();
+    m_kept.want({});
+}
+
 void SideBySideView::limitPictures()
 {
     if (!view().isFit() || view().isMoving())
         return;
-    const uint64_t free = m_assumed_memory.value_or(gpu::memoryOf(m_graphics.device().info()).free);
-    const int32_t side = longestSideFor(free, m_photos.shown().size());
+    dropKept();
+    const int32_t side = longestSideFor(freeMemory(), m_photos.shown().size());
     for (size_t i = 0; i < m_photos.shown().size(); ++i)
     {
         const model::Size photo = m_photos.views().view(i).photo();
@@ -408,6 +465,7 @@ bool SideBySideView::sync()
             m_places[i].map.hide();
         is_changed |= showCaption(i);
     }
+    keepWhole();
     return is_changed;
 }
 

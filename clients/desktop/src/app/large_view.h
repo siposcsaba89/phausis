@@ -7,6 +7,7 @@
 #include "app/preview_pictures.h"
 #include <app/photo_map.h>
 #include <app/shown_photo.h>
+#include <app/kept_photos.h>
 #include <app/view_thumbnails.h>
 #include "gpu/graphics.h"
 #include "logic/gallery.h"
@@ -68,6 +69,8 @@ public:
     bool showsRendered() const { return m_shown.showsRendered(); }
 private:
     void askForPreviews();
+    /// Only while it is zoomed in, so that nothing more is rendered for photos that the user passes.
+    void keepWhole();
     void toggleZoom(model::Point point);
     void goTo(std::optional<int> photo, int direction);
     void askForThumbnails();
@@ -75,7 +78,9 @@ private:
 
     const Shared & m_shared;
     Gallery & m_gallery;
+    gpu::Graphics & m_graphics;
     PreviewPictures m_pictures;
+    KeptPhotos m_kept;
     ViewThumbnails m_thumbnails;
     View m_view;
     ShownPhoto m_shown;

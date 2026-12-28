@@ -25,6 +25,11 @@ int32_t longestSideFor(uint64_t free_memory, size_t pictures)
     return int32_t(std::min(1e6, std::sqrt(double(free_memory) * SHARE_OF_MEMORY / double(pictures) / BYTES_FOR_PIXEL)));
 }
 
+uint64_t textureBytes(model::Size picture)
+{
+    return uint64_t(double(picture.width) * picture.height * BYTES_FOR_PIXEL);
+}
+
 void SideBySide::start(std::vector<int> photos, int active)
 {
     clear();
