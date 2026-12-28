@@ -6,13 +6,8 @@
 
 namespace desktop
 {
-namespace
-{
-constexpr model::ViewId LARGE_VIEW{6};
-}
-
-RenderedPhoto::RenderedPhoto(const Shared & shared, std::function<void()> on_ready) :
-    m_shared(shared), m_source(shared.workspace.services().renderer, std::move(on_ready), LARGE_VIEW)
+RenderedPhoto::RenderedPhoto(const Shared & shared, model::ViewId view, std::function<void()> on_ready) :
+    m_shared(shared), m_source(shared.workspace.services().renderer, std::move(on_ready), view)
 {
 }
 

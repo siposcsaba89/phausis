@@ -292,6 +292,8 @@ add_library(desktop_app STATIC
     src/app/sharpness_tasks.cpp
     src/app/sharpness_tasks.h
     src/app/shapes.h
+    src/app/shown_photo.cpp
+    src/app/shown_photo.h
     src/app/start.cpp
     src/app/start.h
     src/app/spot_element.cpp
@@ -306,6 +308,8 @@ add_library(desktop_app STATIC
     src/app/tone_source.h
     src/app/ui.cpp
     src/app/ui.h
+    src/app/view_thumbnails.cpp
+    src/app/view_thumbnails.h
     src/app/whole_picture.cpp
     src/app/whole_picture.h
     src/system/file_browser.h

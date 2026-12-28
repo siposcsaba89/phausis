@@ -117,6 +117,8 @@ TEST_F(GalleryTest, TheOrderStandsStillWhileItIsHeld)
     ASSERT_EQ(before.size(), 3u);
     gallery->select(before[1]);
     gallery->holdOrder();
+    gallery->holdOrder();
+    gallery->releaseOrder(); // one view has opened from another one
     reject(before[1]);
     waitUntil([&] { return !gallery->nextDeadline(); }); // nothing may wake the window for an order that is held
     EXPECT_EQ(gallery->shown(), before);

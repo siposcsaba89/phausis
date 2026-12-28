@@ -243,7 +243,7 @@ void Gallery::clear()
     m_waiting_roots = 0;
     m_edited.clear();
     m_reorder_at.reset();
-    m_is_held = false;
+    m_holds = 0;
     m_listing = true;
     m_listing_since = std::chrono::steady_clock::now();
     m_is_failed = false;
@@ -723,7 +723,7 @@ void Gallery::remove(const std::vector<int> & photos)
         std::erase(m_wanted, index);
         ++m_gone;
     }
-    if (m_is_held && current() >= 0 && m_photos[size_t(current())].is_gone)
+    if (m_holds > 0 && current() >= 0 && m_photos[size_t(current())].is_gone)
         m_selection.choose(current());
     deselect([this](int photo) { return m_photos[size_t(photo)].is_gone; });
 }
@@ -826,7 +826,7 @@ bool Gallery::isFiltered(int index) const
 
 void Gallery::reorderSoon(std::chrono::milliseconds pause)
 {
-    if (m_is_held)
+    if (m_holds > 0)
     {
         m_is_order_outdated = true;
         return;
@@ -847,14 +847,15 @@ void Gallery::sort(const PhotoSort & sort)
 
 void Gallery::holdOrder()
 {
-    m_is_held = true;
+    if (m_holds++ > 0)
+        return;
     m_is_order_outdated = m_reorder_at.has_value();
     m_reorder_at.reset();
 }
 
 void Gallery::releaseOrder()
 {
-    if (!std::exchange(m_is_held, false) || !m_is_order_outdated)
+    if (m_holds == 0 || --m_holds > 0 || !m_is_order_outdated)
         return;
     deselect([this](int photo) { return isFiltered(photo); });
     reorder();
@@ -863,8 +864,8 @@ void Gallery::releaseOrder()
 
 void Gallery::reorder()
 {
-    m_is_order_outdated = m_is_held;
-    if (m_is_held)
+    m_is_order_outdated = m_holds > 0;
+    if (m_holds > 0)
         std::erase_if(m_shown, [this](int photo) { return m_photos[size_t(photo)].is_gone; });
     else
         m_shown = orderOf(m_photos, m_sort, m_search, [this](int photo) { return !m_photos[size_t(photo)].is_gone && !isFiltered(photo); });

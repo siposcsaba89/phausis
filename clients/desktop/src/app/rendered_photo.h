@@ -15,7 +15,7 @@ class RenderedPhoto
 {
 public:
     /// The function is called from any thread when there is a picture.
-    RenderedPhoto(const Shared & shared, std::function<void()> on_ready);
+    RenderedPhoto(const Shared & shared, model::ViewId view, std::function<void()> on_ready);
 
     /// Loads its edits, unless it is the same one. The version grows with every edit.
     void open(const model::PhotoId & photo, int version);

@@ -102,7 +102,7 @@ public:
     void sort(const PhotoSort & sort);
     void group(const PhotoGrouping & grouping);
     /// Until releaseOrder() no photo moves, comes or is filtered out. Only those that are gone from the disk leave. When the
-    /// current one does, its neighbour becomes the only selected photo.
+    /// current one does, its neighbour becomes the only selected photo. Each call needs its own releaseOrder().
     void holdOrder();
     /// When the current photo does not fit the filter any more, its neighbour becomes the current one.
     void releaseOrder();
@@ -319,7 +319,7 @@ private:
     core::Time m_ordered_at = {};
     core::Time m_facts_at = {}; /// then the next ones are taken
     std::optional<core::Time> m_reorder_at;
-    bool m_is_held = false;
+    int m_holds = 0;
     bool m_is_order_outdated = false; /// while it is held
     PhotoSelection m_selection;
     std::optional<model::PhotoId> m_to_visit; /// as soon as it is listed
