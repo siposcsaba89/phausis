@@ -11,7 +11,17 @@ option(BUILD_UNIT_TESTS "Build the unit tests that need no GPU, requires gtest" 
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
 
-configure_file(src/version.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/version.cpp @ONLY)
+find_package(Git QUIET)
+set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+add_custom_target(build_version
+    COMMAND ${CMAKE_COMMAND}
+        -DPIXELLIGHT_VERSION=${PIXELLIGHT_VERSION} -DGIT=${GIT_EXECUTABLE} -DSOURCE=${REPOSITORY}
+        -DTEMPLATE=${CMAKE_CURRENT_SOURCE_DIR}/src/version.cpp.in -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/version.cpp
+        -P ${REPOSITORY}/cmake/build_version.cmake
+    BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/version.cpp
+    COMMENT "Checking the version"
+    VERBATIM)
+set_target_properties(build_version PROPERTIES FOLDER clients)
 add_library(${PROJECT_NAME} STATIC
     include/common/computer.h
     include/common/data_lock.h
@@ -41,6 +51,7 @@ add_library(${PROJECT_NAME} STATIC
     src/zip_file.h
     ${CMAKE_CURRENT_BINARY_DIR}/version.cpp
 )
+add_dependencies(${PROJECT_NAME} build_version)
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_link_libraries(${PROJECT_NAME}
     PUBLIC clients_log ::core ::model nlohmann_json::nlohmann_json

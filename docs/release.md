@@ -47,7 +47,11 @@ To see the version of a commit, run in PowerShell:
     dotnet tool restore
     dotnet dotnet-gitversion /showvariable SemVer
 
-A normal build doesn't ask GitVersion. It is called `0.0.0-dev`, unless CMake gets `-DPIXELLIGHT_VERSION=1.0.0-alpha.4`.
+A normal build doesn't ask GitVersion. It is called `0.0.0-dev`, unless CMake gets `-DPIXELLIGHT_VERSION=1.0.0-alpha.4`. The About page, the log, the
+problem report and `pixellight-cli --version` add the commit: `0.0.0-dev (1857360)`, or `0.0.0-dev (1857360, changed)` when tracked files, also those of a
+submodule, were changed. `cmake/build_version.cmake` finds it in every build and changes one small source file only when the text is another one. Without git, as in a
+downloaded archive, the commit is left out. File properties, the installer and the name of a problem report have only the plain version, and a
+version given with `-DPIXELLIGHT_VERSION` is shown everywhere as it is.
 
 GitVersion stays at 6.8.2, because version 7 needs .NET 10.
 

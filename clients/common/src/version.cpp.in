@@ -1,9 +1,14 @@
-#include "common/version.h"
+#include <common/version.h>
 
 namespace common
 {
 std::string_view version()
 {
     return "@PIXELLIGHT_VERSION@";
+}
+
+std::string_view buildVersion()
+{
+    return "@BUILD_VERSION@";
 }
 }

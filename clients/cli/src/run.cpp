@@ -329,7 +329,7 @@ int run(const std::vector<std::string> & words)
 {
     if (words.size() == 1 && words.front() == "--version")
     {
-        std::cout << "pixellight-cli " << common::version() << "\n";
+        std::cout << "pixellight-cli " << common::buildVersion() << "\n";
         return Done;
     }
     const auto call = parseCall(words);

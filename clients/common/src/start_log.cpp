@@ -16,7 +16,7 @@ std::filesystem::path logFolder()
 void startLog(const std::string & program, bool also_to_stderr)
 {
     logging::start({.folder = logFolder(), .program = program, .also_to_stderr = also_to_stderr});
-    logging::fact(std::format("PixelLight {}, {}", version(), program));
+    logging::fact(std::format("PixelLight {}, {}", buildVersion(), program));
     for (const std::string & line : describeComputer())
         logging::fact(line);
 }

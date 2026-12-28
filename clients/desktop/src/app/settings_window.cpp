@@ -79,7 +79,7 @@ void SettingsWindow::describeGeneral(const Texts & texts, DialogContent & conten
 
 void SettingsWindow::describeAbout(const Texts & texts, DialogContent & content)
 {
-    content.fields = {{.label = texts("about.version"), .value = std::string(common::version())},
+    content.fields = {{.label = texts("about.version"), .value = std::string(common::buildVersion())},
         {.label = texts("about.publisher"), .value = PUBLISHER},
         {.label = texts("about.libraw"), .note = texts("about.libraw_note"), .button = std::string(LIBRAW_SITE),
             .press = [] { SDL_OpenURL(LIBRAW_PAGE.data()); }}};
