@@ -110,7 +110,7 @@ public:
     }
 
 private:
-    static const int WINDOW = BitReader<BitOrder::HighFirst>::MOST_BITS;
+    static constexpr int WINDOW = BitReader<BitOrder::HighFirst>::MOST_BITS;
 
     [[noreturn]] static void throwCorrupt() { throw Error(Status::Corrupt, "damaged samples in a compressed RAF"); }
 
