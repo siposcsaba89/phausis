@@ -1,5 +1,8 @@
 #include <gpu/free_memory.h>
 
+#include <algorithm>
+#include <system/system.h>
+
 namespace desktop::gpu
 {
 namespace
@@ -26,6 +29,8 @@ MemoryState memoryOf(const DeviceInfo & device)
         const uint64_t limit = budget.heapBudget[i], used = budget.heapUsage[i];
         state = is_told ? MemoryState{limit > used ? limit - used : 0, used} : MemoryState{heap.size / GUESSED_SHARE, 0};
     }
+    if (const std::optional<uint64_t> spare = system::spareMemory())
+        state.free = std::min(state.free, *spare);
     return state;
 }
 }

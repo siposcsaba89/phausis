@@ -67,6 +67,8 @@ add_library(desktop_logic STATIC
     src/logic/look_credits.h
     src/logic/look_messages.cpp
     src/logic/look_messages.h
+    src/logic/memory_relief.cpp
+    src/logic/memory_relief.h
     src/logic/messages.cpp
     src/logic/messages.h
     src/logic/newest.h
@@ -269,6 +271,8 @@ add_library(desktop_app STATIC
     src/app/map_view.h
     src/app/mark_tasks.cpp
     src/app/mark_tasks.h
+    src/app/memory_tasks.cpp
+    src/app/memory_tasks.h
     src/app/next_photo.cpp
     src/app/next_photo.h
     src/app/panel_tasks.cpp

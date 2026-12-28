@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <vector>
 #include "gpu/vulkan.h"
 
@@ -39,6 +41,8 @@ size_t privateMemory();
 size_t freeMemory();
 /// Enough of it for work that nobody asked for yet.
 bool hasSpareMemory();
+/// What this program can still take before the system ends it, in bytes. Nothing where the system does not do that.
+std::optional<uint64_t> spareMemory();
 /// Work that nobody asked for needs it. False on battery and while the system saves energy.
 bool hasSparePower();
 }

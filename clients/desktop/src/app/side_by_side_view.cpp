@@ -205,12 +205,24 @@ std::optional<KeptPhotos::Wanted> SideBySideView::nextToKeep(std::vector<KeptPho
     return m_kept.has(key) || (system::hasSpareMemory() && canKeep(shown)) ? std::optional(key) : std::nullopt;
 }
 
-void SideBySideView::dropKept()
+std::vector<KeptPhotos::Wanted> SideBySideView::keptAndShown() const
 {
     std::vector<KeptPhotos::Wanted> photos;
     for (const int photo : m_photos.shown())
         if (const KeptPhotos::Wanted key = m_places[0].photo.key(photo); m_kept.has(key))
             photos.push_back(key);
+    return photos;
+}
+
+void SideBySideView::dropNext()
+{
+    if (isOpen() && m_list == m_gallery.listNumber())
+        m_kept.want(keptAndShown());
+}
+
+void SideBySideView::dropKept()
+{
+    const std::vector<KeptPhotos::Wanted> photos = keptAndShown();
     if (photos.empty() || canKeep(photos))
         return;
     for (Place & place : m_places)

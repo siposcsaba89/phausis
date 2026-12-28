@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 #include <logic/key_table.h>
 #include <logic/compare_line.h>
+#include <logic/memory_relief.h>
 #include <logic/newest.h>
 #include <logic/picture_requests.h>
 
@@ -127,4 +128,15 @@ TEST(Requests, OnlyForAnotherPicture)
     EXPECT_EQ(requests.next(2, other), 6u);
     EXPECT_FALSE(requests.next(2, other));
     EXPECT_EQ(requests.last(), 6u);
+}
+
+TEST(MemoryRelief, ComesInStepsAndAWarningAsksForEverything)
+{
+    constexpr uint64_t MB = uint64_t(1) << 20;
+    EXPECT_EQ(desktop::reliefFor(900 * MB, false), desktop::MemoryRelief::None);
+    EXPECT_EQ(desktop::reliefFor(500 * MB, false), desktop::MemoryRelief::Prepared);
+    EXPECT_EQ(desktop::reliefFor(300 * MB, false), desktop::MemoryRelief::KeptPictures);
+    EXPECT_EQ(desktop::reliefFor(200 * MB, false), desktop::MemoryRelief::KeptDetail);
+    EXPECT_EQ(desktop::reliefFor(0, false), desktop::MemoryRelief::OtherPhotos);
+    EXPECT_EQ(desktop::reliefFor(900 * MB, true), desktop::MemoryRelief::OtherPhotos);
 }

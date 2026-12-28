@@ -68,6 +68,8 @@ public:
     void startTool();
     /// The renderer does not have the photo any more. The editor loads it when it is shown again.
     void loadAgain();
+    /// The same, but at once. The picture on the screen stays until the finished one is there.
+    void loadBehindPicture();
     /// True when a new picture can be there soon. The photo can be dragged by the pointer.
     bool requestPicture(Tool tool, bool is_dragged);
     /// For the tones of the curve, the numbers of the whole photo, the map and the photo behind the picture.

@@ -144,6 +144,11 @@ bool hasSpareMemory()
     return freeMemory() >= NEEDED;
 }
 
+std::optional<uint64_t> spareMemory()
+{
+    return std::nullopt;
+}
+
 bool hasSparePower()
 {
     SYSTEM_POWER_STATUS power{};

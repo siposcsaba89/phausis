@@ -33,6 +33,8 @@ public:
     void update() override;
     /// The window has a new document.
     void forgetElements();
+    /// Gives back the photo that is kept for the next step.
+    void dropNext();
 
     /// The selected photos, or those of the group of the current one. Otherwise a notice tells what is possible.
     void open();
@@ -106,6 +108,7 @@ private:
     void keepWhole();
     /// The photo that Up or Down brings next, after the shown ones are finished.
     std::optional<KeptPhotos::Wanted> nextToKeep(std::vector<KeptPhotos::Wanted> shown) const;
+    std::vector<KeptPhotos::Wanted> keptAndShown() const;
     /// When the graphics memory got short.
     void dropKept();
     void findElements();

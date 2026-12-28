@@ -1,6 +1,7 @@
 #include <SDL3/SDL_main.h>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <SDL3/SDL.h>
 #include <app/start.h>
 #include <common/program.h>
@@ -8,6 +9,7 @@
 #include <file_access.h>
 #include <log/log.h>
 #include <render/gpu_renderer.h>
+#include <system/system.h>
 
 namespace fs = std::filesystem;
 
@@ -54,6 +56,7 @@ int main(int count, char ** arguments)
     const int result = desktop::runDesktop(std::move(options), [](desktop::gpu::Graphics & graphics, auto photos) {
         return std::make_shared<render::GpuRenderer>(std::move(photos),
             render::RendererOptions{.display = graphics.display(),
+                .spare_memory = [] { return desktop::system::spareMemory().value_or(std::numeric_limits<uint64_t>::max()); },
                 .log = [](const std::string & note) { logging::info("{}", note); }});
     });
     logging::finish();

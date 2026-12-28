@@ -66,6 +66,16 @@ void PictureFlow::loadAgain()
     m_requests.askAgain();
 }
 
+void PictureFlow::loadBehindPicture()
+{
+    const core::Document * document = m_editor.document();
+    if (!document || document->isOnlyShown() || m_comparison.isOn() || !showsPhoto() || m_shown.number != m_requests.last())
+        return;
+    m_asked.number = m_requests.nextFinished();
+    m_asked.render.may_be_unfinished = false;
+    m_pictures.request(m_asked);
+}
+
 bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
 {
     const core::Document * document = m_editor.document();

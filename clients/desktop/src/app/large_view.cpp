@@ -182,6 +182,12 @@ void LargeView::askForPreviews()
     m_pictures.want(pictures);
 }
 
+void LargeView::dropPrepared()
+{
+    if (m_is_open && std::exchange(m_reads_ahead, false) && m_shown.photo() >= 0)
+        askForPreviews();
+}
+
 void LargeView::painted()
 {
     if (!m_is_open || m_reads_ahead || !isShown() || !system::hasSpareMemory())

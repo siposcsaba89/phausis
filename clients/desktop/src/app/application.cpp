@@ -17,6 +17,7 @@
 #include "app/key_press.h"
 #include "app/language_tasks.h"
 #include "app/look_tasks.h"
+#include <app/memory_tasks.h>
 #include "app/resources.h"
 #include "app/settings_window.h"
 #include "app/screen_notes.h"
@@ -235,6 +236,15 @@ void Application::startPictures()
     m_flow->addActions(m_actions);
     m_resting_photo = std::make_unique<RestingPhoto>(m_renderer);
     m_next_photo = std::make_unique<NextPhoto>(m_read_ahead, *m_workspace, *m_files, *m_gallery);
+    addPart<MemoryTasks>(MemoryTasks::Callbacks{.drop_prepared = [this] {
+            m_next_photo->drop();
+            m_large->dropPrepared();
+        },
+        .drop_pictures = [this] { m_side_by_side->dropNext(); },
+        .load_again = [this] {
+            if (!m_in_gallery)
+                m_flow->loadBehindPicture();
+        }});
 }
 
 void Application::startCore(common::DataLock lock)

@@ -22,6 +22,13 @@ VkResult createSurface(VkInstance instance, SDL_Window * window, VkSurfaceKHR & 
     return create(instance, &info, nullptr, &surface);
 }
 
+std::optional<uint64_t> spareMemory()
+{
+    constexpr uint64_t RESERVE = uint64_t(512) << 20; /// for Android and the other programs
+    const uint64_t free = freeMemory();
+    return free > RESERVE ? free - RESERVE : 0;
+}
+
 void waitForCompositor()
 {
 }

@@ -27,6 +27,8 @@ public:
     void update() override;
     /// The window has a new document.
     void forgetElements();
+    /// Gives back the preview of the next photo.
+    void dropPrepared();
 
     /// Does nothing without a current photo.
     void open();

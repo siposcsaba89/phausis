@@ -68,6 +68,11 @@ void onEndOfSession(SDL_Window *, void (*)())
 {
 }
 
+std::optional<uint64_t> spareMemory()
+{
+    return std::nullopt;
+}
+
 bool hasSlowGraphics()
 {
     return false;
