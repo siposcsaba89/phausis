@@ -93,6 +93,7 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - Whether a fitted profile is bound by the licence of the photos. Probably not, but there is no ruling.
 - Patents on raw compression (RED, Canon and Nikon). CR3 and NEF are read already. A first look on 2026-12-24 found none that covers reading them, but it was
   not complete.
+- Reading NEF files with High Efficiency compression: intoPIX says TicoRAW is patented. To check: WO2023025487A1 and patents on JPEG XS. See `docs/raw-formats-plan.md`, section 11.
 - US patent 8,275,207, which may cover decoding Panasonic's RawFormat 4 and 6 until about January 2030. A CMake option leaves them out, see `docs/release.md`.
 - Reading Sony's scrambled SR2 block, for a US release (DMCA section 1201).
 - Names such as "Velvia" or "Picture Style" as product names. Avoid them.

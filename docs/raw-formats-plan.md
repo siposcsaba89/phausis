@@ -18,7 +18,8 @@ Done: P0 (see "More raw formats" in `docs/implementation-notes.md`). The decisio
 | 6 | Cheap gaps: 5 new Canon/Nikon bodies, ORI, old ORF | 5 + 8 + about 15 | 2 packages |
 | 7 | RW2 RawFormat 5 and 6 (GH5S, S1, S1R, S1H, S5, GH5 II) | 6 | 1 package |
 | 8 | RAF lossy compressed | files of 17 models, no new model | 1 package |
-| - | Not planned: Nikon High Efficiency, old FinePix (SuperCCD, EXR; 22 models), most small groups | | |
+| 9 | NEF High Efficiency (HE and HE*), after the Android window, see section 11 | files of 6, bodies sold today | 2 packages |
+| - | Not planned: old FinePix (SuperCCD, EXR; 22 models), most small groups | | |
 
 ## 1. RW2, RAF and PEF
 
@@ -112,7 +113,7 @@ Counted from the EXIF dumps of raw.pixls.us (first 48 KB of each, 639 files). "E
 | NEF (82) | No matrix: Z5 II, Z50 II (also ZR) | 2 | One line each, when a number exists (section 5) |
 | | No matrix, old: D100, D1H, Coolpix A, E8400, E8800 | 5 | **Done 2026-12-24**, see "Old Nikon cameras" in `implementation-notes.md` |
 | | D1X (pixels twice as tall as wide), E5700 (cyan, magenta, yellow and green filters), two film scanners | 4 | No: each needs its own way through the renderer, for one old camera |
-| | High Efficiency (TicoRAW of intoPIX) | files of 6 (Z 8, Z 9, Z f, Z6 III, Z5 II, Z50 II) | No. No free description, patented. Not planned |
+| | High Efficiency (TicoRAW of intoPIX) | files of 6 (Z 8, Z 9, Z f, Z6 III, Z5 II, Z50 II) | Planned after the Android window, see section 11 |
 | | Small raw (D4S, D810) | files of 2 | No mosaic: see section 10. dcraw `nikon_yuv_load_raw`; rare, last |
 | CR3 (29) | No matrix: R6 Mark III, R50 V, PowerShot V1 | 3 | One line each, when a number exists |
 
@@ -303,7 +304,7 @@ Decided by the owner on 2026-12-24: our own readers, LibRaw only for checking. C
 the white level or the white balance would be wrong it is refused.
 
 Still open: whether describing agents may read LGPL source to write the format notes; who looks at the crops of the gate of X2; whether old
-FinePix, Nikon High Efficiency and the small groups stay out.
+FinePix and the small groups stay out.
 
 ## 10. Files without a mosaic: Canon sRAW/mRAW, Sony medium and small, small NEF
 
@@ -346,3 +347,21 @@ The mRAW formula, the older formula of the 40D and the levels of Sony (black 512
 | F5 | Small NEF, only when somebody asks | formula confirmed first |
 
 Decision for the owner: whether F1 may ship without noise reduction and sharpening. Without F4 these photos look softer and noisier than others.
+
+## 11. NEF with High Efficiency compression (HE and HE*)
+
+Planned by the owner on 2026-12-28, after package B1 of the [Android plan](android-plan.md). Looked at on that day, nothing is built.
+
+- **The format:** TicoRAW of intoPIX, close to JPEG XS: a 5/3 wavelet in tiles, then a step back to the Bayer mosaic and a curve. HE and HE* need different handling of the block
+  parameters. The result is a normal Bayer mosaic of 14 bits, so nothing after the reader changes.
+- **Sources now exist.** LibRaw reads the files of the Z 8, Z 9, Z f and Z6 III since its snapshot of 2026-11 (`src/decoders/nikonhe.cpp`, LGPL 2.1 or CDDL). There are also a
+  closed change for LibRaw (#826, not taken over) with a discussion of the details, and one for dnglab (#835).
+- **Way of working:** two agents as in 1.4. One writes `docs/formats/nef-high-efficiency.md` in plain words, another builds from
+  that note alone, and the result is compared bit by bit with LibRaw and with Adobe's DNG converter. The version of LibRaw used until now is too old for it.
+- **Memory and time:** LibRaw needs about 400 MB for 45 MP. Work tile by tile and in parallel.
+- **A CMake option leaves it out**, like the one for Panasonic, until the patents are clear.
+- **Patents, open:** intoPIX says that its technology is patented. No patent was found that clearly covers reading. Named by others, not read by us: application
+  WO2023025487A1. Before a public release this needs a lawyer, see `TODO.md`.
+- **Nikon's own kit** for developers is free of charge on application, with a library and a description of the file format, but its terms are shown only there and were not read. It would be a closed part for some systems only, so not for Android
+  or Linux as far as known.
+- Test files here: `6616_Z_8.NEF`. Needed: HE and HE* of each body, also cropped (DX).
