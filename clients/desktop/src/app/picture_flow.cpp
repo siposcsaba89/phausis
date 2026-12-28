@@ -356,6 +356,7 @@ void PictureFlow::placeMap()
     const PixelRect inside{0.0f, 0.0f, place->width, place->height};
     m_ui.map().show(MapView::Content{*place, m_map.frame(),
         is_jpeg ? outlineOf(inside) : outlineOf(small->geometry, model::Rect(), viewIn(m_image_geometry, inside), true),
+        &m_graphics.picture(is_jpeg ? gpu::PictureSide::Edited : gpu::PictureSide::Map),
         is_jpeg ? model::Size() : small->render.output_size});
 }
 

@@ -16,13 +16,13 @@ public:
         PixelRect place; /// on the canvas
         PixelRect visible; /// on the canvas
         PictureOutline picture; /// relative to the place
-        model::Size pixels; /// of the small picture. Empty: the picture on the screen is the whole photo already
+        const gpu::UiTexture * texture = nullptr; /// stays the same object for all pictures. Null: the owner shows the picture
+        model::Size pixels; /// of a texture without smaller levels, otherwise empty
 
         bool operator==(const Content &) const = default;
     };
 
-    /// The textures stay the same objects for all pictures.
-    MapView(Rml::Element & map, const gpu::UiTexture & small, const gpu::UiTexture & photo);
+    explicit MapView(Rml::Element & map);
 
     /// Nothing hides it.
     void show(const std::optional<Content> & content);
@@ -30,9 +30,7 @@ private:
     Rml::Element & m_map;
     Rml::Element & m_frame;
     PhotoElement & m_picture;
-    const gpu::UiTexture & m_small;
-    const gpu::UiTexture & m_photo;
+    const gpu::UiTexture * m_texture = nullptr;
     std::optional<Content> m_content;
-    bool m_uses_photo = false;
 };
 }

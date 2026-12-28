@@ -69,7 +69,7 @@
             <spots id="spots"/>
             <div class="badge side" id="side-before">[[editor.side_before]]</div>
             <div class="badge side" id="side-after">[[editor.side_after]]</div>
-            <div id="map" data-event-mousedown="press_photo" data-event-mousescroll="wheel_photo">
+            <div id="map" class="overview" data-event-mousedown="press_photo" data-event-mousescroll="wheel_photo">
                 <photo class="ready"/>
                 <div class="edge"/>
                 <div class="visible"><div/></div>

@@ -14,6 +14,9 @@ class OverviewMap final : public PhotoTool
 public:
     OverviewMap(View & view, std::function<void()> on_change);
 
+    /// Belongs to this view from now on, above so many dp at the lower edge of its canvas. The view has to stay at its address.
+    void follow(View & view, float bottom);
+
     /// The user wants to see it. This belongs to the window and not to the edit.
     bool isOn() const;
     void turnOn(bool is_on);
@@ -31,7 +34,8 @@ public:
     bool isDragging() const override;
     bool cancelDrag() override;
 private:
-    View & m_view;
+    View * m_view;
+    float m_bottom;
     std::function<void()> m_on_change;
     bool m_is_on = true;
     float m_scale = 1.0f;

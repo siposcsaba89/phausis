@@ -19,11 +19,10 @@ void put(Rml::Element & element, const PixelRect & place)
 }
 }
 
-MapView::MapView(Rml::Element & map, const gpu::UiTexture & small, const gpu::UiTexture & photo) :
+MapView::MapView(Rml::Element & map) :
     m_map(map), m_frame(*map.QuerySelector(".visible")),
-    m_picture(*rmlui_dynamic_cast<PhotoElement *>(map.QuerySelector("photo"))), m_small(small), m_photo(photo)
+    m_picture(*rmlui_dynamic_cast<PhotoElement *>(map.QuerySelector("photo")))
 {
-    m_picture.attach(small, small);
 }
 
 void MapView::show(const std::optional<Content> & content)
@@ -34,12 +33,10 @@ void MapView::show(const std::optional<Content> & content)
     m_map.SetClass("shown", content.has_value());
     if (!content)
         return;
-    const bool uses_photo = content->pixels == model::Size();
-    if (m_uses_photo != uses_photo)
+    if (content->texture && m_texture != content->texture)
     {
-        m_uses_photo = uses_photo;
-        const gpu::UiTexture & texture = uses_photo ? m_photo : m_small;
-        m_picture.attach(texture, texture);
+        m_texture = content->texture;
+        m_picture.attach(*m_texture, *m_texture);
     }
     const float smaller = float(content->pixels.width) / content->place.width;
     m_picture.average(std::clamp(int(std::lround(smaller * 0.5f)), 1, MOST_POINTS), {1.0f / content->place.width, 1.0f / content->place.height});

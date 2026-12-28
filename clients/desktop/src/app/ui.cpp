@@ -448,7 +448,7 @@ bool Ui::findElements(Rml::ElementDocument & document)
     m_photo->attach(m_picture, m_picture_before);
     m_behind = behind;
     m_behind->attach(m_picture_map, m_picture_map);
-    m_map = std::make_unique<MapView>(*map, m_picture_map, m_picture);
+    m_map = std::make_unique<MapView>(*map);
     m_canvas = canvas;
     m_split.reset();
     m_histogram = histogram;
