@@ -709,6 +709,6 @@ reader and the permission of an app were not tried.
     must still scroll from an empty part of it.
   - Moving the photo itself, scroll bars and the folder tree need no hold, and a finger that rests on the photo must still open the menu after 0.5 s.
   - The texts of the setting ("Hold on sliders") then have to name more than sliders, in the program and the manual.
-  - Tests in `test_touch_gesture.cpp`, then the check with simulated fingers, then the owner on the tablet.
+  - Tests in `test_touch.cpp`, then the check with simulated fingers, then the owner on the tablet.
 - The paths of a card reader or USB drive on the tablet: connect one and look again.
 - Sample files: one of the tablet, and daylight photos of the Galaxy S25. Two from Expert RAW and one from the Pro mode are there, all taken indoors.
