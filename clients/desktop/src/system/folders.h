@@ -29,6 +29,13 @@ model::Result<std::vector<std::filesystem::path>> folderNames(const std::filesys
 /// Of a folder that begins with very many files, only that there can be folders in it.
 FolderContent contentOf(const std::filesystem::path & folder);
 
+/// Linux needs a watch for each folder, too many for a whole drive.
+#ifdef _WIN32
+inline constexpr bool WATCHES_DRIVES = true;
+#else
+inline constexpr bool WATCHES_DRIVES = false;
+#endif
+
 /// Tells about changes on the disk without asking for them. Changes that come close together are told once, when it is
 /// quiet for a moment or after two seconds. A drive that is removed is released in time.
 class FolderWatcher

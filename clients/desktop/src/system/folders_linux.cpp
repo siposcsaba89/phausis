@@ -19,10 +19,6 @@ bool isVisibleFolder(const fs::directory_entry & entry)
 }
 }
 
-struct FolderWatcher::State
-{
-};
-
 std::vector<Drive> drives()
 {
     std::vector<Drive> drives;
@@ -59,13 +55,5 @@ FolderContent contentOf(const fs::path & folder)
         if (isVisibleFolder(*it) || ++entries == MOST_ENTRIES)
             return FolderContent::HasFolders;
     return error ? FolderContent::Unreadable : FolderContent::NoFolders;
-}
-
-FolderWatcher::FolderWatcher() = default;
-FolderWatcher::~FolderWatcher() = default;
-
-WatchFolder FolderWatcher::function() const
-{
-    return {};
 }
 }

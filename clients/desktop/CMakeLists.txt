@@ -118,7 +118,7 @@ if (WIN32)
     target_sources(desktop_logic PRIVATE src/system/collation_windows.cpp)
     target_compile_definitions(desktop_logic PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 else()
-    target_sources(desktop_logic PRIVATE src/system/collation_linux.cpp)
+    target_sources(desktop_logic PRIVATE src/system/collation_linux.cpp src/system/folder_watcher_linux.cpp)
 endif()
 
 find_package(RmlUi CONFIG REQUIRED)
@@ -427,6 +427,9 @@ if (BUILD_UNIT_TESTS)
         tests/test_texts.cpp
         tests/test_window_logic.cpp
     )
+    if (NOT WIN32)
+        target_sources(desktop_tests PRIVATE tests/test_folder_watcher.cpp)
+    endif()
     target_include_directories(desktop_tests PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_compile_definitions(desktop_tests PRIVATE DESKTOP_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(desktop_tests PRIVATE desktop_logic ::rawdecode nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main)

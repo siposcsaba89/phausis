@@ -120,7 +120,7 @@ private:
     bool m_by_shortcut = false;
 
     system::FolderWatcher m_watcher;
-    std::map<std::filesystem::path, std::shared_ptr<void>> m_watches; /// one for each drive
+    std::map<std::filesystem::path, std::shared_ptr<void>> m_watches; /// one for each drive, or for each open folder
     std::shared_ptr<Rows> m_rows;
     uint64_t m_rows_number = 0;
     DriveThreads m_threads;

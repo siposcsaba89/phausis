@@ -159,11 +159,11 @@ bool Explorer::canOpenParent() const
 
 void Explorer::load(const fs::path & folder)
 {
-    const fs::path drive = driveOf(folder);
-    const bool is_watched = m_watches.contains(drive);
+    const fs::path watched_folder = system::WATCHES_DRIVES ? driveOf(folder) : folder;
+    const bool is_watched = m_watches.contains(watched_folder);
     if (!is_watched)
-        m_watches[drive] = nullptr;
-    m_threads.run(folder, [this, post = m_post, folder, drive, is_watched, watch = watch(), rows = m_rows] {
+        m_watches[watched_folder] = nullptr;
+    m_threads.run(folder, [this, post = m_post, folder, watched_folder, is_watched, watch = watch(), rows = m_rows] {
         const auto on_change = [this, post, rows](const FolderChanges & changes) {
             FolderChanges seen{.lost_track = changes.lost_track};
             {
@@ -177,11 +177,12 @@ void Explorer::load(const fs::path & folder)
                 post([this, seen] { takeChanges(seen); });
         };
         if (watch && !is_watched)
-            post([this, drive, watched = watch(drive, {.with_subfolders = true}, on_change)] {
+            post([this, watched_folder,
+                watched = watch(watched_folder, {.with_subfolders = system::WATCHES_DRIVES}, on_change)] {
                 if (watched)
-                    m_watches[drive] = watched;
+                    m_watches[watched_folder] = watched;
                 else
-                    m_watches.erase(drive);
+                    m_watches.erase(watched_folder);
             });
         post([this, folder, names = system::folderNames(folder)] {
             const uint64_t number = m_tree.number();
@@ -227,8 +228,12 @@ void Explorer::takeChanges(const FolderChanges & changes)
     look(std::move(shortcuts));
     const std::vector<fs::path> open = m_tree.openFolders();
     if (changes.lost_track)
+    {
+        if (!system::WATCHES_DRIVES)
+            m_watches.clear();
         for (const fs::path & folder : open)
             m_tree.reload(folder);
+    }
     else
         for (const fs::path & folder : changes.folders)
         {
