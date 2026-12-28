@@ -181,7 +181,8 @@ WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & ph
         for (size_t row = 0; row < 3; ++row)
             result.camera_to_pro_photo[row * 3 + i] = setup.camera_to_pro_photo[row * 3 + i] / (photo_scales[i] * limit);
     }
-    result.camera_white[3] = result.camera_white[7] = setup.keeps_hue ? 1.0f : 0.0f;
+    const float whitened = std::clamp(-std::log2(setup.blown), 0.0f, 1.0f);
+    result.camera_white[3] = result.camera_white[7] = setup.keeps_hue ? 1.0f : -whitened;
     result.camera_white[8] = setup.removes_purple ? std::ldexp(PURPLE_STEP, -setup.halvings) : 0.0f;
     result.camera_white[9] = white[1];
     result.camera_white[10] = stored_black;

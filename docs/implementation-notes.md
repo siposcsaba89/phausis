@@ -2516,7 +2516,9 @@ The rules and their reasons are in [colour-correctness-plan.md](colour-correctne
 - `colour_steps.h`: `photoColour()` is the only way to read the photo image: it takes the stored black off and makes blown shares neutral.
   `withoutBlack()`, `exposed()` and `exposedGrey()` are the exposure and the black. The tone kernels know no exposure any more.
 - `highlights.cl`: `highlight_mark` writes the alpha of the photo image after the demosaic and after the detail work, only with repaired
-  highlights and near clipped pixels, which `highlight_clipped` finds once for each photo. For the sharpening slider the alpha is in `Kept::colours`. Without the repair each channel is cut at white, which is neutral anyway.
+  highlights and near clipped pixels, which `highlight_clipped` finds once for each photo. For the sharpening slider the alpha is in `Kept::colours`. Without the repair `clipToWhite()` cuts each channel at white, which is right only
+  while white is the white of the picture. Where the exposure has made it darker, cut colours fade to white instead (`camera_white[3]` below 0, in full from 1 EV
+  down). A channel that the sensor has clipped counts at least as bright as the mean of the other two. At 0 EV and above nothing changes.
 - Everything that reads or writes the photo image gets its black: the demosaic (`DemosaicSettings::output_black`), `Detail::finish()` and
   `sharpen()`, `LightBase`, `Retouch`, and `NapalmGpu::read()` for the white balance picker.
 - `whitesGain()` in `tone_steps.h`: how far Whites above 0 reaches. `lightNumbers()` gives it the level of blown areas after the black, and the kernel

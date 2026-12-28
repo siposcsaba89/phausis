@@ -196,7 +196,8 @@ Open after a review of the before and after pictures (2026-12-28), to do before 
 
 1. Repair off and exposure below 0 without a look: blown areas are grey with an olive rim, a blown sky drifts to teal. `clipToWhite` cuts each
    channel alone, and pixels with one or two cut channels keep a false colour. Fade them to neutral, or calculate `highlight_mark` with the
-   repair off too, counting any cut channel.
+   repair off too, counting any cut channel. **Done** in the colour step, from the values themselves, so no mask is needed: see implementation-notes.md.
+   The blown core of the sun gets larger, because its former olive rim belongs to it.
 2. Without a look, -2 EV makes shadows darker than before: in the picture with lamps pure black rose from 6 % to 16 %. The black of 0.5 % is
    taken after the exposure, so it is 2 % of the light there. **Done:** see the first step in K4.
 3. Strong negative Blacks on dark saturated red and blue: speckled edges to black, because the toe is narrow. Try a wider toe or an amount

@@ -1178,6 +1178,33 @@ TEST_F(GpuLight, ExposureIsAFactorWithAndWithoutALook)
             }
 }
 
+TEST_F(GpuLight, DarkenedAreasWithACutChannelBecomeNeutralWithoutRebuiltHighlights)
+{
+    const model::Size size{64, 16};
+    const std::array<std::array<uint16_t, 4>, 4> blown{{{65535, 65535, 65535, 65535}, {24000, 65535, 65535, 65535}, {65535, 60000, 24000, 65535},
+        {12000, 24000, 16000, 65535}}};
+    std::vector<uint16_t> colours;
+    for (int32_t i = 0; i < size.width * size.height; ++i)
+        colours.insert(colours.end(), blown[size_t(i % size.width / 16)].begin(), blown[size_t(i % size.width / 16)].end());
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    auto setup = withoutProfile(setupOf([](auto &) {}, size, {}, size));
+    setup.camera_white = {0.5f, 1.0f, 0.7f};
+    setup.camera_to_pro_photo = {2.0f, 0, 0, 0, 1.0f, 0, 0, 0, 1.0f / 0.7f};
+    setup.pro_photo_to_output = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    setup.keeps_hue = false;
+    setup.blown = 0.5f;
+    const std::vector<uint16_t> values = draw(*photo, setup);
+    const auto shown = [&](size_t part, size_t channel) { return fromSrgb(values[(size_t(size.width) * 8 + part * 16 + 8) * 3 + channel]); };
+    for (size_t channel = 0; channel < 3; ++channel)
+    {
+        EXPECT_NEAR(shown(0, channel), 0.5f, 1e-3f);
+        EXPECT_NEAR(shown(1, channel), 0.5f, 0.05f);
+        EXPECT_NEAR(shown(2, channel), 0.5f, 0.05f);
+    }
+    EXPECT_NEAR(shown(3, 0), 12000.0f / 65535.0f, 1e-3f);
+    EXPECT_NEAR(shown(3, 1), 12000.0f / 65535.0f, 1e-3f);
+}
+
 TEST_F(GpuLight, BlackMakesNoStepInTheChromaOfStrongColours)
 {
     const model::Size size{1024, 16};
