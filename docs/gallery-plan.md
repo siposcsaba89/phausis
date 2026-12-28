@@ -217,7 +217,7 @@ Photos of one camera and one folder that follow each other closely are one group
 
 Done when: with a folder of real bursts every action changes exactly the photos named above, and undo brings all of it back.
 
-## G5: comparing two to four photos
+## G5: comparing two photos
 
 The key C in the grid, for the selected photos, or for the photos of an open group. With one photo or more than four a notice says what is
 possible. They are side by side. Zoom and position are the same for all, as a share of the picture. The arrow keys choose one, and a mark goes to
@@ -276,7 +276,7 @@ Not planned: faces, a map, search by words with an AI model, and rejecting photo
 | Trial | Three to five photographers sort a real shoot | G2d | |
 | G3 | Headings for days | G1b | Done |
 | G4 | Groups for bursts | G3 | Done |
-| G5 | Comparing photos | G2d, Trial | First version: two photos. Not yet: three and four, and the laptop chips |
+| G5 | Comparing photos | G2d, Trial | Done with two photos. The owner decided on 2026-12-28 that three and four are not needed. Not tested on the laptop chips |
 | G6 | Reading stars from XMP files | | Done, not yet tried with real files of Lightroom and darktable that have stars |
 
 G1 comes first, because it repairs something that disturbed in the beta. Its three packages are released together: without the tiles, a year folder
