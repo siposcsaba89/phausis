@@ -84,6 +84,30 @@
                 "CMAKE_CXX_COMPILER": "clang-cl.exe",
                 "CMAKE_RC_COMPILER": "llvm-rc.exe"
             }
+        },
+        {
+            "name": "release-linux",
+            "displayName": "Release on Linux",
+            "description": "With GCC 14 or later and VCPKG_ROOT set",
+            "generator": "Ninja Multi-Config",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Release",
+                "VCPKG_MANIFEST_MODE": "ON",
+                "VCPKG_MANIFEST_FEATURES": "tests",
+                "VCPKG_TARGET_TRIPLET": "x64-linux-release",
+                "VCPKG_HOST_TRIPLET": "x64-linux-release",
+                "VCPKG_INSTALL_OPTIONS": "--clean-buildtrees-after-build;--clean-packages-after-build",
+                "BUILD_DESKTOP": "ON",
+                "BUILD_UNIT_TESTS": "ON",
+                "BUILD_EXAMPLES": "OFF"
+            }
         }
     ],
     "buildPresets": [
@@ -99,6 +123,11 @@
         {
             "name": "release-clang",
             "configurePreset": "release-clang",
+            "configuration": "Release"
+        },
+        {
+            "name": "release-linux",
+            "configurePreset": "release-linux",
             "configuration": "Release"
         }
     ],
@@ -128,6 +157,11 @@
             "name": "release-clang",
             "inherits": "release-base",
             "configurePreset": "release-clang"
+        },
+        {
+            "name": "release-linux",
+            "inherits": "release-base",
+            "configurePreset": "release-linux"
         }
     ],
     "workflowPresets": [
@@ -145,6 +179,14 @@
                 { "type": "configure", "name": "release-clang" },
                 { "type": "build", "name": "release-clang" },
                 { "type": "test", "name": "release-clang" }
+            ]
+        },
+        {
+            "name": "release-linux",
+            "steps": [
+                { "type": "configure", "name": "release-linux" },
+                { "type": "build", "name": "release-linux" },
+                { "type": "test", "name": "release-linux" }
             ]
         }
     ]

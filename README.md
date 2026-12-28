@@ -1,3 +1,26 @@
 PixelLight
 
 GPU accelerated raw image processing application.
+
+## Build on Linux
+
+Tested on Debian 13 with GCC 14. You need GCC 14 or later, CMake 3.25 or later, and a [vcpkg](https://github.com/microsoft/vcpkg)
+that is a full git clone.
+
+```sh
+sudo apt install g++ cmake ninja-build git curl zip unzip tar pkg-config python3 python3-venv \
+    libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev
+
+git clone --recursive -b devel https://github.com/siposcsaba89/pixellight.git
+cd pixellight
+export VCPKG_ROOT=~/vcpkg
+cmake --workflow --preset release-linux
+./build/release-linux/clients/desktop/Release/pixellight
+```
+
+The first build takes long, because vcpkg downloads and builds the libraries. The last step of the workflow runs the tests
+that need no graphics chip.
+
+PixelLight needs a Vulkan 1.2 driver with 8-bit and 16-bit numbers in its calculations. Without a graphics chip it runs on
+the processor with llvmpipe (`mesa-vulkan-drivers`), which is slow. The Direct3D driver of WSL (dzn) cannot run it, so WSL
+uses llvmpipe too.
