@@ -89,7 +89,7 @@ struct Info
     float white = 0.0f; /// of the file, or where the camera is known to clip when that is lower
     float baseline_exposure = 0.0f; /// in stops, by which the camera wants the photo to be brighter
     std::array<float, 3> wb_gain{{1, 1, 1}}; /// as shot, green = 1
-    bool approximate_colours = false; /// the matrix is a guess, because the camera is not known
+    bool approximate_colours = false; /// the matrix is a guess, or fitted to pictures of the camera
     bool has_maker_matrix = false;
     std::array<float, 9> maker_matrix{{1, 0, 0, 0, 1, 0, 0, 0, 1}}; /// white-balanced camera RGB to linear sRGB, row-major
     /// XYZ in daylight (D65) to camera RGB, row-major. Only for cameras without presets.

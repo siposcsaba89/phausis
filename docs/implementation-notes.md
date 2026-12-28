@@ -1960,7 +1960,7 @@ The 5 CC0 files that open are identical with LibRaw 0.22.2, and their pictures h
   without its code. Compact cameras store the same words as 5120 bytes in two versions, told apart by the first word.
 - **A new camera** needs its line in `camera_matrices.cpp`, and one in the table of layouts only when its layout is new. A compact camera without a matrix gets
   the median of the Canon cameras. A DSLR without one, but with a known layout, keeps the matrix of the 77D. Both are marked as approximate.
-- **The 77D, 800D and 700D are left out of the list on purpose:** their looks were fitted to the approximate matrix, so another one would change their photos.
+- **The 77D, 800D and 700D are left out of the list on purpose:** their looks were fitted to the approximate matrix, so another one would change their photos. They are marked as approximate (D6).
 - **White level:** cameras that do not store it use all bits, with exceptions in the list. The 1000D has samples of 12 bits, but levels for 14.
 - **Refused with a message:** sRAW and mRAW, unknown layouts (1D Mark III, 1Ds Mark III, 20D, 350D, 1D Mark II), and files without colour data (G9, CHDK).
   The G10, S90 and SX1 IS have a matrix, but there was no CC0 file to try them.
@@ -2015,7 +2015,8 @@ number, and sets `Info::approximate_colours`. From there it is `PhotoInfo::colou
 `get_photo_info`, and a notice of the editor, once for each camera model and never in place of another notice. `own_profile_is_approximate` is older and means something
 else: built from the photo's data. It is true for all formats with an own reader.
 
-- Unknown CR2 cameras with the layout of a DSLR keep the matrix of the 77D, so that they look as before, but are marked. The 77D, 800D and 700D are not.
+- Unknown CR2 cameras with the layout of a DSLR keep the matrix of the 77D, so that they look as before. All of them are marked, also the 77D, 800D and 700D
+  themselves, because their matrix was fitted to pictures of the camera and not to a chart. The notice comes only for a photo that uses "Built-in".
 - What is needed for the right brightness is never guessed: no black level, white balance or known layout means `Unsupported`.
 - The LibRaw releases 0.22.x have no matrix of the EOS R50 V, R6 Mark III, PowerShot V1, Z5 II, Z50 II and ZR. They are from its development version (commit 40c5178e).
   The one of the R6 Mark III is called preliminary there.

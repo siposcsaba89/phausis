@@ -9,6 +9,7 @@
 #include <core/commands.h>
 #include <core/edit_rules.h>
 #include <core/file_system.h>
+#include <core/photo_profiles.h>
 #include <core/spots.h>
 #include <log/log.h>
 #include "logic/controls.h"
@@ -123,7 +124,8 @@ void Editor::load(uint64_t number, const model::PhotoId & photo)
 void Editor::tellApproximateColours()
 {
     const model::PhotoInfo & info = document()->info();
-    if (!info.colours_are_approximate || m_notice || !m_told_approximate.insert(info.metadata.model).second)
+    const bool is_shown = info.colours_are_approximate && document()->state()->profile == core::APPROXIMATE_PROFILE;
+    if (!is_shown || m_notice || !m_told_approximate.insert(info.metadata.model).second)
         return;
     m_notice = simple("notice.approximate_colours");
 }

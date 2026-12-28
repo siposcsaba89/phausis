@@ -383,7 +383,7 @@
     "notice.white_not_measured": "The white balance could not be measured.",
     "notice.picture_not_supported": "This version of PixelLight cannot show the picture. Your edits are saved all the same.",
     "notice.picture_not_shown": "The picture could not be shown. {reason}",
-    "notice.approximate_colours": "PixelLight does not know this camera yet, so its colours are only approximate.",
+    "notice.approximate_colours": "PixelLight has no measured colours for this camera yet, so they are only approximate.",
     "notice.detail_skipped": "This photo is shown without noise reduction and sharpening, because the graphics chip has too little memory for it.",
     "notice.not_saved": "The edits of {name} could not be saved. PixelLight tries again by itself.",
     "notice.profile_missing": "The colour profile of {name} is missing. The standard profile is shown instead.",

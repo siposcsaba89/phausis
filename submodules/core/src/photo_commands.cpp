@@ -122,8 +122,8 @@ std::vector<CommandInfo> photoCommands()
                 listPhotos(workspace, Arguments(values).folder("folder"), withValue(std::move(done), describePhotos));
             }, true},
         {"get_photo_info", "Size of the finished image with its crop, camera, lens, picture style, capture time, exposure, rating and flag of a photo. "
-            "kind is raw or jpeg, and only a raw photo is editable. approximate_colours is true when the colours of the camera are not known, so that "
-            "other cameras of its maker stand in for it.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
+            "kind is raw or jpeg, and only a raw photo is editable. approximate_colours is true when the colours of the camera were not "
+            "measured, so that the built-in profile is only an estimate.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
     };
 }
 

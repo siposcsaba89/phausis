@@ -148,6 +148,14 @@ TEST_F(NativeFiles, NefThatCannotBeShownRightIsUnsupported)
     EXPECT_NE(message(makeNef(testSamples(), NefKind::Compressed, "NIKON Z 8", 13)).find("High Efficiency"), std::string::npos);
 }
 
+TEST_F(NativeFiles, TheColoursFittedToPicturesOfCanonAreApproximate)
+{
+    const auto info = photos.readInfo(save("a.CR2", makeCr2(testSamples())));
+    ASSERT_TRUE(info) << info.error().message;
+    EXPECT_TRUE(info->colours_are_approximate);
+    EXPECT_EQ(info->own_profiles[0].name, "Built-in (approximate)");
+}
+
 TEST_F(NativeFiles, AnUnknownCameraGetsTheUsualColoursOfItsMaker)
 {
     const auto known = photos.readInfo(save("a.NEF", makeNef(testSamples(), NefKind::Compressed)));
