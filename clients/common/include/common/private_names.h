@@ -10,7 +10,8 @@
 namespace common
 {
 /// Takes private names out of texts: every folder becomes <photos1>, <photos2> and so on, the same folder always the same one.
-/// Names of files stay. It knows paths of Windows with slashes both ways, doubled as in JSON, and on other computers.
+/// Names of files stay. It knows paths of Windows with slashes both ways, doubled as in JSON, and on other computers. Outside
+/// Windows it also knows paths that start with one slash.
 class PrivateNames
 {
 public:

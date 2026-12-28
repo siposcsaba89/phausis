@@ -33,6 +33,11 @@ std::wstring lowerCase(std::wstring text)
     CharLowerBuffW(text.data(), DWORD(text.size()));
     return text;
 }
+
+bool isLetterOrDigit(wchar_t c)
+{
+    return std::iswalnum(c) != 0;
+}
 #else
 namespace
 {
@@ -73,6 +78,12 @@ std::wstring lowerCase(std::wstring text)
     if (locale)
         std::ranges::transform(text, text.begin(), [&](wchar_t c) { return wchar_t(::towlower_l(wint_t(c), locale)); });
     return text;
+}
+
+bool isLetterOrDigit(wchar_t c)
+{
+    const locale_t locale = utf8Locale();
+    return locale ? ::iswalnum_l(wint_t(c), locale) != 0 : std::iswalnum(wint_t(c)) != 0;
 }
 #endif
 }

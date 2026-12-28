@@ -10,6 +10,11 @@
 #ifdef _WIN32
 #include <Windows.h>
 #include <lmcons.h>
+#else
+#include <array>
+#include <cstdlib>
+#include <pwd.h>
+#include <unistd.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -19,6 +24,11 @@ namespace common
 namespace
 {
 constexpr size_t SHORTEST_WORD = 3;
+#ifdef _WIN32
+constexpr bool HAS_ROOT = false; /// one slash is the start of a full path
+#else
+constexpr bool HAS_ROOT = true;
+#endif
 constexpr std::wstring_view BEHIND_PATH = L" (system error"; /// as the core writes it
 
 bool isSeparator(wchar_t c)
@@ -72,7 +82,7 @@ bool hasExtension(std::wstring_view name)
     {
         size_t end = dot + 1;
         bool has_letter = false;
-        for (; end < name.size() && std::iswalnum(name[end]); ++end)
+        for (; end < name.size() && isLetterOrDigit(name[end]); ++end)
             has_letter |= std::iswalpha(name[end]) != 0;
         if (has_letter && end - dot >= 3 && end - dot <= 5)
             return true;
@@ -115,9 +125,10 @@ void PrivateNames::addWord(std::wstring word, const std::string & label)
 PrivateNames::Path PrivateNames::findPath(const std::wstring & text, const std::wstring & lower, size_t at) const
 {
     const auto isAt = [&](size_t place, wchar_t c) { return place < lower.size() && lower[place] == c; };
-    const bool starts_word = at == 0 || !std::iswalnum(text[at - 1]);
+    const bool starts_word = at == 0 || !isLetterOrDigit(text[at - 1]);
     size_t start = at; /// of the folder without the prefix for long names
     size_t inside = 0;
+    size_t quote = text.npos; /// that ends the path
     if (starts_word && std::iswalpha(text[at]) && isAt(at + 1, L':') && at + 2 < text.size() && isSeparator(text[at + 2]))
         inside = afterSeparators(text, at + 2);
     else if (starts_word && isSeparator(text[at]) && (at == 0 || (text[at - 1] != L':' && !isSeparator(text[at - 1]))))
@@ -132,7 +143,12 @@ PrivateNames::Path PrivateNames::findPath(const std::wstring & text, const std::
             name = afterSeparators(text, start);
         }
         else if (name - at < 2)
-            return {};
+        {
+            if (!HAS_ROOT || text[at] != L'/' || (at > 0 && std::wstring_view(L"+)>").contains(text[at - 1])))
+                return {};
+            if (at > 0 && text[at - 1] == L'"')
+                quote = text.find_first_of(L"\"\n", at);
+        }
         inside = name;
     }
     if (inside == 0 || inside >= text.size() || !canBeInName(text[inside]) || text[inside] == L' ' || text[inside] == L'.')
@@ -143,6 +159,8 @@ PrivateNames::Path PrivateNames::findPath(const std::wstring & text, const std::
         return text[place] == L' ' && (lower.compare(place, BEHIND_PATH.size(), BEHIND_PATH) == 0 ||
             (place + 2 < text.size() && isSeparator(text[place + 1]) && isSeparator(text[place + 2])));
     };
+    if (quote != text.npos && text[quote] == L'"')
+        end = quote;
     while (end < text.size() && canBeInName(text[end]) && !isBehindPath(end))
         ++end;
     size_t last = end; /// the last group of separators
@@ -152,7 +170,7 @@ PrivateNames::Path PrivateNames::findPath(const std::wstring & text, const std::
     {
         const auto isWhole = [&](const std::wstring & folder) {
             const size_t behind = endOfFolder(lower, start, folder);
-            return behind != lower.npos && behind > last && (behind == end || !std::iswalnum(text[behind]));
+            return behind != lower.npos && behind > last && (behind == end || !isLetterOrDigit(text[behind]));
         };
         if (const auto known = std::ranges::find_if(m_folders, isWhole); known != m_folders.end())
             return {*known, endOfFolder(lower, start, *known)};
@@ -174,9 +192,9 @@ std::wstring PrivateNames::replaceWords(const std::wstring & text) const
     std::wstring result;
     for (size_t i = 0; i < text.size();)
     {
-        const auto word = i > 0 && std::iswalnum(text[i - 1]) ? m_words.end() : std::ranges::find_if(m_words, [&](const auto & entry) {
+        const auto word = i > 0 && isLetterOrDigit(text[i - 1]) ? m_words.end() : std::ranges::find_if(m_words, [&](const auto & entry) {
             const size_t end = i + entry.first.size();
-            return lower.compare(i, entry.first.size(), entry.first) == 0 && (end >= text.size() || !std::iswalnum(text[end]));
+            return lower.compare(i, entry.first.size(), entry.first) == 0 && (end >= text.size() || !isLetterOrDigit(text[end]));
         });
         if (word == m_words.end())
             result += text[i++];
@@ -206,7 +224,7 @@ std::string PrivateNames::replaceIn(std::string_view utf8)
         std::wstring label;
         for (const auto & [folder, name] : m_known)
             if (const size_t end = endOfFolder(lower, i, folder); end != lower.npos && end > known_end &&
-                (end == lower.size() || !std::iswalnum(lower[end])))
+                (end == lower.size() || !isLetterOrDigit(lower[end])))
             {
                 known_end = end;
                 label = name;
@@ -246,6 +264,14 @@ PrivateNames privateNamesOfThisComputer()
     wchar_t computer[MAX_COMPUTERNAME_LENGTH + 1];
     if (DWORD size = MAX_COMPUTERNAME_LENGTH + 1; GetComputerNameW(computer, &size))
         names.addWord(computer, "<computer>");
+#else
+    if (const char * home = std::getenv("HOME"))
+        names.addWord(toWide(fs::path(home).filename().string()), "<user>");
+    if (const passwd * user = ::getpwuid(::geteuid()))
+        names.addWord(toWide(user->pw_name), "<user>");
+    std::array<char, 256> computer{};
+    if (::gethostname(computer.data(), computer.size() - 1) == 0)
+        names.addWord(toWide(computer.data()), "<computer>");
 #endif
     return names;
 }
