@@ -273,7 +273,19 @@ reader for camera looks are removed from `CVLight`.
     rebuilt highlights are skipped, and the panel says so. Fringes are corrected only with data from the file or the lens list.
   - The source of a spot and the sharpness are found on one colour for each pixel, as if there were an RGGB mosaic.
   - Checked with files of the Adobe DNG Converter against the originals, with the same look (OM-1): the mean of each colour differs by less than 2 of 255, the
-    sharpness by 2 to 4 %. Files of the 7M3, X-T50 and Z 6 were only looked at. Not tried: files of phones, JPEG XL, 8-bit files, picking the neutral point.
+    sharpness by 2 to 4 %. Files of the 7M3, X-T50 and Z 6 were only looked at. Not tried: 8-bit files, picking the neutral point.
+- Corrections in DNG files, image version 26 (`dng_corrections.cpp`, `dng_gain_table.cpp`):
+  - `GainMap` of a mosaic (list 2) and of the three colours (list 3) becomes `PhotoInfo::gains`, one gain per colour on a grid. `readCorrected()` applies it at the
+    place of green, after the detection of clipping and the noise reduction. Blown areas get the gain of green on all channels, so they stay neutral. Of finished colours the DNG SDK applies lists 1 and 2.
+  - A map is applied only when it covers all pixels of a colour and when all maps have the same grid or a single point. When the two greens differ by more than 0.5 %, their mean
+    is used and the photo gets the note.
+  - An opcode that is not applied and not optional is in `PhotoInfo::not_applied`: a notice each time the photo is opened, its name in the log and in `get_photo_info`.
+    Opcodes that the SDK does not know no longer stop a photo with finished colours from opening.
+  - With a gain map the light in the corners is not also taken from the lens list.
+  - `ProfileGainTableMap` becomes `PhotoInfo::gain_table`, applied as in the SDK before the exposure. The exposure of the edit does not change its brightness. It counts for every
+    profile. Tables that belong only to an additional profile in the file are not read.
+  - The automatic exposure, the look fitter and the search for the source of a spot do not know the two gains.
+  - `AsShotWhiteXY` is turned into the neutral with the first profile of the file.
 
 Compared with the loader before the move, on real files outside git:
 

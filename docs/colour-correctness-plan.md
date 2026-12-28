@@ -239,6 +239,27 @@ Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac frin
   all in `contentId`.
 - Tests: a gain of 2 in one corner doubles the linear value there. One DNG per kind of data.
 
+**Part 1, done on 2026-12-28:** gain maps, the note, `AsShotWhiteXY`, noise profiles without noise of black, and `ProfileGainTableMap`. Image version 26.
+
+What three photos of a Galaxy S25 show (two of Expert RAW, one of the Pro mode), compared with the reference renderer of the DNG SDK:
+
+- They were read right. White balance, matrices and levels give the same picture as the SDK, on average within 1.5 of 255, when both use the same black. All four `GainMap` opcodes of each file are 1 everywhere and marked optional.
+- **Yellow, too saturated and too bright in the Pro mode is our standard curve**, on each channel alone (D3). The file has no curve of its own, and the
+  SDK gives the same yellow picture with its standard curve. Without a curve the SDK comes close to the JPEG of the phone: mean chroma in Oklab 0.042 against
+  0.040, with the curve 0.063. In Expert RAW the curve also raises the chroma, by 34 % and 18 %.
+- **The noise of the Pro mode is in the file.** On the grey wall it is 7 to 10 % of the value in red and green and 14 to 18 % in blue, and coarse, because the
+  phone has already demosaiced it. Files with finished colours get no noise reduction here.
+- The dark shadows of Expert RAW came from the `ProfileGainTableMap`, which was not read. In one photo it brightens dark areas by up to 1.43, and the mean
+  brightness is now that of the phone. In the other it only darkens, by 0.95 to 0.81, so that one is a little darker than before.
+
+Left for part 2, in the order of their effect on these photos:
+
+1. A rendering without our curve. "Colorimetric" of D5 as described keeps our curve, so it would not change the yellow of the Pro mode. It needs
+   a straight curve as a choice, or the curve on the brightness only, which D3 rejected for all photos but not for these.
+2. Noise reduction for finished colours. `Detail` starts from a mosaic. The noise model has to be measured on the photo, because the noise is no longer independent
+   from pixel to pixel, and the `NoiseProfile` of the Pro mode is about twice the real noise of a pixel.
+3. The two profile entries, tables with sRGB encoding, and files that are not scene-referred. None of the three photos needs them.
+
 ### K6. Numbers that must be honest (E9, E10, E11, E12, E14; D6, D7)
 
 - The three Canon models: approximate.
