@@ -242,6 +242,25 @@ TEST_F(DngFiles, AFileWithoutPreviewStillOpens)
     EXPECT_EQ(photos.readPreview(photo, 0).error().code, ErrorCode::NotFound);
 }
 
+TEST_F(DngFiles, AWhitePointIsReadInsteadOfTheNeutral)
+{
+    const auto info = photos.readInfo(save([](Directory & root) { root.remove(0xC628).fractions(0xC629, {0.4476, 0.4074}, 5); }));
+    ASSERT_TRUE(info) << info.error().message;
+    ASSERT_TRUE(info->as_shot_neutral);
+    const color::ColorTemperature white = color::asShotWhiteBalance(info->as_shot_neutral, info->own_profiles.front());
+    EXPECT_NEAR(white.temperature(), 2856.0f, 15.0f);
+    EXPECT_NEAR(white.tint(), 0.0f, 1.0f);
+}
+
+TEST_F(DngFiles, ANoiseProfileWithoutNoiseOfBlackIsUsed)
+{
+    const auto info = photos.readInfo(save([](Directory & root) { root.doubles(0xC761, {0.004, 0.0}); }));
+    ASSERT_TRUE(info) << info.error().message;
+    ASSERT_TRUE(info->noise);
+    EXPECT_FLOAT_EQ(info->noise->scale, 0.004f);
+    EXPECT_GT(info->noise->offset, 0.0f);
+}
+
 TEST_F(DngFiles, WithoutAsShotValueTheNeutralIsEmpty)
 {
     const auto info = photos.readInfo(save([](Directory & root) { root.remove(0xC628); }));

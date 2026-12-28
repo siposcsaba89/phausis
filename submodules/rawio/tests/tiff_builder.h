@@ -70,6 +70,17 @@ public:
             put32(data, std::bit_cast<uint32_t>(value));
         return add(tag, 11, uint32_t(values.size()), std::move(data));
     }
+    Directory & doubles(uint16_t tag, const std::vector<double> & values)
+    {
+        Bytes data;
+        for (double value : values)
+        {
+            const uint64_t bits = std::bit_cast<uint64_t>(value);
+            put32(data, uint32_t(bits));
+            put32(data, uint32_t(bits >> 32));
+        }
+        return add(tag, 12, uint32_t(values.size()), std::move(data));
+    }
     Directory & remove(uint16_t tag)
     {
         m_entries.erase(tag);

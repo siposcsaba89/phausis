@@ -32,6 +32,7 @@ namespace
 {
 const float SINGLE_TEMPERATURE = 5000.0f;
 const uint32 RECTANGULAR_LAYOUT = 1;
+const float NOISE_OF_BLACK = 1e-4f; /// a share of the other noise, for files that say 0, because the noise model needs some
 
 [[noreturn]] void unsupported(const char * message)
 {
@@ -423,6 +424,13 @@ model::PhotoInfo Dng::info()
         const dng_vector & neutral = negative.CameraNeutral();
         info.as_shot_neutral = Eigen::Vector3f(float(neutral[0]), float(neutral[1]), float(neutral[2]));
     }
+    else if (negative.HasCameraWhiteXY())
+    {
+        const dng_xy_coord & white = negative.CameraWhiteXY();
+        color::UserCameraProfile as_shot;
+        as_shot.updateCameraProfile(info.own_profiles.front(), Eigen::Vector2f(float(white.x), float(white.y)));
+        info.as_shot_neutral = as_shot.camera_white;
+    }
     if (negative.HasNoiseProfile())
     {
         const dng_noise_profile & profile = negative.NoiseProfile();
@@ -432,8 +440,12 @@ model::PhotoInfo Dng::info()
             noise.scale += float(profile.NoiseFunction(i).Scale() / profile.NumFunctions());
             noise.offset += float(profile.NoiseFunction(i).Offset() / profile.NumFunctions());
         }
-        if (noise.scale > 0.0f && noise.offset > 0.0f)
+        if (noise.scale > 0.0f && noise.offset >= 0.0f)
+        {
+            if (noise.offset == 0.0f)
+                noise.offset = NOISE_OF_BLACK * noise.scale;
             info.noise = noise;
+        }
     }
     const color::Rect2i & area = info.sensor.linearization.active_area;
     DngCorrections corrections = readCorrections(m_host, *m_stream, rawIfd(), negative, info.sensor.mosaic.pattern, {area.w, area.h});
