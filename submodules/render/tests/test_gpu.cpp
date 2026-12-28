@@ -1209,6 +1209,56 @@ TEST_F(GpuLight, TheStandardCurveKeepsTheHueAndHalfOfItInWarmColours)
         }
 }
 
+Eigen::Vector3d oklab(const Eigen::Vector3d & linear)
+{
+    const Eigen::Matrix3d to_cones{{0.4122214708, 0.5363325363, 0.0514459929}, {0.2119034982, 0.6806995451, 0.1073969566}, {0.0883024619, 0.2817188376, 0.6299787005}};
+    const Eigen::Matrix3d to_lab{{0.2104542553, 0.7936177850, -0.0040720468}, {1.9779984951, -2.4285922050, 0.4505937099}, {0.0259040371, 0.7827717662, -0.8086757660}};
+    return to_lab * (to_cones * linear).cwiseMax(0.0).unaryExpr([](double x) { return std::cbrt(x); });
+}
+
+TEST_F(GpuLight, ColoursAboveWhiteKeepLightnessAndHueAndTheOthersDoNotChange)
+{
+    const std::vector<Eigen::Vector3d> rows{{1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0.4, 0.05}, {0.1, 0.4, 1}, {1, 0.1, 0.9}, {0.6, 1, 0.3}};
+    const model::Size size{1024, int32_t(rows.size())};
+    const double scale = 2.5;
+    std::vector<uint16_t> colours;
+    for (const Eigen::Vector3d & row : rows)
+        for (int32_t x = 0; x < size.width; ++x)
+        {
+            for (const double value : row)
+                colours.push_back(uint16_t(std::lround(value * x / 1023.0 * 65535.0)));
+            colours.push_back(65535);
+        }
+    auto setup = withoutProfile(setupOf([](auto &) {}, size, {}, size));
+    setup.pro_photo_to_output = {float(scale), 0, 0, 0, float(scale), 0, 0, 0, float(scale)};
+    const std::vector<uint16_t> values = draw(*gpu.loadDemosaiced(size, colours), setup);
+    for (size_t y = 0; y < rows.size(); ++y)
+    {
+        double lightness_before = 0.0;
+        for (size_t x = 0; x < 1024; ++x)
+        {
+            const Eigen::Vector3d wanted = rows[y] * scale * double(x) / 1023.0;
+            const size_t at = (y * 1024 + x) * 3;
+            const Eigen::Vector3d shown(fromSrgb(values[at]), fromSrgb(values[at + 1]), fromSrgb(values[at + 2]));
+            const Eigen::Vector3d lab = oklab(wanted), result = oklab(shown);
+            ASSERT_GE(result.x(), lightness_before - 1e-3) << x << ", " << y;
+            lightness_before = result.x();
+            if (wanted.maxCoeff() < 0.999)
+                ASSERT_LT((shown - wanted).cwiseAbs().maxCoeff(), 2e-3) << x << ", " << y;
+            else if (lab.x() >= 1.0)
+                ASSERT_GE(shown.minCoeff(), 0.999) << x << ", " << y;
+            else
+            {
+                ASSERT_NEAR(shown.maxCoeff(), 1.0, 5e-3) << x << ", " << y;
+                ASSERT_NEAR(result.x(), lab.x(), 2e-3) << x << ", " << y;
+                ASSERT_LT(std::abs(result.y() * lab.z() - result.z() * lab.y()), 2e-3 * lab.tail<2>().norm()) << x << ", " << y;
+            }
+            if (y == 0)
+                ASSERT_LT(shown.maxCoeff() - shown.minCoeff(), 1e-4) << x;
+        }
+    }
+}
+
 TEST_F(GpuLight, BlackMakesNoStepInTheChromaOfStrongColours)
 {
     const model::Size size{1024, 16};
