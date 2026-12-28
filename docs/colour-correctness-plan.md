@@ -204,6 +204,9 @@ Open after a review of the before and after pictures (2026-12-28), to do before 
    of light from a slightly blurred picture.
 4. Whites above 0 at a negative exposure brightens the middle tones by 0.6 to 1.05 EV, nearly like the exposure slider.
 5. Without a look and with the repair on, the core of the sun is a flat 242 of 255 at -2 EV.
+6. Noise reduction of cameras with small pixels is a little too strong: the water in the photo of the Fujifilm X20 loses its fine ripples. Lower
+   the gain for brightness detail (`noise_model.cpp`), which is about 2.9 there. A missing crop factor (-1) needs a check of its own in `lens_list.cpp`.
+7. A photo brightened by 3 EV with Highlights at -100 looks a little paler and flatter in the trees since K6. Tune `SMALLEST_VARIANCE` in `light_base.cpp`.
 
 Not judged: moderate edits (-1 EV, Blacks -20 to -30), Blacks above 0, and pictures at full size.
 
