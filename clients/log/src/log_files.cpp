@@ -10,6 +10,10 @@
 #include "append.h"
 #ifdef _WIN32
 #include <Windows.h>
+#else
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -46,7 +50,12 @@ bool isInUse(const fs::path & log)
     CloseHandle(file);
     return false;
 #else
-    return true;
+    const int file = ::open(log.c_str(), O_RDONLY | O_CLOEXEC);
+    if (file < 0)
+        return true;
+    const bool is_locked = ::flock(file, LOCK_EX | LOCK_NB) != 0;
+    ::close(file);
+    return is_locked;
 #endif
 }
 

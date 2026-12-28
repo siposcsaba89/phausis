@@ -10,6 +10,12 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <Windows.h>
+#else
+#include <climits>
+#include <clocale>
+#include <cwchar>
+#include <cwctype>
+#include <locale.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -63,13 +69,32 @@ model::Result<fs::path> checkedName(const std::string & name, std::string_view e
 }
 fs::path::string_type nameKey(const fs::path & name)
 {
-    fs::path::string_type key = name.native();
 #ifdef _WIN32
+    fs::path::string_type key = name.native();
     if (!key.empty())
         LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_UPPERCASE, name.c_str(), int(key.size()), key.data(), int(key.size()), nullptr,
             nullptr, 0);
 #else
-    std::ranges::transform(key, key.begin(), [](unsigned char c) { return char(c < 0x80 ? std::toupper(c) : c); });
+    static const locale_t UTF8 = ::newlocale(LC_CTYPE_MASK, "C.UTF-8", nullptr);
+    const locale_t before = ::uselocale(UTF8);
+    const std::string & text = name.native();
+    std::string key;
+    std::mbstate_t state{};
+    for (size_t i = 0; i < text.size();)
+    {
+        wchar_t c;
+        const size_t size = std::mbrtowc(&c, text.data() + i, text.size() - i, &state);
+        if (size == 0 || size > text.size() - i)
+        {
+            state = {};
+            key += text[i++];
+            continue;
+        }
+        char upper[MB_LEN_MAX];
+        key.append(upper, std::wcrtomb(upper, wchar_t(std::towupper(wint_t(c))), &state));
+        i += size;
+    }
+    ::uselocale(before);
 #endif
     return key;
 }

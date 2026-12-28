@@ -548,6 +548,14 @@ model::Result<std::vector<Subfolder>> readSubfolders(const fs::path & folder)
     return result;
 }
 
+std::optional<std::chrono::local_seconds> toLocalTime(time_t time)
+{
+    tm shown;
+    if (!::localtime_r(&time, &shown))
+        return std::nullopt;
+    return std::chrono::local_seconds(std::chrono::seconds(::timegm(&shown)));
+}
+
 model::Result<std::vector<ListedFile>> readFolder(const fs::path & folder)
 {
     std::error_code error;
@@ -555,16 +563,16 @@ model::Result<std::vector<ListedFile>> readFolder(const fs::path & folder)
     for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
     {
         std::error_code ignored;
-        struct stat info;
-        if (it->is_symlink(ignored) || ::stat(it->path().c_str(), &info) != 0)
+        struct statx info;
+        if (it->is_symlink(ignored) || ::statx(AT_FDCWD, it->path().c_str(), 0, STATX_BASIC_STATS | STATX_BTIME, &info) != 0)
             continue;
-        ListedFile file{it->path().filename(), S_ISDIR(info.st_mode), uint64_t(info.st_size)};
+        ListedFile file{it->path().filename(), S_ISDIR(info.stx_mode), info.stx_size};
         const fs::file_time_type changed = it->last_write_time(ignored);
         if (!ignored)
             file.times.modified = changed.time_since_epoch().count();
-        tm shown;
-        if (::localtime_r(&info.st_mtime, &shown))
-            file.modified = std::chrono::local_seconds(std::chrono::seconds(::timegm(&shown)));
+        if (info.stx_mask & STATX_BTIME)
+            file.created = toLocalTime(info.stx_btime.tv_sec);
+        file.modified = toLocalTime(info.stx_mtime.tv_sec);
         result.push_back(std::move(file));
     }
     if (error)

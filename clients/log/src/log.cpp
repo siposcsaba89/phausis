@@ -13,6 +13,9 @@
 #include "append.h"
 #include "catch_crashes.h"
 #include "log/log_files.h"
+#ifndef _WIN32
+#include <sys/file.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -70,8 +73,11 @@ std::string utf8(const fs::path & path)
     return {text.begin(), text.end()};
 }
 
-void repeatFacts(const spdlog::filename_t &, std::FILE * file)
+void beginFile(const spdlog::filename_t &, std::FILE * file)
 {
+#ifndef _WIN32
+    ::flock(::fileno(file), LOCK_SH); // tells other programs that this log is in use
+#endif
     for (const std::string & fact : facts())
         std::fprintf(file, "%s\n", fact.c_str());
 }
@@ -94,7 +100,7 @@ void start(const Options & options)
             sinks.back()->set_level(spdlog::level::warn);
         }
         spdlog::file_event_handlers handlers;
-        handlers.after_open = repeatFacts;
+        handlers.after_open = beginFile;
         sinks.push_back(std::make_shared<spdlog::sinks::rotating_file_sink_mt>(file.native(), HALF_LOG, 1, false, handlers));
         const std::lock_guard lock(current().mutex);
         current().logger = loggerWith(std::move(sinks));

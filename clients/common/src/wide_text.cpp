@@ -4,6 +4,11 @@
 #include <cwctype>
 #ifdef _WIN32
 #include <Windows.h>
+#else
+#include <cwchar>
+#include <filesystem>
+#include <locale.h>
+#include <wctype.h>
 #endif
 
 namespace common
@@ -29,26 +34,44 @@ std::wstring lowerCase(std::wstring text)
     return text;
 }
 #else
-// One character for each byte, which is enough to compare names.
+namespace
+{
+locale_t utf8Locale()
+{
+    static const locale_t LOCALE = ::newlocale(LC_CTYPE_MASK, "C.UTF-8", nullptr);
+    return LOCALE;
+}
+}
+
 std::wstring toWide(std::string_view utf8)
 {
+    const locale_t before = ::uselocale(utf8Locale());
     std::wstring text;
-    for (const char c : utf8)
-        text += wchar_t(static_cast<unsigned char>(c));
+    std::mbstate_t state{};
+    for (size_t i = 0; i < utf8.size();)
+    {
+        wchar_t c = L'\0';
+        const size_t size = std::mbrtowc(&c, utf8.data() + i, utf8.size() - i, &state);
+        const bool is_damaged = size > utf8.size() - i;
+        if (is_damaged)
+            state = {};
+        text += is_damaged ? L'?' : c;
+        i += is_damaged || size == 0 ? 1 : size;
+    }
+    ::uselocale(before);
     return text;
 }
 
 std::string toUtf8(const std::wstring & text)
 {
-    std::string utf8;
-    for (const wchar_t c : text)
-        utf8 += char(c);
-    return utf8;
+    return std::filesystem::path(text).string();
 }
 
 std::wstring lowerCase(std::wstring text)
 {
-    std::ranges::transform(text, text.begin(), [](wchar_t c) { return c < 128 ? wchar_t(std::towlower(wint_t(c))) : c; });
+    const locale_t locale = utf8Locale();
+    if (locale)
+        std::ranges::transform(text, text.begin(), [&](wchar_t c) { return wchar_t(::towlower_l(wint_t(c), locale)); });
     return text;
 }
 #endif
