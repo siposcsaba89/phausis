@@ -1,7 +1,11 @@
 #include "system/system.h"
 #include "system/title_bar.h"
 
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <utility>
 #include <time.h>
@@ -13,6 +17,7 @@ namespace desktop::system
 namespace
 {
 constexpr float EDGE = 5.0f;
+constexpr Uint32 BUTTON_CHECK = 10; /// milliseconds
 
 bool isWayland()
 {
@@ -117,6 +122,82 @@ bool hasSparePower()
 
 struct TitleBar::Native
 {
+    struct Click
+    {
+        Uint64 time = 0; /// nanoseconds
+        float x = 0.0f, y = 0.0f; /// on the desktop, because the window can move with the mouse
+    };
+    static inline std::optional<Click> last_click;
+
+    static double hint(const char * name, double otherwise)
+    {
+        const char * value = SDL_GetHint(name);
+        return value ? std::atof(value) : otherwise;
+    }
+
+    static bool isNear(float x, float y)
+    {
+        const double radius = hint(SDL_HINT_MOUSE_DOUBLE_CLICK_RADIUS, 32.0); // as SDL has it
+        return std::hypot(x - last_click->x, y - last_click->y) <= radius;
+    }
+
+    /// The window manager moves the window as long as the button is down, and could refuse another size until then.
+    static void SDLCALL finishDoubleClick(void * id)
+    {
+        SDL_Window * const window = SDL_GetWindowFromID(SDL_WindowID(reinterpret_cast<uintptr_t>(id)));
+        float x = 0.0f, y = 0.0f;
+        const bool is_down = SDL_GetGlobalMouseState(&x, &y) & SDL_BUTTON_LMASK;
+        if (!window || !last_click)
+            return;
+        if (is_down)
+        {
+            waitForButton(id);
+            return;
+        }
+        if (isNear(x, y))
+            SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED ? SDL_RestoreWindow(window) : SDL_MaximizeWindow(window);
+        last_click.reset();
+    }
+
+    static void waitForButton(void * id)
+    {
+        SDL_AddTimer(BUTTON_CHECK, [](void * data, SDL_TimerID, Uint32) -> Uint32 {
+            SDL_RunOnMainThread(finishDoubleClick, data, false);
+            return 0;
+        }, id);
+    }
+
+    static bool SDLCALL onEvent(void * data, SDL_Event * event)
+    {
+        const TitleBar & bar = *static_cast<const TitleBar *>(data);
+        SDL_Window * const window = static_cast<SDL_Window *>(bar.m_window);
+        const SDL_WindowID id = SDL_GetWindowID(window);
+        const auto is_on_bar = [&](float x, float y) {
+            const SDL_Point point{int(x), int(y)};
+            return hitTest(window, &point, data) == SDL_HITTEST_DRAGGABLE;
+        };
+        if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN && event->button.windowID == id &&
+            event->button.button == SDL_BUTTON_RIGHT && is_on_bar(event->button.x, event->button.y))
+            SDL_ShowWindowSystemMenu(window, int(event->button.x), int(event->button.y));
+        if (event->type != SDL_EVENT_WINDOW_HIT_TEST || event->window.windowID != id)
+            return true;
+        float x = 0.0f, y = 0.0f;
+        SDL_GetMouseState(&x, &y);
+        if (!is_on_bar(x, y))
+        {
+            last_click.reset();
+            return true;
+        }
+        SDL_GetGlobalMouseState(&x, &y);
+        const Uint64 now = SDL_GetTicksNS();
+        const double longest = hint(SDL_HINT_MOUSE_DOUBLE_CLICK_TIME, 500.0); // as SDL has it
+        const bool is_double = last_click && double(now - last_click->time) <= longest * SDL_NS_PER_MS && isNear(x, y);
+        last_click = Click{now, x, y};
+        if (is_double)
+            waitForButton(reinterpret_cast<void *>(uintptr_t(id)));
+        return true;
+    }
+
     static SDL_HitTestResult SDLCALL hitTest(SDL_Window * window, const SDL_Point * point, void * data)
     {
         const TitleBar & bar = *static_cast<const TitleBar *>(data);
@@ -154,6 +235,7 @@ bool TitleBar::install(SDL_Window * window, std::function<Area(int x, int y)> ar
     if (!SDL_SetWindowHitTest(window, Native::hitTest, this))
         return false;
     m_window = window;
+    SDL_AddEventWatch(Native::onEvent, this);
     if (SDL_SetWindowBordered(window, false))
         return true;
     remove();
@@ -163,7 +245,10 @@ bool TitleBar::install(SDL_Window * window, std::function<Area(int x, int y)> ar
 void TitleBar::remove()
 {
     if (m_window)
+    {
+        SDL_RemoveEventWatch(Native::onEvent, this);
         SDL_SetWindowHitTest(static_cast<SDL_Window *>(m_window), nullptr, nullptr);
+    }
     m_window = nullptr;
 }
 
