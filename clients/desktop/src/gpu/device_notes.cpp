@@ -50,7 +50,7 @@ void noteDevices(std::span<const DeviceInfo> devices, const DeviceInfo * chosen)
 {
     for (const DeviceInfo & device : devices)
         logging::fact(std::format("Graphics{}: {}, {}{}", &device == chosen ? ", chosen" : "", device.name,
-            device.version >= VK_API_VERSION_1_2 ? describe(device) : "older than Vulkan 1.2",
+            device.version >= VK_API_VERSION_1_1 ? describe(device) : "older than Vulkan 1.1",
             device.family == DeviceInfo::NO_FAMILY ? ", cannot show this window" : ""));
 }
 }

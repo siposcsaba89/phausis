@@ -70,6 +70,19 @@ TEST(ChooseDevice, PrefersTheOneThatRunsTheKernels)
     EXPECT_EQ(gpu::chooseDevice(devices), &devices[0]);
 }
 
+TEST(ChooseDevice, TakesVulkan11OnlyWithTimelinesAndWhenNothingNewerRunsTheKernels)
+{
+    std::vector devices{device("integrated", VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, true),
+                        device("older card", VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, true)};
+    devices[1].version = VK_API_VERSION_1_1;
+    EXPECT_FALSE(gpu::isUsable(devices[1]));
+    devices[1].extensions.insert(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME);
+    EXPECT_TRUE(gpu::isUsable(devices[1]));
+    EXPECT_EQ(gpu::chooseDevice(devices), &devices[0]);
+    devices[0].runs_kernels = false;
+    EXPECT_EQ(gpu::chooseDevice(devices), &devices[1]);
+}
+
 TEST(ChooseDevice, TheChosenOneIsUsedWhenItCanBe)
 {
     std::vector devices{device("integrated", VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, true),

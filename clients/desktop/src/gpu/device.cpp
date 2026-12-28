@@ -5,6 +5,7 @@
 #include <format>
 #include <iterator>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <SDL3/SDL_stdinc.h>
 #include <napalm/napalm.h>
@@ -38,7 +39,7 @@ bool hasValidationLayer()
     });
 }
 
-std::pair<bool, int> rank(const DeviceInfo & device, bool saves_energy)
+std::tuple<bool, bool, int> rank(const DeviceInfo & device, bool saves_energy)
 {
     const auto speed = [&] {
         switch (device.type)
@@ -49,7 +50,7 @@ std::pair<bool, int> rank(const DeviceInfo & device, bool saves_energy)
         default: return 1;
         }
     };
-    return {device.runs_kernels, speed()};
+    return {device.runs_kernels, device.version >= VK_API_VERSION_1_2, speed()};
 }
 
 bool isChoice(const DeviceInfo & device)
@@ -65,11 +66,14 @@ DeviceInfo describe(VkPhysicalDevice device, VkSurfaceKHR surface)
     info.name = basic.deviceName;
     info.version = basic.apiVersion;
     info.type = basic.deviceType;
-    if (info.version >= VK_API_VERSION_1_2)
+    if (info.version >= VK_API_VERSION_1_1)
     {
         VkPhysicalDeviceIDProperties ids{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
         VkPhysicalDeviceDriverProperties driver{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES, .pNext = &ids};
-        VkPhysicalDeviceProperties2 all{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &driver};
+        const bool names_driver = info.version >= VK_API_VERSION_1_2 ||
+            napalm::vulkan::hasExtension(device, VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME);
+        VkPhysicalDeviceProperties2 all{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+            .pNext = names_driver ? static_cast<void *>(&driver) : &ids};
         vkGetPhysicalDeviceProperties2(device, &all);
         info.driver = std::format("{} {}", driver.driverName, driver.driverInfo);
         for (const uint8_t byte : ids.deviceUUID)
@@ -101,7 +105,9 @@ DeviceInfo describe(VkPhysicalDevice device, VkSurfaceKHR surface)
 
 bool isUsable(const DeviceInfo & device)
 {
-    return device.version >= VK_API_VERSION_1_2 && device.family != DeviceInfo::NO_FAMILY &&
+    const bool has_timelines = device.version >= VK_API_VERSION_1_2 ||
+        (device.version >= VK_API_VERSION_1_1 && device.extensions.contains(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME));
+    return has_timelines && device.family != DeviceInfo::NO_FAMILY &&
         device.extensions.contains(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 }
 
@@ -134,8 +140,8 @@ Instance::Instance(std::vector<const char *> extensions, bool validation)
 {
     if (volkInitialize() != VK_SUCCESS)
         throw Failure("the graphics driver does not support Vulkan");
-    if (volkGetInstanceVersion() < VK_API_VERSION_1_2)
-        throw Failure("the graphics driver is older than Vulkan 1.2");
+    if (volkGetInstanceVersion() < VK_API_VERSION_1_1)
+        throw Failure("the graphics driver is older than Vulkan 1.1");
 
     std::vector<const char *> layers;
     m_validating = validation && hasValidationLayer();
@@ -220,6 +226,18 @@ Device::Device(const Instance & instance, const DeviceInfo & info) :
         .timelineSemaphore = VK_TRUE};
     napalm::vulkan::KernelFeatures with_kernels(m_info.handle);
     with_kernels.version_1_2.timelineSemaphore = VK_TRUE;
+    VkPhysicalDeviceTimelineSemaphoreFeatures timelines{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES,
+        .timelineSemaphore = VK_TRUE};
+    const bool is_1_1 = m_info.version < VK_API_VERSION_1_2;
+    if (is_1_1)
+    {
+        extensions.push_back(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME);
+        with_kernels.integers_8.pNext = &timelines;
+    }
+    if (m_info.runs_kernels)
+        extensions.insert(extensions.end(), with_kernels.extensions.begin(), with_kernels.extensions.end());
+    const void * window_features = is_1_1 ? static_cast<const void *>(&timelines) : &only_window;
     const float priority = 1.0f;
     std::vector<VkDeviceQueueCreateInfo> queues;
     for (const uint32_t family : std::set{m_info.family, m_info.runs_kernels ? m_info.kernel_family : m_info.family})
@@ -228,13 +246,18 @@ Device::Device(const Instance & instance, const DeviceInfo & info) :
             .queueCount = 1,
             .pQueuePriorities = &priority});
     const VkDeviceCreateInfo device_info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-        .pNext = m_info.runs_kernels ? static_cast<const void *>(&with_kernels.basic) : &only_window,
+        .pNext = m_info.runs_kernels ? &with_kernels.basic : window_features,
         .queueCreateInfoCount = uint32_t(queues.size()),
         .pQueueCreateInfos = queues.data(),
         .enabledExtensionCount = uint32_t(extensions.size()),
         .ppEnabledExtensionNames = extensions.data()};
     check(vkCreateDevice(m_info.handle, &device_info, nullptr, &m_device), "starting the graphics chip");
     volkLoadDevice(m_device);
+    if (is_1_1)
+    {
+        vkGetSemaphoreCounterValue = vkGetSemaphoreCounterValueKHR;
+        vkWaitSemaphores = vkWaitSemaphoresKHR;
+    }
     vkGetDeviceQueue(m_device, m_info.family, 0, &m_queue);
     if (m_info.runs_kernels)
     {
@@ -257,7 +280,7 @@ Device::Device(const Instance & instance, const DeviceInfo & info) :
         .preferredLargeHeapBlockSize = 32ull << 20,
         .pVulkanFunctions = &functions,
         .instance = instance,
-        .vulkanApiVersion = VK_API_VERSION_1_2};
+        .vulkanApiVersion = is_1_1 ? VK_API_VERSION_1_1 : VK_API_VERSION_1_2};
     if (vkCreateSemaphore(m_device, &semaphore, nullptr, &m_timeline) != VK_SUCCESS ||
         vmaCreateAllocator(&allocator, &m_allocator) != VK_SUCCESS)
     {

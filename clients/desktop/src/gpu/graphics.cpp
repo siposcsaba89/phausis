@@ -13,7 +13,7 @@ DeviceInfo chooseFor(const Instance & instance, VkSurfaceKHR surface, const Grap
     const DeviceInfo * chosen = chooseDevice(devices, options.chip, options.saves_energy);
     noteDevices(devices, chosen);
     if (!chosen)
-        throw Failure("no graphics chip supports Vulkan 1.2 for this window");
+        throw Failure("no graphics chip supports Vulkan 1.2, or 1.1 with timeline semaphores, for this window");
     return *chosen;
 }
 
