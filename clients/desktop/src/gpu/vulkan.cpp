@@ -6,6 +6,8 @@ namespace desktop::gpu
 {
 void check(VkResult result, const char * action)
 {
+    if (result == VK_ERROR_SURFACE_LOST_KHR)
+        throw SurfaceLost(std::format("{} failed, because the window has lost its surface", action));
     if (result != VK_SUCCESS)
         throw Failure(std::format("{} failed with Vulkan error {}", action, int(result)));
 }

@@ -24,6 +24,8 @@ public:
     bool draw(model::Size window, const std::function<void()> & paint);
     /// The window has another size.
     void resize();
+    /// Without one nothing can be drawn. The old one must still exist.
+    void setSurface(VkSurfaceKHR surface);
     /// Until the graphics chip has finished the last frame.
     void waitForFrame() const;
     model::Size size() const;
@@ -66,6 +68,7 @@ private:
 
     OwnedSwapchain m_swapchain;
     bool m_outdated = true;
+    bool m_is_turned_later = false; /// by the system, which then calls each frame suboptimal
     VkExtent2D m_size{};
     Image m_samples;
     Image m_mask;

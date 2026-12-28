@@ -10,6 +10,12 @@ namespace
 constexpr uint64_t LONGEST_WAIT = 1'000'000'000;
 constexpr int ATTEMPTS = 4;
 constexpr uint32_t IMAGES = 3;
+
+VkCompositeAlphaFlagBitsKHR opaque(const VkSurfaceCapabilitiesKHR & can)
+{
+    return can.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR :
+        VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+}
 }
 
 VkFormat Screen::chooseFormat(VkPhysicalDevice device, VkSurfaceKHR surface)
@@ -53,6 +59,16 @@ Screen::~Screen()
 
 void Screen::resize()
 {
+    m_outdated = true;
+}
+
+void Screen::setSurface(VkSurfaceKHR surface)
+{
+    m_device.waitForAll();
+    if (!isDrawingToImage())
+        destroyTargets();
+    m_swapchain = {};
+    m_surface = surface;
     m_outdated = true;
 }
 
@@ -110,10 +126,9 @@ bool Screen::createSwapchain(model::Size window)
     const VkPhysicalDevice physical = m_device.info().handle;
     VkSurfaceCapabilitiesKHR can;
     check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, m_surface, &can), "asking for the size of the window");
-    VkExtent2D size = can.currentExtent;
-    if (size.width == UINT32_MAX)
-        size = {std::clamp(uint32_t(window.width), can.minImageExtent.width, can.maxImageExtent.width),
-                std::clamp(uint32_t(window.height), can.minImageExtent.height, can.maxImageExtent.height)};
+    // Not the current size, which is still the old one on Android when the device was turned.
+    const VkExtent2D size{std::clamp(uint32_t(window.width), can.minImageExtent.width, can.maxImageExtent.width),
+        std::clamp(uint32_t(window.height), can.minImageExtent.height, can.maxImageExtent.height)};
     if (size.width == 0 || size.height == 0)
         return false;
 
@@ -127,6 +142,10 @@ bool Screen::createSwapchain(model::Size window)
             if (std::ranges::contains(modes, fast))
                 mode = fast;
 
+    const VkSurfaceTransformFlagBitsKHR transform = can.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR ?
+        VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : can.currentTransform;
+    m_is_turned_later = transform != can.currentTransform;
+
     m_device.waitForAll();
     destroyTargets();
     const OwnedSwapchain old = std::move(m_swapchain);
@@ -139,8 +158,8 @@ bool Screen::createSwapchain(model::Size window)
         .imageExtent = size,
         .imageArrayLayers = 1,
         .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
-        .preTransform = can.currentTransform,
-        .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+        .preTransform = transform,
+        .compositeAlpha = opaque(can),
         .presentMode = mode,
         .clipped = VK_TRUE,
         .oldSwapchain = old};
@@ -168,7 +187,7 @@ bool Screen::acquire(const Frame & frame, model::Size window)
             &m_target);
         if (result == VK_SUCCESS)
             return true;
-        m_outdated = true;
+        m_outdated = result != VK_SUBOPTIMAL_KHR || !m_is_turned_later;
         if (result == VK_SUBOPTIMAL_KHR)
             return true;
         if (result != VK_ERROR_OUT_OF_DATE_KHR && result != VK_TIMEOUT && result != VK_NOT_READY)
@@ -249,9 +268,9 @@ void Screen::present()
         .pSwapchains = m_swapchain.address(),
         .pImageIndices = &m_target};
     const VkResult result = m_device.present(info);
-    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || (result == VK_SUBOPTIMAL_KHR && !m_is_turned_later))
         m_outdated = true;
-    else
+    else if (result != VK_SUBOPTIMAL_KHR)
         check(result, "showing the window");
     system::waitForCompositor();
 }

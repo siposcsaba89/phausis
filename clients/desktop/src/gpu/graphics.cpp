@@ -54,15 +54,16 @@ model::Result<std::unique_ptr<Graphics>> Graphics::create(SDL_Window * window, c
 }
 
 Graphics::Graphics(SDL_Window * window, const GraphicsOptions & options) :
+    m_window(window),
     m_instance(system::surfaceExtensions(window), options.validation),
-    m_surface(m_instance, window),
-    m_device(m_instance, chooseFor(m_instance, m_surface, options)),
-    m_format(Screen::chooseFormat(m_device.info().handle, m_surface)),
+    m_surface(std::in_place, m_instance, window),
+    m_device(m_instance, chooseFor(m_instance, *m_surface, options)),
+    m_format(Screen::chooseFormat(m_device.info().handle, *m_surface)),
     m_renderer(m_device, m_format),
     m_display(m_device.info().runs_kernels && options.shares_pictures ? std::make_shared<DisplayPictures>(m_device) : nullptr),
     m_pictures(m_device, m_renderer),
     m_thumbnails(m_device, m_renderer),
-    m_screen(m_device, m_surface, m_format, m_renderer, m_pictures)
+    m_screen(m_device, *m_surface, m_format, m_renderer, m_pictures)
 {
     if (!m_display)
         m_instance.shareFunctionsWithKernels();
@@ -76,9 +77,31 @@ Graphics::~Graphics()
 model::Result<bool> Graphics::draw(model::Size window, const std::function<void()> & paint)
 {
     return withoutExceptions([&] {
-        m_thumbnails.upload();
-        return m_screen.draw(window, paint);
+        try
+        {
+            if (!m_surface)
+                openWindow();
+            m_thumbnails.upload();
+            return m_screen.draw(window, paint);
+        }
+        catch (const SurfaceLost &)
+        {
+            leaveWindow();
+            return false;
+        }
     });
+}
+
+void Graphics::openWindow()
+{
+    m_surface.emplace(m_instance, m_window);
+    m_screen.setSurface(*m_surface);
+}
+
+void Graphics::leaveWindow()
+{
+    m_screen.setSurface(nullptr);
+    m_surface.reset();
 }
 
 model::Result<void> Graphics::show(Picture picture, PictureSide side)
@@ -119,7 +142,7 @@ Device & Graphics::device()
 
 std::vector<DeviceInfo> Graphics::choices() const
 {
-    return choicesOf(m_instance.devices(m_surface));
+    return m_surface ? choicesOf(m_instance.devices(*m_surface)) : std::vector<DeviceInfo>();
 }
 
 UiRenderer & Graphics::renderer()

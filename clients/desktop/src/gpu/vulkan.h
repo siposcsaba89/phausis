@@ -13,6 +13,13 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+/// The window has to be opened again for drawing.
+class SurfaceLost : public Failure
+{
+public:
+    using Failure::Failure;
+};
+
 void check(VkResult result, const char * action);
 
 /// A Vulkan object that is destroyed with its owner.

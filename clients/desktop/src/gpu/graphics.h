@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -35,8 +36,10 @@ public:
     Graphics(const Graphics &) = delete;
     Graphics & operator=(const Graphics &) = delete;
 
-    /// See Screen::draw().
+    /// See Screen::draw(). Also false when the window has just lost its surface. The next call opens it again.
     model::Result<bool> draw(model::Size window, const std::function<void()> & paint);
+    /// Before the system takes the surface of the window away.
+    void leaveWindow();
     model::Result<void> show(Picture picture, PictureSide side = PictureSide::Edited);
     /// Gives back its memory.
     model::Result<void> hide(PictureSide side);
@@ -69,8 +72,11 @@ private:
 
     Graphics(SDL_Window * window, const GraphicsOptions & options);
 
+    void openWindow();
+
+    SDL_Window * m_window;
     Instance m_instance;
-    Surface m_surface;
+    std::optional<Surface> m_surface;
     Device m_device;
     VkFormat m_format;
     UiRenderer m_renderer;
