@@ -2,7 +2,7 @@
 
 Written on 2026-12-28 and changed after two reviews on the same day. Done so far: A1 except for the card reader, A2, A3, A4, E1a and a part
 of E1b. A5 is measured from the cable, but not inside the app, because the tablet refused the installation. The core runs on the tablet. See
-[What A5 found](#what-a5-found). There is no window yet.
+[What A5 found](#what-a5-found). The desktop window runs there as an app since B1, see [The window on Android](#the-window-on-android).
 
 ## Goal
 
@@ -203,7 +203,7 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | E1b | Linear DNG files: everything that expects a mosaic | E1a | Each tool works or says why not |
 | E1c | Corrections in the Bayer files of phones | Sample files | No dark corners |
 | E2 | One way to read and write photos, on the desktop | G2 of the [gallery plan](gallery-plan.md) | Nothing gives a path to the system past `core::FileSystem`, and opening is as fast as before |
-| B1 | The window: permission for all files, rotation, pace of the frames, resources from the package, the present desktop layout | A5 | The editor runs on the tablet with a mouse, in both directions |
+| B1 (built, being tried on the tablet) | The window: permission for all files, rotation, pace of the frames, resources from the package, the present desktop layout | A5 | The editor runs on the tablet with a mouse, in both directions |
 | B2 | Going to the background and back, saving at that moment | B1 | A change made just before switching to another program is there after a new start |
 | B3a | Files with the permission: cards, USB drives, times for 1,000 photos | B1 | The gallery works with a real folder of the owner |
 | B3b | Files of picked folders, only needed for Google Play | E2, B3a | The same photos open without the permission |
@@ -270,7 +270,8 @@ export TMPDIR=$PWD/tmp HOME=$PWD/home XDG_DATA_HOME=$PWD/home/data XDG_CACHE_HOM
 bin/core_tests
 ```
 
-The tests of the window are not built for Android. `GpuBorrowedMemory` is skipped without `VK_EXT_external_memory_host`, and `GpuRendererMemory` runs only
+`desktop_tests` also needs `clients/desktop/ui`, `src` and `tests`, `clients/android/src` and `manual` in the folder of step 3. The window itself has no
+tests on Android. `GpuBorrowedMemory` is skipped without `VK_EXT_external_memory_host`, and `GpuRendererMemory` runs only
 on Windows. All others pass.
 
 To compare pictures, export the same photos on both as TIFF with 16 bits. JPEG hides small errors behind those of its compression.
@@ -344,6 +345,40 @@ pixels, because the compression rounds once more.
 
 **Times seen,** started over the cable, not a measurement: one photo from the start of the program to the finished JPEG 4.4 s (Z 6), 1.9 s (EOS R6) and 4.8 s (X-T2).
 The first use of a kernel costs up to 0.3 s for its compilation.
+
+## The window on Android
+
+`clients/android` makes the app `com.pixellight.app` from `clients/desktop`. SDL's Java files come from the source of the same SDL version that vcpkg has built,
+because SDL refuses to start with others. After `cmake` has built the targets `pixellight_app` and `measure`:
+
+```sh
+sh clients/android/build_app.sh <repository>/build/release-android E:/tools/android-debug-key
+```
+
+- **Installing** on the owner's tablet: copy `app/PixelLight.apk` to `/sdcard/PixelLight-test` and tap it in the file manager. `adb install` is refused there.
+- **Files of the program** are copied from the package to the private storage once after each installation, because our libraries open them as ordinary files.
+  They go into the package with `jar`: `aapt2` writes `\` into their names on Windows, and Android does not find them.
+- **The window** comes and goes with the app. `Graphics::leaveWindow()` gives it back, and the next frame opens it again. Its size is the one SDL tells,
+  because the driver may still tell the old one after the tablet was turned.
+- **Leaving the screen** ends a drag and saves at once (`Workspace::saveNow()`). An edit was still there when the app was killed 0.7 s later.
+- **Fingers:** `TouchGesture` decides once for each touch, after 12 dp, whether it scrolls or moves something, and presses nothing before. An element says with the
+  attribute `touch` what a finger can move there: `sideways` for sliders, `free` for photos and frames. The touch code of RmlUi presses at once, which would change a slider
+  whenever somebody scrolls. A pen is still a mouse.
+- **While a slider moves** the picture has at most 1.75 megapixels (`pictureSize()`), on Android only.
+- **Off or explained:** deleting (no recycle bin yet), showing a file in a file manager, finding cameras and cards. A card can be chosen as a folder.
+- **An emulator** with an ARM64 app and the graphics card of the computer is good for trying everything except speed, memory and the driver.
+
+**Measured inside the app** on the tablet, median, with the core alone (`MeasureActivity` is part of the app):
+
+| | EOS R6 | ILCE-7M4 | X-T5 | GFX100S |
+|---|---|---|---|---|
+| First picture | 443 ms | 655 ms | 947 ms | 1.8 s |
+| Finished picture | 2.8 s | 4.5 s | 6.2 s | 13.0 s |
+
+A slider step takes 39 to 41 ms at 3200 x 2133 and 9 to 14 ms at half of that, as from the cable. The window shows its first frame 0.3 s after the start. The GFX100S opened
+twice in the real app; at least 1.35 GB of the tablet stayed available. Android ended the app once (`LOW_MEMORY`) with this photo while another program calculated one of the same size.
+
+**Still missing:** the reaction to little memory and the back button inside the program (B2), handles large enough for fingers (C1), the licences in the About page (D1).
 
 ## What A5 found
 
