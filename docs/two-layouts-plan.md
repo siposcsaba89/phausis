@@ -65,7 +65,7 @@ Each step is merged alone. T is for touch, P for picked folders.
 | P1 (done, see below) | **One file system for photo folders, and a test that counts.** The eight private `DiskFileSystem` and the nine questions of the clients use the one of `Program`. `FileSystem` gets "is this a folder". A new test searches the source for direct access outside a list of allowed files | It is on the desktop, away from the design, and it makes "nothing past `core::FileSystem`" (E2) a number that only goes down | `photo_listing.cpp`, `gallery.cpp`, `editor.cpp`, `application.cpp:194-217,572-625`, `core/file_system.*`, `cli/src/run.cpp`, `mcp/src/main.cpp`, one new test | The new test, and `--gtest_filter="Folder*:Gallery*:Files*"` of `desktop_tests` | small to medium | P3, P4, P5 |
 | P2 (built, to be tried on the tablet) | **The trial of B3b, and the dead packing goes.** Commands in `MeasureActivity` time a picked tree: list 1,000 photos, open one, write an edit under another name and rename it; on the internal storage, a card and a USB drive. Remove `clients/android_measure/build_app.sh` and its manifest | It decides whether the gallery must change and how large P5 is. No shared code | `clients/android_measure/app/…/MeasureActivity.java`, `clients/android/build_app.sh`, `docs/android-plan.md` | On the tablet, by the owner. Numbers go into `android-plan.md` | small to medium | P5, decision 2 |
 | P3 (done, see below) | **Readers** (first half of E2). The interface with size, a piece and a name goes into `model`. `FileSystem::open()` returns one, `rawio::PhotoFiles` gets the opening function. The DNG SDK reads through it; JPEGs are decoded from memory | After P1 | `model` (one header), `core/file_system.*`, `rawio/src/failure.*`, `photo_files.cpp`, `native_photo.cpp`, `dng_photo.cpp`, `look_reader.cpp`, `common/src/program.cpp` | Tests of `rawio`. Reference images once at the end. Time to open, because the plan forbids it to get slower | medium | P5 |
-| P4 | **Writers** (second half of E2). Also the pictures that the command line writes with `--output`. Exports and looks are written through the file system, also where a file cannot be replaced in one step. A TIFF goes back to its start, which `core::NewFile` cannot do yet | After P3, same files | `rawio/src/file_writer.*`, `jpeg_files.cpp`, `look_writer.cpp`, `core/file_system.*`, `core` export, `cli/src/run.cpp` | Tests of `rawio` and of the export in `core`, plus one new test with a file system that cannot replace. Never skipped: it writes the user's files | medium to large | P5 |
+| P4 (done, see below) | **Writers** (second half of E2). Also the pictures that the command line writes with `--output`. Exports and looks are written through the file system, also where a file cannot be replaced in one step. A TIFF goes back to its start, which `core::NewFile` cannot do yet | After P3, same files | `rawio/src/file_writer.*`, `jpeg_files.cpp`, `look_writer.cpp`, `core/file_system.*`, `core` export, `cli/src/run.cpp` | Tests of `rawio` and of the export in `core`, plus one new test with a file system that cannot replace. Never skipped: it writes the user's files | medium to large | P5 |
 | P5 | **Picked folders on Android** (B3b). A file system for made-up roots beside the one for paths, the picker returns the tree, watching by reading again when the app returns, the problem report by sharing, the folder tree through `subfolders()` | Last | `clients/android` (C++ and Java), `system/folders_linux.cpp`, `folder_dialog_android.cpp`, `drives_android.cpp` | The tests of `core` for files against it on the tablet, and the owner's folder without the permission | large | D2, and D1 by decision 2 |
 
 **What P1 made different from this plan:**
@@ -89,6 +89,27 @@ Each step is merged alone. T is for touch, P for picked folders.
   "no permission to read the file". When a drive fails in the middle of a JPEG, the error is "cannot read the file"; before, the JPEG counted as damaged or was shown in part.
 - Opening did not get slower. Reading and decoding the samples, before and after, files in the memory of Windows: CR2 145 and 135 ms, compressed RAF with 40 megapixels 96 and 79 ms, with
   102 megapixels 225 and 168 ms, DNG 186 and 184 ms; a JPEG at half size or larger 42 and 40 ms. The stream of the C++ library had read in pieces of 4 KB. All 247 reference images are identical.
+
+**What P4 made different from this plan:**
+
+- The interface is `model::FileWriter` in `model/file_writer.h`: append, write the start again (for TIFF), finish. A file has its name only after `finish()`; without that nothing is left of it.
+  `core::saver()` in `core/file_saver.h` makes the function for it from a file system. `rawio` has no code for the system any more, only its own words for the errors.
+- The safe writing is there once, above `core::FileSystem`: a temporary name with a random part, everything on the disk, then `rename()` for a new file or `replace()` for an old one.
+  So a file system for Android only has to give the small steps.
+- **Where nothing can be replaced in one step,** `FileSystem::replacesInOneStep()` says no. Then the old file gets the name `x.pixellight-old`, the new one gets its name, and the old one goes.
+  When a crash leaves only the old name, the next save of the same file gives it back first. An export has no mark that shows whether it is complete, so the old file comes back and not the new one.
+- The choices and the files of the user's looks in the program's own folder go the same way, because the same code writes them.
+- New on the way: the command line writes `--output` under a temporary name too, so a crash leaves no part of a picture. A large export is brought to the disk every 16 MB and not only at the end.
+  On Linux, `rename()` of the file system now uses `link()` where the system cannot rename without replacing, as `rawio` did. Only where links do not work either, it looks first and then renames.
+  A small program tried the saving on Linux with GCC, also on a full disk and on a drive without `RENAME_NOREPLACE`. The changed files of `core` and `rawio` were checked with the compiler of the NDK.
+
+**What P5 must know:**
+
+- `rename()` must give AlreadyExists when the name is taken. Android gives the file the name "name (1)" and no error, so P5 must look at the returned name and take the step back.
+  `createFile()` has the same rule. `NewFile::rewriteStart()` needs a descriptor that can go back.
+- The repair happens only when the same file is saved again. Until then a photo folder can show no `x` but `x.pixellight-old`. Lists should repair it too.
+- **Edits, presets and lists do not use this way.** `writeInOneStep()` calls `replace()`, which gives Unsupported on such a file system, so nothing is saved and nothing lost. P5 must give edits the safe
+  order together with a repair before reading and a mark that they are complete, see `android-plan.md`.
 
 Order by use for touch: T1, T2, then C3 itself; T3 before C4. C3 adds files (`ui/touch/*`), texts and perhaps fields in `window_content.h`.
 
