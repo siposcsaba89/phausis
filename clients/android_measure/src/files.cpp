@@ -1,7 +1,9 @@
 #include <files.h>
 
 #include <atomic>
+#include <chrono>
 #include <fstream>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <set>
@@ -28,28 +30,15 @@ namespace
 {
 using model::ErrorCode;
 
-template <typename T>
-std::string answer(const model::Result<T> & result)
-{
-    return result ? "done" : std::format("refused with code {}: {}", int(result.error().code), result.error().message);
-}
-
-/// The verdict depends only on what is on the disk afterwards.
-void check(const char * action, bool is_right, const std::string & answer)
-{
-    report("  {:<5} {}: {}", is_right ? "ok" : "WRONG", action, answer);
-}
-
 class Trial
 {
 public:
-    Trial(const fs::path & shared, const fs::path & own) :
-        m_folder(shared / "trial"), m_own(own / "trial")
+    Trial(std::shared_ptr<core::FileSystem> disk, const fs::path & shared, const fs::path & own) :
+        m_folder(shared / std::format("trial_{}", std::chrono::steady_clock::now().time_since_epoch().count())), m_own(own / m_folder.filename()),
+        m_disk(std::move(disk))
     {
-        fs::remove_all(m_folder);
-        fs::remove_all(m_own);
-        fs::create_directories(m_folder / "other");
-        fs::create_directories(m_own);
+        static_cast<void>(m_disk->createFolders(m_folder / "other"));
+        static_cast<void>(m_disk->createFolders(m_own));
     }
     ~Trial()
     {
@@ -130,20 +119,20 @@ public:
         const model::Image deep{{64, 48}, model::OutputFormat::Rgb16, std::vector<std::byte>(64 * 48 * 6, std::byte(90))};
         const fs::path file = m_folder / "picture.jpg";
         const auto fresh = writer.writeJpeg(image, file, {});
-        check("write a new JPEG", fs::exists(file) && fs::file_size(file) > 0, answer(fresh));
+        check("write a new JPEG", sizeOf(file) > 0, answer(fresh));
         const auto tiff = writer.writeTiff(deep, m_folder / "picture.tif", {});
-        check("write a new TIFF", fs::exists(m_folder / "picture.tif"), answer(tiff));
+        check("write a new TIFF", m_disk->exists(m_folder / "picture.tif"), answer(tiff));
         put(file, "of the user");
         const auto taken = writer.writeJpeg(image, file, {});
         check("an export never replaces", get(file) == "of the user" && isCode(taken, ErrorCode::AlreadyExists), answer(taken));
         const auto wanted = writer.writeJpeg(image, file, {}, model::ExistingFile::Replace);
-        check("an export replaces when asked", fs::file_size(file) > 100, answer(wanted));
+        check("an export replaces when asked", sizeOf(file) > 100, answer(wanted));
 
         put(file, "of the user");
         core::ExportFiles exports(m_disk, m_own / "exports.json");
         std::set<fs::path> keep;
         const auto numbered = exports.write(writer, image, model::JpegOptions{}, {m_folder, "picture", true}, keep);
-        check("an export beside a foreign file gets a number", get(file) == "of the user" && fs::exists(m_folder / "picture (2).jpg"),
+        check("an export beside a foreign file gets a number", get(file) == "of the user" && m_disk->exists(m_folder / "picture (2).jpg"),
             numbered ? core::toUtf8(numbered->filename()) : answer(numbered));
         keep.clear();
         const auto again = exports.write(writer, image, model::JpegOptions{}, {m_folder, "picture", true}, keep);
@@ -179,23 +168,23 @@ public:
     {
         const fs::path photo = m_folder / "copy.CR2", other = m_own / "copy.CR2";
         put(photo, std::string(5'000'000, 'c'));
-        const auto old = fs::file_time_type::clock::now() - std::chrono::hours(1000);
-        fs::last_write_time(photo, old);
+        std::error_code no_path;
+        fs::last_write_time(photo, fs::file_time_type::clock::now() - std::chrono::hours(1000), no_path);
         const int64_t time = m_disk->modified(photo).value();
         const auto same = m_disk->isSameDrive(photo, m_own);
         check("the private storage is another drive", same && !*same, same ? *same ? "the same" : "another" : answer(same));
         const auto across = m_disk->rename(photo, other);
-        check("a rename to there loses nothing", fs::exists(photo) != fs::exists(other), answer(across));
+        check("a rename to there loses nothing", m_disk->exists(photo) != m_disk->exists(other), answer(across));
         if (across)
             static_cast<void>(m_disk->rename(other, photo));
         const auto progress = [](uint64_t) { return true; };
         const auto copied = m_disk->copy(photo, other, progress);
-        check("a copy has the content and the time", fs::exists(other) && get(other) == get(photo) && m_disk->modified(other).value_or(0) == time, answer(copied));
+        check("a copy has the content and the time", m_disk->exists(other) && get(other) == get(photo) && m_disk->modified(other).value_or(0) == time, answer(copied));
         const auto equal = m_disk->countEqual(photo, other, progress);
         check("it is compared", equal && *equal == 5'000'000, answer(equal));
-        fs::remove(photo);
+        static_cast<void>(m_disk->remove(photo));
         const auto returned = m_disk->copy(other, photo, progress);
-        check("and back again with its time", fs::exists(photo) && m_disk->modified(photo).value_or(0) == time, answer(returned));
+        check("and back again with its time", m_disk->exists(photo) && m_disk->modified(photo).value_or(0) == time, answer(returned));
         const auto taken = m_disk->copy(other, photo, progress);
         check("a copy never replaces", isCode(taken, ErrorCode::AlreadyExists), answer(taken));
     }
@@ -220,23 +209,27 @@ public:
         check("the recycle bin refuses and keeps the file", fs::exists(m_folder / "bin.CR2") && !bin, answer(bin));
     }
 private:
-    static void put(const fs::path & file, const std::string & text)
+    void put(const fs::path & file, const std::string & text)
     {
-        fs::create_directories(file.parent_path());
-        std::ofstream(file, std::ios::binary) << text;
+        static_cast<void>(m_disk->createFolders(file.parent_path()));
+        static_cast<void>(m_disk->write(file, text));
     }
 
-    static std::string get(const fs::path & file)
+    std::string get(const fs::path & file)
     {
-        std::ifstream stream(file, std::ios::binary);
-        return {std::istreambuf_iterator<char>(stream), {}};
+        return m_disk->read(file).value_or("");
     }
 
-    static std::set<std::string> names(const fs::path & folder)
+    uint64_t sizeOf(const fs::path & file)
+    {
+        return m_disk->size(file).value_or(0);
+    }
+
+    std::set<std::string> names(const fs::path & folder)
     {
         std::set<std::string> result;
-        for (const auto & entry : fs::directory_iterator(folder))
-            result.insert(core::toUtf8(entry.path().filename()));
+        for (const auto names = m_disk->fileNames(folder).value_or(std::vector<fs::path>()); const fs::path & name : names)
+            result.insert(core::toUtf8(name));
         return result;
     }
 
@@ -248,18 +241,17 @@ private:
 
     const fs::path m_folder;
     const fs::path m_own;
-    const std::shared_ptr<core::DiskFileSystem> m_disk = std::make_shared<core::DiskFileSystem>();
+    const std::shared_ptr<core::FileSystem> m_disk;
 };
 }
 
-void files(const fs::path & shared, const fs::path & own)
+void tryParts(std::shared_ptr<core::FileSystem> disk, const fs::path & shared, const fs::path & own, std::initializer_list<void (Trial::*)()> parts)
 {
-    report("files in {}, moved to {}", core::toUtf8(shared), core::toUtf8(own));
-    for (const auto part : {&Trial::systemCalls, &Trial::replacing, &Trial::oneStep, &Trial::exporting, &Trial::edits, &Trial::copies, &Trial::folders})
+    for (const auto part : parts)
     {
         try
         {
-            Trial trial(shared, own);
+            Trial trial(disk, shared, own);
             (trial.*part)();
         }
         catch (const std::exception & error)
@@ -267,6 +259,18 @@ void files(const fs::path & shared, const fs::path & own)
             report("  WRONG stopped by {}", error.what());
         }
     }
+}
+
+void files(const fs::path & shared, const fs::path & own)
+{
+    report("files in {}, moved to {}", core::toUtf8(shared), core::toUtf8(own));
+    tryParts(std::make_shared<core::DiskFileSystem>(), shared, own,
+        {&Trial::systemCalls, &Trial::replacing, &Trial::oneStep, &Trial::exporting, &Trial::edits, &Trial::copies, &Trial::folders});
+}
+
+void filesWithoutReplacing(std::shared_ptr<core::FileSystem> disk, const fs::path & shared, const fs::path & own)
+{
+    tryParts(std::move(disk), shared, own, {&Trial::exporting, &Trial::edits});
 }
 
 void folder(int count, const fs::path & parent)

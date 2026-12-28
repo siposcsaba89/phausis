@@ -12,6 +12,9 @@
 #endif
 #include <common/program.h>
 #include <files.h>
+#ifdef __ANDROID__
+#include <picked_trial.h>
+#endif
 #include <report.h>
 #include <run.h>
 #include <speed.h>
@@ -65,6 +68,16 @@ void runOne(const std::vector<std::string> & words)
         folder(int(number(1)), words.at(2));
     else if (command == "watch")
         watch(number(1), words.at(2));
+#ifdef __ANDROID__
+    else if (command == "picked")
+        pickedFiles(words.at(1), words.at(2));
+    else if (command == "picked_kill" || command == "picked_kill_in_the_middle")
+        pickedKill(words.at(1), int(number(2)), command != "picked_kill");
+    else if (command == "picked_after")
+        pickedAfterKill(words.at(1));
+    else if (command == "picked_times")
+        pickedTimes(words.at(1), words.at(2));
+#endif
     else if (command == "cli")
         report("exit code {}", cli::run({words.begin() + 1, words.end()}));
     else if (command == "system")

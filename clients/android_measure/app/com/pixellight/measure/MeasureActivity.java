@@ -12,6 +12,7 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.WindowManager;
 import android.widget.TextView;
+import com.pixellight.app.PickedFolders;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -54,6 +55,7 @@ public class MeasureActivity extends Activity {
             try {
                 writeExits();
                 copyAssets("program");
+                new PickedFolders(this).connect();
                 run(data.getPath(), commands);
             } catch (IOException e) {
                 show("failed: " + e);

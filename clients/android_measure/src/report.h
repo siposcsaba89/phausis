@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <model/error.h>
 
 namespace measure
 {
@@ -16,6 +17,18 @@ template <typename... Values>
 void report(std::format_string<Values...> text, Values &&... values)
 {
     writeLine(std::format(text, std::forward<Values>(values)...));
+}
+
+template <typename T>
+std::string answer(const model::Result<T> & result)
+{
+    return result ? "done" : std::format("refused with code {}: {}", int(result.error().code), result.error().message);
+}
+
+/// The verdict depends only on what is on the disk afterwards.
+inline void check(const std::string & action, bool is_right, const std::string & answer)
+{
+    report("  {:<5} {}: {}", is_right ? "ok" : "WRONG", action, answer);
 }
 
 /// Times in milliseconds.
