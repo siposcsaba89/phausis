@@ -391,13 +391,15 @@ if (BUILD_DESKTOP_DEV)
     target_link_libraries(pixellight_dev PRIVATE desktop_dev)
     add_dependencies(pixellight_dev desktop_files)
 
-    # The validation layer of vcpkg corrupts the heap unless mimalloc is loaded at the start.
-    find_package(mimalloc CONFIG REQUIRED)
-    add_executable(pixellight_validated dev/main.cpp)
-    target_include_directories(pixellight_validated PRIVATE ${REPOSITORY}/submodules/core/tests)
-    target_link_libraries(pixellight_validated PRIVATE mimalloc desktop_dev)
-    target_link_options(pixellight_validated PRIVATE /INCLUDE:mi_version)
-    add_dependencies(pixellight_validated desktop_files)
+    if (WIN32)
+        # The validation layer of vcpkg corrupts the heap unless mimalloc is loaded at the start.
+        find_package(mimalloc CONFIG REQUIRED)
+        add_executable(pixellight_validated dev/main.cpp)
+        target_include_directories(pixellight_validated PRIVATE ${REPOSITORY}/submodules/core/tests)
+        target_link_libraries(pixellight_validated PRIVATE mimalloc desktop_dev)
+        target_link_options(pixellight_validated PRIVATE /INCLUDE:mi_version)
+        add_dependencies(pixellight_validated desktop_files)
+    endif()
 endif()
 
 if (BUILD_UNIT_TESTS)
