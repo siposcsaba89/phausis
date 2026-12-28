@@ -77,7 +77,7 @@ tag is missing in the sRGB profile, but a version 2 profile with a D50 white and
 
 ## 5. Decisions for the owner
 
-D1 and D2 were accepted on 2026-12-28, as changed by a review of the same day. D3 and D4 were tried and rejected on the same day, see K4. D5 to D8 are open.
+D1 and D2 were accepted on 2026-12-28, as changed by a review of the same day. D3 and D4 were tried and rejected on the same day, see K4. D5 to D8 were accepted as recommended, also on 2026-12-28.
 
 Each has one recommendation that both reviewers agree on after the discussion.
 
@@ -274,9 +274,9 @@ Package M3 of [colour-output-plan.md](colour-output-plan.md), with three correct
 | K2 | Small | Chart photos from the owner |
 | K3 | Medium | Done |
 | K4 | Medium in code, large in looking | Done: the first step is in, the others were rejected |
-| K5 | Medium | D5, sample DNGs with gain maps |
-| K6 | Medium | D6, D7 |
-| K7 | Large | D8, after K4 |
+| K5 | Medium | Sample DNGs with gain maps from the owner |
+| K6 | Medium | In work |
+| K7 | Large | After K6 |
 | K8 | Small | After K7 or alone |
 
 ## 8. Open questions

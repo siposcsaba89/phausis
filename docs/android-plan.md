@@ -86,6 +86,10 @@ the storage.
 | Folders that the user picks (Storage Access Framework) | Allowed everywhere, and the usual way for cards and USB drives | No paths, and not the root of a drive or `Download` ([rules](https://developer.android.com/training/data-storage/shared/documents-files)). Every access goes through Android's own interface, lists are expected to be slower, and replacing a file in one step is not promised |
 | The media list of Android (MediaStore) | Photos of the tablet's own camera and other programs | No free folders. Edits beside the photos are difficult. Whether it lists raw files is not confirmed. Google Play wants [a reason](https://support.google.com/googleplay/android-developer/answer/14115180) for reading all photos |
 
+**Wish of the owner (2026-12-28):** people may not use an app that wants all files, so it should be able to do with less: the camera folder, a USB drive or other folders that the user
+allows. Picked folders do this. The aim is that they are the normal way and the permission for all files is an offer for those who want it. A small trial comes first, right after B2: the time
+to list 1,000 photos, to open one, and to replace an edit safely, on the internal storage, a card and a USB drive.
+
 The first version uses the permission for all files, because it is a direct download. Picked folders are needed for the Play Store. B3b shows how
 slow they are, because this could change the gallery, which must then live without the promises of `core::FileSystem` in the table above.
 
@@ -206,7 +210,7 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | B1 (built, being tried on the tablet) | The window: permission for all files, rotation, pace of the frames, resources from the package, the present desktop layout | A5 | The editor runs on the tablet with a mouse, in both directions |
 | B2 | Going to the background and back, saving at that moment | B1 | A change made just before switching to another program is there after a new start |
 | B3a | Files with the permission: cards, USB drives, times for 1,000 photos | B1 | The gallery works with a real folder of the owner |
-| B3b | Files of picked folders, only needed for Google Play | E2, B3a | The same photos open without the permission |
+| B3b | Files of picked folders, as the normal way and for Google Play. First a small trial, right after B2 | E2, B3a | The same photos open without the permission |
 | C1 | Design of the touch layout, on paper, tried by the owner | A5 | The owner agrees with the editor and the gallery |
 | C2 | What both documents must offer, and checks that run with either | C1 | The checks pass with the desktop layout as before |
 | C3 | Touch layout: editor | B2, C2 | A photo can be developed without keyboard and mouse |
