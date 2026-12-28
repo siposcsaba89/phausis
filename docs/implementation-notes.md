@@ -2492,12 +2492,13 @@ Known limit: more hot pixels than 0.01 % are taken for clipped ones.
 
 ### White level for each camera
 
-- `rawdecode/src/clip_levels.cpp` has the cameras that clip below the white level of their files: Canon 30D, 50D and M3, Nikon D1H, D40, D200 and D700,
-  Fujifilm X70, Panasonic GM1S, Olympus E-M5. Our own measurements, so it is not a part of `camera_matrices.cpp`, which is from LibRaw. The white level of
+- `rawdecode/src/clip_levels.cpp` has the cameras that clip below the white level of their files: Canon 30D and 50D, Nikon D1H, D40, D200 and D700,
+  Fujifilm X70, Olympus E-M5. Our own measurements, so it is not a part of `camera_matrices.cpp`, which is from LibRaw. The white level of
   the file tells the kind of raw file. `Info::white` is already the listed value, so everything behind it, also the noise figures, follows it.
 - Each of them was seen in one or two files at one ISO. Whether another ISO clips lower or higher is not known, except for the 77D: it clips at
-  the end of the range from ISO 100 to 6400. The GM1S was at ISO 100, below its lowest normal ISO. The other ISOs probably clip at the end of the range, and
-  photos of this camera are now 0.32 EV brighter than before.
+  the end of the range from ISO 100 to 6400. Two were measured but are not listed: the Panasonic
+  GM1S (3311 of 4095, at ISO 100, below its lowest normal ISO) and the Canon M3 (14219 of 16383, at ISO 5000, between two full steps). Their
+  other ISOs probably clip elsewhere, and a wrong number would make every photo of the camera too bright.
 - Differences up to 0.5 % (0.01 EV) are not listed: D3400, D5600, D750, 1 J5, K-70, 645Z, FZ28, GF1, GH2.
 - `clipLevel()` counts each place of the 2 x 2 mosaic alone, for X-Trans each colour. Green of the D700 clips 5 % below red and blue, its two
   greens each spread over 1 %, so there no peak is found. The list still makes its blown areas white.

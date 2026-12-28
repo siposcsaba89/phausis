@@ -19,13 +19,11 @@ struct ClipLevel
 const ClipLevel MEASURED[] = {
     {"Canon EOS 30D", 4095, 3398},     // ISO 100
     {"Canon EOS 50D", 14512, 13141},   // ISO 100
-    {"Canon EOS M3", 16383, 14219},    // ISO 5000
     {"NIKON D1H", 4095, 3961},         // ISO 200
     {"NIKON D40", 4095, 3981},         // ISO 200
     {"NIKON D200", 4028, 3981},        // ISO 100
     {"NIKON D700", 16383, 15556},      // ISO 100
     {"X70", 16383, 15725},             // ISO 6400
-    {"DMC-GM1S", 4095, 3311},          // ISO 100
     {"E-M5", 4095, 3791},              // ISO 200
 };
 }
