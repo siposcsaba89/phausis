@@ -1,7 +1,8 @@
 # Colours of the screen and of exported files
 
 Written on 2026-12-24. M1 and M2 are built, see [implementation-notes.md](implementation-notes.md), "Colours of the screen". M3, W1 and W2
-are not. Section 1 describes the code before M1. Questions of the owner: do we support several colour spaces, and do we need them?
+are not. A later review corrects three points of M3 and widens W1 and W2: see K7 and K8 of
+[colour-correctness-plan.md](colour-correctness-plan.md). Section 1 describes the code before M1. Questions of the owner: do we support several colour spaces, and do we need them?
 
 Short answer: today everything is sRGB, and that is right for files. It is wrong on the screen: a wide-gamut monitor shows our
 pictures and our window too colourful, and such monitors are now common. So the screen comes first (packages M1 to M3). A second
