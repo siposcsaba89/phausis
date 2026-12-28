@@ -198,7 +198,7 @@ Open after a review of the before and after pictures (2026-12-28), to do before 
    channel alone, and pixels with one or two cut channels keep a false colour. Fade them to neutral, or calculate `highlight_mark` with the
    repair off too, counting any cut channel.
 2. Without a look, -2 EV makes shadows darker than before: in the picture with lamps pure black rose from 6 % to 16 %. The black of 0.5 % is
-   taken after the exposure, so it is 2 % of the light there. To decide together with the standard curve (K4).
+   taken after the exposure, so it is 2 % of the light there. **Done:** see the first step in K4.
 3. Strong negative Blacks on dark saturated red and blue: speckled edges to black, because the toe is narrow. Try a wider toe or an amount
    of light from a slightly blurred picture.
 4. Whites above 0 at a negative exposure brightens the middle tones by 0.6 to 1.05 EV, nearly like the exposure slider.
@@ -207,6 +207,12 @@ Open after a review of the before and after pictures (2026-12-28), to do before 
 Not judged: moderate edits (-1 EV, Blacks -20 to -30), Blacks above 0, and pictures at full size.
 
 ### K4. Tone curve and one way into the output space (E4; D3, D4)
+
+**First step, done: the default black follows the exposure.** Without a camera look `black()` is `0.005 * min(1, 2^exposure)` plus the part of the user. Only the
+exposure of the edit counts, not the baseline exposure of the file. At 0 EV and above, and with a look, nothing changes. The part of the user stays a share of the
+exposed white. Pure black at -2 EV: portrait in the forest 46 % before, 3 % now; foliage 16 and 2 %; lamps 15 and 4 %.
+
+The rest below was changed by a study, tried on the branch `tone-curve`, and is under review.
 
 - `standardTone`: gain = curve(Y) / Y, on all three channels. The fixed saturation factor of D3 through `withSaturation`.
 - One function replaces `fadeToWhite`, the clamps of `toScreenColour` and the clamp of `toProPhoto`: to the output space, from
