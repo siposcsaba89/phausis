@@ -23,3 +23,8 @@ Test as little and as late as possible without putting the software at risk.
 
 Always write `#include <...>`, never `#include "..."`, also for our own and private headers. This is for new and changed lines. Do not convert
 other lines along the way. When a module's private header is not found, add its `src` folder with `target_include_directories(... PRIVATE src)`.
+
+## Git
+
+Keep the history a straight line. Rebase a branch onto `devel` and take it over with `git merge --ff-only`. Make a merge commit only when a rebase is
+not possible or would do harm. Never rebase commits that are already pushed.
