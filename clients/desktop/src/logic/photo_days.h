@@ -16,7 +16,7 @@ struct PhotoDay
     std::chrono::local_days day;
     int first = 0; /// its place among the shown photos
     int count = 0;
-    std::string folder; /// the only one they come from. Empty when there are several, or when it is the shown one
+    std::string folder; /// the only one they come from. Empty when there are several, when it is the shown one, or when its name is only a date
 
     bool operator==(const PhotoDay &) const = default;
 };

@@ -171,7 +171,7 @@ focus is half of sorting.
 ## G3: headings for days
 
 Only when sorted by time. A heading has the weekday, the date and the number of photos. When all of them come from one subfolder, its name is
-there too, so the name of an event is visible. A click on the heading selects the day.
+there too, so the name of an event is visible, but not when it is only a date. A click on the heading selects the day.
 
 - The sections come from G1b: a list of blocks, each with its own `Grid`, as `DialogTiles` has them already. `Grid` itself does not change.
 - A day is a date of the camera's clock. A party after midnight is split. Finding events by gaps in time is not part of this. A photo without a

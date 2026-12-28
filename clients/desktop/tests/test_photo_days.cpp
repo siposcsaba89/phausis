@@ -43,6 +43,15 @@ TEST(PhotoDays, NameTheFolderWhenThereIsOnlyOne)
     EXPECT_EQ(days[3].folder, "walk");
 }
 
+TEST(PhotoDays, LeaveOutAFolderNameThatIsOnlyADate)
+{
+    const auto folderOf = [](const char * name) { return daysIn({taken(std::filesystem::path("year") / name / "a.CR2", FRIDAY)}, "year").at(0).folder; };
+    for (const char * date : {"2026_08_14", "2026-08-14", "20260814", "2026. 08. 14."})
+        EXPECT_EQ(folderOf(date), "");
+    for (const char * name : {"2026_08_14 Buda", "2026", "12345678", "100CANON"})
+        EXPECT_EQ(folderOf(name), name);
+}
+
 TEST(PhotoDays, APhotoWithoutACaptureTimeHasTheDayOfItsFile)
 {
     const auto time = std::chrono::clock_cast<std::chrono::file_clock>(std::chrono::sys_days(std::chrono::year(2026) / 8 / 14) + 12h);
