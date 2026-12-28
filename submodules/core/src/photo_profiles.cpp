@@ -19,7 +19,7 @@ PhotoProfiles::PhotoProfiles(std::shared_ptr<const model::PhotoInfo> info,
     {
         const bool approximate = m_info->own_profile_is_approximate && m_own_ids.empty();
         m_own_ids.push_back(approximate ? APPROXIMATE_PROFILE : color::contentId(profile));
-        addToList({m_own_ids.back(), profile.name, std::nullopt, m_info->own_profile_is_approximate, false});
+        addToList({m_own_ids.back(), profile.name, std::nullopt, m_info->own_profile_is_approximate, false, profile.is_natural});
     }
     for (color::ProfileInfo & profile : m_store->list(m_info->metadata.model))
         addToList(std::move(profile));

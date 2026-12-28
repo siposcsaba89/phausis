@@ -17,6 +17,7 @@ struct ProfileInfo
     std::optional<std::string> picture_style;
     bool provisional = false;
     bool camera_default = false;
+    bool is_natural = false; /// as in CameraProfile
 
     bool operator==(const ProfileInfo &) const = default;
 };

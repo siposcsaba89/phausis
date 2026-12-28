@@ -123,6 +123,8 @@ TEST(Profile, TheDefaultBlackFollowsANegativeExposureAndTheUsersPartDoesNot)
     const color::CameraProfile standard = srgbCamera(WARM, DAYLIGHT);
     color::CameraProfile with_look = standard;
     with_look.look = std::make_shared<color::CameraLook>();
+    color::CameraProfile natural = standard;
+    natural.is_natural = true;
     const auto black = [](const color::CameraProfile & profile, float exposure, float change) {
         color::UserCameraProfile user;
         user.color_params.gain = 1.0f;
@@ -139,7 +141,10 @@ TEST(Profile, TheDefaultBlackFollowsANegativeExposureAndTheUsersPartDoesNot)
         EXPECT_NEAR(black(standard, 0.0f, change), 0.005f + added, 1e-7f);
         EXPECT_EQ(black(standard, 2.0f, change), black(standard, 0.0f, change));
         for (const float exposure : {-2.0f, 0.0f, 2.0f})
+        {
             EXPECT_NEAR(black(with_look, exposure, change), added, 1e-7f);
+            EXPECT_NEAR(black(natural, exposure, change), added, 1e-7f);
+        }
     }
 }
 
@@ -191,6 +196,7 @@ TEST(Profile, ContentIdFollowsTheContent)
         [](auto & p) { p.look_table = std::make_shared<color::HueSatMap>(map(1.0f)); },
         [](auto & p) { p.look = std::make_shared<color::CameraLook>(); },
         [](auto & p) { p.total_baseline_exposure = 0.5f; },
+        [](auto & p) { p.is_natural = true; },
     };
     for (const auto & change : changes)
     {
@@ -198,6 +204,17 @@ TEST(Profile, ContentIdFollowsTheContent)
         change(changed);
         EXPECT_NE(color::contentId(changed), id);
     }
+}
+
+TEST(Profile, ContentIdsInSavedEditsStayTheSame)
+{
+    const Eigen::Matrix3f one = Eigen::Matrix3f::Identity();
+    color::CameraProfile profile;
+    profile.T_ColorMatrices = profile.T_CameraCalibrations = {one, one};
+    profile.T_AB = one;
+    profile.calibration_temperatures = {3000.0f, 6500.0f};
+    profile.total_baseline_exposure = 0.5f;
+    EXPECT_EQ(color::toString(color::contentId(profile)), "embedded-d1a592b3cbc2fdb3@1");
 }
 
 TEST(Profile, AsShotWhiteBalanceIsTheFormulaOfTheApp)

@@ -92,6 +92,12 @@ Each has one recommendation that both reviewers agree on after the discussion.
 | D7 | Kelvin of native files | Colour matrices from the camera's tungsten and daylight presets wherever both exist. Parse the presets of Nikon files | Saved custom white balances of native files then show another picture for the same number. As-shot pictures stay the same: with a forward matrix the colour matrix cancels |
 | D8 | File colour spaces | sRGB and Display P3 as planned, plus Adobe RGB, and ProPhoto for 16-bit TIFF | [colour-output-plan.md](colour-output-plan.md) left the last two out |
 
+**D5, "Natural", accepted and built on 2026-12-28.** Every profile of a DNG file without a ProfileToneCurve gets a second entry "Natural": the same colours, but no tone
+curve and no default black. The standard look stays the default, except for the Pro mode of Samsung phones: Make is samsung, LinearRaw with three values per pixel, no
+ProfileToneCurve, no ProfileGainTableMap and a total BaselineExposure of 0. The number of values per pixel alone never decides.
+**This rule is provisional** until 8 to 10 varied photos in daylight confirm it; so far it rests on one photo in artificial light. It is `startsNatural()` in `rawio/src/dng_photo.cpp`.
+Applying the file's own curve is another step.
+
 ## 6. Packages
 
 In this order. K1 and K3 to K6 change pictures: each raises `IMAGE_VERSION` and gets new reference images. `checks.cpp:68` accepts
@@ -254,7 +260,7 @@ What three photos of a Galaxy S25 show (two of Expert RAW, one of the Pro mode),
 
 Left for part 2, in the order of their effect on these photos:
 
-1. A rendering without our curve. "Colorimetric" of D5 as described keeps our curve, so it would not change the yellow of the Pro mode. It needs
+1. Done on 2026-12-28 as "Natural", see D5. A rendering without our curve. "Colorimetric" of D5 as described keeps our curve, so it would not change the yellow of the Pro mode. It needs
    a straight curve as a choice, or the curve on the brightness only, which D3 rejected for all photos but not for these.
 2. Done on 2026-12-28, image version 27: noise reduction and sharpening for finished colours. The kernels already take the noise per wavelet band and per frequency of a block,
    so they can work with coarse noise; only the figures had to be measured on the photo. On the wall of the Pro mode the noise falls from 7 to 10 % to 2 to 3 % in red and green, and from

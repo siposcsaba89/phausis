@@ -61,11 +61,17 @@ std::vector<float> standardCurve()
     return {start, start + color::getDefaultToneTableSize() / sizeof(float)};
 }
 
+std::vector<float> straightCurve()
+{
+    std::vector<float> values(USER_CURVE_SIZE);
+    for (size_t i = 0; i < values.size(); ++i)
+        values[i] = float(i) / float(values.size() - 1);
+    return values;
+}
+
 std::vector<float> userCurve(const color::ToneCurve & curve, bool is_needed)
 {
-    std::vector<float> straight(USER_CURVE_SIZE);
-    for (size_t i = 0; i < straight.size(); ++i)
-        straight[i] = float(i) / float(straight.size() - 1);
+    const std::vector<float> straight = straightCurve();
     std::vector<float> values = straight;
     if (!curve.points.empty())
     {
@@ -141,7 +147,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
         setup.look_stage.assign(profile.look->stage.begin(), profile.look->stage.end());
     }
     else
-        setup.tone_curve = standardCurve();
+        setup.tone_curve = profile.is_natural ? straightCurve() : standardCurve();
     setup.user_curve = userCurve(request.state->tone.curve, profile.look || setup.light);
     setup.pro_photo_to_output = toRows(user.T_Final_RGB);
     return setup;

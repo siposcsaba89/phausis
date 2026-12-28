@@ -353,7 +353,33 @@ color::CameraProfile readProfile(const dng_negative & negative, const dng_camera
     return profile;
 }
 
-std::vector<color::CameraProfile> readProfiles(const dng_negative & negative)
+/// The Pro mode of Samsung phones. Provisional, see D5 in docs/colour-correctness-plan.md.
+bool startsNatural(const dng_ifd & raw, dng_negative & negative, const dng_camera_profile & profile)
+{
+    const dng_exif * exif = negative.GetExif();
+    return exif && exif->fMake.Matches("samsung") && isLinear(raw) && !profile.ToneCurve().IsValid() &&
+        !negative.HasProfileGainTableMap() && !profile.HasProfileGainTableMap() &&
+        negative.TotalBaselineExposure(profile.ProfileID()) == 0.0;
+}
+
+void addProfile(std::vector<color::CameraProfile> & profiles, const dng_ifd & raw, dng_negative & negative,
+    const dng_camera_profile & source)
+{
+    color::CameraProfile standard = readProfile(negative, source);
+    if (source.ToneCurve().IsValid())
+    {
+        profiles.push_back(std::move(standard));
+        return;
+    }
+    color::CameraProfile natural = standard;
+    natural.name = "Natural";
+    natural.is_natural = true;
+    const bool natural_first = startsNatural(raw, negative, source);
+    profiles.push_back(natural_first ? natural : standard);
+    profiles.push_back(natural_first ? standard : natural);
+}
+
+std::vector<color::CameraProfile> readProfiles(const dng_ifd & raw, dng_negative & negative)
 {
     std::vector<color::CameraProfile> profiles;
     bool has_other_tables = false;
@@ -363,7 +389,7 @@ std::vector<color::CameraProfile> readProfiles(const dng_negative & negative)
         if (!profile.HasColorMatrix1())
             continue;
         if (usesLinearTables(profile))
-            profiles.push_back(readProfile(negative, profile));
+            addProfile(profiles, raw, negative, profile);
         else
             has_other_tables = true;
     }
@@ -420,7 +446,7 @@ model::PhotoInfo Dng::info()
     info.sensor.linearization = readLevels(negative.GetLinearizationInfo(), info.sensor.size);
     if (isLinear(rawIfd()))
         info.sensor = linearSensor(info.sensor.linearization.active_area);
-    info.own_profiles = readProfiles(negative);
+    info.own_profiles = readProfiles(rawIfd(), negative);
     if (negative.HasCameraNeutral())
     {
         const dng_vector & neutral = negative.CameraNeutral();

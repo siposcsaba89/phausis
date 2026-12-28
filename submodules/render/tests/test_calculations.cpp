@@ -342,6 +342,20 @@ TEST(RenderSetup, PutsTheUsersCurveAfterTheLook)
     EXPECT_NEAR(render::prepareRender(plain, PHOTO).user_curve[512], 0.75f, 1e-3f);
 }
 
+TEST(RenderSetup, NaturalIsStraightAndHasNoDefaultBlack)
+{
+    auto natural = request(A);
+    auto profile = testProfile();
+    profile->is_natural = true;
+    natural.profile = profile;
+    const render::RenderSetup setup = render::prepareRender(natural, PHOTO);
+    EXPECT_EQ(setup.black, 0.0f);
+    ASSERT_GT(setup.tone_curve.size(), 1u);
+    for (size_t i = 0; i < setup.tone_curve.size(); ++i)
+        ASSERT_FLOAT_EQ(setup.tone_curve[i], float(i) / float(setup.tone_curve.size() - 1));
+    EXPECT_TRUE(setup.user_curve.empty());
+}
+
 TEST(RenderSetup, TakesOverTheTables)
 {
     auto profile = testProfile();

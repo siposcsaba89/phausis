@@ -64,6 +64,8 @@ std::string labelOfName(std::string_view name)
 
 std::string labelOf(const Texts & texts, const core::Document & document, const color::ProfileInfo & profile)
 {
+    if (profile.is_natural)
+        return texts("profile.natural");
     if (profile.id != core::APPROXIMATE_PROFILE)
         return profile.label;
     return texts(document.info().colours_are_approximate ? "profile.built_in_approximate" : "profile.built_in");

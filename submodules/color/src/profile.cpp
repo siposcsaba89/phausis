@@ -102,6 +102,9 @@ ProfileId contentId(const CameraProfile & profile)
             hash.add(value);
     }
     hash.add(profile.total_baseline_exposure);
+    /// Only then, so that all other profiles keep the ids that saved edits name.
+    if (profile.is_natural)
+        hash.add(1u);
     return {std::format("embedded-{:016x}", hash.value()), 1};
 }
 
@@ -281,7 +284,7 @@ void UserCameraProfile::updateCameraProfile(const CameraProfile & cam_profile)
 float UserCameraProfile::black() const
 {
     // the fitted curve of a look already contains the default black point
-    const float kept = camera_profile->look ? 0.0f : std::min(std::exp2(color_params.exposure), 1.0f);
+    const float kept = camera_profile->look || camera_profile->is_natural ? 0.0f : std::min(std::exp2(color_params.exposure), 1.0f);
     ColorParameters params = color_params;
     params.shadows -= ColorParameters().shadows * (1.0f - kept);
     return params.calculateBlack();

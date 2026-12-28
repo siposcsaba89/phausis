@@ -291,6 +291,11 @@ reader for camera looks are removed from `CVLight`.
     profile. Tables that belong only to an additional profile in the file are not read.
   - The automatic exposure, the look fitter and the search for the source of a spot do not know the two gains.
   - `AsShotWhiteXY` is turned into the neutral with the first profile of the file.
+- "Natural" of DNG files: `CameraProfile::is_natural` means a straight tone table and no default black, and Blacks works from there as with a camera look. `readProfiles()` adds one
+  to each profile without a curve of its own. `contentId()` hashes the flag only when it is set, so the ids in saved edits stay. The order of `own_profiles` decides the default.
+  - A saved edit always names its profile, so an edited Pro mode photo keeps the standard look. One without an edit, also with only a rating, starts with "Natural" now.
+    Resetting the profile gives "Natural" too. The image version stays 27, because the picture of an unchanged request is the same.
+  - The Pro mode photo without noise reduction and sharpening is within 1.7 of 255 per pixel of the DNG SDK without a curve, two Expert RAW photos within 0.3 and 1.0.
 
 Compared with the loader before the move, on real files outside git:
 

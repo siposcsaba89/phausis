@@ -131,6 +131,7 @@ struct CameraProfile
     std::vector<HueSatMap> hue_sat_map;
     std::shared_ptr<HueSatMap> look_table;
     std::shared_ptr<const CameraLook> look;
+    bool is_natural = false; /// without tone curve and default black
     std::string name = "DNG profile";
     float total_baseline_exposure;
 };

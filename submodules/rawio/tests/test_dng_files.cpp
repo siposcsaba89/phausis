@@ -42,8 +42,10 @@ TEST_F(DngFiles, AFileIsReadCompletely)
     EXPECT_FLOAT_EQ(info->as_shot_neutral->x(), 0.5f);
     EXPECT_FALSE(info->own_profile_is_approximate);
     EXPECT_FALSE(info->has_camera_previews);
-    ASSERT_EQ(info->own_profiles.size(), 1u);
+    ASSERT_EQ(info->own_profiles.size(), 2u);
     const color::CameraProfile & profile = info->own_profiles[0];
+    EXPECT_FALSE(profile.is_natural);
+    EXPECT_TRUE(info->own_profiles[1].is_natural);
     EXPECT_EQ(profile.T_ColorMatrices.size(), 2u);
     EXPECT_EQ(profile.T_CameraCalibrations.size(), 2u);
     EXPECT_EQ(profile.calibration_temperatures, (std::vector{5000.0f, 5000.0f}));
@@ -160,6 +162,52 @@ TEST_F(DngFiles, FinishedColoursAreReadWithTheLevelsOfEachColour)
         const double share = double(colours[(y * RAW_WIDTH + x) * 3 + colour] - black[colour]) / (white[colour] - black[colour]);
         ASSERT_NEAR(read[i], std::clamp(share, 0.0, 1.0) * 65535.0, 1.0) << i;
     }
+}
+
+TEST_F(DngFiles, OnlyTheProModeOfSamsungStartsNatural)
+{
+    const std::vector<uint16_t> colours(size_t(RAW_WIDTH * RAW_HEIGHT * 3), 5000);
+    const ChangeTags finished = [](Directory & root) {
+        root.shorts(0x0106, {34892}).shorts(0x0102, {16, 16, 16}).shorts(0x0115, {3}).remove(0x828D).remove(0x828E)
+            .longs(0xC61A, {100, 100, 100}).longs(0xC61D, {15000, 15000, 15000}).text(0x010F, "samsung").fractions(0xC62A, {0.0});
+    };
+    const auto read = [&](const ChangeTags & change) {
+        return photos.readInfo(save(makeDng(colours, [&](Directory & root) { finished(root); change(root); }))).value().own_profiles;
+    };
+    const auto natural = read([](Directory &) {});
+    ASSERT_EQ(natural.size(), 2u);
+    EXPECT_TRUE(natural[0].is_natural);
+    EXPECT_FALSE(natural[1].is_natural);
+
+    Bytes gain_table;
+    for (const uint32_t value : {1u, 1u})
+        put32(gain_table, value);
+    gain_table.resize(40);
+    put32(gain_table, 1);
+    gain_table.resize(64);
+    put32(gain_table, 0x3F800000);
+    const ChangeTags others[] = {
+        [](Directory & root) { root.text(0x010F, "Google"); },
+        [](Directory & root) { root.fractions(0xC62A, {3.75}); },
+        [](Directory & root) { root.fractions(0xC7A5, {0.5}); },
+        [&](Directory & root) { root.bytes(0xCD2D, gain_table, 7); },
+    };
+    for (const ChangeTags & change : others)
+    {
+        SCOPED_TRACE(&change - others);
+        const auto profiles = read(change);
+        ASSERT_EQ(profiles.size(), 2u);
+        EXPECT_FALSE(profiles[0].is_natural);
+        EXPECT_TRUE(profiles[1].is_natural);
+    }
+
+    const auto own_curve = read([](Directory & root) { root.floats(0xC6FC, {0.0f, 0.0f, 0.5f, 0.6f, 1.0f, 1.0f}); });
+    ASSERT_EQ(own_curve.size(), 1u);
+    EXPECT_FALSE(own_curve[0].is_natural);
+
+    const auto mosaic = photos.readInfo(save([](Directory & root) { root.text(0x010F, "samsung"); })).value().own_profiles;
+    ASSERT_EQ(mosaic.size(), 2u);
+    EXPECT_FALSE(mosaic[0].is_natural);
 }
 
 TEST_F(DngFiles, OneForwardMatrixIsUsedForBothLightSources)

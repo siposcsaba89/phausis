@@ -171,6 +171,7 @@
     "choice.noise_reduction.off": "Off",
     "profile.built_in": "Built-in",
     "profile.built_in_approximate": "Built-in (approximate)",
+    "profile.natural": "Natural",
     "profile.missing": "Missing",
     "profile.standard": "Standard",
     "profile.provisional": "Provisional",
