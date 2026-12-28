@@ -219,7 +219,7 @@ The libraries were installed into `E:\vcpkg` with this, from a folder without a 
 ```sh
 vcpkg install eigen3 nlohmann-json spirv-headers "libjpeg-turbo[turbojpeg]" dng-sdk rmlui "sdl3[core]" "spdlog[core]" sqlite3 volk \
     vulkan-headers vulkan-memory-allocator zlib gtest --triplet=arm64-android-pixellight --host-triplet=x64-windows \
-    --overlay-triplets=<PixelLight>/cmake/triplets --overlay-ports=<vcpkg_custom_ports>/ports \
+    --overlay-triplets=<PixelLight>/triplets --overlay-ports=<vcpkg_custom_ports>/ports \
     --clean-buildtrees-after-build --clean-packages-after-build
 ```
 
