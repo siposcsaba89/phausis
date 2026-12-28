@@ -108,6 +108,16 @@
                 "BUILD_UNIT_TESTS": "ON",
                 "BUILD_EXAMPLES": "OFF"
             }
+        },
+        {
+            "name": "release-linux-shared",
+            "inherits": "release-linux",
+            "displayName": "Release on Linux with shared libraries",
+            "description": "The programs share one copy of the libraries",
+            "cacheVariables": {
+                "VCPKG_TARGET_TRIPLET": "x64-linux-dynamic-release",
+                "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/triplets"
+            }
         }
     ],
     "buildPresets": [
@@ -128,6 +138,11 @@
         {
             "name": "release-linux",
             "configurePreset": "release-linux",
+            "configuration": "Release"
+        },
+        {
+            "name": "release-linux-shared",
+            "configurePreset": "release-linux-shared",
             "configuration": "Release"
         }
     ],
@@ -162,6 +177,11 @@
             "name": "release-linux",
             "inherits": "release-base",
             "configurePreset": "release-linux"
+        },
+        {
+            "name": "release-linux-shared",
+            "inherits": "release-base",
+            "configurePreset": "release-linux-shared"
         }
     ],
     "workflowPresets": [
@@ -187,6 +207,23 @@
                 { "type": "configure", "name": "release-linux" },
                 { "type": "build", "name": "release-linux" },
                 { "type": "test", "name": "release-linux" }
+            ]
+        },
+        {
+            "name": "release-linux-shared",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "release-linux-shared"
+                },
+                {
+                    "type": "build",
+                    "name": "release-linux-shared"
+                },
+                {
+                    "type": "test",
+                    "name": "release-linux-shared"
+                }
             ]
         }
     ]

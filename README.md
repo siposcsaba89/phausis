@@ -19,6 +19,7 @@ that is a full git clone.
 
 ```sh
 sudo apt install g++ cmake ninja-build git curl zip unzip tar pkg-config python3 python3-venv \
+    autoconf autoconf-archive automake libtool \
     libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev
 
 git clone --recursive -b devel https://github.com/siposcsaba89/pixellight.git
@@ -26,6 +27,13 @@ cd pixellight
 export VCPKG_ROOT=~/vcpkg
 cmake --workflow --preset release-linux
 ./build/release-linux/clients/desktop/Release/pixellight
+```
+
+The preset `release-linux-shared` builds the same with shared libraries. This puts either of them into a folder that can be
+copied to another computer with the same or a newer Linux:
+
+```sh
+cmake --install build/release-linux-shared --config Release --component release --prefix PixelLight --strip
 ```
 
 The first build takes long, because vcpkg downloads and builds the libraries. The last step of the workflow runs the tests

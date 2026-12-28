@@ -32,6 +32,14 @@ install(FILES
         ${RAWDECODE}/reader.h
     DESTINATION licences/libraw-source COMPONENT release)
 install(FILES dng-sdk-licence.txt DESTINATION licences COMPONENT release OPTIONAL)
+if (LINUX)
+    set_target_properties(${PROGRAMS} PROPERTIES INSTALL_RPATH "$ORIGIN/lib")
+    install(CODE "
+        set(PROGRAM_FILES \"${PROGRAM_FILES}\")
+        set(LIBRARY_FOLDER \"${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib\")" COMPONENT release)
+    install(SCRIPT finish_folder_linux.cmake COMPONENT release)
+    return()
+endif()
 install(CODE "
     set(PROGRAM_FILES \"${PROGRAM_FILES}\")
     set(LIBRARY_FOLDER \"${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin\")
