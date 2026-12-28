@@ -102,7 +102,10 @@ add_library(${PROJECT_NAME} STATIC
     src/import_folders.cpp
     src/import_list.cpp
     src/import_places.cpp
-    $<IF:$<PLATFORM_ID:Windows>,src/import_places_windows.cpp,src/import_places_other.cpp>
+    src/import_place_names.h
+    $<$<PLATFORM_ID:Windows>:src/import_places_windows.cpp>
+    $<$<PLATFORM_ID:Linux>:src/import_places_linux.cpp>
+    $<$<NOT:$<PLATFORM_ID:Windows,Linux>>:src/import_places_other.cpp>
     src/import_previews.cpp
     src/import_previews.h
     src/import_thumbnails.cpp

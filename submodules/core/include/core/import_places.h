@@ -34,7 +34,8 @@ public:
     virtual std::shared_ptr<CameraDevice> open(const ImportPlace & camera) = 0;
 };
 
-/// Cameras and memory cards with a folder DCIM that are connected to this computer. None on other systems than Windows.
+/// Cameras and memory cards with a folder DCIM that are connected to this computer. On Linux a camera is a place with a
+/// folder, because the desktop opens it. None on other systems.
 std::shared_ptr<ImportPlaces> systemImportPlaces();
 
 /// The places of the services. The function is never called when a drive makes it hang.

@@ -5,6 +5,9 @@
 #include <core/import_list.h>
 #include <core/photo_import.h>
 #include "workspace_support.h"
+#ifdef __linux__
+#include "../src/import_places_linux.h"
+#endif
 
 namespace
 {
@@ -589,3 +592,44 @@ TEST_F(Import, OnARealDisk)
     EXPECT_EQ(std::distance(fs::directory_iterator(folder / "card" / "DCIM"), {}), 2);
     fs::remove_all(folder);
 }
+
+#ifdef __linux__
+TEST(LinuxImportPlaces, AreCardsAndCamerasWithPhotosOnly)
+{
+    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_places_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto addDrive = [&](const std::string & number, const std::string & name, const char * removable, const char * type) {
+        const fs::path drive = root / "sys" / "devices" / name, partition = drive / (name + "1");
+        fs::create_directories(partition);
+        fs::create_directories(drive / "device");
+        fs::create_directories(root / "sys" / "dev" / "block");
+        std::ofstream(drive / "removable") << removable << '\n';
+        std::ofstream(drive / "device" / "type") << type << '\n';
+        std::ofstream(partition / "partition") << 1;
+        fs::create_directory_symlink(partition, root / "sys" / "dev" / "block" / number);
+    };
+    addDrive("8:1", "usb", "1", "0");
+    addDrive("8:17", "disk", "0", "0");
+    addDrive("179:1", "reader", "0", "SD");
+    addDrive("179:9", "soldered", "0", "MMC");
+    addDrive("8:33", "stick", "1", "0");
+    for (const char * folder : {"EOS DIGITAL/DCIM", "disk/DCIM", "SD/DCIM", "soldered/DCIM", "stick",
+        "gvfs/gphoto2:host=Canon_EOS%20R6/store_1/DCIM", "gvfs/mtp:host=Phone/Music", "gvfs/smb-share:server=x/DCIM"})
+        fs::create_directories(root / folder);
+    std::stringstream mounts;
+    const auto mount = [&](const char * number, const char * folder) {
+        mounts << "36 35 " << number << " / " << root.string() << '/' << folder << " rw,noatime shared:1 - vfat /dev/x rw\n";
+    };
+    mount("8:1", "EOS\\040DIGITAL");
+    mount("8:1", "SD");
+    mount("8:17", "disk");
+    mount("179:1", "SD");
+    mount("179:9", "soldered");
+    mount("8:33", "stick");
+    EXPECT_EQ(core::cardsAmong(mounts, root / "sys"), (std::vector<core::ImportPlace>{
+        {"EOS DIGITAL", {}, root / "EOS DIGITAL"}, {"SD", {}, root / "SD"}}));
+    EXPECT_EQ(core::camerasAmong(root / "gvfs"), (std::vector<core::ImportPlace>{
+        {"Canon EOS R6", {}, root / "gvfs/gphoto2:host=Canon_EOS%20R6/store_1"}}));
+    fs::remove_all(root);
+}
+#endif

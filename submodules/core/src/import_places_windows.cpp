@@ -4,12 +4,12 @@
 #define NOMINMAX
 #include <Windows.h>
 #include <cfgmgr32.h>
-#include <algorithm>
 #include <format>
 #include <system_error>
 #include <utility>
 #include "camera_windows.h"
 #include "core/file_system.h"
+#include "import_place_names.h"
 #include <model/append.h>
 
 namespace fs = std::filesystem;
@@ -96,12 +96,7 @@ public:
         if (!places)
             return places;
         model::append(*places, std::move(cards));
-        for (auto place = places->begin(); place != places->end(); ++place)
-        {
-            const std::string name = place->name;
-            for (int number = 2; std::ranges::contains(places->begin(), place, place->name, &ImportPlace::name); ++number)
-                place->name = std::format("{} ({})", name, number);
-        }
+        makeNamesDifferent(*places);
         return places;
     }
 
