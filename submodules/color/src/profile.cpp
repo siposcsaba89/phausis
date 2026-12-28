@@ -276,15 +276,6 @@ void UserCameraProfile::updateCameraProfile(const CameraProfile & cam_profile)
 
     }
 
-
-    //calc_exposure = color_params.exposure + cam_profile.total_baseline_exposure -
-    //    (std::log(color_params.gain) / std::log(2.0f));
-    //white = 1.0f / std::pow(2.0f, std::max(-10.0f, calc_exposure));
-    //
-    //black = color_params.shadows * color_params.shadow_scale * color_params.gain * 0.001f;
-    //black = std::min(black, 0.99f * white);
-
-
     T_Final_RGB = T_Matrix_PCS(T_sRGB_PCS_matrix) * T_ProPhotoRGB_PCS.inverse();
 }
 float UserCameraProfile::black() const
@@ -292,14 +283,10 @@ float UserCameraProfile::black() const
     ColorParameters params = color_params;
     if (camera_profile->look)
         params.shadows -= ColorParameters().shadows; // the fitted curve already contains the default black point
-    return params.calculateBlack(camera_profile->total_baseline_exposure);
+    return params.calculateBlack();
 }
-float UserCameraProfile::white() const
+float UserCameraProfile::exposure(float room) const
 {
-    return color_params.calculateWhite(camera_profile->total_baseline_exposure);
-}
-float UserCameraProfile::exposure() const
-{
-    return color_params.calculateExposure(camera_profile->total_baseline_exposure);
+    return color_params.calculateExposure(camera_profile->total_baseline_exposure, room);
 }
 }

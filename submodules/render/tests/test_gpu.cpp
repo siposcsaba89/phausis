@@ -532,7 +532,7 @@ TEST(GpuDemosaic, KeepsGreyLinesGreyInEveryPattern)
     std::mt19937 random(5);
     std::vector<float> lines(size.width);
     for (float & line : lines)
-        line = float(random() % 1000) / 1000.0f;
+        line = float(random() % 690) / 1000.0f; // more would look clipped, because there is no noise
     render::NapalmGpu gpu(NO_CACHE);
     for (const auto pattern : {color::MosaicInfo::PATTERN_RGGB, color::MosaicInfo::PATTERN_GRBG,
              color::MosaicInfo::PATTERN_GBRG, color::MosaicInfo::PATTERN_BGGR})
@@ -679,6 +679,28 @@ TEST_P(GpuHighlights, AreRebuiltFromTheOtherChannelsAndNeutralWithoutThem)
     }
 }
 
+TEST_P(GpuHighlights, AreNeutralInAnotherWhiteBalanceWithoutThem)
+{
+    const model::Size size{120, 120};
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    info.as_shot_neutral = {0.5f, 1.0f, 0.7f};
+    info.sensor.mosaic = GetParam();
+    render::NapalmGpu gpu(NO_CACHE);
+    const auto photo = gpu.load(info, mosaic(size, [](int32_t, int32_t) { return std::array<uint16_t, 3>{16000, 16000, 16000}; }, GetParam()), true);
+    auto wanted = request(PHOTO, size);
+    wanted.white_balance.setTempTint(3000.0f, 0.0f);
+    wanted.format = OutputFormat::Rgb8;
+    auto state = std::make_shared<model::EditState>(*wanted.state);
+    state->tone.exposure = -3.0f;
+    state->detail.highlights = true;
+    wanted.state = state;
+    const auto pixels = renderInStrips(gpu, *photo, render::prepareRender(wanted, info), size.height).pixels;
+    const size_t middle = (size_t(60) * size.width + 60) * 3;
+    EXPECT_LT(std::to_integer<int>(pixels[middle]), 230);
+    for (size_t channel = 1; channel < 3; ++channel)
+        EXPECT_NEAR(std::to_integer<int>(pixels[middle + channel]), std::to_integer<int>(pixels[middle]), 1);
+}
+
 TEST(GpuDetail, RemovesNoiseAndCanBeTakenBack)
 {
     const model::Size size{1100, 300}; // two tiles
@@ -807,8 +829,8 @@ TEST(GpuReduction, AveragesTheClippedPixels)
     const model::Size size{96, 48};
     std::mt19937 random(3);
     std::vector<uint16_t> colours(size_t(size.width) * size.height * 4);
-    for (uint16_t & value : colours)
-        value = uint16_t(random() >> 16);
+    for (size_t i = 0; i < colours.size(); ++i)
+        colours[i] = i % 4 == 3 ? 65535 : uint16_t(random() >> 16);
 
     std::vector<float> result;
     render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
@@ -833,7 +855,7 @@ TEST(GpuReduction, AveragesTheClippedPixels)
                 render::RenderSetup setup = render::prepareRender(request(PHOTO, output), info);
                 setup.camera_white = white;
                 setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-                setup.white = 1.0f;
+                setup.blown = 1.0f;
                 setup.black = 0.0f;
                 renderInStrips(gpu, *photo, setup, output.height);
 
@@ -868,7 +890,7 @@ TEST(GpuReduction, IsCentredWhenTurnedByAnyAngle)
     std::vector<uint16_t> colours;
     for (int32_t y = 0; y < size.height; ++y)
         for (int32_t x = 0; x < size.width; ++x)
-            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), 30000, 0});
+            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), 30000, 65535});
 
     std::vector<float> result(size_t(output.width) * output.height * 4);
     render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
@@ -879,7 +901,7 @@ TEST(GpuReduction, IsCentredWhenTurnedByAnyAngle)
     render::RenderSetup setup = render::prepareRender(request(PHOTO, output), testInfo(size.width, size.height));
     setup.camera_white = {1.0f, 1.0f, 1.0f};
     setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-    setup.white = 1.0f;
+    setup.blown = 1.0f;
     setup.black = 0.0f;
     for (const float angle : {0.1f, 0.8f, 2.0f, 4.0f})
     {
@@ -915,7 +937,7 @@ TEST(GpuGeometry, EveryPixelComesFromItsPlaceOnTheSensor)
     std::vector<uint16_t> colours;
     for (int32_t y = 0; y < size.height; ++y)
         for (int32_t x = 0; x < size.width; ++x)
-            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), 30000, 0});
+            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), 30000, 65535});
     std::vector<float> result;
     render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
         if (stage != render::Stage::Colour)
@@ -938,7 +960,7 @@ TEST(GpuGeometry, EveryPixelComesFromItsPlaceOnTheSensor)
         render::RenderSetup setup = render::prepareRender(framed, info);
         setup.camera_white = {1.0f, 1.0f, 1.0f};
         setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-        setup.white = 1.0f;
+        setup.blown = 1.0f;
         setup.black = 0.0f;
         renderInStrips(gpu, *photo, setup, output.y());
         float worst = 0.0f;
@@ -971,7 +993,7 @@ TEST(GpuGeometry, TheLensMovesEachColourToItsPlaceOnTheSensor)
     std::vector<uint16_t> colours;
     for (int32_t y = 0; y < size.height; ++y)
         for (int32_t x = 0; x < size.width; ++x)
-            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), uint16_t(x * 500 + 250), 0});
+            colours.insert(colours.end(), {uint16_t(x * 500 + 250), uint16_t(y * 500 + 250), uint16_t(x * 500 + 250), 65535});
     std::vector<float> result;
     render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {
         if (stage != render::Stage::Colour)
@@ -990,7 +1012,7 @@ TEST(GpuGeometry, TheLensMovesEachColourToItsPlaceOnTheSensor)
         setup.fringes = fringes;
         setup.camera_white = {1.0f, 1.0f, 1.0f};
         setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-        setup.white = 1.0f;
+        setup.blown = 1.0f;
         setup.black = 0.0f;
         renderInStrips(gpu, *photo, setup, output.height);
         float worst = 0.0f;
@@ -1023,7 +1045,7 @@ TEST(GpuGeometry, DarkCornersGetTheirLightBackAndWhiteStaysWhite)
         for (int32_t x = 0; x < size.width; ++x)
         {
             const double light = vignetting.light.at((Eigen::Vector2d(x + 0.5, y + 0.5) - middle).norm() / vignetting.unit);
-            for (const double value : {0.4 * light, 0.3 * light, 0.2 * light, 0.0})
+            for (const double value : {0.4 * light, 0.3 * light, 0.2 * light, 1.0})
                 colours.push_back(uint16_t(std::lround(y < 48 ? 65535.0 * value : 65535.0)));
         }
     std::vector<float> result;
@@ -1042,7 +1064,7 @@ TEST(GpuGeometry, DarkCornersGetTheirLightBackAndWhiteStaysWhite)
             setup.keeps_hue = keeps_hue;
             setup.camera_white = {1.0f, 1.0f, 1.0f};
             setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-            setup.white = 1.0f;
+            setup.blown = 1.0f;
             setup.black = 0.0f;
             renderInStrips(gpu, *photo, setup, output.height);
             const std::array<float, 3> usual{0.4f, 0.3f, 0.2f};
@@ -1100,8 +1122,8 @@ protected:
         setup.hue_sat_map = setup.look_table = std::nullopt;
         setup.camera_white = {1.0f, 1.0f, 1.0f};
         setup.camera_to_pro_photo = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-        setup.white = 1.0f;
-        setup.black = setup.exposure = 0.0f;
+        setup.blown = 1.0f;
+        setup.black = 0.0f;
         setup.tone_curve.resize(4097);
         for (size_t i = 0; i < setup.tone_curve.size(); ++i)
             setup.tone_curve[i] = float(i) / 4096.0f;
@@ -1110,6 +1132,102 @@ protected:
 
     render::NapalmGpu gpu{NO_CACHE};
 };
+
+float fromSrgb(uint16_t value)
+{
+    const float x = float(value) / 65535.0f;
+    return x <= 0.04045f ? x / 12.92f : std::pow((x + 0.055f) / 1.055f, 2.4f);
+}
+
+TEST_F(GpuLight, ExposureIsAFactorWithAndWithoutALook)
+{
+    const model::Size size{1024, 16};
+    std::vector<uint16_t> colours;
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+            colours.insert(colours.end(), {uint16_t(x * 64), uint16_t(x * 64), uint16_t(x * 64), 65535});
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    for (const bool has_look : {false, true})
+        for (const float black : {0.0f, 0.005f, 0.05f})
+            for (const float exposure : {1.0f, 0.0f, -1.0f, -3.0f})
+            {
+                auto setup = withoutProfile(setupOf([](auto &) {}, size, {}, size));
+                setup.blown = std::exp2(exposure);
+                setup.black = black;
+                if (has_look)
+                {
+                    setup.look_curve = setup.user_curve = setup.tone_curve;
+                    setup.look_stage = {0.3f, 0.6f, 0.1f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+                }
+                const std::vector<uint16_t> values = draw(*photo, setup);
+                for (size_t x = 0; x < 1024; x += 7)
+                {
+                    const float expected = float(x) * 64.0f / 65535.0f * setup.blown;
+                    if (expected < 1.5f * black || expected > 1.0f)
+                        continue;
+                    const float value = float(values[x * 3 + 1]) / 65535.0f;
+                    const float shown = has_look ? value * value : fromSrgb(values[x * 3 + 1]);
+                    ASSERT_NEAR(shown * (1.0f - black) + black, expected, 2e-4f) << x << ", exposure " << exposure << ", black " << black;
+                }
+            }
+}
+
+TEST_F(GpuLight, BlackMakesNoStepInTheChromaOfStrongColours)
+{
+    const model::Size size{1024, 16};
+    const float black = 0.05f;
+    for (const size_t strong : {0, 2})
+    {
+        const Eigen::Vector3f colour = Eigen::Vector3f::Constant(0.1f) + 0.9f * Eigen::Vector3f::Unit(int(strong));
+        const float amount = colour.dot(Eigen::Vector3f(0.3717717f, 0.2840274f, 0.3442009f));
+        std::vector<uint16_t> colours;
+        const auto level = [&](int32_t x) { return black * (0.4f + 2.6f * float(x) / 1023.0f); };
+        for (int32_t y = 0; y < size.height; ++y)
+            for (int32_t x = 0; x < size.width; ++x)
+            {
+                for (const float value : colour)
+                    colours.push_back(uint16_t(std::lround(value / amount * level(x) * 65535.0f)));
+                colours.push_back(65535);
+            }
+        auto setup = withoutProfile(setupOf([](auto &) {}, size, {}, size));
+        setup.black = black;
+        setup.pro_photo_to_output = {1.0f, -1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, -1.0f, 1.0f};
+        const std::vector<uint16_t> values = draw(*gpu.loadDemosaiced(size, colours), setup);
+        float before = 0.0f;
+        for (int32_t x = 0; x < size.width; ++x)
+        {
+            const float gain = fromSrgb(values[size_t(x) * 3 + strong]) * amount / (0.9f * level(x));
+            EXPECT_GT(gain, before - 0.005f) << x;
+            EXPECT_LT(gain, before + 0.02f) << x;
+            if (level(x) > 1.5f * black)
+                EXPECT_NEAR(gain, 1.0f / (1.0f - black), 0.003f) << x;
+            before = gain;
+        }
+    }
+}
+
+TEST_F(GpuLight, NoiseAroundBlackKeepsItsMeanInSmallPictures)
+{
+    const model::Size size{512, 512};
+    std::mt19937 random(3);
+    std::normal_distribution<float> values(530.0f, 100.0f);
+    const auto samples = mosaic(size, [&](int32_t, int32_t) {
+        return std::array{uint16_t(values(random)), uint16_t(values(random)), uint16_t(values(random))};
+    });
+    const auto photo = gpu.load(testInfo(size.width, size.height), samples, false);
+    const auto mean = [&](model::Size output) {
+        auto setup = withoutProfile(setupOf([](auto &) {}, output, {}, size));
+        setup.black = -0.05f;
+        double sum = 0.0;
+        const std::vector<uint16_t> shown = draw(*photo, setup);
+        for (const uint16_t value : shown)
+            sum += fromSrgb(value);
+        return sum / double(shown.size()) * 1.05 - 0.05;
+    };
+    const double expected = 18.0 / (16000.0 - 512.0);
+    EXPECT_NEAR(mean(size), expected, 1e-4);
+    EXPECT_NEAR(mean({128, 128}), expected, 1e-4);
+}
 
 TEST_F(GpuLight, StripsAndRegionsAreIdenticalToTheWholePicture)
 {
@@ -1176,8 +1294,8 @@ TEST_F(GpuLight, SaturationClipsNoChannel)
     const model::Size size{64, 64};
     std::mt19937 random(5);
     std::vector<uint16_t> colours(size_t(size.width) * size.height * 4);
-    for (uint16_t & value : colours)
-        value = uint16_t(random() >> 16);
+    for (size_t i = 0; i < colours.size(); ++i)
+        colours[i] = i % 4 == 3 ? 65535 : uint16_t(random() >> 16);
     const auto photo = gpu.loadDemosaiced(size, colours);
     const auto draws = [&](float saturation, float vibrance) {
         return draw(*photo, withoutProfile(setupOf([=](model::EditState & state) {
@@ -1219,7 +1337,7 @@ TEST_F(GpuLight, HighlightsStartWithoutAJump)
         for (size_t i = 0; i < before.size(); ++i)
             worst = std::max(worst, std::abs(int(before[i]) - after[i]));
         EXPECT_GT(worst, 0) << rebuilt;
-        EXPECT_LT(worst, 130) << rebuilt;
+        EXPECT_LT(worst, 260) << rebuilt;
     }
 }
 

@@ -2506,6 +2506,24 @@ Known limit: more hot pixels than 0.01 % are taken for clipped ones.
 - `RendererOptions::log` tells when a photo clips more than 0.5 % below S.
 - Files that clip above their white level (Canon, Sony): the white level of the file is the scale, blown areas or not.
 
+## Exposure, black and zero (package K3)
+
+The rules and their reasons are in [colour-correctness-plan.md](colour-correctness-plan.md), K3. Where to find them:
+
+- `render_setup.cpp`: `blown` from the exposure and the limited baseline exposure (`roomAsShot()`), and from it the factor, the headroom and the
+  whites for `clipToWhite()` in `whiteSetup()`.
+- `colour_steps.h`: `photoColour()` is the only way to read the photo image: it takes the stored black off and makes blown shares neutral.
+  `withoutBlack()`, `exposed()` and `exposedGrey()` are the exposure and the black. The tone kernels know no exposure any more.
+- `highlights.cl`: `highlight_mark` writes the alpha of the photo image after the demosaic and after the detail work, only with repaired
+  highlights. Without the repair each channel is cut at white, which is neutral anyway.
+- Everything that reads or writes the photo image gets its black: the demosaic (`DemosaicSettings::output_black`), `Detail::finish()` and
+  `sharpen()`, `LightBase`, `Retouch`, and `NapalmGpu::read()` for the white balance picker.
+- Images for `loadDemosaiced()` in tests need 65535 as the last channel, 0 would mean blown.
+
+What changes in pictures: nothing visible at exposure 0. Pushed photos without a camera look keep their shadows (a black of 0.5 % was 4 %
+at +3 EV). Below 0 they get darker in the bright tones, as they already did with a camera look, and blown areas turn grey where highlight
+repair is off or has nothing left. Dark noise is neither lifted nor tinted.
+
 ## Headings for days (package G3)
 
 - `logic/photo_days.*` divides the order of the gallery into days and writes the title. `Gallery::days()` is empty when the order is not by time, and until the

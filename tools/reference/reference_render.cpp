@@ -332,6 +332,8 @@ std::vector<uint16_t> testMosaic(std::mt19937 & random, int w, int h)
 std::vector<uint16_t> testColours(std::mt19937 & random, int w, int h)
 {
     std::vector<uint16_t> values = randomValues(random, size_t(w) * h * 4);
+    for (size_t i = 3; i < values.size(); i += 4)
+        values[i] = 65535;
     for (int x = 0; x < w; ++x)
     {
         const uint16_t grey = uint16_t(x * 65535 / (w - 1));
@@ -407,15 +409,16 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     const std::vector<uint16_t> colour_values = testColours(random, w, h);
     ImgPtr colours = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, U16, size, colour_values.data());
     BufferPtr matrix = makeBuffer<float>(ctx, {1.3f, -0.2f, 0.05f, 0.1f, 1.0f, -0.05f, 0.02f, -0.15f, 1.2f});
-    BufferPtr white = makeBuffer<float>(ctx, {1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f});
+    BufferPtr white = makeBuffer<float>(ctx, {1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f});
     BufferPtr same_size = makeBuffer<float>(ctx, {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f});
     BufferPtr smaller = makeBuffer<float>(ctx, {2.3f, 0.0f, 3.0f, 0.0f, 2.3f, 1.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f});
     ImgPtr flat_table = testTable(ctx, random, 24, 9, 1);
     ImgPtr deep_table = testTable(ctx, random, 12, 5, 4);
     ImgPtr stage = makeImage(ctx, napalm::IMG_CHANNEL_FORMAT_RGBA, F32, size);
     cvl::HSVCorrection colour(ctx);
+    float exposure = 1.25f;
     const auto correct = [&](const char * name, napalm::Buffer * position, const napalm::Img * map, const napalm::Img * look) {
-        colour(colours.get(), stage.get(), matrix.get(), white.get(), position, map, 0.8f, 0.01f, 0.01f, look);
+        colour(colours.get(), stage.get(), matrix.get(), white.get(), position, map, exposure, 0.01f, look);
         saveImage<float>(out + name + ".npy", *stage, 4, 3);
     };
     correct("colour_map_and_look", same_size.get(), flat_table.get(), deep_table.get());
@@ -436,12 +439,14 @@ void renderSynthetic(napalm::Context & ctx, const std::string & out)
     BufferPtr look = makeBuffer(ctx, look_stage);
     cvl::ToneMapping tone(ctx);
     const std::vector<std::pair<std::string, float>> exposures = {{"zero", 0.0f}, {"down", -1.5f}, {"up", 1.0f}};
-    for (const auto & exposure : exposures)
+    for (const auto & step : exposures)
     {
-        tone(stage.get(), result.get(), exposure.second, curve.get(), nullptr, matrix.get());
-        saveImage<float>(out + "tone_" + exposure.first + ".npy", *result, 4, 3);
-        tone.applyLook(stage.get(), result.get(), exposure.second, look_curve.get(), look.get(), curve.get(), matrix.get());
-        saveImage<float>(out + "tone_look_" + exposure.first + ".npy", *result, 4, 3);
+        exposure = std::exp2(step.second);
+        correct(("colour_" + step.first).c_str(), same_size.get(), nullptr, nullptr);
+        tone(stage.get(), result.get(), curve.get(), nullptr, matrix.get());
+        saveImage<float>(out + "tone_" + step.first + ".npy", *result, 4, 3);
+        tone.applyLook(stage.get(), result.get(), look_curve.get(), look.get(), curve.get(), matrix.get());
+        saveImage<float>(out + "tone_look_" + step.first + ".npy", *result, 4, 3);
     }
 
     saveRgb8(ctx, out + "rgb8.npy", *result);

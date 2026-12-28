@@ -281,7 +281,8 @@ TEST_F(CommandList, ListParamsComesFromTheParameterList)
     EXPECT_EQ(object(temperature), (Value::Object{{"name", "temperature"}, {"label", "Temperature"}, {"unit", "K"},
         {"type", "number"}, {"default_rule", "as_shot"}, {"min", 1700.0}, {"max", 50000.0}}));
     EXPECT_EQ(object(exposure), (Value::Object{{"name", "exposure"}, {"label", "Exposure"}, {"unit", "EV"},
-        {"type", "number"}, {"default_rule", "fixed"}, {"default", 0.0}, {"min", -10.0}, {"max", 10.0}}));
+        {"type", "number"}, {"default_rule", "fixed"}, {"default", 0.0}, {"min", -10.0}, {"max", 10.0},
+        {"description", "stops of light, +1 doubles it and -1 halves it"}}));
 }
 
 TEST_F(CommandList, SchemaOfSetParamsHasEverySettingWithItsLimits)

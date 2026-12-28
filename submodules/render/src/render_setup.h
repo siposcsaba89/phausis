@@ -56,11 +56,10 @@ struct RenderSetup
     bool keeps_hue = false; /// of colours above white, instead of clipping each channel
     bool removes_purple = false; /// of the lens next to very bright areas
     std::optional<HueSatTable> hue_sat_map;
-    float white = 1.0f;
-    float black = 0.0f;
+    float blown = 1.0f; /// the white of the camera after the exposure, 1 is the white of the picture
+    float black = 0.0f; /// share of the exposed white that is taken away
     std::optional<HueSatTable> look_table;
 
-    float exposure = 0.0f;
     std::optional<LightSetup> light; /// empty: nothing to change
     std::vector<float> look_curve; /// empty: the profile has no camera look
     std::vector<float> look_stage;
@@ -72,11 +71,9 @@ struct RenderSetup
 /// The parts of a setup that depend on how the photo is stored.
 struct WhiteSetup
 {
-    std::array<float, 10> camera_white{}; /// for clipToWhite() and readWithoutPurple() in hsv_map_correct.cl
+    std::array<float, 11> camera_white{}; /// for clipToWhite(), readWithoutPurple() and photoColour() in hsv_map_correct.cl
     Matrix camera_to_pro_photo{};
-    float white = 1.0f;
-    float black = 0.0f;
-    float exposure = 0.0f;
+    float exposure = 1.0f; /// the factor from the colours of the matrix to the exposed ones
     float limit = 1.0f; /// up to which multiple of white the photo is read
     float headroom = 1.0f; /// how far above white the colours can be when highlights below 0 darkens them
 };
@@ -84,10 +81,10 @@ struct WhiteSetup
 /// Up to which multiple of white the photo holds real colours, 1 without rebuilt highlights.
 float photoHeadroom(const RenderSetup & setup, const std::array<float, 3> & photo_scales);
 
-/// The colours of the photo are multiplied by the scales, which leaves room above white for rebuilt highlights. Negative
-/// exposure uses this room: what is brighter than white gets darker first, and only the rest is left in the exposure.
+/// The photo stores stored_black for black. Its colours are multiplied by the scales, which leaves room above white for rebuilt highlights. Negative
+/// exposure uses this room: the photo is read up to the light that becomes white.
 /// Highlights below 0 opens the rest of the room, and also what a positive exposure put above white.
-WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales);
+WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales, float stored_black = 0.0f);
 
 /// For applyLight() in tone_mapping.cl.
 std::vector<float> lightNumbers(const LightSetup & light, float headroom);

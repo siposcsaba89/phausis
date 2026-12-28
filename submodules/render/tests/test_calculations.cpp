@@ -228,12 +228,11 @@ TEST(RenderSetup, NegativeExposureUsesTheRoomAboveWhite)
     render::RenderSetup setup;
     setup.camera_to_pro_photo = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
     setup.camera_white = {0.5f, 1.0f, 0.8f};
-    setup.black = 0.01f;
-    setup.exposure = -0.5f;
+    setup.blown = std::exp2(-0.5f);
     const std::array<float, 3> scales{0.7f, 0.35f, 0.4375f};
     const render::WhiteSetup clipped = render::whiteSetup(setup, scales);
     EXPECT_FLOAT_EQ(clipped.camera_white[1], 0.35f);
-    EXPECT_EQ(clipped.exposure, -0.5f);
+    EXPECT_EQ(clipped.exposure, setup.blown);
     EXPECT_EQ(render::photoHeadroom(setup, scales), 1.0f);
 
     setup.keeps_hue = true;
@@ -241,13 +240,27 @@ TEST(RenderSetup, NegativeExposureUsesTheRoomAboveWhite)
     const render::WhiteSetup half = render::whiteSetup(setup, scales);
     EXPECT_NEAR(half.camera_white[1], 0.35f * std::sqrt(2.0f), 1e-6f);
     EXPECT_NEAR(half.camera_to_pro_photo[4] * half.camera_white[1], 1.0f, 1e-6f);
-    EXPECT_NEAR(half.black, 0.01f / std::sqrt(2.0f), 1e-7f);
-    EXPECT_NEAR(half.exposure, 0.0f, 1e-6f);
+    EXPECT_NEAR(half.exposure, 1.0f, 1e-6f);
 
-    setup.exposure = -3.0f;
+    setup.blown = 0.125f;
     const render::WhiteSetup all = render::whiteSetup(setup, scales);
     EXPECT_NEAR(all.camera_white[1], 1.0f, 1e-6f);
-    EXPECT_NEAR(all.exposure, -3.0f - std::log2(0.35f), 1e-5f);
+    EXPECT_NEAR(all.exposure, 0.125f / 0.35f, 1e-5f);
+}
+
+TEST(RenderSetup, TheWhiteBalanceDoesNotChangeTheBrightnessOfAPhotoThatAsksToBeDarker)
+{
+    model::PhotoInfo photo = PHOTO;
+    photo.as_shot_neutral = {0.5f, 1.0f, 0.7f};
+    auto wanted = request(A);
+    auto profile = std::make_shared<color::CameraProfile>(*wanted.profile);
+    profile->total_baseline_exposure = -3.0f;
+    wanted.profile = profile;
+    for (const float temperature : {3000.0f, 9000.0f})
+    {
+        wanted.white_balance.setTempTint(temperature, 0.0f);
+        EXPECT_FLOAT_EQ(render::prepareRender(wanted, photo).blown, 0.5f);
+    }
 }
 
 TEST(RenderSetup, HasLightOnlyWhenASettingIsUsed)
@@ -274,15 +287,14 @@ TEST(RenderSetup, HighlightsOpenTheRoomAboveWhiteAndNothingElseGetsDarker)
     setup.camera_to_pro_photo = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
     setup.camera_white = {0.5f, 1.0f, 0.8f};
     setup.black = 0.01f;
-    setup.white = 0.5f;
     setup.keeps_hue = true;
     const std::array<float, 3> scales{0.7f, 0.35f, 0.4375f};
     const auto brightness = [](const render::WhiteSetup & white, float stored) {
-        return (stored * white.camera_to_pro_photo[4] - white.black) / (white.white - white.black);
+        return stored * white.camera_to_pro_photo[4] * white.exposure;
     };
-    for (const float exposure : {0.0f, -0.5f})
+    for (const float blown : {2.0f, 0.7f})
     {
-        setup.exposure = exposure;
+        setup.blown = blown;
         setup.light.reset();
         const render::WhiteSetup usual = render::whiteSetup(setup, scales);
         EXPECT_EQ(usual.headroom, 1.0f);
@@ -293,7 +305,6 @@ TEST(RenderSetup, HighlightsOpenTheRoomAboveWhiteAndNothingElseGetsDarker)
             const render::WhiteSetup open = render::whiteSetup(setup, scales);
             EXPECT_GT(open.limit, limit);
             EXPECT_GT(open.headroom, 1.0f);
-            EXPECT_EQ(open.exposure, usual.exposure);
             for (const float stored : {0.02f, 0.1f, 0.15f})
                 EXPECT_NEAR(brightness(open, stored), brightness(usual, stored), 1e-5f);
             limit = open.limit;

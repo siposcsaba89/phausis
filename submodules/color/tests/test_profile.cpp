@@ -89,22 +89,21 @@ TEST(Profile, HueSatMapsAreBlendedByInverseTemperature)
     EXPECT_FLOAT_EQ(user.hue_sat_map_I.deltas[0].hue_shift, 10.0f);
 }
 
-TEST(Profile, ExposureWhiteAndBlack)
+TEST(Profile, ExposureAndBlack)
 {
     color::ColorParameters params;
     params.gain = 1.0f;
     params.shadow_scale = 1.0f;
     params.exposure = 1.0f;
-    EXPECT_FLOAT_EQ(params.calculateExposure(0.5f), 1.5f);
-    EXPECT_FLOAT_EQ(params.calculateWhite(0.0f), 0.5f);
-    EXPECT_FLOAT_EQ(params.calculateBlack(0.0f), 0.005f);
+    EXPECT_FLOAT_EQ(params.calculateExposure(0.5f, 1.0f), 1.5f);
+    EXPECT_FLOAT_EQ(params.calculateExposure(-0.5f, 2.0f), 0.5f);
+    EXPECT_FLOAT_EQ(params.calculateExposure(-3.0f, 2.0f), 0.0f);
+    EXPECT_FLOAT_EQ(params.calculateBlack(), 0.005f);
     params.gain = 0.5f;
-    EXPECT_FLOAT_EQ(params.calculateExposure(0.0f), 2.0f);
+    EXPECT_FLOAT_EQ(params.calculateExposure(0.0f, 1.0f), 2.0f);
     params.gain = 1.0f;
-    params.exposure = -2.0f;
-    EXPECT_FLOAT_EQ(params.calculateWhite(0.0f), 1.0f);
     params.shadows = 5000.0f;
-    EXPECT_FLOAT_EQ(params.calculateBlack(0.0f), 0.99f);
+    EXPECT_FLOAT_EQ(params.calculateBlack(), 0.99f);
 }
 
 TEST(Profile, CameraLookContainsTheDefaultBlackPoint)

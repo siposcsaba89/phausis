@@ -39,26 +39,17 @@ struct ColorParameters
     float gain = 0.005f;
     float shadow_scale = 0.0f;
 
-    float calculateExposure(float total_baseline_exposure) const
+    /// In stops. A file can ask for a darker picture, but only as far as its photo has light above white: up to the room, as a
+    /// multiple of white. Otherwise its blown areas would be grey.
+    float calculateExposure(float total_baseline_exposure, float room) const
     {
-        return exposure + total_baseline_exposure -
-            (std::log(gain) / std::log(2.0f));
+        return exposure + std::max(total_baseline_exposure - std::log2(gain), -std::log2(room));
     }
 
-    // Matches dng_render_task::Start (dng_render.cpp): positive exposure is applied only
-    // through the white point of the exposure ramp; negative exposure is applied only
-    // through the exposure tone curve (exposureTone in tone_mapping.cl).
-    float calculateWhite(float total_baseline_exposure) const
+    /// The share of white that is shown as black, after the exposure.
+    float calculateBlack() const
     {
-        return 1.0f /
-            std::pow(2.0f, std::max(0.0f, calculateExposure(total_baseline_exposure)));
-    }
-
-    float calculateBlack(float total_baseline_exposure) const
-    {
-        return std::min(
-            shadows * shadow_scale * gain * 0.001f,
-            0.99f * calculateWhite(total_baseline_exposure));
+        return std::min(shadows * shadow_scale * gain * 0.001f, 0.99f);
     }
 
     LUTCurveType lut_curve_type = LUT_CURVE_TYPE_SPLINE;
@@ -163,8 +154,7 @@ struct UserCameraProfile
     const CameraProfile * camera_profile = nullptr;
 
     float black() const;
-    float white() const;
-    float exposure() const;
+    float exposure(float room) const;
 
     ///calculated values
     Eigen::Matrix3f T_CM_I; /// interpolated color matrix

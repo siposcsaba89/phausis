@@ -25,6 +25,7 @@ const size_t MOST_FREE_BUFFERS = 16;
 const size_t LARGEST_FREE_BUFFER = size_t(1) << 20;
 const uint64_t MEMORY_FOR_TILES = uint64_t(200) << 20; /// about, for the large ones
 const size_t MAX_KNOWN_NOISE = 64;
+const float STORED_BLACK = 4096.0f / 65535.0f; /// in photos with a mosaic, so that noise below black is kept
 const float LOWER_CLIP_LEVEL = 0.995f; /// of the white level, for the log
 
 bool isOutOfMemory(const napalm::Error & error)
@@ -92,6 +93,7 @@ struct NapalmPhoto : GpuPhoto, DetailResult
     };
     std::optional<Work> work;
 
+    float stored_black = 0.0f; /// what the image and its halves hold for black, white is 1
     /// In the linear image.
     float black() const { return levels.black / levels.highest; }
     float white() const { return levels.white / levels.highest; }
@@ -178,14 +180,14 @@ cvl::ConvertTo conversion(model::OutputFormat format)
     throw napalm::Error("unknown output format");
 }
 
-std::vector<Eigen::Vector3f> toColours(const napalm::Img & image, const PixelRect & area)
+std::vector<Eigen::Vector3f> toColours(const napalm::Img & image, const PixelRect & area, float black)
 {
     const size_t count = size_t(area.width) * area.height;
     std::vector<uint16_t> values(count * 4);
     image.read(values.data(), napalm::ImgRegion(area.x, area.y, 0), napalm::ImgRegion(area.width, area.height));
     std::vector<Eigen::Vector3f> colours(count);
     for (size_t i = 0; i < count; ++i)
-        colours[i] = Eigen::Vector3f(values[i * 4], values[i * 4 + 1], values[i * 4 + 2]) / 65535.0f;
+        colours[i] = (Eigen::Array3f(values[i * 4], values[i * 4 + 1], values[i * 4 + 2]) / 65535.0f - black) / (1.0f - black);
     return colours;
 }
 }
@@ -269,6 +271,7 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
     photo->image = createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16, width, height);
     photo->info = info;
     photo->linear = std::move(linear);
+    photo->stored_black = STORED_BLACK;
     photo->levels = color::evenLevels(sensor.linearization, levels.white_level);
     photo->info.noise = noiseUpTo(photo->levels, info);
     demosaic(*photo, with_highlights);
@@ -324,10 +327,14 @@ void NapalmGpu::prepareImage(NapalmPhoto & photo, const DetailSettings & setting
 void NapalmGpu::demosaic(NapalmPhoto & photo, bool with_highlights)
 {
     if (with_highlights)
-        m_highlights.demosaic(clippedPhoto(photo), *photo.image, m_demosaic);
+    {
+        m_highlights.demosaic(clippedPhoto(photo), *photo.image, m_demosaic, photo.stored_black);
+        m_highlights.markBlown(photo.clipped(), *photo.image);
+    }
     else
         m_demosaic.demosaic(photo.linear.get(), photo.image.get(), photo.info.sensor.mosaic,
-            {.black = photo.black(), .white = photo.white(), .brightest = photo.white(), .multipliers = demosaicMultipliers(photo.info)});
+            {.black = photo.black(), .white = photo.white(), .brightest = photo.white(), .multipliers = demosaicMultipliers(photo.info),
+                .output_black = photo.stored_black});
     m_context->finish(0);
     photo.detail = {.highlights = with_highlights};
 }
@@ -466,7 +473,9 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
     {
         photo.work.reset();
         prepareImage(photo, settings, other);
-        m_detail.sharpen(photo.reduced_noise->kept, detailValues(settings, isoOf(photo.info)).sharpening, *photo.image);
+        m_detail.sharpen(photo.reduced_noise->kept, detailValues(settings, isoOf(photo.info)).sharpening, *photo.image, photo.stored_black);
+        if (settings.highlights)
+            m_highlights.markBlown(clippedPhoto(photo), *photo.image);
         m_context->finish(0);
         photo.detail = settings;
         return;
@@ -514,7 +523,9 @@ void NapalmGpu::takeDetailStep(NapalmPhoto & photo, const DetailSettings & setti
         photo.work.reset();
         return;
     }
-    m_detail.finish(*work.image);
+    m_detail.finish(*work.image, photo.stored_black);
+    if (settings.highlights)
+        m_highlights.markBlown(clippedPhoto(photo), *work.image);
     m_context->finish(0);
     replaceImage(photo, std::move(work.image), other);
     photo.detail = settings;
@@ -620,8 +631,9 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
 NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup & setup)
 {
     repairSpots(photo, setup.spots);
-    const std::array<float, 3> scales = static_cast<const NapalmPhoto &>(photo).scales();
-    const WhiteSetup white = whiteSetup(setup, scales);
+    const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
+    const std::array<float, 3> scales = known.scales();
+    const WhiteSetup white = whiteSetup(setup, scales, known.stored_black);
     upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size));
     upload(m_camera_to_pro_photo, white.camera_to_pro_photo);
     upload(m_camera_white, white.camera_white);
@@ -636,7 +648,7 @@ NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup &
     const napalm::Img * light_base = setup.light && setup.light->usesBase() ? &lightBase(photo) : nullptr;
     if (light_base)
         upload(m_base, baseNumbers(setup, imageOf(photo).img_size, white.limit,
-            demosaicMultipliers(static_cast<const NapalmPhoto &>(photo).info), scales));
+            demosaicMultipliers(known.info), scales));
     return {sourceImage(photo, setup), light_base, white};
 }
 
@@ -645,14 +657,14 @@ void NapalmGpu::calculate(const Inputs & inputs, const RenderSetup & setup, cons
     const WhiteSetup & white = inputs.white;
     Stages & images = stages(setup.output_size.width, strip.rows);
     m_colour(&inputs.photo, images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_camera_white.buffer.get(),
-        m_output_to_source.buffer.get(), m_hue_sat_map.image.get(), white.white, white.black, white.black, m_look_table.image.get(),
+        m_output_to_source.buffer.get(), m_hue_sat_map.image.get(), white.exposure, setup.black, m_look_table.image.get(),
         0, strip.first_row, white.headroom, inputs.light_base, m_base.buffer.get());
     show(Stage::Colour, *images.colour, strip.first_row);
     if (m_look_curve.image)
-        m_tone.applyLook(images.colour.get(), &target, white.exposure, m_look_curve.image.get(),
+        m_tone.applyLook(images.colour.get(), &target, m_look_curve.image.get(),
             m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
     else
-        m_tone(images.colour.get(), &target, white.exposure, m_tone_curve.image.get(),
+        m_tone(images.colour.get(), &target, m_tone_curve.image.get(),
             m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
 }
 
@@ -674,9 +686,8 @@ void NapalmGpu::calculateForWindow(const Inputs & inputs, const RenderSetup & se
                   .first_row = strip.first_row,
                   .size = napalm::ImgRegion(setup.output_size.width, strip.rows),
                   .headroom = inputs.white.headroom,
-                  .white = inputs.white.white,
-                  .black = inputs.white.black,
                   .exposure = inputs.white.exposure,
+                  .black = setup.black,
                   .keeps_hue = setup.keeps_hue},
         target);
 }
@@ -698,8 +709,9 @@ void NapalmGpu::readStatistics(StripStatistics & statistics)
 std::vector<Eigen::Vector3f> NapalmGpu::read(const GpuPhoto & photo, const PixelRect & area)
 {
     repairSpots(photo, {});
-    std::vector<Eigen::Vector3f> colours = toColours(imageOf(photo), area);
-    const std::array<float, 3> scales = static_cast<const NapalmPhoto &>(photo).scales();
+    const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
+    std::vector<Eigen::Vector3f> colours = toColours(*known.image, area, known.stored_black);
+    const std::array<float, 3> scales = known.scales();
     for (Eigen::Vector3f & colour : colours)
         colour.array() /= Eigen::Map<const Eigen::Array3f>(scales.data());
     return colours;
@@ -768,7 +780,7 @@ void NapalmGpu::repairSpots(const GpuPhoto & photo, const model::Spots & spots)
         }
         for (const RepairedGroup::Saved & saved : group.saved)
             m_retouch.save(image, saved.box, *saved.pixels);
-        m_retouch.repair(image, group.spots);
+        m_retouch.repair(image, group.spots, original.stored_black);
         original.repaired.push_back(std::move(group));
     }
     if (changed.empty())
@@ -826,7 +838,7 @@ const napalm::Img & NapalmGpu::lightBase(const GpuPhoto & photo)
     const NapalmPhoto & original = static_cast<const NapalmPhoto &>(photo);
     if (!original.light_base)
         original.light_base = m_light_base.calculate(*original.image, baseScales(demosaicMultipliers(original.info), original.scales()),
-            original.detail.highlights ? std::numeric_limits<float>::max() : 1.0f);
+            original.detail.highlights ? std::numeric_limits<float>::max() : 1.0f, original.stored_black);
     return *original.light_base;
 }
 

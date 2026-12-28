@@ -45,7 +45,7 @@ std::optional<ParamInfo> describe(ParamId id)
             DefaultRule::Fixed, "-100 is black and white", FIELD<&EditState::colour, &model::Colour::saturation>};
     case ParamId::exposure:
         return ParamInfo{id, "exposure", "Exposure", "EV", ParamType::Number, NumberRange{-10.0f, 10.0f, 2},
-            DefaultRule::Fixed, "", FIELD<&EditState::tone, &model::Tone::exposure>};
+            DefaultRule::Fixed, "stops of light, +1 doubles it and -1 halves it", FIELD<&EditState::tone, &model::Tone::exposure>};
     case ParamId::contrast:
         return ParamInfo{id, "contrast", "Contrast", "", ParamType::Number, NumberRange{-100.0f, 100.0f, 0},
             DefaultRule::Fixed, "above 0 makes dark tones darker and bright tones brighter, black and white stay",

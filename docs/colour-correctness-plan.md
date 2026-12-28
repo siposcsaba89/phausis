@@ -1,6 +1,6 @@
 # Plan: correct colours and quantities for professional use
 
-Written on 2026-12-28. K1 and the white level for each camera are built, see [implementation-notes.md](implementation-notes.md). It is the result of three reviews of the raw development code: two by one
+Written on 2026-12-28. K1, the white level for each camera and K3 are built, see [implementation-notes.md](implementation-notes.md). It is the result of three reviews of the raw development code: two by one
 reviewer, then an independent one that judged the code first and this plan second, and a discussion of every point where they
 disagreed. The code was read and the matrices and constants were calculated again; nothing was built, run or measured on photos.
 
@@ -77,12 +77,14 @@ tag is missing in the sRGB profile, but a version 2 profile with a D50 white and
 
 ## 5. Decisions for the owner
 
+D1 and D2 were accepted on 2026-12-28, as changed by a review of the same day. D3 to D8 are open.
+
 Each has one recommendation that both reviewers agree on after the discussion.
 
 | # | Question | Recommendation | What the owner must know |
 |---|---|---|---|
-| D1 | What is exposure? | A pure factor of 2 per EV on linear light, in both directions and on both tone paths | Below 0, blown areas turn grey where the photo has no data above white. A way to keep them white was looked for and rejected: any curve that does it makes the unit untrue again, and a mask of blown pixels gives a white island with a hard rim. Highlight repair is the tool |
-| D2 | What is the black point? | A neutral amount of light taken away after the exposure, as a share of the exposed white: `(v - b) / (1 - b)` on all three channels. It models flare. The soft toe becomes one gain from the luminance | Taking the same amount from every channel does not depend on the working space. A gain instead would not: it keeps the colour of dark tones that flare has washed out |
+| D1 | What is exposure? | A pure factor of 2 per EV on linear light, in both directions and on both tone paths | Below 0, blown areas turn grey where the photo has no data above white. A way to keep them white was looked for and rejected: any curve that does it makes the unit untrue again, and a mask of blown pixels gives a white island with a hard rim. Highlight repair is the tool. **Accepted.** Exposure below 0 still uses the light above white first. No shoulder comes by itself |
+| D2 | What is the black point? | A neutral amount of light taken away after the exposure, as a share of the exposed white: `(v - b) / (1 - b)` on all three channels. It is a black of the display, not a model of flare. Near black it becomes a soft toe with one gain, see K3. **Accepted** | Taking the same amount from every channel does not depend on the working space. A gain instead would not: it keeps the colour of dark tones that flare has washed out |
 | D3 | How does the standard curve treat colour? | One gain for all three channels, from the curve applied to the luminance Y. Luminance is the only brightness with a physical meaning and without primaries | Pictures get flatter in colour, because the per-channel curve added saturation in the middle tones. One fixed saturation factor in the standard rendering replaces it, set once by eye and declared a look. Strong bright colours get paler earlier: a full sRGB red comes out salmon. This needs the owner's eye more than anything else here |
 | D4 | How do colours get into the output space? | Once, at the end, in the output space: less chroma at the same lightness and hue in Oklab, with a soft knee, until the colour fits. Lightness above white is white | It replaces the fade to white, the clip of each channel and the clamp in `toProPhoto`. Oklab is a fit to how hue is seen, not physics, but a line to grey in linear RGB turns blue purple. Light of blue and violet LEDs can have a luminance near 0 in a camera matrix and needs a guard, or it becomes a black hole |
 | D5 | What does an embedded DNG profile mean? | Two choices, never a mix. "As its maker rendered it": matrices, both tables, its curve, its black, applied the way the format defines. "Colorimetric": matrices and the calibration table only, with our curve. The first is the default for a DNG | This is reading a file, not copying a pipeline. Some makers put look into the calibration table; that cannot be seen from outside |
@@ -142,22 +144,46 @@ Before the rest, because it measures the rest.
 
 ### K3. Exposure, black and zero (E3, E5, E6; D1, D2)
 
-One package, because fixing the exposure is what makes E5 visible.
+**Done on 2026-12-28.** The rules:
 
-- Exposure is `2^exposure` on the linear colour, on both tone paths. `exposureTone` and `exposed` go away.
-- Black as in D2, after the exposure. `calculateBlack` no longer depends on the white of the ramp.
-- The baseline exposure of a file is limited to what the photo has above white. It is a hint without a unit, so no number shown
-  becomes untrue, and files do not open with grey blown areas.
-- The photo image and its halves keep a black level P: they store `P + (1 - P) * value`. Written by the two demosaic kernels,
-  `detail_finish` and `half_size_kernel`; taken off at every read in `colour_steps.h`, in `light_base_reduce`, in the probe of the
-  white balance picker and in `detail.cl`'s clamp. P is 0 for linear DNGs. Read `retouch.cl` first: if it matches by ratios it
-  needs P taken off too.
-- The alpha of the photo image, always 1 today, holds how much of a pixel is blown. Highlight repair already calculates it.
-  It makes blown pixels neutral in the white balance of the render, and it can drive a clipping display. It is never used to
-  keep them white.
-- The description of `exposure` in `core/param_list.cpp`: stops of light, +1 doubles it.
-- Tests: a grey ramp has twice the linear value at +1 and half at -1, with and without a look and with any black. A dark flat
-  area with noise has the same mean at 100 % and reduced to a quarter.
+- **Exposure** is `2^exposure` on the linear colour, on both tone paths. Negative exposure still opens the light above white that highlight
+  repair has rebuilt (`darker` and `limit` in `whiteSetup()`), so rebuilt areas become white before they become grey.
+- **The baseline exposure of a file** can make a photo darker only as far as repaired highlights can reach above white. This room comes from
+  the as-shot multipliers alone. It does not depend on the content, on the white balance of the edit or on whether the repair is on,
+  because none of them may change the brightness.
+- **One number**, `RenderSetup::blown`: where the white of the camera lies after S, baseline and exposure. `clipToWhite` uses it.
+  A display of blown areas must use it too.
+- **Black** `b` is a share of the exposed white and is taken from all three channels alike: `out = k * (c - a)`, with
+  `n` the amount of light, `r = min(b / 2, (1 - b) / 16)`, `t = (n - b + r) / 2r`, `a = b * smoothstep(t)`,
+  `toe = r * t^2 / (1 - b)` and `k = toe / (n - a)`. From `n = b + r` up this is exactly `(c - b) / (1 - b)`, below `b - r` it is 0. Value and
+  slope fit at both ends. `n - a` is never 0 between them, and `b <= 0` never goes that way. A negative `b` (Blacks above 0) adds
+  the same light to every channel.
+- `n = (X / Xw + Y + Z / Zw) / 3` with the white of ProPhoto, not Y, because Y makes dark blue black. It is calculated without negative
+  channels: sodium light has such a strong negative blue in ProPhoto that lamps turned black.
+- The brightness of the area around, for highlights and shadows, goes through the same exposure and the same black.
+- **The photo image** stores `P + (1 - P) * value`, P = 4096 / 65535, also in its halves. It is 0 for linear DNGs.
+- **Its alpha** is the share of a pixel that has a colour, 1 minus the share that was blown in every channel. The rest becomes neutral in the
+  white balance of the render, before any average.
+- **Negative channels** stay up to the last step to the screen colours. The tables for hue and saturation leave them out and add them again,
+  and the standard curve is mirrored for them.
+
+Steps on a square root: `rootOfBrightness` in `detail.cl` adds the offset of the noise model before the root, so it carries negative values.
+`retouch.cl` uses a root with a sign, so that a repaired spot in a dark area keeps the mean of the noise. `light_base` cuts at 0,
+because it only needs the brightness of a large area, but now after the three channels are added.
+
+What the plan had wrong:
+
+- "Highlight repair already calculates how much is blown": it does for single raw samples only, and neither the demosaic nor the detail work can pass
+  it on. `highlight_mark` calculates it for the finished photo image, with the same rule.
+- "One gain from the luminance" as the toe beside the same amount above it: the chroma would jump about 3 times.
+- The limit of the baseline exposure "to what the photo has above white" would have taken the content and the white balance along.
+- Values below black are cut in more places than named: the clamp of `toProPhoto`, the two tables, the last clamp of the colour
+  kernels, `readCubic`, `applyLight` and `withSaturation`. The step against purple needs them cut and does it for itself.
+- Colours outside of ProPhoto are no longer cut per channel, because the noise needs the same way. This is why a few pixels with a camera
+  look change at the defaults: lamps and the sun. The look fitter never had this cut, so both now calculate the same.
+
+For K4: `toProPhoto`, `exposed` and `applyLight` still cut each channel at white, and `toScreenColour` and `fadeToWhite` at 0.
+The mirrored standard curve goes away with a gain from the luminance.
 
 ### K4. Tone curve and one way into the output space (E4; D3, D4)
 
@@ -220,7 +246,7 @@ Package M3 of [colour-output-plan.md](colour-output-plan.md), with three correct
 |---|---|---|
 | K1 | Small | Done |
 | K2 | Small | Chart photos from the owner |
-| K3 | Medium | D1, D2 |
+| K3 | Medium | Done |
 | K4 | Medium in code, large in looking | D3, D4. Right after K3, one round of new reference images for both |
 | K5 | Medium | D5, sample DNGs with gain maps |
 | K6 | Medium | D6, D7 |
@@ -232,5 +258,5 @@ Package M3 of [colour-output-plan.md](colour-output-plan.md), with three correct
 - How often do the owner's files have a negative baseline exposure?
 - Do hot pixels really reach above the white level? Yes, see K1.
 - Which white balance presets does each file parser deliver?
-- Is the zero bias of E5 visible at high ISO on a real photo once K3 is in? The calculation says yes at +3 EV and ISO 6400
+- Is the zero bias of E5 visible at high ISO on a real photo once K3 is in? Not looked at alone, K3 fixed both together. The calculation says yes at +3 EV and ISO 6400
   without noise reduction, and no at ISO 100.

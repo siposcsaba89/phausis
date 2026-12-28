@@ -78,6 +78,12 @@ std::vector<float> userCurve(const color::ToneCurve & curve, bool is_needed)
     return values;
 }
 
+/// How far rebuilt highlights can reach above white. Not from the white balance of the edit, which must not change the brightness.
+float roomAsShot(const model::PhotoInfo & photo)
+{
+    return photo.sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR ? 1.0f : 1.0f / std::ranges::min(demosaicMultipliers(photo));
+}
+
 std::optional<LightSetup> lightOf(const model::EditState & state)
 {
     const auto share = [](float value) { return std::clamp(value / 100.0f, -1.0f, 1.0f); };
@@ -120,12 +126,11 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     setup.removes_purple = setup.keeps_hue && request.state->lens.fringes;
     if (!profile.hue_sat_map.empty())
         setup.hue_sat_map = toTable(user.hue_sat_map_I);
-    setup.white = user.white();
+    setup.blown = std::exp2(user.exposure(roomAsShot(photo)));
     setup.black = user.black();
     if (profile.look_table)
         setup.look_table = toTable(*profile.look_table);
 
-    setup.exposure = user.exposure();
     setup.light = lightOf(*request.state);
     if (profile.look)
     {
@@ -155,27 +160,19 @@ float photoHeadroom(const RenderSetup & setup, const std::array<float, 3> & phot
     return setup.keeps_hue ? std::max(1.0f / std::ranges::max(storedWhite(setup, photo_scales)), 1.0f) : 1.0f;
 }
 
-WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales)
+WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & photo_scales, float stored_black)
 {
     const std::array<float, 3> white = storedWhite(setup, photo_scales);
     const float room = photoHeadroom(setup, photo_scales);
-    const float darker = std::clamp(std::exp2(-setup.exposure), 1.0f, room);
+    const float darker = std::clamp(1.0f / setup.blown, 1.0f, room);
     const float recovered = setup.light ? std::max(-setup.light->highlights, 0.0f) : 0.0f;
 
     WhiteSetup result;
-    result.limit = darker;
-    result.white = setup.white;
-    float brightest = setup.white;
     if (recovered > 0.0f)
-    {
-        const float all_white = setup.white * darker / room, all_black = setup.black / room;
-        result.headroom = std::pow(std::min((1.0f - all_black) / (all_white - all_black), MAX_HEADROOM), recovered);
-        result.limit = darker * std::pow(room / darker, recovered);
-        result.white = setup.white * darker / result.limit;
-        const float black = setup.black / result.limit;
-        brightest = std::min(result.headroom * (result.white - black) + black, 1.0f);
-    }
-    const float limit = result.limit;
+        result.headroom = std::pow(std::clamp((setup.blown * room - setup.black) / (1.0f - setup.black), 1.0f, MAX_HEADROOM), recovered);
+    const float limit = result.limit = darker * std::pow(room / darker, recovered);
+    result.exposure = setup.blown * limit;
+    const float brightest = std::min((result.headroom * (1.0f - setup.black) + setup.black) / result.exposure, 1.0f);
     for (size_t i = 0; i < white.size(); ++i)
     {
         result.camera_white[i] = white[i] * limit;
@@ -186,8 +183,7 @@ WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & ph
     result.camera_white[3] = result.camera_white[7] = setup.keeps_hue ? 1.0f : 0.0f;
     result.camera_white[8] = setup.removes_purple ? std::ldexp(PURPLE_STEP, -setup.halvings) : 0.0f;
     result.camera_white[9] = white[1];
-    result.black = setup.black / limit;
-    result.exposure = setup.exposure + std::log2(darker);
+    result.camera_white[10] = stored_black;
     return result;
 }
 
