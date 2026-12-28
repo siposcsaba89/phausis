@@ -1,0 +1,18 @@
+<div data-if="help == 'curve'">
+    <p class="strong">[[help.curve_title]]</p>
+    <p>[[help.curve_use]]</p>
+    <p data-if="curve_background != 'off'">[[help.curve_before]]</p>
+    <p data-if="curve_shows_after">[[help.curve_after]]</p>
+    <p>[[help.curve_points]]</p>
+</div>
+<div data-if="help == 'sharpness'">
+    <p class="strong">[[help.sharpness_title]]</p>
+    <p>[[help.sharpness_use]]</p>
+    <p>[[help.sharpness_limits]]</p>
+</div>
+<div data-if="help == 'histogram'">
+    <p class="strong">[[help.histogram_title]]</p>
+    <p>[[help.histogram_use]]</p>
+    <p>[[help.histogram_area]]</p>
+    <p>[[help.histogram_clipping]]</p>
+</div>

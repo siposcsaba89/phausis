@@ -6,6 +6,7 @@
 #include <regex>
 #include <set>
 #include <string>
+#include <logic/insertions.h>
 #include <logic/layout.h>
 
 inline std::string readText(const std::filesystem::path & file)
@@ -24,11 +25,12 @@ inline std::set<std::string> findAll(const std::string & text, const std::string
     return found;
 }
 
-/// Its main.rml and the templates in it.
+/// Its main.rml with the inserted files, and the templates in it.
 inline std::string readLayout(const desktop::Layout & layout)
 {
     const std::filesystem::path folder = std::filesystem::path(DESKTOP_FOLDER) / layout.folder;
-    const std::string main = readText(folder / "main.rml");
+    const std::string main = desktop::insertFiles(readText(folder / "main.rml"),
+        [](const std::string & part) { return readText(std::filesystem::path(DESKTOP_FOLDER) / "ui" / part); }).value();
     std::string all = main;
     for (const std::string & file : findAll(main, R"rx(type="text/template" href="([^"]+)")rx"))
         all += readText(folder / file);

@@ -1,0 +1,6 @@
+<div class="mark"><div class="stem"/><div class="violet"/><div class="red"/><div class="white"/><div class="yellow"/><div class="cyan"/><div class="green"/></div>
+<button class="tool bare folders-button" data-if="in_gallery" data-class-on="on_toggle_folders" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip">[[topbar.folders_tip]]</div></button>
+<div class="crumb" data-if="in_gallery &amp;&amp; folder_name != ''">
+    <span class="strong">{{folder_name | rml}}</span>
+    <span class="dim">{{photo_count}}</span>
+</div>

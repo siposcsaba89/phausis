@@ -8,6 +8,7 @@
 #include <log/log.h>
 #include "app/icon_element.h"
 #include "app/stars_element.h"
+#include <logic/insertions.h>
 #include <logic/layout.h>
 #include "logic/photo_formats.h"
 #include "system/system.h"
@@ -184,7 +185,9 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer)
 bool Ui::loadDocument()
 {
     const std::string file = std::string(m_layout->folder) + "/main.rml";
-    const std::optional<std::string> rml = readFile(programFolder() / file);
+    std::optional<std::string> rml = readFile(programFolder() / file);
+    if (rml)
+        rml = insertFiles(std::move(*rml), [](const std::string & part) { return readFile(programFolder() / "ui" / part); });
     Rml::ElementDocument * document = rml ?
         m_context->LoadDocumentFromMemory(m_texts.translateRml(*rml, {{"formats", rawFormatNames()}}), file) : nullptr;
     if (!document)

@@ -1,0 +1,7 @@
+<curve id="curve" touch="curve" data-event-mousedown="press_curve" data-event-dblclick="double_click_curve" data-event-keydown="curve_key" data-event-keyup="arrow_key_up">
+    <div class="readout" data-class-active="curve_input != ''">
+        <span class="values">{{curve_input}} <icon name="next"/> {{curve_output}}</span>
+        <span class="share shadows" data-class-on="clips_shadows"><icon name="shadows"/>{{shadows_text}}</span>
+        <span class="share highlights" data-class-on="clips_highlights">{{highlights_text}}<icon name="highlights"/></span>
+    </div>
+</curve>

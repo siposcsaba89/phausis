@@ -1,0 +1,4 @@
+<div class="segments">
+    <button data-class-on="on_show_gallery" data-event-click="act('show_gallery')"><icon name="gallery"/><span>[[topbar.gallery]]</span></button>
+    <button data-class-on="on_show_editor" data-event-click="act('show_editor')"><icon name="edit"/><span>[[topbar.edit]]</span></button>
+</div>

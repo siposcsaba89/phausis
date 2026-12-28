@@ -1,0 +1,4 @@
+<div class="notice" data-if="notice != ''" data-class-in-gallery="in_gallery" data-class-beside="in_gallery &amp;&amp; folders_shown" data-class-over-photo="is_large || is_side_by_side">
+    <p>{{notice | rml}}</p>
+    <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/><div class="tip">[[notice.dismiss_tip]]</div></button>
+</div>

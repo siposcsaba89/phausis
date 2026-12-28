@@ -1,0 +1,5 @@
+<div class="window-buttons" data-if="own_title_bar">
+    <button data-event-click="act('minimise')"><icon name="minimise"/><div class="tip">[[topbar.minimise]]</div></button>
+    <button class="maximise" data-class-hovered="maximise_hovered" data-class-pressed="maximise_pressed" data-event-click="act('maximise')"><icon name="maximise" data-if="!maximised"/><icon name="restore" data-if="maximised"/></button>
+    <button class="close" data-event-click="act('close')"><icon name="close"/><div class="tip">[[topbar.close]]</div></button>
+</div>

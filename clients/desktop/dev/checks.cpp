@@ -439,7 +439,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
         SDL_MaximizeWindow(window);
         SDL_SyncWindow(window);
         script.settle();
-        report.check("maximised", script.find("#maximise icon[name=\"restore\"]")->IsVisible());
+        report.check("maximised", script.find("#topbar .maximise icon[name=\"restore\"]")->IsVisible());
         SDL_RestoreWindow(window);
         SDL_SyncWindow(window);
         script.settle();

@@ -1,0 +1,154 @@
+<div id="library" class="view" data-class-active="in_gallery &amp;&amp; !is_large &amp;&amp; !is_side_by_side">
+<div id="folders" data-class-closed="!folders_shown">
+    <div class="folders-head">
+        <span class="strong">[[folders.title]]</span>
+        <button class="quiet" id="new-folder" data-class-off="!enabled_new_folder" data-event-click="act('new_folder')"><icon name="new_folder"/><div class="tip">[[folders.new_tip]]</div></button>
+        <button class="quiet" id="collapse" data-event-click="act('collapse_folders')"><icon name="collapse"/><div class="tip">[[folders.collapse_tip]]</div></button>
+    </div>
+    <div id="tree">
+        <div class="rows">
+            <div class="folder">
+                <div class="arrow"><icon name="next"/></div>
+                <icon class="kind" name="open"/>
+                <div class="label"/>
+                <div class="star"><icon name="star"/></div>
+            </div>
+        </div>
+    </div>
+    <div class="subfolders" data-class-off="!enabled_toggle_subfolders">
+        <span>[[folders.with_subfolders]]<div class="tip" data-if="!enabled_toggle_subfolders">[[folders.not_for_drive]]</div></span>
+        <button class="switch" data-class-on="on_toggle_subfolders" data-event-click="act('toggle_subfolders')"><div class="knob"/></button>
+    </div>
+    <div id="folder-tip"><span/></div>
+</div>
+<div id="folders-edge" data-class-closed="!folders_shown"><div class="line"/></div>
+<div class="photos">
+    <div id="filters" data-if="empty_gallery != 'folder'">
+        <div class="choices">
+            <button data-class-on="on_show_folder" data-event-click="act('show_folder')">[[filter.folder]]<div class="tip">[[filter.folder_tip]]</div></button>
+            <button id="show-all" data-class-on="on_show_all" data-event-click="act('show_all')">[[gallery.all_photos]]<div class="tip">[[filter.all_photos_tip]]</div></button>
+        </div>
+        <button id="show-inside" class="opener" data-class-on="on_show_inside" data-class-off="!enabled_show_inside" data-event-click="act('show_inside')"><div class="switch" data-class-on="on_show_inside"><div class="knob"/></div><span>[[filter.show_inside]]</span><div class="tip">[[filter.show_inside_tip]]</div></button>
+        <button id="group-photos" class="opener" data-class-on="on_group_photos" data-class-off="!enabled_group_photos" data-event-click="act('group_photos')"><div class="switch" data-class-on="on_group_photos"><div class="knob"/></div><span>[[filter.group_bursts]]</span><div class="tip">[[filter.group_bursts_tip]]</div></button>
+        <stars data-attr-rating="filter_rating" data-class-on="filter_rating > 0" data-event-click="click_filter_star"><div class="tip">[[filter.stars_tip]]</div></stars>
+        <div class="flags">
+            <button class="picked" data-class-on="on_filter_picked" data-event-click="act('filter_picked')"><icon name="flag"/><div class="tip">[[filter.picked_tip]]</div></button>
+            <button class="unflagged" data-class-on="on_filter_unflagged" data-event-click="act('filter_unflagged')"><icon name="no_flag"/><div class="tip">[[filter.unflagged_tip]]</div></button>
+            <button class="rejected" data-class-on="on_filter_rejected" data-event-click="act('filter_rejected')"><icon name="reject"/><div class="tip">[[filter.rejected_tip]]</div></button>
+        </div>
+        <button id="filter-edited" class="opener" data-class-on="has_edited_filter" data-event-click="open_list('filter_edited')"><span class="chosen">{{filter_edited}}</span><icon name="down"/></button>
+        <button id="filter-more" class="opener" data-class-on="has_more_filter" data-event-click="open_list('filter_more')"><span class="chosen">{{filter_more | rml}}</span><icon name="down"/></button>
+        <button id="clear-filter" class="quiet" data-if="is_filtered" data-event-click="act('clear_filter')"><icon name="dismiss"/><div class="tip">[[filter.clear_tip]]</div></button>
+    </div>
+    <div id="gallery">
+        <div class="cells">
+            <div class="card">
+                <div class="picture">
+                    <thumbnail/>
+                    <div class="broken"><icon name="broken"/><p></p></div>
+                    <div class="mark"><icon name="edit"/></div>
+                    <div class="flag"><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div>
+                    <div class="raw-jpeg">[[gallery.raw_jpeg]]</div>
+                    <div class="only-jpeg">[[gallery.jpeg]]</div>
+                    <div class="sharpest">[[groups.sharpest]]<div class="tip">[[groups.sharpest_tip]]</div></div>
+                    <div class="group"><icon name="group"/><div class="number"/><div class="tip">[[groups.number_tip]]</div></div>
+                    <div class="tick"><div class="circle"><icon name="check"/></div><div class="tip">[[gallery.select_tip]]</div></div>
+                </div>
+                <div class="name"/>
+                <div class="time"/>
+                <div class="from"/>
+                <stars/>
+                <div class="enlarge"><icon name="enlarge"/><div class="tip">[[gallery.enlarge_tip]]</div></div>
+            </div>
+            <div class="folder-tile">
+                <div class="pictures">
+                    <thumbnail/><thumbnail/><thumbnail/><thumbnail/>
+                    <icon class="plain" name="open"/>
+                </div>
+                <div class="label"><icon name="open"/><div class="name"/></div>
+            </div>
+            <div class="day-heading"><div class="date"/><div class="count"/><div class="from-folder"><icon name="open"/><div class="text"/></div><div class="tip">[[gallery.day_tip]]</div></div>
+        </div>
+    </div>
+    <div class="empty" data-if="empty_gallery == 'folder'">
+        <icon name="photo"/>
+        <p class="strong">[[gallery.empty]]</p>
+        <p class="dim">[[gallery.empty_hint]]</p>
+        <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>[[gallery.open_folder]]</button>
+        <button class="tool" data-event-click="act('open_photo')"><icon name="photo"/>[[gallery.open_photo]]</button>
+        <button class="tool" data-event-click="act('import')"><icon name="import"/>[[gallery.import]]</button>
+    </div>
+    <div class="empty" data-if="empty_gallery == 'photos'">
+        <icon name="photo"/>
+        <p class="strong">[[gallery.no_photos]]</p>
+        <p class="dim">[[gallery.no_photos_files]]</p>
+        <button class="tool" data-event-click="act('open_folder')"><icon name="open"/>[[gallery.open_other_folder]]</button>
+    </div>
+    <div class="empty" data-if="empty_gallery == 'found'">
+        <icon name="search"/>
+        <p class="strong">{{not_found | rml}}</p>
+        <button class="tool" data-event-click="act('clear_search')"><icon name="reset"/>[[gallery.show_all]]</button>
+    </div>
+    <div class="jpegs" id="reading" data-if="reading_text != ''">
+        <span>{{reading_text}}</span>
+        <button class="quiet" data-if="is_reading" data-event-click="act('stop_reading')">[[gallery.stop]]</button>
+        <button class="quiet" data-if="!is_reading" data-event-click="act('read_again')">[[gallery.read_again]]</button>
+    </div>
+    <div class="jpegs" id="hidden-jpegs" data-if="empty_gallery != 'folder' &amp;&amp; (hidden_jpegs != '' || can_tidy)">
+        <span>{{hidden_jpegs}}</span>
+        <button class="quiet" id="tidy" data-if="can_tidy" data-event-click="act('tidy_jpegs')">[[menu.tidy]]</button>
+    </div>
+    <div class="jpegs" id="sharpness" data-if="empty_gallery != 'folder' &amp;&amp; sharpness_text != ''">
+        <span>{{sharpness_text}}</span>
+        <button class="quiet" data-if="is_measuring_sharpness" data-event-click="act('stop_measuring')">[[gallery.stop]]</button>
+        <button class="quiet" data-if="!is_measuring_sharpness" data-event-click="act('measure_sharpness')">[[gallery.measure]]</button>
+    </div>
+    <div class="footer" data-class-choosing="selection != ''">
+        <div class="sorting">
+            <span class="dim">[[gallery.sort]]</span>
+            <button id="sort-list" class="opener" data-event-click="open_list('sort')"><span class="chosen">{{sort_name}}</span><icon name="down"/></button>
+            <button class="direction" data-event-click="act('reverse_order')"><icon name="down" data-if="descending"/><icon name="up" data-if="!descending"/><div class="tip">[[gallery.reverse_tip]]</div></button>
+            <button class="help-button" topic="sharpness" data-if="sorts_by_sharpness" data-event-click="toggle_help">?<div class="tip">[[help.sharpness_tip]]</div></button>
+        </div>
+        <div id="selection" data-if="selection != ''">
+            <span class="strong">{{selection}}</span>
+            <button class="quiet" id="compare-photos" data-if="selects_several" data-event-click="act('side_by_side')"><icon name="side_by_side"/><div class="tip">[[selection.side_by_side_tip]]</div></button>
+            <button class="quiet" data-event-click="act('copy_settings')"><icon name="copy"/><span class="label">[[menu.copy_settings]]</span><div class="tip">[[selection.copy_tip]]</div></button>
+            <button class="quiet" data-class-off="!enabled_paste_settings" data-event-click="act('paste_settings')"><icon name="paste"/><span class="label">[[menu.paste_settings]]</span><div class="tip">[[selection.paste_tip]]</div></button>
+            <button class="quiet" id="selection-presets" data-event-click="open_list('presets')"><icon name="presets"/><div class="tip">[[selection.presets_tip]]</div></button>
+            <button class="quiet" data-event-click="act('export')"><icon name="export"/><span class="label">[[topbar.export]]</span><div class="tip">[[topbar.export_tip]]</div></button>
+            <button class="quiet clear" data-if="selects_several" data-event-click="act('clear_selection')"><icon name="dismiss"/><div class="tip">[[selection.clear_tip]]</div></button>
+        </div>
+        <div class="size">
+            <icon name="photo"/>
+            <div class="size-slider range">
+                <div class="rail"/>
+                <input type="range" touch="sideways" min="140" max="380" step="4" data-value="cell_size"/>
+            </div>
+            <icon class="large" name="photo"/>
+            <button id="screen-button" data-event-click="act('screen_colours')"><icon name="screen"/><div class="tip">[[screen.title]]</div></button>
+            <button id="language-button" data-event-click="open_list('language')"><icon name="language"/><div class="tip">[[language.tip]]</div></button>
+        </div>
+    </div>
+</div>
+<div id="info" data-if="info_shown">
+    <p class="several" data-if="selection != ''">{{selection}}</p>
+    <p class="nothing" data-if="info_name == ''">[[info.nothing]]</p>
+    <p class="name" data-if="info_name != ''">{{info_name | rml}}</p>
+    <div class="marks" data-if="info_name != ''">
+        <stars data-attr-rating="rating" data-class-rated="rating > 0" data-event-click="click_star"/>
+        <button class="step pick" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/><div class="tip">[[editor.pick_photo_tip]]</div></button>
+        <button class="step reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/><div class="tip">[[editor.reject_tip]]</div></button>
+    </div>
+    <div class="states" data-if="info_edited || info_raw_jpeg || info_jpeg">
+        <span data-if="info_jpeg">[[gallery.jpeg]]</span>
+        <span data-if="info_raw_jpeg">[[gallery.raw_jpeg]]</span>
+        <span class="edited" data-if="info_edited"><icon name="edit"/>[[info.edited]]</span>
+    </div>
+    <div class="rows">
+        <div data-for="row : info_rows">
+            <div class="info-row"><span class="label">{{row.label}}</span><span class="value">{{row.value | rml}}</span></div>
+        </div>
+    </div>
+</div>
+</div>

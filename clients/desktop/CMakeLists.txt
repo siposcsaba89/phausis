@@ -55,6 +55,8 @@ add_library(desktop_logic STATIC
     src/logic/import_messages.h
     src/logic/import_photos.cpp
     src/logic/import_photos.h
+    src/logic/insertions.cpp
+    src/logic/insertions.h
     src/logic/key_table.cpp
     src/logic/key_table.h
     src/logic/key_texts.cpp

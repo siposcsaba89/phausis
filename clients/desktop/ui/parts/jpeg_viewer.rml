@@ -1,0 +1,9 @@
+<div class="viewer">
+    <p class="strong">[[jpeg.title]]</p>
+    <p>[[jpeg.explanation]]</p>
+    <div class="rows">
+        <div data-for="row : info_rows">
+            <div class="info-row"><span class="label">{{row.label}}</span><span class="value">{{row.value | rml}}</span></div>
+        </div>
+    </div>
+</div>
