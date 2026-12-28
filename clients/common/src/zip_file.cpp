@@ -5,6 +5,7 @@
 #include <limits>
 #include <optional>
 #include <core/file_system.h>
+#include <core/local_time.h>
 #include <zlib.h>
 
 namespace common
@@ -22,7 +23,7 @@ void append(std::string & data, std::unsigned_integral auto value)
 
 void appendTime(std::string & data)
 {
-    const auto now = std::chrono::current_zone()->to_local(std::chrono::system_clock::now());
+    const auto now = core::localNow();
     const auto day = std::chrono::floor<std::chrono::days>(now);
     const std::chrono::year_month_day date(day);
     const std::chrono::hh_mm_ss time(now - day);

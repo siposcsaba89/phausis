@@ -3,6 +3,7 @@
 #include <thread>
 #include <core/import_folders.h>
 #include <core/import_list.h>
+#include <core/local_time.h>
 #include <core/photo_import.h>
 #include "workspace_support.h"
 #ifdef __linux__
@@ -554,7 +555,7 @@ TEST_F(Import, OnARealDisk)
     const auto disk = std::make_shared<core::DiskFileSystem>();
     for (const char * name : {"a.CR2", "a.JPG"})
         std::ofstream(folder / "card" / "DCIM" / name, std::ios::binary) << large << name;
-    const auto now = std::chrono::current_zone()->to_local(std::chrono::system_clock::now());
+    const auto now = core::localNow();
     for (const auto files = *disk->listFiles(folder / "card" / "DCIM"); const core::ListedFile & file : files)
         EXPECT_LT(std::chrono::abs(now - *file.created), 1min);
     const auto old = fs::file_time_type::clock::now() - 1000h;

@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 #include <core/import_places.h>
+#include <core/local_time.h>
 
 /// Answers like a Canon EOS on the cable. Also for the checks of the window, so it does not need GoogleTest.
 class SimulatedCamera : public core::CameraDevice
@@ -47,8 +48,7 @@ public:
             if (entry.is_regular_file())
             {
                 const std::filesystem::path path = entry.path().lexically_relative(folder);
-                const auto time = std::chrono::clock_cast<std::chrono::system_clock>(entry.last_write_time());
-                add(path, {}, std::chrono::floor<std::chrono::seconds>(std::chrono::current_zone()->to_local(time)));
+                add(path, {}, core::toLocalTime(core::toSystemTime(entry.last_write_time())).value());
                 object(path).size = entry.file_size();
                 contents.erase(path.generic_string());
                 on_disk[path.generic_string()] = entry.path();

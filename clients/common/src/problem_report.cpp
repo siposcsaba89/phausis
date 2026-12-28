@@ -9,6 +9,7 @@
 #include <vector>
 #include <core/edit_files.h>
 #include <core/file_system.h>
+#include <core/local_time.h>
 #include <log/log.h>
 #include <log/log_files.h>
 #include "common/private_names.h"
@@ -53,8 +54,7 @@ std::string describeSystem()
 
 fs::path newReport(const fs::path & folder)
 {
-    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-    return folder / std::format("PixelLight-{}-report-{:%Y-%m-%d-%H%M%S}.zip", version(), std::chrono::current_zone()->to_local(now));
+    return folder / std::format("PixelLight-{}-report-{:%Y-%m-%d-%H%M%S}.zip", version(), core::localNow());
 }
 }
 
