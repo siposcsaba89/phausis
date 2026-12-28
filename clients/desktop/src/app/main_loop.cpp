@@ -34,7 +34,8 @@ std::function<void()> WakeUp::signal() const
             return;
         SDL_Event event{};
         event.type = type;
-        if (!SDL_PushEvent(&event))
+        // SDL_PushEvent() would wait for the watchers, and one of them waits for this thread when the program leaves the screen
+        if (SDL_PeepEvents(&event, 1, SDL_ADDEVENT, 0, 0) != 1)
             pending->store(false);
     };
 }
