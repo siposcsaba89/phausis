@@ -1,11 +1,12 @@
 name: Something went wrong
 description: A crash, a wrong picture, or anything that did not work as you expected
+title: "Problem: "
 labels: [problem]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for telling us. Only the first question is required. **Everything here is public.**
+        Thank you for telling me. Only the first question is required. **Everything here is public.**
   - type: textarea
     id: what
     attributes:
@@ -40,4 +41,4 @@ body:
       label: Problem report
       description: |
         In Phausis, click **?** at the top right, then "Problem report…", and drop the ZIP file from your desktop here.
-        It leaves out your name and folders, but has the names of your photo files, and crash files can hold small parts of the program's memory. Leave it out if you don't want that to be public.
+        It leaves out your name and folders, but has the names of your photo files, and crash files can hold small parts of the program's memory. If you ticked "Together with this photo", the photo itself is inside. Attach it only if everybody may see it. GitHub takes files up to 25 MB.

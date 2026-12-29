@@ -1,5 +1,6 @@
 name: My camera or photo looks wrong
 description: A raw file cannot be opened, or its colours are not right
+title: "Camera: "
 labels: [camera]
 body:
   - type: input
@@ -19,16 +20,20 @@ body:
   - type: textarea
     id: what
     attributes:
-      label: Tell us more
+      label: Tell me more
       description: A screenshot beside the JPEG of the camera helps most.
   - type: textarea
     id: file
     attributes:
-      label: A raw file we can test with
+      label: A raw file I can test with
       description: |
-        Only if everybody may see it. Put the raw file into a ZIP and drop it here, or paste a link. Choose a photo without people.
+        Only if everybody may see it. Put the raw file into a ZIP and drop it here, up to 25 MB. For a larger one, paste a link. Choose a photo without people.
   - type: input
     id: version
     attributes:
       label: Version of Phausis
       placeholder: 1.0.0-beta.2
+  - type: input
+    id: computer
+    attributes:
+      label: System and graphics card

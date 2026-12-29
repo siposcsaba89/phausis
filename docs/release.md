@@ -46,7 +46,7 @@ After the private release has worked, the job `publish-public` of each workflow 
 2. then changes its own entry in `latest.json` there. An older version never replaces a newer one.
 
 The text of the release is `release/notes/VERSION.md`, such as `release/notes/1.0.0-beta.2.md`, or `release/notes/default.md` without such a file. It has to be in the
-commit that is released. It is public, and so is `release/public/README.md`. The tag there belongs to a commit of the public repository, so the source archives that GitHub
+commit that is released. It is public, and so is all that `tools/public_page/make.py` writes. The tag there belongs to a commit of the public repository, so the source archives that GitHub
 adds to a release have only what is in that repository.
 
 The program finds new versions in `latest.json`:
@@ -60,8 +60,10 @@ An entry that doesn't exist yet is left out. `page` is the page of the release. 
 Without the variable of step 4 the job is skipped, and everything else works as before.
 
 1. The repository `siposcsaba89/phausis-releases` is public, with issues. Leave "Immutable releases" off in its settings, or the second system can't add its files.
-2. Before the first installer, put `release/public/README.md`, `release/LICENCE.txt` and `release/LICENCE.hu.txt` into its main folder. Do it again when they change:
-   no workflow does this. Commit with your no-reply address of GitHub, because the address of a commit is public.
+2. `python tools/public_page/make.py FOLDER` writes everything that belongs there into a clone of that repository: README, licences, the forms for issues, and in `docs` the
+   web page with the manual. Commit and push it yourself, again when something changes: no workflow does this. Commit with your no-reply address of GitHub, because the
+   address of a commit is public. The forms need the labels `problem`, `camera`, `idea` and `magyar`. In the settings, Pages has to serve the folder `docs` of `main`.
+   The texts of the page are in `tools/public_page/texts.py`, its pictures and style in `release/public/docs`. `phausis_dev --page-pictures` makes the screenshots.
 3. Log in with `gh auth login` on the computer of each runner, with the account that starts it. `publish.sh` uses this login.
 4. In this private repository: Settings, Secrets and variables, Actions. Add the variable `PUBLIC_REPOSITORY` with `siposcsaba89/phausis-releases`. From then on every
    push to `master` publishes.
@@ -294,9 +296,9 @@ To build one without GitHub, see `tools/linux_release/README.md`. To try an inst
 ## Telling about a newer version
 
 An installed Phausis can look once a day whether there is a newer version, after the user has allowed it. It only shows a button for the page of the release.
-This is built in only when the CMake variable `PHAUSIS_UPDATE_ADDRESS` has the https address of `latest.json` (see "The public repository"). It is empty by
-default, and then nothing of it shows. To turn it on for all releases, write the address as the default into `clients/desktop/CMakeLists.txt`. Try it in a browser
-first: installed programs keep the address they were built with.
+The CMake variable `PHAUSIS_UPDATE_ADDRESS` has the https address of `latest.json` in the public repository (see "The public repository") as its default. When it is
+empty, nothing of this shows. Installed programs keep the address they were built with, so don't rename that repository or its branch `main` after the first release.
+The same holds for `feedback.html` on the public page, which the program opens for problems and ideas (`clients/desktop/src/logic/feedback_page.cpp`).
 
 - A beta offers the newer one of `beta` and `final`, a final version only `final`, which must not name a beta.
 - `page` must be on `github.com` or on the host of the file, without `%`, `&` and other special characters. Otherwise the entry is not used.

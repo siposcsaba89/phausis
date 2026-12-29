@@ -16,7 +16,7 @@ body:
   - type: dropdown
     id: often
     attributes:
-      label: Újra előfordul?
+      label: Ha hiba, újra előfordul?
       options: [Mindig, Néha, Csak egyszer történt, Nem próbáltam]
   - type: input
     id: version
@@ -37,7 +37,7 @@ body:
   - type: textarea
     id: report
     attributes:
-      label: Hibajelentés
+      label: A program jelentése, ha hibáról van szó
       description: |
         A Phausisban kattints jobbra fent a **?** gombra, majd a „Hibajelentés…” pontra, és húzd ide az asztalodról a ZIP-fájlt.
-        A neved és a mappáid nincsenek benne, de a fotófájlok neve igen, és az összeomlási fájlokban a program memóriájának kis részei is lehetnek. Ha ezt nem szeretnéd nyilvánossá tenni, hagyd ki.
+        A neved és a mappáid nincsenek benne, de a fotófájlok neve igen, és az összeomlási fájlokban a program memóriájának kis részei is lehetnek. Ha bejelölted az „Ezzel a fotóval együtt” kapcsolót, maga a fotó is benne van. Csak akkor csatold, ha bárki láthatja. A GitHub 25 MB-os fájlokat fogad el.
