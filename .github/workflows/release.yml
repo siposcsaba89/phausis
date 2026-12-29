@@ -290,6 +290,9 @@ jobs:
           git clone -q --filter=blob:none --no-checkout https://github.com/microsoft/vcpkg "$root"
           git -C "$root" checkout -q "$(jq -r '."default-registry".baseline' vcpkg-configuration.json)"
           "$root/bootstrap-vcpkg.sh" -disableMetrics
+          # The ports for Android are on a branch of their own.
+          git clone -q --no-checkout https://github.com/siposcsaba89/vcpkg_custom_ports "$RUNNER_TEMP/ports"
+          git -C "$RUNNER_TEMP/ports" checkout -q 4f3bce4c1bf5998f92fb711f82cfff11a5f851b4
           mkdir -p "$RUNNER_TEMP/vcpkg_cache"
           ndk=$ANDROID_HOME/ndk/30.0.16248370
           for needed in "$ndk" "$ANDROID_HOME/build-tools/36.1.0" "$ANDROID_HOME/platforms/android-36" "$JAVA_HOME_21_X64"; do
@@ -298,6 +301,7 @@ jobs:
           {
               echo "VCPKG_ROOT=$root"
               echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg_cache"
+              echo "VCPKG_OVERLAY_PORTS=$RUNNER_TEMP/ports/ports"
               echo "ANDROID_NDK_HOME=$ndk"
               echo "JAVA_HOME=$JAVA_HOME_21_X64"
           } >> "$GITHUB_ENV"
