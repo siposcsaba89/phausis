@@ -207,8 +207,8 @@ def page(d):
 <header class="wrap intro">
 <h1>{g('h1')}</h1>
 <p class="lead">{g('lead')}</p>
-<p class="lead">{g('lead2')}</p>
 <p class="lead">{g('lead3')}</p>
+<p class="lead">{g('lead2')}</p>
 <div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="#cameras">{g('b_cam')}</a><a class="button quiet" href="#cannot">{g('b_no')}</a></div>
 <p class="note">{g('beta')}</p>
 <img src="pictures/editor-{g('lang')}.jpg" width="1600" height="1000" alt="{g('a_editor')}">
