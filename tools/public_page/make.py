@@ -236,7 +236,7 @@ def page(d):
 </div></section>
 <section id="download"><div class="wrap">
 <h2>{g('h_dl')}</h2>
-<p class="note">{g('n_dl2')} <a href="{R}/releases">{g('b_all')}</a></p>
+<p class="note"><span data-before>{g('n_dl2')}</span> <a href="{R}/releases">{g('b_all')}</a></p>
 <div class="two">
 <div><h3>Windows</h3><p>{g('win')}</p>{get(d,'windows','setup.exe')}</div>
 <div><h3>{g('h_arm')}</h3><p>{g('win2')}</p>{get(d,'arm','arm64-setup.exe')}</div>
@@ -270,6 +270,7 @@ fetch('https://raw.githubusercontent.com/{REPOSITORY}/main/latest.json').then(an
     const version = (list?.final?.windows ?? list?.beta?.windows)?.version;
     if (list?.format !== 1 || !/^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$/.test(version ?? ''))
         return;
+    document.querySelector('[data-before]').hidden = true;
     for (const text of document.querySelectorAll('[data-version]'))
         text.textContent = version;
     for (const link of document.querySelectorAll('[data-file]')) {{
