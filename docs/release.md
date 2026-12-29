@@ -189,8 +189,9 @@ place, the step "Get the submodules".
 ## The installer
 
 - It installs for one user into `%LOCALAPPDATA%\Programs\PixelLight` and needs no administrator rights.
-- Edits and settings are in another folder, `%LOCALAPPDATA%\PixelLight`. Neither an update nor an uninstall changes it, and the
-  installer refuses to install into it.
+- Edits and settings are in another folder, `%LOCALAPPDATA%\PixelLight`. An update never changes it, and the
+  installer refuses to install into it. After an uninstall a question, with No as the default, offers to delete the settings, logs and caches in it, by a fixed list of
+  names in `release/pixellight.iss`. Edits, presets, looks, `imported.db` and unknown files always stay. A silent uninstall asks nothing and deletes none of it.
 - To update, run the new installer. Files the new version no longer has are removed.
 - While PixelLight runs from the folder, installing and uninstalling ask to close it.
 - **It isn't signed.** Windows SmartScreen will warn that the program is unknown: "More info", then "Run anyway". Only a code signing
@@ -230,8 +231,9 @@ The installer is built in Ubuntu 24.04 with `tools/linux_release`, so it runs th
 but not the graphics driver, the Vulkan loader, X11, Wayland, D-Bus or gvfs, which come from the system.
 
 `sh PixelLight-VERSION-linux-x64.sh` installs into `~/.local/opt/pixellight`, or into `/opt/pixellight` as root, and adds the menu entry and the links
-to the programs. `--prefix=FOLDER` chooses another folder. `uninstall.sh` in that folder removes what the installer wrote and nothing else. Edits and
-settings in `~/.local/share/PixelLight` are never touched.
+to the programs. `--prefix=FOLDER` chooses another folder. `uninstall.sh` in that folder removes what the installer wrote and nothing else.
+With `--purge` it also removes the settings and logs in `~/.local/share/PixelLight` and the caches in `~/.cache/PixelLight`, only of the user who calls it and only by a
+fixed list of names. Edits, presets, looks, `imported.db` and unknown files always stay. A new file that the programs write there has to be added to both lists, or it stays.
 
 ### The runner on Linux
 

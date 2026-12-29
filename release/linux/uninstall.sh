@@ -1,15 +1,51 @@
 #!/bin/sh
 set -eu
 
+usage()
+{
+    echo "Usage: sh $0 [--purge]"
+    echo "Removes PixelLight. With --purge also your settings, logs and caches, but never edits, presets and looks."
+    exit "$1"
+}
+
+purge=
+for argument in "$@"; do
+    case $argument in
+        --purge) purge=yes ;;
+        --help) usage 0 ;;
+        *) usage 1 ;;
+    esac
+done
+
+userFolder()
+{
+    case $1 in
+        /*) printf '%s\n' "$1/PixelLight" ;;
+        *) printf '%s\n' "${HOME:-}/$2/PixelLight" ;;
+    esac
+}
+
+case ${HOME:-} in
+    /*) ;;
+    *) [ -z "$purge" ] || { echo "HOME is not set, nothing is removed" >&2; exit 1; } ;;
+esac
+data=$(userFolder "${XDG_DATA_HOME:-}" .local/share)
+cache=$(userFolder "${XDG_CACHE_HOME:-}" .cache)
+
 folder=$(dirname -- "$(realpath -- "$0")")
 list=$folder/installed-files.txt
 links=$folder/installed-links.txt
 [ -f "$list" ] || { echo "$list is missing, nothing is removed" >&2; exit 1; }
 
 for running in /proc/[0-9]*/exe; do
-    case $(readlink "$running" 2>/dev/null || true) in
-        "$folder"/pixellight*) echo "Close PixelLight, and AI programs that use it, then try again" >&2; exit 1 ;;
+    program=$(readlink "$running" 2>/dev/null || true)
+    case $program in
+        "$folder"/pixellight*) ;;
+        */pixellight | */pixellight-cli | */pixellight-mcp) [ -n "$purge" ] || continue ;;
+        *) continue ;;
     esac
+    echo "Close PixelLight, and AI programs that use it, then try again" >&2
+    exit 1
 done
 
 inside()
@@ -53,4 +89,44 @@ done < "$list"
 rm -f -- "$list"
 
 rmdir -- "$folder" 2>/dev/null || echo "$folder is kept, because it has other files"
-echo "PixelLight is removed. Your edits and settings are kept."
+echo "PixelLight is removed."
+
+purgeFolder()
+{
+    place=$1
+    shift
+    [ -d "$place" ] || return 0
+    if [ -L "$place" ]; then
+        echo "$place is a link, so nothing in it is removed"
+        return 0
+    fi
+    for name in "$@"; do
+        case $name in
+            */) rm -rf -- "$place/${name%/}" || true ;;
+            *) rm -f -- "$place/$name" || true ;;
+        esac
+    done
+    rmdir -- "$place" 2>/dev/null || true
+}
+
+showKept()
+{
+    [ -d "$1" ] || return 0
+    echo "Kept in $1:"
+    ls -A -- "$1/" | sed 's/^/  /'
+}
+
+if [ -n "$purge" ]; then
+    purgeFolder "$data" settings.json settings.json.tmp settings.json.pixellight-old settings.lock pixellight.lock \
+        exports.json exports.json.tmp exports.json.pixellight-old logs/
+    purgeFolder "$cache" thumbnails.db thumbnails.db-wal thumbnails.db-shm thumbnails.db-journal \
+        catalogue.db catalogue.db-wal catalogue.db-shm catalogue.db-journal kernels/
+    echo "Your settings, the logs and the caches are removed."
+    showKept "$data"
+    [ "$cache" = "$data" ] || showKept "$cache"
+    echo "Edits beside your photos (.pixellight.json) are kept too."
+elif [ "$(id -u)" = 0 ]; then
+    echo "The edits and settings of every user are kept, in .local/share/PixelLight of their home folders."
+else
+    echo "Your edits, presets, looks and settings are kept in $data, the caches in $cache."
+fi
