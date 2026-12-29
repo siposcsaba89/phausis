@@ -12,6 +12,7 @@ namespace desktop
 enum class TouchTarget
 {
     Scroll, /// only the area around it
+    ScrollAcross, /// the same, but it goes left and right
     Sideways, /// a slider when it goes sideways or has rested on it, otherwise the area around it
     Grab, /// what lies there, in every direction, as finely as a slider
     GrabOnPhoto, /// the same, and two fingers zoom the photo under it
@@ -39,7 +40,7 @@ struct TouchAction
     model::Point start = {};
     model::Point point = {};
     int taps = 1; /// 2 for a double tap
-    float distance = 0.0f; /// to scroll down by
+    float distance = 0.0f; /// to scroll down by, or to the right
     double factor = 1.0;
 };
 
@@ -94,7 +95,7 @@ private:
     };
     struct Sample
     {
-        float y = 0.0f;
+        float place = 0.0f; /// in the direction that scrolls
         double time = 0.0;
     };
     struct Tap
@@ -112,7 +113,9 @@ private:
     /// Of the two oldest fingers.
     model::Point middle() const;
     float spread() const;
-    void remember(float y, double time);
+    void remember(model::Point point, double time);
+    /// In the direction that scrolls.
+    float along(model::Point point) const;
     float speedAt(double time) const;
 
     float m_scale = 1.0f;

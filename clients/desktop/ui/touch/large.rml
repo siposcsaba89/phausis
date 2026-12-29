@@ -53,5 +53,5 @@
         <span class="in-group" data-if="large_group != ''"><icon name="group"/>{{large_group}}</span>
         <span class="details">{{large_date | rml}} · {{large_details | rml}}</span>
     </div>
-    <div id="filmstrip" touch="free" data-event-mousedown="press_filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
+    <div id="filmstrip" touch="across" data-event-mousedown="press_filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
 </div>

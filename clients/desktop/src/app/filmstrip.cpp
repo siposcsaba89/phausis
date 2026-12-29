@@ -10,6 +10,7 @@ namespace desktop
 namespace
 {
 constexpr float DRAG_START = 0.1f; /// of a cell
+constexpr double BESIDE_CURRENT = 1.5; /// half of it and its neighbour stay in sight
 }
 
 void Filmstrip::attach(Rml::Element & strip)
@@ -32,11 +33,14 @@ void Filmstrip::fit(const Gallery & gallery)
     const int current = gallery.positionOf(gallery.current());
     if (m_width <= 0.0f || m_cell_width <= 0.0f || current < 0)
         return;
-    const float beside_middle = isDragged() ? 0.5f : 0.0f;
+    followCurrent(gallery);
+    keepInside(gallery);
+    const float beside_middle = m_ahead != 0.0 ? 0.5f : 0.0f;
     m_around = std::max(0, int(std::ceil((m_width / m_cell_width - 1.0f) * 0.5f + beside_middle)));
-    m_photos.push_back(gallery.current());
+    const int middle = middlePosition(gallery);
+    m_photos.push_back(gallery.entries()[size_t(middle)]);
     for (int step = 1; step <= m_around; ++step)
-        for (const int position : {current + step, current - step})
+        for (const int position : {middle + step, middle - step})
             if (position >= 0 && position < int(gallery.entries().size()))
                 m_photos.push_back(gallery.entries()[size_t(position)]);
 }
@@ -58,7 +62,8 @@ bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore
         is_changed = true;
     }
     const int current = gallery.positionOf(gallery.current());
-    for (int position = current - m_around; position <= current + m_around; ++position)
+    const int middle = middlePosition(gallery);
+    for (int position = middle - m_around; position <= middle + m_around; ++position)
     {
         Cell & cell = m_cells[size_t(position + int(count)) % count];
         if (position < 0 || position >= int(gallery.entries().size()))
@@ -72,7 +77,7 @@ bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore
         }
         const int index = gallery.entries()[size_t(position)];
         const GalleryPhoto & photo = gallery.photos()[size_t(index)];
-        const float left = std::round(m_width * 0.5f + (float(position - current) - 0.5f) * m_cell_width + m_offset);
+        const float left = std::round(m_width * 0.5f + (float(position - current - m_ahead) - 0.5f) * m_cell_width);
         const bool other_photo = std::exchange(cell.photo, index) != index;
         if (other_photo)
             cell.root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Visible));
@@ -122,7 +127,7 @@ std::optional<int> Filmstrip::photoAt(const Gallery & gallery, float x) const
     if (m_photos.empty())
         return std::nullopt;
     const float from_middle = x - m_strip->GetAbsoluteOffset(Rml::BoxArea::Padding).x - m_width * 0.5f;
-    return gallery.neighbour(int(std::round(from_middle / m_cell_width)));
+    return gallery.neighbour(int(std::round(from_middle / m_cell_width + m_ahead)));
 }
 
 void Filmstrip::press(float x)
@@ -131,24 +136,43 @@ void Filmstrip::press(float x)
     m_was_dragged = false;
 }
 
-int Filmstrip::drag(float x)
+bool Filmstrip::drag(const Gallery & gallery, float x)
 {
-    if (!m_pressed || m_cell_width <= 0.0f || (!m_was_dragged && std::abs(x - *m_pressed) < m_cell_width * DRAG_START))
-        return 0;
+    if (!m_pressed || (!m_was_dragged && std::abs(x - *m_pressed) < m_cell_width * DRAG_START))
+        return false;
     m_was_dragged = true;
-    m_offset += x - std::exchange(*m_pressed, x);
-    return -int(std::round(m_offset / m_cell_width));
+    return scroll(gallery, std::exchange(*m_pressed, x) - x);
 }
 
-void Filmstrip::moved(int photos)
+bool Filmstrip::scroll(const Gallery & gallery, float distance)
 {
-    m_offset = std::clamp(m_offset + float(photos) * m_cell_width, -0.5f * m_cell_width, 0.5f * m_cell_width);
+    if (m_photos.empty() || m_current != gallery.current())
+        return false;
+    const double before = m_ahead;
+    m_ahead += distance / m_cell_width;
+    keepInside(gallery);
+    return m_ahead != before;
 }
 
-bool Filmstrip::release()
+int Filmstrip::middlePosition(const Gallery & gallery) const
 {
-    m_offset = 0.0f;
-    return std::exchange(m_pressed, std::nullopt) && m_was_dragged;
+    return gallery.positionOf(m_current) + int(std::round(m_ahead));
+}
+
+void Filmstrip::followCurrent(const Gallery & gallery)
+{
+    const int before = std::exchange(m_current, gallery.current());
+    if (before == m_current)
+        return;
+    const double farthest = std::max(0.0, m_width / m_cell_width * 0.5 - BESIDE_CURRENT);
+    const int position = gallery.positionOf(before);
+    m_ahead = position < 0 ? 0.0 : std::clamp(position + m_ahead - gallery.positionOf(m_current), -farthest, farthest);
+}
+
+void Filmstrip::keepInside(const Gallery & gallery)
+{
+    const int current = gallery.positionOf(m_current);
+    m_ahead = std::clamp(m_ahead, double(-current), double(int(gallery.entries().size()) - 1 - current));
 }
 
 Rml::Element * Filmstrip::elementOf(int photo) const

@@ -220,6 +220,17 @@ TEST(Touch, ATapThatEndsTheRunOnPressesNothing)
     EXPECT_FALSE(touch.isRunningOn());
 }
 
+TEST(Touch, ARowScrollsSidewaysAndRunsOn)
+{
+    TouchGesture touch;
+    double time = 0.0;
+    drag(touch, TouchTarget::ScrollAcross, {-300, 0}, time);
+    ASSERT_TRUE(touch.isRunningOn());
+    EXPECT_GT(touch.runOn(time += 16.0), 0.0f);
+    drag(touch, TouchTarget::ScrollAcross, {0, -300}, time);
+    EXPECT_FALSE(touch.isRunningOn());
+}
+
 TEST(Touch, AFingerThatRestsDoesNotThrow)
 {
     TouchGesture touch;

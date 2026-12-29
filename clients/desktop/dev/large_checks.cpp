@@ -118,11 +118,12 @@ void checkLargeView(Application & application, Script & script, Report & report)
     press(SDLK_SPACE);
     const Filmstrip & film = application.large().filmstrip();
     const int second = gallery.shown()[1];
-    script.click(script.middleOf(film.elementOf(second)));
+    const model::Point clicked = script.middleOf(film.elementOf(second));
+    script.click(clicked);
     script.settle();
-    const model::Point middle = script.middleOf(script.find("#filmstrip")), marked = script.middleOf(film.elementOf(second));
-    report.check("a click in the filmstrip goes to that photo, and it comes to the middle", gallery.current() == second &&
-        film.elementOf(second)->IsClassSet("current") && std::abs(middle.x - marked.x) <= 1.0f);
+    const model::Point marked = script.middleOf(film.elementOf(second));
+    report.check("a click in the filmstrip goes to that photo, and it stays where it is", gallery.current() == second &&
+        film.elementOf(second)->IsClassSet("current") && std::abs(clicked.x - marked.x) <= 1.0f);
     press(SDLK_F);
     press(SDLK_SPACE);
     press(SDLK_SPACE);

@@ -206,13 +206,17 @@ private:
         swipe(200.0f);
         check("a swipe back", gallery().current() == first);
         const float cell = m_script.find("#filmstrip .film-cell")->GetOffsetWidth() / m_dp;
-        swipe(-1.2f * cell, "#filmstrip");
-        const bool is_next = gallery().current() == second;
-        swipe(1.2f * cell, "#filmstrip");
-        const bool is_back = gallery().current() == first;
+        const auto isInMiddle = [&](int photo) {
+            Rml::Element * const element = m_application.large().filmstrip().elementOf(photo);
+            return element && std::abs(m_script.middleOf(element).x - m_script.middleOf(m_script.find("#filmstrip")).x) <= 1.0f;
+        };
+        const int last = gallery().entries().back();
         swipe(40.0f * cell, "#filmstrip");
-        check("dragging the filmstrip runs through the photos and stops at the first one", is_next && is_back &&
-            gallery().current() == gallery().entries().front());
+        const bool is_at_start = isInMiddle(gallery().entries().front());
+        swipe(-40.0f * cell, "#filmstrip");
+        check("the filmstrip scrolls to both ends, and the large photo stays", is_at_start && isInMiddle(last) && gallery().current() == first);
+        tap("#filmstrip");
+        check("a tap in the scrolled filmstrip shows that photo", gallery().current() == last && isInMiddle(last));
         gallery().select(first);
         m_script.settle();
         tap("#large-photo");

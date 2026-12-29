@@ -10,7 +10,8 @@
 
 namespace desktop
 {
-/// The photos around the current one, which stays in the middle. Has elements only for those in sight.
+/// The shown photos in a row. It scrolls without changing the current one, and follows only as far as a new current one needs to be in
+/// sight. Has elements only for those in sight.
 class Filmstrip
 {
 public:
@@ -24,13 +25,14 @@ public:
     bool show(const Gallery & gallery, const std::function<ThumbnailStore *(int photo)> & store_of);
     /// The photo at a place on the screen.
     std::optional<int> photoAt(const Gallery & gallery, float x) const;
+    /// Puts the current photo into the middle the next time.
+    void centre() { m_current = -1; }
     void press(float x);
-    /// Moves the strip along. Says how many photos the middle has passed, until moved() is called.
-    int drag(float x);
-    void moved(int photos);
-    /// Puts the current photo into the middle. True when the strip was dragged.
-    bool release();
-    bool isDragged() const { return m_pressed && m_was_dragged; }
+    /// True when the strip has moved, like the next one.
+    bool drag(const Gallery & gallery, float x);
+    /// By pixels to the right. False at the end.
+    bool scroll(const Gallery & gallery, float distance);
+    void release() { m_pressed.reset(); }
     /// Since it was pressed the last time, so what follows is not a click.
     bool wasDragged() const { return m_was_dragged; }
     /// Null when it is not in sight.
@@ -63,9 +65,14 @@ private:
     float m_cell_width = 0.0f;
     float m_width = 0.0f;
     Rml::Vector2f m_picture_place, m_picture_size; /// in a cell
-    int m_around = 0; /// photos on each side of the current one
+    int middlePosition(const Gallery & gallery) const;
+    void followCurrent(const Gallery & gallery);
+    void keepInside(const Gallery & gallery);
+
+    int m_around = 0; /// photos on each side of the middle
     std::optional<float> m_pressed; /// where the finger or the mouse was last
     bool m_was_dragged = false;
-    float m_offset = 0.0f; /// of the current photo from the middle
+    int m_current = -1;
+    double m_ahead = 0.0; /// how many photos the middle is after the current one
 };
 }

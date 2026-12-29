@@ -52,7 +52,9 @@ void TouchInput::touchDown(uint64_t finger, model::Point point, double time)
     m_rest = 0.0f;
     m_gesture.setScale(m_context.GetDensityIndependentPixelRatio());
     m_gesture.setGrabHold(m_gestures.grab_hold());
-    follow(m_gesture.down(finger, point, targetAt(point, element), time));
+    const TouchTarget target = targetAt(point, element);
+    m_goes_across = target == TouchTarget::ScrollAcross;
+    follow(m_gesture.down(finger, point, target, time));
 }
 
 void TouchInput::stop()
@@ -91,6 +93,8 @@ TouchTarget TouchInput::targetAt(model::Point point, Rml::Element * element) con
             return TouchTarget::Sideways;
         if (touch == "grab")
             return TouchTarget::GrabOnPhoto;
+        if (touch == "across")
+            return TouchTarget::ScrollAcross;
         if (touch == "free")
             return TouchTarget::Free;
         if (touch == "photo")
@@ -146,6 +150,12 @@ void TouchInput::scrollBy(float distance)
     m_rest -= whole;
     if (whole == 0.0f)
         return;
+    if (m_goes_across)
+    {
+        if (!m_gestures.scroll_across(whole))
+            m_gesture.stopRunningOn();
+        return;
+    }
     const float before = m_scrolled ? m_scrolled->GetScrollTop() : 0.0f;
     if (m_scrolled)
         m_scrolled->SetScrollTop(before + whole);

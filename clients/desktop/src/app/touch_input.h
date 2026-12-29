@@ -16,7 +16,7 @@ class Element;
 namespace desktop
 {
 /// Turns one finger on the window into the mouse or into scrolling, and passes on what only fingers do. What a finger can move says the
-/// attribute "touch" of an element: "sideways", "grab", "free" or "photo". For "curve" and "tool" it depends on the point.
+/// attribute "touch" of an element: "sideways", "grab", "free", "across" or "photo". For "curve" and "tool" it depends on the point.
 class TouchInput
 {
 public:
@@ -39,6 +39,8 @@ public:
         std::function<bool(model::Point)> hold;
         /// How long a finger rests on something it can grab until it has it, in milliseconds.
         std::function<int()> grab_hold;
+        /// Something that is no scroll container goes to the right. False when it has reached its end.
+        std::function<bool(float distance)> scroll_across;
     };
 
     struct Targets
@@ -71,6 +73,7 @@ private:
     Targets m_targets;
     TouchGesture m_gesture;
     Rml::ObserverPtr<Rml::Element> m_scrolled;
+    bool m_goes_across = false;
     float m_rest = 0.0f; /// less than a pixel
 };
 }

@@ -1559,7 +1559,8 @@ void Application::connectTouch()
     };
     const TouchInput::Gestures gestures{[this] { takeHold(); }, [this] { takeBackPointer(); }, [this](const TouchAction & action) { pinch(action); },
         [this] { endPinch(); }, [this](model::Point point) { return holdFinger(point); },
-        [this] { return m_settings->now().slider_hold; }};
+        [this] { return m_settings->now().slider_hold; },
+        [this](float distance) { return m_large->scrollFilmstrip(distance); }};
     const TouchInput::Targets targets{[this](model::Point point) {
         const CurvePointer pointer = m_ui->pointerOnCurve(point.x, point.y);
         return findPoint(m_curve->points(), pointer) || findOnLine(m_curve->line(), pointer) ? TouchTarget::Grab : TouchTarget::Scroll;

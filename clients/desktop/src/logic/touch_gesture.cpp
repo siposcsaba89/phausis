@@ -36,7 +36,8 @@ constexpr Needs needsOf(TouchTarget target)
 {
     switch (target)
     {
-    case TouchTarget::Scroll: return {.scrolls = true};
+    case TouchTarget::Scroll:
+    case TouchTarget::ScrollAcross: return {.scrolls = true};
     case TouchTarget::Sideways: return {.hold = true, .scrolls = true};
     case TouchTarget::Grab: return {.hold = true};
     case TouchTarget::GrabOnPhoto: return {.hold = true, .is_on_photo = true};
@@ -85,7 +86,7 @@ TouchAction TouchGesture::down(uint64_t finger, model::Point point, TouchTarget 
     m_start = m_last = point;
     m_slip = {};
     m_samples.clear();
-    remember(point.y, time);
+    remember(point, time);
     m_down_time = time;
     if (m_ends_run_on)
         return {};
@@ -164,7 +165,7 @@ TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
     if (m_state == State::Pinching)
         return pinch(*moving, point);
     moving->point = point;
-    const float moved = m_last.y - point.y;
+    const float moved = along(m_last) - along(point);
     switch (m_state)
     {
     case State::Idle:
@@ -175,11 +176,11 @@ TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
         return {.kind = TouchAction::Kind::Move, .start = m_start, .point = m_last};
     case State::Scrolling:
         m_last = point;
-        remember(point.y, time);
+        remember(point, time);
         return {.kind = TouchAction::Kind::Scroll, .start = m_start, .point = point, .distance = moved};
     case State::Undecided: break;
     }
-    remember(point.y, time);
+    remember(point, time);
     const Needs needs = needsOf(m_target);
     const bool grabs_early = needs.hold && (!needs.scrolls || isSideways(m_start, point, CLEARLY_SIDEWAYS));
     if (distance(point, m_start) < (grabs_early ? EARLY_DISTANCE : DECISION_DISTANCE) * m_scale)
@@ -195,8 +196,9 @@ TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
         m_state = State::Moving;
         return {.kind = TouchAction::Kind::Press, .start = m_start, .point = point};
     }
-    m_state = is_sideways ? State::Ignored : State::Scrolling;
-    return {.kind = is_sideways ? TouchAction::Kind::None : TouchAction::Kind::Scroll, .start = m_start, .point = point};
+    const bool scrolls = m_target == TouchTarget::ScrollAcross ? isSideways(m_start, point, 1.0f) : !is_sideways;
+    m_state = scrolls ? State::Scrolling : State::Ignored;
+    return {.kind = scrolls ? TouchAction::Kind::Scroll : TouchAction::Kind::None, .start = m_start, .point = point};
 }
 
 TouchAction TouchGesture::up(uint64_t finger, model::Point point, double time)
@@ -306,9 +308,14 @@ void TouchGesture::stopRunningOn()
     m_speed = 0.0f;
 }
 
-void TouchGesture::remember(float y, double time)
+float TouchGesture::along(model::Point point) const
 {
-    m_samples.push_back({y, time});
+    return m_target == TouchTarget::ScrollAcross ? point.x : point.y;
+}
+
+void TouchGesture::remember(model::Point point, double time)
+{
+    m_samples.push_back({along(point), time});
     while (m_samples.size() > 2 && time - m_samples.front().time > SPEED_TIME)
         m_samples.pop_front();
 }
@@ -319,6 +326,6 @@ float TouchGesture::speedAt(double time) const
     const Sample & last = m_samples.back();
     if (time - last.time > REST_TIME || last.time <= first.time)
         return 0.0f;
-    return (first.y - last.y) / float(last.time - first.time);
+    return (first.place - last.place) / float(last.time - first.time);
 }
 }
