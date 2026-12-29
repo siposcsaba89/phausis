@@ -165,7 +165,7 @@ HUNGARIAN = {
     ],
     'h_why': 'Miért ezt?',
     'h_and': 'Táblagépen vagy telefonon, és onnan monitoron',
-    'p_and': 'Ez a teljes program, és magán a táblagépen számol. Egy gyors gépen, a Snapdragon 8 Elite processzoros Xiaomi Pad 8 Prón a csúszka egy lépése húzás közben 9–14 ms, az ablak felbontásának felével, teljes felbontásban pedig kb. 40 ms. Egy Galaxy S10e, egy 2019-es telefon, lassabb, de az is 6,4 s alatt exportált egy 24 megapixeles fotót.',
+    'p_and': 'Ez a teljes program, és magán a készüléken számol. Egy gyors gépen, a Snapdragon 8 Elite processzoros Xiaomi Pad 8 Prón a csúszka egy lépése húzás közben 9–14 ms, az ablak felbontásának felével, teljes felbontásban pedig kb. 40 ms. Egy Galaxy S10e, egy 2019-es telefon, lassabb, de az is 6,4 s alatt exportált egy 24 megapixeles fotót.',
     'p_and2': 'Az ujjaidhoz nagy kezelőszervek vannak. Kösd a táblagépet vagy a telefont egy monitorra, tegyél mellé billentyűzetet és egeret, válts a számítógépes elrendezésre, és számítógép nélkül is asztali programod van. Ezt egy Xiaomi Pad 8 Próval és egy Galaxy S25-tel próbáltam. Olyan USB-C csatlakozó kell hozzá, amely képet is tud küldeni, és ez sok olcsóbb telefonban nincs. A telefon saját kis képernyőjén a Phausis egy kicsit zsúfolt.',
     'a_tablet': 'Az ujjakhoz való elrendezés',
     'lang': 'hu',
