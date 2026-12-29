@@ -138,8 +138,11 @@ void BackupTasks::ask(std::shared_ptr<const common::Backup> backup)
         if (!backup->edits.empty())
             content.lines.push_back(texts("backup.edits_need_place"));
         if (backup->settings)
-            content.fields = {{.label = texts("backup.with_settings"), .note = texts("backup.with_settings_note"), .is_on = *with_settings,
+        {
+            content.lines.push_back(texts("backup.with_settings_note"));
+            content.fields = {{.label = texts("backup.with_settings"), .is_on = *with_settings,
                 .toggle = [with_settings](bool is_on) { *with_settings = is_on; }}};
+        }
         return content;
     });
     m_shared.redraw();

@@ -791,7 +791,7 @@
     "backup.only_adds": "Csak az kerül be, ami itt hiányzik. Semmi sem változik meg vagy törlődik abból, ami most megvan.",
     "backup.edits_need_place": "A nem a fotók mellett tárolt módosításokat a program csak akkor találja meg, ha a fotók mappája és neve ugyanaz, mint korábban. Másik számítógépen ez gyakran nincs így.",
     "backup.with_settings": "A beállításokat is",
-    "backup.with_settings_note": "Az itteniek helyére kerülnek. Ami ehhez a számítógéphez tartozik, megmarad: a képernyők, a grafikus chip és az AI-programok mappái.",
+    "backup.with_settings_note": "Ha a beállításokat is kéred, az itteniek helyére kerülnek. Ami ehhez a számítógéphez tartozik, megmarad: a képernyők, a grafikus chip és az AI-programok mappái.",
     "backup.restore_now": "Visszaállítás",
     "backup.restored": "A mentés visszaállítva",
     "backup.partly_restored": "Csak egy része lett visszaállítva",
