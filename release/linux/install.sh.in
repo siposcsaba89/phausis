@@ -126,5 +126,6 @@ ENTRY
 printf '%s\n' "$programs" "$share" > "$folder/installed-links.txt"
 
 echo "PixelLight @CPACK_PACKAGE_VERSION@ is installed in $folder"
+echo "By installing it you agree to its licence: $folder/LICENCE.txt"
 echo "To remove it: sh '$folder/uninstall.sh'"
 exit 0

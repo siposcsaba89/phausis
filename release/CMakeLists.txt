@@ -23,7 +23,7 @@ endforeach()
 install(DIRECTORY ${REPOSITORY}/clients/desktop/ui ${REPOSITORY}/clients/desktop/fonts ${REPOSITORY}/lenses ${REPOSITORY}/manual
     ${desktop_BINARY_DIR}/$<CONFIG>/licences DESTINATION . COMPONENT release)
 install(DIRECTORY ${REPOSITORY}/profiles DESTINATION . COMPONENT release FILES_MATCHING PATTERN "*.json")
-install(FILES ${REPOSITORY}/clients/desktop/CREDITS.md COPYRIGHT.txt connect-ai-programs.txt DESTINATION . COMPONENT release)
+install(FILES ${REPOSITORY}/clients/desktop/CREDITS.md COPYRIGHT.txt LICENCE.txt LICENCE.hu.txt connect-ai-programs.txt DESTINATION . COMPONENT release)
 install(FILES
         libraw-source/README.txt
         ${RAWDECODE}/camera_matrices.cpp

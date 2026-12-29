@@ -255,12 +255,15 @@ The publisher is Csaba Sipos. The name is in `cmake/program_version.cmake`, and 
 of `crx.cpp`, `nikon_compressed.cpp` and `camera_matrices.cpp`, because their licence, the CDDL, wants whoever changed them to be named. The source of these
 three files is installed in `licences\libraw-source`.
 
-`release/COPYRIGHT.txt` is installed with the programs. It reserves all rights in PixelLight itself, and says that the parts of others keep their licences.
+`release/LICENCE.txt` is the licence of the beta: free to use, also for paid photo work, but not to pass on. The source stays private. The Windows installer
+shows it, in Hungarian from `LICENCE.hu.txt`, and wants it accepted. The Linux installer names the file and asks nothing. An installation without questions
+(`/VERYSILENT`) shows nothing. `release/COPYRIGHT.txt` says that the parts of others keep their licences. All three are installed with the programs.
 
 ## Open decisions
 
-1. **Licence of PixelLight.** With "All rights reserved" nobody has written permission to use the program, not even testers. Decide this before the
-   first public release, and then change `release/COPYRIGHT.txt`.
+1. **Licence of PixelLight.** `release/LICENCE.txt` is a draft that no lawyer has read. Have it read, also for the consumer law of the EU, before many
+   people use the program or it costs money. It has no contact address and doesn't say which country's law counts. It is only for beta versions, so 1.0.0 needs a
+   decision and a new text.
 2. **Licence of the DNG SDK.** `release/dng-sdk-licence.txt` is the text that Android and ScanCode publish, and both copies agree. Compare it once with Adobe's page,
    https://www.adobe.com/support/downloads/dng/dng_sdk_eula_mac.html, which programs can't read. The use is free. The notices of Adobe have to be kept, its names and logos
    may not advertise the program, and whoever distributes the SDK in a commercial product has to protect Adobe from claims that come from it.

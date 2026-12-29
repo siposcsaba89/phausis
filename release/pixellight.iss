@@ -29,8 +29,8 @@ SolidCompression=yes
 OutputBaseFilename=PixelLight-{#ProgramVersion}-setup
 
 [Languages]
-Name: "en"; MessagesFile: "compiler:Default.isl"
-Name: "hu"; MessagesFile: "compiler:Languages\Hungarian.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"; LicenseFile: "LICENCE.txt"
+Name: "hu"; MessagesFile: "compiler:Languages\Hungarian.isl"; LicenseFile: "LICENCE.hu.txt"
 
 [CustomMessages]
 en.InUse=PixelLight is running. Close its window, and also the AI programs that use PixelLight, then try again.
