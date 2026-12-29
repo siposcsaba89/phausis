@@ -62,12 +62,14 @@ Without the variable of step 4 the job is skipped, and everything else works as 
 1. The repository `siposcsaba89/pixellight-releases` exists: public, with issues. Leave "Immutable releases" off in its settings, or the second system can't add its files.
 2. Before the first installer, put `release/public/README.md`, `release/LICENCE.txt` and `release/LICENCE.hu.txt` into its main folder. Do it again when they change:
    no workflow does this. Commit with your no-reply address of GitHub, because the address of a commit is public.
-3. On GitHub, in the settings of your account: Developer settings, Personal access tokens, Fine-grained tokens. Choose "Only select repositories" with this one
-   repository, the permission Contents: Read and write, nothing else, and an expiry date. Metadata: Read-only is added by itself.
-4. In this private repository: Settings, Secrets and variables, Actions. Add the secret `PUBLIC_RELEASE_TOKEN` with the token, and then the variable
-   `PUBLIC_REPOSITORY` with `siposcsaba89/pixellight-releases`.
+3. Log in with `gh auth login` on the computer of each runner, with the account that starts it. `publish.sh` uses this login.
+4. In this private repository: Settings, Secrets and variables, Actions. Add the variable `PUBLIC_REPOSITORY` with `siposcsaba89/pixellight-releases`. From then on every
+   push to `master` publishes.
 
-When the token has expired, only `publish-public` fails. Make a new one, change the secret, and choose "Re-run failed jobs".
+**With a token instead.** The login of `gh` reaches all your repositories, but whoever controls the runner has it anyway. For a runner with another account make a token: in the
+settings of your GitHub account Developer settings, Personal access tokens, Fine-grained tokens, "Only select repositories" with this one repository, the permission
+Contents: Read and write, and an expiry date. Save it as the secret `PUBLIC_RELEASE_TOKEN`. When it has expired, only `publish-public` fails. Make a new one, change the
+secret, and choose "Re-run failed jobs".
 
 The commits for `latest.json` name `github-actions[bot]` as author and committer, so your address doesn't get into them. The releases show your account as their author.
 
@@ -104,7 +106,7 @@ For Windows it has to be a Windows computer with these. The workflow contains no
 | What | How the workflow finds it |
 |---|---|
 | Visual Studio with the C++ tools and a Windows SDK | By itself, with `vswhere` |
-| CMake, Ninja, Git, PowerShell 7, the .NET SDK 8 and the GitHub CLI `gh`, which needs no login | `PATH` of the account that starts the runner |
+| CMake, Ninja, Git, PowerShell 7, the .NET SDK 8 and the GitHub CLI `gh`, logged in for the public repository | `PATH` of the account that starts the runner |
 | LLVM with `clang-cl` and `lld-link` | `PATH` too |
 | vcpkg, a full git clone. Nothing has to be installed in it | `VCPKG_ROOT` |
 | The binary cache of vcpkg | `VCPKG_DEFAULT_BINARY_CACHE` |

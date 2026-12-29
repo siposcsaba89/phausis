@@ -121,7 +121,7 @@ if [ -n "$purge" ]; then
         exports.json exports.json.tmp exports.json.pixellight-old logs/
     purgeFolder "$cache" thumbnails.db thumbnails.db-wal thumbnails.db-shm thumbnails.db-journal \
         catalogue.db catalogue.db-wal catalogue.db-shm catalogue.db-journal kernels/
-    echo "Your settings, the logs and the caches are removed."
+    echo "The settings, logs and caches in $data and $cache are removed."
     showKept "$data"
     [ "$cache" = "$data" ] || showKept "$cache"
     echo "Edits beside your photos (.pixellight.json) are kept too."

@@ -146,7 +146,7 @@ fs::path defaultPhotoCacheFile()
 #else
     const char * data = std::getenv("XDG_CACHE_HOME");
     const char * home = std::getenv("HOME");
-    const fs::path folder = data ? fs::path(data) : home ? fs::path(home) / ".cache" : fs::temp_directory_path();
+    const fs::path folder = data && fs::path(data).is_absolute() ? fs::path(data) : home ? fs::path(home) / ".cache" : fs::temp_directory_path();
 #endif
     return folder / "PixelLight" / "thumbnails.db";
 }

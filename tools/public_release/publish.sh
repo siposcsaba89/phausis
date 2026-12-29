@@ -16,7 +16,10 @@ repository=${PUBLIC_REPOSITORY:-}
 pause=${PUBLISH_PAUSE:-20}
 cd "$(dirname "$0")/../.."
 
-[ -n "${GH_TOKEN:-}" ] || fail "The secret PUBLIC_RELEASE_TOKEN is missing or empty. See docs/release.md."
+if [ -z "${GH_TOKEN:-}" ]; then
+    unset GH_TOKEN
+    gh auth status --hostname github.com >/dev/null 2>&1 || fail "Log in with gh on this computer, or make the secret PUBLIC_RELEASE_TOKEN. See docs/release.md."
+fi
 [[ $repository =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || fail "PUBLIC_REPOSITORY has to look like owner/name, but is \"$repository\""
 [ "${repository,,}" != "${GITHUB_REPOSITORY,,}" ] || fail "PUBLIC_REPOSITORY is the private repository itself"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || fail "$version is neither a beta nor a final version"
