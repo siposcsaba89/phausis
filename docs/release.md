@@ -264,19 +264,6 @@ A separate Windows account without administrator rights, also started by hand, p
 - If this repository becomes public, remove the runner first. The public repository for the installers needs no runner.
 - The actions of others are fixed to one commit. When you update one, copy the commit of the new version from its own repository.
 
-## Access to CVLight
-
-`CVLight` is on Azure DevOps. Normally no secret is needed: git on this computer already has a login for it, and a runner started by hand with
-your account uses it. To check it, run in PowerShell in the folder of Phausis:
-
-    git ls-remote https://siposcsaba89.visualstudio.com/DefaultCollection/_git/CVLight
-
-If the login has expired, a window asks for it there. The workflow never shows a window: it stops with "Could not get the submodules".
-
-Only a runner with another account needs a secret. Make a personal access token in Azure DevOps with only the scope Code (Read) for this one
-organization. Put it in GitHub under Settings, Secrets and variables, Actions, with the name `CVLIGHT_TOKEN`. The workflow uses this name in one
-place, the step "Get the submodules".
-
 ## The installer
 
 - It installs for one user into `%LOCALAPPDATA%\Programs\Phausis` and needs no administrator rights.
@@ -330,17 +317,9 @@ It can be a distribution in WSL. It needs `git` and `podman`, and about 5 GB of 
 
 1. On GitHub: Settings, Actions, Runners, New self-hosted runner, Linux, x64. Follow the commands shown there. Don't install it as a service.
 2. Put the limits for parallel jobs into the file `.env` of the runner, as on Windows. Both runners work at the same time, so count them together.
-3. Start it with `./run.sh` when you make a release. It uses your git login for `CVLight`, or the secret `CVLIGHT_TOKEN`.
+3. Start it with `./run.sh` when you make a release. The submodules are public and need no login.
 4. The work folder is `~/phausis-release`, or the variable `PHAUSIS_LINUX_WORK` in the file `.env` of the runner. It keeps the compiled
    libraries, so only the first build takes long.
-
-**The login for `CVLight` in WSL** is in the keyring of GNOME (`gnome-keyring` and `git-credential-libsecret`), only for this address:
-
-    git config --global --add credential.https://siposcsaba89.visualstudio.com.helper ''
-    git config --global --add credential.https://siposcsaba89.visualstudio.com.helper /usr/libexec/git/git-credential-libsecret
-
-The first `git ls-remote` asks for the login, where the password is a token of Azure DevOps with the scope Code (Read). The keyring asks for its own password once after
-each start of WSL, so run `git ls-remote` for `CVLight` before `./run.sh`: the workflow can't answer a window.
 
 To build one without GitHub, see `tools/linux_release/README.md`. To try an installer, on a clean system or in a container:
 `bash tools/linux_release/test_install.sh Phausis-VERSION-linux-x64.sh`. It works in a home folder of its own.
@@ -366,19 +345,16 @@ The publisher is Csaba Sipos. The name is in `cmake/program_version.cmake`, and 
 of `crx.cpp`, `nikon_compressed.cpp` and `camera_matrices.cpp`, because their licence, the CDDL, wants whoever changed them to be named. The source of these
 three files is installed in `licences\libraw-source`.
 
-`release/LICENCE.txt` is the licence of the beta: free to use, also for paid photo work, but not to pass on. The source stays private. The Windows installer
-shows it, in Hungarian from `LICENCE.hu.txt`, and wants it accepted. The Linux installer names the file and asks nothing. An installation without questions
+Phausis is under the Apache License 2.0. `LICENSE` and `NOTICE` are for the source, `release/LICENCE.txt` has the same licence for the installers. The Windows installer
+shows it, in Hungarian from `LICENCE.hu.txt`, a short explanation, and wants it accepted. The Linux installer names the file and asks nothing. An installation without questions
 (`/VERYSILENT`) shows nothing. `release/COPYRIGHT.txt` says that the parts of others keep their licences. All three are installed with the programs.
 
 ## Open decisions
 
-1. **Licence of Phausis.** `release/LICENCE.txt` is a draft that no lawyer has read. Have it read, also for the consumer law of the EU, before many
-   people use the program or it costs money. It has no contact address and doesn't say which country's law counts. It is only for beta versions, so 1.0.0 needs a
-   decision and a new text.
-2. **Licence of the DNG SDK.** `release/dng-sdk-licence.txt` is the text that Android and ScanCode publish, and both copies agree. Compare it once with Adobe's page,
+1. **Licence of the DNG SDK.** `release/dng-sdk-licence.txt` is the text that Android and ScanCode publish, and both copies agree. Compare it once with Adobe's page,
    https://www.adobe.com/support/downloads/dng/dng_sdk_eula_mac.html, which programs can't read. The use is free. The notices of Adobe have to be kept, its names and logos
    may not advertise the program, and whoever distributes the SDK in a commercial product has to protect Adobe from claims that come from it.
-3. **Signing.** Whether to buy a certificate.
+2. **Signing.** Whether to buy a certificate.
 
 ## Opening a crash file
 

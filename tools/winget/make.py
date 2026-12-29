@@ -53,7 +53,7 @@ Publisher: Csaba Sipos
 PublisherSupportUrl: {PAGE}/feedback.html
 PackageName: Phausis RAW
 PackageUrl: {PAGE}/
-License: Freeware
+License: Apache-2.0
 LicenseUrl: {REPOSITORY}/blob/main/LICENCE.txt
 ShortDescription: RAW photo editor that sorts, develops and exports your photos on the graphics card
 Moniker: phausis
@@ -68,7 +68,7 @@ ReleaseNotesUrl: {REPOSITORY}/releases/tag/v{version}
 HUNGARIAN = f"""
 PackageName: Phausis RAW
 PackageUrl: {PAGE}/hu.html
-License: Ingyenes
+License: Apache-2.0
 LicenseUrl: {REPOSITORY}/blob/main/LICENCE.hu.txt
 ShortDescription: RAW-fotószerkesztő, amely a videokártyán válogatja, dolgozza ki és exportálja a fotóidat
 """

@@ -3,4 +3,4 @@
 	url = https://github.com/siposcsaba89/napalm.git
 [submodule "submodules/CVLight"]
 	path = submodules/CVLight
-	url = https://siposcsaba89.visualstudio.com/DefaultCollection/_git/CVLight
+	url = https://github.com/siposcsaba89/CVLight.git

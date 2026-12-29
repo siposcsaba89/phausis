@@ -14,7 +14,7 @@ The Windows drives stay as they are. Everything in git is on the servers.
 
 1. Install what "Build on Linux" in `README.md` lists. It was tested on Debian 13 with GCC 14, and needs GCC 14 or later. The pictures of the repository need Git LFS too:
    `sudo apt install git-lfs && git lfs install`.
-2. Log in to GitHub (`gh auth login`, or an SSH key) and to Azure DevOps for CVLight, which needs its own login (a personal access token or an SSH key).
+2. Log in to GitHub (`gh auth login`, or an SSH key).
 3. Clone into the home folder, not onto a Windows drive: `git clone --recursive -b devel git@github.com:siposcsaba89/pixellight.git`.
    The commits of the submodules lie on the branches `linear-noise` (CVLight) and `older-phones` (napalm).
 4. `napalm` has an HTTPS address. The password saved on Windows was refused when pushing, so push over SSH:

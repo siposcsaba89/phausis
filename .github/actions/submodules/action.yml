@@ -1,27 +1,15 @@
 name: Get the submodules
-description: For the runner on Windows. The checkout only has access to this repository, CVLight comes with the git login of the Windows account.
-inputs:
-  cvlight-token:
-    description: Optional, a token that may read CVLight, for a runner without that git login
-    default: ''
+description: The submodules are public and need no login.
 runs:
   using: composite
   steps:
     - shell: pwsh
       env:
-        CVLIGHT_TOKEN: ${{ inputs.cvlight-token }}
         GIT_TERMINAL_PROMPT: 0
         GCM_INTERACTIVE: never
       run: |
-        if ($env:CVLIGHT_TOKEN) {
-            $login = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("token:$env:CVLIGHT_TOKEN"))
-            "::add-mask::$login"
-            $env:GIT_CONFIG_COUNT = 1
-            $env:GIT_CONFIG_KEY_0 = 'http.https://siposcsaba89.visualstudio.com/.extraheader'
-            $env:GIT_CONFIG_VALUE_0 = "Authorization: Basic $login"
-        }
         git submodule sync
         git submodule update --init --force
         if ($LASTEXITCODE -ne 0) {
-            throw 'Could not get the submodules. Either the Windows account of the runner has no git login for CVLight, or a commit was not pushed. See docs/release.md.'
+            throw 'Could not get the submodules. Perhaps a commit was not pushed. See docs/release.md.'
         }

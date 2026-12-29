@@ -11,6 +11,8 @@ Parts of this product were made by others and keep their own licences. clients/d
   This product includes DNG technology under license by Adobe.
 - The lens data in lenses/lensfun comes from the Lensfun project, under Creative Commons Attribution-ShareAlike 3.0.
 - The camera profiles in profiles were partly fitted from photos of others. Each file names its licence and the photographers.
+- Versions of 2019 in the history of this repository contain QDarkStyle in RawPurify/qdarkstyle, copyright Colin Duquesnoy and
+  Daniel Cosmo Pizetta: its code under the MIT License, its images under Creative Commons Attribution 4.0.
 - clients/desktop/third_party/rmlui contains files of RmlUi, under the MIT License.
 
 The names Phausis and Phausis RAW and the logo are not covered by the Apache License.
