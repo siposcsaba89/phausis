@@ -291,6 +291,21 @@ the workflow downloads the program of GitVersion itself. Its version and checksu
 To build one without GitHub, see `tools/linux_release/README.md`. To try an installer, on a clean system or in a container:
 `bash tools/linux_release/test_install.sh PixelLight-VERSION-linux-x64.sh`. It works in a home folder of its own.
 
+## Telling about a newer version
+
+An installed PixelLight can look once a day whether there is a newer version, after the user has allowed it. It only shows a button for the page of the release.
+This is built in only when the CMake variable `PIXELLIGHT_UPDATE_ADDRESS` has the https address of `latest.json` (see "The public repository"). It is empty by
+default, and then nothing of it shows. To turn it on for all releases, write the address as the default into `clients/desktop/CMakeLists.txt`. Try it in a browser
+first: installed programs keep the address they were built with.
+
+- A beta offers the newer one of `beta` and `final`, a final version only `final`, which must not name a beta.
+- `page` must be on `github.com` or on the host of the file, without `%`, `&` and other special characters. Otherwise the entry is not used.
+- Unknown fields are ignored. With another number in `format`, installed programs ignore the whole file.
+- The file can have 64 KB. On Linux the program `curl` of the system reads it.
+- Only a beta or final version with `installed-files.txt` beside it looks. Development builds and Android never do.
+
+`pixellight_dev --fake-renderer --check-updates` checks the window without the network.
+
 ## Publisher and licences
 
 The publisher is Csaba Sipos. The name is in `cmake/program_version.cmake`, and the installer takes it from the program. It is also in the headers

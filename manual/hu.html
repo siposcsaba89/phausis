@@ -217,10 +217,14 @@
 <h2 id="settings">Beállítások</h2>
 <p>Kattints jobbra fent a fogaskerékre, vagy nyomd meg a <kbd>Ctrl+,</kbd> billentyűket. Minden változtatás azonnal érvényes.</p>
 <ul>
-<li>Az <b>Általános</b> lapon van a nyelv, a képernyő színei, több grafikus chip esetén a használt chip, a szerkesztő részeinek sorrendje, <a href="#learn-look">a géped színvilága</a> és a teljes képernyő. Az ujjakhoz való elrendezésben itt van a <b>Megfogás ujjal</b> is: ennyi ideig kell az ujjadat egy csúszkán, a tónusgörbe egy pontján, a vágás keretén, egy folton vagy az összehasonlítás vonalán tartanod, hogy finoman mozgathasd. Ha az ujjad rögtön elindul, nem kell várnod.</li>
+<li>Az <b>Általános</b> lapon van a nyelv, az <a href="#updates">új verziók keresése</a>, a képernyő színei, több grafikus chip esetén a használt chip, a szerkesztő részeinek sorrendje, <a href="#learn-look">a géped színvilága</a> és a teljes képernyő. Az ujjakhoz való elrendezésben itt van a <b>Megfogás ujjal</b> is: ennyi ideig kell az ujjadat egy csúszkán, a tónusgörbe egy pontján, a vágás keretén, egy folton vagy az összehasonlítás vonalán tartanod, hogy finoman mozgathasd. Ha az ujjad rögtön elindul, nem kell várnod.</li>
 <li>A <b>Billentyűk</b> lapon látod, melyik billentyű mit csinál. Kattints egy műveletre, és nyomd meg azt a billentyűt, amelyiket szeretnéd. Ha már egy másik művelethez tartozik, a PixelLight megmondja, melyikhez, és megkérdezi, elveheti-e onnan. Egyet vagy az összeset vissza is állíthatod az alapértelmezettre.</li>
 <li>A <b>Névjegy</b> lapon van a verzió, a licencek és azoknak a fotósoknak a neve, akiknek a képeiből a fényképezőgépek színei készültek.</li>
 </ul>
+
+<h3 id="updates">Új verziók</h3>
+<p>A telepített PixelLight egyszer megkérdezi, kereshet-e új verziót. Amelyik példányban nincs ilyen beállítás, az sosem keres. Amíg nem mondasz igent, magától nem keres. Utána naponta legfeljebb egyszer beolvas egy kis fájlt a GitHubról, és szól, ha van újabb verzió. Egy gomb megnyitja az új verzió oldalát a böngészőben, a PixelLight magától semmit sem tölt le és nem telepít.</p>
+<p>A kérésben nincsenek fotók, nevek vagy beállítások. A GitHub a kapcsolatod internetcímét (IP-címét) látja, mint bármelyik weboldalnál. Kikapcsolni a beállítások <b>Általános</b> lapján lehet, az <b>Új verziók keresése</b> kapcsolóval. Mellette a <b>Keresés most</b> egyszer keres, kikapcsolt állapotban is.</p>
 
 <h2 id="ai">AI-programok</h2>
 <p>A számítógépeden futó AI-program is rendezheti és szerkesztheti a fotóidat a PixelLight segítségével, ha támogatja az MCP-t, amely az ilyen programok összekötésének egyik elterjedt módja. <b>Semmi sincs összekötve, amíg te magad meg nem teszed,</b> és az AI-program akkor is csak azokat a mappákat éri el, amelyeket engedélyezel. A lépéseket a program mappájában lévő <code>connect-ai-programs.txt</code> írja le (angolul).</p>
@@ -333,7 +337,7 @@
 <p>Ha kevés a grafikus memória, a PixelLight a nagy fotókat élesítés és zajcsökkentés nélkül mutatja, és ezt jelzi is. Zárd be a többi programot, amely a videokártyát használja.</p>
 <h3 id="report">Hibajelentés készítése</h3>
 <p>Valami nem úgy működött, ahogy kellene, vagy a PixelLight magától bezárult? Kattints a jobb felső sarokban a <b>?</b> gombra, majd a <b>Hibajelentés…</b> pontra. A PixelLight egyetlen ZIP-fájlt ír az asztalra. Ebben az van, hogy mit csinált a program az utóbbi indításokkor, az összeomlási fájlok, ha vannak, a beállítások és a számítógép adatai, például a videokártya típusa. A neved, a számítógép neve és a mappáid nem szerepelnek a szövegekben, a fájlnevek viszont megmaradnak. Az összeomlási fájlokban a program memóriájának kis részletei is benne lehetnek. Ha egy bizonyos fotóval van baj, azt is hozzáadhatod.</p>
-<p>A program semmit sem küld el. Ha szeretnéd, nézz bele a fájlba, aztán küldd el annak, akitől a PixelLightot kaptad, és írd meg, mit csináltál éppen, amikor a hiba jött.</p>
+<p>A program a jelentésből semmit sem küld el. Ha szeretnéd, nézz bele a fájlba, aztán küldd el annak, akitől a PixelLightot kaptad, és írd meg, mit csináltál éppen, amikor a hiba jött.</p>
 <h3>Hol vannak a beállítások?</h3>
 <p>A <code>%LOCALAPPDATA%\PixelLight</code> mappában. Ezt írd be az Intéző címsorába. Ha bezárt PixelLight mellett törlöd a <code>settings.json</code> fájlt, a program az eredeti beállításokkal indul. Az <code>edits</code>, a <code>presets</code> és a <code>looks</code> mappát ne töröld.</p>
 

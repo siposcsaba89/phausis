@@ -215,6 +215,17 @@ spots { display: none; position: absolute; left: 0; top: 0; width: 100%; height:
 }
 .notice button:hover { background-color: var(--raised-hover); color: var(--text); }
 .notice icon { width: 10dp; height: 10dp; }
+.notice.question { border-color: #3a3a40; }
+.notice.question button {
+    width: auto;
+    height: 28dp;
+    line-height: 28dp;
+    padding: 0 12dp;
+    flex-shrink: 0;
+    background-color: var(--raised);
+    color: var(--text);
+}
+.notice.question button:hover { background-color: var(--raised-hover); }
 
 .zoombar {
     position: absolute;

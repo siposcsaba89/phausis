@@ -39,6 +39,7 @@
 #include "app/screen_colour_tasks.h"
 #include <app/side_by_side_view.h>
 #include <app/touch_input.h>
+#include <app/update_tasks.h>
 #include "app/ui.h"
 #include "gpu/graphics.h"
 #include "logic/key_table.h"
@@ -73,6 +74,7 @@ struct StartOptions
     bool log_frames = false; /// names the reason of each frame
     bool offers_report = false; /// when the program ended unexpectedly the last time
     std::optional<std::filesystem::path> report_folder; /// for problem reports, instead of the desktop. Explorer does not show it
+    std::optional<UpdateSource> updates;
     gpu::GraphicsOptions graphics;
     std::optional<ScreenChoice> screen_choice; /// instead of the one of the user
     ReadScreen read_screen = system::screenColours;

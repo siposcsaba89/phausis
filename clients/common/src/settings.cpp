@@ -132,6 +132,18 @@ ImportSettings toImporting(const Json & json)
     return settings;
 }
 
+UpdateSettings toUpdates(const Json & json)
+{
+    UpdateSettings settings;
+    if (json.contains("allowed") && json["allowed"].is_boolean())
+        settings.is_allowed = json["allowed"].get<bool>();
+    if (json.contains("last_check") && json["last_check"].is_number_integer())
+        settings.last_check_unix_time = std::max<int64_t>(json["last_check"].get<int64_t>(), 0);
+    if (json.contains("skipped") && json["skipped"].is_string())
+        settings.skipped_version = json["skipped"].get<std::string>();
+    return settings;
+}
+
 constexpr std::pair<core::SortBy, const char *> ORDERS[] = {{core::SortBy::Time, "time"}, {core::SortBy::Name, "name"},
     {core::SortBy::Rating, "rating"}, {core::SortBy::Sharpness, "sharpness"}};
 
@@ -236,6 +248,16 @@ void store(Json & json, const ImportSettings & settings)
     json["videos"] = settings.videos;
 }
 
+void store(Json & json, const UpdateSettings & settings)
+{
+    if (!json.is_object())
+        json = Json::object();
+    if (settings.is_allowed)
+        json["allowed"] = *settings.is_allowed;
+    json["last_check"] = settings.last_check_unix_time;
+    json["skipped"] = settings.skipped_version;
+}
+
 void store(Json & json, const decltype(Settings::keys) & old, const decltype(Settings::keys) & keys)
 {
     if (!json.is_object())
@@ -269,6 +291,8 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
         settings.renaming = toRenaming(json["rename"]);
     if (json.contains("import") && json["import"].is_object())
         settings.importing = toImporting(json["import"]);
+    if (json.contains("updates") && json["updates"].is_object())
+        settings.updates = toUpdates(json["updates"]);
     if (json.contains("language") && json["language"].is_string())
         settings.language = json["language"].get<std::string>();
     if (json.contains("layout") && json["layout"].is_string())
@@ -354,6 +378,8 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         store((*json)["rename"], settings->renaming);
     if (settings->importing != old.importing)
         store((*json)["import"], settings->importing);
+    if (settings->updates != old.updates)
+        store((*json)["updates"], settings->updates);
     if (settings->language != old.language)
         (*json)["language"] = settings->language;
     if (settings->layout != old.layout)

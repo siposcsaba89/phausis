@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -87,6 +88,15 @@ struct ImportSettings
     bool operator==(const ImportSettings &) const = default;
 };
 
+struct UpdateSettings
+{
+    std::optional<bool> is_allowed; /// empty: the user has not answered yet
+    int64_t last_check_unix_time = 0;
+    std::string skipped_version;
+
+    bool operator==(const UpdateSettings &) const = default;
+};
+
 /// Empty: the program chooses.
 struct GraphicsChip
 {
@@ -105,6 +115,7 @@ struct Settings
     ExportSettings exporting = {};
     RenameSettings renaming = {};
     ImportSettings importing = {};
+    UpdateSettings updates = {};
     std::string language = {}; /// of the window, a code such as hu. Empty: the one of the system
     std::string layout = {}; /// of the window. Empty: the one that fits the device
     int slider_hold = 100; /// milliseconds, until a finger that rests on a slider, or on something else that it can grab, has it. 0: at once, so nobody can scroll from a slider

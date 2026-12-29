@@ -217,10 +217,14 @@
 <h2 id="settings">Settings</h2>
 <p>Click the gear at the top right, or press <kbd>Ctrl+,</kbd>. Every change counts at once.</p>
 <ul>
-<li><b>General</b> has the language, the colours of the screen, the graphics chip if the computer has several, the order of the editor’s sections, <a href="#learn-look">the look of your camera</a> and full screen. In the layout for fingers, <b>Hold to grab</b> is there too: how long a finger rests on a slider, a point of the tone curve, the crop frame, a spot or the comparison line until it can move it finely. A finger that moves at once does not have to wait.</li>
+<li><b>General</b> has the language, the <a href="#updates">search for new versions</a>, the colours of the screen, the graphics chip if the computer has several, the order of the editor’s sections, <a href="#learn-look">the look of your camera</a> and full screen. In the layout for fingers, <b>Hold to grab</b> is there too: how long a finger rests on a slider, a point of the tone curve, the crop frame, a spot or the comparison line until it can move it finely. A finger that moves at once does not have to wait.</li>
 <li><b>Keys</b> shows what each key does. Click an action and press the key you would like. If another action already has it, PixelLight tells you which one and asks before it takes it away. You can set one key or all of them back to the default.</li>
 <li><b>About</b> has the version, the licences and the photographers whose photos the camera looks were made from.</li>
 </ul>
+
+<h3 id="updates">New versions</h3>
+<p>An installed PixelLight asks you once whether it may look for new versions. A copy without this setting never looks. Until you say yes, it does not look by itself. After that it reads a small file from GitHub at most once a day and tells you when there is something newer. A button opens the page of the new version in your browser, and PixelLight never downloads or installs anything by itself.</p>
+<p>The request contains no photos, names or settings. GitHub sees the internet address (IP address) of your connection, as with any web page. To turn it off, switch off <b>Look for new versions</b> in the settings under <b>General</b>. <b>Check now</b> beside it looks once, also when it is switched off.</p>
 
 <h2 id="ai">AI programs</h2>
 <p>An AI program on your computer can sort and edit your photos with PixelLight if it supports MCP, a common way of connecting such programs. <b>Nothing is connected until you do it yourself,</b> and then the AI program gets only the folders that you allow. The file <code>connect-ai-programs.txt</code> in the program folder explains the steps.</p>
@@ -333,7 +337,7 @@
 <p>With little graphics memory, PixelLight shows large photos without sharpening and noise reduction, and tells you so. Close other programs that use the graphics card.</p>
 <h3 id="report">Making a problem report</h3>
 <p>Did something go wrong, or did PixelLight close by itself? Click the <b>?</b> button at the top right, then <b>Problem report…</b>. PixelLight writes one ZIP file to the desktop. It contains notes of what the program did in its last starts, crash files if there are any, the settings, and data of the computer such as the graphics card. Your name, the name of the computer and your folders are replaced in the texts, but file names stay. Crash files can contain small parts of the program’s memory. If a certain photo makes trouble, you can add it too.</p>
-<p>Nothing is sent. Look into the file if you like, then send it to the person you got PixelLight from, and write what you were doing when the problem came.</p>
+<p>Nothing of the report is sent. Look into the file if you like, then send it to the person you got PixelLight from, and write what you were doing when the problem came.</p>
 <h3>Where the settings are</h3>
 <p>In <code>%LOCALAPPDATA%\PixelLight</code>. Type this into the address line of Explorer. If you delete <code>settings.json</code> while PixelLight is closed, it starts with its original settings. Don’t delete the folders <code>edits</code>, <code>presets</code> and <code>looks</code>.</p>
 

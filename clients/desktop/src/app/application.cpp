@@ -384,6 +384,7 @@ void Application::startParts()
     });
     m_report = &addPart<ReportTasks>(m_options.report_folder);
     addPart<LookTasks>(*m_graphics);
+    addPart<UpdateTasks>(m_options.updates);
     m_large = &addPart<LargeView>(*m_graphics, m_map, m_wake_up.signal());
     m_side_by_side = &addPart<SideBySideView>(*m_graphics, *m_large, *m_marks, m_map, m_wake_up.signal());
 }

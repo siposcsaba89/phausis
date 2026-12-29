@@ -39,6 +39,7 @@ button.quiet, .opener { height: 48dp; line-height: 48dp; min-width: 48dp; box-si
 .notice button { width: 48dp; height: 48dp; line-height: 48dp; margin: -4dp -4dp -4dp 10dp; }
 .notice icon { width: 14dp; height: 14dp; }
 .notice.in-gallery { bottom: 72dp; }
+.notice.question button { height: 48dp; line-height: 48dp; margin: -4dp 0 -4dp 10dp; }
 #info .marks stars { width: 130dp; height: 48dp; }
 #info .marks button { width: 48dp; height: 48dp; line-height: 48dp; }
 #info .marks icon { width: 20dp; height: 20dp; }

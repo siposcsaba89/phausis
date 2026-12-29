@@ -45,6 +45,7 @@ const std::vector<Allowed> ALLOWED{
     {"clients/common/src/program.cpp", 1},
     {"clients/common/src/settings_store.cpp", 2},
     {"clients/desktop/src/app/help_tasks.cpp", 1},
+    {"clients/desktop/src/app/main.cpp", 1},
     {"clients/desktop/src/app/resources.cpp", 6},
     {"clients/desktop/src/logic/look_credits.cpp", 2},
     {"clients/desktop/src/logic/texts.cpp", 2},

@@ -82,6 +82,9 @@ struct WindowContent
     Control slider; /// the one that the pointer moves, or without a name
     Control fine; /// the one whose small steps are open, or without a name
     std::string notice;
+    std::string update_text;
+    std::string update_yes;
+    std::string update_no;
     std::string zoom_text;
     int rating = 0; /// of the open photo, or of the current one in the gallery
     std::string badge;
@@ -190,6 +193,9 @@ void forEachField(Visitor visit)
     visit("slider", &WindowContent::slider);
     visit("fine", &WindowContent::fine);
     visit("notice", &WindowContent::notice);
+    visit("update_text", &WindowContent::update_text);
+    visit("update_yes", &WindowContent::update_yes);
+    visit("update_no", &WindowContent::update_no);
     visit("zoom_text", &WindowContent::zoom_text);
     visit("badge", &WindowContent::badge);
     visit("in_gallery", &WindowContent::in_gallery);

@@ -11,6 +11,11 @@ set(CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO RelWithDebInfo Release "")
 option(BUILD_UNIT_TESTS "Build the unit tests that need no GPU, requires gtest" OFF)
 option(BUILD_DESKTOP_DEV "Build the window with a test renderer and its checks, requires mimalloc" OFF)
 
+set(PIXELLIGHT_UPDATE_ADDRESS "" CACHE STRING "Address of the file with the newest versions, https only. Empty: the program does not look for them")
+if (NOT PIXELLIGHT_UPDATE_ADDRESS MATCHES "^(https://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9._~/+-]*)?$")
+    message(FATAL_ERROR "PIXELLIGHT_UPDATE_ADDRESS is \"${PIXELLIGHT_UPDATE_ADDRESS}\", but must be a plain https address or empty")
+endif()
+
 set(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 add_library(desktop_logic STATIC
@@ -124,6 +129,8 @@ add_library(desktop_logic STATIC
     src/logic/texts.h
     src/logic/thumbnail_loader.cpp
     src/logic/thumbnail_loader.h
+    src/logic/updates.cpp
+    src/logic/updates.h
     src/logic/view.cpp
     src/logic/view.h
     src/logic/window_content.cpp
@@ -354,6 +361,8 @@ add_library(desktop_app STATIC
     src/app/touch_input.h
     src/app/ui.cpp
     src/app/ui.h
+    src/app/update_tasks.cpp
+    src/app/update_tasks.h
     src/app/view_thumbnails.cpp
     src/app/view_thumbnails.h
     src/app/whole_picture.cpp
@@ -362,6 +371,7 @@ add_library(desktop_app STATIC
     src/system/file_browser.h
     src/system/folders.h
     src/system/screen_colours.h
+    src/system/web_page.h
     third_party/rmlui/RmlUi_Platform_SDL.cpp
     third_party/rmlui/RmlUi_Platform_SDL.h
 )
@@ -369,8 +379,9 @@ target_include_directories(desktop_app SYSTEM PUBLIC third_party/rmlui)
 target_compile_definitions(desktop_app PUBLIC RMLUI_SDL_VERSION_MAJOR=3)
 if (WIN32)
     target_sources(desktop_app PRIVATE src/app/folder_dialog.cpp src/system/file_browser_windows.cpp
-        src/system/folder_watcher_windows.cpp src/system/folders_windows.cpp src/system/screen_colours_windows.cpp)
-    target_link_libraries(desktop_app PUBLIC cfgmgr32 dxgi gdi32)
+        src/system/folder_watcher_windows.cpp src/system/folders_windows.cpp src/system/screen_colours_windows.cpp
+        src/system/web_page_windows.cpp)
+    target_link_libraries(desktop_app PUBLIC cfgmgr32 dxgi gdi32 winhttp)
 elseif (ANDROID)
     target_sources(desktop_app PRIVATE src/app/folder_dialog_android.cpp src/system/android_calls.cpp src/system/android_calls.h
         src/system/bars_android.cpp src/system/file_browser_android.cpp src/system/folders_android.cpp
@@ -378,7 +389,7 @@ elseif (ANDROID)
     target_link_libraries(desktop_app PRIVATE picked)
 else()
     target_sources(desktop_app PRIVATE src/app/folder_dialog.cpp src/system/drives_linux.cpp src/system/file_browser_linux.cpp
-        src/system/folders_linux.cpp src/system/screen_colours_linux.cpp)
+        src/system/folders_linux.cpp src/system/screen_colours_linux.cpp src/system/web_page_linux.cpp)
 endif()
 target_link_libraries(desktop_app PUBLIC desktop_logic desktop_gpu clients_common ::rawio)
 
@@ -410,6 +421,7 @@ add_custom_target(desktop_files
 if (NOT ANDROID) # clients/android has the start of the program there
     add_executable(pixellight WIN32 src/app/main.cpp $<$<BOOL:${WIN32}>:icon/pixellight.rc>)
     target_link_libraries(pixellight PRIVATE desktop_app ::render)
+    target_compile_definitions(pixellight PRIVATE PIXELLIGHT_UPDATE_ADDRESS="${PIXELLIGHT_UPDATE_ADDRESS}")
     add_file_properties(pixellight "PixelLight")
     add_dependencies(pixellight desktop_files)
 endif()
@@ -457,6 +469,8 @@ if (BUILD_DESKTOP_DEV)
         dev/fingers.h
         dev/touch_checks.cpp
         dev/touch_tour.cpp
+        dev/update_answers.h
+        dev/update_checks.cpp
     )
     target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)
@@ -509,6 +523,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_side_by_side.cpp
         tests/test_texts.cpp
         tests/test_touch.cpp
+        tests/test_updates.cpp
         tests/test_window_logic.cpp
     )
     if (NOT WIN32)
