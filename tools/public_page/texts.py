@@ -120,7 +120,7 @@ ENGLISH = {
     'licfile': 'LICENCE.txt',
     'lictext': 'Read the licence',
     'foot': '© 2026 Csaba Sipos. The photo on the tablet is from raw.pixls.us (CC0). The other one is my own and may not be used elsewhere.',
-    'lead2': 'I make it alone, and this is the first public beta. I develop my own photos with it, mostly from a Canon EOS 77D. It also opens the files of hundreds of other cameras, and I would like to know how yours look.',
+    'lead2': 'I make it alone, and this is the first public beta. I have tried it most with my own photos from a Canon EOS 77D. It also opens the files of hundreds of other cameras, and I would like to know how yours look.',
     'can': [
         ('import from a card or camera and compare every copy with the original. This is new, so keep the card until you have seen the photos',),
         ('sort simply, with stars, flags, filters and two photos side by side',),
@@ -277,7 +277,7 @@ HUNGARIAN = {
     'licfile': 'LICENCE.hu.txt',
     'lictext': 'A licenc szövege',
     'foot': '© 2026 Sipos Csaba. A táblagépen látható fotó a raw.pixls.us oldalról származik (CC0). A másik a saját képem, máshol nem használható fel.',
-    'lead2': 'Egyedül készítem, és ez az első nyilvános béta. A saját fotóimat is ezzel hívom elő, többnyire egy Canon EOS 77D képeit. Több száz másik gép fájljait is megnyitja, és szeretném tudni, a tieid hogy néznek ki.',
+    'lead2': 'Egyedül készítem, és ez az első nyilvános béta. Legtöbbet a saját, Canon EOS 77D-vel készült fotóimon próbáltam. Több száz másik gép fájljait is megnyitja, és szeretném tudni, a tieid hogy néznek ki.',
     'can': [
         ('importálás kártyáról vagy fényképezőgépről, minden másolat összehasonlításával. Ez új, ezért ne töröld a kártyát, amíg nem láttad a fotókat',),
         ('egyszerű válogatás csillagokkal, zászlókkal, szűrőkkel és két fotóval egymás mellett',),
