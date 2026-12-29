@@ -583,7 +583,8 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
 - **Long work** (`WorkTasks`, `WorkService.java`): after 2 s, or when the user leaves earlier, a service of the type `dataSync` shows progress and a button to cancel. It covers all jobs except
   measuring sharpness, which rests in the background, and the search in the dialog for learning a look. It begins with `startService()`: after `startForegroundService()` Android ends a program whose work is
   done too early. After a refusal, or the six hours of Android 15, the work goes on as before, and the service is tried again when the app returns.
-- **It holds no wake lock.** While another program is in front and the screen goes off, the tablet may sleep, and the work goes on when it wakes. The permission `WAKE_LOCK` would change that.
+- **The service holds a partial wake lock** while it is in the foreground, for ten minutes after each step at most, so the work also goes on with the screen off.
+- **Exports carry no position today.** If one is ever exported, Share leaves it out by default.
 - **The manual** opens in `ManualActivity`, straight from the package. The WebView gets neither JavaScript nor network nor other files. Links to the internet go to the browser.
 - Tried on the emulator with Android 16 and a picked folder. Its `swiftshader` cannot export, `host` can, with damaged pictures.
 
