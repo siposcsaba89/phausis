@@ -20,6 +20,7 @@ public:
     /// False when the line stays on its pixel.
     bool move(float x);
     void release();
+    void cancelDrag();
     bool isDragging() const;
 private:
     float limited(float x) const;
@@ -27,6 +28,7 @@ private:
     PixelRect m_room;
     float m_margin = 0.0f;
     float m_share = 0.5f;
+    float m_share_before = 0.5f;
     std::optional<float> m_grip; /// from the pointer to the line
 };
 

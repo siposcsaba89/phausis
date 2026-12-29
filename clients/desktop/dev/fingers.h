@@ -16,6 +16,7 @@ public:
 
     void down(SDL_FingerID finger, model::Point point) { send(SDL_EVENT_FINGER_DOWN, finger, point); }
     void up(SDL_FingerID finger, model::Point point) { send(SDL_EVENT_FINGER_UP, finger, point); }
+    void cancel(SDL_FingerID finger, model::Point point) { send(SDL_EVENT_FINGER_CANCELED, finger, point); }
     void move(SDL_FingerID finger, model::Point from, model::Point to)
     {
         for (int i = 1; i <= 10; ++i)

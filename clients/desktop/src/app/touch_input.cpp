@@ -17,9 +17,8 @@ double milliseconds(uint64_t nanoseconds)
 }
 }
 
-TouchInput::TouchInput(Rml::Context & context, Mouse mouse, Gestures gestures,
-    std::function<TouchTarget(model::Point)> on_curve) :
-    m_context(context), m_mouse(std::move(mouse)), m_gestures(std::move(gestures)), m_on_curve(std::move(on_curve))
+TouchInput::TouchInput(Rml::Context & context, Mouse mouse, Gestures gestures, Targets targets) :
+    m_context(context), m_mouse(std::move(mouse)), m_gestures(std::move(gestures)), m_targets(std::move(targets))
 {
 }
 
@@ -52,13 +51,13 @@ void TouchInput::touchDown(uint64_t finger, model::Point point, double time)
     m_scrolled = scrolled ? scrolled->GetObserverPtr() : Rml::ObserverPtr<Rml::Element>();
     m_rest = 0.0f;
     m_gesture.setScale(m_context.GetDensityIndependentPixelRatio());
-    m_gesture.setSliderHold(m_gestures.slider_hold());
+    m_gesture.setGrabHold(m_gestures.grab_hold());
     follow(m_gesture.down(finger, point, targetAt(point, element), time));
 }
 
 void TouchInput::stop()
 {
-    follow(m_gesture.cancel());
+    follow(m_gesture.letGo());
 }
 
 bool TouchInput::isRunningOn() const
@@ -90,12 +89,16 @@ TouchTarget TouchInput::targetAt(model::Point point, Rml::Element * element) con
         const Rml::String touch = element->GetAttribute<Rml::String>("touch", "");
         if (touch == "sideways")
             return TouchTarget::Sideways;
+        if (touch == "grab")
+            return TouchTarget::GrabOnPhoto;
         if (touch == "free")
             return TouchTarget::Free;
         if (touch == "photo")
             return TouchTarget::Photo;
         if (touch == "curve")
-            return m_on_curve(point);
+            return m_targets.on_curve(point);
+        if (touch == "tool")
+            return m_targets.on_tool(point);
         can_be_dragged |= element->GetTagName() == "scrollbarvertical" ||
             element->GetComputedValues().drag() != Rml::Style::Drag::None;
     }
@@ -115,6 +118,7 @@ void TouchInput::follow(const TouchAction & action)
     case TouchAction::Kind::Press:
         m_mouse.move(action.start);
         m_mouse.button(true, 1);
+        m_gestures.take_hold();
         m_mouse.move(action.point);
         break;
     case TouchAction::Kind::Move: m_mouse.move(action.point); break;

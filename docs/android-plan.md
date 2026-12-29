@@ -530,8 +530,12 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
 - **Fingers:** `TouchGesture` decides once for each touch, after 12 dp, whether it scrolls or moves something, and presses nothing before. A slider starts after 6 dp when the
   finger goes clearly sideways, because the owner found it slow to grab.
   A finger that rests on a slider for 0.1 s has it (`slider_hold` in the settings, from at once to 0.5 s, chosen by the owner), and then every pixel counts. In both cases the value does not jump by the way the finger had gone before. An element says with the
-  attribute `touch` what a finger can move there: `sideways` for sliders, `free` for photos and frames. The touch code of RmlUi presses at once, which would change a slider
+  attribute `touch` what a finger can move there: `sideways` for sliders, `grab` for the line of the comparison, `photo` for a photo, `free` for scroll bars and the like. With `curve` and `tool` it depends on the point. The touch code of RmlUi presses at once, which would change a slider
   whenever somebody scrolls. A pen is still a mouse.
+- **Everything else a finger can grab** feels like a slider: the points and the line of the tone curve, the frame of the crop, the circles of the spots and the line of the comparison with its handle. They take hold after
+  `slider_hold`, or after 6 dp in any direction, without a jump, and then every pixel counts: `PhotoTool::takeHold()` and `CurveTool::takeHold()` switch off the small way that a mouse has to go first.
+  `needsOf()` in `touch_gesture.cpp` says what each target needs. A short grab is still half of a double tap, and after a tap the next hold at that place takes at least 0.3 s, so that a double tap removes a point of the curve.
+- **Fingers taken away by the system** (`SDL_EVENT_FINGER_CANCELED`) take the change back, as a second finger does. Leaving the screen still keeps it.
 - **Two fingers** zoom and move a photo where an element says `photo` under both of them, in the editor, the large view and with two photos (`View::pinch()`), with the limits of the
   wheel and not while cropping. Everywhere else they do nothing. The second finger takes back what the first one is just changing: a slider, a point of the curve, a crop or a
   spot. So a hand laid down by accident changes nothing, but a slider has to be moved again. After one of the two is lifted, the other goes on moving the photo.
@@ -700,15 +704,11 @@ reader and the permission of an app were not tried.
 
 ## Still open
 
-- **Everything else a finger can grab should feel like the sliders** (asked for by the owner, 2026-12-28: the sliders are good now, but the setting does nothing for the
-  tone curve). Only the target `Sideways` uses `slider_hold` and takes the slip of the finger away (`TouchGesture::grabSlider()`). `Free` and `Photo` still wait for the
-  full 12 dp and then jump by that way. To do:
-  - The points of the tone curve, the frame and corners of the crop, the spots, the line of the comparison and the handle between two photos take hold after
-    `slider_hold`, or earlier when the finger moves, and without a jump. A point of the curve must be settable by single pixels.
-  - Say in `TouchGesture` what a target needs (a hold time, no slip) instead of asking for `Sideways`. The curve chooses its target itself (`on_curve`): the panel
-    must still scroll from an empty part of it.
-  - Moving the photo itself, scroll bars and the folder tree need no hold, and a finger that rests on the photo must still open the menu after 0.5 s.
-  - The texts of the setting ("Hold on sliders") then have to name more than sliders, in the program and the manual.
-  - Tests in `test_touch.cpp`, then the check with simulated fingers, then the owner on the tablet.
+- **Everything else a finger can grab feels like the sliders** (asked for by the owner, 2026-12-28; built 2026-12-29, see "The window on Android"). The setting is now called "Hold to grab"
+  ("Megfogás ujjal"). Curve points and spots were tried with simulated fingers in the layout of the computer, but neither the comparison line nor a curve point by one pixel. The owner still has to try on the tablet:
+  - A point of the tone curve, the frame and corners of the crop, a spot and the line of the comparison: whether 0.1 s is right for them too, and whether a hand laid down moves something too easily.
+  - A finger that lets go can move the point by its last pixel or two. Sliders do the same.
+  - Scrolling the panel from an empty part of the curve, and the double tap that removes a point.
+  - A finger that rests on the circle of a spot takes it and no longer opens the menu. Beside the circles the menu still opens after 0.5 s.
 - The paths of a card reader or USB drive on the tablet: connect one and look again.
 - Sample files: one of the tablet, and daylight photos of the Galaxy S25. Two from Expert RAW and one from the Pro mode are there, all taken indoors.

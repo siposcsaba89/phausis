@@ -7,6 +7,76 @@
 
 namespace desktop::dev
 {
+namespace
+{
+void checkGrabs(Application & application, Script & script, Report & report)
+{
+    Fingers fingers(script);
+    Editor & editor = application.editor();
+    const auto start = *editor.shownState();
+    const auto grab = [&](model::Point point, model::Point way) {
+        fingers.down(FIRST, point);
+        script.runFor(application.shared().settings.now().slider_hold + 50.0);
+        fingers.move(FIRST, point, {point.x + way.x, point.y + way.y});
+    };
+    const auto takeBack = [&](model::Point point, model::Point way, const std::string & what) {
+        const auto before = *editor.shownState();
+        grab(point, way);
+        const bool has_moved = *editor.shownState() != before;
+        fingers.down(SECOND, script.onCurve(0.1f, 0.9f));
+        const bool is_back = *editor.shownState() == before && !editor.isChanging();
+        fingers.up(FIRST, point);
+        fingers.up(SECOND, script.onCurve(0.1f, 0.9f));
+        script.runFor(600);
+        report.check("a second finger takes back " + what, has_moved && is_back && *editor.shownState() == before);
+        grab(point, way);
+        const bool has_moved_again = *editor.shownState() != before;
+        fingers.cancel(FIRST, point);
+        script.runFor(600);
+        report.check("and so does the system", has_moved_again && *editor.shownState() == before && !editor.isChanging());
+    };
+
+    script.find(".section[section=\"curve\"] .fold")->ScrollIntoView();
+    script.settle();
+    if (!script.find("#curve")->IsVisible(true))
+        script.click(script.middleOf(script.find(".section[section=\"curve\"] .fold")));
+    script.find("#curve")->ScrollIntoView();
+    script.settle();
+    const model::Point on_line = script.onCurve(0.5f, 0.5f);
+    fingers.tap(on_line);
+    script.runFor(600);
+    grab(on_line, {0.0f, -1.0f});
+    fingers.up(FIRST, {on_line.x, on_line.y - 1.0f});
+    script.runFor(600);
+    const CurvePoints points = application.curve().points();
+    const float height = script.find("#curve")->GetClientHeight();
+    const float moved = points.size() == 3 ? (points[1].y() - points[1].x()) * height : 0.0f;
+    report.check("a point of the curve goes by one pixel", std::abs(moved - 1.0f) < 0.3f, std::format("{:.2f}", moved));
+    takeBack(on_line, {0.0f, -30.0f}, "a point of the curve");
+    editor.resetAll();
+    script.settle();
+
+    script.key(SDLK_Q);
+    script.settle();
+    const model::Point spot = script.middleOf(script.find("#photo"));
+    fingers.tap(spot);
+    script.rest();
+    script.runFor(600);
+    const auto with_spot = *editor.shownState();
+    grab(spot, {2.0f, 0.0f});
+    const bool has_moved = with_spot.spots.size() == 1 && editor.shownState()->spots != with_spot.spots;
+    fingers.up(FIRST, {spot.x + 2.0f, spot.y});
+    script.rest();
+    report.check("a spot goes by two pixels", has_moved && editor.shownState()->spots.size() == 1 && !application.dialogs().isMenu());
+    takeBack(spot, {40.0f, 0.0f}, "a spot");
+    script.key(SDLK_Q);
+    script.settle();
+    editor.resetAll();
+    script.settle();
+    report.check("and nothing is left", *editor.shownState() == start);
+}
+}
+
 int runTouchChecks(Application & application, Script & script)
 {
     Report report;
@@ -56,6 +126,8 @@ int runTouchChecks(Application & application, Script & script)
     report.check("one finger alone moves it", *editor.shownState() != start);
     editor.resetAll();
     script.settle();
+
+    checkGrabs(application, script, report);
 
     script.key(SDLK_C);
     script.settle();

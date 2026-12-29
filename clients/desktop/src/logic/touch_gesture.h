@@ -13,7 +13,9 @@ enum class TouchTarget
 {
     Scroll, /// only the area around it
     Sideways, /// a slider when it goes sideways or has rested on it, otherwise the area around it
-    Free, /// what lies there, in every direction
+    Grab, /// what lies there, in every direction, as finely as a slider
+    GrabOnPhoto, /// the same, and two fingers zoom the photo under it
+    Free, /// what lies there, in every direction, without a hold
     Photo /// the same, and two fingers zoom it
 };
 
@@ -26,7 +28,7 @@ struct TouchAction
         Press, /// at the start, and then a move to the point
         Move,
         Release,
-        TakeBack, /// a second finger has come: what was pressed ends as if it had not begun
+        TakeBack, /// a second finger has come, or the system took the fingers away: what was pressed ends as if it had not begun
         Scroll,
         Pinch, /// from the start to the point, larger by the factor
         PinchEnd,
@@ -49,16 +51,18 @@ class TouchGesture
 public:
     /// Pixels for each dp.
     void setScale(float scale);
-    /// Until a finger that rests on a slider has it.
-    void setSliderHold(double time);
+    /// Until a finger that rests on a slider, or on something else that it can grab, has it.
+    void setGrabHold(double time);
 
     TouchAction down(uint64_t finger, model::Point point, TouchTarget target, double time);
     TouchAction move(uint64_t finger, model::Point point, double time);
     TouchAction up(uint64_t finger, model::Point point, double time);
     /// The system took the fingers away.
     TouchAction cancel();
+    /// The same, but what has moved stays there.
+    TouchAction letGo();
 
-    /// When a finger that rests becomes a Hold, or takes hold of a slider.
+    /// When a finger that rests becomes a Hold, or takes hold of its target.
     std::optional<double> holdDue() const;
     /// Once for each touch.
     TouchAction hold(double time);
@@ -97,8 +101,9 @@ private:
     };
 
     TouchAction addFinger(TouchTarget target);
-    /// What the finger does from here on begins at the start, so a slider does not jump.
-    TouchAction grabSlider(model::Point point);
+    /// What the finger does from here on begins at the start, so nothing jumps.
+    TouchAction grab(model::Point point);
+    bool isSecondTap(model::Point point, double time) const;
     model::Point withoutSlip(model::Point point) const;
     TouchAction pinch(Finger & finger, model::Point point);
     /// Of the two oldest fingers.
@@ -108,16 +113,17 @@ private:
     float speedAt(double time) const;
 
     float m_scale = 1.0f;
-    double m_slider_hold = 300.0;
+    double m_grab_hold = 300.0;
     State m_state = State::Idle;
     TouchTarget m_target = TouchTarget::Scroll;
     std::vector<Finger> m_fingers; /// all that touch, the oldest first
+    double m_down_time = 0.0;
     std::optional<double> m_hold_due;
     float m_first_spread = 0.0f;
     bool m_is_zooming = false; /// the fingers have moved apart or together, not only aside
     model::Point m_start{};
     model::Point m_last{};
-    model::Point m_slip{}; /// how far the finger had gone before it took hold of a slider
+    model::Point m_slip{}; /// how far the finger had gone before it took hold of its target
     bool m_ends_run_on = false;
     std::deque<Sample> m_samples; /// the last moments of scrolling
     std::optional<Tap> m_last_tap;

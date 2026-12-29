@@ -20,6 +20,7 @@ public:
 
     /// Takes the point under the pointer or adds one.
     void press(const CurvePointer & pointer);
+    void takeHold();
     void move(const CurvePointer & pointer);
     void release();
     bool isDragging() const;
@@ -47,6 +48,7 @@ private:
     Eigen::Vector2f m_pressed{0.0f, 0.0f};
     size_t m_index = 0;
     bool m_dragging = false;
+    float m_slack = 0.0f; /// dp
     bool m_moved = false;
     bool m_added = false;
     bool m_added_before = false; /// by the press before this one

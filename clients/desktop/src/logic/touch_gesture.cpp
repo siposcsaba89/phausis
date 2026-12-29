@@ -10,10 +10,11 @@ namespace
 {
 constexpr float DECISION_DISTANCE = 12.0f; /// dp, about 2 mm
 constexpr float SIDEWAYS = 1.5f; /// so much more sideways than up or down
-constexpr float EARLY_DISTANCE = 6.0f; /// dp, about 1 mm, for a finger that clearly moves a slider and does not scroll
+constexpr float EARLY_DISTANCE = 6.0f; /// dp, about 1 mm, for a finger that clearly moves its target and does not scroll
 constexpr float CLEARLY_SIDEWAYS = 3.0f;
 constexpr float DOUBLE_TAP_DISTANCE = 48.0f; /// dp, about 8 mm
 constexpr double DOUBLE_TAP_TIME = 500.0; /// as RmlUi has it
+constexpr double TAP_TIME = 300.0; /// a grab this short can still be half of a double tap
 constexpr double SPEED_TIME = 100.0;
 constexpr double REST_TIME = 60.0; /// a finger that rests before it lets go does not throw
 constexpr float LEAST_THROW = 0.05f; /// dp for each millisecond
@@ -22,6 +23,27 @@ constexpr float SLOWEST_RUN = 0.02f;
 constexpr double RUN_ON_TIME = 325.0;
 constexpr double HOLD_TIME = 500.0;
 constexpr float SMALLEST_SPREAD = 24.0f; /// dp; nearer fingers would zoom wildly
+
+struct Needs
+{
+    bool hold = false; /// a finger that rests has it, and it does not jump by the slip of the finger
+    bool scrolls = false; /// unless the finger grabs it
+    bool is_on_photo = false;
+};
+
+constexpr Needs needsOf(TouchTarget target)
+{
+    switch (target)
+    {
+    case TouchTarget::Scroll: return {.scrolls = true};
+    case TouchTarget::Sideways: return {.hold = true, .scrolls = true};
+    case TouchTarget::Grab: return {.hold = true};
+    case TouchTarget::GrabOnPhoto: return {.hold = true, .is_on_photo = true};
+    case TouchTarget::Free: return {};
+    case TouchTarget::Photo: return {.is_on_photo = true};
+    }
+    return {};
+}
 
 float distance(model::Point a, model::Point b)
 {
@@ -39,9 +61,9 @@ void TouchGesture::setScale(float scale)
     m_scale = scale;
 }
 
-void TouchGesture::setSliderHold(double time)
+void TouchGesture::setGrabHold(double time)
 {
-    m_slider_hold = time;
+    m_grab_hold = time;
 }
 
 TouchAction TouchGesture::down(uint64_t finger, model::Point point, TouchTarget target, double time)
@@ -58,8 +80,13 @@ TouchAction TouchGesture::down(uint64_t finger, model::Point point, TouchTarget 
     m_slip = {};
     m_samples.clear();
     remember(point.y, time);
-    if (!m_ends_run_on)
-        m_hold_due = time + (target == TouchTarget::Sideways ? m_slider_hold : HOLD_TIME);
+    m_down_time = time;
+    if (m_ends_run_on)
+        return {};
+    if (!needsOf(target).hold)
+        m_hold_due = time + HOLD_TIME;
+    else
+        m_hold_due = time + (isSecondTap(point, time) ? std::max(m_grab_hold, TAP_TIME) : m_grab_hold);
     return {};
 }
 
@@ -71,12 +98,17 @@ TouchAction TouchGesture::addFinger(TouchTarget target)
     m_first_spread = spread();
     if (m_state == State::Pinching || m_state == State::Ignored)
         return {};
-    const bool is_on_photo = m_target == TouchTarget::Photo && target == TouchTarget::Photo;
+    const bool is_on_photo = needsOf(m_target).is_on_photo && needsOf(target).is_on_photo;
     const State before = std::exchange(m_state, is_on_photo ? State::Pinching : State::Ignored);
     return {.kind = before == State::Moving ? TouchAction::Kind::TakeBack : TouchAction::Kind::None, .start = m_start, .point = m_last};
 }
 
-TouchAction TouchGesture::grabSlider(model::Point point)
+bool TouchGesture::isSecondTap(model::Point point, double time) const
+{
+    return m_last_tap && time - m_last_tap->time <= DOUBLE_TAP_TIME && distance(m_last_tap->point, point) <= DOUBLE_TAP_DISTANCE * m_scale;
+}
+
+TouchAction TouchGesture::grab(model::Point point)
 {
     m_state = State::Moving;
     m_last_tap.reset();
@@ -142,16 +174,17 @@ TouchAction TouchGesture::move(uint64_t finger, model::Point point, double time)
     case State::Undecided: break;
     }
     remember(point.y, time);
-    const bool grabs_early = m_target == TouchTarget::Sideways && isSideways(m_start, point, CLEARLY_SIDEWAYS);
+    const Needs needs = needsOf(m_target);
+    const bool grabs_early = needs.hold && (!needs.scrolls || isSideways(m_start, point, CLEARLY_SIDEWAYS));
     if (distance(point, m_start) < (grabs_early ? EARLY_DISTANCE : DECISION_DISTANCE) * m_scale)
         return {};
     m_hold_due.reset();
     m_last_tap.reset();
     m_last = point;
     const bool is_sideways = isSideways(m_start, point, SIDEWAYS);
-    if (m_target == TouchTarget::Sideways && is_sideways)
-        return grabSlider(point);
-    if (m_target == TouchTarget::Free || m_target == TouchTarget::Photo)
+    if (needs.hold && (!needs.scrolls || is_sideways))
+        return grab(point);
+    if (!needs.scrolls)
     {
         m_state = State::Moving;
         return {.kind = TouchAction::Kind::Press, .start = m_start, .point = point};
@@ -173,7 +206,12 @@ TouchAction TouchGesture::up(uint64_t finger, model::Point point, double time)
     m_hold_due.reset();
     const State state = std::exchange(m_state, State::Idle);
     if (state == State::Moving)
-        return {.kind = TouchAction::Kind::Release, .start = m_start, .point = withoutSlip(point)};
+    {
+        const model::Point end = withoutSlip(point);
+        if (needsOf(m_target).hold && time - m_down_time <= TAP_TIME && distance(end, m_start) < EARLY_DISTANCE * m_scale)
+            m_last_tap = Tap{m_start, time};
+        return {.kind = TouchAction::Kind::Release, .start = m_start, .point = end};
+    }
     if (state == State::Pinching)
         return {.kind = TouchAction::Kind::PinchEnd};
     if (state == State::Scrolling)
@@ -188,8 +226,7 @@ TouchAction TouchGesture::up(uint64_t finger, model::Point point, double time)
     }
     if (state != State::Undecided || m_ends_run_on)
         return {};
-    const bool is_second = m_last_tap && time - m_last_tap->time <= DOUBLE_TAP_TIME &&
-        distance(m_last_tap->point, m_start) <= DOUBLE_TAP_DISTANCE * m_scale;
+    const bool is_second = isSecondTap(m_start, time);
     // The second one goes where the first one was, because RmlUi allows only the distance of a mouse.
     const model::Point place = is_second ? m_last_tap->point : m_start;
     if (is_second)
@@ -210,7 +247,15 @@ TouchAction TouchGesture::cancel()
         return {.kind = TouchAction::Kind::PinchEnd};
     if (state != State::Moving)
         return {};
-    return {.kind = TouchAction::Kind::Release, .start = m_start, .point = m_last};
+    return {.kind = TouchAction::Kind::TakeBack, .start = m_start, .point = m_last};
+}
+
+TouchAction TouchGesture::letGo()
+{
+    TouchAction action = cancel();
+    if (action.kind == TouchAction::Kind::TakeBack)
+        action.kind = TouchAction::Kind::Release;
+    return action;
 }
 
 std::optional<double> TouchGesture::holdDue() const
@@ -223,8 +268,8 @@ TouchAction TouchGesture::hold(double time)
     if (!m_hold_due || time < *m_hold_due)
         return {};
     m_hold_due.reset();
-    if (m_target == TouchTarget::Sideways)
-        return grabSlider(m_fingers.front().point);
+    if (needsOf(m_target).hold)
+        return grab(m_fingers.front().point);
     return {.kind = TouchAction::Kind::Hold, .start = m_start, .point = m_start};
 }
 

@@ -41,6 +41,8 @@ public:
     std::optional<FramePart> partAt(model::Point point) const;
     /// Always true, because the photo stays where it is.
     bool press(model::Point point) override;
+    bool canGrab(model::Point point) const override;
+    void takeHold() override;
     void move(model::Point point) override;
     void release() override;
     bool isDragging() const override;
@@ -78,6 +80,7 @@ private:
         FramePart part;
         model::Point start;
         ImageView view;
+        float slack;
         bool moved = false;
     };
 

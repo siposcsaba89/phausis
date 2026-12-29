@@ -92,16 +92,72 @@ TEST(Touch, AFingerThatRestsOnASliderMovesItFinely)
     EXPECT_EQ(touch.hold(2400.0).kind, Kind::None) << "it scrolls already";
     touch.cancel();
 
-    touch.setSliderHold(500.0);
+    touch.setGrabHold(500.0);
     touch.down(FIRST, START, TouchTarget::Sideways, 3000.0);
     EXPECT_EQ(touch.hold(3400.0).kind, Kind::None);
     EXPECT_EQ(touch.hold(3500.0).kind, Kind::Press);
     touch.cancel();
 
-    touch.setSliderHold(0.0);
+    touch.setGrabHold(0.0);
     touch.down(FIRST, START, TouchTarget::Sideways, 4000.0);
     EXPECT_EQ(touch.hold(4000.0).kind, Kind::Press);
     EXPECT_EQ(touch.move(FIRST, {500, 540}, 4010.0).kind, Kind::Move) << "it does not scroll";
+}
+
+TEST(Touch, WhatAFingerCanGrabMovesFinelyInEveryDirection)
+{
+    for (const TouchTarget target : {TouchTarget::Grab, TouchTarget::GrabOnPhoto})
+    {
+        TouchGesture touch;
+        touch.setGrabHold(100.0);
+        touch.down(FIRST, START, target, 1000.0);
+        EXPECT_EQ(touch.move(FIRST, {502, 503}, 1050.0).kind, Kind::None);
+        const TouchAction press = touch.hold(1100.0);
+        EXPECT_EQ(press.kind, Kind::Press);
+        EXPECT_EQ(press.point, START);
+        EXPECT_EQ(touch.move(FIRST, {502, 504}, 1200.0).point, (model::Point{500, 501}));
+        EXPECT_EQ(touch.up(FIRST, {502, 504}, 1500.0).point, (model::Point{500, 501}));
+
+        touch.down(FIRST, START, target, 3000.0);
+        EXPECT_EQ(touch.move(FIRST, {500, 505}, 3010.0).kind, Kind::None);
+        const TouchAction early = touch.move(FIRST, {500, 507}, 3020.0);
+        EXPECT_EQ(early.kind, Kind::Press);
+        EXPECT_EQ(early.point, START) << "it does not jump";
+        EXPECT_EQ(touch.move(FIRST, {500, 508}, 3030.0).point, (model::Point{500, 501}));
+        EXPECT_EQ(touch.cancel().kind, Kind::TakeBack);
+        EXPECT_EQ(touch.up(FIRST, {500, 508}, 3040.0).kind, Kind::None);
+
+        touch.down(FIRST, START, target, 5000.0);
+        ASSERT_EQ(touch.hold(5100.0).kind, Kind::Press);
+        EXPECT_EQ(touch.letGo().kind, Kind::Release);
+
+        touch.down(FIRST, START, target, 7000.0);
+        ASSERT_EQ(touch.hold(7100.0).kind, Kind::Press);
+        EXPECT_EQ(touch.down(SECOND, {700, 500}, TouchTarget::Photo, 7150.0).kind, Kind::TakeBack);
+        touch.move(SECOND, {740, 500}, 7160.0);
+        EXPECT_EQ(touch.move(SECOND, {780, 500}, 7170.0).kind, target == TouchTarget::Grab ? Kind::None : Kind::Pinch);
+    }
+}
+
+TEST(Touch, ATapThatHasGrabbedIsStillHalfOfADoubleTap)
+{
+    TouchGesture touch;
+    touch.setGrabHold(100.0);
+    touch.down(FIRST, START, TouchTarget::Grab, 1000.0);
+    ASSERT_EQ(touch.hold(1100.0).kind, Kind::Press);
+    ASSERT_EQ(touch.up(FIRST, {501, 500}, 1150.0).kind, Kind::Release);
+    touch.down(FIRST, {515, 510}, TouchTarget::Grab, 1300.0);
+    EXPECT_EQ(touch.hold(1420.0).kind, Kind::None);
+    const TouchAction second = touch.up(FIRST, {515, 510}, 1430.0);
+    EXPECT_EQ(second.kind, Kind::Tap);
+    EXPECT_EQ(second.taps, 2);
+    EXPECT_EQ(second.point, START);
+
+    touch.down(FIRST, START, TouchTarget::Grab, 3000.0);
+    ASSERT_EQ(touch.hold(3100.0).kind, Kind::Press);
+    touch.up(FIRST, START, 3600.0);
+    touch.down(FIRST, START, TouchTarget::Grab, 3700.0);
+    EXPECT_EQ(touch.hold(3800.0).kind, Kind::Press) << "the first one was no tap";
 }
 
 TEST(Touch, TheDecisionStays)
@@ -121,7 +177,7 @@ TEST(Touch, TheDecisionStays)
     const TouchAction move = touch.move(FIRST, {521, 900}, 1020.0);
     EXPECT_EQ(move.kind, Kind::Move);
     EXPECT_EQ(move.point.x, START.x + 1);
-    EXPECT_EQ(touch.cancel().kind, Kind::Release);
+    EXPECT_EQ(touch.cancel().kind, Kind::TakeBack);
     EXPECT_EQ(touch.up(FIRST, {520, 900}, 1030.0).kind, Kind::None);
 }
 

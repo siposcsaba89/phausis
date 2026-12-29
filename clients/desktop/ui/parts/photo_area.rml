@@ -1,7 +1,7 @@
 <div class="frame">
     <photo id="behind" class="ready"/>
-    <photo id="photo" touch="photo" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
-    <crop id="crop" touch="photo" data-event-mousedown="press_photo"/>
+    <photo id="photo" touch="tool" data-event-mousedown="press_photo" data-event-dblclick="double_click_photo" data-event-mousescroll="wheel_photo"/>
+    <crop id="crop" touch="tool" data-event-mousedown="press_photo"/>
     <spots id="spots"/>
     <div class="badge side" id="side-before">[[editor.side_before]]</div>
     <div class="badge side" id="side-after">[[editor.side_after]]</div>
@@ -10,7 +10,7 @@
         <div class="edge"/>
         <div class="visible"><div/></div>
     </div>
-    <div id="compare-line" touch="photo" data-event-mousedown="press_compare_line" data-event-dblclick="centre_compare_line" data-event-mousescroll="wheel_photo">
+    <div id="compare-line" touch="grab" data-event-mousedown="press_compare_line" data-event-dblclick="centre_compare_line" data-event-mousescroll="wheel_photo">
         <div class="stroke"/>
         <div class="handle"><icon name="split_handle"/></div>
     </div>

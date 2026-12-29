@@ -38,6 +38,8 @@ public:
 
     std::optional<Part> partAt(model::Point point) const;
     bool press(model::Point point) override;
+    bool canGrab(model::Point point) const override;
+    void takeHold() override;
     void move(model::Point point) override;
     void release() override;
     bool isDragging() const override;
@@ -64,6 +66,7 @@ private:
         Part part;
         model::Point start;
         model::Point grab; /// from the pointer to the centre of the circle
+        float slack;
         bool moved = false;
     };
     struct Found

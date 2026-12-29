@@ -16,7 +16,7 @@ class Element;
 namespace desktop
 {
 /// Turns one finger on the window into the mouse or into scrolling, and passes on what only fingers do. What a finger can move says the
-/// attribute "touch" of an element: "sideways", "free" or "photo".
+/// attribute "touch" of an element: "sideways", "grab", "free" or "photo". For "curve" and "tool" it depends on the point.
 class TouchInput
 {
 public:
@@ -28,6 +28,8 @@ public:
 
     struct Gestures
     {
+        /// After each press: the finger has decided to move it, so from here on every pixel counts.
+        std::function<void()> take_hold;
         /// Before the button goes up: what it has moved goes back.
         std::function<void()> take_back;
         /// With an action of the kind Pinch.
@@ -35,12 +37,17 @@ public:
         std::function<void()> end_pinch;
         /// A finger rests there. False when nothing came of it, then it can still tap.
         std::function<bool(model::Point)> hold;
-        /// How long a finger rests on a slider until it has it, in milliseconds.
-        std::function<int()> slider_hold;
+        /// How long a finger rests on something it can grab until it has it, in milliseconds.
+        std::function<int()> grab_hold;
     };
 
-    /// The last function says what lies at a point of the curve.
-    TouchInput(Rml::Context & context, Mouse mouse, Gestures gestures, std::function<TouchTarget(model::Point)> on_curve);
+    struct Targets
+    {
+        std::function<TouchTarget(model::Point)> on_curve;
+        std::function<TouchTarget(model::Point)> on_tool;
+    };
+
+    TouchInput(Rml::Context & context, Mouse mouse, Gestures gestures, Targets targets);
 
     /// False when it is no touch.
     bool take(const SDL_Event & event);
@@ -61,7 +68,7 @@ private:
     Rml::Context & m_context;
     Mouse m_mouse;
     Gestures m_gestures;
-    std::function<TouchTarget(model::Point)> m_on_curve;
+    Targets m_targets;
     TouchGesture m_gesture;
     Rml::ObserverPtr<Rml::Element> m_scrolled;
     float m_rest = 0.0f; /// less than a pixel

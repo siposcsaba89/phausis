@@ -60,6 +60,7 @@ void CurveTool::press(const CurvePointer & pointer)
     m_index = *index;
     m_dragging = true;
     m_moved = false;
+    m_slack = SMALLEST_DRAG;
     m_selected = index;
     if (m_added)
         change(std::move(points));
@@ -67,12 +68,17 @@ void CurveTool::press(const CurvePointer & pointer)
         m_points = std::move(points);
 }
 
+void CurveTool::takeHold()
+{
+    m_slack = 0.0f;
+}
+
 void CurveTool::move(const CurvePointer & pointer)
 {
     if (!isDragging())
         return;
     const Eigen::Vector2f way = pointer.position - m_pressed;
-    m_moved |= way.cwiseProduct(pointer.size).norm() > SMALLEST_DRAG;
+    m_moved |= way.cwiseProduct(pointer.size).norm() > m_slack;
     if (!m_moved)
         return;
     CurvePoints points = m_start;

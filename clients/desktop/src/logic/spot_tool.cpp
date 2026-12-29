@@ -121,8 +121,19 @@ bool SpotTool::press(model::Point point)
     const model::Spot & spot = spots()[found->index];
     const model::Point centre = onCanvas(found->part == Part::Source ? spot.source : spot.centre);
     m_radius = spot.radius;
-    m_drag = Drag{found->part, point, {centre.x - point.x, centre.y - point.y}};
+    m_drag = Drag{found->part, point, {centre.x - point.x, centre.y - point.y}, SMALLEST_DRAG * m_reach};
     return true;
+}
+
+bool SpotTool::canGrab(model::Point point) const
+{
+    return partAt(point).has_value();
+}
+
+void SpotTool::takeHold()
+{
+    if (m_drag)
+        m_drag->slack = 0.0f;
 }
 
 void SpotTool::move(model::Point point)
@@ -132,7 +143,7 @@ void SpotTool::move(model::Point point)
         return;
     if (!m_drag->moved)
     {
-        if (distance(point, m_drag->start) <= SMALLEST_DRAG * m_reach || !m_editor.beginSpot(*index, false))
+        if (distance(point, m_drag->start) <= m_drag->slack || !m_editor.beginSpot(*index, false))
             return;
         m_drag->moved = true;
     }

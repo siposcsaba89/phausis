@@ -254,6 +254,7 @@ private:
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
     void stopPointer();
+    void takeHold();
     /// What the pointer is changing gets the value from before. A photo stays where it was moved to.
     void takeBackPointer();
     void pinch(const TouchAction & action);

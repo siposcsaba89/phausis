@@ -158,6 +158,25 @@ TEST_F(CropToolTest, IsOneStepWithAHistoryOfItsOwn)
     EXPECT_EQ(steps(), 1u);
 }
 
+TEST_F(CropToolTest, AFingerMovesItByAPixelAndNotByResting)
+{
+    const PixelRect before = tool->frame();
+    const model::Point corner{before.x, before.y};
+    const auto patch = editor->toolPatch();
+    tool->press(corner);
+    tool->move({corner.x + 1.0f, corner.y + 1.0f});
+    EXPECT_EQ(editor->toolPatch(), patch) << "a mouse has to go further";
+    tool->release();
+    tool->press(corner);
+    tool->takeHold();
+    tool->move(corner);
+    EXPECT_EQ(editor->toolPatch(), patch);
+    tool->move({corner.x + 1.0f, corner.y + 1.0f});
+    EXPECT_NE(editor->toolPatch(), patch);
+    EXPECT_TRUE(tool->cancelDrag());
+    EXPECT_EQ(editor->toolPatch(), patch);
+}
+
 TEST_F(CropToolTest, KeepsChangesOfOthers)
 {
     drag({-1, 0}, 80.0f, 0.0f);

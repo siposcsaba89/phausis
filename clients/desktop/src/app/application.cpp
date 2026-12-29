@@ -1295,11 +1295,19 @@ void Application::stopPointer()
     m_pick.reset();
 }
 
+void Application::takeHold()
+{
+    m_curve->takeHold();
+    for (PhotoTool * tool : m_photo_tools)
+        tool->takeHold();
+}
+
 void Application::takeBackPointer()
 {
     finishKeys();
     for (PhotoTool * tool : m_photo_tools)
         tool->cancelDrag();
+    m_flow->comparison().line().cancelDrag();
     m_editor->cancelChange();
     stopPointer();
 }
@@ -1350,13 +1358,16 @@ void Application::connectTouch()
             .which = mouse, .button = SDL_BUTTON_LEFT, .down = is_down, .clicks = Uint8(clicks), .x = place->x, .y = place->y}};
         handle(event);
     };
-    const TouchInput::Gestures gestures{[this] { takeBackPointer(); }, [this](const TouchAction & action) { pinch(action); },
+    const TouchInput::Gestures gestures{[this] { takeHold(); }, [this] { takeBackPointer(); }, [this](const TouchAction & action) { pinch(action); },
         [this] { endPinch(); }, [this](model::Point point) { return holdFinger(point); },
         [this] { return m_settings->now().slider_hold; }};
-    m_touch = std::make_unique<TouchInput>(m_ui->context(), TouchInput::Mouse{move, button}, gestures, [this](model::Point point) {
+    const TouchInput::Targets targets{[this](model::Point point) {
         const CurvePointer pointer = m_ui->pointerOnCurve(point.x, point.y);
-        return findPoint(m_curve->points(), pointer) || findOnLine(m_curve->line(), pointer) ? TouchTarget::Free : TouchTarget::Scroll;
-    });
+        return findPoint(m_curve->points(), pointer) || findOnLine(m_curve->line(), pointer) ? TouchTarget::Grab : TouchTarget::Scroll;
+    }, [this](model::Point point) {
+        return photoTool().canGrab(pointOnPhoto(point)) ? TouchTarget::GrabOnPhoto : TouchTarget::Photo;
+    }};
+    m_touch = std::make_unique<TouchInput>(m_ui->context(), TouchInput::Mouse{move, button}, gestures, targets);
 }
 
 void Application::setTool(Tool tool, bool keep)

@@ -19,6 +19,9 @@ public:
 
     /// False when the press belongs to the photo, which it moves.
     virtual bool press(model::Point /*point*/) { return false; }
+    virtual bool canGrab(model::Point /*point*/) const { return false; }
+    /// After press(): the smallest movement counts.
+    virtual void takeHold() {}
     virtual void move(model::Point /*point*/) {}
     virtual void release() {}
     virtual bool isDragging() const { return false; }

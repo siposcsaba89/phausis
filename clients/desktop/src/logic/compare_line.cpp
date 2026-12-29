@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace desktop
 {
@@ -30,6 +31,7 @@ float CompareLine::position() const
 void CompareLine::press(float x)
 {
     m_grip = position() - x;
+    m_share_before = m_share;
 }
 
 bool CompareLine::move(float x)
@@ -44,6 +46,12 @@ bool CompareLine::move(float x)
 void CompareLine::release()
 {
     m_grip.reset();
+}
+
+void CompareLine::cancelDrag()
+{
+    if (std::exchange(m_grip, std::nullopt))
+        m_share = m_share_before;
 }
 
 bool CompareLine::isDragging() const

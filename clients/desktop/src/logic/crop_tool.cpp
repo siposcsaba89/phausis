@@ -122,8 +122,19 @@ bool CropTool::press(model::Point point)
     if (!isOpen())
         return true;
     if (const std::optional<FramePart> part = partAt(point))
-        m_drag = Drag{*part, point, view()};
+        m_drag = Drag{*part, point, view(), SMALLEST_DRAG * m_reach};
     return true;
+}
+
+bool CropTool::canGrab(model::Point point) const
+{
+    return partAt(point).has_value();
+}
+
+void CropTool::takeHold()
+{
+    if (m_drag)
+        m_drag->slack = 0.0f;
 }
 
 void CropTool::move(model::Point point)
@@ -131,7 +142,7 @@ void CropTool::move(model::Point point)
     if (!isDragging())
         return;
     const Eigen::Vector2d on_canvas(point.x - m_drag->start.x, point.y - m_drag->start.y);
-    m_drag->moved |= on_canvas.norm() > SMALLEST_DRAG * m_reach;
+    m_drag->moved |= on_canvas.norm() > m_drag->slack;
     if (!m_drag->moved)
         return;
     const color::Geometry & geometry = m_drag->view.geometry;
