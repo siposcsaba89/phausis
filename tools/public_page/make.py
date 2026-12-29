@@ -264,6 +264,11 @@ def page(d):
 <h2>{g('h_beta')}</h2><p class="lead">{g('p_beta')}</p>
 {cards(d)}
 </div></section>
+<section class="shade" id="plans"><div class="wrap">
+<h2>{g('h_plans')}</h2><p class="lead">{g('p_plans')}</p>
+<dl class="makers">{items(d['plans'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
+<p class="note">{g('n_plans')}</p>
+</div></section>
 <section id="questions"><div class="wrap">
 <h2>{g('h_faq')}</h2>
 {items(d['faq'],'<details><summary>{}</summary><p>{}</p></details>')}
