@@ -154,7 +154,9 @@ private:
     {
         m_script.wheel(100.0f, m_script.middleOf(m_script.find("#gallery")));
         m_script.settle();
-        if (m_script.find(".notice button"))
+        Rml::ElementList buttons;
+        m_application.ui().document().QuerySelectorAll(buttons, ".notice button");
+        if (std::ranges::any_of(buttons, [](Rml::Element * button) { return button->IsVisible(true); }))
             tap(".notice button");
         tap(".gallery-bar icon[name=\"select\"]");
         check("the button begins with no photo", m_application.touchGallery().isChoosing() && gallery().selectedCount() == 0);
