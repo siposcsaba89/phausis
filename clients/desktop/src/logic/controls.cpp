@@ -172,7 +172,8 @@ std::set<model::ParamId> settingsOfGroup(std::string_view id)
     std::set<model::ParamId> settings;
     for (const Section & section : SECTIONS)
         if (section.id == id || (section.id == PROFILE_SECTION && id == COLOUR_SECTION))
-            settings.insert_range(settingsOf(section));
+            for (const model::ParamId setting : settingsOf(section))
+                settings.insert(setting);
     return settings;
 }
 
