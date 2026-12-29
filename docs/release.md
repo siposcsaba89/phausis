@@ -1,16 +1,16 @@
 # Releases
 
-A release is made on your own computer by two GitHub Actions runners, one on Windows and one on Linux, which can be WSL on the same computer. One workflow,
+A release is made on computers of GitHub, which cost nothing for a public repository. One workflow,
 `.github/workflows/release.yml`, makes all four versions:
 
 | Job | Runner | Makes |
 |---|---|---|
-| `windows (x64)` | Windows | `Phausis-VERSION-setup.exe` |
-| `windows (arm64)` | Windows | `Phausis-VERSION-arm64-setup.exe`, cross-compiled |
-| `android` | Windows | `Phausis-VERSION-android.apk`, signed with the permanent key |
-| `linux` | Linux | `Phausis-VERSION-linux-x64.sh`, built in Ubuntu 24.04 with podman |
+| `windows (x64)` | Windows Server 2025 | `Phausis-VERSION-setup.exe` |
+| `windows (arm64)` | Windows Server 2025 | `Phausis-VERSION-arm64-setup.exe`, cross-compiled |
+| `android` | Ubuntu 24.04 | `Phausis-VERSION-android.apk`, signed with the permanent key |
+| `linux` | Ubuntu 24.04 | `Phausis-VERSION-linux-x64.sh`, built in Ubuntu 24.04 with podman |
 
-The jobs on Windows run one after another, the one on Linux at the same time. **Only when all four have worked, they are published,** together.
+The jobs run at the same time. **Only when all four have worked, they are published,** together.
 
 ## Branches
 
@@ -29,28 +29,25 @@ The jobs on Windows run one after another, the one on Linux at the same time. **
        git push
        git switch devel
 
-3. Start both runners if they aren't running (see below).
-4. The workflow builds, runs the tests that need no graphics card and makes the installers. Only if all of this worked, it makes the tag, such as
+3. The workflow builds, runs the tests that need no graphics card and makes the installers. Only if all of this worked, it makes the tag, such as
    `v1.0.0-beta.2`, and a GitHub prerelease with the installers, their SHA-256 files and the debug files. Never make these tags yourself.
-5. With the variable `PUBLIC_REPOSITORY` it then makes the public release and changes the public page. **So everything has to be decided before the push.**
-6. Download the installers from the release and try them. `git fetch --tags` brings the tag to your computer.
+4. With the variable `PUBLIC_REPOSITORY` it then makes the public release and changes the public page. **So everything has to be decided before the push.**
+5. Download the installers from the release and try them. `git fetch --tags` brings the tag to your computer.
 
 If something fails, nothing is published. If the cause was not in the code, choose "Re-run failed jobs": the finished installers are kept for 30 days and are not
 built again. Otherwise repair it and push again. The number isn't lost.
 A second run on a commit that is already released ends at once with the message "Nothing to do".
 
-**Waiting for the runners.** Each job waits in GitHub until its runner is started, but at most 24 hours. Then GitHub cancels it. In that case open the
-run in Actions and choose "Re-run all jobs". If you push several times before the runner starts, only the newest commit is built. An
-older run then says "Nothing to do", or GitHub shows it as cancelled. A run that has started is never stopped by a new push.
+If you push several times before a run starts, only the newest commit is built. A run that has started is never stopped by a new push.
 
 **An installer without a release.** Choose Actions, Release, Run workflow, and a branch other than `master`. The installers and the debug files are then only
-attached to the run, for 30 days, and the app is a test app with the key for test apps. GitHub shows this button only after the workflow has reached `master`.
+attached to the run, for 30 days, and the app is a test app with a key that is thrown away, so it is no update for an installed one. GitHub shows this button only after the workflow has reached `master`.
 
 ## The public repository
 
-People download Phausis from https://github.com/siposcsaba89/phausis-releases, which has only the installers. This repository, with the source, stays private.
+People download Phausis from https://github.com/siposcsaba89/phausis-releases, which has only the installers. The source is in this one.
 
-After the private release has worked, the job `publish-public` runs two scripts of `tools/public_release`:
+After the release here has worked, the job `publish-public` runs two scripts of `tools/public_release`:
 
 1. `publish.sh` makes the release `vVERSION` there with the four installers and their SHA-256 files, never the debug files. Then it changes `latest.json`. An older
    version never replaces a newer one.
@@ -76,14 +73,11 @@ Without the variable of step 4 the job is skipped, and everything else works as 
    push it there. Commit with your no-reply address of GitHub, because the
    address of a commit is public. The forms need the labels `problem`, `camera`, `idea` and `magyar`. In the settings, Pages has to serve the folder `docs` of `main`.
    The texts of the page are in `tools/public_page/texts.py`, its pictures and style in `release/public/docs`. `phausis_dev --page-pictures` makes the screenshots.
-3. Log in with `gh auth login` on Windows, with the account that starts the runner. The scripts use this login. Linux needs none.
-4. In this private repository: Settings, Secrets and variables, Actions. Add the variable `PUBLIC_REPOSITORY` with `siposcsaba89/phausis-releases`. From then on every
-   push to `master` publishes.
-
-**With a token instead.** The login of `gh` reaches all your repositories, but whoever controls the runner has it anyway. For a runner with another account make a token: in the
-settings of your GitHub account Developer settings, Personal access tokens, Fine-grained tokens, "Only select repositories" with this one repository, the permission
-Contents: Read and write, and an expiry date. Save it as the secret `PUBLIC_RELEASE_TOKEN`. When it has expired, only `publish-public` fails. Make a new one, change the
-secret, and choose "Re-run failed jobs".
+3. Make a token, because the workflow may only write into its own repository: in the settings of your GitHub account Developer settings, Personal access tokens,
+   Fine-grained tokens, "Only select repositories" with this one repository, the permission Contents: Read and write, and an expiry date. Save it as the secret
+   `PUBLIC_RELEASE_TOKEN`. When it has expired, only `publish-public` fails. Make a new one, change the secret, and choose "Re-run failed jobs".
+4. In the repository with the source: Settings, Secrets and variables, Actions. Add the variable `PUBLIC_REPOSITORY` with `siposcsaba89/phausis-releases`. From then
+   on every push to `master` publishes.
 
 The commits for `latest.json` and the page name `github-actions[bot]` as author and committer, so your address doesn't get into them. The releases show your account as their author.
 
@@ -123,44 +117,33 @@ The Android app has the number of GitVersion, such as `1.0.0-alpha.647`, inside 
 
 GitVersion stays at 6.8.2, because version 7 needs .NET 10.
 
-## The runner on Windows
+## The computers of GitHub
 
-It has to be a Windows computer with these. The workflow contains no paths of a computer. Its first step checks what is there, and says what is missing.
+The workflow gets everything that they don't have, always the same version and with a checksum: LLVM for `clang-cl`, Inno Setup, and vcpkg at the baseline. The Android
+SDK, the NDK r30 and the JDK 21 are installed there. When GitHub removes one of these versions, the job `android` says which.
 
-| What | How the workflow finds it |
+The compiled libraries and LLVM are in the cache of the repository (Actions, Caches). GitHub deletes what nobody used for 7 days. Then the next run builds the
+libraries again and takes longer. The cache can be deleted at any time.
+
+### The key for Android
+
+The job `android` needs the permanent key, but only on `master`. Make an environment: Settings, Environments, New environment, `release`. Under "Deployment branches and
+tags" allow only `master`, and add yourself under "Required reviewers", so that no release starts without your click. Then add these secrets to it, not to the repository:
+
+| Secret | What |
 |---|---|
-| Visual Studio with the C++ tools, also "MSVC ARM64/ARM64EC build tools", and a Windows SDK | By itself, with `vswhere` |
-| CMake, Ninja, Git, PowerShell 7, the .NET SDK 8, Python 3.7 or later, and the GitHub CLI `gh`, logged in for the public repository | `PATH` of the account that starts the runner |
-| LLVM with `clang-cl` and `lld-link` | `PATH` too |
-| vcpkg, a full git clone. Nothing has to be installed in it | `VCPKG_ROOT` |
-| The binary cache of vcpkg | `VCPKG_DEFAULT_BINARY_CACHE` |
-| A folder for the working files of vcpkg | `PHAUSIS_VCPKG_WORK` |
-| Inno Setup 7.1.1 | `PHAUSIS_INNO_SETUP` |
-| The Android SDK, the NDK r30 and a JDK 21 | `ANDROID_HOME`, `ANDROID_NDK_HOME`, `JAVA_HOME` |
-| The libraries for Android, installed in the clone as in [android-plan.md](android-plan.md) | `VCPKG_ROOT` |
-| The permanent key for Android, only for `master` | `PHAUSIS_KEY_FILE`, `PHAUSIS_KEY_ALIAS`, `PHAUSIS_KEY_PASSWORD_FILE` |
-| The folder of the key for test apps, for other branches | `PHAUSIS_ANDROID_TEST_KEY` |
-| About 6 GB of free space in the folder of the runner, and 4 GB on the drive of `PHAUSIS_VCPKG_WORK` when libraries have to be built | |
+| `ANDROID_KEY` | The key file as Base64: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("phausis-release.p12")) \| Set-Clipboard` |
+| `ANDROID_KEY_ALIAS` | The name of the key in the file |
+| `ANDROID_KEY_PASSWORD` | Its password |
 
-The variables are in the file `.env` in the folder of the runner, one in each line and without quotes. The folders must exist. The runner reads the
-file when it starts, so start it again after a change. On this computer:
+Nobody can read a secret again, so this is no backup of the key. Its fingerprint has to be in `clients/android/release-key.sha256`.
 
-    VCPKG_ROOT=E:\vcpkg
-    VCPKG_DEFAULT_BINARY_CACHE=E:\vcpkg_cache
-    PHAUSIS_VCPKG_WORK=E:\vcpkg_release
-    PHAUSIS_INNO_SETUP=E:\tools\innosetup-7.1.1
-    ANDROID_HOME=E:/tools/android-sdk
-    ANDROID_NDK_HOME=E:/tools/android-sdk/ndk/30.0.16248370
-    JAVA_HOME=E:/tools/jdk-21
-    PHAUSIS_ANDROID_TEST_KEY=E:/tools/android-debug-key
-    PHAUSIS_KEY_FILE=...
-    PHAUSIS_KEY_ALIAS=...
-    PHAUSIS_KEY_PASSWORD_FILE=...
-    CMAKE_BUILD_PARALLEL_LEVEL=6
-    VCPKG_MAX_CONCURRENCY=6
+### Keeping it safe
 
-The key and its password stay on this computer: the workflow gives them only to the program that signs. Its fingerprint has to be in `clients/android/release-key.sha256`.
-The last two limit the parallel jobs and can be left out.
+- Never add `pull_request` or `pull_request_target` to this workflow. A stranger could change it to read the secrets.
+- Whoever can push to `master` can publish. Give write access only to people you trust.
+- **No runner of your own for a public repository:** a stranger's pull request could run programs on your computer.
+- The actions of others are fixed to one commit. When you update one, copy the commit of the new version from its own repository.
 
 ### The compiler and the presets
 
@@ -171,8 +154,7 @@ more slowly (December 2026, LLVM 23.1.3 and MSVC 14.52, time of MSVC in relation
 |---|---|---|---|---|---|---|---|---|
 | 1.14 | 1.25 to 1.32 | 0.97 | 1.12 | 1.04 | 1.04 to 1.06 | 1.04 | 1.02 | 1.05 |
 
-To release with MSVC, which needs no LLVM, change the `preset` of x64 in the job `windows` of the workflow to `release-msvc` and take the two programs of LLVM
-out of its first step.
+To release with MSVC, which needs no LLVM, change the `preset` of x64 in the job `windows` of the workflow to `release-msvc`.
 
 `CMakePresets.json` has the options of a release. To build one yourself, open the "x64 Native Tools Command Prompt" of Visual Studio, set
 `VCPKG_ROOT` (the prompt can bring one of its own) and run in the folder of Phausis:
@@ -185,7 +167,7 @@ are `cmake --preset`, `cmake --build --preset` and `ctest --preset`, each with t
 ### Windows on ARM
 
 The job `windows (arm64)` cross-compiles for ARM, with the preset `release-clang-arm64`, the triplet `arm64-windows-release` in `triplets` and the component
-"MSVC ARM64/ARM64EC build tools" of Visual Studio, which the runner needs. `CMakeLists.txt` makes ARM round like x64, or an edit would not find its colour
+"MSVC ARM64/ARM64EC build tools" of Visual Studio. `CMakeLists.txt` makes ARM round like x64, or an edit would not find its colour
 profile on the other processor.
 
 The job `arm-test` then tries it on an ARM computer of GitHub, which counts against the allowance of the plan. `release/test_windows_arm.ps1` runs the test programs,
@@ -214,15 +196,6 @@ they can have other versions than a release. Keep them the same: see "Updating t
 The libraries are installed into the build folder of the run. They come from the binary cache if they were built before with the same version, port
 files, triplet and compiler. Otherwise vcpkg builds them from source, which took 10 minutes with 5 jobs for all of them.
 
-**What the clone in `VCPKG_ROOT` still decides.** vcpkg takes the ports from its own copy in the folder `registries` of `PHAUSIS_VCPKG_WORK`. Every run
-updates that copy from GitHub, so it needs the internet, but not much is downloaded after the first time. The clone gives the program
-`vcpkg.exe`, the triplets and the shared build scripts:
-
-- If the clone is older than the baseline, its program and scripts may not suit the newer ports. The step "Prepare vcpkg" then stops the
-  workflow and says so.
-- If you update the clone, the library versions of a release stay the same. But new scripts, a new `vcpkg.exe`, or a new Visual Studio, CMake or PowerShell can
-  change the key of the cache. The next release then builds some or all libraries again, once, with the new tools.
-
 **Updating the libraries.**
 
 1. Update `E:\vcpkg` with `git pull` and `bootstrap-vcpkg.bat`, and the installed packages with `vcpkg upgrade` and our own ports as
@@ -236,33 +209,6 @@ updates that copy from GitHub, so it needs the internet, but not much is downloa
        E:\vcpkg\vcpkg.exe install --dry-run --x-feature=tests --triplet x64-windows-release --host-triplet x64-windows-release --x-install-root=build/plan
 
    The list doesn't say what comes from the cache. With `--only-binarycaching` in place of `--dry-run` vcpkg installs into `build/plan`, but stops instead of building.
-
-The cache is never cleaned by itself. Old files in it can be deleted: what is missing is built again. What is in `PHAUSIS_VCPKG_WORK` can be deleted too.
-
-### Installing it
-
-1. On GitHub open the repository, then Settings, Actions, Runners, New self-hosted runner, Windows, x64.
-2. Follow the commands shown there, in a folder with a short path such as `D:\actions-runner`. The token in them is valid for one hour.
-3. `config.cmd` asks some questions. The defaults are right: the workflow asks for the labels `self-hosted`, `Windows` and `X64`, which every
-   runner on Windows gets.
-4. It also asks whether to run as a service. For a private computer answer **no**.
-5. Write the variables above into the file `.env` in this folder.
-
-**Started by hand, with your own Windows account (recommended).** Run `run.cmd` when you make a release and close it afterwards. It uses
-your git login for `CVLight`, and nothing can run on your computer at other times. While it runs, the workflow has the same rights as you,
-so it can read your files.
-
-**As a service.** It always waits for work and needs administrator rights to install. By default it uses the account `NETWORK SERVICE`.
-That account sees fewer of your files, but it has neither your git login for `CVLight` nor the `PATH` of your user, so it needs the secret below.
-
-A separate Windows account without administrator rights, also started by hand, protects your files best. It needs its own git login or the secret.
-
-### Keeping it safe
-
-- Whoever can push to the repository can run programs on this computer. Give write access only to people you trust.
-- Never add `pull_request` to a workflow that uses this runner.
-- If this repository becomes public, remove the runner first. The public repository for the installers needs no runner.
-- The actions of others are fixed to one commit. When you update one, copy the commit of the new version from its own repository.
 
 ## The installer
 
@@ -307,19 +253,6 @@ but not the graphics driver, the Vulkan loader, X11, Wayland, D-Bus or gvfs, whi
 to the programs. `--prefix=FOLDER` chooses another folder. `uninstall.sh` in that folder removes what the installer wrote and nothing else.
 With `--purge` it also removes the settings and logs in `~/.local/share/Phausis` and the caches in `~/.cache/Phausis`, only of the user who calls it and only by a
 fixed list of names. Edits, presets, looks, `imported.db` and unknown files always stay. A new file that the programs write there has to be added to both lists, or it stays.
-
-### The runner on Linux
-
-Its jobs run with your rights and can reach your keys and logins, so start it only for a release. The keyring has to be unlocked for the
-login of `CVLight`. The runner program needs `libicu`.
-
-It can be a distribution in WSL. It needs `git` and `podman`, and about 5 GB of free space. The compiler is in a container.
-
-1. On GitHub: Settings, Actions, Runners, New self-hosted runner, Linux, x64. Follow the commands shown there. Don't install it as a service.
-2. Put the limits for parallel jobs into the file `.env` of the runner, as on Windows. Both runners work at the same time, so count them together.
-3. Start it with `./run.sh` when you make a release. The submodules are public and need no login.
-4. The work folder is `~/phausis-release`, or the variable `PHAUSIS_LINUX_WORK` in the file `.env` of the runner. It keeps the compiled
-   libraries, so only the first build takes long.
 
 To build one without GitHub, see `tools/linux_release/README.md`. To try an installer, on a clean system or in a container:
 `bash tools/linux_release/test_install.sh Phausis-VERSION-linux-x64.sh`. It works in a home folder of its own.
