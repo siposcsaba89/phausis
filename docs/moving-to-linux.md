@@ -58,7 +58,7 @@ Larger, left in their place below `D:\Projects`:
 
 The SDK, the NDK and the libraries in `E:\tools` and `E:\vcpkg` are for Windows and have to be installed again: the command line tools of Android with
 `platform-tools`, `platforms;android-36`, `build-tools;36.1.0` and `ndk;30.0.16248370`, a JDK 21, and the libraries as "Building for Android" in `android-plan.md` says, with
-`x64-linux` instead of `x64-windows` as the host triplet. `clients/android/build_app.sh` is a shell script, but it has never run on Linux. For the version number it needs `dotnet`.
+`x64-linux` instead of `x64-windows` as the host triplet. `clients/android/build_app.sh` runs on Linux too. For the version number of a commit it needs `dotnet`.
 
 - The owner installs the app on the tablet by tapping the file, because installing over the cable needs a Xiaomi login. On the Galaxy S10e `adb install -r` works.
 - To use USB on Linux without root, `adb` needs a udev rule (`sudo apt install adb` brings one on Debian).

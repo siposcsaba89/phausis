@@ -317,6 +317,11 @@ vcpkg install eigen3 nlohmann-json spirv-headers "libjpeg-turbo[turbojpeg]" dng-
     --clean-buildtrees-after-build --clean-packages-after-build
 ```
 
+**On Linux** the host triplet is `x64-linux`. To keep the libraries of the desktop as they are, install these into a folder of their own: `vcpkg install` gets
+`--x-install-root=<folder>`, `--x-buildtrees-root` and `--x-packages-root` in addition, and `cmake` gets `-DVCPKG_INSTALLED_DIR=<folder>`. `glslc` comes from
+`shaderc` for the host triplet, or `-DGLSLC=<path>` names another one, such as the one of the desktop libraries.
+
+- **CMake 4.5 on Linux** looks for C++ modules with the standard library of the computer, and `find_package(Threads)` fails. The triplet switches that off.
 - **The oldest Android is 12** (API 31), in the triplet, the preset, the manifest and `build_app.sh`. A function of a newer API needs a check while running, in Java `SDK_INT`.
 - **The C++ library is inside the programs** (`c++_static`), so each is one file for A4. In the app, only one of our own libraries may use C++ then.
 - Libraries and programs have pages of 16 KB, checked in the finished files.
@@ -512,6 +517,28 @@ because SDL refuses to start with others. After `cmake` has configured the folde
 sh clients/android/build_app.sh <repository>/build/release-android E:/tools/android-debug-key
 ```
 
+**To give away** there is a second variant, in `app-release/PixelLight.apk`:
+
+```sh
+export PIXELLIGHT_KEY_FILE=... PIXELLIGHT_KEY_ALIAS=... PIXELLIGHT_KEY_PASSWORD_FILE=...
+sh clients/android/build_app.sh --release <repository>/build/release-android
+```
+
+- `PIXELLIGHT_KEY_PASSWORD` can hold the password instead of a file. The version is set when configuring, `-DPIXELLIGHT_VERSION=1.0.0-beta.1`.
+- It has no measuring program, cannot be debugged and takes no arguments from other programs. In the manifest, `development` marks what is left out.
+- **Every update needs the same key.** With another one Android refuses it, and removing the app first loses the settings, the catalogue and the edits that are not beside their photos.
+- Keep `clients/android/Release/libpixellight.so` of each release. Crash reports name only places in it, and the one in the package has no names.
+- **Sizes** in MB, 2026-12-29:
+
+| | APK | Library in it | Library installed |
+|---|---|---|---|
+| Before | 22.4 | 10.6 | 26.5 |
+| Only names that Java looks up are exported (`exports.map`), in both variants | 19.4 | 7.6 | 17.7 |
+| Release, without the measuring program | 12.0 | 7.6 | 17.7 |
+
+- The rest is the manual 3.0, lenses 0.6, fonts 0.4, licences 0.2, everything else 0.2. Unused code was removed before too (`--gc-sections`).
+- **Not done, because it gains little:** joining equal functions (0.2 MB, and crash reports would name the wrong one), R8 (less than 0.06 MB). An uncompressed library
+  (`extractNativeLibs="false"`) makes the download 10 MB larger.
 - **Installing** on the owner's tablet: copy `app/PixelLight.apk` to `/sdcard/PixelLight-test` and tap it in the file manager. `adb install` is refused there.
 - **Version:** the script gives the library the number of GitVersion, such as `1.0.0-alpha.647`, and `versionName` is what the library shows. With changed tracked files,
   or without GitVersion (`dotnet tool restore` installs it), it is the daily name, such as `0.0.0-dev (1857360)`. Two branches with as many commits have the same number.
@@ -544,6 +571,7 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
 - **While a slider moves** the picture has at most 1.75 megapixels (`pictureSize()`), on Android only. A slow device gets fewer, see "An older phone" above.
 - **Off or explained:** deleting (no recycle bin yet), showing a file in a file manager, finding cameras and cards. A card can be chosen as a folder.
 - **An emulator** with an ARM64 app and the graphics card of the computer is good for trying everything except speed, memory and the driver.
+  On Linux the image `android-36;google_apis;x86_64` runs the ARM64 app. With `-gpu host` on a GTX 1080 new letters are damaged, with `-gpu swiftshader` they are right.
 
 **Measured inside the app** on the tablet, median, with the core alone (`MeasureActivity` is part of the app):
 
@@ -555,7 +583,7 @@ sh clients/android/build_app.sh <repository>/build/release-android E:/tools/andr
 A slider step takes 39 to 41 ms at 3200 x 2133 and 9 to 14 ms at half of that, as from the cable. The window shows its first frame 0.3 s after the start. The GFX100S opened
 twice in the real app; at least 1.35 GB of the tablet stayed available. Android ended the app once (`LOW_MEMORY`) with this photo while another program calculated one of the same size.
 
-**Still missing:** the back button inside the program, handles large enough for fingers (C1), the licences in the About page (D1).
+**Still missing:** the manual (Android refuses the address of a file in the private storage, so only a message comes), the back button inside the program, handles large enough for fingers (C1), the licences in the About page (D1).
 
 ## Little memory, and leaving the program
 
