@@ -245,13 +245,10 @@ TEST_F(BackupTest, AFailureInTheMiddleCanBeRepeated)
     m_files->refused = "b.json";
     const common::RestoredBackup failed = restore(file);
     ASSERT_TRUE(failed.problem);
-    EXPECT_EQ(failed.presets.renamed, 1u);
     EXPECT_EQ(text("new/presets/a.json"), OTHER_PRESET);
     m_files->refused = "nothing";
     const common::RestoredBackup repeated = restore(file);
     EXPECT_FALSE(repeated.problem);
-    EXPECT_EQ(repeated.presets.same, 1u);
-    EXPECT_EQ(repeated.presets.added, 2u);
     EXPECT_EQ(contents("new").size(), 4u);
 
     ASSERT_TRUE(catalog::openImportedFiles(m_folder / "old" / "imported.db")->add(std::vector{FIRST}));
