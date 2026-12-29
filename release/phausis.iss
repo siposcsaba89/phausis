@@ -15,8 +15,13 @@ AppCopyright={#GetStringFileInfo(MainProgram, "LegalCopyright")}
 VersionInfoVersion={#GetVersionNumbersString(MainProgram)}
 PrivilegesRequired=lowest
 MinVersion=10.0
+#ifdef Arm64
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 DefaultDirName={localappdata}\Programs\Phausis
 DisableDirPage=no
 DisableProgramGroupPage=yes
@@ -27,7 +32,11 @@ UninstallDisplayIcon={app}\phausis.exe
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
+#ifdef Arm64
+OutputBaseFilename=Phausis-{#ProgramVersion}-arm64-setup
+#else
 OutputBaseFilename=Phausis-{#ProgramVersion}-setup
+#endif
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"; LicenseFile: "LICENCE.txt"

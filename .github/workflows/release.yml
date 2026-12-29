@@ -18,9 +18,6 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  PRESET: release-clang
-
 defaults:
   run:
     shell: pwsh
@@ -94,6 +91,25 @@ jobs:
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: [self-hosted, windows, x64]
+    name: build (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            preset: release-clang
+            artifact: installer
+            component: Microsoft.VisualStudio.Component.VC.Tools.x86.x64
+            prompt: vcvars64.bat
+          # Cross-compiled, so not tested, and not published: publish takes only the artifact installer.
+          - arch: arm64
+            preset: release-clang-arm64
+            artifact: installer-arm64
+            component: Microsoft.VisualStudio.Component.VC.Tools.ARM64
+            prompt: vcvarsamd64_arm64.bat
+    continue-on-error: ${{ matrix.arch == 'arm64' }}
+    env:
+      PRESET: ${{ matrix.preset }}
     timeout-minutes: 120
     permissions:
       contents: read
@@ -133,14 +149,14 @@ jobs:
           }
           New-Item -ItemType Directory -Force "$env:PHAUSIS_VCPKG_WORK/registries" | Out-Null
 
-      # The steps after this one run as if in the x64 prompt of Visual Studio, which may bring a vcpkg of its own.
+      # The steps after this one run as if in the prompt of Visual Studio for the target, which may bring a vcpkg of its own.
       - name: Prepare Visual Studio
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $folder = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $folder) { throw 'Visual Studio has no C++ tools. Add them in the Visual Studio Installer.' }
-          $variables = cmd /c "`"$folder\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
-          if ($LASTEXITCODE -ne 0) { throw 'vcvars64.bat failed' }
+          $folder = & $vswhere -latest -products * -requires ${{ matrix.component }} -property installationPath
+          if (-not $folder) { throw 'Visual Studio has no C++ tools for ${{ matrix.arch }}. Add them in the Visual Studio Installer.' }
+          $variables = cmd /c "`"$folder\VC\Auxiliary\Build\${{ matrix.prompt }}`" >nul && set"
+          if ($LASTEXITCODE -ne 0) { throw '${{ matrix.prompt }} failed' }
           foreach ($line in $variables) {
               $name, $value = $line -split '=', 2
               if ($name -ne 'VCPKG_ROOT' -and [Environment]::GetEnvironmentVariable($name) -ne $value) { $line >> $env:GITHUB_ENV }
@@ -158,6 +174,7 @@ jobs:
         run: cmake --build --preset $env:PRESET
 
       - name: Test without the graphics card
+        if: matrix.arch == 'x64'
         run: ctest --preset $env:PRESET
 
       - name: Collect the program folder
@@ -167,15 +184,18 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          & "$env:PHAUSIS_INNO_SETUP\ISCC.exe" /Qp "/DProgramFolder=$PWD\build\Phausis" "/O$PWD\build\installer" release\phausis.iss
+          $arm = $env:PRESET -like '*-arm64'
+          $define = $arm ? '/DArm64' : @()
+          $suffix = $arm ? '-arm64' : ''
+          & "$env:PHAUSIS_INNO_SETUP\ISCC.exe" /Qp @define "/DProgramFolder=$PWD\build\Phausis" "/O$PWD\build\installer" release\phausis.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
           $installer = Get-Item build/installer/*.exe
           "$((Get-FileHash $installer).Hash.ToLower())  $($installer.Name)" | Set-Content "$installer.sha256"
-          Compress-Archive build/Phausis/*.exe, build/$env:PRESET/clients/*/Release/phausis*.pdb "build/installer/Phausis-$env:VERSION-debug-files.zip"
+          Compress-Archive build/Phausis/*.exe, build/$env:PRESET/clients/*/Release/phausis*.pdb "build/installer/Phausis-$env:VERSION$suffix-debug-files.zip"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: installer
+          name: ${{ matrix.artifact }}
           path: build/installer/
           if-no-files-found: error
           retention-days: 30

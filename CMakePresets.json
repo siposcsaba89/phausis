@@ -86,6 +86,22 @@
             }
         },
         {
+            "name": "release-clang-arm64",
+            "inherits": "release-clang",
+            "displayName": "Release for Windows on ARM with clang-cl",
+            "description": "Cross-compiled: from a Visual Studio x64_arm64 prompt, with VCPKG_ROOT set and LLVM in PATH",
+            "cacheVariables": {
+                "CMAKE_SYSTEM_NAME": "Windows",
+                "CMAKE_SYSTEM_PROCESSOR": "ARM64",
+                "CMAKE_C_COMPILER_TARGET": "arm64-pc-windows-msvc",
+                "CMAKE_CXX_COMPILER_TARGET": "arm64-pc-windows-msvc",
+                "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/triplets",
+                "VCPKG_TARGET_TRIPLET": "arm64-windows-release",
+                "VCPKG_MANIFEST_FEATURES": "",
+                "BUILD_UNIT_TESTS": "OFF"
+            }
+        },
+        {
             "name": "release-linux",
             "displayName": "Release on Linux",
             "description": "With GCC 14 or later and VCPKG_ROOT set",
@@ -158,6 +174,11 @@
         {
             "name": "release-clang",
             "configurePreset": "release-clang",
+            "configuration": "Release"
+        },
+        {
+            "name": "release-clang-arm64",
+            "configurePreset": "release-clang-arm64",
             "configuration": "Release"
         },
         {

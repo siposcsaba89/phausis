@@ -151,7 +151,17 @@ more slowly (December 2026, LLVM 23.1.3 and MSVC 14.52, time of MSVC in relation
 |---|---|---|---|---|---|---|---|---|
 | 1.14 | 1.25 to 1.32 | 0.97 | 1.12 | 1.04 | 1.04 to 1.06 | 1.04 | 1.02 | 1.05 |
 
-To release with MSVC, which needs no LLVM, change `PRESET` at the top of the workflow to `release-msvc` and take the two programs of LLVM out of its first step.
+To release with MSVC, which needs no LLVM, change the `preset` of x64 in the job `build` of the workflow to `release-msvc` and take the two programs of LLVM
+out of its first step.
+
+### Windows on ARM
+
+The job `build` also cross-compiles for ARM, with the preset `release-clang-arm64`, the triplet `arm64-windows-release` in `triplets` and the component
+"MSVC ARM64/ARM64EC build tools" of Visual Studio, which the runner needs. The result is `Phausis-VERSION-arm64-setup.exe` in the artifact `installer-arm64`
+of the run, kept for 30 days. It is **not published**, and no test of it runs, because the runner is an x64 computer. If only this build fails, the release goes on.
+
+To build it yourself, open the "x64_arm64 Cross Tools Command Prompt", set `VCPKG_ROOT`, build with `cmake --preset release-clang-arm64` and
+`cmake --build --preset release-clang-arm64`, and make the installer as below, with `/DArm64` for `ISCC.exe`.
 
 `CMakePresets.json` has the options of a release. To build one yourself, open the "x64 Native Tools Command Prompt" of Visual Studio, set
 `VCPKG_ROOT` (the prompt can bring one of its own) and run in the folder of Phausis:
