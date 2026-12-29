@@ -16,15 +16,15 @@
 }
 #topbar .mark {
     position: relative;
-    width: 12dp;
+    width: 16dp;
     height: 16dp;
     flex-shrink: 0;
-    margin: 0 14dp 0 2dp;
+    margin: 0 12dp 0 0;
 }
-#topbar .mark div { position: absolute; }
-#topbar .mark .stem { left: 0; top: 4dp; width: 2.5dp; height: 12dp; border-radius: 1.25dp; background-color: #2f6cf0; }
-#topbar .mark .bowl { box-sizing: border-box; left: 0; top: 0; width: 11.5dp; height: 11.5dp; border: 2.5dp #6fb8ff; border-radius: 5.75dp; }
-#topbar .mark .light { left: 1.5dp; top: 8dp; width: 4dp; height: 4dp; border-radius: 2dp; background-color: #ffffff; }
+#topbar .mark icon { position: absolute; left: 0; top: 0; width: 16dp; height: 16dp; }
+#topbar .mark .stem { color: #2f6cf0; }
+#topbar .mark .bowl { color: #6fb8ff; }
+#topbar .mark .light { color: #ffffff; }
 #topbar .end { justify-content: flex-end; }
 .segments {
     display: flex;

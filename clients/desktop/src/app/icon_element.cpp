@@ -71,6 +71,9 @@ Points joined(std::initializer_list<Points> parts)
 const std::vector<Drawing> & drawings()
 {
     static const std::vector<Drawing> all{
+        {"logo_stem", 16.0f, 2.5f, {{{{3.6f, 15.0f}, {3.6f, 5.6f}}}}},
+        {"logo_bowl", 16.0f, 2.5f, {{joined({{{3.6f, 7.4f}}, arc({8.2f, 5.6f}, 4.6f, 180, 465)})}}},
+        {"logo_light", 16.0f, 1.0f, {{arc({7.0f, 10.0f}, 1.4f, 0, 345), true, {{7.0f, 10.0f}}}}},
         {"open", 16.0f, 1.3f, {{{{2, 13}, {2, 3.5f}, {6.2f, 3.5f}, {7.8f, 5.3f}, {14, 5.3f}, {14, 13}}, true}}},
         {"blocked", 16.0f, 1.3f,
             {{{{2, 13}, {2, 3.5f}, {6.2f, 3.5f}, {7.8f, 5.3f}, {14, 5.3f}, {14, 13}}, true},

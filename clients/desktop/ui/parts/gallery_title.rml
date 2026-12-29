@@ -1,4 +1,4 @@
-<div class="mark"><div class="stem"/><div class="bowl"/><div class="light"/></div>
+<div class="mark"><icon class="stem" name="logo_stem"/><icon class="bowl" name="logo_bowl"/><icon class="light" name="logo_light"/></div>
 <button class="tool bare folders-button" data-if="in_gallery" data-class-on="on_toggle_folders" data-event-click="act('toggle_folders')"><icon name="folders"/><div class="tip">[[topbar.folders_tip]]</div></button>
 <div class="crumb" data-if="in_gallery &amp;&amp; folder_name != ''">
     <span class="strong">{{folder_name | rml}}</span>
