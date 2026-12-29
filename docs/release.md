@@ -154,6 +154,14 @@ more slowly (December 2026, LLVM 23.1.3 and MSVC 14.52, time of MSVC in relation
 To release with MSVC, which needs no LLVM, change the `preset` of x64 in the job `build` of the workflow to `release-msvc` and take the two programs of LLVM
 out of its first step.
 
+`CMakePresets.json` has the options of a release. To build one yourself, open the "x64 Native Tools Command Prompt" of Visual Studio, set
+`VCPKG_ROOT` (the prompt can bring one of its own) and run in the folder of Phausis:
+
+    cmake --workflow --preset release-clang
+
+This configures, builds and tests in `build/release-clang`. `release-msvc` does the same with MSVC and needs no LLVM. The single steps
+are `cmake --preset`, `cmake --build --preset` and `ctest --preset`, each with the name.
+
 ### Windows on ARM
 
 The job `build` also cross-compiles for ARM, with the preset `release-clang-arm64`, the triplet `arm64-windows-release` in `triplets` and the component
@@ -162,14 +170,6 @@ of the run, kept for 30 days. It is **not published**, and no test of it runs, b
 
 To build it yourself, open the "x64_arm64 Cross Tools Command Prompt", set `VCPKG_ROOT`, build with `cmake --preset release-clang-arm64` and
 `cmake --build --preset release-clang-arm64`, and make the installer as below, with `/DArm64` for `ISCC.exe`.
-
-`CMakePresets.json` has the options of a release. To build one yourself, open the "x64 Native Tools Command Prompt" of Visual Studio, set
-`VCPKG_ROOT` (the prompt can bring one of its own) and run in the folder of Phausis:
-
-    cmake --workflow --preset release-clang
-
-This configures, builds and tests in `build/release-clang`. `release-msvc` does the same with MSVC and needs no LLVM. The single steps
-are `cmake --preset`, `cmake --build --preset` and `ctest --preset`, each with the name.
 
 ### Leaving out a compression of Panasonic
 

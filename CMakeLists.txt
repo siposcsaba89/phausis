@@ -19,9 +19,13 @@ add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>)
 if (NOT MSVC)
     add_compile_options(-fsigned-char) # char has no sign on ARM
 endif()
-if (ANDROID)
-    # rounding as on the desktop, because edits name a colour profile by a hash of its numbers
-    add_compile_options(-ffp-contract=off)
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+    # rounding as on x64, because edits name a colour profile by a hash of its numbers
+    if (MSVC)
+        add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-ffp-contract=off>)
+    else()
+        add_compile_options(-ffp-contract=off)
+    endif()
     add_compile_definitions(EIGEN_DONT_VECTORIZE)
 endif()
 
