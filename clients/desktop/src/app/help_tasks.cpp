@@ -23,7 +23,8 @@ bool HelpTasks::openList(std::string_view name, Rml::Element & button)
         return false;
     const auto run = [this](Action action) { return [this, action] { m_shared.actions.run(action); }; };
     m_shared.dialogs.showList(button, {{.label = m_shared.texts("help.manual"), .action = run("open_manual"), .keys = m_shared.keyOf("open_manual")},
-        {.label = m_shared.texts("help.report"), .action = run("problem_report"), .keys = m_shared.keyOf("problem_report")}});
+        {.label = m_shared.texts("help.report"), .action = run("problem_report"), .keys = m_shared.keyOf("problem_report")},
+        {.label = m_shared.texts("help.feedback"), .action = run("feedback"), .keys = m_shared.keyOf("feedback")}});
     return true;
 }
 

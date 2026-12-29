@@ -40,7 +40,7 @@ inline constexpr LeftOut LEFT_OUT_EVERYWHERE[] = {
     {"choose_settings", IN_MENU}, {"rename", IN_MENU}, {"recycle", IN_MENU}, {"ungroup", IN_MENU},
     {"rate_0", IN_MENU}, {"rate_1", IN_MENU}, {"rate_2", IN_MENU}, {"rate_3", IN_MENU}, {"rate_4", IN_MENU}, {"rate_5", IN_MENU},
     {"pick", IN_MENU}, {"reject", IN_MENU}, {"unflag", IN_MENU},
-    {"open_manual", IN_LIST}, {"problem_report", IN_LIST},
+    {"open_manual", IN_LIST}, {"problem_report", IN_LIST}, {"feedback", IN_LIST},
     {"full_screen", "in the settings"},
     {"menu", "right click, or a finger that rests"},
     {"open_selected", "double click"},

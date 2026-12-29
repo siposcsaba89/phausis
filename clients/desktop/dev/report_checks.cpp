@@ -36,9 +36,9 @@ int runReportCheck(Application & application, Script & script)
     script.key(SDLK_RETURN);
     const auto is_done = [&] { return text(".dialog-title") == application.texts()("report.done"); };
     report.check("the report is written", script.waitUntil(is_done, 20000.0), text(".dialog-content p"));
-    script.key(SDLK_RETURN);
+    script.key(SDLK_ESCAPE);
     script.settle();
-    report.check("Enter closes the result", !application.dialogs().isOpen());
+    report.check("Esc closes the result", !application.dialogs().isOpen());
     return report.finish();
 }
 }

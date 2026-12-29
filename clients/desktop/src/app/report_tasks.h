@@ -20,6 +20,7 @@ public:
     void addActions(Actions & actions) override;
     void ask();
     void offerAfterCrash();
+    void openPage() const;
 private:
     enum class Step
     {

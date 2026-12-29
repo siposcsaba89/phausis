@@ -11,7 +11,7 @@ set(CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO RelWithDebInfo Release "")
 option(BUILD_UNIT_TESTS "Build the unit tests that need no GPU, requires gtest" OFF)
 option(BUILD_DESKTOP_DEV "Build the window with a test renderer and its checks, requires mimalloc" OFF)
 
-set(PHAUSIS_UPDATE_ADDRESS "" CACHE STRING "Address of the file with the newest versions, https only. Empty: the program does not look for them")
+set(PHAUSIS_UPDATE_ADDRESS "https://raw.githubusercontent.com/siposcsaba89/phausis-releases/main/latest.json" CACHE STRING "Address of the file with the newest versions, https only. Empty: the program does not look for them")
 if (NOT PHAUSIS_UPDATE_ADDRESS MATCHES "^(https://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9._~/+-]*)?$")
     message(FATAL_ERROR "PHAUSIS_UPDATE_ADDRESS is \"${PHAUSIS_UPDATE_ADDRESS}\", but must be a plain https address or empty")
 endif()
@@ -42,6 +42,8 @@ add_library(desktop_logic STATIC
     src/logic/drive_threads.h
     src/logic/editor.cpp
     src/logic/editor.h
+    src/logic/feedback_page.cpp
+    src/logic/feedback_page.h
     src/logic/file_messages.cpp
     src/logic/file_messages.h
     src/logic/folder_tree.cpp
@@ -511,6 +513,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_crop.cpp
         tests/test_curve.cpp
         tests/test_editor.cpp
+        tests/test_feedback_page.cpp
         tests/test_files.cpp
         tests/test_folder_reading.cpp
         tests/test_folders.cpp

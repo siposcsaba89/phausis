@@ -1,7 +1,9 @@
 #include "common/problem_report.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <format>
+#include <fstream>
 #include <limits>
 #include <memory>
 #include <string>
@@ -118,7 +120,17 @@ fs::path desktopFolder()
     return desktop;
 #else
     const char * home = std::getenv("HOME");
-    return home ? fs::path(home) / "Desktop" : fs::path();
+    if (!home)
+        return {};
+    constexpr std::string_view START = "XDG_DESKTOP_DIR=\"$HOME/";
+    std::error_code ignored;
+    std::ifstream file(fs::path(home) / ".config/user-dirs.dirs");
+    for (std::string line; std::getline(file, line);)
+        if (line.starts_with(START) && line.ends_with('"'))
+            if (const fs::path desktop = fs::path(home) / line.substr(START.size(), line.size() - START.size() - 1);
+                fs::is_directory(desktop, ignored))
+                return desktop;
+    return fs::path(home) / "Desktop";
 #endif
 }
 }

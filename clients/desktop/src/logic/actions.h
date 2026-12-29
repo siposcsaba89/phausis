@@ -123,6 +123,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "open_manual", .key = {KeyPress::F1, With::Anything}, .while_typing = true, .area = Area::Program},
     {.name = "settings", .key = {',', With::Control}, .while_typing = true, .area = Area::Program},
     {.name = "problem_report", .area = Area::Program},
+    {.name = "feedback", .area = Area::Program},
     {.name = "minimise"},
     {.name = "maximise"},
     {.name = "close"},

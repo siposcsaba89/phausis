@@ -1,7 +1,12 @@
 #include "app/report_tasks.h"
 
 #include <utility>
+#include <SDL3/SDL_misc.h>
+#include <common/version.h>
 #include <core/file_system.h>
+#include <log/log.h>
+#include <logic/feedback_page.h>
+#include <logic/messages.h>
 #include "logic/log_error.h"
 
 namespace desktop
@@ -17,6 +22,14 @@ void ReportTasks::addActions(Actions & actions)
         if (m_shared.finish_edits())
             ask();
     }});
+    actions.add("feedback", {[this] { openPage(); }});
+}
+
+void ReportTasks::openPage() const
+{
+    const std::string page = feedbackPage(m_shared.texts.language(), common::version(), describeForFeedback(logging::facts()));
+    if (!SDL_OpenURL(page.c_str()))
+        m_shared.tell(simple("notice.no_feedback_page"));
 }
 
 void ReportTasks::ask()
@@ -73,8 +86,10 @@ DialogContent ReportTasks::describeDone(const Texts & texts) const
 {
     const auto close = [this] { m_dialogs.close(); };
     return {.title = texts("report.done"),
-        .lines = {core::toUtf8(m_state.report.filename()), texts("report.send")},
-        .buttons = {{.label = texts("button.close"), .action = close, .is_default = true}},
+        .lines = {core::toUtf8(m_state.report.filename()), texts("report.send"),
+            texts(m_state.with_photo ? "report.public_with_photo" : "report.public")},
+        .buttons = {{.label = texts("report.open_page"), .action = [this, close] { close(); openPage(); }, .is_default = true},
+            {.label = texts("button.close"), .action = close}},
         .cancel = close};
 }
 
