@@ -243,7 +243,8 @@ void FileTasks::showPhotoMenu(model::Point place)
     items.push_back({.label = texts("menu.recycle"),
         .action = [this, photos] { askToRecycle(photos); },
         .keys = m_shared.keyOf("recycle"),
-        .starts_group = true});
+        .starts_group = true,
+        .is_enabled = core::hasRecycleBin()});
     m_dialogs.showMenu(std::move(items), place);
     m_shared.redraw();
 }
