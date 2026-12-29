@@ -2,11 +2,12 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 #include <model/error.h>
+#include <model/file_writer.h>
 
 namespace common
 {
@@ -15,7 +16,7 @@ class ZipFile
 {
 public:
     /// An existing file is an error in finish().
-    explicit ZipFile(const std::filesystem::path & file);
+    ZipFile(const model::SaveFile & save, const std::filesystem::path & file);
 
     void add(const std::string & name, std::string_view content);
     model::Result<void> finish();
@@ -27,8 +28,9 @@ private:
         uint32_t start = 0;
     };
 
-    std::filesystem::path m_path;
-    std::ofstream m_stream;
+    void append(std::string_view data);
+
+    model::Result<std::unique_ptr<model::FileWriter>> m_file;
     std::vector<Entry> m_entries;
     uint64_t m_size = 0;
 };

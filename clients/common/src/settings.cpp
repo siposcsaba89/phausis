@@ -339,6 +339,14 @@ model::Result<Settings> readSettings(core::FileSystem & files, const fs::path & 
     return toSettings(*json, file);
 }
 
+model::Result<Settings> parseSettings(std::string_view text)
+{
+    const Json json = Json::parse(text, nullptr, false);
+    if (!json.is_object() || (json.contains("mcp") && !json["mcp"].is_object()))
+        return damaged({});
+    return toSettings(json, {});
+}
+
 model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path & file,
     const std::function<model::Result<void>(Settings &)> & change)
 {

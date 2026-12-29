@@ -64,8 +64,6 @@ const std::vector<Allowed> ALLOWED{
     // For the C interface and the example of rawdecode. PixelLight gives it a source of its own
     {"submodules/rawdecode/src/file_source.cpp", 1},
     // Step P5: problem reports, the folder tree, watching, the file manager and cards
-    {"clients/common/src/zip_file.cpp", 1},
-    {"clients/common/src/zip_file.h", 1},
     {"clients/desktop/src/system/file_browser_windows.cpp", 1},
     {"clients/desktop/src/system/folder_watcher_linux.cpp", 4},
     {"clients/desktop/src/system/folder_watcher_windows.cpp", 1},

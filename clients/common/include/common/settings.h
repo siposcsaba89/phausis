@@ -6,6 +6,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <core/file_system.h>
 #include <core/import_folders.h>
@@ -132,6 +133,7 @@ std::filesystem::path defaultSettingsFile();
 /// A missing file gives the defaults, a damaged one an error. In the parts of the window, a value that cannot be used
 /// gives its default.
 model::Result<Settings> readSettings(core::FileSystem & files, const std::filesystem::path & file);
+model::Result<Settings> parseSettings(std::string_view text);
 /// Reads, changes and writes the settings while no other program does. Keeps what other versions have stored in the file.
 /// Nothing is written when the function returns an error.
 model::Result<Settings> changeSettings(core::FileSystem & files, const std::filesystem::path & file,

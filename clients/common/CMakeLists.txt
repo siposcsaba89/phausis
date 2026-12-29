@@ -23,6 +23,7 @@ add_custom_target(build_version
     VERBATIM)
 set_target_properties(build_version PROPERTIES FOLDER clients)
 add_library(${PROJECT_NAME} STATIC
+    include/common/backup.h
     include/common/computer.h
     include/common/data_lock.h
     include/common/json_value.h
@@ -34,12 +35,15 @@ add_library(${PROJECT_NAME} STATIC
     include/common/settings_store.h
     include/common/start_log.h
     include/common/version.h
+    src/backup.cpp
+    src/backup_names.h
     src/data_lock.cpp
     src/json_value.cpp
     src/private_names.cpp
     src/problem_report.cpp
     src/program.cpp
     src/real_paths.cpp
+    src/restore.cpp
     src/settings.cpp
     src/settings_store.cpp
     src/start_log.cpp
@@ -49,10 +53,12 @@ add_library(${PROJECT_NAME} STATIC
     src/work_log.h
     src/zip_file.cpp
     src/zip_file.h
+    src/zip_reader.cpp
+    src/zip_reader.h
     ${CMAKE_CURRENT_BINARY_DIR}/version.cpp
 )
 add_dependencies(${PROJECT_NAME} build_version)
-target_include_directories(${PROJECT_NAME} PUBLIC include)
+target_include_directories(${PROJECT_NAME} PUBLIC include PRIVATE src ../../submodules/core/src)
 target_link_libraries(${PROJECT_NAME}
     PUBLIC clients_log ::core ::model nlohmann_json::nlohmann_json
     PRIVATE ::analysis ::catalog ::lookfit ::rawio ZLIB::ZLIB)
@@ -69,8 +75,9 @@ if (BUILD_UNIT_TESTS)
     enable_testing()
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
-    add_executable(common_tests tests/test_common.cpp tests/test_file_access.cpp tests/test_private_names.cpp tests/test_settings_store.cpp)
-    target_link_libraries(common_tests PRIVATE ${PROJECT_NAME} GTest::gtest GTest::gtest_main)
+    add_executable(common_tests tests/test_backup.cpp tests/test_common.cpp tests/test_file_access.cpp tests/test_private_names.cpp tests/test_settings_store.cpp)
+    target_include_directories(common_tests PRIVATE src)
+    target_link_libraries(common_tests PRIVATE ${PROJECT_NAME} ::catalog GTest::gtest GTest::gtest_main)
     if (WIN32)
         target_compile_definitions(common_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     endif()

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 #include <core/edit_files.h>
+#include <core/file_saver.h>
 #include <core/file_system.h>
 #include <core/local_time.h>
 #include <log/log.h>
@@ -83,7 +84,7 @@ model::Result<fs::path> writeProblemReport(const ReportOptions & options, const 
     if (options.folder.empty())
         return std::unexpected(model::Error{model::ErrorCode::NotFound, "there is no folder for the report"});
     const fs::path report = newReport(options.folder);
-    ZipFile zip(report);
+    ZipFile zip(core::saver(files), report);
     for (const Text & text : texts)
         zip.add(text.name, names.replaceIn(text.content));
     for (const fs::path & crash : logging::filesIn(logFolder(), logging::CRASH_ENDING))
