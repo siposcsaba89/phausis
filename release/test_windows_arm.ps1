@@ -105,7 +105,7 @@ if (-not $OnlyTests) {
 }
 
 # These read the source, which is not sent to the rented computer. The processor makes no difference to them.
-$without = '--gtest_filter=-UiFiles.*:TextFiles.*:Layouts.*:Manual.*:CameraCode.*'
+$without = '--gtest_filter=-UiFiles.*:TextFiles.*:Layouts.*:Manual.*:CameraCode.*:FileAccess.PhotoFoldersAreReachedOnlyThroughTheFileSystem'
 foreach ($program in Get-ChildItem "$Tests\programs" -Recurse -Filter '*_tests.exe' | Sort-Object { $_.Name -like '*gpu*' }, Name) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $run = Invoke-Limited $program.FullName @('--gtest_brief=1', $without) 8

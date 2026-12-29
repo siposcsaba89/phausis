@@ -220,7 +220,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # On a computer of GitHub, which gets no source and no secrets. The release does not wait for it yet.
+  # On a computer of GitHub, which gets no source and no secrets.
   arm-test:
     needs: [version, windows]
     runs-on: windows-11-arm
@@ -371,7 +371,7 @@ jobs:
           retention-days: 30
 
   publish:
-    needs: [version, windows, android, linux]
+    needs: [version, windows, arm-test, android, linux]
     if: needs.version.outputs.release == 'true'
     runs-on: [self-hosted, windows, x64]
     timeout-minutes: 15

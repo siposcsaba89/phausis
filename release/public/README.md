@@ -14,8 +14,8 @@ The [releases](https://github.com/siposcsaba89/phausis-releases/releases) have t
 
 **Windows 10 and 11, 64 bit:** `Phausis-VERSION-setup.exe`. It needs no administrator rights.
 
-**Windows 11 on ARM,** for computers with a Snapdragon processor: `Phausis-VERSION-arm64-setup.exe`. This is an experiment: it was built, but has never been
-started on such a computer. If you try it, please open an issue and tell how it went.
+**Windows 11 on ARM,** for computers with a Snapdragon processor: `Phausis-VERSION-arm64-setup.exe`. This is an experiment: automatic tests on an ARM
+computer have passed, but nobody has tried it with the graphics of a Snapdragon yet. If you do, please open an issue and tell how it went.
 
 The installers aren't signed yet, so Windows SmartScreen warns about an unknown program. Compare the SHA-256 first, as described below. Then choose "More info" and
 "Run anyway".
