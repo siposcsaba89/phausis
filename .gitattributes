@@ -1,3 +1,4 @@
 *.png filter=lfs diff=lfs merge=lfs -text
+clients/desktop/icon/linux/*.png !filter !diff !merge -text
 lenses/lensfun/** -text
 tools/public_release/*.sh text eol=lf

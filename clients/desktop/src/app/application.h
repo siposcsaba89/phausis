@@ -167,6 +167,8 @@ private:
     bool createWindow();
     /// Not in checks and measurements.
     bool remembersPlace() const;
+    /// Asks first when an import would stop.
+    void endByUser();
     void startCore(common::DataLock lock);
     void startPictures();
     /// A new feature needs one line here.

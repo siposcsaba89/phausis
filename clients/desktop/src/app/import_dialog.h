@@ -32,6 +32,8 @@ public:
     ~ImportDialog() override;
 
     void addActions(Actions & actions) override;
+    /// The message about a finished import. False: there is none.
+    bool dismissNotice();
     void describe(WindowContent & content) const override;
     void handle(const SDL_Event & event) override;
     void update() override;
@@ -114,6 +116,7 @@ private:
     void finish(const core::Job & job);
     void showResult(const core::Job & job);
     void showEnded();
+    void stopTelling();
 
     const Shared & m_shared;
     core::Workspace & m_workspace;

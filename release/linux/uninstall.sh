@@ -66,7 +66,10 @@ if [ -f "$links" ]; then
     done
     entry=$share/applications/Phausis.desktop
     if [ -f "$entry" ] && grep -qxF "Exec=\"$folder/phausis\"" "$entry"; then
-        rm -f -- "$entry" "$share/icons/hicolor/scalable/apps/phausis.svg" "$share"/icons/hicolor/*x*/apps/phausis.png
+        rm -f -- "$entry" "$share/icons/hicolor/scalable/apps/phausis.svg"
+        for size in 32 48 128 256; do
+            rm -f -- "$share/icons/hicolor/${size}x$size/apps/phausis.png"
+        done
     fi
     rm -f -- "$links"
 fi

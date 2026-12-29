@@ -8,6 +8,7 @@ SdlSession::SdlSession()
     SDL_SetAppMetadata(model::PROGRAM_NAME, nullptr, model::PROGRAM_NAME);
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+    SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0"); // the program can ask first
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS))
         m_error = SDL_GetError();

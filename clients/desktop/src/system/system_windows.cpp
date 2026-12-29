@@ -254,8 +254,11 @@ bool TitleBar::install(SDL_Window * window, std::function<Area(int x, int y)> ar
     m_window = native;
     RECT outer = client;
     AdjustWindowRectExForDpi(&outer, DWORD(GetWindowLongPtrW(native, GWL_STYLE)), FALSE, 0, GetDpiForWindow(native));
-    SetWindowPos(native, nullptr, 0, 0, outer.right - outer.left, outer.bottom,
-        SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    RECT place{};
+    GetWindowRect(native, &place);
+    // The content stays where it is, now that the title bar above it is gone.
+    SetWindowPos(native, nullptr, place.left, place.top - outer.top, outer.right - outer.left, outer.bottom,
+        SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
     return true;
 }
 

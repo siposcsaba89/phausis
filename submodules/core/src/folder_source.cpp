@@ -33,7 +33,8 @@ class FolderSource final : public ImportSource
 public:
     FolderSource(std::shared_ptr<FileSystem> disk, std::shared_ptr<model::PhotoSource> photos, fs::path folder) :
         m_disk(std::move(disk)), m_photos(std::move(photos)), m_folder(std::move(folder)),
-        m_is_camera(isDesktopCamera(m_folder))
+        m_is_camera(isDesktopCamera(m_folder)),
+        m_has_camera_times(m_is_camera && toUtf8(m_folder).contains("gphoto2:"))
     {
     }
 
@@ -134,7 +135,7 @@ private:
         if (m_photos && (isRawName(path) || isJpegName(path)))
             if (const auto data = readPhotoData(*m_photos, path, isRawName(path)); data && data->time)
             {
-                if (m_is_camera && utc)
+                if (m_has_camera_times && utc)
                     learnClock(*data->time, *file.modified, *utc);
                 return data->time;
             }
@@ -156,6 +157,7 @@ private:
     std::shared_ptr<model::PhotoSource> m_photos;
     fs::path m_folder;
     bool m_is_camera;
+    bool m_has_camera_times; /// on a phone they can be those of copying
     CameraClock m_clock = CameraClock::Unknown;
     std::atomic<bool> m_cancelled = false;
 };

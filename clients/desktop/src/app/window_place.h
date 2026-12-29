@@ -16,6 +16,8 @@ public:
     WindowPlace(const common::WindowPlace & stored, model::Size smallest);
     /// Without the maximising. Empty when nothing is known.
     const common::WindowPlace & normal() const { return m_normal; }
+    /// A window that is maximised at once has this size otherwise.
+    void begin(SDL_Window & window);
     void handle(SDL_Window & window, const SDL_Event & event);
     /// While the window is still shown.
     common::WindowPlace of(SDL_Window & window);

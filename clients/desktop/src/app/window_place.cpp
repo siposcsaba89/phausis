@@ -49,6 +49,12 @@ WindowPlace::WindowPlace(const common::WindowPlace & stored, model::Size smalles
     }
 }
 
+void WindowPlace::begin(SDL_Window & window)
+{
+    if (m_normal.width <= 0)
+        SDL_GetWindowSize(&window, &m_normal.width, &m_normal.height);
+}
+
 void WindowPlace::look(SDL_Window & window)
 {
     if (SDL_GetWindowFlags(&window) & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN))
@@ -59,7 +65,7 @@ void WindowPlace::look(SDL_Window & window)
 
 void WindowPlace::handle(SDL_Window & window, const SDL_Event & event)
 {
-    if (event.type == SDL_EVENT_WINDOW_RESIZED || event.type == SDL_EVENT_WINDOW_MOVED)
+    if (event.type == SDL_EVENT_WINDOW_SHOWN || event.type == SDL_EVENT_WINDOW_RESIZED || event.type == SDL_EVENT_WINDOW_MOVED)
         look(window);
 }
 

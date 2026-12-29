@@ -40,6 +40,18 @@ bool isComplete(const core::Job & job)
     return !job.cancelled && std::ranges::all_of(job.items, [](const core::JobItem & item) { return item.result && *item.result; });
 }
 
+size_t copiedFiles(const core::Job & job)
+{
+    return size_t(std::ranges::count_if(job.items, [](const core::JobItem & item) { return item.result && *item.result && !(*item.result)->was_there; }));
+}
+
+/// Nothing to tell but the number.
+bool isPlain(const core::Job & job)
+{
+    return isComplete(job) && copiedFiles(job) > 0 &&
+        std::ranges::all_of(job.items, [](const core::JobItem & item) { return (*item.result)->note.empty(); });
+}
+
 bool isSame(const core::ImportTarget & a, const core::ImportTarget & b)
 {
     return a.folder == b.folder && a.format == b.format;
@@ -78,11 +90,24 @@ void ImportDialog::addActions(Actions & actions)
 {
     actions.add("import", {[this] { ask(); }});
     actions.add("show_import", {[this] { showEnded(); }});
-    actions.add("dismiss_import", {[this] {
+    actions.add("dismiss_import", {[this] { dismissNotice(); }});
+}
+
+bool ImportDialog::dismissNotice()
+{
+    if (!m_ended || !m_is_telling)
+        return false;
+    if (isPlain(*m_ended))
         m_ended.reset();
-        m_is_telling = false;
-        m_shared.redraw();
-    }});
+    stopTelling();
+    return true;
+}
+
+void ImportDialog::stopTelling()
+{
+    m_is_telling = false;
+    m_tell_until.reset();
+    m_shared.redraw();
 }
 
 void ImportDialog::describe(WindowContent & content) const
@@ -97,10 +122,10 @@ void ImportDialog::describe(WindowContent & content) const
         content.import_tip = job ? describeCopying(*job) : m_shared.texts("topbar.imported_tip");
     if (m_ended && m_is_telling)
     {
-        const bool is_complete = isComplete(*m_ended);
-        content.import_text = is_complete ? m_shared.texts.counted("import.done_notice", m_ended->items.size()) :
-            m_shared.texts("import.ended_notice");
-        content.import_show = m_shared.texts(is_complete ? "import.show_photos" : "import.show_details");
+        const size_t copied = copiedFiles(*m_ended);
+        content.import_text = !isComplete(*m_ended) ? m_shared.texts("import.ended_notice") :
+            copied == 0 ? m_shared.texts("import.nothing_new_notice") : m_shared.texts.counted("import.done_notice", copied);
+        content.import_show = m_shared.texts(isPlain(*m_ended) ? "import.show_photos" : "import.show_details");
     }
     content.import_progress = job ? std::format("{:.0f}%", job->progress() * 100.0f) : std::string();
 }
@@ -137,11 +162,7 @@ void ImportDialog::update()
         refreshPlaces();
     }
     if (m_tell_until && *m_tell_until <= std::chrono::steady_clock::now())
-    {
-        m_tell_until.reset();
-        m_is_telling = false;
-        m_shared.redraw();
-    }
+        stopTelling();
 }
 
 std::optional<core::Time> ImportDialog::nextDeadline() const
@@ -223,6 +244,9 @@ void ImportDialog::takePlaces(const std::vector<core::ImportPlace> & places)
 {
     if (places == m_places)
         return;
+    const bool has_new = std::ranges::any_of(places, [&](const core::ImportPlace & place) { return !std::ranges::contains(m_places, place); });
+    if (has_new && !m_is_telling && m_ended && isPlain(*m_ended))
+        m_ended.reset();
     m_places = places;
     if (isAsking() && !m_question.is_answered)
     {
@@ -739,9 +763,8 @@ void ImportDialog::showEnded()
     if (!m_ended || !m_shared.finish_edits())
         return;
     const core::Job job = *std::exchange(m_ended, std::nullopt);
-    m_is_telling = false;
-    m_tell_until.reset();
-    if (!isComplete(job))
+    stopTelling();
+    if (!isPlain(job))
         return showResult(job);
     m_show_photos(job, *m_settings.folder);
     m_shared.redraw();

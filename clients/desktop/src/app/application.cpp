@@ -181,6 +181,7 @@ bool Application::createWindow()
     if (!m_window)
         return false;
     SDL_SetWindowMinimumSize(m_window.get(), std::min(size.width, smallest.width), std::min(size.height, smallest.height));
+    m_place.begin(*m_window);
     if (remembersPlace() && m_settings->now().window.is_maximised)
         SDL_MaximizeWindow(m_window.get());
     system::useDarkFrame(m_window.get());
@@ -470,10 +471,26 @@ bool Application::remembersPlace() const
     return !m_options.hidden && m_options.window.width <= 0 && !m_options.only_input_from;
 }
 
+void Application::endByUser()
+{
+    if (!m_options.only_input_from && m_workspace->jobs().isRunning(core::JobKind::Import))
+    {
+        const std::string text = m_texts("close.import_running"), stop = m_texts("close.stop_import"), stay = m_texts("close.keep_importing");
+        const SDL_MessageBoxButtonData buttons[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, stay.c_str()},
+                                                    {0, 1, stop.c_str()}};
+        const SDL_MessageBoxData box{.flags = SDL_MESSAGEBOX_WARNING, .window = m_window.get(), .title = model::PROGRAM_NAME,
+            .message = text.c_str(), .numbuttons = 2, .buttons = buttons};
+        int answer = 0;
+        if (SDL_ShowMessageBox(&box, &answer) && answer != 1)
+            return;
+    }
+    m_running = false;
+}
+
 bool Application::close()
 {
-    if (const common::WindowPlace place = m_place.of(*m_window); place.width > 0 && remembersPlace())
-        m_settings->change([&](common::Settings & settings) { settings.window = place; });
+    if (remembersPlace() && !(SDL_GetWindowFlags(m_window.get()) & SDL_WINDOW_HIDDEN))
+        m_settings->change([place = m_place.of(*m_window)](common::Settings & settings) { settings.window = place; });
     SDL_HideWindow(m_window.get());
     leaveCrop();
     m_editor->cancelChange();
@@ -696,6 +713,13 @@ void Application::showFolder(const std::filesystem::path & folder)
         openFolder(folder);
 }
 
+/// Not the photos of a drive that was removed.
+static bool holdsDrives(const std::filesystem::path & folder)
+{
+    const std::filesystem::path above = folder.parent_path();
+    return folder == folder.root_path() || folder == "/mnt" || folder == "/media" || above == "/media" || above == "/run/media";
+}
+
 void Application::openLastFolder()
 {
     const std::optional<std::filesystem::path> folder = m_explorer->settings().last_folder;
@@ -705,7 +729,7 @@ void Application::openLastFolder()
     m_drives.run(*folder, [this, folder = *folder, number, files = m_options.files, later = m_editor->later()] {
         const std::filesystem::path above = folder.has_filename() ? folder.parent_path() : folder.parent_path().parent_path();
         const std::filesystem::path found = files->isFolder(folder) ? folder :
-            above != above.root_path() && files->isFolder(above) ? above : std::filesystem::path();
+            !holdsDrives(above) && files->isFolder(above) ? above : std::filesystem::path();
         later([this, found, number](Editor &) {
             if (number != m_path_number)
                 return;
@@ -1219,8 +1243,8 @@ void Application::handle(SDL_Event & event)
     m_place.handle(*m_window, event);
     switch (event.type)
     {
-    case SDL_EVENT_QUIT:
-    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: m_running = false; break;
+    case SDL_EVENT_QUIT: m_running = false; break;
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: endByUser(); break;
     case SDL_EVENT_KEY_DOWN: handleKey(event); break;
     case SDL_EVENT_KEY_UP:
         m_large->holdKey(false);
@@ -1618,7 +1642,7 @@ void Application::addActions()
         .is_on = [this] { return (SDL_GetWindowFlags(m_window.get()) & SDL_WINDOW_FULLSCREEN) != 0; }});
     m_actions.add("minimise", {[this] { SDL_MinimizeWindow(m_window.get()); }});
     m_actions.add("maximise", {[this] { toggleMaximised(); }});
-    m_actions.add("close", {[this] { m_running = false; }});
+    m_actions.add("close", {[this] { endByUser(); }});
 
     m_actions.add("search", {[this] {
         if (m_in_gallery && m_touch_gallery->closeSearch())
@@ -1802,7 +1826,7 @@ void Application::cancel()
     }
     else if (SDL_GetWindowFlags(m_window.get()) & SDL_WINDOW_FULLSCREEN)
         toggleFullScreen();
-    else
+    else if (!m_import->dismissNotice())
         m_editor->dismissNotice();
 }
 

@@ -1,5 +1,6 @@
 #include "import_places_linux.h"
 
+#include <csignal>
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -96,8 +97,9 @@ fs::path desktopMounts()
     return runtime ? fs::path(runtime) / "gvfs" : fs::path();
 }
 
-/// KDE opens a camera only when somebody clicks on it. This does nothing when the desktop has no gvfs.
-bool openInDesktop(const fs::path & device)
+/// KDE opens a camera only when somebody clicks on it. This does nothing when the desktop has no gvfs. Ends early when
+/// stop can be read.
+bool openInDesktop(const fs::path & device, int stop)
 {
     const char * const command[] = {"timeout", "20", "gio", "mount", "-d", device.c_str(), nullptr};
     posix_spawn_file_actions_t files;
@@ -111,9 +113,17 @@ bool openInDesktop(const fs::path & device)
     int status = 0;
     if (error != 0)
         return false;
-    while (::waitpid(process, &status, 0) < 0)
-        if (errno != EINTR)
+    pollfd stopped{stop, POLLIN, 0};
+    pid_t ended = 0;
+    while ((ended = ::waitpid(process, &status, WNOHANG)) == 0)
+        if (::poll(&stopped, 1, 50) > 0)
+        {
+            ::kill(process, SIGTERM);
+            ::waitpid(process, &status, 0);
             return false;
+        }
+    if (ended < 0)
+        return false;
     return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
@@ -173,7 +183,7 @@ private:
         const std::set<fs::path> connected = camerasOnUsb("/sys");
         std::erase_if(m_opened, [&](const fs::path & device) { return !connected.contains(device); });
         for (const fs::path & device : connected)
-            if (!m_opened.contains(device) && openInDesktop(device))
+            if (!m_opened.contains(device) && openInDesktop(device, m_stop))
                 m_opened.insert(device);
         std::vector<fs::path> folders;
         for (const ImportPlace & camera : camerasAmong(desktopMounts()))
