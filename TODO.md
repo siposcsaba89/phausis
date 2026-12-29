@@ -82,6 +82,10 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - Two very dark Canon photos got 0.2 to 0.4 Delta E worse with the camera look than with the built-in colours.
 
 ## Longer term
+- **Stars in XMP files** (agreed on 2026-12-29, after beta 2): a setting "Also save stars to XMP files", off at first, so that Lightroom, darktable and others see
+  the stars given here. Change only the stars and keep everything else in the file. Decide what to do with both names, `IMG_1234.xmp` (Lightroom) and
+  `IMG_1234.CR2.xmp` (darktable). It writes files of other programs, so it needs tests and a review. Ask the test photographers whether they need it.
+  The edits stay in our own JSON file, because no other program could use them.
 - Merge the working branches of the submodules, `linear-noise` of CVLight and `older-phones` of napalm, into their main branches.
 - Bring the fixes for Android from the branch `android` of `vcpkg_custom_ports` to `main`, after a build on Windows and Linux.
 
