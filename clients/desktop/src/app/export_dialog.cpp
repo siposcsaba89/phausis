@@ -11,6 +11,7 @@
 #include "logic/messages.h"
 #include "logic/photo_listing.h"
 #include <system/file_browser.h>
+#include <system/other_programs.h>
 
 namespace fs = std::filesystem;
 
@@ -45,6 +46,11 @@ ExportDialog::ExportDialog(const Shared & shared) :
     m_progress(shared.progress),
     m_settings(shared.settings.now().exporting)
 {
+    if (const std::optional<fs::path> folder = system::exportFolder(); folder && !m_settings.folder)
+    {
+        m_settings.folder = folder;
+        m_settings.beside_photos = false;
+    }
 }
 
 void ExportDialog::addActions(Actions & actions)
@@ -91,7 +97,7 @@ DialogContent ExportDialog::describe(const Texts & texts)
     const auto close = [this] { m_dialogs.close(); };
     const bool replaces = m_question.replaces;
     DialogField folder{.label = texts("export.folder"),
-        .note = core::toUtf8(target()),
+        .note = system::shownPath(target()),
         .choice = m_settings.beside_photos ? texts("export.beside_photos", {{"folder", std::string(core::EXPORT_SUBFOLDER)}}) :
             folderLabel(*m_settings.folder),
         .list = [this, &texts] { return folders(texts); }};
@@ -129,13 +135,16 @@ DialogContent ExportDialog::describe(const Texts & texts)
     std::vector<std::string> lines{namesOf(m_question.photos)};
     if (m_question.left_out > 0)
         lines.push_back(texts.counted("export.jpegs_left_out", m_question.left_out));
+    std::vector<DialogButton> buttons{{.label = texts("button.export"), .action = [this] { answer(); }, .is_default = true,
+        .is_enabled = !m_question.is_answered}};
+    if (system::SHARES_FILES)
+        buttons.push_back({.label = texts("export.share"), .action = [this] { answer(true); }, .is_enabled = !m_question.is_answered});
+    buttons.push_back({.label = texts("button.cancel"), .action = close});
     return DialogContent{.title = texts.counted("export.title", m_question.photos.size()),
         .lines = std::move(lines),
         .fields = std::move(fields),
         .problem = m_question.problem ? m_question.problem(texts) : std::string(),
-        .buttons = {{.label = texts("button.export"), .action = [this] { answer(); }, .is_default = true,
-                        .is_enabled = !m_question.is_answered},
-            {.label = texts("button.cancel"), .action = close}},
+        .buttons = std::move(buttons),
         .cancel = close};
 }
 
@@ -147,8 +156,11 @@ std::vector<MenuItem> ExportDialog::folders(const Texts & texts)
             m_question.problem = nullptr;
         },
         .is_chosen = m_settings.beside_photos}};
+    const std::optional<fs::path> usual = system::exportFolder();
+    if (usual && m_settings.folder != usual)
+        items.push_back({.label = system::shownPath(*usual), .action = [this, usual] { useFolder(*usual); }});
     if (m_settings.folder)
-        items.push_back({.label = core::toUtf8(*m_settings.folder), .action = [this] { useFolder(*m_settings.folder); },
+        items.push_back({.label = system::shownPath(*m_settings.folder), .action = [this] { useFolder(*m_settings.folder); },
             .is_chosen = !m_settings.beside_photos});
     items.push_back({.label = texts("export.choose_folder"),
         .action = [this] {
@@ -210,7 +222,7 @@ void ExportDialog::refuse(Message problem)
     m_shared.redraw();
 }
 
-void ExportDialog::answer()
+void ExportDialog::answer(bool shares)
 {
     if (m_question.is_answered)
         return;
@@ -225,6 +237,7 @@ void ExportDialog::answer()
         m_settings.longest_side = size;
     }
     m_question.is_answered = true;
+    m_question.shares = shares;
     m_question.problem = nullptr;
     const auto answered = m_workspace.onMainThread<model::Result<fs::path>>([this, alive = std::weak_ptr(m_alive),
         number = m_dialogs.number()](const model::Result<fs::path> & folder) {
@@ -236,7 +249,7 @@ void ExportDialog::answer()
             refuse(whyNotThisFolder(folder.error()));
     });
     m_workspace.services().workers->run(core::WorkKind::Load, [disk = m_workspace.services().disk, folder = target(),
-        makes_folder = m_settings.beside_photos, answered] {
+        makes_folder = m_settings.beside_photos || m_settings.folder == system::exportFolder(), answered] {
         const model::Result<void> made = makes_folder ? disk->createFolders(folder) : model::Result<void>();
         answered(made ? disk->realPath(folder) : std::unexpected(made.error()));
     });
@@ -262,25 +275,38 @@ void ExportDialog::start(const fs::path & folder)
 void ExportDialog::finish(const core::Job & job)
 {
     m_is_running = false;
-    const Message result = describeResult(job, m_folder);
+    std::vector<fs::path> files;
+    for (const core::JobItem & item : job.items)
+        if (item.result && *item.result)
+            files.push_back((*item.result)->file);
+    system::announcePictures(files);
+    const Message result = describeResult(job, system::shownPath(m_folder));
     if (!result)
         return m_dialogs.close();
-    std::optional<fs::path> file;
-    for (const core::JobItem & item : job.items)
-        if (!file && item.result && *item.result)
-            file = (*item.result)->file;
     const auto close = [this] { m_dialogs.close(); };
-    m_dialogs.show([this, result, file, close, stopped = job.cancelled](const Texts & texts) {
-        DialogContent content{.title = texts(!file ? "export.failed" : stopped ? "export.stopped" : "export.done"),
+    m_dialogs.show([this, result, files, close, stopped = job.cancelled](const Texts & texts) {
+        DialogContent content{.title = texts(files.empty() ? "export.failed" : stopped ? "export.stopped" : "export.done"),
             .lines = {result(texts)},
             .cancel = close};
-        if (file && system::hasFileBrowser())
-            content.buttons.push_back({.label = texts("menu.show_in_explorer"), .action = [this, file] {
+        if (!files.empty() && system::hasFileBrowser())
+            content.buttons.push_back({.label = texts("menu.show_in_explorer"), .action = [this, file = files.front()] {
                 m_dialogs.close();
-                m_shared.showInExplorer(*file, false);
+                m_shared.showInExplorer(file, false);
             }});
+        if (!files.empty() && system::SHARES_FILES)
+            content.buttons.push_back({.label = texts("export.share"), .action = [this, files] { share(files); }});
         content.buttons.push_back({.label = texts("button.close"), .action = close, .is_default = true});
         return content;
     });
+    if (m_question.shares && files.size() == job.items.size())
+        share(files);
+}
+
+void ExportDialog::share(const std::vector<fs::path> & files)
+{
+    if (system::share(files))
+        return;
+    m_dialogs.close();
+    m_shared.tell(simple("export.not_shared"));
 }
 }

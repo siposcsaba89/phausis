@@ -35,6 +35,7 @@ private:
         std::optional<std::string> other_size; /// the text, when none of the sizes in the list is chosen
         bool replaces = false;
         bool is_answered = false;
+        bool shares = false; /// afterwards
         Message problem;
     };
 
@@ -44,10 +45,11 @@ private:
     std::vector<MenuItem> sizes(const Texts & texts);
     std::vector<MenuItem> formats(const Texts & texts);
     std::vector<MenuItem> waysToReplace(const Texts & texts);
-    void answer();
+    void answer(bool shares = false);
     void start(const std::filesystem::path & folder);
     void refuse(Message problem);
     void finish(const core::Job & job);
+    void share(const std::vector<std::filesystem::path> & files);
 
     const Shared & m_shared;
     core::Workspace & m_workspace;

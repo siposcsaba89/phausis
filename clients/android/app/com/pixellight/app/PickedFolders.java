@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
@@ -250,6 +251,15 @@ public class PickedFolders {
             Uri file = found == null ? create(path, "application/octet-stream") : uriOf(path);
             return resolver.openFileDescriptor(file, "wt").detachFd();
         });
+    }
+
+    /** For reading. */
+    ParcelFileDescriptor openDocument(String path) throws FileNotFoundException {
+        try {
+            return resolver.openFileDescriptor(uriOf(path), "r");
+        } catch (Failure | SecurityException | IllegalArgumentException e) {
+            throw new FileNotFoundException("The picked folder does not give the file");
+        }
     }
 
     private int openForReading(String path) throws Failure, FileNotFoundException {

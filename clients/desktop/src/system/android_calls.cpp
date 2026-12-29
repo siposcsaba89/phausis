@@ -46,13 +46,26 @@ public:
             m_java->GetStringRegion(java_text, 0, jsize(wide.size()), reinterpret_cast<jchar *>(wide.data()));
         return std::filesystem::path(wide).string();
     }
+    jstring toJava(const std::string & text) const
+    {
+        const std::u16string wide = std::filesystem::path(text).u16string();
+        return m_java->NewString(reinterpret_cast<const jchar *>(wide.data()), jsize(wide.size()));
+    }
     std::vector<jvalue> values(std::initializer_list<std::string> texts) const
     {
         std::vector<jvalue> result;
         for (const std::string & text : texts)
+            result.push_back({.l = toJava(text)});
+        return result;
+    }
+    jobjectArray list(const std::vector<std::string> & texts) const
+    {
+        const jobjectArray result = m_java->NewObjectArray(jsize(texts.size()), m_java->FindClass("java/lang/String"), nullptr);
+        for (size_t i = 0; result && i < texts.size(); ++i)
         {
-            const std::u16string wide = std::filesystem::path(text).u16string();
-            result.push_back({.l = m_java->NewString(reinterpret_cast<const jchar *>(wide.data()), jsize(wide.size()))});
+            const jstring text = toJava(texts[i]);
+            m_java->SetObjectArrayElement(result, jsize(i), text);
+            m_java->DeleteLocalRef(text);
         }
         return result;
     }
@@ -77,6 +90,13 @@ bool ask(const char * method)
     const Activity activity;
     const jmethodID id = activity.method(method, "()Z");
     return id && activity->CallBooleanMethod(activity, id);
+}
+
+bool askAbout(const char * method, const std::vector<std::string> & texts)
+{
+    const Activity activity;
+    const jmethodID id = activity.method(method, "([Ljava/lang/String;)Z");
+    return id && activity->CallBooleanMethod(activity, id, activity.list(texts)) && !activity->ExceptionCheck();
 }
 
 void call(const char * method, std::initializer_list<std::string> texts)

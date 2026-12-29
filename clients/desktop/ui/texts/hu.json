@@ -454,6 +454,8 @@
     "export.done": "Az exportálás kész",
     "export.stopped": "Az exportálás leállt",
     "export.failed": "Az exportálás nem sikerült",
+    "export.share": "Megosztás…",
+    "export.not_shared": "Ezeket a fotókat nem sikerült megosztani. Ha sok van, próbáld kevesebbel.",
     "progress.exporting": "Exportálás",
     "files.file_exported": "{name} mentve ide: {folder}.",
     "files.exported": "{count} fotó mentve ide: {folder}.",

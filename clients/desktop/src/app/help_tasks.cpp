@@ -4,6 +4,7 @@
 #include "app/dialogs.h"
 #include "app/resources.h"
 #include "logic/messages.h"
+#include <system/other_programs.h>
 
 namespace desktop
 {
@@ -30,8 +31,8 @@ void HelpTasks::openManual() const
 {
     const std::filesystem::path folder = programFolder() / "manual";
     for (const std::string & language : {m_shared.texts.language(), std::string(Texts::ENGLISH)})
-        if (std::error_code ignored; std::filesystem::exists(folder / (language + ".html"), ignored) &&
-            SDL_OpenURL(fileUrl(folder / (language + ".html")).c_str()))
+        if (std::error_code ignored; system::showManual(language) || (std::filesystem::exists(folder / (language + ".html"), ignored) &&
+            SDL_OpenURL(fileUrl(folder / (language + ".html")).c_str())))
             return;
     m_shared.tell(simple("notice.no_manual"));
 }

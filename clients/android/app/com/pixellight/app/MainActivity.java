@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -23,6 +24,7 @@ import android.view.WindowInsetsController;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
@@ -131,6 +133,27 @@ public class MainActivity extends SDLActivity {
     @Override
     public void onBackPressed() {
         moveTaskToBack(true);
+    }
+
+    public boolean showManual(String[] language) {
+        return ManualActivity.show(this, language[0]);
+    }
+
+    public boolean share(String[] files) {
+        try {
+            startActivity(SharedFiles.share(this, files));
+            return true;
+        } catch (IOException | RuntimeException e) {
+            Log.w("PixelLight", "The files cannot be shared", e);
+            return false;
+        }
+    }
+
+    public boolean announcePictures(String[] files) {
+        String[] paths = Arrays.stream(files).filter(file -> !PickedFolders.isPicked(file)).toArray(String[]::new);
+        if (paths.length > 0)
+            MediaScannerConnection.scanFile(this, paths, null, null);
+        return true;
     }
 
     @Override

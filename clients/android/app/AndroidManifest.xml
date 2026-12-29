@@ -17,6 +17,10 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- /development -->
         </activity>
+        <activity android:name=".ManualActivity" android:exported="false"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
+        <provider android:name=".SharedFiles" android:authorities="com.pixellight.app.shared" android:exported="false"
+            android:grantUriPermissions="true" />
         <!-- development -->
         <activity android:name="com.pixellight.measure.MeasureActivity" android:exported="true" android:process=":measure"
             android:taskAffinity="com.pixellight.measure" android:label="PixelLight test"

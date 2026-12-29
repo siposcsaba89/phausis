@@ -369,6 +369,7 @@ add_library(desktop_app STATIC
     src/app/view_thumbnails.h
     src/app/whole_picture.cpp
     src/app/whole_picture.h
+    src/system/other_programs.h
     src/system/bars.h
     src/system/file_browser.h
     src/system/folders.h
@@ -387,7 +388,7 @@ if (WIN32)
 elseif (ANDROID)
     target_sources(desktop_app PRIVATE src/app/folder_dialog_android.cpp src/system/android_calls.cpp src/system/android_calls.h
         src/system/bars_android.cpp src/system/file_browser_android.cpp src/system/folders_android.cpp
-        src/system/screen_colours_linux.cpp)
+        src/system/other_programs_android.cpp src/system/screen_colours_linux.cpp)
     target_link_libraries(desktop_app PRIVATE picked)
 else()
     target_sources(desktop_app PRIVATE src/app/folder_dialog.cpp src/system/drives_linux.cpp src/system/file_browser_linux.cpp
