@@ -269,4 +269,23 @@ Settings restoredSettings(const Settings & now, Settings backup)
         backup.importing.folder = now.importing.folder;
     return backup;
 }
+
+Settings restoredAgain(Settings now, const Settings & before, const Settings & backup)
+{
+    const Settings restored = restoredSettings(now, backup);
+    const auto take = [&](auto section) {
+        if (now.*section == before.*section)
+            now.*section = restored.*section;
+    };
+    GallerySettings before_moving = before.gallery;
+    before_moving.last_folder = now.gallery.last_folder;
+    before_moving.recent = now.gallery.recent;
+    if (now.gallery == before_moving)
+        now.gallery = restored.gallery;
+    take(&Settings::editor);
+    take(&Settings::exporting);
+    take(&Settings::renaming);
+    take(&Settings::importing);
+    return now;
+}
 }

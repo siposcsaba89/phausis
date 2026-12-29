@@ -187,6 +187,18 @@ TEST_F(BackupTest, KeepsWhatIsThere)
     EXPECT_EQ(contents("new").size(), after.size());
 }
 
+TEST_F(BackupTest, LeavesOutWhatCannotBeRestored)
+{
+    write("old/presets/good.json", PRESET);
+    write("old/presets/large.json", PRESET + std::string(1 << 20, ' '));
+    write("old/presets/deep.json", std::string(100, '['));
+    write("old/imported.db", std::string(5000, 'x'));
+    const auto written = common::writeBackup(places("old"), m_folder, m_files);
+    ASSERT_TRUE(written) << written.error().message;
+    EXPECT_EQ(written->content.presets.size(), 1u);
+    EXPECT_EQ(written->left_out, 3u);
+}
+
 TEST_F(BackupTest, RefusesHostileAndDamagedFiles)
 {
     for (const char * name : {"/etc/passwd", "../x.json", "presets/../x.json", "presets/a/b.json", "C:/x.json", "presets/C:x.json", "presets\\x.json",
@@ -264,4 +276,24 @@ TEST_F(BackupTest, SettingsKeepWhatBelongsToTheComputer)
     EXPECT_EQ(restored.gallery.favourites, std::vector{m_folder});
     EXPECT_FALSE(restored.exporting.folder);
     EXPECT_TRUE(restored.exporting.beside_photos);
+}
+
+TEST_F(BackupTest, LaterChangesOfTheUserOutliveTheRestore)
+{
+    const common::Settings before;
+    common::Settings backup;
+    backup.gallery.thumbnail_size = 100;
+    backup.exporting.quality = 80;
+    backup.renaming.has_date = false;
+    common::Settings now = before;
+    now.gallery.last_folder = m_folder;
+    now.gallery.recent = {m_folder};
+    now.exporting.quality = 60;
+    now.language = "hu";
+    const common::Settings ended = common::restoredAgain(now, before, backup);
+    EXPECT_EQ(ended.gallery.thumbnail_size, 100);
+    EXPECT_EQ(ended.gallery.last_folder, m_folder);
+    EXPECT_EQ(ended.exporting.quality, 60);
+    EXPECT_FALSE(ended.renaming.has_date);
+    EXPECT_EQ(ended.language, "hu");
 }

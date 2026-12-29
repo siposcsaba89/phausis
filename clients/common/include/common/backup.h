@@ -42,7 +42,7 @@ struct WrittenBackup
 {
     std::filesystem::path file;
     Backup content;
-    size_t left_out = 0; /// files that cannot be read or whose name is not allowed on every system
+    size_t left_out = 0; /// files that cannot be read, are too large or whose name is not allowed on every system
 };
 
 struct RestoredBackup
@@ -60,7 +60,8 @@ struct RestoredBackup
     std::optional<model::Error> problem; /// it has ended there. What was added stays, and a second try adds only the rest
 };
 
-/// These block, so they belong on a worker. The caller must hold the DataLock.
+/// These block, so they belong on a worker. The caller must hold the DataLock. Writing gives OutOfMemory when there is too much for
+/// one backup.
 model::Result<WrittenBackup> writeBackup(const BackupPlaces & places, const std::filesystem::path & folder,
     const std::shared_ptr<core::FileSystem> & files);
 /// The file can come from anybody. Unsupported when a newer version has made it.
@@ -71,4 +72,7 @@ RestoredBackup restoreBackup(const BackupPlaces & places, const Backup & backup,
 Settings withoutMissingFolders(Settings settings, core::FileSystem & files);
 /// Permissions and what belongs to one computer stay as they are now.
 Settings restoredSettings(const Settings & now, Settings backup);
+/// For the end of a window whose parts have written their sections as they knew them before the restore. A section with a later
+/// change of the user stays.
+Settings restoredAgain(Settings now, const Settings & before, const Settings & backup);
 }

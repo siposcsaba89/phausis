@@ -26,6 +26,7 @@ namespace
 constexpr int FORMAT_VERSION = 1;
 constexpr size_t MOST_ENTRIES = 60000;
 constexpr uint64_t LARGEST_LOOK = 1 << 20, LARGEST_EDIT = 16 << 20, LARGEST_LIST = 256 << 20, LARGEST_TOTAL = 512 << 20;
+constexpr uint64_t LARGEST_ZIP = LARGEST_TOTAL + (64 << 20);
 constexpr int DEEPEST_JSON = 64;
 constexpr size_t LONGEST_VERSION = 60;
 constexpr std::string_view EDIT_ENDING = ".pixellight.json", JSON_ENDING = ".json", DAMAGED_CHOICES = "choices damaged";
@@ -75,91 +76,6 @@ std::optional<fs::path> usableName(const std::string & name, std::string_view en
     return checked ? std::optional(*checked) : std::nullopt;
 }
 
-class Writer
-{
-public:
-    Writer(const BackupPlaces & places, core::FileSystem & files, ZipFile & zip) : m_places(places), m_files(files), m_zip(zip) {}
-
-    void addManifest(const std::string & date)
-    {
-        add(std::string(MANIFEST), nlohmann::ordered_json{{"format_version", FORMAT_VERSION}, {"program", "PixelLight"},
-            {"version", version()}, {"date", date}}.dump(2) + "\n");
-    }
-
-    model::Result<void> addFolder(const Kind & kind)
-    {
-        const fs::path folder = m_places.data / kind.folder;
-        const auto names = m_files.fileNames(folder);
-        if (!names && names.error().code != model::ErrorCode::NotFound)
-            return std::unexpected(names.error());
-        for (const fs::path & name : names.value_or(std::vector<fs::path>()))
-        {
-            const std::string text = core::toUtf8(name);
-            if (!text.ends_with(kind.ending) || (kind.folder == LOOKS && text.starts_with(DAMAGED_CHOICES)))
-                continue;
-            const auto content = usableName(text, kind.ending) ? m_files.read(folder / name) :
-                model::Result<std::string>(refuse("the name is not allowed on every system"));
-            if (content)
-                add(std::format("{}/{}", kind.folder, text), *content);
-            else
-                leaveOut(folder / name, content.error());
-        }
-        return {};
-    }
-
-    void addImported()
-    {
-        const fs::path file = m_places.data / IMPORTED;
-        if (!m_files.exists(file))
-            return;
-        const TemporaryList copy(m_files, m_places.data);
-        const auto content = catalog::copyImportedFiles(file, copy.path()).and_then([&] { return m_files.read(copy.path()); });
-        if (content)
-            add(std::string(IMPORTED), *content);
-        else
-            leaveOut(file, content.error());
-    }
-
-    void addSettings()
-    {
-        if (!m_files.exists(m_places.settings_file))
-            return;
-        const auto content = m_files.read(m_places.settings_file);
-        if (content && parseSettings(*content))
-            add(std::string(SETTINGS), *content);
-        else
-            leaveOut(m_places.settings_file, content ? model::Error{model::ErrorCode::Corrupt, "damaged"} : content.error());
-    }
-
-    size_t entries() const { return m_entries; }
-    size_t leftOut() const { return m_left_out; }
-private:
-    void add(const std::string & name, std::string_view content)
-    {
-        m_zip.add(name, content);
-        ++m_entries;
-    }
-    void leaveOut(const fs::path & file, const model::Error & error)
-    {
-        logging::warning("Not in the backup: {}: {}", logging::quoted(file), error.message);
-        ++m_left_out;
-    }
-
-    const BackupPlaces & m_places;
-    core::FileSystem & m_files;
-    ZipFile & m_zip;
-    size_t m_entries = 0;
-    size_t m_left_out = 0;
-};
-
-fs::path freeFile(core::FileSystem & files, const fs::path & folder, const std::string & date)
-{
-    fs::path file = folder / std::format("PixelLight-backup-{}.zip", date);
-    for (int number = 2; files.exists(file); ++number)
-        file = folder / std::format("PixelLight-backup-{} ({}).zip", date, number);
-    return file;
-}
-
 /// Deeper ones could use up the stack when they are read or written later.
 bool isTooDeep(std::string_view json)
 {
@@ -183,6 +99,111 @@ bool isTooDeep(std::string_view json)
         else if (json[i] == '}' || json[i] == ']')
             --depth;
     return false;
+}
+
+class Writer
+{
+public:
+    Writer(const BackupPlaces & places, core::FileSystem & files, ZipFile & zip) : m_places(places), m_files(files), m_zip(zip) {}
+
+    void addManifest(const std::string & date)
+    {
+        add(std::string(MANIFEST), nlohmann::ordered_json{{"format_version", FORMAT_VERSION}, {"program", "PixelLight"},
+            {"version", version()}, {"date", date}}.dump(2) + "\n");
+    }
+
+    model::Result<void> addFolder(const Kind & kind)
+    {
+        const fs::path folder = m_places.data / kind.folder;
+        const auto names = m_files.fileNames(folder);
+        if (!names && names.error().code != model::ErrorCode::NotFound)
+            return std::unexpected(names.error());
+        for (const fs::path & name : names.value_or(std::vector<fs::path>()))
+        {
+            const std::string text = core::toUtf8(name);
+            if (!text.ends_with(kind.ending) || (kind.folder == LOOKS && text.starts_with(DAMAGED_CHOICES)))
+                continue;
+            const auto content = usableName(text, kind.ending) ? readJson(folder / name, kind.largest) :
+                model::Result<std::string>(refuse("the name is not allowed on every system"));
+            if (content)
+                add(std::format("{}/{}", kind.folder, text), *content);
+            else
+                leaveOut(folder / name, content.error());
+        }
+        return {};
+    }
+
+    void addImported()
+    {
+        const fs::path file = m_places.data / IMPORTED;
+        if (!m_files.exists(file))
+            return;
+        const TemporaryList copy(m_files, m_places.data);
+        const auto content = catalog::copyImportedFiles(file, copy.path())
+            .and_then([&] { return catalog::readImportedCopy(copy.path()); })
+            .and_then([&](const std::vector<core::ImportedFile> &) { return readFile(copy.path(), LARGEST_LIST); });
+        if (content)
+            add(std::string(IMPORTED), *content);
+        else
+            leaveOut(file, content.error());
+    }
+
+    void addSettings()
+    {
+        if (!m_files.exists(m_places.settings_file))
+            return;
+        const auto content = readJson(m_places.settings_file, LARGEST_LOOK);
+        if (content && parseSettings(*content))
+            add(std::string(SETTINGS), *content);
+        else
+            leaveOut(m_places.settings_file, content ? model::Error{model::ErrorCode::Corrupt, "damaged"} : content.error());
+    }
+
+    bool isTooLarge() const { return m_entries > MOST_ENTRIES || m_size > LARGEST_TOTAL; }
+    size_t entries() const { return m_entries; }
+    size_t leftOut() const { return m_left_out; }
+private:
+    model::Result<std::string> readFile(const fs::path & file, uint64_t largest)
+    {
+        return m_files.size(file).and_then([&](uint64_t size) {
+            return size > largest ? model::Result<std::string>(refuse("the file is too large")) : m_files.read(file);
+        });
+    }
+    model::Result<std::string> readJson(const fs::path & file, uint64_t largest)
+    {
+        return readFile(file, largest).and_then([](std::string && text) -> model::Result<std::string> {
+            if (isTooDeep(text))
+                return refuse("the file is nested too deeply");
+            return std::move(text);
+        });
+    }
+    void add(const std::string & name, std::string_view content)
+    {
+        ++m_entries;
+        m_size += content.size();
+        if (!isTooLarge())
+            m_zip.add(name, content);
+    }
+    void leaveOut(const fs::path & file, const model::Error & error)
+    {
+        logging::warning("Not in the backup: {}: {}", logging::quoted(file), error.message);
+        ++m_left_out;
+    }
+
+    const BackupPlaces & m_places;
+    core::FileSystem & m_files;
+    ZipFile & m_zip;
+    size_t m_entries = 0;
+    uint64_t m_size = 0;
+    size_t m_left_out = 0;
+};
+
+fs::path freeFile(core::FileSystem & files, const fs::path & folder, const std::string & date)
+{
+    fs::path file = folder / std::format("PixelLight-backup-{}.zip", date);
+    for (int number = 2; files.exists(file); ++number)
+        file = folder / std::format("PixelLight-backup-{} ({}).zip", date, number);
+    return file;
 }
 
 class Reader
@@ -342,8 +363,8 @@ model::Result<WrittenBackup> writeBackup(const BackupPlaces & places, const fs::
         const size_t before = writer.entries();
         writer.addImported();
         const bool has_list = writer.entries() > before;
-        if (writer.entries() > MOST_ENTRIES)
-            return std::unexpected(model::Error{model::ErrorCode::OutOfMemory, "there are too many files for one backup"});
+        if (writer.isTooLarge())
+            return std::unexpected(model::Error{model::ErrorCode::OutOfMemory, "there is too much for one backup"});
         if (const auto written = zip.finish(); !written)
             return std::unexpected(written.error());
 
@@ -367,7 +388,7 @@ model::Result<Backup> readBackup(const BackupPlaces & places, const fs::path & f
         const auto size = files.size(file);
         if (!size)
             return std::unexpected(size.error());
-        if (*size > LARGEST_TOTAL)
+        if (*size > LARGEST_ZIP)
             return refuse("it is too large");
         return files.read(file, size_t(*size)).and_then([&](const std::string & zip) { return Reader(places, files, zip).read(); });
     });

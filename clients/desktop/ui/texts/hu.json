@@ -804,6 +804,7 @@
     "backup.unusable": "{count} nem használható",
     "backup.nothing": "Más nem volt a mentésben.",
     "backup.not_written": "A mentés nem készült el. Van elég hely a meghajtón?",
+    "backup.too_large": "Túl sok az adat egyetlen mentéshez: legfeljebb 60 000 fájl és 512 MB fér bele. Másold le inkább magad a PixelLight adatmappáját.",
     "backup.folder_locked": "A PixelLight nem írhat ebbe a mappába. Válassz másikat.",
     "backup.newer": "Ezt a mentést egy újabb PixelLight készítette. Előbb frissítsd a PixelLightot.",
     "backup.no_access": "A PixelLight nem tudja megnyitni ezt a fájlt. Táblagépen tedd olyan mappába, amelyet a PixelLight használhat, például a fotóid közé.",

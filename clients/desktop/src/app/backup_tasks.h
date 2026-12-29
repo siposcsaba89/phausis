@@ -20,6 +20,12 @@ public:
 
     std::vector<DialogField> settings(const Texts & texts) override;
 private:
+    struct Restored
+    {
+        common::Settings before;
+        common::Settings backup;
+    };
+
     bool isReady() const;
     void write(const std::filesystem::path & folder);
     void read(const std::filesystem::path & file);
@@ -34,7 +40,7 @@ private:
 
     const Shared & m_shared;
     const common::BackupPlaces m_places;
-    std::optional<common::Settings> m_restored;
+    std::optional<Restored> m_restored;
     Alive m_alive;
 };
 }

@@ -47,13 +47,8 @@ BackupTasks::BackupTasks(const Shared & shared) : m_shared(shared), m_places{.se
 BackupTasks::~BackupTasks()
 {
     if (m_restored)
-        m_shared.settings.change([backup = *m_restored](common::Settings & settings) {
-            const common::Settings restored = common::restoredSettings(settings, backup);
-            settings.gallery = restored.gallery;
-            settings.editor = restored.editor;
-            settings.exporting = restored.exporting;
-            settings.renaming = restored.renaming;
-            settings.importing = restored.importing;
+        m_shared.settings.change([restored = *m_restored](common::Settings & settings) {
+            settings = common::restoredAgain(settings, restored.before, restored.backup);
         });
 }
 
@@ -91,7 +86,8 @@ void BackupTasks::write(const fs::path & folder)
             if (written)
                 return showWritten(*written);
             logError("The backup was not written", written.error());
-            showProblem("backup.back_up", written.error().code == model::ErrorCode::AccessDenied ? "backup.folder_locked" : "backup.not_written");
+            showProblem("backup.back_up", written.error().code == model::ErrorCode::AccessDenied ? "backup.folder_locked" :
+                written.error().code == model::ErrorCode::OutOfMemory ? "backup.too_large" : "backup.not_written");
         }));
     m_shared.workspace.services().workers->run(core::WorkKind::Load, [places = m_places, folder, files = m_shared.workspace.services().disk,
         done = std::move(done)] { done(common::writeBackup(places, folder, files)); });
@@ -160,8 +156,8 @@ void BackupTasks::restore(std::shared_ptr<const common::Backup> backup, bool wit
     auto done = m_shared.workspace.onMainThread<Answer>(m_alive.guard([this](const Answer & answer) {
         if (answer.settings)
         {
-            m_restored = answer.settings;
-            m_shared.settings.change([backup = *m_restored](common::Settings & settings) {
+            m_restored = {m_restored ? m_restored->before : m_shared.settings.now(), *answer.settings};
+            m_shared.settings.change([backup = *answer.settings](common::Settings & settings) {
                 settings = common::restoredSettings(settings, backup);
             });
         }

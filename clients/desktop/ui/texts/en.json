@@ -856,6 +856,7 @@
     "backup.unusable": "{count} not usable",
     "backup.nothing": "There was nothing else in the backup.",
     "backup.not_written": "The backup could not be written. Is there enough room on the drive?",
+    "backup.too_large": "There is too much for one backup: it can have 60,000 files and 512 MB. Copy the PixelLight data folder yourself instead.",
     "backup.folder_locked": "PixelLight cannot write into this folder. Choose another one.",
     "backup.newer": "A newer PixelLight has made this backup. Update PixelLight first.",
     "backup.no_access": "PixelLight cannot open this file. On a tablet, put it into a folder that PixelLight may use, such as the one with your photos.",
