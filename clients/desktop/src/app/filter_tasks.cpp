@@ -16,7 +16,11 @@ constexpr std::pair<int, int> ISO_RANGES[] = {{0, 400}, {400, 1600}, {1600, 6400
 
 constexpr std::pair<SortBy, std::string_view> ORDERS[] = {{SortBy::Time, "gallery.sort_time"}, {SortBy::Name, "gallery.sort_name"},
     {SortBy::Rating, "gallery.sort_rating"}, {SortBy::Sharpness, "gallery.sort_sharpness"}};
-constexpr std::string_view ORDER_PREFIX = "gallery.sort_";
+
+std::string_view nameOfOrder(std::string_view text)
+{
+    return text.substr(text.find('_') + 1);
+}
 
 std::string_view textOf(SortBy by)
 {
@@ -122,7 +126,7 @@ bool FilterTasks::openList(std::string_view name, Rml::Element & button)
 void FilterTasks::sortBy(std::string_view name)
 {
     for (const auto & [by, text] : ORDERS)
-        if (text.substr(ORDER_PREFIX.size()) == name)
+        if (nameOfOrder(text) == name)
             sortBy(by);
 }
 
@@ -343,7 +347,7 @@ void FilterTasks::describe(WindowContent & content) const
     content.filter_more = more.empty() ? m_texts("filter.more") : more;
     content.is_filtered = !filter.isEmpty();
     content.sort_name = m_texts(textOf(m_gallery.sorting().by));
-    content.sort_order = textOf(m_gallery.sorting().by).substr(ORDER_PREFIX.size());
+    content.sort_order = nameOfOrder(textOf(m_gallery.sorting().by));
     content.descending = m_gallery.sorting().descending;
 }
 }

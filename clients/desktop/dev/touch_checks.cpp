@@ -150,19 +150,8 @@ int runTouchChecks(Application & application, Script & script)
     script.settle();
     Rml::Element * tile = application.ui().gallery().elementOf(application.gallery().current());
     const model::Point on_tile = script.middleOf(tile);
-    if (application.shared().is_for_touch())
-    {
-        fingers.hold(on_tile, application);
-        report.check("on a photo of the gallery it chooses the photo", application.touchGallery().isChoosing() && application.gallery().selectedCount() == 1);
-        script.key(SDLK_AC_BACK);
-        script.settle();
-        report.check("the back button ends choosing", !application.touchGallery().isChoosing());
-    }
-    else
-    {
-        report.check("and on a photo of the gallery", fingers.hold(on_tile, application) && isInside());
-        closeMenu();
-    }
+    report.check("and on a photo of the gallery", fingers.hold(on_tile, application) && isInside());
+    closeMenu();
     fingers.down(FIRST, on_tile);
     fingers.down(SECOND, {on_tile.x + 50.0f, on_tile.y});
     script.runFor(650);

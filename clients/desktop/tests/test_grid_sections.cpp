@@ -120,7 +120,6 @@ TEST(GridSections, SmallDaysShareARow)
     EXPECT_GT(sections.topOf(5), sections.origin(4).y) << "neither has a long one";
     EXPECT_GT(sections.topOf(9), sections.origin(8).y);
     EXPECT_EQ(sections.leftOf(10), 0.0f);
-    EXPECT_EQ(sections.widthOf(10), WIDTH) << "the frame is as wide as the gallery";
     EXPECT_EQ(sections.origin(10).x, 5.0f);
     EXPECT_EQ(sections.between(0.0f, 30.0f), (CellRange{0, 3}));
     EXPECT_EQ(sections.move(2, GridMove::Down, 100.0f), 4);

@@ -95,10 +95,12 @@ void putMenuNames(Texts & texts)
     for (size_t i = 0; i < Action::COUNT; ++i)
         if (const Action action = Action::at(i); KeyTable::canChange(action))
         {
-            values["hint." + std::string(action.info().name)] = "";
-            values["key." + std::string(action.info().name)] = texts("touch.in_menu", {{"name", nameOf(action, texts)}});
+            const std::string name(action.info().name);
+            values["hint." + name] = "";
+            values["key." + name] = texts("touch.in_menu", {{"name", nameOf(action, texts)}});
         }
-    values["hint.stars"] = values["key.stars"] = "";
+    for (const std::string kind : {"hint", "key"})
+        values[kind + ".stars"] = "";
     texts.setCommonValues(std::move(values));
 }
 }

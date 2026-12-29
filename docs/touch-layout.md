@@ -1,6 +1,6 @@
 # The layout for fingers (C1)
 
-Accepted by the owner on 2026-12-28 with the five answers below. The editor and the setting are built (step C3), see the end. The drawings are in `build/touch_design` (not in the repository): `touch.html` can be
+Accepted by the owner on 2026-12-28 with the five answers below. The editor, the gallery, the large view and the setting are built (steps C3 and C4), see the end. The drawings are in `build/touch_design` (not in the repository): `touch.html` can be
 tapped through, `pictures` has every screen sideways (`fekvo`) and upright (`allo`). Colours, icons, names and texts are those of the program.
 
 All sizes are in dp. The tablet has 1164 x 777 sideways and 777 x 1164 upright. Today the system bars take 81 of the height.
@@ -164,11 +164,9 @@ in a row, and more of the top bar in ⋮. The large view stays as it is upright,
 ## What is built (C3, 2026-12-28)
 
 The editor in both directions, the sliders, curve, crop, white balance picker, spots and before/after, the setting "Elrendezés" (Automatikus, Számítógéphez,
-Ujjakhoz), and Android's bars hidden in the editor and the large view. The gallery, the folders, the large view and two photos beside each other have the structure of the
-computer with bigger targets until C4 and C5. Upright, the gallery is crowded while both side panels are open.
+Ujjakhoz), and Android's bars hidden in the editor, the large view and with two photos side by side.
 
-Not built: the magnifier, the swipe to the next photo, the tap on the photo that hides everything, and the back gesture of Android, which still sends the
-program to the background.
+Not built: the magnifier and the tap on the photo that hides everything.
 
 Different from the drawing:
 
@@ -178,3 +176,23 @@ Different from the drawing:
 - "Csere", "Balra" and "Jobbra" are one row in both directions.
 - ⋮ has no entry for the data of the photo. The small steps open where the value is, also over the names.
 - The parts of the editor cannot be moved here, but the settings still have "Eredeti sorrend" with its text about the right mouse button.
+
+## What is built (C4, 2026-12-29)
+
+- **Gallery:** the bar, the filter row that goes away while scrolling down, small days beside each other, the folders from the left, the view menu,
+  choosing with its bar, and a frame around an open burst. The mouse and the touch document use the same `Gallery`, `GalleryView` and `FolderView`. Sizes and
+  the dense order are attributes of `#gallery` and `#tree` in `ui/touch`. What a tap means here is in `app/touch_gallery.cpp`.
+- **Large view:** flags left and stars right, or one row upright, the swipe, the next photo after a mark, and the message with undo for 3.5 s. Going on after
+  a mark is a setting of its own for fingers (`touch_next_after_mark`) and on at first. A double tap zooms, one tap does nothing.
+- **Two photos:** one above the other upright, each with its own arrows, stars and flags.
+- **Back** goes up in this order: dialog or menu, small window, data of the photo, large view or two photos, choosing, folders, search. In the editor: text
+  field, crop (kept, as with "Kész"), other tools, then back to where the photo was opened. Only in the gallery it leaves the program.
+
+Not built: marking by pulling the photo up and down, and import as a page of its own.
+
+Different from the drawing:
+
+- The language is only in the settings, not in ⋮ of the gallery. The ⋮ menus also have "Visszavonás" and "Ismét", because messages speak of them.
+- "Almappákkal együtt", which counts for every folder, is only in the layout for the computer. "Almappák fotói is" is for the shown folder.
+- Moving to the recycle bin is grey on Android, because the system has none that the program could use.
+- JPEGs have the small sign "JPG" on their picture.

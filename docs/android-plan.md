@@ -284,7 +284,7 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | C1 (done) | Design of the touch layout, on paper, tried by the owner | A5 | The owner agrees with the editor and the gallery |
 | C2 (done) | What both documents must offer, and checks that run with either | C1 | The checks pass with the desktop layout as before |
 | C3 (built, the owner is trying it) | Touch layout: editor | B2, C2 | A photo can be developed without keyboard and mouse |
-| C4 | Touch layout: gallery and large view | B3a, C3, G2 of the gallery plan | A shoot can be sorted with fingers |
+| C4 (built, the owner still has to try it) | Touch layout: gallery and large view | B3a, C3, G2 of the gallery plan | A shoot can be sorted with fingers |
 | C5 (built, except for a real card) | Import from a card, export, sharing, notifications | B3a | Photos come from the card and go to other programs |
 | D1 | Release as a direct download: signing, licences, manual, problem reports | C4, C5, E1b | Beta users can install it |
 | D2 | Google Play | D1, B3b | The store accepts it |
@@ -598,7 +598,7 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
 A slider step takes 39 to 41 ms at 3200 x 2133 and 9 to 14 ms at half of that, as from the cable. The window shows its first frame 0.3 s after the start. The GFX100S opened
 twice in the real app; at least 1.35 GB of the tablet stayed available. Android ended the app once (`LOW_MEMORY`) with this photo while another program calculated one of the same size.
 
-**Still missing:** the back button inside the program, handles large enough for fingers (C1), the licences in the About page (D1).
+**Still missing:** handles large enough for fingers (C1), the licences in the About page (D1).
 
 ## Little memory, and leaving the program
 

@@ -165,11 +165,11 @@ private:
         check("a long press begins with the photo", m_application.touchGallery().isChoosing() && gallery().selectedCount() == 1);
         tap(onPhoto(entry(1)));
         check("a tap adds one", gallery().selectedCount() == 2);
-        hold(onPhoto(entry(4)));
-        check("a long press adds all between", gallery().selectedCount() == 5);
+        hold(onPhoto(entry(3)));
+        check("a long press adds all between", gallery().selectedCount() == 4);
         tap(".day-heading.chosen .circle");
         const size_t count = gallery().selectedCount();
-        check("the circle of a day takes its photos away", count < 5);
+        check("the circle of a day takes its photos away", count < 4);
         tap(onPhoto(entry(2)));
         save("27_chosen");
         tap(".named.more");
