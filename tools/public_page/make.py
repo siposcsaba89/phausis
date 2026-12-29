@@ -208,7 +208,8 @@ def page(d):
 <h1>{g('h1')}</h1>
 <p class="lead">{g('lead')}</p>
 <p class="lead">{g('lead2')}</p>
-<div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="manual/{g('lang')}.html">{g('n_manual')}</a></div>
+<p class="lead">{g('lead3')}</p>
+<div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="#cameras">{g('b_cam')}</a><a class="button quiet" href="#cannot">{g('b_no')}</a></div>
 <p class="note">{g('beta')}</p>
 <img src="pictures/editor-{g('lang')}.jpg" width="1600" height="1000" alt="{g('a_editor')}">
 </header>
@@ -218,7 +219,7 @@ def page(d):
 </div></section>
 <section id="all"><div class="wrap">
 <h2>{g('h_all')}</h2>
-<div class="two"><div><h3>{g('yes')}</h3><ul>{items(d['can'],'<li>{}</li>')}</ul></div><div><h3>{g('no')}</h3><ul>{items(d['cannot'],'<li>{}</li>')}</ul></div></div>
+<div class="two"><div><h3>{g('yes')}</h3><ul>{items(d['can'],'<li>{}</li>')}</ul></div><div id="cannot"><h3>{g('no')}</h3><ul>{items(d['cannot'],'<li>{}</li>')}</ul></div></div>
 <p class="note">{g('n_all')} <a href="manual/{g('lang')}.html">{g('b_manual')}</a></p>
 </div></section>
 <section class="shade" id="android"><div class="wrap">

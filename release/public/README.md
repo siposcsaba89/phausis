@@ -1,6 +1,6 @@
 # Phausis RAW
 
-Phausis RAW is a small, fast raw photo editor for Windows, Linux and Android. You develop your photos on the graphics card and export them as JPEG or TIFF. It
+Phausis RAW is a free raw developer for Windows, Linux and Android. You develop your photos on the graphics card and export them as JPEG or TIFF. It
 never changes the raw file. It reads the raw files of Canon, Nikon, Sony, Fujifilm, Olympus/OM System, Panasonic, Leica and Pentax, and DNG. The program and its
 manual are in English and Hungarian.
 
