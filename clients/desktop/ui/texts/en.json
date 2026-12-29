@@ -471,6 +471,7 @@
     "export.failed": "Nothing was exported",
     "export.share": "Share…",
     "export.not_shared": "These photos could not be shared. If there are many, try fewer at once.",
+    "work.channel": "Long tasks",
     "progress.exporting": "Exporting",
     "files.file_exported": "{name} was saved in {folder}.",
     "files.exported": "{count} photos were saved in {folder}.",

@@ -22,6 +22,7 @@
 #include "app/look_tasks.h"
 #include <app/memory_tasks.h>
 #include <app/touch_tasks.h>
+#include <app/work_tasks.h>
 #include "app/resources.h"
 #include "app/settings_window.h"
 #include "app/screen_notes.h"
@@ -33,6 +34,7 @@
 #include "logic/photo_formats.h"
 #include "system/folders.h"
 #include <system/bars.h>
+#include <system/work_notice.h>
 #include "system/system.h"
 
 namespace desktop
@@ -388,6 +390,8 @@ void Application::startParts()
     addPart<LookTasks>(*m_graphics);
     addPart<UpdateTasks>(m_options.updates);
     addPart<BackupTasks>();
+    if constexpr (system::ANNOUNCES_WORK)
+        addPart<WorkTasks>(m_wake_up.signal());
     m_large = &addPart<LargeView>(*m_graphics, m_map, m_wake_up.signal());
     m_side_by_side = &addPart<SideBySideView>(*m_graphics, *m_large, *m_marks, m_map, m_wake_up.signal());
 }

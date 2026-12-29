@@ -135,6 +135,40 @@ public class MainActivity extends SDLActivity {
         moveTaskToBack(true);
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        WorkService.appears(this);
+    }
+
+    @Override
+    protected void onPause() {
+        WorkService.isLeaving();
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        WorkService.disappears();
+        super.onStop();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (request == WorkService.ASK_FOR_NOTIFICATIONS)
+            WorkService.showAgain(this);
+        else
+            super.onRequestPermissionsResult(request, permissions, results);
+    }
+
+    public void showWork(String title, String text, String cancel, String channel, String percent) {
+        WorkService.tell(this, title, text, cancel, channel, Integer.parseInt(percent));
+    }
+
+    public void endWork() {
+        WorkService.end(this);
+    }
+
     public boolean showManual(String[] language) {
         return ManualActivity.show(this, language[0]);
     }
