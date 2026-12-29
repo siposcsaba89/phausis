@@ -39,7 +39,7 @@ void checkExplorer(Application & application, Script & script, Report & report)
     FolderTree & tree = explorer.tree();
     const fs::path root = *gallery.folder();
     const fs::path folder = root / "panel check";
-    const fs::path settings_file = core::applicationDataFolder() / "settings of the checks.json";
+    const fs::path settings_file = application.shared().settings.file();
     std::error_code ignored;
     fs::remove_all(folder, ignored);
     const auto source = std::ranges::find_if(gallery.photos(), [&](const GalleryPhoto & photo) {

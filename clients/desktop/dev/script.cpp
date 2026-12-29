@@ -5,6 +5,7 @@
 #include <dev/picture_files.h>
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
+#include <RmlUi/Core/StringUtilities.h>
 
 namespace desktop::dev
 {
@@ -218,6 +219,18 @@ Rml::Element * Script::find(const std::string & selector)
 Rml::Element * Script::control(const std::string & param)
 {
     return find(".control[param=\"" + param + "\"]");
+}
+
+Rml::Element * Script::menuItem(const char * text)
+{
+    if (!m_application.dialogs().isMenu())
+        return nullptr;
+    Rml::ElementList names;
+    m_application.dialogs().document().QuerySelectorAll(names, "#menu button .name");
+    const auto name = std::ranges::find(names, Rml::StringUtilities::EncodeRml(m_application.texts()(text)), [](Rml::Element * element) {
+        return element->GetInnerRML();
+    });
+    return name == names.end() ? nullptr : (*name)->GetParentNode();
 }
 
 model::Point Script::middleOf(Rml::Element * element)

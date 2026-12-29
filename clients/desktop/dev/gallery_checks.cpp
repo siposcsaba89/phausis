@@ -380,6 +380,8 @@ void checkIdleThumbnails(Application & application, Script & script, Report & re
             application.framesDrawn() - frames));
     open(root);
     fs::remove_all(folder, ignored);
+    script.waitUntil([&] { return !std::ranges::contains(gallery.tiles(), folder, &FolderTile::path); }); // it could have the cursor
+    script.settle();
 }
 
 void checkOnePhoto(Application & application, Script & script, Report & report)

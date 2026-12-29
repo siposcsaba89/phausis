@@ -306,8 +306,8 @@ void checkSettings(Application & application, Script & script, Report & report, 
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     script.rightClick(window.onCard(0));
     script.settle();
-    const bool for_all = window.positions() == "01" && window.buttons().size() == 16;
-    script.click(script.middleOf(window.buttons()[5]));
+    const bool for_all = window.positions() == "01" && window.buttons().size() == 17;
+    script.click(script.middleOf(script.menuItem("menu.reset_settings")));
     script.settle();
     report.check("the menu resets all selected photos", for_all && window.exposure(0) == 0.0f &&
         window.exposure(1) == 0.0f && window.exposure(3) == EXPOSURE, window.notice());
@@ -354,7 +354,7 @@ void checkSettings(Application & application, Script & script, Report & report, 
     script.rightClick(script.middleOf(script.find("#photo")));
     script.settle();
     const size_t items = window.buttons().size();
-    script.click(script.middleOf(window.buttons()[1]));
+    script.click(script.middleOf(script.menuItem("menu.paste_settings")));
     script.settle();
     const bool pasted = window.exposure(3) == EXPOSURE && window.steps(3) == steps + 1;
     window.press(SDLK_Z, SDL_KMOD_LCTRL);
@@ -438,7 +438,7 @@ void checkGroupFiles(Application & application, Script & script, Report & report
     const Texts & texts = application.texts();
     script.goToFirstPhoto();
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
-    script.click(script.middleOf(script.find("#selection button:nth-of-type(4)")));
+    script.click(script.middleOf(script.find("#selection icon[name=\"export\"]")));
     script.settle();
     const auto title = [&] { return application.dialogs().document().QuerySelector(".dialog-title")->GetInnerRML(); };
     const bool exports = application.dialogs().isDialog() && title() == texts.counted("export.title", 2);
@@ -563,7 +563,7 @@ void showSelection(Application & application, Script & script, const std::string
     save("select_hover_" + name);
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
     window.press(SDLK_RIGHT, SDL_KMOD_LSHIFT);
-    script.move(script.middleOf(script.find("#selection button:nth-of-type(2)")));
+    script.move(script.middleOf(script.find("#selection icon[name=\"paste\"]")));
     script.runFor(900);
     save("selected_" + name);
     window.press(SDLK_I);

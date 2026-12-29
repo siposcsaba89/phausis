@@ -42,6 +42,8 @@ public:
 
     Rml::Element * find(const std::string & selector);
     Rml::Element * control(const std::string & param);
+    /// In the open menu, with the key of its text. Null when it is not there.
+    Rml::Element * menuItem(const char * text);
     model::Point middleOf(Rml::Element * element);
     /// Before the pointer is used on it, because the panel can be longer than the window.
     void scrollTo(const std::string & param);

@@ -74,7 +74,10 @@ public:
         for (int field = 0; const Rml::Element * label = find(std::format(".setting[field=\"{}\"] .setting-label", field)); ++field)
             if (label->GetInnerRML() == m_application.texts()(text))
             {
-                click(std::format(".setting[field=\"{}\"] .tool", field));
+                const std::string button = std::format(".setting[field=\"{}\"] .tool", field);
+                find(button)->ScrollIntoView(false);
+                m_script.settle();
+                click(button);
                 return true;
             }
         return false;
