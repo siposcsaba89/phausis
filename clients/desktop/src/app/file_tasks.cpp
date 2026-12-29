@@ -519,7 +519,7 @@ void FileTasks::track(const model::Result<uint64_t> & started, Target target)
     if (!started)
         return tell(couldNotMove(started.error()));
     const core::Job * job = m_workspace.jobs().find(*started);
-    m_progress.follow(*started, [this, folder = target.folder](const core::Job & job) { tell(describeResult(job, folder)); },
+    m_progress.follow(*started, [this, folder = target.folder](const core::Job & job) { tell(describeResult(job, core::toUtf8(folder))); },
         {.has_dialog = target.is_other_drive || (job && job->items.size() > 1),
             .hint = target.is_other_drive ? "progress.other_drive" : ""});
 }

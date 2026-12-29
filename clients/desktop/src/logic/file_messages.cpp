@@ -200,7 +200,7 @@ Message leftBehind(const std::vector<core::LeftFile> & left)
     };
 }
 
-Message describeResult(const core::Job & job, const fs::path & folder)
+Message describeResult(const core::Job & job, const std::string & folder)
 {
     size_t done = 0, copied = 0, failed = 0;
     std::string done_name, copied_name, failed_name;
@@ -231,7 +231,7 @@ Message describeResult(const core::Job & job, const fs::path & folder)
     }
     std::vector<Message> sentences;
     if (const std::string_view key = successOf(job.kind); !key.empty() && done > 0)
-        sentences.push_back([key, done, name = done_name, folder = core::toUtf8(folder)](const Texts & texts) {
+        sentences.push_back([key, done, name = done_name, folder](const Texts & texts) {
             if (key == "files.exported")
                 return texts(done == 1 ? "files.file_exported" : key, {{"name", name}, {"count", texts.count(done)},
                     {"folder", folder}});
@@ -239,7 +239,7 @@ Message describeResult(const core::Job & job, const fs::path & folder)
                 texts.counted(key, done, {{"name", name}, {"folder", folder}});
         });
     if (copied > 0)
-        sentences.push_back([copied, name = copied_name, folder = core::toUtf8(folder), names = failedNames(originals)](
+        sentences.push_back([copied, name = copied_name, folder, names = failedNames(originals)](
             const Texts & texts) {
             return texts.counted("files.copied", copied, {{"name", name}, {"folder", folder}, {"files", listOf(names)}});
         });

@@ -22,8 +22,8 @@ Message couldNotMove(const model::Error & error);
 Message leftBehind(const std::vector<core::LeftFile> & left);
 Message whyNotThisFolder(const model::Error & error);
 /// What a finished job of moving, recycling, tidying or exporting did. Empty when the user sees it anyway. The folder is where it
-/// moved the photos or wrote the files.
-Message describeResult(const core::Job & job, const std::filesystem::path & folder = {});
+/// moved the photos or wrote the files, as the user sees it.
+Message describeResult(const core::Job & job, const std::string & folder = {});
 
 /// The same for a job that renamed photos, or gave them their old names back.
 Message describeRenaming(const core::Job & job, bool back);
