@@ -23,8 +23,8 @@ sudo apt install g++ cmake ninja-build git curl zip unzip tar pkg-config python3
     libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev \
     libwayland-dev libwayland-bin libxkbcommon-dev libegl-dev
 
-git clone --recursive -b devel https://github.com/siposcsaba89/pixellight.git
-cd pixellight
+git clone --recursive -b devel https://github.com/siposcsaba89/phausis.git
+cd phausis
 export VCPKG_ROOT=~/vcpkg
 cmake --workflow --preset release-linux
 ./build/release-linux/clients/desktop/Release/phausis

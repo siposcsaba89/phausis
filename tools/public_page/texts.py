@@ -116,7 +116,7 @@ ENGLISH = {
     'h_faq': 'Questions',
     'faq': [
         ('Does it cost anything?', 'No. It is free, also for paid photo work, and you may pass it on.'),
-        ('Is the source code open?', 'Yes, under the Apache License 2.0. <a href="https://github.com/siposcsaba89/pixellight">The source is on GitHub</a>. The parts of other projects and their licences are listed in the program.'),
+        ('Is the source code open?', 'Yes, under the Apache License 2.0. <a href="https://github.com/siposcsaba89/phausis">The source is on GitHub</a>. The parts of other projects and their licences are listed in the program.'),
         ('Was it made with AI?', 'With its help, yes. Phausis began in 2018 as my own prototype. It had a very simple interface and could open only Adobe DNG files. An AI assistant helped me make today’s program from it: the interface and how it looks, and the support for many cameras. Most of today’s code was written with it. I test Phausis with my own photos.'),
         ('What happens to my photos if I remove it?', 'Nothing. Your photos and the edits beside them stay. On Windows and Linux your presets stay too, and only the settings and caches go, if you want that. Android deletes the presets and settings together with the app, so back them up in the settings first.'),
         ('How do I get new versions?', 'On Windows and Linux, Phausis can tell you when there is a new one, if you allow it. On Android, look at this page. You download and install it yourself, and your edits stay.'),
@@ -278,7 +278,7 @@ HUNGARIAN = {
     'h_faq': 'Kérdések',
     'faq': [
         ('Fizetni kell érte?', 'Nem. Ingyenes, fizetett fotós munkához is, és tovább is adhatod.'),
-        ('Nyílt a forráskódja?', 'Igen, az Apache License 2.0 licenccel. <a href="https://github.com/siposcsaba89/pixellight">A forráskód a GitHubon van</a>. A más projektekből származó részek és licenceik listája a programban van.'),
+        ('Nyílt a forráskódja?', 'Igen, az Apache License 2.0 licenccel. <a href="https://github.com/siposcsaba89/phausis">A forráskód a GitHubon van</a>. A más projektekből származó részek és licenceik listája a programban van.'),
         ('Mesterséges intelligenciával készült?', 'Igen, a segítségével. A Phausis 2018-ban a saját prototípusomként indult. Nagyon egyszerű felülete volt, és csak Adobe DNG-fájlokat tudott megnyitni. Egy MI-asszisztens segített abban, hogy a mai program legyen belőle: vele készült a mostani felület és megjelenés, és vele bővült a támogatás sok fényképezőgépre. A mai kód nagy része vele készült. A Phausist a saját fotóimmal tesztelem.'),
         ('Mi lesz a fotóimmal, ha eltávolítom?', 'Semmi. A fotóid és a mellettük lévő szerkesztések megmaradnak. Windowson és Linuxon a stílusaid is. Csak a beállítások és a gyorsítótárak törlődnek, ha szeretnéd. Az Android az alkalmazással együtt a stílusokat és a beállításokat is törli, ezért előbb készíts róluk mentést a beállításokban.'),
         ('Hogyan kapok új verziót?', 'Windowson és Linuxon a Phausis szól, ha van új verzió, amennyiben megengeded. Androidon ezt az oldalt nézd meg. Te töltöd le és telepíted, a szerkesztéseid megmaradnak.'),

@@ -6,7 +6,7 @@ manual are in English and Hungarian.
 
 This is a **beta**: it can contain faults. Keep backups of your photos and edits.
 
-This repository has the installers. The source code is in [siposcsaba89/pixellight](https://github.com/siposcsaba89/pixellight).
+This repository has the installers. The source code is in [siposcsaba89/phausis](https://github.com/siposcsaba89/phausis).
 
 ## Download
 

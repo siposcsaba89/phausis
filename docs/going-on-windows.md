@@ -5,7 +5,7 @@ Written on 2026-12-29, after two days of work on Linux on the same computer. Rea
 ## What happened on Linux
 
 - The program is called **Phausis RAW** now, short Phausis, with the ID `app.phausis` on Android and a new icon. There is no code for data of the old name: settings
-  start empty, and old edit files end in `.pixellight.json` while the program reads `.phausis.json`. The name of this repository did not change.
+  start empty, and old edit files end in `.pixellight.json` while the program reads `.phausis.json`.
 - The import finds cameras by itself on Linux, goes on in the background, tells when it is finished, and can offer photos again that are no longer in the folder.
 - The window comes back where it was, also maximised. The gallery has a box to select all.
 - The touch layout has a gallery. Android can export in the background, share, back up and restore. The app ran on the Galaxy S10e without a fault.
