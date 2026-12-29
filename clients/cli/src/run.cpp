@@ -14,6 +14,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <common/backup.h>
 #include <common/json_value.h>
 #include <common/problem_report.h>
 #include <common/program.h>
@@ -146,10 +147,61 @@ int writeReport(const Call & call, const std::shared_ptr<core::FileSystem> & fil
     return Done;
 }
 
+int backUp(const Call & call, const std::shared_ptr<core::FileSystem> & files)
+{
+    const Value * folder = core::find(call.arguments, "folder");
+    if (!folder)
+        return fail(call, {model::ErrorCode::InvalidValue, "folder is missing"}, WrongUse);
+    const auto lock = common::DataLock::take();
+    if (!lock)
+        return fail(call, lock.error(), lock.error().code == model::ErrorCode::AccessDenied ? AlreadyRunning : Failed);
+    const auto backup = common::writeBackup({}, fs::absolute(toPath(std::get<std::string>(folder->data))), files);
+    if (!backup)
+        return fail(call, backup.error());
+    const common::Backup & content = backup->content;
+    print(call, Value::Object{{"file", core::toUtf8(backup->file)}, {"edits", int64_t(content.edits.size())},
+        {"presets", int64_t(content.presets.size())}, {"looks", int64_t(content.looks.size())},
+        {"imported_photos", int64_t(content.imported.size())}, {"settings", content.settings.has_value()},
+        {"left_out", int64_t(backup->left_out)}});
+    return Done;
+}
+
+int restoreBackup(const Call & call, core::FileSystem & files)
+{
+    const Value * file = core::find(call.arguments, "file");
+    if (!file)
+        return fail(call, {model::ErrorCode::InvalidValue, "file is missing"}, WrongUse);
+    const auto lock = common::DataLock::take();
+    if (!lock)
+        return fail(call, lock.error(), lock.error().code == model::ErrorCode::AccessDenied ? AlreadyRunning : Failed);
+    const auto backup = common::readBackup({}, fs::absolute(toPath(std::get<std::string>(file->data))), files);
+    if (!backup)
+        return fail(call, backup.error());
+    const common::RestoredBackup restored = common::restoreBackup({}, *backup, files);
+    const Value * with_settings = core::find(call.arguments, "settings");
+    if (!restored.problem && backup->settings && with_settings && std::get<bool>(with_settings->data))
+        if (const auto changed = common::changeSettings(files, common::defaultSettingsFile(), [&](common::Settings & settings) {
+                settings = common::restoredSettings(settings, common::withoutMissingFolders(*backup->settings, files));
+                return model::Result<void>();
+            }); !changed)
+            return fail(call, changed.error());
+    const auto describe = [](const common::RestoredBackup::Counts & counts) {
+        return Value::Object{{"added", int64_t(counts.added)}, {"added_with_new_name", int64_t(counts.renamed)},
+            {"there_already", int64_t(counts.same)}, {"own_one_stayed", int64_t(counts.kept)}, {"unusable", int64_t(counts.unusable)}};
+    };
+    print(call, Value::Object{{"edits", describe(restored.edits)}, {"presets", describe(restored.presets)},
+        {"looks", describe(restored.looks)}, {"imported_photos", describe(restored.imported)}});
+    return restored.problem ? fail(call, *restored.problem) : Done;
+}
+
 int runOwnCommand(const Call & call, const std::shared_ptr<core::FileSystem> & files)
 {
     if (call.command->name == PROBLEM_REPORT)
         return writeReport(call, files);
+    if (call.command->name == BACK_UP)
+        return backUp(call, files);
+    if (call.command->name == RESTORE_BACKUP)
+        return restoreBackup(call, *files);
     if (call.command->arguments.size() == call.arguments.size())
         return changeSettings(call, *files);
     return fail(call, {model::ErrorCode::InvalidValue, "folder is missing"}, WrongUse);

@@ -33,6 +33,11 @@ const std::vector<core::CommandInfo> & ownCommands()
             "Names of people and folders are replaced, and nothing is sent",
             {{"folder", "Where the file goes, or else the desktop", ArgumentType::Folder, false},
                 {"photo", "A photo that goes with its edits into the file as it is", ArgumentType::Photo, false}}, nullptr, true},
+        {BACK_UP, "Writes the presets, the learned looks, the list of imported photos, the settings and the edits that are not beside "
+            "their photos into one ZIP file", {{"folder", "Where the file goes", ArgumentType::Folder}}, nullptr, true},
+        {RESTORE_BACKUP, "Adds what is missing here from a backup. What is there already stays",
+            {{"file", "The ZIP file", ArgumentType::Text},
+                {"settings", "true takes the settings too, except what belongs to one computer", ArgumentType::Boolean, false}}, nullptr},
     };
     return list;
 }

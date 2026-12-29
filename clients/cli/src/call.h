@@ -16,6 +16,9 @@ inline constexpr std::string_view LIST_MCP_FOLDERS = "mcp_folders", ALLOW_MCP_FO
 /// It needs no photos and works while another PixelLight program runs.
 inline constexpr std::string_view PROBLEM_REPORT = "problem_report";
 
+/// Not for AI programs: a backup has private data, and restoring brings in the files of anybody.
+inline constexpr std::string_view BACK_UP = "back_up", RESTORE_BACKUP = "restore_backup";
+
 /// The option for commands that need the word of the user.
 inline constexpr std::string_view CONFIRMATION = "yes";
 
