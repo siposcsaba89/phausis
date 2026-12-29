@@ -119,7 +119,7 @@ jobs:
             preset: release-clang
             component: Microsoft.VisualStudio.Component.VC.Tools.x86.x64
             prompt: vcvars64.bat
-          # Cross-compiled, so its tests cannot run here.
+          # Cross-compiled, so its tests run in the job arm-test.
           - arch: arm64
             preset: release-clang-arm64
             component: Microsoft.VisualStudio.Component.VC.Tools.ARM64
@@ -197,6 +197,58 @@ jobs:
           path: build/installer/
           if-no-files-found: error
           retention-days: 30
+
+      # No source: these files go to a computer of GitHub.
+      - name: Collect the test programs
+        if: matrix.arch == 'arm64'
+        run: |
+          $to = New-Item -ItemType Directory build/arm-tests
+          foreach ($program in Get-ChildItem build/$env:PRESET -Recurse -Filter '*_tests.exe' | Where-Object FullName -NotLike '*vcpkg_installed*') {
+              $folder = New-Item -ItemType Directory "$to/programs/$($program.BaseName)"
+              Copy-Item $program, "$($program.DirectoryName)/*.dll" $folder
+          }
+          Copy-Item profiles, lenses (New-Item -ItemType Directory "$to/data") -Recurse
+          Copy-Item build/$env:PRESET/vcpkg_installed/arm64-windows-release/bin/vulkan-1.dll, release/test_windows_arm.ps1, release/test_data/colours.dng $to
+          "$PWD" | Set-Content "$to/root.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'arm64'
+        with:
+          name: arm-tests
+          path: build/arm-tests/
+          if-no-files-found: error
+          retention-days: 7
+
+  # On a computer of GitHub, which gets no source and no secrets. The release does not wait for it yet.
+  arm-test:
+    needs: [version, windows]
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arm-tests
+          path: tests
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-arm64
+          path: installer
+
+      # Calculates Vulkan on the processor. It is only for this test and is not part of Phausis.
+      - name: Get the software driver
+        run: |
+          Invoke-WebRequest https://github.com/mmozeiko/build-mesa/releases/download/26.3.3/mesa-lavapipe-arm64-26.3.3.7z -OutFile driver.7z
+          if ((Get-FileHash driver.7z).Hash -ne '11616b27c55511e164a4d528a47951005732a18020f24eac7555d6f1b6ced33d') { throw 'The software driver is another file than expected' }
+          New-Item -ItemType Directory driver | Out-Null
+          & "$env:windir\System32\tar.exe" -xf driver.7z -C driver
+          if ($LASTEXITCODE -ne 0) { throw 'Could not unpack the software driver' }
+
+      - name: Test
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: ./tests/test_windows_arm.ps1 -Tests "$PWD/tests" -Installer (Get-Item installer/*-arm64-setup.exe) -Driver "$PWD/driver" -Version $env:VERSION
 
   android:
     needs: version

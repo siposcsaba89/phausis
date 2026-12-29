@@ -97,8 +97,8 @@
                 "CMAKE_CXX_COMPILER_TARGET": "arm64-pc-windows-msvc",
                 "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/triplets",
                 "VCPKG_TARGET_TRIPLET": "arm64-windows-release",
-                "VCPKG_MANIFEST_FEATURES": "",
-                "BUILD_UNIT_TESTS": "OFF"
+                "VCPKG_MANIFEST_FEATURES": "tests;vulkan-loader",
+                "CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE": "PRE_TEST"
             }
         },
         {

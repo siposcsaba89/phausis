@@ -34,6 +34,10 @@
             "description": "For BUILD_UNIT_TESTS",
             "dependencies": [ "gtest" ]
         },
+        "vulkan-loader": {
+            "description": "To run the tests on a computer without a graphics driver",
+            "dependencies": [ "vulkan-loader" ]
+        },
         "development": {
             "description": "For BUILD_DESKTOP_DEV",
             "dependencies": [ "mimalloc", "vulkan-validationlayers" ]

@@ -185,8 +185,13 @@ are `cmake --preset`, `cmake --build --preset` and `ctest --preset`, each with t
 ### Windows on ARM
 
 The job `windows (arm64)` cross-compiles for ARM, with the preset `release-clang-arm64`, the triplet `arm64-windows-release` in `triplets` and the component
-"MSVC ARM64/ARM64EC build tools" of Visual Studio, which the runner needs. **No test of it runs,** because the runner is an x64 computer. Try the installer on an
-ARM computer before a release. `CMakeLists.txt` makes ARM round like x64, or an edit would not find its colour profile on the other processor.
+"MSVC ARM64/ARM64EC build tools" of Visual Studio, which the runner needs. `CMakeLists.txt` makes ARM round like x64, or an edit would not find its colour
+profile on the other processor.
+
+The job `arm-test` then tries it on an ARM computer of GitHub, which counts against the allowance of the plan. `release/test_windows_arm.ps1` runs the test programs,
+installs Phausis, opens and closes its window and removes it. That computer has no graphics card, so Mesa's `lavapipe` calculates Vulkan on the processor. The job gets no
+source and no secrets, so the few tests that read the source are left out. The release does not wait for it. **It says nothing about a real graphics driver of
+Qualcomm:** try the installer on such a computer when there is one.
 
 To build it yourself, open the "x64_arm64 Cross Tools Command Prompt", set `VCPKG_ROOT`, build with `cmake --preset release-clang-arm64` and
 `cmake --build --preset release-clang-arm64`, and make the installer as below, with `/DArm64` for `ISCC.exe`.
