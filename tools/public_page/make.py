@@ -1,4 +1,5 @@
 """Writes the content of the public repository: python tools/public_page/make.py FOLDER"""
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -9,7 +10,9 @@ OWNER = 'siposcsaba89'
 REPOSITORY = OWNER + '/phausis-releases'
 R = 'https://github.com/' + REPOSITORY
 SITE = f'https://{OWNER}.github.io/phausis-releases/'
+SERVER = os.environ.get('FEEDBACK_SERVER', '')  # where tools/feedback_server runs. Without it the page has only the forms of GitHub
 ROOT = Path(__file__).resolve().parents[2]
+KINDS = ('problem', 'camera', 'idea')
 
 
 def items(l, t):
@@ -44,12 +47,88 @@ def top(d, kind):
 <nav class="bar"><div class="wrap"><a class="home" href="{start or '#'}"><img src="pictures/icon.svg" width="34" height="34" alt="">Phausis RAW</a>{items(d['nav'],'<a class="wide" href="'+start+'#{}">{}</a>')}<a class="wide" href="manual/{g('lang')}.html">{g('n_manual')}</a><a href="{start}#download">{g('n_dl')}</a><a href="{g('feedback')}">{g('n_feedback')}</a><a href="{other}" lang="{g('other')}" hreflang="{g('other')}">{g('othername')}</a></div></nav>'''
 
 
-def cards(d):
+def github(d):
     g = d.get
     return f'''<p class="note">{g('n_account')}</p>
 <div class="three">{items(d['write'], '<div><h3>{0}</h3><p>{1}</p><p class="act"><a class="button" data-form href="' + R + '/issues/new?template={3}">{2}</a></p></div>')}</div>
 <p class="note">{g('n_write')}</p>
 <p class="note">{g('n_beta')} <a href="{R}/issues">{g('b_known')}</a></p>'''
+
+
+def cards(d):
+    g = d.get
+    if not SERVER:
+        return github(d)
+    kinds = [(*card, kind) for card, kind in zip(d['write'], KINDS)]
+    return f'''<div class="three">{items(kinds, '<div><h3>{0}</h3><p>{1}</p><p class="act"><a class="button" href="' + g('feedback') + '#kind={4}">{2}</a></p></div>')}</div>
+<p class="note">{g('n_form')} <a href="{R}/issues">{g('b_known')}</a></p>'''
+
+
+def form(d):
+    g = d.get
+    return f'''<form class="form">
+<fieldset><legend>{g('f_kind')}</legend>{items(list(zip(KINDS, (card[0] for card in d['write']))), '<label><input type="radio" name="kind" value="{0}" required> {1}</label>')}</fieldset>
+<label>{g('f_text')}<textarea name="text" rows="7" maxlength="10000" required></textarea></label>
+<label>{g('f_camera')}<input name="camera" maxlength="200" placeholder="Canon EOS 77D"></label>
+<label>{g('f_files')}<input name="files" type="file" multiple><small>{g('f_files_note')}</small></label>
+<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<p class="known"></p>
+<p class="note">{g('f_privacy')}</p>
+<p><button class="button">{g('f_send')}</button></p>
+<p class="state" role="status"></p>
+</form>
+<details><summary>{g('f_github')}</summary>
+{github(d)}
+</details>
+<script>
+const form = document.querySelector('.form'), state = form.querySelector('.state'), button = form.querySelector('button');
+const started = new URLSearchParams(location.hash.slice(1));
+const chosen = [...form.elements.kind].find(input => input.value === started.get('kind'));
+if (chosen)
+    chosen.checked = true;
+const endings = /[.](cr2|cr3|nef|nrw|arw|srf|sr2|raf|orf|ori|rw2|rwl|raw|pef|dng|jpe?g|png|webp|tiff?|zip|json)$/i;
+let report = '', number = '', sent = new Set();
+const send = (method, path, body, headers, progress) => new Promise((done, failed) => {{
+    const request = new XMLHttpRequest();
+    request.open(method, '{SERVER}' + path);
+    for (const [name, value] of Object.entries(headers))
+        request.setRequestHeader(name, value);
+    if (progress)
+        request.upload.onprogress = event => progress(event.loaded / event.total);
+    request.onload = () => request.status === 200 ? done(JSON.parse(request.responseText)) : failed(request.status);
+    request.onerror = () => failed(0);
+    request.send(body);
+}});
+form.addEventListener('submit', async event => {{
+    event.preventDefault();
+    const files = [...form.elements.files.files];
+    if (files.length > 5 || files.some(file => file.size > 200 * 1048576 || !file.size || !endings.test(file.name))) {{
+        state.textContent = '{g('f_bad_files')}';
+        return;
+    }}
+    button.disabled = true;
+    state.textContent = '{g('f_sending')}';
+    try {{
+        if (!report) {{
+            const fields = Object.fromEntries(['kind', 'text', 'camera', 'website'].map(name => [name, form.elements[name].value]));
+            for (const name of ['version', 'computer'])
+                fields[name] = (started.get(name) ?? '').slice(0, 100 * (name === 'version' ? 1 : 3));
+            fields.language = document.documentElement.lang;
+            ({{ report, number }} = await send('POST', '/report', JSON.stringify(fields), {{ 'Content-Type': 'application/json' }}));
+        }}
+        for (const file of files.filter(file => !sent.has(file))) {{
+            await send('PUT', '/file', file, {{ 'X-Report': report, 'X-Name': encodeURIComponent(file.name).replaceAll('%', '_'), 'Content-Type': 'application/octet-stream' }},
+                part => state.textContent = file.name + ': ' + Math.round(part * 100) + ' %');
+            sent.add(file);
+        }}
+        form.replaceChildren(state);
+        state.textContent = '{g('f_done')} ' + number;
+    }} catch (status) {{
+        state.textContent = report ? '{g('f_files_failed')}' : status === 429 ? '{g('f_many')}' : '{g('f_failed')}';
+        button.disabled = false;
+    }}
+}});
+</script>'''
 
 
 def footer(d):
@@ -65,8 +144,7 @@ def feedback(d):
     return f'''{top(d, 'feedback')}
 <main id="main"><section class="water"><div class="wrap">
 <h1>{g('h_feedback')}</h1><p class="lead">{g('p_feedback')}</p>
-<p class="known"></p>
-{cards(d)}
+{form(d) if SERVER else '<p class="known"></p>' + github(d)}
 </div></section></main>
 {footer(d)}
 <script>

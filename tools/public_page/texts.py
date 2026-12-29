@@ -1,5 +1,11 @@
 ENGLISH = dict(
-lang='en',file='index.html',feedback='feedback.html',otherfeedback='feedback-hu.html',skip='To the content',n_manual='Manual',n_feedback='Feedback',
+lang='en',file='index.html',feedback='feedback.html',otherfeedback='feedback-hu.html',skip='To the content',n_form='You need no account. Only I can read what you send. You can write in English or Hungarian.',
+f_kind='What is it about?',f_text='What happened, or what would you like?',f_camera='Camera, if it is about a photo',f_files='Photos, screenshots or the report file',
+f_files_note='Up to 5 files with 200 MB each. For a photo that looks wrong, the raw file helps most. The report file is the ZIP on your desktop.',
+f_privacy='The form asks for no name or address, so please don’t write any into it. Choose photos without people. A raw file can also hold the place where it was taken, the number of your camera and the name you set in it. I, Csaba Sipos, use what you send only to improve Phausis and never publish your files. They are on a rented server in the EU and are deleted there after 30 days, and my copies when the matter is closed. Want it deleted earlier? Send me the number you get after sending.',
+f_send='Send',f_sending='Sending…',f_done='Thank you! It has arrived. Its number is',f_bad_files='Please choose at most 5 files: raw files, pictures or ZIP files with up to 200 MB each.',
+f_failed='It could not be sent. Your text is still here, so please try again later.',f_many='Too many reports came in. Please try again in an hour.',
+f_files_failed='Your text has arrived, but not all files. Press Send to try them again.',f_github='Rather write in public? Use GitHub',n_manual='Manual',n_feedback='Feedback',
 h_feedback='What did you find?',p_feedback='A fault, a camera with wrong colours, or an idea: choose what fits best. You don’t need technical words.',known='The form gets this from Phausis:',
 n_account='The forms are on GitHub, and you need a free account there. Make it first, then come back to this page.',
 b_other='For Windows and Linux',b_sum='Checksum of this file',
@@ -55,7 +61,13 @@ faq=[('Does it cost anything?','No. The beta is free, also for paid photo work. 
 lic='Free to use on your own devices, also for paid photo work.',licfile='LICENCE.txt',lictext='Read the licence',foot='© 2026 Csaba Sipos. The photos on this page are my own and may not be used elsewhere.')
 
 HUNGARIAN = dict(
-lang='hu',file='hu.html',feedback='feedback-hu.html',otherfeedback='feedback.html',skip='Ugrás a tartalomhoz',n_manual='Útmutató',n_feedback='Visszajelzés',
+lang='hu',file='hu.html',feedback='feedback-hu.html',otherfeedback='feedback.html',skip='Ugrás a tartalomhoz',n_form='Nem kell hozzá fiók. Csak én olvashatom, amit küldesz. Magyarul és angolul is írhatsz.',
+f_kind='Miről szól?',f_text='Mi történt, vagy mit szeretnél?',f_camera='Fényképezőgép, ha fotóról van szó',f_files='Fotók, képernyőképek vagy a jelentésfájl',
+f_files_note='Legfeljebb 5 fájl, egyenként 200 MB. Ha egy fotó rosszul néz ki, a nyers fájl segít a legtöbbet. A jelentésfájl az asztalodon lévő ZIP.',
+f_privacy='Az űrlap nem kér nevet vagy címet, ezért kérlek, ne is írj bele ilyet. Olyan fotót válassz, amelyen nincsenek emberek. A nyers fájlban benne lehet a felvétel helye, a géped száma és a gépben beállított név is. Amit küldesz, azt én, Sipos Csaba, csak a Phausis javítására használom, a fájljaidat soha nem teszem közzé. Bérelt, EU-ban lévő szerverre kerülnek, ahonnan 30 nap után törlődnek, a saját másolataimat pedig az ügy lezárása után törlöm. Szeretnéd, hogy előbb töröljem? Küldd el a számot, amelyet küldés után kapsz.',
+f_send='Küldés',f_sending='Küldés…',f_done='Köszönöm! Megérkezett. A száma:',f_bad_files='Legfeljebb 5 fájlt válassz: nyers fájlokat, képeket vagy ZIP-fájlokat, egyenként legfeljebb 200 MB-tal.',
+f_failed='Nem sikerült elküldeni. A szöveged még itt van, próbáld meg később újra.',f_many='Túl sok jelentés érkezett. Próbáld újra egy óra múlva.',
+f_files_failed='A szöveged megérkezett, de nem minden fájl. A Küldés gombbal újra megpróbálhatod.',f_github='Inkább nyilvánosan írnál? Használd a GitHubot',n_manual='Útmutató',n_feedback='Visszajelzés',
 h_feedback='Mit találtál?',p_feedback='Egy hiba, egy gép rossz színekkel vagy egy ötlet: válaszd azt, amelyik a legjobban illik rá. Nem kellenek hozzá szakszavak.',known='Ezt az űrlap a Phausistól kapja:',
 n_account='Az űrlapok a GitHubon vannak, ingyenes fiók kell hozzájuk. Előbb azt hozd létre, aztán gyere vissza erre az oldalra.',
 b_other='Windowsra és Linuxra',b_sum='A fájl ellenőrző összege',

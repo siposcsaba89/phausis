@@ -1,0 +1,32 @@
+[Unit]
+Description=Problems and ideas for Phausis
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/phausis-feedback/server.py
+DynamicUser=yes
+StateDirectory=phausis-feedback
+StateDirectoryMode=0700
+EnvironmentFile=-/etc/phausis-feedback.env
+Restart=on-failure
+MemoryMax=256M
+TasksMax=64
+CPUQuota=50%
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
