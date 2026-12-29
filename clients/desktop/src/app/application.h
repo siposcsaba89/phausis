@@ -28,6 +28,7 @@
 #include "app/large_view.h"
 #include "app/main_loop.h"
 #include <app/group_tasks.h>
+#include <app/touch_gallery.h>
 #include <app/layout_tasks.h>
 #include "app/mark_tasks.h"
 #include "app/next_photo.h"
@@ -138,6 +139,7 @@ public:
     const Shared & shared() const { return *m_shared; }
     LargeView & large() { return *m_large; }
     SideBySideView & sideBySide() { return *m_side_by_side; }
+    TouchGallery & touchGallery() { return *m_touch_gallery; }
     bool isInGallery() const { return m_in_gallery; }
     Tool tool() const { return m_tool; }
     const View & view() const { return m_view; }
@@ -209,6 +211,9 @@ private:
     void pressLarge(model::Point point) override;
     void turnWheelOnLarge(float steps, model::Point point) override;
     void clickFilterStar(int star) override;
+    void sortBy(const std::string & order) override;
+    void clickGroup(int photo, GroupClick click) override;
+    void clickBeside(const std::string & name, const Rml::Element & button, float x) override;
     void search(const std::string & text) override;
     void leaveSearch() override;
 
@@ -253,6 +258,13 @@ private:
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
     bool finishEdits();
     void openContextMenu(model::Point point, bool with_finger);
+    /// One step up, as with the button of Android. From the gallery itself the program goes to the background.
+    void goBack();
+    /// To the large view, when the editor was opened from there.
+    void leaveEditor();
+    void nameKeys();
+    /// After the pointer has gone over a photo that fits into its area.
+    void swipeTo(model::Point end);
     /// The open photo was moved or removed and the next document is being read, so the old picture stays for a moment.
     bool isWaitingForPhoto();
     void stopPointer();
@@ -340,6 +352,7 @@ private:
     PanelTasks * m_panel = nullptr;
     MarkTasks * m_marks = nullptr;
     GroupTasks * m_groups = nullptr;
+    TouchGallery * m_touch_gallery = nullptr;
     FilterTasks * m_filters = nullptr;
     ExportDialog * m_export = nullptr;
     FileTasks * m_files = nullptr;
@@ -375,6 +388,8 @@ private:
     Tool m_tool = Tool::None;
     std::optional<model::Point> m_pick; /// the pressed point of a tool that takes clicks, until the pointer moves away from it
     bool m_hides_bars = false;
+    bool m_was_large = false; /// before the editor was opened
+    std::optional<model::Point> m_swipe_start;
     std::string m_help;
     std::string m_slider; /// that the pointer moves, or empty
     LabelTimer m_label;

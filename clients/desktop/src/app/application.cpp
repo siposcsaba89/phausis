@@ -21,6 +21,7 @@
 #include "app/language_tasks.h"
 #include "app/look_tasks.h"
 #include <app/memory_tasks.h>
+#include <app/touch_gallery.h>
 #include <app/touch_tasks.h>
 #include <app/work_tasks.h>
 #include "app/resources.h"
@@ -53,6 +54,7 @@ constexpr float WHEEL_ZOOM = 1.25f;
 constexpr float PICK_RADIUS = 5.0f; /// dp
 constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
 constexpr float SMALLEST_ZOOM_FRAME = 8.0f; /// dp
+constexpr float SWIPE_DISTANCE = 60.0f; /// dp
 constexpr double NEVER = std::numeric_limits<double>::infinity();
 
 double now()
@@ -138,6 +140,8 @@ void Application::useLayout()
 {
     logging::fact("Layout of the window: " + std::string(layout().name));
     m_dialogs->useLargeTargets(layout().for_touch);
+    if (m_explorer)
+        m_explorer->useTouch(layout().for_touch);
     refreshSize();
 }
 
@@ -179,7 +183,7 @@ model::Result<void> Application::start()
         m_options.layout = isLayoutChoice(m_settings->now().layout) ? m_settings->now().layout : AUTOMATIC_LAYOUT;
     m_texts.choose(bestLanguage(m_texts, m_options.language));
     m_keys = KeyTable(m_settings->now().keys);
-    putKeys(m_texts, m_keys);
+    nameKeys();
     logging::fact("Language of the window: " + m_texts.language());
 
     auto lock = common::DataLock::take();
@@ -282,7 +286,7 @@ void Application::startCore(common::DataLock lock)
     m_explorer = std::make_unique<Explorer>(*m_workspace, *m_settings, m_texts,
         Explorer::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
             .on_folders = [this] {
-                if (m_in_gallery && !isGalleryCovered() && m_explorer->settings().folders_shown)
+                if (m_in_gallery && !isGalleryCovered() && m_explorer->isShown())
                     m_reasons.add(DrawReason::Gallery);
             },
             .show = [this](const std::filesystem::path & folder) { showFolder(folder); },
@@ -310,6 +314,7 @@ void Application::startCore(common::DataLock lock)
             .folders = [files = m_options.files](const std::filesystem::path & folder) { return system::folderNames(*files, folder); }});
     m_photo_data = std::make_unique<PhotoData>(*m_workspace, [this] { m_reasons.add(DrawReason::Gallery); });
     m_explorer->attach(*m_gallery, m_ui->gallery(), m_ui->document());
+    m_explorer->useTouch(layout().for_touch);
     m_progress = std::make_unique<JobProgress>(*m_workspace, *m_dialogs, [this] { m_reasons.add(DrawReason::Gallery); });
     m_steps = std::make_unique<ChangeSteps>(*m_workspace, *m_progress,
         ChangeSteps::Callbacks{.on_change = [this] { m_reasons.add(DrawReason::Gallery); },
@@ -332,6 +337,7 @@ void Application::startCore(common::DataLock lock)
         .tell = [this](Message message) { m_editor->showNotice(std::move(message)); },
         .is_in_gallery = [this] { return m_in_gallery; },
         .is_large = [this] { return isGalleryCovered(); },
+        .is_for_touch = [this] { return layout().for_touch; },
         .on_mark = [this](const core::MarkPatch & patch) { m_large->marked(patch); },
         .finish_edits = [this] { return finishEdits(); },
         .choose_folder = [this](const auto & start, auto chosen) {
@@ -394,6 +400,7 @@ void Application::startParts()
         addPart<WorkTasks>(m_wake_up.signal());
     m_large = &addPart<LargeView>(*m_graphics, m_map, m_wake_up.signal());
     m_side_by_side = &addPart<SideBySideView>(*m_graphics, *m_large, *m_marks, m_map, m_wake_up.signal());
+    m_touch_gallery = &addPart<TouchGallery>(TouchGallery::Others{*m_large, *m_groups, *m_files, settings, presets});
 }
 
 void Application::run()
@@ -415,10 +422,18 @@ void Application::takeKeys()
     m_shared->reload_window();
 }
 
+void Application::nameKeys()
+{
+    if (layout().for_touch)
+        putMenuNames(m_texts);
+    else
+        putKeys(m_texts, m_keys);
+}
+
 void Application::reloadWindow()
 {
     m_window_is_outdated = false;
-    putKeys(m_texts, m_keys);
+    nameKeys();
     m_label.dismiss();
     const bool is_loaded = m_ui->reload(layout());
     m_layouts->loaded(is_loaded);
@@ -677,7 +692,7 @@ void Application::openLastFolder()
 void Application::updatePhotoData()
 {
     const int photo = m_gallery->current();
-    const bool is_wanted = m_in_gallery ? m_explorer->settings().info_shown : isOnlyShown();
+    const bool is_wanted = m_in_gallery ? m_explorer->isInfoShown() || (isLarge() && layout().for_touch) : isOnlyShown();
     const bool is_shown = is_wanted && m_gallery->positionOf(photo) >= 0;
     m_photo_data->show(is_shown ? &m_gallery->photos()[size_t(photo)].stamp : nullptr);
     m_photo_data->update();
@@ -687,6 +702,8 @@ void Application::clickPhoto(int photo, PhotoClick click)
 {
     if (m_gallery->positionOf(photo) < 0) // the cells still show the folder before
         return;
+    if (layout().for_touch)
+        return m_touch_gallery->tap(photo);
     switch (click)
     {
     case PhotoClick::Select: m_gallery->visit(photo); break;
@@ -706,7 +723,7 @@ void Application::clickTile(int tile, PhotoClick click)
 {
     if (tile >= int(m_gallery->tiles().size()))
         return;
-    if (click == PhotoClick::Open)
+    if (click == PhotoClick::Open || layout().for_touch)
         openFolder(std::filesystem::path(m_gallery->tiles()[size_t(tile)].path));
     else
         m_gallery->visitTile(tile);
@@ -714,7 +731,7 @@ void Application::clickTile(int tile, PhotoClick click)
 
 void Application::clickDay(const PhotoDay & day, bool adds)
 {
-    m_gallery->selectDay(day, adds);
+    layout().for_touch ? m_touch_gallery->tapDay(day) : m_gallery->selectDay(day, adds);
 }
 
 void Application::clickStar(int photo, int star)
@@ -748,12 +765,30 @@ void Application::pressLarge(model::Point point)
         return;
     if (!shownView().isFit())
         m_panning = m_pick;
+    else if (isLarge() && layout().for_touch)
+        m_swipe_start = point;
 }
 
 void Application::turnWheelOnLarge(float steps, model::Point point)
 {
     const double factor = std::pow(WHEEL_ZOOM, steps);
     isSideBySide() ? m_side_by_side->zoomBy(factor, point) : m_large->zoomBy(factor, point);
+}
+
+void Application::sortBy(const std::string & order)
+{
+    m_filters->sortBy(order);
+}
+
+void Application::clickGroup(int photo, GroupClick click)
+{
+    if (m_gallery->positionOf(photo) >= 0)
+        m_touch_gallery->tapGroup(photo, click);
+}
+
+void Application::clickBeside(const std::string & name, const Rml::Element & button, float x)
+{
+    m_side_by_side->pressButton(name, button, x);
 }
 
 void Application::clickFilterStar(int star)
@@ -790,6 +825,7 @@ void Application::openNeighbour(int step)
 void Application::showGallery()
 {
     m_show_opened = false;
+    m_was_large = false;
     m_side_by_side->leave();
     m_large->close();
     if (m_in_gallery)
@@ -810,7 +846,10 @@ void Application::showEditor()
         return;
     m_ui->leaveTextField();
     if (m_gallery->current() >= 0)
+    {
+        m_was_large = isLarge() && layout().for_touch;
         return openPhoto(m_gallery->current());
+    }
     m_in_gallery = false;
     m_reasons.add(DrawReason::Gallery);
 }
@@ -919,11 +958,11 @@ WindowContent Application::content() const
     content.slider = controlNamed(content, m_slider);
     content.fine = controlNamed(content, m_help);
     content.in_gallery = m_in_gallery;
-    content.folders_shown = m_explorer->settings().folders_shown;
-    content.info_shown = m_explorer->settings().info_shown;
-    if (m_in_gallery ? content.info_shown && !isGalleryCovered() : content.is_jpeg)
+    content.folders_shown = m_explorer->isShown();
+    content.info_shown = m_explorer->isInfoShown();
+    if (m_in_gallery ? content.info_shown && (!isGalleryCovered() || (isLarge() && layout().for_touch)) : content.is_jpeg)
         describePhotoData(content, m_texts, *m_gallery, *m_photo_data);
-    if (isLarge() && content.info_shown && m_gallery->positionOf(m_gallery->current()) >= 0)
+    if (isLarge() && (content.info_shown || layout().for_touch) && m_gallery->positionOf(m_gallery->current()) >= 0)
     {
         const GalleryPhoto & photo = m_gallery->photos()[size_t(m_gallery->current())];
         content.large_date = photo.capture_time ? m_texts.date(*photo.capture_time) : std::string();
@@ -981,7 +1020,7 @@ void Application::prepare()
         m_editor->dismissNotice();
     m_explorer->prepare();
     m_dialogs->update();
-    if (const bool hides_bars = layout().for_touch && (!m_in_gallery || isLarge()); std::exchange(m_hides_bars, hides_bars) != hides_bars)
+    if (const bool hides_bars = layout().for_touch && (!m_in_gallery || isGalleryCovered()); std::exchange(m_hides_bars, hides_bars) != hides_bars)
         system::showBars(!hides_bars);
     m_shown_save_state = m_editor->saveState();
     m_ui->show(content());
@@ -1159,8 +1198,10 @@ void Application::handle(SDL_Event & event)
             finishZoomFrame();
             if (m_pick && !isGalleryCovered())
                 photoTool().click(*m_pick);
-            else if (m_pick && event.button.clicks <= 1)
+            else if (m_pick && (layout().for_touch ? event.button.clicks == 2 : event.button.clicks <= 1))
                 isSideBySide() ? m_side_by_side->click() : m_large->click();
+            else if (m_swipe_start)
+                swipeTo({event.button.x * SDL_GetWindowPixelDensity(m_window.get()), event.button.y * SDL_GetWindowPixelDensity(m_window.get())});
             stopPointer();
         }
         [[fallthrough]];
@@ -1223,6 +1264,12 @@ void Application::handle(SDL_Event & event)
 void Application::handleKey(SDL_Event & event)
 {
     hideLabel();
+    if (event.key.key == SDLK_AC_BACK)
+    {
+        if (!event.key.repeat)
+            goBack();
+        return m_reasons.add(DrawReason::Key);
+    }
     if (m_dialogs->isOpen())
     {
         if (!m_dialogs->pressKey(event.key))
@@ -1312,6 +1359,7 @@ void Application::stopPointer()
         m_reasons.add(DrawReason::Zoom);
     m_panning.reset();
     m_pick.reset();
+    m_swipe_start.reset();
 }
 
 void Application::takeHold()
@@ -1391,8 +1439,23 @@ void Application::endPinch()
     m_reasons.add(DrawReason::Zoom);
 }
 
+void Application::swipeTo(model::Point end)
+{
+    const float right = end.x - m_swipe_start->x, down = end.y - m_swipe_start->y;
+    if (isLarge() && std::abs(right) >= SWIPE_DISTANCE * windowScale() && std::abs(right) > 1.5f * std::abs(down))
+        act(right < 0.0f ? Action("large_next") : Action("large_previous"));
+}
+
 bool Application::holdFinger(model::Point point)
 {
+    if (const int photo = layout().for_touch && m_in_gallery && !isGalleryCovered() && !m_dialogs->isOpen() ?
+            m_ui->gallery().photoAt(m_ui->context().GetElementAtPoint({point.x, point.y})) : -1;
+        photo >= 0 && m_gallery->positionOf(photo) >= 0)
+    {
+        m_touch_gallery->hold(photo);
+        m_reasons.add(DrawReason::Pointer);
+        return true;
+    }
     openContextMenu(point, true);
     if (!m_dialogs->isMenu())
         return false;
@@ -1498,12 +1561,12 @@ void Application::addActions()
     using Behaviour = Actions::Behaviour;
     m_actions.add("open_folder", {[this] { choosePath(true); }});
     m_actions.add("open_photo", {[this] { choosePath(false); }});
-    m_actions.add("show_gallery", {.run = [this] { showGallery(); }, .is_on = [this] { return m_in_gallery; }});
+    m_actions.add("show_gallery", {.run = [this] { leaveEditor(); }, .is_on = [this] { return m_in_gallery; }});
     m_actions.add("show_editor", {.run = [this] { showEditor(); }, .is_on = [this] { return !m_in_gallery; }});
     m_actions.add("undo", {.run = [this] { undo(); },
-        .is_enabled = [this] { return m_crop->isOpen() ? m_crop->undoSetting().has_value() : m_editor->undoStep() != nullptr; }});
+        .is_enabled = [this] { return m_in_gallery ? m_steps->canUndo() : m_crop->isOpen() ? m_crop->undoSetting().has_value() : m_editor->undoStep() != nullptr; }});
     m_actions.add("redo", {.run = [this] { redo(); },
-        .is_enabled = [this] { return m_crop->isOpen() ? m_crop->redoSetting().has_value() : m_editor->redoStep() != nullptr; }});
+        .is_enabled = [this] { return m_in_gallery ? m_steps->canRedo() : m_crop->isOpen() ? m_crop->redoSetting().has_value() : m_editor->redoStep() != nullptr; }});
     m_actions.add("show_history", {.run = [this] { showHistory(); }, .is_enabled = [this] { return canShowHistory(); }});
     m_actions.add("cancel", {[this] { cancel(); }});
     m_actions.add("dismiss_notice", {[this] { m_editor->dismissNotice(); }});
@@ -1514,7 +1577,10 @@ void Application::addActions()
     m_actions.add("close", {[this] { m_running = false; }});
 
     m_actions.add("search", {[this] {
+        if (m_in_gallery && m_touch_gallery->closeSearch())
+            return;
         showGallery();
+        m_touch_gallery->startSearch();
         prepare();
         m_ui->focusSearch();
     }});
@@ -1684,6 +1750,42 @@ void Application::cancel()
         m_editor->dismissNotice();
 }
 
+void Application::leaveEditor()
+{
+    const bool was_large = !m_in_gallery && m_was_large;
+    showGallery();
+    if (was_large)
+        m_large->open();
+}
+
+void Application::goBack()
+{
+    if (m_dialogs->isOpen())
+    {
+        SDL_Event escape{.key = {.type = SDL_EVENT_KEY_DOWN, .key = SDLK_ESCAPE, .down = true}};
+        return handleKey(escape);
+    }
+    if (!m_help.empty())
+        return m_help.clear();
+    if (isLarge() && m_explorer->isInfoShown())
+        return m_explorer->toggleInfo();
+    if (isGalleryCovered())
+        return cancel();
+    if (m_in_gallery)
+    {
+        if (!m_touch_gallery->goBack())
+            system::goToBackground();
+        return;
+    }
+    if (m_ui->isTyping())
+        return m_ui->leaveTextField();
+    if (m_tool == Tool::Crop)
+        return leaveCrop();
+    if (m_flow->comparison().isOn() || m_flow->isUnedited() || m_tool != Tool::None)
+        return cancel();
+    leaveEditor();
+}
+
 void Application::toggleFullScreen()
 {
     const bool entering = !(SDL_GetWindowFlags(m_window.get()) & SDL_WINDOW_FULLSCREEN);
@@ -1794,7 +1896,7 @@ void Application::act(Action action)
         m_ui->gallery().endFrame(*m_gallery);
         dropZoomFrame();
     }
-    if (isSideBySide() && !worksSideBySide(action))
+    if (isSideBySide() && !worksSideBySide(action) && !(layout().for_touch && action == "undo"))
         return m_editor->showNotice(simple("notice.not_side_by_side"));
     if (isLarge() && !action.info().in_large)
         return m_editor->showNotice(simple("notice.not_in_large_view"));

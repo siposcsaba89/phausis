@@ -8,4 +8,9 @@ void showBars(bool are_shown)
 {
     android::call(are_shown ? "showBars" : "hideBars", {});
 }
+
+void goToBackground()
+{
+    android::call("goToBackground", {});
+}
 }

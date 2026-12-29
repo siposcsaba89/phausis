@@ -88,4 +88,17 @@ void putKeys(Texts & texts, const KeyTable & keys)
     add("stars", textOfStarKeys(keys), "");
     texts.setCommonValues(std::move(values));
 }
+
+void putMenuNames(Texts & texts)
+{
+    std::map<std::string, std::string, std::less<>> values;
+    for (size_t i = 0; i < Action::COUNT; ++i)
+        if (const Action action = Action::at(i); KeyTable::canChange(action))
+        {
+            values["hint." + std::string(action.info().name)] = "";
+            values["key." + std::string(action.info().name)] = texts("touch.in_menu", {{"name", nameOf(action, texts)}});
+        }
+    values["hint.stars"] = values["key.stars"] = "";
+    texts.setCommonValues(std::move(values));
+}
 }

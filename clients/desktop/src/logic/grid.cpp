@@ -7,8 +7,13 @@ namespace desktop
 {
 Grid Grid::fit(int count, float width, const GridStyle & style)
 {
-    Grid grid{.count = count, .gap = style.gap};
-    grid.columns = std::max(1, int((width + style.gap) / (style.cell_width + style.gap)));
+    const float columns = (width + style.gap) / (style.cell_width + style.gap);
+    return withColumns(count, width, style.is_nearest ? std::max(2, int(std::lround(columns))) : std::max(1, int(columns)), style);
+}
+
+Grid Grid::withColumns(int count, float width, int columns, const GridStyle & style)
+{
+    Grid grid{.count = count, .columns = columns, .gap = style.gap};
     grid.cell_width = std::max(1.0f, std::floor((width + style.gap) / float(grid.columns)) - style.gap);
     grid.cell_height = std::round(grid.cell_width * style.picture_ratio + style.text_height);
     return grid;
@@ -17,6 +22,11 @@ Grid Grid::fit(int count, float width, const GridStyle & style)
 int Grid::rows() const
 {
     return (count + columns - 1) / columns;
+}
+
+float Grid::width() const
+{
+    return std::max(0.0f, float(columns) * (cell_width + gap) - gap);
 }
 
 float Grid::height() const

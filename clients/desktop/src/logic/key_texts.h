@@ -16,4 +16,6 @@ std::string textOfStarKeys(const KeyTable & keys);
 /// For the places in the texts. {hint.undo} is the key behind the name of a button, or nothing, and {key.undo} is the key
 /// inside a sentence, or the name of the action. Needed again when the language or a key changes.
 void putKeys(Texts & texts, const KeyTable & keys);
+/// The texts name the entry of a menu instead of its key.
+void putMenuNames(Texts & texts);
 }

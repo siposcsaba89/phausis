@@ -64,6 +64,8 @@ public:
     void pinch(double factor, model::Point from, model::Point to);
     /// Where it was pressed: makes the photo the active one, or shows it at 100 % there when it was already.
     void click();
+    /// A button of one of the photos in a layout where each has its own.
+    void pressButton(std::string_view name, const Rml::Element & button, float x);
     void openMenu(model::Point place);
     void openMenuByKey();
     /// Nothing is rendered while the user runs through the photos.
@@ -135,6 +137,7 @@ private:
     uint64_t m_list = 0;
     int m_direction = 1; /// of the last Up or Down
     bool m_was_large = false;
+    std::vector<int> m_selected; /// before it was opened
     bool m_is_key_held = false;
     std::optional<uint64_t> m_assumed_memory;
     size_t m_pressed_place = 0;

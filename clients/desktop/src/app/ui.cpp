@@ -37,6 +37,9 @@ std::string firstText(const Rml::VariantList & arguments, size_t index = 0)
     return index < arguments.size() ? arguments[index].Get<Rml::String>() : std::string();
 }
 
+/// Their widths in dp, for a layout with buttons for them.
+constexpr std::pair<const char *, float> PICTURE_SIZES[] = {{"small", 170.0f}, {"medium", 222.0f}, {"large", 330.0f}};
+
 Rml::Vector2f mouseOf(const Rml::Event & event)
 {
     return {event.GetParameter("mouse_x", 0.0f), event.GetParameter("mouse_y", 0.0f)};
@@ -315,6 +318,10 @@ bool Ui::createModel()
             if (m_gallery)
                 m_gallery->setCellWidth(width.Get<float>());
         });
+    constructor.BindFunc("picture_size", [this](Rml::Variant & name) {
+        const float width = m_gallery ? m_gallery->cellWidth() : 0.0f;
+        name = Rml::String(std::ranges::min_element(PICTURE_SIZES, {}, [width](const auto & size) { return std::abs(size.second - width); })->first);
+    });
     bindEvents(constructor);
     m_model = constructor.GetModelHandle();
     return true;
@@ -401,6 +408,20 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         if (auto * stars = rmlui_dynamic_cast<StarsElement *>(event.GetCurrentElement()); stars && !stars->isSecondClick())
             m_events.clickStar(stars->starAt(mouseOf(event).x));
     });
+    bind("toggle_star", [this](Rml::Event &, const Arguments & arguments) {
+        if (!arguments.empty())
+            m_events.clickStar(arguments[0].Get<int>());
+    });
+    bind("press_beside", [this](Rml::Event & event, const Arguments & arguments) {
+        m_events.clickBeside(firstText(arguments), *event.GetCurrentElement(), mouseOf(event).x);
+    });
+    bind("sort_by", [this](Rml::Event &, const Arguments & arguments) { m_events.sortBy(firstText(arguments)); });
+    bind("choose_picture_size", [this](Rml::Event &, const Arguments & arguments) {
+        for (const auto & [name, width] : PICTURE_SIZES)
+            if (firstText(arguments) == name)
+                m_gallery->setCellWidth(width);
+        m_model.DirtyVariable("picture_size");
+    });
     bind("click_filmstrip", [this, is_second_click = false](Rml::Event & event, const Arguments &) mutable {
         if (event == Rml::EventId::Dblclick)
             is_second_click = true;
@@ -466,8 +487,10 @@ bool Ui::findElements(Rml::ElementDocument & document)
             .on_click = [this](int index, PhotoClick click) { m_events.clickPhoto(index, click); },
             .on_star = [this](int index, int star) { m_events.clickStar(index, star); },
             .on_tile = [this](int tile, PhotoClick click) { m_events.clickTile(tile, click); },
-            .on_day = [this](const PhotoDay & day, bool adds) { m_events.clickDay(day, adds); }});
+            .on_day = [this](const PhotoDay & day, bool adds) { m_events.clickDay(day, adds); },
+            .on_group = [this](int photo, GroupClick click) { m_events.clickGroup(photo, click); }});
     m_model.DirtyVariable("cell_size");
+    m_model.DirtyVariable("picture_size");
     m_photo = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("photo"));
     m_photo->attach(m_picture, m_picture_before);
     m_behind = rmlui_dynamic_cast<PhotoElement *>(document.GetElementById("behind"));

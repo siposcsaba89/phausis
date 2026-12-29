@@ -289,6 +289,8 @@ add_library(desktop_app STATIC
     src/app/layout_tasks.h
     src/app/touch_tasks.cpp
     src/app/touch_tasks.h
+    src/app/touch_gallery.cpp
+    src/app/touch_gallery.h
     src/app/look_list.cpp
     src/app/look_list.h
     src/app/look_pictures.cpp
@@ -478,6 +480,7 @@ if (BUILD_DESKTOP_DEV)
         dev/touch_tour.cpp
         dev/update_answers.h
         dev/update_checks.cpp
+        dev/gallery_tour.cpp
     )
     target_include_directories(desktop_dev PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${REPOSITORY}/submodules/core/tests)
     target_link_libraries(desktop_dev PUBLIC desktop_app ::render)

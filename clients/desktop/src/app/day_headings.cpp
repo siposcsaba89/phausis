@@ -22,7 +22,7 @@ void DayHeadings::detach()
 void DayHeadings::show(const std::vector<PhotoDay> & days, const GridSections & grid, int first_position, float height, float top,
     float bottom)
 {
-    const auto topOf = [&](const PhotoDay & day) { return grid.origin(first_position + day.first).y - height; };
+    const auto topOf = [&](const PhotoDay & day) { return grid.topOf(first_position + day.first); };
     const auto first = std::ranges::upper_bound(days, top - height, {}, topOf);
     const auto last = std::ranges::lower_bound(first, days.end(), bottom, {}, topOf);
     const size_t start = size_t(first - days.begin()), count = size_t(last - first);
@@ -30,7 +30,19 @@ void DayHeadings::show(const std::vector<PhotoDay> & days, const GridSections & 
         m_headings.push_back({m_content->AppendChild(m_pattern->Clone())});
     for (size_t i = start; i < start + m_headings.size(); ++i)
         if (Heading & heading = m_headings[i % m_headings.size()]; i < start + count)
+        {
             refresh(heading, days[i], topOf(days[i]), height);
+            if (!m_is_chosen)
+                continue;
+            const int position = first_position + days[i].first;
+            const float left = grid.leftOf(position), width = grid.widthOf(position);
+            if (std::exchange(heading.left, left) != left)
+                heading.root->SetProperty(Rml::PropertyId::Left, Rml::Property(left, Rml::Unit::PX));
+            if (std::exchange(heading.width, width) != width)
+                heading.root->SetProperty(Rml::PropertyId::Width, Rml::Property(width, Rml::Unit::PX));
+            heading.root->SetClass("single", days[i].count + days[i].hidden == 1);
+            heading.root->SetClass("chosen", m_is_chosen(days[i]));
+        }
         else
             hide(heading);
 }

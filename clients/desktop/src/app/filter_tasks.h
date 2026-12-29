@@ -30,6 +30,8 @@ public:
     bool openList(std::string_view name, Rml::Element & button) override;
     /// The same number again shows all.
     void chooseRating(int stars);
+    /// "time", "name", "rating" or "sharpness".
+    void sortBy(std::string_view name);
     void toggleFlag(core::Flag flag);
     void clear();
     void describe(WindowContent & content) const override;

@@ -6,66 +6,26 @@ body {
 }
 
 button.tool, button.tool.bare, #topbar .round { min-width: 48dp; height: 48dp; line-height: 48dp; box-sizing: border-box; border-radius: 11dp; }
-button.tool.bare, #topbar .round { text-align: center; }
-button.tool icon, #topbar .round icon { width: 20dp; height: 20dp; }
 button.quiet, .opener { height: 48dp; line-height: 48dp; min-width: 48dp; box-sizing: border-box; border-radius: 11dp; font-size: 13dp; }
 .opener icon { width: 11dp; height: 11dp; }
 .choices { border-radius: 11dp; }
 .choices button { height: 44dp; line-height: 44dp; padding: 0 12dp; border-radius: 9dp; font-size: 13dp; }
+.switch { width: 46dp; height: 28dp; border-radius: 14dp; flex-shrink: 0; }
+.switch .knob { width: 22dp; height: 22dp; left: 3dp; top: 3dp; border-radius: 11dp; }
+.switch.on .knob { left: 21dp; }
+.switched { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 48dp; line-height: 48dp; box-sizing: border-box; padding: 0 8dp; border-radius: 11dp; }
+.switched icon { width: 12dp; height: 12dp; margin-right: 16dp; }
 
 #topbar { height: 56dp; }
-#settings-button { margin-left: 0; }
 .window-buttons button { height: 56dp; line-height: 56dp; }
-.segments { padding: 2dp; margin: 0 10dp; border-radius: 11dp; }
-.segments button { height: 44dp; line-height: 44dp; min-width: 48dp; border-radius: 9dp; }
-.tools { gap: 4dp; margin: 0 4dp 0 0; }
-.search input { height: 34dp; line-height: 34dp; border-radius: 11dp; }
-
-.photos.narrowest #filters, #filters { padding: 4dp 12dp; gap: 4dp 8dp; font-size: 13dp; }
-#filters stars { width: 200dp; height: 48dp; }
-#filters .flags button, #filters #clear-filter { width: 48dp; height: 48dp; line-height: 48dp; }
-#filters .flags icon { width: 20dp; height: 20dp; }
-.footer { height: 56dp; font-size: 13dp; }
-.sorting .direction, #screen-button, #language-button { width: 48dp; height: 48dp; line-height: 48dp; margin-left: 0; }
-.sorting .direction icon { width: 14dp; height: 14dp; }
-#screen-button icon, #language-button icon { width: 20dp; height: 20dp; }
-#selection button { height: 48dp; line-height: 48dp; }
-#selection icon { width: 20dp; height: 20dp; }
-.size-slider.range, .size-slider input, .size-slider slidertrack { height: 48dp; }
-.size-slider .rail { top: 22dp; }
-.size-slider sliderbar { width: 23dp; height: 23dp; margin-top: 12dp; border-radius: 12dp; }
-.sorting .help-button { width: 32dp; height: 32dp; line-height: 32dp; border-radius: 16dp; }
-.jpegs { height: 48dp; font-size: 13dp; }
+.jpegs { height: 52dp; padding: 0 16dp; font-size: 14dp; }
+.jpegs .key { padding: 0 14dp; color: var(--accent); }
 .notice button { width: 48dp; height: 48dp; line-height: 48dp; margin: -4dp -4dp -4dp 10dp; }
 .notice icon { width: 14dp; height: 14dp; }
-.notice.in-gallery { bottom: 72dp; }
-.notice.question button { height: 48dp; line-height: 48dp; margin: -4dp 0 -4dp 10dp; }
-#info .marks stars { width: 130dp; height: 48dp; }
-#info .marks button { width: 48dp; height: 48dp; line-height: 48dp; }
-#info .marks icon { width: 20dp; height: 20dp; }
-
-.folders-head { height: 48dp; }
-.folders-head button.quiet { height: 48dp; line-height: 48dp; padding: 0 14dp; }
-.folders-head button.quiet icon { width: 20dp; height: 20dp; }
-.subfolders { height: 56dp; font-size: 13dp; }
-.subfolders .switch { width: 46dp; height: 28dp; border-radius: 14dp; }
-.subfolders .switch .knob { width: 22dp; height: 22dp; left: 3dp; top: 3dp; border-radius: 11dp; }
-.subfolders .switch.on .knob { left: 21dp; }
-
-#large-top, #beside-top { height: 56dp; }
-#large .strip, #beside .strip { height: 60dp; }
-#large .middle button, #large .side .toggle, #beside .steps button, #beside .marks button, #beside .zoom { width: 48dp; height: 48dp; line-height: 48dp; border-radius: 11dp; }
-#large .side .toggle, #beside .zoom { line-height: 46dp; }
-#large .side .toggle.zoom, #beside .zoom { width: 56dp; font-size: 14dp; }
-#large .middle stars, #beside .marks stars { width: 180dp; height: 48dp; }
-#large .middle { margin: 0 8dp; }
-#large .details, #large .parent-folder { display: none; }
-#large .middle .pick icon, #large .middle .reject icon, #large .toggle icon, #beside .marks icon { width: 20dp; height: 20dp; }
-#large .middle .step icon, #beside .steps icon { width: 16dp; height: 16dp; }
+.notice, .notice.in-gallery, .notice.beside { left: 16dp; right: 16dp; max-width: none; bottom: 16dp; }
+.notice.over-photo { left: 84dp; right: 84dp; top: 12dp; bottom: auto; }
+#notice-place.choosing .notice { bottom: 88dp; }
 @media (orientation: portrait) {
-    #topbar .mark { display: none; }
-    .search input { width: 120dp; }
-    #large .about { display: none; }
-    #large .middle { margin: 0; }
-    #large .middle stars { width: 160dp; }
+    .notice.over-photo { left: 16dp; right: 16dp; top: 68dp; }
+    #notice-place.choosing .notice { bottom: 142dp; }
 }

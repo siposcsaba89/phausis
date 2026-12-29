@@ -1,0 +1,263 @@
+#include <dev/gallery_tour.h>
+
+#include <algorithm>
+#include <app/large_view.h>
+#include <app/side_by_side_view.h>
+#include <dev/fingers.h>
+
+namespace desktop::dev
+{
+namespace
+{
+class GalleryTour
+{
+public:
+    GalleryTour(Application & application, Script & script, Report & report, std::filesystem::path folder, std::string direction, float dp) :
+        m_application(application), m_script(script), m_fingers(script), m_report(report), m_folder(std::move(folder)),
+        m_direction(std::move(direction)), m_dp(dp)
+    {
+    }
+
+    void run()
+    {
+        m_script.wheel(100.0f, m_script.middleOf(m_script.find("#gallery")));
+        save("11_gallery");
+        useFolders();
+        useMenus();
+        gallery().group({true, std::chrono::seconds(2)});
+        useBurst();
+        gallery().group({false, std::chrono::seconds(2)});
+        choose();
+        useLarge();
+        useEditor();
+    }
+private:
+    Gallery & gallery() { return m_application.gallery(); }
+
+    void check(const std::string & what, bool is_right) { m_report.check(m_direction + ", " + what, is_right); }
+
+    void save(const std::string & name)
+    {
+        m_script.settle();
+        m_script.runFor(250);
+        m_script.settle();
+        m_script.savePicture(m_folder / (name + "_" + m_direction + ".jpg"));
+    }
+
+    void back()
+    {
+        m_script.key(SDLK_AC_BACK);
+        m_script.settle();
+    }
+
+    void tap(const std::string & selector)
+    {
+        Rml::ElementList found;
+        m_application.ui().document().QuerySelectorAll(found, selector);
+        const auto element = std::ranges::find_if(found, [](Rml::Element * one) { return one->IsVisible(true); });
+        if (element == found.end())
+            return check("there is " + selector, false);
+        tap(m_script.middleOf(*element));
+    }
+
+    void tap(model::Point point)
+    {
+        m_script.runFor(550); // not a double tap
+        m_fingers.tap(point);
+        m_script.settle();
+    }
+
+    model::Point onPhoto(int photo)
+    {
+        m_script.settle();
+        Rml::Element * element = m_application.ui().gallery().elementOf(photo);
+        if (!element)
+            check("photo " + std::to_string(photo) + " is visible", false);
+        return element ? m_script.middleOf(element) : model::Point();
+    }
+
+    void hold(model::Point point)
+    {
+        m_fingers.down(FIRST, point);
+        m_script.runFor(650);
+        m_fingers.up(FIRST, point);
+        m_script.settle();
+    }
+
+    int entry(size_t position) { return gallery().entries()[position]; }
+
+    void useFolders()
+    {
+        tap("#folders-button");
+        save("20_folders");
+        check("the folders slide in", m_application.explorer().isShown());
+        Rml::ElementList rows;
+        m_script.find("#tree")->QuerySelectorAll(rows, ".folder.can-open");
+        if (!rows.empty())
+            tap(m_script.middleOf(rows.back()->QuerySelector(".arrow")));
+        save("20_folders_open");
+        back();
+        check("back closes the folders", !m_application.explorer().isShown() && !m_script.find("#folders")->IsVisible(true));
+    }
+
+    void useMenus()
+    {
+        tap("#view-button");
+        save("21_view");
+        back();
+        check("back closes the view menu", !m_script.find("#help")->IsVisible());
+        tap("#gallery-more");
+        save("22_more");
+        back();
+        check("back closes a menu", !m_application.dialogs().isMenu());
+        tap(".gallery-bar icon[name=\"search\"]");
+        m_script.type("020");
+        save("23_search");
+        check("the search finds photos", gallery().entries().size() < gallery().count() && !gallery().entries().empty());
+        back();
+        check("back ends the search", gallery().searchText().empty());
+    }
+
+    void useBurst()
+    {
+        const auto closed = std::ranges::find_if(gallery().entries(), [&](int photo) { return gallery().groupOf(photo); });
+        if (closed == gallery().entries().end())
+            return check("there is a burst", false);
+        const int photo = *closed;
+        gallery().visit(photo);
+        m_application.ui().gallery().showCursor();
+        tap(onPhoto(photo));
+        save("24_burst");
+        check("a tap opens a burst", gallery().groupOf(photo)->is_open && !m_application.large().isOpen());
+        tap(".burst .beside");
+        check("a burst side by side", m_application.sideBySide().isOpen());
+        save("25_beside");
+        const std::vector<int> shown(m_application.sideBySide().photos().shown().begin(), m_application.sideBySide().photos().shown().end());
+        Rml::ElementList places;
+        m_script.find("#beside-photos")->QuerySelectorAll(places, ".place.used");
+        tap(m_script.middleOf(places[1]->QuerySelector(".pick")));
+        check("each photo has its own marks", gallery().photos()[size_t(shown[1])].mark.flag == core::Flag::Picked &&
+            gallery().photos()[size_t(shown[0])].mark.flag == core::Flag::None);
+        tap("#beside-top icon[name=\"undo\"]");
+        check("undo of the mark", gallery().photos()[size_t(shown[1])].mark.flag == core::Flag::None);
+        tap(m_script.middleOf(places[1]->QuerySelector(".after")));
+        check("each photo has its own arrows", m_application.sideBySide().photos().shown()[1] != shown[1] &&
+            m_application.sideBySide().photos().shown()[0] == shown[0]);
+        back();
+        check("back from two photos", !m_application.sideBySide().isOpen() && m_application.isInGallery());
+        m_script.wheel(100.0f, m_script.middleOf(m_script.find("#gallery")));
+        m_script.settle();
+        gallery().toggleGroup(photo);
+    }
+
+    void choose()
+    {
+        m_script.wheel(100.0f, m_script.middleOf(m_script.find("#gallery")));
+        m_script.settle();
+        tap(".gallery-bar icon[name=\"select\"]");
+        check("the button begins with no photo", m_application.touchGallery().isChoosing() && gallery().selectedCount() == 0);
+        save("26_nothing_chosen");
+        back();
+        check("back ends choosing", !m_application.touchGallery().isChoosing());
+        hold(onPhoto(entry(0)));
+        check("a long press begins with the photo", m_application.touchGallery().isChoosing() && gallery().selectedCount() == 1);
+        tap(onPhoto(entry(1)));
+        check("a tap adds one", gallery().selectedCount() == 2);
+        hold(onPhoto(entry(4)));
+        check("a long press adds all between", gallery().selectedCount() == 5);
+        tap(".day-heading.chosen .circle");
+        const size_t count = gallery().selectedCount();
+        check("the circle of a day takes its photos away", count < 5);
+        tap(onPhoto(entry(2)));
+        save("27_chosen");
+        tap(".named.more");
+        save("28_chosen_more");
+        back();
+        const std::vector<int> chosen = gallery().selection();
+        tap(".named icon[name=\"side_by_side\"]");
+        check("the chosen photos side by side", m_application.sideBySide().isOpen());
+        back();
+        check("they are still chosen after that", m_application.touchGallery().isChoosing() && gallery().selection() == chosen);
+        back();
+        check("nothing is chosen after choosing", gallery().selectedCount() == 0 && m_application.isInGallery());
+    }
+
+    void swipe(float right)
+    {
+        const model::Point from = m_script.middleOf(m_script.find("#large-photo"));
+        m_fingers.down(FIRST, from);
+        m_fingers.move(FIRST, from, {from.x + right * m_dp, from.y});
+        m_fingers.up(FIRST, {from.x + right * m_dp, from.y});
+        m_script.settle();
+    }
+
+    void useLarge()
+    {
+        const int first = entry(1), second = entry(2);
+        tap(onPhoto(first));
+        check("a tap opens the large view", m_application.large().isOpen() && gallery().current() == first);
+        save("13_large");
+        swipe(-200.0f);
+        check("a swipe to the next photo", gallery().current() == second);
+        swipe(200.0f);
+        check("a swipe back", gallery().current() == first);
+        tap("#large-photo");
+        check("one tap does not zoom", m_application.large().view().isFit());
+        m_script.runFor(550);
+        const model::Point middle = m_script.middleOf(m_script.find("#large-photo"));
+        m_fingers.tap(middle);
+        m_fingers.tap(middle);
+        m_script.settle();
+        check("a double tap zooms", !m_application.large().view().isFit());
+        swipe(-200.0f);
+        check("no swipe while it is zoomed", gallery().current() == first);
+        tap("#large .key.on span");
+        const core::Mark before = gallery().photos()[size_t(first)].mark;
+        tap(".mark-key icon[name=\"flag\"]");
+        m_script.savePicture(m_folder / ("14_marked_" + m_direction + ".jpg"));
+        check("the next photo comes after a mark", gallery().current() == second &&
+            gallery().photos()[size_t(first)].mark.flag == core::Flag::Picked && m_script.find(".marked")->IsVisible());
+        tap(".marked .key");
+        check("undo leads back to it", gallery().current() == first && gallery().photos()[size_t(first)].mark == before);
+        tap(".star-key:last-child");
+        m_script.runFor(3700);
+        m_script.settle();
+        check("the message goes away", !m_script.find(".marked")->IsVisible());
+        tap("#large icon[name=\"undo\"]");
+        check("the undo button stays", gallery().photos()[size_t(first)].mark == before);
+        tap("#large icon[name=\"more\"]");
+        save("15_large_more");
+        back();
+        m_application.explorer().toggleInfo();
+        save("16_info");
+        back();
+        check("back closes the info", !m_application.explorer().isInfoShown() && m_application.large().isOpen());
+    }
+
+    void useEditor()
+    {
+        tap("#large icon[name=\"edit\"]");
+        m_script.waitUntil([&] { return !m_application.isInGallery(); });
+        m_script.rest();
+        back();
+        check("back from the editor to the large view", m_application.isInGallery() && m_application.large().isOpen());
+        back();
+        check("back to the gallery", !m_application.large().isOpen());
+    }
+
+    Application & m_application;
+    Script & m_script;
+    Fingers m_fingers;
+    Report & m_report;
+    std::filesystem::path m_folder;
+    std::string m_direction;
+    float m_dp;
+};
+}
+
+void tourGallery(Application & application, Script & script, Report & report, const std::filesystem::path & folder,
+    const std::string & direction, float dp)
+{
+    GalleryTour(application, script, report, folder, direction, dp).run();
+}
+}

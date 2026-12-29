@@ -78,6 +78,10 @@ public:
     virtual void pressLarge(model::Point point) = 0;
     virtual void turnWheelOnLarge(float steps, model::Point point) = 0;
     virtual void clickFilterStar(int star) = 0;
+    virtual void sortBy(const std::string & order) = 0;
+    virtual void clickGroup(int photo, GroupClick click) = 0;
+    /// On a button of one of the photos side by side, at this place from left to right.
+    virtual void clickBeside(const std::string & name, const Rml::Element & button, float x) = 0;
     virtual void search(const std::string & text) = 0;
     /// Enter or the down arrow in the search field.
     virtual void leaveSearch() = 0;

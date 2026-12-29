@@ -14,7 +14,28 @@ struct GridBlock
 
     Grid grid;
     float heading = 0.0f;
+    float left = 0.0f;
+    float footer = 0.0f;
+    bool is_beside = false; /// in the same row as the one before it. Both have only one row
 };
+
+/// Photos of the gallery that follow each other.
+struct GridStretch
+{
+    int count = 0;
+    bool starts_day = false;
+    bool is_framed = false; /// an open group
+};
+
+struct GridFrame
+{
+    float head = 0.0f;
+    float margin = 0.0f;
+};
+
+/// Small days stand next to each other in one row, and an open group has a frame around it.
+std::vector<GridBlock> denseBlocks(const std::vector<GridStretch> & stretches, float width, const GridStyle & style, float day_heading,
+    const GridFrame & frame);
 
 /// Several grids one below the other that scroll as one. The positions count the cells of all grids from top to bottom.
 class GridSections
@@ -28,6 +49,10 @@ public:
     float height() const;
     const Grid & gridOf(int position) const;
     model::Point origin(int position) const;
+    /// Of the heading above the block of this cell.
+    float topOf(int position) const;
+    float leftOf(int position) const;
+    float widthOf(int position) const;
     /// These four are like those of a grid. For a cell of the first row the heading becomes visible too.
     CellRange between(float top, float bottom) const;
     std::vector<int> touchedBy(model::Point corner, model::Point other) const;
@@ -44,6 +69,8 @@ private:
         int first_row = 0;
         float top = 0.0f; /// of the grid, below the heading
         float heading = 0.0f;
+        float left = 0.0f;
+        float footer = 0.0f;
 
         bool operator==(const Section &) const = default;
     };

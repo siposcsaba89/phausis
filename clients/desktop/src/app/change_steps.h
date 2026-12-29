@@ -39,6 +39,8 @@ public:
     /// Ctrl+Z takes it back next.
     void remember(core::GroupId group, Describe describe);
     void undo();
+    bool canUndo() const { return m_done > 0; }
+    bool canRedo() const { return m_done < m_groups.size(); }
     void redo();
     bool isIdle() const;
 private:

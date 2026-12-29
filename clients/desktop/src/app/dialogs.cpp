@@ -18,6 +18,7 @@ constexpr const char * FILE_NAME = "ui/dialogs.rml";
 constexpr const char * MODEL = "dialogs";
 constexpr const char * OPEN = "open"; /// the class of the control of a list
 constexpr float SMALLEST_LIST = 150.0f; /// dp
+constexpr float LONGEST_LIST_FOR_FINGERS = 640.0f; /// dp
 constexpr float LONGEST_LIST = 320.0f;
 constexpr float LIST_GAP = 5.0f;
 constexpr size_t ROW_HEIGHT = 22; /// dp, of a DialogList, as in dialogs.rcss
@@ -720,7 +721,8 @@ void Dialogs::measureMenu()
         SMALLEST_LIST * m_context.GetDensityIndependentPixelRatio()), Rml::Unit::PX));
     m_context.Update();
     const Rml::Vector2f size = menu->GetBox().GetSize(Rml::BoxArea::Border);
-    m_list_size = {size.x, std::min(size.y, LONGEST_LIST * m_context.GetDensityIndependentPixelRatio())};
+    const float longest = m_document->IsClassSet("touch") ? LONGEST_LIST_FOR_FINGERS : LONGEST_LIST;
+    m_list_size = {size.x, std::min(size.y, longest * m_context.GetDensityIndependentPixelRatio())};
     placeMenu();
     m_context.Update();
     if (Rml::Element * chosen = m_document->QuerySelector("#menu .on"))

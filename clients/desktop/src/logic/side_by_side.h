@@ -32,6 +32,7 @@ public:
     void choose(size_t place);
     /// The next photo in this direction without a place, for the active one. The others stay.
     std::optional<int> other(int direction) const;
+    std::optional<int> otherOf(size_t place, int direction) const;
     void exchange(int direction);
     /// The next photo without a place comes for the active one. False for the last photo, which stays.
     bool takeOut();

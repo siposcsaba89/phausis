@@ -12,8 +12,6 @@ namespace desktop
 {
 namespace
 {
-constexpr float ROW_HEIGHT = 28.0f;
-constexpr float STEP = 14.0f; /// for each folder around
 constexpr float MOST_STEPS = 0.4f; /// of the panel, so that something is left for the name
 constexpr float MOST_OF_WINDOW = 0.4f;
 
@@ -56,6 +54,9 @@ FolderView::FolderView(Rml::ElementDocument & document, const Texts & texts, Eve
     m_tip_text(textIn(m_tip->GetFirstChild()))
 {
     m_pattern = m_content->RemoveChild(m_content->GetFirstChild());
+    m_normal_row = m_viewport->GetAttribute<float>("row_height", m_normal_row);
+    m_step = m_viewport->GetAttribute<float>("step", m_step);
+    m_fixed_width = m_viewport->GetAttribute<float>("panel_width", m_fixed_width);
     for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick})
         m_viewport->AddEventListener(event, this);
     for (const Rml::EventId event : {Rml::EventId::Drag, Rml::EventId::Dblclick})
@@ -77,6 +78,11 @@ float FolderView::dp() const
 
 void FolderView::setWidth(float width)
 {
+    if (m_fixed_width > 0.0f)
+    {
+        m_width = m_fixed_width;
+        return;
+    }
     const float window = float(m_document.GetContext()->GetDimensions().x) / dp();
     width = std::round(std::clamp(width, SMALLEST_WIDTH, std::max(SMALLEST_WIDTH, window * MOST_OF_WINDOW)));
     if (std::exchange(m_width, width) != width)
@@ -89,7 +95,7 @@ bool FolderView::sync(FolderTree & tree)
     if (page <= 0.0f)
         return false;
     const int count = int(tree.rows().size());
-    const float height = std::round(ROW_HEIGHT * dp());
+    const float height = std::round(m_normal_row * dp());
     const bool new_height = std::exchange(m_row_height, height) != height;
     if (std::exchange(m_count, count) != count || new_height)
     {
@@ -174,7 +180,7 @@ void FolderView::fill(Row & row, const FolderRow & content)
     row.root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Visible));
     setPixels(*row.root, Rml::PropertyId::Top, m_row_height * float(row.index));
     setPixels(*row.root, Rml::PropertyId::PaddingLeft,
-        std::round(std::min(STEP * float(content.depth), m_width * MOST_STEPS) * dp()));
+        std::round(std::min(m_step * float(content.depth), m_width * MOST_STEPS) * dp()));
     if (const std::string label = Rml::StringUtilities::EncodeRml(content.kind == Kind::Title ? m_texts(content.label) :
         content.label); row.text->GetText() != label)
         row.text->SetText(label);

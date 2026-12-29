@@ -55,6 +55,7 @@ struct Shared
     std::function<void(Message)> tell;
     std::function<bool()> is_in_gallery;
     std::function<bool()> is_large; /// a view fills the window over the gallery, so everything is for the current photo only
+    std::function<bool()> is_for_touch; /// the layout
     std::function<void(const core::MarkPatch &)> on_mark; /// the chosen photos are getting it
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
     std::function<bool()> finish_edits;

@@ -29,6 +29,7 @@ struct GallerySettings
     bool info_shown = true; /// the data of the selected photo
     bool filmstrip_shown = true; /// the small photos in the large view
     bool next_after_mark = false; /// the large view goes on when the photo gets stars or a flag
+    bool touch_next_after_mark = true; /// the same in a layout for fingers
     float thumbnail_size = 208.0f;
     bool group_bursts = false;
     int burst_pause = 1; /// seconds between two photos of a group: 1, 2 or 5

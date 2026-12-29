@@ -1,0 +1,14 @@
+<div id="info" data-if="info_shown &amp;&amp; in_gallery &amp;&amp; !is_side_by_side">
+    <div class="info-head"><p class="name">{{info_name | rml}}</p><button class="key" data-event-click="act('toggle_info')"><icon name="dismiss"/></button></div>
+    <p class="nothing" data-if="info_name == ''">[[info.nothing]]</p>
+    <div class="states" data-if="info_edited || info_raw_jpeg || info_jpeg">
+        <span data-if="info_jpeg">[[gallery.jpeg]]</span>
+        <span data-if="info_raw_jpeg">[[gallery.raw_jpeg]]</span>
+        <span class="edited" data-if="info_edited"><icon name="edit"/>[[info.edited]]</span>
+    </div>
+    <div class="rows">
+        <div data-for="row : info_rows">
+            <div class="info-row"><span class="label">{{row.label}}</span><span class="value">{{row.value | rml}}</span></div>
+        </div>
+    </div>
+</div>

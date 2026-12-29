@@ -1,0 +1,26 @@
+<div class="scrim" data-if="in_gallery &amp;&amp; folders_shown &amp;&amp; !is_large &amp;&amp; !is_side_by_side" data-event-click="act('toggle_folders')"/>
+<div id="folders" data-class-closed="!in_gallery || !folders_shown || is_large || is_side_by_side">
+    <div class="folders-head">
+        <span class="strong">[[folders.title]]</span>
+        <button class="key" id="new-folder" data-class-off="!enabled_new_folder" data-event-click="act('new_folder')"><icon name="new_folder"/></button>
+        <button class="key" data-event-click="act('toggle_folders')"><icon name="dismiss"/></button>
+    </div>
+    <div class="choices">
+        <button data-class-on="on_show_folder" data-event-click="act('show_folder')">[[filter.folder]]</button>
+        <button id="show-all" data-class-on="on_show_all" data-event-click="act('show_all')">[[gallery.all_photos]]</button>
+    </div>
+    <button class="switched" data-class-off="!enabled_show_inside" data-event-click="act('show_inside')"><span>[[filter.show_inside]]</span><div class="switch" data-class-on="on_show_inside"><div class="knob"/></div></button>
+    <div id="tree" row_height="50" step="20" panel_width="348">
+        <div class="rows">
+            <div class="folder">
+                <div class="arrow"><icon name="next"/></div>
+                <icon class="kind" name="open"/>
+                <div class="label"/>
+                <div class="star"><icon name="star"/></div>
+            </div>
+        </div>
+    </div>
+    <button class="key raised open-other" data-event-click="act('open_folder')"><icon name="open"/><span>[[gallery.open_folder]]</span></button>
+    <div id="folder-tip"><span/></div>
+</div>
+<div id="folders-edge"/>

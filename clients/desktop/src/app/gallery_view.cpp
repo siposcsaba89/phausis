@@ -16,9 +16,6 @@ namespace desktop
 {
 namespace
 {
-constexpr float GAP = 12.0f;
-constexpr float TEXT_HEIGHT = 58.0f;
-constexpr float FOLDER_HEIGHT = 17.0f; /// the line that tells where a photo is from
 constexpr float TILE_RATIO = 0.6f;
 constexpr float TILE_TEXT_HEIGHT = 40.0f;
 /// The bar for the selected photos gives up these parts of the footer when the gallery is narrower, in dp.
@@ -30,6 +27,10 @@ constexpr float SCROLL_EDGE = 28.0f; /// dp
 constexpr float SCROLL_SPEED = 0.6f; /// dp in a millisecond at the edge itself
 constexpr float FASTEST = 5.0f; /// times SCROLL_SPEED
 constexpr float LONGEST_STEP = 50.0f; /// milliseconds
+constexpr float FILTERS_STAY = 80.0f; /// dp from the top
+constexpr float FILTERS_MOVE = 6.0f; /// dp that the user must scroll
+constexpr std::pair<const char *, GroupClick> GROUP_BUTTONS[] = {{"find-sharpest", GroupClick::FindSharpest},
+    {"beside", GroupClick::SideBySide}, {"take-apart", GroupClick::TakeApart}, {"close-group", GroupClick::Close}};
 constexpr int ROWS_AROUND = 1;
 constexpr int ROWS_AHEAD = 8;
 constexpr int ROWS_BEHIND = 3;
@@ -44,6 +45,29 @@ Rml::ElementText * textIn(Rml::Element * parent)
 void setPixels(Rml::Element & element, Rml::PropertyId property, float value)
 {
     element.SetProperty(property, Rml::Property(value, Rml::Unit::PX));
+}
+
+std::vector<GridStretch> stretchesOf(const Gallery & gallery)
+{
+    std::vector<GridStretch> stretches;
+    const auto add = [&](int first, int count, bool is_day) {
+        const PhotoGroup * last = nullptr;
+        for (int i = first; i < first + count; ++i)
+        {
+            const PhotoGroup * group = gallery.groupOf(gallery.entries()[size_t(i)]);
+            if (group && !group->is_open)
+                group = nullptr;
+            if (i == first || group != last)
+                stretches.push_back({.starts_day = is_day && i == first, .is_framed = group != nullptr});
+            ++stretches.back().count;
+            last = group;
+        }
+    };
+    for (const PhotoDay & day : gallery.days())
+        add(day.first, day.count, true);
+    if (gallery.days().empty())
+        add(0, int(gallery.entries().size()), false);
+    return stretches;
 }
 
 int versionOf(const Gallery & gallery, int photo)
@@ -74,6 +98,18 @@ void GalleryView::attach(Rml::Element & viewport)
     m_pattern = m_content->RemoveChild(m_content->GetFirstChild());
     m_tile_pattern = m_content->RemoveChild(m_content->GetFirstChild());
     m_headings.attach(*m_content);
+    const Look usual;
+    const auto number = [&](const char * name, float otherwise) { return viewport.GetAttribute<float>(name, otherwise); };
+    m_look = {.gap = number("cell_gap", usual.gap),
+        .text_height = number("cell_text", usual.text_height),
+        .folder_height = number("cell_folder", usual.folder_height),
+        .picture_ratio = number("cell_ratio", usual.picture_ratio),
+        .day_height = number("day_height", usual.day_height),
+        .frame_head = number("frame_head", usual.frame_head),
+        .frame_margin = number("frame_margin", usual.frame_margin),
+        .is_dense = viewport.HasAttribute("dense"),
+        .hides_filters = viewport.HasAttribute("hides_filters")};
+    m_group_frame_pattern = m_look.is_dense ? m_content->RemoveChild(m_content->GetFirstChild()) : nullptr;
     for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick, Rml::EventId::Mousedown})
         m_viewport->AddEventListener(event, this);
 }
@@ -89,6 +125,9 @@ void GalleryView::detach()
         m_content->RemoveChild(tile.root);
     m_cells.clear();
     m_tiles.clear();
+    for (const GroupFrame & frame : m_group_frames)
+        m_content->RemoveChild(frame.root);
+    m_group_frames.clear();
     m_headings.detach();
 }
 
@@ -115,12 +154,20 @@ GridSections GalleryView::fit(const Gallery & gallery) const
     const float width = m_content->GetBox().GetSize().x;
     const bool with_folder = gallery.showsAll() || gallery.hasSubfolders();
     GridStyle style{.cell_width = std::round(m_cell_width * dp),
-        .gap = std::round(GAP * dp),
-        .text_height = std::round((TEXT_HEIGHT + (with_folder ? FOLDER_HEIGHT : 0.0f)) * dp)};
+        .gap = std::round(m_look.gap * dp),
+        .picture_ratio = m_look.picture_ratio,
+        .text_height = std::round((m_look.text_height + (with_folder ? m_look.folder_height : 0.0f)) * dp),
+        .is_nearest = m_look.is_dense};
     GridStyle tiles = style;
     tiles.picture_ratio = TILE_RATIO;
     tiles.text_height = std::round(TILE_TEXT_HEIGHT * dp);
     std::vector<GridBlock> blocks{Grid::fit(int(gallery.tiles().size()), width, tiles)};
+    if (m_look.is_dense)
+    {
+        model::append(blocks, denseBlocks(stretchesOf(gallery), width, style, headingHeight(),
+            {std::round(m_look.frame_head * dp), std::round(m_look.frame_margin * dp)}));
+        return {blocks, style.gap};
+    }
     for (const PhotoDay & day : gallery.days())
         blocks.push_back({Grid::fit(day.count, width, style), headingHeight()});
     if (gallery.days().empty())
@@ -143,7 +190,7 @@ float GalleryView::topPadding() const
 
 float GalleryView::headingHeight() const
 {
-    return std::round(DayHeadings::HEIGHT * Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport));
+    return std::round(m_look.day_height * Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport));
 }
 
 void GalleryView::setTop(float top, bool smooth)
@@ -268,6 +315,11 @@ bool GalleryView::sync(Gallery & gallery)
         assign(m_tiles, {}, false, &GalleryView::createTile);
         assign(m_cells, {}, false, &GalleryView::createCell);
     }
+    if (m_look.is_dense)
+        m_headings.useOwnWidths([&gallery](const PhotoDay & day) {
+            const auto first = gallery.entries().begin() + day.first;
+            return std::all_of(first, first + day.count, [&](int photo) { return gallery.isSelected(photo); });
+        });
     m_headings.show(gallery.days(), m_grid, m_tile_count, headingHeight(), start, start + page);
     for (Tile & tile : m_tiles)
         if (tile.position >= 0)
@@ -275,9 +327,59 @@ bool GalleryView::sync(Gallery & gallery)
     for (Cell & cell : m_cells)
         if (cell.position >= 0)
             refreshCell(cell, gallery);
+    showGroupFrames(gallery);
+    hideFilters(m_top);
     m_was_hidden = false;
     m_was_moved = false;
     return true;
+}
+
+void GalleryView::showGroupFrames(const Gallery & gallery)
+{
+    if (!m_look.is_dense)
+        return;
+    const float dp = Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport);
+    const float head = std::round(m_look.frame_head * dp), margin = std::round(m_look.frame_margin * dp);
+    std::vector<const PhotoGroup *> open;
+    for (const Cell & cell : m_cells)
+        if (const PhotoGroup * group = cell.position >= 0 ? gallery.groupOf(cell.photo) : nullptr;
+            group && group->is_open && !std::ranges::contains(open, group))
+            open.push_back(group);
+    size_t used = 0;
+    for (const PhotoGroup * group : open)
+    {
+        if (used == m_group_frames.size())
+        {
+            Rml::Element * root = m_content->InsertBefore(m_group_frame_pattern->Clone(), m_content->GetFirstChild());
+            m_group_frames.push_back({.root = root, .number = root->QuerySelector(".number")});
+        }
+        GroupFrame & frame = m_group_frames[used++];
+        const int first = m_tile_count + gallery.positionOf(group->photos.front());
+        const Grid & grid = m_grid.gridOf(first);
+        const float top = m_grid.origin(first).y - head;
+        setPixels(*frame.root, Rml::PropertyId::Top, top);
+        setPixels(*frame.root, Rml::PropertyId::Height, head + grid.height() + margin);
+        frame.root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Visible));
+        if (std::exchange(frame.photo, group->photos.front()) != group->photos.front())
+            frame.number->SetInnerRML(m_texts.counted("gallery.count", group->photos.size()));
+    }
+    for (; used < m_group_frames.size(); ++used)
+    {
+        m_group_frames[used].photo = -1;
+        m_group_frames[used].root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Hidden));
+    }
+}
+
+void GalleryView::hideFilters(float top)
+{
+    if (!m_look.hides_filters)
+        return;
+    const float dp = Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport);
+    const float change = top - m_filters_top;
+    if (std::abs(change) < FILTERS_MOVE * dp && top > 0.0f)
+        return;
+    m_filters_top = top;
+    m_viewport->GetParentNode()->SetClass("scrolled-down", change > 0.0f && top > FILTERS_STAY * dp);
 }
 
 void GalleryView::hide(Gallery & gallery)
@@ -547,7 +649,7 @@ model::Point GalleryView::onCells(model::Point pointer) const
 void GalleryView::pressBetween(Rml::Event & event)
 {
     const Rml::Element * target = event.GetTargetElement();
-    if ((target != m_viewport && target != m_content) || event.GetParameter("button", 0) != 0)
+    if (m_look.is_dense || (target != m_viewport && target != m_content) || event.GetParameter("button", 0) != 0)
         return;
     const model::Point pointer{event.GetParameter("mouse_x", 0.0f), event.GetParameter("mouse_y", 0.0f)};
     dropFrame();
@@ -686,6 +788,14 @@ void GalleryView::ProcessEvent(Rml::Event & event)
         {
             if (event != Rml::EventId::Dblclick)
                 m_callbacks.on_day(PhotoDay(*day), toggles);
+            return;
+        }
+        if (const auto frame = std::ranges::find(m_group_frames, element, &GroupFrame::root); frame != m_group_frames.end())
+        {
+            for (const Rml::Element * clicked = event.GetTargetElement(); clicked != element; clicked = clicked->GetParentNode())
+                for (const auto & [name, click] : GROUP_BUTTONS)
+                    if (clicked->IsClassSet(name) && event != Rml::EventId::Dblclick && frame->photo >= 0)
+                        return m_callbacks.on_group(frame->photo, click);
             return;
         }
         const auto cell = std::ranges::find(m_cells, element, &Cell::root);

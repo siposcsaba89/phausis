@@ -28,6 +28,15 @@ enum class PhotoClick
     Enlarge /// on the button for the large view
 };
 
+/// The buttons in the frame around an open group.
+enum class GroupClick
+{
+    FindSharpest,
+    SideBySide,
+    TakeApart,
+    Close
+};
+
 /// The grid of the gallery, with the subfolders above the photos and headings for days. It has elements only for the visible rows and one around
 /// them, and textures for some more rows, mostly ahead in the direction of scrolling. Both are used again.
 class GalleryView final : private Rml::EventListener
@@ -42,10 +51,11 @@ public:
         std::function<void(int, int)> on_star; /// the photo and 1 to 5
         std::function<void(int, PhotoClick)> on_tile; /// Select or Open
         std::function<void(const PhotoDay &, bool)> on_day; /// true with Ctrl, which adds the photos to the selected ones
+        std::function<void(int, GroupClick)> on_group = {}; /// a photo of the group
     };
 
     /// The first child of .cells is the pattern for all cells, the second one that for the tiles, the third one that
-    /// for the headings.
+    /// for the headings. A layout for fingers has a fourth one, for the frame around an open group.
     GalleryView(Rml::Element & viewport, gpu::ThumbnailAtlas & atlas, const Texts & texts, Callbacks callbacks);
     ~GalleryView() override;
 
@@ -110,6 +120,25 @@ private:
         std::optional<std::vector<std::pair<int, gpu::ThumbnailAtlas::Place>>> shown;
     };
 
+    /// What the document says about the grid, in dp.
+    struct Look
+    {
+        float gap = 12.0f;
+        float text_height = 58.0f;
+        float folder_height = 17.0f; /// the line that tells where a photo is from
+        float picture_ratio = 0.7f;
+        float day_height = DayHeadings::HEIGHT;
+        float frame_head = 0.0f;
+        float frame_margin = 0.0f;
+        bool is_dense = false; /// small days stand next to each other, and an open group has a frame
+        bool hides_filters = false; /// while the user scrolls down
+    };
+    struct GroupFrame
+    {
+        Rml::Element * root = nullptr;
+        Rml::Element * number = nullptr;
+        int photo = -1;
+    };
     struct Frame
     {
         model::Point start; /// in .cells
@@ -123,6 +152,8 @@ private:
     };
 
     void attach(Rml::Element & viewport);
+    void showGroupFrames(const Gallery & gallery);
+    void hideFilters(float top);
     void detach();
     void ProcessEvent(Rml::Event & event) override;
     void pressBetween(Rml::Event & event);
@@ -156,6 +187,10 @@ private:
     Rml::Element * m_content = nullptr;
     Rml::ElementPtr m_pattern;
     Rml::ElementPtr m_tile_pattern;
+    Rml::ElementPtr m_group_frame_pattern;
+    std::vector<GroupFrame> m_group_frames;
+    Look m_look;
+    float m_filters_top = 0.0f;
     DayHeadings m_headings;
     ThumbnailStore m_thumbnails;
     const Texts & m_texts;

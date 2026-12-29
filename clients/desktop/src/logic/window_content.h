@@ -97,6 +97,7 @@ struct WindowContent
     std::string not_found;
     std::string sort_name;
     bool descending = true;
+    std::string sort_order; /// "time", "name", "rating" or "sharpness"
     bool sorts_by_sharpness = false;
     std::string sharpness_text; /// how much is calculated, or empty when nothing is missing
     bool is_measuring_sharpness = false;
@@ -126,6 +127,13 @@ struct WindowContent
 
     bool is_side_by_side = false; /// some photos fill the window instead of the gallery
     std::string beside_position; /// "3 of 12", of the active one, or empty when all have a place
+
+    bool is_choosing = false; /// taps choose photos, for a layout for fingers
+    int chosen_count = 0;
+    std::string chosen_text;
+    bool is_searching = false; /// the search field is open, for a layout that hides it
+    std::string marked_text; /// what the photo before has just got, or empty
+    std::string marked_sign; /// the icon for it
 
     std::string selection; /// how many photos are selected, when there are several or a closed group
     bool selects_several = false;
@@ -204,6 +212,7 @@ void forEachField(Visitor visit)
     visit("empty_gallery", &WindowContent::empty_gallery);
     visit("sort_name", &WindowContent::sort_name);
     visit("descending", &WindowContent::descending);
+    visit("sort_order", &WindowContent::sort_order);
     visit("sorts_by_sharpness", &WindowContent::sorts_by_sharpness);
     visit("sharpness_text", &WindowContent::sharpness_text);
     visit("is_measuring_sharpness", &WindowContent::is_measuring_sharpness);
@@ -232,6 +241,12 @@ void forEachField(Visitor visit)
     visit("is_side_by_side", &WindowContent::is_side_by_side);
     visit("beside_position", &WindowContent::beside_position);
     visit("rating", &WindowContent::rating);
+    visit("is_choosing", &WindowContent::is_choosing);
+    visit("chosen_count", &WindowContent::chosen_count);
+    visit("chosen_text", &WindowContent::chosen_text);
+    visit("is_searching", &WindowContent::is_searching);
+    visit("marked_text", &WindowContent::marked_text);
+    visit("marked_sign", &WindowContent::marked_sign);
     visit("selection", &WindowContent::selection);
     visit("selects_several", &WindowContent::selects_several);
     visit("info_shown", &WindowContent::info_shown);

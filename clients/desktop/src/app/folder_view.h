@@ -84,6 +84,9 @@ private:
     uint64_t m_number = 0;
     FolderRow m_top_row; /// keeps its place when rows above it come or go
     int m_top_index = 0;
+    float m_normal_row = 28.0f; /// at 100 %, like the next two
+    float m_step = 14.0f; /// for each folder around
+    float m_fixed_width = 0.0f; /// 0: the user chooses it
     float m_row_height = 0.0f;
     float m_width = 0.0f;
     std::optional<float> m_scroll_to;

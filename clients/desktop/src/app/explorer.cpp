@@ -100,6 +100,8 @@ void Explorer::show(int row)
     const FolderRow folder = m_tree.rows()[size_t(row)];
     if (folder.kind == FolderRow::Kind::Title)
         return;
+    if (m_is_for_touch && folder.is_shown && !m_gallery->showsAll())
+        return toggle();
     m_tree.setCursor(row);
     m_by_shortcut = folder.kind != FolderRow::Kind::Folder;
     m_callbacks.show(folder.path);
@@ -107,10 +109,17 @@ void Explorer::show(int row)
     m_callbacks.on_change();
 }
 
+void Explorer::useTouch(bool is_for_touch)
+{
+    m_is_drawer_open = m_is_info_open = false;
+    m_is_for_touch = is_for_touch;
+}
+
 void Explorer::toggle()
 {
-    m_settings.folders_shown = !m_settings.folders_shown;
-    if (m_settings.folders_shown)
+    bool & is_shown = m_is_for_touch ? m_is_drawer_open : m_settings.folders_shown;
+    is_shown = !is_shown;
+    if (is_shown)
         m_view->focus();
     else
         m_view->leave();
@@ -119,7 +128,8 @@ void Explorer::toggle()
 
 void Explorer::toggleInfo()
 {
-    m_settings.info_shown = !m_settings.info_shown;
+    bool & is_shown = m_is_for_touch ? m_is_info_open : m_settings.info_shown;
+    is_shown = !is_shown;
     m_callbacks.on_change();
 }
 
@@ -131,7 +141,8 @@ void Explorer::toggleFilmstrip()
 
 void Explorer::toggleNextAfterMark()
 {
-    m_settings.next_after_mark = !m_settings.next_after_mark;
+    bool & goes_on = m_is_for_touch ? m_settings.touch_next_after_mark : m_settings.next_after_mark;
+    goes_on = !goes_on;
     m_callbacks.on_change();
 }
 
@@ -325,7 +336,7 @@ void Explorer::showDrives()
 
 void Explorer::addActions(Actions & actions)
 {
-    actions.add("toggle_folders", {.run = [this] { toggle(); }, .is_on = [this] { return m_settings.folders_shown; }});
+    actions.add("toggle_folders", {.run = [this] { toggle(); }, .is_on = [this] { return isShown(); }});
     actions.add("toggle_subfolders", {.run = [this] { toggleSubfolders(); },
         .is_on = [this] { return m_settings.include_subfolders && !isDriveShown(); },
         .is_enabled = [this] { return !isDriveShown(); }});
@@ -338,9 +349,9 @@ void Explorer::addActions(Actions & actions)
         .is_enabled = [this] { return !m_gallery->showsAll(); }});
     actions.add("stop_reading", {[this] { m_gallery->stopReading(); }});
     actions.add("read_again", {[this] { m_gallery->readAgain(); }});
-    actions.add("next_after_mark", {.run = [this] { toggleNextAfterMark(); }, .is_on = [this] { return m_settings.next_after_mark; }});
+    actions.add("next_after_mark", {.run = [this] { toggleNextAfterMark(); }, .is_on = [this] { return goesOnAfterMark(); }});
     actions.add("toggle_filmstrip", {.run = [this] { toggleFilmstrip(); }, .is_on = [this] { return m_settings.filmstrip_shown; }});
-    actions.add("toggle_info", {.run = [this] { toggleInfo(); }, .is_on = [this] { return m_settings.info_shown; }});
+    actions.add("toggle_info", {.run = [this] { toggleInfo(); }, .is_on = [this] { return isInfoShown(); }});
 
     const auto go = [this](GridMove direction) {
         return Actions::Behaviour{[this, direction] {
@@ -373,7 +384,7 @@ void Explorer::addActions(Actions & actions)
 
 bool Explorer::hasKeyboard() const
 {
-    return m_view->hasFocus() && m_settings.folders_shown;
+    return m_view->hasFocus() && isShown();
 }
 
 bool Explorer::move(GridMove direction)
@@ -479,12 +490,12 @@ void Explorer::prepare()
 
 bool Explorer::sync()
 {
-    return m_settings.folders_shown && m_view->sync(m_tree);
+    return isShown() && m_view->sync(m_tree);
 }
 
 void Explorer::goTo(const fs::path & folder)
 {
-    m_settings.folders_shown = true;
+    (m_is_for_touch ? m_is_drawer_open : m_settings.folders_shown) = true;
     m_tree.goToFolder(folder);
     m_view->focus();
 }

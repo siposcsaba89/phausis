@@ -40,6 +40,11 @@ public:
     Explorer & operator=(const Explorer &) = delete;
 
     const common::GallerySettings & settings() const;
+    /// For fingers the folders and the info lie over the photos, closed at first, and the next photo comes after a mark.
+    void useTouch(bool is_for_touch);
+    bool isShown() const { return m_is_for_touch ? m_is_drawer_open : m_settings.folders_shown; }
+    bool isInfoShown() const { return m_is_for_touch ? m_is_info_open : m_settings.info_shown; }
+    bool goesOnAfterMark() const { return m_is_for_touch ? m_settings.touch_next_after_mark : m_settings.next_after_mark; }
     /// Whether the settings want the photos in the subfolders of this one too. Never those of a whole drive.
     bool includesSubfolders(const std::filesystem::path & folder) const;
     WatchFolder watch() const;
@@ -119,6 +124,9 @@ private:
     uint64_t m_list = 0;
     bool m_is_noted = true; /// the shown folder is one of the last folders
     bool m_by_shortcut = false;
+    bool m_is_for_touch = false;
+    bool m_is_drawer_open = false;
+    bool m_is_info_open = false;
 
     system::FolderWatcher m_watcher;
     std::map<std::filesystem::path, std::shared_ptr<void>> m_watches; /// one for each drive, or for each open folder

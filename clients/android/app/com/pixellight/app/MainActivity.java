@@ -18,6 +18,7 @@ import android.os.storage.StorageVolume;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -132,7 +133,12 @@ public class MainActivity extends SDLActivity {
 
     @Override
     public void onBackPressed() {
-        moveTaskToBack(true);
+        onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+        onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+    }
+
+    public void goToBackground() {
+        runOnUiThread(() -> moveTaskToBack(true));
     }
 
     @Override

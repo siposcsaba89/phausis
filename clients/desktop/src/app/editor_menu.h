@@ -4,6 +4,8 @@
 
 namespace desktop
 {
+MenuItem menuItemOf(const Shared & shared, Action action, std::string label);
+
 /// The list of a button for the rare actions of the editor, for a layout without room for them.
 class EditorMenu final : public Part
 {

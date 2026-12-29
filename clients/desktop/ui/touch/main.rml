@@ -9,23 +9,23 @@
     <link type="text/rcss" href="../folders.rcss"/>
     <link type="text/rcss" href="targets.rcss"/>
     <link type="text/rcss" href="editor.rcss"/>
+    <link type="text/rcss" href="gallery.rcss"/>
+    <link type="text/rcss" href="large.rcss"/>
 </head>
 <body data-model="window" crop_margin="34" crop_reach="30" crop_handle="30" crop_handle_width="5" curve_reach="40" curve_line_reach="30" spot_reach="24" line_margin="30">
 
 <div id="topbar" data-if="!is_large &amp;&amp; !is_side_by_side" data-class-inactive="!active" data-class-editing="!in_gallery" data-class-sliding="slider.name != ''">
-    <div class="side">
-        <button class="key" data-if="!in_gallery &amp;&amp; tool != 'crop'" data-event-click="act('show_gallery')"><icon name="back"/><span>[[topbar.gallery]]</span></button>
-        <insert file="parts/gallery_title.rml"/>
+    <insert file="touch/gallery_bar.rml"/>
+    <div class="side" data-if="!in_gallery">
+        <button class="key" data-if="!in_gallery &amp;&amp; tool != 'crop'" data-event-click="act('show_gallery')"><icon name="back"/><span>[[button.back]]</span></button>
         <div class="crumb" data-if="!in_gallery &amp;&amp; has_photo &amp;&amp; tool != 'crop'">
             <span class="strong">{{photo_name | rml}}</span>
             <span class="save" data-class-problem="save_problem">{{save_text}}</span>
         </div>
         <div class="crumb" data-if="tool == 'crop'"><span class="strong">[[tools.crop]]</span></div>
-        <div class="crumb" data-if="in_gallery ? folder_name == '' : !has_photo"><span class="strong">PixelLight</span></div>
+        <div class="crumb" data-if="!has_photo"><span class="strong">PixelLight</span></div>
     </div>
-    <div data-if="in_gallery"><insert file="parts/segments.rml"/></div>
-    <div class="side end">
-        <insert file="parts/gallery_tools.rml"/>
+    <div class="side end" data-if="!in_gallery">
         <div class="key-row" data-if="!in_gallery &amp;&amp; !is_jpeg &amp;&amp; tool != 'crop'">
             <button class="key" id="presets-button" data-class-off="!can_change" data-event-click="open_list('presets')"><icon name="presets"/><span class="name">[[topbar.presets]]</span></button>
             <button class="key" id="history-button" data-class-off="!enabled_show_history" data-event-click="act('show_history')"><icon name="history"/></button>
@@ -33,9 +33,8 @@
             <button class="key" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="name">[[topbar.export]]</span></button>
         </div>
         <button class="key" data-if="!in_gallery &amp;&amp; tool != 'crop'" data-event-click="open_list('editor_more')"><icon name="more"/></button>
-        <div class="key-row" data-if="in_gallery"><insert file="parts/program_buttons.rml"/></div>
-        <insert file="parts/window_buttons.rml"/>
     </div>
+    <insert file="parts/window_buttons.rml"/>
 </div>
 
 <div id="content">
@@ -142,15 +141,19 @@
     </div>
 </div>
 
-<insert file="parts/library.rml"/>
-<insert file="parts/large.rml"/>
-<insert file="parts/beside.rml"/>
+<insert file="touch/gallery.rml"/>
+<insert file="touch/large.rml"/>
+<insert file="touch/beside.rml"/>
+<insert file="touch/info.rml"/>
+<div id="notice-place" data-class-choosing="is_choosing">
 <insert file="parts/notice.rml"/>
+</div>
 </div>
 
 <div id="zoom-frame" class="drag-frame"/>
+<insert file="touch/folders.rml"/>
 <div id="label" class="popup"/>
-<div id="help" class="popup" data-if="help != ''">
+<div id="help" class="popup" data-class-wide="help == 'view'" data-if="help != ''">
     <insert file="parts/help_texts.rml"/>
     <div data-if="fine.name != ''">
         <p>{{fine.label}}</p>
@@ -172,6 +175,23 @@
             <div><button data-class-on="on_count_visible" data-event-click="act('count_visible')">[[editor.visible_part]]</button></div>
         </div>
         <insert file="touch/clipping.rml"/>
+    </div>
+    <div class="view-menu" data-if="help == 'view'">
+        <p class="strong">[[gallery.sort]]</p>
+        <div class="choices">
+            <div><button data-class-on="sort_order == 'time'" data-event-click="sort_by('time')">[[gallery.sort_time]]</button></div>
+            <div><button data-class-on="sort_order == 'name'" data-event-click="sort_by('name')">[[gallery.sort_name]]</button></div>
+            <div><button data-class-on="sort_order == 'rating'" data-event-click="sort_by('rating')">[[gallery.sort_rating]]</button></div>
+            <div><button data-class-on="sort_order == 'sharpness'" data-event-click="sort_by('sharpness')">[[gallery.sort_sharpness]]</button></div>
+        </div>
+        <button class="switched" data-event-click="act('reverse_order')"><span>[[gallery.reverse_tip]]</span><icon name="down" data-if="descending"/><icon name="up" data-if="!descending"/></button>
+        <button class="switched" data-class-off="!enabled_group_photos" data-event-click="act('group_photos')"><span>[[filter.group_bursts]]</span><div class="switch" data-class-on="on_group_photos"><div class="knob"/></div></button>
+        <p class="strong">[[touch.picture_size]]</p>
+        <div class="choices">
+            <div><button data-class-on="picture_size == 'small'" data-event-click="choose_picture_size('small')">[[touch.small]]</button></div>
+            <div><button data-class-on="picture_size == 'medium'" data-event-click="choose_picture_size('medium')">[[touch.medium]]</button></div>
+            <div><button data-class-on="picture_size == 'large'" data-event-click="choose_picture_size('large')">[[touch.large]]</button></div>
+        </div>
     </div>
 </div>
 <div class="slider-value" data-if="slider.name != ''">{{slider.label}}<div>{{slider.text}}</div></div>

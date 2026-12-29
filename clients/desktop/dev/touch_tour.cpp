@@ -2,6 +2,7 @@
 #include <cmath>
 #include <format>
 #include <dev/fingers.h>
+#include <dev/gallery_tour.h>
 #include <dev/report.h>
 
 namespace desktop::dev
@@ -43,17 +44,9 @@ public:
         m_script.key(SDLK_ESCAPE);
         m_script.settle();
         tap(".panel-head .below, .panel-head .beside");
-        tap("#topbar .key icon[name=\"back\"]");
-        m_report.check(m_direction + ", back to the gallery", m_application.isInGallery());
-        save("11_gallery");
-        useFolders();
-        tap("#settings-button");
-        save("12_settings");
-        m_script.key(SDLK_ESCAPE);
-        m_script.key(SDLK_SPACE);
-        save("13_large");
-        m_script.key(SDLK_ESCAPE);
+        m_script.key(SDLK_AC_BACK);
         m_script.settle();
+        m_report.check(m_direction + ", back from the editor", m_application.isInGallery());
     }
 
     void scrollCurve()
@@ -62,7 +55,7 @@ public:
         openGroup("curve");
         m_script.settle();
         const model::Point empty = m_script.onCurve(0.25f, 0.8f);
-        drag(empty, {empty.x, empty.y - 60.0f * m_dp}, {});
+        drag(empty, {empty.x, empty.y - 60.0f * m_dp}, {}, false);
         m_report.check(m_direction + ", beside its line the curve scrolls", state() == start && m_script.find(".settings")->GetScrollTop() > 0.0f);
     }
 private:
@@ -109,9 +102,11 @@ private:
             tap(".names icon[name=\"" + id + "\"]");
     }
 
-    void drag(model::Point from, model::Point to, const std::string & picture)
+    void drag(model::Point from, model::Point to, const std::string & picture, bool grabs = true)
     {
         m_fingers.down(FIRST, from);
+        if (grabs)
+            m_script.runFor(m_application.shared().settings.now().slider_hold + 50.0);
         m_fingers.move(FIRST, from, to);
         if (!picture.empty())
             save(picture);
@@ -133,7 +128,7 @@ private:
         tap(".bar icon[name=\"undo\"]");
         m_report.check(m_direction + ", undo", state() == start);
 
-        drag(thumb, {thumb.x + 3.0f * m_dp, thumb.y + 60.0f * m_dp}, {});
+        drag(thumb, {thumb.x + 3.0f * m_dp, thumb.y + 60.0f * m_dp}, {}, false);
         m_report.check(m_direction + ", up and down changes nothing", state() == start);
         tap(".control[param=\"exposure\"] button.value");
         tap(".fine button:last-child");
@@ -206,36 +201,6 @@ private:
         m_report.check(m_direction + ", a point of the curve moves", count() == 3 && state() != start);
         tap(".curve-group .two button");
         m_report.check(m_direction + ", the point goes away", state() == start);
-    }
-
-    void useFolders()
-    {
-        if (!m_application.explorer().settings().folders_shown)
-            tap("#topbar .folders-button");
-        const auto rows = [&] {
-            Rml::ElementList all, seen;
-            m_script.find("#tree")->QuerySelectorAll(all, ".folder");
-            for (Rml::Element * row : all)
-                if (row->IsVisible(true) && !row->IsClassSet("title"))
-                    seen.push_back(row);
-            std::ranges::sort(seen, {}, &Rml::Element::GetAbsoluteTop);
-            return seen;
-        };
-        const float width = m_script.find("#tree .rows")->GetClientWidth();
-        bool is_readable = width > 0.0f;
-        for (const auto & [place, part] : {std::pair(3, ".label"), {6, ".label"}, {2, ".arrow"}, {4, ".label"}, {1, ".label"}})
-        {
-            const Rml::ElementList before = rows();
-            if (before.empty())
-                break;
-            tap(m_script.middleOf(before[std::min(before.size() - 1, size_t(place))]->QuerySelector(part)));
-            m_script.runFor(200);
-            const Rml::ElementList after = rows();
-            is_readable &= !after.empty() && m_script.find("#tree .rows")->GetClientWidth() == width &&
-                std::ranges::all_of(after, [&](Rml::Element * row) { return row->QuerySelector(".label")->GetClientWidth() > 20.0f * m_dp; });
-        }
-        save("20_folders");
-        m_report.check(m_direction + ", the names of the folders stay after taps", is_readable);
     }
 
     void useCrop(const model::EditState & start)
@@ -335,6 +300,8 @@ int runTouchTour(Application & application, Script & script, const std::filesyst
         script.waitUntil([&] { return application.editor().document() != nullptr && !application.isInGallery(); });
         script.rest();
         Tour(application, script, report, folder, direction, SCALE).run();
+        script.waitUntil([&] { return application.isInGallery(); });
+        tourGallery(application, script, report, folder, direction, SCALE);
     }
     application.drawToImage(model::Size{int32_t(1000 * SCALE), int32_t(560 * SCALE)}, SCALE);
     script.key(SDLK_E);

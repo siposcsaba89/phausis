@@ -1,0 +1,57 @@
+<div id="large" class="view" data-class-active="is_large">
+    <div class="large-head">
+        <button class="key" data-event-click="act('large_view')"><icon name="back"/><span>[[large.back]]</span></button>
+        <div class="space"/>
+        <button class="key" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/></button>
+        <button class="key follow" data-class-on="on_next_after_mark" data-event-click="act('next_after_mark')"><icon name="follow"/></button>
+        <button class="key" data-class-on="on_large_zoom" data-event-click="act('large_zoom')"><span>100%</span></button>
+        <button class="key" data-event-click="open_list('large_more')"><icon name="more"/></button>
+        <button class="key raised" data-event-click="act('show_editor')"><icon name="edit"/><span>[[topbar.edit]]</span></button>
+    </div>
+    <div class="large-middle">
+        <div class="column first">
+            <button class="key" data-event-click="act('large_view')"><icon name="back"/></button>
+            <button class="key" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/></button>
+            <div class="space"/>
+            <button class="mark-key" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/></button>
+            <button class="mark-key reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/></button>
+        </div>
+        <div class="shown">
+            <div id="large-photo" touch="photo" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div>
+            <div id="large-top"><div class="badge" data-if="large_sign != ''">{{large_sign}}</div></div>
+            <div class="marked" data-if="marked_text != ''">
+                <thumbnail/><icon data-attr-name="marked_sign"/><span>{{marked_text}}</span><button class="key" data-event-click="act('undo')"><span>[[touch.undo]]</span></button>
+            </div>
+        </div>
+        <div class="column last">
+            <button class="key raised" data-event-click="act('show_editor')"><icon name="edit"/></button>
+            <button class="key" data-class-on="on_large_zoom" data-event-click="act('large_zoom')"><span>100%</span></button>
+            <button class="key follow" data-class-on="on_next_after_mark" data-event-click="act('next_after_mark')"><icon name="follow"/></button>
+            <button class="key" data-event-click="open_list('large_more')"><icon name="more"/></button>
+            <div class="space"/>
+            <button class="star-key" data-class-on="rating >= 5" data-event-click="toggle_star(5)"><icon name="full_star"/><icon class="hollow" name="star"/><span>5</span></button>
+            <button class="star-key" data-class-on="rating >= 4" data-event-click="toggle_star(4)"><icon name="full_star"/><icon class="hollow" name="star"/><span>4</span></button>
+            <button class="star-key" data-class-on="rating >= 3" data-event-click="toggle_star(3)"><icon name="full_star"/><icon class="hollow" name="star"/><span>3</span></button>
+            <button class="star-key" data-class-on="rating >= 2" data-event-click="toggle_star(2)"><icon name="full_star"/><icon class="hollow" name="star"/><span>2</span></button>
+            <button class="star-key" data-class-on="rating >= 1" data-event-click="toggle_star(1)"><icon name="full_star"/><icon class="hollow" name="star"/><span>1</span></button>
+        </div>
+    </div>
+    <div class="marks-row">
+        <button class="mark-key" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/></button>
+        <button class="mark-key reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/></button>
+        <div class="space"/>
+        <button class="star-key" data-class-on="rating >= 1" data-event-click="toggle_star(1)"><icon name="full_star"/><icon class="hollow" name="star"/><span>1</span></button>
+        <button class="star-key" data-class-on="rating >= 2" data-event-click="toggle_star(2)"><icon name="full_star"/><icon class="hollow" name="star"/><span>2</span></button>
+        <button class="star-key" data-class-on="rating >= 3" data-event-click="toggle_star(3)"><icon name="full_star"/><icon class="hollow" name="star"/><span>3</span></button>
+        <button class="star-key" data-class-on="rating >= 4" data-event-click="toggle_star(4)"><icon name="full_star"/><icon class="hollow" name="star"/><span>4</span></button>
+        <button class="star-key" data-class-on="rating >= 5" data-event-click="toggle_star(5)"><icon name="full_star"/><icon class="hollow" name="star"/><span>5</span></button>
+    </div>
+    <div class="line-below">
+        <span class="strong">{{large_position}}</span>
+        <span class="strong name">{{large_name | rml}}</span>
+        <icon class="changed" name="edit" data-if="large_edited"/>
+        <span class="in-group" data-if="large_group != ''"><icon name="group"/>{{large_group}}</span>
+        <span class="details">{{large_date | rml}} · {{large_details | rml}}</span>
+    </div>
+    <div id="filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
+</div>

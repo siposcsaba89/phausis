@@ -1,0 +1,97 @@
+<div id="library" class="view" data-class-active="in_gallery &amp;&amp; !is_large &amp;&amp; !is_side_by_side">
+<div class="photos">
+    <div class="empty" data-if="empty_gallery == 'folder'">
+        <icon name="photo"/>
+        <p class="strong">[[gallery.empty]]</p>
+        <p class="dim">[[touch.empty_hint]]</p>
+        <button class="key raised" data-event-click="act('open_folder')"><icon name="open"/><span>[[gallery.open_folder]]</span></button>
+        <button class="key raised" data-event-click="act('open_photo')"><icon name="photo"/><span>[[gallery.open_photo]]</span></button>
+        <button class="key raised" data-event-click="act('import')"><icon name="import"/><span>[[gallery.import]]</span></button>
+    </div>
+    <div class="empty" data-if="empty_gallery == 'photos'">
+        <icon name="photo"/>
+        <p class="strong">[[gallery.no_photos]]</p>
+        <p class="dim">[[gallery.no_photos_files]]</p>
+        <button class="key raised" data-event-click="act('toggle_folders')"><icon name="folders"/><span>[[folders.title]]</span></button>
+    </div>
+    <div class="empty" data-if="empty_gallery == 'found'">
+        <icon name="search"/>
+        <p class="strong">{{not_found | rml}}</p>
+        <button class="key raised" data-event-click="act('clear_search')"><icon name="reset"/><span>[[gallery.show_all]]</span></button>
+    </div>
+    <div id="gallery" dense="" hides_filters="" cell_gap="10" cell_text="30" cell_folder="0" cell_ratio="0.667" day_height="66" frame_head="60" frame_margin="9" data-class-choosing="is_choosing">
+        <div class="cells">
+            <div class="card">
+                <div class="picture">
+                    <thumbnail/>
+                    <div class="broken"><icon name="broken"/><p></p></div>
+                    <div class="mark"><icon name="edit"/></div>
+                    <div class="flag"><icon class="picked" name="flag"/><icon class="rejected" name="reject"/></div>
+                    <div class="raw-jpeg">[[gallery.raw_jpeg]]</div>
+                    <div class="only-jpeg">[[gallery.jpeg]]</div>
+                    <div class="sharpest">[[groups.sharpest]]</div>
+                    <div class="group"><icon name="group"/><div class="number"/></div>
+                    <div class="tick"><div class="circle"><icon name="check"/></div></div>
+                </div>
+                <div class="caption"><div class="name"/><stars/></div>
+                <div class="time"/>
+                <div class="from"/>
+            </div>
+            <div class="folder-tile">
+                <div class="pictures">
+                    <thumbnail/><thumbnail/><thumbnail/><thumbnail/>
+                    <icon class="plain" name="open"/>
+                </div>
+                <div class="label"><icon name="open"/><div class="name"/></div>
+            </div>
+            <div class="day-heading"><div class="circle"><icon name="check"/></div><div class="date"/><div class="count"/><div class="from-folder"><icon name="open"/><div class="text"/></div></div>
+            <div class="burst">
+                <div class="burst-head">
+                    <icon name="group"/><span class="number"/>
+                    <button class="key find-sharpest"><span>[[menu.find_sharpest]]</span></button>
+                    <button class="key beside"><icon name="side_by_side"/><span class="label">[[touch.side_by_side]]</span></button>
+                    <button class="key take-apart"><span>[[touch.take_apart]]</span></button>
+                    <button class="key close-group"><span>[[button.close]]</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="filters" data-if="empty_gallery != 'folder' &amp;&amp; !is_choosing">
+        <stars data-attr-rating="filter_rating" data-class-on="filter_rating > 0" data-event-click="click_filter_star"/>
+        <div class="divider"/>
+        <button class="key picked" data-class-on="on_filter_picked" data-event-click="act('filter_picked')"><icon name="flag"/></button>
+        <button class="key" data-class-on="on_filter_unflagged" data-event-click="act('filter_unflagged')"><icon name="no_flag"/></button>
+        <button class="key" data-class-on="on_filter_rejected" data-event-click="act('filter_rejected')"><icon name="reject"/></button>
+        <div class="divider"/>
+        <button id="filter-edited" class="opener" data-class-on="has_edited_filter" data-event-click="open_list('filter_edited')"><span class="chosen">{{filter_edited}}</span><icon name="down"/></button>
+        <button id="filter-more" class="opener" data-class-on="has_more_filter" data-event-click="open_list('filter_more')"><span class="chosen">{{filter_more | rml}}</span><icon name="down"/></button>
+        <button class="key" id="clear-filter" data-if="is_filtered" data-event-click="act('clear_filter')"><icon name="dismiss"/></button>
+    </div>
+    <div class="hint" data-if="is_choosing"><span>[[touch.choose_hint]]</span></div>
+    <div class="jpegs" id="reading" data-if="reading_text != ''">
+        <span>{{reading_text}}</span>
+        <button class="key" data-if="is_reading" data-event-click="act('stop_reading')"><span>[[gallery.stop]]</span></button>
+        <button class="key" data-if="!is_reading" data-event-click="act('read_again')"><span>[[gallery.read_again]]</span></button>
+    </div>
+    <div class="jpegs" id="sharpness" data-if="empty_gallery != 'folder' &amp;&amp; sharpness_text != ''">
+        <span>{{sharpness_text}}</span>
+        <button class="key" data-if="is_measuring_sharpness" data-event-click="act('stop_measuring')"><span>[[gallery.stop]]</span></button>
+        <button class="key" data-if="!is_measuring_sharpness" data-event-click="act('measure_sharpness')"><span>[[gallery.measure]]</span></button>
+    </div>
+    <div id="chosen" data-if="is_choosing" data-class-none="chosen_count == 0">
+        <div class="chosen-marks">
+            <stars data-attr-rating="rating" data-class-rated="rating > 0" data-event-click="click_star"/>
+            <div class="divider"/>
+            <button class="key" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/></button>
+            <button class="key reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/></button>
+        </div>
+        <div class="chosen-actions">
+            <button class="named" data-class-off="chosen_count &lt; 2" data-event-click="act('side_by_side')"><icon name="side_by_side"/><span>[[touch.side_by_side]]</span></button>
+            <button class="named" data-class-off="!enabled_paste_settings" data-event-click="act('paste_settings')"><icon name="paste"/><span>[[button.paste]]</span></button>
+            <button class="named" data-event-click="open_list('presets')"><icon name="presets"/><span>[[topbar.presets]]</span></button>
+            <button class="named" data-event-click="act('export')"><icon name="export"/><span>[[topbar.export]]</span></button>
+            <button class="named more" data-event-click="open_list('chosen_more')"><icon name="more"/><span>[[filter.more]]</span></button>
+        </div>
+    </div>
+</div>
+</div>

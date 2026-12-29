@@ -80,7 +80,7 @@ std::optional<fs::path> FileTasks::chosenFolder() const
 
 bool FileTasks::isInTree() const
 {
-    return m_shared.is_in_gallery() && m_explorer.settings().folders_shown && m_explorer.view().hasFocus();
+    return m_shared.is_in_gallery() && m_explorer.isShown() && m_explorer.view().hasFocus();
 }
 
 void FileTasks::addActions(Actions & actions)

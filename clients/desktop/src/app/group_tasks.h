@@ -20,6 +20,7 @@ public:
     std::vector<MenuItem> menuItems() const;
     /// The number of a closed group opens it, that of an open one selects its photos.
     void clickNumber(int photo);
+    void findSharpest(int photo);
 private:
     void toggleAll();
     void toggleCurrent();

@@ -204,6 +204,7 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "select_last", .key = {KeyPress::End, With::Shift}, .scope = Scope::Gallery},
     {.name = "select_all", .key = {'a', With::Control}, .scope = Scope::Gallery, .area = Area::Gallery},
     {.name = "clear_selection"},
+    {.name = "choose_photos"}, /// begins and ends it, in a layout for fingers
 
     {.name = "previous", .key = {KeyPress::Left}, .scope = Scope::Editor, .repeats = true, .area = Area::Editor},
     {.name = "next", .key = {KeyPress::Right}, .scope = Scope::Editor, .repeats = true, .area = Area::Editor},

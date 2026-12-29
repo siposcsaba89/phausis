@@ -64,9 +64,12 @@ void SideBySide::choose(size_t place)
 
 std::optional<int> SideBySide::other(int direction) const
 {
-    if (!isOpen())
-        return std::nullopt;
-    for (int i = int(positionOf(active())) + direction; i >= 0 && i < int(m_photos.size()); i += direction)
+    return isOpen() ? otherOf(m_active, direction) : std::nullopt;
+}
+
+std::optional<int> SideBySide::otherOf(size_t place, int direction) const
+{
+    for (int i = int(positionOf(m_shown[place])) + direction; i >= 0 && i < int(m_photos.size()); i += direction)
         if (!std::ranges::contains(m_shown, m_photos[size_t(i)]))
             return m_photos[size_t(i)];
     return std::nullopt;

@@ -7,20 +7,62 @@
 
 namespace desktop
 {
+std::vector<GridBlock> denseBlocks(const std::vector<GridStretch> & stretches, float width, const GridStyle & style, float day_heading,
+    const GridFrame & frame)
+{
+    const Grid full = Grid::fit(0, width, style);
+    std::vector<GridBlock> blocks;
+    int used = 0; /// columns of the last row, when more days can follow in it
+    for (size_t i = 0; i < stretches.size(); ++i)
+    {
+        const GridStretch & stretch = stretches[i];
+        const float heading = stretch.starts_day ? day_heading : 0.0f;
+        const bool is_whole_day = stretch.starts_day && (i + 1 == stretches.size() || stretches[i + 1].starts_day);
+        if (stretch.is_framed)
+        {
+            GridBlock block(Grid::withColumns(stretch.count, width - 2.0f * frame.margin, full.columns, style), heading + frame.head);
+            block.left = block.footer = frame.margin;
+            blocks.push_back(block);
+            used = 0;
+        }
+        else if (is_whole_day && stretch.count < full.columns)
+        {
+            Grid grid = full;
+            grid.count = grid.columns = stretch.count;
+            GridBlock block(grid, heading);
+            block.is_beside = used > 0 && used + stretch.count <= full.columns;
+            used = block.is_beside ? used : 0;
+            block.left = float(used) * (full.cell_width + full.gap);
+            used += stretch.count;
+            blocks.push_back(block);
+        }
+        else
+        {
+            Grid grid = full;
+            grid.count = stretch.count;
+            blocks.push_back({grid, heading});
+            used = 0;
+        }
+    }
+    return blocks;
+}
+
 GridSections::GridSections(const std::vector<GridBlock> & blocks, float gap)
 {
     m_sections.reserve(blocks.size());
-    for (const auto & [grid, heading] : blocks)
+    for (const GridBlock & block : blocks)
     {
+        const Grid & grid = block.grid;
+        const float heading = block.heading;
         if (grid.count == 0)
             continue;
-        Section section{.grid = grid, .top = heading, .heading = heading};
+        Section section{.grid = grid, .top = heading, .heading = heading, .left = block.left, .footer = block.footer};
         if (!m_sections.empty())
         {
             const Section & above = m_sections.back();
             section.first = above.first + above.grid.count;
-            section.first_row = above.first_row + above.grid.rows();
-            section.top = above.top + above.grid.height() + gap + heading;
+            section.first_row = above.first_row + (block.is_beside ? 0 : above.grid.rows());
+            section.top = block.is_beside ? above.top : above.top + above.grid.height() + above.footer + gap + heading;
         }
         m_sections.push_back(section);
     }
@@ -33,7 +75,7 @@ int GridSections::count() const
 
 float GridSections::height() const
 {
-    return m_sections.empty() ? 0.0f : m_sections.back().top + m_sections.back().grid.height();
+    return m_sections.empty() ? 0.0f : m_sections.back().top + m_sections.back().grid.height() + m_sections.back().footer;
 }
 
 const GridSections::Section & GridSections::sectionOf(int position) const
@@ -50,7 +92,25 @@ model::Point GridSections::origin(int position) const
 {
     const Section & section = sectionOf(position);
     const model::Point origin = section.grid.origin(position - section.first);
-    return {origin.x, section.top + origin.y};
+    return {section.left + origin.x, section.top + origin.y};
+}
+
+float GridSections::topOf(int position) const
+{
+    const Section & section = sectionOf(position);
+    return section.top - section.heading;
+}
+
+float GridSections::leftOf(int position) const
+{
+    const Section & section = sectionOf(position);
+    return section.left - section.footer;
+}
+
+float GridSections::widthOf(int position) const
+{
+    const Section & section = sectionOf(position);
+    return section.grid.width() + 2.0f * section.footer;
 }
 
 CellRange GridSections::between(float top, float bottom) const
@@ -91,6 +151,8 @@ CellRange GridSections::cellsOf(int row) const
     if (m_sections.empty() || row < 0 || row >= m_sections.back().first_row + m_sections.back().grid.rows())
         return {};
     const Section & section = *std::prev(std::ranges::upper_bound(m_sections | std::views::drop(1), row, {}, &Section::first_row));
+    if (const Section & leftmost = *std::ranges::lower_bound(m_sections, section.first_row, {}, &Section::first_row); &leftmost != &section)
+        return {leftmost.first, section.first + section.grid.count};
     const int first = (row - section.first_row) * section.grid.columns;
     return {section.first + first, section.first + std::min(first + section.grid.columns, section.grid.count)};
 }
@@ -159,7 +221,10 @@ int GridSections::move(int position, GridMove move, float page) const
     if (&section == &sectionOf(edge_position))
         return inside;
     if (move == GridMove::Up || move == GridMove::Down)
-        return row != edge_row ? inside : nearest(row + (downwards ? 1 : -1), middle);
+    {
+        const int next = row + (downwards ? 1 : -1);
+        return row != edge_row ? inside : next < 0 || next > rowOf(last) ? position : nearest(next, middle);
+    }
 
     const float top = origin(position).y;
     int target = row;

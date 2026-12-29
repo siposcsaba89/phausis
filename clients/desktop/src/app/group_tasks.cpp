@@ -40,6 +40,12 @@ void GroupTasks::toggleCurrent()
     m_shared.ui.gallery().showCursor();
 }
 
+void GroupTasks::findSharpest(int photo)
+{
+    if (const PhotoGroup * group = m_shared.gallery.groupOf(photo); group && !m_sharpness.isRunning())
+        m_sharpness.start(group->photos);
+}
+
 void GroupTasks::clickNumber(int photo)
 {
     Gallery & gallery = m_shared.gallery;

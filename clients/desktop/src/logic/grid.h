@@ -12,6 +12,7 @@ struct GridStyle
     float gap = 12.0f;
     float picture_ratio = 0.7f; /// height of the picture, as a share of the width of the cell
     float text_height = 42.0f;
+    bool is_nearest = false; /// the cells come as near to the width as they can, and there are at least two in a row
 };
 
 struct CellRange
@@ -45,8 +46,10 @@ struct Grid
     float gap = 0.0f;
 
     static Grid fit(int count, float width, const GridStyle & style);
+    static Grid withColumns(int count, float width, int columns, const GridStyle & style);
 
     int rows() const;
+    float width() const;
     float height() const;
     model::Point origin(int position) const;
     CellRange between(float top, float bottom) const;

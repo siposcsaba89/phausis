@@ -15,6 +15,7 @@ namespace desktop
 {
 namespace
 {
+constexpr std::chrono::milliseconds MARKED_STAYS(3500);
 constexpr ShownPhoto::Place PLACE{gpu::PictureSide::Large, gpu::PictureSide::LargeDetail, model::ViewId{6}};
 }
 
@@ -65,6 +66,7 @@ void LargeView::close()
     if (!std::exchange(m_is_open, false))
         return;
     m_reads_ahead = false;
+    m_marked.reset();
     m_pictures.want({});
     m_kept.want({});
     m_shown.clear();
@@ -86,6 +88,7 @@ void LargeView::showChanged(const core::Job & job)
 {
     if (!m_is_open)
         return;
+    m_marked.reset();
     const auto is_changed = [&](int photo) {
         const std::filesystem::path & path = m_gallery.photos()[size_t(photo)].stamp.path;
         return std::ranges::any_of(job.items, [&](const core::JobItem & item) {
@@ -141,7 +144,13 @@ void LargeView::holdKey(bool is_held)
 void LargeView::marked(const core::MarkPatch & patch)
 {
     const bool is_set = patch.rating.value_or(0) > 0 || patch.flag.value_or(core::Flag::None) != core::Flag::None;
-    if (m_is_open && is_set && m_shared.explorer.settings().next_after_mark)
+    if (m_is_open && is_set && m_shared.is_for_touch())
+        m_marked = {.photo = m_gallery.current(),
+            .text = patch.rating ? m_shared.texts.counted("menu.rate", uint64_t(*patch.rating)) :
+                m_shared.texts(patch.flag == core::Flag::Picked ? "menu.pick" : "menu.reject"),
+            .sign = patch.rating ? "full_star" : patch.flag == core::Flag::Picked ? "flag" : "reject",
+            .until = std::chrono::steady_clock::now() + MARKED_STAYS};
+    if (m_is_open && is_set && m_shared.explorer.goesOnAfterMark())
         goTo(m_gallery.neighbour(1), 1);
 }
 
@@ -201,8 +210,18 @@ void LargeView::painted()
     askForPreviews();
 }
 
+std::optional<core::Time> LargeView::nextDeadline() const
+{
+    return m_marked ? std::optional(m_marked->until) : std::nullopt;
+}
+
 void LargeView::update()
 {
+    if (m_marked && std::chrono::steady_clock::now() >= m_marked->until)
+    {
+        m_marked.reset();
+        m_shared.redraw();
+    }
     if (!m_is_open)
         m_shown.dropRendered();
     if (!m_is_open || m_list != m_gallery.listNumber() || m_shown.photo() < 0)
@@ -220,6 +239,8 @@ void LargeView::askForThumbnails()
     for (const int step : {m_direction, 2 * m_direction, -m_direction})
         if (const std::optional<int> other = m_gallery.neighbour(step))
             wanted.push_back(*other);
+    if (m_marked)
+        wanted.push_back(m_marked->photo);
     std::ranges::copy_if(m_filmstrip.photos(), std::back_inserter(wanted), [&](int photo) { return !std::ranges::contains(wanted, photo); });
     m_thumbnails.want(std::move(wanted));
 }
@@ -251,6 +272,20 @@ void LargeView::findElements()
     m_filmstrip.attach(*document.GetElementById("filmstrip"));
 }
 
+bool LargeView::showMarked()
+{
+    auto * picture = m_marked ? rmlui_dynamic_cast<ThumbnailElement *>(m_document->QuerySelector(".marked thumbnail")) : nullptr;
+    if (!picture)
+        return false;
+    ThumbnailStore * store = m_thumbnails.storeOf(m_marked->photo, true);
+    const ThumbnailStore::Slot * slot = store ? store->find(m_marked->photo) : nullptr;
+    if (slot && slot->place)
+        store->show(*picture, *slot);
+    else
+        picture->clear();
+    return true;
+}
+
 bool LargeView::sync()
 {
     if (!m_is_open)
@@ -264,7 +299,8 @@ bool LargeView::sync()
     const bool is_placed = m_shown.place();
     m_map.follow(m_view, PhotoMap::BOTTOM);
     m_photo_map.show(m_map, m_shown);
-    return m_filmstrip.show(m_gallery, [this](int photo) { return m_thumbnails.storeOf(photo, true); }) || is_placed;
+    const bool shows_marked = showMarked();
+    return m_filmstrip.show(m_gallery, [this](int photo) { return m_thumbnails.storeOf(photo, true); }) || is_placed || shows_marked;
 }
 
 bool LargeView::isIdle() const
@@ -275,6 +311,11 @@ bool LargeView::isIdle() const
 void LargeView::describe(WindowContent & content) const
 {
     content.is_large = m_is_open;
+    if (m_is_open && m_marked)
+    {
+        content.marked_text = m_marked->text;
+        content.marked_sign = m_marked->sign;
+    }
     if (!m_is_open || m_shown.photo() < 0)
         return;
     const Texts & texts = m_shared.texts;

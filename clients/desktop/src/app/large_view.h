@@ -25,6 +25,7 @@ public:
     void addActions(Actions & actions) override;
     void describe(WindowContent & content) const override;
     void update() override;
+    std::optional<core::Time> nextDeadline() const override;
     /// The window has a new document.
     void forgetElements();
     /// Gives back the preview of the next photo.
@@ -76,6 +77,7 @@ private:
     void keepWhole();
     void toggleZoom(model::Point point);
     void goTo(std::optional<int> photo, int direction);
+    bool showMarked();
     void askForThumbnails();
     void findElements();
 
@@ -89,6 +91,14 @@ private:
     ShownPhoto m_shown;
     OverviewMap & m_map;
     PhotoMap m_photo_map;
+    struct Marked
+    {
+        int photo = -1;
+        std::string text;
+        std::string sign;
+        core::Time until;
+    };
+    std::optional<Marked> m_marked; /// stays visible for a moment in a layout for fingers
     model::Point m_pressed;
     bool m_is_key_held = false;
     bool m_is_open = false;

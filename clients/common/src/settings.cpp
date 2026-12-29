@@ -174,6 +174,7 @@ GallerySettings toGallery(const Json & json)
     read("info_shown", gallery.info_shown);
     read("filmstrip_shown", gallery.filmstrip_shown);
     read("next_after_mark", gallery.next_after_mark);
+    read("touch_next_after_mark", gallery.touch_next_after_mark);
     read_number("thumbnail_size", gallery.thumbnail_size);
     if (json.contains("sort_by"))
         for (const auto & [order, name] : ORDERS)
@@ -203,6 +204,7 @@ void store(Json & json, const GallerySettings & gallery)
     json["info_shown"] = gallery.info_shown;
     json["filmstrip_shown"] = gallery.filmstrip_shown;
     json["next_after_mark"] = gallery.next_after_mark;
+    json["touch_next_after_mark"] = gallery.touch_next_after_mark;
     json["thumbnail_size"] = gallery.thumbnail_size;
     json["group_bursts"] = gallery.group_bursts;
     json["burst_pause"] = gallery.burst_pause;

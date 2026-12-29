@@ -5,6 +5,7 @@
 #include <RmlUi/Core/StringUtilities.h>
 #include <app/dialogs.h>
 #include <app/explorer.h>
+#include <app/stars_element.h>
 #include <app/ui.h>
 #include <gpu/free_memory.h>
 #include <logic/key_texts.h>
@@ -88,6 +89,7 @@ void SideBySideView::open()
         m_gallery.toggleGroup(current);
     m_list = m_gallery.listNumber();
     m_was_large = m_large.isOpen();
+    m_selected = m_shared.is_for_touch() && m_gallery.selectedCount() > 1 ? photos : std::vector<int>();
     m_direction = 1;
     m_photos.start(std::move(photos), current);
     m_gallery.select(current);
@@ -122,6 +124,11 @@ void SideBySideView::end(bool returns)
     if (returns && m_was_large)
         m_large.open();
     m_gallery.releaseOrder();
+    if (returns)
+        for (const int photo : m_selected)
+            if (!m_gallery.isSelected(photo) && m_gallery.positionOf(photo) >= 0)
+                m_gallery.toggle(photo);
+    m_selected.clear();
     if (returns && !m_was_large)
         m_shared.ui.gallery().showCursor();
     m_shared.redraw();
@@ -289,6 +296,22 @@ void SideBySideView::click()
         activate(m_pressed_place);
     else if (m_pressed)
         toggleZoom(m_pressed_place, *m_pressed);
+}
+
+void SideBySideView::pressButton(std::string_view name, const Rml::Element & button, float x)
+{
+    const auto place = std::ranges::find_if(m_places, [&](const Place & other) {
+        return other.root && button.Closest(".place") == other.root;
+    });
+    if (!isOpen() || place == m_places.end())
+        return;
+    activate(size_t(place - m_places.begin()));
+    if (name == "previous" || name == "next")
+        exchange(name == "next" ? 1 : -1);
+    else if (name == "stars")
+        m_marks.clickStar(rmlui_dynamic_cast<StarsElement *>(place->stars)->starAt(x));
+    else
+        m_shared.actions.run(name == "pick" ? Action("toggle_pick") : Action("toggle_reject"));
 }
 
 void SideBySideView::zoomBy(double factor, model::Point point)
@@ -471,6 +494,8 @@ bool SideBySideView::showCaption(size_t index)
     set("picked", photo.mark.flag == core::Flag::Picked);
     set("rejected", photo.mark.flag == core::Flag::Rejected);
     set("edited", photo.is_edited);
+    set("first", !m_photos.otherOf(index, -1));
+    set("last", !m_photos.otherOf(index, 1));
     std::string sign = place.photo.sign();
     set("unfinished", !sign.empty());
     if (std::exchange(place.rating, photo.mark.rating) != photo.mark.rating)
