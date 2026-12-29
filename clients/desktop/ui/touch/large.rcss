@@ -30,8 +30,9 @@
 .line-below .in-group { color: #a9c4de; }
 .line-below .in-group icon { width: 14dp; height: 14dp; margin-right: 6dp; position: relative; top: -1dp; }
 #large .line-below .details { display: block; flex: 1 1 0; min-width: 0; height: 32dp; line-height: 32dp; font-size: 14dp; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
-#filmstrip { height: 65dp; }
-.film-cell { width: 92dp; }
+#film-edge, #film-edge:hover, #film-edge:active { height: 32dp; margin-bottom: 0; border-top-width: 0; }
+.line-below .grip { position: absolute; left: 50%; top: 3dp; width: 44dp; height: 4dp; margin-left: -22dp; border-radius: 2dp; background-color: var(--text-dim); }
+.line-below:active .grip { background-color: var(--accent); }
 
 .marked { position: absolute; left: 50%; bottom: 18dp; width: 330dp; margin-left: -165dp; box-sizing: border-box; height: 64dp; display: flex; align-items: center; padding: 0 6dp 0 8dp; border: 1dp var(--accent); border-radius: 14dp; background-color: #29292df4; }
 .marked thumbnail { flex-shrink: 0; width: 66dp; height: 46dp; }

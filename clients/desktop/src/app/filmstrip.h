@@ -17,6 +17,10 @@ class Filmstrip
 public:
     /// The elements of the last one must be gone or belong to a document that ends.
     void attach(Rml::Element & strip);
+    void detach() { m_strip = nullptr; }
+    /// Before the elements are updated.
+    void setHeight(float height);
+    float height() const { return m_height; }
     /// After the elements were updated. Without room or while it is hidden there are no photos in sight.
     void fit(const Gallery & gallery);
     /// The nearest first.
@@ -55,6 +59,7 @@ private:
     };
 
     Cell createCell();
+    void setWidth(Cell & cell);
     void hide(Cell & cell);
     bool placeMarks(Cell & cell, model::Size picture);
 
@@ -64,6 +69,7 @@ private:
     std::vector<int> m_photos;
     float m_cell_width = 0.0f;
     float m_width = 0.0f;
+    float m_height = 0.0f;
     Rml::Vector2f m_picture_place, m_picture_size; /// in a cell
     int middlePosition(const Gallery & gallery) const;
     void followCurrent(const Gallery & gallery);

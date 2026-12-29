@@ -174,6 +174,8 @@ GallerySettings toGallery(const Json & json)
     read("include_subfolders", gallery.include_subfolders);
     read("info_shown", gallery.info_shown);
     read("filmstrip_shown", gallery.filmstrip_shown);
+    read_number("filmstrip_height", gallery.filmstrip_height);
+    read_number("filmstrip_height_upright", gallery.filmstrip_height_upright);
     read("next_after_mark", gallery.next_after_mark);
     read("touch_next_after_mark", gallery.touch_next_after_mark);
     read_number("thumbnail_size", gallery.thumbnail_size);
@@ -204,6 +206,8 @@ void store(Json & json, const GallerySettings & gallery)
     json.erase("with_subfolders");
     json["info_shown"] = gallery.info_shown;
     json["filmstrip_shown"] = gallery.filmstrip_shown;
+    json["filmstrip_height"] = gallery.filmstrip_height;
+    json["filmstrip_height_upright"] = gallery.filmstrip_height_upright;
     json["next_after_mark"] = gallery.next_after_mark;
     json["touch_next_after_mark"] = gallery.touch_next_after_mark;
     json["thumbnail_size"] = gallery.thumbnail_size;

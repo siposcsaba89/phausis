@@ -1,6 +1,7 @@
 #include "app/large_view.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <utility>
 #include <SDL3/SDL_timer.h>
@@ -18,6 +19,7 @@ namespace desktop
 namespace
 {
 constexpr std::chrono::milliseconds MARKED_STAYS(3500);
+constexpr float SMALLEST_STRIP = 52.0f, LARGEST_STRIP = 240.0f; /// dp
 constexpr ShownPhoto::Place PLACE{gpu::PictureSide::Large, gpu::PictureSide::LargeDetail, model::ViewId{6}};
 }
 
@@ -178,6 +180,7 @@ void LargeView::prepare()
     askForPreviews();
     m_shown.take();
     keepWhole();
+    m_filmstrip.setHeight(filmstripHeight());
 }
 
 void LargeView::keepWhole()
@@ -285,10 +288,48 @@ bool LargeView::scrollFilmstrip(float distance)
     return true;
 }
 
+bool LargeView::isUpright() const
+{
+    const Rml::Vector2i window = m_shared.ui.context().GetDimensions();
+    return window.y > window.x;
+}
+
+float LargeView::filmstripHeight() const
+{
+    const float dp = m_shared.ui.context().GetDensityIndependentPixelRatio(), window = float(m_shared.ui.context().GetDimensions().y) / dp;
+    const common::GallerySettings & settings = m_shared.explorer.settings();
+    float height = isUpright() ? settings.filmstrip_height_upright : settings.filmstrip_height;
+    if (height <= 0.0f)
+        height = !m_shared.is_for_touch() ? std::clamp(window * 0.1f, 52.0f, 104.0f) : isUpright() ? 120.0f : 65.0f;
+    return std::round(std::clamp(height, SMALLEST_STRIP, std::max(SMALLEST_STRIP, std::min(LARGEST_STRIP, window * 0.4f))) * dp);
+}
+
+void LargeView::pressFilmEdge(float y)
+{
+    if (m_is_open && m_shared.explorer.settings().filmstrip_shown)
+        m_film_edge = y + m_filmstrip.height();
+}
+
+void LargeView::dragFilmEdge(float y)
+{
+    if (!m_is_open || !m_film_edge)
+        return;
+    const float height = (*m_film_edge - y) / m_shared.ui.context().GetDensityIndependentPixelRatio();
+    m_shared.explorer.setFilmstripHeight(isUpright(), std::clamp(height, SMALLEST_STRIP, LARGEST_STRIP));
+    m_shared.redraw();
+}
+
+void LargeView::resetFilmEdge()
+{
+    m_shared.explorer.setFilmstripHeight(isUpright(), 0.0f);
+    m_shared.redraw();
+}
+
 void LargeView::forgetElements()
 {
     m_document = nullptr;
     m_canvas = nullptr;
+    m_filmstrip.detach();
     m_shown.detach();
     m_photo_map.detach();
 }

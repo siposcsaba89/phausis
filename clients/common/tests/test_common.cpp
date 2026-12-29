@@ -200,6 +200,8 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     gallery.sort_by = core::SortBy::Rating;
     gallery.info_shown = false;
     gallery.filmstrip_shown = false;
+    gallery.filmstrip_height = 90.0f;
+    gallery.filmstrip_height_upright = 180.0f;
     gallery.next_after_mark = true;
     gallery.touch_next_after_mark = false;
     gallery.group_bursts = true;

@@ -805,6 +805,16 @@ void Application::pressFilmstrip(float x)
     m_large->pressFilmstrip(x);
 }
 
+void Application::pressFilmEdge(float y)
+{
+    m_large->pressFilmEdge(y);
+}
+
+void Application::resetFilmEdge()
+{
+    m_large->resetFilmEdge();
+}
+
 void Application::pressLarge(model::Point point)
 {
     if (isSideBySide())
@@ -1396,6 +1406,7 @@ void Application::handleMotion(SDL_Event & event)
         m_editor->moveSlider(m_ui->pointerOnSlider(pointer));
     m_ui->gallery().moveFrame(pointer);
     m_large->dragFilmstrip(pointer.x);
+    m_large->dragFilmEdge(pointer.y);
     const model::Point point = pointOnPhoto(pointer);
     for (PhotoTool * tool : m_photo_tools)
         if (tool->isDragging())
@@ -1430,6 +1441,7 @@ void Application::stopPointer()
         tool->release();
     m_flow->comparison().line().release();
     m_large->releaseFilmstrip();
+    m_large->releaseFilmEdge();
     if (m_panning)
         m_reasons.add(DrawReason::Zoom);
     m_panning.reset();

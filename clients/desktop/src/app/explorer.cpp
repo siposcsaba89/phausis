@@ -139,6 +139,11 @@ void Explorer::toggleFilmstrip()
     m_callbacks.on_change();
 }
 
+void Explorer::setFilmstripHeight(bool is_upright, float height)
+{
+    (is_upright ? m_settings.filmstrip_height_upright : m_settings.filmstrip_height) = height;
+}
+
 void Explorer::toggleNextAfterMark()
 {
     bool & goes_on = m_is_for_touch ? m_settings.touch_next_after_mark : m_settings.next_after_mark;

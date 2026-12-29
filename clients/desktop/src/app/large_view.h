@@ -46,6 +46,11 @@ public:
     void dragFilmstrip(float x);
     void releaseFilmstrip() { m_filmstrip.release(); }
     bool scrollFilmstrip(float distance);
+    /// Its upper edge makes it higher or lower.
+    void pressFilmEdge(float y);
+    void dragFilmEdge(float y);
+    void releaseFilmEdge() { m_film_edge.reset(); }
+    void resetFilmEdge();
     View & view() { return m_view; }
     const View & view() const { return m_view; }
     model::Point onCanvas(model::Point point) const;
@@ -87,6 +92,9 @@ private:
     bool showMarked();
     void askForThumbnails();
     void findElements();
+    bool isUpright() const;
+    /// In pixels.
+    float filmstripHeight() const;
 
     const Shared & m_shared;
     Gallery & m_gallery;
@@ -116,5 +124,6 @@ private:
     Rml::ElementDocument * m_document = nullptr;
     Rml::Element * m_canvas = nullptr;
     Filmstrip m_filmstrip;
+    std::optional<float> m_film_edge; /// from the pointer up to a strip without height
 };
 }

@@ -46,7 +46,8 @@
         <button class="star-key" data-class-on="rating >= 4" data-event-click="toggle_star(4)"><icon name="full_star"/><icon class="hollow" name="star"/><span>4</span></button>
         <button class="star-key" data-class-on="rating >= 5" data-event-click="toggle_star(5)"><icon name="full_star"/><icon class="hollow" name="star"/><span>5</span></button>
     </div>
-    <div class="line-below">
+    <div id="film-edge" class="line-below" touch="free" data-event-mousedown="press_film_edge" data-event-dblclick="reset_film_edge">
+        <div class="grip" data-if="filmstrip_shown"/>
         <span class="strong">{{large_position}}</span>
         <span class="strong name">{{large_name | rml}}</span>
         <icon class="changed" name="edit" data-if="large_edited"/>

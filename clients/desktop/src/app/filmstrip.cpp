@@ -9,6 +9,7 @@ namespace desktop
 {
 namespace
 {
+constexpr float CELL_WIDTH = 1.41f; /// for each pixel of the height
 constexpr float DRAG_START = 0.1f; /// of a cell
 constexpr double BESIDE_CURRENT = 1.5; /// half of it and its neighbour stay in sight
 }
@@ -19,7 +20,22 @@ void Filmstrip::attach(Rml::Element & strip)
     m_pattern = strip.RemoveChild(strip.GetFirstChild());
     m_cells.clear();
     m_cells.push_back(createCell());
+    m_strip->SetProperty(Rml::PropertyId::Height, Rml::Property(m_height, Rml::Unit::PX));
     m_strip->GetOwnerDocument()->UpdateDocument();
+}
+
+void Filmstrip::setHeight(float height)
+{
+    if (std::exchange(m_height, height) == height || !m_strip)
+        return;
+    m_strip->SetProperty(Rml::PropertyId::Height, Rml::Property(height, Rml::Unit::PX));
+    for (Cell & cell : m_cells)
+        setWidth(cell);
+}
+
+void Filmstrip::setWidth(Cell & cell)
+{
+    cell.root->SetProperty(Rml::PropertyId::Width, Rml::Property(std::round(m_height * CELL_WIDTH), Rml::Unit::PX));
 }
 
 void Filmstrip::fit(const Gallery & gallery)
@@ -204,6 +220,7 @@ Filmstrip::Cell Filmstrip::createCell()
     cell.marks = cell.root->QuerySelector(".over");
     cell.number = cell.root->QuerySelector(".number");
     cell.stars = rmlui_dynamic_cast<StarsElement *>(cell.root->QuerySelector("stars"));
+    setWidth(cell);
     return cell;
 }
 

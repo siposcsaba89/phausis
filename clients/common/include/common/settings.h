@@ -28,6 +28,8 @@ struct GallerySettings
     bool include_subfolders = false;
     bool info_shown = true; /// the data of the selected photo
     bool filmstrip_shown = true; /// the small photos in the large view
+    float filmstrip_height = 0.0f; /// at 100 %. 0: the one of the layout
+    float filmstrip_height_upright = 0.0f; /// the same in a window that is higher than wide
     bool next_after_mark = false; /// the large view goes on when the photo gets stars or a flag
     bool touch_next_after_mark = true; /// the same in a layout for fingers
     float thumbnail_size = 208.0f;

@@ -40,6 +40,8 @@ public:
     Explorer & operator=(const Explorer &) = delete;
 
     const common::GallerySettings & settings() const;
+    /// At 100 %. 0 for the one of the layout.
+    void setFilmstripHeight(bool is_upright, float height);
     /// For fingers the folders and the info lie over the photos, closed at first, and the next photo comes after a mark.
     void useTouch(bool is_for_touch);
     bool isShown() const { return m_is_for_touch ? m_is_drawer_open : m_settings.folders_shown; }

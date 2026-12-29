@@ -435,6 +435,11 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         if (event.GetParameter("button", 0) == 0)
             m_events.pressFilmstrip(mouseOf(event).x);
     });
+    bind("press_film_edge", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("button", 0) == 0)
+            m_events.pressFilmEdge(mouseOf(event).y);
+    });
+    bind("reset_film_edge", [this](Rml::Event &, const Arguments &) { m_events.resetFilmEdge(); });
     bind("press_large", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressLarge({mouseOf(event).x, mouseOf(event).y});

@@ -1,6 +1,7 @@
 #include <dev/gallery_tour.h>
 
 #include <algorithm>
+#include <format>
 #include <app/large_view.h>
 #include <app/side_by_side_view.h>
 #include <dev/fingers.h>
@@ -217,6 +218,21 @@ private:
         check("the filmstrip scrolls to both ends, and the large photo stays", is_at_start && isInMiddle(last) && gallery().current() == first);
         tap("#filmstrip");
         check("a tap in the scrolled filmstrip shows that photo", gallery().current() == last && isInMiddle(last));
+        const auto heightOf = [&] { return m_script.find("#filmstrip")->GetOffsetHeight() / m_dp; };
+        const auto dragEdge = [&](float up) {
+            const model::Point from = m_script.middleOf(m_script.find("#film-edge"));
+            m_fingers.down(FIRST, from);
+            m_fingers.move(FIRST, from, {from.x, from.y - up * m_dp});
+            m_fingers.up(FIRST, {from.x, from.y - up * m_dp});
+            m_script.settle();
+        };
+        const float height = heightOf();
+        dragEdge(60.0f);
+        const float higher = heightOf();
+        save("13_higher_strip");
+        dragEdge(-60.0f);
+        check(std::format("the edge changes the height of the filmstrip: {:.0f}, {:.0f}, {:.0f}", height, higher, heightOf()),
+            std::abs(higher - height - 60.0f) <= 2.0f && std::abs(heightOf() - height) <= 2.0f);
         gallery().select(first);
         m_script.settle();
         tap("#large-photo");
