@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <format>
 #include <utility>
 #include <core/file_system.h>
 #include <core/jpeg_pairs.h>
@@ -21,6 +23,7 @@ constexpr std::array<std::string_view, 5> FORMATS = {core::DEFAULT_FOLDER_FORMAT
     "{year}/{month}/{day}", "{year}/{year}_{month}", "{year}_{month}_{day}"};
 /// A card can be announced before its files can be read.
 constexpr std::chrono::seconds SECOND_LOOK{2};
+constexpr std::chrono::seconds LONGEST_NOTICE{20};
 
 std::string_view nameOf(core::PairChoice files)
 {
@@ -30,6 +33,11 @@ std::string_view nameOf(core::PairChoice files)
     case core::PairChoice::Jpeg: return "import.only_jpeg";
     default: return "import.raw_and_jpeg";
     }
+}
+
+bool isComplete(const core::Job & job)
+{
+    return !job.cancelled && std::ranges::all_of(job.items, [](const core::JobItem & item) { return item.result && *item.result; });
 }
 
 bool isSame(const core::ImportTarget & a, const core::ImportTarget & b)
@@ -69,6 +77,12 @@ ImportDialog::~ImportDialog()
 void ImportDialog::addActions(Actions & actions)
 {
     actions.add("import", {[this] { ask(); }});
+    actions.add("show_import", {[this] { showEnded(); }});
+    actions.add("dismiss_import", {[this] {
+        m_ended.reset();
+        m_is_telling = false;
+        m_shared.redraw();
+    }});
 }
 
 void ImportDialog::describe(WindowContent & content) const
@@ -78,9 +92,27 @@ void ImportDialog::describe(WindowContent & content) const
         m_shared.texts("topbar.import_from_tip", {{"name", content.import_place}});
     const core::Job * job = m_hidden ? m_workspace.jobs().find(*m_hidden) : nullptr;
     content.import_label = job ? m_shared.texts("topbar.importing", {{"percent", m_shared.texts.count(size_t(job->progress() * 100.0f))}}) :
-        m_shared.texts(m_ended ? "import.done" : "topbar.import");
+        m_shared.texts(!m_ended ? "topbar.import" : isComplete(*m_ended) ? "import.done" : "topbar.import_incomplete");
     if (job || m_ended)
-        content.import_tip = m_shared.texts(job ? "topbar.importing_tip" : "topbar.imported_tip");
+        content.import_tip = job ? describeCopying(*job) : m_shared.texts("topbar.imported_tip");
+    if (m_ended && m_is_telling)
+    {
+        const bool is_complete = isComplete(*m_ended);
+        content.import_text = is_complete ? m_shared.texts.counted("import.done_notice", m_ended->items.size()) :
+            m_shared.texts("import.ended_notice");
+        content.import_show = m_shared.texts(is_complete ? "import.show_photos" : "import.show_details");
+    }
+    content.import_progress = job ? std::format("{:.0f}%", job->progress() * 100.0f) : std::string();
+}
+
+std::string ImportDialog::describeCopying(const core::Job & job) const
+{
+    const Texts & texts = m_shared.texts;
+    std::string tip = texts("topbar.importing_tip", {{"done", texts.count(job.finishedItems())}, {"count", texts.count(job.items.size())}});
+    const double done = job.progress(), passed = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_started).count();
+    if (done > 0.02 && passed > 5.0)
+        tip += " " + texts.counted("topbar.time_left", size_t(std::ceil(passed * (1.0 - done) / done / 60.0)));
+    return tip + " " + texts("topbar.importing_click");
 }
 
 void ImportDialog::handle(const SDL_Event & event)
@@ -104,11 +136,17 @@ void ImportDialog::update()
         m_look_again.reset();
         refreshPlaces();
     }
+    if (m_tell_until && *m_tell_until <= std::chrono::steady_clock::now())
+    {
+        m_tell_until.reset();
+        m_is_telling = false;
+        m_shared.redraw();
+    }
 }
 
 std::optional<core::Time> ImportDialog::nextDeadline() const
 {
-    return m_look_again;
+    return m_look_again && m_tell_until ? std::min(*m_look_again, *m_tell_until) : m_look_again ? m_look_again : m_tell_until;
 }
 
 bool ImportDialog::isAsking() const
@@ -166,7 +204,7 @@ void ImportDialog::ask()
     if (m_is_running)
         return;
     if (m_ended)
-        return showResult(*std::exchange(m_ended, std::nullopt));
+        return showEnded();
     stopList();
     m_question = {};
     if (!hasFormat())
@@ -675,6 +713,7 @@ void ImportDialog::copy()
             }
             m_shared.settings.change([importing = m_settings](common::Settings & settings) { settings.importing = importing; });
             m_is_running = true;
+            m_started = std::chrono::steady_clock::now();
             m_progress.follow(*job, [this](const core::Job & ended) { finish(ended); }, {.hint = "import.running_hint",
                 .on_hide = [this, number = *job] { m_hidden = number; }});
         });
@@ -690,8 +729,21 @@ void ImportDialog::finish(const core::Job & job)
     // The user may be in the middle of something else.
     m_hidden.reset();
     m_ended = job;
-    m_shared.tell(simple(job.cancelled || describeImport(m_shared.texts, job).title != m_shared.texts("import.done") ?
-        "import.ended_notice" : "import.done_notice"));
+    m_is_telling = true;
+    m_tell_until = std::chrono::steady_clock::now() + LONGEST_NOTICE; // the import button still leads to the photos afterwards
+    m_shared.redraw();
+}
+
+void ImportDialog::showEnded()
+{
+    if (!m_ended || !m_shared.finish_edits())
+        return;
+    const core::Job job = *std::exchange(m_ended, std::nullopt);
+    m_is_telling = false;
+    m_tell_until.reset();
+    if (!isComplete(job))
+        return showResult(job);
+    m_show_photos(job, *m_settings.folder);
     m_shared.redraw();
 }
 

@@ -42,6 +42,7 @@
 #include <app/touch_input.h>
 #include <app/update_tasks.h>
 #include "app/ui.h"
+#include <app/window_place.h>
 #include "gpu/graphics.h"
 #include "logic/key_table.h"
 #include "logic/crop_tool.h"
@@ -164,6 +165,8 @@ private:
     /// After its document was loaded.
     void useLayout();
     bool createWindow();
+    /// Not in checks and measurements.
+    bool remembersPlace() const;
     void startCore(common::DataLock lock);
     void startPictures();
     /// A new feature needs one line here.
@@ -361,6 +364,7 @@ private:
     FilterTasks * m_filters = nullptr;
     ExportDialog * m_export = nullptr;
     FileTasks * m_files = nullptr;
+    WindowPlace m_place;
     ImportDialog * m_import = nullptr;
     ReportTasks * m_report = nullptr;
     LargeView * m_large = nullptr;

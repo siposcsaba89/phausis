@@ -110,7 +110,13 @@ for program in phausis phausis-cli phausis-mcp; do
         ln -sfn "$folder/$program" "$link"
     fi
 done
-cp "$folder/phausis.svg" "$share/icons/hicolor/scalable/apps/phausis.svg"
+icons=$share/icons/hicolor
+cp "$folder/phausis.svg" "$icons/scalable/apps/phausis.svg"
+for size in 32 48 128 256; do
+    mkdir -p "$icons/${size}x$size/apps"
+    cp "$folder/icons/$size.png" "$icons/${size}x$size/apps/phausis.png"
+done
+touch "$icons"
 cat > "$share/applications/Phausis.desktop" <<ENTRY
 [Desktop Entry]
 Type=Application
@@ -123,6 +129,9 @@ Terminal=false
 Categories=Graphics;Photography;
 StartupWMClass=Phausis
 ENTRY
+if command -v dbus-send > /dev/null; then
+    dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2> /dev/null || true
+fi
 printf '%s\n' "$programs" "$share" > "$folder/installed-links.txt"
 
 echo "Phausis RAW @CPACK_PACKAGE_VERSION@ is installed in $folder"

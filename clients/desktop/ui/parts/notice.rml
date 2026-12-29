@@ -1,8 +1,13 @@
-<div class="notice" data-if="notice != ''" data-class-in-gallery="in_gallery" data-class-beside="in_gallery &amp;&amp; folders_shown" data-class-over-photo="is_large || is_side_by_side">
+<div class="notice" data-if="notice != '' &amp;&amp; import_text == ''" data-class-in-gallery="in_gallery" data-class-beside="in_gallery &amp;&amp; folders_shown" data-class-over-photo="is_large || is_side_by_side">
     <p>{{notice | rml}}</p>
     <button data-event-click="act('dismiss_notice')"><icon name="dismiss"/><div class="tip">[[notice.dismiss_tip]]</div></button>
 </div>
-<div class="notice question in-gallery" data-if="update_text != '' &amp;&amp; notice == ''" data-class-beside="folders_shown">
+<div class="notice question" id="import-notice" data-if="import_text != ''" data-class-in-gallery="in_gallery" data-class-beside="in_gallery &amp;&amp; folders_shown" data-class-over-photo="is_large || is_side_by_side">
+    <p>{{import_text | rml}}</p>
+    <button data-event-click="act('show_import')">{{import_show | rml}}</button>
+    <button data-event-click="act('dismiss_import')"><icon name="dismiss"/><div class="tip">[[notice.dismiss_tip]]</div></button>
+</div>
+<div class="notice question in-gallery" data-if="update_text != '' &amp;&amp; notice == '' &amp;&amp; import_text == ''" data-class-beside="folders_shown">
     <p>{{update_text | rml}}</p>
     <button data-event-click="act('accept_update')">{{update_yes | rml}}</button>
     <button data-event-click="act('refuse_update')">{{update_no | rml}}</button>

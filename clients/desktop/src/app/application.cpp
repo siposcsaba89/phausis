@@ -154,7 +154,13 @@ bool Application::createWindow()
         SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
     const SDL_DisplayID display = SDL_GetPrimaryDisplay();
     const float scale = m_options.scale > 0.0f ? m_options.scale : std::max(1.0f, SDL_GetDisplayContentScale(display));
+    const model::Size smallest{int(layout().smallest.width * scale), int(layout().smallest.height * scale)};
+    if (remembersPlace())
+        m_place = WindowPlace(m_settings->now().window, smallest);
+    const common::WindowPlace & place = m_place.normal();
     model::Size size = m_options.window;
+    if (place.width > 0)
+        size = {place.width, place.height};
     if (size.width <= 0 || size.height <= 0)
     {
         SDL_Rect usable{0, 0, WANTED_SIZE.width, WANTED_SIZE.height};
@@ -162,12 +168,21 @@ bool Application::createWindow()
         size = {std::min(int(WANTED_SIZE.width * scale), usable.w * 95 / 100),
                 std::min(int(WANTED_SIZE.height * scale), usable.h * 90 / 100)};
     }
-    m_window.reset(SDL_CreateWindow(model::PROGRAM_NAME, size.width, size.height,
-        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN));
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, model::PROGRAM_NAME);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, size.width);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, size.height);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_X_NUMBER, place.has_position ? place.x : SDL_WINDOWPOS_UNDEFINED);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_Y_NUMBER, place.has_position ? place.y : SDL_WINDOWPOS_UNDEFINED);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER,
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
+    m_window.reset(SDL_CreateWindowWithProperties(properties));
+    SDL_DestroyProperties(properties);
     if (!m_window)
         return false;
-    SDL_SetWindowMinimumSize(m_window.get(), std::min(size.width, int(layout().smallest.width * scale)),
-        std::min(size.height, int(layout().smallest.height * scale)));
+    SDL_SetWindowMinimumSize(m_window.get(), std::min(size.width, smallest.width), std::min(size.height, smallest.height));
+    if (remembersPlace() && m_settings->now().window.is_maximised)
+        SDL_MaximizeWindow(m_window.get());
     system::useDarkFrame(m_window.get());
     system::onEndOfSession(m_window.get(), logging::finish);
     return true;
@@ -450,8 +465,15 @@ void Application::reloadWindow()
     m_flow->showAgain();
 }
 
+bool Application::remembersPlace() const
+{
+    return !m_options.hidden && m_options.window.width <= 0 && !m_options.only_input_from;
+}
+
 bool Application::close()
 {
+    if (const common::WindowPlace place = m_place.of(*m_window); place.width > 0 && remembersPlace())
+        m_settings->change([&](common::Settings & settings) { settings.window = place; });
     SDL_HideWindow(m_window.get());
     leaveCrop();
     m_editor->cancelChange();
@@ -681,13 +703,15 @@ void Application::openLastFolder()
         return;
     const uint64_t number = ++m_path_number;
     m_drives.run(*folder, [this, folder = *folder, number, files = m_options.files, later = m_editor->later()] {
-        const bool is_there = files->isFolder(folder);
-        later([this, folder, number, is_there](Editor &) {
+        const std::filesystem::path above = folder.has_filename() ? folder.parent_path() : folder.parent_path().parent_path();
+        const std::filesystem::path found = files->isFolder(folder) ? folder :
+            above != above.root_path() && files->isFolder(above) ? above : std::filesystem::path();
+        later([this, found, number](Editor &) {
             if (number != m_path_number)
                 return;
             m_paths_done = number;
-            if (is_there)
-                openFolder(folder);
+            if (!found.empty())
+                openFolder(found);
         });
     });
 }
@@ -886,7 +910,8 @@ void Application::showImported(const core::Job & job, const std::filesystem::pat
         return;
     m_paths_done = ++m_path_number;
     showGallery();
-    m_gallery->showPhotos(photos->folder, photos->has_several_days || m_explorer->includesSubfolders(photos->folder), photos->photos,
+    m_gallery->showPhotos(photos->folder, photos->has_several_days || m_explorer->includesSubfolders(photos->folder),
+        photos->photos.empty() ? std::filesystem::path() : photos->photos.front(),
         photos->has_several_days);
     if (!photos->other_days.empty())
         m_editor->showNotice(alsoImported(photos->other_days));
@@ -1191,6 +1216,7 @@ void Application::handle(SDL_Event & event)
         return m_reasons.add(DrawReason::Pointer);
     for (const auto & part : m_parts)
         part->handle(event);
+    m_place.handle(*m_window, event);
     switch (event.type)
     {
     case SDL_EVENT_QUIT:

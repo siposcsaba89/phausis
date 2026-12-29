@@ -138,5 +138,7 @@ if __name__ == "__main__":
     icons = [draw(size) for size in SIZES]
     icons[-1].save(HERE / "phausis.ico", sizes=[(size, size) for size in SIZES], append_images=icons[:-1])
     (HERE / "phausis.svg").write_text(svg())
+    for size in (32, 48, 128, 256):
+        icons[SIZES.index(size)].save(HERE / "linux" / f"{size}.png")
     if len(sys.argv) > 1:
         android(Path(sys.argv[1]))

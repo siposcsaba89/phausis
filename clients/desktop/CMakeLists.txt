@@ -373,6 +373,8 @@ add_library(desktop_app STATIC
     src/app/view_thumbnails.h
     src/app/whole_picture.cpp
     src/app/whole_picture.h
+    src/app/window_place.cpp
+    src/app/window_place.h
     src/app/work_tasks.cpp
     src/app/work_tasks.h
     src/system/other_programs.h

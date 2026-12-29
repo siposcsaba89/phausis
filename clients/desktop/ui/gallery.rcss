@@ -23,6 +23,9 @@
 #filters .opener.on { color: var(--accent); }
 #filters #show-inside, #filters #group-photos { max-width: none; }
 #show-inside .switch, #group-photos .switch { margin-right: 7dp; }
+#filters .all .box { display: inline-block; width: 12dp; height: 12dp; line-height: 11dp; margin-right: 7dp; border: 1dp #7a7a82; border-radius: 4dp; text-align: center; vertical-align: middle; }
+#filters .all icon { width: 8dp; height: 8dp; margin: 0; top: 0; color: #1d1206; }
+#filters #select-none .box { border-color: var(--accent); background-color: var(--accent); }
 #gallery {
     flex: 1 1 0;
     min-height: 0;
@@ -256,6 +259,8 @@
     background-color: var(--accent);
 }
 #import-button.found .dot { display: block; }
+#import-button .copied { position: absolute; left: 6dp; right: 6dp; bottom: 2dp; height: 3dp; border-radius: 2dp; background-color: var(--line); }
+#import-button .copied div { height: 3dp; border-radius: 2dp; background-color: var(--accent); }
 
 .search { display: flex; align-items: center; }
 .search icon {
@@ -313,6 +318,9 @@
 .photos.narrowest .choosing .size { display: none; }
 .photos.narrowest .sorting .dim { display: none; }
 .photos.narrowest #filters { padding: 7dp 10dp; column-gap: 4dp; }
+.photos.narrowest #filters .all span { display: none; }
+.photos.narrowest #filters .all .box { margin-right: 0; }
+.photos.without-choosing #filters .all { display: none; }
 .photos.narrowest .footer { padding: 0 12dp; }
 .photos.narrowest .sorting { gap: 6dp; }
 .photos.narrowest .size icon[name="photo"]:not(.large) { display: none; }

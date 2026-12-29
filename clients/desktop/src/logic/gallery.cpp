@@ -144,15 +144,13 @@ void Gallery::openFolder(const fs::path & folder, bool with_subfolders)
     open(folder, with_subfolders);
 }
 
-void Gallery::showPhotos(const fs::path & folder, bool with_subfolders, const std::vector<fs::path> & photos, bool only_here)
+void Gallery::showPhotos(const fs::path & folder, bool with_subfolders, const fs::path & photo, bool only_here)
 {
     m_to_visit.reset();
     m_to_select.clear();
     m_filter = {};
-    if (!photos.empty())
-        m_to_visit = model::PhotoId{photos.front()};
-    for (const fs::path & photo : photos)
-        m_to_select.insert(photo.native());
+    if (!photo.empty())
+        m_to_visit = model::PhotoId{photo};
     m_is_only_here = only_here;
     open(folder, with_subfolders);
 }

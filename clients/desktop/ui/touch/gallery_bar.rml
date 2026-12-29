@@ -4,7 +4,7 @@
     <div class="crumb"><span class="strong" data-if="folder_name != ''">{{folder_name | rml}}</span><span class="strong" data-if="folder_name == ''">Phausis</span><span class="dim">{{photo_count}}</span></div>
     <button class="key" data-class-off="empty_gallery != ''" data-event-click="act('choose_photos')"><icon name="select"/><span>[[touch.choose]]</span></button>
     <button class="key" data-event-click="act('search')"><icon name="search"/></button>
-    <button class="key" id="import-button" data-class-found="import_place != ''" data-event-click="act('import')"><icon name="import"/><div class="dot"/></button>
+    <button class="key" id="import-button" data-class-found="import_place != ''" data-event-click="act('import')"><icon name="import"/><div class="copied" data-if="import_progress != ''"><div data-style-width="import_progress == '' ? '0%' : import_progress"/></div><div class="dot"/></button>
     <button class="key" id="view-button" topic="view" data-event-click="toggle_help"><icon name="adjust"/></button>
     <button class="key" id="gallery-more" data-event-click="open_list('gallery_more')"><icon name="more"/></button>
 </div>

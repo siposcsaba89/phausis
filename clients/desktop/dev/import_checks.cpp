@@ -285,9 +285,9 @@ void checkDays(Application & application, Script & script, Report & report, cons
         return notice ? notice(application.texts()) : std::string();
     };
     const std::string no_notice = import(10, 1);
-    report.check("the photos of several days are shown together", no_notice.empty() && gallery.selectedCount() == 2 &&
+    report.check("the photos of several days are shown together", no_notice.empty() && gallery.photos().size() == 2 && gallery.selectedCount() == 1 &&
         gallery.hasSubfolders() && gallery.isOnlyHere() && !application.explorer().settings().include_subfolders,
-        std::format("{} selected in {}", gallery.selectedCount(), core::toUtf8(gallery.folder()->filename())));
+        std::format("{} of {} selected in {}", gallery.selectedCount(), gallery.photos().size(), core::toUtf8(gallery.folder()->filename())));
     const std::string notice = import(20, 400);
     report.check("of days in several years the last one is shown, and a notice names the other", !notice.empty() &&
         gallery.selectedCount() == 1 && !gallery.hasSubfolders(), notice);
@@ -366,7 +366,7 @@ void checkImport(Application & application, Script & script, Report & report)
     script.settle();
     report.check("the photos are copied, and the gallery opens them", has_ended && photosIn(target) == 3 &&
         window.text(".dialog-title") == texts("import.done") && !isSamePath(*application.gallery().folder(), root) &&
-        application.gallery().selectedCount() > 0, std::format("{} files, {} selected in {}", photosIn(target),
+        application.gallery().selectedCount() == 1, std::format("{} files, {} selected in {}", photosIn(target),
             application.gallery().selectedCount(), core::toUtf8(application.gallery().folder()->filename())));
     script.key(SDLK_RETURN);
     script.key(SDLK_I, SDL_KMOD_LCTRL);
@@ -428,14 +428,13 @@ void checkImport(Application & application, Script & script, Report & report)
     script.waitUntil([&] { return !application.workspace().jobs().isRunning(core::JobKind::Import); });
     script.settle();
     report.check("an import goes on in the background and does not interrupt at its end", is_hidden && is_back && photosIn(target) == 7 &&
-        !application.dialogs().isOpen() && isSamePath(*application.gallery().folder(), root), std::format("{} {} {}", is_hidden, is_back,
+        !application.dialogs().isOpen() && isSamePath(*application.gallery().folder(), root) && script.find("#import-notice")->IsVisible(true),
+        std::format("{} {} {}", is_hidden, is_back,
             photosIn(target)));
     script.click(script.middleOf(script.find("#import-button")));
     script.settle();
-    report.check("its result waits behind the button", window.text(".dialog-title") == texts("import.done") &&
-        !isSamePath(*application.gallery().folder(), root));
-    script.key(SDLK_RETURN);
-    script.settle();
+    report.check("the button leads to the photos then", !application.dialogs().isOpen() && !isSamePath(*application.gallery().folder(), root) &&
+        !script.find("#import-notice")->IsVisible(true));
     again->before_read = nullptr;
 
     places.disconnect("Canon EOS 77D");

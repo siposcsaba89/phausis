@@ -213,6 +213,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
         settings.language = "hu";
         settings.layout = "touch";
         settings.slider_hold = 500;
+        settings.window = {.width = 1600, .height = 900, .has_position = true, .x = -1200, .y = 40, .is_maximised = true};
         return {};
     }));
     const auto read = common::readSettings(disk, file);
@@ -225,6 +226,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     EXPECT_EQ(read->language, "hu");
     EXPECT_EQ(read->layout, "touch");
     EXPECT_EQ(read->slider_hold, 500);
+    EXPECT_EQ(read->window, (common::WindowPlace{.width = 1600, .height = 900, .has_position = true, .x = -1200, .y = 40, .is_maximised = true}));
     EXPECT_EQ(read->mcp_folders, std::vector{allowed});
     EXPECT_NE(disk.read(file, 10000)->find("dark"), std::string::npos);
 }

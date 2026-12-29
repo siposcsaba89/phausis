@@ -4,6 +4,7 @@
 #include <string>
 #include <thread>
 #include <type_traits>
+#include <optional>
 #include <utility>
 #include <nlohmann/json.hpp>
 #include "common/data_lock.h"
@@ -309,6 +310,19 @@ model::Result<Settings> toSettings(const Json & json, const fs::path & file)
         if (const Json & chip = json["graphics_chip"]; chip.contains("id") && chip["id"].is_string() && chip.contains("name") &&
             chip["name"].is_string())
             settings.graphics_chip = {chip["id"].get<std::string>(), chip["name"].get<std::string>()};
+    if (json.contains("window") && json["window"].is_object())
+    {
+        const Json & window = json["window"];
+        const auto number = [&](const char * name) -> std::optional<int> {
+            if (!window.contains(name) || !window[name].is_number_integer())
+                return std::nullopt;
+            return int(std::clamp<int64_t>(window[name].get<int64_t>(), -100000, 100000));
+        };
+        const auto width = number("width"), height = number("height"), x = number("x"), y = number("y");
+        if (width && height && *width > 0 && *height > 0)
+            settings.window = {.width = *width, .height = *height, .has_position = x && y, .x = x && y ? *x : 0, .y = x && y ? *y : 0,
+                .is_maximised = window.contains("maximised") && window["maximised"] == true};
+    }
     if (json.contains("keys") && json["keys"].is_object())
         for (const auto & [action, keys] : json["keys"].items())
             if (keys.is_array())
@@ -400,6 +414,15 @@ model::Result<Settings> changeSettings(core::FileSystem & files, const fs::path 
         (*json)["screen_colours"] = settings->screen_colours;
     if (settings->graphics_chip != old.graphics_chip)
         (*json)["graphics_chip"] = {{"id", settings->graphics_chip.id}, {"name", settings->graphics_chip.name}};
+    if (const WindowPlace & window = settings->window; window != old.window)
+    {
+        (*json)["window"] = {{"width", window.width}, {"height", window.height}, {"maximised", window.is_maximised}};
+        if (window.has_position)
+        {
+            (*json)["window"]["x"] = window.x;
+            (*json)["window"]["y"] = window.y;
+        }
+    }
     if (settings->keys != old.keys)
         store((*json)["keys"], old.keys, settings->keys);
     if (const auto written = core::writeInOneStep(files, file, json->dump(4)); !written)

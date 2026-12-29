@@ -60,7 +60,6 @@ inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
     {"slider", FOR_FINGERS}, {"fine", FOR_FINGERS}, {"step", FOR_FINGERS},
     {"resize_spot", "the wheel"}, {"remove_curve_point", BY_KEY},
     {"search", "the search field is always visible"}, {"is_searching", "the search field is always visible"},
-    {"select_all", BY_KEY},
     {"choose_photos", FOR_FINGERS}, {"is_choosing", FOR_FINGERS}, {"chosen_count", FOR_FINGERS}, {"chosen_text", FOR_FINGERS},
     {"marked_text", FOR_FINGERS}, {"marked_sign", FOR_FINGERS},
     {"sort_order", IN_LIST}, {"sort_by", IN_LIST},

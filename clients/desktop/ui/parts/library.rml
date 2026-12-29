@@ -24,6 +24,8 @@
 <div id="folders-edge" data-class-closed="!folders_shown"><div class="line"/></div>
 <div class="photos">
     <div id="filters" data-if="empty_gallery != 'folder'">
+        <button id="select-all" class="opener all" data-if="!selects_several" data-class-off="empty_gallery != ''" data-event-click="act('select_all')"><div class="box"/><span>[[selection.all]]</span><div class="tip">[[selection.all_tip]]</div></button>
+        <button id="select-none" class="opener all" data-if="selects_several" data-event-click="act('clear_selection')"><div class="box"><icon name="check"/></div><span>[[selection.none]]</span><div class="tip">[[selection.clear_tip]]</div></button>
         <div class="choices">
             <button data-class-on="on_show_folder" data-event-click="act('show_folder')">[[filter.folder]]<div class="tip">[[filter.folder_tip]]</div></button>
             <button id="show-all" data-class-on="on_show_all" data-event-click="act('show_all')">[[gallery.all_photos]]<div class="tip">[[filter.all_photos_tip]]</div></button>

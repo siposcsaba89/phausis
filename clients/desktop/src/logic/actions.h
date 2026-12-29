@@ -117,6 +117,8 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "show_history", .key = {'h', With::Control}, .scope = Scope::Editor, .while_typing = true, .area = Area::Editor},
     {.name = "cancel", .key = {KeyPress::Escape, With::Anything}, .while_typing = true},
     {.name = "dismiss_notice"},
+    {.name = "show_import"},
+    {.name = "dismiss_import"},
     {.name = "accept_update"},
     {.name = "refuse_update"},
     {.name = "full_screen", .key = {KeyPress::F11, With::Anything}, .while_typing = true, .area = Area::Program},

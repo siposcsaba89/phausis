@@ -86,7 +86,7 @@ public:
 
     void openFolder(const std::filesystem::path & folder, bool with_subfolders = false);
     /// Opens a folder and selects these photos in it. The first one is the current one. See isOnlyHere() for the last value.
-    void showPhotos(const std::filesystem::path & folder, bool with_subfolders, const std::vector<std::filesystem::path> & photos,
+    void showPhotos(const std::filesystem::path & folder, bool with_subfolders, const std::filesystem::path & photo,
         bool only_here = false);
     /// Reads the folder again and keeps the selection.
     void includeSubfolders(bool with_subfolders, bool only_here = false);

@@ -108,6 +108,19 @@ struct GraphicsChip
     bool operator==(const GraphicsChip &) const = default;
 };
 
+/// Of the window when the program ended, in the units of the system. Without a size nothing is known.
+struct WindowPlace
+{
+    int width = 0;
+    int height = 0;
+    bool has_position = false;
+    int x = 0;
+    int y = 0;
+    bool is_maximised = false;
+
+    bool operator==(const WindowPlace &) const = default;
+};
+
 struct Settings
 {
     /// Real paths of the folders that AI programs can use through MCP. Empty: none.
@@ -122,6 +135,7 @@ struct Settings
     std::string layout = {}; /// of the window. Empty: the one that fits the device
     int slider_hold = 100; /// milliseconds, until a finger that rests on a slider, or on something else that it can grab, has it. 0: at once, so nobody can scroll from a slider
     std::map<std::string, std::string> screen_colours = {}; /// the choice of the user for a screen, by names of the window
+    WindowPlace window = {};
     GraphicsChip graphics_chip = {}; /// of the window, from its next start on
     /// The changed keys of an action of the window, such as ctrl+shift+z. An empty list: it has none.
     std::map<std::string, std::vector<std::string>> keys = {};

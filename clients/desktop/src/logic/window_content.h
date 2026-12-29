@@ -150,6 +150,9 @@ struct WindowContent
     std::string import_place; /// a camera or card that is connected, or empty
     std::string import_tip;
     std::string import_label;
+    std::string import_text; /// after one that ran in the background
+    std::string import_show;
+    std::string import_progress; /// such as 45%, empty when none runs in the background
 
     bool own_title_bar = false;
     bool maximised = false;
@@ -262,6 +265,9 @@ void forEachField(Visitor visit)
     visit("import_place", &WindowContent::import_place);
     visit("import_tip", &WindowContent::import_tip);
     visit("import_label", &WindowContent::import_label);
+    visit("import_text", &WindowContent::import_text);
+    visit("import_show", &WindowContent::import_show);
+    visit("import_progress", &WindowContent::import_progress);
     visit("can_tidy", &WindowContent::can_tidy);
     visit("own_title_bar", &WindowContent::own_title_bar);
     visit("maximised", &WindowContent::maximised);

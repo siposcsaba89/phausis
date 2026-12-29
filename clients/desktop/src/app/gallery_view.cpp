@@ -22,6 +22,7 @@ constexpr float TILE_TEXT_HEIGHT = 40.0f;
 constexpr float WITH_SORTING = 1160.0f;
 constexpr float WITH_LABELS = 960.0f;
 constexpr float WITH_SIZE = 620.0f;
+constexpr float WITH_CHOOSING = 400.0f; /// in the filter bar
 constexpr float SMALLEST_FRAME = 4.0f; /// dp
 constexpr float SCROLL_EDGE = 28.0f; /// dp
 constexpr float SCROLL_SPEED = 0.6f; /// dp in a millisecond at the edge itself
@@ -282,6 +283,7 @@ bool GalleryView::sync(Gallery & gallery)
     photos.SetClass("narrow", width < WITH_SORTING);
     photos.SetClass("narrower", width < WITH_LABELS);
     photos.SetClass("narrowest", width < WITH_SIZE);
+    photos.SetClass("without-choosing", width < WITH_CHOOSING);
     m_viewport->SetClass("fits", m_viewport->GetScrollHeight() <= page + 0.5f);
 
     const float start = m_top - topPadding();

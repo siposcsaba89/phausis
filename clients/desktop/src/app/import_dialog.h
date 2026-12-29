@@ -110,8 +110,10 @@ private:
     void mark(bool imported);
     void readCollection();
     void start();
+    std::string describeCopying(const core::Job & job) const;
     void finish(const core::Job & job);
     void showResult(const core::Job & job);
+    void showEnded();
 
     const Shared & m_shared;
     core::Workspace & m_workspace;
@@ -123,8 +125,11 @@ private:
     std::optional<core::Time> m_look_again;
     Question m_question;
     bool m_is_running = false;
+    core::Time m_started = {}; /// the copying
     std::optional<uint64_t> m_hidden; /// the import that goes on without a dialog
     std::optional<core::Job> m_ended; /// it has ended, and its result was not looked at yet
+    bool m_is_telling = false; /// with a text in the window
+    std::optional<core::Time> m_tell_until;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::shared_ptr<void> m_watch;
 };
