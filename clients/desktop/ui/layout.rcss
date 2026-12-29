@@ -212,6 +212,7 @@ spots { display: none; position: absolute; left: 0; top: 0; width: 100%; height:
 .notice button:hover { background-color: var(--raised-hover); color: var(--text); }
 .notice icon { width: 10dp; height: 10dp; }
 .notice.question { border-color: #3a3a40; }
+#import-notice { border-color: var(--accent); }
 .notice.question button {
     width: auto;
     height: 28dp;

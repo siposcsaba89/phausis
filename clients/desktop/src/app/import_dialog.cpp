@@ -52,6 +52,24 @@ bool isPlain(const core::Job & job)
         std::ranges::all_of(job.items, [](const core::JobItem & item) { return (*item.result)->note.empty(); });
 }
 
+bool isInput(const SDL_Event & event)
+{
+    return event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_WHEEL ||
+        event.type == SDL_EVENT_FINGER_DOWN;
+}
+
+void callForAttention()
+{
+    if (SDL_GetKeyboardFocus())
+        return;
+    if (SDL_Window ** windows = SDL_GetWindows(nullptr))
+    {
+        if (windows[0])
+            SDL_FlashWindow(windows[0], SDL_FLASH_UNTIL_FOCUSED);
+        SDL_free(windows);
+    }
+}
+
 bool isSame(const core::ImportTarget & a, const core::ImportTarget & b)
 {
     return a.folder == b.folder && a.format == b.format && a.offers_lost == b.offers_lost;
@@ -144,6 +162,9 @@ void ImportDialog::handle(const SDL_Event & event)
 {
     if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
         refreshPlaces();
+    // Whoever was away must see the message too. The import button leads to the photos afterwards.
+    if (m_is_telling && !m_tell_until && isInput(event))
+        m_tell_until = std::chrono::steady_clock::now() + LONGEST_NOTICE;
 }
 
 void ImportDialog::refreshPlaces()
@@ -762,7 +783,8 @@ void ImportDialog::finish(const core::Job & job)
     m_hidden.reset();
     m_ended = job;
     m_is_telling = true;
-    m_tell_until = std::chrono::steady_clock::now() + LONGEST_NOTICE; // the import button still leads to the photos afterwards
+    m_tell_until.reset();
+    callForAttention();
     m_shared.redraw();
 }
 

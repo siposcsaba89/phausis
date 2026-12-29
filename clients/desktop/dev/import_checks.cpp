@@ -454,6 +454,11 @@ void checkImport(Application & application, Script & script, Report & report)
         !application.dialogs().isOpen() && isSamePath(*application.gallery().folder(), root) && script.find("#import-notice")->IsVisible(true),
         std::format("{} {} {}", is_hidden, is_back,
             photosIn(target)));
+    report.check("its message waits until somebody is there",
+        script.waitUntil([&] { return !application.importing().nextDeadline(); }, 4000.0) && script.find("#import-notice")->IsVisible(true));
+    script.key(SDLK_RIGHT);
+    script.settle();
+    report.check("and goes away some time later", application.importing().nextDeadline().has_value());
     script.click(script.middleOf(script.find("#import-button")));
     script.settle();
     report.check("the button leads to the photos then", !application.dialogs().isOpen() && !isSamePath(*application.gallery().folder(), root) &&
