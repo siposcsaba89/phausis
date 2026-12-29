@@ -12,11 +12,12 @@ PATH="$(cd "$JAVA_HOME/bin" && pwd):$PATH"
 
 # SDL refuses to start when its Java files are of another version than its library
 triplet=$(sed -n 's/^VCPKG_TARGET_TRIPLET:[A-Z]*=//p' "$1/CMakeCache.txt" | tr -d '\r')
-header=$VCPKG_ROOT/installed/$triplet/include/SDL3/SDL_version.h
+libraries=$(sed -n 's/^VCPKG_INSTALLED_DIR:[A-Z]*=//p' "$1/CMakeCache.txt" | tr -d '\r')
+header=${libraries:-$VCPKG_ROOT/installed}/$triplet/include/SDL3/SDL_version.h
 number() { sed -n "s/^#define SDL_$1_VERSION *\([0-9]*\).*/\1/p" "$header"; }
 version=$(number MAJOR).$(number MINOR).$(number MICRO)
-source=$VCPKG_ROOT/downloads/libsdl-org-SDL-release-$version.tar.gz
-[ -f "$source" ] || { echo "$source is missing: https://github.com/libsdl-org/SDL/archive/release-$version.tar.gz"; exit 1; }
+for source in "$VCPKG_ROOT/downloads/libsdl-org-SDL-"*"-$version.tar.gz"; do :; done
+[ -f "$source" ] || { echo "$source is missing: https://github.com/libsdl-org/SDL/tags"; exit 1; }
 
 # a commit has a number from GitVersion, when that is installed. MSYS_NO_PATHCONV keeps Git Bash from making a path of "/showvariable"
 PIXELLIGHT_COMMIT_VERSION=$(cd "$here" && MSYS_NO_PATHCONV=1 dotnet dotnet-gitversion /nofetch /nonormalize /showvariable SemVer 2>/dev/null \
@@ -32,7 +33,7 @@ code=$(($(date +%s) / 60))
 
 rm -rf "$work"
 mkdir -p "$work/package/assets/program" "$work/classes" "$work/package/lib/arm64-v8a" "$work/sdl" "$work/generated"
-tar -xzf - -C "$work/sdl" --strip-components=1 "SDL-release-$version/android-project" < "$source"
+tar -xzf - -C "$work/sdl" --strip-components=1 --wildcards 'SDL-*/android-project' < "$source"
 for part in ui fonts manual profiles lenses licences CREDITS.md; do
     cp -r "$desktop/$part" "$work/package/assets/program"
 done
