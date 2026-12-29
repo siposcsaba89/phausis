@@ -108,6 +108,8 @@
     background-color: #f2a65a22;
     pointer-events: none;
 }
+#zoom-frame { display: none; position: fixed; left: 0; top: 0; z-index: 10; }
+#zoom-frame.shown { display: block; }
 
 .folder-tile {
     position: absolute;

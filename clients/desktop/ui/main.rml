@@ -164,6 +164,7 @@
 <insert file="parts/notice.rml"/>
 </div>
 
+<div id="zoom-frame" class="drag-frame"/>
 <div id="label" class="popup"/>
 <div id="help" class="popup" data-if="help != ''">
     <insert file="parts/help_texts.rml"/>

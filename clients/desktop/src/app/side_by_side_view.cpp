@@ -301,6 +301,18 @@ void SideBySideView::zoomBy(double factor, model::Point point)
     view().zoomBy(factor, onCanvas(*place, point));
 }
 
+std::optional<model::Point> SideBySideView::onPressed(model::Point point) const
+{
+    return m_pressed ? std::optional(onCanvas(m_pressed_place, point)) : std::nullopt;
+}
+
+bool SideBySideView::zoomToArea(const PixelRect & area, float smallest_side)
+{
+    limitPictures();
+    m_photos.views().lead(m_pressed_place);
+    return view().zoomToArea(area, smallest_side);
+}
+
 void SideBySideView::pinch(double factor, model::Point from, model::Point to)
 {
     const std::optional<size_t> place = placeAt(from);

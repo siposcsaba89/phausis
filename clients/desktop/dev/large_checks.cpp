@@ -133,6 +133,33 @@ void checkLargeView(Application & application, Script & script, Report & report)
     report.check("F hides the filmstrip, it stays hidden, and the button brings it back", stays_hidden && !film.photos().empty() &&
         application.explorer().settings().filmstrip_shown);
     const LargeView & large = application.large();
+    const auto onLarge = [&](float x, float y) {
+        Rml::Element * canvas = script.find("#large-photo");
+        const Rml::Vector2f corner = canvas->GetAbsoluteOffset(Rml::BoxArea::Content), size = canvas->GetBox().GetSize();
+        return model::Point{corner.x + size.x * x, corner.y + size.y * y};
+    };
+    const model::Point first = *large.view().photoPoint(large.onCanvas(onLarge(0.4f, 0.4f)));
+    const model::Point last = *large.view().photoPoint(large.onCanvas(onLarge(0.6f, 0.6f)));
+    script.startDrag(onLarge(0.4f, 0.4f), onLarge(0.6f, 0.6f), SDL_KMOD_LSHIFT);
+    const bool has_frame = script.find("#zoom-frame")->IsVisible(true);
+    press(SDLK_ESCAPE);
+    script.release(onLarge(0.6f, 0.6f));
+    script.settle();
+    const bool is_cancelled = large.isOpen() && large.view().isFit() && !script.find("#zoom-frame")->IsVisible(true);
+    script.startDrag(onLarge(0.4f, 0.4f), onLarge(0.402f, 0.41f), SDL_KMOD_LSHIFT);
+    script.release(onLarge(0.402f, 0.41f));
+    script.settle();
+    const bool ignores_small = large.view().isFit();
+    script.runFor(600);
+    script.startDrag(onLarge(0.4f, 0.4f), onLarge(0.6f, 0.6f), SDL_KMOD_LSHIFT);
+    script.release(onLarge(0.6f, 0.6f));
+    script.settle();
+    const model::Rect area = large.view().region();
+    report.check("Shift and a drag zoom to the frame, a tiny one is ignored, and Esc cancels only the frame", has_frame && is_cancelled &&
+        ignores_small && std::abs(area.x - first.x) < 0.01f && std::abs(area.y - first.y) < 0.01f &&
+        std::abs(area.x + area.width - last.x) < 0.01f && std::abs(area.y + area.height - last.y) < 0.01f,
+        std::format("{} {} {}, {:.3f} {:.3f} for {:.3f} {:.3f}", has_frame, is_cancelled, ignores_small, area.x, area.y, first.x, first.y));
+    press(SDLK_Z);
     press(SDLK_Z);
     const bool is_stored = !large.view().isFit() && large.showsPreview() && !large.showsRendered();
     const model::Rect place = large.view().region();

@@ -35,6 +35,9 @@ public:
     /// 0 fits the photo into the canvas. The point under the anchor stays where it is.
     void zoomTo(double zoom, model::Point anchor);
     void zoomBy(double factor, model::Point anchor);
+    PixelRect areaBetween(model::Point corner, model::Point other) const;
+    /// False when less than the smallest side lies on the photo.
+    bool zoomToArea(const PixelRect & area, float smallest_side);
     /// At once: what was under the first point comes under the second one, larger by the factor. Until letGo() the view counts as moving.
     void pinch(double factor, model::Point from, model::Point to);
     void letGo();
@@ -63,6 +66,15 @@ private:
         int offset = 0; /// on the canvas
     };
 
+    struct WayToArea
+    {
+        double from_zoom = 0.0;
+        double from_x = 0.5;
+        double from_y = 0.5;
+        double to_x = 0.5;
+        double to_y = 0.5;
+    };
+
     Axis axis(int photo, int canvas, double centre) const;
     void limitCentre();
     void setZoom(double zoom);
@@ -74,6 +86,7 @@ private:
     double m_centre_y = 0.5;
     double m_target = 0.0;
     model::Point m_anchor;
+    std::optional<WayToArea> m_way; /// instead of the anchor
     bool m_moving = false;
     bool m_held = false; /// by two fingers
 };

@@ -85,6 +85,7 @@ void View::zoomTo(double target, model::Point anchor)
     }
     m_target = target <= 0.0 ? 0.0 : std::min(target, LARGEST_ZOOM);
     m_anchor = anchor;
+    m_way.reset();
     m_moving = true;
 }
 
@@ -93,6 +94,37 @@ void View::zoomBy(double factor, model::Point anchor)
     const double from = !m_moving ? zoom() : m_target > 0.0 ? m_target : fitZoom();
     const double next = from * factor;
     zoomTo(next <= fitZoom() ? 0.0 : next, anchor);
+}
+
+PixelRect View::areaBetween(model::Point corner, model::Point other) const
+{
+    const auto side = [](float one, float two, int canvas) {
+        const float limit = float(canvas), start = std::clamp(std::min(one, two), 0.0f, limit);
+        return std::pair(start, std::clamp(std::max(one, two), 0.0f, limit) - start);
+    };
+    const auto [x, width] = side(corner.x, other.x, m_canvas.width);
+    const auto [y, height] = side(corner.y, other.y, m_canvas.height);
+    return {x, y, width, height};
+}
+
+bool View::zoomToArea(const PixelRect & area, float smallest_side)
+{
+    const PixelRect photo = place({0.0f, 0.0f, 1.0f, 1.0f});
+    const float left = std::max(area.x, photo.x), right = std::min(area.x + area.width, photo.x + photo.width);
+    const float top = std::max(area.y, photo.y), bottom = std::min(area.y + area.height, photo.y + photo.height);
+    if (m_photo.width <= 0 || right - left < std::max(1.0f, smallest_side) || bottom - top < std::max(1.0f, smallest_side))
+        return false;
+    const double factor = std::min(m_canvas.width / double(right - left), m_canvas.height / double(bottom - top));
+    const double wanted = zoom() * factor;
+    zoomTo(wanted <= fitZoom() ? 0.0 : wanted, {});
+    if (m_target <= 0.0)
+        return true;
+    const model::Point centre{((left + right) * 0.5f - photo.x) / photo.width, ((top + bottom) * 0.5f - photo.y) / photo.height};
+    if (std::abs(m_target / m_zoom - 1.0) < 1e-3)
+        show(m_target, centre);
+    else
+        m_way = WayToArea{m_zoom, m_centre_x, m_centre_y, centre.x, centre.y};
+    return true;
 }
 
 void View::pinch(double factor, model::Point from, model::Point to)
@@ -120,6 +152,13 @@ void View::letGo()
 void View::setZoom(double zoom)
 {
     const double old = std::exchange(m_zoom, zoom);
+    if (m_way)
+    {
+        const double rest = (1.0 / zoom - 1.0 / m_target) / (1.0 / m_way->from_zoom - 1.0 / m_target);
+        m_centre_x = m_way->to_x + (m_way->from_x - m_way->to_x) * rest;
+        m_centre_y = m_way->to_y + (m_way->from_y - m_way->to_y) * rest;
+        return limitCentre();
+    }
     m_centre_x += (m_anchor.x - m_canvas.width * 0.5) * (1.0 / old - 1.0 / zoom) / m_photo.width;
     m_centre_y += (m_anchor.y - m_canvas.height * 0.5) * (1.0 / old - 1.0 / zoom) / m_photo.height;
     limitCentre();

@@ -113,6 +113,24 @@ void checkMap(Application & application, Script & script, Report & report)
     report.check("the crop tool and M hide it", !in_crop && after_crop && turned_off && isShown());
     script.key(SDLK_0, SDL_KMOD_LCTRL);
     script.settle();
+    const auto onPhoto = [&](float x, float y) {
+        Rml::Element * photo = script.find("#photo");
+        const Rml::Vector2f corner = photo->GetAbsoluteOffset(Rml::BoxArea::Content), size = photo->GetBox().GetSize();
+        return model::Point{corner.x + size.x * x, corner.y + size.y * y};
+    };
+    script.key(SDLK_Q);
+    script.settle();
+    script.startDrag(onPhoto(0.4f, 0.4f), onPhoto(0.5f, 0.5f), SDL_KMOD_LSHIFT);
+    script.release(onPhoto(0.5f, 0.5f));
+    script.settle();
+    const model::Point centre = view.centre();
+    const bool is_untouched = application.editor().document()->state()->spots.empty();
+    script.key(SDLK_Q);
+    script.key(SDLK_0, SDL_KMOD_LCTRL);
+    script.settle();
+    const model::Point wanted = *view.photoPoint({float(view.canvas().width) * 0.45f, float(view.canvas().height) * 0.45f});
+    report.check("Shift and a drag zoom to the frame, also with the tool for spots", is_untouched && std::abs(centre.x - wanted.x) < 0.01f &&
+        std::abs(centre.y - wanted.y) < 0.01f, std::format("{:.3f} {:.3f}", centre.x, centre.y));
     checkMargin(application, script, report);
 }
 }

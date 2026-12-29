@@ -145,6 +145,8 @@ public:
     /// While the pointer is on the photo. Null changes nothing.
     void showToolCursor(const char * cursor);
     void showSpots(std::vector<SpotMark> marks);
+    /// In pixels of the window.
+    void showZoomFrame(const std::optional<PixelRect> & frame);
     /// Of the slider that was pressed last.
     float pointerOnSlider(model::Point point);
     system::TitleBar::Area titleBarArea(int x, int y) const;

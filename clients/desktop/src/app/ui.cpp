@@ -787,6 +787,17 @@ void Ui::showSpots(std::vector<SpotMark> marks)
     m_spots->show(std::move(marks));
 }
 
+void Ui::showZoomFrame(const std::optional<PixelRect> & frame)
+{
+    Rml::Element * element = m_document->GetElementById("zoom-frame");
+    element->SetClass("shown", frame.has_value());
+    if (!frame)
+        return;
+    move(element, {frame->x, frame->y});
+    element->SetProperty(Rml::PropertyId::Width, Rml::Property(frame->width, Rml::Unit::PX));
+    element->SetProperty(Rml::PropertyId::Height, Rml::Property(frame->height, Rml::Unit::PX));
+}
+
 float Ui::pointerOnSlider(model::Point point)
 {
     m_on_slider = point;

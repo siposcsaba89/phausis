@@ -76,7 +76,7 @@ inline constexpr Layout LAYOUTS[] = {
 
 /// What C++ looks for. Every document must have all of them.
 inline constexpr const char * ELEMENTS[] = {
-    "#topbar", "#history-button", "#search", "#label", "#help",
+    "#topbar", "#history-button", "#search", "#zoom-frame", "#label", "#help",
     ".canvas photo#photo", "photo#behind", "crop#crop", "spots#spots", "histogram#histogram", ".settings curve#curve",
     "#map .visible", "#map photo", "#compare-line", "#side-before", "#side-after",
     "#gallery .cells", "#folders", "#tree .rows", "#folders-edge", "#folder-tip",

@@ -50,6 +50,7 @@ constexpr double SLOW = 500.0; /// milliseconds in which the window does not ans
 constexpr float WHEEL_ZOOM = 1.25f;
 constexpr float PICK_RADIUS = 5.0f; /// dp
 constexpr float CLICK_DISTANCE = 4.0f; /// dp; a longer way moves the photo
+constexpr float SMALLEST_ZOOM_FRAME = 8.0f; /// dp
 constexpr double NEVER = std::numeric_limits<double>::infinity();
 
 double now()
@@ -738,6 +739,9 @@ void Application::pressLarge(model::Point point)
     else if (!m_side_by_side->press(point))
         return;
     m_pick = pointOnPhoto(point);
+    const std::optional<model::Point> on_canvas = isSideBySide() ? m_side_by_side->onPressed(point) : m_pick;
+    if (on_canvas && startZoomFrame(*on_canvas, {point.x - on_canvas->x, point.y - on_canvas->y}))
+        return;
     if (!shownView().isFit())
         m_panning = m_pick;
 }
@@ -954,6 +958,7 @@ void Application::prepare()
         if (std::exchange(m_show_opened, false))
             m_in_gallery = false;
         m_panning.reset();
+        dropZoomFrame();
         m_ui->dropTypedText();
         setTool(Tool::None);
         m_dialogs->closeMenu();
@@ -1147,6 +1152,7 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (event.button.button == SDL_BUTTON_LEFT)
         {
+            finishZoomFrame();
             if (m_pick && !isGalleryCovered())
                 photoTool().click(*m_pick);
             else if (m_pick && event.button.clicks <= 1)
@@ -1275,6 +1281,7 @@ void Application::handleMotion(SDL_Event & event)
         m_reasons.add(DrawReason::Pointer);
     if (m_pick && std::hypot(point.x - m_pick->x, point.y - m_pick->y) > CLICK_DISTANCE * windowScale())
         m_pick.reset();
+    moveZoomFrame(pointer);
     if (m_panning && !m_pick)
     {
         shownView().pan(point.x - m_panning->x, point.y - m_panning->y);
@@ -1290,6 +1297,7 @@ void Application::handleMotion(SDL_Event & event)
 void Application::stopPointer()
 {
     m_ui->gallery().endFrame(*m_gallery);
+    dropZoomFrame();
     m_curve->release();
     m_editor->releaseSlider();
     m_slider.clear();
@@ -1307,6 +1315,48 @@ void Application::takeHold()
     m_curve->takeHold();
     for (PhotoTool * tool : m_photo_tools)
         tool->takeHold();
+}
+
+bool Application::startZoomFrame(model::Point on_canvas, model::Point canvas_corner)
+{
+    if (!(SDL_GetModState() & SDL_KMOD_SHIFT))
+        return false;
+    m_zoom_frame = ZoomFrame{canvas_corner, on_canvas, on_canvas};
+    return true;
+}
+
+void Application::moveZoomFrame(model::Point pointer)
+{
+    if (!m_zoom_frame || m_pick)
+        return;
+    m_zoom_frame->end = {pointer.x - m_zoom_frame->canvas_corner.x, pointer.y - m_zoom_frame->canvas_corner.y};
+    PixelRect area = shownView().areaBetween(m_zoom_frame->start, m_zoom_frame->end);
+    area.x += m_zoom_frame->canvas_corner.x;
+    area.y += m_zoom_frame->canvas_corner.y;
+    m_ui->showZoomFrame(area);
+    m_reasons.add(DrawReason::Pointer);
+}
+
+void Application::finishZoomFrame()
+{
+    if (m_zoom_frame && !m_pick)
+    {
+        const PixelRect area = shownView().areaBetween(m_zoom_frame->start, m_zoom_frame->end);
+        const float smallest = SMALLEST_ZOOM_FRAME * windowScale();
+        isSideBySide() ? m_side_by_side->zoomToArea(area, smallest) : shownView().zoomToArea(area, smallest);
+        m_reasons.add(DrawReason::Zoom);
+    }
+    dropZoomFrame();
+}
+
+bool Application::dropZoomFrame()
+{
+    if (!m_zoom_frame)
+        return false;
+    m_zoom_frame.reset();
+    m_ui->showZoomFrame(std::nullopt);
+    m_reasons.add(DrawReason::Pointer);
+    return true;
 }
 
 void Application::takeBackPointer()
@@ -1586,6 +1636,8 @@ void Application::cancel()
 {
     if (m_ui->gallery().cancelFrame(*m_gallery))
         return;
+    if (dropZoomFrame())
+        return m_pick.reset();
     if (isSideBySide())
         return m_side_by_side->close();
     if (isLarge())
@@ -1734,7 +1786,10 @@ bool Application::isWaitingForPhoto()
 void Application::act(Action action)
 {
     if (action != "cancel")
+    {
         m_ui->gallery().endFrame(*m_gallery);
+        dropZoomFrame();
+    }
     if (isSideBySide() && !worksSideBySide(action))
         return m_editor->showNotice(simple("notice.not_side_by_side"));
     if (isLarge() && !action.info().in_large)
@@ -1902,7 +1957,15 @@ void Application::removeCurvePoint()
 
 void Application::pressPhoto(model::Point point)
 {
-    if ((m_tool != Tool::Crop && m_map.press(point)) || photoTool().press(point))
+    if (m_tool != Tool::Crop && m_map.press(point))
+        return;
+    if (const model::Point corner = m_ui->canvasPoint(0.0f, 0.0f); m_tool != Tool::Crop && m_editor->document() &&
+        startZoomFrame(point, {-corner.x, -corner.y}))
+    {
+        m_pick = point;
+        return;
+    }
+    if (photoTool().press(point))
         return;
     if (!m_view.isFit())
         m_panning = point;

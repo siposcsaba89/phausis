@@ -58,6 +58,9 @@ public:
     /// In pixels of the window, like the next one. False beside the pictures.
     bool press(model::Point point);
     void zoomBy(double factor, model::Point point);
+    /// Nothing when the name was pressed.
+    std::optional<model::Point> onPressed(model::Point point) const;
+    bool zoomToArea(const PixelRect & area, float smallest_side);
     void pinch(double factor, model::Point from, model::Point to);
     /// Where it was pressed: makes the photo the active one, or shows it at 100 % there when it was already.
     void click();

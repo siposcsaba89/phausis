@@ -257,6 +257,10 @@ private:
     bool isWaitingForPhoto();
     void stopPointer();
     void takeHold();
+    bool startZoomFrame(model::Point on_canvas, model::Point canvas_corner);
+    void moveZoomFrame(model::Point pointer);
+    void finishZoomFrame();
+    bool dropZoomFrame();
     /// What the pointer is changing gets the value from before. A photo stays where it was moved to.
     void takeBackPointer();
     void pinch(const TouchAction & action);
@@ -359,6 +363,13 @@ private:
     OverviewMap m_map{m_view, [this] { m_reasons.add(DrawReason::Zoom); }};
     uint64_t m_view_photo = 0;
     std::optional<model::Point> m_panning;
+    struct ZoomFrame
+    {
+        model::Point canvas_corner;
+        model::Point start;
+        model::Point end;
+    };
+    std::optional<ZoomFrame> m_zoom_frame;
     DriveThreads m_drives;
     bool m_marks_clipping = false;
     Tool m_tool = Tool::None;

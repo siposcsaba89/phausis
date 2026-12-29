@@ -223,6 +223,13 @@ void checkSideBySide(Application & application, Script & script, Report & report
     report.check("M hides the map and shows it again", is_hidden && map->IsVisible(true));
     window.press(SDLK_Z);
     report.check("Z shows the whole photos again", window.view().view().isFit(), "");
+    const model::Point middle = window.middle(0);
+    script.startDrag({middle.x - 40.0f, middle.y - 40.0f}, {middle.x + 40.0f, middle.y + 40.0f}, SDL_KMOD_LSHIFT);
+    script.release({middle.x + 40.0f, middle.y + 40.0f});
+    script.settle();
+    report.check("Shift and a drag on one photo zoom both to the frame, and choose none", !window.view().view().isFit() && window.isTogether() &&
+        window.state() == "a [c] | c" && std::abs(window.view().photos().views().view(1).centre().x - 0.5f) < 0.01f, window.state());
+    window.press(SDLK_Z);
 
     const std::string state = window.state(), marks = window.marks();
     std::string reached;
