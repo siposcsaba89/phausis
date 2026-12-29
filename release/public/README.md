@@ -1,6 +1,6 @@
 # Phausis RAW
 
-Phausis RAW is a RAW photo editor for Windows and Linux, with an experimental version for Android tablets. You browse and rate your photos, develop them on the graphics card, and export them as JPEG or TIFF. It
+Phausis RAW is a light RAW photo editor for Windows, Linux and Android tablets. You browse and rate your photos, develop them on the graphics card, and export them as JPEG or TIFF. It
 never changes the raw file. It reads the raw files of Canon, Nikon, Sony, Fujifilm, Olympus/OM System, Panasonic, Leica and Pentax, and DNG. The program and its
 manual are in English and Hungarian.
 
@@ -27,7 +27,7 @@ terminal:
 
 It installs for you alone, into `~/.local/opt/phausis`. `sh ~/.local/opt/phausis/uninstall.sh` removes it.
 
-**Android 12 or newer, an experiment for tablets:** `Phausis-VERSION-android.apk`. Tap the downloaded file, and allow your browser or file manager to install apps when
+**Android 12 or newer, made for tablets:** `Phausis-VERSION-android.apk`. Tap the downloaded file, and allow your browser or file manager to install apps when
 Android asks. It needs a graphics chip with Vulkan 1.1.
 
 Windows and Linux need a graphics driver with Vulkan 1.2. To update, install the new file in the same way. Your edits and settings stay.

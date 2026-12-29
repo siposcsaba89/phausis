@@ -1,3 +1,3 @@
-Phausis RAW is a RAW photo editor for Windows and Linux, with an experimental version for Android tablets. The files are below, each with its SHA-256 file.
+Phausis RAW is a RAW photo editor for Windows, Linux and Android tablets. The files are below, each with its SHA-256 file.
 
 How to install it, the licence and how to report a problem are in the README of this repository. Keep backups of your photos and edits.

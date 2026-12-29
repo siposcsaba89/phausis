@@ -9,7 +9,7 @@ ENGLISH = {
     'h_why': 'Why use it?',
     'h_and': 'On an Android tablet',
     'p_and': 'It is the whole program, and it calculates on the tablet itself. On a fast one, the Xiaomi Pad 8 Pro with a Snapdragon 8 Elite, a slider step takes 9 to 14 ms while you drag, in half the resolution of the window, and about 40 ms in full. A Galaxy S10e, a phone from 2019, is slower, but still exported a photo of 24 megapixels in 6.4 s.',
-    'p_and2': 'There are two layouts: one for fingers, and that of the computer for a keyboard and a mouse. On an external monitor it should work like a desktop program, but I have not tried that yet. Neither have I tried it on more than one tablet and one phone. If you do, tell me how it went.',
+    'p_and2': 'With your fingers, you have large controls. With a keyboard and a mouse, you can switch to the layout of the computer and work as on a desktop. Tried so far on the Xiaomi Pad 8 Pro and the Galaxy S10e. It is made for tablets; on a phone it is a little cramped.',
     'a_tablet': 'The layout for fingers',
     'lang': 'en',
     'file': 'index.html',
@@ -49,7 +49,7 @@ ENGLISH = {
     'otherfile': 'hu.html',
     'othername': 'Magyar',
     'tag': 'a light raw developer',
-    'desc': 'Phausis RAW is a free, light raw developer for Windows, Linux and, as an experiment, Android tablets. Beta, made by one person.',
+    'desc': 'Phausis RAW is a free, light raw developer for Windows, Linux and Android tablets. Beta, made by one person.',
     'nav': [
         ('cameras', 'Cameras'),
         ('how', 'How it works'),
@@ -76,7 +76,7 @@ ENGLISH = {
     'yes': 'It can',
     'no': 'It cannot',
     'h_cam': 'Cameras',
-    'p_cam': 'This list says what Phausis can read, not that I have checked the colours of each model. A camera it doesn’t know usually still opens, with approximate colours and a notice. The simplest test is a folder of your own.',
+    'p_cam': 'Phausis reads the files of these cameras. I know the colours of the Canon EOS 77D best, from more than a thousand photos. Many others were checked with a file each, and some not yet. A camera it doesn’t know usually still opens, with approximate colours and a notice. The simplest test is a folder of your own.',
     'cam': [
         ('Canon', 'Almost 100 models with CR3 and CR2, from the EOS 5D to the R6 Mark III. Not: sRAW and mRAW'),
         ('Nikon', '81 models with NEF, from the D1H to the Z 9 and Z6III. Not: High Efficiency compression and small raw'),
@@ -120,7 +120,7 @@ ENGLISH = {
     'licfile': 'LICENCE.txt',
     'lictext': 'Read the licence',
     'foot': '© 2026 Csaba Sipos. The photo on the tablet is from raw.pixls.us (CC0). The other one is my own and may not be used elsewhere.',
-    'lead2': 'I make it alone, and this is an early beta. I have tested one camera thoroughly, the Canon EOS 77D. Many others were checked with a single file, and some not at all. The Android version is an experiment.',
+    'lead2': 'I make it alone, and this is the first public beta. I develop my own photos with it, mostly from a Canon EOS 77D. It also opens the files of hundreds of other cameras, and I would like to know how yours look.',
     'can': [
         ('import from a card or camera and compare every copy with the original. This is new, so keep the card until you have seen the photos',),
         ('sort simply, with stars, flags, filters and two photos side by side',),
@@ -166,7 +166,7 @@ HUNGARIAN = {
     'h_why': 'Miért ezt?',
     'h_and': 'Androidos táblagépen',
     'p_and': 'Ez a teljes program, és magán a táblagépen számol. Egy gyors gépen, a Snapdragon 8 Elite processzoros Xiaomi Pad 8 Prón a csúszka egy lépése húzás közben 9–14 ms, az ablak felbontásának felével, teljes felbontásban pedig kb. 40 ms. Egy Galaxy S10e, egy 2019-es telefon, lassabb, de az is 6,4 s alatt exportált egy 24 megapixeles fotót.',
-    'p_and2': 'Két elrendezés van: egy az ujjaidhoz, és a számítógépé billentyűzethez és egérhez. Külső monitoron úgy kellene működnie, mint egy asztali programnak, de ezt még nem próbáltam. Eddig egy táblagépen és egy telefonon próbáltam ki. Ha te is kipróbálod, írd meg, hogy ment.',
+    'p_and2': 'Az ujjaidhoz nagy kezelőszervek vannak. Billentyűzettel és egérrel átválthatsz a számítógépes elrendezésre, és úgy dolgozhatsz, mint egy asztali gépen. Eddig Xiaomi Pad 8 Prón és Galaxy S10e-n próbáltam. Táblagépre készült, telefonon egy kicsit zsúfolt.',
     'a_tablet': 'Az ujjakhoz való elrendezés',
     'lang': 'hu',
     'file': 'hu.html',
@@ -206,7 +206,7 @@ HUNGARIAN = {
     'otherfile': 'index.html',
     'othername': 'English',
     'tag': 'könnyű RAW-előhívó',
-    'desc': 'A Phausis RAW ingyenes, könnyű RAW-előhívó Windowsra, Linuxra és kísérletképpen androidos táblagépekre. Béta, egy ember készíti.',
+    'desc': 'A Phausis RAW ingyenes, könnyű RAW-előhívó Windowsra, Linuxra és androidos táblagépekre. Béta, egy ember készíti.',
     'nav': [
         ('cameras', 'Fényképezőgépek'),
         ('how', 'Hogyan működik'),
@@ -233,7 +233,7 @@ HUNGARIAN = {
     'yes': 'Tudja',
     'no': 'Nem tudja',
     'h_cam': 'Fényképezőgépek',
-    'p_cam': 'Ez a lista azt mutatja, mit tud beolvasni a Phausis, és nem azt, hogy minden modell színeit ellenőriztem. Az ismeretlen gép fotója általában megnyílik, közelítő színekkel és figyelmeztetéssel. A legegyszerűbb próba egy mappa a saját fotóiddal.',
+    'p_cam': 'A Phausis ezeknek a gépeknek a fájljait olvassa. A Canon EOS 77D színeit ismerem a legjobban, több mint ezer fotóból. Sok másikat egy-egy fájllal ellenőriztem, néhányat még nem. Az ismeretlen gép fotója általában megnyílik, közelítő színekkel és figyelmeztetéssel. A legegyszerűbb próba egy mappa a saját fotóiddal.',
     'cam': [
         ('Canon', 'Csaknem 100 modell CR3- és CR2-fájlokkal, az EOS 5D-től az R6 Mark III-ig. Nem megy: sRAW és mRAW'),
         ('Nikon', '81 modell NEF-fájlokkal, a D1H-tól a Z 9-ig és a Z6III-ig. Nem megy: a High Efficiency tömörítés és a kis méretű RAW'),
@@ -277,7 +277,7 @@ HUNGARIAN = {
     'licfile': 'LICENCE.hu.txt',
     'lictext': 'A licenc szövege',
     'foot': '© 2026 Sipos Csaba. A táblagépen látható fotó a raw.pixls.us oldalról származik (CC0). A másik a saját képem, máshol nem használható fel.',
-    'lead2': 'Egyedül készítem, és ez még korai béta. Alaposan egyetlen gépet próbáltam ki, a Canon EOS 77D-t. Sok másikat csak egy-egy fájllal, néhányat egyáltalán nem. Az androidos változat kísérlet.',
+    'lead2': 'Egyedül készítem, és ez az első nyilvános béta. A saját fotóimat is ezzel hívom elő, többnyire egy Canon EOS 77D képeit. Több száz másik gép fájljait is megnyitja, és szeretném tudni, a tieid hogy néznek ki.',
     'can': [
         ('importálás kártyáról vagy fényképezőgépről, minden másolat összehasonlításával. Ez új, ezért ne töröld a kártyát, amíg nem láttad a fotókat',),
         ('egyszerű válogatás csillagokkal, zászlókkal, szűrőkkel és két fotóval egymás mellett',),
