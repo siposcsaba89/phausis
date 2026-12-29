@@ -65,6 +65,7 @@ private:
         core::ImportTarget listed_for;
         uint64_t list_number = 0;
         bool is_working = false; /// with the list
+        bool offers_lost = false;
         Message list_problem;
         std::optional<std::string> own_format;
         ImportChoice choice;

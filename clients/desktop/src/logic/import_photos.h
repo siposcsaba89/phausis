@@ -33,6 +33,9 @@ struct ImportChoice
     core::ImportSelection selection(const core::ImportCounts & counts) const;
 };
 
+/// Lost photos are offered without a tick: the user can have deleted many of them on purpose.
+void leaveOutLost(ImportChoice & choice, const core::ImportList & list);
+
 /// The photos of the days, for one choice of files. A raw file and its JPEG are one photo.
 class ImportPhotos
 {

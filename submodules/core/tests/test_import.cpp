@@ -84,10 +84,10 @@ protected:
         return std::move(result.value());
     }
 
-    model::Result<uint64_t> begin(core::ImportSelection selection = {}, bool subfolder = false)
+    model::Result<uint64_t> begin(core::ImportSelection selection = {}, bool subfolder = false, core::ImportTarget target = {PHOTOS})
     {
         std::optional<model::Result<uint64_t>> job;
-        core::startImport(*workspace, from, core::choosePhotos(list().value(), selection), {{PHOTOS}, subfolder},
+        core::startImport(*workspace, from, core::choosePhotos(list(target).value(), selection), {target, subfolder},
             [&](auto number) { job = number; });
         while (!job)
         {
@@ -98,9 +98,9 @@ protected:
         return *job;
     }
 
-    const core::Job & run(core::ImportSelection selection = {}, bool subfolder = false)
+    const core::Job & run(core::ImportSelection selection = {}, bool subfolder = false, core::ImportTarget target = {PHOTOS})
     {
-        const auto job = begin(selection, subfolder);
+        const auto job = begin(selection, subfolder, std::move(target));
         settle();
         return *workspace->jobs().find(job.value());
     }
@@ -376,6 +376,25 @@ TEST_F(Import, ASecondCameraWithTheSameNumbersIsNotHidden)
     run();
     EXPECT_EQ(files->files[DAY_FOLDER / "IMG_1 (2).CR2"], second);
     EXPECT_TRUE(run().items.empty());
+}
+
+TEST_F(Import, LostPhotosCanBeImportedAgain)
+{
+    addPair("IMG_1");
+    add(DCIM / "IMG_2.CR2");
+    run();
+    const auto copied = files->files;
+    files->files.erase(DAY_FOLDER / "IMG_1.CR2");
+    files->files.erase(DAY_FOLDER / "IMG_1.JPG");
+    EXPECT_EQ(list()->counts.newFiles().chosen(core::PairChoice::Both).files, 0u);
+    EXPECT_EQ(list()->counts.lost.files, 2u);
+
+    core::ImportTarget again{PHOTOS};
+    again.offers_lost = true;
+    EXPECT_EQ(list(again)->counts.newFiles().chosen(core::PairChoice::Both).files, 2u);
+    EXPECT_EQ(run({}, false, again).items.size(), 2u) << "the photo that is still there is left out";
+    EXPECT_EQ(files->files, copied);
+    EXPECT_EQ(list(again)->counts.lost.files, 0u);
 }
 
 TEST_F(Import, NeverReplacesAFile)

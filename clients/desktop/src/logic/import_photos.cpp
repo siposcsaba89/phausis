@@ -79,6 +79,17 @@ ImportPhotos::ImportPhotos(const core::ImportList & list, core::PairChoice files
         }
 }
 
+void leaveOutLost(ImportChoice & choice, const core::ImportList & list)
+{
+    std::set<size_t> has_new;
+    for (const core::ListedImport & file : list.files)
+        if (!file.isKnown() && !file.is_offered_again)
+            has_new.insert(file.photo);
+    for (const core::ListedImport & file : list.files)
+        if (file.is_offered_again && !has_new.contains(file.photo))
+            choice.photos_left_out.insert(file.photo);
+}
+
 const std::vector<ImportPhotos::Photo> & ImportPhotos::at(const ImportChoice::Day & day) const
 {
     static const std::vector<Photo> NONE;

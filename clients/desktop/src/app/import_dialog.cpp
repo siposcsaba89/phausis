@@ -54,7 +54,7 @@ bool isPlain(const core::Job & job)
 
 bool isSame(const core::ImportTarget & a, const core::ImportTarget & b)
 {
-    return a.folder == b.folder && a.format == b.format;
+    return a.folder == b.folder && a.format == b.format && a.offers_lost == b.offers_lost;
 }
 
 }
@@ -187,7 +187,8 @@ bool ImportDialog::hasFormat() const
 
 core::ImportTarget ImportDialog::target() const
 {
-    return {m_settings.folder.value_or(fs::path()), hasFormat() ? m_settings.folder_format : std::string(core::DEFAULT_FOLDER_FORMAT)};
+    return {m_settings.folder.value_or(fs::path()), hasFormat() ? m_settings.folder_format : std::string(core::DEFAULT_FOLDER_FORMAT),
+        m_question.offers_lost};
 }
 
 void ImportDialog::updateChoice(bool is_new_list)
@@ -336,6 +337,7 @@ void ImportDialog::takeList(core::ImportList list)
 {
     m_question.counts = list.counts;
     m_question.list = std::move(list);
+    leaveOutLost(m_question.choice, *m_question.list);
     updateChoice(true);
     followTarget();
 }
@@ -405,6 +407,12 @@ DialogContent ImportDialog::describe(const Texts & texts)
             .is_on = m_settings.jpegs_in_subfolder, .toggle = [this](bool on) { m_settings.jpegs_in_subfolder = on; }});
     fields.push_back({.label = texts("import.videos"), .is_on = m_settings.videos,
         .toggle = [this](bool on) { m_settings.videos = on; }});
+    if (const size_t lost = m_question.counts.lost.files; is_choosing && m_question.list && m_settings.folder && (lost > 0 || m_question.offers_lost))
+        fields.push_back({.label = texts("import.offer_lost"), .note = texts.counted("import.offer_lost_note", lost),
+            .is_on = m_question.offers_lost, .toggle = [this](bool on) {
+                m_question.offers_lost = on;
+                followTarget();
+            }});
     if (m_question.marked)
         fields.push_back({.label = texts("import.marked"), .note = texts.counted("import.marked_note", m_question.marked->files.size()),
             .button = texts("import.take_back"), .press = [this] { mark(false); }});
@@ -415,7 +423,7 @@ DialogContent ImportDialog::describe(const Texts & texts)
         .problem = m_question.problem ? m_question.problem(texts) : std::string(),
         .rows = describeCounts(texts, m_question.counts, chosen),
         .list = describeDays(texts),
-        .buttons = {{.label = texts("import.mark"), .action = [this] { mark(true); }, .is_enabled = can_act},
+        .buttons = {{.label = texts("import.mark"), .action = [this] { mark(true); }, .is_enabled = can_act && !m_question.offers_lost},
             {.label = can_act ? texts.counted("import.start", wanted.files) : texts("topbar.import"), .action = [this] { start(); },
                 .is_default = true, .is_enabled = can_act && m_settings.folder && hasFormat()},
             {.label = texts("button.cancel"), .action = close_dialog}},

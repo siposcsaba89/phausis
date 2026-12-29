@@ -29,6 +29,8 @@ they were only tested with a simulated one.
 - In a picked folder on Android a copy cannot keep the time of the file, so there the time must not decide whether a photo was imported. File names
   stay as they are everywhere. See "Decided by the owner" in `android-plan.md`.
 - Entries stay when the photo is renamed, moved or deleted. Importing again is possible.
+  In the dialog a switch offers files again that are remembered but not in the folder of their day. They come without a tick, because the
+  user can have deleted many of them on purpose, or moved them.
 - First use: the present collection can be read once. Whole days can be marked as imported, because deleted photos cannot be known.
 
 ## Copying

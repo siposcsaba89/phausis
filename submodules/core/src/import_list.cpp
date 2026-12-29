@@ -156,13 +156,13 @@ void findPhotos(std::vector<ListedImport> & files)
     }
 }
 
-model::Result<void> evaluate(ImportList & list, TargetFolders * folders)
+model::Result<void> evaluate(ImportList & list, TargetFolders * folders, bool offers_lost)
 {
     findPhotos(list.files);
     std::vector<uint8_t> has_raw(list.files.size()), has_jpeg(list.files.size());
     for (const ListedImport & file : list.files)
         (file.is_raw ? has_raw : has_jpeg)[file.photo] = 1;
-    list.counts.videos = list.counts.known_videos = {};
+    list.counts.videos = list.counts.known_videos = list.counts.lost = {};
     std::map<Day, ImportDay> days;
     for (ListedImport & file : list.files)
     {
@@ -178,12 +178,16 @@ model::Result<void> evaluate(ImportList & list, TargetFolders * folders)
             file.is_in_folder = folders->contains((*folder)->files, file) ||
                 (!file.is_raw && folders->contains((*folder)->tidied, file));
         }
+        const bool is_lost = file.is_remembered && !file.is_in_folder;
+        file.is_offered_again = offers_lost && is_lost;
         if (file.is_video)
         {
             (file.isKnown() ? day.known_videos : day.videos).add(file.file.size);
             (file.isKnown() ? list.counts.known_videos : list.counts.videos).add(file.file.size);
             continue;
         }
+        if (is_lost)
+            list.counts.lost.add(file.file.size);
         const bool is_pair = has_raw[file.photo] && has_jpeg[file.photo];
         (file.isKnown() ? day.known : !is_pair ? day.new_files.alone : file.is_raw ? day.new_files.raws : day.new_files.jpegs)
             .add(file.file.size);
@@ -194,7 +198,7 @@ model::Result<void> evaluate(ImportList & list, TargetFolders * folders)
 }
 
 model::Result<ImportList> readList(const Services & services, ImportSource & source, TargetFolders * folders,
-    const std::atomic<bool> & stop, const std::function<void(ImportCounts)> & report)
+    bool offers_lost, const std::atomic<bool> & stop, const std::function<void(ImportCounts)> & report)
 {
     ImportList list;
     const auto remembered = services.imported->count();
@@ -220,7 +224,7 @@ model::Result<ImportList> readList(const Services & services, ImportSource & sou
         }
         if (report && std::chrono::steady_clock::now() >= next_report)
         {
-            if (const auto evaluated = evaluate(list, folders); !evaluated)
+            if (const auto evaluated = evaluate(list, folders, offers_lost); !evaluated)
             {
                 problem = evaluated.error();
                 return false;
@@ -237,7 +241,7 @@ model::Result<ImportList> readList(const Services & services, ImportSource & sou
     if (!unread)
         return std::unexpected(unread.error());
     list.counts.unread_folders = std::move(*unread);
-    return evaluate(list, folders).transform([&] { return std::move(list); });
+    return evaluate(list, folders, offers_lost).transform([&] { return std::move(list); });
 }
 
 /// Runs a command without a photo that ends with a value from another thread.
@@ -301,7 +305,7 @@ FileAmount ImportCounts::known() const
 
 bool ListedImport::isKnown() const
 {
-    return is_remembered || is_in_folder;
+    return is_in_folder || (is_remembered && !is_offered_again);
 }
 
 void listImport(Workspace & workspace, std::shared_ptr<ImportSource> source, ImportTarget target, StopFlag stop,
@@ -316,7 +320,7 @@ void listImport(Workspace & workspace, std::shared_ptr<ImportSource> source, Imp
             ImportSource & source) {
             finish(withoutExceptions([&]() -> model::Result<ImportList> {
                 TargetFolders folders(services, target);
-                return readList(services, source, target.folder.empty() ? nullptr : &folders, *stop, report);
+                return readList(services, source, target.folder.empty() ? nullptr : &folders, target.offers_lost, *stop, report);
             }));
         }, [finish](const model::Error & problem) { finish(std::unexpected(problem)); }});
     }, std::move(done));
@@ -331,7 +335,7 @@ void changeTarget(Workspace & workspace, ImportList list, ImportTarget target,
         workspace.services().workers->run(WorkKind::Load, [services = forImport(workspace.services()), shared, target, finish] {
             finish(withoutExceptions([&]() -> model::Result<ImportList> {
                 TargetFolders folders(services, target);
-                return evaluate(*shared, target.folder.empty() ? nullptr : &folders).transform([&] { return std::move(*shared); });
+                return evaluate(*shared, target.folder.empty() ? nullptr : &folders, target.offers_lost).transform([&] { return std::move(*shared); });
             }));
         });
     }, std::move(done));

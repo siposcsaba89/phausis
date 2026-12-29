@@ -23,6 +23,7 @@ struct ImportTarget
 {
     std::filesystem::path folder; /// the one with all photos
     std::string format = std::string(DEFAULT_FOLDER_FORMAT);
+    bool offers_lost = false; /// files that were imported before, but are not in the folder of their day any more, count as new
 };
 
 /// What to copy when there is a raw file and a JPEG of a photo. A photo with only one of them is always copied.
@@ -69,6 +70,7 @@ struct ImportCounts
     std::vector<ImportDay> days; /// sorted
     FileAmount videos; /// new ones. They stay on the source unless the user wants them
     FileAmount known_videos;
+    FileAmount lost; /// imported before, but not in the folder of their day. Without videos
     FileAmount others; /// neither photos nor videos. They always stay
     size_t remembered = 0; /// entries of the store before. With none, the present photos of the user can be read once
     std::vector<std::filesystem::path> unread_folders;
@@ -86,6 +88,7 @@ struct ListedImport
     bool is_in_folder = false; /// a file with this name, size and time is in the folder of its day
     size_t photo = 0; /// the same for a raw file and its JPEG
     std::optional<std::chrono::year_month_day> day = {}; /// the one of the raw file
+    bool is_offered_again = false; /// although it is remembered, see ImportTarget::offers_lost
 
     bool isKnown() const;
 };

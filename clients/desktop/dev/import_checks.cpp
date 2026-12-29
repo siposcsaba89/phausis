@@ -375,6 +375,29 @@ void checkImport(Application & application, Script & script, Report & report)
     script.key(SDLK_ESCAPE);
     script.settle();
 
+    for (const fs::directory_entry & entry : fs::recursive_directory_iterator(target))
+        if (entry.is_regular_file())
+        {
+            fs::remove(entry.path());
+            break;
+        }
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    window.waitForList();
+    const std::string offered = window.note(6);
+    const bool offers = !offered.empty() && !window.canImport();
+    window.click(".setting[field=\"6\"] .switch");
+    window.waitForList();
+    const std::string unticked = window.chosen();
+    const bool has_no_tick = unticked == "0" && !window.canImport();
+    window.click(".list-row .check-area");
+    const std::string lost = window.chosen();
+    script.key(SDLK_RETURN);
+    window.waitForEnd();
+    report.check("a photo that was lost can be imported again", offers && has_no_tick && photosIn(target) == 3,
+        std::format("{} '{}' {} '{}' '{}' {}", offers, offered, has_no_tick, unticked, lost, photosIn(target)));
+    script.key(SDLK_RETURN);
+    script.settle();
+
     for (int i = 3; i < 6; ++i)
         addPhoto(*camera, name(i), sources[size_t(i) % sources.size()], DAY + std::chrono::days(i));
     camera->before_read = [&, first = std::string()](const std::string & file, size_t) mutable {
