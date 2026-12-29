@@ -58,20 +58,6 @@ bool isChoicesFile(const std::string & name)
 {
     return name == std::string(CHOICES) + ".json" || name.starts_with(std::string(CHOICES) + " damaged");
 }
-
-json withoutLabel(json content)
-{
-    content.erase("label");
-    return content;
-}
-
-/// The name of a look from outside gets another ending at each import.
-bool haveSameContent(json a, json b)
-{
-    a.erase("name");
-    b.erase("name");
-    return withoutLabel(std::move(a)) == withoutLabel(std::move(b));
-}
 }
 
 struct UserLookFiles::Content

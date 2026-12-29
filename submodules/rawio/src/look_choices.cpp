@@ -33,10 +33,9 @@ bool LookChoices::forget(const color::ProfileId & id)
 
 LookChoices readChoices(const model::OpenFile & open, const fs::path & file)
 {
-    json root;
     try
     {
-        root = readSmallJson(open, file);
+        return parseChoices(readSmallJson(open, file));
     }
     catch (const Failure & failure)
     {
@@ -44,6 +43,10 @@ LookChoices readChoices(const model::OpenFile & open, const fs::path & file)
             return {};
         throw;
     }
+}
+
+LookChoices parseChoices(const json & root)
+{
     const json & version = member(root, "format_version");
     if (!version.is_number_integer() || version < 1)
         reject("\"format_version\" must be a whole number from 1");
@@ -57,7 +60,7 @@ LookChoices readChoices(const model::OpenFile & open, const fs::path & file)
     return choices;
 }
 
-void writeChoices(const model::SaveFile & save, const fs::path & file, const LookChoices & choices)
+std::string toText(const LookChoices & choices)
 {
     json root{{"format_version", FORMAT_VERSION}, {"in_use", json::array()}, {"labels", json::array()}};
     for (const LookChoice & choice : choices.in_use)
@@ -65,7 +68,12 @@ void writeChoices(const model::SaveFile & save, const fs::path & file, const Loo
             {"version", choice.id.version}});
     for (const auto & [id, label] : choices.labels)
         root["labels"].push_back({{"name", id.name}, {"version", id.version}, {"label", label}});
-    const std::string text = root.dump(2) + "\n";
+    return root.dump(2) + "\n";
+}
+
+void writeChoices(const model::SaveFile & save, const fs::path & file, const LookChoices & choices)
+{
+    const std::string text = toText(choices);
     writeFile(save, file, std::as_bytes(std::span(text)), model::ExistingFile::Replace);
 }
 }

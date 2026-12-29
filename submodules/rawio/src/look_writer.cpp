@@ -59,13 +59,14 @@ json sharedFields(const json & content, std::span<const char * const> names)
     return result;
 }
 
-std::string fileName(const color::ProfileId & id)
+}
+
+std::string lookFileName(const color::ProfileId & id)
 {
     std::string name = id.name;
     std::ranges::replace_if(name, [](unsigned char c) { return !std::isalnum(c) && c != ' ' && c != '-' && c != '#'; }, '_');
     name.erase(0, name.size() - std::min(name.size(), MAX_FILE_NAME));
     return id.version == 1 ? name : std::format("{} v{}", name, id.version);
-}
 }
 
 std::string withRandomEnding(const std::string & name)
@@ -80,6 +81,24 @@ bool hasRandomEnding(const std::string & name)
         return false;
     const std::string_view ending = std::string_view(name).substr(name.size() - RANDOM_DIGITS - 2);
     return ending.starts_with(" #") && ending.find_first_not_of("0123456789abcdef", 2) == ending.npos;
+}
+
+std::string withoutRandomEnding(const std::string & name)
+{
+    return hasRandomEnding(name) ? name.substr(0, name.size() - RANDOM_DIGITS - 2) : name;
+}
+
+json withoutLabel(json content)
+{
+    content.erase("label");
+    return content;
+}
+
+bool haveSameContent(json a, json b)
+{
+    a.erase("name");
+    b.erase("name");
+    return withoutLabel(std::move(a)) == withoutLabel(std::move(b));
 }
 
 json lookContent(const model::NewLook & look)
@@ -114,7 +133,7 @@ json sharedContent(const json & content)
 fs::path writeNewLook(const model::SaveFile & save, const fs::path & folder, const LookFile & look)
 {
     const std::string text = look.content.dump(2) + "\n";
-    const std::string name = fileName(look.info.id);
+    const std::string name = lookFileName(look.info.id);
     for (int i = 1;; ++i)
         try
         {

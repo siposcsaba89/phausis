@@ -6,6 +6,7 @@
 #include <color/profile.h>
 #include <model/file_reader.h>
 #include <model/file_writer.h>
+#include <nlohmann/json.hpp>
 
 namespace rawio
 {
@@ -32,6 +33,8 @@ struct LookChoices
     bool forget(const color::ProfileId & id);
 };
 
+LookChoices parseChoices(const nlohmann::json & root);
+std::string toText(const LookChoices & choices);
 /// These functions throw a Failure. A missing file is empty, a damaged one gives InvalidValue.
 LookChoices readChoices(const model::OpenFile & open, const std::filesystem::path & file);
 void writeChoices(const model::SaveFile & save, const std::filesystem::path & file, const LookChoices & choices);

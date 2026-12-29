@@ -1,5 +1,6 @@
 #include "catalog/imported_files.h"
 
+#include <algorithm>
 #include <format>
 #include <mutex>
 #include <system_error>
@@ -21,6 +22,23 @@ CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, name TEXT NOT NULL, si
 CREATE UNIQUE INDEX IF NOT EXISTS files_once ON files (size, name, ifnull(time, 0));
 )";
 
+constexpr size_t MOST_ROWS = 2'000'000;
+constexpr size_t LONGEST_TEXT = 1000;
+
+core::ImportedFile readEntry(const Database::Query & query)
+{
+    core::ImportedFile file{query.text(1), uint64_t(query.number(0)), {}, query.text(3), query.text(4), core::ImportOrigin(query.number(5))};
+    if (!query.isNothing(2))
+        file.time = std::chrono::local_seconds(std::chrono::seconds(query.number(2)));
+    return file;
+}
+
+bool isUsable(const core::ImportedFile & file)
+{
+    return !file.name.empty() && int64_t(file.size) >= 0 && file.origin >= core::ImportOrigin::Import && file.origin <= core::ImportOrigin::Marked &&
+        std::max({file.name.size(), file.camera.size(), file.hash.size()}) <= LONGEST_TEXT;
+}
+
 class DatabaseStore final : public core::ImportedStore
 {
 public:
@@ -30,15 +48,10 @@ public:
     {
         return guarded([&] {
             std::vector<core::ImportedFile> result;
-            Database::Query query(*m_database, "SELECT name, time, camera, hash, origin FROM files WHERE size = ? ORDER BY name");
+            Database::Query query(*m_database, "SELECT size, name, time, camera, hash, origin FROM files WHERE size = ? ORDER BY name");
             query.bind(int64_t(size));
             while (query.next())
-            {
-                core::ImportedFile file{query.text(0), size, {}, query.text(2), query.text(3), core::ImportOrigin(query.number(4))};
-                if (!query.isNothing(1))
-                    file.time = std::chrono::local_seconds(std::chrono::seconds(query.number(1)));
-                result.push_back(std::move(file));
-            }
+                result.push_back(readEntry(query));
             return result;
         });
     }
@@ -50,12 +63,18 @@ public:
 
     model::Result<size_t> add(std::span<const core::ImportedFile> files) override
     {
-        return change(files, [&](const core::ImportedFile & file) {
-            Database::Query query(*m_database, file.origin == core::ImportOrigin::Import ?
-                "INSERT OR REPLACE INTO files (size, name, time, camera, hash, origin) VALUES (?, ?, ?, ?, ?, ?)" :
-                "INSERT OR IGNORE INTO files (size, name, time, camera, hash, origin) VALUES (?, ?, ?, ?, ?, ?)");
-            bindKey(query, file).bind(file.camera).bind(file.hash).bind(int64_t(file.origin)).next();
-        });
+        return change(files, [&](const core::ImportedFile & file) { insert(file, file.origin == core::ImportOrigin::Import); });
+    }
+
+    model::Result<size_t> addMissing(std::span<const core::ImportedFile> files)
+    {
+        return change(files, [&](const core::ImportedFile & file) { insert(file, false); });
+    }
+
+    model::Result<void> copyTo(const fs::path & copy)
+    {
+        return guarded([&] { return Database::Query(*m_database, "VACUUM INTO ?").bind(core::toUtf8(copy)).next(); })
+            .transform([](bool) {});
     }
 
     model::Result<size_t> removeMarked(std::span<const core::ImportedFile> files) override
@@ -66,6 +85,14 @@ public:
         });
     }
 private:
+    void insert(const core::ImportedFile & file, bool replaces)
+    {
+        Database::Query query(*m_database, replaces ?
+            "INSERT OR REPLACE INTO files (size, name, time, camera, hash, origin) VALUES (?, ?, ?, ?, ?, ?)" :
+            "INSERT OR IGNORE INTO files (size, name, time, camera, hash, origin) VALUES (?, ?, ?, ?, ?, ?)");
+        bindKey(query, file).bind(file.camera).bind(file.hash).bind(int64_t(file.origin)).next();
+    }
+
     static Database::Query & bindKey(Database::Query & query, const core::ImportedFile & file)
     {
         query.bind(int64_t(file.size)).bind(file.name);
@@ -142,5 +169,46 @@ fs::path defaultImportedFile()
 std::shared_ptr<core::ImportedStore> openImportedFiles(fs::path file)
 {
     return std::make_shared<DatabaseStore>(std::move(file));
+}
+
+model::Result<void> copyImportedFiles(const fs::path & file, const fs::path & copy)
+{
+    return DatabaseStore(file).copyTo(copy);
+}
+
+model::Result<std::vector<core::ImportedFile>> readImportedCopy(const fs::path & copy)
+{
+    const auto refuse = [](model::ErrorCode code, const std::string & reason) {
+        return std::unexpected(model::Error{code, "the list of imported photos in the backup cannot be used: " + reason});
+    };
+    try
+    {
+        Database database(copy);
+        database.run("PRAGMA trusted_schema = OFF");
+        if (database.number("PRAGMA user_version") > VERSION)
+            return refuse(model::ErrorCode::Unsupported, "it was written by a newer PixelLight");
+        if (Database::Query check(database, "PRAGMA quick_check(1)"); !check.next() || check.text(0) != "ok")
+            return refuse(model::ErrorCode::Corrupt, "it is damaged");
+        if (database.number("SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'files' AND sql LIKE 'CREATE TABLE%'") != 1)
+            return refuse(model::ErrorCode::Corrupt, "it has no entries");
+        std::vector<core::ImportedFile> files;
+        Database::Query query(database, "SELECT size, name, time, camera, hash, origin FROM files");
+        while (query.next())
+        {
+            files.push_back(readEntry(query));
+            if (files.size() > MOST_ROWS || !isUsable(files.back()))
+                return refuse(model::ErrorCode::Corrupt, "an entry is not valid");
+        }
+        return files;
+    }
+    catch (const DatabaseError & error)
+    {
+        return refuse(model::ErrorCode::Corrupt, error.what());
+    }
+}
+
+model::Result<size_t> addMissingImports(const fs::path & file, std::span<const core::ImportedFile> files)
+{
+    return DatabaseStore(file).addMissing(files);
 }
 }

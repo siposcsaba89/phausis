@@ -148,9 +148,16 @@ void reject(const std::string & message)
 
 json readSmallJson(const model::OpenFile & open, const fs::path & path)
 {
+    return parseSmallJson(readText(open, path));
+}
+
+json parseSmallJson(std::string_view text)
+{
+    if (text.size() > MAX_FILE_SIZE)
+        reject("the file is too large");
     try
     {
-        return json::parse(readText(open, path), [](int depth, json::parse_event_t, const json &) {
+        return json::parse(text, [](int depth, json::parse_event_t, const json &) {
             if (depth > MAX_DEPTH)
                 reject("the file is nested too deeply");
             return true;

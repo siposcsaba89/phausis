@@ -26,6 +26,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/icc_reader.h
     include/${PROJECT_NAME}/jpeg_files.h
     include/${PROJECT_NAME}/lens_list.h
+    include/${PROJECT_NAME}/look_merge.h
     include/${PROJECT_NAME}/photo_files.h
     include/${PROJECT_NAME}/profile_files.h
     include/${PROJECT_NAME}/user_look_files.h
@@ -62,6 +63,7 @@ add_library(${PROJECT_NAME} STATIC
     src/lens_list.cpp
     src/look_choices.cpp
     src/look_choices.h
+    src/look_merge.cpp
     src/look_reader.cpp
     src/look_reader.h
     src/look_store.cpp
