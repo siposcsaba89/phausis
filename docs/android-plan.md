@@ -71,6 +71,9 @@ supported camera, with 102 MP, needs 779 MiB for one image. Only DNG files from 
 `timelineSemaphore` is there: 8-bit values, `float16_int8` and timeline semaphores as extensions of 1.1, and linear filters for 32-bit values. Our kernels are SPIR-V 1.3, which Vulkan 1.1 takes.
 Its limits: 384 threads in a group and 32 KB of shared memory, of which the kernels need 256 and 16 KB, and buffers of at most 256 MiB, where `napalm` gives an error for a larger one. Its driver calculates correctly: all tests of the kernels pass, and the first developed photo is the same as on the PC.
 
+**The whole app on it (2026-12-29):** the owner switched between the two layouts, developed a CR3 of the EOS R10 with 24 MP and exported it in 6.4 s, without
+a crash or a warning. The first picture came about 3 s after opening the photo, and a moving one took 42 to 81 ms. Open: an external monitor (DeX), on the S25 or the tablet.
+
 What is done for it (branch `older-phones`):
 
 - `napalm_Vulkan` accepts Vulkan 1.1 with `VK_KHR_8bit_storage` and `VK_KHR_shader_float16_int8`. A device with 1.2 is made exactly as before.
