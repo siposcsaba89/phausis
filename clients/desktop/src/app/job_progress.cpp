@@ -24,11 +24,18 @@ void JobProgress::follow(uint64_t number, std::function<void(const core::Job &)>
     const core::Job * job = m_workspace.jobs().find(number);
     if (!job || job->isFinished())
         return ended(job ? core::Job(*job) : core::Job());
-    Running & running = m_running[number] = {.ended = std::move(ended), .hint = options.hint};
+    Running & running = m_running[number] = {.ended = std::move(ended), .hint = options.hint, .on_hide = std::move(options.on_hide)};
     if (options.has_dialog && options.pause.count() > 0)
         running.show_at = std::chrono::steady_clock::now() + options.pause;
     else if (options.has_dialog)
         show(number, running);
+    m_on_change();
+}
+
+void JobProgress::showAgain(uint64_t number)
+{
+    if (const auto running = m_running.find(number); running != m_running.end())
+        show(number, running->second);
     m_on_change();
 }
 
@@ -38,7 +45,18 @@ void JobProgress::show(uint64_t number, Running & running)
         static_cast<void>(m_workspace.jobs().cancel(number));
         m_on_change();
     };
-    m_dialogs.show([this, number, cancel, hint = running.hint](const Texts & texts) {
+    std::function<void()> hide;
+    if (running.on_hide)
+        hide = [this, number] {
+            const auto hidden = m_running.find(number);
+            if (hidden == m_running.end())
+                return;
+            hidden->second.dialog = 0;
+            m_dialogs.close();
+            hidden->second.on_hide();
+            m_on_change();
+        };
+    m_dialogs.show([this, number, cancel, hide, hint = running.hint](const Texts & texts) {
         const core::Job * job = m_workspace.jobs().find(number);
         if (!job)
             return DialogContent{};
@@ -47,6 +65,12 @@ void JobProgress::show(uint64_t number, Running & running)
         {
             content.lines.insert(content.lines.begin(), texts(hint));
             content.progress = job->progress();
+        }
+        if (hide)
+        {
+            content.buttons.front().is_default = false;
+            content.buttons.insert(content.buttons.begin(), {.label = texts("progress.background"), .action = hide, .is_default = true});
+            content.cancel = hide;
         }
         return content;
     });

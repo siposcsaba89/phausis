@@ -149,6 +149,7 @@ struct WindowContent
     bool can_tidy = false; /// some JPEGs can belong to the raw photos
     std::string import_place; /// a camera or card that is connected, or empty
     std::string import_tip;
+    std::string import_label;
 
     bool own_title_bar = false;
     bool maximised = false;
@@ -260,6 +261,7 @@ void forEachField(Visitor visit)
     visit("hidden_jpegs", &WindowContent::hidden_jpegs);
     visit("import_place", &WindowContent::import_place);
     visit("import_tip", &WindowContent::import_tip);
+    visit("import_label", &WindowContent::import_label);
     visit("can_tidy", &WindowContent::can_tidy);
     visit("own_title_bar", &WindowContent::own_title_bar);
     visit("maximised", &WindowContent::maximised);

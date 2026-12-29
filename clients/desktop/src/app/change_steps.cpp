@@ -8,7 +8,7 @@ namespace desktop
 namespace
 {
 /// Most changes end before, and then no dialog flashes up.
-constexpr ProgressOptions PROGRESS{.pause = std::chrono::milliseconds(300)};
+const ProgressOptions PROGRESS{.pause = std::chrono::milliseconds(300)};
 }
 
 ChangeSteps::ChangeSteps(core::Workspace & workspace, JobProgress & progress, Callbacks callbacks) :

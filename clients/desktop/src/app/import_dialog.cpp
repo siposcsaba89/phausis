@@ -76,6 +76,11 @@ void ImportDialog::describe(WindowContent & content) const
     content.import_place = m_places.empty() ? std::string() : m_places.front().name;
     content.import_tip = content.import_place.empty() ? m_shared.texts("topbar.import_tip") :
         m_shared.texts("topbar.import_from_tip", {{"name", content.import_place}});
+    const core::Job * job = m_hidden ? m_workspace.jobs().find(*m_hidden) : nullptr;
+    content.import_label = job ? m_shared.texts("topbar.importing", {{"percent", m_shared.texts.count(size_t(job->progress() * 100.0f))}}) :
+        m_shared.texts(m_ended ? "import.done" : "topbar.import");
+    if (job || m_ended)
+        content.import_tip = m_shared.texts(job ? "topbar.importing_tip" : "topbar.imported_tip");
 }
 
 void ImportDialog::handle(const SDL_Event & event)
@@ -156,8 +161,12 @@ const core::ImportDay * ImportDialog::dayOf(size_t row) const
 
 void ImportDialog::ask()
 {
+    if (m_hidden)
+        return m_progress.showAgain(*std::exchange(m_hidden, std::nullopt));
     if (m_is_running)
         return;
+    if (m_ended)
+        return showResult(*std::exchange(m_ended, std::nullopt));
     stopList();
     m_question = {};
     if (!hasFormat())
@@ -666,7 +675,8 @@ void ImportDialog::copy()
             }
             m_shared.settings.change([importing = m_settings](common::Settings & settings) { settings.importing = importing; });
             m_is_running = true;
-            m_progress.follow(*job, [this](const core::Job & ended) { finish(ended); }, {.hint = "import.running_hint"});
+            m_progress.follow(*job, [this](const core::Job & ended) { finish(ended); }, {.hint = "import.running_hint",
+                .on_hide = [this, number = *job] { m_hidden = number; }});
         });
     m_shared.redraw();
 }
@@ -675,6 +685,18 @@ void ImportDialog::finish(const core::Job & job)
 {
     m_is_running = false;
     stopList();
+    if (!m_hidden)
+        return showResult(job);
+    // The user may be in the middle of something else.
+    m_hidden.reset();
+    m_ended = job;
+    m_shared.tell(simple(job.cancelled || describeImport(m_shared.texts, job).title != m_shared.texts("import.done") ?
+        "import.ended_notice" : "import.done_notice"));
+    m_shared.redraw();
+}
+
+void ImportDialog::showResult(const core::Job & job)
+{
     m_show_photos(job, *m_settings.folder);
     const auto close = [this] { m_dialogs.close(); };
     m_dialogs.show([this, job, close](const Texts & texts) {

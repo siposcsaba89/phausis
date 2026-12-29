@@ -77,7 +77,7 @@ inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {
     {"selects_several", "chosen_count"},
     {"copy_settings", IN_LIST}, {"toggle_group", IN_LIST}, {"large_group_open", IN_LIST}, {"toggle_filmstrip", IN_LIST},
     {"settings", IN_LIST}, {"screen_colours", IN_LIST}, {"tidy_jpegs", IN_LIST}, {"can_tidy", IN_LIST},
-    {"hidden_jpegs", "no room"}, {"import_tip", NO_LABEL}, {"large_folder", "no room"}, {"large_path", "no room"},
+    {"hidden_jpegs", "no room"}, {"import_tip", NO_LABEL}, {"import_label", NO_LABEL}, {"large_folder", "no room"}, {"large_path", "no room"},
     {"toggle_subfolders", "show_inside is for the shown folder"}, {"collapse_folders", "no room"}, {"beside_position", "no room"},
     {"large_previous", SWIPE}, {"large_next", SWIPE},
     {"beside_previous", "press_beside"}, {"beside_next", "press_beside"},

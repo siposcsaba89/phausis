@@ -1,10 +1,12 @@
 #include "dev/script.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <format>
 #include <fstream>
 #include <regex>
+#include <thread>
 #include "dev/report.h"
 #include "simulated_camera.h"
 
@@ -402,6 +404,39 @@ void checkImport(Application & application, Script & script, Report & report)
     report.check("after connecting it again the import goes on", rest.starts_with("2 ") && photosIn(target) == 6, rest);
     script.key(SDLK_RETURN);
     script.settle();
+
+    application.open(root);
+    script.waitUntil([&] { return isSamePath(*application.gallery().folder(), root); });
+    addPhoto(*again, name(6), sources.front(), DAY + std::chrono::days(6));
+    std::atomic<bool> goes_on = false;
+    again->before_read = [&](const std::string &, size_t) {
+        while (!goes_on)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    };
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    window.waitForList();
+    script.key(SDLK_RETURN);
+    script.waitUntil([&] { return window.text(".dialog-title") == texts("progress.importing"); }, 5000.0);
+    script.key(SDLK_ESCAPE);
+    script.settle();
+    const bool is_hidden = !application.dialogs().isOpen() && application.workspace().jobs().isRunning(core::JobKind::Import);
+    script.key(SDLK_I, SDL_KMOD_LCTRL);
+    script.settle();
+    const bool is_back = window.text(".dialog-title") == texts("progress.importing");
+    window.clickButton(1);
+    goes_on = true;
+    script.waitUntil([&] { return !application.workspace().jobs().isRunning(core::JobKind::Import); });
+    script.settle();
+    report.check("an import goes on in the background and does not interrupt at its end", is_hidden && is_back && photosIn(target) == 7 &&
+        !application.dialogs().isOpen() && isSamePath(*application.gallery().folder(), root), std::format("{} {} {}", is_hidden, is_back,
+            photosIn(target)));
+    script.click(script.middleOf(script.find("#import-button")));
+    script.settle();
+    report.check("its result waits behind the button", window.text(".dialog-title") == texts("import.done") &&
+        !isSamePath(*application.gallery().folder(), root));
+    script.key(SDLK_RETURN);
+    script.settle();
+    again->before_read = nullptr;
 
     places.disconnect("Canon EOS 77D");
     checkDays(application, script, report, sources.front(), number);

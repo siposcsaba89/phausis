@@ -111,6 +111,7 @@ private:
     void readCollection();
     void start();
     void finish(const core::Job & job);
+    void showResult(const core::Job & job);
 
     const Shared & m_shared;
     core::Workspace & m_workspace;
@@ -122,6 +123,8 @@ private:
     std::optional<core::Time> m_look_again;
     Question m_question;
     bool m_is_running = false;
+    std::optional<uint64_t> m_hidden; /// the import that goes on without a dialog
+    std::optional<core::Job> m_ended; /// it has ended, and its result was not looked at yet
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::shared_ptr<void> m_watch;
 };
