@@ -96,6 +96,11 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
   background", the button at the top with the progress, and a message at the end. Today its window blocks the program. To decide: each photo should be
   exported with the settings it had at the start, also when it is edited meanwhile; the editor should come first on the graphics card, so that
   the sliders stay smooth; and what happens with a second export, an import at the same time, and closing the program.
+- **A faster export where the memory is shared** (asked for on 2026-12-29, for the version after beta 2). A Xiaomi Pad 8 Pro needs about 4 s for each photo,
+  because with shared graphics memory or less than 4 GB only one photo has its turn (`hasLittleMemory()`). Let the steps overlap instead of whole
+  photos: read and decode the next one while the graphics chip calculates, and compress and write the last one meanwhile. Only one photo is then in the
+  graphics memory. First measure on the tablet how long reading, calculating and compressing take, with the screen on and off: the slowest step sets
+  the limit. Watch the memory with 102 megapixels, because Android ends programs that take too much.
 - **Stars in XMP files** (agreed on 2026-12-29, after beta 2): a setting "Also save stars to XMP files", off at first, so that Lightroom, darktable and others see
   the stars given here. Change only the stars and keep everything else in the file. Decide what to do with both names, `IMG_1234.xmp` (Lightroom) and
   `IMG_1234.CR2.xmp` (darktable). It writes files of other programs, so it needs tests and a review. Ask the test photographers whether they need it.
