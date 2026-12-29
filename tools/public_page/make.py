@@ -199,90 +199,52 @@ def page(d):
     g=d.get
     return f'''{top(d,'index' if g('lang')=='en' else 'hu')}
 <main id="main">
-<header class="wrap hero">
-<div>
+<header class="wrap intro">
 <h1>{g('h1')}</h1>
 <p class="lead">{g('lead')}</p>
-<div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="#need">{g('b_need')}</a></div>
-<p class="note">{g('beta')} <a href="#feedback">{g('beta_link')}</a></p>
-</div>
-<figure>
-<div class="pull"><img src="pictures/gorge-after.jpg" width="1000" height="1500" alt="{g('a_after')}"><img class="before" src="pictures/gorge-before.jpg" width="1000" height="1500" alt="{g('a_before')}"><i></i><span>{g('before')}</span><span>{g('after')}</span><input type="range" min="0" max="100" value="38" aria-label="{g('a_pull')}"></div>
-<figcaption>{g('c_pull')}</figcaption>
-</figure>
+<p class="lead">{g('lead2')}</p>
+<div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="manual/{g('lang')}.html">{g('n_manual')}</a></div>
+<p class="note">{g('beta')}</p>
+<img src="pictures/editor-{g('lang')}.jpg" width="1600" height="1000" alt="{g('a_editor')}">
 </header>
-<section class="water" id="about"><div class="wrap name">
-<img src="pictures/icon.svg" width="1024" height="1024" loading="lazy" alt="{g('a_icon')}">
-<div><h2>{g('h_name')}</h2><p class="lead">{g('p_name')}</p><p class="lead">{g('p_name2')}</p></div>
-</div></section>
-<section class="shade" id="what"><div class="wrap">
-<h2>{g('h_what')}</h2><p class="lead">{g('p_what')}</p>
-<div class="three">{items(d['what'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
-</div></section>
-<section id="work"><div class="wrap">
-<div class="show"><div><h2>{g('h_sort')}</h2><p>{g('p_sort')}</p><p>{g('p_sort2')}</p></div><img src="pictures/gallery-{g('lang')}.jpg" width="1600" height="1000" loading="lazy" decoding="async" alt="{g('a_gallery')}"></div>
-<div class="show"><div><h2>{g('h_dev')}</h2><p>{g('p_dev')}</p><p>{g('p_dev2')}</p></div><img src="pictures/editor-{g('lang')}.jpg" width="1600" height="1000" loading="lazy" decoding="async" alt="{g('a_editor')}"></div>
-</div></section>
-<section class="shade" id="for"><div class="wrap">
-<h2>{g('h_for')}</h2><p class="lead">{g('p_for')}</p>
-<div class="two"><div><h3>{g('yes')}</h3><ul>{items(d['fit'],'<li>{}</li>')}</ul></div><div><h3>{g('no')}</h3><ul>{items(d['unfit'],'<li>{}</li>')}</ul></div></div>
-</div></section>
-<section id="all"><div class="wrap">
+<section class="shade" id="all"><div class="wrap">
 <h2>{g('h_all')}</h2>
-<div class="three many">{items(d['all'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
+<div class="two"><div><h3>{g('yes')}</h3><ul>{items(d['can'],'<li>{}</li>')}</ul></div><div><h3>{g('no')}</h3><ul>{items(d['cannot'],'<li>{}</li>')}</ul></div></div>
+<p class="note">{g('n_all')} <a href="manual/{g('lang')}.html">{g('b_manual')}</a></p>
+<img class="wide-picture" src="pictures/gallery-{g('lang')}.jpg" width="1600" height="1000" loading="lazy" decoding="async" alt="{g('a_gallery')}">
 </div></section>
-<section class="shade" id="android"><div class="wrap">
-<h2>{g('h_and')}</h2><p class="lead">{g('p_and')}</p>
-<div class="three">{items(d['android_parts'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
-<p class="note">{g('n_and')}</p>
-</div></section>
-<section class="water" id="speed"><div class="wrap">
-<h2>{g('h_speed')}</h2><p class="lead">{g('p_speed')}</p>
-<dl class="speeds">{items(d['speed'],'<div><dt>{1}</dt><dd>{0}</dd><dd>{2}</dd></div>')}</dl>
-<p class="note">{g('n_speed')}</p>
-</div></section>
-<section id="how"><div class="wrap">
-<h2>{g('h_how')}</h2><p class="lead">{g('p_how')}</p>
-<ol class="steps">{items(d['steps'],'<li><h3>{}</h3><p>{}</p></li>')}</ol>
-<div class="two">{items(d['tech'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
-</div></section>
-<section class="shade" id="cameras"><div class="wrap">
+<section id="cameras"><div class="wrap">
 <h2>{g('h_cam')}</h2><p class="lead">{g('p_cam')}</p>
 <dl class="makers">{items(d['cam'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
-<p class="note">{g('n_cam')}</p>
 </div></section>
-<section id="need"><div class="wrap">
-<h2>{g('h_need')}</h2>
-<dl class="makers">{items(d['need'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
+<section class="shade" id="how"><div class="wrap">
+<h2>{g('h_how')}</h2>
+<dl class="makers">{items(d['how'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
+<p class="note">{g('n_speed')}</p>
 </div></section>
-<section class="shade" id="download"><div class="wrap">
+<section id="download"><div class="wrap">
 <h2>{g('h_dl')}</h2>
+<div class="buttons"><a class="button" href="{R}/releases" data-get>{g('b_rel')}</a><a class="button quiet" href="{R}/releases">{g('b_all')}</a></div>
+<p class="note"><span data-sum></span> {g('n_dl2')}</p>
 <div class="three">
 <div><h3>Windows</h3><p>{g('win')}</p><p>{g('win2')}</p></div>
 <div><h3>Linux</h3><p>{g('linux')}</p><code>sh Phausis-<span data-version>{g('ver')}</span>-linux-x64.sh</code><p>{g('linux2')}</p></div>
-<div><h3>Android</h3><p>{g('android')}</p><p><a href="{R}/releases">{g('b_rel')}</a></p></div>
+<div><h3>Android</h3><p>{g('android')}</p></div>
 </div>
-<div class="buttons"><a class="button" href="{R}/releases" data-get>{g('b_rel')}</a><a class="button quiet" href="{R}/releases">{g('b_all')}</a></div>
-<p class="note"><span data-sum></span> {g('n_dl2')}</p>
+<h3 class="below">{g('h_need')}</h3>
+<dl class="makers">{items(d['need'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
 </div></section>
 <section class="water" id="feedback"><div class="wrap">
 <h2>{g('h_beta')}</h2><p class="lead">{g('p_beta')}</p>
 {cards(d)}
 </div></section>
-<section class="shade" id="plans"><div class="wrap">
-<h2>{g('h_plans')}</h2><p class="lead">{g('p_plans')}</p>
-<dl class="makers">{items(d['plans'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
-<p class="note">{g('n_plans')}</p>
-</div></section>
-<section id="questions"><div class="wrap">
+<section class="shade" id="questions"><div class="wrap">
 <h2>{g('h_faq')}</h2>
 {items(d['faq'],'<details><summary>{}</summary><p>{}</p></details>')}
 </div></section>
 </main>
 {footer(d)}
 <script>
-for (const input of document.querySelectorAll('.pull input'))
-    input.addEventListener('input', () => input.parentElement.style.setProperty('--at', input.value + '%'));
 const agent = navigator.userAgent;
 
 const names = {{ windows: ['Windows', 'setup.exe'], linux: ['Linux', 'linux-x64.sh'] }};
