@@ -65,6 +65,8 @@ public:
     explicit Database(const std::filesystem::path & file);
 
     void run(const char * sql);
+    /// Of a text, a blob, a row and what an expression makes.
+    void limitLength(int bytes);
     int64_t number(const char * sql);
 private:
     struct Close

@@ -24,6 +24,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS files_once ON files (size, name, ifnull(time, 
 
 constexpr size_t MOST_ROWS = 2'000'000;
 constexpr size_t LONGEST_TEXT = 1000;
+constexpr int LONGEST_VALUE = 1 << 20;
 
 core::ImportedFile readEntry(const Database::Query & query)
 {
@@ -31,6 +32,23 @@ core::ImportedFile readEntry(const Database::Query & query)
     if (!query.isNothing(2))
         file.time = std::chrono::local_seconds(std::chrono::seconds(query.number(2)));
     return file;
+}
+
+std::vector<std::string> definitionsIn(Database & database)
+{
+    std::vector<std::string> definitions;
+    Database::Query query(database, "SELECT type || ' ' || name || ' ' || ifnull(sql, '') FROM sqlite_schema ORDER BY name");
+    while (query.next())
+        definitions.push_back(query.text(0));
+    return definitions;
+}
+
+/// SQLite would run the expressions of a foreign table, index or trigger even while it only checks and reads the file.
+bool hasOurLayout(Database & database)
+{
+    Database ours(":memory:");
+    ours.run(LAYOUT);
+    return definitionsIn(database) == definitionsIn(ours);
 }
 
 bool isUsable(const core::ImportedFile & file)
@@ -184,13 +202,14 @@ model::Result<std::vector<core::ImportedFile>> readImportedCopy(const fs::path &
     try
     {
         Database database(copy);
+        database.limitLength(LONGEST_VALUE);
         database.run("PRAGMA trusted_schema = OFF");
         if (database.number("PRAGMA user_version") > VERSION)
             return refuse(model::ErrorCode::Unsupported, "it was written by a newer PixelLight");
+        if (!hasOurLayout(database))
+            return refuse(model::ErrorCode::Corrupt, "it has another layout");
         if (Database::Query check(database, "PRAGMA quick_check(1)"); !check.next() || check.text(0) != "ok")
             return refuse(model::ErrorCode::Corrupt, "it is damaged");
-        if (database.number("SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'files' AND sql LIKE 'CREATE TABLE%'") != 1)
-            return refuse(model::ErrorCode::Corrupt, "it has no entries");
         std::vector<core::ImportedFile> files;
         Database::Query query(database, "SELECT size, name, time, camera, hash, origin FROM files");
         while (query.next())

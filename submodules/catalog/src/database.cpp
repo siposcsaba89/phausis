@@ -139,6 +139,11 @@ void Database::run(const char * sql)
         throw DatabaseError(m_database.get(), code);
 }
 
+void Database::limitLength(int bytes)
+{
+    sqlite3_limit(m_database.get(), SQLITE_LIMIT_LENGTH, bytes);
+}
+
 int64_t Database::number(const char * sql)
 {
     Query query(*this, sql);

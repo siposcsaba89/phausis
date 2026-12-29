@@ -49,6 +49,32 @@ TEST_F(ImportedFilesTest, KeepsEntriesAndPrefersThoseOfAnImport)
     EXPECT_EQ(store->removeMarked(std::vector{without_time}), 1u);
 }
 
+TEST_F(ImportedFilesTest, ReadsOnlyCopiesWithItsOwnLayout)
+{
+    const ImportedFile imported{"IMG_1.CR2", 100, NOON, "Canon", "abc"};
+    const fs::path copy = folder / "copy.db", hostile = folder / "hostile.db";
+    ASSERT_TRUE(catalog::openImportedFiles(file)->add({&imported, 1}));
+    ASSERT_TRUE(catalog::copyImportedFiles(file, copy));
+    EXPECT_EQ(catalog::readImportedCopy(copy), std::vector{imported});
+
+    const std::string columns = "size INTEGER, time INTEGER, camera TEXT, hash TEXT, origin INTEGER";
+    for (const std::string & layout : {
+             "CREATE TABLE files (" + columns + ", name TEXT GENERATED ALWAYS AS (printf('%900000000s', 'x')) VIRTUAL)",
+             "CREATE TABLE files (" + columns + ", name TEXT, CHECK (length(printf('%900000000s', name)) > 0))",
+             "CREATE TABLE files (" + columns + ", name TEXT); CREATE INDEX more ON files (printf('%900000000s', size))"})
+    {
+        fs::remove(hostile);
+        sqlite3 * database = nullptr;
+        sqlite3_open(core::toUtf8(hostile).c_str(), &database);
+        sqlite3_limit(database, SQLITE_LIMIT_LENGTH, 1 << 20);
+        EXPECT_EQ(sqlite3_exec(database, layout.c_str(), nullptr, nullptr, nullptr), SQLITE_OK) << sqlite3_errmsg(database);
+        sqlite3_close(database);
+        const auto read = catalog::readImportedCopy(hostile);
+        ASSERT_FALSE(read) << layout;
+        EXPECT_NE(read.error().message.find("another layout"), std::string::npos) << read.error().message;
+    }
+}
+
 TEST_F(ImportedFilesTest, NeverReplacesAFileItCannotUse)
 {
     fs::create_directories(file.parent_path());
