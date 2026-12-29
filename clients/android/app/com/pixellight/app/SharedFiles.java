@@ -47,9 +47,15 @@ public class SharedFiles extends ContentProvider {
             this.path = path;
         }
 
-        static Entry from(String text) {
-            String[] parts = text.split("\n", 4);
-            return new Entry(Long.parseLong(parts[0]), Long.parseLong(parts[1]), Long.parseLong(parts[2]), parts[3]);
+        /** Null when it is missing, damaged or too old. */
+        static Entry read(SharedPreferences store, String key) {
+            try {
+                String[] parts = store.getString(key, "").split("\n", 4);
+                Entry entry = new Entry(Long.parseLong(parts[0]), Long.parseLong(parts[1]), Long.parseLong(parts[2]), parts[3]);
+                return entry.isOld() ? null : entry;
+            } catch (RuntimeException e) {
+                return null;
+            }
         }
 
         @Override
@@ -73,7 +79,7 @@ public class SharedFiles extends ContentProvider {
         SharedPreferences store = store(context);
         SharedPreferences.Editor editor = store.edit();
         for (String key : store.getAll().keySet())
-            if (Entry.from(store.getString(key, "")).isOld())
+            if (Entry.read(store, key) == null)
                 editor.remove(key);
         ArrayList<Uri> addresses = new ArrayList<>();
         ArrayList<String> types = new ArrayList<>();
@@ -136,9 +142,8 @@ public class SharedFiles extends ContentProvider {
     /** Null for every address that was not given out exactly like this. */
     private Entry find(Uri address) {
         List<String> parts = address.getPathSegments();
-        String text = parts.size() == 2 ? store(getContext()).getString(parts.get(0), null) : null;
-        Entry entry = text == null ? null : Entry.from(text);
-        return entry == null || entry.isOld() || !entry.name().equals(parts.get(1)) ? null : entry;
+        Entry entry = parts.size() == 2 ? Entry.read(store(getContext()), parts.get(0)) : null;
+        return entry == null || !entry.name().equals(parts.get(1)) ? null : entry;
     }
 
     @Override
