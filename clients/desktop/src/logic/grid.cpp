@@ -72,7 +72,7 @@ int Grid::move(int position, GridMove move, float page) const
     if (count == 0)
         return -1;
     if (position < 0)
-        return 0;
+        return move == GridMove::Last ? count - 1 : 0;
     const int page_rows = std::max(1, int((page + gap) / (cell_height + gap)));
     const auto down = [&](int steps) {
         const int row = std::min(position / columns + steps, rows() - 1);
