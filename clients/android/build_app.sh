@@ -79,10 +79,10 @@ java -jar "$tools/lib/apksigner.jar" sign --ks "$key" ${alias:+--ks-key-alias "$
 rm -r "$work/sdl" "$work/unsigned.apk" "$work/aligned.apk"
 if [ "$is_release" ]; then
     if "$tools/aapt2" dump badging "$work/Phausis.apk" | grep -q application-debuggable; then echo "The app is debuggable"; exit 1; fi
-    signer=$(java -jar "$tools/lib/apksigner.jar" verify --print-certs "$work/Phausis.apk" | sed -n '1,/SHA-256/s/.*SHA-256 digest: //p')
+    signer=$(java -jar "$tools/lib/apksigner.jar" verify --print-certs "$work/Phausis.apk" | sed -n '1,/SHA-256/s/.*SHA-256 digest: //p' | tr -d '\r')
     result=Phausis-$name-trial-key.apk
     if [ -f "$here/release-key.sha256" ]; then
-        [ "$signer" = "$(cat "$here/release-key.sha256")" ] || { echo "Signed with another key than release-key.sha256 says"; rm "$work/Phausis.apk"; exit 1; }
+        [ "$signer" = "$(tr -d '\r' < "$here/release-key.sha256")" ] || { echo "Signed with another key than release-key.sha256 says"; rm "$work/Phausis.apk"; exit 1; }
         result=Phausis-$name-android.apk
     fi
     mv "$work/Phausis.apk" "$work/$result"

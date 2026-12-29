@@ -285,7 +285,7 @@ for (const input of document.querySelectorAll('.pull input'))
     input.addEventListener('input', () => input.parentElement.style.setProperty('--at', input.value + '%'));
 const agent = navigator.userAgent;
 
-const names = {{ windows: ['Windows', 'setup.exe'], arm: ['Windows ARM', 'arm64-setup.exe'], linux: ['Linux', 'linux-x64.sh'] }};
+const names = {{ windows: ['Windows', 'setup.exe'], linux: ['Linux', 'linux-x64.sh'] }};
 const system = /Windows/.test(agent) ? 'windows' : /Linux/.test(agent) && !/Android|CrOS|aarch64|arm/.test(agent) ? 'linux' : '';
 if (!system)
     for (const link of document.querySelectorAll('[data-get]'))
@@ -294,12 +294,13 @@ const processor = system === 'windows' && navigator.userAgentData?.getHighEntrop
     ? navigator.userAgentData.getHighEntropyValues(['architecture']).then(values => values.architecture, () => '') : '';
 if (system)
     Promise.all([fetch('https://raw.githubusercontent.com/{REPOSITORY}/main/latest.json').then(answer => answer.ok ? answer.json() : null), processor]).then(([list, architecture]) => {{
-        if (list?.format !== 1)
+        // The version for ARM is an experiment, so it is only on the page with all downloads.
+        if (list?.format !== 1 || architecture === 'arm')
             return;
         const version = (list?.final?.[system] ?? list?.beta?.[system])?.version;
         if (!/^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$/.test(version ?? ''))
             return;
-        const [name, ending] = names[architecture === 'arm' ? 'arm' : system];
+        const [name, ending] = names[system];
         for (const text of document.querySelectorAll('[data-version]'))
             text.textContent = version;
         for (const link of document.querySelectorAll('[data-get]')) {{
