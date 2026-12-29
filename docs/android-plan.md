@@ -72,7 +72,7 @@ supported camera, with 102 MP, needs 779 MiB for one image. Only DNG files from 
 Its limits: 384 threads in a group and 32 KB of shared memory, of which the kernels need 256 and 16 KB, and buffers of at most 256 MiB, where `napalm` gives an error for a larger one. Its driver calculates correctly: all tests of the kernels pass, and the first developed photo is the same as on the PC.
 
 **The whole app on it (2026-12-29):** the owner switched between the two layouts, developed a CR3 of the EOS R10 with 24 MP and exported it in 6.4 s, without
-a crash or a warning. The first picture came about 3 s after opening the photo, and a moving one took 42 to 81 ms. Open: an external monitor (DeX), on the S25 or the tablet.
+a crash or a warning. The first picture came about 3 s after opening the photo, and a moving one took 42 to 81 ms. The owner has used the tablet on an external monitor, and it works well (2026-12-29). Open: DeX on the S25.
 
 What is done for it (branch `older-phones`):
 

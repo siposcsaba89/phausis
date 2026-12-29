@@ -40,7 +40,7 @@ The list below has what is not in a plan.
 
 **Where the work stands (2026-12-29).** Beta 2 is being prepared. All functions for it are in `devel` and were tried on Linux, the Android app on the owner's Galaxy S10e.
 What is left for it, what was decided, and what to test first on Windows is in [docs/going-on-windows.md](docs/going-on-windows.md).
-- The owner used the touch gallery and the large view on the tablet. Not tried on it yet: exports with the screen off, sharing, the backup. Not tried anywhere: an external monitor.
+- The owner used the touch gallery and the large view on the tablet. An external monitor on the tablet works well (2026-12-29). Not tried on it yet: exports with the screen off, sharing, the backup.
 - After beta 2, in this order: Adobe RGB and Display P3 in exported files (M3 and W1, W2 of `docs/colour-output-plan.md`), stars in XMP files, then K7, K8 and the rest of K5.
 - Less work for noise reduction on slow devices, and the gain of the smaller moving pictures on the S10e, are still open.
 - Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).

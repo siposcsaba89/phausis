@@ -3,13 +3,13 @@
 ENGLISH = {
     'why': [
         ('Light', 'The Windows installer has 19 MB. A slider step takes 12 ms on the graphics built into a laptop processor. When you do nothing, Phausis calculates nothing.'),
-        ('The same on a tablet', 'The whole program and the same edit files on Windows, Linux and Android. Copy the folder with your photos, and you go on where you stopped.'),
+        ('The same on a tablet', 'The whole program and the same edit files on Windows, Linux and Android. Connected to a monitor, the tablet replaces the computer. Copy the folder with your photos, and you go on where you stopped.'),
         ('Your camera’s colours', 'Phausis can learn the look of your camera from your own raw files and the JPEGs inside them, on your computer. How well it works beyond my own cameras is one of the things I want to find out.'),
     ],
     'h_why': 'Why use it?',
-    'h_and': 'On an Android tablet',
+    'h_and': 'On a tablet, and from there on a monitor',
     'p_and': 'It is the whole program, and it calculates on the tablet itself. On a fast one, the Xiaomi Pad 8 Pro with a Snapdragon 8 Elite, a slider step takes 9 to 14 ms while you drag, in half the resolution of the window, and about 40 ms in full. A Galaxy S10e, a phone from 2019, is slower, but still exported a photo of 24 megapixels in 6.4 s.',
-    'p_and2': 'With your fingers, you have large controls. With a keyboard and a mouse, you can switch to the layout of the computer and work as on a desktop. Tried so far on the Xiaomi Pad 8 Pro and the Galaxy S10e. It is made for tablets; on a phone it is a little cramped.',
+    'p_and2': 'With your fingers, you have large controls. Connect the tablet to a monitor, add a keyboard and a mouse, switch to the layout of the computer, and you have a desktop program without a computer. I have tried this with the Xiaomi Pad 8 Pro. Phausis also runs on a Galaxy S10e. It is made for tablets; on a phone it is a little cramped.',
     'a_tablet': 'The layout for fingers',
     'lang': 'en',
     'file': 'index.html',
@@ -160,13 +160,13 @@ ENGLISH = {
 HUNGARIAN = {
     'why': [
         ('Könnyű', 'A windowsos telepítő 19 MB. A csúszka egy lépése 12 ms egy laptop processzorába épített grafikus chippel. Ha nem csinálsz semmit, a Phausis sem számol.'),
-        ('Táblagépen is ugyanaz', 'A teljes program és ugyanazok a szerkesztésfájlok Windowson, Linuxon és Androidon. Átmásolod a fotóid mappáját, és ott folytatod, ahol abbahagytad.'),
+        ('Táblagépen is ugyanaz', 'A teljes program és ugyanazok a szerkesztésfájlok Windowson, Linuxon és Androidon. Monitorra kötve a táblagép kiváltja a számítógépet. Átmásolod a fotóid mappáját, és ott folytatod, ahol abbahagytad.'),
         ('A géped színei', 'A Phausis a saját nyers fájljaidból és a bennük lévő JPEG-ekből meg tudja tanulni a géped színvilágát, a te számítógépeden. Az én gépeimen kívül még ki kell derülnie, milyen jól működik.'),
     ],
     'h_why': 'Miért ezt?',
-    'h_and': 'Androidos táblagépen',
+    'h_and': 'Táblagépen, és onnan monitoron',
     'p_and': 'Ez a teljes program, és magán a táblagépen számol. Egy gyors gépen, a Snapdragon 8 Elite processzoros Xiaomi Pad 8 Prón a csúszka egy lépése húzás közben 9–14 ms, az ablak felbontásának felével, teljes felbontásban pedig kb. 40 ms. Egy Galaxy S10e, egy 2019-es telefon, lassabb, de az is 6,4 s alatt exportált egy 24 megapixeles fotót.',
-    'p_and2': 'Az ujjaidhoz nagy kezelőszervek vannak. Billentyűzettel és egérrel átválthatsz a számítógépes elrendezésre, és úgy dolgozhatsz, mint egy asztali gépen. Eddig Xiaomi Pad 8 Prón és Galaxy S10e-n próbáltam. Táblagépre készült, telefonon egy kicsit zsúfolt.',
+    'p_and2': 'Az ujjaidhoz nagy kezelőszervek vannak. Kösd a táblagépet egy monitorra, tegyél mellé billentyűzetet és egeret, válts a számítógépes elrendezésre, és számítógép nélkül is asztali programod van. Ezt a Xiaomi Pad 8 Próval próbáltam. A Phausis egy Galaxy S10e-n is fut. Táblagépre készült, telefonon egy kicsit zsúfolt.',
     'a_tablet': 'Az ujjakhoz való elrendezés',
     'lang': 'hu',
     'file': 'hu.html',
