@@ -92,6 +92,8 @@ add_library(${PROJECT_NAME} STATIC
     src/export.cpp
     src/export_files.cpp
     src/file_changes.cpp
+    src/desktop_camera.cpp
+    src/desktop_camera.h
     src/file_commands.cpp
     src/file_commands.h
     src/file_names.cpp

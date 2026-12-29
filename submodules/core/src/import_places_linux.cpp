@@ -1,7 +1,9 @@
 #include "import_places_linux.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <linux/netlink.h>
@@ -9,12 +11,14 @@
 #include <optional>
 #include <poll.h>
 #include <set>
+#include <spawn.h>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <fcntl.h>
 #include <sys/eventfd.h>
 #include <sys/socket.h>
+#include <sys/wait.h>
 #include <system_error>
 #include <thread>
 #include <unistd.h>
@@ -31,6 +35,8 @@ namespace
 {
 const char * const MOUNTS = "/proc/self/mountinfo";
 const unsigned KERNEL_EVENTS = 1;
+const int LOOKS_AFTER_CHANGE = 6;
+const int LOOK_AGAIN_MS = 1000;
 
 /// The given number of digits follow the mark: \040 in the list of mounts, %20 in the names of gvfs.
 std::string decoded(std::string_view text, char mark, size_t digits, int base)
@@ -90,6 +96,27 @@ fs::path desktopMounts()
     return runtime ? fs::path(runtime) / "gvfs" : fs::path();
 }
 
+/// KDE opens a camera only when somebody clicks on it. This does nothing when the desktop has no gvfs.
+bool openInDesktop(const fs::path & device)
+{
+    const char * const command[] = {"timeout", "20", "gio", "mount", "-d", device.c_str(), nullptr};
+    posix_spawn_file_actions_t files;
+    ::posix_spawn_file_actions_init(&files);
+    ::posix_spawn_file_actions_addopen(&files, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    ::posix_spawn_file_actions_addopen(&files, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+    ::posix_spawn_file_actions_adddup2(&files, STDOUT_FILENO, STDERR_FILENO);
+    pid_t process = 0;
+    const int error = ::posix_spawnp(&process, command[0], &files, nullptr, const_cast<char * const *>(command), environ);
+    ::posix_spawn_file_actions_destroy(&files);
+    int status = 0;
+    if (error != 0)
+        return false;
+    while (::waitpid(process, &status, 0) < 0)
+        if (errno != EINTR)
+            return false;
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
 class Watch
 {
 public:
@@ -122,7 +149,8 @@ private:
         std::array<pollfd, 3> waiting{{{m_stop, POLLIN, 0}, {m_mounts, POLLPRI, 0}, {m_events, POLLIN, 0}}};
         while (true)
         {
-            if (::poll(waiting.data(), waiting.size(), -1) < 0)
+            const int found = ::poll(waiting.data(), waiting.size(), m_looks > 0 ? LOOK_AGAIN_MS : -1);
+            if (found < 0)
             {
                 if (errno == EINTR)
                     continue;
@@ -131,9 +159,26 @@ private:
             if (waiting[0].revents)
                 return;
             const bool has_usb = waiting[2].revents && readEvents();
-            if (waiting[1].revents || has_usb)
+            if (has_usb)
+                m_looks = LOOKS_AFTER_CHANGE;
+            if (waiting[1].revents || has_usb || (found == 0 && hasOtherCameras()))
                 m_changed();
         }
+    }
+
+    /// The desktop needs some seconds until it knows a new camera, and gives no notice when it shows it as a folder.
+    bool hasOtherCameras()
+    {
+        --m_looks;
+        const std::set<fs::path> connected = camerasOnUsb("/sys");
+        std::erase_if(m_opened, [&](const fs::path & device) { return !connected.contains(device); });
+        for (const fs::path & device : connected)
+            if (!m_opened.contains(device) && openInDesktop(device))
+                m_opened.insert(device);
+        std::vector<fs::path> folders;
+        for (const ImportPlace & camera : camerasAmong(desktopMounts()))
+            folders.push_back(camera.folder);
+        return std::exchange(m_folders, folders) != folders;
     }
 
     bool readEvents() const
@@ -146,6 +191,9 @@ private:
     }
 
     std::function<void()> m_changed;
+    int m_looks = LOOKS_AFTER_CHANGE;
+    std::set<fs::path> m_opened;
+    std::vector<fs::path> m_folders;
     int m_stop = ::eventfd(0, EFD_CLOEXEC);
     int m_mounts = ::open(MOUNTS, O_RDONLY | O_CLOEXEC);
     int m_events = ::socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK, NETLINK_KOBJECT_UEVENT);
@@ -213,6 +261,25 @@ std::vector<ImportPlace> camerasAmong(const fs::path & desktop_mounts)
             cameras.push_back({toUtf8(fs::path(name)), {}, *folder});
     }
     std::ranges::sort(cameras, {}, &ImportPlace::name);
+    return cameras;
+}
+
+std::set<fs::path> camerasOnUsb(const fs::path & system)
+{
+    const std::string STILL_IMAGE = "06";
+    std::set<fs::path> cameras;
+    std::error_code error;
+    for (fs::directory_iterator it(system / "bus" / "usb" / "devices", error), end; !error && it != end; it.increment(error))
+    {
+        const std::string name = it->path().filename().native();
+        const size_t colon = name.find(':');
+        if (colon == name.npos || firstWord(it->path() / "bInterfaceClass") != STILL_IMAGE)
+            continue;
+        const fs::path device = it->path().parent_path() / name.substr(0, colon);
+        const std::string bus = firstWord(device / "busnum"), number = firstWord(device / "devnum");
+        if (!bus.empty() && !number.empty())
+            cameras.insert(std::format("/dev/bus/usb/{:0>3}/{:0>3}", bus, number));
+    }
     return cameras;
 }
 

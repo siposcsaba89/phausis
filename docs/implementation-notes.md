@@ -1863,7 +1863,7 @@ Graphics memory of the program: 505 MB with the photo, 692 MB with the second re
 |---|---|
 | `core/camera.h` | The interface `CameraDevice` with the few calls that are needed, and `openCameraSource()`, the `ImportSource` on top of it |
 | `src/camera_windows.cpp` | The only file that talks to a camera (Windows Portable Devices) |
-| `core/import_places.h` | `ImportPlaces`: the cameras and the cards that are connected, and a notice when that changes. On Linux cards come from the list of mounts, and cameras are the folders in which gvfs shows them |
+| `core/import_places.h` | `ImportPlaces`: the cameras and the cards that are connected, and a notice when that changes. On Linux cards come from the list of mounts, and cameras are the folders in which gvfs shows them. It asks gvfs to open a camera (`gio mount`), because KDE does not. Opening a photo there takes 1.5 to 3 s, so the previews are the camera's own, and one photo tells whether the file times are local or UTC |
 | `tests/simulated_camera.h` | A camera and a list of places for the tests and the checks of the window |
 | `app/import_dialog.h` | Asks, starts the import, shows the progress and the result. It also holds the list of places for the button |
 | `logic/import_messages.h` | The rows, sentences and the summary, and which folder the gallery opens afterwards |

@@ -643,6 +643,39 @@ TEST_F(Import, OnARealDisk)
     fs::remove_all(folder);
 }
 
+TEST_F(Import, OpensOnePhotoOfADesktopCameraForAllDates)
+{
+    const auto taken = *core::toLocalTime(std::chrono::sys_days(std::chrono::January / 30 / 2026) + 11h);
+    const auto as_utc = std::chrono::local_seconds(core::fromLocalTime(taken)->time_since_epoch());
+    if (taken == as_utc)
+        GTEST_SKIP() << "both clocks are the same in this time zone";
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("phausis_camera_{}",
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto disk = std::make_shared<core::DiskFileSystem>();
+    for (const bool is_utc : {false, true})
+    {
+        const fs::path camera = folder / (is_utc ? "gphoto2:host=A" : "gphoto2:host=B") / "DCIM";
+        fs::create_directories(camera);
+        for (const char * name : {"a.CR2", "a.JPG", "b.CR2"})
+        {
+            std::ofstream(camera / name) << name;
+            fs::last_write_time(camera / name, core::toFileTime(*core::fromLocalTime(taken)));
+        }
+        int opened = 0;
+        model::Metadata data;
+        data.capture_time = {is_utc ? as_utc : taken};
+        source->metadata_of = [&](const fs::path &) { ++opened; return data; };
+        std::vector<core::SourceFile> files;
+        const auto card = core::openFolderSource(disk, source, camera);
+        ASSERT_TRUE(card->list([&](core::SourceFile file) { files.push_back(std::move(file)); return true; }));
+        ASSERT_EQ(files.size(), 3u);
+        for (const core::SourceFile & file : files)
+            EXPECT_EQ(file.time, data.capture_time->local);
+        EXPECT_EQ(opened, 1);
+    }
+    fs::remove_all(folder);
+}
+
 #if defined(__linux__) && !defined(__ANDROID__)
 TEST(LinuxImportPlaces, AreCardsAndCamerasWithPhotosOnly)
 {
@@ -680,6 +713,27 @@ TEST(LinuxImportPlaces, AreCardsAndCamerasWithPhotosOnly)
         {"EOS DIGITAL", {}, root / "EOS DIGITAL"}, {"SD", {}, root / "SD"}}));
     EXPECT_EQ(core::camerasAmong(root / "gvfs"), (std::vector<core::ImportPlace>{
         {"Canon EOS R6", {}, root / "gvfs/gphoto2:host=Canon_EOS%20R6/store_1"}}));
+    fs::remove_all(root);
+}
+
+TEST(LinuxImportPlaces, FindsTheCamerasOnUsb)
+{
+    const fs::path root = fs::temp_directory_path() / "phausis_usb_test";
+    fs::remove_all(root);
+    const auto write = [&](const char * file, const char * text) {
+        const fs::path path = root / "bus/usb/devices" / file;
+        fs::create_directories(path.parent_path());
+        std::ofstream(path) << text << '\n';
+    };
+    write("1-2/busnum", "1");
+    write("1-2/devnum", "8");
+    write("1-2:1.0/bInterfaceClass", "06");
+    write("3-1/busnum", "3");
+    write("3-1/devnum", "112");
+    write("3-1:1.0/bInterfaceClass", "03");
+    write("3-4:1.0/bInterfaceClass", "06");
+    EXPECT_EQ(core::camerasOnUsb(root), (std::set<fs::path>{"/dev/bus/usb/001/008"}));
+    EXPECT_TRUE(core::camerasOnUsb(root / "missing").empty());
     fs::remove_all(root);
 }
 #endif

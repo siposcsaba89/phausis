@@ -4,8 +4,11 @@
 #include <array>
 #include <atomic>
 #include <string_view>
+#include <span>
 #include <utility>
 #include "core/jpeg_pairs.h"
+#include <core/local_time.h>
+#include "desktop_camera.h"
 #include "photo_data.h"
 
 namespace fs = std::filesystem;
@@ -16,6 +19,7 @@ namespace
 {
 /// The camera writes both times within a few seconds. Later the creation time is that of a copy.
 const std::chrono::seconds LONGEST_WRITING{10};
+const std::chrono::seconds LARGEST_DIFFERENCE{120};
 const std::array<std::string_view, 2> SYSTEM_FOLDERS = {"System Volume Information", "$RECYCLE.BIN"};
 
 std::unexpected<model::Error> cancelled()
@@ -28,7 +32,8 @@ class FolderSource final : public ImportSource
 {
 public:
     FolderSource(std::shared_ptr<FileSystem> disk, std::shared_ptr<model::PhotoSource> photos, fs::path folder) :
-        m_disk(std::move(disk)), m_photos(std::move(photos)), m_folder(std::move(folder))
+        m_disk(std::move(disk)), m_photos(std::move(photos)), m_folder(std::move(folder)),
+        m_is_camera(isDesktopCamera(m_folder))
     {
     }
 
@@ -80,6 +85,10 @@ public:
         const bool is_raw = isRawName(file.path);
         if (!m_photos || (!is_raw && !isJpegName(file.path)))
             return ImportSource::readThumbnail(file);
+        if (m_is_camera)
+            if (const auto jpeg = readDesktopThumbnail(file.path))
+                if (auto thumbnail = m_photos->decodeThumbnail(std::as_bytes(std::span(*jpeg))))
+                    return thumbnail;
         return m_photos->readThumbnail(file.path, is_raw).transform_error([this](const model::Error & problem) { return orGone(problem); });
     }
 
@@ -117,15 +126,37 @@ private:
         const bool is_copy = !file.created || (file.modified && *file.created > *file.modified + LONGEST_WRITING);
         if (!is_copy)
             return file.created;
+        const auto utc = file.modified.and_then(fromLocalTime).transform([](std::chrono::sys_seconds time) {
+            return std::chrono::local_seconds(time.time_since_epoch());
+        });
+        if (m_clock != CameraClock::Unknown)
+            return m_clock == CameraClock::Utc ? utc : file.modified;
         if (m_photos && (isRawName(path) || isJpegName(path)))
             if (const auto data = readPhotoData(*m_photos, path, isRawName(path)); data && data->time)
+            {
+                if (m_is_camera && utc)
+                    learnClock(*data->time, *file.modified, *utc);
                 return data->time;
+            }
         return file.modified;
     }
+
+    /// Some cameras give their local time as if it were UTC. One photo tells it, so that not every one has to be opened.
+    void learnClock(std::chrono::local_seconds taken, std::chrono::local_seconds local, std::chrono::local_seconds utc)
+    {
+        const bool is_local = std::chrono::abs(taken - local) <= LARGEST_DIFFERENCE;
+        const bool is_utc = std::chrono::abs(taken - utc) <= LARGEST_DIFFERENCE;
+        if (is_local != is_utc)
+            m_clock = is_utc ? CameraClock::Utc : CameraClock::Local;
+    }
+
+    enum class CameraClock { Unknown, Local, Utc };
 
     std::shared_ptr<FileSystem> m_disk;
     std::shared_ptr<model::PhotoSource> m_photos;
     fs::path m_folder;
+    bool m_is_camera;
+    CameraClock m_clock = CameraClock::Unknown;
     std::atomic<bool> m_cancelled = false;
 };
 }
