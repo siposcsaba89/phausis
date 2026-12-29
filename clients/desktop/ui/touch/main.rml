@@ -65,7 +65,7 @@
             </div>
             <div class="key-row" data-if="tool != 'crop'">
                 <button class="key marks" topic="marks" data-class-off="!can_mark" data-event-click="toggle_help"><icon name="flag" data-if="on_toggle_pick"/><icon class="rejected" name="reject" data-if="on_toggle_reject"/><icon name="star" data-if="rating == 0"/><icon name="full_star" data-if="rating > 0"/><span data-if="rating > 0">{{rating}}</span></button>
-                <button class="key" data-event-click="act('toggle_zoom')"><span>100%</span></button>
+                <button class="key zoom" data-class-on="!on_zoom_fit" data-event-click="act('toggle_zoom')"><icon name="whole_photo" data-if="!on_zoom_fit"/><span>{{zoom_text}}</span></button>
             </div>
         </div>
     </div>

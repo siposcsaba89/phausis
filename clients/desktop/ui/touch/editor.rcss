@@ -34,6 +34,7 @@
 .bar { height: 60dp; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 12dp; }
 .bar .position { display: block; min-width: 62dp; text-align: center; color: var(--text-soft); }
 .bar .marks { padding: 0 12dp; }
+.bar .zoom { width: 96dp; }
 .bar .marks .rejected { color: var(--problem); }
 .bar .key.on:not(.marks) { background-color: #3a3026; }
 .badges { left: 12dp; right: 12dp; top: 12dp; }

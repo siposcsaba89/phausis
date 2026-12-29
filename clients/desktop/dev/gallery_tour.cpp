@@ -184,9 +184,9 @@ private:
         check("nothing is chosen after choosing", gallery().selectedCount() == 0 && m_application.isInGallery());
     }
 
-    void swipe(float right)
+    void swipe(float right, const std::string & selector = "#large-photo")
     {
-        const model::Point from = m_script.middleOf(m_script.find("#large-photo"));
+        const model::Point from = m_script.middleOf(m_script.find(selector));
         m_fingers.down(FIRST, from);
         m_fingers.move(FIRST, from, {from.x + right * m_dp, from.y});
         m_fingers.up(FIRST, {from.x + right * m_dp, from.y});
@@ -203,6 +203,16 @@ private:
         check("a swipe to the next photo", gallery().current() == second);
         swipe(200.0f);
         check("a swipe back", gallery().current() == first);
+        const float cell = m_script.find("#filmstrip .film-cell")->GetOffsetWidth() / m_dp;
+        swipe(-1.2f * cell, "#filmstrip");
+        const bool is_next = gallery().current() == second;
+        swipe(1.2f * cell, "#filmstrip");
+        const bool is_back = gallery().current() == first;
+        swipe(40.0f * cell, "#filmstrip");
+        check("dragging the filmstrip runs through the photos and stops at the first one", is_next && is_back &&
+            gallery().current() == gallery().entries().front());
+        gallery().select(first);
+        m_script.settle();
         tap("#large-photo");
         check("one tap does not zoom", m_application.large().view().isFit());
         m_script.runFor(550);
@@ -213,7 +223,7 @@ private:
         check("a double tap zooms", !m_application.large().view().isFit());
         swipe(-200.0f);
         check("no swipe while it is zoomed", gallery().current() == first);
-        tap("#large .key.on span");
+        tap("#large .key.on icon[name=\"whole_photo\"]");
         const core::Mark before = gallery().photos()[size_t(first)].mark;
         tap(".mark-key icon[name=\"flag\"]");
         m_script.savePicture(m_folder / ("14_marked_" + m_direction + ".jpg"));

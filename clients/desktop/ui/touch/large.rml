@@ -4,7 +4,7 @@
         <div class="space"/>
         <button class="key" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/></button>
         <button class="key follow" data-class-on="on_next_after_mark" data-event-click="act('next_after_mark')"><icon name="follow"/></button>
-        <button class="key" data-class-on="on_large_zoom" data-event-click="act('large_zoom')"><span>100%</span></button>
+        <button class="key" data-class-on="on_large_zoom" data-event-click="act('large_zoom')"><icon name="whole_photo" data-if="on_large_zoom"/><span data-if="!on_large_zoom">100%</span></button>
         <button class="key" data-event-click="open_list('large_more')"><icon name="more"/></button>
         <button class="key raised" data-event-click="act('show_editor')"><icon name="edit"/><span>[[topbar.edit]]</span></button>
     </div>
@@ -25,7 +25,7 @@
         </div>
         <div class="column last">
             <button class="key raised" data-event-click="act('show_editor')"><icon name="edit"/></button>
-            <button class="key" data-class-on="on_large_zoom" data-event-click="act('large_zoom')"><span>100%</span></button>
+            <button class="key" data-class-on="on_large_zoom" data-event-click="act('large_zoom')"><icon name="whole_photo" data-if="on_large_zoom"/><span data-if="!on_large_zoom">100%</span></button>
             <button class="key follow" data-class-on="on_next_after_mark" data-event-click="act('next_after_mark')"><icon name="follow"/></button>
             <button class="key" data-event-click="open_list('large_more')"><icon name="more"/></button>
             <div class="space"/>
@@ -53,5 +53,5 @@
         <span class="in-group" data-if="large_group != ''"><icon name="group"/>{{large_group}}</span>
         <span class="details">{{large_date | rml}} · {{large_details | rml}}</span>
     </div>
-    <div id="filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
+    <div id="filmstrip" touch="free" data-event-mousedown="press_filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
 </div>

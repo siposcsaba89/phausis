@@ -800,6 +800,11 @@ void Application::clickFilmstrip(float x)
     m_large->clickFilmstrip(x);
 }
 
+void Application::pressFilmstrip(float x)
+{
+    m_large->pressFilmstrip(x);
+}
+
 void Application::pressLarge(model::Point point)
 {
     if (isSideBySide())
@@ -1390,6 +1395,7 @@ void Application::handleMotion(SDL_Event & event)
     else if (m_editor->isChanging())
         m_editor->moveSlider(m_ui->pointerOnSlider(pointer));
     m_ui->gallery().moveFrame(pointer);
+    m_large->dragFilmstrip(pointer.x);
     const model::Point point = pointOnPhoto(pointer);
     for (PhotoTool * tool : m_photo_tools)
         if (tool->isDragging())
@@ -1423,6 +1429,7 @@ void Application::stopPointer()
     for (PhotoTool * tool : m_photo_tools)
         tool->release();
     m_flow->comparison().line().release();
+    m_large->releaseFilmstrip();
     if (m_panning)
         m_reasons.add(DrawReason::Zoom);
     m_panning.reset();

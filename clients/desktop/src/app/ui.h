@@ -76,6 +76,7 @@ public:
     virtual void tapStar(int star) = 0;
     virtual void tapFlag(Action action) = 0;
     virtual void clickFilmstrip(float x) = 0;
+    virtual void pressFilmstrip(float x) = 0;
     /// These two get pixels of the window.
     virtual void pressLarge(model::Point point) = 0;
     virtual void turnWheelOnLarge(float steps, model::Point point) = 0;

@@ -23,6 +23,7 @@ public:
         save("1_photo");
         const model::EditState start = state();
         m_report.check(m_direction + ", no tools at first", !isOpen());
+        useZoom();
         useSliders(start);
         for (const char * name : {"white_balance", "colour", "detail", "lens"})
         {
@@ -112,6 +113,19 @@ private:
             save(picture);
         m_fingers.up(FIRST, to);
         m_script.settle();
+    }
+
+    void useZoom()
+    {
+        const auto shown = [this] { return visible(".bar .zoom span")->GetInnerRML(); };
+        const auto real = [this] { return m_application.shared().texts.percent(m_application.view().zoom() * 100.0); };
+        m_fingers.pinch([this]() -> const View & { return m_application.view(); }, m_script.middleOf(m_script.find("#photo")));
+        save("1_zoomed");
+        const std::string zoomed = shown();
+        const bool is_right = !m_application.view().isFit() && zoomed == real();
+        tap(".bar .zoom");
+        m_report.check(m_direction + ", the button tells the zoom and leads back to the whole photo",
+            is_right && m_application.view().isFit() && shown() == real(), std::format("{}, then {}", zoomed, shown()));
     }
 
     void useSliders(const model::EditState & start)

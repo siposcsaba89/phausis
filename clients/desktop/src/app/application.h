@@ -215,6 +215,7 @@ private:
     void tapStar(int star) override;
     void tapFlag(Action action) override;
     void clickFilmstrip(float x) override;
+    void pressFilmstrip(float x) override;
     void pressLarge(model::Point point) override;
     void turnWheelOnLarge(float steps, model::Point point) override;
     void clickFilterStar(int star) override;

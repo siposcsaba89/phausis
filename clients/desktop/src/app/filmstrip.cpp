@@ -7,6 +7,11 @@
 
 namespace desktop
 {
+namespace
+{
+constexpr float DRAG_START = 0.1f; /// of a cell
+}
+
 void Filmstrip::attach(Rml::Element & strip)
 {
     m_strip = &strip;
@@ -27,7 +32,8 @@ void Filmstrip::fit(const Gallery & gallery)
     const int current = gallery.positionOf(gallery.current());
     if (m_width <= 0.0f || m_cell_width <= 0.0f || current < 0)
         return;
-    m_around = std::max(0, int(std::ceil((m_width / m_cell_width - 1.0f) * 0.5f)));
+    const float beside_middle = isDragged() ? 0.5f : 0.0f;
+    m_around = std::max(0, int(std::ceil((m_width / m_cell_width - 1.0f) * 0.5f + beside_middle)));
     m_photos.push_back(gallery.current());
     for (int step = 1; step <= m_around; ++step)
         for (const int position : {current + step, current - step})
@@ -66,7 +72,7 @@ bool Filmstrip::show(const Gallery & gallery, const std::function<ThumbnailStore
         }
         const int index = gallery.entries()[size_t(position)];
         const GalleryPhoto & photo = gallery.photos()[size_t(index)];
-        const float left = std::round(m_width * 0.5f + (float(position - current) - 0.5f) * m_cell_width);
+        const float left = std::round(m_width * 0.5f + (float(position - current) - 0.5f) * m_cell_width + m_offset);
         const bool other_photo = std::exchange(cell.photo, index) != index;
         if (other_photo)
             cell.root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Visible));
@@ -117,6 +123,32 @@ std::optional<int> Filmstrip::photoAt(const Gallery & gallery, float x) const
         return std::nullopt;
     const float from_middle = x - m_strip->GetAbsoluteOffset(Rml::BoxArea::Padding).x - m_width * 0.5f;
     return gallery.neighbour(int(std::round(from_middle / m_cell_width)));
+}
+
+void Filmstrip::press(float x)
+{
+    m_pressed = x;
+    m_was_dragged = false;
+}
+
+int Filmstrip::drag(float x)
+{
+    if (!m_pressed || m_cell_width <= 0.0f || (!m_was_dragged && std::abs(x - *m_pressed) < m_cell_width * DRAG_START))
+        return 0;
+    m_was_dragged = true;
+    m_offset += x - std::exchange(*m_pressed, x);
+    return -int(std::round(m_offset / m_cell_width));
+}
+
+void Filmstrip::moved(int photos)
+{
+    m_offset = std::clamp(m_offset + float(photos) * m_cell_width, -0.5f * m_cell_width, 0.5f * m_cell_width);
+}
+
+bool Filmstrip::release()
+{
+    m_offset = 0.0f;
+    return std::exchange(m_pressed, std::nullopt) && m_was_dragged;
 }
 
 Rml::Element * Filmstrip::elementOf(int photo) const

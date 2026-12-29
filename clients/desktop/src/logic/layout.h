@@ -69,7 +69,7 @@ inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
 
 inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {
     {"adjust", "a name of the tools, or closing the open one"}, {"crop", SWITCHED}, {"spots", SWITCHED},
-    {"zoom_fit", SWITCHED}, {"zoom_full", SWITCHED}, {"zoom_text", "no room"},
+    {"zoom_fit", SWITCHED}, {"zoom_full", SWITCHED},
     {"toggle_map", IN_LIST}, {"toggle_section", "one section is open or none"},
     {"photo_details", "no room"}, {"undo_hint", NO_LABEL}, {"redo_hint", NO_LABEL},
     {"clear_selection", "closing the choosing"}, {"take_out", "tapping the photo again"}, {"selection", "chosen_text"},

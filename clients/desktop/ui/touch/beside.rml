@@ -3,7 +3,7 @@
         <button class="key" data-event-click="act('side_by_side')"><icon name="back"/><span>[[button.back]]</span></button>
         <span class="say-how">[[touch.beside_hint]]</span>
         <button class="key" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/></button>
-        <button class="key" data-class-on="on_beside_zoom" data-event-click="act('beside_zoom')"><span>100%</span></button>
+        <button class="key" data-class-on="on_beside_zoom" data-event-click="act('beside_zoom')"><icon name="whole_photo" data-if="on_beside_zoom"/><span data-if="!on_beside_zoom">100%</span></button>
     </div>
     <div class="shown">
         <div id="beside-photos" touch="photo" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><div class="place"><div class="area"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="badge"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div><div class="caption">

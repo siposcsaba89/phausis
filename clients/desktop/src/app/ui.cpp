@@ -431,6 +431,10 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         else if (!std::exchange(is_second_click, false))
             m_events.clickFilmstrip(mouseOf(event).x);
     });
+    bind("press_filmstrip", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("button", 0) == 0)
+            m_events.pressFilmstrip(mouseOf(event).x);
+    });
     bind("press_large", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressLarge({mouseOf(event).x, mouseOf(event).y});

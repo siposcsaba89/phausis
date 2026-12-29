@@ -41,6 +41,10 @@ public:
     bool sync();
     /// Goes to the photo at this place of the filmstrip.
     void clickFilmstrip(float x);
+    /// Dragging it runs through the photos.
+    void pressFilmstrip(float x);
+    void dragFilmstrip(float x);
+    void releaseFilmstrip();
     View & view() { return m_view; }
     const View & view() const { return m_view; }
     model::Point onCanvas(model::Point point) const;

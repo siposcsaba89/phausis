@@ -258,10 +258,38 @@ void LargeView::askForThumbnails()
 
 void LargeView::clickFilmstrip(float x)
 {
-    if (!m_is_open)
+    if (!m_is_open || m_filmstrip.wasDragged())
         return;
     if (const std::optional<int> clicked = m_filmstrip.photoAt(m_gallery, x))
         goTo(clicked, m_gallery.positionOf(*clicked) < m_gallery.positionOf(m_gallery.current()) ? -1 : 1);
+}
+
+void LargeView::pressFilmstrip(float x)
+{
+    if (m_is_open)
+        m_filmstrip.press(x);
+}
+
+void LargeView::dragFilmstrip(float x)
+{
+    int photos = m_is_open ? m_filmstrip.drag(x) : 0;
+    if (!m_is_open || !m_filmstrip.isDragged())
+        return;
+    holdKey(true);
+    while (photos != 0 && !m_gallery.neighbour(photos))
+        photos += photos < 0 ? 1 : -1;
+    m_filmstrip.moved(photos);
+    if (photos != 0)
+        goTo(m_gallery.neighbour(photos), photos < 0 ? -1 : 1);
+    m_shared.redraw();
+}
+
+void LargeView::releaseFilmstrip()
+{
+    if (!m_filmstrip.release())
+        return;
+    holdKey(false);
+    m_shared.redraw();
 }
 
 void LargeView::forgetElements()
