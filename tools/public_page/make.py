@@ -207,29 +207,11 @@ def page(d):
 <header class="wrap intro">
 <h1>{g('h1')}</h1>
 <p class="lead">{g('lead')}</p>
-<p class="lead">{g('lead3')}</p>
 <p class="lead">{g('lead2')}</p>
-<div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="#cameras">{g('b_cam')}</a><a class="button quiet" href="#cannot">{g('b_no')}</a></div>
+<div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="#feedback">{g('b_tell')}</a><a class="button quiet" href="#cameras">{g('b_cam')}</a></div>
 <p class="note">{g('beta')}</p>
 <img src="pictures/editor-{g('lang')}.jpg" width="1600" height="1000" alt="{g('a_editor')}">
 </header>
-<section class="shade" id="why"><div class="wrap">
-<h2>{g('h_why')}</h2>
-<div class="three">{items(d['why'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
-</div></section>
-<section id="all"><div class="wrap">
-<h2>{g('h_all')}</h2>
-<div class="two"><div><h3>{g('yes')}</h3><ul>{items(d['can'],'<li>{}</li>')}</ul></div><div id="cannot"><h3>{g('no')}</h3><ul>{items(d['cannot'],'<li>{}</li>')}</ul></div></div>
-<p class="note">{g('n_all')} <a href="manual/{g('lang')}.html">{g('b_manual')}</a></p>
-</div></section>
-<section class="shade" id="android"><div class="wrap">
-<h2>{g('h_and')}</h2><p class="lead">{g('p_and')}</p><p class="lead">{g('p_and2')}</p>
-<img class="wide-picture" src="manual/pictures/{g('lang')}/tablet_editor.jpg" width="1746" height="1166" loading="lazy" decoding="async" alt="{g('a_tablet')}"><p class="note">{g('c_tablet')}</p>
-</div></section>
-<section id="cameras"><div class="wrap">
-<h2>{g('h_cam')}</h2><p class="lead">{g('p_cam')}</p>
-<dl class="makers">{items(d['cam'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
-</div></section>
 <section class="shade" id="download"><div class="wrap">
 <h2>{g('h_dl')}</h2>
 <p class="note"><span data-before>{g('n_dl2')}</span><span data-new hidden>{g('n_new')} <b data-version></b>.</span> <a href="{R}/releases">{g('b_all')}</a></p>
@@ -239,16 +221,39 @@ def page(d):
 <div id="get-android"><h3>Android</h3><p>{g('android')}</p>{get(d,'android','android.apk')}</div>
 <div id="get-arm"><h3>{g('h_arm')}</h3><p>{g('win2')}</p>{get(d,'arm','arm64-setup.exe')}</div>
 </div>
-<h3 class="below">{g('h_need')}</h3>
-<dl class="makers">{items(d['need'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
+<p class="note"><a href="#need">{g('b_need')}</a></p>
 </div></section>
 <section class="water" id="feedback"><div class="wrap">
 <h2>{g('h_beta')}</h2><p class="lead">{g('p_beta')}</p>
 {cards(d)}
 </div></section>
-<section id="how"><div class="wrap">
+<section id="why"><div class="wrap">
+<h2>{g('h_why')}</h2>
+<div class="two">{items(d['why'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
+</div></section>
+<section class="shade" id="all"><div class="wrap">
+<h2>{g('h_all')}</h2>
+<div class="two"><div><h3>{g('yes')}</h3><ul>{items(d['can'],'<li>{}</li>')}</ul></div><div id="cannot"><h3>{g('no')}</h3><ul>{items(d['cannot'],'<li>{}</li>')}</ul></div></div>
+<p class="note">{g('n_all')} <a href="manual/{g('lang')}.html">{g('b_manual')}</a></p>
+</div></section>
+<section id="android"><div class="wrap">
+<h2>{g('h_and')}</h2><p class="lead">{g('p_and')}</p><p class="lead">{g('p_and2')}</p>
+<img class="wide-picture" src="manual/pictures/{g('lang')}/tablet_editor.jpg" width="1746" height="1166" loading="lazy" decoding="async" alt="{g('a_tablet')}"><p class="note">{g('c_tablet')}</p>
+</div></section>
+<section class="shade" id="cameras"><div class="wrap">
+<h2>{g('h_cam')}</h2><p class="lead">{g('p_cam')}</p>
+<dl class="makers">{items(d['cam'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
+</div></section>
+<section id="need"><div class="wrap">
+<h2>{g('h_need')}</h2>
+<dl class="makers">{items(d['need'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
+</div></section>
+<section class="shade" id="how"><div class="wrap">
 <h2>{g('h_how')}</h2>
 <dl class="makers">{items(d['how'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
+</div></section>
+<section id="story"><div class="wrap">
+<h2>{g('h_story')}</h2><p class="lead">{g('lead3')}</p>
 </div></section>
 <section class="shade" id="questions"><div class="wrap">
 <h2>{g('h_faq')}</h2>
