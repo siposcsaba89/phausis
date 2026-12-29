@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Insets;
@@ -44,7 +45,8 @@ public class MainActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
-        String[] arguments = getIntent().getStringArrayExtra("arguments");
+        boolean isDebuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        String[] arguments = isDebuggable ? getIntent().getStringArrayExtra("arguments") : null;
         return arguments == null ? new String[0] : arguments;
     }
 

@@ -13,6 +13,6 @@ add_library(pixellight_app SHARED
 )
 target_include_directories(pixellight_app PRIVATE src)
 target_link_libraries(pixellight_app PRIVATE desktop_app picked ::render)
-target_link_options(pixellight_app PRIVATE -Wl,-u,JNI_OnLoad)
-set_target_properties(pixellight_app PROPERTIES OUTPUT_NAME pixellight FOLDER clients)
+target_link_options(pixellight_app PRIVATE -Wl,-u,JNI_OnLoad -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map)
+set_target_properties(pixellight_app PROPERTIES OUTPUT_NAME pixellight FOLDER clients LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/exports.map)
 add_dependencies(pixellight_app desktop_files)
