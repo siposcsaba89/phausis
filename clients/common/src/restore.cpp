@@ -256,6 +256,7 @@ Settings withoutMissingFolders(Settings settings, core::FileSystem & files)
 Settings restoredSettings(const Settings & now, Settings backup)
 {
     backup.mcp_folders = now.mcp_folders;
+    backup.updates = now.updates;
     backup.graphics_chip = now.graphics_chip;
     backup.screen_colours = now.screen_colours;
     backup.layout = now.layout;

@@ -2454,7 +2454,8 @@ with `<photos1>` and so on, and the names of the user and the computer. Dumps an
 `restore_backup`, not by MCP. The ZIP has `manifest.json` (`format_version` 1), `edits/`, `presets/`, `looks/`, `imported.db` and `settings.json`. A new kind of
 content needs a higher `format_version`, because unknown names are refused. A backup is read back after writing. `readBackup()` checks all of it in memory before
 `restoreBackup()` writes the first file, and that only adds. An edit of the folder `edits` has the hash of the whole path of its photo in its name, so it is
-found only where the photos have the same path. `pixellight_dev --check-backup FOLDER` presses the buttons.
+found only where the photos have the same path. The tables in `imported.db` must be exactly those of `LAYOUT`, so whoever changes that must
+still accept the old one from backups. `pixellight_dev --check-backup FOLDER` presses the buttons.
 
 `pixellight_dev --crash read|throw|worker|stack|abort|kill` crashes on purpose, and `--check-report` with the same data folder then checks the notice and writes a
 report into `desktop` of the data folder.

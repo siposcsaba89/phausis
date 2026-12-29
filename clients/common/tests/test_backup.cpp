@@ -266,10 +266,12 @@ TEST_F(BackupTest, SettingsKeepWhatBelongsToTheComputer)
     common::Settings now{.mcp_folders = {m_folder}, .layout = "touch", .graphics_chip = {"1", "chip"}};
     common::Settings backup{.mcp_folders = {"/"}, .language = "hu", .layout = "x", .graphics_chip = {"2", "other"}};
     backup.gallery.favourites = {m_folder, m_folder / "missing", "//computer/share", "relative"};
+    backup.updates.is_allowed = true;
     backup.exporting.folder = m_folder / "missing";
     backup.exporting.beside_photos = false;
     const common::Settings restored = common::restoredSettings(now, common::withoutMissingFolders(backup, *m_files));
     EXPECT_EQ(restored.mcp_folders, now.mcp_folders);
+    EXPECT_FALSE(restored.updates.is_allowed) << "only the user of this computer allows to look for updates";
     EXPECT_EQ(restored.graphics_chip, now.graphics_chip);
     EXPECT_EQ(restored.layout, "touch");
     EXPECT_EQ(restored.language, "hu");
