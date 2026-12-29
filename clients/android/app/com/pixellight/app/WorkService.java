@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.Log;
 
 /**
@@ -26,9 +27,12 @@ public class WorkService extends Service {
     static final int ASK_FOR_NOTIFICATIONS = 7002;
     private static final String TAG = "PixelLight";
     private static final String CANCEL = "com.pixellight.app.CANCEL_WORK";
+    private static final String JOB = "job";
     private static final String CHANNEL = "work";
     private static final int NOTICE = 1;
     private static final int START_AFTER = 2000;
+    /** For one step of the work without news, so that a hanging job cannot empty the battery. */
+    private static final long AWAKE = 10 * 60 * 1000;
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static final Runnable starter = WorkService::startInWindow;
@@ -39,16 +43,20 @@ public class WorkService extends Service {
     private static boolean isStarting;
     private static boolean isRefused;
 
-    private static native void cancelWork();
+    private PowerManager.WakeLock awake;
 
-    static void tell(Context context, String title, String text, String cancel, String channel, int percent) {
+    private static native void cancelWork(long job);
+
+    static void tell(Context context, long job, String title, String text, String cancel, String channel, int percent) {
         handler.post(() -> {
             boolean isNew = notice == null;
-            notice = describe(context.getApplicationContext(), title, text, cancel, channel, percent);
-            if (running != null)
+            notice = describe(context.getApplicationContext(), job, title, text, cancel, channel, percent);
+            if (running != null) {
+                running.stayAwake();
                 context.getSystemService(NotificationManager.class).notify(NOTICE, notice);
-            else if (isNew)
+            } else if (isNew) {
                 startSoon();
+            }
         });
     }
 
@@ -62,6 +70,8 @@ public class WorkService extends Service {
 
     private static void stop(Context context) {
         handler.removeCallbacks(starter);
+        if (running != null)
+            running.letSleep();
         running = null;
         isStarting = false;
         context.stopService(new Intent(context, WorkService.class));
@@ -134,7 +144,8 @@ public class WorkService extends Service {
             context.getSystemService(NotificationManager.class).notify(NOTICE, notice);
     }
 
-    private static Notification describe(Context context, String title, String text, String cancel, String channel, int percent) {
+    private static Notification describe(Context context, long job, String title, String text, String cancel, String channel,
+        int percent) {
         context.getSystemService(NotificationManager.class).createNotificationChannel(
             new NotificationChannel(CHANNEL, channel, NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class).setAction(Intent.ACTION_MAIN)
@@ -143,8 +154,10 @@ public class WorkService extends Service {
             .setContentText(text).setProgress(100, percent, percent <= 0).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_PROGRESS).setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (!cancel.isEmpty()) {
-            PendingIntent stop = PendingIntent.getService(context, 0, new Intent(context, WorkService.class).setAction(CANCEL),
-                PendingIntent.FLAG_IMMUTABLE);
+            // One for each job, so that the button of an old notification never stops a newer job
+            PendingIntent stop = PendingIntent.getService(context, (int) job,
+                new Intent(context, WorkService.class).setAction(CANCEL).putExtra(JOB, job),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             builder.addAction(new Notification.Action.Builder(Icon.createWithResource(context, R.drawable.work), cancel, stop).build());
         }
         return builder.build();
@@ -155,7 +168,7 @@ public class WorkService extends Service {
         if (notice == null)
             stopSelf();
         else if (intent != null && CANCEL.equals(intent.getAction()))
-            cancelWork();
+            cancelWork(intent.getLongExtra(JOB, 0));
         else
             showInForeground();
         return START_NOT_STICKY;
@@ -166,10 +179,24 @@ public class WorkService extends Service {
             startForeground(NOTICE, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
             isStarting = false;
             running = this;
+            stayAwake();
         } catch (RuntimeException e) {
             refuse(e);
             stopSelf();
         }
+    }
+
+    private void stayAwake() {
+        if (awake == null) {
+            awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PixelLight:work");
+            awake.setReferenceCounted(false);
+        }
+        awake.acquire(AWAKE);
+    }
+
+    private void letSleep() {
+        if (awake != null && awake.isHeld())
+            awake.release();
     }
 
     /** Android 15 gives six hours a day. */
@@ -182,6 +209,7 @@ public class WorkService extends Service {
 
     @Override
     public void onDestroy() {
+        letSleep();
         if (running == this)
             running = null;
         super.onDestroy();

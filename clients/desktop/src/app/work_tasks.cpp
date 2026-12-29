@@ -22,8 +22,8 @@ WorkTasks::WorkTasks(const Shared & shared, std::function<void()> wake_up) :
     m_shared(shared),
     m_subscription(shared.workspace.subscribe([this](const core::Event & event) { handle(event); }))
 {
-    system::onWorkCancelled([is_cancelled = m_is_cancelled, wake_up = std::move(wake_up)] {
-        is_cancelled->store(true);
+    system::onWorkCancelled([cancelled = m_cancelled, wake_up = std::move(wake_up)](uint64_t job) {
+        cancelled->store(job);
         wake_up();
     });
 }
@@ -50,9 +50,8 @@ void WorkTasks::handle(const core::Event & event)
 
 void WorkTasks::update()
 {
-    if (m_is_cancelled->exchange(false))
-        for (const uint64_t job : std::set(m_jobs))
-            static_cast<void>(m_shared.workspace.jobs().cancel(job));
+    if (const uint64_t job = m_cancelled->exchange(0); m_jobs.contains(job))
+        static_cast<void>(m_shared.workspace.jobs().cancel(job));
     if (m_jobs.empty())
     {
         m_is_outdated = false;
@@ -75,7 +74,8 @@ void WorkTasks::show()
     if (!job)
         return;
     const DialogContent content = describeProgress(m_shared.texts, *job, {});
-    system::showWork({.title = content.title,
+    system::showWork({.job = job->number,
+        .title = content.title,
         .text = content.lines.front(),
         .cancel = job->cancelled ? std::string() : m_shared.texts("button.cancel"),
         .channel = m_shared.texts("work.channel"),

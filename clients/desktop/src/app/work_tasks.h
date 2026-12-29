@@ -28,6 +28,6 @@ private:
     bool m_is_shown = false;
     bool m_is_outdated = false;
     core::Time m_shown_at{};
-    std::shared_ptr<std::atomic<bool>> m_is_cancelled = std::make_shared<std::atomic<bool>>(false);
+    std::shared_ptr<std::atomic<uint64_t>> m_cancelled = std::make_shared<std::atomic<uint64_t>>(0); /// or 0
 };
 }

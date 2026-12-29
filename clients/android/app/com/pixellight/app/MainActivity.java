@@ -161,8 +161,8 @@ public class MainActivity extends SDLActivity {
             super.onRequestPermissionsResult(request, permissions, results);
     }
 
-    public void showWork(String title, String text, String cancel, String channel, String percent) {
-        WorkService.tell(this, title, text, cancel, channel, Integer.parseInt(percent));
+    public void showWork(String job, String title, String text, String cancel, String channel, String percent) {
+        WorkService.tell(this, Long.parseLong(job), title, text, cancel, channel, Integer.parseInt(percent));
     }
 
     public void endWork() {
