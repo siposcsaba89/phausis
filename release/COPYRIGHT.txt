@@ -1,7 +1,8 @@
 Phausis RAW
-Copyright (C) 2026 Csaba Sipos. All rights reserved, except those that LICENCE.txt gives you.
+Copyright 2018-2026 Csaba Sipos
 
-You may use Phausis free of charge under the terms in LICENCE.txt.
+Licensed under the Apache License, Version 2.0. The text is in LICENCE.txt. The names Phausis and Phausis RAW and the logo
+are not covered by it.
 
 This is only about the parts of Phausis written for it. Everything else keeps its own licence:
 

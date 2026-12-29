@@ -135,6 +135,6 @@ fi
 printf '%s\n' "$programs" "$share" > "$folder/installed-links.txt"
 
 echo "Phausis RAW @CPACK_PACKAGE_VERSION@ is installed in $folder"
-echo "By installing it you agree to its licence: $folder/LICENCE.txt"
+echo "Its licence, the Apache License 2.0: $folder/LICENCE.txt"
 echo "To remove it: sh '$folder/uninstall.sh'"
 exit 0

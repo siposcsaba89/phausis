@@ -10,7 +10,7 @@ Each JSON file reproduces the look of one camera's own JPEGs. The profiles were 
   the newest one is used. `cameras` lists the model names as the photo files spell them.
 - `licence` is the licence of the profile file. Profiles fitted from at least one CC BY-SA photo are
   CC BY-SA 4.0 to the extent any rights subsist in them. Profiles fitted only from CC0 photos are CC0 1.0.
-- A profile fitted only from photos of the Phausis author belongs to that author, all rights reserved like the program.
+- A profile fitted only from photos of the Phausis author is under the Apache License 2.0, like the program.
   Its `fitted_from` states only this origin and the number of scenes.
 - `fitted_from` credits every other photo: author, source and licence. Only colour parameters were derived from
   the photos. No endorsement by the photographers or camera makers is implied.

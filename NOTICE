@@ -1,0 +1,16 @@
+Phausis RAW
+Copyright 2018-2026 Csaba Sipos
+
+Parts of this product were made by others and keep their own licences. clients/desktop/CREDITS.md lists all of them.
+
+- submodules/rawdecode/src/crx.cpp, nikon_compressed.cpp and camera_matrices.cpp are derived from LibRaw,
+  copyright LibRaw LLC, Alexey Danilchenko, Alex Tutubalin and Dave Coffin. They are under the Common Development and
+  Distribution License 1.0, see submodules/rawdecode/licences/CDDL-1.0.txt.
+- submodules/color/src/color_temperature.cpp and curve.cpp contain changed parts of the Adobe DNG SDK, copyright 2006-2019
+  Adobe Systems Incorporated, under the DNG SDK License Agreement, see release/dng-sdk-licence.txt.
+  This product includes DNG technology under license by Adobe.
+- The lens data in lenses/lensfun comes from the Lensfun project, under Creative Commons Attribution-ShareAlike 3.0.
+- The camera profiles in profiles were partly fitted from photos of others. Each file names its licence and the photographers.
+- clients/desktop/third_party/rmlui contains files of RmlUi, under the MIT License.
+
+The names Phausis and Phausis RAW and the logo are not covered by the Apache License.

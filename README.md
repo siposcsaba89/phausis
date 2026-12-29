@@ -43,3 +43,8 @@ that need no graphics chip.
 Phausis needs a Vulkan 1.2 driver, or 1.1 with timeline semaphores, with 8-bit and 16-bit numbers in its calculations. Without a graphics chip it runs on
 the processor with llvmpipe (`mesa-vulkan-drivers`), which is slow. The Direct3D driver of WSL (dzn) cannot run it, so WSL
 uses llvmpipe too.
+
+## Licence
+
+Phausis is under the [Apache License 2.0](LICENSE). Some parts were made by others and keep their own licences: [NOTICE](NOTICE) names those in this
+repository, and [CREDITS.md](clients/desktop/CREDITS.md) all others. The names Phausis and Phausis RAW and the logo are not covered by the licence.
