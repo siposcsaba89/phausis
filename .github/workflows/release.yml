@@ -205,9 +205,10 @@ jobs:
           $to = New-Item -ItemType Directory build/arm-tests
           foreach ($program in Get-ChildItem build/$env:PRESET -Recurse -Filter '*_tests.exe' | Where-Object FullName -NotLike '*vcpkg_installed*') {
               $folder = New-Item -ItemType Directory "$to/programs/$($program.BaseName)"
-              Copy-Item $program, "$($program.DirectoryName)/*.dll" $folder
+              Copy-Item $program, "$($program.DirectoryName)/*.dll", build/Phausis/*140*.dll $folder
           }
           Copy-Item profiles, lenses (New-Item -ItemType Directory "$to/data") -Recurse
+          Copy-Item clients/desktop/ui/texts (New-Item -ItemType Directory "$to/data/clients/desktop/ui") -Recurse
           Copy-Item build/$env:PRESET/vcpkg_installed/arm64-windows-release/bin/vulkan-1.dll, release/test_windows_arm.ps1, release/test_data/colours.dng $to
           "$PWD" | Set-Content "$to/root.txt"
 

@@ -190,7 +190,7 @@ profile on the other processor.
 
 The job `arm-test` then tries it on an ARM computer of GitHub, which counts against the allowance of the plan. `release/test_windows_arm.ps1` runs the test programs,
 installs Phausis, opens and closes its window and removes it. That computer has no graphics card, so Mesa's `lavapipe` calculates Vulkan on the processor. The job gets no
-source and no secrets, so the few tests that read the source are left out. The release does not wait for it. **It says nothing about a real graphics driver of
+source and no secrets, only what the installer has too and the test programs, so the few tests that read the source are left out. The release does not wait for it. **It says nothing about a real graphics driver of
 Qualcomm:** try the installer on such a computer when there is one.
 
 To build it yourself, open the "x64_arm64 Cross Tools Command Prompt", set `VCPKG_ROOT`, build with `cmake --preset release-clang-arm64` and

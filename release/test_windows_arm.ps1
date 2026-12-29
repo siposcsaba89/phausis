@@ -28,10 +28,10 @@ function Invoke-Limited([string]$Program, [string[]]$Arguments, [int]$Minutes) {
 }
 
 # colours.dng has 24 even fields of 40 pixels and is no real photo. The expected values come from the x64 program.
-function Test-CommandLine([string]$Folder, [string]$Photo) {
-    $work = Join-Path ([IO.Path]::GetTempPath()) "phausis arm test $([guid]::NewGuid())"
+function Test-CommandLine([string]$Folder, [string]$Original) {
+    $work = Join-Path ([IO.Path]::GetTempPath()) "phausis árm test $([guid]::NewGuid())"
     New-Item -ItemType Directory "$work\out" | Out-Null
-    Copy-Item $Photo $work
+    Copy-Item $Original $work
     $photo = "$work\colours.dng"
     $call = {
         $script:answer = (& "$Folder\phausis-cli.exe" @args 2>$null) -join "`n"
@@ -43,16 +43,17 @@ function Test-CommandLine([string]$Folder, [string]$Photo) {
         & $call set_params $photo --exposure 0.5 --contrast 20 --saturation 10
         & $call get_edit $photo
         $profile_name = [regex]::Match($answer, 'profile: (\S+)').Groups[1].Value
-        Write-Result 'Change settings' ($answer -match 'exposure: 0\.5\n' -and $answer -match 'contrast: 20\n') ''
+        Write-Result 'Change settings' ($answer -match 'exposure: 0\.5(\n|$)' -and $answer -match 'contrast: 20(\n|$)') ''
         Write-Result 'Same name of the colour profile as on x64' ($profile_name -eq 'embedded-97e5f4580816f552@1') $profile_name
         & $call undo $photo
         & $call get_edit $photo
-        $undone = $answer -match 'exposure: 0\n'
+        $undone = $answer -match 'exposure: 0(\n|$)'
         & $call redo $photo
         & $call get_edit $photo
-        Write-Result 'Undo and redo' ($undone -and $answer -match 'exposure: 0\.5\n') ''
+        Write-Result 'Undo and redo' ($undone -and $answer -match 'exposure: 0\.5(\n|$)') ''
         & $call export_start $photo --folder "$work\out" --quality 100
         & $call export_start $photo --folder "$work\out" --format tiff
+        Write-Result 'The raw file is unchanged' ((Get-FileHash $photo).Hash -eq (Get-FileHash $Original).Hash) ''
         Add-Type -AssemblyName System.Drawing
         foreach ($file in 'colours.jpg', 'colours.tif') {
             $picture = [Drawing.Bitmap]::new("$work\out\$file")
@@ -92,7 +93,7 @@ if (-not $OnlyTests) {
     if (-not $list) { throw 'The software driver has no list for the loader' }
     New-ItemProperty $key -Name $list.FullName -Value 0 -PropertyType DWord -Force | Out-Null
 
-    # The test programs look for the profiles and lenses in the folder where they were built.
+    # The test programs look for the profiles, lenses and texts in the folder where they were built.
     $root = (Get-Content "$Tests\root.txt" -Raw).Trim()
     $drive = Split-Path $root -Qualifier
     if (-not (Test-Path "$drive\")) {
@@ -107,7 +108,7 @@ if (-not $OnlyTests) {
 $without = '--gtest_filter=-UiFiles.*:TextFiles.*:Layouts.*:Manual.*:CameraCode.*'
 foreach ($program in Get-ChildItem "$Tests\programs" -Recurse -Filter '*_tests.exe' | Sort-Object { $_.Name -like '*gpu*' }, Name) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    $run = Invoke-Limited $program.FullName @('--gtest_brief=1', $without) 20
+    $run = Invoke-Limited $program.FullName @('--gtest_brief=1', $without) 8
     $counts = ($run.Text | Select-String '^\[==========\]|^\[  PASSED  \]|^\[  SKIPPED \] \d+ test' | ForEach-Object { $_.Line -replace '^\[[^\]]*\] ' }) -join ' '
     $passed = $run.Code -eq 0 -and $counts -match '[1-9]\d* tests? from'
     if (-not $passed) { $run.Text | Select-Object -Last 150 }
