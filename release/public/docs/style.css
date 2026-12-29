@@ -18,7 +18,7 @@ section { padding-block: clamp(56px, 8vw, 112px); }
 .lead { max-width: 40em; margin-top: 18px; color: var(--soft); font-size: 19px; }
 .bar { position: sticky; top: 0; z-index: 5; background: #0b1012e6; border-bottom: 1px solid var(--line); }
 .bar .wrap { display: flex; align-items: center; gap: 4px 26px; min-height: 64px; }
-.bar b { margin-right: auto; font-size: 19px; letter-spacing: -0.01em; }
+.bar b { display: flex; align-items: center; gap: 12px; margin-right: auto; font-size: 19px; letter-spacing: -0.01em; }
 .bar a { padding-block: 12px; color: var(--soft); font-size: 15px; text-decoration: none; }
 .bar a:hover { color: var(--text); }
 .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; padding-block: clamp(32px, 5vw, 64px); }
