@@ -318,7 +318,7 @@ void LargeView::setFilmHeight(float height)
 void LargeView::forgetElements()
 {
     m_document = nullptr;
-    m_canvas = nullptr;
+    m_canvas = m_middle = nullptr;
     m_filmstrip.detach();
     m_shown.detach();
     m_photo_map.detach();
@@ -330,9 +330,35 @@ void LargeView::findElements()
     if (std::exchange(m_document, &document) == &document)
         return;
     m_canvas = document.GetElementById("large-photo");
+    m_middle = m_canvas->Closest(".large-middle");
+    m_middle_height = 0.0f;
     m_shown.attach(*m_canvas);
     m_photo_map.attach(*m_canvas->QuerySelector(".overview"));
     m_filmstrip.attach(*document.GetElementById("filmstrip"));
+}
+
+void LargeView::fitHeight()
+{
+    if (!m_middle)
+        return;
+    float height = 0.0f;
+    if (const model::Size photo = m_view.photo(); isUpright() && photo.width > 0 && photo.height > 0)
+    {
+        Rml::Element & large = *m_middle->GetParentNode();
+        float room = large.GetClientHeight();
+        for (const char * other : {".large-head", ".marks-row", ".line-below", "#filmstrip"})
+            if (Rml::Element * const element = large.QuerySelector(other); element->IsVisible())
+                room -= element->GetOffsetHeight();
+        const double fit = std::min(double(m_canvas->GetClientWidth()) / photo.width, double(room) / photo.height);
+        height = std::clamp(float(std::ceil(photo.height * std::max(fit, m_view.isFit() ? 0.0 : m_view.zoom()))), 1.0f, std::max(1.0f, room));
+    }
+    if (std::exchange(m_middle_height, height) == height)
+        return;
+    if (height > 0.0f)
+        m_middle->SetProperty(Rml::PropertyId::Height, Rml::Property(height, Rml::Unit::PX));
+    else
+        m_middle->RemoveProperty(Rml::PropertyId::Height);
+    m_document->UpdateDocument();
 }
 
 bool LargeView::showMarked()
@@ -356,9 +382,10 @@ bool LargeView::sync()
     findElements();
     m_filmstrip.fit(m_gallery);
     askForThumbnails();
+    m_view.setPhotoSize(m_shown.measure(!m_is_key_held));
+    fitHeight();
     const Rml::Vector2f canvas = m_canvas->GetBox().GetSize().Round();
     m_view.setCanvas({int32_t(canvas.x), int32_t(canvas.y)});
-    m_view.setPhotoSize(m_shown.measure(!m_is_key_held));
     const bool is_placed = m_shown.place();
     m_map.follow(m_view, PhotoMap::BOTTOM);
     m_photo_map.show(m_map, m_shown);

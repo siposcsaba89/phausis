@@ -89,6 +89,8 @@ private:
     bool showMarked();
     void askForThumbnails();
     void findElements();
+    /// In an upright window for fingers the photo gets only the height it needs, so the filmstrip has the middle of the rest.
+    void fitHeight();
     bool isUpright() const;
     /// At 100 %.
     float filmHeight() const;
@@ -120,6 +122,8 @@ private:
     bool m_reads_ahead = false;
     Rml::ElementDocument * m_document = nullptr;
     Rml::Element * m_canvas = nullptr;
+    Rml::Element * m_middle = nullptr; /// only in the layout for fingers
+    float m_middle_height = 0.0f;
     Filmstrip m_filmstrip;
 };
 }

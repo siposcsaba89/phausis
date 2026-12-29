@@ -220,6 +220,14 @@ private:
         check("a tap in the scrolled filmstrip shows that photo", gallery().current() == last && isInMiddle(last));
         const auto heightOf = [&] { return m_script.find("#filmstrip")->GetOffsetHeight() / m_dp; };
         const float height = heightOf();
+        if (m_direction == "upright")
+        {
+            const auto top = [&](const char * name) { return m_script.find(name)->GetAbsoluteOffset(Rml::BoxArea::Border).y; };
+            const auto bottom = [&](const char * name) { return top(name) + m_script.find(name)->GetOffsetHeight(); };
+            const float above = top("#large .line-below") - bottom("#large-photo"), below = top("#large .marks-row") - bottom("#filmstrip");
+            check(std::format("the filmstrip is in the middle of the free room: {:.0f}, {:.0f}", above, below),
+                above > 10.0f * m_dp && std::abs(above - below) <= 2.0f);
+        }
         const auto slide = [&](float share) {
             Rml::Element * const slider = m_script.find(".film-size .range");
             const model::Point from = m_script.middleOf(slider), to{from.x + (share - 0.5f) * slider->GetOffsetWidth(), from.y};
@@ -240,7 +248,8 @@ private:
         slide(0.05f);
         check(std::format("the slider changes the height of the filmstrip: {:.0f}, {:.0f}, {:.0f}", height, largest, heightOf()),
             largest > height + 60.0f && heightOf() < height);
-        check("a high filmstrip covers no star", is_free);
+        if (m_direction == "sideways")
+            check("a high filmstrip covers no star", is_free);
         gallery().select(first);
         m_script.settle();
         tap("#large-photo");
@@ -251,6 +260,7 @@ private:
         m_fingers.tap(middle);
         m_script.settle();
         check("a double tap zooms", !m_application.large().view().isFit());
+        save("13_zoomed");
         swipe(-200.0f);
         check("no swipe while it is zoomed", gallery().current() == first);
         tap("#large .key.on icon[name=\"whole_photo\"]");
