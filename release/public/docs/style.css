@@ -54,3 +54,5 @@ footer { padding-block: 36px; border-top: 1px solid var(--line); color: var(--so
 @media (max-width: 760px) { .three, .two { grid-template-columns: minmax(0, 1fr); } .bar a.wide { display: none; } .bar .wrap { gap: 4px 18px; } .makers div { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { h1, h2, h3 { overflow-wrap: anywhere; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (max-width: 520px) { .bar .wrap { gap: 4px 12px; padding-inline: 14px; } .bar .home { gap: 8px; font-size: 16px; white-space: nowrap; } .bar .home img { width: 26px; height: 26px; } .bar a:not(.home) { font-size: 14px; white-space: nowrap; } }
+@media (max-width: 400px) { .bar .home img { display: none; } }

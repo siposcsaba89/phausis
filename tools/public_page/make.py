@@ -216,32 +216,27 @@ def page(d):
 <h2>{g('h_why')}</h2>
 <div class="three">{items(d['why'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
 </div></section>
-<section id="android"><div class="wrap">
-<h2>{g('h_and')}</h2><p class="lead">{g('p_and')}</p><p class="lead">{g('p_and2')}</p>
-<img class="wide-picture" src="manual/pictures/{g('lang')}/tablet_editor.jpg" loading="lazy" decoding="async" alt="{g('a_tablet')}"><p class="note">{g('c_tablet')}</p>
-</div></section>
-<section class="shade" id="all"><div class="wrap">
+<section id="all"><div class="wrap">
 <h2>{g('h_all')}</h2>
 <div class="two"><div><h3>{g('yes')}</h3><ul>{items(d['can'],'<li>{}</li>')}</ul></div><div><h3>{g('no')}</h3><ul>{items(d['cannot'],'<li>{}</li>')}</ul></div></div>
 <p class="note">{g('n_all')} <a href="manual/{g('lang')}.html">{g('b_manual')}</a></p>
+</div></section>
+<section class="shade" id="android"><div class="wrap">
+<h2>{g('h_and')}</h2><p class="lead">{g('p_and')}</p><p class="lead">{g('p_and2')}</p>
+<img class="wide-picture" src="manual/pictures/{g('lang')}/tablet_editor.jpg" width="1746" height="1166" loading="lazy" decoding="async" alt="{g('a_tablet')}"><p class="note">{g('c_tablet')}</p>
 </div></section>
 <section id="cameras"><div class="wrap">
 <h2>{g('h_cam')}</h2><p class="lead">{g('p_cam')}</p>
 <dl class="makers">{items(d['cam'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
 </div></section>
-<section class="shade" id="how"><div class="wrap">
-<h2>{g('h_how')}</h2>
-<dl class="makers">{items(d['how'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
-<p class="note">{g('n_speed')}</p>
-</div></section>
-<section id="download"><div class="wrap">
+<section class="shade" id="download"><div class="wrap">
 <h2>{g('h_dl')}</h2>
-<p class="note"><span data-before>{g('n_dl2')}</span> <a href="{R}/releases">{g('b_all')}</a></p>
+<p class="note"><span data-before>{g('n_dl2')}</span><span data-new hidden>{g('n_new')} <b data-version></b>.</span> <a href="{R}/releases">{g('b_all')}</a></p>
 <div class="two">
-<div><h3>Windows</h3><p>{g('win')}</p>{get(d,'windows','setup.exe')}</div>
-<div><h3>{g('h_arm')}</h3><p>{g('win2')}</p>{get(d,'arm','arm64-setup.exe')}</div>
-<div><h3>Linux</h3><p>{g('linux')}</p><code>sh Phausis-<span data-version>{g('ver')}</span>-linux-x64.sh</code><p>{g('linux2')}</p>{get(d,'linux','linux-x64.sh')}</div>
-<div><h3>Android</h3><p>{g('android')}</p>{get(d,'android','android.apk')}</div>
+<div id="get-windows"><h3>Windows</h3><p>{g('win')}</p>{get(d,'windows','setup.exe')}</div>
+<div id="get-linux"><h3>Linux</h3><p>{g('linux')}</p><code>sh Phausis-<span data-version>{g('ver')}</span>-linux-x64.sh</code><p>{g('linux2')}</p>{get(d,'linux','linux-x64.sh')}</div>
+<div id="get-android"><h3>Android</h3><p>{g('android')}</p>{get(d,'android','android.apk')}</div>
+<div id="get-arm"><h3>{g('h_arm')}</h3><p>{g('win2')}</p>{get(d,'arm','arm64-setup.exe')}</div>
 </div>
 <h3 class="below">{g('h_need')}</h3>
 <dl class="makers">{items(d['need'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
@@ -249,6 +244,10 @@ def page(d):
 <section class="water" id="feedback"><div class="wrap">
 <h2>{g('h_beta')}</h2><p class="lead">{g('p_beta')}</p>
 {cards(d)}
+</div></section>
+<section id="how"><div class="wrap">
+<h2>{g('h_how')}</h2>
+<dl class="makers">{items(d['how'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
 </div></section>
 <section class="shade" id="questions"><div class="wrap">
 <h2>{g('h_faq')}</h2>
@@ -262,6 +261,8 @@ const here = /Android/.test(agent) ? 'android' : /Windows/.test(agent) ? 'window
 const highlight = system => {{
     for (const link of document.querySelectorAll('[data-file]'))
         link.classList.toggle('quiet', link.dataset.system !== system);
+    if (system)
+        document.querySelector('.intro .button').href = '#get-' + system;
 }};
 highlight(here);
 if (here === 'windows')
@@ -271,6 +272,7 @@ fetch('https://raw.githubusercontent.com/{REPOSITORY}/main/latest.json').then(an
     if (list?.format !== 1 || !/^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$/.test(version ?? ''))
         return;
     document.querySelector('[data-before]').hidden = true;
+    document.querySelector('[data-new]').hidden = false;
     for (const text of document.querySelectorAll('[data-version]'))
         text.textContent = version;
     for (const link of document.querySelectorAll('[data-file]')) {{
