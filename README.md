@@ -14,13 +14,14 @@ The [manual](manual/en.html) ([magyarul](manual/hu.html)) explains all of it and
 
 ## Build on Linux
 
-Tested on Debian 13 with GCC 14. You need GCC 14 or later, CMake 3.25 or later, and a [vcpkg](https://github.com/microsoft/vcpkg)
+Tested on Debian 13 with GCC 14. You need GCC 14 or later, CMake 3.25 or later (4 for the test of the kernels), and a [vcpkg](https://github.com/microsoft/vcpkg)
 that is a full git clone.
 
 ```sh
 sudo apt install g++ cmake ninja-build git curl zip unzip tar pkg-config python3 python3-venv \
     autoconf autoconf-archive automake libtool \
-    libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev
+    libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev \
+    libwayland-dev libwayland-bin libxkbcommon-dev libegl-dev
 
 git clone --recursive -b devel https://github.com/siposcsaba89/pixellight.git
 cd pixellight

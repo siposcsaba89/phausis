@@ -1,6 +1,7 @@
 # Releases
 
-A release is made on your own computer by a GitHub Actions runner. The workflow is in `.github/workflows/release.yml`.
+A release is made on your own computer by a GitHub Actions runner. The workflows are in `.github/workflows/release.yml` for Windows and
+`release-linux.yml` for Linux. This page describes Windows; what differs is under "Linux".
 
 ## Branches
 
@@ -24,7 +25,7 @@ A release is made on your own computer by a GitHub Actions runner. The workflow 
    `v1.0.0-beta.2`, and a GitHub prerelease with the installer, its SHA-256 file and the debug files. Never make these tags yourself.
 5. Download the installer from the release and try it once before you tell anybody. `git fetch --tags` brings the tag to your computer.
 
-If something fails, there is no tag and no release. Repair it and push again, or choose "Re-run all jobs" if the cause was not in the code. The number isn't lost.
+If something fails, that system adds nothing to the release, and if the other one failed too, there is no tag and no release. Repair it and push again, or choose "Re-run all jobs" if the cause was not in the code. The number isn't lost.
 A second run on a commit that is already released ends at once with the message "Nothing to do".
 
 **Waiting for the runner.** A push waits in GitHub until the runner is started, but at most 24 hours. Then GitHub cancels it. In that case open the
@@ -60,7 +61,7 @@ GitVersion stays at 6.8.2, because version 7 needs .NET 10.
 
 ## The runner
 
-It has to be a Windows computer with these. The workflow contains no paths of a computer. Its first step checks what is there, and says what is missing.
+For Windows it has to be a Windows computer with these. The workflow contains no paths of a computer. Its first step checks what is there, and says what is missing.
 
 | What | How the workflow finds it |
 |---|---|
@@ -217,6 +218,36 @@ If the repository becomes public, everybody can download these files. They say n
 | Upgrade and uninstall | Built in | By hand | Built in |
 | Hungarian | Included | Included | Included |
 | Cost for commercial use | Free by its licence. The authors ask commercial users with more than 5000 USD of yearly revenue to buy a licence, but don't require it | Free | A maintenance fee for its releases from 10,000 USD of yearly revenue |
+
+## Linux
+
+`.github/workflows/release-linux.yml` makes `PixelLight-VERSION-linux-x64.sh` and its SHA-256 file on a runner on Linux, from the same pushes as
+the Windows release. The two workflows don't wait for each other: the first one that ends makes the GitHub release, the other adds its files to it.
+So a release can lack the installer of one system until that runner has run. A runner that was not started in 24 hours needs "Re-run all jobs".
+A final version has to be started by hand in both workflows, on the same commit: do both before you push more to `master`.
+
+The installer is built in Ubuntu 24.04 with `tools/linux_release`, so it runs there and on newer distributions. It holds the libraries of PixelLight,
+but not the graphics driver, the Vulkan loader, X11, Wayland, D-Bus or gvfs, which come from the system.
+
+`sh PixelLight-VERSION-linux-x64.sh` installs into `~/.local/opt/pixellight`, or into `/opt/pixellight` as root, and adds the menu entry and the links
+to the programs. `--prefix=FOLDER` chooses another folder. `uninstall.sh` in that folder removes what the installer wrote and nothing else. Edits and
+settings in `~/.local/share/PixelLight` are never touched.
+
+### The runner on Linux
+
+Its jobs run with your rights and can reach your keys and logins, so start it only for a release. The keyring has to be unlocked for the
+login of `CVLight`. The runner program needs `libicu`.
+
+It needs `git`, `curl`, `podman` and the GitHub CLI `gh`, and about 5 GB of free space. The compiler is in a container, and .NET is not needed:
+the workflow downloads the program of GitVersion itself. Its version and checksum are in the workflow.
+
+1. On GitHub: Settings, Actions, Runners, New self-hosted runner, Linux, x64. Follow the commands shown there. Don't install it as a service.
+2. Start it with `./run.sh` when you make a release. It uses your git login for `CVLight`, or the secret `CVLIGHT_TOKEN`.
+3. The work folder is `~/pixellight-release`, or the variable `PIXELLIGHT_LINUX_WORK` in the file `.env` of the runner. It keeps the compiled
+   libraries, so only the first build takes long.
+
+To build one without GitHub, see `tools/linux_release/README.md`. To try an installer, on a clean system or in a container:
+`bash tools/linux_release/test_install.sh PixelLight-VERSION-linux-x64.sh`. It works in a home folder of its own.
 
 ## Publisher and licences
 

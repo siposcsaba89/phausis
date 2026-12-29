@@ -1,0 +1,15 @@
+FROM docker.io/library/ubuntu:24.04@sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    locales gcc-14 g++-14 make ninja-build git curl zip unzip tar pkg-config ca-certificates python3 python3-venv nasm \
+    autoconf autoconf-archive automake libtool libltdl-dev linux-libc-dev \
+    libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev \
+    libwayland-dev libwayland-bin libxkbcommon-dev libegl-dev
+RUN for tool in gcc g++; do ln -sf /usr/bin/$tool-14 /usr/local/bin/$tool; done \
+    && ln -sf /usr/bin/gcc-14 /usr/local/bin/cc && ln -sf /usr/bin/g++-14 /usr/local/bin/c++
+RUN curl -sSfL -o /tmp/cmake.tar.gz https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-linux-x86_64.tar.gz \
+    && echo "83b71181fb62b4fe8f26067a9321448572e7a43bd04ff6c7f54a24c33698f16d  /tmp/cmake.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/cmake.tar.gz -C /usr/local --strip-components=1 && rm /tmp/cmake.tar.gz
+RUN locale-gen en_US.UTF-8
+ENV LANG=en_US.UTF-8
+COPY build.sh /usr/local/bin/build.sh
+ENTRYPOINT ["bash", "/usr/local/bin/build.sh"]

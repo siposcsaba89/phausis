@@ -1,0 +1,130 @@
+#!/bin/sh
+set -eu
+umask 022
+
+usage()
+{
+    echo "Usage: sh $0 [--prefix=FOLDER]"
+    echo "Installs PixelLight for you, or for everybody when run as root."
+    exit "$1"
+}
+
+fail()
+{
+    echo "$1" >&2
+    exit 1
+}
+
+if [ "$(id -u)" = 0 ]; then
+    folder=/opt/pixellight
+    programs=/usr/local/bin
+    share=/usr/local/share
+else
+    folder=$HOME/.local/opt/pixellight
+    programs=$HOME/.local/bin
+    share=${XDG_DATA_HOME:-$HOME/.local/share}
+fi
+
+for argument in "$@"; do
+    case $argument in
+        --prefix=*) folder=${argument#--prefix=} ;;
+        --help) usage 0 ;;
+        *) usage 1 ;;
+    esac
+done
+
+[ -n "$folder" ] || fail "The folder is empty"
+folder=$(realpath -m -- "$folder")
+data=$(realpath -m -- "${XDG_DATA_HOME:-$HOME/.local/share}/PixelLight")
+case "$folder/" in
+    "$data"/*) fail "$folder is where PixelLight keeps your edits. Choose another folder." ;;
+esac
+case $folder in
+    *[\"\`\$\\%]*) fail "The folder must not have any of \" \` \$ \\ % in its name" ;;
+esac
+list=$folder/installed-files.txt
+if [ -d "$folder" ] && [ -n "$(ls -A "$folder")" ] && [ ! -f "$list" ]; then
+    fail "$folder has files that PixelLight did not install. Empty it or choose another folder."
+fi
+for running in /proc/[0-9]*/exe; do
+    case $(readlink "$running" 2>/dev/null || true) in
+        "$folder"/pixellight*) fail "Close PixelLight, and AI programs that use it, then try again" ;;
+    esac
+done
+
+for tool in tar gzip sed grep sort tail; do
+    command -v "$tool" >/dev/null || fail "PixelLight needs $tool to install"
+done
+
+made=
+[ -d "$folder" ] || made=$folder
+mkdir -p "$folder"
+staging=$(mktemp -d "$folder/.new.XXXXXX")
+trap 'rm -rf -- "$staging" "$staging.unpacked" "$staging.files" "$staging.old"; [ -z "$made" ] || rmdir -- "$made" 2>/dev/null || true' EXIT
+trap 'exit 1' INT TERM HUP
+tail -n +###CPACK_HEADER_LENGTH### "$0" | gzip -d | tar --no-same-owner --quoting-style=literal -xvf - -C "$staging" > "$staging.unpacked" || fail "The installer could not be unpacked"
+[ -f "$staging/uninstall.sh" ] || fail "The installer file is incomplete"
+problem=$("$staging/pixellight-cli" --version 2>&1) ||
+    fail "PixelLight does not start here:
+$problem
+It needs glibc 2.38 or newer and libstdc++ from GCC 14 or newer."
+sed -e '/\/$/d' -e 's|^\./||' "$staging.unpacked" > "$staging.files"
+
+while IFS= read -r file; do
+    parent=$(realpath -m -- "$folder/$(dirname -- "$file")")
+    case $parent/ in
+        "$folder"/*) ;;
+        *) fail "$folder/$(dirname -- "$file") leads out of the folder. Remove that link and try again." ;;
+    esac
+    [ -L "$folder/$file" ] || [ ! -d "$folder/$file" ] || fail "$folder/$file is a folder. Move it away and try again."
+done < "$staging.files"
+
+if [ -f "$list" ]; then
+    cp -- "$list" "$staging.old"
+else
+    : > "$staging.old"
+fi
+sort -u "$staging.old" "$staging.files" > "$list"
+made=
+while IFS= read -r file; do
+    mkdir -p "$folder/$(dirname -- "$file")"
+    mv -fT -- "$staging/$file" "$folder/$file"
+done < "$staging.files"
+grep -vxF -f "$staging.files" "$staging.old" | while IFS= read -r file; do
+    parent=$(realpath -m -- "$folder/$(dirname -- "$file")")
+    case $parent/ in
+        "$folder"/*) rm -f -- "$folder/$file" ;;
+    esac
+done
+cp -- "$staging.files" "$list"
+chmod 755 "$folder"
+
+mkdir -p "$programs" "$share/applications" "$share/icons/hicolor/scalable/apps"
+for program in pixellight pixellight-cli pixellight-mcp; do
+    link=$programs/$program
+    target=$(readlink -- "$link" || true)
+    if [ -e "$link" ] && [ "$target" != "$folder/$program" ] &&
+        [ ! -f "$(dirname -- "${target:-/nothing/here}")/installed-files.txt" ]; then
+        echo "$link exists and is left as it is"
+    else
+        ln -sfn "$folder/$program" "$link"
+    fi
+done
+cp "$folder/pixellight.svg" "$share/icons/hicolor/scalable/apps/pixellight.svg"
+cat > "$share/applications/PixelLight.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=PixelLight
+Comment=Raw photo editing
+Comment[hu]=Nyers fényképek szerkesztése
+Exec="$folder/pixellight"
+Icon=pixellight
+Terminal=false
+Categories=Graphics;Photography;
+StartupWMClass=PixelLight
+ENTRY
+printf '%s\n' "$programs" "$share" > "$folder/installed-links.txt"
+
+echo "PixelLight @CPACK_PACKAGE_VERSION@ is installed in $folder"
+echo "To remove it: sh '$folder/uninstall.sh'"
+exit 0

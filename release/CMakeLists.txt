@@ -13,8 +13,11 @@ set(PIXELLIGHT_MSVC_RUNTIME "${crt_folder}" CACHE PATH "Folder Microsoft.VC*.CRT
 cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH compiler_folder)
 find_program(LLVM_OBJDUMP llvm-objdump HINTS ${compiler_folder})
 
+if (LINUX)
+    set(COLLECT_LIBRARIES RUNTIME_DEPENDENCY_SET pixellight_libraries)
+endif()
 foreach(program ${PROGRAMS})
-    install(TARGETS ${program} RUNTIME DESTINATION . COMPONENT release)
+    install(TARGETS ${program} ${COLLECT_LIBRARIES} RUNTIME DESTINATION . COMPONENT release)
     list(APPEND PROGRAM_FILES "$<TARGET_FILE_NAME:${program}>")
 endforeach()
 install(DIRECTORY ${REPOSITORY}/clients/desktop/ui ${REPOSITORY}/clients/desktop/fonts ${REPOSITORY}/lenses ${REPOSITORY}/manual
@@ -34,10 +37,26 @@ install(FILES
 install(FILES dng-sdk-licence.txt DESTINATION licences COMPONENT release OPTIONAL)
 if (LINUX)
     set_target_properties(${PROGRAMS} PROPERTIES INSTALL_RPATH "$ORIGIN/lib")
+    string(REGEX REPLACE "([][+.*?()^$|\\\\])" "\\\\\\1" installed "${VCPKG_INSTALLED_DIR}")
+    install(RUNTIME_DEPENDENCY_SET pixellight_libraries
+        POST_INCLUDE_REGEXES "^${installed}/"
+        POST_EXCLUDE_REGEXES "."
+        LIBRARY DESTINATION lib COMPONENT release)
     install(CODE "
         set(PROGRAM_FILES \"${PROGRAM_FILES}\")
-        set(LIBRARY_FOLDER \"${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib\")" COMPONENT release)
+        set(STRIP \"${CMAKE_STRIP}\")" COMPONENT release)
     install(SCRIPT finish_folder_linux.cmake COMPONENT release)
+    install(PROGRAMS linux/uninstall.sh DESTINATION . COMPONENT release)
+    install(FILES ${REPOSITORY}/clients/desktop/icon/pixellight.svg DESTINATION . COMPONENT release)
+    set(CPACK_GENERATOR STGZ)
+    set(CPACK_PACKAGE_NAME PixelLight)
+    set(CPACK_PACKAGE_VENDOR "${PIXELLIGHT_PUBLISHER}")
+    set(CPACK_PACKAGE_VERSION ${PIXELLIGHT_VERSION})
+    set(CPACK_PACKAGE_FILE_NAME PixelLight-${PIXELLIGHT_VERSION}-linux-x64)
+    set(CPACK_STGZ_HEADER_FILE ${CMAKE_CURRENT_SOURCE_DIR}/linux/install.sh.in)
+    set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};PixelLight;release;/")
+    set(CPACK_STRIP_FILES TRUE)
+    include(CPack)
     return()
 endif()
 install(CODE "

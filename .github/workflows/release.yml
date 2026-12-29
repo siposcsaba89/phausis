@@ -80,11 +80,12 @@ jobs:
               if ($newest -ne $env:GITHUB_SHA) {
                   $build = $release = $false
                   $result = 'Nothing to do: master has a newer commit, which has its own run'
-              } elseif (git tag --list "v$version") {
+              } elseif ((gh release view "v$version" --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name' 2>$null) -like '*.exe.sha256') {
                   $build = $release = $false
                   $result = "Nothing to do: $version is already released"
               }
           }
+          $global:LASTEXITCODE = 0
           "version=$version", "build=$("$build".ToLower())", "release=$("$release".ToLower())" >> $env:GITHUB_OUTPUT
           $result >> $env:GITHUB_STEP_SUMMARY
           $result
@@ -199,4 +200,18 @@ jobs:
         run: |
           $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "PixelLight $env:VERSION", '--generate-notes')
           if ($env:VERSION -like '*-*') { $options += '--prerelease' }
-          gh release create "v$env:VERSION" (Get-ChildItem installer -File).FullName @options
+          $files = (Get-ChildItem installer -File).FullName
+          gh release view "v$env:VERSION" --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+              gh release create "v$env:VERSION" $files @options
+              if ($LASTEXITCODE -eq 0) { exit 0 }
+          }
+          foreach ($attempt in 1..10) {
+              $tagged = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/v$env:VERSION" --jq .object.sha
+              if ($LASTEXITCODE -eq 0) { break }
+              Start-Sleep 30
+          }
+          if ($tagged -ne $env:GITHUB_SHA) { throw "v$env:VERSION is a release of another commit" }
+          gh release upload "v$env:VERSION" ($files -notlike '*.sha256') --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not add the files to v$env:VERSION" }
+          gh release upload "v$env:VERSION" ($files -like '*.sha256') --repo $env:GITHUB_REPOSITORY --clobber
