@@ -4,6 +4,7 @@
 #include <array>
 #include <format>
 #include <map>
+#include <regex>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -22,6 +23,14 @@ namespace
 const std::string_view SUFFIX = ".pixellight.json";
 const size_t FINGERPRINT_BYTES = 64 * 1024;
 const std::array<std::string_view, 11> PHOTO_EXTENSIONS = {".cr2", ".cr3", ".nef", ".arw", ".orf", ".ori", ".pef", ".raf", ".rw2", ".rwl", ".dng"};
+
+/// Left by a program that ended while it wrote a JPEG on Android, see picked::PickedFiles::temporaryName().
+bool isUnfinishedJpeg(const fs::path & file)
+{
+    static const std::regex pattern(R"(\..*\.jpg\.[0-9a-f]{16}\.tmp\.jpg)");
+    const std::string name = toUtf8(file.filename());
+    return name.starts_with('.') && std::regex_match(name, pattern);
+}
 
 fs::path withSuffix(fs::path path, std::string_view suffix)
 {
@@ -79,7 +88,7 @@ bool isPhotoName(const fs::path & name)
 
 bool isJpegPhotoName(const fs::path & name)
 {
-    return isUsableName(name) && model::isJpegName(name);
+    return isUsableName(name) && model::isJpegName(name) && !isUnfinishedJpeg(name);
 }
 
 fs::path defaultEditFolder()

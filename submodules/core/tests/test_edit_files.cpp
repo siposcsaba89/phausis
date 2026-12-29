@@ -659,3 +659,10 @@ TEST_F(EditFilesOnDisk, NamesWithAStartAreFoundInAnyCase)
     EXPECT_TRUE(disk.fileNames(folder / "photos", "none").value().empty());
     EXPECT_FALSE(disk.fileNames(folder / "missing", "a"));
 }
+
+TEST(PhotoNames, LeaveOutOnlyUnfinishedExports)
+{
+    EXPECT_FALSE(core::isJpegPhotoName(".IMG_1.jpg.0123456789abcdef.tmp.jpg"));
+    for (const char * name : {"IMG_1.jpg", ".IMG_1.jpg", "IMG_1.jpg.0123456789abcdef.tmp.jpg", ".IMG_1.jpg.0123.tmp.jpg", ".IMG_1.tmp.jpg"})
+        EXPECT_TRUE(core::isJpegPhotoName(name)) << name;
+}
