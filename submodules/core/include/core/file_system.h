@@ -114,6 +114,8 @@ public:
     virtual model::Result<std::vector<ListedFile>> listFiles(const std::filesystem::path & folder) = 0;
     /// Reads from start to end. From the drive means not from the memory of the system.
     virtual model::Result<void> stream(const std::filesystem::path & file, bool from_drive, const DataSink & sink) = 0;
+    /// A new one beside the file, which gets its own name when it is whole.
+    virtual std::filesystem::path temporaryName(const std::filesystem::path & file) const;
     /// AlreadyExists when the name exists.
     virtual model::Result<std::unique_ptr<NewFile>> createFile(const std::filesystem::path & file) = 0;
     /// Only then can rename() move the file there.

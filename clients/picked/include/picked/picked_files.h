@@ -21,6 +21,8 @@ public:
     model::Result<uint64_t> size(const std::filesystem::path & file) override;
     model::Result<int64_t> modified(const std::filesystem::path & file) override;
     model::Result<std::filesystem::path> realPath(const std::filesystem::path & file) override;
+    /// Android lets a program without the permission for all files make only pictures in its folder for pictures.
+    std::filesystem::path temporaryName(const std::filesystem::path & file) const override;
     bool replacesInOneStep(const std::filesystem::path & file) const override;
     bool keepsDates(const std::filesystem::path & folder) const override;
     model::Result<void> replace(const std::filesystem::path & from, const std::filesystem::path & to) override;

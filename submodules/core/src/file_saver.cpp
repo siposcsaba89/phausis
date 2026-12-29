@@ -1,7 +1,5 @@
 #include <core/file_saver.h>
 
-#include <format>
-#include <random>
 #include <string_view>
 #include <utility>
 #include <file_replacing.h>
@@ -15,12 +13,6 @@ namespace
 std::string_view toText(std::span<const std::byte> data)
 {
     return {reinterpret_cast<const char *>(data.data()), data.size()};
-}
-
-fs::path temporaryName(fs::path file)
-{
-    std::random_device random;
-    return file += std::format(".{:08x}{:08x}.tmp", random(), random());
 }
 
 class SafeFile : public model::FileWriter
@@ -74,7 +66,7 @@ model::SaveFile saver(std::shared_ptr<FileSystem> files)
             tidy(*files, file);
         if (existing == model::ExistingFile::Keep && files->exists(file))
             return std::unexpected(model::Error{model::ErrorCode::AlreadyExists, toUtf8(file) + " exists already"});
-        fs::path temporary = temporaryName(file);
+        fs::path temporary = files->temporaryName(file);
         auto created = files->createFile(temporary);
         if (!created)
             return std::unexpected(created.error());

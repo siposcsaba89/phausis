@@ -7,6 +7,7 @@
 #include <memory>
 #include <new>
 #include <optional>
+#include <random>
 #include <span>
 #include <system_error>
 #include <thread>
@@ -1004,6 +1005,12 @@ model::Result<FileStamp> DiskFileSystem::stamp(const fs::path & path)
     if (!stamp)
         return failure("read", path, lastError());
     return *stamp;
+}
+
+fs::path FileSystem::temporaryName(const fs::path & file) const
+{
+    std::random_device random;
+    return fs::path(file) += std::format(".{:08x}{:08x}.tmp", random(), random());
 }
 
 model::Result<FileStamp> DiskFileSystem::copy(const fs::path & path, const fs::path & new_path, const CopyProgress & progress)

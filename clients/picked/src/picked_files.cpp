@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <string_view>
 #include <fcntl.h>
 #include <core/local_time.h>
 #include <file_names.h>
@@ -13,6 +14,7 @@ namespace picked
 namespace
 {
 constexpr std::chrono::seconds LIST_LIFE{2};
+constexpr std::string_view PICTURES = "/storage/emulated/0/Pictures/";
 
 std::unexpected<model::Error> unsupported(const fs::path & file, const char * reason)
 {
@@ -133,6 +135,14 @@ model::Result<fs::path> PickedFiles::realPath(const fs::path & file)
     if (const auto found = find(path); !found)
         return core::diskFailure("find", file, found.error());
     return path;
+}
+
+fs::path PickedFiles::temporaryName(const fs::path & file) const
+{
+    const fs::path name = DiskFileSystem::temporaryName(file);
+    if (!file.native().starts_with(PICTURES))
+        return name;
+    return file.parent_path() / ("." + name.filename().native() + file.extension().native());
 }
 
 bool PickedFiles::replacesInOneStep(const fs::path & file) const
