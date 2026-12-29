@@ -165,6 +165,8 @@ refused publish linux 1.0.0-alpha.3
 refused publish mac 1.0.0-beta.1
 GITHUB_REPOSITORY=Owner/Public refused publish linux 1.0.0-beta.1
 GH_TOKEN='' refused publish linux 1.0.0-beta.1
+check test "$(cat "$FAKE/calls")" = "auth status --hostname github.com"
+rm "$FAKE/calls"
 echo "$(printf '0%.0s' {1..64})  x" > "$root/linux-1.0.0-beta.1/PixelLight-1.0.0-beta.1-linux-x64.sh.sha256"
 refused bash "$here/publish.sh" linux 1.0.0-beta.1 "$root/linux-1.0.0-beta.1" 2>/dev/null
 check test ! -e "$FAKE/calls"
