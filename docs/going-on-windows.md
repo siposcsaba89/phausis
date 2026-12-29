@@ -12,11 +12,16 @@ Written on 2026-12-29, after two days of work on Linux on the same computer. Rea
 - Update notice, removal of the settings when uninstalling, licence of the beta, publishing to a public repository, public page with a feedback page.
 - Licences: ScanCode and a comparison with eight open projects found nothing unknown. CVLight has no GPL text any more, and the parts from the Adobe DNG SDK carry its notice.
 
-In the evening of 2026-12-29 Windows built it on the owner's laptop (Intel Arc Pro 140T), the program ran there and all tests passed. The list below under "What to
+In the evening of 2026-12-29 Windows built it on the owner's laptop (probably with the Intel Arc Pro 140T named on the page, ask the owner), the program ran there and all tests passed. The list below under "What to
 test on Windows" has not been gone through.
 
 After that came, on Linux: the filmstrip scrolls with the wheel, a touchpad and a finger and has a slider for its size; the upright large view has the strip, flags and stars in
 one place; the manual has parts for tablets and Linux and new pictures; the release script takes the APK; `tools/winget/make.py` writes the manifest for winget.
+
+Last state on Linux, commit `b7f1156`: the installer was built in the container, 794 tests passed there, one was skipped because the container's clock runs in UTC, and none
+failed. Installing and removing it on a clean Ubuntu 24.04 worked. The test app on the owner's tablet is older, of commit `e981d1f`, and has all changes for the tablet.
+Not tried by hand: two fingers on a real touchpad, a touch screen with the computer layout, the size of the filmstrip after a restart, a phone held upright with the new
+large view, `winget` with the manifest.
 
 ## First steps
 
@@ -53,10 +58,10 @@ Use copies of photos.
 | The permanent key for Android, with two backups. Never in git or in a chat | Owner and Claude |
 | Read the release text `release/notes/1.0.0-beta.2.md`, and the new parts of the manual | Owner |
 | Sign the app for the release with the permanent key and publish it ("The Android app" in `release.md`) | Owner and Claude |
-| A runner for Linux ("The runner on Linux" in `release.md`) | Owner and Claude |
+| A runner for Linux ("The runner on Linux" in `release.md`). Linux and Windows are on the same computer, so the release needs a restart into Linux: its jobs wait until then. The installer can also be built without a runner, see `tools/linux_release/README.md` | Owner and Claude |
 | Manifest for winget ("winget" in `release.md`). It is sent in after the release, because it needs the public download | Claude |
 | Variable `PUBLIC_REPOSITORY` = `siposcsaba89/phausis-releases` in this repository, then GitHub Pages in the public one | After the owner's yes |
-| All tests once | Claude |
+| All tests once more on Windows, for the commit of the release. The `*Layout*` filter leaves out `UiFiles*`, so take both after changes of the window | Claude |
 | The owner reads the page in both languages and says yes to the release | Owner |
 
 ## Decided by the owner
