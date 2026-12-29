@@ -231,6 +231,11 @@ def page(d):
 <h2>{g('h_all')}</h2>
 <div class="three many">{items(d['all'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
 </div></section>
+<section class="shade" id="android"><div class="wrap">
+<h2>{g('h_and')}</h2><p class="lead">{g('p_and')}</p>
+<div class="three">{items(d['android_parts'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
+<p class="note">{g('n_and')}</p>
+</div></section>
 <section class="water" id="speed"><div class="wrap">
 <h2>{g('h_speed')}</h2><p class="lead">{g('p_speed')}</p>
 <dl class="speeds">{items(d['speed'],'<div><dt>{1}</dt><dd>{0}</dd><dd>{2}</dd></div>')}</dl>
