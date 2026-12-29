@@ -26,6 +26,7 @@ A release is made on your own computer by a GitHub Actions runner. The workflows
 5. Download the installer from the release and try it once before you tell anybody. `git fetch --tags` brings the tag to your computer.
 
 If something fails, that system adds nothing to the release, and if the other one failed too, there is no tag and no release. Repair it and push again, or choose "Re-run all jobs" if the cause was not in the code. The number isn't lost.
+If only the job `publish-public` failed, choose "Re-run failed jobs": "Re-run all jobs" would find the version released and do nothing.
 A second run on a commit that is already released ends at once with the message "Nothing to do".
 
 **Waiting for the runner.** A push waits in GitHub until the runner is started, but at most 24 hours. Then GitHub cancels it. In that case open the
@@ -34,6 +35,43 @@ older run then says "Nothing to do", or GitHub shows it as cancelled. A run that
 
 **An installer without a release.** Choose Actions, Release, Run workflow, and a branch other than `master`. The installer and the debug files are then only
 attached to the run, for 30 days. GitHub shows this button only after the workflow has reached `master`.
+
+## The public repository
+
+People download PixelLight from https://github.com/siposcsaba89/pixellight-releases, which has only the installers. This repository, with the source, stays private.
+
+After the private release has worked, the job `publish-public` of each workflow runs `tools/public_release/publish.sh`. It
+
+1. makes the release `vVERSION` there, or adds its files when the other system was first: the installer and its SHA-256 file, never the debug files,
+2. then changes its own entry in `latest.json` there. An older version never replaces a newer one.
+
+The text of the release is `release/notes/VERSION.md`, such as `release/notes/1.0.0-beta.2.md`, or `release/notes/default.md` without such a file. It has to be in the
+commit that is released. It is public, and so is `release/public/README.md`. The tag there belongs to a commit of the public repository, so the source archives that GitHub
+adds to a release have only what is in that repository.
+
+The program finds new versions in `latest.json`:
+
+    {"format": 1, "beta": {"windows": {"version": "1.0.0-beta.2", "page": "https://..."}, "linux": {...}}, "final": {"windows": {...}, "linux": {...}}}
+
+An entry that doesn't exist yet is left out. `page` is the page of the release. Installed programs read this format, so change it only together with them.
+
+### Setting it up
+
+Without the variable of step 4 the job is skipped, and everything else works as before.
+
+1. The repository `siposcsaba89/pixellight-releases` exists: public, with issues. Leave "Immutable releases" off in its settings, or the second system can't add its files.
+2. Before the first installer, put `release/public/README.md`, `release/LICENCE.txt` and `release/LICENCE.hu.txt` into its main folder. Do it again when they change:
+   no workflow does this. Commit with your no-reply address of GitHub, because the address of a commit is public.
+3. On GitHub, in the settings of your account: Developer settings, Personal access tokens, Fine-grained tokens. Choose "Only select repositories" with this one
+   repository, the permission Contents: Read and write, nothing else, and an expiry date. Metadata: Read-only is added by itself.
+4. In this private repository: Settings, Secrets and variables, Actions. Add the secret `PUBLIC_RELEASE_TOKEN` with the token, and then the variable
+   `PUBLIC_REPOSITORY` with `siposcsaba89/pixellight-releases`.
+
+When the token has expired, only `publish-public` fails. Make a new one, change the secret, and choose "Re-run failed jobs".
+
+The commits for `latest.json` name `github-actions[bot]` as author and committer, so your address doesn't get into them. The releases show your account as their author.
+
+To try the script without GitHub: `bash tools/public_release/test_publish.sh`. It needs `jq`.
 
 ## Version numbers
 
@@ -170,7 +208,7 @@ A separate Windows account without administrator rights, also started by hand, p
 
 - Whoever can push to the repository can run programs on this computer. Give write access only to people you trust.
 - Never add `pull_request` to a workflow that uses this runner.
-- If the repository becomes public, remove the runner first.
+- If this repository becomes public, remove the runner first. The public repository for the installers needs no runner.
 - The actions of others are fixed to one commit. When you update one, copy the commit of the new version from its own repository.
 
 ## Access to CVLight
@@ -209,7 +247,7 @@ Use an empty folder: everything in it goes into the installer. If CMake doesn't 
 
 Every release has a file `PixelLight-VERSION-debug-files.zip` with the three programs and their pdb files. It stays as long as the release. Testers don't need it.
 Unpack it, open the crash dump in Visual Studio or WinDbg, and give the folder as the symbol path. The source is the tag of the version.
-If the repository becomes public, everybody can download these files. They say no more than the source does.
+These files are only in the private release, never in the public repository, because they show names and the structure of the source.
 
 ### Why Inno Setup
 
@@ -275,7 +313,7 @@ shows it, in Hungarian from `LICENCE.hu.txt`, and wants it accepted. The Linux i
 
 A problem report of a tester has crash files, `.dmp`, in its folder `logs`. The last line of the `.log` with the same name says what happened. To see where:
 
-1. Read the version in the first line of the log. Its release on GitHub has the installer and `PixelLight-VERSION-debug-files.zip` with the `.pdb` files. Every build has other addresses.
+1. Read the version in the first line of the log. Its release in the private repository has the installer and `PixelLight-VERSION-debug-files.zip` with the `.pdb` files. Every build has other addresses.
 2. Put the `.dmp`, the `.exe` and `.dll` files of the installed program and the `.pdb` files into one folder.
 3. Open the `.dmp` in Visual Studio and choose "Debug with Native Only". The first time, allow the symbols of Microsoft. The call stack shows
    the functions and lines. Or with LLVM, which needs a `python3.dll` in `PATH`:

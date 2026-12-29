@@ -165,3 +165,27 @@ jobs:
           [ "$tagged" = "$GITHUB_SHA" ] || { echo "::error::v$VERSION is a release of another commit"; exit 1; }
           gh release upload "v$VERSION" installer-linux/*.sh --repo "$GITHUB_REPOSITORY" --clobber
           gh release upload "v$VERSION" installer-linux/*.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+
+  publish-public:
+    needs: [build, publish]
+    if: vars.PUBLIC_REPOSITORY != ''
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-linux
+          path: installer-linux
+
+      - name: Add the installer to the public release
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          PUBLIC_REPOSITORY: ${{ vars.PUBLIC_REPOSITORY }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: bash tools/public_release/publish.sh linux "$VERSION" installer-linux
