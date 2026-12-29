@@ -1,6 +1,6 @@
 # TODO
 
-State of the work on branch `devel`, December 2026. Read "Setting up another machine" first.
+State of the work on branch `devel`, December 2026. To go on on Windows, read `docs/going-on-windows.md` first. For a new computer read "Setting up another machine".
 
 ## Setting up another machine
 
@@ -38,13 +38,12 @@ State of the work on branch `devel`, December 2026. Read "Setting up another mac
 The packages and their state are in `docs/work-packages.md`, those of Android in `docs/android-plan.md` (steps) and `docs/two-layouts-plan.md` (T and P).
 The list below has what is not in a plan.
 
-**Where the work stands (2026-12-28).** In `devel`: burst groups, comparing two photos, the colour packages K1, K3, K4 and K6, the first part of K5, the app
-for Android 12 and newer with the touch layout of the editor. The app runs on the owner's Xiaomi Pad 8 Pro and Galaxy S10e.
-- Also in `devel`, but not tried on a device yet: smaller moving pictures (their gain on the S10e is not measured) and folders picked on Android with the
-  import into them (part 1 of P5b, tested on the emulator with Android 16 only).
-- Next: the tone curve, crop, spots and other things to grab react to a finger like the sliders ("Still open" in `docs/android-plan.md`). Then part 2 of P5b, the touch layout for sorting and the gallery, less work for noise reduction on slow devices, then K7, K8 and the rest of K5.
+**Where the work stands (2026-12-29).** Beta 2 is being prepared. All functions for it are in `devel` and were tried on Linux, the Android app on the owner's Galaxy S10e.
+What is left for it, what was decided, and what to test first on Windows is in [docs/going-on-windows.md](docs/going-on-windows.md).
+- Not tried on the tablet yet: the touch gallery, exports with the screen off, sharing, the backup. Not tried anywhere: an external monitor.
+- After beta 2, in this order: Adobe RGB and Display P3 in exported files (M3 and W1, W2 of `docs/colour-output-plan.md`), Windows on ARM, stars in XMP files, then K7, K8 and the rest of K5.
+- Less work for noise reduction on slow devices, and the gain of the smaller moving pictures on the S10e, are still open.
 - Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).
-- Before the next beta: a Linux build of all of this, the manual, all tests once, an installer.
 
 ### 1. Learning the look of the own camera
 Done, see `docs/learn-look-plan.md`. Left: the HueSatMap (P13), thumbnails in the list of the photos left out, and the step in the answer of `job_status`.

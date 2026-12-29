@@ -1,5 +1,7 @@
 # Going on with the work on Linux
 
+The way back is in [going-on-windows.md](going-on-windows.md).
+
 Written on 2026-12-28, when the owner moved the work from Windows to the Linux system of the same computer. "TODO.md" says where the work stands and what is left.
 The Windows drives stay as they are. Everything in git is on the servers.
 
@@ -68,4 +70,4 @@ The SDK, the NDK and the libraries in `E:\tools` and `E:\vcpkg` are for Windows 
 - The owner's photo collection is only read. Nothing is written, renamed, marked or deleted there.
 - On the tablet and the phones only the app's own storage, `/sdcard/PixelLight-test` and `/data/local/tmp/pixellight` are used. No unlocking, no granting of permissions,
   no screenshots of private folder names, and no load without asking first.
-- Pushing to the servers is asked for each time.
+- `devel` may be pushed without asking (since 2026-12-29). Anything public, `master` and the devices need a yes each time.
