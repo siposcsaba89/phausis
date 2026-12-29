@@ -527,7 +527,8 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
 - `PIXELLIGHT_KEY_PASSWORD` can hold the password instead of a file. The version is set when configuring, `-DPIXELLIGHT_VERSION=1.0.0-beta.1`.
 - It has no measuring program, cannot be debugged and takes no arguments from other programs. In the manifest, `development` marks what is left out.
 - **Every update needs the same key.** With another one Android refuses it, and removing the app first loses the settings, the catalogue and the edits that are not beside their photos.
-- Keep `clients/android/Release/libpixellight.so` of each release. Crash reports name only places in it, and the one in the package has no names.
+- `--release` refuses a version that is no beta or final one and an app that can be debugged. With the fingerprint of the permanent key in `clients/android/release-key.sha256` it
+  refuses every other key; without that file the result is named `trial-key`. Keep the file `.debug` of each release: crash reports name only places, and this has the names.
 - **Sizes** in MB, 2026-12-29:
 
 | | APK | Library in it | Library installed |

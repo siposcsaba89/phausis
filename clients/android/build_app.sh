@@ -42,6 +42,10 @@ name=$(sed -n '/buildVersion/,$s/.*return "\(.*\)";.*/\1/p' "$1/clients/common/v
 [ -n "$name" ] && grep -aqF "$name" "$library" || { echo "$library is not of the version \"$name\""; exit 1; }
 # minutes since 1970, because Android refuses a smaller number and another branch can have fewer commits
 code=$(($(date +%s) / 60))
+if [ "$is_release" ]; then
+    echo "$name" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' || { echo "\"$name\" is no version to give away. Configure with -DPIXELLIGHT_VERSION=..."; exit 1; }
+    code=$(($(git -C "$here" log -1 --format=%ct) / 60))
+fi
 
 rm -rf "$work"
 mkdir -p "$work/package/assets/program" "$work/classes" "$work/package/lib/arm64-v8a" "$work/sdl" "$work/generated"
@@ -73,5 +77,20 @@ java -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 31 --li
 "$tools/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"
 java -jar "$tools/lib/apksigner.jar" sign --ks "$key" ${alias:+--ks-key-alias "$alias"} --ks-pass "$password" --out "$work/PixelLight.apk" "$work/aligned.apk"
 rm -r "$work/sdl" "$work/unsigned.apk" "$work/aligned.apk"
+if [ "$is_release" ]; then
+    if "$tools/aapt2" dump badging "$work/PixelLight.apk" | grep -q application-debuggable; then echo "The app is debuggable"; exit 1; fi
+    signer=$(java -jar "$tools/lib/apksigner.jar" verify --print-certs "$work/PixelLight.apk" | sed -n '1,/SHA-256/s/.*SHA-256 digest: //p')
+    result=PixelLight-$name-trial-key.apk
+    if [ -f "$here/release-key.sha256" ]; then
+        [ "$signer" = "$(cat "$here/release-key.sha256")" ] || { echo "Signed with another key than release-key.sha256 says"; rm "$work/PixelLight.apk"; exit 1; }
+        result=PixelLight-$name.apk
+    fi
+    mv "$work/PixelLight.apk" "$work/$result"
+    rm -f "$work/PixelLight.apk.idsig"
+    "$(dirname "$strip")/llvm-objcopy" --only-keep-debug --compress-debug-sections "$library" "$work/libpixellight-$name.debug"
+    ls -l "$work/$result" "$work/libpixellight-$name.debug"
+    echo "PixelLight $name, versionCode $code, key $signer"
+    exit 0
+fi
 ls -l "$work/PixelLight.apk"
 echo "PixelLight $name, versionCode $code"
