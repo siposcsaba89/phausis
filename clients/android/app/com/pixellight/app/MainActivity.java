@@ -232,7 +232,12 @@ public class MainActivity extends SDLActivity {
             return;
         }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-        answer(uri == null ? null : DocumentsContract.isTreeUri(uri) && !Environment.isExternalStorageManager() ? keep(uri) : pathOf(uri));
+        if (uri == null || Environment.isExternalStorageManager())
+            answer(uri == null ? null : pathOf(uri));
+        else if (DocumentsContract.isTreeUri(uri))
+            answer(keep(uri));
+        else
+            answer(folders.pathInside(uri) != null ? folders.pathInside(uri) : pathOf(uri));
     }
 
     private String keep(Uri tree) {

@@ -82,11 +82,14 @@
 <p><b>PixelLight never changes the raw file.</b> It writes down only what you have set, and calculates the picture from it each time. So you can return to the original at any time, even years later.</p>
 <p>Your edits are saved by themselves, in a small file next to the photo. For <code>IMG_1234.CR2</code> it is <code>IMG_1234.CR2.pixellight.json</code>. It also holds the stars, the flag and all steps, so undo still works after a restart.</p>
 <ul>
-<li><b>Backup:</b> copy the whole folder of photos, including the files that end in <code>.pixellight.json</code>. If you have made presets, also copy <code>%LOCALAPPDATA%\PixelLight\presets</code>, and <code>looks</code> beside it if PixelLight has learned looks of your camera.</li>
+<li><b>Backup:</b> copy the whole folder of photos, including the files that end in <code>.pixellight.json</code>. For your presets and the rest, see <a href="#backup">below</a>.</li>
 <li><b>Moving and renaming:</b> do it in PixelLight. Then the edits and the camera’s JPEG go along. In Explorer you would have to take the <code>.pixellight.json</code> file with the photo yourself.</li>
 <li><b>Folders that can’t be written to,</b> such as a locked card: the edits are kept in <code>%LOCALAPPDATA%\PixelLight\edits</code> instead.</li>
 </ul>
 <p>Updating PixelLight leaves your photos, edits and settings alone. Uninstalling does too, but on Windows it asks at the end whether to delete the settings, logs and caches as well. On Linux, <code>uninstall.sh --purge</code> does that. Photos, edits, presets and looks always stay.</p>
+<h3 id="backup">Backing up presets, looks and settings</h3>
+<p>Open the settings and choose a folder at <b>Back up my work</b>. PixelLight writes one file there, such as <code>PixelLight-backup-2026-12-29.zip</code>, with your presets, the learned looks, the list of imported photos, the settings and the edits it could not keep beside the photos. Do this before you change computers or remove the app from a tablet, and keep the file somewhere else.</p>
+<p><b>Restore a backup</b> adds what is missing and never replaces what you have: a preset with the same name but other settings comes in as <i>Name (2)</i>. The settings come only if you turn that on. Edits beside your photos are not in the file, because they travel with the photos. The other edits are found again only when the photos have the same folder and name as before.</p>
 
 <h2 id="gallery">Finding and sorting photos</h2>
 <h3>Folders</h3>

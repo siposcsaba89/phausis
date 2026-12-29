@@ -13,6 +13,7 @@
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
 #include <render/lens_measurement.h>
+#include <app/backup_tasks.h>
 #include "app/graphics_tasks.h"
 #include <app/editor_menu.h>
 #include "app/help_tasks.h"
@@ -385,6 +386,7 @@ void Application::startParts()
     m_report = &addPart<ReportTasks>(m_options.report_folder);
     addPart<LookTasks>(*m_graphics);
     addPart<UpdateTasks>(m_options.updates);
+    addPart<BackupTasks>();
     m_large = &addPart<LargeView>(*m_graphics, m_map, m_wake_up.signal());
     m_side_by_side = &addPart<SideBySideView>(*m_graphics, *m_large, *m_marks, m_map, m_wake_up.signal());
 }

@@ -224,6 +224,8 @@ add_library(desktop_app STATIC
     src/app/alive.h
     src/app/application.cpp
     src/app/application.h
+    src/app/backup_tasks.cpp
+    src/app/backup_tasks.h
     src/app/change_steps.cpp
     src/app/change_steps.h
     src/app/comparison.cpp
@@ -440,6 +442,7 @@ if (BUILD_DESKTOP_DEV)
         dev/gallery_checks.cpp
         dev/history_checks.cpp
         dev/import_checks.cpp
+        dev/backup_checks.cpp
         dev/burst_checks.cpp
         dev/catalogue_measure.cpp
         dev/filter_checks.cpp

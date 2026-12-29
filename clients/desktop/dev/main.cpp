@@ -38,6 +38,7 @@ struct DevOptions
     bool gallery = false;
     bool report = false;
     std::shared_ptr<dev::UpdateAnswers> updates;
+    std::optional<std::filesystem::path> backup;
     bool touch = false;
     std::optional<std::filesystem::path> touch_tour; /// for its pictures
     std::optional<std::string> chip; /// to choose in the settings
@@ -109,6 +110,8 @@ DevOptions readOptions(int count, char ** arguments)
         }
         else if (argument == "--check-report")
             options.report = true;
+        else if (next && argument == "--check-backup")
+            options.backup = fullPath(arguments[++i]);
         else if (next && argument == "--check-graphics-chip")
             options.chip = arguments[++i];
         else if (argument == "--check-panel")
@@ -246,6 +249,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.touch_tour ? dev::runTouchTour(application, script, *options.touch_tour) :
         options.report ? dev::runReportCheck(application, script) :
         options.updates ? dev::runUpdateCheck(application, script, *options.updates) :
+        options.backup ? dev::runBackupCheck(application, script, *options.backup) :
         options.chip ? dev::runGraphicsChipCheck(application, script, *options.chip) :
         options.gallery ? dev::runGalleryChecks(application, script, options.part) :
         options.scroll ? dev::runScrollCheck(application, script, options.prepares) :
@@ -305,7 +309,7 @@ int main(int count, char ** arguments)
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
     if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.large || options.side_by_side || options.slider ||
-        options.gallery || options.touch || options.touch_tour || options.report || options.updates || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
+        options.gallery || options.touch || options.touch_tour || options.report || options.updates || options.backup || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));
 }

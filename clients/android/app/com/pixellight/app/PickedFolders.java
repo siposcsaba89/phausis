@@ -122,6 +122,12 @@ public class PickedFolders {
         return end < 0 ? inside + ":" : inside.substring(0, end) + ":" + inside.substring(end + 1);
     }
 
+    /** Null for a file outside of the picked folders. */
+    String pathInside(Uri document) {
+        String path = pathOf(DocumentsContract.getDocumentId(document));
+        return PROVIDER.equals(document.getAuthority()) && treeOf(path) != null ? path : null;
+    }
+
     private static String pathOf(String id) {
         String path = TOP + id.replaceFirst(":", "/");
         return path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
