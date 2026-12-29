@@ -169,4 +169,45 @@ int takeManualPictures(Application & application, Script & script, const std::fi
     });
     return 0;
 }
+
+int takePagePictures(Application & application, Script & script, const std::filesystem::path & folder)
+{
+    using Id = model::ParamId;
+    const Pictures pictures{application, script, folder};
+    Gallery & gallery = application.gallery();
+    FolderTree & tree = application.explorer().tree();
+    std::filesystem::create_directories(folder);
+    application.drawToImage(WINDOW, SCALE);
+    script.waitUntil([&] { return gallery.folder() && gallery.count() > 0 && !tree.rows().empty(); });
+    const std::filesystem::path photos = *gallery.folder();
+    tree.setPlaces({{photos, core::toUtf8(photos.filename())}});
+    script.settle();
+    for (const auto & [name, stars] : {std::pair("IMG_6909.CR2", SDLK_5), {"IMG_0434.CR2", SDLK_4}, {"IMG_6019.CR2", SDLK_4},
+             {"IMG_6453.CR2", SDLK_3}, {"IMG_0215.CR2", SDLK_5}, {"IMG_8383.CR2", SDLK_3}})
+    {
+        pictures.select(name);
+        script.key(stars);
+        script.settle();
+    }
+    pictures.open("IMG_8383.CR2");
+    pictures.set({{Id::contrast, 30.0f}, {Id::highlights, -35.0f}, {Id::blacks, -35.0f}, {Id::vibrance, 35.0f}});
+    script.key(SDLK_Y, SDL_KMOD_LSHIFT);
+    script.settle();
+    script.move({});
+    pictures.save("compare");
+    script.key(SDLK_ESCAPE);
+    pictures.open("IMG_6909.CR2");
+    pictures.set({{Id::exposure, -0.6f}, {Id::contrast, 15.0f}, {Id::highlights, -60.0f}, {Id::shadows, 50.0f}, {Id::blacks, -15.0f}, {Id::vibrance, 10.0f}});
+    pictures.save("editor");
+    script.key(SDLK_G);
+    if (application.explorer().isInfoShown())
+        application.explorer().toggleInfo();
+    gallery.sort({core::SortBy::Name, false});
+    script.settle();
+    script.goToFirstPhoto();
+    pictures.select("IMG_6909.CR2");
+    script.move({});
+    pictures.save("gallery");
+    return 0;
+}
 }

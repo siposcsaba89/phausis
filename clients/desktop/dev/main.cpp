@@ -55,6 +55,7 @@ struct DevOptions
     std::optional<std::filesystem::path> previews; /// the same, of the photos of several cameras
     std::optional<std::filesystem::path> screenshots;
     std::optional<std::filesystem::path> manual_pictures;
+    std::optional<std::filesystem::path> page_pictures;
     std::optional<std::filesystem::path> screen_colours;
     std::shared_ptr<ScreenColours> screen = std::make_shared<ScreenColours>("simulated screen"); /// instead of the real one
     bool convert_images = false;
@@ -157,6 +158,8 @@ DevOptions readOptions(int count, char ** arguments)
             options.screenshots = fullPath(arguments[++i]);
         else if (next && argument == "--manual-pictures")
             options.manual_pictures = fullPath(arguments[++i]);
+        else if (next && argument == "--page-pictures")
+            options.page_pictures = fullPath(arguments[++i]);
         else if (next && argument == "--check-screen-colours")
         {
             options.screen_colours = fullPath(arguments[++i]);
@@ -263,6 +266,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.side_by_side ? dev::measureSideBySide(application, script) :
         options.screen_colours ? dev::runScreenColourCheck(application, script, *options.screen, *options.screen_colours) :
         options.manual_pictures ? dev::takeManualPictures(application, script, *options.manual_pictures) :
+        options.page_pictures ? dev::takePagePictures(application, script, *options.page_pictures) :
         dev::runScreenshots(application, script, *options.screenshots, options.show_only);
     const uint64_t start = SDL_GetTicks();
     const bool saved = application.close();
@@ -309,7 +313,7 @@ int main(int count, char ** arguments)
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
     if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.large || options.side_by_side || options.slider ||
-        options.gallery || options.touch || options.touch_tour || options.report || options.updates || options.backup || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.screen_colours)
+        options.gallery || options.touch || options.touch_tour || options.report || options.updates || options.backup || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.page_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));
 }

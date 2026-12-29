@@ -188,4 +188,6 @@ using ShowPart = void (*)(Application & application, Script & script, const std:
 int runScreenshots(Application & application, Script & script, const std::filesystem::path & folder, ShowPart only = nullptr);
 /// For the user manual, from the photos that tools/manual_pictures.py prepares.
 int takeManualPictures(Application & application, Script & script, const std::filesystem::path & folder);
+/// For the public page, from photos of the author.
+int takePagePictures(Application & application, Script & script, const std::filesystem::path & folder);
 }
