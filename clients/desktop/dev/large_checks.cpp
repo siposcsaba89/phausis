@@ -124,6 +124,14 @@ void checkLargeView(Application & application, Script & script, Report & report)
     const model::Point marked = script.middleOf(film.elementOf(second));
     report.check("a click in the filmstrip goes to that photo, and it stays where it is", gallery.current() == second &&
         film.elementOf(second)->IsClassSet("current") && std::abs(clicked.x - marked.x) <= 1.0f);
+    const auto placeOf = [&] { return script.middleOf(film.elementOf(second)).x; };
+    script.wheel(-1.0f, clicked);
+    script.settle();
+    const float after_down = placeOf();
+    script.wheel(1.0f, clicked);
+    script.settle();
+    report.check("the wheel scrolls the filmstrip, and the large photo stays", after_down < marked.x - 10.0f &&
+        std::abs(placeOf() - marked.x) <= 1.0f && gallery.current() == second, std::format("{} {} {}", marked.x, after_down, placeOf()));
     press(SDLK_F);
     press(SDLK_SPACE);
     press(SDLK_SPACE);

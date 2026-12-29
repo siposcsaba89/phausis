@@ -45,7 +45,7 @@
             <span class="details">{{large_date | rml}} · {{large_details | rml}}</span>
             <div class="film-size" data-if="filmstrip_shown"><icon name="photo"/><div class="range"><div class="rail"/><input type="range" touch="sideways" min="50" max="240" step="5" data-value="film_height"/></div><icon class="large" name="photo"/></div>
         </div>
-        <div id="filmstrip" touch="across" data-event-mousedown="press_filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
+        <div id="filmstrip" touch="across" data-event-mousedown="press_filmstrip" data-event-mousescroll="wheel_filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
         <div class="marks-row">
             <button class="mark-key" data-class-on="on_toggle_pick" data-event-click="toggle_flag('pick')"><icon name="flag"/></button>
             <button class="mark-key reject" data-class-on="on_toggle_reject" data-event-click="toggle_flag('reject')"><icon name="reject"/></button>

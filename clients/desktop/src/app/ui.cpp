@@ -437,6 +437,10 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         if (event.GetParameter("button", 0) == 0)
             m_events.pressFilmstrip(mouseOf(event).x);
     });
+    bind("wheel_filmstrip", [this](Rml::Event & event, const Arguments &) {
+        m_events.turnWheelOnFilmstrip(event.GetParameter("wheel_delta_y", 0.0f) + event.GetParameter("wheel_delta_x", 0.0f));
+        event.StopPropagation();
+    });
     bind("press_large", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressLarge({mouseOf(event).x, mouseOf(event).y});

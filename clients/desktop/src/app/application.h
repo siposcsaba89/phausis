@@ -216,6 +216,7 @@ private:
     void tapFlag(Action action) override;
     void clickFilmstrip(float x) override;
     void pressFilmstrip(float x) override;
+    void turnWheelOnFilmstrip(float steps) override;
     void setFilmHeight(float height) override;
     void pressLarge(model::Point point) override;
     void turnWheelOnLarge(float steps, model::Point point) override;

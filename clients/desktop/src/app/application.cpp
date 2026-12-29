@@ -805,6 +805,11 @@ void Application::pressFilmstrip(float x)
     m_large->pressFilmstrip(x);
 }
 
+void Application::turnWheelOnFilmstrip(float steps)
+{
+    m_large->turnWheelOnFilmstrip(steps);
+}
+
 void Application::setFilmHeight(float height)
 {
     if (m_large) // the slider also tells its first value, while the window is made

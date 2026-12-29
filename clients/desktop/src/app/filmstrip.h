@@ -33,6 +33,7 @@ public:
     void press(float x);
     /// True when the strip has moved, like the next one.
     bool drag(const Gallery & gallery, float x);
+    float cellWidth() const { return m_cell_width; }
     /// By pixels to the right. False at the end.
     bool scroll(const Gallery & gallery, float distance);
     void release() { m_pressed.reset(); }

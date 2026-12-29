@@ -46,6 +46,8 @@ public:
     void dragFilmstrip(float x);
     void releaseFilmstrip() { m_filmstrip.release(); }
     bool scrollFilmstrip(float distance);
+    /// To the right.
+    void turnWheelOnFilmstrip(float steps) { scrollFilmstrip(steps * PHOTOS_FOR_STEP * m_filmstrip.cellWidth()); }
     /// At 100 %, for this direction of the window.
     void setFilmHeight(float height);
     View & view() { return m_view; }
@@ -81,6 +83,8 @@ public:
     /// What is visible comes from the renderer.
     bool showsRendered() const { return m_shown.showsRendered(); }
 private:
+    static constexpr float PHOTOS_FOR_STEP = 1.5f;
+
     void askForPreviews();
     /// Only while it is zoomed in, so that nothing more is rendered for photos that the user passes.
     void keepWhole();
