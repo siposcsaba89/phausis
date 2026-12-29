@@ -664,6 +664,9 @@ TEST_F(Import, OnARealDisk)
 
 TEST_F(Import, OpensOnePhotoOfADesktopCameraForAllDates)
 {
+#ifdef _WIN32
+    GTEST_SKIP() << "a desktop camera has a folder name that Windows does not allow";
+#endif
     const auto taken = *core::toLocalTime(std::chrono::sys_days(std::chrono::January / 30 / 2026) + 11h);
     const auto as_utc = std::chrono::local_seconds(core::fromLocalTime(taken)->time_since_epoch());
     if (taken == as_utc)

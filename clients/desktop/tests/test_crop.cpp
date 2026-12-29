@@ -33,7 +33,7 @@ class CropToolTest : public WorkspaceTest
 protected:
     CropToolTest()
     {
-        folder = fs::temp_directory_path() / std::format("phausis_crop_{}",
+        folder = fs::canonical(fs::temp_directory_path()) / std::format("phausis_crop_{}",
             std::chrono::steady_clock::now().time_since_epoch().count());
         fs::create_directories(folder);
         for (const char * name : {"first.CR2", "second.CR2"})

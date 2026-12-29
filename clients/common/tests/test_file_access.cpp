@@ -40,8 +40,9 @@ const std::vector<Allowed> ALLOWED{
     {"clients/mcp/src/main.cpp", 1},
     // Files of the program and of the system
     {"clients/android/src/main.cpp", 1},
+    {"clients/common/src/computer_other.cpp", 1},
     {"clients/common/src/data_lock.cpp", 3},
-    {"clients/common/src/problem_report.cpp", 1},
+    {"clients/common/src/problem_report.cpp", 3},
     {"clients/common/src/program.cpp", 1},
     {"clients/common/src/settings_store.cpp", 2},
     {"clients/desktop/src/app/help_tasks.cpp", 1},
@@ -69,7 +70,7 @@ const std::vector<Allowed> ALLOWED{
     {"clients/desktop/src/system/folder_watcher_windows.cpp", 1},
     {"clients/desktop/src/system/folders_linux.cpp", 4},
     {"clients/desktop/src/system/folders_windows.cpp", 1},
-    {"submodules/core/src/import_places_linux.cpp", 8},
+    {"submodules/core/src/import_places_linux.cpp", 9},
     {"submodules/core/src/import_places_windows.cpp", 1}};
 
 /// Names that are common words count only behind fs:: or ::, because other classes have functions with these names.
