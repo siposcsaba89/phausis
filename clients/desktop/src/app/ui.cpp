@@ -410,7 +410,10 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
     });
     bind("toggle_star", [this](Rml::Event &, const Arguments & arguments) {
         if (!arguments.empty())
-            m_events.clickStar(arguments[0].Get<int>());
+            m_events.tapStar(arguments[0].Get<int>());
+    });
+    bind("toggle_flag", [this](Rml::Event &, const Arguments & arguments) {
+        m_events.tapFlag(firstText(arguments) == "pick" ? Action("toggle_pick") : Action("toggle_reject"));
     });
     bind("press_beside", [this](Rml::Event & event, const Arguments & arguments) {
         m_events.clickBeside(firstText(arguments), *event.GetCurrentElement(), mouseOf(event).x);

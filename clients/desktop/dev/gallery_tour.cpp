@@ -221,6 +221,19 @@ private:
             gallery().photos()[size_t(first)].mark.flag == core::Flag::Picked && m_script.find(".marked")->IsVisible());
         tap(".marked .key");
         check("undo leads back to it", gallery().current() == first && gallery().photos()[size_t(first)].mark == before);
+        Rml::ElementList flags;
+        m_script.find("#large")->QuerySelectorAll(flags, ".mark-key icon[name=\"flag\"]");
+        m_script.runFor(550);
+        const model::Point flag = m_script.middleOf(*std::ranges::find_if(flags, [](Rml::Element * one) { return one->IsVisible(true); }));
+        for (int i = 0; i < 2; ++i)
+        {
+            m_fingers.down(FIRST, flag);
+            m_fingers.up(FIRST, flag);
+        }
+        m_script.settle();
+        check("a double tap marks one photo", gallery().current() == second &&
+            gallery().photos()[size_t(second)].mark.flag == core::Flag::None);
+        tap(".marked .key");
         tap(".star-key:last-child");
         m_script.runFor(3700);
         m_script.settle();
@@ -238,6 +251,15 @@ private:
 
     void useEditor()
     {
+        if (m_direction == "sideways")
+        {
+            m_application.shared().actions.run("show_editor");
+            check("the photo is still opening", m_application.isInGallery());
+            back();
+            m_script.rest();
+            check("back while the photo opens leads to the gallery", m_application.isInGallery() && !m_application.large().isOpen());
+            tap(onPhoto(entry(2)));
+        }
         tap("#large icon[name=\"edit\"]");
         m_script.waitUntil([&] { return !m_application.isInGallery(); });
         m_script.rest();

@@ -54,6 +54,8 @@ public:
     void holdKey(bool is_held);
     /// The shown photo is getting this mark, so the next one can come.
     void marked(const core::MarkPatch & patch);
+    /// False for the second tap of a double tap on a mark, when the first one has brought this photo.
+    bool takesTap(double pressed_at) const;
     /// The renderer was asked for a photo of this view since forgetRendered().
     bool hasRendered() const { return m_shown.hasRendered(); }
     void forgetRendered() { m_shown.forgetRendered(); }
@@ -99,6 +101,7 @@ private:
         core::Time until;
     };
     std::optional<Marked> m_marked; /// stays visible for a moment in a layout for fingers
+    std::optional<double> m_came_at; /// this photo after a mark, in milliseconds
     model::Point m_pressed;
     bool m_is_key_held = false;
     bool m_is_open = false;

@@ -370,3 +370,10 @@ TEST(Touch, AFingerThatRestsIsHeldOnce)
     EXPECT_EQ(touch.cancel().kind, Kind::PinchEnd);
     EXPECT_FALSE(touch.holdDue());
 }
+
+TEST(Touch, ADoubleTapOnAMarkIsNotForTheNextPhoto)
+{
+    EXPECT_FALSE(isForNewPhoto(990.0, 1000.0)) << "pressed while the first tap was still handled";
+    EXPECT_FALSE(isForNewPhoto(1150.0, 1000.0));
+    EXPECT_TRUE(isForNewPhoto(1400.0, 1000.0));
+}

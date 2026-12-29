@@ -193,6 +193,7 @@ public:
     void selectAll();
     /// Does nothing when the day has changed meanwhile.
     void selectDay(const PhotoDay & day, bool keeps_others);
+    bool isDaySelected(const PhotoDay & day) const;
     struct Selected
     {
         PhotoSelection photos;

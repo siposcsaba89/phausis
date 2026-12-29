@@ -181,10 +181,21 @@ void FileTasks::openMenuByKey()
         showPhotoMenu(middleOf(*element));
 }
 
+FileTasks::Chosen FileTasks::chosen() const
+{
+    Chosen chosen{.photos = m_shared.chosenPhotos(), .with_groups = m_shared.chosenWithGroups()};
+    chosen.has_raw = !withoutJpegs(chosen.with_groups).empty();
+    chosen.can_copy = !withoutJpegs(m_shared.currentPhoto()).empty();
+    chosen.can_paste = chosen.has_raw && m_others.settings.canPaste();
+    chosen.can_recycle = !chosen.photos.empty() && core::hasRecycleBin();
+    return chosen;
+}
+
 void FileTasks::showPhotoMenu(model::Point place)
 {
     m_editor.finishKeys();
-    const Photos photos = m_shared.chosenPhotos(), with_groups = m_shared.chosenWithGroups();
+    const Chosen now = chosen();
+    const Photos & photos = now.photos, & with_groups = now.with_groups;
     if (photos.empty() || m_editor.isChanging())
         return;
     const Texts & texts = m_ui.texts();
@@ -212,14 +223,12 @@ void FileTasks::showPhotoMenu(model::Point place)
             .starts_group = action == SettingsAction::Copy && !items.empty(),
             .is_enabled = is_enabled});
     };
-    const bool has_raw = !withoutJpegs(with_groups).empty();
-    const bool can_paste = has_raw && m_others.settings.canPaste();
-    settings("menu.copy_settings", SettingsAction::Copy, current, m_shared.keyOf("copy_settings"), !withoutJpegs(current).empty());
-    settings("menu.paste_settings", SettingsAction::Paste, with_groups, m_shared.keyOf("paste_settings"), can_paste);
-    settings("menu.choose_settings", SettingsAction::Choose, with_groups, m_shared.keyOf("choose_settings"), can_paste);
-    settings("menu.reset_settings", SettingsAction::Reset, with_groups, "", has_raw);
+    settings("menu.copy_settings", SettingsAction::Copy, current, m_shared.keyOf("copy_settings"), now.can_copy);
+    settings("menu.paste_settings", SettingsAction::Paste, with_groups, m_shared.keyOf("paste_settings"), now.can_paste);
+    settings("menu.choose_settings", SettingsAction::Choose, with_groups, m_shared.keyOf("choose_settings"), now.can_paste);
+    settings("menu.reset_settings", SettingsAction::Reset, with_groups, "", now.has_raw);
     items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_others.presets.showMenu(place); },
-        .is_enabled = has_raw});
+        .is_enabled = now.has_raw});
     items.push_back({.label = texts("menu.stars"), .action = [this, photos, place] { showRatingMenu(photos, place); },
         .keys = textOfStarKeys(m_shared.keys), .starts_group = true});
     const auto flag = [&](std::string_view label, core::Flag value, Action action) {
@@ -231,7 +240,7 @@ void FileTasks::showPhotoMenu(model::Point place)
     flag("menu.reject", core::Flag::Rejected, "reject");
     flag("menu.no_flag", core::Flag::None, "unflag");
     items.push_back({.label = texts("menu.export"), .action = [this, with_groups] { m_others.exporting.ask(with_groups); },
-        .keys = m_shared.keyOf("export"), .starts_group = true, .is_enabled = has_raw});
+        .keys = m_shared.keyOf("export"), .starts_group = true, .is_enabled = now.has_raw});
     if (system::hasFileBrowser())
         items.push_back({.label = texts("menu.show_in_explorer"),
             .action = [this, current] { m_shared.showInExplorer(current.front().path, false); }});
@@ -244,7 +253,7 @@ void FileTasks::showPhotoMenu(model::Point place)
         .action = [this, photos] { askToRecycle(photos); },
         .keys = m_shared.keyOf("recycle"),
         .starts_group = true,
-        .is_enabled = core::hasRecycleBin()});
+        .is_enabled = now.can_recycle});
     m_dialogs.showMenu(std::move(items), place);
     m_shared.redraw();
 }

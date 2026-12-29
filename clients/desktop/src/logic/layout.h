@@ -65,7 +65,7 @@ inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
     {"marked_text", FOR_FINGERS}, {"marked_sign", FOR_FINGERS},
     {"sort_order", IN_LIST}, {"sort_by", IN_LIST},
     {"picture_size", "the slider"}, {"choose_picture_size", "the slider"},
-    {"toggle_star", "one element has all stars"}, {"press_beside", "the buttons are for the active photo"},
+    {"toggle_star", "one element has all stars"}, {"toggle_flag", "the buttons have toggle_pick and toggle_reject"}, {"press_beside", "the buttons are for the active photo"},
 };
 
 inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {

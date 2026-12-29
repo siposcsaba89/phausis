@@ -13,8 +13,8 @@
             <button class="key" data-event-click="act('large_view')"><icon name="back"/></button>
             <button class="key" data-class-off="!enabled_undo" data-event-click="act('undo')"><icon name="undo"/></button>
             <div class="space"/>
-            <button class="mark-key" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/></button>
-            <button class="mark-key reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/></button>
+            <button class="mark-key" data-class-on="on_toggle_pick" data-event-click="toggle_flag('pick')"><icon name="flag"/></button>
+            <button class="mark-key reject" data-class-on="on_toggle_reject" data-event-click="toggle_flag('reject')"><icon name="reject"/></button>
         </div>
         <div class="shown">
             <div id="large-photo" touch="photo" data-event-mousedown="press_large" data-event-mousescroll="wheel_large"><thumbnail/><photo class="ready whole"/><photo class="ready detail"/><div class="overview"><thumbnail/><photo class="ready"/><div class="edge"/><div class="visible"><div/></div></div></div>
@@ -37,8 +37,8 @@
         </div>
     </div>
     <div class="marks-row">
-        <button class="mark-key" data-class-on="on_toggle_pick" data-event-click="act('toggle_pick')"><icon name="flag"/></button>
-        <button class="mark-key reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/></button>
+        <button class="mark-key" data-class-on="on_toggle_pick" data-event-click="toggle_flag('pick')"><icon name="flag"/></button>
+        <button class="mark-key reject" data-class-on="on_toggle_reject" data-event-click="toggle_flag('reject')"><icon name="reject"/></button>
         <div class="space"/>
         <button class="star-key" data-class-on="rating >= 1" data-event-click="toggle_star(1)"><icon name="full_star"/><icon class="hollow" name="star"/><span>1</span></button>
         <button class="star-key" data-class-on="rating >= 2" data-event-click="toggle_star(2)"><icon name="full_star"/><icon class="hollow" name="star"/><span>2</span></button>

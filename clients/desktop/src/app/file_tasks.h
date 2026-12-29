@@ -54,6 +54,17 @@ public:
         std::function<void()> leave_crop;
     };
 
+    /// What the menus of photos work on, and what they can do with it now.
+    struct Chosen
+    {
+        Photos photos;
+        Photos with_groups;
+        bool has_raw = false;
+        bool can_copy = false;
+        bool can_paste = false;
+        bool can_recycle = false;
+    };
+
     FileTasks(const Shared & shared, Others others, Callbacks callbacks);
     ~FileTasks() override;
 
@@ -61,6 +72,7 @@ public:
     /// For what is there. The place is in pixels.
     void openMenu(Rml::Element * element, model::Point place);
     void openMenuByKey();
+    Chosen chosen() const;
     void describe(WindowContent & content) const override;
     /// The photo for the arrow keys of the editor. After the open photo has left the gallery, the next one is the one that
     /// took its place.

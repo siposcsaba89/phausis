@@ -43,6 +43,9 @@ struct TouchAction
     double factor = 1.0;
 };
 
+/// Whether a tap was meant for the photo that has come after the tap before. Times are in milliseconds.
+bool isForNewPhoto(double pressed_at, double came_at);
+
 /// Decides once for each touch whether a finger taps, moves something or scrolls. Nothing is pressed before that is
 /// certain, so scrolling never changes a setting. A second finger ends that. Two fingers zoom a photo when both began on it, and otherwise do
 /// nothing. After them nothing is pressed until all have gone. Times are in milliseconds.

@@ -5,7 +5,6 @@
 #include <app/editor_menu.h>
 #include <app/explorer.h>
 #include <app/ui.h>
-#include <core/file_changes.h>
 #include <model/append.h>
 
 namespace desktop
@@ -67,7 +66,7 @@ void TouchGallery::tapDay(const PhotoDay & day)
         return;
     const auto first = gallery.entries().begin() + day.first;
     const std::vector<int> photos(first, first + day.count);
-    const bool are_chosen = std::ranges::all_of(photos, [&](int photo) { return gallery.isSelected(photo); });
+    const bool are_chosen = gallery.isDaySelected(day);
     for (const int photo : photos)
         if (gallery.isSelected(photo) == are_chosen)
             gallery.toggle(photo);
@@ -100,6 +99,8 @@ bool TouchGallery::closeSearch()
 
 bool TouchGallery::goBack()
 {
+    if (!m_shared.is_for_touch())
+        return false;
     if (m_shared.explorer.isInfoShown())
         m_shared.explorer.toggleInfo();
     else if (m_is_choosing)
@@ -146,9 +147,8 @@ std::vector<MenuItem> TouchGallery::menuOf(std::string_view name, Rml::Element &
             items.back().starts_group = std::exchange(starts_group, false);
         }
     };
-    const bool can_recycle = core::hasRecycleBin();
-    const Shared::Photos photos = m_shared.chosenPhotos(), with_groups = m_shared.chosenWithGroups();
-    const bool has_raw = !withoutJpegs(with_groups).empty(), can_paste = has_raw && m_others.settings.canPaste();
+    const FileTasks::Chosen chosen = m_others.files.chosen();
+    const Shared::Photos & photos = chosen.photos;
     if (name == "gallery_more")
     {
         add({{"undo", "touch.undo"}, {"redo", "touch.redo"}});
@@ -166,31 +166,30 @@ std::vector<MenuItem> TouchGallery::menuOf(std::string_view name, Rml::Element &
         }
         add({{"undo", "touch.undo"}, {"redo", "touch.redo"}});
         add({{"copy_settings", "menu.copy_settings"}, {"paste_settings", "menu.paste_settings"}});
-        items[items.size() - 2].is_enabled = has_raw;
-        items.back().is_enabled = can_paste;
+        items[items.size() - 2].is_enabled = chosen.can_copy;
+        items.back().is_enabled = chosen.can_paste;
         const Rml::Vector2f place = button.GetAbsoluteOffset(Rml::BoxArea::Border);
         items.push_back({.label = texts("menu.presets"), .action = [this, place] { m_others.presets.showMenu({place.x, place.y}); },
-            .is_enabled = has_raw});
+            .is_enabled = chosen.has_raw});
         items.push_back(menuItemOf(m_shared, "export", texts("menu.export")));
-        items.back().is_enabled = has_raw;
+        items.back().is_enabled = chosen.has_raw;
         add({{"toggle_info", "touch.info"}, {"toggle_filmstrip", "touch.filmstrip"}});
         add({{"rename", "menu.rename"}, {"recycle", "menu.recycle"}});
-        items.back().is_enabled = can_recycle;
+        items.back().is_enabled = chosen.can_recycle;
     }
     else if (name == "chosen_more")
     {
-        const bool has_some = !photos.empty();
         add({{"undo", "touch.undo"}, {"redo", "touch.redo"}});
         add({{"copy_settings", "menu.copy_settings"}, {"choose_settings", "menu.choose_settings"}});
-        items[items.size() - 2].is_enabled = has_raw && photos.size() == 1;
-        items.back().is_enabled = can_paste;
+        items[items.size() - 2].is_enabled = chosen.can_copy && photos.size() == 1;
+        items.back().is_enabled = chosen.can_paste;
         items.push_back({.label = texts("menu.reset_settings"),
-            .action = [this, with_groups] { m_others.settings.run(SettingsAction::Reset, with_groups); }, .is_enabled = has_raw});
+            .action = [this, of = chosen.with_groups] { m_others.settings.run(SettingsAction::Reset, of); }, .is_enabled = chosen.has_raw});
         add({{"rename", "menu.rename"}});
-        items.back().is_enabled = has_some;
-        items.push_back({.label = texts("menu.move"), .action = [this, photos] { m_others.files.askTarget(photos); }, .is_enabled = has_some});
+        items.back().is_enabled = !photos.empty();
+        items.push_back({.label = texts("menu.move"), .action = [this, photos] { m_others.files.askTarget(photos); }, .is_enabled = !photos.empty()});
         add({{"recycle", "menu.recycle"}});
-        items.back().is_enabled = has_some && can_recycle;
+        items.back().is_enabled = chosen.can_recycle;
         add({{"toggle_info", "touch.info"}});
         items.back().is_enabled = photos.size() == 1;
     }

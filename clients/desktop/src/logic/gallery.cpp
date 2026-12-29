@@ -1234,6 +1234,12 @@ void Gallery::selectDay(const PhotoDay & day, bool keeps_others)
     m_callbacks.on_change();
 }
 
+bool Gallery::isDaySelected(const PhotoDay & day) const
+{
+    const auto first = entries().begin() + day.first;
+    return std::all_of(first, first + day.count, [this](int photo) { return isSelected(photo); });
+}
+
 Gallery::Selected Gallery::selected() const
 {
     return {m_selection, m_current_tile};

@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <iterator>
 #include <utility>
+#include <SDL3/SDL_timer.h>
 #include <core/file_system.h>
 #include "app/explorer.h"
 #include "app/ui.h"
 #include <gpu/free_memory.h>
 #include "logic/folder_tree.h"
 #include <logic/side_by_side.h>
+#include <logic/touch_gesture.h>
 #include "system/system.h"
 
 namespace desktop
@@ -151,7 +153,16 @@ void LargeView::marked(const core::MarkPatch & patch)
             .sign = patch.rating ? "full_star" : patch.flag == core::Flag::Picked ? "flag" : "reject",
             .until = std::chrono::steady_clock::now() + MARKED_STAYS};
     if (m_is_open && is_set && m_shared.explorer.goesOnAfterMark())
-        goTo(m_gallery.neighbour(1), 1);
+        if (const std::optional<int> next = m_gallery.neighbour(1))
+        {
+            m_came_at = double(SDL_GetTicksNS()) / 1e6;
+            goTo(next, 1);
+        }
+}
+
+bool LargeView::takesTap(double pressed_at) const
+{
+    return !m_came_at || isForNewPhoto(pressed_at, *m_came_at);
 }
 
 void LargeView::prepare()

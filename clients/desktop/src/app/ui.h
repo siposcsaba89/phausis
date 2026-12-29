@@ -73,6 +73,8 @@ public:
     /// 1 to 5, on the photo of the gallery or on the open one.
     virtual void clickStar(int photo, int star) = 0;
     virtual void clickStar(int star) = 0;
+    virtual void tapStar(int star) = 0;
+    virtual void tapFlag(Action action) = 0;
     virtual void clickFilmstrip(float x) = 0;
     /// These two get pixels of the window.
     virtual void pressLarge(model::Point point) = 0;

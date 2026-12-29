@@ -185,8 +185,10 @@ Different from the drawing:
 - **Large view:** flags left and stars right, or one row upright, the swipe, the next photo after a mark, and the message with undo for 3.5 s. Going on after
   a mark is a setting of its own for fingers (`touch_next_after_mark`) and on at first. A double tap zooms, one tap does nothing.
 - **Two photos:** one above the other upright, each with its own arrows, stars and flags.
-- **Back** goes up in this order: dialog or menu, small window, data of the photo, large view or two photos, choosing, folders, search. In the editor: text
-  field, crop (kept, as with "Kész"), other tools, then back to where the photo was opened. Only in the gallery it leaves the program.
+- **Back** goes up in this order: dialog or menu, data of the photo, large view or two photos, small window, choosing, folders, search. In the editor: text
+  field, a change that a finger still makes, small window, before/after, crop (kept, as with "Kész") or another tool, the chosen point of the curve, the open
+  tools, then back to where the photo was opened. Only in the gallery it leaves the program.
+- **A double tap on a mark** counts once: a tap within 0.3 s after the next photo has come is ignored.
 
 Not built: marking by pulling the photo up and down, and import as a page of its own.
 

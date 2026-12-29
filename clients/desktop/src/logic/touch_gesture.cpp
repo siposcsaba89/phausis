@@ -14,6 +14,7 @@ constexpr float EARLY_DISTANCE = 6.0f; /// dp, about 1 mm, for a finger that cle
 constexpr float CLEARLY_SIDEWAYS = 3.0f;
 constexpr float DOUBLE_TAP_DISTANCE = 48.0f; /// dp, about 8 mm
 constexpr double DOUBLE_TAP_TIME = 500.0; /// as RmlUi has it
+constexpr double QUICK_DOUBLE_TAP = 300.0;
 constexpr double TAP_TIME = 300.0; /// a grab this short can still be half of a double tap
 constexpr double SPEED_TIME = 100.0;
 constexpr double REST_TIME = 60.0; /// a finger that rests before it lets go does not throw
@@ -54,6 +55,11 @@ bool isSideways(model::Point from, model::Point to, float times)
 {
     return std::abs(to.x - from.x) >= times * std::abs(to.y - from.y);
 }
+}
+
+bool isForNewPhoto(double pressed_at, double came_at)
+{
+    return pressed_at - came_at >= QUICK_DOUBLE_TAP;
 }
 
 void TouchGesture::setScale(float scale)

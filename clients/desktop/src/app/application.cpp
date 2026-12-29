@@ -142,6 +142,8 @@ void Application::useLayout()
     m_dialogs->useLargeTargets(layout().for_touch);
     if (m_explorer)
         m_explorer->useTouch(layout().for_touch);
+    if (std::exchange(m_used_layout, &layout()) != &layout())
+        m_show_opened = m_was_large = false;
     refreshSize();
 }
 
@@ -775,6 +777,18 @@ void Application::turnWheelOnLarge(float steps, model::Point point)
     isSideBySide() ? m_side_by_side->zoomBy(factor, point) : m_large->zoomBy(factor, point);
 }
 
+void Application::tapStar(int star)
+{
+    if (m_large->takesTap(m_pressed_at))
+        clickStar(star);
+}
+
+void Application::tapFlag(Action action)
+{
+    if (m_large->takesTap(m_pressed_at))
+        act(action);
+}
+
 void Application::sortBy(const std::string & order)
 {
     m_filters->sortBy(order);
@@ -799,6 +813,8 @@ void Application::clickFilterStar(int star)
 void Application::openPhoto(int photo)
 {
     const std::filesystem::path file = m_gallery->photos()[size_t(photo)].stamp.path;
+    if (m_in_gallery)
+        m_was_large = isLarge() && layout().for_touch;
     m_gallery->visit(photo);
     m_files->photoOpened();
     const core::Document * document = m_editor->document();
@@ -846,10 +862,7 @@ void Application::showEditor()
         return;
     m_ui->leaveTextField();
     if (m_gallery->current() >= 0)
-    {
-        m_was_large = isLarge() && layout().for_touch;
         return openPhoto(m_gallery->current());
-    }
     m_in_gallery = false;
     m_reasons.add(DrawReason::Gallery);
 }
@@ -988,6 +1001,8 @@ void Application::prepare()
     m_frame_reasons = m_reasons.take();
     if (m_window_is_outdated)
         reloadWindow();
+    if (std::exchange(m_is_large_open, m_in_gallery && isLarge()) && m_in_gallery && !isLarge())
+        m_show_opened = m_was_large = false;
     if (m_view_photo != m_editor->photoNumber())
     {
         m_view_photo = m_editor->photoNumber();
@@ -1169,6 +1184,8 @@ void Application::handle(SDL_Event & event)
         return;
     const SlowNote note("Handling an input");
     m_idle_thumbnails->pause();
+    if (event.type == SDL_EVENT_FINGER_DOWN || (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.common.timestamp > 0))
+        m_pressed_at = double(event.common.timestamp) / 1e6;
     if (m_touch->take(event))
         return m_reasons.add(DrawReason::Pointer);
     for (const auto & part : m_parts)
@@ -1264,7 +1281,7 @@ void Application::handle(SDL_Event & event)
 void Application::handleKey(SDL_Event & event)
 {
     hideLabel();
-    if (event.key.key == SDLK_AC_BACK)
+    if (event.key.key == SDLK_AC_BACK && (layout().for_touch || system::HAS_BACK_BUTTON))
     {
         if (!event.key.repeat)
             goBack();
@@ -1702,20 +1719,25 @@ void Application::zoomTo(double zoom)
         m_view.zoomTo(zoom, {m_view.canvas().width * 0.5f, m_view.canvas().height * 0.5f});
 }
 
-void Application::cancel()
+bool Application::closeView()
 {
     if (m_ui->gallery().cancelFrame(*m_gallery))
-        return;
+        return true;
     if (dropZoomFrame())
-        return m_pick.reset();
-    if (isSideBySide())
-        return m_side_by_side->close();
-    if (isLarge())
-        return m_large->close();
-    if (m_in_gallery && m_explorer->leave())
-        return;
+        m_pick.reset();
+    else if (isSideBySide())
+        m_side_by_side->close();
+    else if (isLarge())
+        m_large->close();
+    else
+        return false;
+    return true;
+}
+
+bool Application::endStep(bool keeps_crop)
+{
     if (std::ranges::any_of(m_photo_tools, &PhotoTool::cancelDrag))
-        return;
+        return true;
     if (m_editor->isChanging())
         m_editor->cancelChange();
     else if (!m_help.empty())
@@ -1727,12 +1749,19 @@ void Application::cancel()
     else if (m_tool != Tool::None && m_tool != Tool::Crop)
         setTool(Tool::None);
     else if (m_tool == Tool::Crop && !m_ui->isTyping())
-        setTool(Tool::None, false);
+        setTool(Tool::None, keeps_crop);
     else if (!m_in_gallery && m_tool != Tool::Crop && m_curve->selected())
         m_curve->deselect();
-    else if (!m_in_gallery && m_tool == Tool::None && m_panel->closeGroup())
+    else
+        return !m_in_gallery && m_tool == Tool::None && m_panel->closeGroup();
+    return true;
+}
+
+void Application::cancel()
+{
+    if (closeView() || (m_in_gallery && m_explorer->leave()) || endStep(false))
         return;
-    else if (m_in_gallery && !m_ui->isTyping() && m_gallery->selectedCount() > 1)
+    if (m_in_gallery && !m_ui->isTyping() && m_gallery->selectedCount() > 1)
         m_gallery->select(m_gallery->current());
     else if (m_in_gallery && (m_ui->isTyping() || !m_gallery->searchText().empty()))
     {
@@ -1765,25 +1794,18 @@ void Application::goBack()
         SDL_Event escape{.key = {.type = SDL_EVENT_KEY_DOWN, .key = SDLK_ESCAPE, .down = true}};
         return handleKey(escape);
     }
-    if (!m_help.empty())
-        return m_help.clear();
-    if (isLarge() && m_explorer->isInfoShown())
-        return m_explorer->toggleInfo();
-    if (isGalleryCovered())
-        return cancel();
-    if (m_in_gallery)
-    {
-        if (!m_touch_gallery->goBack())
-            system::goToBackground();
-        return;
-    }
-    if (m_ui->isTyping())
+    if (!m_in_gallery && m_ui->isTyping())
         return m_ui->leaveTextField();
-    if (m_tool == Tool::Crop)
-        return leaveCrop();
-    if (m_flow->comparison().isOn() || m_flow->isUnedited() || m_tool != Tool::None)
-        return cancel();
-    leaveEditor();
+    if (isLarge() && layout().for_touch && m_explorer->isInfoShown())
+        return m_explorer->toggleInfo();
+    if (closeView() || endStep(true))
+        return;
+    if (!m_in_gallery)
+        leaveEditor();
+    else if (!layout().for_touch && (m_ui->isTyping() || !m_gallery->searchText().empty() || m_gallery->selectedCount() > 1))
+        cancel();
+    else if (!m_touch_gallery->goBack())
+        system::goToBackground();
 }
 
 void Application::toggleFullScreen()

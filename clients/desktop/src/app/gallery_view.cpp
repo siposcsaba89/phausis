@@ -316,10 +316,7 @@ bool GalleryView::sync(Gallery & gallery)
         assign(m_cells, {}, false, &GalleryView::createCell);
     }
     if (m_look.is_dense)
-        m_headings.useOwnWidths([&gallery](const PhotoDay & day) {
-            const auto first = gallery.entries().begin() + day.first;
-            return std::all_of(first, first + day.count, [&](int photo) { return gallery.isSelected(photo); });
-        });
+        m_headings.useOwnWidths([&gallery](const PhotoDay & day) { return gallery.isDaySelected(day); });
     m_headings.show(gallery.days(), m_grid, m_tile_count, headingHeight(), start, start + page);
     for (Tile & tile : m_tiles)
         if (tile.position >= 0)
@@ -355,10 +352,10 @@ void GalleryView::showGroupFrames(const Gallery & gallery)
         }
         GroupFrame & frame = m_group_frames[used++];
         const int first = m_tile_count + gallery.positionOf(group->photos.front());
-        const Grid & grid = m_grid.gridOf(first);
+        const int last = m_tile_count + gallery.positionOf(group->photos.back()); // perhaps on the next day
         const float top = m_grid.origin(first).y - head;
         setPixels(*frame.root, Rml::PropertyId::Top, top);
-        setPixels(*frame.root, Rml::PropertyId::Height, head + grid.height() + margin);
+        setPixels(*frame.root, Rml::PropertyId::Height, m_grid.origin(last).y + m_grid.gridOf(last).cell_height - top + margin);
         frame.root->SetProperty(Rml::PropertyId::Visibility, Rml::Property(Rml::Style::Visibility::Visible));
         if (std::exchange(frame.photo, group->photos.front()) != group->photos.front())
             frame.number->SetInnerRML(m_texts.counted("gallery.count", group->photos.size()));
