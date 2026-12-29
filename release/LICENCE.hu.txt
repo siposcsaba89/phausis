@@ -1,4 +1,4 @@
-PixelLight: licenc a béta verziókhoz
+﻿PixelLight: licenc a béta verziókhoz
 
 Copyright (C) 2026 Csaba Sipos
 
