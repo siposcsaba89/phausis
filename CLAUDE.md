@@ -15,9 +15,16 @@ Test as little and as late as possible without putting the software at risk.
 - Compare the reference images only when the picture calculation changed (kernels, `render`, `napalm`, `color`, `rawio`), once at the end of the package.
 - Run all tests once before a release, not for each commit.
 - Measure speed only when a decision depends on it or the change is about speed.
+- Scripted window checks (`--check-...`) cost far more time than unit tests: run only the part of what changed, once, when the work is finished.
+- If something else breaks, it is investigated when it shows. Do not search for it with more test runs.
 - Write few new tests: for a fixed bug, for calculations, and for code that could lose or damage the user's photos or edits.
 - Never skip the related tests for code that writes, moves or deletes files. Say what was not tested.
 - Give these rules to every agent you start.
+
+## Building in parallel
+
+The computer has 32 GB of memory, and too many compilers at once have probably crashed it. All builds that run at the same time may use about 20 jobs together:
+with several agents at most 4 each.
 
 ## Includes
 
