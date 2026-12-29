@@ -36,7 +36,8 @@
 #filters #clear-filter { width: 48dp; height: 48dp; line-height: 48dp; border-radius: 11dp; }
 #filters #clear-filter icon { width: 16dp; height: 16dp; }
 .hint { position: absolute; left: 0; top: 0; right: 0; z-index: 2; height: 60dp; line-height: 60dp; padding: 0 16dp; font-size: 14dp; box-sizing: border-box; border-bottom: 1dp var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-soft); background-color: var(--ground); }
-#gallery { padding: 56dp 6dp 16dp 16dp; }
+#gallery { padding: 60dp 6dp 16dp 16dp; }
+#gallery .cells { padding: 0; }
 
 .card, .card:hover { padding: 6dp; border-radius: 12dp; background-color: #19191b; }
 .card.current { border-color: transparent; }

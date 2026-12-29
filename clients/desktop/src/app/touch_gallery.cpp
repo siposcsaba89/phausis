@@ -164,6 +164,7 @@ std::vector<MenuItem> TouchGallery::menuOf(std::string_view name, Rml::Element &
             items.push_back({.label = texts(group->is_open ? "menu.close_group" : "menu.open_group"),
                 .action = [this] { m_shared.actions.run("toggle_group"); }});
         }
+        add({{"undo", "touch.undo"}, {"redo", "touch.redo"}});
         add({{"copy_settings", "menu.copy_settings"}, {"paste_settings", "menu.paste_settings"}});
         items[items.size() - 2].is_enabled = has_raw;
         items.back().is_enabled = can_paste;

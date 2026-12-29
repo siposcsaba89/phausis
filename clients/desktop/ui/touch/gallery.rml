@@ -86,7 +86,7 @@
             <button class="key reject" data-class-on="on_toggle_reject" data-event-click="act('toggle_reject')"><icon name="reject"/></button>
         </div>
         <div class="chosen-actions">
-            <button class="named" data-class-off="chosen_count &lt; 2" data-event-click="act('side_by_side')"><icon name="side_by_side"/><span>[[touch.side_by_side]]</span></button>
+            <button class="named" data-class-off="!(chosen_count > 1)" data-event-click="act('side_by_side')"><icon name="side_by_side"/><span>[[touch.side_by_side]]</span></button>
             <button class="named" data-class-off="!enabled_paste_settings" data-event-click="act('paste_settings')"><icon name="paste"/><span>[[button.paste]]</span></button>
             <button class="named" data-event-click="open_list('presets')"><icon name="presets"/><span>[[topbar.presets]]</span></button>
             <button class="named" data-event-click="act('export')"><icon name="export"/><span>[[topbar.export]]</span></button>

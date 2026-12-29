@@ -107,3 +107,23 @@ TEST(GridSections, AHeadingHasRoomAboveItsGridAndIsShownWithTheFirstRow)
     EXPECT_EQ(sections.topToShow(12, sections.height(), PHOTOS.cell_height), second) << "without room for both the photo counts";
     EXPECT_EQ(GridSections({{PHOTOS, HEADING}}, GAP).origin(0).y, HEADING);
 }
+
+TEST(GridSections, SmallDaysShareARow)
+{
+    const GridStyle style{.cell_width = 100.0f, .gap = 10.0f, .picture_ratio = 0.5f, .text_height = 40.0f}; // three columns
+    const GridSections sections(denseBlocks({{1, true}, {2, true}, {2, true}, {4, true}, {1, true}, {2, false, true}}, WIDTH, style, 20.0f,
+        {.head = 30.0f, .margin = 5.0f}), GAP);
+    ASSERT_EQ(sections.count(), 12);
+    EXPECT_EQ(sections.topOf(1), sections.topOf(0));
+    EXPECT_EQ(sections.leftOf(1), 110.0f);
+    EXPECT_GT(sections.topOf(3), sections.origin(2).y) << "the third day has no room in the first row";
+    EXPECT_GT(sections.topOf(5), sections.origin(4).y) << "neither has a long one";
+    EXPECT_GT(sections.topOf(9), sections.origin(8).y);
+    EXPECT_EQ(sections.leftOf(10), 0.0f);
+    EXPECT_EQ(sections.widthOf(10), WIDTH) << "the frame is as wide as the gallery";
+    EXPECT_EQ(sections.origin(10).x, 5.0f);
+    EXPECT_EQ(sections.between(0.0f, 30.0f), (CellRange{0, 3}));
+    EXPECT_EQ(sections.move(2, GridMove::Down, 100.0f), 4);
+    EXPECT_EQ(sections.move(3, GridMove::Up, 100.0f), 0);
+    EXPECT_EQ(sections.touchedBy({150.0f, 0.0f}, {160.0f, 30.0f}), (std::vector<int>{1}));
+}

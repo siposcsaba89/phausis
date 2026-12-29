@@ -33,6 +33,7 @@ inline constexpr std::string_view IN_LIST = "in the list of a button";
 inline constexpr std::string_view BY_KEY = "only for the keyboard";
 inline constexpr std::string_view SWITCHED = "one button opens and closes it";
 inline constexpr std::string_view FOR_FINGERS = "for a layout with one open section and fingers";
+inline constexpr std::string_view SWIPE = "a swipe";
 inline constexpr std::string_view NO_LABEL = "fingers do not show labels";
 
 inline constexpr LeftOut LEFT_OUT_EVERYWHERE[] = {
@@ -43,8 +44,7 @@ inline constexpr LeftOut LEFT_OUT_EVERYWHERE[] = {
     {"full_screen", "in the settings"},
     {"menu", "right click, or a finger that rests"},
     {"open_selected", "double click"},
-    {"search", "the search field is always visible"},
-    {"cancel", BY_KEY}, {"open_parent", BY_KEY}, {"select_all", BY_KEY},
+    {"cancel", BY_KEY}, {"open_parent", BY_KEY},
     {"large_first", BY_KEY}, {"large_last", BY_KEY}, {"beside_left", BY_KEY}, {"beside_right", BY_KEY},
     {"go_left", BY_KEY}, {"go_right", BY_KEY}, {"go_up", BY_KEY}, {"go_down", BY_KEY},
     {"go_page_up", BY_KEY}, {"go_page_down", BY_KEY}, {"go_first", BY_KEY}, {"go_last", BY_KEY},
@@ -59,6 +59,13 @@ inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
     {"profile_changed", FOR_FINGERS}, {"crop_changed", FOR_FINGERS}, {"spots_changed", FOR_FINGERS},
     {"slider", FOR_FINGERS}, {"fine", FOR_FINGERS}, {"step", FOR_FINGERS},
     {"resize_spot", "the wheel"}, {"remove_curve_point", BY_KEY},
+    {"search", "the search field is always visible"}, {"is_searching", "the search field is always visible"},
+    {"select_all", BY_KEY},
+    {"choose_photos", FOR_FINGERS}, {"is_choosing", FOR_FINGERS}, {"chosen_count", FOR_FINGERS}, {"chosen_text", FOR_FINGERS},
+    {"marked_text", FOR_FINGERS}, {"marked_sign", FOR_FINGERS},
+    {"sort_order", IN_LIST}, {"sort_by", IN_LIST},
+    {"picture_size", "the slider"}, {"choose_picture_size", "the slider"},
+    {"toggle_star", "one element has all stars"}, {"press_beside", "the buttons are for the active photo"},
 };
 
 inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {
@@ -66,6 +73,16 @@ inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {
     {"zoom_fit", SWITCHED}, {"zoom_full", SWITCHED}, {"zoom_text", "no room"},
     {"toggle_map", IN_LIST}, {"toggle_section", "one section is open or none"},
     {"photo_details", "no room"}, {"undo_hint", NO_LABEL}, {"redo_hint", NO_LABEL},
+    {"clear_selection", "closing the choosing"}, {"take_out", "tapping the photo again"}, {"selection", "chosen_text"},
+    {"selects_several", "chosen_count"},
+    {"copy_settings", IN_LIST}, {"toggle_group", IN_LIST}, {"large_group_open", IN_LIST}, {"toggle_filmstrip", IN_LIST},
+    {"settings", IN_LIST}, {"screen_colours", IN_LIST}, {"tidy_jpegs", IN_LIST}, {"can_tidy", IN_LIST},
+    {"hidden_jpegs", "no room"}, {"import_tip", NO_LABEL}, {"large_folder", "no room"}, {"large_path", "no room"},
+    {"toggle_subfolders", "show_inside is for the shown folder"}, {"collapse_folders", "no room"}, {"beside_position", "no room"},
+    {"large_previous", SWIPE}, {"large_next", SWIPE},
+    {"beside_previous", "press_beside"}, {"beside_next", "press_beside"},
+    {"sort_name", "sort_order"}, {"sorts_by_sharpness", "sort_order"}, {"cell_size", "picture_size"},
+    {"title_bar_hovered", "nothing hovers"},
 };
 
 /// The first one is used where no other fits.

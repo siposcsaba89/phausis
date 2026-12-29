@@ -154,6 +154,8 @@ private:
     {
         m_script.wheel(100.0f, m_script.middleOf(m_script.find("#gallery")));
         m_script.settle();
+        if (m_script.find(".notice button"))
+            tap(".notice button");
         tap(".gallery-bar icon[name=\"select\"]");
         check("the button begins with no photo", m_application.touchGallery().isChoosing() && gallery().selectedCount() == 0);
         save("26_nothing_chosen");

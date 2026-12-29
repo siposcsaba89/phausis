@@ -46,6 +46,8 @@ TEST(SideBySide, OnlyTheActivePhotoIsExchanged)
     EXPECT_EQ(shown(beside), (Photos{5, 4})) << "the one that stays is left out";
     beside.choose(2);
     EXPECT_EQ(beside.active(), 4) << "there is no such place";
+    EXPECT_EQ(beside.otherOf(0, 1), 6) << "of the place that is not active";
+    EXPECT_FALSE(beside.otherOf(1, -1));
 
     beside.start({4, 5, 6}, 6);
     EXPECT_EQ(shown(beside), (Photos{5, 6}));

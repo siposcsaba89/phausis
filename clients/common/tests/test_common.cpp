@@ -201,6 +201,7 @@ TEST_F(ClientFiles, GallerySettingsAndAllowedFoldersDoNotTouchEachOther)
     gallery.info_shown = false;
     gallery.filmstrip_shown = false;
     gallery.next_after_mark = true;
+    gallery.touch_next_after_mark = false;
     gallery.group_bursts = true;
     gallery.burst_pause = 5;
     gallery.include_subfolders = true;
