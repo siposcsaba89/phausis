@@ -161,7 +161,7 @@ What is not possible or not done:
 - Android moves and renames in two steps. A crash between them leaves a whole copy with its temporary name in the folder of the day, and the next import of that photo removes it.
 - Deleting a folder is refused, because Android would delete its content too. There is no recycle bin.
 - Left: the remembered list, lists in the background, the problem report by sharing, taking a picked folder off the list, allowing all files later from inside the app, showing "Pictures/Trip" and
-  not `/picked/primary/Pictures/Trip` in texts, picking one file (a look) without the permission.
+  not `/picked/primary/Pictures/Trip` in all texts (the export does it), picking one file (a look) without the permission.
 
 `MeasureActivity` has the trial for it: `picked FOLDER OWN` checks every promise of the file system, `picked_kill FOLDER STEP` and `picked_kill_in_the_middle FOLDER STEP` end the program inside a save
 and an export, `picked_after FOLDER` checks what is left, and `picked_times FOLDER PHOTO` measures. `picked_import CARD FOLDER`, `picked_import_other`, `picked_import_kill CARD FOLDER STEP`,
@@ -285,7 +285,7 @@ Native code is Kotlin or Java and is limited to this: permissions, picking folde
 | C2 (done) | What both documents must offer, and checks that run with either | C1 | The checks pass with the desktop layout as before |
 | C3 (built, the owner is trying it) | Touch layout: editor | B2, C2 | A photo can be developed without keyboard and mouse |
 | C4 | Touch layout: gallery and large view | B3a, C3, G2 of the gallery plan | A shoot can be sorted with fingers |
-| C5 | Import from a card, export, sharing, notifications | B3a | Photos come from the card and go to other programs |
+| C5 (built, except for a real card) | Import from a card, export, sharing, notifications | B3a | Photos come from the card and go to other programs |
 | D1 | Release as a direct download: signing, licences, manual, problem reports | C4, C5, E1b | Beta users can install it |
 | D2 | Google Play | D1, B3b | The store accepts it |
 
@@ -574,6 +574,19 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
 - **An emulator** with an ARM64 app and the graphics card of the computer is good for trying everything except speed, memory and the driver.
   On Linux the image `android-36;google_apis;x86_64` runs the ARM64 app. With `-gpu host` on a GTX 1080 new letters are damaged, with `-gpu swiftshader` they are right.
 
+### Other programs, and long work
+
+- **Exports** go to `Pictures/PixelLight` unless the user chooses another folder. Android allows this without any permission, but only for files that end like pictures, also while they are written:
+  `PickedFiles::temporaryName()` names them `.photo.jpg.<number>.tmp.jpg` there. Hidden files do not appear in galleries. Finished ones are given to the media scanner; in a picked folder Android does it itself.
+- **Sharing** (`SharedFiles.java`): each shared file gets an address with a random number. The provider looks the number up in its own list and never takes a path from an address. It gives only reading, only
+  for the program that the user chose, for a week, and not when size or date of the file have changed. At most 500 at once.
+- **Long work** (`WorkTasks`, `WorkService.java`): after 2 s, or when the user leaves earlier, a service of the type `dataSync` shows progress and a button to cancel. It covers all jobs except
+  measuring sharpness, which rests in the background, and the search in the dialog for learning a look. It begins with `startService()`: after `startForegroundService()` Android ends a program whose work is
+  done too early. After a refusal, or the six hours of Android 15, the work goes on as before, and the service is tried again when the app returns.
+- **It holds no wake lock.** While another program is in front and the screen goes off, the tablet may sleep, and the work goes on when it wakes. The permission `WAKE_LOCK` would change that.
+- **The manual** opens in `ManualActivity`, straight from the package. The WebView gets neither JavaScript nor network nor other files. Links to the internet go to the browser.
+- Tried on the emulator with Android 16 and a picked folder. Its `swiftshader` cannot export, `host` can, with damaged pictures.
+
 **Measured inside the app** on the tablet, median, with the core alone (`MeasureActivity` is part of the app):
 
 | | EOS R6 | ILCE-7M4 | X-T5 | GFX100S |
@@ -584,7 +597,7 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
 A slider step takes 39 to 41 ms at 3200 x 2133 and 9 to 14 ms at half of that, as from the cable. The window shows its first frame 0.3 s after the start. The GFX100S opened
 twice in the real app; at least 1.35 GB of the tablet stayed available. Android ended the app once (`LOW_MEMORY`) with this photo while another program calculated one of the same size.
 
-**Still missing:** the manual (Android refuses the address of a file in the private storage, so only a message comes), the back button inside the program, handles large enough for fingers (C1), the licences in the About page (D1).
+**Still missing:** the back button inside the program, handles large enough for fingers (C1), the licences in the About page (D1).
 
 ## Little memory, and leaving the program
 
