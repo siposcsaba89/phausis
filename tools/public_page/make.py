@@ -19,6 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 KINDS = ('problem', 'camera', 'idea')
 
 
+def get(d, system, file):
+    return (f'<p class="act"><a class="button quiet" href="{R}/releases" data-system="{system}" data-file="{file}">{d["b_get"]}</a> '
+            f'<a class="sum" hidden>{d["b_sum"]}</a></p>')
+
+
 def items(l, t):
     return '\n'.join(t.format(*x) for x in l)
 
@@ -231,12 +236,12 @@ def page(d):
 </div></section>
 <section id="download"><div class="wrap">
 <h2>{g('h_dl')}</h2>
-<div class="buttons"><a class="button" href="{R}/releases" data-get>{g('b_rel')}</a><a class="button quiet" href="{R}/releases">{g('b_all')}</a></div>
-<p class="note"><span data-sum></span> {g('n_dl2')}</p>
-<div class="three">
-<div><h3>Windows</h3><p>{g('win')}</p><p>{g('win2')}</p></div>
-<div><h3>Linux</h3><p>{g('linux')}</p><code>sh Phausis-<span data-version>{g('ver')}</span>-linux-x64.sh</code><p>{g('linux2')}</p></div>
-<div><h3>Android</h3><p>{g('android')}</p></div>
+<p class="note">{g('n_dl2')} <a href="{R}/releases">{g('b_all')}</a></p>
+<div class="two">
+<div><h3>Windows</h3><p>{g('win')}</p>{get(d,'windows','setup.exe')}</div>
+<div><h3>{g('h_arm')}</h3><p>{g('win2')}</p>{get(d,'arm','arm64-setup.exe')}</div>
+<div><h3>Linux</h3><p>{g('linux')}</p><code>sh Phausis-<span data-version>{g('ver')}</span>-linux-x64.sh</code><p>{g('linux2')}</p>{get(d,'linux','linux-x64.sh')}</div>
+<div><h3>Android</h3><p>{g('android')}</p>{get(d,'android','android.apk')}</div>
 </div>
 <h3 class="below">{g('h_need')}</h3>
 <dl class="makers">{items(d['need'],'<div><dt>{}</dt><dd>{}</dd></div>')}</dl>
@@ -253,34 +258,27 @@ def page(d):
 {footer(d)}
 <script>
 const agent = navigator.userAgent;
-
-const names = {{ windows: ['Windows', 'setup.exe'], linux: ['Linux', 'linux-x64.sh'] }};
-const system = /Windows/.test(agent) ? 'windows' : /Linux/.test(agent) && !/Android|CrOS|aarch64|arm/.test(agent) ? 'linux' : '';
-if (!system)
-    for (const link of document.querySelectorAll('[data-get]'))
-        link.textContent = '{g('b_other')}';
-const processor = system === 'windows' && navigator.userAgentData?.getHighEntropyValues
-    ? navigator.userAgentData.getHighEntropyValues(['architecture']).then(values => values.architecture, () => '') : '';
-if (system)
-    Promise.all([fetch('https://raw.githubusercontent.com/{REPOSITORY}/main/latest.json').then(answer => answer.ok ? answer.json() : null), processor]).then(([list, architecture]) => {{
-        // The version for ARM is an experiment, so it is only on the page with all downloads.
-        if (list?.format !== 1 || architecture === 'arm')
-            return;
-        const version = (list?.final?.[system] ?? list?.beta?.[system])?.version;
-        if (!/^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$/.test(version ?? ''))
-            return;
-        const [name, ending] = names[system];
-        for (const text of document.querySelectorAll('[data-version]'))
-            text.textContent = version;
-        for (const link of document.querySelectorAll('[data-get]')) {{
-            link.href = `{R}/releases/download/v${{version}}/Phausis-${{version}}-${{ending}}`;
-            link.textContent = `{g('b_get')} ${{name}} (${{version}})`;
-            const sum = document.createElement('a');
-            sum.href = link.href + '.sha256';
-            sum.textContent = '{g('b_sum')}';
-            document.querySelector('[data-sum]').replaceChildren(sum, '.');
-        }}
-    }}).catch(() => {{}});
+const here = /Android/.test(agent) ? 'android' : /Windows/.test(agent) ? 'windows' : /Linux/.test(agent) && !/CrOS|aarch64|arm/.test(agent) ? 'linux' : '';
+const highlight = system => {{
+    for (const link of document.querySelectorAll('[data-file]'))
+        link.classList.toggle('quiet', link.dataset.system !== system);
+}};
+highlight(here);
+if (here === 'windows')
+    navigator.userAgentData?.getHighEntropyValues?.(['architecture']).then(values => values.architecture === 'arm' && highlight('arm'), () => {{}});
+fetch('https://raw.githubusercontent.com/{REPOSITORY}/main/latest.json').then(answer => answer.ok ? answer.json() : null).then(list => {{
+    const version = (list?.final?.windows ?? list?.beta?.windows)?.version;
+    if (list?.format !== 1 || !/^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$/.test(version ?? ''))
+        return;
+    for (const text of document.querySelectorAll('[data-version]'))
+        text.textContent = version;
+    for (const link of document.querySelectorAll('[data-file]')) {{
+        link.href = `{R}/releases/download/v${{version}}/Phausis-${{version}}-${{link.dataset.file}}`;
+        const sum = link.nextElementSibling;
+        sum.href = link.href + '.sha256';
+        sum.hidden = false;
+    }}
+}}).catch(() => {{}});
 </script>
 </body>
 </html>

@@ -41,6 +41,7 @@ section { padding-block: clamp(56px, 8vw, 112px); }
 .water .lead, .water .soft, .water .note { color: #c3d6e8; }
 .water .three p { color: #c3d6e8; } .water .quiet { box-shadow: inset 0 0 0 1px #6d93b8; } .water .quiet:hover { background: #1b4268; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(28px, 6vw, 96px); margin-top: 40px; }
+.two > div { display: flex; flex-direction: column; align-items: flex-start; } .two > div > .act { margin-top: auto; padding-top: 18px; } .sum { margin-left: 14px; }
 .two p, .two ul { margin-top: 10px; color: var(--soft); } .two ul { padding-left: 20px; } .two li + li { margin-top: 6px; }
 .makers { margin-top: 36px; border-top: 1px solid var(--line); }
 .makers div { display: grid; grid-template-columns: 13em minmax(0, 1fr); gap: 4px 24px; padding-block: 14px; border-bottom: 1px solid var(--line); }
