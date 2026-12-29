@@ -4,53 +4,119 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PixelLight: RAW-képszerkesztő</title>
-<meta name="description" content="A PixelLight ingyenes RAW-képszerkesztő Windowsra és Linuxra: nézd át, értékeld, hívd elő és exportáld a fotóidat.">
+<meta name="description" content="A PixelLight ingyenes RAW-képszerkesztő Windowsra és Linuxra, amely minden képet a videokártyán számol ki.">
 <link rel="alternate" hreflang="en" href="index.html">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="band">
-<nav><b>PixelLight</b><a href="#download">Letöltés</a><a href="https://github.com/siposcsaba89/pixellight-releases/issues">Hibajelentés</a><a href="index.html" lang="en">English</a></nav>
-<div class="hero">
-<h1>Hívd elő a nyers fotóidat</h1>
-<p>A PixelLight ingyenes RAW-képszerkesztő Windowsra és Linuxra. Nézd át és értékeld a fotóidat, hívd elő őket a videokártyán, és exportáld JPEG- vagy TIFF-fájlba.</p>
-<div class="buttons"><a class="button" href="https://github.com/siposcsaba89/pixellight-releases/releases">A béta letöltése</a><a class="button quiet" href="#download">Mi kell hozzá?</a></div>
-<p class="note">Ez béta változat, lehetnek benne hibák. Készíts biztonsági másolatot a fotóidról és a szerkesztéseidről.</p>
-</div>
-<img class="window" src="pictures/hu/editor.jpg" width="1600" height="1000" alt="A szerkesztő egy erdős, hegyes táj fotójával, a hisztogrammal, valamint a fehéregyensúly és a fények csúszkáival">
-</header>
+<nav class="bar"><div class="wrap"><b>PixelLight</b><a class="wide" href="#speed">Sebesség</a>
+<a class="wide" href="#how">Hogyan működik</a>
+<a class="wide" href="#cameras">Fényképezőgépek</a><a href="#download">Letöltés</a><a href="index.html" lang="en">English</a></div></nav>
 <main>
-<section class="band"><div class="split">
-<div><h2>Minden változást azonnal látsz</h2><p>Fények, színek, tónusgörbe, élesség, zaj, objektívhibák, vágás és apró foltok: húzd a csúszkát, és a fotó követi.</p><p>Húzd végig a vonalat a fotón, és hasonlítsd össze az előtte és utána képet. Mentsd el a kedvenc beállításaidat stílusként, vagy hagyd, hogy a PixelLight megtanulja a saját géped színeit.</p></div>
-<img src="pictures/hu/compare.jpg" width="1600" height="1000" alt="Széles völgy felhők alatt: a vonaltól balra a szerkesztetlen, jobbra az előhívott fotó">
+<header class="wrap hero">
+<div>
+<h1>Több van a fotóidban, mint amit látsz</h1>
+<p class="lead">A PixelLight ingyenes képszerkesztő nyers (RAW) fájlokhoz. Válogasd át a nap fotóit, hívd elő a jókat, és exportáld őket, Windowson vagy Linuxon.</p>
+<div class="buttons"><a class="button" href="#download">A béta letöltése</a><a class="button quiet" href="#need">Mi kell hozzá?</a></div>
+<p class="note">Ez béta változat, lehetnek benne hibák. Készíts biztonsági másolatot a fotóidról és a szerkesztéseidről. <a href="#beta">Mit jelent ez?</a></p>
+</div>
+<figure>
+<div class="pull"><img src="pictures/gorge-after.jpg" width="1000" height="1500" alt="Türkizkék hegyi folyó mohás sziklák között"><img class="before" src="pictures/gorge-before.jpg" width="1000" height="1500" alt="Ugyanaz a fotó, ahogy a gép készítette: szinte fekete"><i></i><span>Előtte</span><span>Utána</span><input type="range" min="0" max="100" value="38" aria-label="Előtte és utána összehasonlítása"></div>
+<figcaption>Húzd el a vonalat! Ugyanaz a nyers fájl kétszer: ahogy készült, és 2,6 fényértékkel világosabban, a PixelLighttal előhívva.</figcaption>
+</figure>
+</header>
+<section class="shade" id="what"><div class="wrap">
+<h2>Mi az a nyers fotó?</h2><p class="lead">A JPEG kész kép: a gép eldöntötte, milyen világos és milyen színű legyen, a többit pedig eldobta. A nyers fájl megőrzi, amit az érzékelő mért. Így később te döntöd el, milyen legyen a fotó, és a sötét vagy világos részekben gyakran még vannak részletek.</p>
+<div class="three"><div><h3>Az eredeti soha nem változik</h3><p>A PixelLight a beállításaidat egy kis fájlba írja a fotó mellé. Bármikor visszatérhetsz az eredetihez, akár évek múlva is.</p></div>
+<div><h3>A mappáid a tieid maradnak</h3><p>A fotók ott maradnak, ahol vannak. Nem kell előbb könyvtárat építened, és később sem kell semmiből kimentened őket.</p></div>
+<div><h3>Semmi sem kerül fel a netre</h3><p>Nincs fiók és nincs felhő. A PixelLight csak akkor keres új verziót, ha megengeded.</p></div></div>
 </div></section>
-<section class="band sky"><div class="split">
-<div><h2>Találd meg a nap legjobb képeit</h2><p>Importálj kártyáról vagy a fényképezőgépről, aztán adj csillagokat és zászlókat a billentyűzettel. A sorozatok csoportosíthatók, és két fotót egymás mellett is összehasonlíthatsz.</p><p>A mappáid úgy maradnak, ahogy vannak. Nem kell előbb könyvtárat építened.</p></div>
-<img src="pictures/hu/gallery.jpg" width="1600" height="1000" alt="A galéria: balra a mappák, középen a fotók, jobbra egy fotó adatai">
+<section id="work"><div class="wrap">
+<div class="show"><div><h2>Találd meg a jókat</h2><p>Importálj kártyáról vagy fényképezőgépről, aztán menj végig a napon a nyílbillentyűkkel, és adj csillagokat vagy zászlókat. A program minden másolatot visszaolvas, és összehasonlít az eredetivel.</p><p>A sorozatokból egy-egy csoport lesz, két fotót egymás mellett is megnézhetsz, és kiszámíthatod, melyik a legélesebb.</p></div><img src="pictures/gallery-hu.jpg" width="1600" height="1000" alt="A galéria: balra a mappák, jobbra a fotók a csillagaikkal"></div>
+<div class="show"><div><h2>Formáld a magad ízlésére</h2><p>Fények, színek, tónusgörbe, élesség, zaj, objektívhibák, vágás és porszemek: a panel a munka szokásos sorrendjét követi, fentről lefelé.</p><p>Másold át egy fotó beállításait száz másikra, mentsd el stílusként, vagy hagyd, hogy a PixelLight a fotóidból megtanulja a géped színeit.</p></div><img src="pictures/editor-hu.jpg" width="1600" height="1000" alt="A szerkesztő: hegyvidéki táj, mellette a hisztogram és a csúszkák"></div>
 </div></section>
-<section class="band">
-<h2>A fotóid a tieid maradnak</h2>
+<section class="water" id="speed"><div class="wrap">
+<h2>Tartja veled a lépést</h2><p class="lead">A várakozás kizökkent. Ezért a fotónak a csúszkával együtt kell változnia, nem utána.</p>
+<dl class="speeds"><div><dt>a csúszka egy lépése</dt><dd>12 ms</dd><dd>Egy laptop processzorába épített grafikus chippel. Egy átlagos képernyő 17 ms-onként mutat új képet.</dd></div>
+<div><dt>a következő fotóig</dt><dd>0,12 s</dd><dd>A PixelLight előkészíti, amíg ezt nézed. A teljes élesség nagyjából fél másodperc után jelenik meg.</dd></div>
+<div><dt>12 fotó exportálása</dt><dd>7 s</dd><dd>Teljes méretben, egyenként 24 megapixel, JPEG-be.</dd></div>
+<div><dt>kirajzolt kép nyugalomban</dt><dd>0</dd><dd>Ha nem csinálsz semmit, ő sem. Ez kíméli az akkumulátort.</dd></div></dl>
+<p class="note">Saját méréseink 2026 decemberéből, 24 megapixeles Canon-fotókkal. Csúszka: Intel Arc Pro 140T, 1920 × 1200-as ablak, a képernyő késleltetése nélkül. A többi: GeForce GTX 1080 és Ryzen 9 5950X. A te géped lehet gyorsabb vagy lassabb.</p>
+</div></section>
+<section id="how"><div class="wrap">
+<h2>Az érzékelőtől a képig</h2><p class="lead">Valahányszor elhúzol egy csúszkát, a PixelLight újra kiszámolja a képet a nyers adatokból. A videokártya egyszerre sok képponton dolgozik, ettől ilyen gyors.</p>
+<ol class="steps"><li><h3>Beolvasás</h3><p>A számok, amelyeket az érzékelő egyes pontjai mértek.</p></li>
+<li><h3>Színek kiegészítése</h3><p>Minden pont csak pirosat, zöldet vagy kéket látott. A többi a szomszédaiból jön.</p></li>
+<li><h3>Tisztítás</h3><p>Kevesebb zaj, nagyobb élesség, a fotó ISO-értékéhez igazítva.</p></li>
+<li><h3>Kiegyenesítés</h3><p>Objektívhibák, vágás, forgatás és méret.</p></li>
+<li><h3>Színek és fények</h3><p>Fehéregyensúly, a gép profilja és a csúszkáid.</p></li>
+<li><h3>Kijelzés vagy mentés</h3><p>Ugyanaz a számítás a képernyőre és az exportált fájlba.</p></li></ol>
+<div class="two"><div><h3>Pontos az utolsó lépésig</h3><p>A színeket 32 bites számokkal számolja, sokkal finomabban, mint amit egy JPEG tárolni tud. Így a lágy égbolt sima marad, a 16 bites TIFF pedig más programoknak is megőrzi ezt a minőséget.</p></div>
+<div><h3>Videokártyára tervezve</h3><p>A PixelLight C++ nyelven készült, és a Vulkant használja: ez közvetlen út a videokártyához, az NVIDIA, az AMD és az Intel is támogatja. Nincs benne elrejtett webböngésző.</p></div>
+<div><h3>Olvasható szerkesztések</h3><p>A beállításaid egyszerű szövegként (JSON) a fotóval utaznak. A Lightroom vagy a darktable által XMP-fájlba mentett csillagokat is megmutatja.</p></div>
+<div><h3>Nyitott az AI-ra, ha szeretnéd</h3><p>A gépeden futó AI-programok az MCP nevű elterjedt kapcsolaton át válogathatnak és szerkeszthetnek. Ez ki van kapcsolva, amíg be nem állítod, és csak az engedélyezett mappákban működik.</p></div></div>
+</div></section>
+<section class="shade" id="for"><div class="wrap">
+<h2>Kinek való?</h2>
+<div class="two"><div><h3>Neked való, ha</h3><ul><li>nyers fotókat készítesz, és hosszú tanfolyam nélkül szeretnél jó képeket</li>
+<li>több száz fotóval érsz haza, és még ma este végeznél velük</li>
+<li>a fotóidat egyszerű mappákban, a saját gépeden szereted tartani</li>
+<li>szívesen segítesz egy új program alakításában</li></ul></div><div><h3>Keress mást, ha erre van szükséged</h3><ul><li>rétegek, ecsetek vagy maszkok a fotó egyes részeihez</li>
+<li>emberek vagy kábelek eltüntetése: a folteszköz porszemekre való</li>
+<li>ugyanazok a fotók több eszközön, felhőn keresztül</li>
+<li>videóvágás</li></ul></div></div>
+</div></section>
+<section id="cameras"><div class="wrap">
+<h2>Melyik fényképezőgépekkel működik?</h2><p class="lead">A PixelLight sok gép fájljait olvassa, de nem mindegyikét. A legegyszerűbb próba: nyiss meg egy mappát a saját fotóiddal.</p>
+<dl class="makers"><div><dt>Canon</dt><dd>Csaknem 100 modell CR3- és CR2-fájlokkal, az EOS 5D-től az R6 Mark III-ig</dd></div>
+<div><dt>Nikon</dt><dd>81 modell NEF-fájlokkal, a D1H-tól a Z 9-ig. Nem megy: High Efficiency tömörítés</dd></div>
+<div><dt>Sony</dt><dd>A legtöbb α, NEX, RX és ZV gép ARW-fájlokkal</dd></div>
+<div><dt>Fujifilm</dt><dd>X és GFX gépek, RAF-fájlokkal</dd></div>
+<div><dt>Olympus, OM System</dt><dd>A legtöbb gép az OM-1-ig, ORF-fájlokkal</dd></div>
+<div><dt>Panasonic, Leica</dt><dd>Lumix G és S, sok kompakt gép, D-Lux, V-Lux és C-Lux</dd></div>
+<div><dt>Pentax</dt><dd>K gépek, valamint a 645D és a 645Z, PEF-fájlokkal</dd></div>
+<div><dt>Telefonok és mások</dt><dd>Szokásos színadatokat tartalmazó DNG-fájlok</dd></div></dl>
+<p class="note">Alaposan csak a Canon EOS 77D-t próbáltuk ki, több mint ezer fotóval. A többség csak egy-egy fájllal volt próbálva. Ha a te géped képei nem jól néznek ki, kérjük, írd meg.</p>
+</div></section>
+<section class="shade" id="need"><div class="wrap">
+<h2>Mi kell hozzá?</h2>
+<dl class="makers"><div><dt>Rendszer</dt><dd>64 bites Windows 10 vagy 11, illetve legalább az Ubuntu 24.04-gyel egyidős Linux</dd></div>
+<div><dt>Grafika</dt><dd>Videokártya vagy chip Vulkan 1.2-es meghajtóval. Érdemes a gyártó legújabb meghajtóját telepíteni</dd></div>
+<div><dt>Videomemória</dt><dd>Ha kevés van belőle, a nagy fotók élesítés és zajcsökkentés nélkül látszanak, és a PixelLight ezt jelzi is</dd></div>
+<div><dt>Ezeken próbáltuk</dt><dd>NVIDIA GeForce GTX 1080, NVIDIA RTX PRO 1000 és Intel Arc Pro 140T. AMD-n még nem</dd></div>
+<div><dt>Nyelvek</dt><dd>Magyar és angol</dd></div></dl>
+<h2 id="download" style="margin-top:clamp(48px,7vw,88px)">Letöltés</h2>
 <div class="three">
-<div><h3>A nyers fájl soha nem változik</h3><p>A szerkesztések egy kis fájlba kerülnek a fotó mellé, így mindig visszatérhetsz az eredetihez.</p></div>
-<div><h3>Semmi sem kerül fel a netre</h3><p>Nincs fiók és nincs felhő. A PixelLight csak akkor keres új verziót, ha megengeded.</p></div>
-<div><h3>Sokféle fényképezőgép</h3><p>Canon, Nikon, Sony, Fujifilm, Olympus és OM System, Panasonic, Leica és Pentax nyers fájlok, valamint DNG. Még nem minden modell olvasható.</p></div>
+<div><h3>Windows</h3><p>Indítsd el a telepítőt. Nem kell hozzá rendszergazdai jog. Még nincs aláírva, ezért a Windows ismeretlen programra figyelmeztet: válaszd a „További információ”, majd a „Futtatás mindenképpen” gombot.</p></div>
+<div><h3>Linux</h3><p>Futtasd a fájlt egy terminálban. Csak a te felhasználódnak telepíti:</p><code>sh PixelLight-VERZIÓ-linux-x64.sh</code></div>
+<div><h3>Android</h3><p>A táblagépes változatot még teszteljük, egyelőre nem tölthető le.</p></div>
 </div>
-</section>
-<section class="band sea" id="download">
-<h2>Letöltés</h2>
-<div class="systems">
-<div><h3>Windows 10, 11</h3><p>Indítsd el a telepítőt. Nem kell hozzá rendszergazdai jog. Még nincs aláírva, ezért a Windows ismeretlen programra figyelmeztet: válaszd a „További információ”, majd a „Futtatás mindenképpen” gombot.</p></div>
-<div><h3>Linux</h3><p>Ubuntu 24.04-re és más, legalább ilyen új, 64 bites rendszerekre. Terminálban:</p><code>sh PixelLight-VERZIÓ-linux-x64.sh</code></div>
-<div><h3>Android</h3><p>A táblagépes változat készül.</p></div>
-</div>
-<p class="note">Mindkettőhöz 64 bites számítógép és Vulkan 1.2-t támogató videokártya-meghajtó kell. A letöltések melletti SHA-256 mutatja, hogy a fájl hiánytalan.</p>
-<div class="buttons"><a class="button" href="https://github.com/siposcsaba89/pixellight-releases/releases">A béta letöltése</a></div>
-</section>
+<div class="buttons"><a class="button" href="https://github.com/siposcsaba89/pixellight-releases/releases">Tovább a letöltésekhez</a></div>
+</div></section>
+<section class="water" id="beta"><div class="wrap">
+<h2>Ez még béta. Segíts megtalálni a hibákat!</h2><p class="lead">Minden része megvan, de a PixelLightot eddig kevés számítógépen és kevés fényképezőgéppel használták. Előfordulhat hiba: furcsán kinéző fotó, fel nem ismert gép vagy összeomlás. Dolgozz vele nyugodtan, de a fontos fotókról legyen második másolatod.</p>
+<div class="three"><div><h3>1. Készíttess jelentést a PixelLighttal</h3><p>Kattints jobbra fent a ? gombra, majd a „Hibajelentés…” pontra. Egy ZIP-fájl kerül az asztalodra. Magától semmit sem küld el.</p></div>
+<div><h3>2. Írd meg, mi történt</h3><p>Nyiss egy bejelentést a GitHubon, magyarul vagy angolul: mit csináltál, mit vártál, mi történt helyette, és milyen a fényképezőgéped és a videokártyád. Ingyenes GitHub-fiók kell hozzá.</p></div>
+<div><h3>3. Nézd át, mielőtt csatolod</h3><p>A GitHubon minden bejelentés nyilvános. A ZIP-ből a neved és a mappáid kimaradnak, de a fotófájlok neve benne van, és az összeomlási fájlokban a program memóriájának kis részei is lehetnek. ZIP nélkül is írhatsz.</p></div></div>
+<div class="buttons"><a class="button" href="https://github.com/siposcsaba89/pixellight-releases/issues/new">Hiba bejelentése</a><a class="button quiet" href="https://github.com/siposcsaba89/pixellight-releases/issues">Ismert hibák</a></div>
+<p class="note">Az ötleteket és kívánságokat is ott várjuk.</p>
+</div></section>
+<section id="questions"><div class="wrap">
+<h2>Kérdések</h2>
+<details><summary>Fizetni kell érte?</summary><p>Nem. A béta ingyenes, fizetett fotós munkához is. Továbbadni nem szabad, ezért kérjük, inkább ennek az oldalnak a linkjét küldd el. A későbbi verziók licence más lehet.</p></details>
+<details><summary>Nyílt a forráskódja?</summary><p>Jelenleg nem. Az oldalon csak a telepítők vannak.</p></details>
+<details><summary>Mi lesz a fotóimmal, ha eltávolítom?</summary><p>Semmi. A fotóid, a szerkesztéseid és a stílusaid megmaradnak. Windowson a program megkérdezi, hogy a beállításokat és a gyorsítótárakat is törölje-e.</p></details>
+<details><summary>Hogyan kapok új verziót?</summary><p>A PixelLight szól, ha van új, amennyiben megengeded. Te töltöd le és telepíted, a szerkesztéseid pedig megmaradnak.</p></details>
+<details><summary>Honnan tudom, hogy a letöltés hiánytalan?</summary><p>Minden fájl mellett van egy másik, amely .sha256-ra végződik. Az ebben lévő ellenőrző összeget tudod összehasonlítani. A letöltési oldal leírja, hogyan.</p></details>
+</div></section>
 </main>
-<footer class="band">
+<footer><div class="wrap">
 <p>A saját eszközeiden ingyen használhatod, fizetett fotós munkához is. <a href="https://github.com/siposcsaba89/pixellight-releases/blob/main/LICENCE.hu.txt">A licenc szövege</a></p>
-<p>A képeken látható fotókat Sipos Csaba készítette.</p>
-<p>© 2026 Csaba Sipos</p>
-</footer>
+<p>© 2026 Sipos Csaba. Az oldalon látható fotók a saját képei, máshol nem használhatók fel.</p>
+</div></footer>
+<script>
+for (const input of document.querySelectorAll('.pull input'))
+    input.addEventListener('input', () => input.parentElement.style.setProperty('--at', input.value + '%'));
+</script>
 </body>
 </html>

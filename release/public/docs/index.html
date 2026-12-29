@@ -4,53 +4,119 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PixelLight: RAW photo editor</title>
-<meta name="description" content="PixelLight is a free raw photo editor for Windows and Linux: browse, rate, develop and export your photos.">
+<meta name="description" content="PixelLight is a free raw photo editor for Windows and Linux that calculates every picture on the graphics card.">
 <link rel="alternate" hreflang="hu" href="hu.html">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="band">
-<nav><b>PixelLight</b><a href="#download">Download</a><a href="https://github.com/siposcsaba89/pixellight-releases/issues">Report a problem</a><a href="hu.html" lang="hu">Magyar</a></nav>
-<div class="hero">
-<h1>Develop your raw photos</h1>
-<p>PixelLight is a free RAW photo editor for Windows and Linux. Browse and rate your photos, develop them on the graphics card, and export them as JPEG or TIFF.</p>
-<div class="buttons"><a class="button" href="https://github.com/siposcsaba89/pixellight-releases/releases">Download the beta</a><a class="button quiet" href="#download">What you need</a></div>
-<p class="note">This is a beta and can contain faults. Keep backups of your photos and edits.</p>
-</div>
-<img class="window" src="pictures/en/editor.jpg" width="1600" height="1000" alt="The editor with a photo of a forest and mountains, the histogram and the sliders for white balance and light">
-</header>
+<nav class="bar"><div class="wrap"><b>PixelLight</b><a class="wide" href="#speed">Speed</a>
+<a class="wide" href="#how">How it works</a>
+<a class="wide" href="#cameras">Cameras</a><a href="#download">Download</a><a href="hu.html" lang="hu">Magyar</a></div></nav>
 <main>
-<section class="band"><div class="split">
-<div><h2>See every change at once</h2><p>Light, colour, tone curve, sharpness, noise, lens corrections, crop and small spots: drag a slider and the photo follows.</p><p>Pull the line across the photo to compare before and after. Save your favourite settings as a preset, or let PixelLight learn the colours of your own camera.</p></div>
-<img src="pictures/en/compare.jpg" width="1600" height="1000" alt="A wide valley under clouds, the unedited photo left of a line and the developed one right of it">
+<header class="wrap hero">
+<div>
+<h1>There is more in your photos than you see</h1>
+<p class="lead">PixelLight is a free photo editor for raw files. Sort a day’s photos, develop the good ones and export them, on Windows or Linux.</p>
+<div class="buttons"><a class="button" href="#download">Download the beta</a><a class="button quiet" href="#need">What you need</a></div>
+<p class="note">This is a beta and can contain faults. Keep backups of your photos and edits. <a href="#beta">What that means</a></p>
+</div>
+<figure>
+<div class="pull"><img src="pictures/gorge-after.jpg" width="1000" height="1500" alt="A turquoise mountain river between mossy rocks"><img class="before" src="pictures/gorge-before.jpg" width="1000" height="1500" alt="The same photo as the camera took it, almost black"><i></i><span>Before</span><span>After</span><input type="range" min="0" max="100" value="38" aria-label="Compare before and after"></div>
+<figcaption>Drag the line. The same raw file twice: as it was taken, and made 2.6 stops brighter in PixelLight.</figcaption>
+</figure>
+</header>
+<section class="shade" id="what"><div class="wrap">
+<h2>What is a raw photo?</h2><p class="lead">A JPEG is a finished picture: the camera has chosen the brightness and colours and thrown the rest away. A raw file keeps what the sensor measured. You decide later how the photo should look, and dark or bright parts often still hold detail.</p>
+<div class="three"><div><h3>The original never changes</h3><p>PixelLight writes your settings into a small file beside the photo. You can go back to the start at any time, even years later.</p></div>
+<div><h3>Your folders stay yours</h3><p>Photos stay where they are. There is no library to build first and nothing to get out of again.</p></div>
+<div><h3>Nothing is uploaded</h3><p>No account and no cloud. PixelLight looks for new versions only if you allow it.</p></div></div>
 </div></section>
-<section class="band sky"><div class="split">
-<div><h2>Find the best of the day</h2><p>Import from a card or the camera, then give stars and flags with the keyboard. Bursts can be grouped, and two photos compared side by side.</p><p>Your folders stay as they are. There is no library that you have to build first.</p></div>
-<img src="pictures/en/gallery.jpg" width="1600" height="1000" alt="The gallery with folders on the left, photos in the middle and the data of a photo on the right">
+<section id="work"><div class="wrap">
+<div class="show"><div><h2>Find the good ones</h2><p>Import from a card or camera, then go through the day with the arrow keys and give stars or flags. Every copy is read again and compared with the original.</p><p>Bursts become one group, two photos can be compared side by side, and the sharpest of a series can be calculated.</p></div><img src="pictures/gallery-en.jpg" width="1600" height="1000" alt="The gallery: folders on the left, photos with their stars on the right"></div>
+<div class="show"><div><h2>Make them yours</h2><p>Light, colour, tone curve, sharpness, noise, lens faults, crop and dust spots: the panel follows the usual order of work, from top to bottom.</p><p>Copy the look of one photo to a hundred others, save it as a preset, or let PixelLight learn the colours of your own camera from your photos.</p></div><img src="pictures/editor-en.jpg" width="1600" height="1000" alt="The editor: a mountain landscape with the histogram and the sliders beside it"></div>
 </div></section>
-<section class="band">
-<h2>Your photos stay yours</h2>
+<section class="water" id="speed"><div class="wrap">
+<h2>Built to keep up with you</h2><p class="lead">Waiting breaks the feeling for a picture. So the photo should change while the slider moves, not after it.</p>
+<dl class="speeds"><div><dt>for a step of a slider</dt><dd>12 ms</dd><dd>On the graphics built into a laptop processor. A usual screen shows a new image every 17 ms.</dd></div>
+<div><dt>to the next photo</dt><dd>0.12 s</dd><dd>PixelLight prepares it while you look at this one. Full sharpness follows after about half a second.</dd></div>
+<div><dt>to export 12 photos</dt><dd>7 s</dd><dd>Full size, 24 megapixels each, as JPEG.</dd></div>
+<div><dt>pictures drawn at rest</dt><dd>0</dd><dd>When you do nothing, it does nothing. That saves the battery.</dd></div></dl>
+<p class="note">Our own measurements from December 2026 with 24-megapixel Canon photos. Slider: Intel Arc Pro 140T, window of 1920 × 1200, without the delay of the screen. The others: GeForce GTX 1080 and Ryzen 9 5950X. Your computer can be faster or slower.</p>
+</div></section>
+<section id="how"><div class="wrap">
+<h2>From the sensor to the picture</h2><p class="lead">Each time you move a slider, PixelLight calculates the picture from the raw data again. The graphics card works on many pixels at the same time, and that is why it is quick.</p>
+<ol class="steps"><li><h3>Read</h3><p>The numbers that each point of the sensor measured.</p></li>
+<li><h3>Fill in colours</h3><p>Each point saw only red, green or blue. The rest comes from its neighbours.</p></li>
+<li><h3>Clean</h3><p>Less noise, more sharpness, matched to the ISO of the photo.</p></li>
+<li><h3>Straighten</h3><p>Lens faults, crop, turn and size.</p></li>
+<li><h3>Colour and light</h3><p>White balance, camera profile and your sliders.</p></li>
+<li><h3>Show or save</h3><p>The same calculation for the screen and for the exported file.</p></li></ol>
+<div class="two"><div><h3>Precise to the end</h3><p>The colours are calculated with 32-bit numbers, much finer than a JPEG can store. So soft skies stay smooth, and TIFF files with 16 bits keep that quality for other programs.</p></div>
+<div><h3>Made for the graphics card</h3><p>PixelLight is written in C++ and uses Vulkan, a direct way to the graphics card that NVIDIA, AMD and Intel all support. There is no web browser hidden inside.</p></div>
+<div><h3>Edits you can read</h3><p>Your settings are plain text (JSON) and travel with the photo. Stars that Lightroom or darktable saved in XMP files are shown too.</p></div>
+<div><h3>Open to AI, if you want</h3><p>AI programs on your computer can sort and edit photos through MCP, a common connection. It is off until you set it up, and works only in folders you allow.</p></div></div>
+</div></section>
+<section class="shade" id="for"><div class="wrap">
+<h2>Who is it for?</h2>
+<div class="two"><div><h3>It fits you if you</h3><ul><li>take raw photos and want good results without a long course</li>
+<li>come home with hundreds of photos and want to be done tonight</li>
+<li>like your photos in ordinary folders on your own computer</li>
+<li>want to help shape a new program</li></ul></div><div><h3>Look elsewhere if you need</h3><ul><li>layers, brushes or masks for parts of a photo</li>
+<li>to remove people or cables: the spot tool is for dust</li>
+<li>the same photos on several devices through a cloud</li>
+<li>video editing</li></ul></div></div>
+</div></section>
+<section id="cameras"><div class="wrap">
+<h2>Which cameras?</h2><p class="lead">PixelLight reads many, but not every one. The simplest test is to open a folder of your own.</p>
+<dl class="makers"><div><dt>Canon</dt><dd>Almost 100 models with CR3 and CR2, from the EOS 5D to the R6 Mark III</dd></div>
+<div><dt>Nikon</dt><dd>81 models with NEF, from the D1H to the Z 9. Not: High Efficiency compression</dd></div>
+<div><dt>Sony</dt><dd>Most α, NEX, RX and ZV cameras with ARW</dd></div>
+<div><dt>Fujifilm</dt><dd>X and GFX cameras, with RAF</dd></div>
+<div><dt>Olympus, OM System</dt><dd>Most cameras up to the OM-1, with ORF</dd></div>
+<div><dt>Panasonic, Leica</dt><dd>Lumix G and S, many compact cameras, D-Lux, V-Lux and C-Lux</dd></div>
+<div><dt>Pentax</dt><dd>K cameras and the 645D and 645Z, with PEF</dd></div>
+<div><dt>Phones and others</dt><dd>DNG files with ordinary colour data</dd></div></dl>
+<p class="note">Only the Canon EOS 77D has been tested thoroughly, with more than a thousand photos. Most others were checked with single files. If yours looks wrong, please tell us.</p>
+</div></section>
+<section class="shade" id="need"><div class="wrap">
+<h2>What you need</h2>
+<dl class="makers"><div><dt>System</dt><dd>64-bit Windows 10 or 11, or Linux as new as Ubuntu 24.04 or newer</dd></div>
+<div><dt>Graphics</dt><dd>A card or chip with a Vulkan 1.2 driver. It is best to install the newest driver of its maker</dd></div>
+<div><dt>Graphics memory</dt><dd>With little of it, large photos are shown without sharpening and noise reduction, and PixelLight tells you so</dd></div>
+<div><dt>Tried on</dt><dd>NVIDIA GeForce GTX 1080, NVIDIA RTX PRO 1000 and Intel Arc Pro 140T. AMD has not been tried yet</dd></div>
+<div><dt>Languages</dt><dd>English and Hungarian</dd></div></dl>
+<h2 id="download" style="margin-top:clamp(48px,7vw,88px)">Download</h2>
 <div class="three">
-<div><h3>The raw file never changes</h3><p>Edits are kept in a small file beside the photo, so you can always go back.</p></div>
-<div><h3>Nothing is uploaded</h3><p>There is no account and no cloud. PixelLight looks for new versions only if you allow it.</p></div>
-<div><h3>Many cameras</h3><p>Raw files of Canon, Nikon, Sony, Fujifilm, Olympus and OM System, Panasonic, Leica and Pentax, and DNG. Not every model can be read yet.</p></div>
+<div><h3>Windows</h3><p>Run the setup file. It needs no administrator rights. It isn’t signed yet, so Windows warns about an unknown program: choose “More info”, then “Run anyway”.</p></div>
+<div><h3>Linux</h3><p>Run the file in a terminal. It installs for you alone:</p><code>sh PixelLight-VERSION-linux-x64.sh</code></div>
+<div><h3>Android</h3><p>A version for tablets is being tested. It is not available yet.</p></div>
 </div>
-</section>
-<section class="band sea" id="download">
-<h2>Download</h2>
-<div class="systems">
-<div><h3>Windows 10, 11</h3><p>Run the setup file. It needs no administrator rights. It isn’t signed yet, so Windows warns about an unknown program: choose “More info”, then “Run anyway”.</p></div>
-<div><h3>Linux</h3><p>For Ubuntu 24.04 and other 64-bit systems that are as new or newer. In a terminal:</p><code>sh PixelLight-VERSION-linux-x64.sh</code></div>
-<div><h3>Android</h3><p>A version for tablets is in the works.</p></div>
-</div>
-<p class="note">Both need a 64-bit computer and a graphics driver with Vulkan 1.2. The SHA-256 beside each download shows that the file is complete.</p>
-<div class="buttons"><a class="button" href="https://github.com/siposcsaba89/pixellight-releases/releases">Download the beta</a></div>
-</section>
+<div class="buttons"><a class="button" href="https://github.com/siposcsaba89/pixellight-releases/releases">Go to the downloads</a></div>
+</div></section>
+<section class="water" id="beta"><div class="wrap">
+<h2>This is a beta. Help us to find the faults</h2><p class="lead">All the parts are there, but PixelLight has been used on few computers and with few cameras. Things can go wrong: a photo that looks odd, a camera that isn’t recognised, or a crash. Work with it, but keep a second copy of important photos.</p>
+<div class="three"><div><h3>1. Let PixelLight write a report</h3><p>Click the ? button at the top right, then “Problem report…”. It puts one ZIP file on your desktop. Nothing is sent by itself.</p></div>
+<div><h3>2. Tell us what happened</h3><p>Open a report on GitHub, in English or Hungarian: what you did, what you expected, what came instead, and your camera and graphics card. It needs a free GitHub account.</p></div>
+<div><h3>3. Look before you attach</h3><p>Reports on GitHub are public. The ZIP leaves out your name and folders, but it holds the names of photo files, and crash files can hold small parts of the program’s memory. You can also write without it.</p></div></div>
+<div class="buttons"><a class="button" href="https://github.com/siposcsaba89/pixellight-releases/issues/new">Report a problem</a><a class="button quiet" href="https://github.com/siposcsaba89/pixellight-releases/issues">See known problems</a></div>
+<p class="note">Ideas and wishes are welcome there too.</p>
+</div></section>
+<section id="questions"><div class="wrap">
+<h2>Questions</h2>
+<details><summary>Does it cost anything?</summary><p>No. The beta is free, also for paid photo work. You may not pass it on, so please share the link to this page instead. Later versions can have another licence.</p></details>
+<details><summary>Is the source code open?</summary><p>Not at the moment. The page has only the installers.</p></details>
+<details><summary>What happens to my photos if I remove it?</summary><p>Nothing. Your photos, your edits and your presets stay. On Windows you are asked whether the settings and caches should go too.</p></details>
+<details><summary>How do I get new versions?</summary><p>PixelLight can tell you when there is one, if you allow it. You download and install it yourself, and your edits stay.</p></details>
+<details><summary>How do I know that the download is complete?</summary><p>Beside each file is another one that ends in .sha256. It holds a checksum that you can compare. The download page explains how.</p></details>
+</div></section>
 </main>
-<footer class="band">
+<footer><div class="wrap">
 <p>Free to use on your own devices, also for paid photo work. <a href="https://github.com/siposcsaba89/pixellight-releases/blob/main/LICENCE.txt">Read the licence</a></p>
-<p>The photos in the pictures are by Csaba Sipos.</p>
-<p>© 2026 Csaba Sipos</p>
-</footer>
+<p>© 2026 Csaba Sipos. The photos on this page are his own and may not be used elsewhere.</p>
+</div></footer>
+<script>
+for (const input of document.querySelectorAll('.pull input'))
+    input.addEventListener('input', () => input.parentElement.style.setProperty('--at', input.value + '%'));
+</script>
 </body>
 </html>
