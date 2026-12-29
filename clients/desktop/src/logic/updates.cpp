@@ -14,7 +14,9 @@ namespace desktop
 namespace
 {
 constexpr std::string_view DIGITS = "0123456789";
-constexpr std::string_view LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+constexpr std::string_view WORD = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-";
+constexpr std::string_view HOST = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-";
+constexpr std::string_view PATH = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-_~/+?=#";
 constexpr std::string_view SCHEME = "https://";
 constexpr std::string_view RELEASES = "https://github.com";
 constexpr size_t LONGEST_VERSION = 64;
@@ -56,7 +58,6 @@ std::optional<uint64_t> readNumber(std::string_view text)
 
 std::optional<Version> readVersion(std::string_view text)
 {
-    static const std::string WORD = std::string(DIGITS) + std::string(LETTERS) + "-";
     if (text.size() > LONGEST_VERSION)
         return std::nullopt;
     if (const size_t plus = text.find('+'); plus != text.npos)
@@ -135,8 +136,6 @@ bool looksForUpdates(std::string_view version)
 
 std::optional<std::string> siteOf(std::string_view address)
 {
-    static const std::string HOST = std::string(DIGITS) + std::string(LETTERS) + ".-";
-    static const std::string PATH = HOST + "_~/+?=#";
     if (!address.starts_with(SCHEME) || address.size() > LONGEST_ADDRESS)
         return std::nullopt;
     address.remove_prefix(SCHEME.size());

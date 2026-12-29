@@ -151,10 +151,16 @@ void UpdateTasks::finish(const Found & found)
     if (m_found)
     {
         const std::string & skipped = m_shared.settings.now().updates.skipped_version;
-        m_is_unannounced = !is_wanted && isAllowed().value_or(false) && (skipped.empty() || isNewer(m_found->version, skipped));
+        m_is_unannounced = !is_wanted && isAllowed().value_or(false) && skipped != m_found->version && !isNewer(skipped, m_found->version);
     }
-    else if (is_wanted)
-        m_answer_key = "updates.newest";
+    else
+    {
+        m_is_unannounced = false;
+        if (m_offer == Offer::Version)
+            m_offer = Offer::None;
+        if (is_wanted)
+            m_answer_key = "updates.newest";
+    }
     m_shared.redraw();
 }
 
