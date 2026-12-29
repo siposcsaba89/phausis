@@ -79,9 +79,34 @@ struct Pictures
 };
 }
 
+static void takeTouchPictures(Application & application, Script & script, const Pictures & pictures)
+{
+    using Id = model::ParamId;
+    constexpr float TABLET = 1.5f;
+    Gallery & gallery = application.gallery();
+    application.drawToImage(model::Size{1746, 1166}, TABLET);
+    script.waitUntil([&] { return gallery.folder().has_value(); });
+    application.explorer().toggleSubfolders();
+    script.waitUntil([&] { return gallery.count() > 0; });
+    pictures.save("tablet_gallery");
+    pictures.open("DSC_1561.NEF");
+    pictures.set({{Id::exposure, 0.3f}, {Id::highlights, -45.0f}, {Id::shadows, 40.0f}, {Id::vibrance, 15.0f}});
+    pictures.save("tablet_editor");
+    script.key(SDLK_G);
+    pictures.select("DSC_1561.NEF");
+    application.drawToImage(model::Size{1166, 1746}, TABLET);
+    script.key(SDLK_SPACE);
+    pictures.save("tablet_large");
+}
+
 int takeManualPictures(Application & application, Script & script, const std::filesystem::path & folder)
 {
     using Id = model::ParamId;
+    if (application.shared().settings.now().layout == "touch")
+    {
+        takeTouchPictures(application, script, {application, script, folder});
+        return 0;
+    }
     const Pictures pictures{application, script, folder};
     Gallery & gallery = application.gallery();
     FolderTree & tree = application.explorer().tree();
@@ -147,9 +172,10 @@ int takeManualPictures(Application & application, Script & script, const std::fi
     pictures.save("export", application.dialogs().document().QuerySelector("#dialog"));
     script.key(SDLK_ESCAPE);
     script.key(SDLK_G);
-    pictures.select("IMG_5635.CR3");
+    gallery.sort({core::SortBy::Name, false});
+    script.settle();
     script.goToFirstPhoto();
-    pictures.select("IMG_5635.CR3");
+    pictures.select("DSC_1561.NEF");
     script.move({});
     pictures.save("gallery");
     pictures.select("DSC_1883.NEF");

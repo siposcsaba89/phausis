@@ -19,6 +19,8 @@
 <li><a href="#export">Exporting</a></li>
 <li><a href="#screen">Colours on the screen</a></li>
 <li><a href="#settings">Settings</a></li>
+<li><a href="#tablet">On an Android tablet</a></li>
+<li><a href="#linux">On Linux</a></li>
 <li><a href="#ai">AI programs</a></li>
 <li><a href="#keys">Keys</a></li>
 <li><a href="#cameras">Which cameras work</a></li>
@@ -31,7 +33,7 @@
 <main>
 <h1>Phausis RAW user manual</h1>
 <p class="lead">Phausis RAW develops the raw photos of your camera and keeps them in order. This manual shows where to start and which steps are worth knowing.</p>
-<p class="note">This is a <b>beta version</b>. It has been tried on few computers and with few cameras, so expect mistakes. Keep a second copy of important photos, as you should with any program. If something goes wrong, tell the person you got Phausis from.</p>
+<p class="note">This is a <b>beta version</b>. It has been tried on few computers and with few cameras, so expect mistakes. Keep a second copy of important photos, as you should with any program. If something goes wrong, <a href="#report">please tell me</a>.</p>
 
 <h2 id="start">First steps</h2>
 <p>Five minutes are enough for the first finished photo.</p>
@@ -47,7 +49,7 @@
 <figure>
 <div class="picture">
 <img src="pictures/en/gallery.jpg" width="1600" height="1000" alt="The gallery: folders on the left, photos in the middle, the data of the selected photo on the right">
-<i style="left:77.3%;top:8%">1</i><i style="left:12.6%;top:9.5%">2</i><i style="left:20.4%;top:14%">3</i><i style="left:62%;top:9.2%">4</i><i style="left:97%;top:10.3%">5</i><i style="left:33%;top:97.6%">6</i><i style="left:73.9%;top:8%">7</i><i style="left:87.4%;top:8%">8</i>
+<i style="left:74.8%;top:6.9%">1</i><i style="left:12.6%;top:9.5%">2</i><i style="left:59.1%;top:18%">3</i><i style="left:39.8%;top:12.9%">4</i><i style="left:97%;top:10.3%">5</i><i style="left:33%;top:97.6%">6</i><i style="left:71.4%;top:6.9%">7</i><i style="left:87.4%;top:6.9%">8</i>
 </div>
 <ol class="legend">
 <li>Open a folder</li>
@@ -64,7 +66,7 @@
 <figure>
 <div class="picture">
 <img src="pictures/en/editor.jpg" width="1600" height="1000" alt="The editor: the photo on the left, the panel with the settings on the right">
-<i style="left:75%;top:10%">1</i><i style="left:75%;top:25.6%">2</i><i style="left:75%;top:36.6%">3</i><i style="left:75%;top:57.6%">4</i><i style="left:38.6%;top:90%">5</i><i style="left:58.4%;top:90%">6</i><i style="left:63.1%;top:8%">7</i><i style="left:79.1%;top:3.4%">8</i>
+<i style="left:75%;top:10%">1</i><i style="left:75%;top:25.6%">2</i><i style="left:75%;top:36.6%">3</i><i style="left:75%;top:57.6%">4</i><i style="left:38.6%;top:90%">5</i><i style="left:58.4%;top:90%">6</i><i style="left:58.3%;top:6.9%">7</i><i style="left:79.6%;top:6.9%">8</i>
 </div>
 <ol class="legend">
 <li>Histogram: dark parts on the left, bright ones on the right</li>
@@ -83,8 +85,8 @@
 <p>Your edits are saved by themselves, in a small file next to the photo. For <code>IMG_1234.CR2</code> it is <code>IMG_1234.CR2.phausis.json</code>. It also holds the stars, the flag and all steps, so undo still works after a restart.</p>
 <ul>
 <li><b>Backup:</b> copy the whole folder of photos, including the files that end in <code>.phausis.json</code>. For your presets and the rest, see <a href="#backup">below</a>.</li>
-<li><b>Moving and renaming:</b> do it in Phausis. Then the edits and the camera’s JPEG go along. In Explorer you would have to take the <code>.phausis.json</code> file with the photo yourself.</li>
-<li><b>Folders that can’t be written to,</b> such as a locked card: the edits are kept in <code>%LOCALAPPDATA%\Phausis\edits</code> instead.</li>
+<li><b>Moving and renaming:</b> do it in Phausis. Then the edits and the camera’s JPEG go along. In another program you would have to take the <code>.phausis.json</code> file with the photo yourself.</li>
+<li><b>Folders that can’t be written to,</b> such as a locked card: the edits are kept in the folder <code>edits</code> of <a href="#places">the settings</a> instead.</li>
 </ul>
 <p>Updating Phausis leaves your photos, edits and settings alone. Uninstalling does too, but on Windows it asks at the end whether to delete the settings, logs and caches as well. On Linux, <code>uninstall.sh --purge</code> does that. Photos, edits, presets and looks always stay.</p>
 <h3 id="backup">Backing up presets, looks and settings</h3>
@@ -100,7 +102,7 @@
 <p>Press <kbd>1</kbd> to <kbd>5</kbd> to give a photo stars, <kbd>0</kbd> to take them away, <kbd>P</kbd> to flag it as a pick and <kbd>X</kbd> to reject it. <kbd>U</kbd> removes the flag. Rejecting deletes nothing. Phausis also shows the stars that programs such as Lightroom or darktable have saved in an <code>.xmp</code> file next to the photo, until you edit or mark the photo here, and it never changes those files.</p>
 <p class="tip">After an outing, go through the photos once with the arrow keys and use only <kbd>P</kbd> and <kbd>X</kbd>. Then show only the picks and start editing there.</p>
 <h3>One photo large</h3>
-<p>Press <kbd>Space</kbd> to see the selected photo over the whole window, or point at it and click the button with the two arrows. The arrow keys go to the other photos, and stars and flags work with the same keys as in the gallery or with a click in the bar below. The bar shows the place among the photos, the name and the folder. <kbd>I</kbd> adds the date, the exposure, the camera and the lens. Above it is a filmstrip with the photos around this one: click one to go there, or hide it with <kbd>F</kbd>. The photos stay in their places meanwhile, also when one no longer fits the filter. <b>Gallery</b> at the top left, <kbd>Space</kbd> or <kbd>Esc</kbd> leads back, <kbd>Enter</kbd> opens the photo for editing.</p>
+<p>Press <kbd>Space</kbd> to see the selected photo over the whole window, or point at it and click the button with the two arrows. The arrow keys go to the other photos, and stars and flags work with the same keys as in the gallery or with a click in the bar below. The bar shows the place among the photos, the name and the folder. <kbd>I</kbd> adds the date, the exposure, the camera and the lens. Above it is a filmstrip with the photos around this one: click one to go there, or hide it with <kbd>F</kbd>. The mouse wheel scrolls it without changing the large photo, and the slider in the bar sets its size. The photos stay in their places meanwhile, also when one no longer fits the filter. <b>Gallery</b> at the top left, <kbd>Space</kbd> or <kbd>Esc</kbd> leads back, <kbd>Enter</kbd> opens the photo for editing.</p>
 <p>You see the picture that the camera has stored in the photo. It can differ a little from the one in the editor. A photo that you have edited appears with your edits and has a small pencil beside its name. While Phausis calculates it, you see a small preview, and a sign says so.</p>
 <p>To judge the sharpness, click the photo or press <kbd>Z</kbd> to see it at 100%, and drag it to move. The wheel zooms in steps. To see one part as large as possible, hold <kbd>Shift</kbd> and drag a frame around it. <kbd>Esc</kbd> cancels the frame. The place stays when you go to the next photo, so you can compare similar photos. A small map in the corner shows which part you see. Click or drag in it to go somewhere else, or hide it with <kbd>M</kbd>. If the camera has stored only a small picture, Phausis calculates the sharp one, and the colours can change a little. The button with the arrow and the line makes Phausis go to the next photo as soon as you give stars or a flag.</p>
 <p>A right click on the photo opens the same menu as in the gallery. Everything you do here, such as renaming, exporting or pasting settings, is done to the shown photo only, even if others are selected in the gallery. After <kbd>Delete</kbd> you see the next photo. Point at the top edge to see the buttons that minimize, maximize and close the window.</p>
@@ -150,7 +152,7 @@
 <h3>Before you format the card</h3>
 <p>Each copy is read again and compared with what came from the camera, and nothing in the camera or on the card is changed or deleted. Nevertheless, <b>look at the imported photos before you format a card</b>, and check the number of files: videos are copied only when you switch it on, and other files never.</p>
 <p>The file names and the date a photo was taken stay the same. Only in a folder that you have chosen on Android does the “modified” date of the file become the day of copying.</p>
-<p class="note">The import is new in this beta and has so far been checked only with simulated cameras, not yet with a real camera or card. Keep the card until you have seen your photos on the computer.</p>
+<p class="note">The import is new in this beta and has been tried with one real camera, a Canon EOS 77D on Linux. Other cameras and cards were only simulated. Keep the card until you have seen your photos on the computer.</p>
 
 <h2 id="develop">Developing a photo</h2>
 <figure class="panel"><img src="pictures/en/panel.jpg" width="386" height="1654" alt="The panel with all sections from the profile to the details"></figure>
@@ -230,6 +232,28 @@
 <h3 id="updates">New versions</h3>
 <p>An installed Phausis asks you once whether it may look for new versions. A copy without this setting never looks. Until you say yes, it does not look by itself. After that it reads a small file from GitHub at most once a day and tells you when there is something newer. A button opens the page of the new version in your browser, and Phausis never downloads or installs anything by itself.</p>
 <p>The request contains no photos, names or settings. GitHub sees the internet address (IP address) of your connection, as with any web page. To turn it off, switch off <b>Look for new versions</b> in the settings under <b>General</b>. <b>Check now</b> beside it looks once, also when it is switched off.</p>
+
+<h2 id="tablet">On an Android tablet</h2>
+<p class="note">Phausis for Android is an <b>experiment</b>. It has been tried on one tablet and one phone. It needs Android 12 and a graphics chip with Vulkan 1.1. It is made for tablets. It also starts on phones, but some things are cramped there.</p>
+<p>It is the same program with the same tools, but the layout is made for fingers. When you open a folder, Android asks whether Phausis may use it. The edits are saved beside your photos there too, so begin with copies.</p>
+<ul>
+<li><b>Gallery:</b> a tap shows a photo large. Hold a finger on a photo to select it, then tap others to add them. What you can do with them is at the bottom.</li>
+<li><b>One photo large:</b> swipe over the photo to go to the next one. The filmstrip scrolls under your finger without changing the large photo, and a tap picks one. The slider above it sets its size, separately for the tablet held upright and sideways.</li>
+<li><b>Zoom:</b> use two fingers or a double tap. The button at the top shows the zoom and leads back to the whole photo.</li>
+<li><b>Edit:</b> the names of the tools are at the edge. A tap opens one, and a second tap closes it. Drag anywhere on the row of a slider to move it. A double tap sets it back.</li>
+<li><b>Back</b> always goes one step back, also with the gesture of Android.</li>
+<li><b>Export:</b> the photos go into “Pictures/Phausis”. <b>Share</b> hands them to another app.</li>
+</ul>
+<figure><img src="pictures/en/tablet_editor.jpg" width="1746" height="1166" alt="The editor on a tablet, with the names of the tools at the edge"></figure>
+<figure class="dialog"><img src="pictures/en/tablet_large.jpg" width="1166" height="1746" alt="A photo large on an upright tablet, with the filmstrip, flags and stars below it"></figure>
+<p>With a keyboard and a mouse, you can switch to the layout of the computer: in the settings under <b>General</b>, set <b>Layout</b> to <b>Computer</b>. <b>Fingers</b> brings the other one back. An external monitor has not been tried yet.</p>
+<p>The app has no search for new versions. Before you remove it, <a href="#backup">back up your work</a>, because Android deletes the app’s settings and presets with it.</p>
+
+<h2 id="linux">On Linux</h2>
+<p>Phausis needs Ubuntu 24.04 or a distribution that is as new or newer, and a graphics card or chip with Vulkan 1.2. To install it, open a terminal in the folder of the downloaded file:</p>
+<p><code>sh Phausis-VERSION-linux-x64.sh</code></p>
+<p>Put the version of your file in place of VERSION. It installs Phausis for you alone, in <code>~/.local/opt/phausis</code>, and adds it to the menu of your programs. No administrator rights are needed. For a newer version, run the new file in the same way. To remove Phausis, run <code>sh ~/.local/opt/phausis/uninstall.sh</code>, with <code>--purge</code> to delete the settings, logs and caches too.</p>
+<p>A camera appears in the import when your desktop can open it, as KDE and GNOME usually do. If it doesn’t appear, put the card into a card reader.</p>
 
 <h2 id="ai">AI programs</h2>
 <p>An AI program on your computer can sort and edit your photos with Phausis if it supports MCP, a common way of connecting such programs. <b>Nothing is connected until you do it yourself,</b> and then the AI program gets only the folders that you allow. The file <code>connect-ai-programs.txt</code> in the program folder explains the steps.</p>
@@ -335,7 +359,7 @@
 <h3>Windows warns about the installer</h3>
 <p>The installer isn’t signed, so Windows says that it protected your PC. Click <b>More info</b> and then <b>Run anyway</b>, but only if you got the file from someone you trust.</p>
 <h3>Phausis doesn’t start</h3>
-<p>Phausis needs 64-bit Windows 10 or 11 and a graphics card or chip with Vulkan. If a window says “Phausis cannot start”, install the newest driver from the site of its maker (NVIDIA, AMD or Intel) and restart the computer. So far Phausis has been tested only on an NVIDIA GeForce GTX 1080. If an AI program has just used Phausis, close it and wait two minutes.</p>
+<p>Phausis needs 64-bit Windows 10 or 11, or <a href="#linux">Linux</a>, and a graphics card or chip with Vulkan 1.2. If a window says “Phausis cannot start”, install the newest driver from the site of its maker (NVIDIA, AMD or Intel) and restart the computer. So far Phausis has been tried on computers with an NVIDIA GeForce GTX 1080 and an Intel Arc Pro 140T, but not with AMD graphics. If an AI program has just used Phausis, close it and wait two minutes.</p>
 <h3>A photo doesn’t open</h3>
 <p>See whether your camera is in the list <a href="#cameras">above</a>. If it is, and other photos of it open, the file is probably damaged: copy it from the card again. If none of them open, make a problem report with the photo, see below.</p>
 <h3>The camera doesn’t appear in the import</h3>
@@ -346,8 +370,8 @@
 <p>Did something go wrong, or did Phausis close by itself? Click the <b>?</b> button at the top right, then <b>Problem report…</b>. Phausis writes one ZIP file to the desktop. It contains notes of what the program did in its last starts, crash files if there are any, the settings, and data of the computer such as the graphics card. Your name, the name of the computer and your folders are replaced in the texts, but file names stay. Crash files can contain small parts of the program’s memory. If a certain photo makes trouble, you can add it too.</p>
 <p>Nothing of the report is sent. Look into the file if you like. The button <b>Open the page</b> brings you to <a href="https://siposcsaba89.github.io/phausis-releases/feedback.html">the page for problems and ideas</a>, which already knows your version, system and graphics card. Write there what you were doing when the problem came. Everything on it is public, so add the file only if everybody may see what is in it, above all your photo.</p>
 <p>You have an idea, or something is missing? The <b>?</b> button also has <b>Tell us what you think…</b>.</p>
-<h3>Where the settings are</h3>
-<p>In <code>%LOCALAPPDATA%\Phausis</code>. Type this into the address line of Explorer. If you delete <code>settings.json</code> while Phausis is closed, it starts with its original settings. Don’t delete the folders <code>edits</code>, <code>presets</code> and <code>looks</code>.</p>
+<h3 id="places">Where the settings are</h3>
+<p>On Windows in <code>%LOCALAPPDATA%\Phausis</code>. Type this into the address line of Explorer. On Linux in <code>~/.local/share/Phausis</code>. If you delete <code>settings.json</code> while Phausis is closed, it starts with its original settings. Don’t delete the folders <code>edits</code>, <code>presets</code> and <code>looks</code>.</p>
 
 <h2 id="credits">Photos in this manual</h2>
 <p>The photos in the pictures come from raw.pixls.us, a collection of sample files. Their authors have released them under the licence <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>. Some have been edited for the pictures.</p>

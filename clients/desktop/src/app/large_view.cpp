@@ -349,7 +349,7 @@ void LargeView::placeFilms()
     const float dp = context.GetDensityIndependentPixelRatio(), width = float(context.GetDimensions().x);
     if (isUpright() && width >= SMALLEST_TABLET * dp)
     {
-        float room = float(context.GetDimensions().y) - m_document->GetElementById("large")->QuerySelector(".large-head")->GetOffsetHeight();
+        float room = float(context.GetDimensions().y) - m_document->QuerySelector("#large .large-head")->GetOffsetHeight();
         for (int i = 0; i < m_films->GetNumChildren(); ++i)
             room -= m_films->GetChild(i)->IsVisible() ? m_films->GetChild(i)->GetOffsetHeight() : 0.0f;
         below = std::round(std::clamp((room - width / USUAL_SHAPE) / 3.0f, 0.0f, MOST_ROOM_BELOW * dp));

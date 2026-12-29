@@ -42,7 +42,7 @@ People download Phausis from https://github.com/siposcsaba89/phausis-releases, w
 
 After the private release has worked, the job `publish-public` of each workflow runs `tools/public_release/publish.sh`. It
 
-1. makes the release `vVERSION` there, or adds its files when the other system was first: the installer and its SHA-256 file, never the debug files,
+1. makes the release `vVERSION` there, or adds its files when another system was first: the installer and its SHA-256 file, never the debug files,
 2. then changes its own entry in `latest.json` there. An older version never replaces a newer one.
 
 The text of the release is `release/notes/VERSION.md`, such as `release/notes/1.0.0-beta.2.md`, or `release/notes/default.md` without such a file. It has to be in the
@@ -75,7 +75,21 @@ secret, and choose "Re-run failed jobs".
 
 The commits for `latest.json` name `github-actions[bot]` as author and committer, so your address doesn't get into them. The releases show your account as their author.
 
+**The Android app** is not made by a workflow, because its key is only on the owner's computer. After `build_app.sh --release`, with the version of the release, copy the
+`-android.apk` and its `.sha256` into a folder of the repository, such as `installer-android`, and run
+`PUBLIC_REPOSITORY=siposcsaba89/phausis-releases bash tools/public_release/publish.sh android VERSION installer-android`.
+
 To try the script without GitHub: `bash tools/public_release/test_publish.sh`. It needs `jq`.
+
+## winget
+
+After a release `python tools/winget/make.py VERSION Phausis-VERSION-setup.exe FOLDER` writes the manifest, on Windows. It needs the installer that is in the public
+repository, not another build of it, because of the SHA-256.
+
+1. `winget validate FOLDER`
+2. `winget settings --enable LocalManifestFiles` once, as administrator. Then `winget install --manifest FOLDER`, and again with `--location "D:\some folder"`.
+3. Send it to https://github.com/microsoft/winget-pkgs as a pull request, in `manifests/c/CsabaSipos/PhausisRAW/VERSION`. The identifier `CsabaSipos.PhausisRAW` cannot be
+   changed easily afterwards. The request is public, so commit with the no-reply address of GitHub.
 
 ## Version numbers
 

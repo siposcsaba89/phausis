@@ -12,7 +12,11 @@ Written on 2026-12-29, after two days of work on Linux on the same computer. Rea
 - Update notice, removal of the settings when uninstalling, licence of the beta, publishing to a public repository, public page with a feedback page.
 - Licences: ScanCode and a comparison with eight open projects found nothing unknown. CVLight has no GPL text any more, and the parts from the Adobe DNG SDK carry its notice.
 
-**None of this was ever built on Windows.** Expect small faults of the compiler.
+In the evening of 2026-12-29 Windows built it on the owner's laptop (Intel Arc Pro 140T), the program ran there and all tests passed. The list below under "What to
+test on Windows" has not been gone through.
+
+After that came, on Linux: the filmstrip scrolls with the wheel, a touchpad and a finger and has a slider for its size; the upright large view has the strip, flags and stars in
+one place; the manual has parts for tablets and Linux and new pictures; the release script takes the APK; `tools/winget/make.py` writes the manifest for winget.
 
 ## First steps
 
@@ -32,7 +36,7 @@ Written on 2026-12-29, after two days of work on Linux on the same computer. Rea
 
 Use copies of photos.
 
-- [ ] It builds, and all tests pass once.
+- [x] It builds, and all tests pass once (laptop, 2026-12-29). Again on this computer.
 - [ ] The installer: normal, and with `/DIR="D:\some folder"`, which is what `winget --location` uses. Then an update over it, and the removal with and without the settings.
 - [ ] Start and close three times: the window must not move, and a maximised one must come back maximised (`TitleBar::install` in `system_windows.cpp` was changed without a Windows build).
 - [ ] The new icon in the start menu, the taskbar and the title bar.
@@ -47,11 +51,10 @@ Use copies of photos.
 | Everything above on Windows | Owner and Claude |
 | Tablet, and a monitor on the S25 or the tablet. The layout is chosen in the settings | Owner |
 | The permanent key for Android, with two backups. Never in git or in a chat | Owner and Claude |
-| Manual: new pictures (`tools/manual_pictures.py`), Linux and Android parts, the sentence about the GTX 1080 | Claude |
-| Release texts in `release/notes` | Claude |
-| The APK in `tools/public_release/publish.sh` and on the page, marked as an experiment | Claude |
+| Read the release text `release/notes/1.0.0-beta.2.md`, and the new parts of the manual | Owner |
+| Sign the app for the release with the permanent key and publish it ("The Android app" in `release.md`) | Owner and Claude |
 | A runner for Linux ("The runner on Linux" in `release.md`) | Owner and Claude |
-| Manifest for winget. It is sent in after the release, because it needs the public download | Claude |
+| Manifest for winget ("winget" in `release.md`). It is sent in after the release, because it needs the public download | Claude |
 | Variable `PUBLIC_REPOSITORY` = `siposcsaba89/phausis-releases` in this repository, then GitHub Pages in the public one | After the owner's yes |
 | All tests once | Claude |
 | The owner reads the page in both languages and says yes to the release | Owner |
@@ -75,5 +78,6 @@ Nothing here is needed on Windows.
 - `~/projects/pixellight-samples/77d`: 24 copies of the owner's photos. The originals are on the Windows drive.
 - `~/projects/pixellight-worktrees/rename`: the second work folder, with the last test app for Android and the preview of the public page. Both can be built again:
   `clients/android/build_app.sh`, and `python tools/public_page/make.py <folder>`.
+- `~/phausis-release`: the work folder of the container that builds the Linux installer.
 - `~/tools`: the Android tools, and the key for test apps, which is also in `D:\Projects\PixelLight_handover\android-debug-key`.
 - `Phausis.desktop` and icons in `~/.local/share`: the entry in the start menu for the test build.

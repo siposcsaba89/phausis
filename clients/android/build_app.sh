@@ -83,10 +83,11 @@ if [ "$is_release" ]; then
     result=Phausis-$name-trial-key.apk
     if [ -f "$here/release-key.sha256" ]; then
         [ "$signer" = "$(cat "$here/release-key.sha256")" ] || { echo "Signed with another key than release-key.sha256 says"; rm "$work/Phausis.apk"; exit 1; }
-        result=Phausis-$name.apk
+        result=Phausis-$name-android.apk
     fi
     mv "$work/Phausis.apk" "$work/$result"
     rm -f "$work/Phausis.apk.idsig"
+    (cd "$work" && sha256sum "$result" > "$result.sha256")
     "$(dirname "$strip")/llvm-objcopy" --only-keep-debug --compress-debug-sections "$library" "$work/libphausis-$name.debug"
     ls -l "$work/$result" "$work/libphausis-$name.debug"
     echo "Phausis $name, versionCode $code, key $signer"

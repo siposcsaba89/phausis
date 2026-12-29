@@ -2421,6 +2421,7 @@ the program. F1 and the button with the question mark open the page in the langu
 
   The photos are the CC0 files in the credits at the end of the pages (`data-photo` is the folder and name in the pictures). Missing ones are downloaded, together
   374 MB. They stand in `\Photos` and `\Fotók` of the drive while it runs, because paths are visible in the window, also those behind a `subst` drive.
+  On Linux it needs `bwrap` and a display such as Xvfb. `MANUAL_LANGUAGE=en` makes only one language. It starts the program a second time with the touch layout for the pictures of a tablet.
 - `dev/manual_pictures.cpp` says what is on each picture. The numbers are in the pages, in percent of the picture: check them when buttons have moved.
 - The lists of cameras were checked with the program on 2026-12-24: the headers of 77 CC0 files of other CR2, ARW and ORF cameras, and five of them completely
   (EOS 6D, 80D, 1100D, ILCE-6000, E-M10). The CR2 cameras were done again later that day, see "More Canon cameras with CR2".

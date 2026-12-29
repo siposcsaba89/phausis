@@ -260,7 +260,7 @@ def page(d):
 <div class="three">
 <div><h3>Windows</h3><p>{g('win')}</p></div>
 <div><h3>Linux</h3><p>{g('linux')}</p><code>sh Phausis-<span data-version>{g('ver')}</span>-linux-x64.sh</code><p>{g('linux2')}</p></div>
-<div><h3>Android</h3><p>{g('android')}</p></div>
+<div><h3>Android</h3><p>{g('android')}</p><p><a href="{R}/releases">{g('b_rel')}</a></p></div>
 </div>
 <div class="buttons"><a class="button" href="{R}/releases" data-get>{g('b_rel')}</a><a class="button quiet" href="{R}/releases">{g('b_all')}</a></div>
 <p class="note"><span data-sum></span> {g('n_dl2')}</p>

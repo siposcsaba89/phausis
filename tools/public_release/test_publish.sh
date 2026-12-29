@@ -80,7 +80,8 @@ start()
 publish()
 {
     local folder=$root/$1-$2 name=Phausis-$2-linux-x64.sh
-    [ "$1" = linux ] || name=Phausis-$2-setup.exe
+    [ "$1" != windows ] || name=Phausis-$2-setup.exe
+    [ "$1" != android ] || name=Phausis-$2-android.apk
     mkdir -p "$folder"
     echo "$1 $2" > "$folder/$name"
     (cd "$folder" && sha256sum "$name" | sed 's/$/\r/' > "$name.sha256")
@@ -108,6 +109,12 @@ for order in "windows linux" "linux windows"; do
     check test "$(jq -cS . "$FAKE/latest.json")" = "{\"beta\":{\"linux\":{\"page\":\"$page\",\"version\":\"1.0.0-beta.2\"},\"windows\":{\"page\":\"$page\",\"version\":\"1.0.0-beta.2\"}},\"format\":1}"
     refused grep -qE -- '--target|--generate-notes' "$FAKE/calls"
 done
+
+start "the app comes to the other two"
+for system in windows linux android; do publish $system 1.0.0-beta.2; done
+check test -f "$FAKE/releases/v1.0.0-beta.2/Phausis-1.0.0-beta.2-android.apk"
+check test "$(ls "$FAKE/releases/v1.0.0-beta.2" | wc -l)" = 6
+latest '[.beta.windows.version, .beta.linux.version, .beta.android.version]' '["1.0.0-beta.2","1.0.0-beta.2","1.0.0-beta.2"]'
 
 start "versions"
 publish linux 1.0.0-beta.10

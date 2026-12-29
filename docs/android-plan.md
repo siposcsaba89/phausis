@@ -520,7 +520,7 @@ because SDL refuses to start with others. After `cmake` has configured the folde
 sh clients/android/build_app.sh <repository>/build/release-android E:/tools/android-debug-key
 ```
 
-**To give away** there is a second variant, in `app-release/Phausis.apk`:
+**To give away** there is a second variant, `app-release/Phausis-VERSION-android.apk` with its `.sha256`, or `-trial-key.apk` while there is no `release-key.sha256`:
 
 ```sh
 export PHAUSIS_KEY_FILE=... PHAUSIS_KEY_ALIAS=... PHAUSIS_KEY_PASSWORD_FILE=...

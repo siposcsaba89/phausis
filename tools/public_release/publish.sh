@@ -8,7 +8,7 @@ fail()
     exit 1
 }
 
-[ $# = 3 ] || fail "Usage: publish.sh windows|linux VERSION FOLDER, the folder relative to the repository"
+[ $# = 3 ] || fail "Usage: publish.sh windows|linux|android VERSION FOLDER, the folder relative to the repository"
 system=$1
 version=$2
 folder=$3
@@ -26,7 +26,8 @@ fi
 case $system in
     windows) installer=Phausis-$version-setup.exe ;;
     linux) installer=Phausis-$version-linux-x64.sh ;;
-    *) fail "The system has to be windows or linux" ;;
+    android) installer=Phausis-$version-android.apk ;;
+    *) fail "The system has to be windows, linux or android" ;;
 esac
 kind=final
 [[ $version == *-* ]] && kind=beta
