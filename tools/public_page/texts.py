@@ -47,8 +47,8 @@ ENGLISH = {
     'other': 'hu',
     'otherfile': 'hu.html',
     'othername': 'Magyar',
-    'tag': 'a light raw developer',
-    'desc': 'Phausis RAW is a free, light raw developer for Windows, Linux and Android tablets. Beta, made by one person.',
+    'tag': 'a small, fast raw photo editor',
+    'desc': 'Phausis RAW is a free, small and fast raw photo editor for Windows, Linux and Android. Beta, made by one person.',
     'nav': [
         ('cameras', 'Cameras'),
         ('how', 'How it works'),
@@ -203,8 +203,8 @@ HUNGARIAN = {
     'other': 'en',
     'otherfile': 'index.html',
     'othername': 'English',
-    'tag': 'könnyű RAW-előhívó',
-    'desc': 'A Phausis RAW ingyenes, könnyű RAW-előhívó Windowsra, Linuxra és androidos táblagépekre. Béta, egy ember készíti.',
+    'tag': 'kicsi, gyors RAW-képszerkesztő',
+    'desc': 'A Phausis RAW ingyenes, kicsi és gyors RAW-képszerkesztő Windowsra, Linuxra és Androidra. Béta, egy ember készíti.',
     'nav': [
         ('cameras', 'Fényképezőgépek'),
         ('how', 'Hogyan működik'),
