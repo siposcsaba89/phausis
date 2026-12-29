@@ -192,6 +192,13 @@ void checkGroups(Application & application, Script & script, Report & report, co
         window.selected() == "a b c d", window.selected());
     window.press(SDLK_B);
     report.check("closing keeps only the photo on top selected", window.cards() == "a(4) e" && window.selected() == "a", window.cards());
+    Rml::Element * card = application.ui().gallery().elementOf(gallery.entries()[0]);
+    const Rml::Vector2f corner = card->GetAbsoluteOffset(Rml::BoxArea::Border);
+    script.startDrag({corner.x - 6.0f, corner.y + 20.0f}, script.middleOf(card));
+    script.release(script.middleOf(card));
+    script.settle();
+    report.check("a frame over a closed group is like a click on it", window.selected() == "a" && window.cards() == "a(4) e" &&
+        gallery.selectionWithGroups().size() == 4, window.selected());
 
     const auto sharpest = [&] {
         Rml::Element * card = application.ui().gallery().elementOf(gallery.entries()[0]);

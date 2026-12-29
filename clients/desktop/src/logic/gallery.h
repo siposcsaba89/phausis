@@ -193,6 +193,14 @@ public:
     void selectAll();
     /// Does nothing when the day has changed meanwhile.
     void selectDay(const PhotoDay & day, bool keeps_others);
+    struct Selected
+    {
+        PhotoSelection photos;
+        int tile = -1;
+    };
+    Selected selected() const;
+    void restore(const Selected & before);
+    void selectSince(const Selected & before, const std::vector<int> & photos, bool keeps_others);
     /// Of the current photo, among the entries. Empty at the end.
     std::optional<int> neighbour(int step) const;
 
@@ -265,6 +273,7 @@ private:
     void loadLook(int photo);
     void schedule();
     void leaveTile();
+    void change(const Selected & selected);
 
     core::Workspace & m_workspace;
     Callbacks m_callbacks;

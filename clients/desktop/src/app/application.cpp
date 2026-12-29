@@ -528,7 +528,7 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
     {
         if (m_prepared)
             wait = std::min(wait, m_hold_until - now());
-        else if (m_reasons.any() || shownView().isAnimated() || m_touch->isRunningOn())
+        else if (m_reasons.any() || shownView().isAnimated() || m_touch->isRunningOn() || m_ui->gallery().isFrameScrolling())
             wait = 0.0;
         else
         {
@@ -602,6 +602,8 @@ bool Application::step(std::chrono::duration<double, std::milli> longest_wait)
         m_touch->runOn();
         m_reasons.add(DrawReason::Pointer);
     }
+    if (!m_prepared && m_ui->gallery().isFrameScrolling())
+        m_reasons.add(DrawReason::Pointer);
     if (!m_prepared && (m_flow->hasNewPicture() || m_flow->hasSmallPictures()))
         m_reasons.add(DrawReason::Picture);
     if (isWaitingForPhoto())
@@ -1262,6 +1264,7 @@ void Application::handleMotion(SDL_Event & event)
         m_curve->move(m_ui->pointerOnCurve(pointer.x, pointer.y));
     else if (m_editor->isChanging())
         m_editor->moveSlider(m_ui->pointerOnSlider(pointer));
+    m_ui->gallery().moveFrame(pointer);
     const model::Point point = pointOnPhoto(pointer);
     for (PhotoTool * tool : m_photo_tools)
         if (tool->isDragging())
@@ -1286,6 +1289,7 @@ void Application::handleMotion(SDL_Event & event)
 
 void Application::stopPointer()
 {
+    m_ui->gallery().endFrame(*m_gallery);
     m_curve->release();
     m_editor->releaseSlider();
     m_slider.clear();
@@ -1580,6 +1584,8 @@ void Application::zoomTo(double zoom)
 
 void Application::cancel()
 {
+    if (m_ui->gallery().cancelFrame(*m_gallery))
+        return;
     if (isSideBySide())
         return m_side_by_side->close();
     if (isLarge())
@@ -1727,6 +1733,8 @@ bool Application::isWaitingForPhoto()
 
 void Application::act(Action action)
 {
+    if (action != "cancel")
+        m_ui->gallery().endFrame(*m_gallery);
     if (isSideBySide() && !worksSideBySide(action))
         return m_editor->showNotice(simple("notice.not_side_by_side"));
     if (isLarge() && !action.info().in_large)

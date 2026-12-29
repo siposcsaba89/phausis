@@ -25,6 +25,11 @@ constexpr float TILE_TEXT_HEIGHT = 40.0f;
 constexpr float WITH_SORTING = 1040.0f;
 constexpr float WITH_LABELS = 880.0f;
 constexpr float WITH_SIZE = 560.0f;
+constexpr float SMALLEST_FRAME = 4.0f; /// dp
+constexpr float SCROLL_EDGE = 28.0f; /// dp
+constexpr float SCROLL_SPEED = 0.6f; /// dp in a millisecond at the edge itself
+constexpr float FASTEST = 5.0f; /// times SCROLL_SPEED
+constexpr float LONGEST_STEP = 50.0f; /// milliseconds
 constexpr int ROWS_AROUND = 1;
 constexpr int ROWS_AHEAD = 8;
 constexpr int ROWS_BEHIND = 3;
@@ -69,13 +74,14 @@ void GalleryView::attach(Rml::Element & viewport)
     m_pattern = m_content->RemoveChild(m_content->GetFirstChild());
     m_tile_pattern = m_content->RemoveChild(m_content->GetFirstChild());
     m_headings.attach(*m_content);
-    for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick})
+    for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick, Rml::EventId::Mousedown})
         m_viewport->AddEventListener(event, this);
 }
 
 void GalleryView::detach()
 {
-    for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick})
+    dropFrame();
+    for (const Rml::EventId event : {Rml::EventId::Click, Rml::EventId::Dblclick, Rml::EventId::Mousedown})
         m_viewport->RemoveEventListener(event, this);
     for (const Cell & cell : m_cells)
         m_content->RemoveChild(cell.root);
@@ -171,7 +177,10 @@ bool GalleryView::sync(Gallery & gallery)
     if (page <= 0.0f)
         return false;
     if (std::exchange(m_list, gallery.listNumber()) != gallery.listNumber())
+    {
         dropSlots();
+        dropFrame();
+    }
 
     const GridSections grid = fit(gallery);
     const bool new_grid = !(grid == m_grid);
@@ -205,6 +214,11 @@ bool GalleryView::sync(Gallery & gallery)
         }
     }
     m_scrolls_to_cursor = false;
+    if (m_frame)
+    {
+        scrollFrame();
+        top = m_viewport->GetScrollTop();
+    }
     if (top != m_top)
         m_downwards = top > m_top;
     m_top = top;
@@ -212,6 +226,7 @@ bool GalleryView::sync(Gallery & gallery)
     m_tiles_number = gallery.tilesNumber();
     if (!gallery.photos().empty() || !gallery.isListing())
         m_view_number = gallery.viewNumber();
+    updateFrame(gallery);
 
     m_viewport->SetClass("several", gallery.selectedCount() > 1);
     m_viewport->SetClass("with-folders", gallery.showsAll() || gallery.hasSubfolders());
@@ -270,6 +285,7 @@ void GalleryView::hide(Gallery & gallery)
     if (m_was_hidden)
         return;
     m_was_hidden = true;
+    dropFrame();
     gallery.want({});
 }
 
@@ -522,8 +538,132 @@ size_t GalleryView::cells() const
     return m_cells.size();
 }
 
+model::Point GalleryView::onCells(model::Point pointer) const
+{
+    const Rml::Vector2f corner = m_content->GetAbsoluteOffset(Rml::BoxArea::Content);
+    return {pointer.x - corner.x, pointer.y - corner.y};
+}
+
+void GalleryView::pressBetween(Rml::Event & event)
+{
+    const Rml::Element * target = event.GetTargetElement();
+    if ((target != m_viewport && target != m_content) || event.GetParameter("button", 0) != 0)
+        return;
+    const model::Point pointer{event.GetParameter("mouse_x", 0.0f), event.GetParameter("mouse_y", 0.0f)};
+    dropFrame();
+    m_frame = Frame{.start = onCells(pointer),
+        .pointer = pointer,
+        .keeps_others = event.GetParameter("ctrl_key", 0) != 0 || event.GetParameter("shift_key", 0) != 0};
+}
+
+void GalleryView::moveFrame(model::Point pointer)
+{
+    if (m_frame)
+        m_frame->pointer = pointer;
+}
+
+void GalleryView::updateFrame(Gallery & gallery)
+{
+    if (!m_frame)
+        return;
+    const model::Point end = onCells(m_frame->pointer), start = m_frame->start;
+    const bool is_new = !m_frame->before;
+    if (is_new)
+    {
+        const float dp = Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport);
+        if (std::hypot(end.x - start.x, end.y - start.y) <= SMALLEST_FRAME * dp)
+            return;
+        m_frame->before = gallery.selected();
+        m_frame->root = m_content->AppendChild(m_viewport->GetOwnerDocument()->CreateElement("div"));
+        m_frame->root->SetClass("drag-frame", true);
+    }
+    showFrame(end);
+    std::vector<int> photos;
+    for (const int position : m_grid.touchedBy(start, end))
+        if (position >= m_tile_count)
+            photos.push_back(gallery.entries()[size_t(position - m_tile_count)]);
+    if (end.y < start.y)
+        std::ranges::reverse(photos);
+    if (!is_new && photos == m_frame->photos)
+        return;
+    m_frame->photos = std::move(photos);
+    gallery.selectSince(*m_frame->before, m_frame->photos, m_frame->keeps_others);
+}
+
+void GalleryView::showFrame(model::Point end)
+{
+    const float width = m_content->GetBox().GetSize().x;
+    const float height = std::max(m_grid.height(), m_viewport->GetClientHeight() - 2.0f * topPadding());
+    const auto place = [this](Rml::PropertyId start, Rml::PropertyId size, float one, float other, float limit) {
+        one = std::clamp(one, 0.0f, limit);
+        other = std::clamp(other, 0.0f, limit);
+        setPixels(*m_frame->root, start, std::min(one, other));
+        setPixels(*m_frame->root, size, std::abs(one - other));
+    };
+    place(Rml::PropertyId::Left, Rml::PropertyId::Width, m_frame->start.x, end.x, width);
+    place(Rml::PropertyId::Top, Rml::PropertyId::Height, m_frame->start.y, end.y, height);
+}
+
+void GalleryView::dropFrame()
+{
+    if (m_frame && m_frame->root)
+        m_content->RemoveChild(m_frame->root);
+    m_frame.reset();
+}
+
+void GalleryView::endFrame(Gallery & gallery)
+{
+    if (m_list == gallery.listNumber() && m_order_number == gallery.orderNumber() && m_tiles_number == gallery.tilesNumber())
+        updateFrame(gallery);
+    dropFrame();
+}
+
+bool GalleryView::cancelFrame(Gallery & gallery)
+{
+    const bool is_drawn = m_frame && m_frame->before;
+    if (is_drawn && m_list == gallery.listNumber())
+        gallery.restore(*m_frame->before);
+    dropFrame();
+    return is_drawn;
+}
+
+float GalleryView::frameSpeed() const
+{
+    if (!m_frame || !m_frame->before)
+        return 0.0f;
+    const float dp = Rml::ElementUtilities::GetDensityIndependentPixelRatio(m_viewport), edge = SCROLL_EDGE * dp;
+    const float top = m_viewport->GetAbsoluteOffset(Rml::BoxArea::Border).y, page = m_viewport->GetClientHeight();
+    const float y = m_frame->pointer.y - top;
+    const float depth = y < edge ? y - edge : std::max(0.0f, y - (page - edge));
+    const float scrolled = m_viewport->GetScrollTop();
+    if (depth < 0.0f ? scrolled <= 0.0f : scrolled >= m_viewport->GetScrollHeight() - page - 0.5f)
+        return 0.0f;
+    return std::clamp(depth / edge, -FASTEST, FASTEST) * SCROLL_SPEED * dp;
+}
+
+bool GalleryView::isFrameScrolling() const
+{
+    return frameSpeed() != 0.0f;
+}
+
+void GalleryView::scrollFrame()
+{
+    const float speed = frameSpeed();
+    if (speed == 0.0f)
+        return m_frame->scrolled_at.reset();
+    const auto now = std::chrono::steady_clock::now();
+    const float time = std::chrono::duration<float, std::milli>(now - m_frame->scrolled_at.value_or(now)).count();
+    m_frame->scrolled_at = now;
+    const float whole = std::trunc(m_frame->rest += speed * std::min(time, LONGEST_STEP));
+    m_frame->rest -= whole;
+    if (whole != 0.0f)
+        setTop(m_viewport->GetScrollTop() + whole, false);
+}
+
 void GalleryView::ProcessEvent(Rml::Event & event)
 {
+    if (event == Rml::EventId::Mousedown)
+        return pressBetween(event);
     const bool with_shift = event.GetParameter("shift_key", 0) != 0;
     bool toggles = event.GetParameter("ctrl_key", 0) != 0;
     bool enlarges = false, is_on_group = false;

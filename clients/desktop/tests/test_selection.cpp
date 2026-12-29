@@ -52,6 +52,26 @@ TEST(Selection, ShiftSelectsFromTheLastChosenPhoto)
     EXPECT_EQ(selected(selection), Photos{3});
 }
 
+TEST(Selection, AFrameReplacesOrAdds)
+{
+    PhotoSelection before;
+    before.choose(2);
+    before.add(3);
+    PhotoSelection selection = before;
+    selection.chooseThese({0, 1}, false);
+    EXPECT_EQ(selected(selection), (Photos{0, 1}));
+    EXPECT_EQ(selection.current(), 0);
+    selection.chooseThese({}, false);
+    EXPECT_EQ(selected(selection), Photos{});
+    selection = before;
+    selection.chooseThese({3, 4}, true);
+    EXPECT_EQ(selected(selection), (Photos{2, 3, 4}));
+    EXPECT_EQ(selection.current(), 2);
+    selection = before;
+    selection.chooseThese({}, true);
+    EXPECT_EQ(selection.count(), 2u);
+}
+
 TEST(Selection, ARangeCanBeAddedAndStartsWithItsFirstPhoto)
 {
     PhotoSelection selection;

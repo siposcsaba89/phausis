@@ -30,6 +30,7 @@ public:
     model::Point origin(int position) const;
     /// These four are like those of a grid. For a cell of the first row the heading becomes visible too.
     CellRange between(float top, float bottom) const;
+    std::vector<int> touchedBy(model::Point corner, model::Point other) const;
     std::vector<int> toLoad(float top, float page, bool downwards, int rows_ahead, int rows_behind) const;
     float topToShow(int position, float top, float page) const;
     int move(int position, GridMove move, float page) const;

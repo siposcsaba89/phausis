@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <vector>
@@ -62,6 +63,12 @@ public:
     /// Selects the photo there, or all the way to it. Without that it can also go to a tile.
     void move(Gallery & gallery, GridMove direction, bool extends = false);
 
+    void moveFrame(model::Point pointer);
+    void endFrame(Gallery & gallery);
+    /// False without a frame.
+    bool cancelFrame(Gallery & gallery);
+    bool isFrameScrolling() const;
+
     /// Scrolls to the current photo with the next frame, when it is not in sight.
     void showCursor() { m_scrolls_to_cursor = true; }
     /// Visible photos and pictures on tiles that have neither a thumbnail nor a problem yet.
@@ -103,9 +110,28 @@ private:
         std::optional<std::vector<std::pair<int, gpu::ThumbnailAtlas::Place>>> shown;
     };
 
+    struct Frame
+    {
+        model::Point start; /// in .cells
+        model::Point pointer; /// in the window
+        bool keeps_others = false;
+        std::optional<Gallery::Selected> before; /// empty until the pointer has moved away from the start
+        std::vector<int> photos;
+        Rml::Element * root = nullptr;
+        std::optional<std::chrono::steady_clock::time_point> scrolled_at;
+        float rest = 0.0f; /// less than a pixel
+    };
+
     void attach(Rml::Element & viewport);
     void detach();
     void ProcessEvent(Rml::Event & event) override;
+    void pressBetween(Rml::Event & event);
+    model::Point onCells(model::Point pointer) const;
+    void updateFrame(Gallery & gallery);
+    void showFrame(model::Point end);
+    void dropFrame();
+    float frameSpeed() const;
+    void scrollFrame();
     GridSections fit(const Gallery & gallery) const;
     /// Of the tile or photo with the cursor, or -1.
     int cursorOf(const Gallery & gallery) const;
@@ -144,6 +170,8 @@ private:
     CellRange m_visible;
     std::vector<int> m_visible_photos;
     std::vector<int> m_visible_pictures;
+
+    std::optional<Frame> m_frame;
 
     uint64_t m_list = 0;
     uint64_t m_order_number = 0;

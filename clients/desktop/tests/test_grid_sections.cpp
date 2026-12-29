@@ -57,6 +57,19 @@ TEST(GridSections, OneIsBelowTheOther)
     EXPECT_EQ(sections.toLoad(sections.origin(3).y, 1.0f, true, 1, 1), (std::vector{3, 4, 5, 6, 0, 1, 2}));
 }
 
+TEST(GridSections, AFrameTouchesCells)
+{
+    const GridSections sections({TILES, PHOTOS}, GAP);
+    const auto place = [&](int position, float x, float y) {
+        const model::Point origin = sections.origin(position);
+        return model::Point{origin.x + x, origin.y + y};
+    };
+    EXPECT_EQ(sections.touchedBy(place(4, 5.0f, 5.0f), place(8, 5.0f, 5.0f)), (std::vector{4, 5, 6, 7, 8}));
+    EXPECT_EQ(sections.touchedBy(place(9, 5.0f, 5.0f), place(5, 5.0f, 5.0f)), (std::vector{5, 7, 9}));
+    EXPECT_EQ(sections.touchedBy(place(6, -5.0f, 5.0f), place(6, 5.0f, 5.0f)), std::vector{6});
+    EXPECT_TRUE(sections.touchedBy(place(6, -8.0f, -5.0f), place(6, -2.0f, 500.0f)).empty());
+}
+
 TEST(GridSections, KeysGoFromOneToTheOther)
 {
     const GridSections sections({TILES, PHOTOS}, GAP);

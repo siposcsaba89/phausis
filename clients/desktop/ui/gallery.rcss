@@ -100,6 +100,15 @@
 .card .from { display: none; }
 .with-folders .card .from { display: block; }
 
+.drag-frame {
+    position: absolute;
+    z-index: 2;
+    box-sizing: border-box;
+    border: 1dp var(--accent);
+    background-color: #f2a65a22;
+    pointer-events: none;
+}
+
 .folder-tile {
     position: absolute;
     box-sizing: border-box;

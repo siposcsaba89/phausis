@@ -30,11 +30,14 @@ public:
     /// These two and all between them. The first one becomes the current one.
     void chooseRange(int first, int last, const std::vector<int> & shown, bool keeps_others);
     void chooseAll(const std::vector<int> & shown);
+    void chooseThese(const std::vector<int> & photos, bool keeps_others);
 
     /// The others leave the selection. A single photo stays, so it is still there after a search.
     void keep(const std::vector<int> & shown);
     /// When no photo is left, the next one becomes the current one.
     void remove(const std::function<bool(int)> & is_gone, const std::vector<int> & shown);
+
+    bool operator==(const PhotoSelection &) const = default;
 private:
     void tidy();
 

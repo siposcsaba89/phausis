@@ -156,6 +156,94 @@ void checkSelecting(Application & application, Script & script, Report & report,
     report.check("a selection draws nothing", application.framesDrawn() == frames);
 }
 
+void checkFrame(Application & application, Script & script, Report & report, const Selecting & window)
+{
+    Gallery & gallery = application.gallery();
+    window.click(4, SDL_KMOD_NONE);
+    script.settle();
+    const auto corner = [&](int position) {
+        const Rml::Vector2f place = window.card(position)->GetAbsoluteOffset(Rml::BoxArea::Border);
+        return model::Point{place.x - 6.0f, place.y + 20.0f};
+    };
+    const model::Point start = corner(0), first = script.middleOf(window.card(0)), second = script.middleOf(window.card(1));
+    script.startDrag(start, second);
+    const std::string two = window.positions();
+    const bool is_drawn = script.find(".drag-frame")->IsVisible(true);
+    script.move(first, true);
+    script.settle();
+    const std::string one = window.positions();
+    script.release(first);
+    script.settle();
+    report.check("a frame between the photos selects what it touches, and gets smaller again", two == "01" && one == "0" && is_drawn &&
+        window.positions() == "0" && !script.find(".cells .drag-frame"), two + " " + one);
+    script.startDrag(corner(2), script.middleOf(window.card(2)), SDL_KMOD_LCTRL);
+    const std::string added = window.positions();
+    window.press(SDLK_ESCAPE);
+    const std::string cancelled = window.positions();
+    script.release(second);
+    script.settle();
+    report.check("with Ctrl it adds, and Esc brings the old selection back", added == "02" && cancelled == "0" && window.positions() == "0",
+        added + " " + cancelled);
+    script.click(start);
+    script.settle();
+    report.check("a click between the photos changes nothing", window.positions() == "0");
+    gallery.visitTile(0);
+    script.settle();
+    Rml::Element * tile = application.ui().gallery().elementOfTile(0);
+    const Rml::Vector2f place = tile->GetAbsoluteOffset(Rml::BoxArea::Border);
+    script.startDrag({place.x - 6.0f, place.y + 20.0f}, script.middleOf(tile));
+    const bool keeps_tile = gallery.currentTile() == 0 && gallery.selectedCount() == 0;
+    script.release(script.middleOf(window.card(1)));
+    script.settle();
+    report.check("a folder is not selected by it", keeps_tile && window.positions() == "01" && gallery.currentTile() < 0, window.positions());
+    script.finger(SDL_EVENT_FINGER_DOWN, 1, start);
+    script.finger(SDL_EVENT_FINGER_MOTION, 1, {second.x, second.y + 60.0f});
+    script.settle();
+    const bool draws = script.find(".cells .drag-frame");
+    script.finger(SDL_EVENT_FINGER_UP, 1, {second.x, second.y + 60.0f});
+    script.settle();
+    report.check("a finger draws no frame", !draws && window.positions() == "01");
+}
+
+void checkFrameOverMany(Application & application, Script & script, Report & report)
+{
+    Gallery & gallery = application.gallery();
+    script.goToFirstPhoto();
+    script.runFor(500);
+    script.settle();
+    Rml::Element * grid = script.find("#gallery");
+    const auto placeOf = [&](int position) {
+        return application.ui().gallery().elementOf(gallery.entries()[size_t(position)])->GetAbsoluteOffset(Rml::BoxArea::Border);
+    };
+    const model::Point start{placeOf(0).x - 6.0f, placeOf(0).y + 20.0f};
+    const model::Point below{script.middleOf(grid).x, grid->GetAbsoluteTop() + grid->GetOffsetHeight() + 60.0f};
+    script.press(start);
+    script.move(below, true);
+    const int frames = application.framesDrawn();
+    double longest = 0.0;
+    for (const double end = double(SDL_GetTicks()) + 3000.0; double(SDL_GetTicks()) < end;)
+    {
+        const auto step = std::chrono::steady_clock::now();
+        application.step(std::chrono::duration<double, std::milli>(20.0));
+        longest = std::max(longest, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - step).count());
+    }
+    const float scrolled = grid->GetScrollTop();
+    const size_t selected = gallery.selectedCount();
+    const bool starts_there = gallery.isSelected(gallery.entries()[0]) && gallery.current() == gallery.entries()[0];
+    script.move(script.middleOf(grid), true);
+    script.settle();
+    const float rested = grid->GetScrollTop();
+    script.runFor(200);
+    const bool stops = grid->GetScrollTop() == rested;
+    script.keyDown(SDLK_ESCAPE);
+    script.keyUp(SDLK_ESCAPE);
+    script.release(script.middleOf(grid));
+    script.settle();
+    report.check("below the edge the grid scrolls, and the frame selects also what is out of sight", scrolled > 2000.0f && selected > 50 &&
+        starts_there && stops && gallery.selectedCount() == 1 && longest < 100.0, std::format("{:.0f} pixels, {} photos, {} frames, longest step {:.0f} ms",
+        scrolled, selected, application.framesDrawn() - frames, longest));
+}
+
 void checkSettings(Application & application, Script & script, Report & report, const Selecting & window, bool has_other_camera)
 {
     Editor & editor = application.editor();
@@ -388,6 +476,9 @@ void checkManyPhotos(Application & application, Script & script, Report & report
     report.check("selecting 5,000 photos does not stall", application.gallery().selectedCount() == COUNT && time < 100.0,
         std::format("{:.0f} ms until it is on the screen", time));
 
+    checkFrameOverMany(application, script, report);
+    script.key(SDLK_A, SDL_KMOD_LCTRL);
+    script.settle();
     script.key(SDLK_F2);
     script.waitUntil([&] { return application.dialogs().document().QuerySelector(".list-row") != nullptr; }, 60000.0);
     script.settle();
@@ -439,6 +530,7 @@ void checkSelection(Application & application, Script & script, Report & report)
     openFolder(application, script, folder);
     const Selecting window(application, script);
     checkSelecting(application, script, report, window);
+    checkFrame(application, script, report, window);
     checkSettings(application, script, report, window, has_other_camera);
     checkRenaming(application, script, report, window, folder);
     checkGroupFiles(application, script, report, window, folder);

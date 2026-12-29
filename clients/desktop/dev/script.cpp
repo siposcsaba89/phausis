@@ -111,6 +111,17 @@ void Script::click(model::Point point, SDL_Keymod modifiers)
     SDL_SetModState(before);
 }
 
+void Script::startDrag(model::Point from, model::Point to, SDL_Keymod modifiers)
+{
+    const SDL_Keymod before = SDL_GetModState();
+    SDL_SetModState(modifiers);
+    press(from);
+    settle();
+    SDL_SetModState(before);
+    move(to, true);
+    settle();
+}
+
 void Script::doubleClick(model::Point point)
 {
     click(point);

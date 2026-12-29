@@ -27,6 +27,7 @@ public:
     void press(model::Point point);
     void release(model::Point point);
     void click(model::Point point, SDL_Keymod modifiers = SDL_KMOD_NONE);
+    void startDrag(model::Point from, model::Point to, SDL_Keymod modifiers = SDL_KMOD_NONE);
     void doubleClick(model::Point point);
     void rightClick(model::Point point);
     void wheel(float steps, model::Point point);

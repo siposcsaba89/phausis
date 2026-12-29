@@ -135,6 +135,23 @@ void PhotoSelection::chooseAll(const std::vector<int> & shown)
     tidy();
 }
 
+void PhotoSelection::chooseThese(const std::vector<int> & photos, bool keeps_others)
+{
+    if (!keeps_others)
+    {
+        m_several.clear();
+        if (!std::ranges::contains(photos, m_current))
+            m_current = -1;
+    }
+    if (m_current < 0 && !photos.empty())
+        m_current = photos.front();
+    m_start = m_current;
+    m_several.insert(photos.begin(), photos.end());
+    if (m_current >= 0)
+        m_several.insert(m_current);
+    tidy();
+}
+
 void PhotoSelection::keep(const std::vector<int> & shown)
 {
     if (m_several.empty())

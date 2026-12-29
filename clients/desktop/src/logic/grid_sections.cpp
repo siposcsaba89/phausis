@@ -68,6 +68,18 @@ CellRange GridSections::between(float top, float bottom) const
     return range;
 }
 
+std::vector<int> GridSections::touchedBy(model::Point corner, model::Point other) const
+{
+    const auto [left, right] = std::minmax(corner.x, other.x);
+    const auto [top, bottom] = std::minmax(corner.y, other.y);
+    std::vector<int> touched;
+    const CellRange cells = between(top, std::max(bottom, top + 1.0f));
+    for (int i = cells.first; i < cells.last; ++i)
+        if (const float start = origin(i).x; start < std::max(right, left + 1.0f) && start + gridOf(i).cell_width > left)
+            touched.push_back(i);
+    return touched;
+}
+
 int GridSections::rowOf(int position) const
 {
     const Section & section = sectionOf(position);

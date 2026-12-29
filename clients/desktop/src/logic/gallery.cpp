@@ -1234,6 +1234,41 @@ void Gallery::selectDay(const PhotoDay & day, bool keeps_others)
     m_callbacks.on_change();
 }
 
+Gallery::Selected Gallery::selected() const
+{
+    return {m_selection, m_current_tile};
+}
+
+void Gallery::change(const Selected & selected)
+{
+    if (selected.photos == m_selection && selected.tile == m_current_tile)
+        return;
+    m_selection = selected.photos;
+    m_current_tile = selected.tile;
+    leaveTile();
+    m_callbacks.on_change();
+}
+
+void Gallery::restore(const Selected & before)
+{
+    Selected selected = before;
+    selected.photos.remove([this](int photo) { return m_photos[size_t(photo)].is_gone; }, entries());
+    selected.photos.keep(entries());
+    change(selected);
+}
+
+void Gallery::selectSince(const Selected & before, const std::vector<int> & photos, bool keeps_others)
+{
+    Selected selected = before;
+    selected.photos.keep(entries());
+    if (positionOf(selected.photos.current()) < 0)
+        selected.photos.choose(-1);
+    selected.photos.chooseThese(photos, keeps_others);
+    if (selected.photos.current() >= 0)
+        selected.tile = -1;
+    change(selected);
+}
+
 std::optional<int> Gallery::neighbour(int step) const
 {
     const int position = positionOf(current());
