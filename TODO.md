@@ -92,6 +92,10 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
   the open folder from outside shows only after the folder is opened again; returning from the home screen is not enough. The action `read_again`
   exists, but only `library.rml` offers it. Put it into the menu of the gallery in both layouts, with F5 on a computer, and
   let Android also read the folder when the app returns, if that is quick enough for a large one.
+- **An export that goes on in the background** (asked for on 2026-12-29, for the version after beta 2), like the import (`ab1909f`): "Continue in
+  background", the button at the top with the progress, and a message at the end. Today its window blocks the program. To decide: each photo should be
+  exported with the settings it had at the start, also when it is edited meanwhile; the editor should come first on the graphics card, so that
+  the sliders stay smooth; and what happens with a second export, an import at the same time, and closing the program.
 - **Stars in XMP files** (agreed on 2026-12-29, after beta 2): a setting "Also save stars to XMP files", off at first, so that Lightroom, darktable and others see
   the stars given here. Change only the stars and keep everything else in the file. Decide what to do with both names, `IMG_1234.xmp` (Lightroom) and
   `IMG_1234.CR2.xmp` (darktable). It writes files of other programs, so it needs tests and a review. Ask the test photographers whether they need it.
