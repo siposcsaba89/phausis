@@ -224,9 +224,19 @@ private:
         {
             const auto top = [&](const char * name) { return m_script.find(name)->GetAbsoluteOffset(Rml::BoxArea::Border).y; };
             const auto bottom = [&](const char * name) { return top(name) + m_script.find(name)->GetOffsetHeight(); };
-            const float above = top("#large .line-below") - bottom("#large-photo"), below = top("#large .marks-row") - bottom("#filmstrip");
-            check(std::format("the filmstrip is in the middle of the free room: {:.0f}, {:.0f}", above, below),
-                above > 10.0f * m_dp && std::abs(above - below) <= 2.0f);
+            const float room = m_script.find("#large-photo")->GetOffsetHeight() - m_script.find("#large-photo")->GetOffsetWidth() / 1.5f;
+            const float below = bottom("#large") - bottom("#large .marks-row"), place = top("#filmstrip");
+            check(std::format("a usual photo has the same room above and below as the marks: {:.0f}, {:.0f}", room * 0.5f, below),
+                below > 10.0f * m_dp && std::abs(room * 0.5f - below) <= 3.0f);
+            bool stays = true;
+            for (const int photo : gallery().entries())
+            {
+                gallery().select(photo);
+                m_script.settle();
+                save("13_photo_" + std::to_string(photo));
+                stays &= top("#filmstrip") == place;
+            }
+            check("the filmstrip and the marks stay in their place for each photo", stays);
         }
         const auto slide = [&](float share) {
             Rml::Element * const slider = m_script.find(".film-size .range");

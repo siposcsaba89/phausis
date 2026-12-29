@@ -20,6 +20,8 @@ namespace
 {
 constexpr std::chrono::milliseconds MARKED_STAYS(3500);
 constexpr float HIGHEST_STRIP = 0.4f; /// of the window
+constexpr float SMALLEST_TABLET = 600.0f, MOST_ROOM_BELOW = 120.0f; /// dp
+constexpr float USUAL_SHAPE = 1.5f; /// of a photo
 constexpr float FILM_STEP = 5.0f; /// of the slider
 constexpr ShownPhoto::Place PLACE{gpu::PictureSide::Large, gpu::PictureSide::LargeDetail, model::ViewId{6}};
 }
@@ -301,9 +303,10 @@ float LargeView::filmHeight() const
     const common::GallerySettings & settings = m_shared.explorer.settings();
     if (const float height = isUpright() ? settings.filmstrip_height_upright : settings.filmstrip_height; height > 0.0f)
         return height;
+    const float dp = m_shared.ui.context().GetDensityIndependentPixelRatio();
     if (m_shared.is_for_touch())
-        return isUpright() ? 120.0f : 65.0f;
-    const float window = float(m_shared.ui.context().GetDimensions().y) / m_shared.ui.context().GetDensityIndependentPixelRatio();
+        return !isUpright() ? 65.0f : float(m_shared.ui.context().GetDimensions().x) < SMALLEST_TABLET * dp ? 70.0f : 120.0f;
+    const float window = float(m_shared.ui.context().GetDimensions().y) / dp;
     return std::clamp(std::round(window * 0.1f / FILM_STEP) * FILM_STEP, 50.0f, 105.0f);
 }
 
@@ -318,7 +321,7 @@ void LargeView::setFilmHeight(float height)
 void LargeView::forgetElements()
 {
     m_document = nullptr;
-    m_canvas = m_middle = nullptr;
+    m_canvas = m_films = nullptr;
     m_filmstrip.detach();
     m_shown.detach();
     m_photo_map.detach();
@@ -330,34 +333,30 @@ void LargeView::findElements()
     if (std::exchange(m_document, &document) == &document)
         return;
     m_canvas = document.GetElementById("large-photo");
-    m_middle = m_canvas->Closest(".large-middle");
-    m_middle_height = 0.0f;
+    m_films = document.QuerySelector("#large .films");
+    m_room_below = 0.0f;
     m_shown.attach(*m_canvas);
     m_photo_map.attach(*m_canvas->QuerySelector(".overview"));
     m_filmstrip.attach(*document.GetElementById("filmstrip"));
 }
 
-void LargeView::fitHeight()
+void LargeView::placeFilms()
 {
-    if (!m_middle)
+    if (!m_films)
         return;
-    float height = 0.0f;
-    if (const model::Size photo = m_view.photo(); isUpright() && photo.width > 0 && photo.height > 0)
+    float below = 0.0f;
+    const Rml::Context & context = m_shared.ui.context();
+    const float dp = context.GetDensityIndependentPixelRatio(), width = float(context.GetDimensions().x);
+    if (isUpright() && width >= SMALLEST_TABLET * dp)
     {
-        Rml::Element & large = *m_middle->GetParentNode();
-        float room = large.GetClientHeight();
-        for (const char * other : {".large-head", ".marks-row", ".line-below", "#filmstrip"})
-            if (Rml::Element * const element = large.QuerySelector(other); element->IsVisible())
-                room -= element->GetOffsetHeight();
-        const double fit = std::min(double(m_canvas->GetClientWidth()) / photo.width, double(room) / photo.height);
-        height = std::clamp(float(std::ceil(photo.height * std::max(fit, m_view.isFit() ? 0.0 : m_view.zoom()))), 1.0f, std::max(1.0f, room));
+        float room = float(context.GetDimensions().y) - m_document->GetElementById("large")->QuerySelector(".large-head")->GetOffsetHeight();
+        for (int i = 0; i < m_films->GetNumChildren(); ++i)
+            room -= m_films->GetChild(i)->IsVisible() ? m_films->GetChild(i)->GetOffsetHeight() : 0.0f;
+        below = std::round(std::clamp((room - width / USUAL_SHAPE) / 3.0f, 0.0f, MOST_ROOM_BELOW * dp));
     }
-    if (std::exchange(m_middle_height, height) == height)
+    if (std::exchange(m_room_below, below) == below)
         return;
-    if (height > 0.0f)
-        m_middle->SetProperty(Rml::PropertyId::Height, Rml::Property(height, Rml::Unit::PX));
-    else
-        m_middle->RemoveProperty(Rml::PropertyId::Height);
+    m_films->SetProperty(Rml::PropertyId::PaddingBottom, Rml::Property(below, Rml::Unit::PX));
     m_document->UpdateDocument();
 }
 
@@ -382,10 +381,10 @@ bool LargeView::sync()
     findElements();
     m_filmstrip.fit(m_gallery);
     askForThumbnails();
-    m_view.setPhotoSize(m_shown.measure(!m_is_key_held));
-    fitHeight();
+    placeFilms();
     const Rml::Vector2f canvas = m_canvas->GetBox().GetSize().Round();
     m_view.setCanvas({int32_t(canvas.x), int32_t(canvas.y)});
+    m_view.setPhotoSize(m_shown.measure(!m_is_key_held));
     const bool is_placed = m_shown.place();
     m_map.follow(m_view, PhotoMap::BOTTOM);
     m_photo_map.show(m_map, m_shown);

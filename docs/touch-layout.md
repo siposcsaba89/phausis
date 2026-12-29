@@ -109,7 +109,7 @@ A closed burst is one tile with a number, a tap opens it in a frame with its own
 | `toggle_group`, `ungroup` | Tap on the burst, "Bezárás", "Szétbontás"; large view ⋮ opens it |
 | `filter_picked`, `filter_unflagged`, `filter_rejected`, `clear_filter` | Filter row |
 | `large_view`, `open_selected` | Tap on a photo |
-| `large_previous`, `large_next` | Swipe, or a tap in the filmstrip, which scrolls without changing the large photo. The slider above it changes its height, for each direction of the screen. Upright it lies in the middle of the room below the photo, and a zoomed photo pushes it down |
+| `large_previous`, `large_next` | Swipe, or a tap in the filmstrip, which scrolls without changing the large photo. The slider above it changes its height, for each direction of the screen. Upright it lies higher, with the marks under it, always in the same place, and the photo is in the middle of the area above |
 | `large_zoom`, `beside_zoom`, `toggle_zoom`, `zoom_full`, `zoom_fit` | A button with the real zoom ("100%" outside the editor), which leads back to the whole photo while it is zoomed. Double tap, two fingers |
 | `toggle_filmstrip` | Large view ⋮ |
 | `next_after_mark` | Large view, button →\| |

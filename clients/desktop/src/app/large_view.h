@@ -89,8 +89,9 @@ private:
     bool showMarked();
     void askForThumbnails();
     void findElements();
-    /// In an upright window for fingers the photo gets only the height it needs, so the filmstrip has the middle of the rest.
-    void fitHeight();
+    /// In an upright window for fingers the filmstrip and the marks lie higher. Their place does not depend on the photo, so that
+    /// a star stays under the finger.
+    void placeFilms();
     bool isUpright() const;
     /// At 100 %.
     float filmHeight() const;
@@ -122,8 +123,8 @@ private:
     bool m_reads_ahead = false;
     Rml::ElementDocument * m_document = nullptr;
     Rml::Element * m_canvas = nullptr;
-    Rml::Element * m_middle = nullptr; /// only in the layout for fingers
-    float m_middle_height = 0.0f;
+    Rml::Element * m_films = nullptr; /// only in the layout for fingers
+    float m_room_below = 0.0f;
     Filmstrip m_filmstrip;
 };
 }
