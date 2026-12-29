@@ -2,7 +2,7 @@
 
 ENGLISH = {
     'why': [
-        ('Light', 'The Windows installer has 19 MB. A slider step takes 12 ms on the graphics built into a laptop processor. When you do nothing, Phausis calculates nothing.'),
+        ('Small and fast', 'The Windows installer is 19 MB. A slider step takes 12 ms on the graphics built into a laptop processor. When you do nothing, Phausis calculates nothing.'),
         ('The same on a tablet', 'The whole program and the same edit files on Windows, Linux and Android. Connected to a monitor, the tablet replaces the computer. Copy the folder with your photos, and you go on where you stopped.'),
         ('Your camera’s colours', 'Phausis can learn the look of your camera from your own raw files and the JPEGs inside them, on your computer. How well it works beyond my own cameras is one of the things I want to find out.'),
     ],
@@ -158,7 +158,7 @@ ENGLISH = {
 
 HUNGARIAN = {
     'why': [
-        ('Könnyű', 'A windowsos telepítő 19 MB. A csúszka egy lépése 12 ms egy laptop processzorába épített grafikus chippel. Ha nem csinálsz semmit, a Phausis sem számol.'),
+        ('Kicsi és gyors', 'A windowsos telepítő 19 MB. A csúszka egy lépése 12 ms egy laptop processzorába épített grafikus chippel. Ha nem csinálsz semmit, a Phausis sem számol.'),
         ('Táblagépen is ugyanaz', 'A teljes program és ugyanazok a szerkesztésfájlok Windowson, Linuxon és Androidon. Monitorra kötve a táblagép kiváltja a számítógépet. Átmásolod a fotóid mappáját, és ott folytatod, ahol abbahagytad.'),
         ('A géped színei', 'A Phausis a saját nyers fájljaidból és a bennük lévő JPEG-ekből meg tudja tanulni a géped színvilágát, a te számítógépeden. Az én gépeimen kívül még ki kell derülnie, milyen jól működik.'),
     ],
