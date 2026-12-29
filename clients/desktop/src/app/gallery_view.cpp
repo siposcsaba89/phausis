@@ -22,9 +22,9 @@ constexpr float FOLDER_HEIGHT = 17.0f; /// the line that tells where a photo is 
 constexpr float TILE_RATIO = 0.6f;
 constexpr float TILE_TEXT_HEIGHT = 40.0f;
 /// The bar for the selected photos gives up these parts of the footer when the gallery is narrower, in dp.
-constexpr float WITH_SORTING = 1040.0f;
-constexpr float WITH_LABELS = 880.0f;
-constexpr float WITH_SIZE = 560.0f;
+constexpr float WITH_SORTING = 1160.0f;
+constexpr float WITH_LABELS = 960.0f;
+constexpr float WITH_SIZE = 620.0f;
 constexpr float SMALLEST_FRAME = 4.0f; /// dp
 constexpr float SCROLL_EDGE = 28.0f; /// dp
 constexpr float SCROLL_SPEED = 0.6f; /// dp in a millisecond at the edge itself

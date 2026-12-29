@@ -155,3 +155,7 @@
 .folder.cursor { border-color: #55555c; }
 .folder.cursor.shown { border-color: transparent; }
 #tree.keys .folder.cursor.shown { border-color: var(--focus); }
+@media (min-width: 820dp) {
+    .photos { min-width: 366dp; }
+    #folders { flex-shrink: 1; min-width: 170dp; }
+}
