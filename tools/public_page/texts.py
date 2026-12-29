@@ -11,7 +11,7 @@ ENGLISH = {
     'h_and': 'On an Android tablet or phone, also with a monitor',
     'p_and': 'The Android app has the same developing tools and the same edit files, and it calculates on the device itself. On a fast tablet such as the Xiaomi Pad 8 Pro, the sliders follow your finger. An older phone such as the Galaxy S10e is slower, but usable. On Android you cannot delete photos in the app yet, importing from a real card has not been tried, and the app doesn’t look for new versions.',
     'p_and2': 'The layout for fingers has large controls. Connect the tablet or the phone to a monitor, add a keyboard and a mouse, switch to the layout of the computer, and you have a desktop program without a computer. I have tried this with a Xiaomi Pad 8 Pro and a Galaxy S25. For this, the device must support video output over USB-C. You can also use Phausis on the phone’s own screen, but there is little room.',
-    'a_tablet': 'The layout for fingers',
+    'a_tablet': 'The editor on a tablet: a creek between autumn trees, with large sliders beside it',
     'lang': 'en',
     'file': 'index.html',
     'feedback': 'feedback.html',
@@ -159,7 +159,7 @@ ENGLISH = {
         ('Edits', 'A readable JSON file beside each photo, with the last 100 steps. There is no catalogue'),
         ('Internet', 'No account and no upload. It looks for new versions only if you allow it'),
     ],
-    'c_tablet': 'The layout for fingers, here in a window on the computer.',
+    'c_tablet': 'The layout for fingers on a Xiaomi Pad 8 Pro.',
 }
 
 HUNGARIAN = {
@@ -173,7 +173,7 @@ HUNGARIAN = {
     'h_and': 'Androidos táblagépen vagy telefonon, akár monitorra kötve',
     'p_and': 'Az androidos alkalmazásban ugyanazok az előhívó eszközök és ugyanazok a szerkesztési fájlok vannak, és magán a készüléken számol. Egy gyors táblagépen, például a Xiaomi Pad 8 Prón, a csúszkák követik az ujjadat. Egy régebbi telefon, például a Galaxy S10e, lassabb, de használható. Androidon az alkalmazásban még nem lehet fotót törölni, az importálást valódi kártyáról még nem próbáltam, és az alkalmazás nem keres új verziót.',
     'p_and2': 'Az ujjakhoz való elrendezésben nagyok a kezelőelemek. Kösd a táblagépet vagy a telefont egy monitorra, tegyél mellé billentyűzetet és egeret, válts a számítógépes elrendezésre, és számítógép nélkül is asztali programod van. Ezt egy Xiaomi Pad 8 Próval és egy Galaxy S25-tel próbáltam. Ehhez a készüléknek támogatnia kell a képkimenetet USB-C-n keresztül. A Phausis a telefon saját képernyőjén is használható, de ott kevés a hely.',
-    'a_tablet': 'Az ujjakhoz való elrendezés',
+    'a_tablet': 'A szerkesztő táblagépen: patak őszi fák között, mellette nagy csúszkák',
     'lang': 'hu',
     'file': 'hu.html',
     'feedback': 'feedback-hu.html',
@@ -321,5 +321,5 @@ HUNGARIAN = {
         ('Szerkesztések', 'Olvasható JSON-fájl minden fotó mellett, az utolsó 100 lépéssel. Nincs katalógus'),
         ('Internet', 'Nincs fiók és nincs feltöltés. Új verziót csak akkor keres, ha megengeded'),
     ],
-    'c_tablet': 'Az ujjakhoz való elrendezés, itt a számítógép egyik ablakában.',
+    'c_tablet': 'Az ujjakhoz való elrendezés egy Xiaomi Pad 8 Prón.',
 }

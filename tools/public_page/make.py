@@ -238,7 +238,7 @@ def page(d):
 </div></section>
 <section id="android"><div class="wrap">
 <h2>{g('h_and')}</h2><p class="lead">{g('p_and')}</p><p class="lead">{g('p_and2')}</p>
-<img class="wide-picture" src="manual/pictures/{g('lang')}/tablet_editor.jpg" width="1746" height="1166" loading="lazy" decoding="async" alt="{g('a_tablet')}"><p class="note">{g('c_tablet')}</p>
+<img class="wide-picture" src="pictures/tablet-{g('lang')}.jpg" width="1800" height="1202" loading="lazy" decoding="async" alt="{g('a_tablet')}"><p class="note">{g('c_tablet')}</p>
 </div></section>
 <section class="shade" id="cameras"><div class="wrap">
 <h2>{g('h_cam')}</h2><p class="lead">{g('p_cam')}</p>
