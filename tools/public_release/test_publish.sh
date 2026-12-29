@@ -17,7 +17,6 @@ if [ "$1" = release ]; then
     folder=$FAKE/releases/$3
     [ -z "$(find "$FAKE" -maxdepth 1 -name 'refuse uploads')" ] || exit 1
     if [ "$2" = create ]; then
-        if [ -f "$FAKE/other comes first" ]; then mv "$FAKE/other comes first" "$FAKE/came"; mkdir -p "$folder"; touch "$folder/other.exe"; fi
         [ ! -d "$folder" ] || exit 1
         mkdir -p "$folder"
         [[ " $* " != *" --prerelease "* ]] || touch "$FAKE/prerelease $3"
@@ -77,16 +76,22 @@ start()
     mkdir -p "$FAKE"
 }
 
+fill()
+{
+    local folder=$root/$1 name
+    mkdir -p "$folder"
+    for name in "Phausis-$1-"{setup.exe,arm64-setup.exe,linux-x64.sh,android.apk}; do
+        echo "$name" > "$folder/$name"
+        (cd "$folder" && sha256sum "$name" | sed 's/$/\r/' > "$name.sha256")
+    done
+    echo secret > "$folder/Phausis-$1-debug-files.zip"
+    echo secret > "$folder/libphausis-$1.debug"
+}
+
 publish()
 {
-    local folder=$root/$1-$2 name=Phausis-$2-linux-x64.sh
-    [ "$1" != windows ] || name=Phausis-$2-setup.exe
-    [ "$1" != android ] || name=Phausis-$2-android.apk
-    mkdir -p "$folder"
-    echo "$1 $2" > "$folder/$name"
-    (cd "$folder" && sha256sum "$name" | sed 's/$/\r/' > "$name.sha256")
-    echo secret > "$folder/Phausis-$2-debug-files.zip"
-    bash "$here/publish.sh" "$1" "$2" "$folder" >> "$root/said" 2>&1
+    fill "$1"
+    bash "$here/publish.sh" "$1" "$root/$1" >> "$root/said" 2>&1
 }
 
 refused()
@@ -99,82 +104,75 @@ latest()
     check test "$(jq -c "$1" "$FAKE/latest.json")" = "$2"
 }
 
-for order in "windows linux" "linux windows"; do
-    start "one after the other: $order"
-    for system in $order; do publish "$system" 1.0.0-beta.2; done
-    check test "$(ls "$FAKE/releases/v1.0.0-beta.2" | wc -l)" = 4
-    check test "$(find "$FAKE" -name '*debug*' | wc -l)" = 0
-    check test -f "$FAKE/prerelease v1.0.0-beta.2"
-    page=https://github.com/owner/public/releases/tag/v1.0.0-beta.2
-    check test "$(jq -cS . "$FAKE/latest.json")" = "{\"beta\":{\"linux\":{\"page\":\"$page\",\"version\":\"1.0.0-beta.2\"},\"windows\":{\"page\":\"$page\",\"version\":\"1.0.0-beta.2\"}},\"format\":1}"
-    refused grep -qE -- '--target|--generate-notes' "$FAKE/calls"
-done
-
-start "the app comes to the other two"
-for system in windows linux android; do publish $system 1.0.0-beta.2; done
-check test -f "$FAKE/releases/v1.0.0-beta.2/Phausis-1.0.0-beta.2-android.apk"
-check test "$(ls "$FAKE/releases/v1.0.0-beta.2" | wc -l)" = 6
-latest '[.beta.windows.version, .beta.linux.version, .beta.android.version]' '["1.0.0-beta.2","1.0.0-beta.2","1.0.0-beta.2"]'
+start "all systems at once"
+publish 1.0.0-beta.2
+check test "$(ls "$FAKE/releases/v1.0.0-beta.2" | wc -l)" = 8
+check test "$(find "$FAKE" -name '*debug*' | wc -l)" = 0
+check test -f "$FAKE/prerelease v1.0.0-beta.2"
+entry='{"page":"https://github.com/owner/public/releases/tag/v1.0.0-beta.2","version":"1.0.0-beta.2"}'
+check test "$(jq -cS . "$FAKE/latest.json")" = "{\"beta\":{\"android\":$entry,\"linux\":$entry,\"windows\":$entry},\"format\":1}"
+refused grep -qE -- '--target|--generate-notes' "$FAKE/calls"
+cp "$FAKE/latest.json" "$root/before.json"
+publish 1.0.0-beta.2
+check cmp "$FAKE/latest.json" "$root/before.json"
 
 start "versions"
-publish linux 1.0.0-beta.10
-publish linux 1.0.0-beta.9
-latest .beta.linux.version '"1.0.0-beta.10"'
-publish linux 1.0.0
-latest .final.linux.version '"1.0.0"'
-latest .beta.linux.version '"1.0.0-beta.10"'
+publish 1.0.0-beta.10
+publish 1.0.0-beta.9
+latest '[.beta[].version] | unique' '["1.0.0-beta.10"]'
+publish 1.0.0
+latest '[.final[].version] | unique' '["1.0.0"]'
+latest '[.beta[].version] | unique' '["1.0.0-beta.10"]'
 check test ! -e "$FAKE/prerelease v1.0.0"
-publish linux 1.1.0-beta.1
-latest .beta.linux.version '"1.1.0-beta.1"'
-latest .final.linux.version '"1.0.0"'
-latest .beta.windows null
+publish 1.1.0-beta.1
+latest '[.beta[].version] | unique' '["1.1.0-beta.1"]'
+latest '[.final[].version] | unique' '["1.0.0"]'
 
-start "both at once"
-publish windows 1.0.0-beta.3 & first=$!
-publish linux 1.0.0-beta.3 & second=$!
-wait $first
-wait $second
-latest '[.beta.windows.version, .beta.linux.version]' '["1.0.0-beta.3","1.0.0-beta.3"]'
-check test "$(ls "$FAKE/releases/v1.0.0-beta.3" | wc -l)" = 4
+start "one system already has a newer version"
+publish 1.0.0-beta.1
+jq '.beta.linux.version = "1.0.0-beta.5"' "$FAKE/latest.json" > "$FAKE/new.json" && mv "$FAKE/new.json" "$FAKE/latest.json"
+publish 1.0.0-beta.4
+latest '[.beta.windows.version, .beta.linux.version, .beta.android.version]' '["1.0.0-beta.4","1.0.0-beta.5","1.0.0-beta.4"]'
 
-start "the other writes latest.json between reading and writing"
-publish linux 1.0.0-beta.1
-jq '.beta.windows = {"version": "1.0.0-beta.4", "page": "x"}' "$FAKE/latest.json" > "$FAKE/other.json"
-publish linux 1.0.0-beta.4
+start "somebody else writes latest.json between reading and writing"
+publish 1.0.0-beta.1
+jq '.note = "x"' "$FAKE/latest.json" > "$FAKE/other.json"
+publish 1.0.0-beta.4
 check test -s "$FAKE/conflicts"
-latest '[.beta.windows.version, .beta.linux.version]' '["1.0.0-beta.4","1.0.0-beta.4"]'
+latest '[.note, .beta.windows.version]' '["x","1.0.0-beta.4"]'
 
-start "the other makes the release first"
-touch "$FAKE/other comes first"
-publish linux 1.0.0-beta.5
-check test -f "$FAKE/came"
-check test "$(ls "$FAKE/releases/v1.0.0-beta.5" | wc -l)" = 3
-latest .beta.linux.version '"1.0.0-beta.5"'
+start "the release is there but not complete"
+mkdir -p "$FAKE/releases/v1.0.0-beta.5"
+publish 1.0.0-beta.5
+check test "$(ls "$FAKE/releases/v1.0.0-beta.5" | wc -l)" = 8
 
 start "failures leave latest.json alone"
-publish linux 1.0.0-beta.1
+publish 1.0.0-beta.1
 before=$(cat "$FAKE/latest.json")
 touch "$FAKE/refuse uploads"
-refused publish linux 1.0.0-beta.2
+refused publish 1.0.0-beta.2
 rm "$FAKE/refuse uploads"
 touch "$FAKE/offline"
-refused publish linux 1.0.0-beta.2
+refused publish 1.0.0-beta.2
 rm "$FAKE/offline"
 check test "$(cat "$FAKE/latest.json")" = "$before"
 for text in '{"format":2}' '{"format":1,"beta":{"linux":{"version":"strange"}}}' 'damaged'; do
     echo "$text" > "$FAKE/latest.json"
-    refused publish linux 1.0.0-beta.2
+    refused publish 1.0.0-beta.2
     check test "$(cat "$FAKE/latest.json")" = "$text"
 done
 
 start "wrong calls"
-refused publish linux 1.0.0-alpha.3
-refused publish mac 1.0.0-beta.1
-GITHUB_REPOSITORY=Owner/Public refused publish linux 1.0.0-beta.1
-GH_TOKEN='' refused publish linux 1.0.0-beta.1
+refused publish 1.0.0-alpha.3
+GITHUB_REPOSITORY=Owner/Public refused publish 1.0.0-beta.1
+GH_TOKEN='' refused publish 1.0.0-beta.1
 check test "$(cat "$FAKE/calls")" = "auth status --hostname github.com"
 rm "$FAKE/calls"
-echo "$(printf '0%.0s' {1..64})  x" > "$root/linux-1.0.0-beta.1/Phausis-1.0.0-beta.1-linux-x64.sh.sha256"
-refused bash "$here/publish.sh" linux 1.0.0-beta.1 "$root/linux-1.0.0-beta.1" 2>/dev/null
+fill 1.0.0-beta.1
+rm "$root/1.0.0-beta.1/Phausis-1.0.0-beta.1-arm64-setup.exe"
+refused bash "$here/publish.sh" 1.0.0-beta.1 "$root/1.0.0-beta.1" 2>/dev/null
+fill 1.0.0-beta.1
+echo "$(printf '0%.0s' {1..64})  x" > "$root/1.0.0-beta.1/Phausis-1.0.0-beta.1-linux-x64.sh.sha256"
+refused bash "$here/publish.sh" 1.0.0-beta.1 "$root/1.0.0-beta.1" 2>/dev/null
 check test ! -e "$FAKE/calls"
 echo "Publishing works"

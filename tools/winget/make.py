@@ -1,6 +1,6 @@
-"""Writes the manifest for winget, for an installer that is already in the public repository:
+"""Writes the manifest for winget, for installers that are already in the public repository, downloaded into the folder INSTALLERS:
 
-    python tools/winget/make.py VERSION Phausis-VERSION-setup.exe FOLDER
+    python tools/winget/make.py VERSION INSTALLERS FOLDER
 
 Check it with "winget validate FOLDER" and try it with "winget install --manifest FOLDER", also with "--location". See docs/release.md."""
 
@@ -15,14 +15,21 @@ PAGE = "https://siposcsaba89.github.io/phausis-releases"
 IDENTIFIER = "CsabaSipos.PhausisRAW"
 SCHEMA = "1.10.0"
 
-version, installer, folder = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+version, installers, folder = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
 if not re.fullmatch(r"\d+\.\d+\.\d+(-beta\.\d+)?", version):
     sys.exit(f"{version} is neither a beta nor a final version")
-if installer.name != f"Phausis-{version}-setup.exe":
-    sys.exit(f"{installer.name} is not the installer of {version}")
 script = (ROOT / "release/phausis.iss").read_text("utf-8")
 product = re.search(r"^AppId=\{(\{[0-9A-F-]+\})$", script, re.M)[1]
-checksum = hashlib.sha256(installer.read_bytes()).hexdigest().upper()
+
+
+def entry(architecture, ending):
+    name = f"Phausis-{version}-{ending}"
+    checksum = hashlib.sha256((installers / name).read_bytes()).hexdigest().upper()
+    return f"""- Architecture: {architecture}
+  InstallerUrl: {REPOSITORY}/releases/download/v{version}/{name}
+  InstallerSha256: {checksum}
+"""
+
 
 INSTALLER = f"""
 Platform:
@@ -39,10 +46,7 @@ InstallerSwitches:
 UpgradeBehavior: install
 ProductCode: '{product}_is1'
 Installers:
-- Architecture: x64
-  InstallerUrl: {REPOSITORY}/releases/download/v{version}/{installer.name}
-  InstallerSha256: {checksum}
-"""
+{entry("x64", "setup.exe")}{entry("arm64", "arm64-setup.exe")}"""
 
 ENGLISH = f"""
 Publisher: Csaba Sipos
@@ -76,7 +80,7 @@ def write(ending, kind, text, language=None):
         head += f"PackageLocale: {language}\n"
     body = head + text.lstrip("\n") + f"ManifestType: {kind}\nManifestVersion: {SCHEMA}\n"
     schema = f"# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.{SCHEMA}.schema.json\n\n"
-    (folder / f"{IDENTIFIER}{ending}.yaml").write_text(schema + body, "utf-8", newline="\n")
+    (folder / f"{IDENTIFIER}{ending}.yaml").write_bytes((schema + body).encode())
 
 
 folder.mkdir(parents=True, exist_ok=True)

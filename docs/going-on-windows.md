@@ -41,9 +41,10 @@ large view, `winget` with the manifest.
 
 Use copies of photos.
 
-- [x] It builds, and all tests pass once (laptop, 2026-12-29). Again on this computer.
-- [ ] The installer: normal, and with `/DIR="D:\some folder"`, which is what `winget --location` uses. Then an update over it, and the removal with and without the settings.
-- [ ] Start and close three times: the window must not move, and a maximised one must come back maximised (`TitleBar::install` in `system_windows.cpp` was changed without a Windows build).
+- [x] It builds, and all tests pass once (laptop, 2026-12-29), and again on this computer (843 tests, one skipped itself).
+- [x] The installer without questions: normal, with `/DIR="D:\some folder"`, which is what `winget --location` uses, an update over it, and the removal.
+- [ ] The installer with its windows, and the removal that also deletes the settings.
+- [x] Start and close three times: the window must not move, and a maximised one must come back maximised (`TitleBar::install` in `system_windows.cpp` was changed without a Windows build).
 - [ ] The new icon in the start menu, the taskbar and the title bar.
 - [ ] Import from the camera and from a card. In the background while editing, the message at the end, the taskbar when another window is in front.
 - [ ] Closing during an import asks first. This was never tried by hand, not on Linux either.
@@ -57,10 +58,12 @@ Use copies of photos.
 | Tablet, and a monitor on the S25 or the tablet. The layout is chosen in the settings | Owner |
 | The permanent key for Android, with two backups. Never in git or in a chat | Owner and Claude |
 | Read the release text `release/notes/1.0.0-beta.2.md`, and the new parts of the manual | Owner |
-| Sign the app for the release with the permanent key and publish it ("The Android app" in `release.md`) | Owner and Claude |
-| A runner for Linux ("The runner on Linux" in `release.md`). Linux and Windows are on the same computer, so the release needs a restart into Linux: its jobs wait until then. The installer can also be built without a runner, see `tools/linux_release/README.md` | Owner and Claude |
+| Put the permanent key into the settings of the runner on Windows and its fingerprint into `clients/android/release-key.sha256`. The workflow then signs the app | Owner and Claude |
+| A runner for Linux in WSL (Tumbleweed, with podman) on the same computer, and its login for CVLight ("The runner on Linux" in `release.md`) | Owner and Claude |
+| Try the installer for Windows on ARM on an ARM computer. Nothing of it has run yet | Owner |
+| One run of the workflow on `devel`, which publishes nothing ("An installer without a release" in `release.md`) | Owner and Claude |
 | Manifest for winget ("winget" in `release.md`). It is sent in after the release, because it needs the public download | Claude |
-| Variable `PUBLIC_REPOSITORY` = `siposcsaba89/phausis-releases` in this repository, then GitHub Pages in the public one | After the owner's yes |
+| Variable `PUBLIC_REPOSITORY` = `siposcsaba89/phausis-releases` in this repository, then GitHub Pages in the public one. From then on a push to `master` publishes everything, also the page | After the owner's yes |
 | All tests once more on Windows, for the commit of the release. The `*Layout*` filter leaves out `UiFiles*`, so take both after changes of the window | Claude |
 | The owner reads the page in both languages and says yes to the release | Owner |
 
@@ -69,7 +72,8 @@ Use copies of photos.
 - Name, icon, ID: see above. Edits stay in our own JSON file. Stars in XMP files come after beta 2.
 - Reports: only the forms of GitHub and phausis@outlook.com for beta 2. The own form in `tools/feedback_server` is finished and waits. Nothing is on the owner's server.
 - The owner's photos on the page and the owner's name there and in the licence may be public. Their private e-mail address may not: commits in the public repository use the no-reply address of GitHub.
-- The APK comes with beta 2 as an experiment. Windows on ARM soon after, Linux on ARM later.
+- The APK comes with beta 2 as an experiment. Windows on ARM comes with beta 2 too, Linux on ARM later.
+- One workflow makes all versions, and they are published only together, with the page. What goes to `master` is agreed with the owner before each push.
 - Adobe RGB, with Display P3, comes right after beta 2.
 - The beta is free and may not be passed on. **The source stays private.** Open source is not decided. The suggestion is GPL 3 after beta 2, with an exception for the Adobe DNG SDK, the
   LibRaw files under the LGPL instead of the CDDL, a rule for contributions, and a fresh copy without the old history, which has the owner's private address.

@@ -14,7 +14,9 @@ The [releases](https://github.com/siposcsaba89/phausis-releases/releases) have t
 
 **Windows 10 and 11, 64 bit:** `Phausis-VERSION-setup.exe`. It needs no administrator rights.
 
-The installer isn't signed yet, so Windows SmartScreen warns about an unknown program. Compare the SHA-256 first, as described below. Then choose "More info" and
+**Windows 11 on ARM,** for computers with a Snapdragon processor: `Phausis-VERSION-arm64-setup.exe`. This version is new and has not been tried much yet.
+
+The installers aren't signed yet, so Windows SmartScreen warns about an unknown program. Compare the SHA-256 first, as described below. Then choose "More info" and
 "Run anyway".
 
 **Linux, 64 bit:** `Phausis-VERSION-linux-x64.sh`, for Ubuntu 24.04 and distributions that are as new or newer (glibc 2.38, libstdc++ of GCC 14). Run it in a

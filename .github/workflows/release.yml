@@ -36,18 +36,36 @@ jobs:
       - name: Check the computer
         run: |
           $missing = @()
-          foreach ($name in 'VCPKG_ROOT', 'VCPKG_DEFAULT_BINARY_CACHE', 'PHAUSIS_VCPKG_WORK', 'PHAUSIS_INNO_SETUP') {
-              $folder = [Environment]::GetEnvironmentVariable($name)
-              if (-not $folder) { $missing += "The variable $name is not set" }
-              elseif (-not (Test-Path $folder -PathType Container)) { $missing += "$name is $folder, which is not a folder" }
+          $folders = 'VCPKG_ROOT', 'VCPKG_DEFAULT_BINARY_CACHE', 'PHAUSIS_VCPKG_WORK', 'PHAUSIS_INNO_SETUP', 'ANDROID_HOME', 'ANDROID_NDK_HOME', 'JAVA_HOME'
+          $files = @()
+          if ($env:GITHUB_REF -eq 'refs/heads/master') {
+              $files = 'PHAUSIS_KEY_FILE', 'PHAUSIS_KEY_PASSWORD_FILE'
+              if (-not $env:PHAUSIS_KEY_ALIAS) { $missing += 'The variable PHAUSIS_KEY_ALIAS is not set' }
+          } else {
+              $folders += 'PHAUSIS_ANDROID_TEST_KEY'
           }
-          foreach ($program in 'git', 'cmake', 'ninja', 'gh', 'dotnet', 'clang-cl', 'lld-link') {
+          foreach ($name in $folders + $files) {
+              $path = [Environment]::GetEnvironmentVariable($name)
+              $kind = $name -in $files ? 'Leaf' : 'Container'
+              if (-not $path) { $missing += "The variable $name is not set" }
+              elseif (-not (Test-Path $path -PathType $kind)) { $missing += "$name names something that does not exist" }
+          }
+          foreach ($program in 'git', 'cmake', 'ninja', 'gh', 'dotnet', 'python', 'clang-cl', 'lld-link') {
               if (-not (Get-Command $program -CommandType Application -ErrorAction Ignore)) { $missing += "$program is not in PATH" }
           }
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe")) { $missing += 'Visual Studio is not installed' }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { $missing += 'Visual Studio is not installed' }
+          else {
+              foreach ($component in 'x86.x64', 'ARM64') {
+                  if (-not (& $vswhere -latest -products * -requires "Microsoft.VisualStudio.Component.VC.Tools.$component" -property installationPath)) {
+                      $missing += "Visual Studio has no C++ tools for $component"
+                  }
+              }
+          }
+          if ($env:VCPKG_ROOT -and -not (Test-Path "$env:VCPKG_ROOT/installed/arm64-android31-pixellight")) { $missing += 'The libraries for Android are not installed in VCPKG_ROOT' }
           if ($missing) {
               $missing | ForEach-Object { "::error::$_" }
-              throw 'Set variables in the file .env in the folder of the runner, and PATH in Windows. Then start the runner again. See "The runner" in docs/release.md.'
+              throw 'Set variables in the file .env in the folder of the runner, and PATH in Windows. Then start the runner again. See "The runner on Windows" in docs/release.md.'
           }
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,6 +82,7 @@ jobs:
           $release = $env:GITHUB_REF -eq 'refs/heads/master'
           $build = $true
           if ($env:FINAL -eq 'true' -and -not $release) { throw 'A final version can only be made from master' }
+          if ($release -and -not (Test-Path clients/android/release-key.sha256)) { throw 'clients/android/release-key.sha256 is missing, the fingerprint of the permanent key' }
 
           dotnet tool restore
           $kind = $env:FINAL -eq 'true' ? 'MajorMinorPatch' : 'SemVer'
@@ -87,27 +106,24 @@ jobs:
           $result >> $env:GITHUB_STEP_SUMMARY
           $result
 
-  build:
+  windows:
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: [self-hosted, windows, x64]
-    name: build (${{ matrix.arch }})
+    name: windows (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: x64
             preset: release-clang
-            artifact: installer
             component: Microsoft.VisualStudio.Component.VC.Tools.x86.x64
             prompt: vcvars64.bat
-          # Cross-compiled, so not tested, and not published: publish takes only the artifact installer.
+          # Cross-compiled, so its tests cannot run here.
           - arch: arm64
             preset: release-clang-arm64
-            artifact: installer-arm64
             component: Microsoft.VisualStudio.Component.VC.Tools.ARM64
             prompt: vcvarsamd64_arm64.bat
-    continue-on-error: ${{ matrix.arch == 'arm64' }}
     env:
       PRESET: ${{ matrix.preset }}
     timeout-minutes: 120
@@ -118,27 +134,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # The checkout only has access to this repository. CVLight comes with the git login of the Windows account of the runner.
-      - name: Get the submodules
-        timeout-minutes: 10
-        env:
-          # Optional: the name of a secret with a token that may read CVLight, for a runner without that git login.
-          CVLIGHT_TOKEN: ${{ secrets.CVLIGHT_TOKEN }}
-          GIT_TERMINAL_PROMPT: 0
-          GCM_INTERACTIVE: never
-        run: |
-          if ($env:CVLIGHT_TOKEN) {
-              $login = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("token:$env:CVLIGHT_TOKEN"))
-              "::add-mask::$login"
-              $env:GIT_CONFIG_COUNT = 1
-              $env:GIT_CONFIG_KEY_0 = 'http.https://siposcsaba89.visualstudio.com/.extraheader'
-              $env:GIT_CONFIG_VALUE_0 = "Authorization: Basic $login"
-          }
-          git submodule sync
-          git submodule update --init --force
-          if ($LASTEXITCODE -ne 0) {
-              throw 'Could not get the submodules. Either the Windows account of the runner has no git login for CVLight, or a commit was not pushed. See docs/release.md.'
-          }
+      - uses: ./.github/actions/submodules
+        with:
+          cvlight-token: ${{ secrets.CVLIGHT_TOKEN }}
 
       - name: Prepare vcpkg
         run: |
@@ -195,22 +193,144 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.artifact }}
+          name: installer-${{ matrix.arch }}
           path: build/installer/
           if-no-files-found: error
           retention-days: 30
 
+  android:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/submodules
+        with:
+          cvlight-token: ${{ secrets.CVLIGHT_TOKEN }}
+
+      # Only a release has the permanent key. Other runs make a test app, which is also an update for the test apps on the devices.
+      - name: Build and sign the app
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          RELEASE: ${{ needs.version.outputs.release }}
+          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows
+        run: |
+          foreach ($name in 'ANDROID_HOME', 'ANDROID_NDK_HOME', 'JAVA_HOME', 'VCPKG_ROOT', 'PHAUSIS_KEY_FILE', 'PHAUSIS_KEY_PASSWORD_FILE', 'PHAUSIS_ANDROID_TEST_KEY') {
+              $value = [Environment]::GetEnvironmentVariable($name)
+              if ($value) { [Environment]::SetEnvironmentVariable($name, $value.Replace('\', '/')) }
+          }
+          cmake --preset release-android -DVCPKG_MANIFEST_MODE=OFF "-DPHAUSIS_VERSION=$env:VERSION"
+          if ($LASTEXITCODE -ne 0) { throw 'CMake failed' }
+          $bash = "$(git --exec-path)/../../../bin/bash.exe"
+          $build = "$PWD/build/release-android".Replace('\', '/')
+          New-Item -ItemType Directory build/installer | Out-Null
+          if ($env:RELEASE -eq 'true') {
+              & $bash clients/android/build_app.sh --release $build
+              if ($LASTEXITCODE -ne 0) { throw 'build_app.sh failed' }
+              Copy-Item "$build/app-release/Phausis-$env:VERSION-android.apk*", "$build/app-release/libphausis-$env:VERSION.debug" build/installer
+          } else {
+              & $bash clients/android/build_app.sh $build $env:PHAUSIS_ANDROID_TEST_KEY
+              if ($LASTEXITCODE -ne 0) { throw 'build_app.sh failed' }
+              Copy-Item "$build/app/Phausis.apk" "build/installer/Phausis-$env:VERSION-test.apk"
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-android
+          path: build/installer/
+          if-no-files-found: error
+          retention-days: 30
+
+  linux:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the computer
+        run: |
+          missing=0
+          for program in git podman; do
+              command -v "$program" >/dev/null || { echo "::error::$program is not in PATH"; missing=1; }
+          done
+          exit $missing
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the submodules
+        timeout-minutes: 10
+        env:
+          CVLIGHT_TOKEN: ${{ secrets.CVLIGHT_TOKEN }}
+          GIT_TERMINAL_PROMPT: 0
+          GCM_INTERACTIVE: never
+        run: |
+          if [ -n "$CVLIGHT_TOKEN" ]; then
+              login=$(printf 'token:%s' "$CVLIGHT_TOKEN" | base64 -w0)
+              echo "::add-mask::$login"
+              export GIT_CONFIG_COUNT=1
+              export GIT_CONFIG_KEY_0=http.https://siposcsaba89.visualstudio.com/.extraheader
+              export GIT_CONFIG_VALUE_0="Authorization: Basic $login"
+          fi
+          git submodule sync
+          git submodule update --init --force || {
+              echo "::error::Could not get the submodules. Either this account has no git login for CVLight, or a commit was not pushed. See docs/release.md."
+              exit 1
+          }
+
+      - name: Build, test and pack
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          work=${PHAUSIS_LINUX_WORK:-$HOME/phausis-release}
+          mkdir -p "$work"
+          podman build -t phausis-release tools/linux_release
+          podman run --rm -e "PHAUSIS_VERSION=$VERSION" -e CMAKE_BUILD_PARALLEL_LEVEL -e VCPKG_MAX_CONCURRENCY \
+              -v "$PWD:/src:ro" -v "$work:/root/work" phausis-release
+          rm -rf installer
+          mkdir installer
+          cp "$work/package/Phausis-$VERSION-linux-x64.sh" installer/
+          (cd installer && sha256sum -- *.sh > "Phausis-$VERSION-linux-x64.sh.sha256")
+
+      - name: Try the installer on a clean Ubuntu
+        run: |
+          podman run --rm --user 1000:1000 -v "$PWD/installer:/installer:ro" -v "$PWD/tools/linux_release:/tools:ro" \
+              docker.io/library/ubuntu:24.04@sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a \
+              bash /tools/test_install.sh "/installer/Phausis-${{ needs.version.outputs.version }}-linux-x64.sh"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-linux
+          path: installer/
+          if-no-files-found: error
+          retention-days: 30
+
   publish:
-    needs: [version, build]
+    needs: [version, windows, android, linux]
     if: needs.version.outputs.release == 'true'
     runs-on: [self-hosted, windows, x64]
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
+      - run: Remove-Item installer -Recurse -Force -ErrorAction Ignore
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: installer
+          pattern: installer-*
+          merge-multiple: true
           path: installer
 
       - name: Make the GitHub release
@@ -218,23 +338,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "Phausis $env:VERSION", '--generate-notes')
-          if ($env:VERSION -like '*-*') { $options += '--prerelease' }
+          foreach ($ending in 'setup.exe', 'arm64-setup.exe', 'android.apk', 'linux-x64.sh') {
+              foreach ($file in "Phausis-$env:VERSION-$ending", "Phausis-$env:VERSION-$ending.sha256") {
+                  if (-not (Test-Path "installer/$file")) { throw "$file is missing" }
+              }
+          }
           $files = (Get-ChildItem installer -File).FullName
           gh release view "v$env:VERSION" --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -ne 0) {
+              $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "Phausis $env:VERSION", '--generate-notes')
+              if ($env:VERSION -like '*-*') { $options += '--prerelease' }
               gh release create "v$env:VERSION" $files @options
-              if ($LASTEXITCODE -eq 0) { exit 0 }
+              if ($LASTEXITCODE -ne 0) { throw "Could not make the release v$env:VERSION" }
+              exit 0
           }
-          foreach ($attempt in 1..10) {
-              $tagged = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/v$env:VERSION" --jq .object.sha
-              if ($LASTEXITCODE -eq 0) { break }
-              Start-Sleep 30
-          }
+          $tagged = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/v$env:VERSION" --jq .object.sha
           if ($tagged -ne $env:GITHUB_SHA) { throw "v$env:VERSION is a release of another commit" }
-          gh release upload "v$env:VERSION" ($files -notlike '*.sha256') --repo $env:GITHUB_REPOSITORY --clobber
+          gh release upload "v$env:VERSION" $files --repo $env:GITHUB_REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { throw "Could not add the files to v$env:VERSION" }
-          gh release upload "v$env:VERSION" ($files -like '*.sha256') --repo $env:GITHUB_REPOSITORY --clobber
 
   publish-public:
     needs: [version, publish]
@@ -250,10 +371,11 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: installer
+          pattern: installer-*
+          merge-multiple: true
           path: installer
 
-      - name: Add the installer to the public release
+      - name: Make the public release and its page
         env:
           GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
           PUBLIC_REPOSITORY: ${{ vars.PUBLIC_REPOSITORY }}
@@ -261,5 +383,7 @@ jobs:
         run: |
           $bash = "$(git --exec-path)/../../../bin/bash.exe"
           if (-not (Test-Path $bash)) { throw "$bash is missing. It comes with Git for Windows." }
-          & $bash tools/public_release/publish.sh windows $env:VERSION installer
-          if ($LASTEXITCODE -ne 0) { throw "Could not publish $env:VERSION for Windows" }
+          & $bash tools/public_release/publish.sh $env:VERSION installer
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish $env:VERSION" }
+          & $bash tools/public_release/publish_page.sh $env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw 'The release is public, but the page could not be changed' }

@@ -258,7 +258,7 @@ def page(d):
 <section class="shade" id="download"><div class="wrap">
 <h2>{g('h_dl')}</h2>
 <div class="three">
-<div><h3>Windows</h3><p>{g('win')}</p></div>
+<div><h3>Windows</h3><p>{g('win')}</p><p>{g('win2')}</p></div>
 <div><h3>Linux</h3><p>{g('linux')}</p><code>sh Phausis-<span data-version>{g('ver')}</span>-linux-x64.sh</code><p>{g('linux2')}</p></div>
 <div><h3>Android</h3><p>{g('android')}</p><p><a href="{R}/releases">{g('b_rel')}</a></p></div>
 </div>
@@ -285,23 +285,26 @@ for (const input of document.querySelectorAll('.pull input'))
     input.addEventListener('input', () => input.parentElement.style.setProperty('--at', input.value + '%'));
 const agent = navigator.userAgent;
 
-const names = {{ windows: ['Windows', 'setup.exe'], linux: ['Linux', 'linux-x64.sh'] }};
+const names = {{ windows: ['Windows', 'setup.exe'], arm: ['Windows ARM', 'arm64-setup.exe'], linux: ['Linux', 'linux-x64.sh'] }};
 const system = /Windows/.test(agent) ? 'windows' : /Linux/.test(agent) && !/Android|CrOS|aarch64|arm/.test(agent) ? 'linux' : '';
 if (!system)
     for (const link of document.querySelectorAll('[data-get]'))
         link.textContent = '{g('b_other')}';
+const processor = system === 'windows' && navigator.userAgentData?.getHighEntropyValues
+    ? navigator.userAgentData.getHighEntropyValues(['architecture']).then(values => values.architecture, () => '') : '';
 if (system)
-    fetch('https://raw.githubusercontent.com/{REPOSITORY}/main/latest.json').then(answer => answer.ok ? answer.json() : null).then(list => {{
+    Promise.all([fetch('https://raw.githubusercontent.com/{REPOSITORY}/main/latest.json').then(answer => answer.ok ? answer.json() : null), processor]).then(([list, architecture]) => {{
         if (list?.format !== 1)
             return;
         const version = (list?.final?.[system] ?? list?.beta?.[system])?.version;
         if (!/^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$/.test(version ?? ''))
             return;
+        const [name, ending] = names[architecture === 'arm' ? 'arm' : system];
         for (const text of document.querySelectorAll('[data-version]'))
             text.textContent = version;
         for (const link of document.querySelectorAll('[data-get]')) {{
-            link.href = `{R}/releases/download/v${{version}}/Phausis-${{version}}-${{names[system][1]}}`;
-            link.textContent = `{g('b_get')} ${{names[system][0]}} (${{version}})`;
+            link.href = `{R}/releases/download/v${{version}}/Phausis-${{version}}-${{ending}}`;
+            link.textContent = `{g('b_get')} ${{name}} (${{version}})`;
             const sum = document.createElement('a');
             sum.href = link.href + '.sha256';
             sum.textContent = '{g('b_sum')}';
@@ -314,15 +317,23 @@ if (system)
 '''
 
 
+def copy_folder(source, target):
+    for file in source.rglob('*'):
+        if file.is_file():
+            place = target / file.relative_to(source)
+            place.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(file, place)
+
+
 def main():
     target = Path(sys.argv[1])
     docs = target / 'docs'
     if target.exists() and any(target.iterdir()) and not (target / '.git').exists() and not (docs / 'index.html').exists():
         sys.exit(f'{target} has other files')
     public = ROOT / 'release' / 'public'
-    shutil.copytree(public / 'docs', docs, dirs_exist_ok=True)
-    shutil.copytree(ROOT / 'manual', docs / 'manual', dirs_exist_ok=True)
-    shutil.copytree(public / 'ISSUE_TEMPLATE', target / '.github' / 'ISSUE_TEMPLATE', dirs_exist_ok=True)
+    copy_folder(public / 'docs', docs)
+    copy_folder(ROOT / 'manual', docs / 'manual')
+    copy_folder(public / 'ISSUE_TEMPLATE', target / '.github' / 'ISSUE_TEMPLATE')
     shutil.copy(public / 'README.md', target)
     for name in ('LICENCE.txt', 'LICENCE.hu.txt'):
         shutil.copy(ROOT / 'release' / name, target)
