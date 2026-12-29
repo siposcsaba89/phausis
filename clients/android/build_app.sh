@@ -53,6 +53,13 @@ tar -xzf - -C "$work/sdl" --strip-components=1 --wildcards 'SDL-*/android-projec
 for part in ui fonts manual profiles lenses licences CREDITS.md; do
     cp -r "$desktop/$part" "$work/package/assets/program"
 done
+repository=$here/../..
+cp "$repository/release/COPYRIGHT.txt" "$repository/release/LICENCE.txt" "$repository/release/LICENCE.hu.txt" "$work/package/assets/program"
+mkdir -p "$work/package/assets/program/licences/libraw-source"
+cp "$repository/release/libraw-source/README.txt" "$work/package/assets/program/licences/libraw-source"
+for file in camera_matrices.cpp camera_matrices.h crx.cpp crx.h nikon_compressed.cpp nikon_compressed.h reader.h; do
+    cp "$repository/submodules/rawdecode/src/$file" "$work/package/assets/program/licences/libraw-source"
+done
 strip=$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip*)
 "$strip" "$library" -o "$work/package/lib/arm64-v8a/libphausis.so"
 "$tools/aapt2" compile --dir "$here/app/res" -o "$work/resources.zip"
