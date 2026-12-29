@@ -1,10 +1,12 @@
 import http.client
 import json
 import os
+import socket
 import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 os.environ['STATE_DIRECTORY'] = tempfile.mkdtemp()
@@ -68,13 +70,10 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.send('POST', '/report', 'x' * (server.LARGEST_TEXT + 1))[0], 413)
         self.assertEqual(self.stored(), [])
 
-    def test_a_robot_leaves_nothing(self):
-        self.assertEqual(self.report(website='x')[0], 200)
-        self.assertEqual(self.stored(), [])
-
     def test_refuses_files(self):
         key = self.report()[1]['report']
         self.assertEqual(self.file('wrong'), 404)
+        self.assertEqual(self.file('wrong', data=b''), 404)
         self.assertEqual(self.file(key, 'virus.exe'), 415)
         self.assertEqual(self.file(key, '.zip'), 415)
         self.assertEqual(self.file(key, data=b''), 413)
@@ -96,11 +95,32 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.stored(), ['report.json'])
         self.assertEqual(server.limits.reserved, 0)
 
+    def test_slow_uploads_end_and_can_be_repeated(self):
+        key = self.report()[1]['report']
+        with unittest.mock.patch.object(server, 'UPLOAD_SECONDS', 0.3):
+            for _ in range(server.MOST_FILES + 1):
+                with socket.create_connection(('127.0.0.1', self.http.server_port), 5) as slow:
+                    slow.sendall(f'PUT /file HTTP/1.1\r\nOrigin: {server.ORIGIN}\r\nX-Report: {key}\r\nX-Name: a.zip\r\nContent-Length: 1000\r\n\r\n'.encode())
+                    for _ in range(5):
+                        time.sleep(0.08)
+                        slow.sendall(b'x')
+                    self.assertIn(b' 400 ', slow.recv(100))
+        self.assertEqual(self.file(key), 200)
+
+    def test_a_deep_text_is_refused(self):
+        self.assertEqual(self.send('POST', '/report', '[' * 30000)[0], 400)
+
+    def test_neighbours_in_ipv6_count_as_one(self):
+        for i in range(server.REPORTS_AN_HOUR):
+            server.limits.count(f'2001:db8::{i + 1}')
+        with self.assertRaises(server.Refused):
+            server.limits.count('2001:db8::ffff')
+
     def test_stops_when_there_is_too_much(self):
         keys = [self.report()[1]['report'] for _ in range(server.REPORTS_AN_HOUR)]
         self.assertEqual(self.report()[0], 429)
         self.assertNotIn(b'127.0.0.1', list(server.limits.times))
-        server.limits.forget(time.time() + 3601)
+        server.limits.forget(time.monotonic() + 3601)
         self.assertFalse(server.limits.times)
         big = b'x' * (2 * server.MB)
         self.assertEqual([self.file(k, data=big) for k in keys[:2]], [200, 200])

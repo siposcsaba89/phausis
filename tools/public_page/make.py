@@ -1,4 +1,5 @@
 """Writes the content of the public repository: python tools/public_page/make.py FOLDER"""
+import json
 import os
 import shutil
 import sys
@@ -10,7 +11,10 @@ OWNER = 'siposcsaba89'
 REPOSITORY = OWNER + '/phausis-releases'
 R = 'https://github.com/' + REPOSITORY
 SITE = f'https://{OWNER}.github.io/phausis-releases/'
-SERVER = os.environ.get('FEEDBACK_SERVER', '')  # where tools/feedback_server runs. Without it the page has only the forms of GitHub
+SERVER = os.environ.get('FEEDBACK_SERVER', '').rstrip('/')  # where tools/feedback_server runs. Without it the page has only the forms of GitHub
+CONTACT = os.environ.get('FEEDBACK_CONTACT', '')  # answers questions about the data, stands in public on the page
+if SERVER and not (CONTACT and SERVER.startswith(('https://', 'http://127.0.0.1:'))):
+    raise SystemExit('FEEDBACK_SERVER needs https:// and FEEDBACK_CONTACT')
 ROOT = Path(__file__).resolve().parents[2]
 KINDS = ('problem', 'camera', 'idea')
 
@@ -66,14 +70,16 @@ def cards(d):
 
 def form(d):
     g = d.get
-    return f'''<form class="form">
+    said = {name: d['f_' + name] for name in ('bad_files', 'sending', 'done', 'files_lost', 'files_failed', 'many', 'failed')}
+    return f'''<noscript><p class="note">{g('f_script')}</p></noscript>
+<form class="form" hidden>
 <fieldset><legend>{g('f_kind')}</legend>{items(list(zip(KINDS, (card[0] for card in d['write']))), '<label><input type="radio" name="kind" value="{0}" required> {1}</label>')}</fieldset>
 <label>{g('f_text')}<textarea name="text" rows="7" maxlength="10000" required></textarea></label>
 <label>{g('f_camera')}<input name="camera" maxlength="200" placeholder="Canon EOS 77D"></label>
 <label>{g('f_files')}<input name="files" type="file" multiple><small>{g('f_files_note')}</small></label>
-<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
 <p class="known"></p>
 <p class="note">{g('f_privacy')}</p>
+<details><summary>{g('f_details')}</summary><p class="note">{g('f_rights').replace('CONTACT', f'<a href="mailto:{CONTACT}">{CONTACT}</a>')}</p></details>
 <p><button class="button">{g('f_send')}</button></p>
 <p class="state" role="status"></p>
 </form>
@@ -81,7 +87,9 @@ def form(d):
 {github(d)}
 </details>
 <script>
+const said = {json.dumps(said, ensure_ascii=False)};
 const form = document.querySelector('.form'), state = form.querySelector('.state'), button = form.querySelector('button');
+form.hidden = false;
 const started = new URLSearchParams(location.hash.slice(1));
 const chosen = [...form.elements.kind].find(input => input.value === started.get('kind'));
 if (chosen)
@@ -90,7 +98,7 @@ const endings = /[.](cr2|cr3|nef|nrw|arw|srf|sr2|raf|orf|ori|rw2|rwl|raw|pef|dng
 let report = '', number = '', sent = new Set();
 const send = (method, path, body, headers, progress) => new Promise((done, failed) => {{
     const request = new XMLHttpRequest();
-    request.open(method, '{SERVER}' + path);
+    request.open(method, {json.dumps(SERVER)} + path);
     for (const [name, value] of Object.entries(headers))
         request.setRequestHeader(name, value);
     if (progress)
@@ -99,32 +107,51 @@ const send = (method, path, body, headers, progress) => new Promise((done, faile
     request.onerror = () => failed(0);
     request.send(body);
 }});
+addEventListener('beforeunload', event => {{
+    if (button.disabled && button.isConnected)
+        event.preventDefault();
+}});
+const finish = text => {{
+    form.replaceChildren(state);
+    state.textContent = text.replace('NUMBER', number);
+}};
 form.addEventListener('submit', async event => {{
     event.preventDefault();
     const files = [...form.elements.files.files];
     if (files.length > 5 || files.some(file => file.size > 200 * 1048576 || !file.size || !endings.test(file.name))) {{
-        state.textContent = '{g('f_bad_files')}';
+        state.textContent = said.bad_files;
         return;
     }}
     button.disabled = true;
-    state.textContent = '{g('f_sending')}';
+    state.textContent = said.sending;
     try {{
         if (!report) {{
-            const fields = Object.fromEntries(['kind', 'text', 'camera', 'website'].map(name => [name, form.elements[name].value]));
+            const fields = Object.fromEntries(['kind', 'text', 'camera'].map(name => [name, form.elements[name].value]));
             for (const name of ['version', 'computer'])
                 fields[name] = (started.get(name) ?? '').slice(0, 100 * (name === 'version' ? 1 : 3));
             fields.language = document.documentElement.lang;
             ({{ report, number }} = await send('POST', '/report', JSON.stringify(fields), {{ 'Content-Type': 'application/json' }}));
+            for (const input of form.querySelectorAll('textarea, input:not([type=file])'))
+                input.type === 'radio' ? input.disabled = true : input.readOnly = true;
         }}
         for (const file of files.filter(file => !sent.has(file))) {{
             await send('PUT', '/file', file, {{ 'X-Report': report, 'X-Name': encodeURIComponent(file.name).replaceAll('%', '_'), 'Content-Type': 'application/octet-stream' }},
-                part => state.textContent = file.name + ': ' + Math.round(part * 100) + ' %');
+                part => {{
+                    const text = file.name + ': ' + Math.floor(part * 10) * 10 + ' %';
+                    if (state.textContent !== text)
+                        state.textContent = text;
+                }});
             sent.add(file);
         }}
-        form.replaceChildren(state);
-        state.textContent = '{g('f_done')} ' + number;
+        finish(said.done);
     }} catch (status) {{
-        state.textContent = report ? '{g('f_files_failed')}' : status === 429 ? '{g('f_many')}' : '{g('f_failed')}';
+        // A refused large file can look like a broken connection, so an empty one asks whether the report is still open.
+        const lost = report && status === 0 && await send('PUT', '/file', '', {{ 'X-Report': report, 'X-Name': 'a.zip' }}).catch(answer => answer) === 404;
+        if (lost || report && [404, 413, 415].includes(status)) {{
+            finish(said.files_lost);
+            return;
+        }}
+        state.textContent = (report ? said.files_failed : status === 429 ? said.many : said.failed).replace('NUMBER', number);
         button.disabled = false;
     }}
 }});

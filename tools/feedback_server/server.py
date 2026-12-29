@@ -1,5 +1,6 @@
 """Receives problems and ideas from the public page. It never gives anything back. See README.md."""
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -16,7 +17,7 @@ from pathlib import Path
 
 MB = 1 << 20
 ORIGIN = os.environ.get('FEEDBACK_ORIGIN', 'https://siposcsaba89.github.io')
-FOLDER = Path(os.environ.get('STATE_DIRECTORY', 'reports'))
+FOLDER = Path(os.environ['STATE_DIRECTORY'])
 PORT = int(os.environ.get('FEEDBACK_PORT', '8377'))
 KEEP_DAYS = 30
 MOST_FILES = 5
@@ -28,6 +29,7 @@ REPORTS_AN_HOUR = 5
 REPORTS_A_DAY = 200
 MOST_UPLOADS = 4
 UPLOAD_SECONDS = 1800
+TEXT_SECONDS = 30
 KINDS = ('problem', 'camera', 'idea')
 FIELDS = {'text': 10000, 'version': 100, 'computer': 300, 'camera': 200, 'language': 2}
 ENDINGS = set('cr2 cr3 nef nrw arw srf sr2 raf orf ori rw2 rwl raw pef dng jpg jpeg png webp tif tiff zip json'.split())
@@ -50,7 +52,9 @@ class Limits:
         self.uploads = threading.BoundedSemaphore(MOST_UPLOADS)
 
     def count(self, address):
-        now = time.time()
+        now = time.monotonic()
+        if ':' in address:
+            address = str(ipaddress.ip_network(address + '/64', strict=False))
         address = hashlib.blake2b(address.encode(), key=self.salt).digest()
         with self.lock:
             self.forget(now)
@@ -79,7 +83,7 @@ class Limits:
 
 
 limits = Limits()
-open_reports = {}  # the secret of a report that still takes files: its folder, the time and the number of files
+open_reports = {}  # the secret of a report that still takes files: its folder and how far it is
 open_lock = threading.Lock()
 
 
@@ -107,8 +111,6 @@ def add_report(data, address):
     report = {name: cleaned(data.get(name, ''), longest) for name, longest in FIELDS.items()}
     if not report['text']:
         raise Refused(400, 'text')
-    if data.get('website'):  # an invisible field that only robots fill in
-        return secrets.token_urlsafe(24), secrets.token_hex(3)
     limits.count(address)
     limits.reserve(LARGEST_TEXT)
     number = secrets.token_hex(3)
@@ -120,45 +122,59 @@ def add_report(data, address):
     finally:
         limits.release(LARGEST_TEXT)
     key = secrets.token_urlsafe(24)
-    now = time.time()
+    now = time.monotonic()
     with open_lock:
-        for old in [k for k, r in open_reports.items() if now - r['time'] > 2 * UPLOAD_SECONDS]:
+        for old in [k for k, r in open_reports.items() if not r['busy'] and now - r['time'] > UPLOAD_SECONDS]:
             del open_reports[old]
-        open_reports[key] = {'folder': folder, 'time': now, 'files': 0}
-    threading.Thread(target=tell, args=(name,), daemon=True).start()
+        open_reports[key] = {'folder': folder, 'time': now, 'tried': 0, 'stored': 0, 'busy': False}
+    try:
+        threading.Thread(target=tell, args=(name,), daemon=True).start()
+    except RuntimeError:
+        print('No mail was sent: too many tasks', file=sys.stderr)
     return key, number
 
 
+def blocks(body, size, seconds):
+    end = time.monotonic() + seconds
+    while size:
+        block = body.read1(min(size, MB))
+        if not block or time.monotonic() > end:
+            raise Refused(400, 'incomplete')
+        size -= len(block)
+        yield block
+
+
 def add_file(key, name, size, body):
-    name = safe_name(name)
-    if not 0 < size <= LARGEST_FILE:
-        raise Refused(413, 'large')
     with open_lock:
         report = open_reports.get(key)
-        if not report or time.time() - report['time'] > UPLOAD_SECONDS:
+        if not report or time.monotonic() - report['time'] > UPLOAD_SECONDS:
             raise Refused(404, 'unknown')
-        if report['files'] >= MOST_FILES:
+        name = safe_name(name)
+        if not 0 < size <= LARGEST_FILE:
+            raise Refused(413, 'large')
+        if report['stored'] >= MOST_FILES:
             raise Refused(413, 'files')
-        report['files'] += 1
-        target = report['folder'] / f'{report["files"]}_{name}'
-    if not limits.uploads.acquire(blocking=False):
-        raise Refused(503, 'busy')
+        if report['busy'] or not limits.uploads.acquire(blocking=False):
+            raise Refused(503, 'busy')
+        report['busy'] = True
+        report['tried'] += 1
+        target = report['folder'] / f'{report["tried"]}_{name}'
     part = target.with_name(target.name + '.part')
     try:
         limits.reserve(size)
         try:
-            end = time.monotonic() + UPLOAD_SECONDS
             with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as file:
-                while size_left := size - file.tell():
-                    block = body.read(min(size_left, MB))
-                    if not block or time.monotonic() > end:
-                        raise Refused(400, 'incomplete')
+                for block in blocks(body, size, UPLOAD_SECONDS):
                     file.write(block)
             part.rename(target)
+            report['stored'] += 1
         finally:
             part.unlink(missing_ok=True)
             limits.release(size)
     finally:
+        with open_lock:
+            report['busy'] = False
+            report['time'] = time.monotonic()
         limits.uploads.release()
 
 
@@ -181,8 +197,9 @@ def tell(name):
 
 def remove_old(now):
     for folder in FOLDER.iterdir():
-        if re.fullmatch(r'\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_[a-z]+_[0-9a-f]{6}', folder.name) and folder.is_dir() and not folder.is_symlink() \
-                and now - folder.stat().st_mtime > KEEP_DAYS * 86400:
+        match = re.fullmatch(r'(\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d)_[a-z]+_[0-9a-f]{6}', folder.name)
+        if match and folder.is_dir() and not folder.is_symlink() \
+                and now - time.mktime(time.strptime(match[1], '%Y-%m-%d_%H-%M-%S')) > KEEP_DAYS * 86400:
             shutil.rmtree(folder)
 
 
@@ -190,12 +207,12 @@ def clean_daily():
     while True:
         try:
             remove_old(time.time())
-        except OSError as error:
+        except (OSError, ValueError) as error:
             print('Old reports were not removed:', type(error).__name__, file=sys.stderr)
         for _ in range(24):
             time.sleep(3600)
             with limits.lock:
-                limits.forget(time.time())
+                limits.forget(time.monotonic())
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -205,16 +222,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def answer(self, status, data=None):
         body = json.dumps(data or {}).encode()
+        self.close_connection = True
         self.send_response(status)
         self.send_header('Access-Control-Allow-Origin', ORIGIN)
-        self.send_header('Vary', 'Origin')
         self.send_header('Content-Type', 'application/json')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Connection', 'close')
-        self.end_headers()
-        self.wfile.write(body)
-        self.close_connection = True
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except OSError:
+            pass
 
     def size(self):
         length = self.headers.get('Content-Length', '')
@@ -238,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, work())
         except Refused as refused:
             self.answer(refused.status, {'error': refused.reason})
-        except (ValueError, UnicodeError):
+        except (ValueError, RecursionError):
             self.answer(400, {'error': 'field'})
         except OSError as error:
             print('Not stored:', type(error).__name__, file=sys.stderr)
@@ -250,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path != '/report' or size > LARGEST_TEXT:
                 raise Refused(404 if self.path != '/report' else 413, 'large')
             address = self.headers.get('X-Forwarded-For', self.client_address[0]).rsplit(',', 1)[-1].strip()
-            key, number = add_report(json.loads(self.rfile.read(size)), address)
+            key, number = add_report(json.loads(b''.join(blocks(self.rfile, size, TEXT_SECONDS))), address)
             return {'report': key, 'number': number}
         self.handle_request(work)
 

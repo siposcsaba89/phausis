@@ -17,11 +17,11 @@ As root on the server, with this folder copied to it:
     systemctl daemon-reload
     systemctl enable --now phausis-feedback
 
-In the DNS, the name needs an A record for the server. Add to the `Caddyfile`, check it with `caddy validate`, and reload Caddy:
+In the DNS, the name needs an A record for the server, and an AAAA record if it has IPv6. Add to the `Caddyfile`, check it with `caddy validate`, and reload Caddy:
 
     feedback.example.org {
         request_body {
-            max_size 201MB
+            max_size 201MiB
         }
         reverse_proxy 127.0.0.1:8377
     }
@@ -30,6 +30,13 @@ For a mail about each new report, write `/etc/phausis-feedback.env` with the rig
 `FEEDBACK_MAIL_PASSWORD`, and `FEEDBACK_MAIL_USER` when it is not the sender. The mail has only the name of the folder.
 
 Keep access logs of this name off in Caddy, which is the case unless `log` is set for it.
+
+The page gets the form when it is made with the address of the server and one for questions about the data:
+
+    FEEDBACK_SERVER=https://feedback.example.org FEEDBACK_CONTACT=name@example.org python3 tools/public_page/make.py FOLDER
+
+Try once on the server: the sixth report within an hour is refused, also with a made-up `X-Forwarded-For`. A large file with a wrong `X-Report` gives an answer, not a network error.
+After a broken upload, `journalctl -u caddy | grep remote_ip` shows whether Caddy writes addresses into its error log. If so, limit how long the journal is kept.
 
 ## Personal data
 
@@ -40,7 +47,7 @@ the connection. So the answer to "do you process personal data" is yes, but litt
 
     rsync -a server:/var/lib/phausis-feedback/ reports/
 
-This needs root on the server. The files come from strangers: open photos only with Phausis or another program that is up to date, and never run anything from a ZIP file.
+This needs root on the server, with `--rsync-path='sudo rsync'` when root cannot log in. The files come from strangers: open photos only with Phausis or another program that is up to date, and never run anything from a ZIP file.
 When someone asks to have a report deleted, the last six characters of the folder are its number. Delete the folder on the server and in every copy.
 
 Tests: `python3 test_server.py`
