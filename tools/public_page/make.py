@@ -207,11 +207,18 @@ def page(d):
 <p class="note">{g('beta')}</p>
 <img src="pictures/editor-{g('lang')}.jpg" width="1600" height="1000" alt="{g('a_editor')}">
 </header>
+<section class="shade" id="why"><div class="wrap">
+<h2>{g('h_why')}</h2>
+<div class="three">{items(d['why'],'<div><h3>{}</h3><p>{}</p></div>')}</div>
+</div></section>
+<section id="android"><div class="wrap">
+<h2>{g('h_and')}</h2><p class="lead">{g('p_and')}</p><p class="lead">{g('p_and2')}</p>
+<img class="wide-picture" src="manual/pictures/{g('lang')}/tablet_editor.jpg" loading="lazy" decoding="async" alt="{g('a_tablet')}"><p class="note">{g('c_tablet')}</p>
+</div></section>
 <section class="shade" id="all"><div class="wrap">
 <h2>{g('h_all')}</h2>
 <div class="two"><div><h3>{g('yes')}</h3><ul>{items(d['can'],'<li>{}</li>')}</ul></div><div><h3>{g('no')}</h3><ul>{items(d['cannot'],'<li>{}</li>')}</ul></div></div>
 <p class="note">{g('n_all')} <a href="manual/{g('lang')}.html">{g('b_manual')}</a></p>
-<img class="wide-picture" src="pictures/gallery-{g('lang')}.jpg" width="1600" height="1000" loading="lazy" decoding="async" alt="{g('a_gallery')}">
 </div></section>
 <section id="cameras"><div class="wrap">
 <h2>{g('h_cam')}</h2><p class="lead">{g('p_cam')}</p>

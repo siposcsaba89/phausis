@@ -6,7 +6,7 @@ manual are in English and Hungarian.
 
 This is a **beta**: it can contain faults. Keep backups of your photos and edits.
 
-This repository has only the installers. The source code is not public.
+This repository has only the installers. The source code is not public yet.
 
 ## Download
 
