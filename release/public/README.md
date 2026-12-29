@@ -50,6 +50,8 @@ Phausis is free to use on your own devices, also for paid photo work. You may no
 Open an [issue](https://github.com/siposcsaba89/phausis-releases/issues), in English or Hungarian. Write the version, your system and graphics card, what you
 did, and what happened.
 
+Without a GitHub account, write to phausis@outlook.com.
+
 **Issues are public. Everybody can read them and download what you attach.** The program can make a problem report, a ZIP file on your desktop: the **?** button at the
 top right, then "Problem report…". It leaves out your name, but it holds the names of your photo files, and crash files can hold small parts of the program's memory.
 Look into it before you attach it. If you don't want to make it public, describe the problem without it. Attach a photo only if everybody may see it.

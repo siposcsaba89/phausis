@@ -12,9 +12,9 @@ REPOSITORY = OWNER + '/phausis-releases'
 R = 'https://github.com/' + REPOSITORY
 SITE = f'https://{OWNER}.github.io/phausis-releases/'
 SERVER = os.environ.get('FEEDBACK_SERVER', '').rstrip('/')  # where tools/feedback_server runs. Without it the page has only the forms of GitHub
-CONTACT = os.environ.get('FEEDBACK_CONTACT', '')  # answers questions about the data, stands in public on the page
-if SERVER and not (CONTACT and SERVER.startswith(('https://', 'http://127.0.0.1:'))):
-    raise SystemExit('FEEDBACK_SERVER needs https:// and FEEDBACK_CONTACT')
+CONTACT = 'phausis@outlook.com'
+if SERVER and not SERVER.startswith(('https://', 'http://127.0.0.1:')):
+    raise SystemExit('FEEDBACK_SERVER needs https://')
 ROOT = Path(__file__).resolve().parents[2]
 KINDS = ('problem', 'camera', 'idea')
 
@@ -56,6 +56,7 @@ def github(d):
     return f'''<p class="note">{g('n_account')}</p>
 <div class="three">{items(d['write'], '<div><h3>{0}</h3><p>{1}</p><p class="act"><a class="button" data-form href="' + R + '/issues/new?template={3}">{2}</a></p></div>')}</div>
 <p class="note">{g('n_write')}</p>
+<p class="note">{g('n_mail').replace('CONTACT', f'<a href="mailto:{CONTACT}">{CONTACT}</a>')}</p>
 <p class="note">{g('n_beta')} <a href="{R}/issues">{g('b_known')}</a></p>'''
 
 
@@ -162,7 +163,7 @@ def footer(d):
     g = d.get
     return f'''<footer><div class="wrap">
 <p>{g('lic')} <a href="{R}/blob/main/{g('licfile')}">{g('lictext')}</a></p>
-<p>{g('foot')}</p>
+<p>{g('foot')} <a href="mailto:{CONTACT}">{CONTACT}</a></p>
 </div></footer>'''
 
 

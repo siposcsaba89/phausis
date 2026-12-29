@@ -31,9 +31,9 @@ For a mail about each new report, write `/etc/phausis-feedback.env` with the rig
 
 Keep access logs of this name off in Caddy, which is the case unless `log` is set for it.
 
-The page gets the form when it is made with the address of the server and one for questions about the data:
+The page gets the form when it is made with the address of the server:
 
-    FEEDBACK_SERVER=https://feedback.example.org FEEDBACK_CONTACT=name@example.org python3 tools/public_page/make.py FOLDER
+    FEEDBACK_SERVER=https://feedback.example.org python3 tools/public_page/make.py FOLDER
 
 Try once on the server: the sixth report within an hour is refused, also with a made-up `X-Forwarded-For`. A large file with a wrong `X-Report` gives an answer, not a network error.
 After a broken upload, `journalctl -u caddy | grep remote_ip` shows whether Caddy writes addresses into its error log. If so, limit how long the journal is kept.
