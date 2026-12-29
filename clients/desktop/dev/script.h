@@ -30,7 +30,7 @@ public:
     void startDrag(model::Point from, model::Point to, SDL_Keymod modifiers = SDL_KMOD_NONE);
     void doubleClick(model::Point point);
     void rightClick(model::Point point);
-    void wheel(float steps, model::Point point);
+    void wheel(float steps, model::Point point, float to_the_right = 0.0f);
     void key(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
     void finger(SDL_EventType type, SDL_FingerID finger, model::Point point);
     void keyDown(SDL_Keycode key, SDL_Keymod modifiers = SDL_KMOD_NONE);

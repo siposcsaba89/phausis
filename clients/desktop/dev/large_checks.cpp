@@ -130,6 +130,14 @@ void checkLargeView(Application & application, Script & script, Report & report)
     const float after_down = placeOf();
     script.wheel(1.0f, clicked);
     script.settle();
+    const float back = placeOf();
+    script.wheel(0.0f, clicked, 1.0f);
+    script.settle();
+    const float after_right = placeOf();
+    script.wheel(0.0f, clicked, -1.0f);
+    script.settle();
+    report.check("two fingers on a touchpad scroll it sideways", std::abs(after_right - after_down) <= 1.0f && std::abs(placeOf() - back) <= 1.0f,
+        std::format("{} {}", after_right, placeOf()));
     report.check("the wheel scrolls the filmstrip, and the large photo stays", after_down < marked.x - 10.0f &&
         std::abs(placeOf() - marked.x) <= 1.0f && gallery.current() == second, std::format("{} {} {}", marked.x, after_down, placeOf()));
     press(SDLK_F);

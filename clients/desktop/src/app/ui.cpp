@@ -446,6 +446,8 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
             m_events.pressLarge({mouseOf(event).x, mouseOf(event).y});
     });
     bind("wheel_large", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("wheel_delta_y", 0.0f) == 0.0f)
+            return;
         m_events.turnWheelOnLarge(-event.GetParameter("wheel_delta_y", 0.0f), {mouseOf(event).x, mouseOf(event).y});
         event.StopPropagation();
     });
@@ -475,6 +477,8 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         m_events.doubleClickPhoto(canvasPoint(mouseOf(event).x, mouseOf(event).y));
     });
     bind("wheel_photo", [this](Rml::Event & event, const Arguments &) {
+        if (event.GetParameter("wheel_delta_y", 0.0f) == 0.0f)
+            return;
         m_events.turnWheel(-event.GetParameter("wheel_delta_y", 0.0f),
             canvasPoint(mouseOf(event).x, mouseOf(event).y));
         event.StopPropagation();

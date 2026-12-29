@@ -144,12 +144,13 @@ void Script::rightClick(model::Point point)
     }
 }
 
-void Script::wheel(float steps, model::Point point)
+void Script::wheel(float steps, model::Point point, float to_the_right)
 {
     move(point);
     SDL_Event event{};
     event.type = SDL_EVENT_MOUSE_WHEEL;
     event.wheel.which = DEVICE;
+    event.wheel.x = to_the_right;
     event.wheel.y = steps;
     send(event);
 }
