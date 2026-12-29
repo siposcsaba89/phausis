@@ -70,7 +70,7 @@ and demosaicing on the graphics chip, 10 ms for the picture, the rest for the wi
 - At rest in the gallery the program woke 52 times in 135 s, but only at three moments, for its own timers in the first 20 s. Then it slept 115 s without a
   break. Windows ends a wait up to 1 ms too early, and until the timer is due the main loop goes round without sleeping, up to 45 times within 1 ms. The higher
   counts from before (55 to 337) were not traced, but probably have the same cause. Not worth a change.
-- `pixellight_dev.exe --fake-renderer --check` fails at two checks and then hangs, before these changes too.
+- `phausis_dev.exe --fake-renderer --check` fails at two checks and then hangs, before these changes too.
 - `--graphics-memory` tells the program about less memory, but allocations do not fail.
 - Never tested: full graphics memory, few processor cores, energy in watts.
 - **A slowed-down NVIDIA chip loses the device.** Seen on 2026-12-28 with the command line tool, on battery at 13 % with the battery saver on: its power limit
@@ -92,7 +92,7 @@ for each case, the second in the opposite order, taken from the charge that Wind
 So the automatic choice of the graphics chip takes the integrated one when the program starts on battery or while the system saves energy. The chip does not
 change while the program runs.
 
-Reading code on the same computer disturbed the start of the first round, mostly the slider on Intel. The values without PixelLight were not usable.
+Reading code on the same computer disturbed the start of the first round, mostly the slider on Intel. The values without Phausis were not usable.
 
 ## Copies on graphics chips that share the main memory
 
@@ -112,7 +112,7 @@ Laptop with both chips, on mains, December 2026, medians in ms, old -> new:
 | Calculation with histogram, 1824 x 1044 | 3.9 -> 2.6 | 2.0 -> 1.7 |
 | Calculation with histogram, 3200 x 2136 | 15.5 -> 11.3 | 8.0 -> 6.5 |
 | Calculation with histogram, 3840 x 2160 | 22.4 -> 16.6 | 9.8 -> 7.9 |
-| Slider step in PixelLight without the screen, 1920 x 1200, four pairs of runs | 13.2 -> 12.0 | 5.8 -> 5.6, not clear |
+| Slider step in Phausis without the screen, 1920 x 1200, four pairs of runs | 13.2 -> 12.0 | 5.8 -> 5.6, not clear |
 | The same, 3840 x 2160 | 23.7 -> 21.8 | 9.1 -> 8.6, one pair of four was slower |
 
 - The first three rows changed between old and new at each step, with 40 steps each. The gain in the whole program is smaller than there.
@@ -126,7 +126,7 @@ two kernels -> one:
 |---|---|---|
 | Calculation with histogram, 1920 x 1200 | 3.4 -> 2.9 | 1.8 -> 1.8 |
 | Calculation with histogram, 3840 x 2160 | 11.0 -> 9.4 | 7.1 -> 6.9 |
-| Slider step in PixelLight without the screen, 3840 x 2160, four pairs of runs | 23.4 -> 23.4 | 7.4 -> 7.1 |
+| Slider step in Phausis without the screen, 3840 x 2160, four pairs of runs | 23.4 -> 23.4 | 7.4 -> 7.1 |
 
 The calculation is only a part of a slider step. The whole window is drawn again after it, and on Intel that costs more than the calculation. One step of
 3840 x 2160 without the screen, in another run without pauses:

@@ -82,7 +82,7 @@ struct UserLookFiles::Content
     {
         const LookFile & look = at(id);
         if (!findLook(own, id))
-            reject("this look belongs to PixelLight and stays as it is");
+            reject("this look belongs to Phausis and stays as it is");
         return look;
     }
     std::string labelOf(const LookFile & look) const
@@ -265,7 +265,7 @@ model::Result<void> UserLookFiles::use(const color::ProfileId & id, bool is_used
         if (!look.info.picture_style)
             reject("the picture style of this look is not known, so photos cannot start with it");
         if (!is_used && !is_own)
-            reject("a look of PixelLight goes out of use when another one for the same style is used");
+            reject("a look of Phausis goes out of use when another one for the same style is used");
         std::erase_if(content.choices.in_use, [&](const LookChoice & choice) {
             return choice.id == id || (is_used && choice.picture_style == look.info.picture_style &&
                 std::ranges::contains(look.cameras, choice.camera));

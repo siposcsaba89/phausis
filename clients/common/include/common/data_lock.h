@@ -8,7 +8,7 @@
 
 namespace common
 {
-inline constexpr std::string_view ALREADY_RUNNING = "PixelLight is already running in another process";
+inline constexpr std::string_view ALREADY_RUNNING = "Phausis is already running in another process";
 
 /// Held by the only process of this user that may read and change edits. It ends with the process, also after a crash.
 class DataLock
@@ -16,7 +16,7 @@ class DataLock
 public:
     /// Gives AccessDenied with ALREADY_RUNNING while another process holds it.
     static model::Result<DataLock> take(const std::filesystem::path & folder = core::applicationDataFolder(),
-        const char * file_name = "pixellight.lock");
+        const char * file_name = "phausis.lock");
 private:
     explicit DataLock(std::shared_ptr<void> file);
 

@@ -7,7 +7,7 @@ they were only tested with a simulated one.
 ## What the owner decided
 
 - The camera (Canon EOS 77D) is connected by USB cable. A card in a reader works too.
-- PixelLight remembers what was imported and shows what was not.
+- Phausis remembers what was imported and shows what was not.
 - When there is a raw and a JPEG, the user chooses what to copy.
 - The folder format can be set. The default is the one of the present collection, `2020/2020_08_01`.
 

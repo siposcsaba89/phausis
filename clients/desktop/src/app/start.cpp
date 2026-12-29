@@ -1,7 +1,9 @@
 #include "app/start.h"
 
+#include <format>
 #include <log/log.h>
 #include <logic/layout.h>
+#include <model/program_name.h>
 #include "app/resources.h"
 
 namespace desktop
@@ -40,9 +42,9 @@ int runDesktop(StartOptions options, CreateRenderer create_renderer)
 {
     const SdlSession sdl;
     const auto fail = [](const std::string & reason) {
-        logging::error("PixelLight cannot start: {}", reason);
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PixelLight",
-            ("PixelLight cannot start: " + reason + ".").c_str(), nullptr);
+        const std::string text = std::format("{} cannot start: {}.", model::PROGRAM_NAME, reason);
+        logging::error("{}", text);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, model::PROGRAM_NAME, text.c_str(), nullptr);
         return 1;
     };
     if (!sdl.error().empty())

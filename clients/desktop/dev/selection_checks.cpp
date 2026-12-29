@@ -388,7 +388,7 @@ void checkRenaming(Application & application, Script & script, Report & report, 
     const auto file_of = [&](int i) { return window.gallery().photos()[size_t(photos[size_t(i)])].stamp.path; };
     const auto name_of = [&](int i) { return core::toUtf8(file_of(i).stem()); };
     const auto saved_step = [&] {
-        std::ifstream edit(fs::path(file_of(1)) += ".pixellight.json");
+        std::ifstream edit(fs::path(file_of(1)) += ".phausis.json");
         const std::string content(std::istreambuf_iterator<char>(edit), {});
         const size_t start = content.find("\"position\": ");
         return start == content.npos ? -1 : std::stoi(content.substr(start + 12));

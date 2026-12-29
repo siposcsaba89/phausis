@@ -1,12 +1,12 @@
-Connecting PixelLight to an AI program
+Connecting Phausis to an AI program
 
-PixelLight comes with an MCP server, pixellight-mcp.exe. An AI program that supports MCP can start it to look at your
+Phausis comes with an MCP server, phausis-mcp.exe. An AI program that supports MCP can start it to look at your
 photos and to edit them. It is not connected to anything until you do it yourself.
 
 1. Choose the folder with photos that AI programs may use. Without this they see nothing.
    Open a terminal in the folder of this file and run:
 
-       .\pixellight-cli.exe mcp_allow "D:\Photos"
+       .\phausis-cli.exe mcp_allow "D:\Photos"
 
    mcp_folders shows the allowed folders and mcp_remove removes one.
 
@@ -15,16 +15,16 @@ photos and to edit them. It is not connected to anything until you do it yoursel
 
        {
          "mcpServers": {
-           "pixellight": {
-             "command": "C:\\Users\\YOU\\AppData\\Local\\Programs\\PixelLight\\pixellight-mcp.exe"
+           "phausis": {
+             "command": "C:\\Users\\YOU\\AppData\\Local\\Programs\\Phausis\\phausis-mcp.exe"
            }
          }
        }
 
-   If the program asks for a command instead, give it the full path of pixellight-mcp.exe. It needs no arguments.
+   If the program asks for a command instead, give it the full path of phausis-mcp.exe. It needs no arguments.
 
 3. Start the AI program again.
 
-Only one part of PixelLight can work with your edits at a time. Close the window of PixelLight before an AI program uses it.
+Only one part of Phausis can work with your edits at a time. Close the window of Phausis before an AI program uses it.
 
-The command line is in the same folder: .\pixellight-cli.exe --help
+The command line is in the same folder: .\phausis-cli.exe --help

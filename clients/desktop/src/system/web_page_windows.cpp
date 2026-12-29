@@ -48,7 +48,7 @@ model::Result<std::string> readWebPage(const std::string & address)
     if (parts.nScheme != INTERNET_SCHEME_HTTPS)
         return std::unexpected(model::Error{model::ErrorCode::InvalidValue, "the address is not https"});
 
-    const Handle session(WinHttpOpen(L"PixelLight", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+    const Handle session(WinHttpOpen(L"Phausis", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!session || !WinHttpSetTimeouts(session.get(), STEP_MILLISECONDS, STEP_MILLISECONDS, STEP_MILLISECONDS, STEP_MILLISECONDS))
         return failed("Opening WinHTTP");
     const Handle connection(WinHttpConnect(session.get(), host.data(), parts.nPort, 0));

@@ -26,9 +26,9 @@ target_link_libraries(measure_logic
     PRIVATE ::render ::rawio ::CVLight ::napalm)
 set_target_properties(measure_logic PROPERTIES FOLDER clients)
 
-add_executable(pixellight-measure src/shell.cpp)
-target_link_libraries(pixellight-measure PRIVATE measure_logic)
-set_target_properties(pixellight-measure PROPERTIES FOLDER clients)
+add_executable(phausis-measure src/shell.cpp)
+target_link_libraries(phausis-measure PRIVATE measure_logic)
+set_target_properties(phausis-measure PROPERTIES FOLDER clients)
 
 if (ANDROID)
     # its name and functions are known to the Java files

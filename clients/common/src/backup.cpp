@@ -13,6 +13,7 @@
 #include <exceptions.h>
 #include <file_names.h>
 #include <log/log.h>
+#include <model/program_name.h>
 #include <nlohmann/json.hpp>
 #include <zip_file.h>
 #include <zip_reader.h>
@@ -29,7 +30,7 @@ constexpr uint64_t LARGEST_LOOK = 1 << 20, LARGEST_EDIT = 16 << 20, LARGEST_LIST
 constexpr uint64_t LARGEST_ZIP = LARGEST_TOTAL + (64 << 20);
 constexpr int DEEPEST_JSON = 64;
 constexpr size_t LONGEST_VERSION = 60;
-constexpr std::string_view EDIT_ENDING = ".pixellight.json", JSON_ENDING = ".json", DAMAGED_CHOICES = "choices damaged";
+constexpr std::string_view JSON_ENDING = ".json", DAMAGED_CHOICES = "choices damaged";
 
 struct Kind
 {
@@ -39,7 +40,7 @@ struct Kind
     std::vector<Backup::File> Backup::* files;
 };
 
-constexpr Kind KINDS[] = {{EDITS, EDIT_ENDING, LARGEST_EDIT, &Backup::edits}, {PRESETS, JSON_ENDING, LARGEST_LOOK, &Backup::presets},
+constexpr Kind KINDS[] = {{EDITS, model::EDIT_ENDING, LARGEST_EDIT, &Backup::edits}, {PRESETS, JSON_ENDING, LARGEST_LOOK, &Backup::presets},
     {LOOKS, JSON_ENDING, LARGEST_LOOK, &Backup::looks}};
 
 std::unexpected<model::Error> refuse(const std::string & reason, model::ErrorCode code = model::ErrorCode::Corrupt)
@@ -108,7 +109,7 @@ public:
 
     void addManifest(const std::string & date)
     {
-        add(std::string(MANIFEST), nlohmann::ordered_json{{"format_version", FORMAT_VERSION}, {"program", "PixelLight"},
+        add(std::string(MANIFEST), nlohmann::ordered_json{{"format_version", FORMAT_VERSION}, {"program", model::PROGRAM_NAME},
             {"version", version()}, {"date", date}}.dump(2) + "\n");
     }
 
@@ -200,9 +201,9 @@ private:
 
 fs::path freeFile(core::FileSystem & files, const fs::path & folder, const std::string & date)
 {
-    fs::path file = folder / std::format("PixelLight-backup-{}.zip", date);
+    fs::path file = folder / std::format("{}-backup-{}.zip", model::PROGRAM_NAME, date);
     for (int number = 2; files.exists(file); ++number)
-        file = folder / std::format("PixelLight-backup-{} ({}).zip", date, number);
+        file = folder / std::format("{}-backup-{} ({}).zip", model::PROGRAM_NAME, date, number);
     return file;
 }
 
@@ -218,7 +219,7 @@ public:
             return std::unexpected(entries.error());
         const auto manifest = std::ranges::find(*entries, MANIFEST, &ZipEntry::name);
         if (manifest == entries->end() || manifest->size > LARGEST_LOOK)
-            return refuse("it was not made by PixelLight");
+            return refuse("it was not made by Phausis");
         return unpackText(*manifest).and_then([&](const std::string & text) { return readManifest(text); })
             .and_then([&] { return place(*entries); })
             .and_then([&] { return readAll(); })
@@ -246,9 +247,9 @@ private:
         const auto manifest = nlohmann::json::parse(text, nullptr, false);
         if (!manifest.is_object() || !manifest.contains("format_version") || !manifest["format_version"].is_number_integer() ||
             manifest["format_version"] < 1)
-            return refuse("it was not made by PixelLight");
+            return refuse("it was not made by Phausis");
         if (manifest["format_version"] > FORMAT_VERSION)
-            return refuse("a newer PixelLight has made it", model::ErrorCode::Unsupported);
+            return refuse("a newer Phausis has made it", model::ErrorCode::Unsupported);
         const auto plain = [&](const char * name) {
             const std::string value = manifest.contains(name) && manifest[name].is_string() ? manifest[name].get<std::string>() : "";
             const bool is_plain = value.size() <= LONGEST_VERSION && std::ranges::all_of(value, [](unsigned char c) {

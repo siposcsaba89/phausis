@@ -205,7 +205,7 @@ model::Result<void> writeInOneStep(FileSystem & files, const std::filesystem::pa
 /// The same for a file that must not exist yet. It is never replaced.
 model::Result<void> writeNewFile(FileSystem & files, const std::filesystem::path & file, std::string_view data);
 
-/// The folder for the data of all PixelLight programs of this user.
+/// The folder for the data of all Phausis programs of this user.
 std::filesystem::path applicationDataFolder();
 
 std::string toUtf8(const std::filesystem::path & path);

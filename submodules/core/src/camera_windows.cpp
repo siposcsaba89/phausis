@@ -97,7 +97,7 @@ public:
         if (SUCCEEDED(result))
             result = CoCreateInstance(CLSID_PortableDeviceValues, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&client));
         if (SUCCEEDED(result))
-            result = client->SetStringValue(WPD_CLIENT_NAME, L"PixelLight");
+            result = client->SetStringValue(WPD_CLIENT_NAME, L"Phausis");
         for (const auto & [key, value] : {std::pair(&WPD_CLIENT_MAJOR_VERSION, DWORD(1)), {&WPD_CLIENT_MINOR_VERSION, 0},
                  {&WPD_CLIENT_REVISION, 0}, {&WPD_CLIENT_SECURITY_QUALITY_OF_SERVICE, SECURITY_IMPERSONATION},
                  {&WPD_CLIENT_DESIRED_ACCESS, GENERIC_READ}})

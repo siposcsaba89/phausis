@@ -1,4 +1,4 @@
-package com.pixellight.measure;
+package app.phausis.measure;
 
 import android.content.ContentProviderClient;
 import android.content.Context;
@@ -180,7 +180,7 @@ class SavingTrial {
         values.putString("mark", TestFolder.mark(context));
         values.putByteArray("content", content(2));
         values.putInt("last", last);
-        try (ContentProviderClient saver = context.getContentResolver().acquireUnstableContentProviderClient("com.pixellight.app.saver")) {
+        try (ContentProviderClient saver = context.getContentResolver().acquireUnstableContentProviderClient("app.phausis.saver")) {
             saver.call(method, name, values);
             return false;
         } catch (DeadObjectException e) {

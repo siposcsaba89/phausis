@@ -219,7 +219,7 @@ model::Result<fs::path> recycleFile(const fs::path & file)
 {
     if (const auto possible = canRecycleFile(file); !possible)
         return std::unexpected(possible.error());
-    const fs::path second = fs::path(file) += L".pixellight-recycling";
+    const fs::path second = fs::path(file) += L".phausis-recycling";
     if (!CreateHardLinkW(second.c_str(), file.c_str(), nullptr))
     {
         const DWORD error = GetLastError();

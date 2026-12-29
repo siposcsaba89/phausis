@@ -9,6 +9,7 @@
 #include <core/file_system.h>
 #include <log/log.h>
 #include <log/log_files.h>
+#include <model/program_name.h>
 #include <core/file_saver.h>
 #include <rawio/jpeg_files.h>
 #include <render/image_version.h>
@@ -161,7 +162,7 @@ bool Application::createWindow()
         size = {std::min(int(WANTED_SIZE.width * scale), usable.w * 95 / 100),
                 std::min(int(WANTED_SIZE.height * scale), usable.h * 90 / 100)};
     }
-    m_window.reset(SDL_CreateWindow("PixelLight", size.width, size.height,
+    m_window.reset(SDL_CreateWindow(model::PROGRAM_NAME, size.width, size.height,
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN));
     if (!m_window)
         return false;
@@ -473,7 +474,7 @@ bool Application::close()
     const SDL_MessageBoxButtonData buttons[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, try_again.c_str()},
                                                 {0, 1, without_saving.c_str()}};
     const SDL_MessageBoxData box{.flags = SDL_MESSAGEBOX_WARNING,
-        .title = "PixelLight",
+        .title = model::PROGRAM_NAME,
         .message = text.c_str(),
         .numbuttons = 2,
         .buttons = buttons};
@@ -486,7 +487,7 @@ void Application::fail(const model::Error & error)
     logging::error("The window cannot draw any more: {}", error.message);
     m_running = false;
     if (!m_options.only_input_from)
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PixelLight",
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, model::PROGRAM_NAME,
             m_texts("notice.graphics_lost").c_str(), m_window.get());
 }
 

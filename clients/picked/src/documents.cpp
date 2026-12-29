@@ -193,7 +193,7 @@ std::error_code createFolder(const fs::path & folder)
 }
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_pixellight_app_PickedFolders_connect(JNIEnv * environment, jobject folders)
+extern "C" JNIEXPORT void JNICALL Java_app_phausis_PickedFolders_connect(JNIEnv * environment, jobject folders)
 {
     using picked::java;
     const jclass type = environment->GetObjectClass(folders);

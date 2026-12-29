@@ -14,7 +14,7 @@ namespace core
 {
 namespace
 {
-const std::string_view TEMPORARY = ".pixellight-copying";
+const std::string_view TEMPORARY = ".phausis-copying";
 
 /// Different for each run of the program, so that nobody takes the file of another one.
 const std::string & markOfRun()

@@ -30,7 +30,7 @@ TEST_F(WorkspaceTest, FoldersAreListedWithFullPathsAndByName)
 
 TEST(FoldersOnTheDisk, OnlyEmptyOnesAreRemoved)
 {
-    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_folders_{}",
+    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("phausis_folders_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     core::DiskFileSystem disk;
     ASSERT_TRUE(disk.createFolder(root));
@@ -71,7 +71,7 @@ TEST(FoldersOnTheDisk, OnlyEmptyOnesAreRemoved)
 #if defined(__linux__) && !defined(__ANDROID__)
 TEST(RecycleBinOnTheDisk, KeepsFilesOfTheSameNameAndWhereTheyWere)
 {
-    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_trash_{}",
+    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("phausis_trash_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     const char * before = std::getenv("XDG_DATA_HOME");
     const std::optional<std::string> old = before ? std::optional<std::string>(before) : std::nullopt;

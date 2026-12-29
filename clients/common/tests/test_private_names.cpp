@@ -13,7 +13,7 @@ std::string utf8(const char8_t * text)
 PrivateNames someNames()
 {
     PrivateNames names;
-    names.addKnown(u8"C:\\Users\\Ádám\\AppData\\Local\\PixelLight", "<data>");
+    names.addKnown(u8"C:\\Users\\Ádám\\AppData\\Local\\Phausis", "<data>");
     names.addFolder(u8"D:\\Családi fotók\\2024 nyár");
     names.addWord(L"\u00C1d\u00E1m", "<user>");
     names.addWord(L"al", "<user>");
@@ -48,9 +48,9 @@ TEST(PrivateNames, OtherTextStays)
 {
     PrivateNames names = someNames();
     const auto replaced = [&](const char8_t * text) { return names.replaceIn(utf8(text)); };
-    EXPECT_EQ(replaced(u8"C:\\Users\\Ádám\\AppData\\Local\\PixelLight\\edits\\x.json"), "<data>\\edits\\x.json");
+    EXPECT_EQ(replaced(u8"C:\\Users\\Ádám\\AppData\\Local\\Phausis\\edits\\x.json"), "<data>\\edits\\x.json");
     EXPECT_EQ(replaced(u8"ÁDÁM on nagygep, Ádámka, normal alarm"), utf8(u8"<user> on <computer>, Ádámka, normal alarm"));
-    EXPECT_EQ(replaced(u8"https://www.pixellight.example/a 10:30 and/or 1/125"), "https://www.pixellight.example/a 10:30 and/or 1/125");
+    EXPECT_EQ(replaced(u8"https://www.phausis.example/a 10:30 and/or 1/125"), "https://www.phausis.example/a 10:30 and/or 1/125");
     EXPECT_EQ(replaced(u8""), "");
 }
 
@@ -58,7 +58,7 @@ TEST(PrivateNames, OtherTextStays)
 TEST(PrivateNames, PathsFromTheRootAreFound)
 {
     PrivateNames names;
-    names.addKnown("/home/kati/.local/share/PixelLight", "<data>");
+    names.addKnown("/home/kati/.local/share/Phausis", "<data>");
     names.addFolder(u8"/home/kati/Családi fotók");
     names.addWord(L"kati", "<user>");
     const auto replaced = [&](const char8_t * text) { return names.replaceIn(utf8(text)); };
@@ -66,7 +66,7 @@ TEST(PrivateNames, PathsFromTheRootAreFound)
     EXPECT_EQ(replaced(u8"cannot read /home/kati/Családi fotók/a.CR2: damaged"), "cannot read <photos1>/a.CR2: damaged");
     EXPECT_EQ(replaced(u8"/home/kati/Családi fotók could not be opened"), "<photos1> could not be opened");
     EXPECT_EQ(replaced(u8"\"/media/Joe: 2024 \\ * trip/b.CR2\" opened"), "\"<photos2>/b.CR2\" opened");
-    EXPECT_EQ(replaced(u8"/home/kati/.local/share/PixelLight/edits/x.json of kati"), "<data>/edits/x.json of <user>");
-    EXPECT_EQ(replaced(u8"https://www.pixellight.example/a 1/125 and/or +/-2 é/b"), utf8(u8"https://www.pixellight.example/a 1/125 and/or +/-2 é/b"));
+    EXPECT_EQ(replaced(u8"/home/kati/.local/share/Phausis/edits/x.json of kati"), "<data>/edits/x.json of <user>");
+    EXPECT_EQ(replaced(u8"https://www.phausis.example/a 1/125 and/or +/-2 é/b"), utf8(u8"https://www.phausis.example/a 1/125 and/or +/-2 é/b"));
 }
 #endif

@@ -17,8 +17,8 @@ namespace
 constexpr const char * MANIFEST = R"({"format_version": 1})";
 constexpr const char * PRESET = R"({"format_version": 1, "settings": {"exposure": 1}})";
 constexpr const char * OTHER_PRESET = R"({"format_version": 1, "settings": {"exposure": 2}})";
-constexpr const char * EDIT_NAME = "IMG_1.CR2.0123456789abcdef.pixellight.json";
-constexpr const char * EDIT_NAME_OF_CARD = "IMG_1.CR2.0123456789abcdef.00000000000000aa-5.pixellight.json";
+constexpr const char * EDIT_NAME = "IMG_1.CR2.0123456789abcdef.phausis.json";
+constexpr const char * EDIT_NAME_OF_CARD = "IMG_1.CR2.0123456789abcdef.00000000000000aa-5.phausis.json";
 
 using Contents = std::map<std::string, std::string>;
 
@@ -105,7 +105,7 @@ protected:
         return backup ? common::restoreBackup(places("new"), *backup, *m_files) : common::RestoredBackup();
     }
 
-    const fs::path m_folder = fs::temp_directory_path() / std::format("pixellight backup {}", testing::UnitTest::GetInstance()->current_test_info()->name());
+    const fs::path m_folder = fs::temp_directory_path() / std::format("phausis backup {}", testing::UnitTest::GetInstance()->current_test_info()->name());
     const std::shared_ptr<FullDisk> m_files = std::make_shared<FullDisk>();
     mutable int m_zips = 0;
 };
@@ -119,7 +119,7 @@ TEST_F(BackupTest, ComesBackOnAnotherComputer)
     const std::string choices = R"({"format_version": 1, "in_use": [{"camera": "Canon EOS 77D", "picture_style": "Standard", "name": ")" + name +
         R"(", "version": 1}], "labels": []})";
     write(fs::path("old/edits") / EDIT_NAME, edit(3));
-    write("old/edits/IMG_1.CR2.0123456789abcdef.pixellight.json.corrupt", "x");
+    write("old/edits/IMG_1.CR2.0123456789abcdef.phausis.json.corrupt", "x");
     write("old/presets/Warm.json", PRESET);
     write("old/looks/Canon #0123abcd.json", look(name, 0.6));
     write("old/looks/choices.json", choices);
@@ -154,12 +154,12 @@ TEST_F(BackupTest, KeepsWhatIsThere)
 {
     const std::string name = "Canon #0123abcd";
     write(fs::path("old/edits") / EDIT_NAME_OF_CARD, edit(3));
-    write("old/edits/IMG_2.CR2.0123456789abcdef.pixellight.json", edit(3));
+    write("old/edits/IMG_2.CR2.0123456789abcdef.phausis.json", edit(3));
     write("old/presets/Warm.json", PRESET);
     write("old/looks/a.json", look(name, 0.6));
     ASSERT_TRUE(catalog::openImportedFiles(m_folder / "old" / "imported.db")->add(std::vector{FIRST, SECOND}));
     write(fs::path("new/edits") / EDIT_NAME, edit(1));
-    write("new/edits/IMG_2.CR2.0123456789abcdef.pixellight.json", edit(1));
+    write("new/edits/IMG_2.CR2.0123456789abcdef.phausis.json", edit(1));
     write("new/presets/warm.json", OTHER_PRESET);
     write("new/looks/a.json", look(name, 0.7));
     core::ImportedFile own = FIRST;

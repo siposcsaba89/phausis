@@ -10,7 +10,7 @@ protected:
     void SetUp() override
     {
 #ifndef RAWDECODE_PANASONIC_DIFFERENCE_CODING
-        GTEST_SKIP() << "built without PIXELLIGHT_PANASONIC_DIFFERENCE_CODING";
+        GTEST_SKIP() << "built without PHAUSIS_PANASONIC_DIFFERENCE_CODING";
 #endif
     }
     model::PhotoId save(const Bytes & data) { return {folder.write("a.RW2", data)}; }

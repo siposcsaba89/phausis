@@ -17,7 +17,7 @@ struct ExportOptions
     std::filesystem::path folder; /// must exist
     std::optional<int32_t> longest_side = {}; /// at most, empty: the size of the photo
     ImageOptions image = {}; /// the profile and the metadata are filled in
-    bool replace = false; /// files that PixelLight exported before and nobody has changed since
+    bool replace = false; /// files that Phausis exported before and nobody has changed since
 };
 
 /// Starts a job that writes each photo as an image file with its name, and returns the number of the job. A photo is exported with

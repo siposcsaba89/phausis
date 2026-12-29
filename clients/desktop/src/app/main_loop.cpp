@@ -1,10 +1,11 @@
 #include "app/main_loop.h"
+#include <model/program_name.h>
 
 namespace desktop
 {
 SdlSession::SdlSession()
 {
-    SDL_SetAppMetadata("PixelLight", nullptr, "PixelLight");
+    SDL_SetAppMetadata(model::PROGRAM_NAME, nullptr, model::PROGRAM_NAME);
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");

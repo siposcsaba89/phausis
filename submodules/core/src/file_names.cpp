@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstddef>
 #include <format>
+#include <model/program_name.h>
 #include "text.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -25,7 +26,7 @@ namespace core
 namespace
 {
 const size_t MAX_LENGTH = 255;
-const std::string_view LONGEST_ENDING = ".pixellight.json.corrupt99";
+constexpr size_t LONGEST_ENDING = model::EDIT_ENDING.size() + std::string_view(".corrupt99").size();
 
 std::unexpected<model::Error> refuse(const std::string & reason)
 {
@@ -63,7 +64,7 @@ model::Result<fs::path> checkedName(const std::string & name, std::string_view e
         return refuse("the system uses it for a device");
     const std::string whole = name + std::string(ending);
     const fs::path path(std::u8string(whole.begin(), whole.end()));
-    if (path.native().size() + LONGEST_ENDING.size() > MAX_LENGTH)
+    if (path.native().size() + LONGEST_ENDING > MAX_LENGTH)
         return refuse("it is too long");
     return path;
 }

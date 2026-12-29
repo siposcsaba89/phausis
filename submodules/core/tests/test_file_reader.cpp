@@ -34,7 +34,7 @@ protected:
         return data;
     }
 
-    const fs::path folder = fs::temp_directory_path() / std::format("pixellight_reader_{}",
+    const fs::path folder = fs::temp_directory_path() / std::format("phausis_reader_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
 };
 }

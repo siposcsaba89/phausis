@@ -20,17 +20,17 @@ target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_link_libraries(${PROJECT_NAME} PUBLIC clients_common ::core ::model)
 set_target_properties(${PROJECT_NAME} PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER clients)
 
-add_executable(pixellight-mcp src/main.cpp)
-target_link_libraries(pixellight-mcp PRIVATE ${PROJECT_NAME} ::render ::rawio)
-add_file_properties(pixellight-mcp "PixelLight for AI programs (MCP server)")
-set_target_properties(pixellight-mcp PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER clients)
+add_executable(phausis-mcp src/main.cpp)
+target_link_libraries(phausis-mcp PRIVATE ${PROJECT_NAME} ::render ::rawio)
+add_file_properties(phausis-mcp "Phausis for AI programs (MCP server)")
+set_target_properties(phausis-mcp PROPERTIES DEBUG_POSTFIX _d RELWITHDEBINFO_POSTFIX _rd FOLDER clients)
 
 set(PROFILES ${CMAKE_CURRENT_SOURCE_DIR}/../../profiles)
 set(LENSES ${CMAKE_CURRENT_SOURCE_DIR}/../../lenses)
-add_custom_command(TARGET pixellight-mcp POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROFILES} $<TARGET_FILE_DIR:pixellight-mcp>/profiles
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${LENSES} $<TARGET_FILE_DIR:pixellight-mcp>/lenses)
-install(TARGETS pixellight-mcp RUNTIME DESTINATION bin)
+add_custom_command(TARGET phausis-mcp POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROFILES} $<TARGET_FILE_DIR:phausis-mcp>/profiles
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${LENSES} $<TARGET_FILE_DIR:phausis-mcp>/lenses)
+install(TARGETS phausis-mcp RUNTIME DESTINATION bin)
 install(DIRECTORY ${LENSES} DESTINATION bin)
 
 if (BUILD_UNIT_TESTS)

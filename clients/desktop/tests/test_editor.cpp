@@ -19,7 +19,7 @@ class EditorTest : public WorkspaceTest
 protected:
     EditorTest()
     {
-        folder = fs::temp_directory_path() / std::format("pixellight_editor_{}",
+        folder = fs::temp_directory_path() / std::format("phausis_editor_{}",
             std::chrono::steady_clock::now().time_since_epoch().count());
         fs::create_directories(folder);
         first = makePhoto("first.CR2");

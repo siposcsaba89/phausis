@@ -7,7 +7,7 @@
 namespace
 {
 const model::PhotoId LONE{testPath("D:/photos/lone.JPG")};
-const fs::path MARK_OF_LONE = testPath("D:/photos/lone.JPG.pixellight.json");
+const fs::path MARK_OF_LONE = testPath("D:/photos/lone.JPG.phausis.json");
 
 class LoneJpegs : public WorkspaceTest
 {
@@ -115,7 +115,7 @@ TEST_F(LoneJpegs, AMoveTakesItsOwnFiles)
     const auto moved = resultOf(core::startMoving(*workspace, {LONE}, testPath("D:/other")));
     ASSERT_TRUE(moved) << moved.error().message;
     EXPECT_TRUE(moved->isComplete());
-    for (const char * name : {"lone.JPG", "lone.JPG.pixellight.json", "lone.JPG.xmp", "lone.xmp"})
+    for (const char * name : {"lone.JPG", "lone.JPG.phausis.json", "lone.JPG.xmp", "lone.xmp"})
     {
         EXPECT_TRUE(has(fs::path(testPath("D:/other")) / name)) << name;
         EXPECT_FALSE(has(fs::path(testPath("D:/photos")) / name)) << name;
@@ -125,7 +125,7 @@ TEST_F(LoneJpegs, AMoveTakesItsOwnFiles)
 
     const auto to_drive = resultOf(core::startMoving(*workspace, {{testPath("D:/other/lone.JPG")}}, testPath("E:/card")));
     ASSERT_TRUE(to_drive) << to_drive.error().message;
-    EXPECT_TRUE(has(testPath("E:/card/lone.JPG")) && has(testPath("E:/card/lone.JPG.pixellight.json")) && has(testPath("E:/card/lone.xmp")));
+    EXPECT_TRUE(has(testPath("E:/card/lone.JPG")) && has(testPath("E:/card/lone.JPG.phausis.json")) && has(testPath("E:/card/lone.xmp")));
     EXPECT_FALSE(has(testPath("D:/other/lone.JPG")));
 }
 

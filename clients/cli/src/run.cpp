@@ -379,13 +379,13 @@ int run(const std::vector<std::string> & words)
 {
     if (words.size() == 1 && words.front() == "--version")
     {
-        std::cout << "pixellight-cli " << common::buildVersion() << "\n";
+        std::cout << "phausis-cli " << common::buildVersion() << "\n";
         return Done;
     }
     const auto call = parseCall(words);
     if (!call)
     {
-        std::cerr << "Error: " << call.error().message << "\nSee pixellight-cli --help\n";
+        std::cerr << "Error: " << call.error().message << "\nSee phausis-cli --help\n";
         return WrongUse;
     }
     if (call->help)

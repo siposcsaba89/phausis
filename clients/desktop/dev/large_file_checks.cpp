@@ -12,8 +12,8 @@ namespace
 {
 namespace fs = std::filesystem;
 
-constexpr const char * JUNK[] = {"PixelLight test, can be deleted 1.CR2", "PixelLight test, can be deleted 2.CR2",
-    "PixelLight test, can be deleted 3.JPG"};
+constexpr const char * JUNK[] = {"Phausis test, can be deleted 1.CR2", "Phausis test, can be deleted 2.CR2",
+    "Phausis test, can be deleted 3.JPG"};
 
 class LargeWindow
 {

@@ -1,48 +1,49 @@
 #ifndef ProgramFolder
   #error Give the folder made by "cmake --install" with /DProgramFolder=...
 #endif
-#define MainProgram ProgramFolder + "\pixellight.exe"
+#define MainProgram ProgramFolder + "\phausis.exe"
 #define ProgramVersion GetStringFileInfo(MainProgram, "ProductVersion")
 #define Publisher GetStringFileInfo(MainProgram, "CompanyName")
 
 [Setup]
-AppId={{D526A6D2-6E26-4FF0-B8DB-A82F0DBC23CA}
-AppName=PixelLight
+AppId={{474BF17A-8814-461F-A61E-9EDAD0BFB95D}
+AppName=Phausis RAW
 AppVersion={#ProgramVersion}
 AppPublisher={#Publisher}
+AppComments=RAW photo editor
 AppCopyright={#GetStringFileInfo(MainProgram, "LegalCopyright")}
 VersionInfoVersion={#GetVersionNumbersString(MainProgram)}
 PrivilegesRequired=lowest
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-DefaultDirName={localappdata}\Programs\PixelLight
+DefaultDirName={localappdata}\Programs\Phausis
 DisableDirPage=no
 DisableProgramGroupPage=yes
 CloseApplications=no
-SetupMutex=PixelLightSetup
-SetupIconFile=..\clients\desktop\icon\pixellight.ico
-UninstallDisplayIcon={app}\pixellight.exe
+SetupMutex=PhausisSetup
+SetupIconFile=..\clients\desktop\icon\phausis.ico
+UninstallDisplayIcon={app}\phausis.exe
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
-OutputBaseFilename=PixelLight-{#ProgramVersion}-setup
+OutputBaseFilename=Phausis-{#ProgramVersion}-setup
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"; LicenseFile: "LICENCE.txt"
 Name: "hu"; MessagesFile: "compiler:Languages\Hungarian.isl"; LicenseFile: "LICENCE.hu.txt"
 
 [CustomMessages]
-en.InUse=PixelLight is running. Close its window, and also the AI programs that use PixelLight, then try again.
-hu.InUse=A PixelLight fut. Zárd be az ablakát, és azokat az AI-programokat is, amelyek a PixelLightot használják, majd próbáld újra.
-en.DataFolder=PixelLight keeps your edits and settings in this folder. Choose another one for the program.
-hu.DataFolder=A PixelLight ebben a mappában tartja a módosításaidat és a beállításaidat. Válassz másikat a programnak.
-en.DeleteData=PixelLight is removed. Do you also want to delete its settings, logs and caches in this folder?%n%n%1%n%nYour edits, presets and looks and the list of imported photos are kept in any case.
-hu.DeleteData=A PixelLight eltávolítva. Törlöd a beállításait, a naplóit és a gyorsítótárait is ebből a mappából?%n%n%1%n%nA módosításaid, a stílusaid, a megtanult színvilágok és az importált fotók listája mindenképpen megmaradnak.
-en.Kept=These are kept in %1:%n%n%2%nEdits beside your photos (.pixellight.json) are kept too.
-hu.Kept=Ezek megmaradtak itt: %1%n%n%2%nA fotóid melletti módosítások (.pixellight.json) is megmaradtak.
-en.NothingKept=The settings, logs and caches are deleted. Edits beside your photos (.pixellight.json) are kept.
-hu.NothingKept=A beállítások, a naplók és a gyorsítótárak törölve. A fotóid melletti módosítások (.pixellight.json) megmaradtak.
+en.InUse=Phausis is running. Close its window, and also the AI programs that use Phausis, then try again.
+hu.InUse=A Phausis fut. Zárd be az ablakát, és azokat az AI-programokat is, amelyek a Phausist használják, majd próbáld újra.
+en.DataFolder=Phausis keeps your edits and settings in this folder. Choose another one for the program.
+hu.DataFolder=A Phausis ebben a mappában tartja a módosításaidat és a beállításaidat. Válassz másikat a programnak.
+en.DeleteData=Phausis is removed. Do you also want to delete its settings, logs and caches in this folder?%n%n%1%n%nYour edits, presets and looks and the list of imported photos are kept in any case.
+hu.DeleteData=A Phausis eltávolítva. Törlöd a beállításait, a naplóit és a gyorsítótárait is ebből a mappából?%n%n%1%n%nA módosításaid, a stílusaid, a megtanult színvilágok és az importált fotók listája mindenképpen megmaradnak.
+en.Kept=These are kept in %1:%n%n%2%nEdits beside your photos (.phausis.json) are kept too.
+hu.Kept=Ezek megmaradtak itt: %1%n%n%2%nA fotóid melletti módosítások (.phausis.json) is megmaradtak.
+en.NothingKept=The settings, logs and caches are deleted. Edits beside your photos (.phausis.json) are kept.
+hu.NothingKept=A beállítások, a naplók és a gyorsítótárak törölve. A fotóid melletti módosítások (.phausis.json) megmaradtak.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -51,11 +52,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#ProgramFolder}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\PixelLight"; Filename: "{app}\pixellight.exe"
-Name: "{autodesktop}\PixelLight"; Filename: "{app}\pixellight.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Phausis RAW"; Filename: "{app}\phausis.exe"
+Name: "{autodesktop}\Phausis RAW"; Filename: "{app}\phausis.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\pixellight.exe"; Description: "{cm:LaunchProgram,PixelLight}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\phausis.exe"; Description: "{cm:LaunchProgram,Phausis RAW}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
@@ -80,8 +81,8 @@ end;
 
 function IsRunning: Boolean;
 begin
-  Result := IsInUse(ExpandConstant('{app}\pixellight.exe')) or IsInUse(ExpandConstant('{app}\pixellight-cli.exe'))
-    or IsInUse(ExpandConstant('{app}\pixellight-mcp.exe'));
+  Result := IsInUse(ExpandConstant('{app}\phausis.exe')) or IsInUse(ExpandConstant('{app}\phausis-cli.exe'))
+    or IsInUse(ExpandConstant('{app}\phausis-mcp.exe'));
 end;
 
 function WaitUntilClosed(Silent: Boolean): Boolean;
@@ -102,8 +103,8 @@ end;
 
 function NextButtonClick(Page: Integer): Boolean;
 begin
-  Result := (Page <> wpSelectDir) or not (IsInside(WizardDirValue, ExpandConstant('{localappdata}\PixelLight'))
-    or IsInside(WizardDirValue, GetEnv('LOCALAPPDATA') + '\PixelLight'));
+  Result := (Page <> wpSelectDir) or not (IsInside(WizardDirValue, ExpandConstant('{localappdata}\Phausis'))
+    or IsInside(WizardDirValue, GetEnv('LOCALAPPDATA') + '\Phausis'));
   if not Result then
     SuppressibleMsgBox(CustomMessage('DataFolder'), mbError, MB_OK, IDOK);
 end;
@@ -176,7 +177,7 @@ procedure DeleteWritten(const FileName: String);
 begin
   DeleteFile(FileName);
   DeleteFile(FileName + '.tmp');
-  DeleteFile(FileName + '.pixellight-old');
+  DeleteFile(FileName + '.phausis-old');
 end;
 
 procedure DeleteSettingsAndCaches(const Folder: String);
@@ -184,7 +185,7 @@ begin
   DeleteWritten(Folder + '\settings.json');
   DeleteWritten(Folder + '\exports.json');
   DeleteFile(Folder + '\settings.lock');
-  DeleteFile(Folder + '\pixellight.lock');
+  DeleteFile(Folder + '\phausis.lock');
   DeleteDatabase(Folder + '\thumbnails.db');
   DeleteDatabase(Folder + '\catalogue.db');
   { DelTree removes a link, but nothing behind it }
@@ -214,7 +215,7 @@ var
 begin
   if (Step <> usPostUninstall) or UninstallSilent or (GetEnv('LOCALAPPDATA') = '') then
     Exit;
-  Folder := GetEnv('LOCALAPPDATA') + '\PixelLight';
+  Folder := GetEnv('LOCALAPPDATA') + '\Phausis';
   if not IsRealFolder(Folder) then
     Exit;
   if MsgBox(FmtMessage(CustomMessage('DeleteData'), [Folder]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

@@ -1,9 +1,9 @@
-PixelLight
+Phausis RAW
 Copyright (C) 2026 Csaba Sipos. All rights reserved, except those that LICENCE.txt gives you.
 
-You may use PixelLight free of charge under the terms in LICENCE.txt.
+You may use Phausis free of charge under the terms in LICENCE.txt.
 
-This is only about the parts of PixelLight written for it. Everything else keeps its own licence:
+This is only about the parts of Phausis written for it. Everything else keeps its own licence:
 
 - crx.cpp, nikon_compressed.cpp and camera_matrices.cpp come from LibRaw and are under the Common Development and Distribution
   License 1.0. Their source code is in the folder licences/libraw-source, and you may use it under that licence.

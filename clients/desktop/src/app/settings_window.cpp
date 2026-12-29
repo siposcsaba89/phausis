@@ -1,10 +1,12 @@
 #include "app/settings_window.h"
 
 #include <algorithm>
+#include <format>
 #include <set>
 #include <SDL3/SDL_misc.h>
 #include <common/version.h>
 #include <model/append.h>
+#include <model/program_name.h>
 #include "app/dialogs.h"
 #include "app/resources.h"
 #include <system/file_browser.h>
@@ -79,7 +81,7 @@ void SettingsWindow::describeGeneral(const Texts & texts, DialogContent & conten
 
 void SettingsWindow::describeAbout(const Texts & texts, DialogContent & content)
 {
-    content.fields = {{.label = texts("about.version"), .value = std::string(common::buildVersion())},
+    content.fields = {{.label = texts("about.version"), .value = std::format("{} {}", model::FULL_PROGRAM_NAME, common::buildVersion())},
         {.label = texts("about.publisher"), .value = PUBLISHER},
         {.label = texts("about.libraw"), .note = texts("about.libraw_note"), .button = std::string(LIBRAW_SITE),
             .press = [] { SDL_OpenURL(LIBRAW_PAGE.data()); }}};

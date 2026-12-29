@@ -1,4 +1,4 @@
-package com.pixellight.measure;
+package app.phausis.measure;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

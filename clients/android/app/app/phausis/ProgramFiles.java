@@ -1,4 +1,4 @@
-package com.pixellight.app;
+package app.phausis;
 
 import android.content.Context;
 import android.content.pm.PackageManager;

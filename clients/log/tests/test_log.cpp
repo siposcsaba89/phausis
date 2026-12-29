@@ -15,7 +15,7 @@ class LogFolder : public testing::Test
 {
 protected:
     LogFolder() : folder(fs::temp_directory_path() /
-        (std::string("pixellight ") + testing::UnitTest::GetInstance()->current_test_info()->name()) / fs::path(u8"Fűző Ádám"))
+        (std::string("phausis ") + testing::UnitTest::GetInstance()->current_test_info()->name()) / fs::path(u8"Fűző Ádám"))
     {
         fs::remove_all(folder);
         fs::create_directories(folder);

@@ -1,5 +1,5 @@
 if (NOT EXISTS "${MSVC_RUNTIME}/vcruntime140.dll")
-    message(FATAL_ERROR "PIXELLIGHT_MSVC_RUNTIME is \"${MSVC_RUNTIME}\", which has no Visual C++ runtime")
+    message(FATAL_ERROR "PHAUSIS_MSVC_RUNTIME is \"${MSVC_RUNTIME}\", which has no Visual C++ runtime")
 endif()
 if (LLVM_OBJDUMP)
     set(CMAKE_GET_RUNTIME_DEPENDENCIES_PLATFORM windows+pe)

@@ -13,6 +13,7 @@
 #include <thread>
 #include <utility>
 #include <file_replacing.h>
+#include <model/program_name.h>
 #include "file_names.h"
 #include "recycle_bin.h"
 
@@ -1149,7 +1150,7 @@ fs::path applicationDataFolder()
     const char * home = std::getenv("HOME");
     const fs::path folder = data && fs::path(data).is_absolute() ? fs::path(data) : home ? fs::path(home) / ".local" / "share" : fs::temp_directory_path();
 #endif
-    return folder / "PixelLight";
+    return folder / model::PROGRAM_NAME;
 }
 
 std::string toUtf8(const fs::path & path)

@@ -1,4 +1,4 @@
-package com.pixellight.app;
+package app.phausis;
 
 import android.content.ContentProviderClient;
 import android.content.ContentResolver;
@@ -30,7 +30,7 @@ import java.util.List;
 public class PickedFolders {
     static final String PROVIDER = "com.android.externalstorage.documents";
     private static final String TOP = "/picked/";
-    private static final String TAG = "PixelLight";
+    private static final String TAG = "Phausis";
     private static final int ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final String[] COLUMNS = {Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE,
         Document.COLUMN_LAST_MODIFIED};

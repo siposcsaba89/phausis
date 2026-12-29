@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 
 option(RAWDECODE_BUILD_C_API "Build rawdecode_c, a shared library with a C interface" ON)
-option(PIXELLIGHT_PANASONIC_DIFFERENCE_CODING
+option(PHAUSIS_PANASONIC_DIFFERENCE_CODING
     "Read Panasonic RW2 files with difference coding (RawFormat 4 and 6). US patent 8,275,207 may cover it until about January 2030" ON)
 option(BUILD_EXAMPLES "Build ${PROJECT_NAME} examples!" OFF)
 
@@ -66,7 +66,7 @@ add_library(${PROJECT_NAME} STATIC
     src/unpack.h
 )
 add_library(::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
-if (PIXELLIGHT_PANASONIC_DIFFERENCE_CODING)
+if (PHAUSIS_PANASONIC_DIFFERENCE_CODING)
     target_sources(${PROJECT_NAME} PRIVATE src/rw2_differences.cpp src/rw2_differences.h)
     target_compile_definitions(${PROJECT_NAME} PUBLIC RAWDECODE_PANASONIC_DIFFERENCE_CODING)
 endif()

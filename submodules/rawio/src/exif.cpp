@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <model/program_name.h>
 
 namespace rawio
 {
 namespace
 {
-const char SOFTWARE[] = "PixelLight";
 const uint16_t EXIF_POINTER = 0x8769;
 const uint32_t MAX_SHORT = 0xFFFF;
 
@@ -53,7 +53,7 @@ void addCamera(Directory & root, const model::Metadata & metadata)
     root.text(0x010F, metadata.make);
     root.text(0x0110, metadata.model);
     root.number16(0x0112, 1);
-    root.text(0x0131, SOFTWARE);
+    root.text(0x0131, model::PROGRAM_NAME);
 }
 
 void appendWithExif(Bytes & tiff, Directory & root, const model::Metadata & metadata, model::Size size, bool is_srgb)

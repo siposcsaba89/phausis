@@ -161,7 +161,7 @@ Different from the plan in M1 and M2:
 - Two sets of pipelines instead of a flag, so a screen that needs nothing runs the same shader code as before.
 - DXGI reports Auto Color Management like a plain screen, so only `DisplayConfigGetDeviceInfo` is asked. If it does not answer, Automatic converts nothing.
 - Windows' compatibility switch for old programs is not supported: Windows manages then, and we convert nothing. With the switch on for
-  `pixellight.exe` the colours would be too strong. It is off unless the user sets it.
+  `phausis.exe` the colours would be too strong. It is off unless the user sets it.
 - A profile with tables only counts as no profile. The message for it comes with M3.
 
 M1 alone already fixes the owner's screen. W1 and W2 are worth doing only if Display P3 is wanted for photos with the

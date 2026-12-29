@@ -8,6 +8,7 @@
 #include <tuple>
 #include <utility>
 #include <SDL3/SDL_stdinc.h>
+#include <model/program_name.h>
 #include <napalm/napalm.h>
 
 namespace desktop::gpu
@@ -152,7 +153,7 @@ Instance::Instance(std::vector<const char *> extensions, bool validation)
     }
 
     const VkApplicationInfo application{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
-        .pApplicationName = "PixelLight",
+        .pApplicationName = model::PROGRAM_NAME,
         .apiVersion = VK_API_VERSION_1_2};
     const VkValidationFeatureEnableEXT enabled = VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT;
     const VkValidationFeaturesEXT features{.sType = VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT,

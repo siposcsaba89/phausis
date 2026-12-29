@@ -129,7 +129,7 @@ protected:
         EXPECT_EQ(card(), originals);
         std::set<std::string> complete;
         for (const auto & [file, text] : files->files)
-            if (testDrive(file) == "D:" && file.extension() != ".pixellight-copying")
+            if (testDrive(file) == "D:" && file.extension() != ".phausis-copying")
             {
                 EXPECT_EQ(text, originals.at(DCIM / file.filename())) << file;
                 complete.insert(file.filename().string());
@@ -314,7 +314,7 @@ TEST_F(Import, CopiesPairsToTheirDaysAndRemembersThem)
 TEST_F(Import, IntoAFolderThatCannotKeepDates)
 {
     addPair("IMG_1");
-    const fs::path left = DAY_FOLDER / "IMG_1.CR2.0000abcd-1.pixellight-copying", other = DAY_FOLDER / "IMG_1.CR2.0000abcd-2.pixellight-copying";
+    const fs::path left = DAY_FOLDER / "IMG_1.CR2.0000abcd-1.phausis-copying", other = DAY_FOLDER / "IMG_1.CR2.0000abcd-2.phausis-copying";
     files->files[left] = files->files[DCIM / "IMG_1.CR2"];
     files->files[other] = "not the same";
     files->keeps_dates = false;
@@ -423,7 +423,7 @@ TEST_F(Import, ACrashAtAnyMomentLeavesNoHalfFileAndNoFalseEntry)
         imported->is_broken = false;
         for (const core::JobItem & item : run({}, true).items)
             EXPECT_TRUE(*item.result) << item.result->error().message;
-        EXPECT_EQ(std::ranges::count_if(imports(), [](const fs::path & file) { return file.extension() != ".pixellight-copying"; }), 4);
+        EXPECT_EQ(std::ranges::count_if(imports(), [](const fs::path & file) { return file.extension() != ".phausis-copying"; }), 4);
         EXPECT_EQ(list()->counts.newFiles().chosen(PairChoice::Both).files, 0u);
     }
     EXPECT_GT(moment, 20) << "each write, rename and removal was tried";
@@ -478,7 +478,7 @@ TEST_F(Import, ACardThatIsPulledOutKeepsTheFinishedFiles)
     EXPECT_EQ(imported->entries.size(), 4u);
     expectNoHalfFilesAndNoFalseEntries(originals);
     for (const fs::path & file : imports())
-        EXPECT_NE(file.extension(), ".pixellight-copying");
+        EXPECT_NE(file.extension(), ".phausis-copying");
     files->missing_folders.clear();
     files->in_the_middle = nullptr;
     run();
@@ -596,7 +596,7 @@ TEST_F(Import, ReadsTheCollectionOnce)
 
 TEST_F(Import, OnARealDisk)
 {
-    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_import_{}",
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("phausis_import_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder / "card" / "DCIM");
     fs::create_directories(folder / "pictures");
@@ -646,7 +646,7 @@ TEST_F(Import, OnARealDisk)
 #if defined(__linux__) && !defined(__ANDROID__)
 TEST(LinuxImportPlaces, AreCardsAndCamerasWithPhotosOnly)
 {
-    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_places_{}",
+    const fs::path root = fs::canonical(fs::temp_directory_path()) / std::format("phausis_places_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     const auto addDrive = [&](const std::string & number, const std::string & name, const char * removable, const char * type) {
         const fs::path drive = root / "sys" / "devices" / name, partition = drive / (name + "1");

@@ -4,7 +4,7 @@ namespace common
 {
 std::string_view version()
 {
-    return "@PIXELLIGHT_VERSION@";
+    return "@PHAUSIS_VERSION@";
 }
 
 std::string_view buildVersion()

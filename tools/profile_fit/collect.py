@@ -1,5 +1,5 @@
 """
-Collect freely licensed raw photos per camera and build PixelLight camera looks from them.
+Collect freely licensed raw photos per camera and build Phausis camera looks from them.
 
 usage: python collect.py survey <db_dir> [--seconds N]            index PlayRaw threads (resumable)
        python collect.py list <db_dir> [--min N]                  usable threads per camera

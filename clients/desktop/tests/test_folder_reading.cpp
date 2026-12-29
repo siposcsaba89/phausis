@@ -64,7 +64,7 @@ class FolderReading : public WorkspaceTest
 protected:
     FolderReading()
     {
-        const fs::path base = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_reading_{}",
+        const fs::path base = fs::canonical(fs::temp_directory_path()) / std::format("phausis_reading_{}",
             std::chrono::steady_clock::now().time_since_epoch().count());
         root = base / "photos";
         fs::create_directories(root);

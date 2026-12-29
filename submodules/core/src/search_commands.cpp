@@ -169,7 +169,7 @@ std::vector<CommandInfo> searchCommands()
     const double most = std::numeric_limits<int32_t>::max();
     return {
         {"find_photos", "Finds photos by rating, flag, camera, lens, ISO, day, name and whether they are edited. A photo must fit "
-            "everything that is given. With a folder it searches there, without one in all folders PixelLight has listed before. The "
+            "everything that is given. With a folder it searches there, without one in all folders Phausis has listed before. The "
             "answer has a page of photos, total, and next_offset for the next page. unread: photos whose data was not read yet, "
             "because there are many new ones. They fit no filter for camera, lens, ISO or day, so call it again. sharpness is null until "
             "measure_sharpness was used. kind is raw, or jpeg for a JPEG without a raw file, which can be viewed and rated but not edited.",

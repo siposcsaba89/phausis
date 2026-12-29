@@ -11,7 +11,7 @@
  * Common Development and Distribution License, version 1.0, and only under them it may be used. The text is in
  * licences/CDDL-1.0.txt of the module rawdecode.
  *
- * Changed for PixelLight in 2026 by Csaba Sipos: only cameras whose raw files tell no matrix, with their full names. The
+ * Changed for Phausis in 2026 by Csaba Sipos: only cameras whose raw files tell no matrix, with their full names. The
  * matrices of the first part of PENTAX are not from LibRaw, but from DNG files that those cameras have written. OLD_NIKON is
  * from the table of dcraw.c 9.28, whose code is free for all uses. The Canon 77D, 800D and 700D are left out, because the camera
  * looks for them were made with the matrix in native_photo.cpp of rawio.

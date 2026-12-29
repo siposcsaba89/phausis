@@ -1,6 +1,6 @@
 <rml>
 <head>
-    <title>PixelLight</title>
+    <title>Phausis</title>
     <link type="text/rcss" href="../theme.rcss"/>
     <link type="text/rcss" href="../controls.rcss"/>
     <link type="text/rcss" href="../layout.rcss"/>
@@ -23,7 +23,7 @@
             <span class="save" data-class-problem="save_problem">{{save_text}}</span>
         </div>
         <div class="crumb" data-if="tool == 'crop'"><span class="strong">[[tools.crop]]</span></div>
-        <div class="crumb" data-if="!has_photo"><span class="strong">PixelLight</span></div>
+        <div class="crumb" data-if="!has_photo"><span class="strong">Phausis</span></div>
     </div>
     <div class="side end" data-if="!in_gallery">
         <div class="key-row" data-if="!in_gallery &amp;&amp; !is_jpeg &amp;&amp; tool != 'crop'">

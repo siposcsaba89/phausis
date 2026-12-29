@@ -1,4 +1,4 @@
-package com.pixellight.measure;
+package app.phausis.measure;
 
 import android.content.ContentResolver;
 import android.content.Context;
@@ -66,7 +66,7 @@ class TestFolder {
         if (!allowedIn(tree) || mark.length() != 8)
             throw new SecurityException();
         String root = DocumentsContract.getTreeDocumentId(tree);
-        String name = "PixelLight-proba-" + mark;
+        String name = "Phausis-proba-" + mark;
         return inside(new TestFolder(resolver, tree, mark, root), root, name, make);
     }
 

@@ -4,7 +4,7 @@ set -eu
 usage()
 {
     echo "Usage: sh $0 [--purge]"
-    echo "Removes PixelLight. With --purge also your settings, logs and caches, but never edits, presets and looks."
+    echo "Removes Phausis. With --purge also your settings, logs and caches, but never edits, presets and looks."
     exit "$1"
 }
 
@@ -20,8 +20,8 @@ done
 userFolder()
 {
     case $1 in
-        /*) printf '%s\n' "$1/PixelLight" ;;
-        *) printf '%s\n' "${HOME:-}/$2/PixelLight" ;;
+        /*) printf '%s\n' "$1/Phausis" ;;
+        *) printf '%s\n' "${HOME:-}/$2/Phausis" ;;
     esac
 }
 
@@ -40,11 +40,11 @@ links=$folder/installed-links.txt
 for running in /proc/[0-9]*/exe; do
     program=$(readlink "$running" 2>/dev/null || true)
     case $program in
-        "$folder"/pixellight*) ;;
-        */pixellight | */pixellight-cli | */pixellight-mcp) [ -n "$purge" ] || continue ;;
+        "$folder"/phausis*) ;;
+        */phausis | */phausis-cli | */phausis-mcp) [ -n "$purge" ] || continue ;;
         *) continue ;;
     esac
-    echo "Close PixelLight, and AI programs that use it, then try again" >&2
+    echo "Close Phausis, and AI programs that use it, then try again" >&2
     exit 1
 done
 
@@ -59,14 +59,14 @@ inside()
 if [ -f "$links" ]; then
     programs=$(sed -n 1p "$links")
     share=$(sed -n 2p "$links")
-    for program in pixellight pixellight-cli pixellight-mcp; do
+    for program in phausis phausis-cli phausis-mcp; do
         if [ "$(readlink -- "$programs/$program" || true)" = "$folder/$program" ]; then
             rm -f -- "$programs/$program"
         fi
     done
-    entry=$share/applications/PixelLight.desktop
-    if [ -f "$entry" ] && grep -qxF "Exec=\"$folder/pixellight\"" "$entry"; then
-        rm -f -- "$entry" "$share/icons/hicolor/scalable/apps/pixellight.svg"
+    entry=$share/applications/Phausis.desktop
+    if [ -f "$entry" ] && grep -qxF "Exec=\"$folder/phausis\"" "$entry"; then
+        rm -f -- "$entry" "$share/icons/hicolor/scalable/apps/phausis.svg"
     fi
     rm -f -- "$links"
 fi
@@ -89,7 +89,7 @@ done < "$list"
 rm -f -- "$list"
 
 rmdir -- "$folder" 2>/dev/null || echo "$folder is kept, because it has other files"
-echo "PixelLight is removed."
+echo "Phausis is removed."
 
 purgeFolder()
 {
@@ -117,16 +117,16 @@ showKept()
 }
 
 if [ -n "$purge" ]; then
-    purgeFolder "$data" settings.json settings.json.tmp settings.json.pixellight-old settings.lock pixellight.lock \
-        exports.json exports.json.tmp exports.json.pixellight-old logs/
+    purgeFolder "$data" settings.json settings.json.tmp settings.json.phausis-old settings.lock phausis.lock \
+        exports.json exports.json.tmp exports.json.phausis-old logs/
     purgeFolder "$cache" thumbnails.db thumbnails.db-wal thumbnails.db-shm thumbnails.db-journal \
         catalogue.db catalogue.db-wal catalogue.db-shm catalogue.db-journal kernels/
     echo "The settings, logs and caches in $data and $cache are removed."
     showKept "$data"
     [ "$cache" = "$data" ] || showKept "$cache"
-    echo "Edits beside your photos (.pixellight.json) are kept too."
+    echo "Edits beside your photos (.phausis.json) are kept too."
 elif [ "$(id -u)" = 0 ]; then
-    echo "The edits and settings of every user are kept, in .local/share/PixelLight of their home folders."
+    echo "The edits and settings of every user are kept, in .local/share/Phausis of their home folders."
 else
     echo "Your edits, presets, looks and settings are kept in $data, the caches in $cache."
 fi

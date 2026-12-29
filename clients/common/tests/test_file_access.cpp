@@ -61,7 +61,7 @@ const std::vector<Allowed> ALLOWED{
     {"submodules/rawio/src/lens_list.cpp", 2},
     {"submodules/rawio/src/profile_files.cpp", 3},
     {"submodules/rawio/src/user_look_files.cpp", 5},
-    // For the C interface and the example of rawdecode. PixelLight gives it a source of its own
+    // For the C interface and the example of rawdecode. Phausis gives it a source of its own
     {"submodules/rawdecode/src/file_source.cpp", 1},
     // Step P5: problem reports, the folder tree, watching, the file manager and cards
     {"clients/desktop/src/system/file_browser_windows.cpp", 1},

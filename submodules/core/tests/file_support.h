@@ -392,5 +392,5 @@ private:
 inline const model::PhotoId A{testPath("D:/photos/a.CR2")}, B{testPath("D:/photos/b.CR2")}, C{testPath("D:/photos/c.CR2")};
 inline fs::path editOf(const model::PhotoId & photo)
 {
-    return fs::path(photo.path) += ".pixellight.json";
+    return fs::path(photo.path) += ".phausis.json";
 }

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Makes and signs the app: build_app.sh BUILD_FOLDER KEY_FOLDER for development, build_app.sh --release BUILD_FOLDER to give away
-# --release takes the key from PIXELLIGHT_KEY_FILE, PIXELLIGHT_KEY_ALIAS and PIXELLIGHT_KEY_PASSWORD or PIXELLIGHT_KEY_PASSWORD_FILE
+# --release takes the key from PHAUSIS_KEY_FILE, PHAUSIS_KEY_ALIAS and PHAUSIS_KEY_PASSWORD or PHAUSIS_KEY_PASSWORD_FILE
 # With ANDROID_HOME, JAVA_HOME, ANDROID_NDK_HOME and VCPKG_ROOT set, after cmake has configured the folder. Builds what is missing.
 set -e
 is_release=
@@ -12,9 +12,9 @@ desktop=$1/clients/desktop/Release
 measure=$here/../android_measure
 if [ "$is_release" ]; then
     work=$1/app-release
-    key=${PIXELLIGHT_KEY_FILE:?} alias=${PIXELLIGHT_KEY_ALIAS:?}
-    if [ "$PIXELLIGHT_KEY_PASSWORD_FILE" ]; then password=file:$PIXELLIGHT_KEY_PASSWORD_FILE
-    else password=env:PIXELLIGHT_KEY_PASSWORD; : "${PIXELLIGHT_KEY_PASSWORD:?}"; fi
+    key=${PHAUSIS_KEY_FILE:?} alias=${PHAUSIS_KEY_ALIAS:?}
+    if [ "$PHAUSIS_KEY_PASSWORD_FILE" ]; then password=file:$PHAUSIS_KEY_PASSWORD_FILE
+    else password=env:PHAUSIS_KEY_PASSWORD; : "${PHAUSIS_KEY_PASSWORD:?}"; fi
 else
     work=$1/app
     key=$2/debug.keystore alias= password=pass:android
@@ -32,18 +32,18 @@ for source in "$VCPKG_ROOT/downloads/libsdl-org-SDL-"*"-$version.tar.gz"; do :; 
 [ -f "$source" ] || { echo "$source is missing: https://github.com/libsdl-org/SDL/tags"; exit 1; }
 
 # a commit has a number from GitVersion, when that is installed. MSYS_NO_PATHCONV keeps Git Bash from making a path of "/showvariable"
-PIXELLIGHT_COMMIT_VERSION=$(cd "$here" && MSYS_NO_PATHCONV=1 dotnet dotnet-gitversion /nofetch /nonormalize /showvariable SemVer 2>/dev/null \
-    | tr -d '\r' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') || PIXELLIGHT_COMMIT_VERSION=
-export PIXELLIGHT_COMMIT_VERSION
+PHAUSIS_COMMIT_VERSION=$(cd "$here" && MSYS_NO_PATHCONV=1 dotnet dotnet-gitversion /nofetch /nonormalize /showvariable SemVer 2>/dev/null \
+    | tr -d '\r' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') || PHAUSIS_COMMIT_VERSION=
+export PHAUSIS_COMMIT_VERSION
 cmake=$(sed -n 's/^CMAKE_COMMAND:INTERNAL=//p' "$1/CMakeCache.txt" | tr -d '\r')
-"$cmake" --build "$1" --config Release --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-10}" --target pixellight_app $([ "$is_release" ] || echo measure)
-library=$1/clients/android/Release/libpixellight.so
+"$cmake" --build "$1" --config Release --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-10}" --target phausis_app $([ "$is_release" ] || echo measure)
+library=$1/clients/android/Release/libphausis.so
 name=$(sed -n '/buildVersion/,$s/.*return "\(.*\)";.*/\1/p' "$1/clients/common/version.cpp")
 [ -n "$name" ] && grep -aqF "$name" "$library" || { echo "$library is not of the version \"$name\""; exit 1; }
 # minutes since 1970, because Android refuses a smaller number and another branch can have fewer commits
 code=$(($(date +%s) / 60))
 if [ "$is_release" ]; then
-    echo "$name" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' || { echo "\"$name\" is no version to give away. Configure with -DPIXELLIGHT_VERSION=..."; exit 1; }
+    echo "$name" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' || { echo "\"$name\" is no version to give away. Configure with -DPHAUSIS_VERSION=..."; exit 1; }
     code=$(($(git -C "$here" log -1 --format=%ct) / 60))
 fi
 
@@ -54,7 +54,7 @@ for part in ui fonts manual profiles lenses licences CREDITS.md; do
     cp -r "$desktop/$part" "$work/package/assets/program"
 done
 strip=$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip*)
-"$strip" "$library" -o "$work/package/lib/arm64-v8a/libpixellight.so"
+"$strip" "$library" -o "$work/package/lib/arm64-v8a/libphausis.so"
 "$tools/aapt2" compile --dir "$here/app/res" -o "$work/resources.zip"
 if [ "$is_release" ]; then
     sed '/<!-- development -->/,/<!-- \/development -->/d' "$here/app/AndroidManifest.xml" > "$work/AndroidManifest.xml"
@@ -67,30 +67,30 @@ else
 fi
 "$tools/aapt2" link -o "$work/unsigned.apk" --java "$work/generated" -I "$platform" --manifest "$work/AndroidManifest.xml" \
     --version-code "$code" --version-name "$name" "$work/resources.zip" "$@"
-[ "$is_release" ] || set -- "$measure/app/com/pixellight/measure/"*.java
-javac -nowarn --release 17 -classpath "$platform" -d "$work/classes" "$here"/app/com/pixellight/app/*.java "$work/generated/com/pixellight/app/R.java" \
+[ "$is_release" ] || set -- "$measure/app/app/phausis/measure/"*.java
+javac -nowarn --release 17 -classpath "$platform" -d "$work/classes" "$here"/app/app/phausis/*.java "$work/generated/app/phausis/R.java" \
     "$@" "$work"/sdl/android-project/app/src/main/java/org/libsdl/app/*.java
 jar cf "$work/classes.jar" -C "$work/classes" .
 java -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 31 --lib "$platform" --output "$work/package" "$work/classes.jar"
 # not with aapt2 -A, which on Windows writes "\" into the names
 (cd "$work/package" && jar uf ../unsigned.apk classes.dex lib assets)
 "$tools/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"
-java -jar "$tools/lib/apksigner.jar" sign --ks "$key" ${alias:+--ks-key-alias "$alias"} --ks-pass "$password" --out "$work/PixelLight.apk" "$work/aligned.apk"
+java -jar "$tools/lib/apksigner.jar" sign --ks "$key" ${alias:+--ks-key-alias "$alias"} --ks-pass "$password" --out "$work/Phausis.apk" "$work/aligned.apk"
 rm -r "$work/sdl" "$work/unsigned.apk" "$work/aligned.apk"
 if [ "$is_release" ]; then
-    if "$tools/aapt2" dump badging "$work/PixelLight.apk" | grep -q application-debuggable; then echo "The app is debuggable"; exit 1; fi
-    signer=$(java -jar "$tools/lib/apksigner.jar" verify --print-certs "$work/PixelLight.apk" | sed -n '1,/SHA-256/s/.*SHA-256 digest: //p')
-    result=PixelLight-$name-trial-key.apk
+    if "$tools/aapt2" dump badging "$work/Phausis.apk" | grep -q application-debuggable; then echo "The app is debuggable"; exit 1; fi
+    signer=$(java -jar "$tools/lib/apksigner.jar" verify --print-certs "$work/Phausis.apk" | sed -n '1,/SHA-256/s/.*SHA-256 digest: //p')
+    result=Phausis-$name-trial-key.apk
     if [ -f "$here/release-key.sha256" ]; then
-        [ "$signer" = "$(cat "$here/release-key.sha256")" ] || { echo "Signed with another key than release-key.sha256 says"; rm "$work/PixelLight.apk"; exit 1; }
-        result=PixelLight-$name.apk
+        [ "$signer" = "$(cat "$here/release-key.sha256")" ] || { echo "Signed with another key than release-key.sha256 says"; rm "$work/Phausis.apk"; exit 1; }
+        result=Phausis-$name.apk
     fi
-    mv "$work/PixelLight.apk" "$work/$result"
-    rm -f "$work/PixelLight.apk.idsig"
-    "$(dirname "$strip")/llvm-objcopy" --only-keep-debug --compress-debug-sections "$library" "$work/libpixellight-$name.debug"
-    ls -l "$work/$result" "$work/libpixellight-$name.debug"
-    echo "PixelLight $name, versionCode $code, key $signer"
+    mv "$work/Phausis.apk" "$work/$result"
+    rm -f "$work/Phausis.apk.idsig"
+    "$(dirname "$strip")/llvm-objcopy" --only-keep-debug --compress-debug-sections "$library" "$work/libphausis-$name.debug"
+    ls -l "$work/$result" "$work/libphausis-$name.debug"
+    echo "Phausis $name, versionCode $code, key $signer"
     exit 0
 fi
-ls -l "$work/PixelLight.apk"
-echo "PixelLight $name, versionCode $code"
+ls -l "$work/Phausis.apk"
+echo "Phausis $name, versionCode $code"

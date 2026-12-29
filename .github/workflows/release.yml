@@ -39,7 +39,7 @@ jobs:
       - name: Check the computer
         run: |
           $missing = @()
-          foreach ($name in 'VCPKG_ROOT', 'VCPKG_DEFAULT_BINARY_CACHE', 'PIXELLIGHT_VCPKG_WORK', 'PIXELLIGHT_INNO_SETUP') {
+          foreach ($name in 'VCPKG_ROOT', 'VCPKG_DEFAULT_BINARY_CACHE', 'PHAUSIS_VCPKG_WORK', 'PHAUSIS_INNO_SETUP') {
               $folder = [Environment]::GetEnvironmentVariable($name)
               if (-not $folder) { $missing += "The variable $name is not set" }
               elseif (-not (Test-Path $folder -PathType Container)) { $missing += "$name is $folder, which is not a folder" }
@@ -131,7 +131,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
               throw "$env:VCPKG_ROOT is older than the baseline $baseline in vcpkg-configuration.json, or is not a full clone. Update it with git pull and bootstrap-vcpkg.bat. See docs/release.md."
           }
-          New-Item -ItemType Directory -Force "$env:PIXELLIGHT_VCPKG_WORK/registries" | Out-Null
+          New-Item -ItemType Directory -Force "$env:PHAUSIS_VCPKG_WORK/registries" | Out-Null
 
       # The steps after this one run as if in the x64 prompt of Visual Studio, which may bring a vcpkg of its own.
       - name: Prepare Visual Studio
@@ -150,9 +150,9 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          $work = $env:PIXELLIGHT_VCPKG_WORK
+          $work = $env:PHAUSIS_VCPKG_WORK
           $env:X_VCPKG_REGISTRIES_CACHE = "$work/registries"
-          cmake --preset $env:PRESET "-DPIXELLIGHT_VERSION=$env:VERSION" "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$work/buildtrees;--x-packages-root=$work/packages;--clean-buildtrees-after-build;--clean-packages-after-build"
+          cmake --preset $env:PRESET "-DPHAUSIS_VERSION=$env:VERSION" "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$work/buildtrees;--x-packages-root=$work/packages;--clean-buildtrees-after-build;--clean-packages-after-build"
 
       - name: Build
         run: cmake --build --preset $env:PRESET
@@ -161,17 +161,17 @@ jobs:
         run: ctest --preset $env:PRESET
 
       - name: Collect the program folder
-        run: cmake --install build/$env:PRESET --config Release --component release --prefix build/PixelLight
+        run: cmake --install build/$env:PRESET --config Release --component release --prefix build/Phausis
 
       - name: Make the installer and the debug files
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          & "$env:PIXELLIGHT_INNO_SETUP\ISCC.exe" /Qp "/DProgramFolder=$PWD\build\PixelLight" "/O$PWD\build\installer" release\pixellight.iss
+          & "$env:PHAUSIS_INNO_SETUP\ISCC.exe" /Qp "/DProgramFolder=$PWD\build\Phausis" "/O$PWD\build\installer" release\phausis.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
           $installer = Get-Item build/installer/*.exe
           "$((Get-FileHash $installer).Hash.ToLower())  $($installer.Name)" | Set-Content "$installer.sha256"
-          Compress-Archive build/PixelLight/*.exe, build/$env:PRESET/clients/*/Release/pixellight*.pdb "build/installer/PixelLight-$env:VERSION-debug-files.zip"
+          Compress-Archive build/Phausis/*.exe, build/$env:PRESET/clients/*/Release/phausis*.pdb "build/installer/Phausis-$env:VERSION-debug-files.zip"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -198,7 +198,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "PixelLight $env:VERSION", '--generate-notes')
+          $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "Phausis $env:VERSION", '--generate-notes')
           if ($env:VERSION -like '*-*') { $options += '--prerelease' }
           $files = (Get-ChildItem installer -File).FullName
           gh release view "v$env:VERSION" --repo $env:GITHUB_REPOSITORY *> $null

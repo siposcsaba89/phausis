@@ -18,6 +18,7 @@
 #include <core/document.h>
 #include <core/file_saver.h>
 #include <core/file_system.h>
+#include <model/program_name.h>
 #include <napalm_gpu.h>
 #include <rawio/user_look_files.h>
 #include <render/gpu_renderer.h>
@@ -45,7 +46,7 @@ T need(model::Result<T> result)
 
 fs::path kernelCache()
 {
-    return napalm::userCacheFolder() / "PixelLight" / "kernels";
+    return napalm::userCacheFolder() / model::PROGRAM_NAME / "kernels";
 }
 
 void dropFromMemory([[maybe_unused]] const fs::path & file)

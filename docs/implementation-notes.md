@@ -185,7 +185,7 @@ How a program uses it:
 - Edit sessions must end before the `Workspace` is destroyed.
 - A commit takes its place in the queue only through the command `commit`. `EditSession::commit()` changes the document at once.
 
-The saved file `IMG_1.CR2.pixellight.json` has one line per history entry. `position` is the current entry, so the current state is not
+The saved file `IMG_1.CR2.phausis.json` has one line per history entry. `position` is the current entry, so the current state is not
 stored a second time. `photo_name`, `photo_size` and `photo_hash` find the edit after a rename. A missing setting gets its default value.
 
 Decided while building, because the architecture leaves it open:
@@ -379,7 +379,7 @@ Decided while building, because the architecture leaves it open:
 - A probe has the priority of a visible preview, and its radius is a share of the width of the sensor. Only pixels inside the image count.
 - A pixel counts as clipped when a channel is shown as 255 after rounding to 8 bits.
 - An output side has at most 65535 pixels and an image at most 268 million. An unknown `process_version` gives `Unsupported`.
-- Kernels are stored in `PixelLight/kernels` in the user's cache folder.
+- Kernels are stored in `Phausis/kernels` in the user's cache folder.
 
 napalm changed for this: errors are thrown as `napalm::Error`, the best usable device is chosen, the key of a stored kernel contains device,
 driver, options and source, and all work goes through `OpenCLContext::submit()`. It refuses images larger than the device allows, because the
@@ -423,9 +423,9 @@ Not checked: other graphics chips, Linux and macOS.
 
 | Program | Use |
 |---|---|
-| `pixellight.exe [photo or folder]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate`, `--graphics-chip=intel` (a part of the name, or `automatic`; goes before the setting), `--layout=computer` (or `automatic`) |
-| `pixellight_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--delay 250` makes it slow. |
-| `pixellight_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
+| `phausis.exe [photo or folder]` | For users. Options: `--native-title-bar`, `--log-frames`, `--validate`, `--graphics-chip=intel` (a part of the name, or `automatic`; goes before the setting), `--layout=computer` (or `automatic`) |
+| `phausis_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--delay 250` makes it slow. |
+| `phausis_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
 
 Build it with `BUILD_DESKTOP=ON`. `BUILD_DESKTOP_DEV=ON` adds the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
 folder; `--check-panel <photo>` and then `--check-panel-restarted <photo>`, both with the same `--settings <file>`, try the order of the sections.
@@ -449,7 +449,7 @@ How it is divided:
 | `src/app` | RmlUi elements, main loop, `PictureFlow` |
 | `src/system` | One file for Windows and one for Linux. |
 | `ui` | Layout and style. They name no setting; the style may add colours to a rail. |
-| `dev` | Test renderer and checks. Not part of `pixellight.exe` |
+| `dev` | Test renderer and checks. Not part of `phausis.exe` |
 
 - Text uses Segoe UI from the Windows font folder. It must not be copied or shipped. Inter (SIL Open Font Licence) is shipped for
   computers without it.
@@ -577,7 +577,7 @@ After a change of a kernel, run this in `submodules/CVLight` and commit the resu
 python tools/compile_kernels.py <folder tools/clspv of vcpkg, see step 1>
 ```
 
-The test `CVLight_kernels_are_compiled` needs no GPU and fails when a kernel was changed without this. Building PixelLight does not need clspv.
+The test `CVLight_kernels_are_compiled` needs no GPU and fails when a kernel was changed without this. Building Phausis does not need clspv.
 
 How it works:
 
@@ -720,7 +720,7 @@ replacing files was also tried once with `rawio::JpegFiles` on a real disk. Noth
 |---|---|
 | `jobs.h` | `Jobs`, reached through `Workspace::jobs()`: long work on several photos, one after the other. Each photo ends with a result or an error. |
 | `export.h` | `startExport()`, the first kind of job |
-| `export_files.h` | `ExportFiles` chooses the file name, writes, and keeps the list of files PixelLight wrote (`exports.json`) |
+| `export_files.h` | `ExportFiles` chooses the file name, writes, and keeps the list of files Phausis wrote (`exports.json`) |
 | `commands.h` | New: `renderPreview()` and `listPhotos()` |
 | `EditFiles::listPhotos()` | The raw photos of a folder, and whether each has a saved edit |
 
@@ -754,7 +754,7 @@ Decided while building, because the architecture leaves it open:
   is finished by the renderer and thrown away.
 - The 100 last finished jobs are kept.
 - A taken name gets a number: `IMG_1 (2).jpg`. With `replace`, the first name is used that is free or belongs to an unchanged file of
-  PixelLight. Files written by the same job are never replaced, so `IMG_1.CR2` and `IMG_1.DNG` give two files.
+  Phausis. Files written by the same job are never replaced, so `IMG_1.CR2` and `IMG_1.DNG` give two files.
 - The folder must exist. The list has the last 10,000 files. A file that could not be added to it counts as foreign later.
 - `export_start` is marked as destructive, because `replace` cannot be undone.
 - `render_preview` keeps its place in the queue of the photo until the JPEG is ready. Its quality is 90.
@@ -841,26 +841,26 @@ none of them again.
 | Folder | Job |
 |---|---|
 | `clients/common` | `Program` builds the services and the workspace. `DataLock`, the settings file, the check of paths, `Value` to JSON and back |
-| `clients/cli` | `pixellight-cli`. `call.h` turns words into arguments, `help.h` writes the help, both from the command list |
-| `clients/mcp` | The library `mcp` with the protocol, without streams and threads, and the program `pixellight-mcp` around it |
+| `clients/cli` | `phausis-cli`. `call.h` turns words into arguments, `help.h` writes the help, both from the command list |
+| `clients/mcp` | The library `mcp` with the protocol, without streams and threads, and the program `phausis-mcp` around it |
 
-All programs keep their files in `%LOCALAPPDATA%\PixelLight`: `settings.json`, `pixellight.lock`, `exports.json`, the folder `edits` and the
+All programs keep their files in `%LOCALAPPDATA%\Phausis`: `settings.json`, `phausis.lock`, `exports.json`, the folder `edits` and the
 kernels. For a trial, start them with another `LOCALAPPDATA`. Then the owner's files are not touched.
 
 ### Command line
 
 ```
-pixellight-cli --help
-pixellight-cli set_params IMG_1.CR2 --exposure 0.5 --white_balance_mode as_shot
-pixellight-cli render_preview IMG_1.CR2 1200 --output preview.jpg
-pixellight-cli export_start IMG_1.CR2 IMG_2.CR2 --folder out --longest_side 2000
-pixellight-cli get_edit IMG_1.CR2 --json
+phausis-cli --help
+phausis-cli set_params IMG_1.CR2 --exposure 0.5 --white_balance_mode as_shot
+phausis-cli render_preview IMG_1.CR2 1200 --output preview.jpg
+phausis-cli export_start IMG_1.CR2 IMG_2.CR2 --folder out --longest_side 2000
+phausis-cli get_edit IMG_1.CR2 --json
 ```
 
 - Values without an option fill the required arguments in their order; a list takes all that are left. `-` and `_` in names are the same.
 - `export_start` replaces the old `PHOTO OUTPUT.jpg --set ...`. It exports the saved edit. Rendering with other settings without
   saving them does not exist any more, and `--profiles` neither.
-- Exit codes: 0 done, 1 failed (also when one photo of a job failed), 2 wrong use, 3 PixelLight runs in another process. The result goes to
+- Exit codes: 0 done, 1 failed (also when one photo of a job failed), 2 wrong use, 3 Phausis runs in another process. The result goes to
   the standard output, everything else to the error output.
 - Jobs live inside one process, so `export_start` waits for the end, and `job_status` and `job_cancel` never find a job here.
 
@@ -869,9 +869,9 @@ pixellight-cli get_edit IMG_1.CR2 --json
 First the user allows a folder. This works also while the server runs:
 
 ```
-pixellight-cli mcp_allow "D:\Photos\2026"
-pixellight-cli mcp_folders
-pixellight-cli mcp_remove "D:\Photos\2026"
+phausis-cli mcp_allow "D:\Photos\2026"
+phausis-cli mcp_folders
+phausis-cli mcp_remove "D:\Photos\2026"
 ```
 
 Then the AI program gets the server in its configuration. For most clients this is a JSON file like this one:
@@ -879,7 +879,7 @@ Then the AI program gets the server in its configuration. For most clients this 
 ```json
 {
   "mcpServers": {
-    "pixellight": { "command": "D:\\Projects\\PixelLight\\build\\clang-cl\\clients\\mcp\\Release\\pixellight-mcp.exe" }
+    "phausis": { "command": "D:\\Projects\\PixelLight\\build\\clang-cl\\clients\\mcp\\Release\\phausis-mcp.exe" }
   }
 }
 ```
@@ -924,7 +924,7 @@ Decided before building C7. The choice was between one more table in `thumbnails
 - Three tables. `folders`. `photos`: name in a folder, rating, flag, edited. `contents`: what is read from the raw file and the sharpness, by
   name, size and time of the file. A photo that another program moves to another folder finds its content again. Size and time alone are not
   enough, because some cameras write files of equal size several times a second.
-- PixelLight tells the catalogue about its own renames, moves and saved edits, on the worker that has done them.
+- Phausis tells the catalogue about its own renames, moves and saved edits, on the worker that has done them.
 - Headers of raw files are read by the thumbnail threads with low priority, after all thumbnails that are wanted. A photo is read once.
 - "Everything known" are the folders that were opened once. The whole disk is never searched. Photos on a drive that is not connected stay in
   the catalogue but are not shown.
@@ -937,7 +937,7 @@ Decided before building C7. The choice was between one more table in `thumbnails
 
 | Part | Place | Content |
 |---|---|---|
-| `catalog` | `submodules/catalog` | `PhotoCache`: thumbnails in `%LOCALAPPDATA%\PixelLight\thumbnails.db`, at most 512 MB, the least recently used go first. Without a usable file it does nothing |
+| `catalog` | `submodules/catalog` | `PhotoCache`: thumbnails in `%LOCALAPPDATA%\Phausis\thumbnails.db`, at most 512 MB, the least recently used go first. Without a usable file it does nothing |
 | `Gallery` | `src/logic` | Photos of the folder, order, search, selection. A photo has an index that stays until another folder is opened |
 | `ThumbnailLoader` | `src/logic` | Own threads with low priority: cache, else stored preview or renderer. Each new list of wanted photos replaces the waiting one |
 | `Grid`, `photo_order` | `src/logic` | Which cells are visible and in which order they load; sorting. No window |
@@ -1190,7 +1190,7 @@ language is then in the menu. A language with more plural forms than one and oth
   gallery and the folders (`Application::changeLanguage`). The scroll position of the editor panel is not restored, because the button is only in the gallery.
 - The choice is `language` in the settings file; empty means the language of the system.
 - Names are sorted by the rules of the system's region, not of the chosen language, so the order does not change with the language.
-- `pixellight_dev.exe` runs in English; `--language hu` runs it in Hungarian. The language checks are part of `--check-gallery`.
+- `phausis_dev.exe` runs in English; `--language hu` runs it in Hungarian. The language checks are part of `--check-gallery`.
 
 ## Work package B6: the user's curve on top of the standard curve
 
@@ -1210,7 +1210,7 @@ language is then in the menu. A language with more plural forms than one and oth
 - `IMAGE_VERSION` is 8. Saved edits keep their points, but look different without a look.
 - A helper function in a kernel that gets a buffer needs `__attribute__((always_inline))`. Otherwise clspv can make a real call out of it, which needs
   a Vulkan feature we do not ask for.
-- `pixellight_dev --screenshots` needs a folder with at least two photos, otherwise it crashes at the button for the next photo.
+- `phausis_dev --screenshots` needs a folder with at least two photos, otherwise it crashes at the button for the next photo.
 
 ## Work package A8: moving, renaming and recycling files
 
@@ -1251,7 +1251,7 @@ Order of a move to another drive. A failure other than a crash takes back what w
 | Step | After a crash |
 |---|---|
 | Check the folder, all new names and the free space, first for all photos of the job | Nothing changed |
-| Copy the photo, JPEG and `.xmp` files as `NAME.MARK.pixellight-copying`, flush, read back without the cache and compare. Editing goes on | The originals, and temporary files in the new place |
+| Copy the photo, JPEG and `.xmp` files as `NAME.MARK.phausis-copying`, flush, read back without the cache and compare. Editing goes on | The originals, and temporary files in the new place |
 | Take the turn in the queue: save, look for changed or new files, copy the edit in the same way | The same |
 | Give the names: edit, `.xmp`, JPEG, the photo last | The originals. In the new place some files, but the photo only when everything is there |
 | Open all originals, compare size, time and identity with those at the copy, and look for the copies | Both places complete |
@@ -1270,7 +1270,7 @@ The recycle bin takes the photo first, then the edit, the JPEG and the `.xmp` fi
 
 - Microsoft documents no flag that guarantees recycling. `FOFX_RECYCLEONDELETE` asks for it, `PreDeleteItem` without
   `TSF_DELETE_RECYCLE_IF_POSSIBLE` announces a deletion, and `PostDeleteItem` names the file in the bin. Nothing is said about a full bin.
-- So a file gets a second name first (a hard link, `*.pixellight-recycling`). It is removed only when the same file is found in the bin. Otherwise the
+- So a file gets a second name first (a hard link, `*.phausis-recycling`). It is removed only when the same file is found in the bin. Otherwise the
   file gets its place back. A crash in between leaves the second name.
 - Refused before: drives that are not fixed, network folders, drives without hard links (exFAT), a bin that is turned off or has not enough room (Windows
   would drop older files from it), paths of 260 characters and more.
@@ -1283,7 +1283,7 @@ The recycle bin takes the photo first, then the edit, the JPEG and the `.xmp` fi
 - Only `.xmp` files go with a photo. Others such as `IMG_1.CR2.pp3` are reported in `left`.
 - A name that differs only in upper and lower case counts as taken.
 - A saved edit without its photo still attaches to another photo that gets the same name, because `EditFiles::load()` does not compare the content.
-- The mark for our own exports is the EXIF tag `Software` with "PixelLight". Exports have it since A6.
+- The mark for our own exports is the EXIF tag `Software` with "Phausis". Exports have it since A6.
 
 Tried on the owner's photos, only reading: of 2,734 JPEGs with the name of a raw file beside them 2,535 are sure (15.7 GB) and 199 doubtful. All 199 were
 not written at the same time. 6 of them were saved by Digital Photo Professional with the EXIF of the camera; the others have the right EXIF and got their
@@ -1445,7 +1445,7 @@ Sharpness:
 - Photos without a score come last in both directions. The score belongs to the content of the file, so it survives a move.
   Edits do not change it.
 
-Measured on the development computer without a visible window. `H:\Pictures` has about 14,400 files, but only 6,424 raw photos that PixelLight reads.
+Measured on the development computer without a visible window. `H:\Pictures` has about 14,400 files, but only 6,424 raw photos that Phausis reads.
 For 14,300, small files without a picture and invented data stand in, so their first reading says nothing.
 
 | | 6,424 real photos | 14,300 stand-ins |
@@ -1466,7 +1466,7 @@ Not tested: a slow or a network disk, and the energy used.
 | File | Job |
 |---|---|
 | `core/imported_store.h` | The interface `ImportedStore` and `isImported()`, the rule for known files |
-| `catalog/imported_files.h` | The store in `%LOCALAPPDATA%\PixelLight\imported.db`. A damaged file or one of a newer version is an error and is never replaced |
+| `catalog/imported_files.h` | The store in `%LOCALAPPDATA%\Phausis\imported.db`. A damaged file or one of a newer version is an error and is never replaced |
 | `core/import_folders.h` | The folder format such as `{year}/{year}_{month}_{day}`: check, example, and the folder of a day |
 | `core/import_source.h` | The interface `ImportSource`, and `openFolderSource()` for a card or folder |
 | `core/import_list.h` | What is new for each day, also while the list is read, the photos of a day, marking photos, and the choice of files |
@@ -1501,7 +1501,7 @@ Order of the import of one photo, and what a crash leaves:
 | Step | After a crash |
 |---|---|
 | Check the folder and the free space for the whole job | Nothing changed |
-| Copy each file as `NAME.MARK.pixellight-copying` to the folder with all photos, compare the size, flush, compare with the original (camera: read back and compare the hash), open it | A temporary file. The next import of the same file removes it |
+| Copy each file as `NAME.MARK.phausis-copying` to the folder with all photos, compare the size, flush, compare with the original (camera: read back and compare the hash), open it | A temporary file. The next import of the same file removes it |
 | Take the day from the photo, make the folder, find the names | The same, perhaps an empty folder |
 | Name the JPEG and store its entry, then the raw file | Complete files. One without its entry is found by its name and size in the folder of its day |
 
@@ -1875,7 +1875,7 @@ Only reading:
 - The device is opened with `GENERIC_READ` and files with `STGM_READ`. When that is refused, it is an error and nothing else is tried.
 - `CameraCode.CanOnlyRead` reads the source file. It fails for names such as Delete, SetValues or SendCommand, and for every call on an object that is
   not in its list. A new call has to be added there on purpose.
-- The checks and screenshots of `pixellight_dev` always get simulated places, so they never see a real camera.
+- The checks and screenshots of `phausis_dev` always get simulated places, so they never see a real camera.
 
 The camera:
 
@@ -1887,7 +1887,7 @@ The camera:
 - A call that finds the camera busy is made again for 2 s. A read is not repeated.
 - The path of a file is the name of the camera, then the folders on it. Characters that Windows does not allow become `_`, so a name cannot lead out.
 - Listing the places asks Windows and opens no camera. Drives in this list are left out, because a card is found by its folder `DCIM`. A phone appears like a camera.
-  Windows tells when a device comes or goes. PixelLight looks again 2 s later and whenever the window gets the keyboard, because a card can be announced before
+  Windows tells when a device comes or goes. Phausis looks again 2 s later and whenever the window gets the keyboard, because a card can be announced before
   it can be read.
 - In the commands, `source` is `camera`, `camera:NAME` or a folder. Over MCP a camera needs no permission of its own, but the target folder does.
 
@@ -1900,7 +1900,7 @@ The window:
 - After the import the gallery opens the folder of the day with the new photos selected, or the folder around several days with
   all photos inside. When that would be the folder with all photos, it opens the last day and a notice names the other days.
 - `DialogContent::is_wide` puts the rows and the list beside the fields. `DialogRow::has_check` and `note` are only for lists.
-- Videos are files of their own, never the pair of a raw file. The date comes from the source, because PixelLight cannot read it from a video.
+- Videos are files of their own, never the pair of a raw file. The date comes from the source, because Phausis cannot read it from a video.
 
 The small pictures (I6):
 
@@ -2020,7 +2020,7 @@ The scripts are in `tools/raw_check` and need Python with rawpy, numpy and Pillo
 ```
 python tools/raw_check/fetch_samples.py build/raw_check/samples --limit 500 DMC-LX100 E-M1MarkII
 python tools/raw_check/compare_libraw.py build/raw_check/samples
-python tools/raw_check/contact_sheet.py sheet.jpg FILE... --cli build/clients/clients/cli/Release/pixellight-cli.exe
+python tools/raw_check/contact_sheet.py sheet.jpg FILE... --cli build/clients/clients/cli/Release/phausis-cli.exe
 python tools/raw_check/damage.py rawdecode_info.exe FILE... --folder build/raw_check/damaged
 ```
 
@@ -2149,7 +2149,7 @@ RawFormat 4 was written after dcraw 9.28, 5, 6 and 8 from `docs/formats/rw2-5-6.
 |---|---|
 | `rw2.cpp` | Container, metadata, presets, choice of the decoder |
 | `rw2_blocks.h` | Blocks of 16 bytes, the turned sections of 0x4000 bytes, rows on several threads |
-| `rw2_differences.*` | RawFormat 4 and 6. The only files that the option `PIXELLIGHT_PANASONIC_DIFFERENCE_CODING` leaves out, see `release.md` |
+| `rw2_differences.*` | RawFormat 4 and 6. The only files that the option `PHAUSIS_PANASONIC_DIFFERENCE_CODING` leaves out, see `release.md` |
 | `rw2_packed.*` | RawFormat 5 |
 | `rw2_stripes.*` | RawFormat 8, one task for each stripe |
 
@@ -2274,10 +2274,10 @@ They are photos that can be viewed, rated, moved, renamed and recycled, but have
 | `desktop/app/jpeg_pictures.*`, `gpu/photo_texture.*` | The large view |
 | `dev/jpeg_checks.cpp` | The simulated checks, the last part of `--check-gallery` |
 
-- Only names decide, without case: a raw file of any kind beside the JPEG, or around a folder "JPEG" or "jpg", owns it, also when PixelLight cannot
+- Only names decide, without case: a raw file of any kind beside the JPEG, or around a folder "JPEG" or "jpg", owns it, also when Phausis cannot
   read that raw file or the pair is doubtful for tidying. In a folder "Export" this holds only while it is listed as a subfolder.
 - Not shown, and counted, are JPEGs whose raw file is not in the gallery, and those that the filter "File type" leaves out.
-- Stars and flags are in `NAME.JPG.pixellight.json` with an empty history. A JPEG with such a file is never tidied or moved with a raw file that
+- Stars and flags are in `NAME.JPG.phausis.json` with an empty history. A JPEG with such a file is never tidied or moved with a raw file that
   appears later, because its own file makes the pair doubtful.
 - A JPEG never gets a name or folder where it would belong to a raw file (AlreadyExists).
 - Commands that edit answer Unsupported. In a group these photos fail and the others are changed. `list_photos`, `find_photos` and `get_photo_info` have
@@ -2369,7 +2369,7 @@ The window converts everything it draws, photo and interface, from sRGB to the c
   behind a dialog.
 - Colours with alpha 0 are added to the picture (histogram). They are converted without the division by alpha.
 
-`pixellight_dev.exe --screen-primaries rx,ry,gx,gy,bx,by,wx,wy --check-screen-colours <folder> <photos>` draws with the conversion for these primaries,
+`phausis_dev.exe --screen-primaries rx,ry,gx,gy,bx,by,wx,wy --check-screen-colours <folder> <photos>` draws with the conversion for these primaries,
 compares every pixel with the calculated number and writes the pictures. It also prints what this computer says about its screen. Use copies of photos.
 
 | GTX 1080, one frame, median | Without | With |
@@ -2414,7 +2414,7 @@ Not tried: a computer with a battery, a slow or a network disk.
 the program. F1 and the button with the question mark open the page in the language of the window, or the English one, in the browser (`Application::openManual()`).
 
 - The test `Manual.HasEveryKeyOnce` compares the tables of keys with `ACTIONS`: `data-actions` of a row names the actions, and its `<kbd>` are their keys.
-- After a change of the window, build `pixellight_dev` and make the pictures of both languages again, without a visible window, in about a minute:
+- After a change of the window, build `phausis_dev` and make the pictures of both languages again, without a visible window, in about a minute:
 
       python tools/manual_pictures.py <folder with the photos>
 
@@ -2429,7 +2429,7 @@ the program. F1 and the button with the question mark open the page in the langu
 Decided by the owner: spdlog. It is used through its headers with `std::format`, so the programs need neither spdlog.dll nor fmt.dll. Only
 `clients/log/src/log.cpp` includes it, everything else uses `log/log.h`.
 
-**Log.** `%LOCALAPPDATA%\PixelLight\logs\date_time_program_process.log`, one file for each start, the last 10 of each program. After 1 MB the older half moves
+**Log.** `%LOCALAPPDATA%\Phausis\logs\date_time_program_process.log`, one file for each start, the last 10 of each program. After 1 MB the older half moves
 to `.1.log`, and the new half starts with the data of the computer again. Every line goes to the system at once, so there is no timer and no thread, and a
 crash loses nothing. For that reason nothing may be logged for each frame or each step of a slider.
 - Paths are written with `logging::quoted()` and folders with `quotedFolder()`. The problem report finds the end of a path by the quotes, and by the separator
@@ -2446,18 +2446,18 @@ A program that Windows ends at once (`__fastfail`, a damaged heap) leaves no dum
 Manager. The next window tells it once and adds a line to that log. Logging off counts as a normal end (`WM_ENDSESSION`). For the command line and MCP only
 crashes count, because it is usual to stop them.
 
-**Problem report.** `common::writeProblemReport()`, used by the window and by `pixellight-cli problem_report`. It is not an MCP tool: the tools are the commands of
+**Problem report.** `common::writeProblemReport()`, used by the window and by `phausis-cli problem_report`. It is not an MCP tool: the tools are the commands of
 the core, and the report has data of the computer that the user should give away, not an AI program. `PrivateNames` replaces every absolute folder, also unknown ones,
 with `<photos1>` and so on, and the names of the user and the computer. Dumps and an added photo go in as they are.
 
-**Backup.** `common::writeBackup()`, `readBackup()` and `restoreBackup()`, used by the window (`BackupTasks`) and by `pixellight-cli back_up` and
+**Backup.** `common::writeBackup()`, `readBackup()` and `restoreBackup()`, used by the window (`BackupTasks`) and by `phausis-cli back_up` and
 `restore_backup`, not by MCP. The ZIP has `manifest.json` (`format_version` 1), `edits/`, `presets/`, `looks/`, `imported.db` and `settings.json`. A new kind of
 content needs a higher `format_version`, because unknown names are refused. A backup is read back after writing. `readBackup()` checks all of it in memory before
 `restoreBackup()` writes the first file, and that only adds. An edit of the folder `edits` has the hash of the whole path of its photo in its name, so it is
 found only where the photos have the same path. The tables in `imported.db` must be exactly those of `LAYOUT`, so whoever changes that must
-still accept the old one from backups. `pixellight_dev --check-backup FOLDER` presses the buttons.
+still accept the old one from backups. `phausis_dev --check-backup FOLDER` presses the buttons.
 
-`pixellight_dev --crash read|throw|worker|stack|abort|kill` crashes on purpose, and `--check-report` with the same data folder then checks the notice and writes a
+`phausis_dev --crash read|throw|worker|stack|abort|kill` crashes on purpose, and `--check-report` with the same data folder then checks the notice and writes a
 report into `desktop` of the data folder.
 
 ## Large view of the gallery (packages G2a to G2d)
@@ -2589,7 +2589,7 @@ repair is off or has nothing left. Dark noise is neither lifted nor tinted.
 |---|---|
 | `core/src/xmp_rating.*` | `readXmpRating()`: the property `xmp:Rating` from the text of a file |
 | `core/src/xmp_marks.*` | `XmpMarks`: which file belongs to a photo, and the report about one that cannot be read |
-| `EditFiles` | `listPhotos()` and `load()` ask it only when the photo has no readable small file of PixelLight, so every client gets the same mark |
+| `EditFiles` | `listPhotos()` and `load()` ask it only when the photo has no readable small file of Phausis, so every client gets the same mark |
 
 - Expat reads the files. It is a library of its own in `vcpkg.json` now, but was part of the program before, because the XMP toolkit uses it. The toolkit has to be started and stopped
   for the whole process, which `rawio` does for the DNG SDK, and builds a tree of everything. An own reader would need namespaces, entities, UTF-16 and a check of the whole file.

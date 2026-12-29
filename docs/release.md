@@ -38,7 +38,7 @@ attached to the run, for 30 days. GitHub shows this button only after the workfl
 
 ## The public repository
 
-People download PixelLight from https://github.com/siposcsaba89/pixellight-releases, which has only the installers. This repository, with the source, stays private.
+People download Phausis from https://github.com/siposcsaba89/phausis-releases, which has only the installers. This repository, with the source, stays private.
 
 After the private release has worked, the job `publish-public` of each workflow runs `tools/public_release/publish.sh`. It
 
@@ -59,11 +59,11 @@ An entry that doesn't exist yet is left out. `page` is the page of the release. 
 
 Without the variable of step 4 the job is skipped, and everything else works as before.
 
-1. The repository `siposcsaba89/pixellight-releases` exists: public, with issues. Leave "Immutable releases" off in its settings, or the second system can't add its files.
+1. The repository `siposcsaba89/phausis-releases` is public, with issues. Leave "Immutable releases" off in its settings, or the second system can't add its files.
 2. Before the first installer, put `release/public/README.md`, `release/LICENCE.txt` and `release/LICENCE.hu.txt` into its main folder. Do it again when they change:
    no workflow does this. Commit with your no-reply address of GitHub, because the address of a commit is public.
 3. Log in with `gh auth login` on the computer of each runner, with the account that starts it. `publish.sh` uses this login.
-4. In this private repository: Settings, Secrets and variables, Actions. Add the variable `PUBLIC_REPOSITORY` with `siposcsaba89/pixellight-releases`. From then on every
+4. In this private repository: Settings, Secrets and variables, Actions. Add the variable `PUBLIC_REPOSITORY` with `siposcsaba89/phausis-releases`. From then on every
    push to `master` publishes.
 
 **With a token instead.** The login of `gh` reaches all your repositories, but whoever controls the runner has it anyway. For a runner with another account make a token: in the
@@ -88,11 +88,11 @@ To see the version of a commit, run in PowerShell:
     dotnet tool restore
     dotnet dotnet-gitversion /showvariable SemVer
 
-A normal build doesn't ask GitVersion. It is called `0.0.0-dev`, unless CMake gets `-DPIXELLIGHT_VERSION=1.0.0-alpha.4`. The About page, the log, the
-problem report and `pixellight-cli --version` add the commit: `0.0.0-dev (1857360)`, or `0.0.0-dev (1857360, changed)` when tracked files, also those of a
+A normal build doesn't ask GitVersion. It is called `0.0.0-dev`, unless CMake gets `-DPHAUSIS_VERSION=1.0.0-alpha.4`. The About page, the log, the
+problem report and `phausis-cli --version` add the commit: `0.0.0-dev (1857360)`, or `0.0.0-dev (1857360, changed)` when tracked files, also those of a
 submodule, were changed. `cmake/build_version.cmake` finds it in every build and changes one small source file only when the text is another one. Without git, as in a
 downloaded archive, the commit is left out. File properties, the installer and the name of a problem report have only the plain version, and a
-version given with `-DPIXELLIGHT_VERSION` is shown everywhere as it is.
+version given with `-DPHAUSIS_VERSION` is shown everywhere as it is.
 
 The Android app has the number of GitVersion, such as `1.0.0-alpha.647`, inside and in the settings of Android. See "The window on Android" in
 [android-plan.md](android-plan.md).
@@ -110,17 +110,17 @@ For Windows it has to be a Windows computer with these. The workflow contains no
 | LLVM with `clang-cl` and `lld-link` | `PATH` too |
 | vcpkg, a full git clone. Nothing has to be installed in it | `VCPKG_ROOT` |
 | The binary cache of vcpkg | `VCPKG_DEFAULT_BINARY_CACHE` |
-| A folder for the working files of vcpkg | `PIXELLIGHT_VCPKG_WORK` |
-| Inno Setup 7.1.1 | `PIXELLIGHT_INNO_SETUP` |
-| About 6 GB of free space in the folder of the runner, and 4 GB on the drive of `PIXELLIGHT_VCPKG_WORK` when libraries have to be built | |
+| A folder for the working files of vcpkg | `PHAUSIS_VCPKG_WORK` |
+| Inno Setup 7.1.1 | `PHAUSIS_INNO_SETUP` |
+| About 6 GB of free space in the folder of the runner, and 4 GB on the drive of `PHAUSIS_VCPKG_WORK` when libraries have to be built | |
 
 The variables are in the file `.env` in the folder of the runner, one in each line and without quotes. The folders must exist. The runner reads the
 file when it starts, so start it again after a change. On this computer:
 
     VCPKG_ROOT=E:\vcpkg
     VCPKG_DEFAULT_BINARY_CACHE=E:\vcpkg_cache
-    PIXELLIGHT_VCPKG_WORK=E:\vcpkg_release
-    PIXELLIGHT_INNO_SETUP=E:\tools\innosetup-7.1.1
+    PHAUSIS_VCPKG_WORK=E:\vcpkg_release
+    PHAUSIS_INNO_SETUP=E:\tools\innosetup-7.1.1
     CMAKE_BUILD_PARALLEL_LEVEL=6
     VCPKG_MAX_CONCURRENCY=6
 
@@ -128,7 +128,7 @@ The last two limit the parallel jobs and can be left out.
 
 ### The compiler and the presets
 
-A release is built with clang-cl. PixelLight also builds with MSVC and exports the same files, bit by bit, but MSVC decodes losslessly compressed photos
+A release is built with clang-cl. Phausis also builds with MSVC and exports the same files, bit by bit, but MSVC decodes losslessly compressed photos
 more slowly (December 2026, LLVM 23.1.3 and MSVC 14.52, time of MSVC in relation to clang-cl):
 
 | CR2 | CR3 lossless | CR3 C-RAW | ARW lossless | ARW compressed | NEF | ORF | Export of 6 photos | On one thread |
@@ -138,7 +138,7 @@ more slowly (December 2026, LLVM 23.1.3 and MSVC 14.52, time of MSVC in relation
 To release with MSVC, which needs no LLVM, change `PRESET` at the top of the workflow to `release-msvc` and take the two programs of LLVM out of its first step.
 
 `CMakePresets.json` has the options of a release. To build one yourself, open the "x64 Native Tools Command Prompt" of Visual Studio, set
-`VCPKG_ROOT` (the prompt can bring one of its own) and run in the folder of PixelLight:
+`VCPKG_ROOT` (the prompt can bring one of its own) and run in the folder of Phausis:
 
     cmake --workflow --preset release-clang
 
@@ -148,7 +148,7 @@ are `cmake --preset`, `cmake --build --preset` and `ctest --preset`, each with t
 ### Leaving out a compression of Panasonic
 
 US patent 8,275,207 may cover decoding the compression with differences of Panasonic (RawFormat 4 and 6: most cameras before 2022 and small ones since) until about January 2030. The CMake option
-`PIXELLIGHT_PANASONIC_DIFFERENCE_CODING` is ON by default. With `-DPIXELLIGHT_PANASONIC_DIFFERENCE_CODING=OFF` in the configuration this code is not compiled at all: such a photo is refused with a
+`PHAUSIS_PANASONIC_DIFFERENCE_CODING` is ON by default. With `-DPHAUSIS_PANASONIC_DIFFERENCE_CODING=OFF` in the configuration this code is not compiled at all: such a photo is refused with a
 message that says why, and its tests are skipped. RawFormat 5 and 8 always work. If you release this way, change the list of cameras in the manual too.
 
 ### Libraries
@@ -163,7 +163,7 @@ they can have other versions than a release. Keep them the same: see "Updating t
 The libraries are installed into the build folder of the run. They come from the binary cache if they were built before with the same version, port
 files, triplet and compiler. Otherwise vcpkg builds them from source, which took 10 minutes with 5 jobs for all of them.
 
-**What the clone in `VCPKG_ROOT` still decides.** vcpkg takes the ports from its own copy in the folder `registries` of `PIXELLIGHT_VCPKG_WORK`. Every run
+**What the clone in `VCPKG_ROOT` still decides.** vcpkg takes the ports from its own copy in the folder `registries` of `PHAUSIS_VCPKG_WORK`. Every run
 updates that copy from GitHub, so it needs the internet, but not much is downloaded after the first time. The clone gives the program
 `vcpkg.exe`, the triplets and the shared build scripts:
 
@@ -176,17 +176,17 @@ updates that copy from GitHub, so it needs the internet, but not much is downloa
 
 1. Update `E:\vcpkg` with `git pull` and `bootstrap-vcpkg.bat`, and the installed packages with `vcpkg upgrade` and our own ports as
    `--overlay-ports`. It first only shows what it would build. Read that, because other projects use this clone too and a large library can fill
-   the drive, then repeat it with `--no-dry-run`. Build PixelLight and try it.
+   the drive, then repeat it with `--no-dry-run`. Build Phausis and try it.
 2. Write the commit that `git -C E:\vcpkg rev-parse HEAD` shows into `vcpkg-configuration.json` as the baseline of the default registry.
 3. If our own ports changed, push them, with their entry in `versions/`, and write that commit into the other baseline.
-4. See what a release would use, in the folder of PixelLight. This installs nothing:
+4. See what a release would use, in the folder of Phausis. This installs nothing:
 
        $env:X_VCPKG_REGISTRIES_CACHE = 'E:/vcpkg_release/registries'   # exists after the first release
        E:\vcpkg\vcpkg.exe install --dry-run --x-feature=tests --triplet x64-windows-release --host-triplet x64-windows-release --x-install-root=build/plan
 
    The list doesn't say what comes from the cache. With `--only-binarycaching` in place of `--dry-run` vcpkg installs into `build/plan`, but stops instead of building.
 
-The cache is never cleaned by itself. Old files in it can be deleted: what is missing is built again. What is in `PIXELLIGHT_VCPKG_WORK` can be deleted too.
+The cache is never cleaned by itself. Old files in it can be deleted: what is missing is built again. What is in `PHAUSIS_VCPKG_WORK` can be deleted too.
 
 ### Installing it
 
@@ -216,7 +216,7 @@ A separate Windows account without administrator rights, also started by hand, p
 ## Access to CVLight
 
 `CVLight` is on Azure DevOps. Normally no secret is needed: git on this computer already has a login for it, and a runner started by hand with
-your account uses it. To check it, run in PowerShell in the folder of PixelLight:
+your account uses it. To check it, run in PowerShell in the folder of Phausis:
 
     git ls-remote https://siposcsaba89.visualstudio.com/DefaultCollection/_git/CVLight
 
@@ -228,26 +228,26 @@ place, the step "Get the submodules".
 
 ## The installer
 
-- It installs for one user into `%LOCALAPPDATA%\Programs\PixelLight` and needs no administrator rights.
-- Edits and settings are in another folder, `%LOCALAPPDATA%\PixelLight`. An update never changes it, and the
+- It installs for one user into `%LOCALAPPDATA%\Programs\Phausis` and needs no administrator rights.
+- Edits and settings are in another folder, `%LOCALAPPDATA%\Phausis`. An update never changes it, and the
   installer refuses to install into it. After an uninstall a question, with No as the default, offers to delete the settings, logs and caches in it, by a fixed list of
-  names in `release/pixellight.iss`. Edits, presets, looks, `imported.db` and unknown files always stay. A silent uninstall asks nothing and deletes none of it.
+  names in `release/phausis.iss`. Edits, presets, looks, `imported.db` and unknown files always stay. A silent uninstall asks nothing and deletes none of it.
 - To update, run the new installer. Files the new version no longer has are removed.
-- While PixelLight runs from the folder, installing and uninstalling ask to close it.
+- While Phausis runs from the folder, installing and uninstalling ask to close it.
 - **It isn't signed.** Windows SmartScreen will warn that the program is unknown: "More info", then "Run anyway". Only a code signing
   certificate changes this. Until then people can compare the file with the SHA-256 in the release.
 
-To make one without GitHub, build with the preset `release-clang`, then run in PowerShell in the folder of PixelLight:
+To make one without GitHub, build with the preset `release-clang`, then run in PowerShell in the folder of Phausis:
 
-    cmake --install build/release-clang --config Release --component release --prefix build/PixelLight
-    & "$env:PIXELLIGHT_INNO_SETUP\ISCC.exe" "/DProgramFolder=$PWD\build\PixelLight" "/O$PWD\build" release\pixellight.iss
+    cmake --install build/release-clang --config Release --component release --prefix build/Phausis
+    & "$env:PHAUSIS_INNO_SETUP\ISCC.exe" "/DProgramFolder=$PWD\build\Phausis" "/O$PWD\build" release\phausis.iss
 
 Use an empty folder: everything in it goes into the installer. If CMake doesn't find the Visual C++ runtime, give it the folder with
-`-DPIXELLIGHT_MSVC_RUNTIME=...\VC\Redist\MSVC\...\x64\Microsoft.VC145.CRT`.
+`-DPHAUSIS_MSVC_RUNTIME=...\VC\Redist\MSVC\...\x64\Microsoft.VC145.CRT`.
 
 ### Reading a crash
 
-Every release has a file `PixelLight-VERSION-debug-files.zip` with the three programs and their pdb files. It stays as long as the release. Testers don't need it.
+Every release has a file `Phausis-VERSION-debug-files.zip` with the three programs and their pdb files. It stays as long as the release. Testers don't need it.
 Unpack it, open the crash dump in Visual Studio or WinDbg, and give the folder as the symbol path. The source is the tag of the version.
 These files are only in the private release, never in the public repository, because they show names and the structure of the source.
 
@@ -262,17 +262,17 @@ These files are only in the private release, never in the public repository, bec
 
 ## Linux
 
-`.github/workflows/release-linux.yml` makes `PixelLight-VERSION-linux-x64.sh` and its SHA-256 file on a runner on Linux, from the same pushes as
+`.github/workflows/release-linux.yml` makes `Phausis-VERSION-linux-x64.sh` and its SHA-256 file on a runner on Linux, from the same pushes as
 the Windows release. The two workflows don't wait for each other: the first one that ends makes the GitHub release, the other adds its files to it.
 So a release can lack the installer of one system until that runner has run. A runner that was not started in 24 hours needs "Re-run all jobs".
 A final version has to be started by hand in both workflows, on the same commit: do both before you push more to `master`.
 
-The installer is built in Ubuntu 24.04 with `tools/linux_release`, so it runs there and on newer distributions. It holds the libraries of PixelLight,
+The installer is built in Ubuntu 24.04 with `tools/linux_release`, so it runs there and on newer distributions. It holds the libraries of Phausis,
 but not the graphics driver, the Vulkan loader, X11, Wayland, D-Bus or gvfs, which come from the system.
 
-`sh PixelLight-VERSION-linux-x64.sh` installs into `~/.local/opt/pixellight`, or into `/opt/pixellight` as root, and adds the menu entry and the links
+`sh Phausis-VERSION-linux-x64.sh` installs into `~/.local/opt/phausis`, or into `/opt/phausis` as root, and adds the menu entry and the links
 to the programs. `--prefix=FOLDER` chooses another folder. `uninstall.sh` in that folder removes what the installer wrote and nothing else.
-With `--purge` it also removes the settings and logs in `~/.local/share/PixelLight` and the caches in `~/.cache/PixelLight`, only of the user who calls it and only by a
+With `--purge` it also removes the settings and logs in `~/.local/share/Phausis` and the caches in `~/.cache/Phausis`, only of the user who calls it and only by a
 fixed list of names. Edits, presets, looks, `imported.db` and unknown files always stay. A new file that the programs write there has to be added to both lists, or it stays.
 
 ### The runner on Linux
@@ -285,16 +285,16 @@ the workflow downloads the program of GitVersion itself. Its version and checksu
 
 1. On GitHub: Settings, Actions, Runners, New self-hosted runner, Linux, x64. Follow the commands shown there. Don't install it as a service.
 2. Start it with `./run.sh` when you make a release. It uses your git login for `CVLight`, or the secret `CVLIGHT_TOKEN`.
-3. The work folder is `~/pixellight-release`, or the variable `PIXELLIGHT_LINUX_WORK` in the file `.env` of the runner. It keeps the compiled
+3. The work folder is `~/phausis-release`, or the variable `PHAUSIS_LINUX_WORK` in the file `.env` of the runner. It keeps the compiled
    libraries, so only the first build takes long.
 
 To build one without GitHub, see `tools/linux_release/README.md`. To try an installer, on a clean system or in a container:
-`bash tools/linux_release/test_install.sh PixelLight-VERSION-linux-x64.sh`. It works in a home folder of its own.
+`bash tools/linux_release/test_install.sh Phausis-VERSION-linux-x64.sh`. It works in a home folder of its own.
 
 ## Telling about a newer version
 
-An installed PixelLight can look once a day whether there is a newer version, after the user has allowed it. It only shows a button for the page of the release.
-This is built in only when the CMake variable `PIXELLIGHT_UPDATE_ADDRESS` has the https address of `latest.json` (see "The public repository"). It is empty by
+An installed Phausis can look once a day whether there is a newer version, after the user has allowed it. It only shows a button for the page of the release.
+This is built in only when the CMake variable `PHAUSIS_UPDATE_ADDRESS` has the https address of `latest.json` (see "The public repository"). It is empty by
 default, and then nothing of it shows. To turn it on for all releases, write the address as the default into `clients/desktop/CMakeLists.txt`. Try it in a browser
 first: installed programs keep the address they were built with.
 
@@ -304,7 +304,7 @@ first: installed programs keep the address they were built with.
 - The file can have 64 KB. On Linux the program `curl` of the system reads it.
 - Only a beta or final version with `installed-files.txt` beside it looks. Development builds and Android never do.
 
-`pixellight_dev --fake-renderer --check-updates` checks the window without the network.
+`phausis_dev --fake-renderer --check-updates` checks the window without the network.
 
 ## Publisher and licences
 
@@ -318,7 +318,7 @@ shows it, in Hungarian from `LICENCE.hu.txt`, and wants it accepted. The Linux i
 
 ## Open decisions
 
-1. **Licence of PixelLight.** `release/LICENCE.txt` is a draft that no lawyer has read. Have it read, also for the consumer law of the EU, before many
+1. **Licence of Phausis.** `release/LICENCE.txt` is a draft that no lawyer has read. Have it read, also for the consumer law of the EU, before many
    people use the program or it costs money. It has no contact address and doesn't say which country's law counts. It is only for beta versions, so 1.0.0 needs a
    decision and a new text.
 2. **Licence of the DNG SDK.** `release/dng-sdk-licence.txt` is the text that Android and ScanCode publish, and both copies agree. Compare it once with Adobe's page,
@@ -330,7 +330,7 @@ shows it, in Hungarian from `LICENCE.hu.txt`, and wants it accepted. The Linux i
 
 A problem report of a tester has crash files, `.dmp`, in its folder `logs`. The last line of the `.log` with the same name says what happened. To see where:
 
-1. Read the version in the first line of the log. Its release in the private repository has the installer and `PixelLight-VERSION-debug-files.zip` with the `.pdb` files. Every build has other addresses.
+1. Read the version in the first line of the log. Its release in the private repository has the installer and `Phausis-VERSION-debug-files.zip` with the `.pdb` files. Every build has other addresses.
 2. Put the `.dmp`, the `.exe` and `.dll` files of the installed program and the `.pdb` files into one folder.
 3. Open the `.dmp` in Visual Studio and choose "Debug with Native Only". The first time, allow the symbols of Microsoft. The call stack shows
    the functions and lines. Or with LLVM, which needs a `python3.dll` in `PATH`:

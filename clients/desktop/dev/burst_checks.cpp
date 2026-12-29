@@ -15,7 +15,7 @@ namespace
 namespace fs = std::filesystem;
 
 constexpr float EXPOSURE = 1.5f;
-constexpr std::string_view JUNK = "PixelLight test, can be deleted ";
+constexpr std::string_view JUNK = "Phausis test, can be deleted ";
 
 class Bursts
 {
@@ -317,7 +317,7 @@ void checkFilesOfGroup(Application & application, Script & script, Report & repo
     window.click(gallery.entries()[0]);
     window.press(SDLK_F2);
     const std::string rename_title = window.title();
-    script.type("PixelLight test, can be deleted 9");
+    script.type("Phausis test, can be deleted 9");
     script.key(SDLK_RETURN);
     window.waitFor([&] { return files().contains('9'); });
     report.check("only the photo on top gets another name", rename_title == application.texts()("rename.title") && files() == "2 3 4 5 9",

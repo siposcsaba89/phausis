@@ -67,7 +67,7 @@ protected:
 #else
         const int process = getpid();
 #endif
-        folder = fs::temp_directory_path() / fs::path(u8"PixelLight tesztképek őű " + number(process));
+        folder = fs::temp_directory_path() / fs::path(u8"Phausis tesztképek őű " + number(process));
         fs::create_directories(folder / "photos");
         photo.path = folder / "photos" / fs::path(u8"Árvíztűrő kép 1.CR2");
         writeFile(photo.path, std::string(100000, 'x'));

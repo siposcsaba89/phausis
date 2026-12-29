@@ -1777,7 +1777,7 @@ TEST(GpuRendererMemory, DoesNotGrowWhenCreatedAgain)
 
 TEST(GpuKernelCache, IsInTheGivenFolder)
 {
-    const auto folder = std::filesystem::temp_directory_path() / "pixellight_render_kernels";
+    const auto folder = std::filesystem::temp_directory_path() / "phausis_render_kernels";
     std::filesystem::remove_all(folder);
     const auto renderOnce = [&](std::optional<std::filesystem::path> cache) {
         render::GpuRenderer renderer(testSource(), {.kernel_cache = std::move(cache)});

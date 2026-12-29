@@ -1,4 +1,4 @@
-PixelLight
+Phausis RAW
 
 GPU accelerated raw image processing application.
 
@@ -27,19 +27,19 @@ git clone --recursive -b devel https://github.com/siposcsaba89/pixellight.git
 cd pixellight
 export VCPKG_ROOT=~/vcpkg
 cmake --workflow --preset release-linux
-./build/release-linux/clients/desktop/Release/pixellight
+./build/release-linux/clients/desktop/Release/phausis
 ```
 
 The preset `release-linux-shared` builds the same with shared libraries. This puts either of them into a folder that can be
 copied to another computer with the same or a newer Linux:
 
 ```sh
-cmake --install build/release-linux-shared --config Release --component release --prefix PixelLight --strip
+cmake --install build/release-linux-shared --config Release --component release --prefix Phausis --strip
 ```
 
 The first build takes long, because vcpkg downloads and builds the libraries. The last step of the workflow runs the tests
 that need no graphics chip.
 
-PixelLight needs a Vulkan 1.2 driver, or 1.1 with timeline semaphores, with 8-bit and 16-bit numbers in its calculations. Without a graphics chip it runs on
+Phausis needs a Vulkan 1.2 driver, or 1.1 with timeline semaphores, with 8-bit and 16-bit numbers in its calculations. Without a graphics chip it runs on
 the processor with llvmpipe (`mesa-vulkan-drivers`), which is slow. The Direct3D driver of WSL (dzn) cannot run it, so WSL
 uses llvmpipe too.

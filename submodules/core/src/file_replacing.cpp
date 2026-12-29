@@ -9,7 +9,7 @@ namespace core
 {
 namespace
 {
-const fs::path ENDING(".pixellight-old");
+const fs::path ENDING(".phausis-old");
 const int ATTEMPTS = 3;
 
 bool isNameOfOld(const fs::path & name)

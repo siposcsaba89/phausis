@@ -1,4 +1,4 @@
-package com.pixellight.app;
+package app.phausis;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 public class ManualActivity extends Activity {
     private static final String FOLDER = "program/manual/";
     /** A made-up address, because a page from file:// could reach other files. Nothing is ever asked for there. */
-    private static final String HOST = "manual.pixellight.invalid";
+    private static final String HOST = "manual.phausis.invalid";
     private static final Pattern FILE = Pattern.compile("(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.(html|css|jpg|png|svg)");
     private static final Pattern LANGUAGE = Pattern.compile("[a-z]{2}");
 
@@ -53,7 +53,7 @@ public class ManualActivity extends Activity {
         try {
             page = new WebView(this);
         } catch (RuntimeException e) { // the WebView of Android can be missing or in the middle of an update
-            Log.w("PixelLight", "The manual cannot be shown", e);
+            Log.w("Phausis", "The manual cannot be shown", e);
             finish();
             return;
         }
@@ -110,7 +110,7 @@ public class ManualActivity extends Activity {
                 try {
                     return new WebResourceResponse(typeOf(match.group(1)), "utf-8", getAssets().open(FOLDER + name));
                 } catch (IOException e) {
-                    Log.w("PixelLight", "The manual has no " + name);
+                    Log.w("Phausis", "The manual has no " + name);
                 }
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, new ByteArrayInputStream(new byte[0]));
         }
@@ -125,7 +125,7 @@ public class ManualActivity extends Activity {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE));
                 } catch (ActivityNotFoundException e) {
-                    Log.w("PixelLight", "There is no browser", e);
+                    Log.w("Phausis", "There is no browser", e);
                 }
             return true;
         }

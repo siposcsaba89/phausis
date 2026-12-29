@@ -18,7 +18,7 @@ class ClientFiles : public testing::Test
 {
 protected:
     ClientFiles() : folder(fs::canonical(fs::temp_directory_path()) /
-        (std::string("pixellight clients ") + testing::UnitTest::GetInstance()->current_test_info()->name()))
+        (std::string("phausis clients ") + testing::UnitTest::GetInstance()->current_test_info()->name()))
     {
         fs::remove_all(folder);
         for (const char * name : {"Allowed Photos/Sub Folder", "Allowed Photos 2", "secret"})

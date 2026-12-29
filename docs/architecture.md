@@ -1,10 +1,10 @@
-# PixelLight architecture
+# Phausis architecture
 
 Status: draft 4. Steps 1 to 12 of section 9 are done, and of step 13 the catalogue, the measured sharpness and Linux, see [implementation-notes.md](implementation-notes.md). macOS and AI models are not built yet.
 
 ## 1. Goals and rules
 
-PixelLight is a raw photo editor that starts from the look of the camera's own JPEG and leaves room to edit.
+Phausis is a RAW photo editor that starts from the look of the camera's own JPEG and leaves room to edit.
 
 In order of priority:
 
@@ -224,7 +224,7 @@ session.commit();
 
 ### Saved files
 
-An edited photo gets a small JSON file next to it (`IMG_1234.ARW.pixellight.json`) with the current state and the history. If the
+An edited photo gets a small JSON file next to it (`IMG_1234.ARW.phausis.json`) with the current state and the history. If the
 folder is read-only, the file goes to the application data folder, under a name made from the photo's full path. When another photo already
 has a file there under the same path, as on a reused memory card, the name also gets the photo's size and hash.
 
@@ -234,7 +234,7 @@ has a file there under the same path, as on a reused memory card, the name also 
   data is written to a temporary file, flushed, and swapped in.
 - A file that cannot be read is renamed to `.corrupt` and reported, never overwritten. The photo loads without edits. This is not a
   load failure.
-- `format_version` describes the layout. A file from a newer PixelLight can be viewed but not changed: commands
+- `format_version` describes the layout. A file from a newer Phausis can be viewed but not changed: commands
   that change the photo fail.
   Unknown fields are kept and written back.
 - Each step of the history is stored with its `action` and its `label`. The label of a step in a file is never rewritten. A step
@@ -244,7 +244,7 @@ has a file there under the same path, as on a reused memory card, the name also 
   changes here, the version from disk is used with its history. Otherwise its state becomes a new entry "External change" with a
   visible notice, and the history from disk is dropped. The user's own steps stay. Nothing is merged.
 
-- When PixelLight moves a photo, it copies the edit to the new path, moves the photo and then removes the old edit. A crash can leave a
+- When Phausis moves a photo, it copies the edit to the new path, moves the photo and then removes the old edit. A crash can leave a
   second copy of the edit, never less. An edit from the application data folder goes beside the photo in its new place.
 - The rating (0 to 5) and the flag are fields of this file, next to the history and not in it. A file with a rating and an empty history
   is no edit.
@@ -292,7 +292,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `undo`, `redo`, `get_history`, `go_to_history` | History. Each step has its action, empty when not known, and its label |
 | `copy_settings` | From one photo to another, with chosen sections |
 | `list_presets`, `save_preset`, `apply_preset`, `rename_preset`, `delete_preset` | Named settings of the user. Saving leaves out the framing and the white balance unless they are named |
-| `list_looks`, `use_look`, `rename_look`, `delete_look`, `import_look`, `export_look` | Looks of cameras: those of PixelLight and those of the user |
+| `list_looks`, `use_look`, `rename_look`, `delete_look`, `import_look`, `export_look` | Looks of cameras: those of Phausis and those of the user |
 | `check_look_photos`, `learn_look` | Jobs on a folder or a list of photos: which looks can be learned from them, and learning one. The look is saved, but not in use |
 | `render_preview` | Small JPEG, histogram, share of clipped pixels |
 | `export_start`, `job_status`, `job_cancel` | Long work |
@@ -326,7 +326,7 @@ Files, also as jobs where they take many:
 ### Safety
 
 - Allowed folders come from the user's settings. Paths are resolved to their real location before the check.
-- Exports get a new name when the file exists. Replacing is possible only for files PixelLight wrote itself. For this, each export is
+- Exports get a new name when the file exists. Replacing is possible only for files Phausis wrote itself. For this, each export is
   recorded with its full path, size and time in one list in the application data folder, never in the file next to the photo. An
   export is not an edit, so exporting an unedited photo creates no file next to it. A file that changed since then, or is not in the
   list, counts as foreign. Losing the list is therefore safe.
@@ -338,7 +338,7 @@ Files, also as jobs where they take many:
   the originals cannot be deleted, both are photos of their own with their edits. `FileSystem::removeCopied()` accepts only the proof of
   `DriveCopy`, a `VerifiedCopy`. There is no command that deletes photos.
 - A JPEG goes with a raw file only when it surely comes from the camera: the only raw and the only JPEG of this name, same capture time and
-  camera in the EXIF, written within 5 seconds, not exported by PixelLight or saved by another program. Any doubt leaves it where it is. The same holds for a JPEG in
+  camera in the EXIF, written within 5 seconds, not exported by Phausis or saved by another program. Any doubt leaves it where it is. The same holds for a JPEG in
   the subfolder "JPEG" or "jpg", which goes to the one of the new place. A new one is named "JPEG".
 - An imported file counts as such only when its copy has been read back and compared. `ImportSource` has no function that changes anything.
 - File names and metadata are untrusted text. They are returned as separate, length-limited fields.
@@ -349,7 +349,7 @@ Files, also as jobs where they take many:
 - Nothing is locked. Because a session holds only its own values, the AI can change white balance while the user drags exposure,
   and both changes stay. If both change the same setting, the last commit wins and both are in the history.
 - One process owns the data, enforced by a lock. In the first version the MCP server runs without the app; if the app is already
-  running, the server stays up and answers every call with "PixelLight is already running in another process".
+  running, the server stays up and answers every call with "Phausis is already running in another process".
 - Later the app owns the core and the MCP server passes calls to it, so the user can watch the edits.
 
 ## 6. Rendering
@@ -418,8 +418,8 @@ and a backend for that. How the Vulkan backend works:
   the barriers.
 - The drawing code of the window stays outside `napalm`. They share only the device, the lock around its queue and the finished image.
 
-Kernels stay in OpenCL C and are compiled by clspv when PixelLight is developed, never on the user's computer. The SPIR-V files are
-in the repository, so building PixelLight does not need clspv, and a test finds files that are older than their source. A kernel is
+Kernels stay in OpenCL C and are compiled by clspv when Phausis is developed, never on the user's computer. The SPIR-V files are
+in the repository, so building Phausis does not need clspv, and a test finds files that are older than their source. A kernel is
 ported to Slang only if clspv gives trouble with it: a crash, a wrong picture or poor speed on one of the graphics makers.
 
 Rules for the kernels: no 16-bit float arithmetic, because many graphics chips lack it (images stored as 16-bit float are fine). 8 and

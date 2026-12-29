@@ -157,7 +157,7 @@ TEST_F(Export, TwoAtOnceKeepTheirErrorsNamesAndTheCancel)
 TEST_F(Export, DiskKeepsForeignFilesAndReplacesOwnOnes)
 {
     const auto disk = std::make_shared<core::DiskFileSystem>();
-    const fs::path folder = fs::temp_directory_path() / std::format("pixellight_export_{}",
+    const fs::path folder = fs::temp_directory_path() / std::format("phausis_export_{}",
         uint64_t(core::randomGroupId()));
     fs::create_directories(folder);
     std::ofstream(folder / "a.jpg") << "foreign";

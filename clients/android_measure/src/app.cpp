@@ -17,7 +17,7 @@ std::string toText(JNIEnv * java, jstring text)
 }
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_pixellight_measure_MeasureActivity_run(JNIEnv * java, jobject activity, jstring folder, jstring commands)
+extern "C" JNIEXPORT void JNICALL Java_app_phausis_measure_MeasureActivity_run(JNIEnv * java, jobject activity, jstring folder, jstring commands)
 {
     const std::filesystem::path data = toText(java, folder);
     std::filesystem::create_directories(data / "tmp");

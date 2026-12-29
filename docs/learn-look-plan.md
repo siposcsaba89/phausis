@@ -138,7 +138,7 @@ class LookFitter {  // blocking, for a worker
 - The file is written at once because a CLI call may be one process; a draft in memory would be lost (A about the CLI).
 
 **Storage**
-- Folder: `%LOCALAPPDATA%\PixelLight\looks\`, beside `presets` and `edits` (V `submodules/core/src/presets.cpp:184-187`, `file_system.cpp:928-939`).
+- Folder: `%LOCALAPPDATA%\Phausis\looks\`, beside `presets` and `edits` (V `submodules/core/src/presets.cpp:184-187`, `file_system.cpp:928-939`).
 - Format: the same JSON as `profiles/`, so the existing reader loads it (V `submodules/rawio/src/profile_files.cpp:202-224`).
 - Id: `name` = "<model> <style> #<8 random hex>", `version` from 1. The random part stops two people's looks from colliding.
 - Label: "My look: <style>", changeable.
@@ -165,7 +165,7 @@ class LookFitter {  // blocking, for a worker
 Entry: last item of the profile menu in the editor (V `clients/desktop/src/logic/controls.cpp:80-95`), "Learn the look of this camera…", and the same in the main menu.
 
 1. **Choose.** Title "Learn the look of your camera".
-   - "PixelLight compares your raw photos with the pictures your camera made of them. Then your photos start with the colours of your camera."
+   - "Phausis compares your raw photos with the pictures your camera made of them. Then your photos start with the colours of your camera."
    - "Nothing leaves this computer."
    - Field "Folder" with "Choose…" (system dialog, V `clients/desktop/src/app/folder_dialog.h`), switch "With subfolders".
    - After the quick scan: list "Camera" and list "Picture style", each with its photo count.

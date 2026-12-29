@@ -18,7 +18,7 @@ std::vector<std::string> toTexts(const std::vector<std::filesystem::path> & file
 
 std::optional<std::filesystem::path> exportFolder()
 {
-    return "/storage/emulated/0/Pictures/PixelLight";
+    return "/storage/emulated/0/Pictures/Phausis";
 }
 
 std::string shownPath(const std::filesystem::path & path)

@@ -1,4 +1,4 @@
-package com.pixellight.measure;
+package app.phausis.measure;
 
 import android.app.Activity;
 import android.content.ContentResolver;
@@ -132,7 +132,7 @@ class FolderPage {
             try {
                 task.run();
             } catch (IOException | RemoteException | RuntimeException e) {
-                android.util.Log.e("PixelLight", "The trial of folders failed", e);
+                android.util.Log.e("Phausis", "The trial of folders failed", e);
                 report("Nem sikerült: " + e.getClass().getSimpleName());
             }
             activity.runOnUiThread(this::showState);

@@ -18,7 +18,7 @@ namespace
 class FollowTest : public WorkspaceTest
 {
 protected:
-    FollowTest() : folder(fs::temp_directory_path() / std::format("pixellight_files_{}",
+    FollowTest() : folder(fs::temp_directory_path() / std::format("phausis_files_{}",
         std::chrono::steady_clock::now().time_since_epoch().count()))
     {
         fs::create_directories(folder);
@@ -70,7 +70,7 @@ TEST_F(FollowTest, ARemovedPhotoCloses)
 class GalleryTest : public WorkspaceTest
 {
 protected:
-    GalleryTest() : folder(fs::temp_directory_path() / std::format("pixellight_gallery_{}",
+    GalleryTest() : folder(fs::temp_directory_path() / std::format("phausis_gallery_{}",
         std::chrono::steady_clock::now().time_since_epoch().count()))
     {
         fs::create_directories(folder);
@@ -157,7 +157,7 @@ TEST(FolderPanel, CollapsesAndShowsNewFolders)
 
 TEST(JpegMarks, ComeFromNamesOnly)
 {
-    const fs::path folder = fs::temp_directory_path() / std::format("pixellight_jpegs_{}",
+    const fs::path folder = fs::temp_directory_path() / std::format("phausis_jpegs_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder / "JPEG");
     fs::create_directories(folder / "Export");
@@ -180,7 +180,7 @@ TEST(JpegMarks, ComeFromNamesOnly)
             sum += count;
         return sum;
     };
-    EXPECT_EQ(hidden(listing), 1u) << "raw.jpg, because PixelLight cannot read raw.srw";
+    EXPECT_EQ(hidden(listing), 1u) << "raw.jpg, because Phausis cannot read raw.srw";
     PhotoListing inside{.root = folder / "JPEG"};
     listPhotos(*disk, files, nullptr, {folder / "JPEG", false}, inside, [] { return true; }, [] {});
     EXPECT_EQ(inside.photos.size(), 1u);

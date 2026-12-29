@@ -132,7 +132,7 @@ std::vector<CommandInfo> photoCommands()
             }, true},
         {"get_photo_info", "Size of the finished image with its crop, camera, lens, picture style, capture time, exposure, rating and flag of a photo. "
             "kind is raw or jpeg, and only a raw photo is editable. approximate_colours is true when the colours of the camera were not "
-            "measured, so that the built-in profile is only an estimate. not_applied lists necessary corrections of a DNG file that PixelLight cannot make.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
+            "measured, so that the built-in profile is only an estimate. not_applied lists necessary corrections of a DNG file that Phausis cannot make.", {onePhoto()}, readHandler<describePhoto, Kinds::All>, true},
     };
 }
 
@@ -165,7 +165,7 @@ std::vector<CommandInfo> pictureCommands()
              {.name = "format", .description = "jpeg, or tiff with 16 bits per colour and without loss, for editing in other "
               "programs. Without it jpeg.", .required = false, .allowed = {"jpeg", "tiff"}},
              {"quality", "JPEG quality, 99 without it", ArgumentType::Integer, false, 1.0, 100.0},
-             {"replace", "Replace files that PixelLight exported before and nobody has changed since. Without it false.",
+             {"replace", "Replace files that Phausis exported before and nobody has changed since. Without it false.",
               ArgumentType::Boolean, false}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 const Arguments arguments(values);

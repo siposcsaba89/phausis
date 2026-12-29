@@ -11,6 +11,7 @@
 #include "core/edit_files.h"
 #include "file_names.h"
 #include <model/append.h>
+#include <model/program_name.h>
 
 namespace fs = std::filesystem;
 
@@ -20,7 +21,7 @@ namespace
 {
 /// The camera writes the two files one after the other.
 const std::chrono::seconds MAX_TIME_BETWEEN{5};
-/// Those that PixelLight cannot read.
+/// Those that Phausis cannot read.
 const std::array<std::string_view, 19> OTHER_RAW_EXTENSIONS = {".3fr", ".crw", ".dcr", ".erf", ".gpr", ".iiq", ".kdc",
     ".mef", ".mos", ".mrw", ".nrw", ".raw", ".rw2", ".rwl", ".sr2", ".srf", ".srw", ".x3f", ".fff"};
 const std::array<std::string_view, 13> VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mts", ".m2ts", ".m4v", ".mxf", ".mpg",
@@ -67,7 +68,7 @@ std::string_view describe(PairDoubt doubt)
     case PairDoubt::HasOwnFiles: return "another file belongs to this JPEG";
     case PairDoubt::IsLink: return "one of the two files is only a link";
     case PairDoubt::OtherFileTime: return "the two files were not written at the same time";
-    case PairDoubt::Exported: return "PixelLight has exported it";
+    case PairDoubt::Exported: return "Phausis has exported it";
     case PairDoubt::ExportsUnknown: return "the list of exported files cannot be read";
     case PairDoubt::OtherProgram: return "another program than the camera has written it";
     case PairDoubt::JpegUnreadable: return "the JPEG cannot be read";
@@ -269,7 +270,7 @@ std::optional<PairDoubt> JpegPairs::doubt(const PairedJpeg & pair, const std::ve
     const auto jpeg = m_source->readJpegInfo(pair.jpeg);
     if (!jpeg)
         return PairDoubt::JpegUnreadable;
-    if (jpeg->software.contains("PixelLight"))
+    if (jpeg->software.contains(model::PROGRAM_NAME))
         return PairDoubt::Exported;
     if (!isFromCamera(*jpeg))
         return PairDoubt::OtherProgram;

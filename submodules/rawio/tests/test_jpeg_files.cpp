@@ -105,7 +105,7 @@ TEST_F(JpegFiles, ProfileAndMetadataAreAddedOnlyWhenAsked)
         return exif.find(bytes) != std::string::npos;
     };
     EXPECT_NE(exif.find("Canon EOS 77D"), std::string::npos);
-    EXPECT_NE(exif.find("PixelLight"), std::string::npos);
+    EXPECT_NE(exif.find("Phausis"), std::string::npos);
     EXPECT_NE(exif.find("2024:02:29 23:58:07"), std::string::npos);
     EXPECT_NE(exif.find("-03:30"), std::string::npos);
     EXPECT_LT(exif.size(), 1'000u);
@@ -132,7 +132,7 @@ TEST_F(JpegFiles, CameraAndTimeAreReadBack)
     const auto info = photos.readJpegInfo(folder.path / "a.jpg");
     ASSERT_TRUE(info) << info.error().message;
     EXPECT_EQ(info->metadata, *options.metadata);
-    EXPECT_EQ(info->software, "PixelLight");
+    EXPECT_EQ(info->software, "Phausis");
 
     ASSERT_TRUE(jpegs.writeJpeg(image, folder.path / "plain.jpg", {}));
     EXPECT_EQ(photos.readJpegInfo(folder.path / "plain.jpg")->metadata, model::Metadata());

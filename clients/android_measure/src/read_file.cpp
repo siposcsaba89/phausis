@@ -17,7 +17,7 @@ jlongArray toArray(JNIEnv * java, const std::vector<jlong> & values)
 }
 }
 
-extern "C" JNIEXPORT jlongArray JNICALL Java_com_pixellight_measure_FolderReader_read(JNIEnv * java, jclass, jstring path, jint file)
+extern "C" JNIEXPORT jlongArray JNICALL Java_app_phausis_measure_FolderReader_read(JNIEnv * java, jclass, jstring path, jint file)
 {
     using Clock = std::chrono::steady_clock;
     const auto since = [](Clock::time_point start) { return static_cast<jlong>(std::chrono::nanoseconds(Clock::now() - start).count()); };
@@ -52,7 +52,7 @@ extern "C" JNIEXPORT jlongArray JNICALL Java_com_pixellight_measure_FolderReader
     return toArray(java, {opened, first ? first : all, all, bytes});
 }
 
-extern "C" JNIEXPORT jobjectArray JNICALL Java_com_pixellight_measure_FolderReader_names(JNIEnv * java, jclass, jint folder)
+extern "C" JNIEXPORT jobjectArray JNICALL Java_app_phausis_measure_FolderReader_names(JNIEnv * java, jclass, jint folder)
 {
     DIR * const entries = ::fdopendir(::dup(folder));
     if (!entries)

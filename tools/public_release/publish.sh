@@ -24,8 +24,8 @@ fi
 [ "${repository,,}" != "${GITHUB_REPOSITORY,,}" ] || fail "PUBLIC_REPOSITORY is the private repository itself"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || fail "$version is neither a beta nor a final version"
 case $system in
-    windows) installer=PixelLight-$version-setup.exe ;;
-    linux) installer=PixelLight-$version-linux-x64.sh ;;
+    windows) installer=Phausis-$version-setup.exe ;;
+    linux) installer=Phausis-$version-linux-x64.sh ;;
     *) fail "The system has to be windows or linux" ;;
 esac
 kind=final
@@ -53,7 +53,7 @@ isComplete()
 
 release()
 {
-    local options=(--repo "$repository" --title "PixelLight $version" --notes-file "$notes")
+    local options=(--repo "$repository" --title "Phausis $version" --notes-file "$notes")
     [ $kind = final ] || options+=(--prerelease)
     if files >/dev/null 2>&1; then
         gh release upload "v$version" "$folder/$installer" --repo "$repository" --clobber || return 1
@@ -89,7 +89,7 @@ announce()
         return 1
     fi
     local name="github-actions[bot]" address="41898282+github-actions[bot]@users.noreply.github.com"
-    gh api -X PUT "repos/$repository/contents/latest.json" --silent -f "message=PixelLight $version for $system" -f "content=$content" \
+    gh api -X PUT "repos/$repository/contents/latest.json" --silent -f "message=Phausis $version for $system" -f "content=$content" \
         -f "author[name]=$name" -f "author[email]=$address" -f "committer[name]=$name" -f "committer[email]=$address" "${sha[@]}"
 }
 
@@ -105,4 +105,4 @@ repeat()
 
 repeat release || fail "Could not release $version for $system in $repository. latest.json was not changed."
 repeat announce || fail "$version for $system is released in $repository, but latest.json could not be changed"
-echo "PixelLight $version for $system is in https://github.com/$repository/releases/tag/v$version"
+echo "Phausis $version for $system is in https://github.com/$repository/releases/tag/v$version"

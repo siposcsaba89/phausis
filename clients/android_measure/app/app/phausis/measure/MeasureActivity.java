@@ -1,4 +1,4 @@
-package com.pixellight.measure;
+package app.phausis.measure;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -12,7 +12,7 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.WindowManager;
 import android.widget.TextView;
-import com.pixellight.app.PickedFolders;
+import app.phausis.PickedFolders;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -72,7 +72,7 @@ public class MeasureActivity extends Activity {
     }
 
     public void show(String line) {
-        runOnUiThread(() -> text.setText("PixelLight measures. Please leave this open.\n\n" + line));
+        runOnUiThread(() -> text.setText("Phausis measures. Please leave this open.\n\n" + line));
     }
 
     private void copyAssets(String path) throws IOException {

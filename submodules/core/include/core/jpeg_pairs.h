@@ -43,7 +43,7 @@ struct PairedJpeg
 };
 
 using model::isJpegName;
-/// Also raw files of cameras that PixelLight cannot read.
+/// Also raw files of cameras that Phausis cannot read.
 bool isRawName(const std::filesystem::path & name);
 bool isVideoName(const std::filesystem::path & name);
 /// Without regard to upper and lower case in ASCII, as Windows sees names.

@@ -110,7 +110,7 @@ TEST_F(FileChanges, MoveTakesEditSidecarsAndTheCamerasJpeg)
     ASSERT_EQ(moved->left.size(), 1u);
     EXPECT_EQ(moved->left[0].file, testPath("D:/photos/a.CR2.pp3"));
     EXPECT_TRUE(moved->isComplete());
-    for (const char * name : {"a.CR2", "a.CR2.pixellight.json", "a.JPG", "a.xmp", "a.CR2.xmp"})
+    for (const char * name : {"a.CR2", "a.CR2.phausis.json", "a.JPG", "a.xmp", "a.CR2.xmp"})
     {
         EXPECT_TRUE(files->files.contains(fs::path(testPath("D:/other")) / name)) << name;
         EXPECT_FALSE(files->files.contains(fs::path(testPath("D:/photos")) / name)) << name;
@@ -127,7 +127,7 @@ TEST_F(FileChanges, MoveTakesEditSidecarsAndTheCamerasJpeg)
 TEST_F(FileChanges, AnOldEditThatACrashHasLeftGoesWithItsPhoto)
 {
     addEdit();
-    const fs::path old = editOf(A) += ".pixellight-old", new_old = editOf(NEW) += ".pixellight-old";
+    const fs::path old = editOf(A) += ".phausis-old", new_old = editOf(NEW) += ".phausis-old";
     files->files[old] = "old";
     ASSERT_TRUE(move());
     EXPECT_FALSE(files->files.contains(old));
@@ -143,7 +143,7 @@ TEST_F(FileChanges, RenameKeepsTheEndings)
     const auto renamed = rename("beach");
     ASSERT_TRUE(renamed) << renamed.error().message;
     EXPECT_EQ(renamed->photo, RENAMED.path);
-    for (const char * name : {"beach.CR2", "beach.CR2.pixellight.json", "beach.JPG", "beach.CR2.xmp"})
+    for (const char * name : {"beach.CR2", "beach.CR2.phausis.json", "beach.JPG", "beach.CR2.xmp"})
         EXPECT_TRUE(files->files.contains(fs::path(testPath("D:/photos")) / name)) << name;
     EXPECT_EQ(loaded(RENAMED).state()->tone.exposure, 1.0f);
 }
@@ -186,7 +186,7 @@ TEST_F(FileChanges, NothingIsReplaced)
 {
     addEdit();
     addJpeg();
-    for (const char * name : {"a.CR2", "a.JPG", "a.CR2.pixellight.json"})
+    for (const char * name : {"a.CR2", "a.JPG", "a.CR2.phausis.json"})
     {
         SCOPED_TRACE(name);
         files->files[fs::path(testPath("D:/other")) / name] = "of somebody else";
@@ -329,7 +329,7 @@ TEST_F(FileChanges, ADoubtfulTidiedJpegStays)
     EXPECT_EQ(left(testPath("D:/photos/JPEG/a.JPG.xmp")), PairDoubt::HasOwnFiles);
     EXPECT_EQ(left(testPath("D:/photos/JPEG/a.xmp")), PairDoubt::HasOwnFiles);
 
-    source->jpegs[tidied].software = "PixelLight";
+    source->jpegs[tidied].software = "Phausis";
     const auto moved = move();
     ASSERT_TRUE(moved);
     ASSERT_EQ(moved->left.size(), 1u);
@@ -359,12 +359,12 @@ TEST_F(FileChanges, APhotoThatCannotBeReadMovesWithItsEdit)
     for (const std::string text : {"{\"format_version\": 1, \"cut off", "{\"format_version\": 99}"})
     {
         files->files[editOf(A)] = text;
-        files->files[testPath("D:/photos/a.CR2.pixellight.json.corrupt")] = "older";
+        files->files[testPath("D:/photos/a.CR2.phausis.json.corrupt")] = "older";
         const auto moved = move();
         ASSERT_TRUE(moved) << moved.error().message;
         EXPECT_TRUE(moved->isComplete());
         EXPECT_EQ(files->files[editOf(NEW)], text);
-        EXPECT_TRUE(files->files.contains(testPath("D:/other/a.CR2.pixellight.json.corrupt")));
+        EXPECT_TRUE(files->files.contains(testPath("D:/other/a.CR2.phausis.json.corrupt")));
         EXPECT_FALSE(files->files.contains(A.path) || files->files.contains(editOf(A)));
         files->files[A.path] = files->files[NEW.path];
         std::erase_if(files->files, [](const auto & file) { return file.first.parent_path() == testPath("D:/other"); });
@@ -506,7 +506,7 @@ TEST_F(FileChanges, EveryReasonForADoubtfulPair)
 
     model::JpegInfo & info = source->jpegs[JPEG];
     const model::JpegInfo good = info;
-    info.software = "PixelLight";
+    info.software = "Phausis";
     EXPECT_EQ(doubtOfA(), PairDoubt::Exported);
     info.software = "Digital Photo Professional";
     EXPECT_EQ(doubtOfA(), PairDoubt::OtherProgram);
@@ -587,7 +587,7 @@ protected:
 
     bool hasTemporaryFiles() const
     {
-        return std::ranges::any_of(files->files, [](const auto & file) { return file.first.extension() == ".pixellight-copying"; });
+        return std::ranges::any_of(files->files, [](const auto & file) { return file.first.extension() == ".phausis-copying"; });
     }
 
     void again()
@@ -771,8 +771,8 @@ TEST_F(ToAnotherDrive, CancelStopsInTheMiddleOfAPhoto)
 
 TEST_F(ToAnotherDrive, OldTemporaryFilesAreRemovedOnlyWhenTheirContentIsSafe)
 {
-    const fs::path part = testPath("E:/other/a.CR2.12345678-1.pixellight-copying"), other = testPath("E:/other/a.CR2.12345678-2.pixellight-copying"),
-        of_another = testPath("E:/other/b.CR2.12345678-3.pixellight-copying");
+    const fs::path part = testPath("E:/other/a.CR2.12345678-1.phausis-copying"), other = testPath("E:/other/a.CR2.12345678-2.phausis-copying"),
+        of_another = testPath("E:/other/b.CR2.12345678-3.phausis-copying");
     files->files[part] = originals[A.path].substr(0, 5);
     files->files[other] = "something else";
     files->files[of_another] = "x";
@@ -792,7 +792,7 @@ TEST_F(ToAnotherDrive, OnARealDisk)
     public:
         model::Result<bool> isSameDrive(const fs::path &, const fs::path &) override { return false; }
     };
-    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_two_drives_{}",
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("phausis_two_drives_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     const fs::perms writing = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
     fs::create_directories(folder / "card" / "JPEG");
@@ -800,7 +800,7 @@ TEST_F(ToAnotherDrive, OnARealDisk)
     const std::string large(3'000'000, 'x');
     for (const char * name : {"a.CR2", "b.CR2", "c.CR2"})
         std::ofstream(folder / "card" / name, std::ios::binary) << large << name;
-    std::ofstream(folder / "card" / "a.CR2.pixellight.json") << "damaged";
+    std::ofstream(folder / "card" / "a.CR2.phausis.json") << "damaged";
     std::ofstream(folder / "card" / "empty.CR2");
     const auto old = fs::file_time_type::clock::now() - 1000h;
     fs::last_write_time(folder / "card" / "a.CR2", old);
@@ -827,7 +827,7 @@ TEST_F(ToAnotherDrive, OnARealDisk)
         EXPECT_TRUE((*job.items[2].result)->moved.is_copy) << "it is write-protected";
         EXPECT_FALSE((*job.items[3].result)->moved.is_copy);
     }
-    EXPECT_FALSE(fs::exists(folder / "card" / "a.CR2") || fs::exists(folder / "card" / "a.CR2.pixellight.json"));
+    EXPECT_FALSE(fs::exists(folder / "card" / "a.CR2") || fs::exists(folder / "card" / "a.CR2.phausis.json"));
     EXPECT_TRUE(fs::exists(folder / "card" / "c.CR2"));
     EXPECT_EQ(fs::last_write_time(folder / "other" / "a.CR2"), written);
     EXPECT_EQ(fs::file_size(folder / "other" / "a.CR2"), large.size() + 5);
@@ -838,7 +838,7 @@ TEST_F(ToAnotherDrive, OnARealDisk)
 
 TEST_F(FileChanges, OnARealDisk)
 {
-    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_file_changes_{}",
+    const fs::path folder = fs::canonical(fs::temp_directory_path()) / std::format("phausis_file_changes_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder / "photos" / "other");
     const model::PhotoId photo{folder / "photos" / fs::path(u8"k\u00E9p.CR2")};
@@ -883,7 +883,7 @@ TEST_F(FileChanges, OnARealDisk)
         std::set<fs::path> names;
         for (const auto & entry : fs::directory_iterator(folder / "photos" / "other"))
             names.insert(entry.path().filename());
-        EXPECT_EQ(names, (std::set<fs::path>{"x.CR2", "x.CR2.pixellight.json", "x.CR2.xmp", "x.jpg"}));
+        EXPECT_EQ(names, (std::set<fs::path>{"x.CR2", "x.CR2.phausis.json", "x.CR2.xmp", "x.jpg"}));
         core::load(real, renamed, nullptr);
         settle_real();
         EXPECT_EQ(real.find(renamed)->state()->tone.exposure, 1.0f);

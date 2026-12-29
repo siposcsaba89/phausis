@@ -151,7 +151,7 @@ public:
         core::SavedEdit edit{{{state(0.0f), core::Operation::Original}, {state(1.0f), model::ParamId::exposure}}, 1};
         const auto empty = edits.load(photo);
         const auto saved = edits.save(photo, edit, empty ? empty->fingerprint : std::nullopt, std::nullopt);
-        check("an edit lies beside the photo", names(m_folder).contains("photo.CR2.pixellight.json"), answer(saved));
+        check("an edit lies beside the photo", names(m_folder).contains("photo.CR2.phausis.json"), answer(saved));
         const auto back = edits.load(photo);
         check("it is read again", back && back->edit && back->edit->history.back().state->tone.exposure == 1.0f, answer(back));
         edit.history.back().state = state(2.0f);
@@ -159,9 +159,9 @@ public:
         const auto newer = edits.load(photo);
         check("it is replaced", newer && newer->edit && newer->edit->history.back().state->tone.exposure == 2.0f, answer(changed));
         const auto copied = edits.copyForMove(photo, moved);
-        check("a move gives it to the new place first", names(m_folder / "other").contains("photo.CR2.pixellight.json"), answer(copied));
+        check("a move gives it to the new place first", names(m_folder / "other").contains("photo.CR2.phausis.json"), answer(copied));
         if (copied)
-            check("then the old one goes", edits.removeOriginals(*copied).empty() && !names(m_folder).contains("photo.CR2.pixellight.json"), "done");
+            check("then the old one goes", edits.removeOriginals(*copied).empty() && !names(m_folder).contains("photo.CR2.phausis.json"), "done");
     }
 
     void copies()

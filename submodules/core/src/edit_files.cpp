@@ -9,6 +9,7 @@
 #include <system_error>
 #include <utility>
 #include <file_replacing.h>
+#include <model/program_name.h>
 #include <xmp_marks.h>
 #include "core/jpeg_pairs.h"
 #include "edit_format.h"
@@ -20,7 +21,6 @@ namespace core
 {
 namespace
 {
-const std::string_view SUFFIX = ".pixellight.json";
 const size_t FINGERPRINT_BYTES = 64 * 1024;
 const std::array<std::string_view, 11> PHOTO_EXTENSIONS = {".cr2", ".cr3", ".nef", ".arw", ".orf", ".ori", ".pef", ".raf", ".rw2", ".rwl", ".dng"};
 
@@ -343,14 +343,14 @@ model::Result<std::vector<ListedPhoto>> EditFiles::listPhotos(const fs::path & f
 
 fs::path EditFiles::besidePhoto(const model::PhotoId & photo) const
 {
-    return withSuffix(photo.path, SUFFIX);
+    return withSuffix(photo.path, model::EDIT_ENDING);
 }
 
 fs::path EditFiles::inFallbackFolder(const model::PhotoId & photo, const std::string & photo_key) const
 {
     const std::u8string full_path = photo.path.generic_u8string();
     const uint64_t hash = hashOf({reinterpret_cast<const char *>(full_path.data()), full_path.size()});
-    return m_fallback_folder / withSuffix(photo.path.filename(), std::format(".{}{}{}", toHex(hash), photo_key, SUFFIX));
+    return m_fallback_folder / withSuffix(photo.path.filename(), std::format(".{}{}{}", toHex(hash), photo_key, model::EDIT_ENDING));
 }
 
 fs::path EditFiles::inFallbackFolder(const model::PhotoId & photo, const PhotoFingerprint & fingerprint) const
@@ -462,7 +462,7 @@ model::Result<std::vector<fs::path>> EditFiles::findLostEdits(const fs::path & f
         return std::unexpected(names.error());
     bringBackAll(*m_files, folder, *names);
     std::ranges::sort(*names);
-    const fs::path suffix(SUFFIX);
+    const fs::path suffix(model::EDIT_ENDING);
     std::vector<fs::path> lost;
     for (const fs::path & name : *names)
         if (name.native().ends_with(suffix.native()) &&

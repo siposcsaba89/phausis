@@ -7,7 +7,7 @@ namespace rawdecode
 
 namespace
 {
-/// Measured for PixelLight from the brightest samples of raw files. The white level of the file tells the kind of raw file.
+/// Measured for Phausis from the brightest samples of raw files. The white level of the file tells the kind of raw file.
 struct ClipLevel
 {
     std::string_view model;

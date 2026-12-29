@@ -1,6 +1,6 @@
 <rml>
 <head>
-    <title>PixelLight</title>
+    <title>Phausis</title>
     <link type="text/rcss" href="theme.rcss"/>
     <link type="text/rcss" href="controls.rcss"/>
     <link type="text/rcss" href="layout.rcss"/>
@@ -19,7 +19,7 @@
             <span class="dim details">{{photo_details | rml}}</span>
             <span class="save" data-class-problem="save_problem">{{save_text}}</span>
         </div>
-        <div class="crumb" data-if="in_gallery ? folder_name == '' : !has_photo"><span class="strong">PixelLight</span></div>
+        <div class="crumb" data-if="in_gallery ? folder_name == '' : !has_photo"><span class="strong">Phausis</span></div>
     </div>
     <insert file="parts/segments.rml"/>
     <div class="side end">

@@ -19,7 +19,7 @@ ListedPhoto photo(const fs::path & path, int rating = 0, uint64_t size = 100)
 class Catalogue : public testing::Test
 {
 protected:
-    Catalogue() : folder(fs::temp_directory_path() / ("pixellight_catalogue_" +
+    Catalogue() : folder(fs::temp_directory_path() / ("phausis_catalogue_" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())))
     {
         open();

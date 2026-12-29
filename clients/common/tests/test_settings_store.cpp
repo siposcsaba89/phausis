@@ -28,7 +28,7 @@ protected:
     }
 
     const fs::path m_folder = fs::temp_directory_path() /
-        std::format("pixellight store {}", testing::UnitTest::GetInstance()->current_test_info()->name());
+        std::format("phausis store {}", testing::UnitTest::GetInstance()->current_test_info()->name());
     const fs::path m_file = m_folder / "settings.json";
 };
 }

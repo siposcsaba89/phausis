@@ -36,7 +36,7 @@ Done: P0 (see "More raw formats" in `docs/implementation-notes.md`). The decisio
 | 7 | none in the index | 0 | - | leave out |
 | 8 | GH6, GH7, G9 II (16 bits), S5 II, S5 IIX, S1 II, S1 IIE, S1R II (14 bits, one file of the S1R II 12), S9 (12 bits) | 9 | lossless, Huffman-coded differences in stripes, tables in tags 0x39 and above | our note `docs/formats/rw2-8.md` |
 
-- **Patent:** US 8,275,207 may cover decoding formats 4 and 6 until about January 2030. The CMake option `PIXELLIGHT_PANASONIC_DIFFERENCE_CODING`
+- **Patent:** US 8,275,207 may cover decoding formats 4 and 6 until about January 2030. The CMake option `PHAUSIS_PANASONIC_DIFFERENCE_CODING`
   leaves their code out of the build, see `docs/release.md`.
 - **Black:** 0x1C, 0x1D, 0x1E (red, green, blue), plus 15 in format 4 only. **White:** all bits set (15 less in format 6), or the listed one of the camera.
   LinearityLimit (0x0E to 0x10) is not used: the GM1S says 2111, but its photo reaches 3335.

@@ -5,6 +5,7 @@
 #include <map>
 #include <system_error>
 #include <utility>
+#include <model/program_name.h>
 #include "cache_file.h"
 
 namespace fs = std::filesystem;
@@ -148,7 +149,7 @@ fs::path defaultPhotoCacheFile()
     const char * home = std::getenv("HOME");
     const fs::path folder = data && fs::path(data).is_absolute() ? fs::path(data) : home ? fs::path(home) / ".cache" : fs::temp_directory_path();
 #endif
-    return folder / "PixelLight" / "thumbnails.db";
+    return folder / model::PROGRAM_NAME / "thumbnails.db";
 }
 
 std::unique_ptr<PhotoCache> openPhotoCache(fs::path file, PhotoCacheOptions options)

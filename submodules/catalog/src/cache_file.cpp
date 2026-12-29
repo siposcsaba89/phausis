@@ -68,7 +68,7 @@ void CacheFile::giveUp(const DatabaseError & error)
 {
     m_given_up = true;
     m_database.reset();
-    report(std::format("PixelLight works without the {}: {}", m_options.name, error.what()));
+    report(std::format("Phausis works without the {}: {}", m_options.name, error.what()));
 }
 
 void CacheFile::report(const std::string & message) const

@@ -129,7 +129,7 @@ struct Settings
     bool operator==(const Settings &) const = default;
 };
 
-/// The settings of all PixelLight programs of this user.
+/// The settings of all Phausis programs of this user.
 std::filesystem::path defaultSettingsFile();
 /// A missing file gives the defaults, a damaged one an error. In the parts of the window, a value that cannot be used
 /// gives its default.

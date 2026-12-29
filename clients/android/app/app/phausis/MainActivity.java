@@ -1,4 +1,4 @@
-package com.pixellight.app;
+package app.phausis;
 
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -43,7 +43,7 @@ public class MainActivity extends SDLActivity {
 
     @Override
     protected String[] getLibraries() {
-        return new String[] {"pixellight"};
+        return new String[] {"phausis"};
     }
 
     @Override
@@ -125,7 +125,7 @@ public class MainActivity extends SDLActivity {
             folders.connect();
             super.main();
         } catch (IOException | PackageManager.NameNotFoundException e) {
-            Log.e("PixelLight", "The files of the program cannot be copied", e);
+            Log.e("Phausis", "The files of the program cannot be copied", e);
         }
         finishAndRemoveTask();
         System.exit(0);
@@ -184,7 +184,7 @@ public class MainActivity extends SDLActivity {
             startActivity(SharedFiles.share(this, files));
             return true;
         } catch (IOException | RuntimeException e) {
-            Log.w("PixelLight", "The files cannot be shared", e);
+            Log.w("Phausis", "The files cannot be shared", e);
             return false;
         }
     }
@@ -308,7 +308,7 @@ public class MainActivity extends SDLActivity {
             String path = folders.keep(tree);
             return path == null ? "" : path;
         } catch (SecurityException e) {
-            Log.w("PixelLight", "The permission for a picked folder cannot be kept", e);
+            Log.w("Phausis", "The permission for a picked folder cannot be kept", e);
             return "";
         }
     }

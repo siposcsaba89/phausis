@@ -30,7 +30,7 @@ void onWorkCancelled(std::function<void(uint64_t)> function)
 }
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_pixellight_app_WorkService_cancelWork(JNIEnv *, jclass, jlong job)
+extern "C" JNIEXPORT void JNICALL Java_app_phausis_WorkService_cancelWork(JNIEnv *, jclass, jlong job)
 {
     const std::lock_guard lock(desktop::system::cancel_mutex);
     if (desktop::system::cancel)

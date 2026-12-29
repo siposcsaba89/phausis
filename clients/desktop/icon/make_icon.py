@@ -1,4 +1,4 @@
-"""Makes pixellight.ico with the drawing of pixellight.svg. Needs Pillow."""
+"""Makes phausis.ico with the drawing of phausis.svg. Needs Pillow."""
 import math
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -31,4 +31,4 @@ def draw(size):
 
 
 icons = [draw(size) for size in SIZES]
-icons[-1].save(Path(__file__).with_name("pixellight.ico"), sizes=[(size, size) for size in SIZES], append_images=icons[:-1])
+icons[-1].save(Path(__file__).with_name("phausis.ico"), sizes=[(size, size) for size in SIZES], append_images=icons[:-1])

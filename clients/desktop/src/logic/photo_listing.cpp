@@ -8,6 +8,7 @@
 #include <unordered_set>
 #include <core/jpeg_pairs.h>
 #include <core/photo_search.h>
+#include <model/program_name.h>
 
 namespace fs = std::filesystem;
 
@@ -177,7 +178,7 @@ std::vector<fs::path> withoutTidied(core::FileSystem & disk, const fs::path & fo
 
 std::vector<fs::path> editedPhotosOf(const FolderChanges & changes)
 {
-    static const fs::path ENDING(".pixellight.json");
+    static const fs::path ENDING(model::EDIT_ENDING);
     std::vector<fs::path> photos;
     for (const fs::path & file : changes.files)
         if (file.native().ends_with(ENDING.native()))

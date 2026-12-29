@@ -92,13 +92,13 @@ struct EditsOfPhoto
     std::vector<std::filesystem::path> uncertain; /// as in EditCopy
 };
 
-/// Of the raw photos PixelLight reads, in lower case and in the order for the user. DNG is the last one.
+/// Of the raw photos Phausis reads, in lower case and in the order for the user. DNG is the last one.
 std::span<const std::string_view> photoExtensions();
 /// A raw photo by its extension. False also for names that no command accepts.
 bool isPhotoName(const std::filesystem::path & name);
 /// The same for a JPEG. It is a photo only when it belongs to no raw file, see RawNames.
 bool isJpegPhotoName(const std::filesystem::path & name);
-/// The fallback folder of all PixelLight programs, so that they see the same edits.
+/// The fallback folder of all Phausis programs, so that they see the same edits.
 std::filesystem::path defaultEditFolder();
 
 /// The only class that knows where edits are stored. In the fallback folder, photos that had the same path at different

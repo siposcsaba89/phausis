@@ -158,7 +158,7 @@ private:
         auto database = std::make_unique<Database>(m_file);
         database->run("PRAGMA busy_timeout = 2000");
         if (database->number("PRAGMA user_version") > VERSION)
-            return problem(model::ErrorCode::Unsupported, "it was written by a newer PixelLight");
+            return problem(model::ErrorCode::Unsupported, "it was written by a newer Phausis");
         database->run("PRAGMA journal_mode = WAL");
         database->run("PRAGMA synchronous = FULL");
         database->run(LAYOUT);
@@ -205,7 +205,7 @@ model::Result<std::vector<core::ImportedFile>> readImportedCopy(const fs::path &
         database.limitLength(LONGEST_VALUE);
         database.run("PRAGMA trusted_schema = OFF");
         if (database.number("PRAGMA user_version") > VERSION)
-            return refuse(model::ErrorCode::Unsupported, "it was written by a newer PixelLight");
+            return refuse(model::ErrorCode::Unsupported, "it was written by a newer Phausis");
         if (!hasOurLayout(database))
             return refuse(model::ErrorCode::Corrupt, "it has another layout");
         if (Database::Query check(database, "PRAGMA quick_check(1)"); !check.next() || check.text(0) != "ok")

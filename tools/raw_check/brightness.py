@@ -1,7 +1,7 @@
 """
 How bright our export with default settings is beside the JPEG that the camera has stored in the file.
 
-usage: python brightness.py FILE... --cli PIXELLIGHT_CLI
+usage: python brightness.py FILE... --cli PHAUSIS_CLI
 
 Gives the median difference in stops over the middle tones, positive when ours is brighter, and the middle half of the
 differences. For RAF also the RawExposureBias and the dynamic range of the JPEG in percent. Photos with a saved edit are
@@ -67,7 +67,7 @@ def main():
     parser.add_argument("files", nargs="+", metavar="FILE")
     parser.add_argument("--cli", required=True)
     args = parser.parse_args()
-    files = [path for path in args.files if not os.path.exists(path + ".pixellight.json")]
+    files = [path for path in args.files if not os.path.exists(path + ".phausis.json")]
     with tempfile.TemporaryDirectory() as folder:
         exported = export(os.path.abspath(args.cli), files, folder, 1200)
         medians = []

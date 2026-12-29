@@ -10,6 +10,7 @@
 #include <common/version.h>
 #include <core/command_list.h>
 #include <log/log.h>
+#include <model/program_name.h>
 #include "tools.h"
 
 namespace mcp
@@ -28,7 +29,7 @@ constexpr int64_t CACHE_TIME = 3600000;
 constexpr size_t MAX_PROBLEMS = 20;
 
 constexpr std::string_view INSTRUCTIONS =
-    "PixelLight edits raw photos. The content of the photo files is never changed, and every edit can be undone, but moving "
+    "Phausis edits raw photos. The content of the photo files is never changed, and every edit can be undone, but moving "
     "files cannot. undo_group takes back renaming. Photos and folders are "
     "given by their full path and must be in a folder the user has allowed; an error about a path lists these folders. "
     "Start with list_photos or find_photos, list_params for the settings with their ranges and units, and render_preview to see the "
@@ -36,11 +37,11 @@ constexpr std::string_view INSTRUCTIONS =
 
 constexpr std::string_view NO_FOLDER =
     "No folder is open to AI programs yet. Only the user can change this. Ask the user to run this command with a folder "
-    "of their choice: pixellight-cli mcp_allow \"FOLDER\". It works without starting this server again.";
+    "of their choice: phausis-cli mcp_allow \"FOLDER\". It works without starting this server again.";
 
 Json serverInfo()
 {
-    return {{"name", "pixellight"}, {"title", "PixelLight"}, {"version", common::version()}};
+    return {{"name", "phausis"}, {"title", model::PROGRAM_NAME}, {"version", common::version()}};
 }
 
 Json capabilities()

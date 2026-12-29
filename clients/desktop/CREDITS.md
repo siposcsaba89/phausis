@@ -6,7 +6,7 @@ The window uses the work of others. The licence texts are in the folder `licence
 |---|---|---|
 | Inter 4.1, the font where Segoe UI is not installed | SIL Open Font Licence 1.1 | https://github.com/rsms/inter |
 | Lens data of the Lensfun project, unchanged, in `lenses/lensfun`. Only the data, not the library | Creative Commons Attribution-ShareAlike 3.0 | https://github.com/lensfun/lensfun |
-| Colour profiles of cameras, in `profiles`, fitted from photos of others. Each file names the authors of its photos under `fitted_from` and its own licence, and "About" in the settings lists them | Creative Commons Attribution-ShareAlike 4.0 or CC0 1.0. `Canon_EOS_77D_2.json` belongs to the author of PixelLight | https://creativecommons.org/licenses/by-sa/4.0/ |
+| Colour profiles of cameras, in `profiles`, fitted from photos of others. Each file names the authors of its photos under `fitted_from` and its own licence, and "About" in the settings lists them | Creative Commons Attribution-ShareAlike 4.0 or CC0 1.0. `Canon_EOS_77D_2.json` belongs to the author of Phausis | https://creativecommons.org/licenses/by-sa/4.0/ |
 | RmlUi 6.3, and its files in `third_party/rmlui` | MIT | https://github.com/mikke89/RmlUi |
 | FreeType, used by RmlUi. Portions of this software are copyright The FreeType Project (www.freetype.org). All rights reserved. | FreeType Licence | https://freetype.org |
 | Parts of LibRaw 0.22.3, and of the colour matrices in its development version of 2026-11-24, changed: the decoders for CR3 and compressed NEF files and the colour matrices of their cameras, in `crx.cpp`, `nikon_compressed.cpp` and `camera_matrices.cpp` of `submodules/rawdecode/src`. Copyright LibRaw LLC, Alexey Danilchenko, Alex Tutubalin and Dave Coffin. Whoever gets the program can also get the source of these three files. | CDDL 1.0 | https://www.libraw.org |
@@ -33,4 +33,4 @@ The window uses the work of others. The licence texts are in the folder `licence
 | Eigen | MPL 2.0 | https://eigen.tuxfamily.org |
 | itlib and robin-hood-hashing, used by RmlUi | MIT | https://github.com/iboB/itlib, https://github.com/martinus/robin-hood-hashing |
 
-The icons were drawn for PixelLight. They are lines in `src/app/icon_element.cpp`.
+The icons were drawn for Phausis. They are lines in `src/app/icon_element.cpp`.

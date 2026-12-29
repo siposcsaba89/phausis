@@ -51,7 +51,7 @@ LookChoices parseChoices(const json & root)
     if (!version.is_number_integer() || version < 1)
         reject("\"format_version\" must be a whole number from 1");
     if (version > FORMAT_VERSION)
-        throw Failure(model::ErrorCode::ReadOnly, "the file was saved by a newer PixelLight");
+        throw Failure(model::ErrorCode::ReadOnly, "the file was saved by a newer Phausis");
     LookChoices choices;
     for (const json & entry : listOf(root, "in_use"))
         choices.in_use.push_back({textOf(entry, "camera", MAX_TEXT), textOf(entry, "picture_style", MAX_TEXT), readId(entry)});

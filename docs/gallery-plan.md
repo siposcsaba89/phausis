@@ -8,14 +8,14 @@ Written on 2026-12-26, after the first beta was tried on a laptop, and corrected
 After a shoot the user opens the folder, goes through the photos quickly, keeps the best ones and edits those. Today the gallery is good at
 finding and marking photos. It is weak at the step between: looking at one photo in full size without the editor, and choosing among similar ones.
 
-PixelLight stays a program that works with folders. There is no library that photos must be brought into.
+Phausis stays a program that works with folders. There is no library that photos must be brought into.
 
 ## Decided by the owner on 2026-12-26
 
 - The gallery is for hobby photographers first. So the headings for days (G3) come before groups and comparing (G4, G5).
 - On a closed group, marks and the recycle bin act only on the photo on top. Pasting settings, presets and exporting act on all photos of the
   group, because that is what users expect.
-- Stars in XMP files are only read. PixelLight does not write into these files now.
+- Stars in XMP files are only read. Phausis does not write into these files now.
 - The switch for subfolders does not act on the root of a drive. The button does, when the user asks.
 
 ## What the beta showed
@@ -242,9 +242,9 @@ Done when: four photos zoom and move together without a frame over 33 ms on both
 
 ## G6: stars in XMP files
 
-Lightroom, Bridge and others keep stars in `IMG_1.xmp`, darktable in `IMG_1.CR2.xmp`. PixelLight moves and renames these files but reads nothing in them.
+Lightroom, Bridge and others keep stars in `IMG_1.xmp`, darktable in `IMG_1.CR2.xmp`. Phausis moves and renames these files but reads nothing in them.
 
-- **Reading.** `xmp:Rating` from 1 to 5 is used when the photo has no small file of PixelLight, and -1 becomes "rejected". When there is one, its
+- **Reading.** `xmp:Rating` from 1 to 5 is used when the photo has no small file of Phausis, and -1 becomes "rejected". When there is one, its
   mark counts, also when it says "no stars". So stars that were taken away do not come back. Colour labels are left out, because programs name them
   differently.
 - **Writing** is not planned now, because the files belong to other programs.

@@ -13,6 +13,7 @@
 #include <core/local_time.h>
 #include <log/log.h>
 #include <log/log_files.h>
+#include <model/program_name.h>
 #include "common/private_names.h"
 #include "common/settings.h"
 #include "common/start_log.h"
@@ -55,7 +56,7 @@ std::string describeSystem()
 
 fs::path newReport(const fs::path & folder)
 {
-    return folder / std::format("PixelLight-{}-report-{:%Y-%m-%d-%H%M%S}.zip", version(), core::localNow());
+    return folder / std::format("{}-{}-report-{:%Y-%m-%d-%H%M%S}.zip", model::PROGRAM_NAME, version(), core::localNow());
 }
 }
 
@@ -100,7 +101,7 @@ model::Result<fs::path> writeProblemReport(const ReportOptions & options, const 
         core::EditFiles edits(files, core::defaultEditFolder());
         if (const auto own = edits.filesOf(*options.photo); own && !own->files.empty())
             if (const auto edit = files->read(own->files.front(), EVERYTHING))
-                zip.add(name + ".pixellight.json", names.replaceIn(*edit));
+                zip.add(name + std::string(model::EDIT_ENDING), names.replaceIn(*edit));
     }
     if (const auto written = zip.finish(); !written)
         return std::unexpected(written.error());

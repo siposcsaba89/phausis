@@ -10,6 +10,7 @@
 #include <exceptions.h>
 #include <file_names.h>
 #include <log/log.h>
+#include <model/program_name.h>
 #include <rawio/look_merge.h>
 
 namespace fs = std::filesystem;
@@ -18,7 +19,7 @@ namespace common
 {
 namespace
 {
-constexpr std::string_view JSON_ENDING = ".json", EDIT_ENDING = ".pixellight.json";
+constexpr std::string_view JSON_ENDING = ".json";
 constexpr int MOST_NAMESAKES = 99;
 constexpr size_t HASH_DIGITS = 16;
 
@@ -154,7 +155,7 @@ private:
     static Key photoPlaceOf(const fs::path & name)
     {
         std::string text = core::toUtf8(name);
-        text.resize(text.size() - EDIT_ENDING.size());
+        text.resize(text.size() - model::EDIT_ENDING.size());
         const size_t last = text.rfind('.');
         const size_t dash = text.find('-', last == text.npos ? 0 : last);
         if (last != text.npos && dash == last + 1 + HASH_DIGITS)
@@ -179,7 +180,7 @@ private:
         std::map<Key, fs::path> own;
         std::multimap<Key, fs::path> own_places;
         for (const fs::path & name : *names)
-            if (core::toUtf8(name).ends_with(EDIT_ENDING))
+            if (core::toUtf8(name).ends_with(model::EDIT_ENDING))
             {
                 own.emplace(core::nameKey(name), name);
                 own_places.emplace(photoPlaceOf(name), name);

@@ -20,10 +20,10 @@ std::optional<desktop::UpdateSource> updateSource()
     const char * const platform = "linux";
 #endif
     std::error_code ignored;
-    if (!desktop::siteOf(PIXELLIGHT_UPDATE_ADDRESS) || !desktop::looksForUpdates(common::version()) ||
+    if (!desktop::siteOf(PHAUSIS_UPDATE_ADDRESS) || !desktop::looksForUpdates(common::version()) ||
         !std::filesystem::exists(common::programFolder() / "installed-files.txt", ignored))
         return std::nullopt;
-    return desktop::UpdateSource{{std::string(common::version()), platform, PIXELLIGHT_UPDATE_ADDRESS}};
+    return desktop::UpdateSource{{std::string(common::version()), platform, PHAUSIS_UPDATE_ADDRESS}};
 }
 }
 

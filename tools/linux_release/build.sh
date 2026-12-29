@@ -14,7 +14,7 @@ git -C "$VCPKG_ROOT" checkout -q "$baseline"
 
 git config --global --add safe.directory '*'
 rm -rf "$work/build" "$work/package"
-cmake -S /src -B "$work/build" --preset release-linux-shared ${PIXELLIGHT_VERSION:+"-DPIXELLIGHT_VERSION=$PIXELLIGHT_VERSION"}
+cmake -S /src -B "$work/build" --preset release-linux-shared ${PHAUSIS_VERSION:+"-DPHAUSIS_VERSION=$PHAUSIS_VERSION"}
 cmake --build "$work/build" --config Release -- -k 0
 ctest --test-dir "$work/build" -C Release -LE gpu -j 6 --output-on-failure
 cpack --config "$work/build/CPackConfig.cmake" -C Release -B "$work/package"

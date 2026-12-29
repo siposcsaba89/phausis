@@ -11,7 +11,7 @@ never tests on a scene it was trained on.
 
 usage: python multi_fit.py <raw_dir> <linear_dng_dir> <out_dir> [-j N] [--only NAME]
                            [--looks DIR [--origin TEXT --licence TEXT]]
---looks writes the profile PixelLight loads, using the variant that does best on unseen scenes
+--looks writes the profile Phausis loads, using the variant that does best on unseen scenes
 unless --variant names one. It refuses photos of unknown origin.
 Caches are shared with profile_fit.py (<out_dir>/cache/*.npz).
 """
@@ -419,7 +419,7 @@ def main():
     ap.add_argument("--hsm-dims", default="24x9")
     ap.add_argument("--no-maker-start", action="store_true", help="ignore the matrix stored in the raw file")
     ap.add_argument("--files", help="text file with the names to use, one per line (default: all)")
-    ap.add_argument("--looks", help="also write PixelLight camera looks into this directory")
+    ap.add_argument("--looks", help="also write Phausis camera looks into this directory")
     ap.add_argument("--origin", help="where photos without an entry in ATTRIBUTION.json come from; their names are not written")
     ap.add_argument("--licence", help="licence of a look fitted from the photos of --origin")
     ap.add_argument("--variant", choices=VARIANTS, help="write this variant of the look instead of the best one")

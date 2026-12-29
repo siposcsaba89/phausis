@@ -168,8 +168,8 @@ TEST_F(PhotoNames, EditsOfPhotosRenamedByOthersGoAlong)
     setExposure(photo("a3.CR2"), 2.0f);
     waitForSave();
     start();
-    const std::string second = files->files.at(photo("a2.CR2.pixellight.json").path);
-    const std::string third = files->files.at(photo("a3.CR2.pixellight.json").path);
+    const std::string second = files->files.at(photo("a2.CR2.phausis.json").path);
+    const std::string third = files->files.at(photo("a3.CR2.phausis.json").path);
     for (const char * name : {"2.CR2", "3.CR2"})
     {
         auto file = files->files.extract(photo(std::string("a") + name).path);
@@ -178,9 +178,9 @@ TEST_F(PhotoNames, EditsOfPhotosRenamedByOthersGoAlong)
     }
     group.erase(group.begin() + 1, group.begin() + 3);
     rename({.place = "x"});
-    EXPECT_EQ(files->files[photo("2020-08-01_x_2.CR2.pixellight.json").path], second);
-    EXPECT_EQ(files->files[photo("2020-08-01_x_3.CR2.pixellight.json").path], third);
-    EXPECT_FALSE(files->files.contains(photo("a2.CR2.pixellight.json").path));
+    EXPECT_EQ(files->files[photo("2020-08-01_x_2.CR2.phausis.json").path], second);
+    EXPECT_EQ(files->files[photo("2020-08-01_x_3.CR2.phausis.json").path], third);
+    EXPECT_FALSE(files->files.contains(photo("a2.CR2.phausis.json").path));
 }
 
 TEST_F(PhotoNames, AFailureAtAnyStepLosesNothingAndTheOthersGoOn)

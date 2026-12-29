@@ -1,7 +1,7 @@
 """
-Put the photos as PixelLight exports them beside the JPEGs that the cameras have stored in the files.
+Put the photos as Phausis exports them beside the JPEGs that the cameras have stored in the files.
 
-usage: python contact_sheet.py SHEET.jpg FILE... --cli PIXELLIGHT_CLI [--width 480]
+usage: python contact_sheet.py SHEET.jpg FILE... --cli PHAUSIS_CLI [--width 480]
 
 Left the JPEG of the camera, right ours. Needs rawpy and Pillow. The settings of the user are not touched.
 """

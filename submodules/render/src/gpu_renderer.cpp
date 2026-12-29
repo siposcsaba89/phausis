@@ -1,6 +1,7 @@
 #include "render/gpu_renderer.h"
 
 #include <utility>
+#include <model/program_name.h>
 #include "napalm_gpu.h"
 #include "render/display.h"
 #include "scheduler.h"
@@ -12,7 +13,7 @@ namespace
 std::filesystem::path defaultKernelCache()
 {
     const std::filesystem::path folder = napalm::userCacheFolder();
-    return folder.empty() ? folder : folder / "PixelLight" / "kernels";
+    return folder.empty() ? folder : folder / model::PROGRAM_NAME / "kernels";
 }
 }
 

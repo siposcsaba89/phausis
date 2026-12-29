@@ -60,7 +60,7 @@ spdlog::level::level_enum levelOf(Level level)
 
 std::shared_ptr<spdlog::logger> loggerWith(std::vector<spdlog::sink_ptr> sinks)
 {
-    auto result = std::make_shared<spdlog::logger>("PixelLight", sinks.begin(), sinks.end());
+    auto result = std::make_shared<spdlog::logger>("Phausis", sinks.begin(), sinks.end());
     result->set_pattern(PATTERN);
     result->flush_on(spdlog::level::info);
     result->set_error_handler([](const std::string &) {});

@@ -1,7 +1,7 @@
 <div class="side gallery-bar" data-if="in_gallery &amp;&amp; !is_choosing &amp;&amp; !is_searching">
     <button class="key" id="folders-button" data-event-click="act('toggle_folders')"><icon name="folders"/></button>
     <div class="mark"><div class="stem"/><div class="violet"/><div class="red"/><div class="white"/><div class="yellow"/><div class="cyan"/><div class="green"/></div>
-    <div class="crumb"><span class="strong" data-if="folder_name != ''">{{folder_name | rml}}</span><span class="strong" data-if="folder_name == ''">PixelLight</span><span class="dim">{{photo_count}}</span></div>
+    <div class="crumb"><span class="strong" data-if="folder_name != ''">{{folder_name | rml}}</span><span class="strong" data-if="folder_name == ''">Phausis</span><span class="dim">{{photo_count}}</span></div>
     <button class="key" data-class-off="empty_gallery != ''" data-event-click="act('choose_photos')"><icon name="select"/><span>[[touch.choose]]</span></button>
     <button class="key" data-event-click="act('search')"><icon name="search"/></button>
     <button class="key" id="import-button" data-class-found="import_place != ''" data-event-click="act('import')"><icon name="import"/><div class="dot"/></button>

@@ -7,10 +7,10 @@ root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 export HOME="$root/home of a user"
 unset XDG_DATA_HOME XDG_CACHE_HOME
-folder=$HOME/.local/opt/pixellight
-data=$HOME/.local/share/PixelLight
-cache=$HOME/.cache/PixelLight
-entry=$HOME/.local/share/applications/PixelLight.desktop
+folder=$HOME/.local/opt/phausis
+data=$HOME/.local/share/Phausis
+cache=$HOME/.cache/Phausis
+entry=$HOME/.local/share/applications/Phausis.desktop
 
 check()
 {
@@ -29,25 +29,25 @@ mkdir -p "$data"
 echo edits > "$data/edits.db"
 
 sh "$installer" >/dev/null
-check test -x "$folder/pixellight"
+check test -x "$folder/phausis"
 check test -f "$entry"
-"$HOME/.local/bin/pixellight-cli" --version
-"$HOME/.local/bin/pixellight-cli" --help >/dev/null
-for program in "$folder/pixellight" "$folder/pixellight-cli" "$folder/pixellight-mcp" "$folder"/lib/*.so*; do
+"$HOME/.local/bin/phausis-cli" --version
+"$HOME/.local/bin/phausis-cli" --help >/dev/null
+for program in "$folder/phausis" "$folder/phausis-cli" "$folder/phausis-mcp" "$folder"/lib/*.so*; do
     check test -z "$(ldd "$program" | grep 'not found' || true)"
 done
 
 echo mine > "$folder/mine.txt"
 echo mine > "$folder/lib/mine.txt"
 sh "$installer" >/dev/null
-check test -x "$folder/pixellight"
+check test -x "$folder/phausis"
 check test -f "$folder/mine.txt"
 
 sh "$folder/uninstall.sh" >/dev/null
-check test ! -e "$folder/pixellight"
+check test ! -e "$folder/phausis"
 check test ! -e "$entry"
-check test ! -e "$HOME/.local/bin/pixellight"
-check test ! -L "$HOME/.local/bin/pixellight"
+check test ! -e "$HOME/.local/bin/phausis"
+check test ! -L "$HOME/.local/bin/phausis"
 check test "$(cat "$folder/mine.txt" "$folder/lib/mine.txt")" = "$(printf 'mine\nmine')"
 check test "$(cat "$data/edits.db")" = edits
 
@@ -56,20 +56,20 @@ echo photo > "$root/photos/a.raw"
 
 rm -rf -- "$folder"
 sh "$installer" >/dev/null
-ln -sfn /usr/bin/true "$HOME/.local/bin/pixellight-cli"
+ln -sfn /usr/bin/true "$HOME/.local/bin/phausis-cli"
 sh "$installer" >/dev/null
-check test "$(readlink "$HOME/.local/bin/pixellight-cli")" = /usr/bin/true
+check test "$(readlink "$HOME/.local/bin/phausis-cli")" = /usr/bin/true
 mv "$folder/manual" "$root/manual"
 mkdir "$root/foreign"
 echo mine > "$root/foreign/en.html"
 ln -s "$root/foreign" "$folder/manual"
 refused
 check test "$(cat "$root/foreign/en.html")" = mine
-check test -x "$folder/pixellight"
+check test -x "$folder/phausis"
 sh "$folder/uninstall.sh" >/dev/null
 check test "$(cat "$root/foreign/en.html")" = mine
-check test "$(readlink "$HOME/.local/bin/pixellight-cli")" = /usr/bin/true
-check test ! -e "$folder/pixellight"
+check test "$(readlink "$HOME/.local/bin/phausis-cli")" = /usr/bin/true
+check test ! -e "$folder/phausis"
 refused "--prefix=$root/photos"
 refused "--prefix=$data"
 refused "--prefix=$data/program"
@@ -82,7 +82,7 @@ sh "$installer" "--prefix=$root/other place" >/dev/null
 sh "$root/other place/uninstall.sh" >/dev/null
 check test ! -e "$root/other place"
 
-own_data="settings.json settings.json.tmp settings.lock pixellight.lock exports.json logs/a.log logs/a.dmp"
+own_data="settings.json settings.json.tmp settings.lock phausis.lock exports.json logs/a.log logs/a.dmp"
 own_cache="thumbnails.db thumbnails.db-wal thumbnails.db-shm thumbnails.db-journal catalogue.db catalogue.db-wal catalogue.db-shm catalogue.db-journal kernels/a.bin"
 users="edits/a.json presets/a.json looks/a.json imported.db imported.db-wal settings.json.mine unknown.txt"
 
@@ -98,7 +98,7 @@ uninstall()
 {
     sh "$installer" >/dev/null
     sh "$folder/uninstall.sh" "$@" > "$root/said"
-    check test ! -e "$folder/pixellight"
+    check test ! -e "$folder/phausis"
 }
 
 contents()
@@ -126,7 +126,7 @@ check test "$(contents "$data" "$cache")" = "$before"
 
 sh "$installer" >/dev/null
 if sh "$folder/uninstall.sh" --unknown >/dev/null; then echo "FAILED: took --unknown" >&2; exit 1; fi
-check test -x "$folder/pixellight"
+check test -x "$folder/phausis"
 check test "$(contents "$data" "$cache")" = "$before"
 
 uninstall --purge
@@ -135,12 +135,12 @@ kept "$data" "$cache"
 check grep -qF "Kept in $data:" "$root/said"
 check grep -qx "  edits" "$root/said"
 
-fill "$root/data here/PixelLight" "$root/cache here/PixelLight"
+fill "$root/data here/Phausis" "$root/cache here/Phausis"
 fill "$data" "$cache"
 before=$(contents "$data" "$cache")
 XDG_DATA_HOME="$root/data here" XDG_CACHE_HOME="$root/cache here" uninstall --purge
-gone "$root/data here/PixelLight" "$root/cache here/PixelLight"
-kept "$root/data here/PixelLight" "$root/cache here/PixelLight"
+gone "$root/data here/Phausis" "$root/cache here/Phausis"
+kept "$root/data here/Phausis" "$root/cache here/Phausis"
 check test "$(contents "$data" "$cache")" = "$before"
 
 rm -rf -- "${data:?}" "${cache:?}"

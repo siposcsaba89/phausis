@@ -60,7 +60,7 @@ TEST_F(FileSaver, ReplacingInStepsAlwaysLeavesAWholeFile)
         static_cast<void>(save(PICTURE, ExistingFile::Keep));
         const std::string found = disk->files.contains(PICTURE) ? disk->files.at(PICTURE) : "nothing";
         EXPECT_TRUE(found == "old" || found == "new") << step << ": " << found;
-        EXPECT_TRUE(std::ranges::none_of(disk->files, [](const auto & file) { return file.first.extension() == ".pixellight-old"; })) << step;
+        EXPECT_TRUE(std::ranges::none_of(disk->files, [](const auto & file) { return file.first.extension() == ".phausis-old"; })) << step;
     }
 }
 
@@ -101,7 +101,7 @@ TEST_F(FileSaver, AWriteThatFailsHalfWayKeepsTheOldFile)
 
 TEST(FileSaverOnTheDisk, TheStartIsWrittenAgainAndAnUnfinishedFileGoes)
 {
-    const fs::path folder = fs::temp_directory_path() / std::format("pixellight_saver_{}",
+    const fs::path folder = fs::temp_directory_path() / std::format("phausis_saver_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(folder);
     const auto content = [&] {

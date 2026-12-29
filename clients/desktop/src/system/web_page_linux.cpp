@@ -11,6 +11,7 @@
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <model/program_name.h>
 
 namespace desktop::system
 {
@@ -47,7 +48,7 @@ int startCurl(const std::string & address, int output, pid_t & process)
     const std::string most_seconds = std::to_string(WEB_PAGE_SECONDS), most_bytes = std::to_string(LONGEST_WEB_PAGE);
     const char * const arguments[] = {"curl", "--disable", "--silent", "--fail", "--globoff", "--proto", "=https", "--proto-redir", "=https",
         "--location", "--max-redirs", "5", "--connect-timeout", "5", "--max-time", most_seconds.c_str(), "--max-filesize", most_bytes.c_str(),
-        "--user-agent", "PixelLight", "--url", address.c_str(), nullptr};
+        "--user-agent", model::PROGRAM_NAME, "--url", address.c_str(), nullptr};
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);

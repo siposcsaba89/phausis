@@ -252,7 +252,7 @@ private:
     void listChanges();
     void noteJpegs(const PhotoListing & listing);
     void noteFolders(const PhotoListing & listing);
-    /// PixelLight itself has moved the photo or put it into the recycle bin, and the disk tells the same later.
+    /// Phausis itself has moved the photo or put it into the recycle bin, and the disk tells the same later.
     void followFile(const core::Event & event);
     void merge(uint64_t list, const std::vector<ListedPlace> & places, const PhotoListing & listing);
     /// True when the failed photo is read again later.

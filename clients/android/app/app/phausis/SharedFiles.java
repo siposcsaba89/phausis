@@ -1,4 +1,4 @@
-package com.pixellight.app;
+package app.phausis;
 
 import android.content.ClipData;
 import android.content.ContentProvider;
@@ -28,7 +28,7 @@ import java.util.UUID;
  * disk, because the other program may read later, and it ends after a week or when the file has changed.
  */
 public class SharedFiles extends ContentProvider {
-    private static final String AUTHORITY = "com.pixellight.app.shared";
+    private static final String AUTHORITY = "app.phausis.shared";
     private static final int MOST = 500;
     private static final long LIFE = 7L * 24 * 60 * 60 * 1000;
     /** Some drives round the time of a file. */
@@ -158,7 +158,7 @@ public class SharedFiles extends ContentProvider {
                 return file;
             file.close();
         } catch (IOException | RuntimeException e) {
-            Log.w("PixelLight", "A shared file cannot be opened", e);
+            Log.w("Phausis", "A shared file cannot be opened", e);
         }
         throw new FileNotFoundException("The file is gone or has changed");
     }

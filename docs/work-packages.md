@@ -78,8 +78,8 @@ Decided for C9:
 
 Decided by the owner on 2026-12-23:
 
-- The app icon is "RGB P". The drawing is `clients/desktop/icon/pixellight.svg`; `make_icon.py` beside it makes the Windows icon. The title bar
-  draws the same shape. Nobody has checked it for similar registered trademarks, which must happen before PixelLight is sold.
+- The app icon is "RGB P". The drawing is `clients/desktop/icon/phausis.svg`; `make_icon.py` beside it makes the Windows icon. The title bar
+  draws the same shape. Nobody has checked it for similar registered trademarks, which must happen before Phausis is sold.
 - JPEGs without a raw file are shown in the gallery for viewing only, with a "JPG" mark and without editing. Done as C16.
 
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the

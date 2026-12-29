@@ -219,14 +219,14 @@ std::vector<CommandInfo> lookCommands()
 {
     return {
         {"list_looks", "The looks, which give photos the colours of the pictures their camera makes. own is true for those of the "
-            "user, and the others belong to PixelLight. Unedited photos of its cameras in its picture_style start with a look that is "
+            "user, and the others belong to Phausis. Unedited photos of its cameras in its picture_style start with a look that is "
             "in_use. error is the colour difference to the camera on scenes the look had not seen, good up to 3. A file that cannot "
             "be read is in unreadable.", {},
             [](Workspace & workspace, const Value::Object &, Origin, CallDone done) {
                 listLooks(workspace, withValue<model::SavedLooks>(std::move(done), describe));
             }, true},
         {"use_look", "Unedited photos of the cameras of this look in its picture style start with it from now on, or no longer. "
-            "Edited photos stay as they are. A look of PixelLight comes back into use in place of one of the user.",
+            "Edited photos stay as they are. A look of Phausis comes back into use in place of one of the user.",
             {idArgument(), {"use", "False takes a look of the user out of use. Without it true.", ArgumentType::Boolean, false}},
             [](Workspace & workspace, const Value::Object & values, Origin, CallDone done) {
                 const Arguments arguments(values);

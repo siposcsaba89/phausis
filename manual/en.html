@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PixelLight: user manual</title>
+<title>Phausis RAW: user manual</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="page">
 <nav aria-label="Contents">
-<div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="letter"><path d="M192 0H704A192 192 0 0 1 896 192V576A192 192 0 0 1 704 768H384V1024H192A64 64 0 0 1 128 960V64A64 64 0 0 1 192 0Z"/></clipPath></defs><g clip-path="url(#letter)"><rect x="620" width="276" height="276" fill="#e84c68"/><rect x="620" y="492" width="276" height="276" fill="#27ae86"/><rect x="620" y="256" width="276" height="256" fill="#f3b955"/><rect x="364" width="276" height="276" fill="#b96cf0"/><rect x="364" y="492" width="276" height="276" fill="#4cc6e6"/><rect x="128" width="256" height="1024" fill="#5260ea"/><rect x="384" y="256" width="256" height="256" fill="#ffffff"/></g></svg> PixelLight</div>
+<div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="letter"><path d="M192 0H704A192 192 0 0 1 896 192V576A192 192 0 0 1 704 768H384V1024H192A64 64 0 0 1 128 960V64A64 64 0 0 1 192 0Z"/></clipPath></defs><g clip-path="url(#letter)"><rect x="620" width="276" height="276" fill="#e84c68"/><rect x="620" y="492" width="276" height="276" fill="#27ae86"/><rect x="620" y="256" width="276" height="256" fill="#f3b955"/><rect x="364" width="276" height="276" fill="#b96cf0"/><rect x="364" y="492" width="276" height="276" fill="#4cc6e6"/><rect x="128" width="256" height="1024" fill="#5260ea"/><rect x="384" y="256" width="256" height="256" fill="#ffffff"/></g></svg> Phausis</div>
 <ol>
 <li><a href="#start">First steps</a></li>
 <li><a href="#safe">Your photos are safe</a></li>
@@ -29,9 +29,9 @@
 </nav>
 
 <main>
-<h1>PixelLight user manual</h1>
-<p class="lead">PixelLight develops the raw photos of your camera and keeps them in order. This manual shows where to start and which steps are worth knowing.</p>
-<p class="note">This is a <b>beta version</b>. It has been tried on few computers and with few cameras, so expect mistakes. Keep a second copy of important photos, as you should with any program. If something goes wrong, tell the person you got PixelLight from.</p>
+<h1>Phausis RAW user manual</h1>
+<p class="lead">Phausis RAW develops the raw photos of your camera and keeps them in order. This manual shows where to start and which steps are worth knowing.</p>
+<p class="note">This is a <b>beta version</b>. It has been tried on few computers and with few cameras, so expect mistakes. Keep a second copy of important photos, as you should with any program. If something goes wrong, tell the person you got Phausis from.</p>
 
 <h2 id="start">First steps</h2>
 <p>Five minutes are enough for the first finished photo.</p>
@@ -79,34 +79,34 @@
 </figure>
 
 <h2 id="safe">Your photos are safe</h2>
-<p><b>PixelLight never changes the raw file.</b> It writes down only what you have set, and calculates the picture from it each time. So you can return to the original at any time, even years later.</p>
-<p>Your edits are saved by themselves, in a small file next to the photo. For <code>IMG_1234.CR2</code> it is <code>IMG_1234.CR2.pixellight.json</code>. It also holds the stars, the flag and all steps, so undo still works after a restart.</p>
+<p><b>Phausis never changes the raw file.</b> It writes down only what you have set, and calculates the picture from it each time. So you can return to the original at any time, even years later.</p>
+<p>Your edits are saved by themselves, in a small file next to the photo. For <code>IMG_1234.CR2</code> it is <code>IMG_1234.CR2.phausis.json</code>. It also holds the stars, the flag and all steps, so undo still works after a restart.</p>
 <ul>
-<li><b>Backup:</b> copy the whole folder of photos, including the files that end in <code>.pixellight.json</code>. For your presets and the rest, see <a href="#backup">below</a>.</li>
-<li><b>Moving and renaming:</b> do it in PixelLight. Then the edits and the camera’s JPEG go along. In Explorer you would have to take the <code>.pixellight.json</code> file with the photo yourself.</li>
-<li><b>Folders that can’t be written to,</b> such as a locked card: the edits are kept in <code>%LOCALAPPDATA%\PixelLight\edits</code> instead.</li>
+<li><b>Backup:</b> copy the whole folder of photos, including the files that end in <code>.phausis.json</code>. For your presets and the rest, see <a href="#backup">below</a>.</li>
+<li><b>Moving and renaming:</b> do it in Phausis. Then the edits and the camera’s JPEG go along. In Explorer you would have to take the <code>.phausis.json</code> file with the photo yourself.</li>
+<li><b>Folders that can’t be written to,</b> such as a locked card: the edits are kept in <code>%LOCALAPPDATA%\Phausis\edits</code> instead.</li>
 </ul>
-<p>Updating PixelLight leaves your photos, edits and settings alone. Uninstalling does too, but on Windows it asks at the end whether to delete the settings, logs and caches as well. On Linux, <code>uninstall.sh --purge</code> does that. Photos, edits, presets and looks always stay.</p>
+<p>Updating Phausis leaves your photos, edits and settings alone. Uninstalling does too, but on Windows it asks at the end whether to delete the settings, logs and caches as well. On Linux, <code>uninstall.sh --purge</code> does that. Photos, edits, presets and looks always stay.</p>
 <h3 id="backup">Backing up presets, looks and settings</h3>
-<p>Open the settings and choose a folder at <b>Back up my work</b>. PixelLight writes one file there, such as <code>PixelLight-backup-2026-12-29.zip</code>, with your presets, the learned looks, the list of imported photos, the settings and the edits it could not keep beside the photos. Do this before you change computers or remove the app from a tablet, and keep the file somewhere else.</p>
+<p>Open the settings and choose a folder at <b>Back up my work</b>. Phausis writes one file there, such as <code>Phausis-backup-2026-12-29.zip</code>, with your presets, the learned looks, the list of imported photos, the settings and the edits it could not keep beside the photos. Do this before you change computers or remove the app from a tablet, and keep the file somewhere else.</p>
 <p><b>Restore a backup</b> adds what is missing and never replaces what you have: a preset with the same name but other settings comes in as <i>Name (2)</i>. The settings come only if you turn that on. Edits beside your photos are not in the file, because they travel with the photos. The other edits are found again only when the photos have the same folder and name as before.</p>
 
 <h2 id="gallery">Finding and sorting photos</h2>
 <h3>Folders</h3>
 <p>The folders of your computer are on the left (<kbd>Ctrl+B</kbd> hides and shows them). Right-click a folder to add it to the favourites or to create a new one inside.</p>
-<p>The gallery shows the photos of one folder, and its subfolders as tiles above them. Double-click a tile to open it, and press <kbd>Backspace</kbd> to go back to the folder around it. The arrow keys go from the tiles to the photos and back, and <kbd>Enter</kbd> opens a tile too. The small pictures on a tile are of photos that PixelLight has shown before.</p>
+<p>The gallery shows the photos of one folder, and its subfolders as tiles above them. Double-click a tile to open it, and press <kbd>Backspace</kbd> to go back to the folder around it. The arrow keys go from the tiles to the photos and back, and <kbd>Enter</kbd> opens a tile too. The small pictures on a tile are of photos that Phausis has shown before.</p>
 <p><b>Show all photos inside</b> above the photos adds those of all subfolders until you open another folder. Each photo then also tells its folder. In a large folder this can take a while: the line above the photos says how far it is, and <b>Stop</b> ends it. What was found stays, and <b>Read again</b> starts once more. If you always want to see the photos of subfolders, switch on <b>Include subfolders</b> below the folders. That switch does not count for a whole drive. Hidden folders are left out, unless you open one yourself.</p>
 <h3>Stars and flags</h3>
-<p>Press <kbd>1</kbd> to <kbd>5</kbd> to give a photo stars, <kbd>0</kbd> to take them away, <kbd>P</kbd> to flag it as a pick and <kbd>X</kbd> to reject it. <kbd>U</kbd> removes the flag. Rejecting deletes nothing. PixelLight also shows the stars that programs such as Lightroom or darktable have saved in an <code>.xmp</code> file next to the photo, until you edit or mark the photo here, and it never changes those files.</p>
+<p>Press <kbd>1</kbd> to <kbd>5</kbd> to give a photo stars, <kbd>0</kbd> to take them away, <kbd>P</kbd> to flag it as a pick and <kbd>X</kbd> to reject it. <kbd>U</kbd> removes the flag. Rejecting deletes nothing. Phausis also shows the stars that programs such as Lightroom or darktable have saved in an <code>.xmp</code> file next to the photo, until you edit or mark the photo here, and it never changes those files.</p>
 <p class="tip">After an outing, go through the photos once with the arrow keys and use only <kbd>P</kbd> and <kbd>X</kbd>. Then show only the picks and start editing there.</p>
 <h3>One photo large</h3>
 <p>Press <kbd>Space</kbd> to see the selected photo over the whole window, or point at it and click the button with the two arrows. The arrow keys go to the other photos, and stars and flags work with the same keys as in the gallery or with a click in the bar below. The bar shows the place among the photos, the name and the folder. <kbd>I</kbd> adds the date, the exposure, the camera and the lens. Above it is a filmstrip with the photos around this one: click one to go there, or hide it with <kbd>F</kbd>. The photos stay in their places meanwhile, also when one no longer fits the filter. <b>Gallery</b> at the top left, <kbd>Space</kbd> or <kbd>Esc</kbd> leads back, <kbd>Enter</kbd> opens the photo for editing.</p>
-<p>You see the picture that the camera has stored in the photo. It can differ a little from the one in the editor. A photo that you have edited appears with your edits and has a small pencil beside its name. While PixelLight calculates it, you see a small preview, and a sign says so.</p>
-<p>To judge the sharpness, click the photo or press <kbd>Z</kbd> to see it at 100%, and drag it to move. The wheel zooms in steps. To see one part as large as possible, hold <kbd>Shift</kbd> and drag a frame around it. <kbd>Esc</kbd> cancels the frame. The place stays when you go to the next photo, so you can compare similar photos. A small map in the corner shows which part you see. Click or drag in it to go somewhere else, or hide it with <kbd>M</kbd>. If the camera has stored only a small picture, PixelLight calculates the sharp one, and the colours can change a little. The button with the arrow and the line makes PixelLight go to the next photo as soon as you give stars or a flag.</p>
+<p>You see the picture that the camera has stored in the photo. It can differ a little from the one in the editor. A photo that you have edited appears with your edits and has a small pencil beside its name. While Phausis calculates it, you see a small preview, and a sign says so.</p>
+<p>To judge the sharpness, click the photo or press <kbd>Z</kbd> to see it at 100%, and drag it to move. The wheel zooms in steps. To see one part as large as possible, hold <kbd>Shift</kbd> and drag a frame around it. <kbd>Esc</kbd> cancels the frame. The place stays when you go to the next photo, so you can compare similar photos. A small map in the corner shows which part you see. Click or drag in it to go somewhere else, or hide it with <kbd>M</kbd>. If the camera has stored only a small picture, Phausis calculates the sharp one, and the colours can change a little. The button with the arrow and the line makes Phausis go to the next photo as soon as you give stars or a flag.</p>
 <p>A right click on the photo opens the same menu as in the gallery. Everything you do here, such as renaming, exporting or pasting settings, is done to the shown photo only, even if others are selected in the gallery. After <kbd>Delete</kbd> you see the next photo. Point at the top edge to see the buttons that minimize, maximize and close the window.</p>
 <figure><img src="pictures/en/large.jpg" width="1600" height="1000" alt="One photo over the whole window, with the filmstrip and the bar below"></figure>
 <h3>Filter and search</h3>
-<p>The row above the photos filters by stars, flag and edits. Under <b>More</b> you find camera, lens, ISO, date and file type. <b>All photos</b> searches all folders that you have opened in PixelLight, not only the present one. To add your whole collection, open its folder once and choose <b>Show all photos inside</b>. <kbd>Ctrl+F</kbd> searches in file names.</p>
+<p>The row above the photos filters by stars, flag and edits. Under <b>More</b> you find camera, lens, ISO, date and file type. <b>All photos</b> searches all folders that you have opened in Phausis, not only the present one. To add your whole collection, open its folder once and choose <b>Show all photos inside</b>. <kbd>Ctrl+F</kbd> searches in file names.</p>
 <h3>The sharpest of a series</h3>
 <p>Choose <b>Sharpness</b> under <b>Sort by</b>, and click <b>Calculate</b>. This helps to find the best one of several similar photos. It is only an order, not a judgement: a photo of fog comes behind one of leaves even when it is in focus.</p>
 <h3>Several photos at once</h3>
@@ -115,8 +115,8 @@
 <p>When the photos are sorted by <b>Time</b>, every day has a heading. Click it to select all photos of that day. <kbd>Ctrl</kbd>+click adds them to those already selected.</p>
 <figure><img src="pictures/en/selection.jpg" alt="The bar below the photos while three are selected" width="959" height="51"><figcaption>While several photos are selected, the bar below shows what you can do: copy settings, paste them, apply a preset, export, and end the selection.</figcaption></figure>
 <h3>Bursts as groups</h3>
-<p>Photos taken quickly one after the other fill the gallery. Switch on <b>Group bursts</b> above the photos, and PixelLight shows each burst as one photo with the number of its photos. It works when the photos are sorted by <b>Time</b>, and it takes at least three photos of one camera with at most one second from one to the next. You can choose a longer pause in the settings.</p>
-<p>Press <kbd>B</kbd> or click the number to open a group, and press <kbd>B</kbd> again to close it. On top of a closed group is a photo flagged as a pick, or else the one with the most stars. So open the group, go through it with the arrow keys, flag the best one and close it. If PixelLight has put photos together that do not belong together, right-click them and choose <b>Do not group these</b>. That lasts until you open another folder.</p>
+<p>Photos taken quickly one after the other fill the gallery. Switch on <b>Group bursts</b> above the photos, and Phausis shows each burst as one photo with the number of its photos. It works when the photos are sorted by <b>Time</b>, and it takes at least three photos of one camera with at most one second from one to the next. You can choose a longer pause in the settings.</p>
+<p>Press <kbd>B</kbd> or click the number to open a group, and press <kbd>B</kbd> again to close it. On top of a closed group is a photo flagged as a pick, or else the one with the most stars. So open the group, go through it with the arrow keys, flag the best one and close it. If Phausis has put photos together that do not belong together, right-click them and choose <b>Do not group these</b>. That lasts until you open another folder.</p>
 <p><b>Find the sharpest</b> in the same menu calculates the sharpness of the photos in the group and marks the sharpest one. Take it as a hint: a sharp background can count more than a face that is out of focus.</p>
 <p>With a closed group, pasting or resetting settings, presets and exporting apply to <b>all photos</b> of it. The bar below tells how many there are. Stars, flags, renaming, moving and deleting apply <b>only to the photo on top</b>. To do that with all photos, open the group and click its number.</p>
 <h3>Two photos side by side</h3>
@@ -127,7 +127,7 @@
 <h3>Renaming, moving and deleting</h3>
 <p>Right-click the selected photos:</p>
 <ul>
-<li><b>Rename…</b> (<kbd>F2</kbd>) gives several photos names made of the date, a place and a number. <kbd>Ctrl+Z</kbd> takes it back until you close PixelLight.</li>
+<li><b>Rename…</b> (<kbd>F2</kbd>) gives several photos names made of the date, a place and a number. <kbd>Ctrl+Z</kbd> takes it back until you close Phausis.</li>
 <li><b>Move to folder…</b> takes the edits and the camera’s JPEG along. When the folder is on another drive, the originals are deleted only after the copies have been checked. Moving can’t be undone, but you can move the photos back.</li>
 <li><b>Move to recycle bin…</b> (<kbd>Delete</kbd>) always asks first. You can restore everything from the recycle bin. Where there is none, as on most cards, the photo stays.</li>
 </ul>
@@ -144,8 +144,8 @@
 </ol>
 <figure><img src="pictures/en/import.jpg" width="1125" height="920" alt="The import window with the photos of one day, two of them without a tick"><figcaption>Two photos of this day have no tick and stay in the camera.</figcaption></figure>
 <h3>What counts as already imported</h3>
-<p>PixelLight offers only what is new. It remembers each file it has copied by name, size and time. So a photo that you have imported and then moved or deleted isn’t offered again. It also skips files that are already in the folder of their day.</p>
-<p>If you copied your photos in another way until now, click <b>Read my photos</b> once. PixelLight then looks through your folder and knows which photos you have. With <b>Mark as imported</b>, photos you don’t want at all are no longer offered.</p>
+<p>Phausis offers only what is new. It remembers each file it has copied by name, size and time. So a photo that you have imported and then moved or deleted isn’t offered again. It also skips files that are already in the folder of their day.</p>
+<p>If you copied your photos in another way until now, click <b>Read my photos</b> once. Phausis then looks through your folder and knows which photos you have. With <b>Mark as imported</b>, photos you don’t want at all are no longer offered.</p>
 <h3>Before you format the card</h3>
 <p>Each copy is read again and compared with what came from the camera, and nothing in the camera or on the card is changed or deleted. Nevertheless, <b>look at the imported photos before you format a card</b>, and check the number of files: videos are copied only when you switch it on, and other files never.</p>
 <p>The file names and the date a photo was taken stay the same. Only in a folder that you have chosen on Android does the “modified” date of the file become the day of copying.</p>
@@ -160,7 +160,7 @@
 <p>Most DNG files also have <b>Natural</b>: the same colours without the tone curve, so softer and with less contrast. Photos from the Pro mode of Samsung phones start with it.</p>
 <p class="tip">Choose the profile first, because it changes brightness and colours of the whole photo.</p>
 <h3 id="learn-look">Learning the look of your camera</h3>
-<p>PixelLight can learn the colours of your camera from your own raw photos, by comparing them with the pictures the camera stored in them. The photos are only read, and nothing leaves your computer.</p>
+<p>Phausis can learn the colours of your camera from your own raw photos, by comparing them with the pictures the camera stored in them. The photos are only read, and nothing leaves your computer.</p>
 <ol>
 <li>Choose <b>Learn the look of this camera…</b> at the end of the profile list, or open it in the settings under <b>General</b>.</li>
 <li>Choose a folder, then the camera and the picture style. At least 3 different scenes are needed, 10 or more are better: outdoors and indoors, blue sky, green plants, people, strong colours.</li>
@@ -199,7 +199,7 @@
 <h3>The same look for other photos</h3>
 <p>Press <kbd>Ctrl+C</kbd> on the finished photo, select others in the gallery and press <kbd>Ctrl+V</kbd>. Crop, turn and spots are left out. <kbd>Ctrl+Shift+V</kbd> lets you choose what is pasted.</p>
 <p>To keep a look for later, save it as a <b>preset</b>: click the bookmark at the top and choose <b>Save as preset…</b> there.</p>
-<p class="tip">Leave the white balance out of a preset, as PixelLight suggests. It belongs to the light of one photo.</p>
+<p class="tip">Leave the white balance out of a preset, as Phausis suggests. It belongs to the light of one photo.</p>
 <h3>Undo</h3>
 <p><kbd>Ctrl+Z</kbd> takes back one step after the other, <kbd>Ctrl+Y</kbd> repeats them. <b>Reset</b> at the top removes all edits, and undo brings them back.</p>
 <p>The clock beside undo (<kbd>Ctrl+H</kbd>) lists every step of the photo, the newest first. Click one to see the photo as it was then; the list stays open, so you can try several. Steps that were undone are grey. They are lost only when you change something. The last row is the original photo. “AI” marks the steps of an AI program.</p>
@@ -208,31 +208,31 @@
 <p>To send, print or publish a photo, export it with <kbd>Ctrl+E</kbd>. In the gallery this works for all selected photos together.</p>
 <figure class="dialog"><img src="pictures/en/export.jpg" width="575" height="548" alt="The export window with folder, size, file type and quality"></figure>
 <ul>
-<li><b>Folder:</b> the files go into a subfolder “Export” next to the photo, unless you choose another one. On an Android tablet they go into “Pictures/PixelLight”, and <b>Share</b> also hands them to another app.</li>
+<li><b>Folder:</b> the files go into a subfolder “Export” next to the photo, unless you choose another one. On an Android tablet they go into “Pictures/Phausis”, and <b>Share</b> also hands them to another app.</li>
 <li><b>Size:</b> <b>Full size</b> for printing. For sending, 2048 pixels are usually enough. The number is the longest side, and small photos are never enlarged.</li>
 <li><b>File type:</b> <b>JPEG</b> for nearly everything. <b>TIFF, 16-bit</b> only when you want to go on editing in another program, because these files are very large.</li>
-<li><b>Existing files:</b> with <b>Keep</b>, a second export gets the name “IMG_1234 (2).jpg”. With <b>Replace earlier exports</b>, PixelLight replaces only files that it has made itself and nobody has changed since.</li>
+<li><b>Existing files:</b> with <b>Keep</b>, a second export gets the name “IMG_1234 (2).jpg”. With <b>Replace earlier exports</b>, Phausis replaces only files that it has made itself and nobody has changed since.</li>
 </ul>
 <p>Exported photos have the colour space sRGB, which phones, browsers and photo labs expect.</p>
 
 <h2 id="screen">Colours on the screen</h2>
-<p><b>Automatic</b> asks the screen for its colours and is right for most. Choose <b>Standard (sRGB)</b> when photos look pale in PixelLight, and <b>Wide colours</b> when they look too colourful, with orange-red faces. The button with the screen is at the bottom right of the gallery, and the choice affects only what you see, never the exported photo.</p>
+<p><b>Automatic</b> asks the screen for its colours and is right for most. Choose <b>Standard (sRGB)</b> when photos look pale in Phausis, and <b>Wide colours</b> when they look too colourful, with orange-red faces. The button with the screen is at the bottom right of the gallery, and the choice affects only what you see, never the exported photo.</p>
 
 <h2 id="settings">Settings</h2>
 <p>Click the gear at the top right, or press <kbd>Ctrl+,</kbd>. Every change counts at once.</p>
 <ul>
 <li><b>General</b> has the language, the <a href="#updates">search for new versions</a>, the colours of the screen, the graphics chip if the computer has several, the order of the editor’s sections, <a href="#learn-look">the look of your camera</a> and full screen. In the layout for fingers, <b>Hold to grab</b> is there too: how long a finger rests on a slider, a point of the tone curve, the crop frame, a spot or the comparison line until it can move it finely. A finger that moves at once does not have to wait.</li>
-<li><b>Keys</b> shows what each key does. Click an action and press the key you would like. If another action already has it, PixelLight tells you which one and asks before it takes it away. You can set one key or all of them back to the default.</li>
+<li><b>Keys</b> shows what each key does. Click an action and press the key you would like. If another action already has it, Phausis tells you which one and asks before it takes it away. You can set one key or all of them back to the default.</li>
 <li><b>About</b> has the version, the licences and the photographers whose photos the camera looks were made from.</li>
 </ul>
 
 <h3 id="updates">New versions</h3>
-<p>An installed PixelLight asks you once whether it may look for new versions. A copy without this setting never looks. Until you say yes, it does not look by itself. After that it reads a small file from GitHub at most once a day and tells you when there is something newer. A button opens the page of the new version in your browser, and PixelLight never downloads or installs anything by itself.</p>
+<p>An installed Phausis asks you once whether it may look for new versions. A copy without this setting never looks. Until you say yes, it does not look by itself. After that it reads a small file from GitHub at most once a day and tells you when there is something newer. A button opens the page of the new version in your browser, and Phausis never downloads or installs anything by itself.</p>
 <p>The request contains no photos, names or settings. GitHub sees the internet address (IP address) of your connection, as with any web page. To turn it off, switch off <b>Look for new versions</b> in the settings under <b>General</b>. <b>Check now</b> beside it looks once, also when it is switched off.</p>
 
 <h2 id="ai">AI programs</h2>
-<p>An AI program on your computer can sort and edit your photos with PixelLight if it supports MCP, a common way of connecting such programs. <b>Nothing is connected until you do it yourself,</b> and then the AI program gets only the folders that you allow. The file <code>connect-ai-programs.txt</code> in the program folder explains the steps.</p>
-<p>Close the window of PixelLight before an AI program uses it: only one of them can work with your edits at a time. After that it can take up to two minutes until the window can be opened again.</p>
+<p>An AI program on your computer can sort and edit your photos with Phausis if it supports MCP, a common way of connecting such programs. <b>Nothing is connected until you do it yourself,</b> and then the AI program gets only the folders that you allow. The file <code>connect-ai-programs.txt</code> in the program folder explains the steps.</p>
+<p>Close the window of Phausis before an AI program uses it: only one of them can work with your edits at a time. After that it can take up to two minutes until the window can be opened again.</p>
 
 <h2 id="keys">Keys</h2>
 <p>These are the default keys. If you have changed some, the settings show yours.</p>
@@ -305,7 +305,7 @@
 </div>
 
 <h2 id="cameras">Which cameras work</h2>
-<p>PixelLight opens raw files with the endings CR2, CR3, NEF, ARW, ORF, ORI, PEF, RAF, RW2, RWL and DNG, but not those of every camera. The simplest test is to open a folder with your own photos. A photo that isn’t supported is marked with “Cannot be read” and isn’t changed.</p>
+<p>Phausis opens raw files with the endings CR2, CR3, NEF, ARW, ORF, ORI, PEF, RAF, RW2, RWL and DNG, but not those of every camera. The simplest test is to open a folder with your own photos. A photo that isn’t supported is marked with “Cannot be read” and isn’t changed.</p>
 <div class="table">
 <table class="cameras">
 <tr><th>Canon CR3</th><td>These 29 cameras: EOS R, Ra, RP, R1, R3, R5, R5 C, R5 Mark II, R6, R6 Mark II, R6 Mark III, R7, R8, R10, R50, R50 V, R100; EOS 90D, 250D (Rebel SL3, Kiss X10, 200D Mark II), 850D (Rebel T8i, Kiss X10i), EOS-1D X Mark III; EOS M50 (Kiss M), M50 Mark II (Kiss M2), M6 Mark II, M200; PowerShot G5 X Mark II, G7 X Mark III, SX70 HS, V1. Newer ones open with approximate colours, unless they store their files in a new way.</td></tr>
@@ -325,27 +325,27 @@
 <ul>
 <li><b>A look like the camera’s own JPEGs</b> exists for 12 cameras. It is well tested for the Canon EOS 77D and 800D, Sony α7 II and α7 III and the OM System OM-1. It is <b>provisional</b>, made from few photos, for the Canon EOS 700D, Sony α6300, α7 IV and α9 III and the Olympus E-M10 Mark II, E-M1 Mark II and E-M1 Mark III. The 77D and 800D have two looks: a photo taken with the picture style Neutral starts with “Neutral”, one with any other style with “Auto”.</li>
 <li><b>All other cameras</b> start with the profile <b>Built-in</b>. It uses the colour data of the camera model or of the file. The colours should be right, but the photo can look different from the camera’s JPEG.</li>
-<li><b>A camera that PixelLight doesn’t know</b> starts with the profile <b>Built-in (approximate)</b>, made from the other cameras of its maker, and a message says so. Its brightness and white balance are right, but its colours can be a little off.</li>
+<li><b>A camera that Phausis doesn’t know</b> starts with the profile <b>Built-in (approximate)</b>, made from the other cameras of its maker, and a message says so. Its brightness and white balance are right, but its colours can be a little off.</li>
 </ul>
 <h3>What has been tested</h3>
-<p>Thoroughly only the Canon EOS 77D, with more than a thousand photos. For the other cameras there were single sample files: for about 45 of the CR3 and NEF cameras, for about 50 with CR2, for 13 with PEF, for about 25 with RAF, for 23 with RW2 and RWL, and for a few with ARW and ORF. Of 16 more PEF cameras about 25 more with RAF and about 100 more with RW2 and RWL only the start of a file was read. With CR2, the EOS-1D X and some PowerShots such as the G3 X, G5 X and G9 X weren’t tried with a complete photo. Compact cameras such as the G7 X and G7 X Mark III need a lens correction that PixelLight doesn’t have, so their photos stay dark and bent towards the corners. Photos of Panasonic and Leica compact cameras are straight, but their corners can stay darker than in the camera’s JPEG.</p>
+<p>Thoroughly only the Canon EOS 77D, with more than a thousand photos. For the other cameras there were single sample files: for about 45 of the CR3 and NEF cameras, for about 50 with CR2, for 13 with PEF, for about 25 with RAF, for 23 with RW2 and RWL, and for a few with ARW and ORF. Of 16 more PEF cameras about 25 more with RAF and about 100 more with RW2 and RWL only the start of a file was read. With CR2, the EOS-1D X and some PowerShots such as the G3 X, G5 X and G9 X weren’t tried with a complete photo. Compact cameras such as the G7 X and G7 X Mark III need a lens correction that Phausis doesn’t have, so their photos stay dark and bent towards the corners. Photos of Panasonic and Leica compact cameras are straight, but their corners can stay darker than in the camera’s JPEG.</p>
 
 <h2 id="help">When something doesn’t work</h2>
 <h3>Windows warns about the installer</h3>
 <p>The installer isn’t signed, so Windows says that it protected your PC. Click <b>More info</b> and then <b>Run anyway</b>, but only if you got the file from someone you trust.</p>
-<h3>PixelLight doesn’t start</h3>
-<p>PixelLight needs 64-bit Windows 10 or 11 and a graphics card or chip with Vulkan. If a window says “PixelLight cannot start”, install the newest driver from the site of its maker (NVIDIA, AMD or Intel) and restart the computer. So far PixelLight has been tested only on an NVIDIA GeForce GTX 1080. If an AI program has just used PixelLight, close it and wait two minutes.</p>
+<h3>Phausis doesn’t start</h3>
+<p>Phausis needs 64-bit Windows 10 or 11 and a graphics card or chip with Vulkan. If a window says “Phausis cannot start”, install the newest driver from the site of its maker (NVIDIA, AMD or Intel) and restart the computer. So far Phausis has been tested only on an NVIDIA GeForce GTX 1080. If an AI program has just used Phausis, close it and wait two minutes.</p>
 <h3>A photo doesn’t open</h3>
 <p>See whether your camera is in the list <a href="#cameras">above</a>. If it is, and other photos of it open, the file is probably damaged: copy it from the card again. If none of them open, make a problem report with the photo, see below.</p>
 <h3>The camera doesn’t appear in the import</h3>
 <p>Is it switched on, with its Wi-Fi off? Close other programs that use the camera, such as EOS Utility. If that doesn’t help, put the card into a card reader.</p>
 <h3>Photos look less sharp than expected</h3>
-<p>With little graphics memory, PixelLight shows large photos without sharpening and noise reduction, and tells you so. Close other programs that use the graphics card.</p>
+<p>With little graphics memory, Phausis shows large photos without sharpening and noise reduction, and tells you so. Close other programs that use the graphics card.</p>
 <h3 id="report">Making a problem report</h3>
-<p>Did something go wrong, or did PixelLight close by itself? Click the <b>?</b> button at the top right, then <b>Problem report…</b>. PixelLight writes one ZIP file to the desktop. It contains notes of what the program did in its last starts, crash files if there are any, the settings, and data of the computer such as the graphics card. Your name, the name of the computer and your folders are replaced in the texts, but file names stay. Crash files can contain small parts of the program’s memory. If a certain photo makes trouble, you can add it too.</p>
-<p>Nothing of the report is sent. Look into the file if you like, then send it to the person you got PixelLight from, and write what you were doing when the problem came.</p>
+<p>Did something go wrong, or did Phausis close by itself? Click the <b>?</b> button at the top right, then <b>Problem report…</b>. Phausis writes one ZIP file to the desktop. It contains notes of what the program did in its last starts, crash files if there are any, the settings, and data of the computer such as the graphics card. Your name, the name of the computer and your folders are replaced in the texts, but file names stay. Crash files can contain small parts of the program’s memory. If a certain photo makes trouble, you can add it too.</p>
+<p>Nothing of the report is sent. Look into the file if you like, then send it to the person you got Phausis from, and write what you were doing when the problem came.</p>
 <h3>Where the settings are</h3>
-<p>In <code>%LOCALAPPDATA%\PixelLight</code>. Type this into the address line of Explorer. If you delete <code>settings.json</code> while PixelLight is closed, it starts with its original settings. Don’t delete the folders <code>edits</code>, <code>presets</code> and <code>looks</code>.</p>
+<p>In <code>%LOCALAPPDATA%\Phausis</code>. Type this into the address line of Explorer. If you delete <code>settings.json</code> while Phausis is closed, it starts with its original settings. Don’t delete the folders <code>edits</code>, <code>presets</code> and <code>looks</code>.</p>
 
 <h2 id="credits">Photos in this manual</h2>
 <p>The photos in the pictures come from raw.pixls.us, a collection of sample files. Their authors have released them under the licence <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>. Some have been edited for the pictures.</p>

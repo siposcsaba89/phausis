@@ -20,10 +20,10 @@ struct ExportTarget
 {
     std::filesystem::path folder;
     std::filesystem::path name; /// without extension
-    bool replace = false; /// only a file that PixelLight wrote and nobody has changed since
+    bool replace = false; /// only a file that Phausis wrote and nobody has changed since
 };
 
-/// The list of all PixelLight programs of this user.
+/// The list of all Phausis programs of this user.
 std::filesystem::path defaultExportList();
 
 /// Writes exported images and remembers which files it wrote. All other files count as foreign and are never replaced, so

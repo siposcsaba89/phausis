@@ -89,19 +89,19 @@ std::string helpText(const core::CommandInfo * command)
 {
     if (!command)
     {
-        std::string text = "Usage: pixellight-cli COMMAND [VALUE ...] [--option VALUE ...]\n\nCommands:\n";
+        std::string text = "Usage: phausis-cli COMMAND [VALUE ...] [--option VALUE ...]\n\nCommands:\n";
         for (const core::CommandInfo * info : allCommands())
             text += std::format("  {:<30}{}\n", info->name, info->description);
-        return text + "\n  --version                     shows the version of PixelLight\n\nFor every command:\n"
+        return text + "\n  --version                     shows the version of Phausis\n\nFor every command:\n"
             "  --help                        shows its options\n"
             "  --json                        writes the result as JSON\n"
             "  --output FILE                 writes the picture of render_preview to a new file, and those of preview_new_photos to a "
             "new folder\n"
             "\nEdits are saved next to the photo. Jobs live as long as the program, so a command that starts one waits for "
             "its end, and undo_group finds no change of an earlier call.\n"
-            "Exit codes: 0 done, 1 failed, 2 wrong use, 3 PixelLight is running in another process.\n";
+            "Exit codes: 0 done, 1 failed, 2 wrong use, 3 Phausis is running in another process.\n";
     }
-    std::string text = std::format("{}\n\nUsage: pixellight-cli {}", command->description, command->name);
+    std::string text = std::format("{}\n\nUsage: phausis-cli {}", command->description, command->name);
     const std::vector<Option> options = optionsOf(*command);
     text += requiredValues(options) + (options.empty() ? "\n" : " [--option VALUE ...]\n\n");
     for (const Option & option : options)

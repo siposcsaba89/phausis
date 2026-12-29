@@ -52,7 +52,7 @@ int runBackupCheck(Application & application, Script & script, const fs::path & 
     press("backup.back_up");
     report.check("the backup is written", waitFor("backup.written"), text(".dialog-title"));
     save("written");
-    const auto files = disk.fileNames(folder, "PixelLight-backup-");
+    const auto files = disk.fileNames(folder, "Phausis-backup-");
     chosen = files && files->size() == 1 ? folder / files->front() : folder;
     script.key(SDLK_RETURN);
     script.settle();

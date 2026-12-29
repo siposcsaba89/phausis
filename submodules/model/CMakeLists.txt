@@ -26,6 +26,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/look_library.h
     include/${PROJECT_NAME}/metadata.h
     include/${PROJECT_NAME}/photo.h
+    include/${PROJECT_NAME}/program_name.h
     include/${PROJECT_NAME}/render.h
     include/${PROJECT_NAME}/tone.h
 )

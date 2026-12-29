@@ -13,7 +13,7 @@ class PhotoCacheTest : public testing::Test
 {
 protected:
     PhotoCacheTest() :
-        folder(fs::temp_directory_path() / ("pixellight_cache_" +
+        folder(fs::temp_directory_path() / ("phausis_cache_" +
             std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))),
         file(folder / fs::path(u8"gyors\u00EDt\u00F3 \u0151") / "thumbnails.db")
     {

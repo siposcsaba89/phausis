@@ -151,7 +151,7 @@ std::string_view problemOf(core::EventType type)
     {
     case core::EventType::ProfileMissing: return "the colour profile of the edit is missing, the default one is used";
     case core::EventType::EditUnreadable: return "the saved edit could not be read";
-    case core::EventType::EditReadOnly: return "the edit was saved by a newer PixelLight and can only be viewed";
+    case core::EventType::EditReadOnly: return "the edit was saved by a newer Phausis and can only be viewed";
     case core::EventType::ExternalChange: return "another program has changed the saved edit";
     case core::EventType::SaveFailed: return "the edit could not be saved";
     case core::EventType::SaveRecovered: return "the edit could be saved now";

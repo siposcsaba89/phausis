@@ -10,6 +10,7 @@
 #include <set>
 #include <utility>
 #include <file_replacing.h>
+#include <model/program_name.h>
 #include "core/edit_files.h"
 #include "drive_copy.h"
 #include "exceptions.h"
@@ -52,7 +53,7 @@ struct NewPlaces
     fs::path new_subfolder; /// must be made for the JPEG, or empty
 };
 
-const std::string_view EDIT = ".pixellight.json", UNREADABLE_EDIT = ".pixellight.json.corrupt";
+const std::string UNREADABLE_EDIT = std::string(model::EDIT_ENDING) + ".corrupt";
 
 bool startsWith(const fs::path & name, const fs::path & start)
 {
@@ -230,12 +231,12 @@ model::Result<Companions> PhotoMover::findCompanions(const model::PhotoId & phot
     for (const fs::path & name : *names)
     {
         if (startsWith(name, own_name + UNREADABLE_EDIT) || isSameName(name, nameOfOld(own_name)) ||
-            isSameName(name, nameOfOld(own_name + EDIT)))
+            isSameName(name, nameOfOld(own_name + model::EDIT_ENDING)))
             result.files.push_back(folder / name);
         else if (!isSameName(name.extension(), ".xmp"))
         {
             if (isSameName(name.stem(), own_name) && !isSameName(name, own_name))
-                result.left.push_back({folder / name, "PixelLight does not know this kind of file"});
+                result.left.push_back({folder / name, "Phausis does not know this kind of file"});
         }
         else if (isSameName(name.stem(), own_name))
             result.files.push_back(folder / name);

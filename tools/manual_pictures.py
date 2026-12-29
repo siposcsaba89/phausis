@@ -4,7 +4,7 @@
 
 The photos are the ones in the credits of manual/en.html and hu.html. Each is looked for as "<number at raw.pixls.us>_*" in the folder,
 build/manual_photos when none is given, and downloaded into it when it is missing. Folders are visible in the pictures, so the photos are
-copied to \\Photos and \\Fotók on the drive of the repository, which must not exist before and are deleted afterwards. pixellight_dev has to
+copied to \\Photos and \\Fotók on the drive of the repository, which must not exist before and are deleted afterwards. phausis_dev has to
 be built (Release)."""
 
 import os
@@ -18,7 +18,7 @@ from html import unescape
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parent.parent
-PROGRAM = REPOSITORY / "build/clang-cl/clients/desktop/Release/pixellight_dev.exe"
+PROGRAM = REPOSITORY / "build/clang-cl/clients/desktop/Release/phausis_dev.exe"
 PHOTO = re.compile(r'<li data-photo="([^"]+)">.*?href="(https://raw\.pixls\.us/getfile\.php/(\d+)/[^"]+)"', re.S)
 FOLDER = {"en": "Photos", "hu": "Fotók"}
 

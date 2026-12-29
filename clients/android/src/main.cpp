@@ -17,7 +17,7 @@ namespace fs = std::filesystem;
 namespace
 {
 constexpr const char * SHARED_STORAGE = "/storage/emulated/0";
-constexpr const char * TEST_PHOTOS = "PixelLight-test/photos";
+constexpr const char * TEST_PHOTOS = "Phausis-test/photos";
 
 void useFolders(const fs::path & storage)
 {

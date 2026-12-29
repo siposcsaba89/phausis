@@ -286,7 +286,7 @@ void checkPhotos(Application & application, Script & script, Report & report, co
 
 void checkOtherDrive(Application & application, Script & script, Report & report, const fs::path & folder)
 {
-    const fs::path elsewhere = fs::canonical(fs::temp_directory_path()) / std::format("pixellight_other_drive_{}",
+    const fs::path elsewhere = fs::canonical(fs::temp_directory_path()) / std::format("phausis_other_drive_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
     if (isSamePath(elsewhere.root_path(), folder.root_path()))
         return;
@@ -318,7 +318,7 @@ void checkRecycleBin(Application & application, Script & script, Report & report
 {
     Gallery & gallery = application.gallery();
     Popup popup(application, script);
-    const fs::path broken = folder / "PixelLight test, can be deleted, damaged.CR2", small = folder / "PixelLight test, can be deleted.dng";
+    const fs::path broken = folder / "Phausis test, can be deleted, damaged.CR2", small = folder / "Phausis test, can be deleted.dng";
     std::ofstream(broken) << "test";
     fs::copy_file(folder.parent_path() / "tiny" / "small.dng", small);
     script.waitUntil([&] { return photoAt(gallery, small) >= 0 && photoAt(gallery, broken) >= 0; });

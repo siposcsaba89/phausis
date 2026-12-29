@@ -244,9 +244,9 @@ private:
         if (data)
             copy.data = std::move(*data);
         else if (is_same_as_original)
-            copy.note = "it was copied without a change, but PixelLight cannot read it as a photo: " + data.error().message;
+            copy.note = "it was copied without a change, but Phausis cannot read it as a photo: " + data.error().message;
         else if (copy.file->is_raw && !isPhotoName(name))
-            copy.note = "PixelLight does not know this kind of raw file";
+            copy.note = "Phausis does not know this kind of raw file";
         else
             return error(model::ErrorCode::Corrupt, std::format("{} arrived, but cannot be read as a photo: {}", toUtf8(name),
                 data.error().message));

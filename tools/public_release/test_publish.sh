@@ -79,12 +79,12 @@ start()
 
 publish()
 {
-    local folder=$root/$1-$2 name=PixelLight-$2-linux-x64.sh
-    [ "$1" = linux ] || name=PixelLight-$2-setup.exe
+    local folder=$root/$1-$2 name=Phausis-$2-linux-x64.sh
+    [ "$1" = linux ] || name=Phausis-$2-setup.exe
     mkdir -p "$folder"
     echo "$1 $2" > "$folder/$name"
     (cd "$folder" && sha256sum "$name" | sed 's/$/\r/' > "$name.sha256")
-    echo secret > "$folder/PixelLight-$2-debug-files.zip"
+    echo secret > "$folder/Phausis-$2-debug-files.zip"
     bash "$here/publish.sh" "$1" "$2" "$folder" >> "$root/said" 2>&1
 }
 
@@ -167,7 +167,7 @@ GITHUB_REPOSITORY=Owner/Public refused publish linux 1.0.0-beta.1
 GH_TOKEN='' refused publish linux 1.0.0-beta.1
 check test "$(cat "$FAKE/calls")" = "auth status --hostname github.com"
 rm "$FAKE/calls"
-echo "$(printf '0%.0s' {1..64})  x" > "$root/linux-1.0.0-beta.1/PixelLight-1.0.0-beta.1-linux-x64.sh.sha256"
+echo "$(printf '0%.0s' {1..64})  x" > "$root/linux-1.0.0-beta.1/Phausis-1.0.0-beta.1-linux-x64.sh.sha256"
 refused bash "$here/publish.sh" linux 1.0.0-beta.1 "$root/linux-1.0.0-beta.1" 2>/dev/null
 check test ! -e "$FAKE/calls"
 echo "Publishing works"

@@ -24,9 +24,9 @@ add_executable(${PROJECT_NAME}
     src/run.h
 )
 target_link_libraries(${PROJECT_NAME} PRIVATE cli_logic clients_common ::render ::rawio)
-add_file_properties(${PROJECT_NAME} "PixelLight command line")
+add_file_properties(${PROJECT_NAME} "Phausis command line")
 set_target_properties(${PROJECT_NAME} PROPERTIES
-    OUTPUT_NAME pixellight-cli
+    OUTPUT_NAME phausis-cli
     DEBUG_POSTFIX _d
     RELWITHDEBINFO_POSTFIX _rd
     FOLDER clients)
@@ -43,7 +43,7 @@ install(DIRECTORY ${LENSES} DESTINATION bin)
 if (BUILD_UNIT_TESTS)
     enable_testing()
     add_test(NAME cli_version COMMAND ${PROJECT_NAME} --version)
-    set_tests_properties(cli_version PROPERTIES PASS_REGULAR_EXPRESSION "pixellight-cli ${PIXELLIGHT_VERSION}")
+    set_tests_properties(cli_version PROPERTIES PASS_REGULAR_EXPRESSION "phausis-cli ${PHAUSIS_VERSION}")
     find_package(GTest CONFIG REQUIRED)
     include(GoogleTest)
     add_executable(cli_tests tests/test_call.cpp)

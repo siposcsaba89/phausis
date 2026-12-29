@@ -1,6 +1,6 @@
-# PixelLight
+# Phausis RAW
 
-PixelLight is a raw photo editor for Windows and Linux. You browse and rate your photos, develop them on the graphics card, and export them as JPEG or TIFF. It
+Phausis RAW is a RAW photo editor for Windows and Linux. You browse and rate your photos, develop them on the graphics card, and export them as JPEG or TIFF. It
 never changes the raw file. It reads the raw files of Canon, Nikon, Sony, Fujifilm, Olympus/OM System, Panasonic, Leica and Pentax, and DNG. The program and its
 manual are in English and Hungarian.
 
@@ -10,19 +10,19 @@ This repository has only the installers. The source code is not public.
 
 ## Download
 
-The [releases](https://github.com/siposcsaba89/pixellight-releases/releases) have the installers, the newest first.
+The [releases](https://github.com/siposcsaba89/phausis-releases/releases) have the installers, the newest first.
 
-**Windows 10 and 11, 64 bit:** `PixelLight-VERSION-setup.exe`. It needs no administrator rights.
+**Windows 10 and 11, 64 bit:** `Phausis-VERSION-setup.exe`. It needs no administrator rights.
 
 The installer isn't signed yet, so Windows SmartScreen warns about an unknown program. Compare the SHA-256 first, as described below. Then choose "More info" and
 "Run anyway".
 
-**Linux, 64 bit:** `PixelLight-VERSION-linux-x64.sh`, for Ubuntu 24.04 and distributions that are as new or newer (glibc 2.38, libstdc++ of GCC 14). Run it in a
+**Linux, 64 bit:** `Phausis-VERSION-linux-x64.sh`, for Ubuntu 24.04 and distributions that are as new or newer (glibc 2.38, libstdc++ of GCC 14). Run it in a
 terminal:
 
-    sh PixelLight-VERSION-linux-x64.sh
+    sh Phausis-VERSION-linux-x64.sh
 
-It installs for you alone, into `~/.local/opt/pixellight`. `sh ~/.local/opt/pixellight/uninstall.sh` removes it.
+It installs for you alone, into `~/.local/opt/phausis`. `sh ~/.local/opt/phausis/uninstall.sh` removes it.
 
 Both need a graphics driver with Vulkan 1.2. To update, run the new installer. Your edits and settings stay.
 
@@ -32,22 +32,22 @@ Each installer has a file with the same name and `.sha256`. The numbers have to 
 
 Windows, in PowerShell:
 
-    Get-FileHash PixelLight-VERSION-setup.exe
+    Get-FileHash Phausis-VERSION-setup.exe
 
 Linux, with both files in the same folder:
 
-    sha256sum -c PixelLight-VERSION-linux-x64.sh.sha256
+    sha256sum -c Phausis-VERSION-linux-x64.sh.sha256
 
 This shows that the download is complete and is the file of this page.
 
 ## Licence
 
-PixelLight is free to use on your own devices, also for paid photo work. You may not pass it on: send others the link to this page. The whole text is in
+Phausis is free to use on your own devices, also for paid photo work. You may not pass it on: send others the link to this page. The whole text is in
 [LICENCE.txt](LICENCE.txt), in Hungarian in [LICENCE.hu.txt](LICENCE.hu.txt). The parts made by others keep their own licences, which are installed with the program.
 
 ## Reporting a problem
 
-Open an [issue](https://github.com/siposcsaba89/pixellight-releases/issues), in English or Hungarian. Write the version, your system and graphics card, what you
+Open an [issue](https://github.com/siposcsaba89/phausis-releases/issues), in English or Hungarian. Write the version, your system and graphics card, what you
 did, and what happened.
 
 **Issues are public. Everybody can read them and download what you attach.** The program can make a problem report, a ZIP file on your desktop: the **?** button at the

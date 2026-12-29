@@ -1,4 +1,4 @@
-package com.pixellight.app;
+package app.phausis;
 
 import android.Manifest;
 import android.app.Notification;
@@ -25,8 +25,8 @@ import android.util.Log;
  */
 public class WorkService extends Service {
     static final int ASK_FOR_NOTIFICATIONS = 7002;
-    private static final String TAG = "PixelLight";
-    private static final String CANCEL = "com.pixellight.app.CANCEL_WORK";
+    private static final String TAG = "Phausis";
+    private static final String CANCEL = "app.phausis.CANCEL_WORK";
     private static final String JOB = "job";
     private static final String CHANNEL = "work";
     private static final int NOTICE = 1;
@@ -188,7 +188,7 @@ public class WorkService extends Service {
 
     private void stayAwake() {
         if (awake == null) {
-            awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PixelLight:work");
+            awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Phausis:work");
             awake.setReferenceCounted(false);
         }
         awake.acquire(AWAKE);

@@ -16,7 +16,7 @@ class ImportedFilesTest : public testing::Test
 {
 protected:
     ImportedFilesTest() :
-        folder(fs::temp_directory_path() / ("pixellight_imported_" +
+        folder(fs::temp_directory_path() / ("phausis_imported_" +
             std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))),
         file(folder / fs::path(u8"k\u00E9pek") / "imported.db")
     {

@@ -148,9 +148,9 @@ void checkLargeView(Application & application, Script & script, Report & report,
     report.check("the keys of the tools only explain why not", all_refuse, silent + window.notice());
     application.editor().dismissNotice();
     window.press(SDLK_4);
-    script.waitUntil([&] { return fs::exists(folder / "b.JPG.pixellight.json"); });
+    script.waitUntil([&] { return fs::exists(folder / "b.JPG.phausis.json"); });
     report.check("stars are saved beside it", application.editor().document()->mark().rating == 4 &&
-        fs::exists(folder / "b.JPG.pixellight.json") && !application.editor().document()->isEdited());
+        fs::exists(folder / "b.JPG.phausis.json") && !application.editor().document()->isEdited());
 
     window.press(SDLK_LEFT);
     const bool raw = application.editor().document()->photo().path.filename() == "a.CR2" && window.isVisible(".settings") &&
@@ -202,9 +202,9 @@ void checkGroups(Application & application, Script & script, Report & report, co
     script.settle();
     application.editor().dismissNotice();
     window.press(SDLK_V, SDL_KMOD_LCTRL);
-    script.waitUntil([&] { return fs::exists(folder / "pair.CR2.pixellight.json") && !window.notice().empty(); });
+    script.waitUntil([&] { return fs::exists(folder / "pair.CR2.phausis.json") && !window.notice().empty(); });
     report.check("pasting settings changes the raw photo and leaves out the JPEGs",
-        window.gallery().photos()[size_t(window.photo("pair.CR2"))].is_edited && !fs::exists(folder / "c.JPG.pixellight.json") &&
+        window.gallery().photos()[size_t(window.photo("pair.CR2"))].is_edited && !fs::exists(folder / "c.JPG.phausis.json") &&
         !window.gallery().photos()[size_t(window.photo("b.JPG"))].is_edited, window.notice());
     application.editor().dismissNotice();
 
@@ -236,8 +236,8 @@ void checkFileFunctions(Application & application, Script & script, Report & rep
     window.select("b.JPG");
     rename("d");
     report.check("another name is fine, and its stars go along", script.waitUntil([&] {
-        return fs::exists(folder / "d.JPG") && fs::exists(folder / "d.JPG.pixellight.json") && window.photo("d.JPG") >= 0;
-    }) && !fs::exists(folder / "b.JPG") && !fs::exists(folder / "b.JPG.pixellight.json") &&
+        return fs::exists(folder / "d.JPG") && fs::exists(folder / "d.JPG.phausis.json") && window.photo("d.JPG") >= 0;
+    }) && !fs::exists(folder / "b.JPG") && !fs::exists(folder / "b.JPG.phausis.json") &&
         window.gallery().photos()[size_t(window.photo("d.JPG"))].mark.rating == 4, window.notice());
 
     fs::copy_file(folder / "a.CR2", folder / "d.CR2");

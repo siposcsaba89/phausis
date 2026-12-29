@@ -14,7 +14,7 @@ namespace
 class Watching : public testing::Test
 {
 protected:
-    Watching() : folder(fs::canonical(fs::temp_directory_path()) / ("pixellight_watching_" + std::to_string(::getpid())))
+    Watching() : folder(fs::canonical(fs::temp_directory_path()) / ("phausis_watching_" + std::to_string(::getpid())))
     {
         fs::create_directories(folder / "trip" / "day");
     }

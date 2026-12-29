@@ -284,7 +284,7 @@ void promises(picked::PickedFiles & disk, const fs::path & folder, const fs::pat
     check("a name that Android changes is not left", !strange && names(disk, folder) == std::set<std::string>{"b.txt", "c.txt"}, answer(strange));
     const auto strange_name = disk.rename(folder / "b.txt", folder / "a:b?.txt");
     check("and not given", !strange_name && text("b.txt") == "b" && names(disk, folder).size() == 2, answer(strange_name));
-    for (const char8_t * name : {u8"\u0151rs\u00e9g \U0001F4F7.txt", u8".hidden", u8"no ending", u8"two.dots.CR2.pixellight.json.tmp", u8"100% #1&2.txt"})
+    for (const char8_t * name : {u8"\u0151rs\u00e9g \U0001F4F7.txt", u8".hidden", u8"no ending", u8"two.dots.CR2.phausis.json.tmp", u8"100% #1&2.txt"})
     {
         const auto written = put(name, "name");
         const auto renamed = disk.rename(folder / name, folder / (fs::path(name) += "2"));
@@ -445,7 +445,7 @@ void pickedAfterKill(const fs::path & folder)
     const auto picture = disk->read(folder / "kill.jpg");
     check("the export is whole", picture == OLD || picture == NEW, picture ? std::to_string(picture->size()) + " bytes" : answer(picture));
     check("nothing old is left", std::ranges::none_of(names(*disk, folder), [](const std::string & name) {
-        return name.ends_with(".pixellight-old") || name.ends_with(".json.tmp");
+        return name.ends_with(".phausis-old") || name.ends_with(".json.tmp");
     }), "looked");
 }
 
@@ -499,7 +499,7 @@ void pickedImportAfterKill(const fs::path & card, const fs::path & folder)
     for (const auto & [name, file] : filesBelow(*disk, folder))
     {
         left += name + " ";
-        if (!name.ends_with(".pixellight-copying"))
+        if (!name.ends_with(".phausis-copying"))
             is_whole = is_whole && originals.contains(name) && contentOf(*disk, file) == contentOf(*disk, originals.at(name));
     }
     report("  left: {}", left);

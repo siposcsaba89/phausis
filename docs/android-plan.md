@@ -1,4 +1,4 @@
-# Plan: PixelLight on Android tablets
+# Plan: Phausis on Android tablets
 
 Written on 2026-12-28 and changed after two reviews on the same day. Done so far: A1 except for the card reader, A2, A3, A4, E1a and a part
 of E1b. A5 is measured from the cable, but not inside the app, because the tablet refused the installation. The core runs on the tablet. See
@@ -6,7 +6,7 @@ of E1b. A5 is measured from the cable, but not inside the app, because the table
 
 ## Goal
 
-PixelLight opens, develops and sorts raw photos on an Android tablet, with an interface made for fingers. The photos come from a camera, a card or
+Phausis opens, develops and sorts raw photos on an Android tablet, with an interface made for fingers. The photos come from a camera, a card or
 the tablet itself. It gives the same pictures as on the desktop and is careful with the battery.
 
 Tablets come first. A phone version comes later and gets its own layout.
@@ -110,7 +110,7 @@ The first three have a test before the decision. The fourth is answered in B3a a
    rounding, as Intel and NVIDIA have shown, so the comparison allows a small difference, and larger ones are looked at.
 2. **Is it fast enough?** Opening a photo and moving a slider at the full size of the screen, also after some minutes, when the tablet is warm.
    From the cable with the screen off: opening yes, the slider only at half the size. To be repeated in the app.
-3. **Does the memory suffice?** The largest photo that PixelLight supports and an export, with 8 GB for everything. Android ends programs that take too much.
+3. **Does the memory suffice?** The largest photo that Phausis supports and an export, with 8 GB for everything. Android ends programs that take too much.
    From the cable yes, also with 102 MP. Whether Android lets an app take that much is open.
 4. **How do we get at the photos?** See below.
 
@@ -189,7 +189,7 @@ A reader needs only three things: the size, a piece from any place, and a name f
 
 ### Raw files of phones
 
-PixelLight opens DNG files with an ordinary Bayer pattern, and since E1a linear ones with finished colours (`dng_photo.cpp`). Samsung's Expert RAW saves finished colours for each pixel
+Phausis opens DNG files with an ordinary Bayer pattern, and since E1a linear ones with finished colours (`dng_photo.cpp`). Samsung's Expert RAW saves finished colours for each pixel
 ([linear DNG with 16 bits](https://www.samsung.com/ca/support/mobile-devices/professional-photography-with-galaxy-expert-raw-app/)), on newer phones
 [compressed with JPEG XL](https://r2.community.samsung.com/t5/CamCyclopedia/JPEG-XL-Image-Codec/ba-p/15356525). **Neither kind was
 tried with a file of a phone.** What the Pro mode saves, and whether the tablet saves raw files at all, is not confirmed. Sample files decide it. Three packages, all for the desktop too:
@@ -219,7 +219,7 @@ thumbnails, in two sizes.
 **Separate:** the RML documents and their sizes, the arrangement of the panels, and the code that turns gestures into the same actions.
 
 - **The input decides, not the device.** A tablet with keyboard and mouse can use the desktop layout, a Windows laptop with a touchscreen the touch
-  one. PixelLight chooses by itself at the start, and a setting changes it from the next start on, as with the graphics chip.
+  one. Phausis chooses by itself at the start, and a setting changes it from the next start on, as with the graphics chip.
 - **What both documents must offer** is written down before the second one is made: the ids and names that `Ui`, the dialogs and the checks use. Then the same
   checks run with either layout.
 - **One list of actions.** Both layouts use `logic/actions.h`. A test names every action that a layout does not offer, so nothing is forgotten.
@@ -313,7 +313,7 @@ The libraries were installed into `E:\vcpkg` with this, from a folder without a 
 ```sh
 vcpkg install eigen3 nlohmann-json spirv-headers "libjpeg-turbo[turbojpeg]" dng-sdk rmlui "sdl3[core]" "spdlog[core]" sqlite3 volk \
     vulkan-headers vulkan-memory-allocator zlib gtest --triplet=arm64-android31-pixellight --host-triplet=x64-windows \
-    --overlay-triplets=<PixelLight>/triplets --overlay-ports=<vcpkg_custom_ports>/ports \
+    --overlay-triplets=<Phausis>/triplets --overlay-ports=<vcpkg_custom_ports>/ports \
     --clean-buildtrees-after-build --clean-packages-after-build
 ```
 
@@ -333,10 +333,10 @@ vcpkg install eigen3 nlohmann-json spirv-headers "libjpeg-turbo[turbojpeg]" dng-
 
 ### Running the tests on a tablet
 
-Everything lies in `/data/local/tmp/pixellight`, where programs started over the cable may write and run. USB debugging must be on. In Git Bash, set
+Everything lies in `/data/local/tmp/phausis`, where programs started over the cable may write and run. USB debugging must be on. In Git Bash, set
 `MSYS_NO_PATHCONV=1`, or it changes the paths of the tablet.
 
-1. Remove the debug information of each `*_tests` and of `pixellight-cli` with `llvm-strip` of the NDK (295 MB become 11), copy them to `bin` with
+1. Remove the debug information of each `*_tests` and of `phausis-cli` with `llvm-strip` of the NDK (295 MB become 11), copy them to `bin` with
    `adb push` and make them executable.
 2. Copy `profiles` and `lenses` to `bin`, beside the programs.
 3. Some tests read files of the repository, whose path on the building computer is compiled in. On the tablet a path like `D:/Projects/PixelLight` is
@@ -344,7 +344,7 @@ Everything lies in `/data/local/tmp/pixellight`, where programs started over the
 4. `HOME` is not writable there, so start each program like this:
 
 ```sh
-cd /data/local/tmp/pixellight && mkdir -p tmp home
+cd /data/local/tmp/phausis && mkdir -p tmp home
 export TMPDIR=$PWD/tmp HOME=$PWD/home XDG_DATA_HOME=$PWD/home/data XDG_CACHE_HOME=$PWD/home/cache XDG_CONFIG_HOME=$PWD/home/config
 bin/core_tests
 ```
@@ -357,13 +357,13 @@ To compare pictures, export the same photos on both as TIFF with 16 bits. JPEG h
 
 ### Measuring on a tablet
 
-`clients/android_measure` measures the core. It is one program for the cable, `pixellight-measure`, and the activity `MeasureActivity` inside the app, with the
+`clients/android_measure` measures the core. It is one program for the cable, `phausis-measure`, and the activity `MeasureActivity` inside the app, with the
 same commands. It is built with the preset for Android and never on a desktop. `clients/android/build_app.sh` packs it, see [The window on Android](#the-window-on-android).
 
 ```sh
-adb push <photos> /sdcard/PixelLight-test/
-adb shell "am start -n com.pixellight.app/com.pixellight.measure.MeasureActivity --ei sample 500 --es commands 'open 5 /sdcard/PixelLight-test/a.ARW ; steady 10 0 /sdcard/PixelLight-test/a.ARW'"
-adb exec-out run-as com.pixellight.app cat files/results.txt
+adb push <photos> /sdcard/Phausis-test/
+adb shell "am start -n app.phausis/app.phausis.measure.MeasureActivity --ei sample 500 --es commands 'open 5 /sdcard/Phausis-test/a.ARW ; steady 10 0 /sdcard/Phausis-test/a.ARW'"
+adb exec-out run-as app.phausis cat files/results.txt
 ```
 
 | Command | What it does |
@@ -375,17 +375,17 @@ adb exec-out run-as com.pixellight.app cat files/results.txt
 | `hold SECONDS FILES` | Opens the photos and keeps the last one, to read the memory meanwhile |
 | `images`, `limit MB` | Reserves very large images; lets the program have only so much more memory |
 | `files SHARED OWN`, `folder N PARENT`, `watch SECONDS FOLDER` | The core's own functions for files, in new folders below the ones given |
-| `cli WORDS` | A command of `pixellight-cli` |
+| `cli WORDS` | A command of `phausis-cli` |
 
 Next to `results.txt` lie `samples.csv` with the memory, the battery and the thermal status, and `exits.txt`, which says how Android ended the app before.
 
 ### The trial of picked folders
 
-Built, tried on the emulator and by the owner in an empty folder of the tablet. Open: `DCIM/Camera`, a card and a USB drive. Without commands `MeasureActivity` shows a page for the finger, in Hungarian. **A long press on the icon of PixelLight offers it as
+Built, tried on the emulator and by the owner in an empty folder of the tablet. Open: `DCIM/Camera`, a card and a USB drive. Without commands `MeasureActivity` shows a page for the finger, in Hungarian. **A long press on the icon of Phausis offers it as
 "Mappák próbája".** It is a task of its own beside the window. The results stand on the page and in `files/folder_trial.txt`:
 
 ```sh
-adb exec-out run-as com.pixellight.app cat files/folder_trial.txt
+adb exec-out run-as app.phausis cat files/folder_trial.txt
 ```
 
 | Button | What it measures |
@@ -399,7 +399,7 @@ adb exec-out run-as com.pixellight.app cat files/folder_trial.txt
 | 7. Listázási módok összehasonlítása | The ways to list, five times each, in the picked folder and in the 1,000 files of button 4. It works without the permission for all files, and proves the ways with paths only without it |
 
 **The owner's files are safe by construction.** Only `TestFolder` writes, renames and deletes. It takes names, not documents, and finds them in its own folder
-`PixelLight-proba-<mark>`. Each name must begin with the mark, which is random for each installation. A folder is deleted only when a new list of it is empty. Below `DCIM` and
+`Phausis-proba-<mark>`. Each name must begin with the mark, which is random for each installation. A folder is deleted only when a new list of it is empty. Below `DCIM` and
 outside of Android's own storage it refuses to work. The results name no file or folder of the owner.
 
 **What the emulator showed** (Android 16; the internal storage and a virtual card with vfat behave the same, with and without the permission for all files):
@@ -428,7 +428,7 @@ Repair before reading or saving, when a list shows `.new` or `.old`:
 | No `x`, `x.new` missing or not complete, `x.old` | Rename `x.old` to `x`, then delete `x.new` |
 | Only an `x.new` that is not complete | The very first save was cut off. Delete it |
 
-PixelLight does it more simply and needs no mark: a temporary file is never read, only the old one gets its name back (`core/src/file_replacing.cpp`). Between 2 and 3 other programs, such as the desktop on a synchronised folder, see no `x` for a moment.
+Phausis does it more simply and needs no mark: a temporary file is never read, only the old one gets its name back (`core/src/file_replacing.cpp`). Between 2 and 3 other programs, such as the desktop on a synchronised folder, see no `x` for a moment.
 A kill does not show what a power cut or a pulled drive does: `fsync` reaches the content, but nothing reaches the renames.
 
 | | Emulator, internal | Emulator, card | Tablet, internal | Tablet, `DCIM/Camera` | Tablet, card | Tablet, USB drive |
@@ -510,21 +510,21 @@ The first use of a kernel costs up to 0.3 s for its compilation.
 
 ## The window on Android
 
-`clients/android` makes the app `com.pixellight.app` from `clients/desktop`. SDL's Java files come from the source of the same SDL version that vcpkg has built,
+`clients/android` makes the app `app.phausis` from `clients/desktop`. SDL's Java files come from the source of the same SDL version that vcpkg has built,
 because SDL refuses to start with others. After `cmake` has configured the folder, this builds what is missing and packs it:
 
 ```sh
 sh clients/android/build_app.sh <repository>/build/release-android E:/tools/android-debug-key
 ```
 
-**To give away** there is a second variant, in `app-release/PixelLight.apk`:
+**To give away** there is a second variant, in `app-release/Phausis.apk`:
 
 ```sh
-export PIXELLIGHT_KEY_FILE=... PIXELLIGHT_KEY_ALIAS=... PIXELLIGHT_KEY_PASSWORD_FILE=...
+export PHAUSIS_KEY_FILE=... PHAUSIS_KEY_ALIAS=... PHAUSIS_KEY_PASSWORD_FILE=...
 sh clients/android/build_app.sh --release <repository>/build/release-android
 ```
 
-- `PIXELLIGHT_KEY_PASSWORD` can hold the password instead of a file. The version is set when configuring, `-DPIXELLIGHT_VERSION=1.0.0-beta.1`.
+- `PHAUSIS_KEY_PASSWORD` can hold the password instead of a file. The version is set when configuring, `-DPHAUSIS_VERSION=1.0.0-beta.1`.
 - It has no measuring program, cannot be debugged and takes no arguments from other programs. In the manifest, `development` marks what is left out.
 - **Every update needs the same key.** With another one Android refuses it, and removing the app first loses the settings, the catalogue and the edits that are not beside their photos.
 - `--release` refuses a version that is no beta or final one and an app that can be debugged. With the fingerprint of the permanent key in `clients/android/release-key.sha256` it
@@ -540,7 +540,7 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
 - The rest is the manual 3.0, lenses 0.6, fonts 0.4, licences 0.2, everything else 0.2. Unused code was removed before too (`--gc-sections`).
 - **Not done, because it gains little:** joining equal functions (0.2 MB, and crash reports would name the wrong one), R8 (less than 0.06 MB). An uncompressed library
   (`extractNativeLibs="false"`) makes the download 10 MB larger.
-- **Installing** on the owner's tablet: copy `app/PixelLight.apk` to `/sdcard/PixelLight-test` and tap it in the file manager. `adb install` is refused there.
+- **Installing** on the owner's tablet: copy `app/Phausis.apk` to `/sdcard/Phausis-test` and tap it in the file manager. `adb install` is refused there.
 - **Version:** the script gives the library the number of GitVersion, such as `1.0.0-alpha.647`, and `versionName` is what the library shows. With changed tracked files,
   or without GitVersion (`dotnet tool restore` installs it), it is the daily name, such as `0.0.0-dev (1857360)`. Two branches with as many commits have the same number.
 - **`versionCode`** is the time of packing in minutes since 1970. Android refuses to install a smaller one over a larger one, and removing the app first would lose the
@@ -549,7 +549,7 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
   They go into the package with `jar`: `aapt2` writes `\` into their names on Windows, and Android does not find them.
 - **The window** comes and goes with the app. `Graphics::leaveWindow()` gives it back, and the next frame opens it again. Its size is the one SDL tells,
   because the driver may still tell the old one after the tablet was turned.
-- **The bars of Android** are dark with light buttons, also when Android itself is light. The theme `PixelLight` (`app/res/values/styles.xml`) says so, and `darkenBars()` says
+- **The bars of Android** are dark with light buttons, also when Android itself is light. The theme `Phausis` (`app/res/values/styles.xml`) says so, and `darkenBars()` says
   it again whenever the window comes back or turns. The colour of the bars, the window behind them and our own layout are all set to the
   dark ground, although plain Android 16 ignores the first. Android's own layer for contrast behind the three buttons is off. On the owner's tablet the bar had turned white. An
   emulator with plain Android 16 never showed that, only the layer, which was dark there. So the cause is not proven; HyperOS probably chose the colour itself. With this change the
@@ -576,7 +576,7 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
 
 ### Other programs, and long work
 
-- **Exports** go to `Pictures/PixelLight` unless the user chooses another folder. Android allows this without any permission, but only for files that end like pictures, also while they are written:
+- **Exports** go to `Pictures/Phausis` unless the user chooses another folder. Android allows this without any permission, but only for files that end like pictures, also while they are written:
   `PickedFiles::temporaryName()` names them `.photo.jpg.<number>.tmp.jpg` there. Hidden files do not appear in galleries. Finished ones are given to the media scanner; in a picked folder Android does it itself.
 - **Sharing** (`SharedFiles.java`): each shared file gets an address with a random number. The provider looks the number up in its own list and never takes a path from an address. It gives only reading, only
   for the program that the user chose, for a week, and not when size or date of the file have changed. At most 500 at once.
@@ -603,7 +603,7 @@ twice in the real app; at least 1.35 GB of the tablet stayed available. Android 
 ## Little memory, and leaving the program
 
 - **Android hardly warns any more.** Since Android 14 a program gets `onTrimMemory` only when its window disappears and when it is in the background. Android 17 also limits the
-  memory of each program. So PixelLight looks at `MemAvailable` itself (`system::spareMemory()`, 512 MB less than Android says) and does not wait for a warning.
+  memory of each program. So Phausis looks at `MemAvailable` itself (`system::spareMemory()`, 512 MB less than Android says) and does not wait for a warning.
 - **In front,** `MemoryTasks` gives back in steps (`reliefFor()`): prepared photos, kept pictures, kept noise reduction, other photos. Never edits or the visible picture.
 - **Before each heavy step** the renderer asks whether the memory is there (`Scheduler::makeRoom()`) and gives back the same things first. When it is still not enough, the screen
   shows the photo without noise reduction and sharpening, with the notice for it. An export fails with a message instead.
@@ -631,7 +631,7 @@ shown without noise reduction, and its export failed with the message and left n
 
 ## What A5 found
 
-Measured on 2026-12-28 with `pixellight-measure`, **started over the cable, with the screen off and locked**. The installation of the app was refused with
+Measured on 2026-12-28 with `phausis-measure`, **started over the cable, with the screen off and locked**. The installation of the app was refused with
 `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. An app in the foreground gets other clocks and less memory, so times and memory have to be repeated in it.
 During the measurements the two fast cores stayed at 1.0 GHz. The clock of the graphics chip cannot be read.
 
@@ -697,7 +697,7 @@ full size takes 32 ms instead of 37 (3 times each).
 the cable was charging it.
 
 **Memory** in MB, the peak of the program with its graphics memory: 592 (R6), 841 (7M4), 2181 (GFX100S), an export of the GFX100S 2162. About 3540 were free
-before. Three photos in a row give the memory back each time. With less address space PixelLight leaves out the noise reduction or ends with "not enough graphics
+before. Three photos in a row give the memory back each time. With less address space Phausis leaves out the noise reduction or ends with "not enough graphics
 memory"; only with 300 MB more than at the start did a library of Android end the program. **Not tried:** a large photo on the screen while another one is exported, about 4 GB by estimate.
 
 **Files in the shared storage**, with the functions of the core:
@@ -731,7 +731,7 @@ reader and the permission of an app were not tried.
 |---|---|
 | The driver has errors with our kernels | A4 found three and they are repaired. A fourth, found in A5, was an error of ours and is repaired. Another chip or a new driver can have others: the GPU tests and the comparison of 16-bit pictures run again there |
 | Google Play refuses the permission for all files | Direct download first, picked folders for the store |
-| The same photo is edited on two devices | As today: PixelLight does not overwrite an edit that it has not read. The other one is shown, and its own becomes a step to undo. A second edit file made by a synchronising program is never deleted |
+| The same photo is edited on two devices | As today: Phausis does not overwrite an edit that it has not read. The other one is shown, and its own becomes a step to undo. A second edit file made by a synchronising program is never deleted |
 | Exports fail on cards and shared storage, because they may know neither `renameat2` without replacing nor hard links | The shared storage of the tablet knows `renameat2` (A5). Cards are open until B3a, and older versions of Android were not tried |
 | Some code only fails while it runs, because it was never used on this system | The unit tests pass on the tablet. The window follows in B1 |
 | Two layouts drift apart | One list of actions and the test for it |

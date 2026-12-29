@@ -111,7 +111,7 @@ void checkXmpFiles(Application & application, Script & script, Report & report, 
     script.waitUntil(has_no_marks);
     script.settle();
     report.check("a change of an XMP file is seen, also for a loaded photo, and so is its end", is_changed &&
-        has_no_marks() && !fs::exists(folder / "b.CR2.pixellight.json"));
+        has_no_marks() && !fs::exists(folder / "b.CR2.phausis.json"));
 }
 
 void checkFilters(Application & application, Script & script, Report & report, const Filtering & window)
@@ -156,7 +156,7 @@ void checkCatalogue(Application & application, Script & script, Report & report,
     const fs::path other = folder.parent_path() / "filter check 2";
     fs::create_directories(other);
     fs::rename(folder / "d.CR2", other / "d.CR2");
-    std::ofstream(folder / "c.CR2.pixellight.json") << std::ifstream(folder / "a.CR2.pixellight.json").rdbuf();
+    std::ofstream(folder / "c.CR2.phausis.json") << std::ifstream(folder / "a.CR2.phausis.json").rdbuf();
     script.waitUntil([&] {
         return window.names() == "abc" && window.gallery().photos()[size_t(window.gallery().shown().back())].mark.rating == 4;
     });

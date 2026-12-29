@@ -13,7 +13,7 @@ namespace cli
 inline constexpr std::string_view LIST_MCP_FOLDERS = "mcp_folders", ALLOW_MCP_FOLDER = "mcp_allow",
     REMOVE_MCP_FOLDER = "mcp_remove";
 
-/// It needs no photos and works while another PixelLight program runs.
+/// It needs no photos and works while another Phausis program runs.
 inline constexpr std::string_view PROBLEM_REPORT = "problem_report";
 
 /// Not for AI programs: a backup has private data, and restoring brings in the files of anybody.
