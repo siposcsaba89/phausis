@@ -82,6 +82,9 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - Two very dark Canon photos got 0.2 to 0.4 Delta E worse with the camera look than with the built-in colours.
 
 ## Longer term
+- **Compare the code with open source again before it is opened or sold.** On 2026-12-29 ScanCode found no unknown licence. SCANOSS
+  has suspended its free service. A comparison of fingerprints with darktable, RawTherapee, ART, LibRaw, rawspeed, RapidRAW, Lensfun and
+  RmlUi found only the parts that are in CREDITS.md. It does not find code that was rewritten, or that comes from other projects.
 - **Stars in XMP files** (agreed on 2026-12-29, after beta 2): a setting "Also save stars to XMP files", off at first, so that Lightroom, darktable and others see
   the stars given here. Change only the stars and keep everything else in the file. Decide what to do with both names, `IMG_1234.xmp` (Lightroom) and
   `IMG_1234.CR2.xmp` (darktable). It writes files of other programs, so it needs tests and a review. Ask the test photographers whether they need it.

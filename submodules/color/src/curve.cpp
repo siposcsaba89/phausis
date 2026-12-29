@@ -1,3 +1,6 @@
+// The default tone curve and the spline come from dng_render.cpp and dng_spline.cpp of the Adobe DNG SDK, changed.
+// Copyright 2006-2019 Adobe Systems Incorporated. All Rights Reserved. Used under the DNG SDK License Agreement.
+
 #include "color/curve.h"
 
 #include <algorithm>

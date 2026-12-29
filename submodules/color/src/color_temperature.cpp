@@ -1,3 +1,6 @@
+// The conversions come from dng_temperature.cpp of the Adobe DNG SDK, changed.
+// Copyright 2006-2019 Adobe Systems Incorporated. All Rights Reserved. Used under the DNG SDK License Agreement.
+
 #include "color/color_temperature.h"
 
 #include <cmath>
@@ -66,7 +69,6 @@ ColorTemperature::ColorTemperature(const Eigen::Vector2f & chromaticity_white_co
 }
 
 
-//code from adobe dng, dng_temperature.cpp, line 74
 void ColorTemperature::setXyWhite(const Eigen::Vector2f & chromaticity_white_coord)
 {
     // Convert to uv space.
@@ -139,7 +141,6 @@ void ColorTemperature::setXyWhite(const Eigen::Vector2f & chromaticity_white_coo
     }
 }
 
-//code from adobe dng sdk, dng_temperature, line 178
 Eigen::Vector2f ColorTemperature::xyWite() const
 {
     // Find inverse temperature to use as index.
