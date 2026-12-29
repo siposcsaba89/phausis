@@ -12,6 +12,7 @@
 .mark-key.on { background-color: var(--accent); color: #1d1206; }
 .mark-key.reject.on { background-color: var(--problem); }
 .star-key { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 64dp; height: 56dp; border-radius: 14dp; color: var(--text-soft); }
+.column .star-key { flex-shrink: 1; min-height: 44dp; }
 .star-key icon { display: none; width: 28dp; height: 28dp; }
 .star-key icon.hollow { display: block; }
 .star-key.on icon { display: block; color: var(--accent); }
@@ -24,15 +25,19 @@
 
 #large-top { height: auto; justify-content: center; pointer-events: none; }
 #large-top .badge { margin-top: 10dp; }
-.line-below { display: flex; align-items: center; flex-shrink: 0; height: 32dp; line-height: 32dp; padding: 0 16dp; gap: 14dp; font-size: 14dp; white-space: nowrap; overflow: hidden; }
+.line-below { display: flex; align-items: center; flex-shrink: 0; height: 48dp; line-height: 48dp; padding: 0 10dp 0 16dp; gap: 14dp; font-size: 14dp; white-space: nowrap; overflow: hidden; }
 .line-below > * { flex-shrink: 0; }
 .line-below .changed { width: 14dp; height: 14dp; color: var(--accent); }
 .line-below .in-group { color: #a9c4de; }
 .line-below .in-group icon { width: 14dp; height: 14dp; margin-right: 6dp; position: relative; top: -1dp; }
-#large .line-below .details { display: block; flex: 1 1 0; min-width: 0; height: 32dp; line-height: 32dp; font-size: 14dp; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
-#film-edge, #film-edge:hover, #film-edge:active { height: 32dp; margin-bottom: 0; border-top-width: 0; }
-.line-below .grip { position: absolute; left: 50%; top: 3dp; width: 44dp; height: 4dp; margin-left: -22dp; border-radius: 2dp; background-color: var(--text-dim); }
-.line-below:active .grip { background-color: var(--accent); }
+#large .line-below .details { display: block; flex: 1 1 0; min-width: 0; height: 48dp; line-height: 48dp; font-size: 14dp; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
+.film-size icon { width: 14dp; height: 14dp; }
+.film-size icon.large { width: 22dp; height: 22dp; }
+#large .film-size { display: flex; }
+.film-size .range { width: 170dp; margin: 0 12dp; }
+.film-size .range, .film-size .range input, .film-size .range slidertrack { height: 48dp; }
+.film-size .range sliderbar { width: 22dp; height: 22dp; margin-top: 13dp; border-radius: 11dp; }
+.film-size .range .rail { top: 22dp; }
 
 .marked { position: absolute; left: 50%; bottom: 18dp; width: 330dp; margin-left: -165dp; box-sizing: border-box; height: 64dp; display: flex; align-items: center; padding: 0 6dp 0 8dp; border: 1dp var(--accent); border-radius: 14dp; background-color: #29292df4; }
 .marked thumbnail { flex-shrink: 0; width: 66dp; height: 46dp; }

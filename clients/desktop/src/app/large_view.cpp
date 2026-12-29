@@ -19,7 +19,8 @@ namespace desktop
 namespace
 {
 constexpr std::chrono::milliseconds MARKED_STAYS(3500);
-constexpr float SMALLEST_STRIP = 52.0f, LARGEST_STRIP = 240.0f; /// dp
+constexpr float HIGHEST_STRIP = 0.4f; /// of the window
+constexpr float FILM_STEP = 5.0f; /// of the slider
 constexpr ShownPhoto::Place PLACE{gpu::PictureSide::Large, gpu::PictureSide::LargeDetail, model::ViewId{6}};
 }
 
@@ -180,7 +181,8 @@ void LargeView::prepare()
     askForPreviews();
     m_shown.take();
     keepWhole();
-    m_filmstrip.setHeight(filmstripHeight());
+    const float highest = float(m_shared.ui.context().GetDimensions().y) * HIGHEST_STRIP;
+    m_filmstrip.setHeight(std::round(std::min(filmHeight() * m_shared.ui.context().GetDensityIndependentPixelRatio(), highest)));
 }
 
 void LargeView::keepWhole()
@@ -294,34 +296,22 @@ bool LargeView::isUpright() const
     return window.y > window.x;
 }
 
-float LargeView::filmstripHeight() const
+float LargeView::filmHeight() const
 {
-    const float dp = m_shared.ui.context().GetDensityIndependentPixelRatio(), window = float(m_shared.ui.context().GetDimensions().y) / dp;
     const common::GallerySettings & settings = m_shared.explorer.settings();
-    float height = isUpright() ? settings.filmstrip_height_upright : settings.filmstrip_height;
-    if (height <= 0.0f)
-        height = !m_shared.is_for_touch() ? std::clamp(window * 0.1f, 52.0f, 104.0f) : isUpright() ? 120.0f : 65.0f;
-    return std::round(std::clamp(height, SMALLEST_STRIP, std::max(SMALLEST_STRIP, std::min(LARGEST_STRIP, window * 0.4f))) * dp);
+    if (const float height = isUpright() ? settings.filmstrip_height_upright : settings.filmstrip_height; height > 0.0f)
+        return height;
+    if (m_shared.is_for_touch())
+        return isUpright() ? 120.0f : 65.0f;
+    const float window = float(m_shared.ui.context().GetDimensions().y) / m_shared.ui.context().GetDensityIndependentPixelRatio();
+    return std::clamp(std::round(window * 0.1f / FILM_STEP) * FILM_STEP, 50.0f, 105.0f);
 }
 
-void LargeView::pressFilmEdge(float y)
+void LargeView::setFilmHeight(float height)
 {
-    if (m_is_open && m_shared.explorer.settings().filmstrip_shown)
-        m_film_edge = y + m_filmstrip.height();
-}
-
-void LargeView::dragFilmEdge(float y)
-{
-    if (!m_is_open || !m_film_edge)
+    if (!m_is_open || height == filmHeight())
         return;
-    const float height = (*m_film_edge - y) / m_shared.ui.context().GetDensityIndependentPixelRatio();
-    m_shared.explorer.setFilmstripHeight(isUpright(), std::clamp(height, SMALLEST_STRIP, LARGEST_STRIP));
-    m_shared.redraw();
-}
-
-void LargeView::resetFilmEdge()
-{
-    m_shared.explorer.setFilmstripHeight(isUpright(), 0.0f);
+    m_shared.explorer.setFilmstripHeight(isUpright(), height);
     m_shared.redraw();
 }
 
@@ -384,6 +374,7 @@ bool LargeView::isIdle() const
 void LargeView::describe(WindowContent & content) const
 {
     content.is_large = m_is_open;
+    content.film_height = filmHeight();
     if (m_is_open && m_marked)
     {
         content.marked_text = m_marked->text;

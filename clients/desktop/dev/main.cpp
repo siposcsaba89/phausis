@@ -249,7 +249,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.folder ? dev::measureFolder(application, script, *options.folder) :
         options.panel ? dev::runPanelCheck(application, script, options.panel_restarted) :
         options.touch ? dev::runTouchChecks(application, script) :
-        options.touch_tour ? dev::runTouchTour(application, script, *options.touch_tour) :
+        options.touch_tour ? dev::runTouchTour(application, script, *options.touch_tour, options.part) :
         options.report ? dev::runReportCheck(application, script) :
         options.updates ? dev::runUpdateCheck(application, script, *options.updates) :
         options.backup ? dev::runBackupCheck(application, script, *options.backup) :

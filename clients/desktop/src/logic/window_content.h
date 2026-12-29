@@ -120,6 +120,7 @@ struct WindowContent
     std::string large_date;
     std::string large_details; /// exposure, camera and lens in one line
     bool filmstrip_shown = false;
+    float film_height = 0.0f; /// at 100 %
     std::string large_sign; /// why the picture is not the final one, or empty
     bool large_edited = false;
     std::string large_group; /// how many photos are in the group of the shown one, or its place in the open group, or empty

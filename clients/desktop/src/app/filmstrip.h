@@ -20,7 +20,6 @@ public:
     void detach() { m_strip = nullptr; }
     /// Before the elements are updated.
     void setHeight(float height);
-    float height() const { return m_height; }
     /// After the elements were updated. Without room or while it is hidden there are no photos in sight.
     void fit(const Gallery & gallery);
     /// The nearest first.

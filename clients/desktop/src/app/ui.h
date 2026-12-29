@@ -77,8 +77,7 @@ public:
     virtual void tapFlag(Action action) = 0;
     virtual void clickFilmstrip(float x) = 0;
     virtual void pressFilmstrip(float x) = 0;
-    virtual void pressFilmEdge(float y) = 0;
-    virtual void resetFilmEdge() = 0;
+    virtual void setFilmHeight(float height) = 0;
     /// These two get pixels of the window.
     virtual void pressLarge(model::Point point) = 0;
     virtual void turnWheelOnLarge(float steps, model::Point point) = 0;

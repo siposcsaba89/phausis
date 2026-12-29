@@ -219,20 +219,28 @@ private:
         tap("#filmstrip");
         check("a tap in the scrolled filmstrip shows that photo", gallery().current() == last && isInMiddle(last));
         const auto heightOf = [&] { return m_script.find("#filmstrip")->GetOffsetHeight() / m_dp; };
-        const auto dragEdge = [&](float up) {
-            const model::Point from = m_script.middleOf(m_script.find("#film-edge"));
+        const float height = heightOf();
+        const auto slide = [&](float share) {
+            Rml::Element * const slider = m_script.find(".film-size .range");
+            const model::Point from = m_script.middleOf(slider), to{from.x + (share - 0.5f) * slider->GetOffsetWidth(), from.y};
             m_fingers.down(FIRST, from);
-            m_fingers.move(FIRST, from, {from.x, from.y - up * m_dp});
-            m_fingers.up(FIRST, {from.x, from.y - up * m_dp});
+            m_fingers.move(FIRST, from, to);
+            m_fingers.up(FIRST, to);
             m_script.settle();
         };
-        const float height = heightOf();
-        dragEdge(60.0f);
-        const float higher = heightOf();
-        save("13_higher_strip");
-        dragEdge(-60.0f);
-        check(std::format("the edge changes the height of the filmstrip: {:.0f}, {:.0f}, {:.0f}", height, higher, heightOf()),
-            std::abs(higher - height - 60.0f) <= 2.0f && std::abs(heightOf() - height) <= 2.0f);
+        slide(0.9f);
+        const float largest = heightOf();
+        save("13_large_strip");
+        Rml::ElementList stars;
+        m_application.ui().document().QuerySelectorAll(stars, "#large .star-key");
+        const float line = m_script.find("#large .line-below")->GetAbsoluteOffset(Rml::BoxArea::Border).y;
+        const bool is_free = std::ranges::none_of(stars, [&](Rml::Element * star) {
+            return star->IsVisible(true) && star->GetAbsoluteOffset(Rml::BoxArea::Border).y + star->GetOffsetHeight() > line + 1.0f;
+        });
+        slide(0.05f);
+        check(std::format("the slider changes the height of the filmstrip: {:.0f}, {:.0f}, {:.0f}", height, largest, heightOf()),
+            largest > height + 60.0f && heightOf() < height);
+        check("a high filmstrip covers no star", is_free);
         gallery().select(first);
         m_script.settle();
         tap("#large-photo");

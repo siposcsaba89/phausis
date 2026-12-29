@@ -318,6 +318,8 @@ bool Ui::createModel()
             if (m_gallery)
                 m_gallery->setCellWidth(width.Get<float>());
         });
+    constructor.BindFunc("film_height", [this](Rml::Variant & height) { height = m_content.film_height; },
+        [this](const Rml::Variant & height) { m_events.setFilmHeight(height.Get<float>()); });
     constructor.BindFunc("picture_size", [this](Rml::Variant & name) {
         const float width = m_gallery ? m_gallery->cellWidth() : 0.0f;
         name = Rml::String(std::ranges::min_element(PICTURE_SIZES, {}, [width](const auto & size) { return std::abs(size.second - width); })->first);
@@ -435,11 +437,6 @@ void Ui::bindEvents(Rml::DataModelConstructor & constructor)
         if (event.GetParameter("button", 0) == 0)
             m_events.pressFilmstrip(mouseOf(event).x);
     });
-    bind("press_film_edge", [this](Rml::Event & event, const Arguments &) {
-        if (event.GetParameter("button", 0) == 0)
-            m_events.pressFilmEdge(mouseOf(event).y);
-    });
-    bind("reset_film_edge", [this](Rml::Event &, const Arguments &) { m_events.resetFilmEdge(); });
     bind("press_large", [this](Rml::Event & event, const Arguments &) {
         if (event.GetParameter("button", 0) == 0)
             m_events.pressLarge({mouseOf(event).x, mouseOf(event).y});
@@ -571,6 +568,7 @@ void Ui::show(const WindowContent & content)
     };
     forEachField([&](const char * name, auto member) { take(name, m_content.*member, content.*member); });
     take("search_text", m_content.search_text, content.search_text);
+    take("film_height", m_content.film_height, content.film_height);
     for (size_t i = 0; i < content.actions.size(); ++i)
     {
         if (m_content.actions[i] == content.actions[i])

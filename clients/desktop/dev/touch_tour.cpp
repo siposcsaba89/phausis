@@ -301,30 +301,45 @@ void chooseLayouts(Application & application, Script & script, Report & report, 
     report.check("the layout for fingers again", isForFingers() && application.shared().settings.now().layout == "touch");
 }
 
-int runTouchTour(Application & application, Script & script, const std::filesystem::path & folder)
+int runTouchTour(Application & application, Script & script, const std::filesystem::path & folder, Part part)
 {
     constexpr float SCALE = 2.75f;
     Report report;
     std::filesystem::create_directories(folder);
-    for (const auto & [direction, size] : {std::pair("sideways", model::Size{1164, 777}), {"upright", model::Size{777, 1164}}})
-    {
-        application.drawToImage(model::Size{int32_t(size.width * SCALE), int32_t(size.height * SCALE)}, SCALE);
+    size_t step = 0;
+    const auto isWanted = [&] { return step++ % part.count == part.first; };
+    const auto openEditor = [&] {
         if (application.isInGallery())
             script.key(SDLK_E);
         script.waitUntil([&] { return application.editor().document() != nullptr && !application.isInGallery(); });
         script.rest();
-        Tour(application, script, report, folder, direction, SCALE).run();
-        script.waitUntil([&] { return application.isInGallery(); });
-        tourGallery(application, script, report, folder, direction, SCALE);
+    };
+    for (const auto & [direction, size] : {std::pair("sideways", model::Size{1164, 777}), {"upright", model::Size{777, 1164}}})
+    {
+        application.drawToImage(model::Size{int32_t(size.width * SCALE), int32_t(size.height * SCALE)}, SCALE);
+        if (isWanted())
+        {
+            openEditor();
+            Tour(application, script, report, folder, direction, SCALE).run();
+        }
+        if (isWanted())
+        {
+            openEditor();
+            script.key(SDLK_G);
+            script.waitUntil([&] { return application.isInGallery(); });
+            script.settle();
+            tourGallery(application, script, report, folder, direction, SCALE);
+        }
     }
-    application.drawToImage(model::Size{int32_t(1000 * SCALE), int32_t(560 * SCALE)}, SCALE);
-    script.key(SDLK_E);
-    script.waitUntil([&] { return application.editor().document() != nullptr && !application.isInGallery(); });
-    script.rest();
-    Tour(application, script, report, folder, "low", SCALE).scrollCurve();
-    script.key(SDLK_G);
-    script.settle();
-    chooseLayouts(application, script, report, folder);
+    if (isWanted())
+    {
+        application.drawToImage(model::Size{int32_t(1000 * SCALE), int32_t(560 * SCALE)}, SCALE);
+        openEditor();
+        Tour(application, script, report, folder, "low", SCALE).scrollCurve();
+        script.key(SDLK_G);
+        script.settle();
+        chooseLayouts(application, script, report, folder);
+    }
     report.check("no problem in the documents", application.ui().warnings() == 0, std::to_string(application.ui().warnings()));
     return report.finish();
 }

@@ -443,8 +443,10 @@
     cursor: pointer;
 }
 #filmstrip.hidden { display: none; }
-#film-edge { position: relative; z-index: 1; flex-shrink: 0; height: 8dp; margin-bottom: -8dp; cursor: upright; }
-#film-edge:hover, #film-edge:active { border-top: 2dp var(--accent); }
+.film-size { display: flex; align-items: center; flex-shrink: 0; margin: 0 8dp; }
+.film-size icon { width: 11dp; height: 11dp; color: var(--text-dim); }
+.film-size icon.large { width: 16dp; height: 16dp; }
+.film-size .range { width: 90dp; margin: 0 8dp; }
 .film-cell {
     position: absolute;
     visibility: hidden;
@@ -512,6 +514,7 @@
 #large .middle .pick icon, #large .middle .reject icon, #large .toggle icon { width: 15dp; height: 15dp; }
 #large .middle .step icon { width: 12dp; height: 12dp; }
 @media (max-width: 1080dp) {
+    #large .film-size { display: none; }
     #large .strip .label { display: none; }
     #large .strip .tool { padding: 0 9dp; }
     #large .strip .tool icon { margin-right: 0; }

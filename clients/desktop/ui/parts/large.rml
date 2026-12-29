@@ -7,7 +7,6 @@
             <insert file="parts/window_buttons.rml"/>
         </div>
     </div>
-    <div id="film-edge" touch="free" data-if="filmstrip_shown" data-event-mousedown="press_film_edge" data-event-dblclick="reset_film_edge"/>
     <div id="filmstrip" touch="across" data-event-mousedown="press_filmstrip" data-class-hidden="!filmstrip_shown" data-event-click="click_filmstrip" data-event-dblclick="click_filmstrip"><div class="film-cell"><thumbnail/><div class="over"><stars/><icon class="changed" name="edit"/><icon class="picked" name="flag"/><icon class="rejected" name="reject"/><div class="number"/></div></div></div>
     <div class="strip">
         <div class="about">
@@ -37,6 +36,7 @@
             <button class="toggle follow" data-class-on="on_next_after_mark" data-event-click="act('next_after_mark')"><icon name="follow"/><div class="tip">[[large.next_after_mark_tip]]</div></button>
             <button class="toggle zoom" data-class-on="on_large_zoom" data-event-click="act('large_zoom')">100%<div class="tip">[[large.zoom_tip]]</div></button>
             <button class="toggle info" data-class-on="on_toggle_info" data-event-click="act('toggle_info')"><icon name="info"/><div class="tip">[[topbar.info_tip]]</div></button>
+            <div class="film-size" data-if="filmstrip_shown"><icon name="photo"/><div class="range"><div class="rail"/><input type="range" touch="sideways" min="50" max="240" step="5" data-value="film_height"/></div><icon class="large" name="photo"/></div>
             <button class="toggle film" data-class-on="on_toggle_filmstrip" data-event-click="act('toggle_filmstrip')"><icon name="filmstrip"/><div class="tip">[[large.filmstrip_tip]]</div></button>
             <button class="tool" data-event-click="act('show_editor')"><icon name="edit"/><span class="label">[[topbar.edit]]</span><div class="tip">[[large.edit_tip]]</div></button>
         </div>

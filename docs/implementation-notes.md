@@ -436,7 +436,8 @@ change to the window itself. `--measure` and `--check-scrolling` always show it,
 `--measure-previews <folder>` reads the largest previews of two photos in each subfolder; `--measure-large-view <folder>` times the large view of the gallery,
 and `--screenshots <folder> --only-large-view <photos>` takes only its pictures; it gives marks and takes them back, so use copies.
 `--check-touch <photo>` tries two fingers and a resting finger, in a folder with at least two photos.
-`--layout=touch --touch-tour <folder for pictures> <photo>` opens every tool of the layout for fingers in both directions, saves a picture of each and changes the layout. It edits the photo.
+`--layout=touch --touch-tour <folder for pictures> <photo>` opens every tool of the layout for fingers in both directions, saves a picture of each and changes the layout. It edits the photo. With `--part 1/5` to `5/5` it runs in parts, also at the same time:
+editor and gallery sideways, editor and gallery upright, and the rest.
 `--check-gallery <folder>` changes edits in that folder, so use copies; `--check-scrolling <folder>` only reads. `--cache <file>` keeps the
 thumbnails of the user out of all this.
 
