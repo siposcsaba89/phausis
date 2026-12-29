@@ -183,7 +183,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           $arm = $env:PRESET -like '*-arm64'
-          $define = $arm ? '/DArm64' : @()
+          [string[]]$define = $arm ? '/DArm64' : @()
           $suffix = $arm ? '-arm64' : ''
           & "$env:PHAUSIS_INNO_SETUP\ISCC.exe" /Qp @define "/DProgramFolder=$PWD\build\Phausis" "/O$PWD\build\installer" release\phausis.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
