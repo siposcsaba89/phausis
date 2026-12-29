@@ -86,6 +86,7 @@ TEST(GridSections, KeysGoFromOneToTheOther)
     EXPECT_EQ(move(8, GridMove::First), 0);
     EXPECT_EQ(move(0, GridMove::Last), 11);
     EXPECT_EQ(move(-1, GridMove::Down), 0);
+    EXPECT_EQ(move(-1, GridMove::Last), move(0, GridMove::Last));
     EXPECT_GE(move(0, GridMove::PageDown, 5000.0f), 10);
     EXPECT_LT(move(11, GridMove::PageUp, 5000.0f), 3);
     for (int position = 0; position < 3; ++position)

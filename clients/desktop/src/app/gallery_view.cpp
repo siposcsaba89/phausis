@@ -294,7 +294,7 @@ void GalleryView::move(Gallery & gallery, GridMove direction, bool extends)
     const int tiles = int(gallery.tiles().size());
     int position = cursorOf(gallery);
     extends &= position >= tiles;
-    if (position < 0 && direction != GridMove::Last)
+    if (position < 0 && direction != GridMove::First && direction != GridMove::Last)
         position = m_visible.first < m_visible.last ? m_visible.first : -1;
     else
         position = m_grid.move(position, direction, m_viewport->GetClientHeight());

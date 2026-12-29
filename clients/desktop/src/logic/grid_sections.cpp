@@ -141,11 +141,11 @@ int GridSections::move(int position, GridMove move, float page) const
 {
     if (m_sections.empty())
         return -1;
-    if (position < 0)
-        return 0;
     const int last = count() - 1;
     if (move == GridMove::First || move == GridMove::Last)
         return move == GridMove::First ? 0 : last;
+    if (position < 0)
+        return 0;
     if (move == GridMove::Left || move == GridMove::Right)
         return std::clamp(position + (move == GridMove::Right ? 1 : -1), 0, last);
 
