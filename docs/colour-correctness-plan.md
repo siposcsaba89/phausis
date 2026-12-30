@@ -249,9 +249,14 @@ Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac frin
 #### Coloured edges on fine details (2026-12-30, open)
 
 - On 783, the lens shifts red by up to 1.3 pixels against green. The correction leaves about 0.2, so the demosaicing causes most of the edges.
-- Tried on exported pictures: a median of 5 x 5 pixels over the colour, with the brightness kept. On the roof of 783, 3 strongly coloured pixels are left
-  of 1092. On 20 photos of other cameras, branches, window frames and metal edges get clean. Very fine colour specks get a little paler.
-- Left to do: build it into the kernels, measure the time on the tablet, and look at small real colours.
+- A median over the colour, with the brightness kept, removes them. On exported pictures with 5 x 5 pixels, 3 strongly coloured pixels are left of 1092.
+  Nine pixels at a distance of 2 do nearly the same.
+- **Tried in `detail.cl` and not taken over** (CVLight, branch `fine-colour-edges`, 666244b): the median over the colours without noise. It costs no
+  measurable time on a GTX 1080, 215 of the 1092 pixels are left, and the mean of the stray colour falls on all 20 photos of other cameras. But it
+  runs before the lens correction, where the shifted colours look like edges too, so some places get new ones: a trunk in 2469 and twigs before
+  the sky in 7820.
+- Next idea: the same median after the lens correction. Such a step in `picture.cl` runs with every change of a slider, so it needs a stored image
+  or a measurement on the tablet first.
 
 ### K5. DNG files read as defined (E7, E8, M3; D5)
 
