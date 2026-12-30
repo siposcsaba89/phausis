@@ -239,24 +239,41 @@ Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac frin
   are now cut at white in each channel instead. `warmShare` in `tone_steps.h` gives the share. Built in, `IMAGE_VERSION` 28.
 - Only `fadeToWhite` does this, not `whitened` in the colours of the camera: there, green sees red light too, so every red counts as orange, and
   brightened red glass turned orange and an orange turned yellow like a lemon. Without repaired highlights, it also brought back the yellow-green sky.
-- **Deep blue turns violet** where channels below 0, outside of sRGB, are cut to 0. Lifting green with them was built and **rejected**: in 8 of 9
-  scenes our blue was already less violet than the one of the camera, and the lift moved it further away. The blue panes of 1192 stay as they are.
+- Against **violet in deep blue**, lifting green where channels are below 0 was built and **rejected**: in 8 of 9 scenes our blue was already less violet
+  than the one of the camera, and the lift moved it further away. The next section has the cure.
 - Compared: 123 sample photos of many cameras, 115 of them with the picture of the camera. 107 do not change, the others get as close to the
   camera or closer. Then 21 pictures with exposure up to +2.5 and with highlight repair off. Of 247 reference images, 242 are identical, and the
   others differ in the brightest red of a rose and by single steps.
 - The halo of 1192 is orange now, but still redder than in the picture of the camera (hue 45 against 69 degrees, before 37).
 
-#### Coloured edges on fine details (2026-12-30, open)
+#### Lights with a colour that does not exist (2026-12-30)
 
-- On 783, the lens shifts red by up to 1.3 pixels against green. The correction leaves about 0.2, so the demosaicing causes most of the edges.
-- A median over the colour, with the brightness kept, removes them. On exported pictures with 5 x 5 pixels, 3 strongly coloured pixels are left of 1092.
-  Nine pixels at a distance of 2 do nearly the same.
-- **Tried in `detail.cl` and not taken over** (CVLight, branch `fine-colour-edges`, 666244b): the median over the colours without noise. It costs no
-  measurable time on a GTX 1080, 215 of the 1092 pixels are left, and the mean of the stray colour falls on all 20 photos of other cameras. But it
-  runs before the lens correction, where the shifted colours look like edges too, so some places get new ones: a trunk in 2469 and twigs before
-  the sky in 7820.
-- Next idea: the same median after the lens correction. Such a step in `picture.cl` runs with every change of a slider, so it needs a stored image
-  or a measurement on the tablet first.
+- For nearly every camera, the matrix gives a pure blue signal a brightness below 0. Cobalt glass and blue LEDs reach that. The blue panes of 1192
+  were partly violet, and without saturation they were black holes.
+- `toExistingColour` in `colour_steps.h` brings colours beyond the triangle of ProPhoto back to its edge, softly from a saturation of 0.97 on. The blue
+  of sRGB has 0.968 and stays. Below 0.01 it does less, so that noise near black does not become brighter.
+- The bright violet panes are blue now, and grey without saturation. Of 23 other photos, 20 change in less than 0.02 % of the pixels.
+- A review of the whole calculation found the matrices, the adaptation, the encoding and the ICC profile right. Still open from it: no dither for
+  8 bits (M5), and the standard curve in Rec.2020 primaries as an experiment, because in ProPhoto it turns bright blue towards violet. That is a
+  matter of look: it also moves a bright sky towards cyan.
+
+#### Coloured edges on fine details (2026-12-30)
+
+- Two causes: the lens shifts red and blue (783: up to 1.3 pixels), and the demosaicing expects colours that fit together.
+- **The shift is corrected in the Bayer pattern, before the demosaicing** (`detail_move_colours`), once for each photo. `DetailSettings::fringes` says
+  that it is done, and `render()` then leaves out the late correction. X-Trans, photos without noise reduction and sharpening, and the quick first
+  picture keep the late one. A measured shift is stored for the late correction, with 0.75 of its size, and is taken whole here.
+- **Colours that stand alone are limited** (`detail_edges_clean`) to the third lowest and the third highest of nine pixels at a distance of 2, relative
+  to the brightness. A plain median removes more, but also the colour of thin lines, and the plain difference that of small lights and stars.
+- Strongly coloured pixels per 10,000, before and after: 783 5.3 to 1.3, 2469 1.4 to 0.2, 4649 3.5 to 0.2, 7820 43.5 to 2.6, 7762 8.0 to 0.6. Without
+  known fringes: 828 110 to 59, 5491 172 to 45. The sharpness stays within 5 %. The export of large photos takes as long as before, because steps of
+  the detail work no longer calculate borders of a tile that nobody reads.
+- Rejected: the same median in `picture.cl` (it runs with every change of a slider), and storing a photo with the whole lens correction (a second
+  resampling and 8 bytes for each pixel).
+- Known limits: the mark for blown areas does not move with red and blue. The late correction uses data from the file or the lens list with its whole
+  size, although 0.75 fits better there. A flat photo at high ISO with a large shift, and real photos of stars, were not looked at.
+- Checked: 247 reference images, 195 identical and 5 close, the others differ in fine details and extreme colours as intended. 124 sample photos
+  against beta 3, looked at where they differ most. `IMAGE_VERSION` 29. Not measured on a tablet.
 
 ### K5. DNG files read as defined (E7, E8, M3; D5)
 
