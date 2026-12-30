@@ -31,7 +31,8 @@ The jobs run at the same time. **Only when all four have worked, they are publis
 
 3. The workflow builds, runs the tests that need no graphics card and makes the installers. Only if all of this worked, it makes the tag, such as
    `v1.0.0-beta.2`, and a GitHub prerelease with the installers, their SHA-256 files and the debug files. Never make these tags yourself.
-4. With the variable `PUBLIC_REPOSITORY` it then makes the public release and changes the public page. **So everything has to be decided before the push.**
+4. The release is public at once. Then the job `page` puts the page with the manual online, and `latest.json`, which tells installed programs about the new version.
+   **So everything has to be decided before the push.**
 5. Download the installers from the release and try them. `git fetch --tags` brings the tag to your computer.
 
 If something fails, nothing is published. If the cause was not in the code, choose "Re-run failed jobs": the finished installers are kept for 30 days and are not
@@ -43,45 +44,33 @@ If you push several times before a run starts, only the newest commit is built. 
 **An installer without a release.** Choose Actions, Release, Run workflow, and a branch other than `master`. The installers and the debug files are then only
 attached to the run, for 30 days, and the app is a test app with a key that is thrown away, so it is no update for an installed one. GitHub shows this button only after the workflow has reached `master`.
 
-## The public repository
+## The page
 
-People download Phausis from https://github.com/siposcsaba89/phausis-releases, which has only the installers. The source is in this one.
+https://siposcsaba89.github.io/phausis/ is made by `.github/workflows/page.yml`. Each release calls it. To change the page between releases, choose Actions, Page,
+Run workflow, and the branch `devel`. This puts the page and the manual of that branch online.
 
-After the release here has worked, the job `publish-public` runs two scripts of `tools/public_release`:
+- `tools/public_page/make.py` writes the page. Its texts are in `tools/public_page/texts.py`, its pictures and style in `release/public/docs`.
+  `phausis_dev --page-pictures` makes the screenshots.
+- `tools/public_page/latest.py` writes `latest.json` from the list of releases. A release counts only when it has all files of a system.
 
-1. `publish.sh` makes the release `vVERSION` there with the four installers and their SHA-256 files, never the debug files. Then it changes `latest.json`. An older
-   version never replaces a newer one.
-2. `publish_page.sh` writes what `tools/public_page/make.py` makes from the released commit: the page with the manual, README, licences and the forms for issues. It
-   replaces and adds files, but deletes none.
-
-The text of the release is `release/notes/VERSION.md`, such as `release/notes/1.0.0-beta.2.md`, or `release/notes/default.md` without such a file. It has to be in the
-commit that is released. It is public, and so is all that `tools/public_page/make.py` writes. The tag there belongs to a commit of the public repository, so the source archives that GitHub
-adds to a release have only what is in that repository.
+The text of a release is `release/notes/VERSION.md`, such as `release/notes/1.0.0-beta.3.md`, or `release/notes/default.md` without such a file. It has to be in the
+commit that is released.
 
 The program finds new versions in `latest.json`:
 
-    {"format": 1, "beta": {"windows": {"version": "1.0.0-beta.2", "page": "https://..."}, "linux": {...}, "android": {...}}, "final": {...}}
+    {"format": 1, "beta": {"windows": {"version": "1.0.0-beta.3", "page": "https://..."}, "linux": {...}, "android": {...}}, "final": {...}}
 
 An entry that doesn't exist yet is left out. `windows` stands for both processors. `page` is the page of the release. Installed programs read this format, so change it only together with them.
 
 ### Setting it up
 
-Without the variable of step 4 the job is skipped, and everything else works as before.
+1. Settings, Pages: the source is "GitHub Actions".
+2. Settings, Environments, `github-pages`: the branches `devel` and `master` may use it.
+3. The forms for issues need the labels `problem`, `camera`, `idea` and `magyar`.
+4. Leave "Immutable releases" off, or a release that was interrupted can't be completed.
 
-1. The repository `siposcsaba89/phausis-releases` is public, with issues. Leave "Immutable releases" off in its settings, or a release that was interrupted can't be completed.
-2. The page comes with each release. To change it between releases, run `python tools/public_page/make.py FOLDER` with a clone of that repository, then commit and
-   push it there. Commit with your no-reply address of GitHub, because the
-   address of a commit is public. The forms need the labels `problem`, `camera`, `idea` and `magyar`. In the settings, Pages has to serve the folder `docs` of `main`.
-   The texts of the page are in `tools/public_page/texts.py`, its pictures and style in `release/public/docs`. `phausis_dev --page-pictures` makes the screenshots.
-3. Make a token, because the workflow may only write into its own repository: in the settings of your GitHub account Developer settings, Personal access tokens,
-   Fine-grained tokens, "Only select repositories" with this one repository, the permission Contents: Read and write, and an expiry date. Save it as the secret
-   `PUBLIC_RELEASE_TOKEN`. When it has expired, only `publish-public` fails. Make a new one, change the secret, and choose "Re-run failed jobs".
-4. In the repository with the source: Settings, Secrets and variables, Actions. Add the variable `PUBLIC_REPOSITORY` with `siposcsaba89/phausis-releases`. From then
-   on every push to `master` publishes.
-
-The commits for `latest.json` and the page name `github-actions[bot]` as author and committer, so your address doesn't get into them. The releases show your account as their author.
-
-To try the script without GitHub: `bash tools/public_release/test_publish.sh`, on Linux. It needs `jq`.
+Until beta 2 the page and the downloads were in the repository `phausis-releases`. Beta 2 still looks for updates in its `latest.json`, and its **?** button opens the
+page there.
 
 ## winget
 

@@ -16,6 +16,6 @@ TEST(FeedbackPage, TellsOnlyTheSystemAndTheChosenGraphics)
 TEST(FeedbackPage, KeepsTheTextInOneField)
 {
     EXPECT_EQ(feedbackPage("hu", "1.0.0-beta.2", "Ubuntu 24.04; A&B #1 é"),
-        "https://siposcsaba89.github.io/phausis-releases/feedback-hu.html#version=1.0.0-beta.2&computer=Ubuntu%2024.04%3B%20A%26B%20%231%20%C3%A9");
+        "https://siposcsaba89.github.io/phausis/feedback-hu.html#version=1.0.0-beta.2&computer=Ubuntu%2024.04%3B%20A%26B%20%231%20%C3%A9");
     EXPECT_TRUE(feedbackPage("en", "", "").contains("/feedback.html#"));
 }

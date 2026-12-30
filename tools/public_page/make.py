@@ -1,4 +1,4 @@
-"""Writes the content of the public repository: python tools/public_page/make.py FOLDER"""
+"""Writes the page of Phausis: python tools/public_page/make.py FOLDER"""
 import json
 import os
 import shutil
@@ -8,9 +8,9 @@ from pathlib import Path
 from texts import ENGLISH, HUNGARIAN
 
 OWNER = 'siposcsaba89'
-REPOSITORY = OWNER + '/phausis-releases'
+REPOSITORY = OWNER + '/phausis'
 R = 'https://github.com/' + REPOSITORY
-SITE = f'https://{OWNER}.github.io/phausis-releases/'
+SITE = f'https://{OWNER}.github.io/phausis/'
 SERVER = os.environ.get('FEEDBACK_SERVER', '').rstrip('/')  # where tools/feedback_server runs. Without it the page has only the forms of GitHub
 CONTACT = 'phausis@outlook.com'
 if SERVER and not SERVER.startswith(('https://', 'http://127.0.0.1:')):
@@ -167,7 +167,7 @@ form.addEventListener('submit', async event => {{
 def footer(d):
     g = d.get
     return f'''<footer><div class="wrap">
-<p>{g('lic')} <a href="{R}/blob/main/{g('licfile')}">{g('lictext')}</a></p>
+<p>{g('lic')} <a href="{R}/blob/HEAD/release/{g('licfile')}">{g('lictext')}</a></p>
 <p>{g('foot')} <a href="mailto:{CONTACT}">{CONTACT}</a></p>
 </div></footer>'''
 
@@ -273,7 +273,7 @@ const highlight = system => {{
 highlight(here);
 if (here === 'windows')
     navigator.userAgentData?.getHighEntropyValues?.(['architecture']).then(values => values.architecture === 'arm' && highlight('arm'), () => {{}});
-fetch('https://raw.githubusercontent.com/{REPOSITORY}/main/latest.json').then(answer => answer.ok ? answer.json() : null).then(list => {{
+fetch('latest.json').then(answer => answer.ok ? answer.json() : null).then(list => {{
     const version = (list?.final?.windows ?? list?.beta?.windows)?.version;
     if (list?.format !== 1 || !/^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$/.test(version ?? ''))
         return;
@@ -304,20 +304,13 @@ def copy_folder(source, target):
 
 def main():
     target = Path(sys.argv[1])
-    docs = target / 'docs'
-    if target.exists() and any(target.iterdir()) and not (target / '.git').exists() and not (docs / 'index.html').exists():
+    if target.exists() and any(target.iterdir()) and not (target / 'index.html').exists():
         sys.exit(f'{target} has other files')
-    public = ROOT / 'release' / 'public'
-    copy_folder(public / 'docs', docs)
-    copy_folder(ROOT / 'manual', docs / 'manual')
-    copy_folder(public / 'ISSUE_TEMPLATE', target / '.github' / 'ISSUE_TEMPLATE')
-    shutil.copy(public / 'README.md', target)
-    for name in ('LICENCE.txt', 'LICENCE.hu.txt'):
-        shutil.copy(ROOT / 'release' / name, target)
-    (docs / '.nojekyll').touch()
+    copy_folder(ROOT / 'release' / 'public' / 'docs', target)
+    copy_folder(ROOT / 'manual', target / 'manual')
     for d in (ENGLISH, HUNGARIAN):
-        (docs / d['file']).write_text(page(d), encoding='utf-8')
-        (docs / d['feedback']).write_text(feedback(d), encoding='utf-8')
+        (target / d['file']).write_text(page(d), encoding='utf-8')
+        (target / d['feedback']).write_text(feedback(d), encoding='utf-8')
 
 
 main()

@@ -6,7 +6,7 @@ namespace desktop
 {
 namespace
 {
-constexpr std::string_view SITE = "https://siposcsaba89.github.io/phausis-releases/";
+constexpr std::string_view SITE = "https://siposcsaba89.github.io/phausis/";
 constexpr std::string_view UNRESERVED = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-._~";
 
 std::string encoded(std::string_view text)

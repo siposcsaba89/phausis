@@ -63,7 +63,6 @@ Use copies of photos.
 | Try the installer for Windows on ARM on an ARM computer. Nothing of it has run yet | Owner |
 | One run of the workflow on `devel`, which publishes nothing ("An installer without a release" in `release.md`) | Owner and Claude |
 | Manifest for winget ("winget" in `release.md`). It is sent in after the release, because it needs the public download | Claude |
-| Variable `PUBLIC_REPOSITORY` = `siposcsaba89/phausis-releases` in this repository, then GitHub Pages in the public one. From then on a push to `master` publishes everything, also the page | After the owner's yes |
 | All tests once more on Windows, for the commit of the release. The `*Layout*` filter leaves out `UiFiles*`, so take both after changes of the window | Claude |
 | The owner reads the page in both languages and says yes to the release | Owner |
 

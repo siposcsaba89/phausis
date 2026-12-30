@@ -11,7 +11,7 @@ set(CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO RelWithDebInfo Release "")
 option(BUILD_UNIT_TESTS "Build the unit tests that need no GPU, requires gtest" OFF)
 option(BUILD_DESKTOP_DEV "Build the window with a test renderer and its checks, requires mimalloc" OFF)
 
-set(PHAUSIS_UPDATE_ADDRESS "https://raw.githubusercontent.com/siposcsaba89/phausis-releases/main/latest.json" CACHE STRING "Address of the file with the newest versions, https only. Empty: the program does not look for them")
+set(PHAUSIS_UPDATE_ADDRESS "https://siposcsaba89.github.io/phausis/latest.json" CACHE STRING "Address of the file with the newest versions, https only. Empty: the program does not look for them")
 if (NOT PHAUSIS_UPDATE_ADDRESS MATCHES "^(https://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9._~/+-]*)?$")
     message(FATAL_ERROR "PHAUSIS_UPDATE_ADDRESS is \"${PHAUSIS_UPDATE_ADDRESS}\", but must be a plain https address or empty")
 endif()

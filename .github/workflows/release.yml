@@ -448,6 +448,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: installer-*
@@ -465,9 +469,11 @@ jobs:
               }
           }
           $files = (Get-ChildItem installer -File).FullName
+          $notes = "release/notes/$env:VERSION.md"
+          if (-not (Test-Path $notes)) { $notes = 'release/notes/default.md' }
           gh release view "v$env:VERSION" --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -ne 0) {
-              $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "Phausis $env:VERSION", '--generate-notes')
+              $options = @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "Phausis $env:VERSION", '--notes-file', $notes)
               if ($env:VERSION -like '*-*') { $options += '--prerelease' }
               gh release create "v$env:VERSION" $files @options
               if ($LASTEXITCODE -ne 0) { throw "Could not make the release v$env:VERSION" }
@@ -478,30 +484,13 @@ jobs:
           gh release upload "v$env:VERSION" $files --repo $env:GITHUB_REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { throw "Could not add the files to v$env:VERSION" }
 
-  publish-public:
+  page:
     needs: [version, publish]
-    if: needs.version.outputs.release == 'true' && vars.PUBLIC_REPOSITORY != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    if: needs.version.outputs.release == 'true'
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: installer-*
-          merge-multiple: true
-          path: installer
-
-      - name: Make the public release and its page
-        env:
-          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
-          PUBLIC_REPOSITORY: ${{ vars.PUBLIC_REPOSITORY }}
-          VERSION: ${{ needs.version.outputs.version }}
-        shell: bash
-        run: |
-          bash tools/public_release/publish.sh "$VERSION" installer
-          bash tools/public_release/publish_page.sh "$VERSION" || { echo "::error::The release is public, but the page could not be changed"; exit 1; }
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/page.yml
+    with:
+      version: ${{ needs.version.outputs.version }}

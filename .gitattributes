@@ -2,4 +2,3 @@
 clients/desktop/icon/linux/*.png !filter !diff !merge -text
 clients/android/app/res/**/*.png !filter !diff !merge -text
 lenses/lensfun/** -text
-tools/public_release/*.sh text eol=lf

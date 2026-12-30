@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-REPOSITORY = "https://github.com/siposcsaba89/phausis-releases"
-PAGE = "https://siposcsaba89.github.io/phausis-releases"
+REPOSITORY = "https://github.com/siposcsaba89/phausis"
+PAGE = "https://siposcsaba89.github.io/phausis"
 IDENTIFIER = "CsabaSipos.PhausisRAW"
 SCHEMA = "1.10.0"
 
