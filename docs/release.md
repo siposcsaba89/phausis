@@ -161,6 +161,9 @@ The job `windows (arm64)` cross-compiles for ARM, with the preset `release-clang
 "MSVC ARM64/ARM64EC build tools" of Visual Studio. `CMakeLists.txt` makes ARM round like x64, or an edit would not find its colour
 profile on the other processor.
 
+When the picture calculation has changed on purpose, run `release/test_windows_arm.ps1 -OnlyProgram FOLDER` with the folder of the new x64 `phausis-cli.exe` before the
+release. It prints the colours, which then replace `EXPECTED_COLOURS` in it.
+
 The job `arm-test` then tries it on an ARM computer of GitHub, which counts against the allowance of the plan. `release/test_windows_arm.ps1` runs the test programs,
 installs Phausis, opens and closes its window and removes it. That computer has no graphics card, so Mesa's `lavapipe` calculates Vulkan on the processor. The job gets no
 source and no secrets, only what the installer has too and the test programs, so the few tests that read the source are left out. A release waits for it. **It says nothing about a real graphics driver of
