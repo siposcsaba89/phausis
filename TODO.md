@@ -76,11 +76,9 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the dev
 1. Canon sRAW/mRAW, Sony lossless in medium and small size, and small NEF. They hold no mosaic: see section 10 of the plan.
 2. Dark corners of Panasonic's compact cameras. Their distortion is corrected, but no tag for the light is known.
 
-- **Noise reduction on small Intel chips.** Measured on 2026-12-30 on a NUC with HD Graphics 5500 (2015, Debian 13, Mesa `hasvk`), 24 MP: first picture 1 s, sliders
-  24 to 54 ms at 960 x 639, noise reduction 14 s of the 15 s until the finished picture (17.3 s before `detail_dct` became two kernels). The second pass of
-  the blocks takes about half of it, and Mesa still moves some 300 numbers out of the registers there (`INTEL_DEBUG=cs`; `INTEL_MEASURE` gives the
-  time of each kernel). Packing the shares to 16 bits brought only 0.6 s more. Not tried: fewer blocks in the second pass, and less local memory for
-  each group, so that more groups run at once.
+- **Noise reduction on small Intel chips.** 5.4 s for 24 MP on a NUC with HD Graphics 5500 (2015, Debian 13, Mesa `hasvk`), 13.6 s before. How is in
+  `docs/implementation-notes.md`. What is left: second pass of the blocks 0.9 s, colour levels 0.7 s, demosaic 0.6 s, blurs 0.6 s. Not measured on phones and
+  tablets yet. `exp()`, `log()` and divisions in the other kernels are still the slow ones of OpenCL.
 
 ### 4. Colour model
 The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and K6).

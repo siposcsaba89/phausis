@@ -1634,11 +1634,22 @@ The kernels were made faster after these measurements. Tiles, first and last ste
 the three photos differs in at most 0.023 % of the JPEG values, by up to 5 steps, because rounding decides a few limits the other way.
 
 - `detail_dct` read its table of 128 numbers from the buffer for each block. Now each group copies it once into local memory. This was the largest gain.
-- The first pass writes the input beside its estimate, so the second pass reads one image instead of two. This needs about 8 MB more.
-- Sum and weight are one `float2` in local memory.
 - The sums of the noise bands are calculated once on the CPU instead of for each pixel.
-- No gain: blocks arranged so that all 32 workers are busy (58 x 26 pixels, slower), `-cl-mad-enable`, the weights of `detail_blur` in local memory.
-- Groups have at most 256 workers and 16,000 bytes of local memory (16,384 are guaranteed). Only measured on a GTX 1080.
+- No gain: `-cl-mad-enable`, the weights of `detail_blur` in local memory.
+
+Faster again on 2026-12-30, 24 MP, all detail work: 13.6 s to 5.4 s on an Intel HD Graphics 5500 (Mesa `hasvk`), 320 ms to 252 ms on the GTX 1080:
+
+- The sums of the blocks were in local memory, 16 KB for each group. Now `detail_dct_first` and `_second` write the clean blocks into a buffer and
+  `detail_dct_add_*` adds them up, so no block is calculated twice at the borders of the groups. The buffer needs about 83 MB for a tile of 1024 pixels and 30 MB for 512.
+- Mesa keeps all four numbers of an image read in registers on Intel chips before Skylake, also when only one is used. So each row is transformed right after it is
+  read. The pilot is read at other coordinates than the input, because the compiler otherwise keeps the 64 coordinates. Without both, most of the time went
+  into moving registers to memory.
+- `exp()` and `/` of OpenCL are calculated with 60 and 10 instructions. `native_exp()` and `native_divide()` need one or two.
+- The blocks and the colour levels leave out the edge of the tile that no later step reads (`BLOCK_EDGES`, `colourEdge()`). This changes no bit.
+- No gain on the Intel chip: shares with 16 bits (the compiler undoes it), shares in local memory, 16-bit floats for the colours (mean difference
+  9 of 65535).
+- Not done: tiles of 1024 pixels where the memory is shared. The Intel chip then needs 4.5 s instead of 5.4 s, but each step takes about 190 ms instead of
+  60 ms, which is how long a slider can wait, and the tiles need about 300 MB instead of 100 MB.
 
 ## Lens corrections: coloured edges and distortion (packages A11 and B12, part of A9)
 
