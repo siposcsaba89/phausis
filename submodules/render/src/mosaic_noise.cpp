@@ -63,7 +63,7 @@ std::vector<Block> blocksOf(const color::SampleReader & samples, int32_t first_g
         }
         constexpr float COUNT = float(BLOCK * BLOCK);
         for (size_t block = 0; block < sums.size(); ++block)
-            if (const float brightness = sums[block] / COUNT; brightness < BRIGHTEST)
+            if (const float brightness = sums[block] / COUNT; brightness < BRIGHTEST && squares[block] > 0.0f)
                 result.push_back({brightness, squares[block] / (4.0f * COUNT)});
     }
     return result;
@@ -131,7 +131,9 @@ model::SensorNoise measuredNoise(const color::SampleReader & samples, const colo
         points.push_back({float(brightness / double(flat.size())), SHARE_OF_FLATTEST * float(variance / double(flat.size()))});
     }
     const model::SensorNoise line = lineThrough(points);
-    return {std::clamp(line.scale, LEAST_SCALE * estimate.scale, MOST_SCALE * estimate.scale),
-        std::clamp(line.offset, LEAST_OFFSET * estimate.offset, MOST_OFFSET * estimate.offset)};
+    const float scale = std::clamp(line.scale, LEAST_SCALE * estimate.scale, MOST_SCALE * estimate.scale);
+    if (line.offset <= 0.0f) // nothing in the photo is dark enough
+        return {scale, estimate.offset * scale / estimate.scale};
+    return {scale, std::clamp(line.offset, LEAST_OFFSET * estimate.offset, MOST_OFFSET * estimate.offset)};
 }
 }

@@ -517,7 +517,8 @@ TEST(MosaicNoise, IsMeasuredBesideTexture)
         {
             const float texture = x / 200 % 2 == 0 ? 1.0f : 1.0f + 0.4f * std::sin(float(x * y) * 0.7f);
             const float value = (0.005f + 0.4f * float(y / 100) / 16.0f) * texture;
-            values.push_back(uint16_t(std::clamp(BLACK + RANGE * (value + normal(random) * std::sqrt(noise.scale * value + noise.offset)), 0.0f, 65535.0f)));
+            const float noisy = value + normal(random) * std::sqrt(noise.scale * value + noise.offset);
+            values.push_back(uint16_t(std::clamp(BLACK + RANGE * (x < 1520 ? noisy : 0.0f), 0.0f, 65535.0f)));
         }
     color::MosaicInfo mosaic;
     mosaic.pattern = color::MosaicInfo::Pattern(1);

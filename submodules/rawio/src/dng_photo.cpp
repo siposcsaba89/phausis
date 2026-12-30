@@ -482,7 +482,7 @@ model::PhotoInfo Dng::info()
             noise.scale += float(profile.NoiseFunction(i).Scale() / profile.NumFunctions());
             noise.offset += float(profile.NoiseFunction(i).Offset() / profile.NumFunctions());
         }
-        if (noise.scale > 0.0f && noise.offset >= 0.0f)
+        if (noise.scale > 0.0f && noise.offset >= 0.0f && std::isfinite(noise.scale) && std::isfinite(noise.offset))
         {
             if (noise.offset == 0.0f)
                 noise.offset = NOISE_OF_BLACK * noise.scale;

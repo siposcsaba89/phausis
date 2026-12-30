@@ -345,10 +345,11 @@ Left for part 2, in the order of their effect on these photos:
 - On 63 noisy photos of six cameras with a clean counterpart, the variance in dark areas was wrong by a factor of 2.16 on average by the size of a pixel, and is by 1.17 now.
 - In eight series of the TZ100 it differs by 1.1 on average and 1.5 at most. That is less than the error it had before (1.4 to 1.6 too high).
 - Below ISO 800 it does not work: texture made the noise of the 77D up to 9 times too high. There it still goes by the size of a pixel.
-- The figures stay between 0.2 and 2 times the estimate, because texture can only make them too high.
+- The figure per brightness stays between 0.2 and 2 times the estimate, and the one of black between 0.02 and 4 times. Without dark places in the photo the one of black follows the other.
+  Constant blocks do not count. Files whose noise was smoothed before they were written are measured too low.
 - What it is worth: 0.3 dB, and 0.4 dB with +3 EV, without the grain that is given back. With the grain it is below 0.1 dB, but thin lines and cloth keep a little more detail.
 - A list of cameras gains as much, but needs photos of every camera. X-Trans files are not measured yet.
-- Cameras that are not in the list (such as the OM-1, E-M1X, SX70 HS, PowerShot V1) and high resolution shots made of several ones keep the figures of the 77D.
+- Cameras that are not in the list (such as the OM-1, E-M1X, SX70 HS, PowerShot V1) keep the figures of the 77D below ISO 800, and so do high resolution shots made of several ones.
 
 **Demosaicing after a curve, done on 2026-12-30.** For Bayer the colours are filled in after `sqrt(x + c)` instead of on linear values, which gives fewer false colours at hard edges.
 `c = 0.001 + 0.03 * (k / 3e-4)^2`, with k the noise per brightness (`demosaicCurve`). `IMAGE_VERSION` 30.
