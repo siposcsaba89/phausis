@@ -147,6 +147,19 @@ void appendChange(std::vector<float> & numbers, const color::RadialScale & scale
         numbers.push_back(float(scale.coefficients[i] - (i == 0 ? 1.0 : 0.0)));
 }
 
+/// For detail_edges() in detail.cl.
+std::vector<float> fringeNumbers(const color::Fringes & fringes, const napalm::ImgRegion & sensor)
+{
+    std::vector<float> numbers{float(fringes.centre.x() * sensor.x), float(fringes.centre.y() * sensor.y), float(1.0 / fringes.unit)};
+    for (const auto & [radial, offset] : {std::pair(&fringes.red, &fringes.red_offset), std::pair(&fringes.blue, &fringes.blue_offset)})
+    {
+        appendChange(numbers, *radial);
+        numbers.push_back(float(offset->x()));
+        numbers.push_back(float(offset->y()));
+    }
+    return numbers;
+}
+
 /// For gridPlace() in colour_steps.h.
 void appendGrid(std::vector<float> & numbers, const color::PointGrid & grid, const napalm::ImgRegion & sensor, float scale)
 {
@@ -676,8 +689,10 @@ void NapalmGpu::startDetail(const NapalmPhoto & photo, const DetailSettings & se
 {
     const model::PhotoInfo & info = photo.info;
     const cvl::DetailNoise & noise = photo.measured_noise ? *photo.measured_noise : noiseOf(info);
-    const cvl::DetailValues values = detailValues(settings, isoOf(info));
+    cvl::DetailValues values = detailValues(settings, isoOf(info));
     const color::Rect2i & area = info.sensor.linearization.active_area;
+    if (info.lens.fringes)
+        std::ranges::copy(fringeNumbers(*info.lens.fringes, napalm::ImgRegion(area.w, area.h)), values.fringes.begin());
     for (int32_t tile = hasLittleMemory() ? LARGE_TILE / 2 : LARGE_TILE;; tile /= 2)
     {
         try
