@@ -178,8 +178,10 @@ private:
         return result;
     }
 
+    /// A cancel ends only a call that is running, as on a real camera.
     core::DeviceStatus answer()
     {
+        m_is_cancelled = false;
         while (hangs)
         {
             if (m_is_cancelled.exchange(false))
