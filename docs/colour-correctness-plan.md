@@ -336,6 +336,8 @@ Left for part 2, in the order of their effect on these photos:
   noise of 133 files the usual error falls from a factor of 1.56 to 1.39.
 - The factor stays between 0.5 and 4. With fewer than 15 million pixels it is never below 1, because old sensors with large pixels are as noisy as small pixels of today:
   a Pentax K-7 at ISO 3200 got colour speckles otherwise.
+- Added on 2026-12-30: the 77D has a lower white level at some ISO speeds (8707 steps above black instead of 12290 at 320, 640, 1250, 2500 and 5000). Its noise in the
+  file stays the same, so relative to white it is 1.4 times as strong. The figures follow the white level of the file now, for this camera only, because no other one was measured.
 - Cameras that are not in the list (such as the OM-1, E-M1X, SX70 HS, PowerShot V1) and high resolution shots made of several ones keep the figures of the 77D.
 
 **Areas for highlights and shadows, done on 2026-12-28.** The smallest variance counts for the exposed brightness, so a dark photo with more exposure gets the same areas as a

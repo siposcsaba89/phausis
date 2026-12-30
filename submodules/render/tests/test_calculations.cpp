@@ -486,6 +486,23 @@ TEST(NoiseModel, LargerPixelsHaveLessNoise)
     EXPECT_FLOAT_EQ(scaleWith(5.0f), measured);
 }
 
+TEST(NoiseModel, IsTheSameInTheFileWhenItsWhiteIsLower)
+{
+    model::PhotoInfo photo;
+    photo.metadata.iso = 2500;
+    photo.sensor.linearization.black_level = 2048.0f;
+    const auto noiseWith = [&](std::string model, float white) {
+        photo.metadata.model = model;
+        photo.sensor.linearization.white_level = white;
+        return render::sensorNoise(photo);
+    };
+    const model::SensorNoise full = noiseWith("Canon EOS 77D", 14338.0f), low = noiseWith("Canon EOS 77D", 10755.0f);
+    EXPECT_NEAR(low.scale / full.scale, 12290.0f / 8707.0f, 1e-4f);
+    EXPECT_NEAR(low.offset / full.offset, 12290.0f / 8707.0f * 12290.0f / 8707.0f, 1e-4f);
+    EXPECT_EQ(noiseWith("Canon EOS 77D", 65535.0f).scale, full.scale);
+    EXPECT_EQ(noiseWith("Another camera", 10755.0f).scale, full.scale);
+}
+
 TEST(PhotoNoise, OfNeighboursThatDependOnEachOtherIsMeasuredBesideTexture)
 {
     const int32_t side = 1024;

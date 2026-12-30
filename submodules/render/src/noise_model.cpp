@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numbers>
 #include <random>
+#include <string_view>
 #include <color/mosaic.h>
 #include <noise_bands.h>
 
@@ -28,6 +29,9 @@ constexpr std::array MEASURED{
     MeasuredNoise{3200.0f, {1.2e-3f, 7.8e-6f}},
     MeasuredNoise{6400.0f, {2.14e-3f, 2.7e-5f}},
 };
+constexpr std::string_view MEASURED_MODEL = "Canon EOS 77D";
+constexpr float MEASURED_RANGE = 12290.0f; /// from black to white
+constexpr float LEAST_RANGE = 0.6f, MOST_RANGE = 1.3f; /// of it, for a file with the values of the camera
 constexpr float MEASURED_PITCH = 3.72f;
 constexpr float LEAST_NOISE = 0.5f, MOST_NOISE = 4.0f;
 /// With fewer pixels the sensor is mostly an old one, whose large pixels have as much noise as the small ones of today.
@@ -49,6 +53,16 @@ float noiseFactor(const model::SensorInfo & sensor)
     const color::Rect2i & area = sensor.linearization.active_area;
     const float least = area.w * area.h < PIXELS_OF_OLD_SENSORS ? 1.0f : LEAST_NOISE;
     return std::clamp(ratio * ratio, least, MOST_NOISE);
+}
+
+/// The camera has a lower white level at some ISO speeds, such as 320, 640, 1250, 2500 and 5000, but the same noise.
+float rangeFactor(const model::PhotoInfo & photo)
+{
+    if (photo.metadata.model != MEASURED_MODEL)
+        return 1.0f;
+    const color::LinearizationInfo & file = photo.sensor.linearization;
+    const float share = (file.white_level - file.black_level) / MEASURED_RANGE;
+    return share >= LEAST_RANGE && share <= MOST_RANGE ? 1.0f / share : 1.0f;
 }
 
 /// Normal distribution. The one of the standard library gives other numbers with other compilers.
@@ -116,7 +130,8 @@ model::SensorNoise sensorNoise(const model::PhotoInfo & photo)
     const float share = std::log(iso / a.iso) / std::log(b.iso / a.iso);
     const auto between = [&](float x, float y) { return x * std::pow(y / x, share); };
     const float factor = noiseFactor(photo.sensor);
-    return {factor * between(a.noise.scale, b.noise.scale), factor * between(a.noise.offset, b.noise.offset)};
+    const float range = rangeFactor(photo);
+    return {factor * range * between(a.noise.scale, b.noise.scale), factor * range * range * between(a.noise.offset, b.noise.offset)};
 }
 
 model::SensorNoise noiseUpTo(const color::EvenLevels & levels, const model::PhotoInfo & photo)
