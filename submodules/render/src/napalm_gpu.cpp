@@ -8,6 +8,7 @@
 #include <CVLight/cv_light.h>
 #include <color/levels.h>
 #include <color/mosaic.h>
+#include <mosaic_noise.h>
 #include "noise_model.h"
 #include <fringe_measurement.h>
 #include <photo_noise.h>
@@ -331,6 +332,9 @@ std::unique_ptr<GpuPhoto> NapalmGpu::load(const model::PhotoInfo & info, std::sp
     photo->stored_black = STORED_BLACK;
     photo->levels = color::evenLevels(sensor.linearization, levels.white_level);
     photo->info.noise = noiseUpTo(photo->levels, info);
+    if (!isNoiseKnown(info))
+        photo->info.noise = measuredNoise(color::SampleReader(sensor.mosaic, sensor.linearization, samples, sensor.size.width), sensor.mosaic,
+            sensor.linearization.active_area, isoOf(info), *photo->info.noise);
     demosaic(*photo, with_highlights);
     show(Stage::Demosaiced, *photo->image);
     return photo;

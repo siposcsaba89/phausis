@@ -5,6 +5,7 @@
 #include "fake_gpu.h"
 #include "fringe_measurement.h"
 #include <noise_bands.h>
+#include <mosaic_noise.h>
 #include <noise_model.h>
 #include <photo_noise.h>
 #include "probe_area.h"
@@ -503,16 +504,34 @@ TEST(NoiseModel, IsTheSameInTheFileWhenItsWhiteIsLower)
     EXPECT_EQ(noiseWith("Another camera", 10755.0f).scale, full.scale);
 }
 
-TEST(NoiseModel, OfAMeasuredCameraDoesNotGoByItsPixels)
+TEST(MosaicNoise, IsMeasuredBesideTexture)
 {
-    model::PhotoInfo photo;
-    photo.metadata.iso = 1600;
-    photo.sensor.linearization.active_area = color::Rect2i(0, 0, 5472, 3648);
-    const float table = render::sensorNoise(photo).scale;
-    photo.sensor.pixel_pitch = 2.41f;
-    EXPECT_NEAR(render::sensorNoise(photo).scale / table, 2.38f, 0.01f);
-    photo.metadata.model = "DMC-TZ100";
-    EXPECT_FLOAT_EQ(render::sensorNoise(photo).scale, 1.5f * table);
+    const int32_t width = 1600, height = 1600;
+    const model::SensorNoise noise{8e-4f, 1e-6f}, estimate{1.6e-3f, 8e-6f};
+    constexpr float BLACK = 2000.0f, RANGE = 60000.0f;
+    std::mt19937 random(7);
+    std::normal_distribution<float> normal;
+    std::vector<uint16_t> values;
+    for (int32_t y = 0; y < height; ++y)
+        for (int32_t x = 0; x < width; ++x)
+        {
+            const float texture = x / 200 % 2 == 0 ? 1.0f : 1.0f + 0.4f * std::sin(float(x * y) * 0.7f);
+            const float value = (0.005f + 0.4f * float(y / 100) / 16.0f) * texture;
+            values.push_back(uint16_t(std::clamp(BLACK + RANGE * (value + normal(random) * std::sqrt(noise.scale * value + noise.offset)), 0.0f, 65535.0f)));
+        }
+    color::MosaicInfo mosaic;
+    mosaic.pattern = color::MosaicInfo::Pattern(1);
+    mosaic.data_format = color::SampleType::UInt16;
+    color::LinearizationInfo levels;
+    levels.black_level = BLACK;
+    levels.white_level = BLACK + RANGE;
+    levels.active_area = color::Rect2i(0, 0, width, height);
+    const color::SampleReader samples(mosaic, levels, std::as_bytes(std::span(values)), width);
+    const model::SensorNoise measured = render::measuredNoise(samples, mosaic, levels.active_area, 1600.0f, estimate);
+    EXPECT_NEAR(measured.scale / noise.scale, 1.0f, 0.1f);
+    EXPECT_NEAR(measured.offset / noise.offset, 1.0f, 0.5f);
+    EXPECT_EQ(render::measuredNoise(samples, mosaic, levels.active_area, 200.0f, estimate).scale, estimate.scale);
+    EXPECT_FLOAT_EQ(render::measuredNoise(samples, mosaic, levels.active_area, 1600.0f, {1e-4f, 1e-6f}).scale, 2e-4f);
 }
 
 TEST(PhotoNoise, OfNeighboursThatDependOnEachOtherIsMeasuredBesideTexture)

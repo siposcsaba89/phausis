@@ -43,6 +43,8 @@ add_library(${PROJECT_NAME} STATIC
     src/napalm_gpu.h
     src/noise_bands.cpp
     src/noise_bands.h
+    src/mosaic_noise.cpp
+    src/mosaic_noise.h
     src/noise_model.cpp
     src/noise_model.h
     src/photo_noise.cpp

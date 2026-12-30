@@ -12,6 +12,8 @@ namespace render
 model::SensorNoise sensorNoise(const model::PhotoInfo & photo);
 /// The same, for values up to the white of these levels, which can be below the one of the file.
 model::SensorNoise noiseUpTo(const color::EvenLevels & levels, const model::PhotoInfo & photo);
+/// From a noise profile, or because the figures were measured with this camera. Otherwise they are an estimate.
+bool isNoiseKnown(const model::PhotoInfo & photo);
 float isoOf(const model::PhotoInfo & photo);
 
 /// Flat areas with artificial noise, the same in every call. What the demosaic makes of them shows how the noise of the
