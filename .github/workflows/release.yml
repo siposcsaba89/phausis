@@ -125,7 +125,6 @@ jobs:
           path: ${{ runner.temp }}/llvm
           key: llvm-${{ env.LLVM }}
 
-      # The key names the image too, because another compiler or CMake builds the libraries again.
       - name: Prepare vcpkg
         id: vcpkg
         run: |
@@ -138,13 +137,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not prepare vcpkg' }
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/vcpkg_cache" | Out-Null
           "VCPKG_ROOT=$root", "VCPKG_DEFAULT_BINARY_CACHE=$env:RUNNER_TEMP/vcpkg_cache" >> $env:GITHUB_ENV
-          "image=$env:ImageVersion" >> $env:GITHUB_OUTPUT
 
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: libraries
         with:
           path: ${{ runner.temp }}/vcpkg_cache
-          key: vcpkg-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/*') }}-${{ steps.vcpkg.outputs.image }}
+          key: vcpkg-${{ matrix.arch }}-newest
           restore-keys: vcpkg-${{ matrix.arch }}-
 
       # The steps after this one run as if in the prompt of Visual Studio for the target, which may bring a vcpkg of its own.
@@ -167,11 +165,20 @@ jobs:
         run: |
           cmake --preset $env:PRESET "-DPHAUSIS_VERSION=$env:VERSION"
 
+      # The key is made of the names of the built libraries, which change with everything that vcpkg builds them from.
+      - name: Name the libraries
+        id: built
+        if: ${{ !cancelled() && steps.libraries.conclusion == 'success' }}
+        shell: pwsh
+        env:
+          OLD: ${{ steps.libraries.outputs.cache-matched-key }}
+        run: ./tools/library_key.ps1 -Name ${{ matrix.arch }} -Folder $env:RUNNER_TEMP/vcpkg_cache -Old $env:OLD
+
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.libraries.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.built.outputs.save == 'true' }}
         with:
           path: ${{ runner.temp }}/vcpkg_cache
-          key: ${{ steps.libraries.outputs.cache-primary-key }}
+          key: ${{ steps.built.outputs.key }}
 
       - name: Build
         run: cmake --build --preset $env:PRESET
@@ -305,7 +312,6 @@ jobs:
               echo "ANDROID_NDK_HOME=$ndk"
               echo "JAVA_HOME=$JAVA_HOME_21_X64"
           } >> "$GITHUB_ENV"
-          echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
 
       # With the source of SDL, whose Java files go into the app. vcpkg downloads it only when it builds the library.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -314,7 +320,7 @@ jobs:
           path: |
             ${{ runner.temp }}/vcpkg_cache
             ${{ runner.temp }}/vcpkg/downloads/libsdl-org-SDL-*
-          key: vcpkg-android-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/*') }}-${{ steps.vcpkg.outputs.image }}
+          key: vcpkg-android-newest
           restore-keys: vcpkg-android-
 
       - name: Configure
@@ -322,13 +328,21 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: cmake --preset release-android "-DPHAUSIS_VERSION=$VERSION"
 
+      - name: Name the libraries
+        id: built
+        if: ${{ !cancelled() && steps.libraries.conclusion == 'success' }}
+        shell: pwsh
+        env:
+          OLD: ${{ steps.libraries.outputs.cache-matched-key }}
+        run: ./tools/library_key.ps1 -Name android -Folder $env:RUNNER_TEMP/vcpkg_cache -Old $env:OLD
+
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.libraries.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.built.outputs.save == 'true' }}
         with:
           path: |
             ${{ runner.temp }}/vcpkg_cache
             ${{ runner.temp }}/vcpkg/downloads/libsdl-org-SDL-*
-          key: ${{ steps.libraries.outputs.cache-primary-key }}
+          key: ${{ steps.built.outputs.key }}
 
       # Other runs sign with a key that is made here and thrown away, so their app is no update for another one.
       - name: Build and sign the app
@@ -383,7 +397,7 @@ jobs:
         id: libraries
         with:
           path: ~/phausis-release/cache
-          key: vcpkg-linux-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/*', 'tools/linux_release/*') }}
+          key: vcpkg-linux-newest
           restore-keys: vcpkg-linux-
 
       - name: Build, test and pack
@@ -399,11 +413,19 @@ jobs:
           cp "$work/package/Phausis-$VERSION-linux-x64.sh" installer/
           (cd installer && sha256sum -- *.sh > "Phausis-$VERSION-linux-x64.sh.sha256")
 
+      - name: Name the libraries
+        id: built
+        if: ${{ !cancelled() && steps.libraries.conclusion == 'success' }}
+        shell: pwsh
+        env:
+          OLD: ${{ steps.libraries.outputs.cache-matched-key }}
+        run: ./tools/library_key.ps1 -Name linux -Folder $HOME/phausis-release/cache -Old $env:OLD
+
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.libraries.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.built.outputs.save == 'true' }}
         with:
           path: ~/phausis-release/cache
-          key: ${{ steps.libraries.outputs.cache-primary-key }}
+          key: ${{ steps.built.outputs.key }}
 
       - name: Try the installer on a clean Ubuntu
         run: |

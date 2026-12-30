@@ -122,7 +122,8 @@ GitVersion stays at 6.8.2, because version 7 needs .NET 10.
 The workflow gets everything that they don't have, always the same version and with a checksum: LLVM for `clang-cl`, Inno Setup, and vcpkg at the baseline. The Android
 SDK, the NDK r30 and the JDK 21 are installed there. When GitHub removes one of these versions, the job `android` says which.
 
-The compiled libraries and LLVM are in the cache of the repository (Actions, Caches). GitHub deletes what nobody used for 7 days. Then the next run builds the
+The compiled libraries and LLVM are in the cache of the repository (Actions, Caches). A run can read what it saved on its own branch or on `devel`, the default
+branch, so libraries saved on `devel` serve all branches. GitHub deletes what nobody used for 7 days. Then the next run builds the
 libraries again and takes longer. The cache can be deleted at any time.
 
 ### The key for Android
