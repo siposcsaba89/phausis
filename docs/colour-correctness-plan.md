@@ -359,6 +359,8 @@ Left for part 2, in the order of their effect on these photos:
 - Drawn lines without noise: colour errors at grey and clipped edges about half. Thin red, dark and grey lines get 6 to 13 % less exact.
 - The preview and the tiles with the noise reduction must use the same curve, and the bands of the noise are measured with it (`DetailNoise::demosaic_curve`).
 - An export takes as long as before on the GTX 1080. Not measured on a tablet. X-Trans does not change.
+- Reference images against beta 4, together with the measured noise and the faster noise reduction: 208 of 247 change, by 0.0024 at most on average. Where eight of the photos
+  changed most, dotted edges and pixel patterns in strong colours are gone, and nothing is worse.
 
 **Areas for highlights and shadows, done on 2026-12-28.** The smallest variance counts for the exposed brightness, so a dark photo with more exposure gets the same areas as a
 bright one of the same scene. Nothing changes at 0 EV. The noise is left out: the mean of a cell has about a hundredth of the smallest variance at ISO 6400, and a tenth at +3 EV.
