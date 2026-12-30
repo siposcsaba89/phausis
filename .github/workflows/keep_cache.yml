@@ -1,0 +1,46 @@
+name: Keep the cache
+
+# GitHub deletes a cache that nobody read for 7 days. This only reads them and builds nothing.
+# The paths have to be the same as in release.yml, or the caches are not found.
+on:
+  schedule:
+    - cron: '23 3 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  windows:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {prefix: llvm-, folder: llvm}
+          - {prefix: vcpkg-x64-, folder: vcpkg_cache}
+          - {prefix: vcpkg-arm64-, folder: vcpkg_cache}
+    steps:
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/${{ matrix.folder }}
+          key: ${{ matrix.prefix }}newest
+          restore-keys: ${{ matrix.prefix }}
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/vcpkg_cache
+            ${{ runner.temp }}/vcpkg/downloads/libsdl-org-SDL-*
+          key: vcpkg-android-newest
+          restore-keys: vcpkg-android-
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/phausis-release/cache
+          key: vcpkg-linux-newest
+          restore-keys: vcpkg-linux-

@@ -123,8 +123,9 @@ The workflow gets everything that they don't have, always the same version and w
 SDK, the NDK r30 and the JDK 21 are installed there. When GitHub removes one of these versions, the job `android` says which.
 
 The compiled libraries and LLVM are in the cache of the repository (Actions, Caches). A run can read what it saved on its own branch or on `devel`, the default
-branch, so libraries saved on `devel` serve all branches. GitHub deletes what nobody used for 7 days. Then the next run builds the
-libraries again and takes longer. The cache can be deleted at any time.
+branch, so libraries saved on `devel` serve all branches. GitHub deletes what nobody used for 7 days, so
+`keep_cache.yml` reads it every three days without building anything. GitHub stops such timed runs after 60 days without activity in the repository; switch it
+on again under Actions. If the cache is gone, the next run builds the libraries again and takes longer. The cache can be deleted at any time.
 
 ### The key for Android
 
