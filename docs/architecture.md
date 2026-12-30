@@ -1,6 +1,7 @@
 # Phausis architecture
 
-Status: draft 4. Steps 1 to 12 of section 9 are done, and of step 13 the catalogue, the measured sharpness and Linux, see [implementation-notes.md](implementation-notes.md). macOS and AI models are not built yet.
+Status: draft 4. Steps 1 to 12 of section 9 are done, and of step 13 the catalogue, the measured sharpness and Linux, see [implementation-notes.md](implementation-notes.md). macOS and AI models are not built yet
+(first experiment: [learned-demosaic-plan.md](learned-demosaic-plan.md)).
 
 ## 1. Goals and rules
 

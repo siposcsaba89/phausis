@@ -24,7 +24,7 @@ Steps are numbered as in section 9 of the architecture.
 | 10. Command line and MCP server | Done |
 | 11. Editor complete | Done |
 | 12. Gallery | Done |
-| 13. Catalogue, blur detection, Linux, macOS, AI models | The catalogue, the measured sharpness and Linux are done. macOS and AI models are not started |
+| 13. Catalogue, blur detection, Linux, macOS, AI models | The catalogue, the measured sharpness and Linux are done. macOS is not started, of the AI models there is an experiment ([learned-demosaic-plan.md](learned-demosaic-plan.md)) |
 
 ## Decided by the owner
 

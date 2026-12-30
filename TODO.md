@@ -46,6 +46,8 @@ The list below has what is not in a plan.
   a real one. Next: a faster export on tablets. See "Longer term".
 - After that, in this order: the curves of calibrated screens (M3 of `docs/colour-output-plan.md`), stars in XMP files, then K7, K8 and the rest of K5.
 - Less work for noise reduction on slow devices, and the gain of the smaller moving pictures on the S10e, are still open.
+- Learned demosaic and noise reduction: a small network was tried outside the program. State, faults and next steps: `docs/learned-demosaic-plan.md`.
+  Waiting for the owner: the blind comparison, and how much grain is given back.
 - Colour calibration with a chart: photos of a known chart (24 patches) in daylight and lamp light give a colour profile of the user's own camera, with the error of each
   patch before and after. First the calculation on the command line, then a guided window. It also measures how right the present colours are. Needs chart photos.
 - Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).
