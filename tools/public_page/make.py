@@ -264,6 +264,9 @@ def page(d):
 <h2>{g('h_faq')}</h2>
 {items(d['faq'],'<details><summary>{}</summary><p>{}</p></details>')}
 </div></section>
+<section id="thanks"><div class="wrap">
+<h2>{g('h_thanks')}</h2><p class="lead">{g('p_thanks')}</p>
+</div></section>
 </main>
 {footer(d)}
 <script>
