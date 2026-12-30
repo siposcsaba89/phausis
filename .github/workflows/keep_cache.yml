@@ -4,7 +4,7 @@ name: Keep the cache
 # The paths have to be the same as in release.yml, or the caches are not found.
 on:
   schedule:
-    - cron: '23 3 */3 * *'
+    - cron: '23 3 */5 * *'
   workflow_dispatch:
 
 permissions: {}
