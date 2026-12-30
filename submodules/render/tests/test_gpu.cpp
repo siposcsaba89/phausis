@@ -913,7 +913,7 @@ TEST(GpuReduction, AveragesTheClippedPixels)
     std::mt19937 random(3);
     std::vector<uint16_t> colours(size_t(size.width) * size.height * 4);
     for (size_t i = 0; i < colours.size(); ++i)
-        colours[i] = i % 4 == 3 ? 65535 : uint16_t(random() >> 16);
+        colours[i] = i % 4 == 3 ? 65535 : uint16_t(8192 + random() % 57344); // more saturated ones are changed
 
     std::vector<float> result;
     render::NapalmGpu gpu(NO_CACHE, [&](render::Stage stage, const napalm::Img & image, int32_t) {

@@ -100,11 +100,11 @@ struct NapalmPhoto : GpuPhoto, DetailResult
 
     float stored_black = 0.0f; /// what the image and its halves hold for black, white is 1
     bool hasFinishedColours() const { return info.sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR; }
-    /// Finished colours have no highlights to rebuild. Without any work on the detail, the fringes are corrected in render().
+    /// Finished colours have no highlights to rebuild. Fringes that stay are corrected in render().
     DetailSettings possible(DetailSettings settings) const
     {
         settings.highlights &= !hasFinishedColours();
-        settings.fringes &= info.lens.fringes && color::isBayer(info.sensor.mosaic) && !settings.isOff();
+        settings.fringes &= info.lens.fringes && color::isBayer(info.sensor.mosaic);
         return settings;
     }
     uint64_t linearBytes() const { return !linear ? 0 : uint64_t(linear->img_size.x) * linear->img_size.y * (hasFinishedColours() ? 8 : 2); }

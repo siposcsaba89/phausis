@@ -46,7 +46,7 @@ Strength strengthAt(float iso)
 DetailSettings detailSettings(const model::EditState & state)
 {
     const model::Detail & detail = state.detail;
-    DetailSettings settings{.sharpening = detail.sharpening / SLIDER_MIDDLE, .highlights = detail.highlights, .fringes = state.lens.fringes};
+    DetailSettings settings{.sharpening = detail.sharpening / SLIDER_MIDDLE, .highlights = detail.highlights};
     if (detail.noise_reduction == model::NoiseReduction::Automatic)
         settings.brightness = settings.colour = 1.0f;
     else if (detail.noise_reduction == model::NoiseReduction::Custom)
@@ -54,6 +54,7 @@ DetailSettings detailSettings(const model::EditState & state)
         settings.brightness = detail.brightness_noise / SLIDER_MIDDLE;
         settings.colour = detail.colour_noise / SLIDER_MIDDLE;
     }
+    settings.fringes = state.lens.fringes && !settings.isOff();
     return settings;
 }
 
