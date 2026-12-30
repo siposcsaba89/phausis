@@ -1,5 +1,6 @@
 #include "icc_profile.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <string_view>
@@ -75,6 +76,45 @@ std::vector<uint8_t> colour(const Xyz & value)
     return out.data;
 }
 
+/// Rounded so that the colours add up to exactly D50.
+std::array<Xyz, 3> primaries(color::OutputSpace space)
+{
+    const Eigen::Matrix3d exact = color::toXyzD50(space);
+    std::array<Xyz, 3> result;
+    for (int row = 0; row < 3; ++row)
+    {
+        std::array<int32_t, 3> values;
+        for (int i = 0; i < 3; ++i)
+            values[size_t(i)] = int32_t(std::lround(exact(row, i) * 65536.0));
+        *std::ranges::max_element(values) += int32_t(D50[size_t(row)]) - values[0] - values[1] - values[2];
+        for (size_t i = 0; i < 3; ++i)
+            result[i][size_t(row)] = uint32_t(values[i]);
+    }
+    return result;
+}
+
+std::vector<uint8_t> adaptation()
+{
+    const Eigen::Matrix3d matrix = color::adaptationToD50();
+    BigEndian out;
+    out.put("sf32");
+    out.put32(0);
+    for (int row = 0; row < 3; ++row)
+        for (int i = 0; i < 3; ++i)
+            out.put32(uint32_t(int32_t(std::lround(matrix(row, i) * 65536.0))));
+    return out.data;
+}
+
+std::vector<uint8_t> power(double value)
+{
+    BigEndian out;
+    out.put("curv");
+    out.put32(0);
+    out.put32(1);
+    out.put16(uint32_t(std::lround(value * 256.0)));
+    return out.data;
+}
+
 std::vector<uint8_t> curve()
 {
     BigEndian out;
@@ -89,19 +129,11 @@ std::vector<uint8_t> curve()
     }
     return out.data;
 }
-}
 
-std::vector<uint8_t> srgbProfile()
+using Parts = std::vector<std::pair<std::vector<std::string_view>, std::vector<uint8_t>>>;
+
+std::vector<uint8_t> assemble(const Parts & parts)
 {
-    const std::pair<std::vector<std::string_view>, std::vector<uint8_t>> parts[] = {
-        {{"desc"}, description("sRGB")},
-        {{"cprt"}, plainText("No copyright, use freely")},
-        {{"wtpt"}, colour(D50)},
-        {{"rXYZ"}, colour(RED)},
-        {{"gXYZ"}, colour(GREEN)},
-        {{"bXYZ"}, colour(BLUE)},
-        {{"rTRC", "gTRC", "bTRC"}, curve()},
-    };
     uint32_t tag_count = 0;
     for (const auto & [names, data] : parts)
         tag_count += uint32_t(names.size());
@@ -135,5 +167,44 @@ std::vector<uint8_t> srgbProfile()
     profile.data.insert(profile.data.end(), tags.data.begin(), tags.data.end());
     profile.data.insert(profile.data.end(), values.data.begin(), values.data.end());
     return profile.data;
+}
+}
+
+std::vector<uint8_t> srgbProfile()
+{
+    return assemble({
+        {{"desc"}, description("sRGB")},
+        {{"cprt"}, plainText("No copyright, use freely")},
+        {{"wtpt"}, colour(D50)},
+        {{"rXYZ"}, colour(RED)},
+        {{"gXYZ"}, colour(GREEN)},
+        {{"bXYZ"}, colour(BLUE)},
+        {{"rTRC", "gTRC", "bTRC"}, curve()},
+    });
+}
+
+std::vector<uint8_t> iccProfile(color::OutputSpace space)
+{
+    std::string_view name;
+    switch (space)
+    {
+    case color::OutputSpace::Srgb: return srgbProfile();
+    case color::OutputSpace::DisplayP3: name = "Display P3"; break;
+    case color::OutputSpace::AdobeRgb: name = "Compatible with Adobe RGB (1998)"; break;
+    case color::OutputSpace::ProPhoto: name = "ProPhoto RGB"; break;
+    }
+    const auto [red, green, blue] = primaries(space);
+    Parts parts = {
+        {{"desc"}, description(name)},
+        {{"cprt"}, plainText("No copyright, use freely")},
+        {{"wtpt"}, colour(D50)},
+        {{"rXYZ"}, colour(red)},
+        {{"gXYZ"}, colour(green)},
+        {{"bXYZ"}, colour(blue)},
+        {{"rTRC", "gTRC", "bTRC"}, color::powerOf(space) == 0.0 ? curve() : power(color::powerOf(space))},
+    };
+    if (space != color::OutputSpace::ProPhoto)
+        parts.push_back({{"chad"}, adaptation()});
+    return assemble(parts);
 }
 }

@@ -121,7 +121,7 @@ TEST_F(TiffFiles, EveryBitComesBackFromAllStrips)
 
 TEST_F(TiffFiles, ProfileAndMetadataAreInside)
 {
-    model::TiffOptions options{.srgb_profile = true, .metadata = model::Metadata()};
+    model::TiffOptions options{.colours = color::OutputSpace::Srgb, .metadata = model::Metadata()};
     options.metadata->model = "Canon EOS 77D";
     options.metadata->iso = 800;
     ASSERT_TRUE(writer.writeTiff(gradient(10, 10), folder.path / "a.tif", options));

@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <vector>
+#include <color/output_space.h>
 #include <model/file_writer.h>
 #include "model/error.h"
 #include "model/image.h"
@@ -14,7 +15,7 @@ namespace model
 struct JpegOptions
 {
     int quality = 99; /// 1 to 100
-    bool srgb_profile = false; /// embeds a profile that says the image is sRGB
+    std::optional<color::OutputSpace> colours; /// embeds a profile that says which colours the image has
     /// Written as EXIF, without the picture style. The orientation is always 1, so the image has to be upright.
     std::optional<Metadata> metadata;
 
@@ -24,7 +25,7 @@ struct JpegOptions
 /// 16 bits per colour, compressed without loss.
 struct TiffOptions
 {
-    bool srgb_profile = false; /// the same as for a JPEG
+    std::optional<color::OutputSpace> colours; /// the same as for a JPEG
     std::optional<Metadata> metadata;
 
     bool operator==(const TiffOptions &) const = default;

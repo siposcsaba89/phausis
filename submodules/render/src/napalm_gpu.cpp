@@ -732,6 +732,13 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
     napalm::Img & tone = toneImage(setup.output_size.width, strip.rows);
     calculate(prepare(photo, setup), setup, strip, tone);
     show(Stage::Tone, tone, strip.first_row);
+    const napalm::Img * result = &tone;
+    if (m_output_space.buffer)
+    {
+        napalm::Img & converted = *stages(setup.output_size.width, strip.rows).colour;
+        m_tone.toOutputSpace(&tone, &converted, m_output_space.buffer.get());
+        result = &converted;
+    }
 
     const size_t bytes = size_t(setup.output_size.width) * strip.rows * pixelSize(setup.format);
     if (!m_pixels || m_pixels->buff_size < bytes)
@@ -739,10 +746,10 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
         m_pixels.reset();
         m_pixels.reset(m_context->createBuffer(bytes));
     }
-    m_convert.convertToBuffer(tone, *m_pixels, conversion(setup.format), strip.first_row);
+    m_convert.convertToBuffer(*result, *m_pixels, conversion(setup.format), strip.first_row);
     if (statistics)
     {
-        startStatistics(tone, {0, strip.rows, strip.first_row});
+        startStatistics(*result, {0, strip.rows, strip.first_row});
         readStatistics(*statistics);
     }
     m_pixels->read(pixels.data(), 0, pixels.size());
@@ -779,6 +786,7 @@ NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup &
     upload(m_tone_curve, setup.tone_curve);
     upload(m_user_curve, setup.user_curve);
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
+    upload(m_output_space, setup.output_space);
     upload(m_light, lightNumbers(setup, white.headroom));
     const napalm::Img * light_base = setup.light && setup.light->usesBase() ? &lightBase(photo, setup.light->exposure) : nullptr;
     if (light_base)
@@ -797,10 +805,11 @@ void NapalmGpu::calculate(const Inputs & inputs, const RenderSetup & setup, cons
     show(Stage::Colour, *images.colour, strip.first_row);
     if (m_look_curve.image)
         m_tone.applyLook(images.colour.get(), &target, m_look_curve.image.get(),
-            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
+            m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(),
+            m_output_space.buffer != nullptr);
     else
         m_tone(images.colour.get(), &target, m_tone_curve.image.get(),
-            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get());
+            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(), m_output_space.buffer != nullptr);
 }
 
 void NapalmGpu::calculateForWindow(const Inputs & inputs, const RenderSetup & setup, const Strip & strip, napalm::Img & target)

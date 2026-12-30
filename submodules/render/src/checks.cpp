@@ -92,6 +92,8 @@ model::Result<void> checkRequest(const model::RenderRequest & request)
         return invalid("an image of " + std::to_string(width) + " x " + std::to_string(height) + " pixels is not possible");
     if (pixelSize(request.format) == 0)
         return invalid("unknown image format");
+    if (request.for_window && request.colours != color::OutputSpace::Srgb)
+        return invalid("the window shows only sRGB");
     return {};
 }
 

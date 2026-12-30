@@ -70,6 +70,7 @@ struct RenderSetup
     std::vector<float> tone_curve; /// from linear to linear light, not used with a camera look
     std::vector<float> user_curve; /// for the display values; empty: nothing to change
     Matrix pro_photo_to_output{};
+    std::vector<float> output_space; /// from linear sRGB, for to_output_space() in tone_wide.cl; empty: the output is sRGB
 };
 
 /// The parts of a setup that depend on how the photo is stored.

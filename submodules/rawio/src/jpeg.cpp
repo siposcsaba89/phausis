@@ -105,7 +105,7 @@ std::vector<std::byte> encodeJpeg(const model::Image & image, const model::JpegO
         throw Failure(model::ErrorCode::InvalidValue, "the image size does not match its pixels");
 
     const Handle handle = makeHandle(TJINIT_COMPRESS);
-    std::vector<uint8_t> profile = options.srgb_profile ? srgbProfile() : std::vector<uint8_t>();
+    std::vector<uint8_t> profile = options.colours ? iccProfile(*options.colours) : std::vector<uint8_t>();
     unsigned char * data = nullptr;
     size_t size = 0;
     const bool ok = tj3Set(handle.get(), TJPARAM_QUALITY, options.quality) == 0 &&
@@ -119,7 +119,7 @@ std::vector<std::byte> encodeJpeg(const model::Image & image, const model::JpegO
     const std::byte * bytes = reinterpret_cast<const std::byte *>(data);
     std::vector<std::byte> result(bytes, bytes + size);
     if (options.metadata)
-        insertExif(result, *options.metadata, image.size, options.srgb_profile);
+        insertExif(result, *options.metadata, image.size, options.colours);
     return result;
 }
 }

@@ -1,5 +1,7 @@
+#include <rawio/icc_reader.h>
 #include <rawio/jpeg_files.h>
 #include <rawio/photo_files.h>
+#include <icc_profile.h>
 #include "photo_builder.h"
 
 using model::ErrorCode;
@@ -68,6 +70,23 @@ TEST_F(JpegFiles, AFailureLeavesNothingBehind)
     EXPECT_EQ(fileCount(folder.path), 1u);
 }
 
+TEST(IccProfile, HoldsTheColoursAndTheCurveOfItsSpace)
+{
+    for (const auto & [space, name] : color::OUTPUT_SPACE_NAMES)
+    {
+        const std::vector<uint8_t> data = rawio::iccProfile(space);
+        const auto profile = rawio::parseRgbProfile(data);
+        ASSERT_TRUE(profile) << name;
+        EXPECT_LT((profile->to_xyz.cast<double>() - color::toXyzD50(space)).cwiseAbs().maxCoeff(), 4e-5) << name;
+        const Eigen::Vector3f white = profile->to_xyz.rowwise().sum();
+        EXPECT_LT((white - Eigen::Vector3f(0.9642f, 1.0f, 0.8249f)).cwiseAbs().maxCoeff(), 2e-5f) << name;
+        const double power = color::powerOf(space);
+        const double middle = 128.0 / 255.0;
+        EXPECT_NEAR(profile->to_linear[1][128], power == 0.0 ? std::pow((middle + 0.055) / 1.055, 2.4) : std::pow(middle, power), 1e-4) << name;
+        EXPECT_EQ(rawio::isSrgb(*profile), space == color::OutputSpace::Srgb) << name;
+    }
+}
+
 TEST_F(JpegFiles, ProfileAndMetadataAreAddedOnlyWhenAsked)
 {
     const auto text = [](const std::vector<std::byte> & jpeg) {
@@ -79,7 +98,7 @@ TEST_F(JpegFiles, ProfileAndMetadataAreAddedOnlyWhenAsked)
     EXPECT_EQ(plain.find("ICC_PROFILE"), std::string::npos);
 
     using namespace std::chrono;
-    options.srgb_profile = true;
+    options.colours = color::OutputSpace::Srgb;
     options.metadata.emplace();
     options.metadata->make = "Canon";
     options.metadata->model = "Canon EOS 77D";

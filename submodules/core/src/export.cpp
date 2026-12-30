@@ -44,13 +44,14 @@ void exportPhoto(Workspace & workspace, const ExportOptions & options, const Kee
     const auto request = std::make_shared<model::RenderRequest>();
     const auto metadata = std::make_shared<model::Metadata>();
     workspace.submit({step.photo()}, [request, metadata, states, longest_side = options.longest_side,
-        is_tiff = std::holds_alternative<model::TiffOptions>(options.image)](Command & command) {
+        colours = options.colours, is_tiff = std::holds_alternative<model::TiffOptions>(options.image)](Command & command) {
         const Document & document = command.document();
         if (document.isOnlyShown())
             return command.finish(std::unexpected(document.checkEditable().error()));
         *request = document.imageRequest({}, longest_side, model::Priority::Export, states->of(document.photo()));
         if (is_tiff)
             request->format = model::OutputFormat::Rgb16;
+        request->colours = colours;
         *metadata = document.info().metadata;
         command.finish(CommandResult{false, document.revision()});
     }, [&workspace, options = ExportOptions(options), keep, step, request, metadata](const model::Result<CommandResult> & loaded) mutable {
@@ -59,7 +60,7 @@ void exportPhoto(Workspace & workspace, const ExportOptions & options, const Kee
         if (!step.isWanted())
             return;
         std::visit([&](auto & image) {
-            image.srgb_profile = true;
+            image.colours = options.colours;
             image.metadata = *metadata;
         }, options.image);
         workspace.renderer().render(std::move(*request), workspace.onMainThread<Rendered>(
@@ -80,6 +81,8 @@ model::Result<uint64_t> startExport(Workspace & workspace, std::vector<model::Ph
 {
     if (!workspace.services().writer || !workspace.services().exports)
         return std::unexpected(model::Error{model::ErrorCode::Unsupported, "this program cannot export images"});
+    if (options.colours == color::OutputSpace::ProPhoto && !std::holds_alternative<model::TiffOptions>(options.image))
+        return std::unexpected(model::Error{model::ErrorCode::InvalidValue, "ProPhoto RGB needs the format tiff"});
     const auto keep = std::make_shared<std::set<fs::path>>();
     for (const model::PhotoId & photo : photos)
         keep->insert(photo.path);

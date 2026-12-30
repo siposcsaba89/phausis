@@ -12,6 +12,7 @@ namespace
 {
 const uint16_t EXIF_POINTER = 0x8769;
 const uint32_t MAX_SHORT = 0xFFFF;
+const uint16_t OTHER_COLOURS = 0xFFFF; /// "uncalibrated", the profile says which
 
 void addTime(Directory & exif, const model::CaptureTime & time)
 {
@@ -38,12 +39,12 @@ void addIso(Directory & exif, uint32_t iso)
     exif.number32(0x8832, iso);
 }
 
-Bytes makeTiff(const model::Metadata & metadata, model::Size size, bool is_srgb)
+Bytes makeTiff(const model::Metadata & metadata, model::Size size, std::optional<color::OutputSpace> colours)
 {
     Directory root;
     addCamera(root, metadata);
     Bytes tiff = startTiff();
-    appendWithExif(tiff, root, metadata, size, is_srgb);
+    appendWithExif(tiff, root, metadata, size, colours);
     return tiff;
 }
 }
@@ -56,14 +57,14 @@ void addCamera(Directory & root, const model::Metadata & metadata)
     root.text(0x0131, model::PROGRAM_NAME);
 }
 
-void appendWithExif(Bytes & tiff, Directory & root, const model::Metadata & metadata, model::Size size, bool is_srgb)
+void appendWithExif(Bytes & tiff, Directory & root, const model::Metadata & metadata, model::Size size, std::optional<color::OutputSpace> colours)
 {
     Directory exif;
     exif.version(0x9000, "0232");
     exif.number32(0xA002, uint32_t(size.width));
     exif.number32(0xA003, uint32_t(size.height));
-    if (is_srgb)
-        exif.number16(0xA001, 1);
+    if (colours)
+        exif.number16(0xA001, *colours == color::OutputSpace::Srgb ? 1 : OTHER_COLOURS);
     if (metadata.capture_time)
         addTime(exif, *metadata.capture_time);
     if (metadata.iso && *metadata.iso > 0)
@@ -79,9 +80,9 @@ void appendWithExif(Bytes & tiff, Directory & root, const model::Metadata & meta
     exif.appendTo(tiff);
 }
 
-void insertExif(std::vector<std::byte> & jpeg, const model::Metadata & metadata, model::Size size, bool is_srgb)
+void insertExif(std::vector<std::byte> & jpeg, const model::Metadata & metadata, model::Size size, std::optional<color::OutputSpace> colours)
 {
-    const Bytes tiff = makeTiff(metadata, size, is_srgb);
+    const Bytes tiff = makeTiff(metadata, size, colours);
     const size_t length = 2 + 6 + tiff.size();
     Bytes segment = {0xFF, 0xE1, uint8_t(length >> 8), uint8_t(length), 'E', 'x', 'i', 'f', 0, 0};
     segment.insert(segment.end(), tiff.begin(), tiff.end());

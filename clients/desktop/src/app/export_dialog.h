@@ -49,6 +49,9 @@ private:
     std::vector<MenuItem> folders(const Texts & texts);
     std::vector<MenuItem> sizes(const Texts & texts);
     std::vector<MenuItem> formats(const Texts & texts);
+    /// The chosen ones, if the file type can have them.
+    color::OutputSpace colours() const;
+    std::vector<MenuItem> spaces(const Texts & texts);
     std::vector<MenuItem> waysToReplace(const Texts & texts);
     void answer(bool shares = false);
     void start(const std::filesystem::path & folder);

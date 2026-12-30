@@ -95,6 +95,9 @@ ExportSettings toExport(const Json & json)
     settings.longest_side = number("longest_side", 16, 65535);
     if (json.contains("format") && json["format"] == "tiff")
         settings.format = ExportFormat::Tiff;
+    for (const auto & [space, name] : color::OUTPUT_SPACE_NAMES)
+        if (json.contains("colours") && json["colours"] == std::string(name))
+            settings.colours = space;
     settings.quality = number("quality", 1, 100).value_or(settings.quality);
     return settings;
 }
@@ -228,6 +231,9 @@ void store(Json & json, const ExportSettings & settings)
         json["folder"] = core::toUtf8(*settings.folder);
     json["longest_side"] = settings.longest_side ? Json(*settings.longest_side) : Json();
     json["format"] = settings.format == ExportFormat::Tiff ? "tiff" : "jpeg";
+    for (const auto & [space, name] : color::OUTPUT_SPACE_NAMES)
+        if (settings.colours == space)
+            json["colours"] = name;
     json["quality"] = settings.quality;
 }
 

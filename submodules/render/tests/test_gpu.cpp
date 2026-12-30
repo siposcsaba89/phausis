@@ -1561,6 +1561,65 @@ TEST_F(GpuLight, SaturatedBlueLightIsNotBlackWithoutItsColour)
     EXPECT_GT(picture[(size_t(size.width) * (size.height / 2) + size.width / 2) * 3 + 1], 1000);
 }
 
+TEST_F(GpuLight, EverySpaceHoldsTheColoursOfSrgbAndSomeMore)
+{
+    const std::array<Eigen::Vector3f, 6> inside{{{0.18f, 0.18f, 0.18f}, {1.0f, 1.0f, 1.0f}, {0.7f, 0.1f, 0.1f}, {0.1f, 0.5f, 0.15f}, {0.1f, 0.15f, 0.6f}, {0.8f, 0.7f, 0.2f}}};
+    const Eigen::Vector3f green(-0.1f, 0.5f, -0.02f); // in linear sRGB, inside all other spaces
+    const model::Size size{1024, 16};
+    const Eigen::Matrix3f to_pro_photo = [&] {
+        const auto setup = setupOf([](auto &) {}, size, {}, size);
+        return Eigen::Matrix3f(Eigen::Map<const Eigen::Matrix<float, 3, 3, Eigen::RowMajor>>(setup.pro_photo_to_output.data()).inverse());
+    }();
+    std::vector<uint16_t> colours;
+    for (int32_t i = 0; i < size.width * size.height; ++i)
+    {
+        const size_t place = size_t(i % size.width) * 7 / size_t(size.width);
+        const Eigen::Vector3f colour = to_pro_photo * (place < 6 ? inside[place] : green);
+        for (int k = 0; k < 3; ++k)
+            colours.push_back(uint16_t(std::lround(std::clamp(colour[k], 0.0f, 1.0f) * 65535.0f)));
+        colours.push_back(65535);
+    }
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    for (const bool has_look : {false, true})
+    {
+        std::vector<Eigen::Vector3d> srgb;
+        for (const auto & [space, name] : color::OUTPUT_SPACE_NAMES)
+        {
+            auto setup = withoutProfile(setupOf([](auto &) {}, size, {}, size));
+            if (has_look)
+            {
+                setup.look_curve = setup.user_curve = setup.tone_curve;
+                setup.look_stage = {0.3f, 0.6f, 0.1f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+            }
+            const double power = color::powerOf(space);
+            if (space != color::OutputSpace::Srgb)
+            {
+                const Eigen::Matrix3f matrix = color::fromLinearSrgb(space).cast<float>();
+                for (int k = 0; k < 9; ++k)
+                    setup.output_space.push_back(matrix(k / 3, k % 3));
+                setup.output_space.push_back(power == 0.0 ? 0.0f : float(1.0 / power));
+            }
+            const std::vector<uint16_t> values = draw(*photo, setup);
+            for (size_t place = 0; place < 7; ++place)
+            {
+                const size_t pixel = (2 * place + 1) * size_t(size.width) / 14;
+                Eigen::Vector3d linear;
+                for (size_t k = 0; k < 3; ++k)
+                    linear[Eigen::Index(k)] = power == 0.0 ? fromSrgb(values[pixel * 3 + k]) : std::pow(values[pixel * 3 + k] / 65535.0, power);
+                if (place < 2)
+                    EXPECT_TRUE(values[pixel * 3] == values[pixel * 3 + 1] && values[pixel * 3 + 1] == values[pixel * 3 + 2]) << name;
+                const Eigen::Vector3d in_srgb = color::fromLinearSrgb(space).inverse() * linear;
+                if (space == color::OutputSpace::Srgb)
+                    srgb.push_back(in_srgb);
+                else if (place < 6)
+                    EXPECT_LT((in_srgb - srgb[place]).cwiseAbs().maxCoeff(), 2e-4) << name << ", colour " << place << ", look " << has_look;
+                else
+                    EXPECT_LT(in_srgb[0], -0.05) << name << ", look " << has_look;
+            }
+        }
+    }
+}
+
 TEST_F(GpuLight, HighlightsStartWithoutAJump)
 {
     const auto source = testSource();

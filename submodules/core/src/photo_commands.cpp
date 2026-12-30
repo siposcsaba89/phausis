@@ -1,5 +1,6 @@
 #include "photo_commands.h"
 
+#include <algorithm>
 #include <chrono>
 #include <format>
 #include <string>
@@ -164,6 +165,9 @@ std::vector<CommandInfo> pictureCommands()
              longestSide("Largest width or height in pixels. Without it the size of the photo.", false),
              {.name = "format", .description = "jpeg, or tiff with 16 bits per colour and without loss, for editing in other "
               "programs. Without it jpeg.", .required = false, .allowed = {"jpeg", "tiff"}},
+             {.name = "colours", .description = "Colour space of the files, with its profile in them: srgb is right everywhere, display-p3 is for new phones and "
+              "wide screens, adobe-rgb for print shops that ask for it, prophoto for editing in other programs and only with tiff. Photos with a "
+              "camera look gain little. Without it srgb.", .required = false, .allowed = {"srgb", "display-p3", "adobe-rgb", "prophoto"}},
              {"quality", "JPEG quality, 99 without it", ArgumentType::Integer, false, 1.0, 100.0},
              {"replace", "Replace files that Phausis exported before and nobody has changed since. Without it false.",
               ArgumentType::Boolean, false}},
@@ -176,6 +180,9 @@ std::vector<CommandInfo> pictureCommands()
                     options.image = model::TiffOptions{};
                 else if (arguments.has("quality"))
                     options.image = model::JpegOptions{.quality = static_cast<int>(arguments.integer("quality"))};
+                if (arguments.has("colours"))
+                    options.colours = std::ranges::find(color::OUTPUT_SPACE_NAMES, arguments.text("colours"),
+                        [](const auto & known) { return known.second; })->first;
                 options.replace = arguments.has("replace") && arguments.boolean("replace");
                 answerWithJob(workspace, [&workspace, photos = arguments.photos("photos"), options] {
                     return startExport(workspace, photos, options);

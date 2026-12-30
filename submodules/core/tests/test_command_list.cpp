@@ -398,6 +398,7 @@ TEST_F(CommandList, CopyReportsWhatWasSkipped)
 TEST_F(CommandList, WrongNamesAndMissingArgumentsAreNamed)
 {
     expectError("export_all", {{"photo", PHOTO}}, "export_all", ErrorCode::NotFound);
+    expectError("export_start", {{"photos", Value::List{PHOTO}}, {"folder", testPath("D:/exports")}, {"colours", "prophoto"}}, "ProPhoto RGB needs");
     expectError("export_start", {{"photos", Value::List{}}, {"folder", testPath("D:/exports")}}, "photos needs");
     expectError("export_start", {{"photos", Value::List{"a.CR2"}}, {"folder", testPath("D:/exports")}}, "photos[0] must be the full");
     expectError("export_start", {{"photos", Value::List{PHOTO}}, {"folder", "exports"}}, "folder must be the full");

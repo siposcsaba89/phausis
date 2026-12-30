@@ -8,6 +8,7 @@
 #include <vector>
 #include <Eigen/Dense>
 #include <color/color_temperature.h>
+#include <color/output_space.h>
 #include <color/profile.h>
 #include "model/edit.h"
 #include "model/error.h"
@@ -44,6 +45,7 @@ struct RenderRequest
     Rect region;
     Size output_size;
     OutputFormat format = OutputFormat::Rgba8;
+    color::OutputSpace colours = color::OutputSpace::Srgb; /// others only without statistics and not for_window
     Priority priority = Priority::VisiblePreview;
     std::optional<ViewId> view; /// a new request replaces a waiting one with the same view
     bool may_be_unfinished = false; /// the photo can come without its detail work, when that is not ready

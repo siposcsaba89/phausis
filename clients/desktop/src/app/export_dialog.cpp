@@ -44,6 +44,24 @@ std::vector<fs::path> writtenFiles(const core::Job & job)
     return files;
 }
 
+struct SpaceTexts
+{
+    const char * name;
+    const char * note;
+};
+
+SpaceTexts textsOf(color::OutputSpace space)
+{
+    switch (space)
+    {
+    case color::OutputSpace::DisplayP3: return {"export.display_p3", "export.display_p3_note"};
+    case color::OutputSpace::AdobeRgb: return {"export.adobe_rgb", "export.adobe_rgb_note"};
+    case color::OutputSpace::ProPhoto: return {"export.prophoto", "export.prophoto_note"};
+    case color::OutputSpace::Srgb: break;
+    }
+    return {"export.srgb", "export.srgb_note"};
+}
+
 std::string pixels(const Texts & texts, int size)
 {
     return texts("export.pixels", {{"number", std::to_string(size)}});
@@ -180,6 +198,13 @@ DialogContent ExportDialog::describe(const Texts & texts)
         .note = is_tiff ? texts("export.tiff_note") : std::string(),
         .choice = texts(is_tiff ? "export.tiff" : "export.jpeg"),
         .list = [this, &texts] { return formats(texts); }};
+    const color::OutputSpace space = colours();
+    DialogField colour_space{.label = texts("export.colours"),
+        .note = texts(textsOf(space).note),
+        .choice = texts(textsOf(space).name),
+        .list = [this, &texts] { return spaces(texts); }};
+    if (space != color::OutputSpace::Srgb)
+        colour_space.note += " " + texts("export.colours_look_note");
     DialogField quality{.label = texts("export.quality"), .number = m_settings.quality,
         .slide = [this](int value) { m_settings.quality = std::clamp(value, 1, 100); }};
     DialogField existing{.label = texts("export.existing"),
@@ -187,7 +212,7 @@ DialogContent ExportDialog::describe(const Texts & texts)
             {{"name", core::toUtf8(m_question.photos.front().path.stem()) + (is_tiff ? " (2).tif" : " (2).jpg")}}),
         .choice = texts(replaces ? "export.replace" : "export.add_number"),
         .list = [this, &texts] { return waysToReplace(texts); }};
-    std::vector<DialogField> fields{std::move(folder), std::move(size), std::move(format)};
+    std::vector<DialogField> fields{std::move(folder), std::move(size), std::move(format), std::move(colour_space)};
     if (!is_tiff)
         fields.push_back(std::move(quality));
     fields.push_back(std::move(existing));
@@ -266,6 +291,22 @@ std::vector<MenuItem> ExportDialog::formats(const Texts & texts)
     return {item("export.jpeg", common::ExportFormat::Jpeg), item("export.tiff", common::ExportFormat::Tiff)};
 }
 
+color::OutputSpace ExportDialog::colours() const
+{
+    const bool fits = m_settings.colours != color::OutputSpace::ProPhoto || m_settings.format == common::ExportFormat::Tiff;
+    return fits ? m_settings.colours : color::OutputSpace::Srgb;
+}
+
+std::vector<MenuItem> ExportDialog::spaces(const Texts & texts)
+{
+    std::vector<MenuItem> items;
+    for (const auto & [space, name] : color::OUTPUT_SPACE_NAMES)
+        if (space != color::OutputSpace::ProPhoto || m_settings.format == common::ExportFormat::Tiff)
+            items.push_back({.label = texts(textsOf(space).name), .action = [this, space] { m_settings.colours = space; },
+                .is_chosen = colours() == space});
+    return items;
+}
+
 std::vector<MenuItem> ExportDialog::waysToReplace(const Texts & texts)
 {
     return {{.label = texts("export.add_number"), .action = [this] { m_question.replaces = false; },
@@ -324,6 +365,7 @@ void ExportDialog::start(const fs::path & folder)
     const auto started = core::startExport(m_workspace, m_question.photos, {.folder = folder,
         .longest_side = m_settings.longest_side,
         .image = image,
+        .colours = colours(),
         .replace = m_question.replaces});
     if (!started)
         return refuse(whyNotThisFolder(started.error()));

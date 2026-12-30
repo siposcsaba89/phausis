@@ -70,11 +70,11 @@ Bytes makeHeader(const model::Image & image, const model::TiffOptions & options,
     root.number16(284, one_plane);
     root.number16(296, inch);
     root.number16(317, differences);
-    if (options.srgb_profile)
-        root.data(34675, srgbProfile());
+    if (options.colours)
+        root.data(34675, iccProfile(*options.colours));
     Bytes tiff = startTiff();
     if (options.metadata)
-        appendWithExif(tiff, root, metadata, image.size, options.srgb_profile);
+        appendWithExif(tiff, root, metadata, image.size, options.colours);
     else
         root.appendTo(tiff);
     return tiff;

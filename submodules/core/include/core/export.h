@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <vector>
+#include <color/output_space.h>
 #include <model/error.h>
 #include <model/image_writer.h>
 #include <model/photo.h>
@@ -16,7 +17,8 @@ struct ExportOptions
 {
     std::filesystem::path folder; /// must exist
     std::optional<int32_t> longest_side = {}; /// at most, empty: the size of the photo
-    ImageOptions image = {}; /// the profile and the metadata are filled in
+    ImageOptions image = {}; /// the colours and the metadata are filled in
+    color::OutputSpace colours = color::OutputSpace::Srgb; /// ProPhoto only as a TIFF, because 8 bits are too coarse for it
     bool replace = false; /// files that Phausis exported before and nobody has changed since
 };
 

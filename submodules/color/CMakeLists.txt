@@ -20,6 +20,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/lens.h
     include/${PROJECT_NAME}/levels.h
     include/${PROJECT_NAME}/look_check.h
+    include/${PROJECT_NAME}/output_space.h
     include/${PROJECT_NAME}/profile.h
     include/${PROJECT_NAME}/profile_store.h
     include/${PROJECT_NAME}/mosaic.h
@@ -40,6 +41,7 @@ add_library(${PROJECT_NAME} STATIC
     src/lens.cpp
     src/levels.cpp
     src/look_check.cpp
+    src/output_space.cpp
     src/profile.cpp
     src/profile_store.cpp
     src/srgb.cpp
@@ -86,6 +88,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_levels.cpp
         tests/test_look_check.cpp
         tests/test_mosaic.cpp
+        tests/test_output_space.cpp
         tests/test_profile.cpp
     )
     target_link_libraries(color_tests PRIVATE ::${PROJECT_NAME} GTest::gtest GTest::gtest_main nlohmann_json::nlohmann_json)

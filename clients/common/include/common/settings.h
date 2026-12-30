@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <color/output_space.h>
 #include <core/file_system.h>
 #include <core/import_folders.h>
 #include <core/import_list.h>
@@ -66,6 +67,7 @@ struct ExportSettings
     std::optional<std::filesystem::path> folder; /// the last one the user has chosen
     std::optional<int> longest_side; /// empty: the size of the photo
     ExportFormat format = ExportFormat::Jpeg;
+    color::OutputSpace colours = color::OutputSpace::Srgb;
     int quality = 99; /// only of a JPEG
 
     bool operator==(const ExportSettings &) const = default;

@@ -38,7 +38,7 @@ protected:
     /// Returns the names of the written files.
     std::vector<fs::path> exportAll(std::vector<model::PhotoId> photos, bool replace)
     {
-        const uint64_t job = core::startExport(*workspace, std::move(photos), {FOLDER, {}, {}, replace}).value();
+        const uint64_t job = core::startExport(*workspace, std::move(photos), {FOLDER, {}, {}, color::OutputSpace::Srgb, replace}).value();
         settle();
         std::vector<fs::path> names;
         for (const core::JobItem & item : workspace->jobs().find(job)->items)

@@ -177,6 +177,7 @@ private:
     UploadedCurve m_tone_curve;
     UploadedCurve m_user_curve;
     UploadedBuffer m_pro_photo_to_output;
+    UploadedBuffer m_output_space;
     UploadedBuffer m_light;
     UploadedBuffer m_base;
 

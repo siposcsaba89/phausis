@@ -150,6 +150,13 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
         setup.tone_curve = profile.is_natural ? straightCurve() : standardCurve();
     setup.user_curve = userCurve(request.state->tone.curve, profile.look || setup.light);
     setup.pro_photo_to_output = toRows(user.T_Final_RGB);
+    if (request.colours != color::OutputSpace::Srgb)
+    {
+        const Matrix from_srgb = toRows(color::fromLinearSrgb(request.colours).cast<float>());
+        setup.output_space.assign(from_srgb.begin(), from_srgb.end());
+        const double power = color::powerOf(request.colours);
+        setup.output_space.push_back(power == 0.0 ? 0.0f : float(1.0 / power));
+    }
     return setup;
 }
 

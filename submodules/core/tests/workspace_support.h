@@ -159,7 +159,7 @@ public:
         ++images;
         return m_files->write(file, std::format("{}x{} {}{}", image.size.width, image.size.height,
             image.format == model::OutputFormat::Rgb16 ? "16 bits" : "8 bits",
-            options.srgb_profile && options.metadata ? " sRGB, metadata" : ""));
+            options.colours == color::OutputSpace::Srgb && options.metadata ? " sRGB, metadata" : ""));
     }
 
     std::atomic<int> images = 0;
