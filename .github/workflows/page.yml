@@ -19,7 +19,7 @@ concurrency:
 jobs:
   page:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
       pages: write
@@ -51,3 +51,19 @@ jobs:
 
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      # GitHub reports success but keeps the old files when the same commit was put online before
+      - name: Check that the new page is online
+        env:
+          URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          for attempt in $(seq 1 24); do
+              same=true
+              for file in index.html hu.html latest.json; do
+                  curl -sSf --max-time 10 "$URL$file?run=$GITHUB_RUN_ID-$attempt" | cmp -s - "site/$file" || same=false
+              done
+              [ $same = false ] || exit 0
+              sleep 30
+          done
+          echo "::error::The page online is still the old one. If this commit was online before, start this workflow from a newer commit."
+          exit 1

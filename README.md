@@ -1,9 +1,12 @@
-# Phausis RAW
+<p align="center"><img src="release/public/docs/pictures/icon.svg" width="112" alt="Logo of Phausis RAW"></p>
+<h1 align="center">Phausis RAW</h1>
+<p align="center">A fast, free raw photo editor for Windows, Linux and Android</p>
+<p align="center"><a href="https://siposcsaba89.github.io/phausis/">Website</a> · <a href="https://github.com/siposcsaba89/phausis/releases">Download</a> · <a href="https://siposcsaba89.github.io/phausis/manual/en.html">Manual</a> · <a href="https://siposcsaba89.github.io/phausis/hu.html">Magyar</a></p>
+
+![Phausis RAW with an open photo](release/public/docs/pictures/editor-en.jpg)
 
 Phausis RAW is a free raw developer for Windows, Linux and Android. You develop your photos on the graphics card and export them as JPEG or TIFF. It never changes
 the raw file. This is a **beta**: it can contain faults. Keep backups of your photos and edits.
-
-[Page with pictures](https://siposcsaba89.github.io/phausis/) ([magyarul](https://siposcsaba89.github.io/phausis/hu.html))
 
 - **Gallery:** browse folders, rate with stars and flags, filter, search, and sort by sharpness
 - **Large view:** one photo over the whole window with a filmstrip and 100% zoom
