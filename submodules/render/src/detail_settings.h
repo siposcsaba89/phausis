@@ -17,6 +17,8 @@ struct DetailSettings
     float sharpening = 0.0f;
     bool highlights = false; /// clipped ones are rebuilt before the demosaic, which takes no time worth mentioning
 
+    bool fringes = false; /// of the lens are corrected before the demosaic
+
     bool operator==(const DetailSettings &) const = default;
     bool isOff() const { return *this == withoutDetail(); }
     bool differsOnlyInSharpening(DetailSettings other) const
@@ -24,10 +26,10 @@ struct DetailSettings
         other.sharpening = sharpening;
         return *this == other;
     }
-    DetailSettings withoutDetail() const { return {.highlights = highlights}; }
+    DetailSettings withoutDetail() const { return {.highlights = highlights, .fringes = fringes}; }
 };
 
-DetailSettings detailSettings(const model::Detail & detail);
+DetailSettings detailSettings(const model::EditState & state);
 
 /// All strengths come from here.
 cvl::DetailValues detailValues(const DetailSettings & settings, float iso);

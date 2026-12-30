@@ -344,6 +344,19 @@ std::optional<color::Fringes> measureFringes(const model::SensorInfo & sensor, s
         .red_offset = offsetFor(shifts[0]), .blue_offset = offsetFor(shifts[1])};
 }
 
+color::Fringes beforeDemosaicing(color::Fringes measured)
+{
+    for (color::RadialScale * scale : {&measured.red, &measured.blue})
+        for (size_t i = 0; i < scale->coefficients.size(); ++i)
+        {
+            const double unmoved = i == 0 ? 1.0 : 0.0;
+            scale->coefficients[i] = unmoved + (scale->coefficients[i] - unmoved) / SHARE_AFTER_DEMOSAICING;
+        }
+    measured.red_offset /= SHARE_AFTER_DEMOSAICING;
+    measured.blue_offset /= SHARE_AFTER_DEMOSAICING;
+    return measured;
+}
+
 void measureLens(model::PhotoInfo & info, std::span<const std::byte> samples)
 {
     const bool is_exact = info.lens.fringes && info.lens.fringes_source != model::LensDataSource::LensList;

@@ -9,6 +9,7 @@
 #include <color/levels.h>
 #include <color/mosaic.h>
 #include "noise_model.h"
+#include <fringe_measurement.h>
 #include <photo_noise.h>
 
 namespace render
@@ -99,10 +100,11 @@ struct NapalmPhoto : GpuPhoto, DetailResult
 
     float stored_black = 0.0f; /// what the image and its halves hold for black, white is 1
     bool hasFinishedColours() const { return info.sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR; }
-    /// Finished colours have no highlights to rebuild.
+    /// Finished colours have no highlights to rebuild. Without any work on the detail, the fringes are corrected in render().
     DetailSettings possible(DetailSettings settings) const
     {
         settings.highlights &= !hasFinishedColours();
+        settings.fringes &= info.lens.fringes && color::isBayer(info.sensor.mosaic) && !settings.isOff();
         return settings;
     }
     uint64_t linearBytes() const { return !linear ? 0 : uint64_t(linear->img_size.x) * linear->img_size.y * (hasFinishedColours() ? 8 : 2); }
@@ -171,13 +173,13 @@ void appendGrid(std::vector<float> & numbers, const color::PointGrid & grid, con
 
 /// From output pixels to pixels of the halved photo, in the order that readPhoto() in hsv_map_correct.cl expects. The limit is the one of
 /// whiteSetup().
-std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRegion & sensor, float limit)
+std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRegion & sensor, float limit, bool has_fringes)
 {
     std::vector<float> numbers(setup.output_to_sensor.begin(), setup.output_to_sensor.end());
     const float scale = std::ldexp(1.0f, -setup.halvings);
     for (size_t i = 0; i < 6; ++i)
         numbers[i] *= scale;
-    const bool is_moved = setup.distortion || setup.fringes;
+    const bool is_moved = setup.distortion || (setup.fringes && has_fringes);
     numbers.push_back(is_moved ? 1.0f : 0.0f);
     numbers.push_back(setup.vignetting ? 1.0f : 0.0f);
     const size_t gain_map = numbers.size(), gain_table = gain_map + 1;
@@ -197,7 +199,7 @@ std::vector<float> outputToSource(const RenderSetup & setup, const napalm::ImgRe
     const color::Distortion distortion = setup.distortion.value_or(color::Distortion{});
     append_centre(distortion.centre, distortion.unit);
     appendChange(numbers, distortion.scale);
-    const color::Fringes fringes = setup.fringes.value_or(color::Fringes{});
+    const color::Fringes fringes = has_fringes ? setup.fringes.value_or(color::Fringes{}) : color::Fringes{};
     append_centre(fringes.centre, fringes.unit);
     append_colour(fringes.red, fringes.red_offset);
     append_colour(fringes.blue, fringes.blue_offset);
@@ -692,7 +694,12 @@ void NapalmGpu::startDetail(const NapalmPhoto & photo, const DetailSettings & se
     cvl::DetailValues values = detailValues(settings, isoOf(info));
     const color::Rect2i & area = info.sensor.linearization.active_area;
     if (info.lens.fringes)
-        std::ranges::copy(fringeNumbers(*info.lens.fringes, napalm::ImgRegion(area.w, area.h)), values.fringes.begin());
+    {
+        const bool is_measured = settings.fringes && info.lens.fringes_source == model::LensDataSource::Measured;
+        const color::Fringes fringes = is_measured ? beforeDemosaicing(*info.lens.fringes) : *info.lens.fringes;
+        std::ranges::copy(fringeNumbers(fringes, napalm::ImgRegion(area.w, area.h)), values.fringes.begin());
+        values.moves_colours = settings.fringes;
+    }
     for (int32_t tile = hasLittleMemory() ? LARGE_TILE / 2 : LARGE_TILE;; tile /= 2)
     {
         try
@@ -762,7 +769,7 @@ NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup &
     const NapalmPhoto & known = static_cast<const NapalmPhoto &>(photo);
     const std::array<float, 3> scales = known.scales();
     const WhiteSetup white = whiteSetup(setup, scales, known.stored_black);
-    upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size, white.limit));
+    upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size, white.limit, !known.detail.fringes));
     upload(m_camera_to_pro_photo, white.camera_to_pro_photo);
     upload(m_camera_white, white.camera_white);
     upload(m_hue_sat_map, setup.hue_sat_map);

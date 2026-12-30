@@ -161,7 +161,7 @@ void openInStages(int repeats, const fs::path & file)
         watch.lap();
         draw();
         first.add(watch.lap());
-        const render::DetailSettings settings = render::detailSettings(request.state->detail);
+        const render::DetailSettings settings = render::detailSettings(*request.state);
         bool possible = true;
         while (possible && !gpu.hasDetail(*photo, settings))
             possible = gpu.improveDetail(*photo, settings, nullptr);

@@ -193,8 +193,8 @@ void Scheduler::compare(const model::PhotoId & photo, std::shared_ptr<const mode
 {
     {
         const Lock lock(m_mutex);
-        const DetailSettings detail = detailSettings(edited->detail);
-        m_comparison = Comparison{photo, detail, before ? detailSettings(before->detail) : detail};
+        const DetailSettings detail = detailSettings(*edited);
+        m_comparison = Comparison{photo, detail, before ? detailSettings(*before) : detail};
     }
     m_render_work.notify_all();
 }
@@ -209,7 +209,7 @@ std::optional<DetailSettings> Scheduler::comparedDetail(const RenderWork & work,
     if (!m_comparison || m_comparison->photo != work.request.photo || m_comparison->edited == m_comparison->before ||
         photo.too_large_for_detail || photo.is_memory_short)
         return std::nullopt;
-    const bool is_before = detailSettings(work.request.state->detail) == m_comparison->before;
+    const bool is_before = detailSettings(*work.request.state) == m_comparison->before;
     return is_before ? m_comparison->edited : m_comparison->before;
 }
 
@@ -355,7 +355,7 @@ size_t Scheduler::memoryOf(const Photo & photo) const
 
 DetailSettings Scheduler::possibleDetail(const RenderWork & work, const Photo & photo)
 {
-    const DetailSettings settings = detailSettings(work.request.state->detail);
+    const DetailSettings settings = detailSettings(*work.request.state);
     return skipsDetail(work, photo) ? settings.withoutDetail() : settings;
 }
 
@@ -660,7 +660,7 @@ std::optional<model::Error> Scheduler::renderStrip(RenderWork & work, const Phot
 
     if (work.request.may_be_unfinished && !gpu().hasDetail(*photo.image, possibleDetail(work, photo)))
         work.result.finished = false;
-    work.result.detail_skipped |= skipsDetail(work, photo) && !detailSettings(work.request.state->detail).isOff() &&
+    work.result.detail_skipped |= skipsDetail(work, photo) && !detailSettings(*work.request.state).isOff() &&
         !isThumbnail(work.request);
 
     StripStatistics part;

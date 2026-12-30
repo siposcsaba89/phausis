@@ -879,6 +879,34 @@ TEST(GpuDetail, SharpeningAloneGivesTheSamePicture)
         }
 }
 
+TEST(GpuDetail, FringesOfTheLensAreGoneBeforeTheDemosaic)
+{
+    const model::Size size{256, 256};
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    const double shift = 1.3;
+    info.lens.fringes = color::Fringes{.unit = 128.0, .red_offset = {shift, 0.0}};
+    std::vector<uint16_t> values;
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+        {
+            const bool is_red = color::colourAt(info.sensor.mosaic, x, y) == 0;
+            values.push_back(uint16_t(6000.0 + 3000.0 * std::sin((x - (is_red ? shift : 0.0)) * 0.7)));
+        }
+    render::NapalmGpu gpu(NO_CACHE);
+    const auto photo = gpu.load(info, std::as_bytes(std::span(values)), false);
+    const auto strayColour = [&](bool fringes) {
+        const render::DetailSettings settings{.colour = 1.0f, .fringes = fringes};
+        for (int steps = 0; steps < 100 && !gpu.hasDetail(*photo, settings); ++steps)
+            gpu.improveDetail(*photo, settings, nullptr);
+        EXPECT_TRUE(gpu.hasDetail(*photo, settings));
+        double sum = 0.0;
+        for (const Eigen::Vector3f & colour : gpu.read(*photo, {32, 32, 192, 192}))
+            sum += std::abs(colour.x() - colour.y());
+        return sum;
+    };
+    EXPECT_LT(strayColour(true), 0.25 * strayColour(false));
+}
+
 TEST(GpuReduction, AveragesTheClippedPixels)
 {
     const model::Size size{96, 48};
@@ -1515,6 +1543,19 @@ TEST_F(GpuLight, BrightOrangeDoesNotTurnPink)
     EXPECT_EQ(bright[0], 65535);
     EXPECT_GT(bright[1], normal[1]);
     EXPECT_LT(bright[2] - normal[2], (bright[1] - normal[1]) * 1.3) << normal[2] << " to " << bright[2];
+}
+
+TEST_F(GpuLight, SaturatedBlueLightIsNotBlackWithoutItsColour)
+{
+    const model::Size size{16, 16};
+    std::vector<uint16_t> colours;
+    for (int32_t i = 0; i < size.width * size.height; ++i)
+        colours.insert(colours.end(), {1000, 3000, 40000, 65535});
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    render::RenderSetup setup = withoutProfile(setupOf([](model::EditState & state) { state.colour.saturation = -100.0f; }, size, {}, size));
+    setup.camera_to_pro_photo = {0.7f, 0.2f, 0.1f, 0.05f, 1.2f, -0.25f, 0.0f, 0.0f, 1.0f};
+    const std::vector<uint16_t> picture = draw(*photo, setup);
+    EXPECT_GT(picture[(size_t(size.width) * (size.height / 2) + size.width / 2) * 3 + 1], 1000);
 }
 
 TEST_F(GpuLight, HighlightsStartWithoutAJump)
