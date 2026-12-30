@@ -147,6 +147,12 @@ model::SensorNoise noiseUpTo(const color::EvenLevels & levels, const model::Phot
     return {noise.scale / share, noise.offset / (share * share)};
 }
 
+float demosaicCurve(const model::SensorNoise & noise)
+{
+    const float strength = noise.scale / 3e-4f;
+    return 0.001f + 0.03f * strength * strength;
+}
+
 NoisePatches noisePatches(const model::SensorNoise & noise, const std::array<float, 3> & multipliers, const color::MosaicInfo & mosaic)
 {
     const std::vector<float> & normal = normalNumbers();
@@ -170,6 +176,7 @@ cvl::DetailNoise measureNoise(std::span<const float> demosaiced, const model::Se
     result.scale = noise.scale;
     result.offset = noise.offset;
     result.multipliers = multipliers;
+    result.demosaic_curve = demosaicCurve(noise);
     result.brightness_offset = noise.offset / noise.scale * (multipliers[0] + multipliers[1] + multipliers[2]) / 3.0f;
 
     Eigen::Matrix<double, 8, 4> colours;

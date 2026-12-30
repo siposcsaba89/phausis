@@ -24,6 +24,8 @@ struct NoisePatches
 
     std::vector<float> mosaic; /// SIDE x SIDE raw values
 };
+/// For cvl::DemosaicSettings. Noise makes the mean after a root too dark, so the curve gets straight with it.
+float demosaicCurve(const model::SensorNoise & noise);
 NoisePatches noisePatches(const model::SensorNoise & noise, const std::array<float, 3> & multipliers, const color::MosaicInfo & mosaic);
 /// The colours have four channels.
 cvl::DetailNoise measureNoise(std::span<const float> demosaiced, const model::SensorNoise & noise, const std::array<float, 3> & multipliers);

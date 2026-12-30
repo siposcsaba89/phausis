@@ -570,6 +570,27 @@ TEST(GpuDemosaic, KeepsGreyLinesGreyInEveryPattern)
     }
 }
 
+TEST(GpuDemosaic, HasNoDarkEdgeBesideABrightColour)
+{
+    const model::Size size{96, 80};
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    info.as_shot_neutral = Eigen::Vector3f(1.0f, 1.0f, 1.0f);
+    const Eigen::Vector3f green(0.1f, 0.6f, 0.1f);
+    const Eigen::Vector3f red(0.2f, 0.01f, 0.01f);
+    std::vector<uint16_t> samples;
+    for (int32_t y = 0; y < size.height; ++y)
+        for (int32_t x = 0; x < size.width; ++x)
+            samples.push_back(uint16_t(std::lround(512 + 15488 * (x + y < 88 ? green : red)[y % 2 + x % 2])));
+    render::NapalmGpu gpu(NO_CACHE);
+    const auto photo = gpu.load(info, std::as_bytes(std::span(samples)), false);
+    const std::vector<Eigen::Vector3f> colours = gpu.read(*photo, {0, 0, size.width, size.height});
+    float darkest = 1.0f;
+    for (int32_t y = 8; y < size.height - 8; ++y)
+        for (int32_t x = 8; x < size.width - 8; ++x)
+            darkest = std::min(darkest, colours[size_t(y) * size.width + x].minCoeff());
+    EXPECT_GT(darkest, -0.03f); // -0.067 when it works on linear values
+}
+
 TEST(GpuDemosaic, XTransKeepsSmoothColoursInEveryTile)
 {
     const model::Size size{1100, 220};
@@ -1395,7 +1416,9 @@ TEST_F(GpuLight, NoiseAroundBlackKeepsItsMeanInSmallPictures)
     const auto samples = mosaic(size, [&](int32_t, int32_t) {
         return std::array{uint16_t(values(random)), uint16_t(values(random)), uint16_t(values(random))};
     });
-    const auto photo = gpu.load(testInfo(size.width, size.height), samples, false);
+    model::PhotoInfo info = testInfo(size.width, size.height);
+    info.noise = model::SensorNoise{0.01f, float(std::pow(100.0 / 15488.0, 2.0))};
+    const auto photo = gpu.load(info, samples, false);
     const auto mean = [&](model::Size output) {
         auto setup = withoutProfile(setupOf([](auto &) {}, output, {}, size));
         setup.black = -0.05f;

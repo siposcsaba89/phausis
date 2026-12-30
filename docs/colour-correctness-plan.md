@@ -350,6 +350,15 @@ Left for part 2, in the order of their effect on these photos:
 - A list of cameras gains as much, but needs photos of every camera. X-Trans files are not measured yet.
 - Cameras that are not in the list (such as the OM-1, E-M1X, SX70 HS, PowerShot V1) and high resolution shots made of several ones keep the figures of the 77D.
 
+**Demosaicing after a curve, done on 2026-12-30.** For Bayer the colours are filled in after `sqrt(x + c)` instead of on linear values, which gives fewer false colours at hard edges.
+`c = 0.001 + 0.03 * (k / 3e-4)^2`, with k the noise per brightness (`demosaicCurve`). `IMAGE_VERSION` 30.
+
+- Noise makes the mean after a root too dark, by another amount for each colour. So the curve gets straight with the noise: at ISO 3200 and more nothing changes.
+- Synthetic photos with the noise reduction, displayed PSNR and with +3 EV: ISO 100 +0.26 / +0.55 dB, ISO 400 +0.15 / +0.33, ISO 800 +0.09 / +0.18, from ISO 3200 on 0.
+- Drawn lines without noise: colour errors at grey and clipped edges about half. Thin red, dark and grey lines get 6 to 13 % less exact.
+- The preview and the tiles with the noise reduction must use the same curve, and the bands of the noise are measured with it (`DetailNoise::demosaic_curve`).
+- An export takes as long as before on the GTX 1080. Not measured on a tablet. X-Trans does not change.
+
 **Areas for highlights and shadows, done on 2026-12-28.** The smallest variance counts for the exposed brightness, so a dark photo with more exposure gets the same areas as a
 bright one of the same scene. Nothing changes at 0 EV. The noise is left out: the mean of a cell has about a hundredth of the smallest variance at ISO 6400, and a tenth at +3 EV.
 
