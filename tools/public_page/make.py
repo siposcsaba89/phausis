@@ -24,6 +24,10 @@ def get(d, system, file):
             f'<a class="sum" hidden>{d["b_sum"]}</a></p>')
 
 
+def install(d, text):
+    return f'<details class="install"><summary>{d["b_how"]}</summary><p>{text}</p></details>'
+
+
 def items(l, t):
     return '\n'.join(t.format(*x) for x in l)
 
@@ -207,21 +211,20 @@ def page(d):
 <header class="wrap intro">
 <h1>{g('h1')}</h1>
 <p class="lead">{g('lead')}</p>
-<p class="lead">{g('lead2')}</p>
-<div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="#feedback">{g('b_tell')}</a><a class="button quiet" href="#cameras">{g('b_cam')}</a></div>
-<p class="note">{g('beta')}</p>
+<div class="buttons"><a class="button" href="#download">{g('b_dl')}</a><a class="button quiet" href="#cameras">{g('b_cam')}</a></div>
+<p class="note">{g('facts')}</p>
 <img src="pictures/editor-{g('lang')}.jpg" width="1600" height="1000" alt="{g('a_editor')}">
 </header>
 <section class="shade" id="download"><div class="wrap">
 <h2>{g('h_dl')}</h2>
 <p class="note"><span data-before>{g('n_dl2')}</span><span data-new hidden>{g('n_new')} <b data-version></b>.</span> <a href="{R}/releases">{g('b_all')}</a></p>
 <div class="two">
-<div id="get-windows"><h3>Windows</h3><p>{g('win')}</p>{get(d,'windows','setup.exe')}</div>
-<div id="get-linux"><h3>Linux</h3><p>{g('linux')}</p><code>sh Phausis-<span data-version>{g('ver')}</span>-linux-x64.sh</code><p>{g('linux2')}</p>{get(d,'linux','linux-x64.sh')}</div>
-<div id="get-android"><h3>Android</h3><p>{g('android')}</p>{get(d,'android','android.apk')}</div>
-<div id="get-arm"><h3>{g('h_arm')}</h3><p>{g('win2')}</p>{get(d,'arm','arm64-setup.exe')}</div>
+<div id="get-windows"><h3>Windows</h3><p>{g('s_win')}</p>{get(d,'windows','setup.exe')}{install(d,g('win'))}</div>
+<div id="get-linux"><h3>Linux</h3><p>{g('s_linux')}</p>{get(d,'linux','linux-x64.sh')}{install(d,g('linux')+' <code>sh Phausis-<span data-version>'+g('ver')+'</span>-linux-x64.sh</code> '+g('linux2'))}</div>
+<div id="get-android"><h3>Android</h3><p>{g('s_android')}</p>{get(d,'android','android.apk')}{install(d,g('android'))}</div>
+<div id="get-arm"><h3>{g('h_arm')}</h3><p>{g('s_arm')}</p>{get(d,'arm','arm64-setup.exe')}{install(d,g('win2'))}</div>
 </div>
-<p class="note"><a href="#need">{g('b_need')}</a></p>
+<p class="note">{g('beta')} <a href="#need">{g('b_need')}</a></p>
 </div></section>
 <section class="water" id="feedback"><div class="wrap">
 <h2>{g('h_beta')}</h2><p class="lead">{g('p_beta')}</p>
