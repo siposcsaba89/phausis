@@ -233,6 +233,21 @@ real photos on 2026-12-28. The rule was that only what is clearly better goes in
 
 Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac fringes on the trees. This was so before K4.
 
+#### Orange and deep blue (2026-12-30, in work on the branch `colour-faults`)
+
+State: built, compared on photos, not yet approved by the review. Tests and reference images have not run yet.
+
+- **Orange turned pink** because the fade to white adds white light, and orange with white is pink. Warm, saturated colours above white now cut
+  each channel at white instead, so they go to white over yellow. `warmShare` in `white_steps.h` gives the share of that way. It is used in
+  `whitened` (colours of the camera) and in `fadeToWhite` (colours of the screen).
+- **Deep blue turned violet** because channels below 0, outside of sRGB, were cut to 0. `withoutNegative` in `tone_steps.h` lifts green with
+  them, by 40 %. With 100 %, some blues became too green. Only in the standard tone, because the learned looks were fitted without it.
+- Compared: 123 sample photos of many cameras, 115 of them with the picture of the camera. Orange is clearly better on 1192, 2249, 1480, 4392 and 2239.
+  Blue is only a little better. The mean difference to the camera got no more than 0.1 worse on any of the photos that changed most.
+- A rose, a blue sky, a portrait and two other photos of the 77D, each also with exposure -2 and +1.5 and highlights -100, show no visible
+  change. A sunset changes slightly around the sun.
+- Left to do: the review, `IMAGE_VERSION`, the tests of `color` and `render`, and the reference images, which will differ where such colours occur.
+
 ### K5. DNG files read as defined (E7, E8, M3; D5)
 
 - `GainMap`: late, in `readCorrected` beside the vignetting gain, one gain per channel from a small float image read at the
