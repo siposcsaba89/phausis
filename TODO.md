@@ -90,6 +90,13 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - **Compare the code with open source again from time to time.** On 2026-12-29 ScanCode found no unknown licence. SCANOSS
   has suspended its free service. A comparison of fingerprints with darktable, RawTherapee, ART, LibRaw, rawspeed, RapidRAW, Lensfun and
   RmlUi found only the parts that are in CREDITS.md. It does not find code that was rewritten, or that comes from other projects.
+- **Import from a camera on the cable on Android** (found by the owner on 2026-12-29 with a phone and the 77D, for the next version). Android shows the camera in its
+  folder dialog, but after the permission is given nothing appears in the import. `PickedFolders.keep()` accepts only the provider of drives
+  (`com.android.externalstorage.documents`), so the camera (probably `com.android.mtp.documents`) gives an empty path, and `answerLater()` only shows a notice, which the
+  import window probably covers.
+  1. At least say in the import window that this place cannot be used, and what to do: put the card into a reader, or copy the photos first.
+  2. Better, read it: a `core::CameraDevice` for Android over `DocumentsContract` (list, describe, open, thumbnail), and `openCameraSource()` does the rest, as on
+     Windows and Linux. It is only a source of the import, never a folder of the gallery. Try it with the 77D: speed, large folders, pulling out the cable.
 - **A button to read the folder again** (asked for on 2026-12-29, for the version after beta 2). Android has no `FolderWatcher`, so a photo copied into
   the open folder from outside shows only after the folder is opened again; returning from the home screen is not enough. The action `read_again`
   exists, but only `library.rml` offers it. Put it into the menu of the gallery in both layouts, with F5 on a computer, and

@@ -16,7 +16,7 @@ Tablets come first. A phone version comes later and gets its own layout.
 - **Two layouts, one core.** Desktop and touch are designed separately, because people use them differently. Everything below the layout is shared.
 - **Zero copy** is a goal on Android too: no copy wherever the processor and the graphics chip share their memory.
 - **Direct download first**, Google Play later.
-- **The photos** come from the tablet itself, from phones that save raw files, first of all the owner's Galaxy S25, and perhaps from a USB drive. A camera by cable is not needed.
+- **The photos** come from the tablet itself, from phones that save raw files, first of all the owner's Galaxy S25, and perhaps from a USB drive. A camera by cable is planned, see `TODO.md`.
 - **Edits made on the tablet appear on the desktop.** They lie beside the photos, so they travel with them. By cable, with a USB drive and
   with a synchronised folder: all three have to work.
 - **One general way to read photos**, not one for each system, so that Android and perhaps one day iOS fit in.
@@ -726,7 +726,6 @@ reader and the permission of an app were not tried.
 - iPad and iPhone. They have no Vulkan of their own.
 - A synchronisation of our own. Another program does it.
 - Pen pressure.
-- A camera by cable. That part exists only for Windows and would be new code in Java or Kotlin.
 
 ## Risks
 
