@@ -44,8 +44,10 @@ The list below has what is not in a plan.
 - Tried by the owner on Windows: the import, and the removal with "delete settings"; the edits stay. Beta 3 was installed and works.
 - Done for the next version: reading the folder again, exports in the background, and the import from a camera on Android, which still needs a try with
   a real one. Next: a faster export on tablets. See "Longer term".
-- After that, in this order: Adobe RGB and Display P3 in exported files (M3 and W1, W2 of `docs/colour-output-plan.md`), stars in XMP files, then K7, K8 and the rest of K5.
+- After that, in this order: the curves of calibrated screens (M3 of `docs/colour-output-plan.md`), stars in XMP files, then K7, K8 and the rest of K5.
 - Less work for noise reduction on slow devices, and the gain of the smaller moving pictures on the S10e, are still open.
+- Colour calibration with a chart: photos of a known chart (24 patches) in daylight and lamp light give a colour profile of the user's own camera, with the error of each
+  patch before and after. First the calculation on the command line, then a guided window. It also measures how right the present colours are. Needs chart photos.
 - Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).
 
 ### 1. Learning the look of the own camera

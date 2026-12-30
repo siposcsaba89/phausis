@@ -204,7 +204,11 @@ DialogContent ExportDialog::describe(const Texts & texts)
         .choice = texts(textsOf(space).name),
         .list = [this, &texts] { return spaces(texts); }};
     if (space != color::OutputSpace::Srgb)
+    {
         colour_space.note += " " + texts("export.colours_look_note");
+        if (system::SHARES_FILES)
+            colour_space.note += " " + texts("export.colours_share_note");
+    }
     DialogField quality{.label = texts("export.quality"), .number = m_settings.quality,
         .slide = [this](int value) { m_settings.quality = std::clamp(value, 1, 100); }};
     DialogField existing{.label = texts("export.existing"),
@@ -365,7 +369,7 @@ void ExportDialog::start(const fs::path & folder)
     const auto started = core::startExport(m_workspace, m_question.photos, {.folder = folder,
         .longest_side = m_settings.longest_side,
         .image = image,
-        .colours = colours(),
+        .colours = m_question.shares ? color::OutputSpace::Srgb : colours(),
         .replace = m_question.replaces});
     if (!started)
         return refuse(whyNotThisFolder(started.error()));

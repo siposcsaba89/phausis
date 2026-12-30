@@ -692,7 +692,7 @@ fitted per photo, and with the exposure of the file:
 
 - `model::Metadata` (now in `model/metadata.h`) has `capture_time`, `iso`, `shutter_seconds`, `aperture` and `focal_length`, each optional.
   The time is the clock of the camera, with the UTC offset if the file has one. Values that make no sense count as missing.
-- `JpegOptions` has `srgb_profile` and `metadata`. Without them the encoder runs as before.
+- `JpegOptions` has `colours`, the space whose profile goes into the file, and `metadata`. Without them the encoder runs as before.
 - The sRGB profile is calculated in `rawio/src/icc_profile.cpp`: ICC version 2, 2512 bytes. LittleCMS sees no difference from its own sRGB.
 - EXIF holds camera, lens, time, ISO, shutter, aperture, focal length, image size, orientation 1 and the software name, and never a position
   or a serial number. The caller must turn the image upright first (package B1). Text is cut to 200 characters, and characters outside ASCII become `?`.

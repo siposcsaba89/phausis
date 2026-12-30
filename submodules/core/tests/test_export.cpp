@@ -76,6 +76,15 @@ TEST_F(Export, TiffIsMadeFromSixteenBits)
     EXPECT_FALSE(files->files.contains(FOLDER / "a.jpg"));
 }
 
+TEST_F(Export, TheFileHasTheProfileOfItsPixels)
+{
+    call("export_start", {{"photos", Value::List{testPath("D:/photos/a.CR2")}}, {"folder", testPath("D:/exports/")}, {"longest_side", 300},
+        {"format", "tiff"}, {"colours", "display-p3"}});
+    EXPECT_EQ(files->files.at(FOLDER / "a.tif"), "300x200 16 bits Display P3");
+    ASSERT_FALSE(renderer->requests.empty());
+    EXPECT_EQ(renderer->requests.back().colours, color::OutputSpace::DisplayP3);
+}
+
 TEST_F(Export, OnlyUnchangedOwnFilesAreReplaced)
 {
     using Names = std::vector<fs::path>;

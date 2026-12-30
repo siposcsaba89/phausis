@@ -499,6 +499,7 @@
     "export.prophoto": "ProPhoto RGB",
     "export.prophoto_note": "For more editing in programs that handle colour profiles. Not for viewing or sending.",
     "export.colours_look_note": "Photos with a camera look gain little: the look copies the camera’s own sRGB pictures.",
+    "export.colours_share_note": "Share always sends sRGB, because many apps ignore colour profiles.",
     "export.quality": "JPEG quality",
     "export.existing": "Existing files",
     "export.add_number": "Keep",

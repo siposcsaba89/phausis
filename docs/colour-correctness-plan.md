@@ -352,7 +352,13 @@ Packages W1 and W2 of [colour-output-plan.md](colour-output-plan.md), wider:
 - The request names the space: a matrix, an encoding curve, luminance weights. Display P3 uses the sRGB curve, Adobe RGB a
   power of 563/256, ProPhoto a power of 1.8 with its linear start. K4's function works for each.
 - The ICC writer takes primaries, white and curve, and writes the `chad` tag.
-- ProPhoto only as 16-bit TIFF. Photos with a camera look stay sRGB and say so.
+- ProPhoto only as 16-bit TIFF.
+- **Files done on 2026-12-30**, for all four spaces. `tone_wide.cl` compiles the steps of `tone_mapping.cl` again so that colours outside sRGB stay as
+  numbers below 0, and `to_output_space` takes them to the space of the file. The top stays at 1, so light areas look the same in every space. Colours
+  inside sRGB agree within 0.00004 of linear white on six photos, and sRGB files are the same as before, bit for bit.
+- Photos with a camera look can have the spaces too, but gain little, because the looks copy the sRGB pictures of the cameras; the export dialog says so.
+  Of six sample photos two have more than 0.1 % of their pixels outside sRGB.
+- Saturation and vibrance stop at the limits of sRGB as before. "Share" on Android always sends sRGB. The window shows sRGB.
 - Dither for 8 bits, **done on 2026-12-30** (`roundedTo8Bits` in `rounding.h`): noise of half a step, the same for all channels, made from the place in
   the picture. The window, JPEG files and the histogram use the same numbers. Exact values, such as white and black, stay as they are.
   The smooth sky of 1536 (ILCE-7) has noise of only 0.15 steps, so its steps were not hidden. The largest error of its smoothed brightness

@@ -1563,7 +1563,7 @@ TEST_F(GpuLight, SaturatedBlueLightIsNotBlackWithoutItsColour)
 
 TEST_F(GpuLight, EverySpaceHoldsTheColoursOfSrgbAndSomeMore)
 {
-    const std::array<Eigen::Vector3f, 6> inside{{{0.18f, 0.18f, 0.18f}, {1.0f, 1.0f, 1.0f}, {0.7f, 0.1f, 0.1f}, {0.1f, 0.5f, 0.15f}, {0.1f, 0.15f, 0.6f}, {0.8f, 0.7f, 0.2f}}};
+    const std::array<Eigen::Vector3f, 6> inside{{{0.18f, 0.18f, 0.18f}, {1.0f, 1.0f, 1.0f}, {0.7f, 0.1f, 0.1f}, {0.1f, 0.5f, 0.15f}, {0.1f, 0.15f, 0.6f}, {0.8f, 0.7f, 0.3f}}};
     const Eigen::Vector3f green(-0.1f, 0.5f, -0.02f); // in linear sRGB, inside all other spaces
     const model::Size size{1024, 16};
     const Eigen::Matrix3f to_pro_photo = [&] {
@@ -1580,12 +1580,13 @@ TEST_F(GpuLight, EverySpaceHoldsTheColoursOfSrgbAndSomeMore)
         colours.push_back(65535);
     }
     const auto photo = gpu.loadDemosaiced(size, colours);
-    for (const bool has_look : {false, true})
+    for (const auto & [has_look, brightness] : {std::pair(false, 1.0f), {true, 1.0f}, {true, 1.8f}})
     {
         std::vector<Eigen::Vector3d> srgb;
         for (const auto & [space, name] : color::OUTPUT_SPACE_NAMES)
         {
             auto setup = withoutProfile(setupOf([](auto &) {}, size, {}, size));
+            setup.blown = brightness;
             if (has_look)
             {
                 setup.look_curve = setup.user_curve = setup.tone_curve;
@@ -1612,7 +1613,7 @@ TEST_F(GpuLight, EverySpaceHoldsTheColoursOfSrgbAndSomeMore)
                 if (space == color::OutputSpace::Srgb)
                     srgb.push_back(in_srgb);
                 else if (place < 6)
-                    EXPECT_LT((in_srgb - srgb[place]).cwiseAbs().maxCoeff(), 2e-4) << name << ", colour " << place << ", look " << has_look;
+                    EXPECT_LT((in_srgb - srgb[place]).cwiseAbs().maxCoeff(), 2e-4) << name << ", colour " << place << ", look " << has_look << ", brightness " << brightness;
                 else
                     EXPECT_LT(in_srgb[0], -0.05) << name << ", look " << has_look;
             }
