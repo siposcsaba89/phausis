@@ -427,6 +427,9 @@ Not checked: other graphics chips, Linux and macOS.
 | `phausis_dev.exe --fake-renderer [photo]` | Shows the preview stored in the file, brighter or darker, with a badge "TEST RENDERER". `--delay 250` makes it slow. |
 | `phausis_validated.exe` | The same with mimalloc, which the validation layer of vcpkg needs. Set `VK_ADD_LAYER_PATH`. |
 
+The GPU tests run under the layer too when they are linked with mimalloc (`/INCLUDE:mi_version`), with `VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation` and
+`validate_sync` in `vk_layer_settings.txt`. On 2026-12-30, they gave no message, nor did the window with a moving slider and with two photos side by side.
+
 Build it with `BUILD_DESKTOP=ON`. `BUILD_DESKTOP_DEV=ON` adds the two test programs. `--check <folder>` tries the window by itself, with copies of the photos `IMG_7784.CR2` and `IMG_7253.CR2` of that
 folder; `--check-panel <photo>` and then `--check-panel-restarted <photo>`, both with the same `--settings <file>`, try the order of the sections.
 `--check-graphics-chip <part of its name, or Automatic> --settings <file>` chooses the chip in the settings; the next run with the same file checks that it is used.

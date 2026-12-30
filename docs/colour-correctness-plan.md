@@ -66,7 +66,7 @@ blown areas go unrepaired (`highest_value.cpp`). X-Trans has no limit for hot pi
 | M2 | The curves of a monitor profile are not used, only its primaries. Known as package M3 of [colour-output-plan.md](colour-output-plan.md), with three corrections in K8 |
 | M3 | DNG tables with sRGB encoding are not read. Skipping them is honest, but a file with only such a profile does not open |
 | M4 | No rendering without any look, and so no way to measure the colour accuracy of a camera profile |
-| M5 | No dither when 8-bit values are made |
+| M5 | No dither when 8-bit values are made. Done on 2026-12-30, see K7 |
 
 ## 4. Choices of look, not errors
 
@@ -253,8 +253,8 @@ Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac frin
 - `toExistingColour` in `colour_steps.h` brings colours beyond the triangle of ProPhoto back to its edge, softly from a saturation of 0.97 on. The blue
   of sRGB has 0.968 and stays. Below 0.01 it does less, so that noise near black does not become brighter.
 - The bright violet panes are blue now, and grey without saturation. Of 23 other photos, 20 change in less than 0.02 % of the pixels.
-- A review of the whole calculation found the matrices, the adaptation, the encoding and the ICC profile right. Still open from it: no dither for
-  8 bits (M5), and the standard curve in Rec.2020 primaries as an experiment, because in ProPhoto it turns bright blue towards violet. That is a
+- A review of the whole calculation found the matrices, the adaptation, the encoding and the ICC profile right. The missing dither for 8 bits (M5)
+  is done, see K7. Still open from it: the standard curve in Rec.2020 primaries as an experiment, because in ProPhoto it turns bright blue towards violet. That is a
   matter of look: it also moves a bright sky towards cyan.
 
 #### Coloured edges on fine details (2026-12-30)
@@ -353,7 +353,10 @@ Packages W1 and W2 of [colour-output-plan.md](colour-output-plan.md), wider:
   power of 563/256, ProPhoto a power of 1.8 with its linear start. K4's function works for each.
 - The ICC writer takes primaries, white and curve, and writes the `chad` tag.
 - ProPhoto only as 16-bit TIFF. Photos with a camera look stay sRGB and say so.
-- Dither for 8-bit files.
+- Dither for 8 bits, **done on 2026-12-30** (`roundedTo8Bits` in `rounding.h`): noise of half a step, the same for all channels, made from the place in
+  the picture. The window, JPEG files and the histogram use the same numbers. Exact values, such as white and black, stay as they are.
+  The smooth sky of 1536 (ILCE-7) has noise of only 0.15 steps, so its steps were not hidden. The largest error of its smoothed brightness
+  falls from 0.20 to 0.15 steps. A full step of noise gives 0.12, but makes that JPEG 16 % larger instead of 6 %. Pictures with 16 bits are unchanged.
 - Test: each profile read back has its primaries; a strong red differs between the spaces and a grey does not.
 
 ### K8. Curves of the monitor (M2)

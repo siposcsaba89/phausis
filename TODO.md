@@ -78,7 +78,6 @@ Do not copy code from dcraw or LibRaw. Compare the pixels with LibRaw on the dev
 The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and K6).
 - Black level: only one average value is used, not the per-row, per-column or per-pixel levels of DNG files.
 - Very saturated colours outside sRGB are cut in each channel. Orange, impossible blue lights and coloured edges are repaired since beta 3, see K4.
-- No dither for pictures with 8 bits, so smooth skies can show steps.
 - Early correction of the lens fringes: measure it on a tablet, and look at a photo of stars and at one with high ISO.
 - The 77D, 800D and 700D use an approximate matrix below their looks. Changing it means fitting the looks again.
 - Dual-illuminant profiles: group photos by white balance once a camera has enough of them.

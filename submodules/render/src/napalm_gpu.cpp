@@ -739,10 +739,10 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
         m_pixels.reset();
         m_pixels.reset(m_context->createBuffer(bytes));
     }
-    m_convert.convertToBuffer(tone, *m_pixels, conversion(setup.format));
+    m_convert.convertToBuffer(tone, *m_pixels, conversion(setup.format), strip.first_row);
     if (statistics)
     {
-        startStatistics(tone, {0, strip.rows});
+        startStatistics(tone, {0, strip.rows, strip.first_row});
         readStatistics(*statistics);
     }
     m_pixels->read(pixels.data(), 0, pixels.size());
@@ -755,7 +755,7 @@ void NapalmGpu::render(const GpuPhoto & photo, const RenderSetup & setup, const 
         napalm::ImgRegion(setup.output_size.width, setup.output_size.height), strip.first_row == 0);
     calculateForWindow(prepare(photo, setup), setup, strip, *picture);
     if (statistics)
-        startStatistics(*picture, {strip.first_row, strip.rows});
+        startStatistics(*picture, {strip.first_row, strip.rows, strip.first_row});
     if (strip.first_row + strip.rows == setup.output_size.height)
         napalm::vulkan::makeShowable(*m_context, *picture);
     if (statistics)

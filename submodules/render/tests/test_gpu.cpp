@@ -482,6 +482,7 @@ TEST(GpuFormats, HaveTheSameColours)
         images[format] = answer.get()->image.pixels;
         ASSERT_EQ(images[format].size(), 333 * 251 * render::pixelSize(format));
     }
+    int dithered = 0;
     for (size_t pixel = 0; pixel < 333 * 251; ++pixel)
     {
         ASSERT_EQ(images[OutputFormat::Rgba8][pixel * 4 + 3], std::byte(255));
@@ -491,9 +492,11 @@ TEST(GpuFormats, HaveTheSameColours)
             ASSERT_EQ(int(images[OutputFormat::Rgba8][pixel * 4 + channel]), value);
             uint16_t wide;
             std::memcpy(&wide, &images[OutputFormat::Rgb16][(pixel * 3 + channel) * 2], 2);
-            ASSERT_NEAR(wide / 65535.0 * 255.0, value, 0.51);
+            ASSERT_NEAR(wide / 65535.0 * 255.0, value, 0.76);
+            dithered += std::abs(wide / 65535.0 * 255.0 - value) > 0.51;
         }
     }
+    EXPECT_GT(dithered, 1000);
 }
 
 TEST(GpuUserCurve, WorksOnTheValuesOfThePictureWithoutIt)
@@ -1712,7 +1715,7 @@ TEST(GpuStatistics, CountEveryPixel)
 {
     render::GpuRenderer renderer(testSource());
     auto plain = request(PHOTO, {640, 480});
-    plain.format = OutputFormat::Rgb16;
+    plain.format = OutputFormat::Rgb8;
     auto bright = plain;
     auto state = std::make_shared<model::EditState>();
     state->tone.exposure = 5.0f;
@@ -1727,11 +1730,9 @@ TEST(GpuStatistics, CountEveryPixel)
         const model::Image & image = answer->get()->image;
         const auto & statistics = answer->get()->statistics;
         ASSERT_TRUE(statistics);
-        std::vector<uint16_t> values(image.pixels.size() / 2);
-        std::memcpy(values.data(), image.pixels.data(), image.pixels.size());
         uint32_t white = 0;
-        for (size_t i = 0; i < values.size(); i += 3)
-            white += std::max({values[i], values[i + 1], values[i + 2]}) > 254.5 / 255.0 * 65535.0;
+        for (size_t i = 0; i < image.pixels.size(); i += 3)
+            white += std::max({image.pixels[i], image.pixels[i + 1], image.pixels[i + 2]}) == std::byte(255);
         EXPECT_NEAR(statistics->clipped_share * 640 * 480, white, 0.1);
         for (const auto & channel : statistics->histogram)
         {
