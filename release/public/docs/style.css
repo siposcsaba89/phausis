@@ -26,6 +26,7 @@ section { padding-block: clamp(56px, 8vw, 112px); }
 .button:hover { background: #8fc0f2; }
 .quiet { background: none; box-shadow: inset 0 0 0 1px #5f757b; color: var(--text); }
 .quiet:hover { background: var(--stone); }
+.icon { flex: none; vertical-align: -4px; } .button .icon { margin-right: 9px; } .bar .github { display: inline-flex; align-items: center; }
 .note { margin-top: 18px; color: var(--soft); font-size: 15px; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px clamp(24px, 4vw, 56px); margin-top: 40px; }
 .three p { margin-top: 8px; color: var(--soft); }
