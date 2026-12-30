@@ -29,9 +29,19 @@ constexpr std::array MEASURED{
     MeasuredNoise{3200.0f, {1.2e-3f, 7.8e-6f}},
     MeasuredNoise{6400.0f, {2.14e-3f, 2.7e-5f}},
 };
-constexpr std::string_view MEASURED_MODEL = "Canon EOS 77D";
-constexpr float MEASURED_RANGE = 12290.0f; /// from black to white
-constexpr float LEAST_RANGE = 0.6f, MOST_RANGE = 1.3f; /// of it, for a file with the values of the camera
+
+struct MeasuredCamera
+{
+    std::string_view model;
+    float range; /// from black to white in the file at most ISO speeds
+    model::SensorNoise factors; /// to the figures above, measured on at least ten photos of ISO 800 and more
+};
+
+constexpr std::array CAMERAS{
+    MeasuredCamera{"Canon EOS 77D", 12290.0f, {1.0f, 1.0f}},
+    MeasuredCamera{"DMC-TZ100", 3954.0f, {1.5f, 1.3f}},
+};
+constexpr float LEAST_RANGE = 0.6f, MOST_RANGE = 1.3f; /// for a file with the values of the camera
 constexpr float MEASURED_PITCH = 3.72f;
 constexpr float LEAST_NOISE = 0.5f, MOST_NOISE = 4.0f;
 /// With fewer pixels the sensor is mostly an old one, whose large pixels have as much noise as the small ones of today.
@@ -55,14 +65,19 @@ float noiseFactor(const model::SensorInfo & sensor)
     return std::clamp(ratio * ratio, least, MOST_NOISE);
 }
 
-/// The camera has a lower white level at some ISO speeds, such as 320, 640, 1250, 2500 and 5000, but the same noise.
-float rangeFactor(const model::PhotoInfo & photo)
+model::SensorNoise factorsOf(const model::PhotoInfo & photo)
 {
-    if (photo.metadata.model != MEASURED_MODEL)
-        return 1.0f;
+    const auto camera = std::ranges::find(CAMERAS, std::string_view(photo.metadata.model), &MeasuredCamera::model);
+    if (camera == CAMERAS.end())
+    {
+        const float factor = noiseFactor(photo.sensor);
+        return {factor, factor};
+    }
+    /// The white level of the 77D is lower at some ISO speeds, such as 320, 640, 1250, 2500 and 5000, but its noise is the same.
     const color::LinearizationInfo & file = photo.sensor.linearization;
-    const float share = (file.white_level - file.black_level) / MEASURED_RANGE;
-    return share >= LEAST_RANGE && share <= MOST_RANGE ? 1.0f / share : 1.0f;
+    const float share = (file.white_level - file.black_level) / camera->range;
+    const float range = share >= LEAST_RANGE && share <= MOST_RANGE ? 1.0f / share : 1.0f;
+    return {camera->factors.scale * range, camera->factors.offset * range * range};
 }
 
 /// Normal distribution. The one of the standard library gives other numbers with other compilers.
@@ -129,9 +144,8 @@ model::SensorNoise sensorNoise(const model::PhotoInfo & photo)
     const MeasuredNoise & b = MEASURED[upper];
     const float share = std::log(iso / a.iso) / std::log(b.iso / a.iso);
     const auto between = [&](float x, float y) { return x * std::pow(y / x, share); };
-    const float factor = noiseFactor(photo.sensor);
-    const float range = rangeFactor(photo);
-    return {factor * range * between(a.noise.scale, b.noise.scale), factor * range * range * between(a.noise.offset, b.noise.offset)};
+    const model::SensorNoise factors = factorsOf(photo);
+    return {factors.scale * between(a.noise.scale, b.noise.scale), factors.offset * between(a.noise.offset, b.noise.offset)};
 }
 
 model::SensorNoise noiseUpTo(const color::EvenLevels & levels, const model::PhotoInfo & photo)

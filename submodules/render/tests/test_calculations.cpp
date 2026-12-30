@@ -503,6 +503,18 @@ TEST(NoiseModel, IsTheSameInTheFileWhenItsWhiteIsLower)
     EXPECT_EQ(noiseWith("Another camera", 10755.0f).scale, full.scale);
 }
 
+TEST(NoiseModel, OfAMeasuredCameraDoesNotGoByItsPixels)
+{
+    model::PhotoInfo photo;
+    photo.metadata.iso = 1600;
+    photo.sensor.linearization.active_area = color::Rect2i(0, 0, 5472, 3648);
+    const float table = render::sensorNoise(photo).scale;
+    photo.sensor.pixel_pitch = 2.41f;
+    EXPECT_NEAR(render::sensorNoise(photo).scale / table, 2.38f, 0.01f);
+    photo.metadata.model = "DMC-TZ100";
+    EXPECT_FLOAT_EQ(render::sensorNoise(photo).scale, 1.5f * table);
+}
+
 TEST(PhotoNoise, OfNeighboursThatDependOnEachOtherIsMeasuredBesideTexture)
 {
     const int32_t side = 1024;
