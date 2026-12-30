@@ -233,20 +233,25 @@ real photos on 2026-12-28. The rule was that only what is clearly better goes in
 
 Open: with highlight repair, `blown_sky` at -2 EV gets a pink sky and lilac fringes on the trees. This was so before K4.
 
-#### Orange and deep blue (2026-12-30, in work on the branch `colour-faults`)
+#### Orange and deep blue (2026-12-30)
 
-State: built, compared on photos, not yet approved by the review. Tests and reference images have not run yet.
+- **Orange turned pink** because the fade to white adds white light, and orange with white is pink. Saturated red, orange and yellow above white
+  are now cut at white in each channel instead. `warmShare` in `tone_steps.h` gives the share. Built in, `IMAGE_VERSION` 28.
+- Only `fadeToWhite` does this, not `whitened` in the colours of the camera: there, green sees red light too, so every red counts as orange, and
+  brightened red glass turned orange and an orange turned yellow like a lemon. Without repaired highlights, it also brought back the yellow-green sky.
+- **Deep blue turns violet** where channels below 0, outside of sRGB, are cut to 0. Lifting green with them was built and **rejected**: in 8 of 9
+  scenes our blue was already less violet than the one of the camera, and the lift moved it further away. The blue panes of 1192 stay as they are.
+- Compared: 123 sample photos of many cameras, 115 of them with the picture of the camera. 107 do not change, the others get as close to the
+  camera or closer. Then 21 pictures with exposure up to +2.5 and with highlight repair off. Of 247 reference images, 242 are identical, and the
+  others differ in the brightest red of a rose and by single steps.
+- The halo of 1192 is orange now, but still redder than in the picture of the camera (hue 45 against 69 degrees, before 37).
 
-- **Orange turned pink** because the fade to white adds white light, and orange with white is pink. Warm, saturated colours above white now cut
-  each channel at white instead, so they go to white over yellow. `warmShare` in `white_steps.h` gives the share of that way. It is used in
-  `whitened` (colours of the camera) and in `fadeToWhite` (colours of the screen).
-- **Deep blue turned violet** because channels below 0, outside of sRGB, were cut to 0. `withoutNegative` in `tone_steps.h` lifts green with
-  them, by 40 %. With 100 %, some blues became too green. Only in the standard tone, because the learned looks were fitted without it.
-- Compared: 123 sample photos of many cameras, 115 of them with the picture of the camera. Orange is clearly better on 1192, 2249, 1480, 4392 and 2239.
-  Blue is only a little better. The mean difference to the camera got no more than 0.1 worse on any of the photos that changed most.
-- A rose, a blue sky, a portrait and two other photos of the 77D, each also with exposure -2 and +1.5 and highlights -100, show no visible
-  change. A sunset changes slightly around the sun.
-- Left to do: the review, `IMAGE_VERSION`, the tests of `color` and `render`, and the reference images, which will differ where such colours occur.
+#### Coloured edges on fine details (2026-12-30, open)
+
+- On 783, the lens shifts red by up to 1.3 pixels against green. The correction leaves about 0.2, so the demosaicing causes most of the edges.
+- Tried on exported pictures: a median of 5 x 5 pixels over the colour, with the brightness kept. On the roof of 783, 3 strongly coloured pixels are left
+  of 1092. On 20 photos of other cameras, branches, window frames and metal edges get clean. Very fine colour specks get a little paler.
+- Left to do: build it into the kernels, measure the time on the tablet, and look at small real colours.
 
 ### K5. DNG files read as defined (E7, E8, M3; D5)
 

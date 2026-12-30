@@ -79,11 +79,10 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - Black level: only one average value is used, not the per-row, per-column or per-pixel levels of DNG files.
 - Very saturated colours outside sRGB are still off. A gamut compression step is missing from the model.
 - After beta 2, found on 2026-12-29 by comparing six CC0 files of raw.pixls.us with darktable 5.8, both with standard settings:
-  - Bright, saturated orange turns pink and then white, where darktable keeps it orange (1192, X-T10, the halo in the stained glass).
-    In work on the branch `colour-faults`, see "Orange and deep blue" in K4 of the plan.
-  - Deep blue tips towards violet, compared with the JPEG of the camera (1192, the blue panes). In work on the same branch.
-  - Tiny bright points have coloured edges (783, ILCE-6300, the snow guards on the roof). They stay with every correction off, so the lens and the
-    demosaicing cause them. Sharpening works on the brightness only, but makes them more visible. Open.
+  - Deep blue tips towards violet, compared with the JPEG of the camera (1192, the blue panes). A first cure made other blues worse, see
+    "Orange and deep blue" in K4 of the plan.
+  - Fine, bright details have coloured edges (783, ILCE-6300, the snow guards on the roof). The demosaicing causes most of them. A median over the
+    colour removes them in a trial, see "Coloured edges on fine details" there.
 - The 77D, 800D and 700D use an approximate matrix below their looks. Changing it means fitting the looks again.
 - Dual-illuminant profiles: group photos by white balance once a camera has enough of them.
 - Sony files contain lens corrections (distortion, vignetting, colour fringing). They are not used yet.

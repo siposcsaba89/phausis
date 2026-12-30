@@ -1497,6 +1497,26 @@ TEST_F(GpuLight, SaturationClipsNoChannel)
     EXPECT_GT(inside, 100u);
 }
 
+TEST_F(GpuLight, BrightOrangeDoesNotTurnPink)
+{
+    const model::Size size{16, 16};
+    std::vector<uint16_t> colours;
+    for (int32_t i = 0; i < size.width * size.height; ++i)
+        colours.insert(colours.end(), {40000, 20800, 4100, 65535});
+    const auto photo = gpu.loadDemosaiced(size, colours);
+    const auto drawn = [&](float brighter) {
+        render::RenderSetup setup = withoutProfile(setupOf([](model::EditState & state) { state.detail.highlights = true; }, size, {}, size));
+        setup.blown = brighter;
+        const std::vector<uint16_t> picture = draw(*photo, setup);
+        const size_t middle = (size_t(size.width) * (size.height / 2) + size.width / 2) * 3;
+        return std::array<int, 3>{picture[middle], picture[middle + 1], picture[middle + 2]};
+    };
+    const std::array<int, 3> normal = drawn(1.0f), bright = drawn(1.5f);
+    EXPECT_EQ(bright[0], 65535);
+    EXPECT_GT(bright[1], normal[1]);
+    EXPECT_LT(bright[2] - normal[2], (bright[1] - normal[1]) * 1.3) << normal[2] << " to " << bright[2];
+}
+
 TEST_F(GpuLight, HighlightsStartWithoutAJump)
 {
     const auto source = testSource();
