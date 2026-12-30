@@ -30,6 +30,11 @@ void chooseFolder(SDL_Window *, const std::filesystem::path & start, std::shared
     ask("chooseFolder", start, std::move(is_open), std::move(answer));
 }
 
+void chooseSource(SDL_Window *, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open, PathAnswer answer)
+{
+    ask("chooseSource", start, std::move(is_open), std::move(answer));
+}
+
 void chooseFile(SDL_Window *, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open, FileTypes, PathAnswer answer)
 {
     ask("chooseFile", start, std::move(is_open), std::move(answer));

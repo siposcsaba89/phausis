@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -149,6 +150,20 @@ private:
     bool m_runs_while_closing = false;
 };
 
+class KeptStates
+{
+public:
+    /// Null until the photo is loaded.
+    std::shared_ptr<const model::EditState> of(const model::PhotoId & photo) const;
+private:
+    friend class Workspace;
+
+    void keep(const model::PhotoId & photo, const Document & document);
+
+    std::set<model::PhotoId> m_wanted;
+    std::map<model::PhotoId, std::shared_ptr<const model::EditState>> m_states;
+};
+
 /// Owns the documents of all photos. Everything except post() belongs to the main thread. Completion functions and
 /// events come only from runPending() and the destructor.
 class Workspace
@@ -184,6 +199,9 @@ public:
     /// When runPending() must be called without another reason.
     std::optional<Time> nextDeadline() const;
 
+    /// The edits that these photos have now, after the commands that wait for them, whatever changes them later. A photo that is not
+    /// loaded is not loaded for it.
+    std::shared_ptr<const KeptStates> keepStates(const std::vector<model::PhotoId> & photos);
     /// Null when the photo is not loaded. Valid until the next runPending().
     const Document * find(const model::PhotoId & photo);
     /// Needs a loaded photo.
@@ -285,6 +303,7 @@ private:
     std::deque<std::shared_ptr<Command>> m_ready;
     std::map<int, std::function<void(const Event &)>> m_listeners;
     std::vector<Event> m_events;
+    std::vector<std::weak_ptr<KeptStates>> m_kept_states;
     Jobs m_jobs;
     uint64_t m_next_number = 1;
     uint64_t m_next_revision;

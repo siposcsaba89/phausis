@@ -42,6 +42,8 @@ public:
     /// From any thread. The call that runs now ends with Cancelled as soon as the device lets it. It returns at
     /// once, can come again and again, and does nothing when no call runs.
     virtual void cancel() = 0;
+    /// Grows while a call goes on that has nothing to give yet, so nobody takes the source for silent. From any thread.
+    virtual uint64_t signsOfLife() const { return 0; }
     /// Where the files are on the disk, empty for a camera.
     virtual std::filesystem::path folder() const;
 };

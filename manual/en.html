@@ -97,6 +97,7 @@
 <h3>Folders</h3>
 <p>The folders of your computer are on the left (<kbd>Ctrl+B</kbd> hides and shows them). Right-click a folder to add it to the favourites or to create a new one inside.</p>
 <p>The gallery shows the photos of one folder, and its subfolders as tiles above them. Double-click a tile to open it, and press <kbd>Backspace</kbd> to go back to the folder around it. The arrow keys go from the tiles to the photos and back, and <kbd>Enter</kbd> opens a tile too. The small pictures on a tile are of photos that Phausis has shown before.</p>
+<p>New files in the folder appear by themselves. If something is missing, for example on a network drive, press <kbd>F5</kbd> or the button above the folders to read the folder again.</p>
 <p><b>Show all photos inside</b> above the photos adds those of all subfolders until you open another folder. Each photo then also tells its folder. In a large folder this can take a while: the line above the photos says how far it is, and <b>Stop</b> ends it. What was found stays, and <b>Read again</b> starts once more. If you always want to see the photos of subfolders, switch on <b>Include subfolders</b> below the folders. That switch does not count for a whole drive. Hidden folders are left out, unless you open one yourself.</p>
 <h3>Stars and flags</h3>
 <p>Press <kbd>1</kbd> to <kbd>5</kbd> to give a photo stars, <kbd>0</kbd> to take them away, <kbd>P</kbd> to flag it as a pick and <kbd>X</kbd> to reject it. <kbd>U</kbd> removes the flag. Rejecting deletes nothing. Phausis also shows the stars that programs such as Lightroom or darktable have saved in an <code>.xmp</code> file next to the photo, until you edit or mark the photo here, and it never changes those files.</p>
@@ -216,6 +217,7 @@
 <li><b>File type:</b> <b>JPEG</b> for nearly everything. <b>TIFF, 16-bit</b> only when you want to go on editing in another program, because these files are very large.</li>
 <li><b>Existing files:</b> with <b>Keep</b>, a second export gets the name “IMG_1234 (2).jpg”. With <b>Replace earlier exports</b>, Phausis replaces only files that it has made itself and nobody has changed since.</li>
 </ul>
+<p>To work meanwhile, choose <b>Continue in background</b>. The export button shows how far it is, and a click on it leads back to the details and to <b>Stop</b>. The photos are exported with the edits they had when the export began, even if you change them meanwhile. Moving, renaming or deleting a photo has to wait until it is exported.</p>
 <p>Exported photos have the colour space sRGB, which phones, browsers and photo labs expect.</p>
 
 <h2 id="screen">Colours on the screen</h2>
@@ -242,6 +244,8 @@
 <li><b>Zoom:</b> use two fingers or a double tap. The button at the top shows the zoom and leads back to the whole photo.</li>
 <li><b>Edit:</b> the names of the tools are at the edge. A tap opens one, and a second tap closes it. Drag anywhere on the row of a slider to move it. A double tap sets it back.</li>
 <li><b>Back</b> always goes one step back, also with the gesture of Android.</li>
+<li><b>Import:</b> connect the camera with the cable, choose it as the source with <b>Choose a folder</b>, and allow Phausis to use it. A card in a reader works in the same way. After the camera has been disconnected, choose it again.</li>
+<li><b>Read again</b> in the menu <b>⋮</b> of the gallery shows files that were added meanwhile.</li>
 <li><b>Export:</b> the photos go into “Pictures/Phausis”. <b>Share</b> hands them to another app.</li>
 </ul>
 <figure><img src="pictures/en/tablet_editor.jpg" width="1746" height="1166" alt="The editor on a tablet, with the names of the tools at the edge"></figure>
@@ -299,6 +303,7 @@
 <tr data-actions="go_left go_right go_up go_down go_page_up go_page_down go_first go_last"><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Go to another photo or folder</td></tr>
 <tr data-actions="select_left select_right select_up select_down select_page_up select_page_down select_first select_last"><td><kbd>Shift+←</kbd> <kbd>Shift+→</kbd> <kbd>Shift+↑</kbd> <kbd>Shift+↓</kbd> <kbd>Shift+Page Up</kbd> <kbd>Shift+Page Down</kbd> <kbd>Shift+Home</kbd> <kbd>Shift+End</kbd></td><td>Select up to there</td></tr>
 <tr data-actions="select_all"><td><kbd>Ctrl+A</kbd></td><td>Select all</td></tr>
+<tr data-actions="read_again"><td><kbd>F5</kbd></td><td>Read the folder again</td></tr>
 <tr data-actions="toggle_folders toggle_info"><td><kbd>Ctrl+B</kbd> <kbd>I</kbd></td><td>Show or hide the folders, the photo data</td></tr>
 </table>
 <h3>Editor</h3>

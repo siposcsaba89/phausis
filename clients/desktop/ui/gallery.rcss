@@ -259,8 +259,8 @@
     background-color: var(--accent);
 }
 #import-button.found .dot { display: block; }
-#import-button .copied { position: absolute; left: 6dp; right: 6dp; bottom: 2dp; height: 3dp; border-radius: 2dp; background-color: var(--line); }
-#import-button .copied div { height: 3dp; border-radius: 2dp; background-color: var(--accent); }
+.copied { position: absolute; left: 6dp; right: 6dp; bottom: 2dp; height: 3dp; border-radius: 2dp; background-color: var(--line); }
+.copied div { height: 3dp; border-radius: 2dp; background-color: var(--accent); }
 
 .search { display: flex; align-items: center; }
 .search icon {

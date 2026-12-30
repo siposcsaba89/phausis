@@ -156,6 +156,8 @@ public:
     /// True while a job makes or takes back the changes of this group.
     bool isRunning(GroupId group) const;
     bool isRunning(JobKind kind) const;
+    /// One of the photos has no result yet in a job of this kind.
+    bool isWaiting(JobKind kind, const std::vector<model::PhotoId> & photos) const;
 private:
     friend class JobStep;
 

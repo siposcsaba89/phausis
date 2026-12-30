@@ -270,6 +270,8 @@ add_library(desktop_app STATIC
     src/app/icon_element.h
     src/app/idle_thumbnails.cpp
     src/app/idle_thumbnails.h
+    src/app/ended_job.cpp
+    src/app/ended_job.h
     src/app/import_dialog.cpp
     src/app/import_dialog.h
     src/app/job_progress.cpp

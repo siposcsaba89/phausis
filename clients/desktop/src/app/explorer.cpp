@@ -353,7 +353,11 @@ void Explorer::addActions(Actions & actions)
         .is_on = [this] { return m_gallery->hasSubfolders() && !m_gallery->showsAll(); },
         .is_enabled = [this] { return !m_gallery->showsAll(); }});
     actions.add("stop_reading", {[this] { m_gallery->stopReading(); }});
-    actions.add("read_again", {[this] { m_gallery->readAgain(); }});
+    actions.add("read_again", {.run = [this] {
+            m_gallery->readAgain();
+            takeChanges({.lost_track = true});
+        },
+        .is_enabled = [this] { return m_gallery->folder() && !m_gallery->showsAll(); }});
     actions.add("next_after_mark", {.run = [this] { toggleNextAfterMark(); }, .is_on = [this] { return goesOnAfterMark(); }});
     actions.add("toggle_filmstrip", {.run = [this] { toggleFilmstrip(); }, .is_on = [this] { return m_settings.filmstrip_shown; }});
     actions.add("toggle_info", {.run = [this] { toggleInfo(); }, .is_on = [this] { return isInfoShown(); }});

@@ -8,6 +8,7 @@
 #include <common/start_log.h>
 #include <log/log.h>
 #include <photo_access.h>
+#include <picked/camera_places.h>
 #include <picked/picked_files.h>
 #include <render/gpu_renderer.h>
 #include <system/system.h>
@@ -42,6 +43,7 @@ int main(int count, char ** arguments)
     useFolders(SDL_GetAndroidInternalStoragePath());
     desktop::StartOptions options;
     options.files = std::make_shared<picked::PickedFiles>();
+    options.places = picked::cameraPlaces();
     options.offers_report = true;
     options.report_folder = fs::path(SHARED_STORAGE) / "Download";
     options.fits_scale = true;

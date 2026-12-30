@@ -56,11 +56,19 @@ public:
     }
     void cancel() override { m_source->cancel(); }
     std::filesystem::path folder() const override { return m_source->folder(); }
+    uint64_t signsOfLife() const override { return m_source->signsOfLife(); }
 
     bool isWaiting() const { return m_waits_since != 0; }
+    /// Only for the thread that watches.
     bool isSilent()
     {
-        const int64_t since = m_waits_since;
+        int64_t since = m_waits_since;
+        if (const uint64_t signs = m_source->signsOfLife(); std::exchange(m_signs, signs) != signs)
+        {
+            if (since != 0)
+                m_waits_since.compare_exchange_strong(since, ticks());
+            return m_is_silent;
+        }
         if (since != 0 && ticks() - since > m_longest)
             m_is_silent = true;
         return m_is_silent;
@@ -99,6 +107,7 @@ private:
     int64_t m_longest;
     std::atomic<int64_t> m_waits_since = 0; /// 0 while it owes nothing
     std::atomic<bool> m_is_silent = false;
+    uint64_t m_signs = 0;
 };
 
 struct End

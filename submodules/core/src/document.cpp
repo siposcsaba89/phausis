@@ -267,14 +267,15 @@ model::RenderRequest Document::renderRequest(std::shared_ptr<const model::EditSt
 }
 
 model::RenderRequest Document::imageRequest(const model::Rect & region, std::optional<int32_t> longest_side,
-    model::Priority priority) const
+    model::Priority priority, std::shared_ptr<const model::EditState> other_state) const
 {
-    const model::Size size = imageSize();
+    const std::shared_ptr<const model::EditState> shown = other_state ? std::move(other_state) : state();
+    const model::Size size = imageSize(*shown);
     const double width = double(size.width) * region.width;
     const double height = double(size.height) * region.height;
     const double scale = longest_side ? std::min(1.0, *longest_side / std::max({width, height, 1.0})) : 1.0;
     const auto pixels = [scale](double side) { return std::max(int32_t(std::lround(side * scale)), 1); };
-    model::RenderRequest request = renderRequest(state());
+    model::RenderRequest request = renderRequest(shown);
     request.region = region;
     request.output_size = {pixels(width), pixels(height)};
     request.format = model::OutputFormat::Rgb8;

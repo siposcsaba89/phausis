@@ -162,6 +162,41 @@ std::optional<Time> Workspace::nextDeadline() const
     return result;
 }
 
+std::shared_ptr<const model::EditState> KeptStates::of(const model::PhotoId & photo) const
+{
+    const auto state = m_states.find(photo);
+    return state == m_states.end() ? nullptr : state->second;
+}
+
+void KeptStates::keep(const model::PhotoId & photo, const Document & document)
+{
+    if (m_wanted.erase(photo) > 0)
+        m_states[photo] = document.state();
+}
+
+std::shared_ptr<const KeptStates> Workspace::keepStates(const std::vector<model::PhotoId> & photos)
+{
+    const auto states = std::make_shared<KeptStates>();
+    m_kept_states.push_back(states);
+    for (const model::PhotoId & id : photos)
+    {
+        const auto photo = m_photos.find(id);
+        if (photo != m_photos.end() && !photo->second.queue.empty())
+        {
+            submit({id}, [id, states](Command & command) {
+                states->m_wanted.insert(id);
+                states->keep(id, command.document());
+                command.finish(CommandResult{false, command.document().revision()});
+            }, [](const model::Result<CommandResult> &) {});
+            continue;
+        }
+        states->m_wanted.insert(id);
+        if (photo != m_photos.end() && photo->second.document)
+            states->keep(id, *photo->second.document);
+    }
+    return states;
+}
+
 const Document * Workspace::find(const model::PhotoId & id)
 {
     const auto it = m_photos.find(id);
@@ -362,6 +397,12 @@ void Workspace::loaded(const model::PhotoId & id, uint64_t load_number, model::R
     photo.saved_revision = photo.document->revision();
     photo.saved_content = edit.content;
     photo.fingerprint = std::move(edit.fingerprint);
+    std::erase_if(m_kept_states, [&](const std::weak_ptr<KeptStates> & kept) {
+        const std::shared_ptr<KeptStates> states = kept.lock();
+        if (states)
+            states->keep(id, *photo.document);
+        return !states;
+    });
     if (edit.problem)
         report(edit.read_only ? EventType::EditReadOnly : EventType::EditUnreadable, id, edit.problem->message);
     checkProfile(id, photo);

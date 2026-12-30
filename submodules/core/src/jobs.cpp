@@ -154,6 +154,14 @@ bool Jobs::isRunning(JobKind kind) const
         [kind](const Running & running) { return running.job.kind == kind && !running.job.isFinished(); });
 }
 
+bool Jobs::isWaiting(JobKind kind, const std::vector<model::PhotoId> & photos) const
+{
+    const auto waits = [&](const JobItem & item) { return !item.result && std::ranges::contains(photos, item.photo); };
+    return std::ranges::any_of(m_jobs | std::views::values, [&](const Running & running) {
+        return running.job.kind == kind && !running.job.isFinished() && std::ranges::any_of(running.job.items, waits);
+    });
+}
+
 /// Null when the result of the step is not expected any more.
 Jobs::Running * Jobs::findStep(const JobStep & step)
 {

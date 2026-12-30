@@ -749,7 +749,7 @@ For clients:
 
 Decided while building, because the architecture leaves it open:
 
-- Jobs run side by side, but each works on one photo at a time. A photo is exported with the edit it has when its turn comes, and does not hold
+- Jobs run side by side, but each works on one photo at a time. A photo is exported with the edit it had when the export began, and does not hold
   up commands for that photo while it is rendered.
 - A cancelled job is over at once, unless a file is being written. Then it is over when that file is done. A picture that is being rendered
   is finished by the renderer and thrown away.

@@ -14,6 +14,7 @@
 #include <core/photo_import.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
+#include <app/ended_job.h>
 #include "app/job_progress.h"
 #include "app/part.h"
 #include "logic/dialog_content.h"
@@ -109,7 +110,8 @@ private:
     std::vector<MenuItem> formats(const Texts & texts);
     void toggleRow(size_t row);
     void openRow(size_t row);
-    void chooseFolder(const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
+    void choose(const ChooseFolder & dialog, const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
+    bool canFindPlaces() const;
     void mark(bool imported);
     void readCollection();
     void start();
@@ -130,10 +132,10 @@ private:
     Question m_question;
     bool m_is_running = false;
     core::Time m_started = {}; /// the copying
+    std::optional<core::ImportPlace> m_last_chosen; /// where Phausis cannot find places by itself
     std::optional<uint64_t> m_hidden; /// the import that goes on without a dialog
     std::optional<core::Job> m_ended; /// it has ended, and its result was not looked at yet
-    bool m_is_telling = false; /// with a text in the window
-    std::optional<core::Time> m_tell_until;
+    EndedNotice m_notice;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::shared_ptr<void> m_watch;
 };

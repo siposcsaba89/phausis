@@ -341,10 +341,17 @@ WatchFolder FolderWatcher::function() const
         if (picked::isPicked(folder))
             return android::onReturn([on_change = std::move(on_change)] { on_change({.lost_track = true}); });
 #endif
+#ifdef __ANDROID__
+        // Not every change by another app or over the cable is announced. A whole tree would take too long each time.
+        const std::shared_ptr<void> returns = !options.files || options.with_subfolders ? nullptr :
+            android::onReturn([on_change] { on_change({.lost_track = true}); });
+#else
+        const std::shared_ptr<void> returns;
+#endif
         const WatchPtr watch = state->open(folder, options, std::move(on_change));
         if (!watch)
-            return nullptr;
-        return {watch.get(), [state, watch](void *) { state->end(*watch); }};
+            return returns;
+        return {watch.get(), [state, watch, returns](void *) { state->end(*watch); }};
     };
 }
 }

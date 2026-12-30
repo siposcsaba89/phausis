@@ -358,6 +358,18 @@ TEST_F(CameraTest, PreviewsAreGivenUpOnlyWhenTheCameraIsSilent)
     EXPECT_EQ(answers[1].error().code, ErrorCode::Disconnected);
 }
 
+TEST_F(CameraTest, SlowListIsNotTakenForSilence)
+{
+    limitSilence();
+    camera->loading_steps = 12;
+    std::optional<model::Result<Value>> answer;
+    core::run(*workspace, "list_new_photos", {{"source", "camera"}, {"folder", testPath("D:/pictures")}}, Actor::Ai,
+        [&](model::Result<Value> result) { answer = std::move(result); });
+    runUntil([&] { return answer.has_value(); });
+    ASSERT_TRUE(answer);
+    EXPECT_TRUE(*answer);
+}
+
 TEST_F(CameraTest, ImportEndsWhenTheCameraIsSilentAndKeepsWhatIsComplete)
 {
     limitSilence();

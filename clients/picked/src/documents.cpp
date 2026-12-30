@@ -5,6 +5,7 @@
 #include <string>
 #include <fcntl.h>
 #include <jni.h>
+#include <java_call.h>
 
 namespace fs = std::filesystem;
 
@@ -13,12 +14,10 @@ namespace picked
 namespace
 {
 constexpr std::string_view TOP = "/picked/";
-constexpr jint ROOM = 16;
 constexpr size_t NUMBERS = 3; /// for each document, see PickedFolders.java
 
 struct Java
 {
-    JavaVM * machine = nullptr;
     jobject folders = nullptr;
     jmethodID read = nullptr;
     jmethodID open = nullptr;
@@ -27,70 +26,6 @@ struct Java
     jmethodID create_folder = nullptr;
 };
 Java java;
-
-/// A thread that has called Java must say so before it ends.
-struct Thread
-{
-    JNIEnv * environment = nullptr;
-    bool is_ours = false;
-
-    Thread()
-    {
-        if (!java.machine || java.machine->GetEnv(reinterpret_cast<void **>(&environment), JNI_VERSION_1_6) == JNI_OK)
-            return;
-        is_ours = java.machine->AttachCurrentThread(&environment, nullptr) == JNI_OK;
-    }
-    ~Thread()
-    {
-        if (is_ours)
-            java.machine->DetachCurrentThread();
-    }
-};
-
-/// The objects that are made for one call.
-class Call
-{
-public:
-    Call()
-    {
-        thread_local Thread thread;
-        m_java = java.folders ? thread.environment : nullptr;
-        if (m_java)
-            m_java->PushLocalFrame(ROOM);
-    }
-    ~Call()
-    {
-        if (m_java)
-            m_java->PopLocalFrame(nullptr);
-    }
-    Call(const Call &) = delete;
-    Call & operator=(const Call &) = delete;
-
-    explicit operator bool() const { return m_java; }
-    JNIEnv * operator->() const { return m_java; }
-    jstring text(const fs::path & path) const
-    {
-        const std::u16string wide = path.u16string();
-        return m_java->NewString(reinterpret_cast<const jchar *>(wide.data()), jsize(wide.size()));
-    }
-    fs::path path(jstring text) const
-    {
-        std::u16string wide(size_t(m_java->GetStringLength(text)), u'\0');
-        m_java->GetStringRegion(text, 0, jsize(wide.size()), reinterpret_cast<jchar *>(wide.data()));
-        return wide;
-    }
-    /// Our Java functions catch what they expect, so this is only for the rest.
-    bool failed() const
-    {
-        if (!m_java->ExceptionCheck())
-            return false;
-        m_java->ExceptionDescribe();
-        m_java->ExceptionClear();
-        return true;
-    }
-private:
-    JNIEnv * m_java = nullptr;
-};
 
 std::error_code toError(int number)
 {
@@ -102,7 +37,7 @@ template <typename... Values>
 int ask(jmethodID method, const Values &... values)
 {
     const Call call;
-    if (!call)
+    if (!call || !java.folders)
         return -EIO;
     const auto convert = [&](const auto & value) {
         if constexpr (std::is_integral_v<std::remove_cvref_t<decltype(value)>>)
@@ -124,7 +59,7 @@ std::error_code change(jmethodID method, const Values &... values)
 Answer<std::vector<Document>> read(const fs::path & path, bool is_inside)
 {
     const Call call;
-    if (!call)
+    if (!call || !java.folders)
         return std::unexpected(toError(EIO));
     const auto answer = static_cast<jobjectArray>(call->CallObjectMethod(java.folders, java.read, call.text(path), jboolean(is_inside)));
     if (call.failed() || !answer)
@@ -203,6 +138,6 @@ extern "C" JNIEXPORT void JNICALL Java_app_phausis_PickedFolders_connect(JNIEnv 
     java.rename = method("rename", "(Ljava/lang/String;Ljava/lang/String;)I");
     java.remove = method("remove", "(Ljava/lang/String;)I");
     java.create_folder = method("createFolder", "(Ljava/lang/String;)I");
-    environment->GetJavaVM(&java.machine);
+    environment->GetJavaVM(&picked::javaMachine());
     java.folders = environment->NewGlobalRef(folders);
 }

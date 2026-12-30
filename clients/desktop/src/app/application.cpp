@@ -362,6 +362,9 @@ void Application::startCore(common::DataLock lock)
         .choose_folder = [this](const auto & start, auto chosen) {
             chooseFolder(m_window.get(), start, m_dialog_open, answerLater(std::move(chosen)));
         },
+        .choose_source = [this](const auto & start, auto chosen) {
+            chooseSource(m_window.get(), start, m_dialog_open, answerLater(std::move(chosen)));
+        },
         .choose_file = [this](std::string types, std::string endings, auto chosen) {
             chooseFile(m_window.get(), {}, m_dialog_open, {std::move(types), std::move(endings), m_texts("dialog.all_files")},
                 answerLater(std::move(chosen)));
@@ -473,9 +476,11 @@ bool Application::remembersPlace() const
 
 void Application::endByUser()
 {
-    if (!m_options.only_input_from && m_workspace->jobs().isRunning(core::JobKind::Import))
+    const bool is_importing = m_workspace->jobs().isRunning(core::JobKind::Import), is_exporting = m_workspace->jobs().isRunning(core::JobKind::Export);
+    if (!m_options.only_input_from && (is_importing || is_exporting))
     {
-        const std::string text = m_texts("close.import_running"), stop = m_texts("close.stop_import"), stay = m_texts("close.keep_importing");
+        const std::string text = m_texts(is_importing && is_exporting ? "close.both_running" : is_importing ? "close.import_running" : "close.export_running"),
+            stop = m_texts("close.stop_import"), stay = m_texts(is_importing && is_exporting ? "close.keep_working" : is_importing ? "close.keep_importing" : "close.keep_exporting");
         const SDL_MessageBoxButtonData buttons[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, stay.c_str()},
                                                     {0, 1, stop.c_str()}};
         const SDL_MessageBoxData box{.flags = SDL_MESSAGEBOX_WARNING, .window = m_window.get(), .title = model::PROGRAM_NAME,
@@ -1903,7 +1908,8 @@ PathAnswer Application::answerLater(std::function<void(std::filesystem::path)> c
             if (!answer)
             {
                 logError("The dialog for files did not open", answer.error());
-                editor.showNotice(simple("notice.no_file_dialog"));
+                editor.showNotice(simple(answer.error().code == model::ErrorCode::Unsupported ? "notice.place_without_path" :
+                    "notice.no_file_dialog"));
             }
             else if (*answer)
                 chosen(**answer);

@@ -240,6 +240,12 @@ void checkGalleryExport(Application & application, Script & script, Report & rep
     script.waitUntil([&] { return !fs::is_empty(folder); }, 30000.0);
     const bool has_progress = window.find(".dialog-progress") && !window.isAsking();
     script.key(SDLK_ESCAPE);
+    script.settle();
+    report.check("an export goes on in the background", !application.dialogs().isOpen() &&
+        application.workspace().jobs().isRunning(core::JobKind::Export));
+    script.key(SDLK_E, SDL_KMOD_LCTRL);
+    script.settle();
+    window.click(".dialog-buttons > div:nth-child(2) button");
     script.waitUntil([&] { return application.workspace().jobs().isIdle(); }, 30000.0);
     script.settle();
     const auto written = std::distance(fs::directory_iterator(folder), fs::directory_iterator());

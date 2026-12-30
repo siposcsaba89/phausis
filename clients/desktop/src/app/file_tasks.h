@@ -113,6 +113,8 @@ private:
     void track(const model::Result<uint64_t> & job, Target target);
     void handle(const core::Event & event);
     void tell(Message message);
+    /// Tells the user when these photos still wait for their export, which needs them where they are.
+    bool areNeeded(const Photos & photos);
     std::function<void()> closing();
     /// Wraps a function that can be called after the end of this object.
     template <typename Function>

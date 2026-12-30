@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
+#include <format>
 #include <utility>
 #include <core/export.h>
 #include <core/file_system.h>
@@ -33,6 +35,15 @@ std::optional<int> sizeIn(std::string text)
     return is_valid ? std::optional(size) : std::nullopt;
 }
 
+std::vector<fs::path> writtenFiles(const core::Job & job)
+{
+    std::vector<fs::path> files;
+    for (const core::JobItem & item : job.items)
+        if (item.result && *item.result)
+            files.push_back((*item.result)->file);
+    return files;
+}
+
 std::string pixels(const Texts & texts, int size)
 {
     return texts("export.pixels", {{"number", std::to_string(size)}});
@@ -57,15 +68,63 @@ void ExportDialog::addActions(Actions & actions)
 {
     actions.add("export", {.run = [this] { ask(m_shared.chosenWithGroups()); },
         .is_enabled = [this] {
+            if (m_hidden || hasNews())
+                return true;
             const Gallery & gallery = m_shared.gallery;
             return m_shared.is_in_gallery() ? gallery.positionOf(gallery.current()) >= 0 : m_shared.editor.document() != nullptr;
         }});
+    actions.add("show_export", {[this] { showEnded(); }});
+    actions.add("dismiss_export", {[this] { dismissNotice(); }});
+}
+
+void ExportDialog::describe(WindowContent & content) const
+{
+    const Texts & texts = m_shared.texts;
+    const core::Job * job = m_hidden ? m_workspace.jobs().find(*m_hidden) : nullptr;
+    const std::string percent = job ? texts.count(size_t(job->progress() * 100.0f)) : std::string();
+    content.export_label = job ? texts("topbar.exporting", {{"percent", percent}}) :
+        texts(m_ended && !isComplete(*m_ended) ? "topbar.export_incomplete" : "topbar.export");
+    content.export_tip = !job ? texts(hasNews() ? "topbar.exported_tip" : "topbar.export_tip") :
+        texts("topbar.exporting_tip", {{"done", texts.count(job->finishedItems())}, {"count", texts.count(job->items.size())}}) +
+            timeLeft(texts, *job, m_started) + " " + texts("topbar.importing_click");
+    content.export_progress = job ? std::format("{:.0f}%", job->progress() * 100.0f) : std::string();
+    content.has_export_news = hasNews();
+    if (m_ended && m_notice.isShown())
+    {
+        content.export_text = isComplete(*m_ended) ? texts.counted("export.done_notice", m_ended->items.size()) :
+            texts("export.ended_notice");
+        content.export_show = texts(isComplete(*m_ended) && m_question.shares ? "export.share" : "import.show_details");
+    }
+}
+
+bool ExportDialog::hasNews() const
+{
+    return m_ended && (!isComplete(*m_ended) || m_question.shares);
+}
+
+void ExportDialog::update()
+{
+    if (m_notice.update())
+        dismissNotice();
+}
+
+void ExportDialog::dismissNotice()
+{
+    m_notice.hide();
+    if (!hasNews())
+        m_ended.reset();
+    m_shared.redraw();
 }
 
 void ExportDialog::ask(std::vector<model::PhotoId> photos)
 {
+    if (m_hidden)
+        return m_progress.showAgain(*std::exchange(m_hidden, std::nullopt));
+    if (hasNews())
+        return showEnded();
     if (!m_shared.finish_edits() || photos.empty() || m_is_running)
         return;
+    dismissNotice();
     const size_t all = photos.size();
     photos = withoutJpegs(std::move(photos));
     if (photos.empty())
@@ -269,17 +328,37 @@ void ExportDialog::start(const fs::path & folder)
     if (!started)
         return refuse(whyNotThisFolder(started.error()));
     m_is_running = true;
-    m_progress.follow(*started, [this](const core::Job & job) { finish(job); });
+    m_started = std::chrono::steady_clock::now();
+    m_progress.follow(*started, [this](const core::Job & job) { finish(job); }, {.on_hide = [this, number = *started] { m_hidden = number; }});
 }
 
 void ExportDialog::finish(const core::Job & job)
 {
     m_is_running = false;
-    std::vector<fs::path> files;
-    for (const core::JobItem & item : job.items)
-        if (item.result && *item.result)
-            files.push_back((*item.result)->file);
+    const std::vector<fs::path> files = writtenFiles(job);
     system::announcePictures(files);
+    if (!m_hidden)
+        return showResult(job);
+    // The user may be in the middle of something else.
+    m_hidden.reset();
+    m_ended = job;
+    m_notice.show();
+    m_shared.redraw();
+}
+
+void ExportDialog::showEnded()
+{
+    if (!m_ended || !m_shared.finish_edits())
+        return;
+    const core::Job job = *std::exchange(m_ended, std::nullopt);
+    m_notice.hide();
+    showResult(job);
+    m_shared.redraw();
+}
+
+void ExportDialog::showResult(const core::Job & job)
+{
+    const std::vector<fs::path> files = writtenFiles(job);
     const Message result = describeResult(job, system::shownPath(m_folder));
     if (!result)
         return m_dialogs.close();

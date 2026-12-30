@@ -65,6 +65,14 @@ void FileTasks::tell(Message message)
         m_editor.showNotice(std::move(message));
 }
 
+bool FileTasks::areNeeded(const Photos & photos)
+{
+    if (!m_workspace.jobs().isWaiting(core::JobKind::Export, photos))
+        return false;
+    tell(simple("files.being_exported"));
+    return true;
+}
+
 std::function<void()> FileTasks::closing()
 {
     return [this] { m_dialogs.close(); };
@@ -103,6 +111,8 @@ void FileTasks::addActions(Actions & actions)
 void FileTasks::rename()
 {
     const Photos photos = m_editor.isChanging() || isInTree() ? Photos() : m_shared.chosenPhotos();
+    if (areNeeded(photos))
+        return;
     if (photos.size() == 1)
         askName(photos.front());
     else if (!photos.empty())
@@ -357,6 +367,8 @@ void FileTasks::askNames()
 
 void FileTasks::askTarget(const Photos & photos)
 {
+    if (areNeeded(photos))
+        return;
     m_shared.choose_folder(photos.front().path.parent_path(), ifAlive([this, photos](const fs::path & folder) {
         move(photos, folder);
     }));
@@ -388,6 +400,8 @@ void FileTasks::move(const Photos & photos, const fs::path & folder)
 
 void FileTasks::startMove(const Photos & photos, const fs::path & folder, bool is_other_drive)
 {
+    if (areNeeded(photos))
+        return;
     Photos others = photos;
     std::erase_if(others, [&](const model::PhotoId & photo) { return isSamePath(photo.path.parent_path(), folder); });
     if (others.empty())
@@ -397,6 +411,8 @@ void FileTasks::startMove(const Photos & photos, const fs::path & folder, bool i
 
 void FileTasks::askToRecycle(const Photos & photos)
 {
+    if (areNeeded(photos))
+        return;
     if (!core::hasRecycleBin())
         return tell(simple("error.no_recycle_bin"));
     const auto recycle = [this, photos] {

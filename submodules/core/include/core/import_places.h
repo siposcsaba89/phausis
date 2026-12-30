@@ -32,6 +32,10 @@ public:
     virtual std::shared_ptr<void> watch(std::function<void()> changed) = 0;
     /// Asks nothing of the camera.
     virtual std::shared_ptr<CameraDevice> open(const ImportPlace & camera) = 0;
+    /// False when the user has to choose every place, as on Android.
+    virtual bool canFind() const { return true; }
+    /// For the answer of the dialog in which the user chooses where the photos come from.
+    virtual ImportPlace chosen(const std::filesystem::path & folder) const;
 };
 
 /// Cameras and memory cards with a folder DCIM that are connected to this computer. On Linux a camera is a place with a
@@ -40,5 +44,6 @@ std::shared_ptr<ImportPlaces> systemImportPlaces();
 
 /// The places of the services. The function is never called when a drive makes it hang.
 void listPlaces(Workspace & workspace, std::function<void(model::Result<std::vector<ImportPlace>>)> done);
+ImportPlace chosenPlace(const Services & services, const std::filesystem::path & folder);
 std::shared_ptr<ImportSource> openPlace(const Services & services, const ImportPlace & place);
 }

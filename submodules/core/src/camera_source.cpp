@@ -136,6 +136,7 @@ public:
             *is_cancelling = false;
         }).detach();
     }
+    uint64_t signsOfLife() const override { return m_device->signsOfLife(); }
 private:
     struct Folder
     {

@@ -37,6 +37,8 @@ public class MainActivity extends SDLActivity {
     private static final int CHOOSE = 7001;
 
     private PickedFolders folders;
+    private CameraFiles cameras;
+    private volatile boolean isSource;
     private boolean hidesBars;
     private volatile CountDownLatch returned;
     private final SynchronousQueue<String[]> chosen = new SynchronousQueue<>();
@@ -123,6 +125,8 @@ public class MainActivity extends SDLActivity {
             new ProgramFiles(this).prepare();
             folders = new PickedFolders(this);
             folders.connect();
+            cameras = new CameraFiles(this);
+            cameras.connect();
             super.main();
         } catch (IOException | PackageManager.NameNotFoundException e) {
             Log.e("Phausis", "The files of the program cannot be copied", e);
@@ -257,6 +261,17 @@ public class MainActivity extends SDLActivity {
         return choose(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), start);
     }
 
+    /** Like chooseFolder(), but for a camera or another app the path of CameraFiles. */
+    public String chooseSource(String start) throws InterruptedException {
+        isSource = true;
+        try {
+            String answer = choose(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), start);
+            return answer != null && answer.startsWith("content://") ? cameras.pathOf(Uri.parse(answer)) : answer;
+        } finally {
+            isSource = false;
+        }
+    }
+
     public String chooseFile(String start) throws InterruptedException {
         return choose(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), start);
     }
@@ -295,7 +310,9 @@ public class MainActivity extends SDLActivity {
             return;
         }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-        if (uri == null || Environment.isExternalStorageManager())
+        if (isSource && uri != null && !PickedFolders.PROVIDER.equals(uri.getAuthority()))
+            answer(uri.toString());
+        else if (uri == null || Environment.isExternalStorageManager())
             answer(uri == null ? null : pathOf(uri));
         else if (DocumentsContract.isTreeUri(uri))
             answer(keep(uri));

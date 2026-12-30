@@ -20,6 +20,7 @@ using Rendered = model::Result<model::RenderResult>;
 using Written = model::Result<fs::path>;
 /// The photos of the job and the files it has written.
 using Keep = std::shared_ptr<std::set<fs::path>>;
+using States = std::shared_ptr<const KeptStates>;
 
 void write(Workspace & workspace, const ExportOptions & options, const Keep & keep, JobStep step, Rendered rendered)
 {
@@ -38,16 +39,16 @@ void write(Workspace & workspace, const ExportOptions & options, const Keep & ke
     });
 }
 
-void exportPhoto(Workspace & workspace, const ExportOptions & options, const Keep & keep, JobStep step)
+void exportPhoto(Workspace & workspace, const ExportOptions & options, const Keep & keep, const States & states, JobStep step)
 {
     const auto request = std::make_shared<model::RenderRequest>();
     const auto metadata = std::make_shared<model::Metadata>();
-    workspace.submit({step.photo()}, [request, metadata, longest_side = options.longest_side,
+    workspace.submit({step.photo()}, [request, metadata, states, longest_side = options.longest_side,
         is_tiff = std::holds_alternative<model::TiffOptions>(options.image)](Command & command) {
         const Document & document = command.document();
         if (document.isOnlyShown())
             return command.finish(std::unexpected(document.checkEditable().error()));
-        *request = document.imageRequest({}, longest_side, model::Priority::Export);
+        *request = document.imageRequest({}, longest_side, model::Priority::Export, states->of(document.photo()));
         if (is_tiff)
             request->format = model::OutputFormat::Rgb16;
         *metadata = document.info().metadata;
@@ -82,12 +83,13 @@ model::Result<uint64_t> startExport(Workspace & workspace, std::vector<model::Ph
     const auto keep = std::make_shared<std::set<fs::path>>();
     for (const model::PhotoId & photo : photos)
         keep->insert(photo.path);
+    const States states = workspace.keepStates(photos);
     // Photos with the same name take their turns, so that each always gets the same number.
     const size_t most = haveDifferentNames(photos) ? MOST_AT_ONCE : 1;
     return workspace.jobs().start(JobKind::Export, std::move(photos),
-        [&workspace, options = std::move(options), keep, most](JobStep step) {
+        [&workspace, options = std::move(options), keep, states, most](JobStep step) {
             step.setAtOnce(workspace.renderer().hasLittleMemory() ? 1 : most);
-            exportPhoto(workspace, options, keep, std::move(step));
+            exportPhoto(workspace, options, keep, states, std::move(step));
         });
 }
 }

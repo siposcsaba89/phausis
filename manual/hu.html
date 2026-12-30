@@ -97,6 +97,7 @@
 <h3>Mappák</h3>
 <p>A számítógéped mappáit bal oldalon találod (a <kbd>Ctrl+B</kbd> elrejti és megjeleníti őket). Kattints egy mappára a jobb gombbal, ha a kedvencekhez szeretnéd adni, vagy új mappát hoznál létre benne.</p>
 <p>A galéria egy mappa fotóit mutatja, felettük csempeként az almappáit. Egy csempére duplán kattintva megnyílik a mappa, a <kbd>Backspace</kbd> pedig visszavisz az azt befoglaló mappába. A nyílbillentyűkkel a csempékről a fotókra és vissza is léphetsz, és az <kbd>Enter</kbd> a csempét is megnyitja. A csempék kis képei olyan fotók, amelyeket a Phausis már megmutatott.</p>
+<p>A mappába kerülő új fájlok maguktól megjelennek. Ha valami hiányzik, például egy hálózati meghajtón, az <kbd>F5</kbd> billentyűvel vagy a mappák feletti gombbal újraolvashatod a mappát.</p>
 <p>A fotók feletti <b>Almappák fotói is</b> kapcsoló az összes almappa fotóit is megmutatja, amíg másik mappát nem nyitsz meg. Ilyenkor minden fotónál a mappája is látszik. Egy nagy mappánál ez sokáig tarthat: a fotók feletti sor mutatja, hol tart, és a <b>Leállítás</b> gombbal megállíthatod. Amit addig megtalált, az megmarad, az <b>Újraolvasás</b> pedig elölről kezdi. Ha mindig látni szeretnéd az almappák fotóit, kapcsold be a mappák alatt az <b>Almappákkal együtt</b> kapcsolót. Ez egész meghajtóra nem érvényes. A rejtett mappák kimaradnak, hacsak nem te magad nyitsz meg egyet.</p>
 <h3>Csillagok és jelölések</h3>
 <p>Az <kbd>1</kbd>–<kbd>5</kbd> billentyűkkel csillagot adhatsz egy fotónak, a <kbd>0</kbd> leveszi őket. A <kbd>P</kbd> kiválasztottként, az <kbd>X</kbd> elutasítottként jelöli meg, az <kbd>U</kbd> törli a jelölést. Az elutasítás semmit sem töröl. A Phausis azokat a csillagokat is mutatja, amelyeket például a Lightroom vagy a darktable mentett a fotó melletti <code>.xmp</code> fájlba, amíg itt nem szerkeszted vagy jelölöd meg a fotót, és ezeket a fájlokat sosem módosítja.</p>
@@ -216,6 +217,7 @@
 <li><b>Fájltípus:</b> szinte mindenhez <b>JPEG</b>. A <b>TIFF, 16 bites</b> csak akkor kell, ha másik programban szerkesztenéd tovább, mert ezek a fájlok nagyon nagyok.</li>
 <li><b>Meglévő fájlok:</b> <b>Megtartás</b> esetén a második exportált fájl neve „IMG_1234 (2).jpg” lesz. A <b>Korábbi exportok cseréje</b> csak azokat a fájlokat cseréli le, amelyeket a Phausis készített, és azóta senki sem változtatott meg.</li>
 </ul>
+<p>Ha közben dolgoznál, válaszd a <b>Folytatás a háttérben</b> gombot. Az exportálás gombja mutatja, hol tart, és rákattintva visszajutsz a részletekhez és a <b>Leállítás</b> gombhoz. A fotók azokkal a módosításokkal készülnek el, amelyek az exportálás indításakor megvoltak, akkor is, ha közben változtatsz rajtuk. Áthelyezni, átnevezni vagy törölni csak a már elkészült fotókat lehet.</p>
 <p>Az exportált fotók színtere sRGB. Erre számítanak a telefonok, a böngészők és a fotólaborok.</p>
 
 <h2 id="screen">Színek a képernyőn</h2>
@@ -242,6 +244,8 @@
 <li><b>Nagyítás:</b> két ujjal vagy dupla koppintással. A felső gomb mutatja a nagyítást, és visszavisz a teljes fotóhoz.</li>
 <li><b>Szerkesztés:</b> az eszközök nevei a képernyő szélén vannak. Egy koppintás megnyitja, egy második bezárja őket. A csúszkát a sorában bárhol húzhatod, dupla koppintásra visszaáll.</li>
 <li>A <b>Vissza</b> mindig egy lépést megy vissza, az Android kézmozdulatával is.</li>
+<li><b>Importálás:</b> csatlakoztasd a fényképezőgépet a kábellel, a <b>Mappa választása</b> menüponttal válaszd ki forrásnak, és engedélyezd a Phausisnak. Kártyaolvasóban lévő kártyával is így működik. Ha a gépet lehúztad, utána válaszd ki újra.</li>
+<li>A galéria <b>⋮</b> menüjében az <b>Újraolvasás</b> a közben odakerült fájlokat is megmutatja.</li>
 <li><b>Exportálás:</b> a fotók a „Pictures/Phausis” mappába kerülnek. A <b>Megosztás</b> átadja őket egy másik alkalmazásnak.</li>
 </ul>
 <figure><img src="pictures/hu/tablet_editor.jpg" width="1746" height="1166" alt="A szerkesztő tableten, szélén az eszközök neveivel"></figure>
@@ -299,6 +303,7 @@
 <tr data-actions="go_left go_right go_up go_down go_page_up go_page_down go_first go_last"><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Ugrás másik fotóra vagy mappára</td></tr>
 <tr data-actions="select_left select_right select_up select_down select_page_up select_page_down select_first select_last"><td><kbd>Shift+←</kbd> <kbd>Shift+→</kbd> <kbd>Shift+↑</kbd> <kbd>Shift+↓</kbd> <kbd>Shift+Page Up</kbd> <kbd>Shift+Page Down</kbd> <kbd>Shift+Home</kbd> <kbd>Shift+End</kbd></td><td>Kijelölés odáig</td></tr>
 <tr data-actions="select_all"><td><kbd>Ctrl+A</kbd></td><td>Összes kijelölése</td></tr>
+<tr data-actions="read_again"><td><kbd>F5</kbd></td><td>Mappa újraolvasása</td></tr>
 <tr data-actions="toggle_folders toggle_info"><td><kbd>Ctrl+B</kbd> <kbd>I</kbd></td><td>A mappák, illetve a fotó adatainak megjelenítése vagy elrejtése</td></tr>
 </table>
 <h3>Szerkesztő</h3>

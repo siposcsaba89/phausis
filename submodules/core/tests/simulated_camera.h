@@ -63,6 +63,8 @@ public:
     core::DeviceStatus list(const std::string & folder, std::vector<std::string> & ids) override
     {
         const core::DeviceStatus status = answer();
+        for (int i = 0; i < loading_steps; ++i, ++m_signs)
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
         if (status == OK)
             for (const auto & [id, item] : objects)
                 if (std::filesystem::path(id).parent_path().generic_string() == folder)
@@ -147,6 +149,8 @@ public:
         m_is_cancelled = true;
     }
 
+    uint64_t signsOfLife() const override { return m_signs; }
+
     std::map<std::string, core::CameraObject> objects;
     std::map<std::string, std::string> contents;
     std::map<std::string, std::filesystem::path> on_disk;
@@ -162,7 +166,9 @@ public:
     std::atomic<int> busy = 0; /// so many calls give BUSY
     std::atomic<int> opened = 0;
     std::atomic<int> cancelled = 0;
+    int loading_steps = 0; /// for each folder, with a sign of life after each
 private:
+    std::atomic<uint64_t> m_signs = 0;
     core::CameraObject & object(const std::filesystem::path & path)
     {
         if (path.has_parent_path())

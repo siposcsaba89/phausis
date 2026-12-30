@@ -41,6 +41,12 @@ void chooseFolder(SDL_Window * window, const std::filesystem::path & start, std:
     SDL_ShowOpenFolderDialog(takeAnswer, question, window, question->place(), false);
 }
 
+void chooseSource(SDL_Window * window, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open,
+    PathAnswer answer)
+{
+    chooseFolder(window, start, std::move(is_open), std::move(answer));
+}
+
 void chooseFile(SDL_Window * window, const std::filesystem::path & start, std::shared_ptr<std::atomic<bool>> is_open,
     FileTypes types, PathAnswer answer)
 {

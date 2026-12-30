@@ -24,6 +24,8 @@ class JobProgress;
 class Ui;
 
 /// What the parts of the window use together.
+using ChooseFolder = std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)>;
+
 struct Shared
 {
     using Photos = std::vector<model::PhotoId>;
@@ -60,7 +62,9 @@ struct Shared
     /// Keeps what is not finished, also an open crop. False while the pointer still changes something.
     std::function<bool()> finish_edits;
     /// Asks with the dialog of the system. The function is called later, or never when the user chooses nothing.
-    std::function<void(const std::filesystem::path & start, std::function<void(std::filesystem::path)>)> choose_folder;
+    ChooseFolder choose_folder;
+    /// For photos to import, which can also lie on a camera. The answer is only for core::chosenPlace().
+    ChooseFolder choose_source;
     /// The same for a file. The types are their name and their endings, such as "jpg;jpeg".
     std::function<void(std::string types, std::string endings, std::function<void(std::filesystem::path)>)> choose_file;
     /// Before the next frame, for texts that are in the RML file.

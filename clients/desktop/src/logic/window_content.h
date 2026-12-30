@@ -154,6 +154,12 @@ struct WindowContent
     std::string import_text; /// after one that ran in the background
     std::string import_show;
     std::string import_progress; /// such as 45%, empty when none runs in the background
+    std::string export_tip;
+    std::string export_label;
+    std::string export_text; /// the same as for an import
+    std::string export_show;
+    std::string export_progress;
+    bool has_export_news = false;
 
     bool own_title_bar = false;
     bool maximised = false;
@@ -269,6 +275,12 @@ void forEachField(Visitor visit)
     visit("import_text", &WindowContent::import_text);
     visit("import_show", &WindowContent::import_show);
     visit("import_progress", &WindowContent::import_progress);
+    visit("export_tip", &WindowContent::export_tip);
+    visit("export_label", &WindowContent::export_label);
+    visit("export_text", &WindowContent::export_text);
+    visit("export_show", &WindowContent::export_show);
+    visit("export_progress", &WindowContent::export_progress);
+    visit("has_export_news", &WindowContent::has_export_news);
     visit("can_tidy", &WindowContent::can_tidy);
     visit("own_title_bar", &WindowContent::own_title_bar);
     visit("maximised", &WindowContent::maximised);

@@ -228,3 +228,30 @@ TEST_F(Export, ListPhotosFindsSavedEditsAndLoadsNothing)
         {"a.CR2", false}, {"a.DNG", false}, {"b.CR2", true}, {"c.CR2", true}}));
     EXPECT_EQ(source->reads, reads);
 }
+
+TEST_F(Export, UsesTheEditsOfItsStart)
+{
+    setExposure(A, 1.0f);
+    settle();
+    ASSERT_FALSE(workspace->find(B));
+    const uint64_t job = core::startExport(*workspace, {A, B}, {FOLDER}).value();
+    setExposure(A, 2.0f);
+    setExposure(B, 2.0f);
+    settle();
+    ASSERT_TRUE(workspace->jobs().find(job)->isFinished());
+    std::map<model::PhotoId, float> exported;
+    for (const model::RenderRequest & request : renderer->requests)
+        exported[request.photo] = request.state->tone.exposure;
+    EXPECT_EQ(exported, (std::map<model::PhotoId, float>{{A, 1.0f}, {B, 0.0f}}));
+    EXPECT_EQ(workspace->find(A)->state()->tone.exposure, 2.0f);
+}
+
+TEST_F(Export, KnowsWhichPhotosStillWaitForIt)
+{
+    core::startExport(*workspace, {A}, {FOLDER}).value();
+    EXPECT_TRUE(workspace->jobs().isWaiting(core::JobKind::Export, {B, A}));
+    EXPECT_FALSE(workspace->jobs().isWaiting(core::JobKind::Export, {B}));
+    EXPECT_FALSE(workspace->jobs().isWaiting(core::JobKind::Import, {A}));
+    settle();
+    EXPECT_FALSE(workspace->jobs().isWaiting(core::JobKind::Export, {A}));
+}

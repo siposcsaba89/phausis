@@ -23,7 +23,6 @@ constexpr std::array<std::string_view, 5> FORMATS = {core::DEFAULT_FOLDER_FORMAT
     "{year}/{month}/{day}", "{year}/{year}_{month}", "{year}_{month}_{day}"};
 /// A card can be announced before its files can be read.
 constexpr std::chrono::seconds SECOND_LOOK{2};
-constexpr std::chrono::seconds LONGEST_NOTICE{20};
 
 std::string_view nameOf(core::PairChoice files)
 {
@@ -33,11 +32,6 @@ std::string_view nameOf(core::PairChoice files)
     case core::PairChoice::Jpeg: return "import.only_jpeg";
     default: return "import.raw_and_jpeg";
     }
-}
-
-bool isComplete(const core::Job & job)
-{
-    return !job.cancelled && std::ranges::all_of(job.items, [](const core::JobItem & item) { return item.result && *item.result; });
 }
 
 size_t copiedFiles(const core::Job & job)
@@ -50,24 +44,6 @@ bool isPlain(const core::Job & job)
 {
     return isComplete(job) && copiedFiles(job) > 0 &&
         std::ranges::all_of(job.items, [](const core::JobItem & item) { return (*item.result)->note.empty(); });
-}
-
-bool isInput(const SDL_Event & event)
-{
-    return event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_WHEEL ||
-        event.type == SDL_EVENT_FINGER_DOWN;
-}
-
-void callForAttention()
-{
-    if (SDL_GetKeyboardFocus())
-        return;
-    if (SDL_Window ** windows = SDL_GetWindows(nullptr))
-    {
-        if (windows[0])
-            SDL_FlashWindow(windows[0], SDL_FLASH_UNTIL_FOCUSED);
-        SDL_free(windows);
-    }
 }
 
 bool isSame(const core::ImportTarget & a, const core::ImportTarget & b)
@@ -85,7 +61,7 @@ ImportDialog::ImportDialog(const Shared & shared, ShowPhotos show_photos) :
     m_settings(shared.settings.now().importing),
     m_show_photos(std::move(show_photos))
 {
-    if (!m_workspace.services().places)
+    if (!canFindPlaces())
         return;
     const auto look = m_workspace.onMainThread<bool>([this, alive = std::weak_ptr(m_alive)](bool) {
         if (!alive.lock())
@@ -113,7 +89,7 @@ void ImportDialog::addActions(Actions & actions)
 
 bool ImportDialog::dismissNotice()
 {
-    if (!m_ended || !m_is_telling)
+    if (!m_ended || !m_notice.isShown())
         return false;
     if (isPlain(*m_ended))
         m_ended.reset();
@@ -123,8 +99,7 @@ bool ImportDialog::dismissNotice()
 
 void ImportDialog::stopTelling()
 {
-    m_is_telling = false;
-    m_tell_until.reset();
+    m_notice.hide();
     m_shared.redraw();
 }
 
@@ -138,7 +113,7 @@ void ImportDialog::describe(WindowContent & content) const
         m_shared.texts(!m_ended ? "topbar.import" : isComplete(*m_ended) ? "import.done" : "topbar.import_incomplete");
     if (job || m_ended)
         content.import_tip = job ? describeCopying(*job) : m_shared.texts("topbar.imported_tip");
-    if (m_ended && m_is_telling)
+    if (m_ended && m_notice.isShown())
     {
         const size_t copied = copiedFiles(*m_ended);
         content.import_text = !isComplete(*m_ended) ? m_shared.texts("import.ended_notice") :
@@ -151,20 +126,15 @@ void ImportDialog::describe(WindowContent & content) const
 std::string ImportDialog::describeCopying(const core::Job & job) const
 {
     const Texts & texts = m_shared.texts;
-    std::string tip = texts("topbar.importing_tip", {{"done", texts.count(job.finishedItems())}, {"count", texts.count(job.items.size())}});
-    const double done = job.progress(), passed = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_started).count();
-    if (done > 0.02 && passed > 5.0)
-        tip += " " + texts.counted("topbar.time_left", size_t(std::ceil(passed * (1.0 - done) / done / 60.0)));
-    return tip + " " + texts("topbar.importing_click");
+    const std::string tip = texts("topbar.importing_tip", {{"done", texts.count(job.finishedItems())}, {"count", texts.count(job.items.size())}});
+    return tip + timeLeft(texts, job, m_started) + " " + texts("topbar.importing_click");
 }
 
 void ImportDialog::handle(const SDL_Event & event)
 {
     if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
         refreshPlaces();
-    // Whoever was away must see the message too. The import button leads to the photos afterwards.
-    if (m_is_telling && !m_tell_until && isInput(event))
-        m_tell_until = std::chrono::steady_clock::now() + LONGEST_NOTICE;
+    m_notice.handle(event);
 }
 
 void ImportDialog::refreshPlaces()
@@ -182,13 +152,14 @@ void ImportDialog::update()
         m_look_again.reset();
         refreshPlaces();
     }
-    if (m_tell_until && *m_tell_until <= std::chrono::steady_clock::now())
-        stopTelling();
+    if (m_notice.update())
+        m_shared.redraw();
 }
 
 std::optional<core::Time> ImportDialog::nextDeadline() const
 {
-    return m_look_again && m_tell_until ? std::min(*m_look_again, *m_tell_until) : m_look_again ? m_look_again : m_tell_until;
+    const std::optional<core::Time> notice = m_notice.nextDeadline();
+    return m_look_again && notice ? std::min(*m_look_again, *notice) : m_look_again ? m_look_again : notice;
 }
 
 bool ImportDialog::isAsking() const
@@ -258,6 +229,8 @@ void ImportDialog::ask()
     m_question.dialog = m_dialogs.number();
     if (!m_places.empty())
         choosePlace(m_places.front());
+    else if (m_last_chosen)
+        choosePlace(*m_last_chosen);
     refreshPlaces();
     m_shared.redraw();
 }
@@ -267,7 +240,7 @@ void ImportDialog::takePlaces(const std::vector<core::ImportPlace> & places)
     if (places == m_places)
         return;
     const bool has_new = std::ranges::any_of(places, [&](const core::ImportPlace & place) { return !std::ranges::contains(m_places, place); });
-    if (has_new && !m_is_telling && m_ended && isPlain(*m_ended))
+    if (has_new && !m_notice.isShown() && m_ended && isPlain(*m_ended))
         m_ended.reset();
     m_places = places;
     if (isAsking() && !m_question.is_answered)
@@ -296,7 +269,16 @@ void ImportDialog::choosePlace(core::ImportPlace place)
 
 void ImportDialog::useSource(const fs::path & folder)
 {
-    choosePlace({.name = core::toUtf8(folder), .folder = folder});
+    const core::ImportPlace place = core::chosenPlace(m_workspace.services(), folder);
+    if (!canFindPlaces())
+        m_last_chosen = place;
+    choosePlace(place);
+}
+
+bool ImportDialog::canFindPlaces() const
+{
+    const auto & places = m_workspace.services().places;
+    return places && places->canFind();
 }
 
 void ImportDialog::stopList()
@@ -348,6 +330,7 @@ void ImportDialog::readList()
             {
                 m_question.counts = {};
                 m_question.list_problem = whyNotListed(list.error());
+                m_last_chosen.reset();
             }
             m_shared.redraw();
         });
@@ -417,7 +400,7 @@ DialogContent ImportDialog::describe(const Texts & texts)
                 items.push_back({.label = core::toUtf8(*m_settings.folder), .action = [] {}, .is_chosen = true});
             items.push_back({.label = texts("import.choose_folder"),
                 .action = [this] {
-                    chooseFolder(m_settings.folder.value_or(fs::path()), [this](const fs::path & folder) { useFolder(folder); });
+                    choose(m_shared.choose_folder, m_settings.folder.value_or(fs::path()), [this](const fs::path & folder) { useFolder(folder); });
                 },
                 .starts_group = !items.empty()});
             return items;
@@ -462,7 +445,7 @@ DialogField ImportDialog::describeSource(const Texts & texts)
         .choice = m_question.place ? m_question.place->name : texts("import.no_source"),
         .list = [this, &texts] { return sources(texts); }};
     if (!m_question.place)
-        field.note = texts(m_workspace.services().places ? "import.no_source_note" : "import.no_places_note");
+        field.note = texts(canFindPlaces() ? "import.no_source_note" : "import.no_places_note");
     else if (m_question.list_problem)
     {
         field.note = m_question.list_problem(texts);
@@ -619,7 +602,8 @@ std::vector<MenuItem> ImportDialog::sources(const Texts & texts)
         items.push_back({.label = m_question.place->name, .action = [] {}, .is_chosen = true});
     items.push_back({.label = texts("import.choose_folder"),
         .action = [this] {
-            chooseFolder(m_question.place ? m_question.place->folder : fs::path(), [this](const fs::path & folder) { useSource(folder); });
+            choose(m_shared.choose_source, m_question.place ? m_question.place->folder : fs::path(),
+                [this](const fs::path & folder) { useSource(folder); });
         },
         .starts_group = !items.empty()});
     return items;
@@ -655,9 +639,9 @@ std::vector<MenuItem> ImportDialog::formats(const Texts & texts)
     return items;
 }
 
-void ImportDialog::chooseFolder(const fs::path & start, std::function<void(fs::path)> chosen)
+void ImportDialog::choose(const ChooseFolder & dialog, const fs::path & start, std::function<void(fs::path)> chosen)
 {
-    m_shared.choose_folder(start, [this, alive = std::weak_ptr(m_alive), number = m_dialogs.number(), chosen](const fs::path & folder) {
+    dialog(start, [this, alive = std::weak_ptr(m_alive), number = m_dialogs.number(), chosen](const fs::path & folder) {
         if (alive.lock() && m_dialogs.number() == number && !m_question.is_answered)
             chosen(folder);
     });
@@ -723,7 +707,7 @@ void ImportDialog::readCollection()
     if (m_settings.folder)
         read(*m_settings.folder);
     else
-        chooseFolder({}, read);
+        choose(m_shared.choose_folder, {}, read);
 }
 
 void ImportDialog::start()
@@ -782,9 +766,7 @@ void ImportDialog::finish(const core::Job & job)
     // The user may be in the middle of something else.
     m_hidden.reset();
     m_ended = job;
-    m_is_telling = true;
-    m_tell_until.reset();
-    callForAttention();
+    m_notice.show();
     m_shared.redraw();
 }
 

@@ -30,7 +30,7 @@
             <button class="key" id="presets-button" data-class-off="!can_change" data-event-click="open_list('presets')"><icon name="presets"/><span class="name">[[topbar.presets]]</span></button>
             <button class="key" id="history-button" data-class-off="!enabled_show_history" data-event-click="act('show_history')"><icon name="history"/></button>
             <button class="key" data-class-off="!enabled_reset_all" data-event-click="act('reset_all')"><icon name="reset"/><span class="name">[[topbar.reset]]</span></button>
-            <button class="key" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="name">[[topbar.export]]</span></button>
+            <button class="key" data-class-off="!enabled_export" data-event-click="act('export')"><icon name="export"/><span class="name">[[topbar.export]]</span><div class="copied" data-if="export_progress != ''"><div data-style-width="export_progress == '' ? '0%' : export_progress"/></div></button>
         </div>
         <button class="key" data-if="!in_gallery &amp;&amp; tool != 'crop'" data-event-click="open_list('editor_more')"><icon name="more"/></button>
     </div>

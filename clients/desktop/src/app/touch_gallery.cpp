@@ -152,7 +152,7 @@ std::vector<MenuItem> TouchGallery::menuOf(std::string_view name, Rml::Element &
     if (name == "gallery_more")
     {
         add({{"undo", "touch.undo"}, {"redo", "touch.redo"}});
-        add({{"open_photo", "gallery.open_photo"}, {"tidy_jpegs", "menu.tidy"}, {"screen_colours", "screen.title"}});
+        add({{"read_again", "gallery.read_again"}, {"open_photo", "gallery.open_photo"}, {"tidy_jpegs", "menu.tidy"}, {"screen_colours", "screen.title"}});
         add({{"settings", "touch.settings"}, {"open_manual", "help.manual"}, {"problem_report", "help.report"}, {"feedback", "help.feedback"}});
     }
     else if (name == "large_more")

@@ -21,6 +21,6 @@ struct ExportOptions
 };
 
 /// Starts a job that writes each photo as an image file with its name, and returns the number of the job. A photo is exported with
-/// the edit it has when its turn comes.
+/// the edit it has now, so the user can go on editing.
 model::Result<uint64_t> startExport(Workspace & workspace, std::vector<model::PhotoId> photos, ExportOptions options);
 }

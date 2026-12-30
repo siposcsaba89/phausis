@@ -92,9 +92,9 @@ public:
 
     /// For the current state or the preview of a session. The client adds size, format and view.
     model::RenderRequest renderRequest(std::shared_ptr<const model::EditState> state) const;
-    /// For an image of the current state to write as a JPEG. It is never larger than the pixels of the photo.
+    /// For an image to write as a JPEG, of the current state when there is no other. It is never larger than the pixels of the photo.
     model::RenderRequest imageRequest(const model::Rect & region, std::optional<int32_t> longest_side,
-        model::Priority priority) const;
+        model::Priority priority, std::shared_ptr<const model::EditState> other_state = nullptr) const;
 private:
     friend class EditSession;
 

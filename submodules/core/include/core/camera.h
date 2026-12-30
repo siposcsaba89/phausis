@@ -51,6 +51,8 @@ public:
     virtual void closeFile() = 0;
     /// Ends the call that runs. From any thread. It can hang too.
     virtual void cancel() = 0;
+    /// See ImportSource. From any thread.
+    virtual uint64_t signsOfLife() const { return 0; }
 };
 
 /// The name is the one for the user. The connection is opened with the first call and is not opened again: after the cable was
