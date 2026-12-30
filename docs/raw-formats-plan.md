@@ -297,7 +297,7 @@ is installed.
 Assumed: which Fuji bodies are X-Trans, and lossy against lossless (labels and file size; the raw header was not read because the server
 ignores range requests); that the files "expected to open" in ARW, ORF, NEF do (only 8 ARW, 3 ORF, 30 NEF were ever run); white levels of RAF and PEF; cost and quality of the proposed X-Trans demosaic; that LibRaw 0.22.2 reads every sample named
 here (RW2 format 8 and Fuji lossy should be in it); that no patent covers the Fuji coder, the other formats of Panasonic or Markesteijn's method
-(formats 4 and 6 of Panasonic may be covered, see 1.1 for the patent and the switch). The last point belongs on the list of questions for a lawyer in `TODO.md`, with Sony's and Canon's.
+(formats 4 and 6 of Panasonic may be covered, see 1.1 for the patent and the switch).
 
 Decided by the owner on 2026-12-24: our own readers, LibRaw only for checking. Colours of new cameras come from the table of LibRaw in
 `camera_matrices.cpp`. A camera without colour values that can be read opens with approximate colours and a notice, but when the black level,
@@ -361,7 +361,7 @@ Planned by the owner on 2026-12-28, after package B1 of the [Android plan](andro
 - **Memory and time:** LibRaw needs about 400 MB for 45 MP. Work tile by tile and in parallel.
 - **A CMake option leaves it out**, like the one for Panasonic, until the patents are clear.
 - **Patents, open:** intoPIX says that its technology is patented. No patent was found that clearly covers reading. Named by others, not read by us: application
-  WO2023025487A1. Before a public release this needs a lawyer, see `TODO.md`.
+  WO2023025487A1.
 - **Nikon's own kit** for developers is free of charge on application, with a library and a description of the file format, but its terms are shown only there and were not read. It would be a closed part for some systems only, so not for Android
   or Linux as far as known.
 - Test files here: `6616_Z_8.NEF`. Needed: HE and HE* of each body, also cropped (DX).

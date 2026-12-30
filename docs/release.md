@@ -284,7 +284,7 @@ shows it, in Hungarian from `LICENCE.hu.txt`, a short explanation, and wants it 
 
 A problem report of a tester has crash files, `.dmp`, in its folder `logs`. The last line of the `.log` with the same name says what happened. To see where:
 
-1. Read the version in the first line of the log. Its release in the private repository has the installer and `Phausis-VERSION-debug-files.zip` with the `.pdb` files. Every build has other addresses.
+1. Read the version in the first line of the log. Its release on GitHub has the installer and `Phausis-VERSION-debug-files.zip` with the `.pdb` files. Every build has other addresses.
 2. Put the `.dmp`, the `.exe` and `.dll` files of the installed program and the `.pdb` files into one folder.
 3. Open the `.dmp` in Visual Studio and choose "Debug with Native Only". The first time, allow the symbols of Microsoft. The call stack shows
    the functions and lines. Or with LLVM, which needs a `python3.dll` in `PATH`:

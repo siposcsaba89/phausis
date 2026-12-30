@@ -492,7 +492,7 @@ Open:
 
 ## User interface test
 
-`D:\Projects\rmlui_test` is a small photo editor window with RmlUi 6.3, SDL 3, OpenGL 3.3 and OpenCL. It is not part of this repository.
+The test program `rmlui_test` is a small photo editor window with RmlUi 6.3, SDL 3, OpenGL 3.3 and OpenCL. It is not part of this repository.
 Its README explains how to start and measure it. Measured on 2026-12-23 on a GeForce GTX 1080 with a 6000 x 4000 JPEG:
 
 | Test | Result |
@@ -537,7 +537,7 @@ Win32 handles for images.
 
 Replaced by step 9; kept for its measurements.
 
-`D:\Projects\vulkan_display_test` shows an image written by OpenCL in a Vulkan window without a copy, with RmlUi around it. It is not part
+The test program `vulkan_display_test` shows an image written by OpenCL in a Vulkan window without a copy, with RmlUi around it. It is not part
 of this repository. Its README has all results and lessons. Measured on a GeForce GTX 1080 with driver 582.66:
 
 | Test | Result |
@@ -607,7 +607,7 @@ Compared with the OpenCL references: 48 of 179 images are identical, 131 are clo
 Only steps with table lookups or `pow` differ. The probable cause is the precision of `pow` and division, which was not tested separately.
 
 `reference_vulkan/` holds the same 179 images made with Vulkan while OpenCL still existed. Compare with this set from now on; after the removal of
-OpenCL all 179 were identical to it. It is not in git. `compare` writes `<chip>_failed` beside the set it reads. The photo folder is `H:/Pictures/2020`.
+OpenCL all 179 were identical to it. It is not in git. `compare` writes `<chip>_failed` beside the set it reads.
 
 Measured on the GTX 1080 with `IMG_7784.CR2`:
 
@@ -1446,7 +1446,7 @@ Sharpness:
 - Photos without a score come last in both directions. The score belongs to the content of the file, so it survives a move.
   Edits do not change it.
 
-Measured on the development computer without a visible window. `H:\Pictures` has about 14,400 files, but only 6,424 raw photos that Phausis reads.
+Measured on the development computer without a visible window. The photo folder has about 14,400 files, but only 6,424 raw photos that Phausis reads.
 For 14,300, small files without a picture and invented data stand in, so their first reading says nothing.
 
 | | 6,424 real photos | 14,300 stand-ins |
@@ -2577,7 +2577,7 @@ repair is off or has nothing left. Dark noise is neither lifted nor tinted.
   of different length would make and remove elements all the time. Checks that need a certain photo in sight sort by name or use the smallest cells.
 - The first photo of a day that was clicked becomes the current one. Ctrl and a click add the day.
 
-`--measure-catalogue H:\Pictures`, 9,815 photos, everything known, three runs of each version in turn on a computer that other work used too:
+`--measure-catalogue <photo folder>`, 9,815 photos, everything known, three runs of each version in turn on a computer that other work used too:
 
 | | Before | With headings |
 |---|---|---|
@@ -2607,7 +2607,7 @@ repair is off or has nothing left. Dark noise is neither lifted nor tinted.
 - Not read: colour labels, and stars inside of DNG and JPEG files, where Lightroom keeps them for these two kinds.
 
 A folder with 1,000 small DNG files, `--measure-folder`: 84 ms until the photos are shown, and 0.53 s with an XMP file of 7.6 KB for each. The very first time it was 0.12 and 1.27 s.
-Four files of FastRawViewer in `H:\Pictures` were read. All have a rating of 0.
+Four files of FastRawViewer were read. All have a rating of 0.
 
 ## Groups for bursts (package G4)
 
@@ -2641,7 +2641,7 @@ Which photos an action takes on a closed group, in the gallery:
   left to measure. Results from sorting by sharpness count too. The photo on top changes only when the group is closed again. The large view shows no mark.
 - "Do not group these" is kept by the index of the photo and ends with the next `open()`.
 
-`--measure-catalogue H:\Pictures`, 9,815 photos, everything known, three runs of each in turn while other work used the computer. With groups there are 9,537 cards.
+`--measure-catalogue <photo folder>`, 9,815 photos, everything known, three runs of each in turn while other work used the computer. With groups there are 9,537 cards.
 The settings file was new for each run, because "Include subfolders" would be remembered:
 
 | | C7 | Groups off | Groups on |

@@ -342,7 +342,7 @@ Everything lies in `/data/local/tmp/phausis`, where programs started over the ca
 1. Remove the debug information of each `*_tests` and of `phausis-cli` with `llvm-strip` of the NDK (295 MB become 11), copy them to `bin` with
    `adb push` and make them executable.
 2. Copy `profiles` and `lenses` to `bin`, beside the programs.
-3. Some tests read files of the repository, whose path on the building computer is compiled in. On the tablet a path like `D:/Projects/PixelLight` is
+3. Some tests read files of the repository, whose path on the building computer is compiled in. On the tablet a path like `D:/Projects/Phausis` is
    relative. So copy `profiles`, `lenses`, `submodules/core/src` and the test files of `submodules/rawio` to a folder of that name below the working folder.
 4. `HOME` is not writable there, so start each program like this:
 
@@ -517,7 +517,7 @@ The first use of a kernel costs up to 0.3 s for its compilation.
 because SDL refuses to start with others. After `cmake` has configured the folder, this builds what is missing and packs it:
 
 ```sh
-sh clients/android/build_app.sh <repository>/build/release-android E:/tools/android-debug-key
+sh clients/android/build_app.sh <repository>/build/release-android <folder of the test key>
 ```
 
 **To give away** there is a second variant, `app-release/Phausis-VERSION-android.apk` with its `.sha256`, or `-trial-key.apk` while there is no `release-key.sha256`:

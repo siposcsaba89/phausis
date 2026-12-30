@@ -1,6 +1,6 @@
 # Plan: learn the look of the own camera
 
-**V** = verified in code (file:line, paths relative to `D:\Projects\PixelLight`). **A** = assumption, not checked.
+**V** = verified in code (file:line, paths relative to the repository). **A** = assumption, not checked.
 
 ## 1. What the Python tool does, and what the program needs
 
@@ -251,11 +251,11 @@ P5 runs on the development computer only, because the photos are not in git.
 10. The upper limit of 40 photos and about one minute: acceptable, or stop earlier, for example at 20 scenes?
 
 ### Critical Files for Implementation
-- `D:\Projects\PixelLight\tools\profile_fit\multi_fit.py`
-- `D:\Projects\PixelLight\tools\profile_fit\profile_fit.py`
-- `D:\Projects\PixelLight\submodules\rawio\src\profile_files.cpp`
-- `D:\Projects\PixelLight\submodules\core\src\photo_profiles.cpp`
-- `D:\Projects\PixelLight\submodules\color\src\camera_look.cpp`
+- `tools/profile_fit/multi_fit.py`
+- `tools/profile_fit/profile_fit.py`
+- `submodules/rawio/src/profile_files.cpp`
+- `submodules/core/src/photo_profiles.cpp`
+- `submodules/color/src/camera_look.cpp`
 
 ## 9. Decisions of 2026-12-24, until the owner says otherwise
 

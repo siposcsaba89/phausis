@@ -1,6 +1,6 @@
 # TODO
 
-State of the work on branch `devel`, December 2026. To go on on Windows, read `docs/going-on-windows.md` first. For a new computer read "Setting up another machine".
+State of the work on branch `devel`, December 2026. For a new computer read "Setting up another machine".
 
 ## Setting up another machine
 
@@ -38,10 +38,12 @@ State of the work on branch `devel`, December 2026. To go on on Windows, read `d
 The packages and their state are in `docs/work-packages.md`, those of Android in `docs/android-plan.md` (steps) and `docs/two-layouts-plan.md` (T and P).
 The list below has what is not in a plan.
 
-**Where the work stands (2026-12-29).** Beta 2 is being prepared. All functions for it are in `devel` and were tried on Linux, the Android app on the owner's Galaxy S10e.
-What is left for it, what was decided, and what to test first on Windows is in [docs/going-on-windows.md](docs/going-on-windows.md).
-- The owner used the touch gallery and the large view on the tablet. An external monitor works well with the tablet and with the Galaxy S25 (2026-12-29). Sharing works. Not tried on it yet: exports with the screen off, the backup. On Windows the owner tried the import and the removal with "delete settings": both work, and the edits stay.
-- After beta 2, in this order: Adobe RGB and Display P3 in exported files (M3 and W1, W2 of `docs/colour-output-plan.md`), stars in XMP files, then K7, K8 and the rest of K5.
+**Where the work stands (2026-12-30).** Beta 3 is released, and the source is open.
+- Tried by the owner on Android: the touch gallery and the large view on the tablet, an external monitor with the tablet and the Galaxy S25, sharing, and an export with
+  the screen off (tablet, all photos were there). The backup was tried only on the emulator, not on a device yet.
+- Tried by the owner on Windows: the import, and the removal with "delete settings"; the edits stay. Beta 3 was installed and works.
+- For the next version: a button to read the folder again, an export in the background and a faster export on tablets. They are described under "Longer term".
+- After that, in this order: Adobe RGB and Display P3 in exported files (M3 and W1, W2 of `docs/colour-output-plan.md`), stars in XMP files, then K7, K8 and the rest of K5.
 - Less work for noise reduction on slow devices, and the gain of the smaller moving pictures on the S10e, are still open.
 - Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).
 
@@ -85,7 +87,7 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - Two very dark Canon photos got 0.2 to 0.4 Delta E worse with the camera look than with the built-in colours.
 
 ## Longer term
-- **Compare the code with open source again before it is opened or sold.** On 2026-12-29 ScanCode found no unknown licence. SCANOSS
+- **Compare the code with open source again from time to time.** On 2026-12-29 ScanCode found no unknown licence. SCANOSS
   has suspended its free service. A comparison of fingerprints with darktable, RawTherapee, ART, LibRaw, rawspeed, RapidRAW, Lensfun and
   RmlUi found only the parts that are in CREDITS.md. It does not find code that was rewritten, or that comes from other projects.
 - **A button to read the folder again** (asked for on 2026-12-29, for the version after beta 2). Android has no `FolderWatcher`, so a photo copied into
@@ -121,15 +123,6 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - Profiles that use any CC BY-SA photo are CC BY-SA 4.0, profiles from CC0 photos only are CC0 1.0.
 - About 5 varied scenes make a good profile. Variety matters more than clean settings: on the 77D, dropping the
   photos with Auto Lighting Optimizer left 3 scenes and made the profile worse.
-
-## Licensing questions for a lawyer, before selling
-- Whether a fitted profile is bound by the licence of the photos. Probably not, but there is no ruling.
-- Patents on raw compression (RED, Canon and Nikon). CR3 and NEF are read already. A first look on 2026-12-24 found none that covers reading them, but it was
-  not complete.
-- Reading NEF files with High Efficiency compression: intoPIX says TicoRAW is patented. To check: WO2023025487A1 and patents on JPEG XS. See `docs/raw-formats-plan.md`, section 11.
-- US patent 8,275,207, which may cover decoding Panasonic's RawFormat 4 and 6 until about January 2030. A CMake option leaves them out, see `docs/release.md`.
-- Reading Sony's scrambled SR2 block, for a US release (DMCA section 1201).
-- Names such as "Velvia" or "Picture Style" as product names. Avoid them.
 
 ## Check tools
 - `tools/look_checks`: configure with `-DCMAKE_PROJECT_render_INCLUDE=<repo>/tools/look_checks/look_checks.cmake`, then

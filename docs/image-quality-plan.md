@@ -43,8 +43,7 @@ is stored on disk, with the version of the model.
 Tried on crops of eight photos of the 77D, ISO 100, 3200 and 6400, against the JPEG of the camera. Colour noise was at or below the JPEG in nearly
 all, fine detail about equal or better where it was measured. Brightness noise was about equal at ISO 6400; at ISO 3200 one photo was better and one
 (1369) worse, so P1 did not pass there. Open: single dark specks in skin and dark areas, to be solved in B9. Not tried: other cameras, ISO 200 to
-1600, whole photos, strongly brightened shadows, the speed on a GPU. Formulas, values and pictures are in `D:\Projects\noise_test` (`report.md`,
-`nr2.py`, `core.py`, `cmp.py`), outside git because of the private photos.
+1600, whole photos, strongly brightened shadows, the speed on a GPU. Formulas, values and pictures are not in git.
 
 ## Sharpening
 
@@ -91,8 +90,6 @@ other cameras, speed on integrated graphics.
 - Lensfun data: CC BY-SA 3.0. Ship the XML files unchanged, with attribution and licence, and without technical protection.
 - DNG: a notice about the Adobe licence is required in the program and the documentation.
 - Adobe LCP files: no permission to pass them on was found. Not used.
-- From memory only, to be checked before use: patents on the guided filter and on PatchMatch.
-- Before selling, a lawyer should check all of this.
 
 ## Packages
 

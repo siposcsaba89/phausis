@@ -79,12 +79,11 @@ Decided for C9:
 Decided by the owner on 2026-12-23:
 
 - The app icon is a P flown by a blue firefly (decided on 2026-12-29, with the name Phausis RAW). `clients/desktop/icon/make_icon.py` draws it for all
-  systems; small sizes have no mountains. The title bar has a simple P of its own in `ui/layout.rcss`. Nobody has checked the drawing for similar registered
-  trademarks, which must happen before the program is sold.
+  systems; small sizes have no mountains. The title bar has a simple P of its own in `ui/layout.rcss`.
 - JPEGs without a raw file are shown in the gallery for viewing only, with a "JPG" mark and without editing. Done as C16.
 
 Not now: noise reduction and sharpening (they need overlapping strips), a verdict "blurred" (thresholds need the owner's eye), an AI in the
 open window, macOS (cannot be tested here), AI models.
 
 Work with its own list of packages: the import from the camera in `import-plan.md` (done, tried with the owner's camera on Linux, not on Windows yet), the gallery in
-`gallery-plan.md` (G1 and most of G2 done), Android in `android-plan.md` (the app runs; what is left before beta 2 is in `going-on-windows.md`).
+`gallery-plan.md` (G1 and most of G2 done), Android in `android-plan.md` (the app runs).

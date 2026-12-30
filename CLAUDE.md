@@ -6,7 +6,7 @@ Do not write comments. Add one only when the code is not clear enough to explain
 
 ## Testing
 
-Test as little and as late as possible without putting the software at risk.
+Run the tests that matter for a change, once, when the work is finished. All tests run before each release.
 
 - While working, only build. Test when a piece of work is finished, not after each edit.
 - Then run only the tests of what changed, chosen with `ctest -R` or `--gtest_filter`.
@@ -23,7 +23,7 @@ Test as little and as late as possible without putting the software at risk.
 
 ## Building in parallel
 
-The computer has 32 GB of memory, and too many compilers at once have probably crashed it. All builds that run at the same time may use about 20 jobs together:
+The development computer has 32 GB of memory. All builds that run at the same time may use about 20 jobs together:
 with several agents at most 4 each.
 
 ## Includes
