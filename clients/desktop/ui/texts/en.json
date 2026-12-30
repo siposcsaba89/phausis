@@ -630,6 +630,7 @@
     "import.folder_note": "The folder with all your photos",
     "import.no_dates": "Files copied into this folder get today's date. The date taken inside the photos stays correct.",
     "import.choose_folder": "Choose a folder…",
+    "import.choose_place": "Choose a camera or folder…",
     "import.format": "Folder of a day",
     "import.own_format": "Own format",
     "import.example": "For example {example}",

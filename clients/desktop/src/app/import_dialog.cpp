@@ -600,7 +600,7 @@ std::vector<MenuItem> ImportDialog::sources(const Texts & texts)
             .is_chosen = m_question.place == place});
     if (m_question.place && !std::ranges::contains(m_places, *m_question.place))
         items.push_back({.label = m_question.place->name, .action = [] {}, .is_chosen = true});
-    items.push_back({.label = texts("import.choose_folder"),
+    items.push_back({.label = texts(canFindPlaces() ? "import.choose_folder" : "import.choose_place"),
         .action = [this] {
             choose(m_shared.choose_source, m_question.place ? m_question.place->folder : fs::path(),
                 [this](const fs::path & folder) { useSource(folder); });

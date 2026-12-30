@@ -598,6 +598,7 @@
     "import.folder_note": "Az összes fotódat tartalmazó mappa",
     "import.no_dates": "Az ebbe a mappába másolt fájlok a mai dátumot kapják. A fotókban a készítés dátuma helyes marad.",
     "import.choose_folder": "Mappa választása…",
+    "import.choose_place": "Gép vagy mappa választása…",
     "import.format": "Napi mappa",
     "import.own_format": "Egyéni forma",
     "import.example": "Például {example}",

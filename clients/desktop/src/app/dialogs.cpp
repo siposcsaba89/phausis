@@ -212,15 +212,22 @@ void Dialogs::show(DescribeDialog describe, std::optional<std::string> input)
     closeMenu();
     dropPictures();
     m_describe = std::move(describe);
+    m_told = nullptr;
     m_input = std::move(input);
     m_is_dialog = true;
     m_dialog_is_new = true;
     ++m_number;
 }
 
+void Dialogs::tell(Message problem)
+{
+    m_told = std::move(problem);
+}
+
 void Dialogs::openMenu(std::vector<MenuItem> items)
 {
     closeMenu();
+    m_told = nullptr;
     m_items = std::move(items);
     m_is_menu = true;
     m_menu_is_new = true;
@@ -513,7 +520,7 @@ void Dialogs::update()
             .lines = std::move(described.lines),
             .fields = describe(m_fields),
             .ending = std::move(described.ending),
-            .problem = std::move(described.problem),
+            .problem = described.problem.empty() && m_told ? m_told(m_texts) : std::move(described.problem),
             .rows = std::move(described.rows),
             .buttons = std::move(described.buttons),
             .has_progress = described.progress.has_value(),

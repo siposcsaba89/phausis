@@ -573,7 +573,7 @@ sh clients/android/build_app.sh --release <repository>/build/release-android
 - **A finger that rests** for 0.5 s asks `TouchInput::Gestures::hold`, which now opens the context menu; the touch layout can do something else there. Where nothing opens, lifting
   the finger is still a tap. The menu has items of 40 dp then.
 - **While a slider moves** the picture has at most 1.75 megapixels (`pictureSize()`), on Android only. A slow device gets fewer, see "An older phone" above.
-- **Off or explained:** deleting (no recycle bin yet), showing a file in a file manager, finding cameras and cards. A card can be chosen as a folder.
+- **Off or explained:** deleting (no recycle bin yet), showing a file in a file manager, finding cameras and cards. The user picks them in the dialog of the system (`CameraFiles.java`, `picked/camera_places.h`).
 - **An emulator** with an ARM64 app and the graphics card of the computer is good for trying everything except speed, memory and the driver.
   On Linux the image `android-36;google_apis;x86_64` runs the ARM64 app. With `-gpu host` on a GTX 1080 new letters are damaged, with `-gpu swiftshader` they are right.
 

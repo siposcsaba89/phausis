@@ -42,7 +42,8 @@ The list below has what is not in a plan.
 - Tried by the owner on Android: the touch gallery and the large view on the tablet, an external monitor with the tablet and the Galaxy S25, sharing, and an export with
   the screen off (tablet, all photos were there). The backup was tried only on the emulator, not on a device yet.
 - Tried by the owner on Windows: the import, and the removal with "delete settings"; the edits stay. Beta 3 was installed and works.
-- For the next version: a button to read the folder again, an export in the background and a faster export on tablets. They are described under "Longer term".
+- Done for the next version: reading the folder again, exports in the background, and the import from a camera on Android, which still needs a try with
+  a real one. Next: a faster export on tablets. See "Longer term".
 - After that, in this order: Adobe RGB and Display P3 in exported files (M3 and W1, W2 of `docs/colour-output-plan.md`), stars in XMP files, then K7, K8 and the rest of K5.
 - Less work for noise reduction on slow devices, and the gain of the smaller moving pictures on the S10e, are still open.
 - Open with the owner: whether the fade while a slider moves stays, about ten daylight photos from the Pro mode of the Galaxy S25, colour chart photos (K2).
@@ -90,21 +91,9 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
 - **Compare the code with open source again from time to time.** On 2026-12-29 ScanCode found no unknown licence. SCANOSS
   has suspended its free service. A comparison of fingerprints with darktable, RawTherapee, ART, LibRaw, rawspeed, RapidRAW, Lensfun and
   RmlUi found only the parts that are in CREDITS.md. It does not find code that was rewritten, or that comes from other projects.
-- **Import from a camera on the cable on Android** (found by the owner on 2026-12-29 with a phone and the 77D, for the next version). Android shows the camera in its
-  folder dialog, but after the permission is given nothing appears in the import. `PickedFolders.keep()` accepts only the provider of drives
-  (`com.android.externalstorage.documents`), so the camera (probably `com.android.mtp.documents`) gives an empty path, and `answerLater()` only shows a notice, which the
-  import window probably covers.
-  1. At least say in the import window that this place cannot be used, and what to do: put the card into a reader, or copy the photos first.
-  2. Better, read it: a `core::CameraDevice` for Android over `DocumentsContract` (list, describe, open, thumbnail), and `openCameraSource()` does the rest, as on
-     Windows and Linux. It is only a source of the import, never a folder of the gallery. Try it with the 77D: speed, large folders, pulling out the cable.
-- **A button to read the folder again** (asked for on 2026-12-29, for the version after beta 2). Android has no `FolderWatcher`, so a photo copied into
-  the open folder from outside shows only after the folder is opened again; returning from the home screen is not enough. The action `read_again`
-  exists, but only `library.rml` offers it. Put it into the menu of the gallery in both layouts, with F5 on a computer, and
-  let Android also read the folder when the app returns, if that is quick enough for a large one.
-- **An export that goes on in the background** (asked for on 2026-12-29, for the version after beta 2), like the import (`ab1909f`): "Continue in
-  background", the button at the top with the progress, and a message at the end. Today its window blocks the program. To decide: each photo should be
-  exported with the settings it had at the start, also when it is edited meanwhile; the editor should come first on the graphics card, so that
-  the sliders stay smooth; and what happens with a second export, an import at the same time, and closing the program.
+- **Import from a camera on the cable on Android: try it with a real one.** It is written and works with a simulated camera on the emulator, also when the
+  cable is pulled out in the middle. To try with the 77D: its name, picking the camera itself and one folder, a card with thousands of
+  photos, the speed, thumbnails and pairs, the screen off during the import, and another app that holds the camera.
 - **A faster export where the memory is shared** (asked for on 2026-12-29, for the version after beta 2). A Xiaomi Pad 8 Pro needs about 4 s for each photo,
   because with shared graphics memory or less than 4 GB only one photo has its turn (`hasLittleMemory()`). Let the steps overlap instead of whole
   photos: read and decode the next one while the graphics chip calculates, and compress and write the last one meanwhile. Only one photo is then in the

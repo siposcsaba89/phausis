@@ -1903,13 +1903,17 @@ void Application::toggleMaximised()
 
 PathAnswer Application::answerLater(std::function<void(std::filesystem::path)> chosen)
 {
-    return [later = m_editor->later(), chosen = std::move(chosen)](const auto & answer) {
-        later([answer, chosen](Editor & editor) {
+    return [this, later = m_editor->later(), chosen = std::move(chosen)](const auto & answer) {
+        later([this, answer, chosen](Editor & editor) {
             if (!answer)
             {
                 logError("The dialog for files did not open", answer.error());
-                editor.showNotice(simple(answer.error().code == model::ErrorCode::Unsupported ? "notice.place_without_path" :
-                    "notice.no_file_dialog"));
+                const Message problem = simple(answer.error().code == model::ErrorCode::Unsupported ? "notice.place_without_path" :
+                    "notice.no_file_dialog");
+                if (m_dialogs->isDialog())
+                    m_dialogs->tell(problem);
+                else
+                    editor.showNotice(problem);
             }
             else if (*answer)
                 chosen(**answer);

@@ -280,7 +280,8 @@ public class MainActivity extends SDLActivity {
     private String choose(Intent intent, String start) throws InterruptedException {
         String root = Environment.getExternalStorageDirectory().getPath() + "/";
         String id = PickedFolders.isPicked(start) ? PickedFolders.idOf(start) :
-            start.startsWith(root) ? "primary:" + start.substring(root.length()) : null;
+            start.startsWith(root) ? "primary:" + start.substring(root.length()) :
+            isSource ? null : "primary:"; // otherwise it could open at the camera, where nothing can be saved
         if (id != null)
             intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(PickedFolders.PROVIDER, id));
         runOnUiThread(() -> {

@@ -14,3 +14,10 @@
 .touch .setting-rail sliderbar { width: 23dp; height: 23dp; margin-top: 12dp; border-radius: 12dp; }
 .touch .dialog-tabs button { height: 46dp; line-height: 46dp; }
 .touch .choices button { height: 44dp; line-height: 44dp; }
+@media (max-width: 600dp) {
+    .touch .wide .dialog-content { display: block; }
+    .touch .wide #list { max-height: 45vh; }
+    .touch .wide .setting.short .setting-label { flex: 1 1 0; min-width: 0; }
+    .touch .wide .setting.short .setting-value { max-width: 50%; }
+    .touch .wide .setting.short .switch { margin-left: auto; }
+}

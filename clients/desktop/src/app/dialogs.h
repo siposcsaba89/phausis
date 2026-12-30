@@ -31,6 +31,8 @@ public:
 
     /// Replaces the dialog that is open. The function is called before each frame. With an input there is a text field.
     void show(DescribeDialog describe, std::optional<std::string> input = {});
+    /// Shown in the dialog as its problem, because a notice would lie below it. Stays until the user opens a list or a menu.
+    void tell(Message problem);
     void useLargeTargets(bool is_for_fingers);
     /// A context menu. It closes before an item runs. The place is in pixels.
     void showMenu(std::vector<MenuItem> items, model::Point place);
@@ -157,6 +159,7 @@ private:
     std::vector<MenuItem> m_items;
     std::function<std::vector<MenuItem>()> m_describe_items; /// of a list that stays open
     DescribeDialog m_describe;
+    Message m_told;
     std::vector<DialogField> m_fields; /// as described last
     std::function<void(size_t)> m_toggle_row;
     std::function<void(size_t)> m_open_row;
