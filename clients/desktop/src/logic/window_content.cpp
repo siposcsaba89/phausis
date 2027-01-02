@@ -147,7 +147,9 @@ void describeCrop(WindowContent & content, const Texts & texts, const Editor & e
 
 void describeGradients(WindowContent & content, const Texts & texts, const Editor & editor, const GradientTool & tool)
 {
-    content.gradient_count = texts.counted("gradients.count", editor.shownState()->local_adjustments.size());
+    const size_t count = editor.shownState()->local_adjustments.size();
+    content.gradient_count = texts.counted("gradients.count", count);
+    content.gradients_changed = count > 0;
     const model::LocalAdjustment * selected = content.tool == Tool::Gradients ? tool.selectedGradient() : nullptr;
     if (selected)
         content.gradient = {.id = std::holds_alternative<model::LinearShape>(selected->shape) ? "linear" : "radial",

@@ -130,6 +130,7 @@
     "touch.curve_hint": "New point: tap, or drag the line of the curve. You can also drag a point from beside it, so your finger does not cover it.",
     "touch.remove_point": "Delete point",
     "touch.spots_hint": "Tap a spot, and the program repairs it with an area nearby. The circles can be dragged.",
+    "touch.gradients_hint": "Choose a shape and drag over the photo. Tap the dot of a gradient to change it.",
     "touch.smaller": "Smaller",
     "touch.larger": "Larger",
     "touch.choose": "Select",

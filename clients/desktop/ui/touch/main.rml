@@ -12,7 +12,7 @@
     <link type="text/rcss" href="gallery.rcss"/>
     <link type="text/rcss" href="large.rcss"/>
 </head>
-<body data-model="window" crop_margin="34" crop_reach="30" crop_handle="30" crop_handle_width="5" curve_reach="40" curve_line_reach="30" spot_reach="24" line_margin="30">
+<body data-model="window" crop_margin="34" crop_reach="30" crop_handle="30" crop_handle_width="5" curve_reach="40" curve_line_reach="30" spot_reach="24" gradient_reach="24" gradient_handle="8" line_margin="30">
 
 <div id="topbar" data-if="!is_large &amp;&amp; !is_side_by_side" data-class-inactive="!active" data-class-editing="!in_gallery" data-class-sliding="slider.name != ''">
     <insert file="touch/gallery_bar.rml"/>
@@ -38,9 +38,9 @@
 </div>
 
 <div id="content">
-<div id="editor" class="view" data-class-active="!in_gallery" data-class-open="group.id != '' || tool == 'crop' || tool == 'spots' || is_jpeg" data-class-locked="tool == 'crop'" data-class-sliding="slider.name != ''">
+<div id="editor" class="view" data-class-active="!in_gallery" data-class-open="group.id != '' || tool == 'crop' || tool == 'spots' || tool == 'gradients' || is_jpeg" data-class-locked="tool == 'crop'" data-class-sliding="slider.name != ''">
     <div class="work">
-        <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'" data-class-spotting="tool == 'spots'">
+        <div class="canvas" data-class-picking="tool == 'picker'" data-class-cropping="tool == 'crop'" data-class-spotting="tool == 'spots'" data-class-grading="tool == 'gradients'">
             <insert file="parts/photo_area.rml"/>
             <div class="badges">
                 <div class="badge" data-if="badge != ''">{{badge | rml}}</div>
@@ -77,9 +77,11 @@
             <insert file="touch/clipping.rml"/>
         </div>
         <div class="panel-head">
-            <span class="strong"><span data-if="tool == 'crop'">[[tools.crop]]</span><span data-if="tool == 'spots'">[[tools.spots]]</span><span data-if="tool != 'crop' &amp;&amp; tool != 'spots'">{{group.title}}</span></span>
+            <span class="strong"><span data-if="tool == 'crop'">[[tools.crop]]</span><span data-if="tool == 'spots'">[[tools.spots]]</span><span data-if="tool == 'gradients'">[[tools.gradients]]</span><span data-if="tool != 'crop' &amp;&amp; tool != 'spots' &amp;&amp; tool != 'gradients'">{{group.title}}</span></span>
             <button class="key" data-if="tool == 'crop'" data-class-off="!enabled_reset_crop" data-event-click="act('reset_crop')"><span>[[crop.reset]]</span></button>
             <button class="key" data-if="tool == 'spots'" data-event-click="act('toggle_spots')"><icon class="beside" name="dismiss"/><icon class="below" name="down"/></button>
+            <button class="key remove" data-if="tool == 'gradients' &amp;&amp; gradient.id != ''" data-event-click="act('remove_gradient')"><span>[[gradients.remove]]</span></button>
+            <button class="key" data-if="tool == 'gradients'" data-event-click="act('toggle_gradients')"><icon class="beside" name="dismiss"/><icon class="below" name="down"/></button>
             <button class="key" data-if="group.id != ''" data-class-off="!group.changed" data-event-click="reset_group(group.id)"><icon name="reset"/></button>
             <button class="key" data-if="group.id != ''" data-event-click="open_group(group.id)"><icon class="beside" name="dismiss"/><icon class="below" name="down"/></button>
         </div>
@@ -108,6 +110,22 @@
                     </div>
                     <div class="two"><button class="key raised" data-class-off="!enabled_remove_spot" data-event-click="act('remove_spot')"><span>[[spots.remove]]</span></button></div>
                 </div>
+            </div>
+            <div class="cells gradient-group" data-if="tool == 'gradients'">
+                <div class="cell">
+                    <div class="two">
+                        <button class="key raised" data-class-on="on_draw_linear_gradient" data-class-off="!enabled_draw_linear_gradient" data-event-click="act('draw_linear_gradient')"><span>+ [[gradients.linear]]</span></button>
+                        <button class="key raised" data-class-on="on_draw_radial_gradient" data-class-off="!enabled_draw_radial_gradient" data-event-click="act('draw_radial_gradient')"><span>+ [[gradients.radial]]</span></button>
+                    </div>
+                </div>
+                <div class="cell"><div class="count"><span>{{gradient_count}}</span><button class="key" data-class-on="on_toggle_circles" data-event-click="act('toggle_circles')"><icon name="clipping"/><span>[[gradients.lines]]</span></button></div></div>
+                <div class="cell wide" data-if="gradient.id == ''">
+                    <p class="note" data-if="!on_draw_linear_gradient &amp;&amp; !on_draw_radial_gradient">[[touch.gradients_hint]]</p>
+                    <p class="note" data-if="on_draw_linear_gradient">[[gradients.linear_tip]]</p>
+                    <p class="note" data-if="on_draw_radial_gradient">[[gradients.radial_tip]]</p>
+                </div>
+                <div class="cell" data-for="control : gradient.controls"><insert file="touch/slider.rml"/></div>
+                <div class="cell" data-if="gradient.id == 'radial'"><button class="switched" data-event-click="act('gradient_outside')"><span>[[gradients.outside]]</span><div class="switch" data-class-on="on_gradient_outside"><div class="knob"/></div></button></div>
             </div>
         </div>
         <div class="crop-panel">
@@ -138,6 +156,7 @@
         <div class="line"/>
         <div class="name tool"><button data-class-on="on_crop" data-class-off="!enabled_crop" data-event-click="act('toggle_crop')"><icon name="crop"/><span>[[tools.crop]]</span><div class="dot" data-if="crop_changed"/></button></div>
         <div class="name"><button data-class-on="on_spots" data-class-off="!enabled_spots" data-event-click="act('toggle_spots')"><icon name="spots"/><span>[[tools.spots]]</span><div class="dot" data-if="spots_changed"/></button></div>
+        <div class="name"><button data-class-on="on_gradients" data-class-off="!enabled_gradients" data-event-click="act('toggle_gradients')"><icon name="gradients"/><span>[[tools.gradients]]</span><div class="dot" data-if="gradients_changed"/></button></div>
     </div>
 </div>
 

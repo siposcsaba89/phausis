@@ -195,7 +195,7 @@ G3 is built, with these differences from the list above, after a design review o
 - Choosing a shape deselects. Escape takes back the shape first and closes the tool after that.
 - The row of tools has no icons any more, because four names did not fit in Hungarian.
 
-`phausis_dev --check-gradients PHOTO` runs its window checks, `--screenshots FOLDER --only-gradients PHOTO` takes its pictures. The touch layout does not have the tool yet (G4).
+`phausis_dev --check-gradients PHOTO` runs its window checks, `--screenshots FOLDER --only-gradients PHOTO` takes its pictures.
 The manual has only the key (G5).
 
 **The largest piece is the sliders.** Everything between the panel and the edit goes through `core::findParam` and a `ParamId`:
@@ -213,6 +213,12 @@ Texts in English and Hungarian. Before and after, comparison, histogram and expo
 
 The same tool with larger handles (an attribute of `body`, like `spot_reach`) and a group with the sliders. All of it is also possible with buttons, except the shape itself. A
 ninth name joins the row of names. **To check first:** whether it still fits the height of 777 sideways and the width of 777 upright. If not, spots and gradients share one name.
+
+### State
+
+G4 is built. The ninth name fits: sideways the names need 634 of 721 dp, and in a lower window they shrink to 48 dp, so that all fit down to a height of 520. `gradient_reach` and `gradient_handle` of `body` make the
+handles larger. "Remove" is in the head of the panel, so that it does not scroll away. A tap that closes the small steps or the marks does nothing else, in every tool; before,
+it also deselected the gradient or added a spot. The tour for fingers (`--touch-tour`) draws, moves and removes gradients. Not tried on the tablet.
 
 ## Packages
 

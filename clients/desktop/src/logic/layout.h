@@ -34,7 +34,6 @@ inline constexpr std::string_view BY_KEY = "only for the keyboard";
 inline constexpr std::string_view SWITCHED = "one button opens and closes it";
 inline constexpr std::string_view FOR_FINGERS = "for a layout with one open section and fingers";
 inline constexpr std::string_view SWIPE = "a swipe";
-inline constexpr std::string_view LATER = "the tool for fingers is not built yet";
 inline constexpr std::string_view NO_LABEL = "fingers do not show labels";
 
 inline constexpr LeftOut LEFT_OUT_EVERYWHERE[] = {
@@ -57,7 +56,7 @@ inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
     {"toggle_crop", "the button has crop"}, {"toggle_spots", "the button has spots"}, {"toggle_gradients", "the button has gradients"},
     {"toggle_zoom", "the buttons have zoom_fit and zoom_full"},
     {"group", FOR_FINGERS}, {"open_group", FOR_FINGERS}, {"reset_group", FOR_FINGERS},
-    {"profile_changed", FOR_FINGERS}, {"crop_changed", FOR_FINGERS}, {"spots_changed", FOR_FINGERS},
+    {"profile_changed", FOR_FINGERS}, {"crop_changed", FOR_FINGERS}, {"spots_changed", FOR_FINGERS}, {"gradients_changed", FOR_FINGERS},
     {"has_export_news", "the button is always there"}, {"slider", FOR_FINGERS}, {"fine", FOR_FINGERS}, {"step", FOR_FINGERS},
     {"resize_spot", "the wheel"}, {"remove_curve_point", BY_KEY},
     {"search", "the search field is always visible"}, {"is_searching", "the search field is always visible"},
@@ -69,7 +68,7 @@ inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
 };
 
 inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {
-    {"adjust", "a name of the tools, or closing the open one"}, {"crop", SWITCHED}, {"spots", SWITCHED},
+    {"adjust", "a name of the tools, or closing the open one"}, {"crop", SWITCHED}, {"spots", SWITCHED}, {"gradients", SWITCHED},
     {"zoom_fit", SWITCHED}, {"zoom_full", SWITCHED},
     {"toggle_map", IN_LIST}, {"toggle_section", "one section is open or none"},
     {"photo_details", "no room"}, {"undo_hint", NO_LABEL}, {"redo_hint", NO_LABEL},
@@ -83,8 +82,6 @@ inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {
     {"beside_previous", "press_beside"}, {"beside_next", "press_beside"},
     {"sort_name", "sort_order"}, {"sorts_by_sharpness", "sort_order"}, {"cell_size", "picture_size"},
     {"title_bar_hovered", "nothing hovers"},
-    {"gradients", LATER}, {"toggle_gradients", LATER}, {"draw_linear_gradient", LATER}, {"draw_radial_gradient", LATER},
-    {"gradient_outside", LATER}, {"remove_gradient", LATER}, {"gradient", LATER}, {"gradient_count", LATER},
 };
 
 /// The first one is used where no other fits.

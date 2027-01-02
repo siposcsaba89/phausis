@@ -1257,6 +1257,7 @@ void Application::handle(SDL_Event & event)
     if (m_wake_up.take(event))
         return;
     const SlowNote note("Handling an input");
+    bool only_closes = false;
     m_idle_thumbnails->pause();
     if (event.type == SDL_EVENT_FINGER_DOWN || (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.common.timestamp > 0))
         m_pressed_at = double(event.common.timestamp) / 1e6;
@@ -1301,12 +1302,14 @@ void Application::handle(SDL_Event & event)
     case SDL_EVENT_MOUSE_WHEEL:
         if (event.type != SDL_EVENT_MOUSE_BUTTON_UP)
         {
-            closePopups();
+            only_closes = closePopups();
             hideLabel();
         }
         [[fallthrough]];
     case SDL_EVENT_WINDOW_MOUSE_LEAVE:
         RmlSDL::InputEventHandler(&m_ui->context(), m_window.get(), event);
+        if (only_closes && !isGalleryCovered())
+            m_pick.reset();
         if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
         {
             hideLabel();
@@ -2118,10 +2121,9 @@ void Application::chooseCurveBackground(const std::string & name)
     m_flow->showTones();
 }
 
-void Application::closePopups()
+bool Application::closePopups()
 {
-    if (!m_ui->isInHelp())
-        m_help.clear();
+    return !m_ui->isInHelp() && !std::exchange(m_help, {}).empty();
 }
 
 void Application::hideLabel()

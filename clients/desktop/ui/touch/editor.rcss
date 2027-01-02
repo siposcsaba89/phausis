@@ -58,7 +58,7 @@
     border-left: 1dp var(--line);
     overflow-y: auto;
 }
-#editor .names .name { flex: 0 1 68dp; min-height: 56dp; padding-bottom: 2dp; box-sizing: border-box; }
+#editor .names .name { flex: 0 1 68dp; min-height: 48dp; padding-bottom: 2dp; box-sizing: border-box; }
 #editor .names button {
     position: relative;
     display: flex;
@@ -97,8 +97,10 @@
 .cells { padding: 0 6dp; }
 .settings { padding-bottom: 10dp; }
 .note { padding: 4dp 12dp 10dp 12dp; font-size: 13dp; line-height: 18dp; color: var(--text-soft); }
-.spot-group .count { display: flex; align-items: center; justify-content: space-between; padding: 4dp 12dp; }
-.spot-group .count .key { padding: 0 14dp; }
+.count { display: flex; align-items: center; justify-content: space-between; padding: 4dp 12dp; }
+.count .key { padding: 0 14dp; }
+
+.gradient-group .switched { height: 56dp; padding: 0 12dp; }
 
 #editor .control, #help .control { margin-bottom: 0; }
 .slides { height: 62dp; padding: 4dp 12dp 0 12dp; box-sizing: border-box; border-radius: 12dp; cursor: pointer; }
@@ -159,7 +161,7 @@
 
 body { --faded: 0.5; }
 .sliding .key:not(.off), .sliding .crumb, .sliding .position, .sliding:not(.locked) .name, .sliding .names .line,
-.sliding .clipping, .sliding .panel-head, .sliding .choice, .sliding .note, .sliding .ratios, .sliding .slides:not(.moved) { opacity: var(--faded); }
+.sliding .clipping, .sliding .panel-head, .sliding .choice, .sliding .note, .sliding .ratios, .sliding .count, .sliding .switched, .sliding .slides:not(.moved) { opacity: var(--faded); }
 #topbar.sliding .window-buttons { opacity: var(--faded); }
 
 @media (orientation: portrait) {
@@ -168,7 +170,7 @@ body { --faded: 0.5; }
     #editor.active { flex-direction: column; }
     #editor .names { flex-direction: row; width: 100%; height: 76dp; padding: 4dp; border-left-width: 0; border-top: 1dp var(--line); }
     #editor .names .name { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; }
-    #editor .names .dot { right: 28dp; }
+    #editor .names .dot { right: auto; left: 50%; margin-left: 12dp; }
     #editor .names .line { width: 1dp; height: auto; margin: 12dp 2dp; }
     .panel { width: 100%; height: 324dp; flex-direction: row; flex-wrap: wrap; align-content: flex-start; border-left-width: 0; border-top: 1dp #3a3a40; border-radius: 16dp 16dp 0 0; box-sizing: border-box; }
     .panel .scope { width: 236dp; height: 72dp; padding: 10dp 0 6dp 18dp; box-sizing: border-box; }

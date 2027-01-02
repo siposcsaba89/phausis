@@ -128,6 +128,7 @@
     "touch.curve_hint": "Új pont: koppints, vagy húzd el a görbe vonalát. Egy pontot a közelében kezdve is húzhatsz, így az ujjad nem takarja el.",
     "touch.remove_point": "Pont törlése",
     "touch.spots_hint": "Koppints egy foltra, és a program egy közeli részlettel javítja ki. A körök húzással mozgathatók.",
+    "touch.gradients_hint": "Válassz egy formát, és húzd végig az ujjad a fotón. Egy átmenet a pontjára koppintva módosítható.",
     "touch.smaller": "Kisebb",
     "touch.larger": "Nagyobb",
     "touch.choose": "Kijelölés",

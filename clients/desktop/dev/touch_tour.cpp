@@ -35,6 +35,7 @@ public:
         useWhiteBalance(start);
         compare();
         useSpots(start);
+        useGradients(start);
         tap(".bar .marks");
         save("8_marks");
         openGroup("light");
@@ -263,6 +264,47 @@ private:
         tap(".spot-group .two:last-child button");
         m_report.check(m_direction + ", without spots", state().spots.empty());
         tap(".panel-head icon[name=\"down\"], .panel-head icon[name=\"dismiss\"]");
+    }
+
+    void useGradients(const model::EditState & start)
+    {
+        const auto gradients = [this] { return state().local_adjustments; };
+        const auto handle = [this](size_t index) {
+            return m_script.onWindow(m_application.gradients().marks().at(m_application.gradients().selected().value()).handles.at(index));
+        };
+        const auto add = [&](const char * shape, model::Point from, model::Point to, const std::string & picture) {
+            tap(std::format(".gradient-group button[data-event-click=\"act('draw_{}_gradient')\"]", shape));
+            if (std::string_view(shape) == "linear")
+                save("19_gradients_drawing");
+            drag(m_script.onPhoto(from.x, from.y), m_script.onPhoto(to.x, to.y), picture);
+        };
+        tap(".names icon[name=\"gradients\"]");
+        save("19_gradients_empty");
+        add("linear", {0.5f, 0.1f}, {0.5f, 0.45f}, {});
+        add("radial", {0.45f, 0.6f}, {0.65f, 0.75f}, {});
+        m_report.check(m_direction + ", a finger draws both gradients", gradients().size() == 2 && m_application.gradients().selected() == 1);
+        if (gradients().size() != 2)
+            return;
+        drag(m_script.onThumb("local.exposure"), m_script.onRail("local.exposure", 0.7f), "19_gradients_slider");
+        const float exposure = gradients()[1].settings.exposure;
+        m_report.check(m_direction + ", a slider changes the selected gradient", exposure > 1.0f && gradients()[0].settings == model::LocalSettings());
+        tap(".control[param=\"local.exposure\"] button.value");
+        tap(".fine button:last-child");
+        m_report.check(m_direction + ", a small step of a gradient", gradients()[1].settings.exposure > exposure);
+        tap(m_script.onPhoto(0.9f, 0.95f));
+        const model::LocalAdjustment before = gradients()[1];
+        const model::Point right = handle(1), beside{right.x + 12.0f * m_dp, right.y};
+        drag(beside, {beside.x + 30.0f * m_dp, beside.y}, {});
+        m_report.check(m_direction + ", a finger beside a handle moves it", gradients()[1].shape != before.shape && gradients()[1].settings == before.settings);
+        save("19_gradients_radial");
+        tap(".panel-head .remove");
+        tap(m_script.onPhoto(0.5f, 0.275f));
+        save("19_gradients_linear");
+        m_report.check(m_direction + ", a tap selects the other gradient", gradients().size() == 1 && m_application.gradients().selected() == 0);
+        tap(".panel-head .remove");
+        m_report.check(m_direction + ", without gradients", state() == start);
+        tap(".panel-head icon[name=\"down\"], .panel-head icon[name=\"dismiss\"]");
+        m_report.check(m_direction + ", the gradients close", m_application.tool() == Tool::None && !isOpen());
     }
 
     Application & m_application;

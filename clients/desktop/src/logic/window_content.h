@@ -83,6 +83,7 @@ struct WindowContent
     bool profile_changed = false;
     bool crop_changed = false;
     bool spots_changed = false;
+    bool gradients_changed = false;
     Control slider; /// the one that the pointer moves, or without a name
     Control fine; /// the one whose small steps are open, or without a name
     std::string notice;
@@ -215,6 +216,7 @@ void forEachField(Visitor visit)
     visit("profile_changed", &WindowContent::profile_changed);
     visit("crop_changed", &WindowContent::crop_changed);
     visit("spots_changed", &WindowContent::spots_changed);
+    visit("gradients_changed", &WindowContent::gradients_changed);
     visit("slider", &WindowContent::slider);
     visit("fine", &WindowContent::fine);
     visit("notice", &WindowContent::notice);

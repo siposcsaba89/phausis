@@ -251,7 +251,7 @@ private:
     void updatePhotoData();
     void showImported(const core::Job & job, const std::filesystem::path & root);
     void cancel();
-    void closePopups();
+    bool closePopups();
     /// Before controls disappear.
     void leaveControls();
     /// False when it is not the title of a section that can be moved.
