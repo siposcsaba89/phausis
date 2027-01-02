@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <model/append.h>
 #include "logic/file_messages.h"
 
 namespace desktop
@@ -24,7 +25,8 @@ void JobProgress::follow(uint64_t number, std::function<void(const core::Job &)>
     const core::Job * job = m_workspace.jobs().find(number);
     if (!job || job->isFinished())
         return ended(job ? core::Job(*job) : core::Job());
-    Running & running = m_running[number] = {.ended = std::move(ended), .hint = options.hint, .on_hide = std::move(options.on_hide)};
+    Running & running = m_running[number] = {.ended = std::move(ended), .hint = options.hint, .on_hide = std::move(options.on_hide),
+        .on_progress = std::move(options.on_progress), .details = std::move(options.details)};
     if (options.has_dialog && options.pause.count() > 0)
         running.show_at = std::chrono::steady_clock::now() + options.pause;
     else if (options.has_dialog)
@@ -56,7 +58,7 @@ void JobProgress::show(uint64_t number, Running & running)
             hidden->second.on_hide();
             m_on_change();
         };
-    m_dialogs.show([this, number, cancel, hide, hint = running.hint](const Texts & texts) {
+    m_dialogs.show([this, number, cancel, hide, hint = running.hint, details = running.details](const Texts & texts) {
         const core::Job * job = m_workspace.jobs().find(number);
         if (!job)
             return DialogContent{};
@@ -66,6 +68,8 @@ void JobProgress::show(uint64_t number, Running & running)
             content.lines.insert(content.lines.begin(), texts(hint));
             content.progress = job->progress();
         }
+        if (details)
+            model::append(content.lines, details(texts));
         if (hide)
         {
             content.buttons.front().is_default = false;
@@ -120,6 +124,8 @@ void JobProgress::handle(const core::Event & event)
             m_dialogs.close();
         ended.ended(last);
     }
+    else if (running->second.on_progress)
+        running->second.on_progress(*job);
     m_on_change();
 }
 }

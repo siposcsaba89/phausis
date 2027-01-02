@@ -111,11 +111,13 @@ struct DialogList
     size_t count = 0;
     std::function<DialogRow(size_t)> row = {}; /// a strong one is a problem
     std::function<void(size_t)> toggle = {}; /// the check of a row
+    std::function<void(size_t)> toggle_to = {}; /// with Shift: all from the last one to this
     bool is_tall = false; /// as many rows as the window has room for, instead of most
     std::function<void(size_t)> open = {}; /// opens or closes a row
     std::function<size_t(size_t)> tiles = {}; /// their number below a row. Cheap, because it is asked for all rows
     std::function<DialogTile(size_t, size_t)> tile = {}; /// of a row
     std::function<void(size_t, size_t)> toggle_tile = {};
+    std::function<void(size_t, size_t)> toggle_to_tile = {}; /// with Shift: all from the last one to this
     std::optional<size_t> current = {}; /// the row that Enter opens
     std::function<void(int)> move = {}; /// up or down with the arrow keys
     /// The seen pictures that are missing, each time the list of them changes. They come back through Dialogs::addPicture().

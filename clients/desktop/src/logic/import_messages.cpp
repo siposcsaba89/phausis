@@ -61,6 +61,43 @@ bool isFailed(const core::JobItem & item)
 {
     return item.result && !*item.result && item.result->error().code != model::ErrorCode::Cancelled;
 }
+
+struct Copied
+{
+    size_t files = 0;
+    size_t photos = 0;
+};
+
+Copied copiedIn(const core::Job & job)
+{
+    Copied copied;
+    std::set<fs::path> photos;
+    for (const core::JobItem & item : job.items)
+        if (item.result && *item.result && !(*item.result)->was_there)
+        {
+            ++copied.files;
+            photos.insert(item.photo.path.parent_path() / item.photo.path.stem());
+        }
+    copied.photos = photos.size();
+    return copied;
+}
+
+std::string countText(const Texts & texts, std::string_view of_files, std::string_view of_photos, size_t files, size_t photos)
+{
+    return photos == 0 || photos == files ? texts.counted(of_files, files) :
+        texts.counted(of_photos, photos, {{"files", texts.count(files)}});
+}
+}
+
+std::string startText(const Texts & texts, size_t files, size_t photos)
+{
+    return countText(texts, "import.start", "import.start_photos", files, photos);
+}
+
+std::string doneNotice(const Texts & texts, const core::Job & job)
+{
+    const Copied copied = copiedIn(job);
+    return countText(texts, "import.done_notice", "import.done_photos_notice", copied.files, copied.photos);
 }
 
 std::string amountText(const Texts & texts, const core::FileAmount & amount)
@@ -92,10 +129,14 @@ DialogRow describeDay(const Texts & texts, const core::ImportDay & day, const Im
     return row;
 }
 
-std::vector<DialogRow> describeCounts(const Texts & texts, const core::ImportCounts & counts, const ImportChoice & choice)
+std::vector<DialogRow> describeCounts(const Texts & texts, const core::ImportCounts & counts, const ImportChoice & choice,
+    size_t photos)
 {
-    std::vector<DialogRow> rows{{.label = texts("import.chosen"), .value = amountText(texts, choice.wantedFiles(counts)),
-        .is_strong = true}};
+    const core::FileAmount wanted = choice.wantedFiles(counts);
+    std::string amount = amountText(texts, wanted);
+    if (photos > 0 && photos != wanted.files)
+        amount = texts.counted("import.photos", photos) + ", " + amount;
+    std::vector<DialogRow> rows{{.label = texts("import.chosen"), .value = std::move(amount), .is_strong = true}};
     const auto add = [&](std::string_view key, const core::FileAmount & amount) {
         if (amount.files > 0)
             rows.push_back({texts(key), amountText(texts, amount)});
@@ -167,7 +208,8 @@ DialogContent describeImport(const Texts & texts, const core::Job & job)
         if (count > 0)
             content.lines.push_back(texts.counted(key, count));
     };
-    add("import.copied", copied);
+    if (copied > 0)
+        content.lines.push_back(countText(texts, "import.copied", "import.copied_photos", copied, copiedIn(job).photos));
     add("import.was_there", was_there);
     add("import.not_copied", failed);
     if (const size_t rest = job.items.size() - done - failed; job.cancelled)

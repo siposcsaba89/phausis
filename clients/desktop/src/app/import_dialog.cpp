@@ -117,7 +117,7 @@ void ImportDialog::describe(WindowContent & content) const
     {
         const size_t copied = copiedFiles(*m_ended);
         content.import_text = !isComplete(*m_ended) ? m_shared.texts("import.ended_notice") :
-            copied == 0 ? m_shared.texts("import.nothing_new_notice") : m_shared.texts.counted("import.done_notice", copied);
+            copied == 0 ? m_shared.texts("import.nothing_new_notice") : doneNotice(m_shared.texts, *m_ended);
         content.import_show = m_shared.texts(isPlain(*m_ended) ? "import.show_photos" : "import.show_details");
     }
     content.import_progress = job ? std::format("{:.0f}%", job->progress() * 100.0f) : std::string();
@@ -127,7 +127,8 @@ std::string ImportDialog::describeCopying(const core::Job & job) const
 {
     const Texts & texts = m_shared.texts;
     const std::string tip = texts("topbar.importing_tip", {{"done", texts.count(job.finishedItems())}, {"count", texts.count(job.items.size())}});
-    return tip + timeLeft(texts, job, m_started) + " " + texts("topbar.importing_click");
+    const std::string left = describeTimeLeft(texts, m_speed);
+    return tip + (left.empty() ? "" : " ") + left + " " + texts("topbar.importing_click");
 }
 
 void ImportDialog::handle(const SDL_Event & event)
@@ -145,8 +146,22 @@ void ImportDialog::refreshPlaces()
     });
 }
 
+void ImportDialog::search()
+{
+    if (!canFindPlaces())
+        return;
+    m_search_end = std::chrono::steady_clock::now() + m_workspace.services().places->searchTime();
+    refreshPlaces();
+    m_shared.redraw();
+}
+
 void ImportDialog::update()
 {
+    if (m_search_end && *m_search_end <= std::chrono::steady_clock::now())
+    {
+        m_search_end.reset();
+        m_shared.redraw();
+    }
     if (m_look_again && *m_look_again <= std::chrono::steady_clock::now())
     {
         m_look_again.reset();
@@ -158,8 +173,11 @@ void ImportDialog::update()
 
 std::optional<core::Time> ImportDialog::nextDeadline() const
 {
-    const std::optional<core::Time> notice = m_notice.nextDeadline();
-    return m_look_again && notice ? std::min(*m_look_again, *notice) : m_look_again ? m_look_again : notice;
+    std::optional<core::Time> first = m_notice.nextDeadline();
+    for (const std::optional<core::Time> & other : {m_look_again, m_search_end})
+        if (other && (!first || *other < *first))
+            first = other;
+    return first;
 }
 
 bool ImportDialog::isAsking() const
@@ -201,6 +219,8 @@ void ImportDialog::forgetChoice()
 {
     m_question.choice = {.files = m_settings.files, .videos = m_settings.videos};
     m_question.open.clear();
+    m_question.last_photo.reset();
+    m_question.last_day.reset();
 }
 
 const core::ImportDay * ImportDialog::dayOf(size_t row) const
@@ -231,7 +251,7 @@ void ImportDialog::ask()
         choosePlace(m_places.front());
     else if (m_last_chosen)
         choosePlace(*m_last_chosen);
-    refreshPlaces();
+    search();
     m_shared.redraw();
 }
 
@@ -385,6 +405,7 @@ DialogContent ImportDialog::describe(const Texts & texts)
     updateChoice();
     const ImportChoice & chosen = m_question.choice;
     const core::FileAmount wanted = chosen.wantedFiles(m_question.counts);
+    const size_t photos = m_question.photos ? m_question.photos->wantedPhotos(chosen) : 0;
     std::vector<DialogField> fields{describeSource(texts)};
     if (m_question.list && m_question.counts.remembered == 0 && is_choosing)
         fields.push_back({.label = texts("import.present"), .note = texts("import.present_note"),
@@ -425,10 +446,10 @@ DialogContent ImportDialog::describe(const Texts & texts)
     const auto close_dialog = [this] { close(); };
     DialogContent content{.title = texts("import.title"), .is_wide = true, .fields = std::move(fields),
         .problem = m_question.problem ? m_question.problem(texts) : std::string(),
-        .rows = describeCounts(texts, m_question.counts, chosen),
+        .rows = describeCounts(texts, m_question.counts, chosen, photos),
         .list = describeDays(texts),
         .buttons = {{.label = texts("import.mark"), .action = [this] { mark(true); }, .is_enabled = can_act && !m_question.offers_lost},
-            {.label = can_act ? texts.counted("import.start", wanted.files) : texts("topbar.import"), .action = [this] { start(); },
+            {.label = can_act ? startText(texts, wanted.files, photos) : texts("topbar.import"), .action = [this] { start(); },
                 .is_default = true, .is_enabled = can_act && m_settings.folder && hasFormat()},
             {.label = texts("button.cancel"), .action = close_dialog}},
         .cancel = close_dialog};
@@ -445,7 +466,14 @@ DialogField ImportDialog::describeSource(const Texts & texts)
         .choice = m_question.place ? m_question.place->name : texts("import.no_source"),
         .list = [this, &texts] { return sources(texts); }};
     if (!m_question.place)
-        field.note = texts(canFindPlaces() ? "import.no_source_note" : "import.no_places_note");
+    {
+        field.note = texts(!canFindPlaces() ? "import.no_places_note" : m_search_end ? "import.searching" : "import.no_source_note");
+        if (canFindPlaces() && !m_search_end)
+        {
+            field.button = texts("import.search_again");
+            field.press = [this] { search(); };
+        }
+    }
     else if (m_question.list_problem)
     {
         field.note = m_question.list_problem(texts);
@@ -521,10 +549,9 @@ DialogList ImportDialog::describeDays(const Texts & texts) const
         return list;
     list.toggle = [self](size_t row) { self->toggleRow(row); };
     list.open = [self](size_t row) { self->openRow(row); };
-    list.toggle_tile = [self, photo_at](size_t row, size_t tile) {
-        if (const core::ImportDay * day = self->dayOf(row); day && self->m_question.photos && tile < self->m_question.photos->at(day->day).size())
-            self->m_question.photos->toggle(self->m_question.choice, day->day, photo_at(row, tile).photo);
-    };
+    list.toggle_to = [self](size_t row) { self->toggleToRow(row); };
+    list.toggle_tile = [self](size_t row, size_t tile) { self->toggleTile(row, tile); };
+    list.toggle_to_tile = [self](size_t row, size_t tile) { self->toggleToTile(row, tile); };
     list.want = [self](const std::vector<size_t> & photos) {
         self->m_question.wanted = photos;
         self->readThumbnails();
@@ -541,7 +568,10 @@ void ImportDialog::toggleRow(size_t row)
             m_question.choice.want(day.day, !m_question.choice.isWanted(day.day));
     };
     if (const core::ImportDay * day = dayOf(row))
+    {
+        m_question.last_day = day->day;
         return toggle(*day);
+    }
     const auto has_all = [&](const core::ImportDay & day) {
         return m_question.choice.wantedFiles(day) == m_question.choice.newFiles(day);
     };
@@ -549,6 +579,57 @@ void ImportDialog::toggleRow(size_t row)
     for (const core::ImportDay & day : m_question.counts.days)
         if (m_question.choice.newFiles(day).files > 0 && (had_all || !has_all(day)))
             toggle(day);
+}
+
+void ImportDialog::toggleToRow(size_t row)
+{
+    const core::ImportDay * day = dayOf(row);
+    const std::vector<core::ImportDay> & days = m_question.counts.days;
+    const auto last = m_question.last_day ? std::ranges::find(days, *m_question.last_day, &core::ImportDay::day) : days.end();
+    if (!day || !m_question.photos || last == days.end())
+        return toggleRow(row);
+    const bool is_wanted = m_question.choice.wantedFiles(*last).files > 0;
+    const core::ImportDay * const from = &*last;
+    for (const core::ImportDay * between = std::min(from, day); between <= std::max(from, day); ++between)
+        m_question.photos->wantDay(m_question.choice, *between, is_wanted);
+    m_question.last_day = day->day;
+}
+
+void ImportDialog::toggleTile(size_t row, size_t tile)
+{
+    const core::ImportDay * day = dayOf(row);
+    if (!day || !m_question.photos || tile >= m_question.photos->at(day->day).size())
+        return;
+    m_question.last_photo = m_question.photos->at(day->day)[tile].photo;
+    m_question.photos->toggle(m_question.choice, day->day, *m_question.last_photo);
+}
+
+/// The photos between them as they are seen, so those of closed days stay as they are.
+void ImportDialog::toggleToTile(size_t row, size_t tile)
+{
+    std::vector<std::pair<ImportChoice::Day, size_t>> seen;
+    std::optional<size_t> first, second;
+    for (size_t i = 0; m_question.photos && i <= m_question.counts.days.size(); ++i)
+    {
+        const core::ImportDay * day = dayOf(i);
+        if (!day || !m_question.open.contains(day->day))
+            continue;
+        const std::vector<ImportPhotos::Photo> & photos = m_question.photos->at(day->day);
+        for (size_t j = 0; j < photos.size(); ++j)
+        {
+            if (photos[j].photo == m_question.last_photo)
+                first = seen.size();
+            if (i == row && j == tile)
+                second = seen.size();
+            seen.emplace_back(day->day, photos[j].photo);
+        }
+    }
+    if (!first || !second)
+        return toggleTile(row, tile);
+    const bool is_wanted = ImportPhotos::isOn(m_question.choice, seen[*first].first, *m_question.photos->find(seen[*first].second));
+    m_question.last_photo = seen[*second].second;
+    m_question.photos->want(m_question.choice, {seen.begin() + ptrdiff_t(std::min(*first, *second)),
+        seen.begin() + ptrdiff_t(std::max(*first, *second)) + 1}, is_wanted);
 }
 
 void ImportDialog::openRow(size_t row)
@@ -735,10 +816,14 @@ void ImportDialog::start()
 void ImportDialog::copy()
 {
     m_question.thumbnails.reset();
-    core::startImport(m_workspace, m_question.source,
-        core::choosePhotos(*m_question.list, m_question.choice.selection(m_question.counts)),
-        {target(), m_settings.jpegs_in_subfolder},
-        [this, alive = std::weak_ptr(m_alive)](const model::Result<uint64_t> & job) {
+    std::vector<core::ImportPhoto> photos = core::choosePhotos(*m_question.list, m_question.choice.selection(m_question.counts));
+    std::vector<uint64_t> sizes;
+    for (const core::ImportPhoto & photo : photos)
+        for (const core::ImportPhoto::File & file : photo.files)
+            if (file.is_wanted)
+                sizes.push_back(file.file.size);
+    core::startImport(m_workspace, m_question.source, std::move(photos), {target(), m_settings.jpegs_in_subfolder},
+        [this, sizes, alive = std::weak_ptr(m_alive)](const model::Result<uint64_t> & job) {
             if (!alive.lock())
                 return;
             if (!job)
@@ -750,9 +835,13 @@ void ImportDialog::copy()
             }
             m_shared.settings.change([importing = m_settings](common::Settings & settings) { settings.importing = importing; });
             m_is_running = true;
-            m_started = std::chrono::steady_clock::now();
+            m_speed = CopySpeed(sizes);
+            if (const core::Job * started = m_workspace.jobs().find(*job))
+                m_speed.look(*started, std::chrono::steady_clock::now());
             m_progress.follow(*job, [this](const core::Job & ended) { finish(ended); }, {.hint = "import.running_hint",
-                .on_hide = [this, number = *job] { m_hidden = number; }});
+                .on_hide = [this, number = *job] { m_hidden = number; },
+                .on_progress = [this](const core::Job & running) { m_speed.look(running, std::chrono::steady_clock::now()); },
+                .details = [this](const Texts & texts) { return describeSpeed(texts, m_speed); }});
         });
     m_shared.redraw();
 }

@@ -51,6 +51,7 @@ Grid DialogTiles::fit(size_t count, float width, float dp)
 void DialogTiles::show(const DialogList & list, std::span<const Block> blocks, float top, float page)
 {
     m_toggle = list.toggle_tile;
+    m_toggle_to = list.toggle_to_tile;
     std::map<Place, const Block *> places;
     std::vector<size_t> wanted;
     std::vector<int> kept;
@@ -160,6 +161,7 @@ void DialogTiles::clear()
     m_wanted.clear();
     m_thumbnails.clear();
     m_toggle = nullptr;
+    m_toggle_to = nullptr;
 }
 
 size_t DialogTiles::missing() const
@@ -183,8 +185,9 @@ void DialogTiles::ProcessEvent(Rml::Event & event)
     for (const Rml::Element * element = event.GetTargetElement(); element && element != &m_content; element = element->GetParentNode())
         if (const auto cell = std::ranges::find(m_cells, element, &Cell::root); cell != m_cells.end())
         {
-            if (cell->place && cell->tile.note.empty() && m_toggle)
-                m_toggle(cell->place->first, cell->place->second);
+            const auto & toggle = m_toggle_to && event.GetParameter("shift_key", 0) != 0 ? m_toggle_to : m_toggle;
+            if (cell->place && cell->tile.note.empty() && toggle)
+                toggle(cell->place->first, cell->place->second);
             return;
         }
 }

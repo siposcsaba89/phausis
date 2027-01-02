@@ -5,6 +5,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 #include <core/import_list.h>
 #include "logic/dialog_content.h"
@@ -58,12 +59,18 @@ public:
     /// All or none of a day.
     void toggleDay(ImportChoice & choice, const core::ImportDay & day) const;
     void toggle(ImportChoice & choice, const ImportChoice::Day & day, size_t photo) const;
+    /// Gives all of them the same state.
+    void want(ImportChoice & choice, const std::vector<std::pair<ImportChoice::Day, size_t>> & photos, bool is_wanted) const;
+    void wantDay(ImportChoice & choice, const core::ImportDay & day, bool is_wanted) const;
     /// Brings the files that are left out up to date.
     void count(ImportChoice & choice) const;
+    size_t wantedPhotos(const ImportChoice & choice) const;
 
     static bool isOn(const ImportChoice & choice, const ImportChoice::Day & day, const Photo & photo);
     static DialogTile describe(const Texts & texts, const ImportChoice & choice, const ImportChoice::Day & day, const Photo & photo);
 private:
+    void change(ImportChoice & choice, const ImportChoice::Day & day, size_t photo) const;
+
     std::map<ImportChoice::Day, std::vector<Photo>> m_days;
     std::map<ImportChoice::Day, std::vector<size_t>> m_all; /// also those that are not shown
 };

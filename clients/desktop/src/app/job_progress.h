@@ -5,7 +5,9 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 #include <core/jobs.h>
 #include <core/workspace.h>
 #include "app/dialogs.h"
@@ -19,6 +21,9 @@ struct ProgressOptions
     std::string_view hint = {}; /// the key of a sentence above the progress
     /// When there is one, the user can close the dialog while the job goes on. It is called then.
     std::function<void()> on_hide = {};
+    std::function<void(const core::Job &)> on_progress = {};
+    /// More lines for the dialog.
+    std::function<std::vector<std::string>(const Texts &)> details = {};
 };
 
 /// Shows a dialog while a job runs, with a button to stop it, and tells when it has ended. Belongs to the main thread. It
@@ -44,6 +49,8 @@ private:
         std::function<void(const core::Job &)> ended;
         std::string_view hint = {};
         std::function<void()> on_hide = {};
+        std::function<void(const core::Job &)> on_progress = {};
+        std::function<std::vector<std::string>(const Texts &)> details = {};
         std::optional<core::Time> show_at = {};
         uint64_t dialog = 0; /// or 0
     };

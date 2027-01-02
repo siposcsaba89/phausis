@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -32,6 +33,8 @@ public:
     virtual std::shared_ptr<void> watch(std::function<void()> changed) = 0;
     /// Asks nothing of the camera.
     virtual std::shared_ptr<CameraDevice> open(const ImportPlace & camera) = 0;
+    /// For so long after list() the watch can still find a camera on the network.
+    virtual std::chrono::seconds searchTime() const { return {}; }
     /// False when the user has to choose every place, as on Android.
     virtual bool canFind() const { return true; }
     /// For the answer of the dialog in which the user chooses where the photos come from.

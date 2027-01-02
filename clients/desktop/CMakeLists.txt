@@ -25,6 +25,8 @@ add_library(desktop_logic STATIC
     src/logic/compare_line.h
     src/logic/controls.cpp
     src/logic/controls.h
+    src/logic/copy_speed.cpp
+    src/logic/copy_speed.h
     src/logic/crop_frame.cpp
     src/logic/crop_frame.h
     src/logic/crop_tool.cpp

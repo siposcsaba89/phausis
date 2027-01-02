@@ -174,8 +174,9 @@ model::Result<ImportPlace> findCamera(const std::vector<ImportPlace> & places, s
             names += (names.empty() ? "" : ", ") + place.name;
         }
     if (cameras.empty())
-        return std::unexpected(model::Error{model::ErrorCode::NotFound, "no camera is connected. It must be switched on, and Wi-Fi in "
-            "the camera must be off"});
+        return std::unexpected(model::Error{model::ErrorCode::NotFound, "no camera is connected. It must be switched on. On the cable, Wi-Fi in "
+            "the camera must be off. Over Wi-Fi, which works on Windows with a Canon camera, it must be on the network of this computer "
+            "with its function \"Remote control (EOS Utility)\""});
     if (name.empty() && cameras.size() == 1)
         return cameras.front();
     const auto camera = std::ranges::find(cameras, name, &ImportPlace::name);
@@ -419,8 +420,9 @@ bool isCameraSource(std::string_view text)
 std::vector<CommandInfo> importCommands()
 {
     return {
-        {"list_import_sources", "The cameras on the USB cable and the memory cards that are connected now. The source is the value for the "
-            "other commands. It asks nothing of a camera. A camera is only seen when it is switched on and its Wi-Fi is off.",
+        {"list_import_sources", "The cameras on the USB cable, the memory cards, and on Windows the Canon cameras on the network that are "
+            "connected now. The source is the value for the other commands. It asks nothing of a camera. A camera on the cable is only "
+            "seen when it is switched on and its Wi-Fi is off.",
             {}, listImportSources, true},
         {"list_new_photos", "The photos on a camera, a memory card or in a folder that were not imported yet, as numbers of files "
             "and bytes for each day. Known files were imported, are in the folder of their day, or were marked. Other files are only "

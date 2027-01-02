@@ -314,7 +314,7 @@ DialogContent describeProgress(const Texts & texts, const core::Job & job, std::
     const std::string stage = count == 1 ? describeStage(texts, job.items.front().stage) : std::string();
     DialogContent content{.title = texts(titleOf(job.kind)),
         .lines = {job.cancelled ? texts("progress.stopping") : !stage.empty() ? stage : is_look ? texts("look.looking") : count == 1 ? core::toUtf8(job.items.front().photo.path.filename()) :
-            texts("progress.count", {{"done", texts.count(done)}, {"count", texts.count(count)}})},
+            texts(job.kind == core::JobKind::Import ? "progress.files" : "progress.count", {{"done", texts.count(done)}, {"count", texts.count(count)}})},
         .buttons = {{.label = texts(can_go_on ? "button.stop" : "button.cancel"), .action = cancel, .is_default = true,
             .is_enabled = !job.cancelled}},
         .cancel = cancel};

@@ -134,6 +134,8 @@ add_library(${PROJECT_NAME} STATIC
     src/looks.cpp
     src/main_queue.cpp
     src/main_queue.h
+    $<$<PLATFORM_ID:Windows>:src/network_camera.cpp>
+    $<$<PLATFORM_ID:Windows>:src/network_camera.h>
     src/parallel.cpp
     src/param_list.cpp
     src/photo_catalogue.cpp
@@ -181,7 +183,7 @@ target_link_libraries(${PROJECT_NAME}
     PUBLIC ::model ::color
     PRIVATE Threads::Threads expat::expat $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
 if (WIN32)
-    target_link_libraries(${PROJECT_NAME} PRIVATE cfgmgr32 ole32 PortableDeviceGuids)
+    target_link_libraries(${PROJECT_NAME} PRIVATE advapi32 cfgmgr32 iphlpapi ole32 PortableDeviceGuids ws2_32)
 endif()
 # A new ParamId must be described in the parameter list.
 target_compile_options(${PROJECT_NAME} PRIVATE
@@ -239,6 +241,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_jpeg_photos.cpp
         tests/test_local_time.cpp
         tests/test_looks.cpp
+        $<$<PLATFORM_ID:Windows>:tests/test_network_camera.cpp>
         tests/test_param_list.cpp
         tests/test_photo_changes.cpp
         tests/test_photo_names.cpp

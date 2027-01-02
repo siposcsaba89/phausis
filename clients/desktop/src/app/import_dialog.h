@@ -17,6 +17,7 @@
 #include <app/ended_job.h>
 #include "app/job_progress.h"
 #include "app/part.h"
+#include <logic/copy_speed.h>
 #include "logic/dialog_content.h"
 #include "logic/import_messages.h"
 #include "logic/import_photos.h"
@@ -42,6 +43,8 @@ public:
     void ask();
     /// Windows does not tell everything.
     void refreshPlaces();
+    /// The same, and tells the user that it goes on for a while.
+    void search();
     /// The list is complete and fits to the settings.
     bool isReady() const;
 
@@ -72,6 +75,8 @@ private:
         ImportChoice choice;
         std::optional<ImportPhotos> photos; /// of the list, for the choice
         std::set<ImportChoice::Day> open; /// days that show their photos
+        std::optional<size_t> last_photo; /// that was clicked, where a choice with Shift begins
+        std::optional<ImportChoice::Day> last_day;
         std::unique_ptr<core::ImportThumbnails> thumbnails;
         std::vector<size_t> wanted; /// thumbnails
         std::optional<Marked> marked;
@@ -109,6 +114,9 @@ private:
     std::vector<MenuItem> filesToCopy(const Texts & texts);
     std::vector<MenuItem> formats(const Texts & texts);
     void toggleRow(size_t row);
+    void toggleToRow(size_t row);
+    void toggleTile(size_t row, size_t tile);
+    void toggleToTile(size_t row, size_t tile);
     void openRow(size_t row);
     void choose(const ChooseFolder & dialog, const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
     bool canFindPlaces() const;
@@ -129,9 +137,10 @@ private:
     ShowPhotos m_show_photos;
     std::vector<core::ImportPlace> m_places;
     std::optional<core::Time> m_look_again;
+    std::optional<core::Time> m_search_end;
     Question m_question;
     bool m_is_running = false;
-    core::Time m_started = {}; /// the copying
+    CopySpeed m_speed; /// of the import that runs
     std::optional<core::ImportPlace> m_last_chosen; /// where Phausis cannot find places by itself
     std::optional<uint64_t> m_hidden; /// the import that goes on without a dialog
     std::optional<core::Job> m_ended; /// it has ended, and its result was not looked at yet

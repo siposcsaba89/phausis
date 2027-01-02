@@ -145,7 +145,7 @@ private:
     void choose(size_t item);
     void toggle(size_t field);
     void pressField(size_t field);
-    void toggleRow(size_t seen_row);
+    void toggleRow(size_t seen_row, bool with_shift = false);
     /// Opens it, or its check.
     void pressRow(size_t seen_row);
     void moveInMenu(int step);
@@ -162,6 +162,7 @@ private:
     Message m_told;
     std::vector<DialogField> m_fields; /// as described last
     std::function<void(size_t)> m_toggle_row;
+    std::function<void(size_t)> m_toggle_to_row;
     std::function<void(size_t)> m_open_row;
     std::function<void(int)> m_move_row;
     std::optional<size_t> m_current_row;

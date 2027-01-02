@@ -1,5 +1,6 @@
 #include <core/import_folders.h>
 #include <gtest/gtest.h>
+#include <logic/copy_speed.h>
 #include <logic/import_messages.h>
 #include "text_support.h"
 
@@ -19,6 +20,24 @@ core::JobItem copied(const fs::path & file)
 {
     return item(file.filename().string(), core::JobResult{.file = file});
 }
+}
+
+TEST(Import, TheSpeedCountsBytesAndNotFiles)
+{
+    const core::Time start{};
+    core::Job job{.items = {{{"a.CR2"}}, {{"a.JPG"}}}};
+    CopySpeed speed({30'000'000, 10'000'000});
+    speed.look(job, start);
+    EXPECT_FALSE(speed.secondsLeft());
+    job.items[0].progress = 0.25f;
+    speed.look(job, start + std::chrono::seconds(5));
+    EXPECT_EQ(speed.done(), 15'000'000u) << "a quarter of the progress is half of the copying";
+    EXPECT_DOUBLE_EQ(speed.speed().value(), 3e6);
+    EXPECT_NEAR(speed.secondsLeft().value(), 25.0 / 3.0, 1e-9);
+    job.items[0].result = core::JobResult{};
+    speed.look(job, start + std::chrono::seconds(20));
+    EXPECT_DOUBLE_EQ(speed.speed().value(), 1e6) << "only the last seconds count";
+    EXPECT_EQ(describeSpeed(ENGLISH, speed).size(), 2u);
 }
 
 TEST(Import, CountsWhatIsChosen)
@@ -54,7 +73,10 @@ TEST(Import, SinglePhotosAreLeftOut)
     ImportChoice choice;
     EXPECT_FALSE(ImportPhotos::describe(ENGLISH, choice, FIRST, photos.at(FIRST)[2]).note.empty()) << "imported before";
 
+    EXPECT_EQ(photos.wantedPhotos(choice), 2u) << "three files";
+    EXPECT_NE(startText(ENGLISH, 3, 2).find("2 photos (3 files)"), std::string::npos);
     photos.toggle(choice, FIRST, 0);
+    EXPECT_EQ(photos.wantedPhotos(choice), 1u);
     EXPECT_EQ(choice.wantedFiles(list.counts), (core::FileAmount{1, 200}));
     DialogRow row = describeDay(ENGLISH, day, choice, {});
     EXPECT_TRUE(row.is_on && row.is_partly);
@@ -68,6 +90,15 @@ TEST(Import, SinglePhotosAreLeftOut)
 
     photos.toggle(choice, FIRST, 0);
     EXPECT_EQ(choice.wantedFiles(day), (core::FileAmount{2, 110})) << "one photo of a day that was left out";
+    const std::vector<std::pair<ImportChoice::Day, size_t>> all = {{FIRST, 0}, {FIRST, 2}, {FIRST, 3}};
+    photos.want(choice, all, true);
+    EXPECT_EQ(choice.wantedFiles(day), (core::FileAmount{3, 310})) << "the one that was wanted stays, the known one is left alone";
+    photos.want(choice, all, false);
+    EXPECT_EQ(choice.wantedFiles(day), core::FileAmount());
+    photos.toggle(choice, FIRST, 2);
+    photos.wantDay(choice, day, false);
+    EXPECT_EQ(choice.wantedFiles(day), core::FileAmount()) << "also when only a part was wanted";
+    photos.toggle(choice, FIRST, 0);
     choice.files = core::PairChoice::Raw;
     ImportPhotos(list, choice.files, false).count(choice);
     EXPECT_EQ(choice.wantedFiles(day), (core::FileAmount{1, 100}));

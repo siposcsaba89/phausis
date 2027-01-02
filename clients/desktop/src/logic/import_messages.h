@@ -18,8 +18,11 @@ std::string amountText(const Texts & texts, const core::FileAmount & amount);
 std::string amountText(const Texts & texts, const core::FileAmount & wanted, const core::FileAmount & all);
 /// One line for a day. The root is the folder with all photos, or empty.
 DialogRow describeDay(const Texts & texts, const core::ImportDay & day, const ImportChoice & choice, const std::filesystem::path & root);
-/// What is on the source beside the days.
-std::vector<DialogRow> describeCounts(const Texts & texts, const core::ImportCounts & counts, const ImportChoice & choice);
+/// What is on the source beside the days. The photos are those that are wanted, a raw file and its JPEG are one.
+std::vector<DialogRow> describeCounts(const Texts & texts, const core::ImportCounts & counts, const ImportChoice & choice,
+    size_t photos = 0);
+std::string startText(const Texts & texts, size_t files, size_t photos);
+std::string doneNotice(const Texts & texts, const core::Job & job);
 
 Message whyNotListed(const model::Error & error);
 Message whyNotStarted(const model::Error & error);

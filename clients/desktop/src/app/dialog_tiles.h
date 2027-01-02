@@ -63,5 +63,6 @@ private:
     std::vector<Cell> m_cells;
     std::vector<size_t> m_wanted;
     std::function<void(size_t, size_t)> m_toggle;
+    std::function<void(size_t, size_t)> m_toggle_to;
 };
 }

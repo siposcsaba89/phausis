@@ -162,7 +162,7 @@ bool Dialogs::start(gpu::Graphics & graphics)
     using Arguments = Rml::VariantList;
     constructor.BindEventCallback("toggle_row", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
         event.StopPropagation();
-        toggleRow(size_t(arguments.front().Get<int>()));
+        toggleRow(size_t(arguments.front().Get<int>()), event.GetParameter("shift_key", 0) != 0);
     });
     constructor.BindEventCallback("open_field", [this](Rml::DataModelHandle, Rml::Event & event, const Arguments & arguments) {
         openField(size_t(arguments.front().Get<int>()), *event.GetCurrentElement());
@@ -294,6 +294,7 @@ void Dialogs::close()
     m_cancel = nullptr;
     m_fields.clear();
     m_toggle_row = nullptr;
+    m_toggle_to_row = nullptr;
     m_open_row = nullptr;
     m_move_row = nullptr;
     m_catch_key = nullptr;
@@ -377,10 +378,11 @@ void Dialogs::pressField(size_t field)
     press();
 }
 
-void Dialogs::toggleRow(size_t row)
+void Dialogs::toggleRow(size_t row, bool with_shift)
 {
-    if (row < m_content.list.size() && m_content.list[row].has_check && m_toggle_row)
-        m_toggle_row(size_t(m_content.list_start) + row);
+    const auto & toggle = with_shift && m_toggle_to_row ? m_toggle_to_row : m_toggle_row;
+    if (row < m_content.list.size() && m_content.list[row].has_check && toggle)
+        toggle(size_t(m_content.list_start) + row);
 }
 
 void Dialogs::pressRow(size_t row)
@@ -500,6 +502,7 @@ void Dialogs::update()
         m_cancel = std::move(described.cancel);
         m_fields = std::move(described.fields);
         m_toggle_row = described.list ? described.list->toggle : nullptr;
+        m_toggle_to_row = described.list ? described.list->toggle_to : nullptr;
         m_open_row = described.list ? described.list->open : nullptr;
         m_move_row = described.list ? described.list->move : nullptr;
         if (described.catch_key && !m_catch_key)

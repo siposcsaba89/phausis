@@ -115,7 +115,30 @@ void ImportPhotos::toggleDay(ImportChoice & choice, const core::ImportDay & day)
     count(choice);
 }
 
+void ImportPhotos::wantDay(ImportChoice & choice, const core::ImportDay & day, bool is_wanted) const
+{
+    if (choice.newFiles(day).files == 0)
+        return;
+    // A day of which only a part is wanted first becomes complete.
+    while (is_wanted ? choice.wantedFiles(day) != choice.newFiles(day) : choice.wantedFiles(day).files > 0)
+        toggleDay(choice, day);
+}
+
+void ImportPhotos::want(ImportChoice & choice, const std::vector<std::pair<ImportChoice::Day, size_t>> & photos, bool is_wanted) const
+{
+    for (const auto & [day, number] : photos)
+        if (const Photo * photo = find(number); photo && photo->new_files.files > 0 && isOn(choice, day, *photo) != is_wanted)
+            change(choice, day, number);
+    count(choice);
+}
+
 void ImportPhotos::toggle(ImportChoice & choice, const ImportChoice::Day & day, size_t photo) const
+{
+    change(choice, day, photo);
+    count(choice);
+}
+
+void ImportPhotos::change(ImportChoice & choice, const ImportChoice::Day & day, size_t photo) const
 {
     if (!choice.isWanted(day))
     {
@@ -125,7 +148,6 @@ void ImportPhotos::toggle(ImportChoice & choice, const ImportChoice::Day & day, 
     }
     if (!choice.photos_left_out.erase(photo))
         choice.photos_left_out.insert(photo);
-    count(choice);
 }
 
 void ImportPhotos::count(ImportChoice & choice) const
@@ -140,6 +162,14 @@ void ImportPhotos::count(ImportChoice & choice) const
                 core::FileAmount & amount = choice.files_left_out[day];
                 amount = amount + photo.new_files;
             }
+}
+
+size_t ImportPhotos::wantedPhotos(const ImportChoice & choice) const
+{
+    size_t count = 0;
+    for (const auto & [day, photos] : m_days)
+        count += size_t(std::ranges::count_if(photos, [&](const Photo & photo) { return isOn(choice, day, photo); }));
+    return count;
 }
 
 bool ImportPhotos::isOn(const ImportChoice & choice, const ImportChoice::Day & day, const Photo & photo)

@@ -89,6 +89,34 @@ Second run on the same day, with the owner at the camera:
 
 Not tried yet: a camera that switches itself off, and the same card in a reader.
 
+## The camera over Wi-Fi
+
+Asked for by the owner on 2027-01-02. Built for Windows in `network_camera.cpp`. The owner has imported with it from the 77D.
+
+Tried with the 77D on that day, through the hotspot of a phone, with a script outside the program:
+
+- The camera joins a network with its function "Remote control (EOS Utility)". Its own access point would take the internet from the computer.
+  A public network keeps the devices apart, so nothing works there.
+- It answers a search (SSDP) for `urn:schemas-canon-com:service:ICPO-WFTEOSSystemService:1` after 0.4 to 0.9 s when 1 s is allowed, and
+  says goodbye when it is switched off.
+- Through the hotspot, only 4 of 10 searches to the group were answered, after 1.2 to 5.3 s. All 10 sent directly to its address were answered
+  within 1.1 s. So the program asks the group and every device the computer knows, once a second for 10 s: at the start, when the window gets
+  the focus, when the import opens, and with the button "Search again". Otherwise it only listens, to save energy.
+- It speaks PTP/IP on port 15740. The first connection came 2.3 s after the question, while the camera waited for pairing. A later one
+  with the same id of the computer was answered at once, but connecting took 7 s.
+- The standard operations work without the ones of Canon: the list of 1,205 objects in 50 ms, then 34 ms for the description of each, so
+  41 s for all. A thumbnail in 54 ms. Reading a part of a file works, which it does not on the cable.
+- A raw of 37.7 MB took 18.6 s and 19.0 s, 1.9 MB/s, with the same data both times. The cable gives 34 to 37 MB/s.
+- The size in a description has 32 bits, so a file of 4 GB or more has a wrong size and is not imported.
+
+- First import with the program on the same day: 8 files in 145 s. The try before it failed at once, because giving up a thumbnail dropped the
+  connection and the camera did not take a new one immediately. So a small rest is now read to its end, and connecting again is tried for 10 s.
+- What the camera said about its files is remembered until the program ends. After each new connection up to 8 of them are asked again, because
+  the card can be another one: the camera makes the handles from the numbers of the files.
+
+Not measured yet: how fast the remembered list comes back with the real camera. Not tried yet: a network at home, a camera that was paired with another id, whether one operation of
+Canon gives the whole list faster. Linux is open.
+
 ## Structure
 
 - `core`: the interface `ImportSource`, the job, the folder format, the interface `ImportedStore`. The Windows part is one file, like the recycle bin.
