@@ -34,6 +34,9 @@ const std::array<std::pair<Flag, std::string_view>, 3> FLAGS = {{
     {Flag::Rejected, "rejected"},
 }};
 
+constexpr std::string_view LINEAR = "linear";
+constexpr std::string_view RADIAL = "radial";
+
 /// Edits that were saved before these settings existed keep their look.
 const model::Detail BEFORE_DETAIL{model::NoiseReduction::Off, 0.0f, 0.0f, 0.0f, false};
 
@@ -82,11 +85,34 @@ std::string toText(const model::Spots & spots)
     return "[" + text + "]";
 }
 
+std::string toText(const model::LocalAdjustments & adjustments)
+{
+    std::string text;
+    for (const model::LocalAdjustment & adjustment : adjustments)
+    {
+        text += text.empty() ? "{" : ",{";
+        if (const auto * linear = std::get_if<model::LinearShape>(&adjustment.shape))
+            text += std::format(R"("shape":"{}","start_x":{},"start_y":{},"end_x":{},"end_y":{})", LINEAR, toText(linear->start.x),
+                toText(linear->start.y), toText(linear->end.x), toText(linear->end.y));
+        else
+        {
+            const auto & radial = std::get<model::RadialShape>(adjustment.shape);
+            text += std::format(R"("shape":"{}","x":{},"y":{},"radius_x":{},"radius_y":{},"angle":{},"feather":{},"outside":{})", RADIAL,
+                toText(radial.centre.x), toText(radial.centre.y), toText(radial.radius_x), toText(radial.radius_y), toText(radial.angle),
+                toText(radial.feather), radial.outside);
+        }
+        for (const LocalSetting & setting : localSettings())
+            text += std::format(R"(,"{}":{})", findParam(setting.param)->name, toText(adjustment.settings.*setting.field));
+        text += "}";
+    }
+    return "[" + text + "]";
+}
+
 std::string toText(const model::ParamValue & value)
 {
     return std::visit([]<typename T>(const T & v) {
         if constexpr (std::is_same_v<T, float> || std::is_same_v<T, color::ToneCurve> || std::is_same_v<T, color::Crop> ||
-            std::is_same_v<T, model::Spots>)
+            std::is_same_v<T, model::Spots> || std::is_same_v<T, model::LocalAdjustments>)
             return toText(v);
         else
             return dump(v);
@@ -142,7 +168,7 @@ std::string toText(const model::EditState & state, const std::string & unknown_f
     ObjectText text;
     text.add("process_version", std::to_string(state.process_version));
     for (const ParamInfo & info : paramList())
-        if (const auto value = storedValue(state, info.id))
+        if (const auto value = storedValue(state, info.id); value && *value != model::ParamValue(model::LocalAdjustments()))
             text.add(info.name, toText(*value));
     text.addUnknown(unknown_fields);
     return text.text();
@@ -153,9 +179,64 @@ bool isAllowed(model::ParamId id, std::string_view name)
     return std::ranges::contains(std::get<std::vector<std::string_view>>(findParam(id)->limits), name);
 }
 
-/// Fields that are missing in an edit have the meaning they had before they existed. In a preset they are only missing.
-model::EditState toState(const Json & json, bool is_preset = false)
+enum class Source
 {
+    Edit,
+    NewerEdit, /// only for viewing, so gradients that this version cannot show are left out
+    Preset
+};
+
+void requireUsable(const model::LocalAdjustments & adjustments)
+{
+    const auto checked = checkLocalAdjustments(adjustments);
+    require(checked.has_value(), checked ? "" : checked.error().message);
+}
+
+model::LocalAdjustment toLocalAdjustment(const Json & item)
+{
+    const auto number = [&](std::string_view name) { return toFloat(item.at(name)); };
+    const std::string shape = item.at("shape").get<std::string>();
+    model::LocalAdjustment adjustment;
+    if (shape == LINEAR)
+        adjustment.shape = model::LinearShape{{number("start_x"), number("start_y")}, {number("end_x"), number("end_y")}};
+    else if (shape == RADIAL)
+        adjustment.shape = model::RadialShape{{number("x"), number("y")}, number("radius_x"), number("radius_y"), number("angle"),
+            number("feather"), item.at("outside").get<bool>()};
+    else
+        throw std::runtime_error("unknown shape of a gradient");
+    for (const LocalSetting & setting : localSettings())
+        adjustment.settings.*setting.field = number(findParam(setting.param)->name);
+    return adjustment;
+}
+
+model::LocalAdjustments toLocalAdjustments(const Json & json, Source source)
+{
+    require(json.is_array(), "the gradients must be a list");
+    model::LocalAdjustments adjustments;
+    for (const Json & item : json)
+    {
+        if (source == Source::NewerEdit && adjustments.size() == model::LocalAdjustment::MAX_COUNT)
+            break;
+        try
+        {
+            const model::LocalAdjustment adjustment = toLocalAdjustment(item);
+            requireUsable({adjustment});
+            adjustments.push_back(adjustment);
+        }
+        catch (const std::exception &)
+        {
+            if (source != Source::NewerEdit)
+                throw;
+        }
+    }
+    requireUsable(adjustments);
+    return adjustments;
+}
+
+/// Fields that are missing in an edit have the meaning they had before they existed. In a preset they are only missing.
+model::EditState toState(const Json & json, Source source)
+{
+    const bool is_preset = source == Source::Preset;
     using model::ParamId;
     const auto find = [&](ParamId id) {
         const auto it = json.find(findParam(id)->name);
@@ -244,6 +325,8 @@ model::EditState toState(const Json & json, bool is_preset = false)
         const auto checked = checkSpots(state.spots);
         require(checked.has_value(), checked ? "" : checked.error().message);
     }
+    if (const Json * adjustments = find(ParamId::local_adjustments))
+        state.local_adjustments = toLocalAdjustments(*adjustments, source);
     return state;
 }
 
@@ -261,7 +344,7 @@ std::string toText(const HistoryEntry & entry)
     return text.text();
 }
 
-HistoryEntry toEntry(const Json & json)
+HistoryEntry toEntry(const Json & json, Source source)
 {
     HistoryEntry entry;
     if (json.contains("action") && json["action"].is_string())
@@ -274,7 +357,7 @@ HistoryEntry toEntry(const Json & json)
     if (json.contains("group"))
         entry.group = GroupId(fromHex(json["group"].get<std::string>()));
     const Json & state = json.at("state");
-    entry.state = std::make_shared<const model::EditState>(toState(state));
+    entry.state = std::make_shared<const model::EditState>(toState(state, source));
     Json rest = state;
     for (const ParamInfo & info : paramList())
         rest.erase(info.name);
@@ -304,12 +387,12 @@ Mark toMark(const Json & json)
     return mark;
 }
 
-SavedEdit toEdit(const Json & json)
+SavedEdit toEdit(const Json & json, Source source)
 {
     SavedEdit edit;
     require(json.at("history").is_array(), "history must be a list");
     for (const Json & entry : json["history"])
-        edit.history.push_back(toEntry(entry));
+        edit.history.push_back(toEntry(entry, source));
     require(!edit.history.empty() || json.contains("rating"), "the history is empty");
     require(json.at("position").is_number_unsigned(), "position must be a whole number");
     edit.position = json["position"].get<size_t>();
@@ -334,7 +417,8 @@ std::string toText(const SavedEdit & edit, const std::optional<PhotoFingerprint>
     std::optional<uint64_t> replaces)
 {
     Json json;
-    json["format_version"] = FORMAT_VERSION;
+    const bool has_gradients = std::ranges::any_of(edit.history, [](const HistoryEntry & entry) { return !entry.state->local_adjustments.empty(); });
+    json["format_version"] = has_gradients ? FORMAT_VERSION : 1;
     if (fingerprint)
     {
         json["photo_name"] = fingerprint->name;
@@ -372,7 +456,7 @@ model::Result<ParsedEdit> parseEdit(std::string_view text)
         result.fingerprint = toFingerprint(json);
         if (json.contains("replaces"))
             result.replaces = fromHex(json["replaces"].get<std::string>());
-        result.edit = toEdit(json);
+        result.edit = toEdit(json, result.newer ? Source::NewerEdit : Source::Edit);
     }
     catch (const std::exception & error)
     {
@@ -391,7 +475,7 @@ std::string toText(const CopiedSettings & preset)
                 return std::ranges::any_of(whole, [&](model::ParamId part) { return preset.settings.contains(part); });
         return preset.settings.contains(id);
     };
-    std::string text = std::format("{{\n  \"format_version\": {},\n", FORMAT_VERSION);
+    std::string text = std::format("{{\n  \"format_version\": {},\n", PRESET_FORMAT_VERSION);
     if (has(profile))
         text += std::format("  \"camera_make\": {},\n  \"camera_model\": {},\n", dump(preset.make), dump(preset.model));
     text += "  \"settings\": {";
@@ -412,17 +496,17 @@ model::Result<CopiedSettings> parsePreset(std::string_view text)
         const Json json = Json::parse(text);
         const Json & version = json.at("format_version");
         require(version.is_number_integer() && version >= 1, "format_version is not valid");
-        if (version > FORMAT_VERSION)
+        if (version > PRESET_FORMAT_VERSION)
             return std::unexpected(model::Error{model::ErrorCode::Unsupported, "a newer version has saved this preset"});
         const Json & settings = json.at("settings");
         require(settings.is_object(), "settings must be an object");
         CopiedSettings preset;
-        preset.state = std::make_shared<const model::EditState>(toState(settings, true));
+        preset.state = std::make_shared<const model::EditState>(toState(settings, Source::Preset));
         preset.make = json.value("camera_make", "");
         preset.model = json.value("camera_model", "");
         for (const ParamInfo & info : paramList())
         {
-            if (!settings.contains(info.name) || info.id == model::ParamId::spots)
+            if (!settings.contains(info.name) || info.id == model::ParamId::spots || info.id == model::ParamId::local_adjustments)
                 continue;
             preset.settings.insert(info.id);
             // a white balance taken from a photo can be outside its range

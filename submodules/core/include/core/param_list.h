@@ -21,7 +21,8 @@ enum class ParamType
     Curve,
     Crop,
     Switch,
-    Spots
+    Spots,
+    LocalAdjustments
 };
 
 enum class Scale
@@ -75,6 +76,15 @@ const ParamInfo * findParam(std::string_view name);
 
 /// Empty for temperature and tint while the white balance is as shot.
 std::optional<model::ParamValue> storedValue(const model::EditState & state, model::ParamId id);
+
+/// A setting that a part of the photo can have. Its name, label and unit are those of the global one.
+struct LocalSetting
+{
+    model::ParamId param;
+    float model::LocalSettings::* field;
+    NumberRange range;
+};
+const std::vector<LocalSetting> & localSettings();
 
 /// The name must be one that noise_reduction can have.
 model::NoiseReduction toNoiseReduction(std::string_view name);

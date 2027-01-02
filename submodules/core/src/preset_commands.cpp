@@ -51,7 +51,7 @@ std::set<model::ParamId> chosenSettings(const Arguments & arguments)
 ArgumentInfo optionalSettings()
 {
     ArgumentInfo settings = settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for "
-        "all. Without it all but the crop, the angle, the turn and the white balance, which belong to one photo. Spots are not possible.");
+        "all. Without it all but the crop, the angle, the turn and the white balance, which belong to one photo. Spots and gradients are not possible.");
     settings.required = false;
     return settings;
 }

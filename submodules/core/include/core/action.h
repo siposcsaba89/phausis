@@ -21,6 +21,9 @@ enum class Operation
     AddSpot,
     ChangeSpot,
     RemoveSpot,
+    AddLocalAdjustment,
+    ChangeLocalAdjustment,
+    RemoveLocalAdjustment,
     ExternalChange
 };
 

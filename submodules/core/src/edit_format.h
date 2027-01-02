@@ -9,7 +9,9 @@
 
 namespace core
 {
-inline constexpr int FORMAT_VERSION = 1;
+/// The highest known one. A file gets 2 only when a step of its history has gradients, so older versions can edit all others.
+inline constexpr int FORMAT_VERSION = 2;
+inline constexpr int PRESET_FORMAT_VERSION = 1;
 
 struct ParsedEdit
 {

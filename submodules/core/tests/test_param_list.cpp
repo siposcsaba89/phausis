@@ -26,6 +26,9 @@ model::ParamValue otherValue(const core::ParamInfo & info, const model::ParamVal
     case core::ParamType::Curve: return CURVE;
     case core::ParamType::Switch: return !std::get<bool>(now);
     case core::ParamType::Spots: return model::Spots{{{0.1f, 0.33333334f}, 0.004f, {0.2f, 0.3f}, true}, {{0.5f, 0.5f}, 0.01f, {0.7f, 0.5f}}};
+    case core::ParamType::LocalAdjustments:
+        return model::LocalAdjustments{{model::LinearShape{{0.1f, -0.2f}, {0.33333334f, 1.5f}}, {.exposure = -1.5f, .saturation = 20.0f}},
+            {model::RadialShape{{0.5f, 0.4f}, 0.1f, 0.2f, 30.0f, 0.7f, true}, {.contrast = 10.0f, .highlights = -50.0f, .shadows = 5.0f}}};
     case core::ParamType::Crop: return color::Crop{0.1f, 0.25f, 0.33333334f, 0.7f};
     }
     ADD_FAILURE() << info.name << " has no other value";

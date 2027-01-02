@@ -43,6 +43,7 @@ set(PUBLIC_HDRS
     include/${PROJECT_NAME}/imported_store.h
     include/${PROJECT_NAME}/jobs.h
     include/${PROJECT_NAME}/jpeg_pairs.h
+    include/${PROJECT_NAME}/local_adjustments.h
     include/${PROJECT_NAME}/local_time.h
     include/${PROJECT_NAME}/looks.h
     include/${PROJECT_NAME}/mark.h
@@ -128,6 +129,9 @@ add_library(${PROJECT_NAME} STATIC
     src/jpeg_preview.cpp
     src/jpeg_preview.h
     src/learn_look.cpp
+    src/local_adjustment_commands.cpp
+    src/local_adjustment_commands.h
+    src/local_adjustments.cpp
     src/local_time.cpp
     src/look_commands.cpp
     src/look_commands.h
@@ -249,6 +253,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_import.cpp
         tests/test_jobs.cpp
         tests/test_jpeg_photos.cpp
+        tests/test_local_adjustments.cpp
         tests/test_local_time.cpp
         tests/test_looks.cpp
         tests/test_param_list.cpp

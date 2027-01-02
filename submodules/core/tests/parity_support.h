@@ -10,6 +10,7 @@
 #include <core/param_list.h>
 #include <core/photo_changes.h>
 #include <core/spots.h>
+#include <core/local_adjustments.h>
 #include <core/presets.h>
 #include "workspace_support.h"
 
@@ -30,6 +31,10 @@ public:
     virtual void addSpot(const model::PhotoId & photo, uint64_t revision, model::Point centre, float radius) = 0;
     virtual void moveSpot(const model::PhotoId & photo, uint64_t revision, size_t index, model::Point centre, model::Point source) = 0;
     virtual void removeSpot(const model::PhotoId & photo, uint64_t revision, size_t index) = 0;
+    virtual void addGradient(const model::PhotoId & photo, uint64_t revision, model::LinearShape shape, float exposure) = 0;
+    virtual void addGradient(const model::PhotoId & photo, uint64_t revision, model::RadialShape shape, float shadows) = 0;
+    virtual void changeGradient(const model::PhotoId & photo, uint64_t revision, size_t index, model::Point end, float saturation) = 0;
+    virtual void removeGradient(const model::PhotoId & photo, uint64_t revision, size_t index) = 0;
     virtual void autoWhiteBalance(const model::PhotoId & photo) = 0;
     virtual void undo(const model::PhotoId & photo) = 0;
     virtual void redo(const model::PhotoId & photo) = 0;
@@ -91,6 +96,23 @@ public:
     void removeSpot(const model::PhotoId & photo, uint64_t revision, size_t index) override
     {
         core::removeSpot(m_workspace, photo, revision, index, Actor::Ai, done());
+    }
+    void addGradient(const model::PhotoId & photo, uint64_t revision, model::LinearShape shape, float exposure) override
+    {
+        core::addLocalAdjustment(m_workspace, photo, revision, {shape, {.exposure = exposure}}, Actor::Ai, done());
+    }
+    void addGradient(const model::PhotoId & photo, uint64_t revision, model::RadialShape shape, float shadows) override
+    {
+        core::addLocalAdjustment(m_workspace, photo, revision, {shape, {.shadows = shadows}}, Actor::Ai, done());
+    }
+    void changeGradient(const model::PhotoId & photo, uint64_t revision, size_t index, model::Point end, float saturation) override
+    {
+        core::changeLocalAdjustment(m_workspace, photo, revision, index,
+            {.end = end, .settings = {{param::saturation, saturation}}}, Actor::Ai, done());
+    }
+    void removeGradient(const model::PhotoId & photo, uint64_t revision, size_t index) override
+    {
+        core::removeLocalAdjustment(m_workspace, photo, revision, index, Actor::Ai, done());
     }
     void autoWhiteBalance(const model::PhotoId & photo) override
     {
@@ -189,7 +211,8 @@ inline core::Value paramValue(const model::ParamValue & value)
     if (const auto * crop = std::get_if<color::Crop>(&value))
         return core::Value::Object{{"x", crop->x}, {"y", crop->y}, {"width", crop->width}, {"height", crop->height}};
     return std::visit([]<typename T>(const T & v) -> core::Value {
-        if constexpr (std::is_same_v<T, color::ToneCurve> || std::is_same_v<T, color::Crop> || std::is_same_v<T, model::Spots>)
+        if constexpr (std::is_same_v<T, color::ToneCurve> || std::is_same_v<T, color::Crop> || std::is_same_v<T, model::Spots> ||
+            std::is_same_v<T, model::LocalAdjustments>)
             return {};
         else
             return v;
@@ -243,6 +266,26 @@ public:
     void removeSpot(const model::PhotoId & photo, uint64_t revision, size_t index) override
     {
         send("remove_spot", {{"photo", path(photo)}, {"revision", revision}, {"index", index}});
+    }
+    void addGradient(const model::PhotoId & photo, uint64_t revision, model::LinearShape shape, float exposure) override
+    {
+        send("add_linear_gradient", {{"photo", path(photo)}, {"revision", revision}, {"start_x", shape.start.x}, {"start_y", shape.start.y},
+                                     {"end_x", shape.end.x}, {"end_y", shape.end.y}, {"exposure", exposure}});
+    }
+    void addGradient(const model::PhotoId & photo, uint64_t revision, model::RadialShape shape, float shadows) override
+    {
+        send("add_radial_gradient", {{"photo", path(photo)}, {"revision", revision}, {"x", shape.centre.x}, {"y", shape.centre.y},
+                                     {"radius_x", shape.radius_x}, {"radius_y", shape.radius_y}, {"angle", shape.angle},
+                                     {"feather", shape.feather}, {"outside", shape.outside}, {"shadows", shadows}});
+    }
+    void changeGradient(const model::PhotoId & photo, uint64_t revision, size_t index, model::Point end, float saturation) override
+    {
+        send("change_local_adjustment", {{"photo", path(photo)}, {"revision", revision}, {"index", index}, {"end_x", end.x},
+                                         {"end_y", end.y}, {"saturation", saturation}});
+    }
+    void removeGradient(const model::PhotoId & photo, uint64_t revision, size_t index) override
+    {
+        send("remove_local_adjustment", {{"photo", path(photo)}, {"revision", revision}, {"index", index}});
     }
     void autoWhiteBalance(const model::PhotoId & photo) override
     {
@@ -400,6 +443,14 @@ inline void runParityScript(Client & client, const std::function<void()> & settl
     client.moveSpot(A, revision(A), 0, {0.35f, 0.4f}, {0.5f, 0.55f});
     settle();
     client.removeSpot(A, revision(A), 1);
+    settle();
+    client.addGradient(A, revision(A), model::LinearShape{{0.5f, 0.1f}, {0.55f, 0.6f}}, -1.5f);
+    settle();
+    client.addGradient(A, revision(A), model::RadialShape{{0.3f, 0.4f}, 0.2f, 0.1f, 30.0f, 0.7f, true}, 40.0f);
+    settle();
+    client.changeGradient(A, revision(A), 0, {0.5f, 0.8f}, -20.0f);
+    settle();
+    client.removeGradient(A, revision(A), 1);
     settle();
     client.savePreset(A, "Parity", {param::tone_curve, param::exposure, param::tint});
     settle();

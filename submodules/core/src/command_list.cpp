@@ -13,6 +13,7 @@
 #include "preset_commands.h"
 #include "search_commands.h"
 #include "spot_commands.h"
+#include <local_adjustment_commands.h>
 #include "text.h"
 #include <model/append.h>
 
@@ -28,6 +29,7 @@ const std::vector<CommandInfo> & commandList()
         model::append(all, fileCommands());
         model::append(all, jobCommands());
         model::append(all, spotCommands());
+        model::append(all, localAdjustmentCommands());
         model::append(all, presetCommands());
         model::append(all, lookCommands());
         model::append(all, searchCommands());

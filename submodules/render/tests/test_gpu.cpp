@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <random>
@@ -400,7 +401,12 @@ TEST(GpuWindowImage, IsTheSamePictureAsWithoutAWindow)
         with_look_and_light.look_stage = with_look.look_stage;
         for (const render::RenderSetup & setup : {render::prepareRender(plain, info), with_curve, with_look, with_look_and_light,
                  change([](model::EditState & state) { state.tone.shadows = 60.0f; }),
-                 change([](model::EditState & state) { state.tone.exposure = 4.0f; })})
+                 change([](model::EditState & state) { state.tone.exposure = 4.0f; }),
+                 change([](model::EditState & state) {
+                     state.tone.contrast = 20.0f;
+                     state.local_adjustments = {{model::LinearShape{{0.2f, 0.1f}, {0.6f, 0.9f}}, {.exposure = -1.5f, .highlights = -60.0f}},
+                         {model::RadialShape{{0.6f, 0.5f}, 0.2f, 0.1f, 30.0f, 0.6f}, {.contrast = 30.0f, .shadows = 50.0f, .saturation = 40.0f}}};
+                 })})
         {
             const Rendered expected = renderInStrips(gpu, *photo, setup, size.height);
             for (const int32_t rows : {size.height, 64})
@@ -1793,6 +1799,124 @@ TEST_F(GpuSpots, OnlyTheListDecidesNotWhatWasThereBefore)
     EXPECT_EQ(draw(*photo, setupWith({})), untouched);
     EXPECT_EQ(draw(*photo, setupWith({}, reduced, true)), untouched_reduced);
 }
+
+class GpuGradients : public GpuLight, public ::testing::WithParamInterface<std::tuple<bool, bool>>
+{
+protected:
+    static constexpr model::LinearShape EVERYWHERE{{0.5f, 1.5f}, {0.5f, 2.0f}}, NOWHERE{{0.5f, -1.0f}, {0.5f, -0.5f}};
+
+    static std::vector<model::LocalSettings> eachSetting()
+    {
+        return {{.exposure = -2.0f}, {.exposure = 2.0f}, {.contrast = 60.0f}, {.contrast = -60.0f}, {.highlights = -100.0f}, {.highlights = 60.0f},
+            {.shadows = 80.0f}, {.shadows = -80.0f}, {.saturation = 70.0f}, {.saturation = -100.0f}};
+    }
+    static render::RenderSetup setup(const Edit & edit, model::Size size = SENSOR, const model::Rect & region = {})
+    {
+        const auto [repairs, has_look] = GetParam();
+        render::RenderSetup result = setupOf([&](model::EditState & state) {
+            state.detail.highlights = repairs;
+            state.tone.exposure = 0.3f;
+            edit(state);
+        }, size, region);
+        if (has_look)
+        {
+            result.look_curve = result.tone_curve;
+            if (result.user_curve.empty())
+                result.user_curve = setupOf([](model::EditState & state) { state.tone.contrast = 1.0f; }, size).user_curve;
+            result.look_stage = {0.299f, 0.587f, 0.114f, 1.772f, 0.0f, 0.0f, 1.402f, 0.0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f, 1.0f, 1.1f, 1.2f, 1.1f, 1.0f, 0.9f};
+        }
+        return result;
+    }
+    static render::RenderSetup withGradient(const model::LinearShape & shape, const model::LocalSettings & settings, model::Size size = SENSOR)
+    {
+        return setup([&](model::EditState & state) { state.local_adjustments = {{shape, settings}}; }, size);
+    }
+    static render::RenderSetup withGlobal(const model::LocalSettings & settings, model::Size size = SENSOR)
+    {
+        return setup([&](model::EditState & state) {
+            state.tone.exposure += settings.exposure;
+            state.tone.contrast += settings.contrast;
+            state.tone.highlights += settings.highlights;
+            state.tone.shadows += settings.shadows;
+            state.colour.saturation += settings.saturation;
+        }, size);
+    }
+    /// A sky that is blown in parts above noisy ground.
+    std::unique_ptr<render::GpuPhoto> photoWithSky()
+    {
+        std::mt19937 random(3);
+        const auto samples = mosaic(SENSOR, [&](int32_t x, int32_t y) {
+            const float light = y < SENSOR.height / 2 ? 0.5f + 1.2f * float(x) / SENSOR.width : 0.002f + 0.3f * float(x) / SENSOR.width;
+            const auto level = [&](float share) {
+                return uint16_t(std::min(512.0f + light * share * 15488.0f + float(random() % 60), 16000.0f));
+            };
+            return std::array{level(0.55f), level(1.0f), level(0.8f)};
+        });
+        return gpu.load(testInfo(SENSOR.width, SENSOR.height), samples, std::get<0>(GetParam()));
+    }
+    static float largestDifference(const std::vector<uint16_t> & a, const std::vector<uint16_t> & b)
+    {
+        int largest = 0;
+        for (size_t i = 0; i < a.size(); ++i)
+            largest = std::max(largest, std::abs(int(a[i]) - int(b[i])));
+        return float(largest) / 65535.0f;
+    }
+};
+
+TEST_P(GpuGradients, OverTheWholePhotoAreTheSameAsTheGlobalSettings)
+{
+    const auto photo = photoWithSky();
+    const std::vector<uint16_t> plain = draw(*photo, setup([](auto &) {}));
+    for (const model::LocalSettings & settings : eachSetting())
+    {
+        SCOPED_TRACE(std::format("{} {} {} {} {}", settings.exposure, settings.contrast, settings.highlights, settings.shadows, settings.saturation));
+        const std::vector<uint16_t> global = draw(*photo, withGlobal(settings));
+        EXPECT_GT(largestDifference(global, plain), 0.02f);
+        EXPECT_LE(largestDifference(draw(*photo, withGradient(EVERYWHERE, settings)), global), 0.002f);
+        EXPECT_LE(largestDifference(draw(*photo, withGradient(NOWHERE, settings)), plain), 1.0f / 255.0f);
+    }
+    const model::LocalSettings darker{.exposure = -2.0f};
+    const model::Size reduced{SENSOR.width / 4, SENSOR.height / 4};
+    const std::vector<uint16_t> local = draw(*photo, withGradient(EVERYWHERE, darker, reduced)), global = draw(*photo, withGlobal(darker, reduced));
+    double sum = 0.0;
+    for (size_t i = 0; i < local.size(); ++i)
+        sum += std::abs(int(local[i]) - int(global[i])) / 65535.0;
+    EXPECT_LT(sum / double(local.size()), 0.002);
+    (void)draw(*photo, withGradient(EVERYWHERE, darker, reduced));
+    EXPECT_EQ(draw(*photo, withGlobal(darker, reduced)), global);
+}
+
+/// The areas of the base come from the global exposure, so with an exposure and shadows together it is only nearly the same.
+TEST_P(GpuGradients, WithExposureAndShadowsAreNearlyTheSameAsTheGlobalSettings)
+{
+    const auto photo = photoWithSky();
+    for (const float exposure : {-2.0f, 2.0f})
+    {
+        const model::LocalSettings settings{.exposure = exposure, .shadows = 10.0f};
+        EXPECT_LE(largestDifference(draw(*photo, withGradient(EVERYWHERE, settings)), draw(*photo, withGlobal(settings))), 2.0f / 255.0f);
+    }
+}
+
+TEST_P(GpuGradients, AreInTheSamePlaceInStripsAndRegions)
+{
+    const Edit edit = [](model::EditState & state) {
+        state.local_adjustments = {{model::LinearShape{{0.3f, 0.2f}, {0.5f, 0.7f}}, {.exposure = -1.0f, .shadows = 30.0f}},
+            {model::RadialShape{{0.5f, 0.4f}, 0.3f, 0.15f, 25.0f, 0.5f, true}, {.saturation = -50.0f}}};
+    };
+    const auto photo = photoWithSky();
+    const Rendered whole = renderInStrips(gpu, *photo, setup(edit), SENSOR.height);
+    EXPECT_TRUE(renderInStrips(gpu, *photo, setup(edit), 77).pixels == whole.pixels);
+    const model::Size part{SENSOR.width / 2, SENSOR.height / 2};
+    const std::vector<uint16_t> region = draw(*photo, setup(edit, part, {0.25f, 0.25f, 0.5f, 0.5f})), all = draw(*photo, setup(edit));
+    int largest = 0;
+    for (int32_t y = 0; y < part.height; ++y)
+        for (int32_t x = 0; x < part.width * 3; ++x)
+            largest = std::max(largest, std::abs(int(region[size_t(y) * part.width * 3 + x]) -
+                int(all[size_t(y + part.height / 2) * SENSOR.width * 3 + part.width / 2 * 3 + x])));
+    EXPECT_LE(largest, 65535 / 255);
+}
+
+INSTANTIATE_TEST_SUITE_P(RepairAndLook, GpuGradients, ::testing::Combine(::testing::Bool(), ::testing::Bool()));
 
 TEST(GpuStatistics, CountEveryPixel)
 {

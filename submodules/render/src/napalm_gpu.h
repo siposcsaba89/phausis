@@ -132,6 +132,8 @@ private:
     void repairSpots(const GpuPhoto & photo, const model::Spots & spots);
     void updateHalves(const GpuPhoto & photo, const std::vector<cvl::Retouch::Box> & changed);
     BufferPtr bufferFor(size_t size);
+    /// Of the uploaded numbers the ones with this white, null when there are none.
+    napalm::Buffer * numbersWith(const std::array<float, 4> & white) const;
     /// The photo in the size that the setup asks for. The halves are kept until the white balance changes.
     const napalm::Img & sourceImage(const GpuPhoto & photo, const RenderSetup & setup);
     const napalm::Img & lightBase(const GpuPhoto & photo, float exposure);
@@ -170,6 +172,7 @@ private:
     UploadedBuffer m_output_to_source;
     UploadedBuffer m_camera_to_pro_photo;
     UploadedBuffer m_camera_white;
+    UploadedBuffer m_uncut_white; /// only with gradients that move the white
     UploadedTable m_hue_sat_map;
     UploadedTable m_look_table;
     UploadedCurve m_look_curve;

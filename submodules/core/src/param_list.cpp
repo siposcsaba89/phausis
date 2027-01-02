@@ -115,6 +115,11 @@ std::optional<ParamInfo> describe(ParamId id)
             "places that are repaired with another one of the same size, such as dust on the sensor. Positions are shares of the "
             "photo as the sensor recorded it, before it is turned upright. For positions in what render_preview shows, and to let "
             "the program find the source, use add_spot, change_spot and remove_spot"};
+    case ParamId::local_adjustments:
+        return ParamInfo{id, "local_adjustments", "Gradients", "", ParamType::LocalAdjustments, {}, DefaultRule::Fixed,
+            "changes of a part of the photo, added to the global settings. Positions are shares of the photo as the sensor recorded "
+            "it, before it is turned upright. For positions in what render_preview shows, use add_linear_gradient, "
+            "add_radial_gradient, change_local_adjustment and remove_local_adjustment"};
     }
     return std::nullopt;
 }
@@ -128,6 +133,11 @@ std::string_view nameOf(model::NoiseReduction value)
     case model::NoiseReduction::Off: return OFF;
     }
     std::unreachable();
+}
+
+LocalSetting localSetting(ParamId id, float model::LocalSettings::* field)
+{
+    return {id, field, std::get<NumberRange>(findParam(id)->limits)};
 }
 
 std::vector<ParamInfo> describeAll()
@@ -148,6 +158,18 @@ model::NoiseReduction toNoiseReduction(std::string_view name)
 const std::vector<ParamInfo> & paramList()
 {
     static const std::vector<ParamInfo> list = describeAll();
+    return list;
+}
+
+const std::vector<LocalSetting> & localSettings()
+{
+    using model::LocalSettings;
+    static const std::vector<LocalSetting> list{
+        {ParamId::exposure, &LocalSettings::exposure, {-4.0f, 4.0f, 2}},
+        localSetting(ParamId::contrast, &LocalSettings::contrast),
+        localSetting(ParamId::highlights, &LocalSettings::highlights),
+        localSetting(ParamId::shadows, &LocalSettings::shadows),
+        localSetting(ParamId::saturation, &LocalSettings::saturation)};
     return list;
 }
 
@@ -182,6 +204,7 @@ std::optional<model::ParamValue> storedValue(const model::EditState & state, Par
     case ParamId::crop: return state.framing.crop;
     case ParamId::turn: return std::to_string(state.framing.turn);
     case ParamId::spots: return state.spots;
+    case ParamId::local_adjustments: return state.local_adjustments;
     default: return std::nullopt;
     }
 }

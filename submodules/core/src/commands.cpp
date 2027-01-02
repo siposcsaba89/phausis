@@ -4,6 +4,7 @@
 #include <utility>
 #include <color/conversion.h>
 #include "core/edit_rules.h"
+#include <core/local_adjustments.h>
 #include "exceptions.h"
 #include "jpeg_preview.h"
 
@@ -183,7 +184,7 @@ model::Result<CopiedSettings> takeSettings(const Document & document, std::set<P
     if (document.isOnlyShown())
         return std::unexpected(document.checkEditable().error());
     const model::Metadata & metadata = document.info().metadata;
-    return CopiedSettings{document.state(), std::move(settings), metadata.make, metadata.model};
+    return CopiedSettings{document.state(), std::move(settings), metadata.make, metadata.model, {}, document.geometry()};
 }
 
 namespace
@@ -226,6 +227,14 @@ void pasteSettings(Workspace & workspace, Command & command, Document & target, 
                 finds_sources = !state.spots.empty() && target.checkEditable();
             }
             break;
+        case ParamId::local_adjustments:
+        {
+            color::Geometry geometry = target.geometry();
+            if (copied.settings.contains(ParamId::turn))
+                geometry.framing.turn = state.framing.turn;
+            setValue(patch, id, movedToPhoto(state.local_adjustments, copied.geometry, geometry));
+            break;
+        }
         case ParamId::white_balance_mode:
         case ParamId::temperature:
         case ParamId::tint: copyWhiteBalance(state.white_balance, patch); break;

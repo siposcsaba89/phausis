@@ -42,6 +42,7 @@ struct CopiedSettings
     std::set<model::ParamId> settings;
     std::string make, model; /// of the camera
     std::string preset = {}; /// its name when they come from one
+    color::Geometry geometry = {}; /// of the photo
 };
 
 /// Loads the photo and changes nothing.
@@ -60,7 +61,7 @@ void reset(Workspace & workspace, model::PhotoId photo, std::set<model::ParamId>
 void undoGroup(Workspace & workspace, model::PhotoId photo, GroupId group, CommandDone done);
 void redoGroup(Workspace & workspace, model::PhotoId photo, GroupId group, CommandDone done);
 /// Any of the three white balance settings stands for all of them. The profile is skipped between different cameras, and so are
-/// the spots. They replace those of the other photo and get new sources there.
+/// the spots. They replace those of the other photo and get new sources there. Gradients keep their place in the upright picture.
 void copySettings(Workspace & workspace, model::PhotoId from, model::PhotoId to, std::set<model::ParamId> settings,
     Origin origin, CommandDone done);
 /// Fails for a JPEG, which has none.

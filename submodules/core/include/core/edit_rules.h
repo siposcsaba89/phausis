@@ -17,6 +17,7 @@ model::Result<color::ToneCurve> checkCurve(color::ToneCurve curve);
 
 model::Result<color::Crop> checkCrop(const color::Crop & crop);
 model::Result<void> checkSpots(const model::Spots & spots);
+model::Result<void> checkLocalAdjustments(const model::LocalAdjustments & adjustments);
 
 /// A setting can always be set to the value it has in the current state, also outside its limits.
 model::Result<model::EditPatch> checkPatch(const model::EditPatch & patch, const PhotoProfiles & profiles,

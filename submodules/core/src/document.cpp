@@ -49,7 +49,9 @@ Document::Document(model::PhotoId photo, std::shared_ptr<const model::PhotoInfo>
     m_geometry_revision(first_revision),
     m_geometry(geometry()),
     m_spots_revision(first_revision),
-    m_spots(state()->spots)
+    m_spots(state()->spots),
+    m_local_adjustments_revision(first_revision),
+    m_local_adjustments(state()->local_adjustments)
 {
 }
 
@@ -111,6 +113,11 @@ bool Document::isSameImage(uint64_t revision) const
 bool Document::hasSameSpots(uint64_t revision) const
 {
     return revision >= m_spots_revision && revision <= m_revision;
+}
+
+bool Document::hasSameLocalAdjustments(uint64_t revision) const
+{
+    return revision >= m_local_adjustments_revision && revision <= m_revision;
 }
 
 model::Size Document::sensorSize() const
@@ -304,6 +311,11 @@ void Document::changed(DocumentChange change)
     {
         m_spots = state()->spots;
         m_spots_revision = m_revision;
+    }
+    if (state()->local_adjustments != m_local_adjustments)
+    {
+        m_local_adjustments = state()->local_adjustments;
+        m_local_adjustments_revision = m_revision;
     }
     if (m_listener)
         m_listener(change);

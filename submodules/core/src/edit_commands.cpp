@@ -37,6 +37,7 @@ std::string_view nameOf(ParamType type)
     case ParamType::Crop: return "crop";
     case ParamType::Switch: return "switch";
     case ParamType::Spots: return "spots";
+    case ParamType::LocalAdjustments: return "gradients";
     }
     std::unreachable();
 }
@@ -223,7 +224,8 @@ std::vector<CommandInfo> editCommands()
                     withChange(std::move(done)));
             }},
         {"copy_settings", "Copies settings from one photo to another. The profile and the spots are skipped between different "
-            "cameras. Spots replace those of the other photo and get new sources there.",
+            "cameras. Spots replace those of the other photo and get new sources there. Gradients replace those of the other photo and "
+            "keep their place in the upright picture.",
             {photoArgument("from", "Full path of the photo to copy from"),
              photoArgument("to", "Full path of the photo to change"),
              settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for all.")},
@@ -234,7 +236,7 @@ std::vector<CommandInfo> editCommands()
             }},
         {"copy_settings_many", "Starts to copy the settings one photo has now to many photos and returns the job. See job_status. "
             "The profile and the spots are skipped between different cameras. Spots replace those of each photo and get new sources "
-            "there. undo_group takes everything back.",
+            "there. Gradients replace those of each photo and keep their place in the upright picture. undo_group takes everything back.",
             {photoArgument("from", "Full path of the photo to copy from"), manyPhotos(),
              settingsArgument("settings", "Names of the settings. Any of the three for white balance stands for all.")},
             [](Workspace & workspace, const Value::Object & values, Origin origin, CallDone done) {

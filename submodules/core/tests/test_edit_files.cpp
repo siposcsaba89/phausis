@@ -110,6 +110,8 @@ TEST_F(EditFiles, RoundTripOfEverything)
                  .curve = {{{0.0f, 0.1f}, {0.33333334f, 0.4f}, {1.0f, 0.9f}}}};
     full.detail = {model::NoiseReduction::Custom, 20.0f, 70.5f, 0.0f};
     full.spots = {{{0.123456f, 0.9f}, 0.0071f, {0.2f, 0.8f}}, {{0.0f, 1.0f}, 0.03f, {0.5f, 0.5f}, true}};
+    full.local_adjustments = {{model::LinearShape{{0.123456f, -0.5f}, {0.2f, 1.25f}}, {.exposure = -1.3f, .contrast = 7.0f}},
+        {model::RadialShape{{0.3f, 0.7f}, 0.1f, 0.33333334f, -12.5f, 0.0f, true}, {.highlights = -100.0f, .shadows = 3.0f, .saturation = 1.0f}}};
     core::SavedEdit original = edit();
     original.history.push_back({std::make_shared<const model::EditState>(full), Operation::CopySettings, Actor::Ai,
                                 core::GroupId(0xfedcba9876543210u)});
@@ -273,7 +275,7 @@ TEST_F(EditFiles, NewerFormatCanOnlyBeViewed)
 {
     save(A, edit());
     std::string & text = files->files[editOf(A)];
-    text.replace(text.find("\"format_version\": 1"), 19, "\"format_version\": 2");
+    text.replace(text.find("\"format_version\": 1"), 19, "\"format_version\": 3");
     const std::string before = text;
     const core::LoadedEdit loaded = load(A);
     EXPECT_TRUE(loaded.read_only);
@@ -286,6 +288,44 @@ TEST_F(EditFiles, NewerFormatCanOnlyBeViewed)
     EXPECT_TRUE(other_layout.read_only);
     EXPECT_FALSE(other_layout.edit);
     EXPECT_TRUE(files->files.contains(editOf(B)));
+}
+
+TEST_F(EditFiles, OnlyAFileWithGradientsInItsHistoryHasTheSecondFormat)
+{
+    core::SavedEdit original = edit();
+    save(A, original);
+    EXPECT_NE(files->files[editOf(A)].find("\"format_version\": 1"), std::string::npos);
+    EXPECT_EQ(files->files[editOf(A)].find("local_adjustments"), std::string::npos);
+    model::EditState with_gradient;
+    with_gradient.local_adjustments = {{model::LinearShape{{0.0f, 0.0f}, {0.0f, 1.0f}}, {.exposure = -1.0f}}};
+    original.history.insert(original.history.begin() + 1, {std::make_shared<const model::EditState>(with_gradient), Operation::AddLocalAdjustment});
+    save(A, original);
+    EXPECT_NE(files->files[editOf(A)].find("\"format_version\": 2"), std::string::npos);
+    EXPECT_FALSE(load(A).read_only);
+}
+
+TEST_F(EditFiles, AGradientThatCannotBeShownIsLeftOutOnlyInANewerFile)
+{
+    const auto text = [](int version) {
+        return std::format(R"({{"format_version": {}, "position": 1, "history": [
+            {{"label": "", "actor": "user", "state": {{"profile": "a@1", "local_adjustments": [{{"shape": "brush"}}]}}}},
+            {{"label": "", "actor": "user", "state": {{"profile": "a@1", "local_adjustments": [{{"shape": "brush", "size": 3}},
+                {{"shape": "linear", "start_x": 0, "start_y": 0, "end_x": 0, "end_y": 1, "exposure": -50, "contrast": 0, "highlights": 0,
+                "shadows": 0, "saturation": 0}}, {{"shape": "radial", "x": 0}},
+                {{"shape": "linear", "start_x": 0, "start_y": 0, "end_x": 0, "end_y": 1, "exposure": -1, "contrast": 0, "highlights": 0,
+                "shadows": 0, "saturation": 0, "hue": 5}}]}}}}]}})", version);
+    };
+    const std::string newer = files->files[editOf(A)] = text(3);
+    const core::LoadedEdit loaded = load(A);
+    EXPECT_TRUE(loaded.read_only);
+    ASSERT_TRUE(loaded.edit);
+    EXPECT_TRUE(loaded.edit->history[0].state->local_adjustments.empty());
+    EXPECT_EQ(loaded.edit->history[1].state->local_adjustments,
+        (model::LocalAdjustments{{model::LinearShape{{0.0f, 0.0f}, {0.0f, 1.0f}}, {.exposure = -1.0f}}}));
+    EXPECT_EQ(edits.save(A, edit(), {}, loaded.content).error().code, ErrorCode::ReadOnly);
+    EXPECT_EQ(files->files[editOf(A)], newer);
+    files->files[editOf(B)] = text(2);
+    EXPECT_EQ(load(B).problem.value().code, ErrorCode::Corrupt);
 }
 
 TEST_F(EditFiles, FileThatCannotBeOpenedIsAFailedLoad)

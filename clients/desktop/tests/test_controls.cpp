@@ -26,10 +26,11 @@ TEST(Controls, EverySettingOutsideTheToolsHasOneControl)
 {
     const auto photo = document();
     const auto controls = allControls(photo.get(), photo->state().get());
-    EXPECT_EQ(controls.size(), core::paramList().size() - 4);
+    EXPECT_EQ(controls.size(), core::paramList().size() - 5);
     for (const core::ParamInfo & param : core::paramList())
     {
-        if (param.id == param::crop || param.id == param::angle || param.id == param::turn || param.id == param::spots)
+        if (param.id == param::crop || param.id == param::angle || param.id == param::turn || param.id == param::spots ||
+            param.id == param::local_adjustments)
             continue;
         const auto control = std::ranges::find(controls, param.name, &Control::name);
         ASSERT_NE(control, controls.end()) << param.name;

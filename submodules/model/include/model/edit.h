@@ -98,6 +98,57 @@ struct Spot
 
 using Spots = std::vector<Spot>;
 
+/// Positions of both shapes are 0 to 1 of the active area of the sensor, in the picture without distortion, like the crop. They can be outside.
+/// Full effect at the start and before it, none at the end and after it.
+struct LinearShape
+{
+    Point start;
+    Point end;
+
+    bool operator==(const LinearShape &) const = default;
+};
+
+struct RadialShape
+{
+    Point centre;
+    float radius_x = 0.25f; /// shares of the width of the active area, so equal numbers are a circle
+    float radius_y = 0.25f;
+    float angle = 0.0f; /// degrees from the x axis of the picture to that of the ellipse, towards the y axis
+    float feather = 0.5f; /// 0 to 1, the share of the radius that is transition
+    bool outside = false; /// works outside of the ellipse
+
+    bool operator==(const RadialShape &) const = default;
+};
+
+/// In the units of the global settings, to which they are added.
+struct LocalSettings
+{
+    float exposure = 0.0f;
+    float contrast = 0.0f;
+    float highlights = 0.0f;
+    float shadows = 0.0f;
+    float saturation = 0.0f;
+
+    bool operator==(const LocalSettings &) const = default;
+};
+
+struct LocalAdjustment
+{
+    static constexpr size_t MAX_COUNT = 16;
+    static constexpr float MIN_POSITION = -1.0f;
+    static constexpr float MAX_POSITION = 2.0f;
+    static constexpr float MIN_LENGTH = 0.001f; /// from the start to the end
+    static constexpr float MIN_RADIUS = 0.005f;
+    static constexpr float MAX_RADIUS = 2.0f;
+
+    std::variant<LinearShape, RadialShape> shape;
+    LocalSettings settings;
+
+    bool operator==(const LocalAdjustment &) const = default;
+};
+
+using LocalAdjustments = std::vector<LocalAdjustment>;
+
 struct EditState
 {
     int32_t process_version = 0;
@@ -109,6 +160,7 @@ struct EditState
     LensCorrections lens;
     color::Framing framing;
     Spots spots;
+    LocalAdjustments local_adjustments;
 
     bool operator==(const EditState &) const = default;
 };
@@ -139,7 +191,8 @@ enum class ParamId
     crop,
     angle,
     turn,
-    spots
+    spots,
+    local_adjustments
 };
 
 namespace param
@@ -147,7 +200,7 @@ namespace param
 using enum ParamId;
 }
 
-using ParamValue = std::variant<bool, int, float, std::string, color::ToneCurve, color::Crop, Spots>;
+using ParamValue = std::variant<bool, int, float, std::string, color::ToneCurve, color::Crop, Spots, LocalAdjustments>;
 
 struct EditPatch
 {

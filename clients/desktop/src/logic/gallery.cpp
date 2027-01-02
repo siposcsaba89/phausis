@@ -52,6 +52,25 @@ std::string toText(const model::ParamValue & value)
                 text += std::format("({},{},{},{},{})", spot.centre.x, spot.centre.y, spot.radius, spot.source.x, spot.source.y);
             return text;
         }
+        else if constexpr (std::is_same_v<T, model::LocalAdjustments>)
+        {
+            std::string text;
+            for (const model::LocalAdjustment & adjustment : v)
+            {
+                if (const auto * linear = std::get_if<model::LinearShape>(&adjustment.shape))
+                    text += std::format("(linear,{},{},{},{}", linear->start.x, linear->start.y, linear->end.x, linear->end.y);
+                else
+                {
+                    const auto & radial = std::get<model::RadialShape>(adjustment.shape);
+                    text += std::format("(radial,{},{},{},{},{},{},{}", radial.centre.x, radial.centre.y, radial.radius_x, radial.radius_y,
+                        radial.angle, radial.feather, radial.outside);
+                }
+                for (const core::LocalSetting & setting : core::localSettings())
+                    text += std::format(",{}", adjustment.settings.*setting.field);
+                text += ")";
+            }
+            return text;
+        }
         else
             return std::format("{}", v);
     }, value);
@@ -111,7 +130,8 @@ std::string describeLook(const model::RenderRequest & request)
         color::toString(color::contentId(*request.profile)), request.white_balance.temperature(),
         request.white_balance.tint());
     for (const core::ParamInfo & info : core::paramList())
-        if (const auto value = core::storedValue(*request.state, info.id))
+        if (const auto value = core::storedValue(*request.state, info.id);
+            value && *value != model::ParamValue(model::LocalAdjustments())) // the thumbnails from before there were gradients stay
             text += std::format(";{}={}", info.name, toText(*value));
     return text;
 }

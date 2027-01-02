@@ -52,4 +52,5 @@ ArgumentInfo curveArgument(std::string name, std::string description);
 ArgumentInfo patchArgument(std::string name, std::string description);
 
 Value toValue(const model::ParamValue & value);
+Value::Object toValue(const model::LocalAdjustment & adjustment);
 }

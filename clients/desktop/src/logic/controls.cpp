@@ -35,7 +35,8 @@ const std::vector<Section> SECTIONS{
     {"more", "section.more", {}},
 };
 
-constexpr model::ParamId TOOL_SETTINGS[] = {model::ParamId::crop, model::ParamId::angle, model::ParamId::turn, model::ParamId::spots};
+constexpr model::ParamId TOOL_SETTINGS[] = {model::ParamId::crop, model::ParamId::angle, model::ParamId::turn, model::ParamId::spots,
+    model::ParamId::local_adjustments};
 
 bool isListed(model::ParamId id)
 {

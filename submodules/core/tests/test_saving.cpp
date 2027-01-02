@@ -222,7 +222,7 @@ TEST_F(Saving, EditOfANewerVersionCannotBeChanged)
     setExposure(A, 1.0f);
     waitForSave();
     std::string & text = files->files[editOf(A)];
-    text.replace(text.find("\"format_version\": 1"), 19, "\"format_version\": 2");
+    text.replace(text.find("\"format_version\": 1"), 19, "\"format_version\": 3");
     const std::string before = text;
     start();
     const uint64_t revision = loaded(A).revision();

@@ -94,6 +94,57 @@ model::Result<ParamValue> checkSpotsValue(const ParamInfo & info, const ParamVal
     return value;
 }
 
+model::Result<ParamValue> checkLocalAdjustmentsValue(const ParamInfo & info, const ParamValue & value)
+{
+    const model::LocalAdjustments * adjustments = std::get_if<model::LocalAdjustments>(&value);
+    if (!adjustments)
+        return invalid(std::format("{} must be a list of gradients", info.name));
+    if (const auto checked = checkLocalAdjustments(*adjustments); !checked)
+        return std::unexpected(checked.error());
+    return value;
+}
+
+bool isBetween(float value, float min, float max)
+{
+    return value >= min && value <= max;
+}
+
+model::Result<void> checkPosition(model::Point point)
+{
+    using model::LocalAdjustment;
+    if (!isBetween(point.x, LocalAdjustment::MIN_POSITION, LocalAdjustment::MAX_POSITION) ||
+        !isBetween(point.y, LocalAdjustment::MIN_POSITION, LocalAdjustment::MAX_POSITION))
+        return invalid(std::format("the positions of a gradient must be from {} to {} of the photo", LocalAdjustment::MIN_POSITION,
+            LocalAdjustment::MAX_POSITION));
+    return {};
+}
+
+model::Result<void> checkShape(const model::LinearShape & shape)
+{
+    for (const model::Point point : {shape.start, shape.end})
+        if (const auto checked = checkPosition(point); !checked)
+            return checked;
+    if (std::hypot(shape.end.x - shape.start.x, shape.end.y - shape.start.y) < model::LocalAdjustment::MIN_LENGTH)
+        return invalid("the start and the end of a gradient are too close together");
+    return {};
+}
+
+model::Result<void> checkShape(const model::RadialShape & shape)
+{
+    using model::LocalAdjustment;
+    if (const auto checked = checkPosition(shape.centre); !checked)
+        return checked;
+    for (const float radius : {shape.radius_x, shape.radius_y})
+        if (!isBetween(radius, LocalAdjustment::MIN_RADIUS, LocalAdjustment::MAX_RADIUS))
+            return invalid(std::format("the radii of a gradient must be from {} to {} of the width of the photo",
+                LocalAdjustment::MIN_RADIUS, LocalAdjustment::MAX_RADIUS));
+    if (!isBetween(shape.angle, -180.0f, 180.0f))
+        return invalid("the angle of a gradient must be from -180 to 180");
+    if (!isBetween(shape.feather, 0.0f, 1.0f))
+        return invalid("the feather of a gradient must be from 0 to 1");
+    return {};
+}
+
 bool isAsShot(const model::EditPatch & patch)
 {
     const auto mode = patch.values.find(ParamId::white_balance_mode);
@@ -141,6 +192,7 @@ model::Result<ParamValue> checkValue(ParamId id, const ParamValue & value, const
     case ParamType::Crop: return checkCropValue(*info, value);
     case ParamType::Switch: return checkSwitch(*info, value);
     case ParamType::Spots: return checkSpotsValue(*info, value);
+    case ParamType::LocalAdjustments: return checkLocalAdjustmentsValue(*info, value);
     }
     std::unreachable();
 }
@@ -179,6 +231,22 @@ model::Result<void> checkSpots(const model::Spots & spots)
         if (!(spot.radius >= model::Spot::MIN_RADIUS && spot.radius <= model::Spot::MAX_RADIUS))
             return invalid(std::format("the radius of a spot must be from {} to {} of the width of the photo", model::Spot::MIN_RADIUS,
                 model::Spot::MAX_RADIUS));
+    }
+    return {};
+}
+
+model::Result<void> checkLocalAdjustments(const model::LocalAdjustments & adjustments)
+{
+    if (adjustments.size() > model::LocalAdjustment::MAX_COUNT)
+        return invalid(std::format("a photo can have at most {} gradients", model::LocalAdjustment::MAX_COUNT));
+    for (const model::LocalAdjustment & adjustment : adjustments)
+    {
+        if (const auto checked = std::visit([](const auto & shape) { return checkShape(shape); }, adjustment.shape); !checked)
+            return checked;
+        for (const LocalSetting & setting : localSettings())
+            if (!isBetween(adjustment.settings.*setting.field, setting.range.min, setting.range.max))
+                return invalid(std::format("{} of a gradient must be from {} to {}", findParam(setting.param)->name, setting.range.min,
+                    setting.range.max));
     }
     return {};
 }
@@ -260,6 +328,7 @@ model::EditState applyPatch(model::EditState state, const model::EditPatch & pat
             break;
         case ParamId::crop: state.framing.crop = std::get<color::Crop>(value); break;
         case ParamId::spots: state.spots = std::get<model::Spots>(value); break;
+        case ParamId::local_adjustments: state.local_adjustments = std::get<model::LocalAdjustments>(value); break;
         case ParamId::turn: state.framing.turn = std::stoi(std::get<std::string>(value)); break;
         default: break;
         }

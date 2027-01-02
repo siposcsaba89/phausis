@@ -123,6 +123,7 @@ TEST_F(CommandList, NamesAreUniqueAndEverythingIsDescribed)
     EXPECT_EQ(names, (std::set<std::string_view>{"get_photo_info", "list_params", "get_edit", "set_params",
         "reset_params", "set_tone_curve", "set_profile", "list_profiles", "set_white_balance_from_point", "set_crop", "undo", "redo",
         "list_spots", "add_spot", "change_spot", "remove_spot",
+        "list_local_adjustments", "add_linear_gradient", "add_radial_gradient", "change_local_adjustment", "remove_local_adjustment",
         "get_history", "go_to_history", "copy_settings", "list_photos", "list_folders", "render_preview", "export_start", "job_status", "job_cancel",
         "auto_white_balance", "copy_settings_many", "set_params_many", "reset_params_many", "auto_white_balance_many",
         "rate_photos", "undo_group", "redo_group", "move_photos", "rename_photo", "preview_rename_photos",
@@ -154,6 +155,11 @@ TEST_F(CommandList, EveryCommandRunsByName)
         {"add_spot", {{"photo", PHOTO}, {"x", 0.5}, {"y", 0.4}, {"radius", 0.01}}},
         {"change_spot", {{"photo", PHOTO}, {"index", 0}, {"x", 0.3}, {"y", 0.4}}},
         {"remove_spot", {{"photo", PHOTO}, {"index", 0}}},
+        {"list_local_adjustments", {{"photo", PHOTO}}},
+        {"add_linear_gradient", {{"photo", PHOTO}, {"start_x", 0.5}, {"start_y", 0}, {"end_x", 0.5}, {"end_y", 0.4}, {"exposure", -1}}},
+        {"add_radial_gradient", {{"photo", PHOTO}, {"x", 0.5}, {"y", 0.4}, {"radius_x", 0.1}, {"radius_y", 0.2}}},
+        {"change_local_adjustment", {{"photo", PHOTO}, {"index", 1}, {"feather", 0.1}, {"shadows", 30}}},
+        {"remove_local_adjustment", {{"photo", PHOTO}, {"index", 0}}},
         {"undo", {{"photo", PHOTO}}},
         {"redo", {{"photo", PHOTO}}},
         {"get_history", {{"photo", PHOTO}}},
@@ -224,7 +230,7 @@ TEST_F(CommandList, EveryCommandRunsByName)
         }
         else
             arguments = examples.at(command.name);
-        if (command.name.ends_with("_spot"))
+        if (command.name.ends_with("_spot") || command.name.ends_with("_gradient") || command.name.ends_with("_local_adjustment"))
             arguments.push_back({"revision", revision()});
         const PhotoEdits before = editsOf(loaded(copies ? B : A));
         const auto result = call(command.name, arguments);

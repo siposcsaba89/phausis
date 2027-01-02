@@ -1,6 +1,8 @@
 #include <random>
 #include <cmath>
 #include <limits>
+#include <numbers>
+#include <model/geometry.h>
 #include "checks.h"
 #include "fake_gpu.h"
 #include "fringe_measurement.h"
@@ -265,6 +267,43 @@ TEST(RenderSetup, TheWhiteBalanceDoesNotChangeTheBrightnessOfAPhotoThatAsksToBeD
     {
         wanted.white_balance.setTempTint(temperature, 0.0f);
         EXPECT_FLOAT_EQ(render::prepareRender(wanted, photo).blown, 0.5f);
+    }
+}
+
+TEST(RenderSetup, PlacesGradientsInEveryOrientation)
+{
+    for (int orientation = 1; orientation <= 8; ++orientation)
+    {
+        model::PhotoInfo photo = PHOTO;
+        photo.orientation = color::Orientation(orientation);
+        auto edited = request(A, {300, 200});
+        auto state = std::make_shared<model::EditState>(*edited.state);
+        state->framing = {{0.1f, 0.2f, 0.7f, 0.6f}, 8.0f, 90};
+        const model::LinearShape line{{0.2f, 0.3f}, {0.7f, 0.6f}};
+        const model::RadialShape ellipse{{0.4f, 0.5f}, 0.3f, 0.1f, 20.0f, 0.5f};
+        state->local_adjustments = {{line, {.exposure = 1.0f}}, {line, {}}, {ellipse, {.exposure = 1.0f}}};
+        edited.state = state;
+        edited.region = {0.1f, 0.2f, 0.6f, 0.5f};
+        const render::RenderSetup setup = render::prepareRender(edited, photo);
+        ASSERT_EQ(setup.local.value().gradients.size(), 2u);
+        const color::Rect2i & area = photo.sensor.linearization.active_area;
+        const color::Geometry geometry = model::geometryOf(photo, *state);
+        for (const Eigen::Vector2f pixel : {Eigen::Vector2f(0.0f, 0.0f), Eigen::Vector2f(300.0f, 50.0f), Eigen::Vector2f(120.0f, 200.0f)})
+        {
+            const Eigen::Vector2f sensor = geometry.imageToSensor({0.1f + 0.6f * pixel.x() / 300.0f, 0.2f + 0.5f * pixel.y() / 200.0f})
+                .cwiseProduct(Eigen::Vector2f(float(area.w), float(area.h)));
+            const auto at = [&](const std::array<float, 6> & m, size_t row) {
+                return m[row * 3] * pixel.x() + m[row * 3 + 1] * pixel.y() + m[row * 3 + 2];
+            };
+            const Eigen::Vector2f start(0.2f * area.w, 0.3f * area.h), way = Eigen::Vector2f(0.7f * area.w, 0.6f * area.h) - start;
+            EXPECT_NEAR(at(setup.local->gradients[0].place, 0), (sensor - start).dot(way) / way.squaredNorm(), 2e-3f) << orientation;
+            const Eigen::Vector2f offset = sensor - Eigen::Vector2f(0.4f * area.w, 0.5f * area.h);
+            const float angle = 20.0f * std::numbers::pi_v<float> / 180.0f;
+            const Eigen::Vector2f unit((std::cos(angle) * offset.x() + std::sin(angle) * offset.y()) / (0.3f * area.w),
+                (-std::sin(angle) * offset.x() + std::cos(angle) * offset.y()) / (0.1f * area.w));
+            EXPECT_NEAR(at(setup.local->gradients[1].place, 0) * ellipse.feather, unit.x(), 1e-2f) << orientation;
+            EXPECT_NEAR(at(setup.local->gradients[1].place, 1) * ellipse.feather, unit.y(), 1e-2f) << orientation;
+        }
     }
 }
 

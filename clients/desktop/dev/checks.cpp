@@ -55,7 +55,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     bool all = true;
     for (const core::ParamInfo & info : core::paramList())
         all &= info.id == model::ParamId::crop || info.id == model::ParamId::angle || info.id == model::ParamId::turn ||
-            info.id == model::ParamId::spots ||
+            info.id == model::ParamId::spots || info.id == model::ParamId::local_adjustments ||
             script.control(std::string(info.name)) != nullptr;
     report.check("every setting outside the tools has a control", all);
 

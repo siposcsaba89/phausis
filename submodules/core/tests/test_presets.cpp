@@ -41,6 +41,8 @@ TEST_F(Presets, EverySettingComesBackAndTheFileIsReadable)
         all.insert(info.id);
     EXPECT_EQ(save(A, "All", all), ErrorCode::InvalidValue);
     all.erase(param::spots);
+    EXPECT_EQ(save(A, "All", all), ErrorCode::InvalidValue);
+    all.erase(param::local_adjustments);
     ASSERT_FALSE(save(A, "All", all));
     const auto preset = presets.read("all");
     ASSERT_TRUE(preset) << preset.error().message;

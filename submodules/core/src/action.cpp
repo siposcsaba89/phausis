@@ -30,6 +30,9 @@ std::optional<OperationInfo> describe(Operation operation)
     case Operation::AddSpot: return OperationInfo{"add_spot", "Add spot"};
     case Operation::ChangeSpot: return OperationInfo{"change_spot", "Change spot"};
     case Operation::RemoveSpot: return OperationInfo{"remove_spot", "Remove spot"};
+    case Operation::AddLocalAdjustment: return OperationInfo{"add_local_adjustment", "Add gradient"};
+    case Operation::ChangeLocalAdjustment: return OperationInfo{"change_local_adjustment", "Change gradient"};
+    case Operation::RemoveLocalAdjustment: return OperationInfo{"remove_local_adjustment", "Remove gradient"};
     case Operation::ExternalChange: return OperationInfo{"external_change", "External change"};
     }
     return std::nullopt;

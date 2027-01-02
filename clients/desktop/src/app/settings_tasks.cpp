@@ -20,7 +20,8 @@ std::set<model::ParamId> allSettings()
 
 bool belongsToOnePhoto(model::ParamId id)
 {
-    return id == model::ParamId::crop || id == model::ParamId::angle || id == model::ParamId::turn || id == model::ParamId::spots;
+    return id == model::ParamId::crop || id == model::ParamId::angle || id == model::ParamId::turn || id == model::ParamId::spots ||
+        id == model::ParamId::local_adjustments;
 }
 
 std::set<model::ParamId> usualSettings()
@@ -51,7 +52,7 @@ std::vector<DialogField> settingSwitches(const Texts & texts, std::shared_ptr<st
 {
     std::vector<DialogField> fields;
     for (const model::ParamId id : settingsInOrder())
-        if (!isPartOfOther(id) && (with_spots || id != model::ParamId::spots))
+        if (!isPartOfOther(id) && (with_spots || (id != model::ParamId::spots && id != model::ParamId::local_adjustments)))
             fields.push_back({.label = settingLabel(texts, *core::findParam(id)), .is_on = chosen->contains(id),
                 .toggle = [chosen, id](bool is_on) {
                     const auto set = [&](model::ParamId setting) {

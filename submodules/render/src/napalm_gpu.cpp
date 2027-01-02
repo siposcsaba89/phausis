@@ -29,6 +29,7 @@ const size_t LARGEST_FREE_BUFFER = size_t(1) << 20;
 const uint64_t MEMORY_FOR_TILES = uint64_t(300) << 20; /// about, for the large ones
 const size_t MAX_KNOWN_NOISE = 64;
 const float STORED_BLACK = 4096.0f / 65535.0f; /// in photos with a mosaic, so that noise below black is kept
+const float ABOVE_ALL_COLOURS = 1024.0f;
 const float LOWER_CLIP_LEVEL = 0.995f; /// of the white level, for the log
 
 bool isOutOfMemory(const napalm::Error & error)
@@ -783,7 +784,19 @@ NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup &
     const WhiteSetup white = whiteSetup(setup, scales, known.stored_black);
     upload(m_output_to_source, outputToSource(setup, imageOf(photo).img_size, white.limit, !known.detail.fringes));
     upload(m_camera_to_pro_photo, white.camera_to_pro_photo);
-    upload(m_camera_white, white.camera_white);
+    const std::vector<float> gradients = localNumbers(setup, scales, white.limit);
+    std::vector<float> white_numbers(white.camera_white.begin(), white.camera_white.end()), light = lightNumbers(setup, white.headroom);
+    white_numbers.append_range(gradients);
+    light.append_range(gradients);
+    upload(m_camera_white, white_numbers);
+    if (setup.local && setup.local->movesWhite())
+    {
+        std::array<float, 11> uncut = white.camera_white;
+        for (size_t i = 0; i < 3; ++i)
+            uncut[i] = setup.camera_white[i] * scales[i] * ABOVE_ALL_COLOURS; // without the limit, which changes with the sliders
+        uncut[3] = 1.0f;
+        upload(m_uncut_white, uncut);
+    }
     upload(m_hue_sat_map, setup.hue_sat_map);
     upload(m_look_table, setup.look_table);
     upload(m_look_curve, setup.look_curve);
@@ -792,8 +805,9 @@ NapalmGpu::Inputs NapalmGpu::prepare(const GpuPhoto & photo, const RenderSetup &
     upload(m_user_curve, setup.user_curve);
     upload(m_pro_photo_to_output, setup.pro_photo_to_output);
     upload(m_output_space, setup.output_space);
-    upload(m_light, lightNumbers(setup, white.headroom));
-    const napalm::Img * light_base = setup.light && setup.light->usesBase() ? &lightBase(photo, setup.light->exposure) : nullptr;
+    upload(m_light, light);
+    const bool uses_base = setup.local ? setup.local->usesBase() : setup.light && setup.light->usesBase();
+    const napalm::Img * light_base = uses_base ? &lightBase(photo, setup.local ? setup.local->light.exposure : setup.light->exposure) : nullptr;
     if (light_base)
         upload(m_base, baseNumbers(setup, imageOf(photo).img_size, white.limit,
             demosaicMultipliers(known.info), scales));
@@ -806,15 +820,17 @@ void NapalmGpu::calculate(const Inputs & inputs, const RenderSetup & setup, cons
     Stages & images = stages(setup.output_size.width, strip.rows);
     m_colour(&inputs.photo, images.colour.get(), m_camera_to_pro_photo.buffer.get(), m_camera_white.buffer.get(),
         m_output_to_source.buffer.get(), m_hue_sat_map.image.get(), white.exposure, setup.black, m_look_table.image.get(),
-        0, strip.first_row, white.headroom, inputs.light_base, m_base.buffer.get());
+        0, strip.first_row, white.headroom, inputs.light_base, m_base.buffer.get(), setup.local.has_value());
     show(Stage::Colour, *images.colour, strip.first_row);
+    const std::optional<int32_t> row_with_gradients = setup.local ? std::optional(strip.first_row) : std::nullopt;
     if (m_look_curve.image)
         m_tone.applyLook(images.colour.get(), &target, m_look_curve.image.get(),
             m_look_stage.buffer.get(), m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(),
-            m_output_space.buffer != nullptr);
+            m_output_space.buffer != nullptr, row_with_gradients);
     else
         m_tone(images.colour.get(), &target, m_tone_curve.image.get(),
-            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(), m_output_space.buffer != nullptr);
+            m_user_curve.image.get(), m_pro_photo_to_output.buffer.get(), setup.keeps_hue, 0, m_light.buffer.get(), m_output_space.buffer != nullptr,
+            row_with_gradients);
 }
 
 void NapalmGpu::calculateForWindow(const Inputs & inputs, const RenderSetup & setup, const Strip & strip, napalm::Img & target)
@@ -837,7 +853,8 @@ void NapalmGpu::calculateForWindow(const Inputs & inputs, const RenderSetup & se
                   .headroom = inputs.white.headroom,
                   .exposure = inputs.white.exposure,
                   .black = setup.black,
-                  .keeps_hue = setup.keeps_hue},
+                  .keeps_hue = setup.keeps_hue,
+                  .has_gradients = setup.local.has_value()},
         target);
 }
 
@@ -939,12 +956,21 @@ void NapalmGpu::repairSpots(const GpuPhoto & photo, const model::Spots & spots)
     updateHalves(photo, changed);
 }
 
+napalm::Buffer * NapalmGpu::numbersWith(const std::array<float, 4> & white) const
+{
+    for (const UploadedBuffer * numbers : {&m_camera_white, &m_uncut_white})
+        if (numbers->buffer && std::ranges::equal(white, std::span(numbers->values).first(4)))
+            return numbers->buffer.get();
+    return nullptr;
+}
+
 void NapalmGpu::updateHalves(const GpuPhoto & photo, const std::vector<cvl::Retouch::Box> & changed)
 {
     const NapalmPhoto & original = static_cast<const NapalmPhoto &>(photo);
     if (original.finished_halves == 0)
         return;
-    if (!std::ranges::equal(original.halves_white, std::span(m_camera_white.values).first(4)))
+    napalm::Buffer * const white = numbersWith(original.halves_white);
+    if (!white)
     {
         original.finished_halves = 0;
         return;
@@ -956,7 +982,7 @@ void NapalmGpu::updateHalves(const GpuPhoto & photo, const std::vector<cvl::Reto
         {
             left /= 2, top /= 2, right /= 2, bottom /= 2;
             m_colour.halfSize(i == 0 ? original.image.get() : original.halves[i - 1].get(), original.halves[i].get(),
-                m_camera_white.buffer.get(), {left, top, 0}, {right - left + 1, bottom - top + 1});
+                white, {left, top, 0}, {right - left + 1, bottom - top + 1});
         }
     }
 }
@@ -966,10 +992,11 @@ const napalm::Img & NapalmGpu::sourceImage(const GpuPhoto & photo, const RenderS
     const NapalmPhoto & original = static_cast<const NapalmPhoto &>(photo);
     if (setup.halvings == 0)
         return *original.image;
-    if (!std::ranges::equal(original.halves_white, std::span(m_camera_white.values).first(4)))
+    const UploadedBuffer & white = setup.local && setup.local->movesWhite() ? m_uncut_white : m_camera_white;
+    if (!std::ranges::equal(original.halves_white, std::span(white.values).first(4)))
     {
         original.finished_halves = 0;
-        std::ranges::copy_n(m_camera_white.values.begin(), 4, original.halves_white.begin());
+        std::ranges::copy_n(white.values.begin(), 4, original.halves_white.begin());
     }
     const size_t needed = size_t(setup.halvings);
     for (size_t & i = original.finished_halves; i < needed; ++i)
@@ -978,7 +1005,7 @@ const napalm::Img & NapalmGpu::sourceImage(const GpuPhoto & photo, const RenderS
         if (original.halves.size() == i)
             original.halves.push_back(createImage(napalm::IMG_CHANNEL_FORMAT_RGBA, napalm::DATA_TYPE_UNORM_INT16,
                 (larger.img_size.x + 1) / 2, (larger.img_size.y + 1) / 2));
-        m_colour.halfSize(&larger, original.halves[i].get(), m_camera_white.buffer.get());
+        m_colour.halfSize(&larger, original.halves[i].get(), white.buffer.get());
     }
     return *original.halves[needed - 1];
 }

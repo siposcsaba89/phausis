@@ -210,6 +210,7 @@
     "setting.angle": "Kiegyenesítés",
     "setting.turn": "Forgatás",
     "setting.spots": "Foltok",
+    "setting.local_adjustments": "Átmenetek",
     "choice.switch.on": "Be",
     "choice.switch.off": "Ki",
     "choice.white_balance_mode.as_shot": "Felvétel szerint",
@@ -240,6 +241,9 @@
     "action.add_spot": "Folt javítása",
     "action.change_spot": "Folt módosítása",
     "action.remove_spot": "Kör törlése",
+    "action.add_local_adjustment": "Átmenet hozzáadása",
+    "action.change_local_adjustment": "Átmenet módosítása",
+    "action.remove_local_adjustment": "Átmenet törlése",
     "action.external_change": "Külső módosítás",
 
     "save.waiting": "Mentés…",

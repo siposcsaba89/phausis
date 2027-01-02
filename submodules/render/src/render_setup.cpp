@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <numbers>
 
 #include <CVLight/light_base.h>
 #include <color/curve.h>
@@ -91,16 +93,86 @@ float roomAsShot(const model::PhotoInfo & photo)
     return photo.sensor.mosaic.pattern == color::MosaicInfo::PATTERN_LINEAR ? 1.0f : 1.0f / std::ranges::min(demosaicMultipliers(photo));
 }
 
-std::optional<LightSetup> lightOf(const model::EditState & state)
+LightSetup allLight(const model::EditState & state)
 {
     const auto share = [](float value) { return std::clamp(value / 100.0f, -1.0f, 1.0f); };
     const model::Tone & tone = state.tone;
-    const LightSetup light{share(tone.contrast), share(tone.highlights), share(tone.shadows), share(tone.whites),
+    return {share(tone.contrast), share(tone.highlights), share(tone.shadows), share(tone.whites),
         share(state.colour.vibrance), share(state.colour.saturation), std::exp2(tone.exposure)};
+}
+
+std::optional<LightSetup> lightOf(const model::EditState & state)
+{
+    const LightSetup light = allLight(state);
     const bool is_used = light.usesBase() || light.contrast != 0.0f || light.whites != 0.0f || light.vibrance != 0.0f ||
         light.saturation != 0.0f;
     return is_used ? std::optional(light) : std::nullopt;
 }
+
+/// A transition is at least as wide as an output pixel, so that its edge is smooth.
+void placeShape(Gradient & gradient, const model::LinearShape & shape, const Eigen::Vector2d & sensor, const Eigen::Affine2d & to_sensor)
+{
+    const Eigen::Vector2d start = Eigen::Vector2d(shape.start.x, shape.start.y).cwiseProduct(sensor);
+    const Eigen::Vector2d way = Eigen::Vector2d(shape.end.x, shape.end.y).cwiseProduct(sensor) - start;
+    Eigen::RowVector2d row = (way / way.squaredNorm()).transpose() * to_sensor.linear();
+    double first = way.dot(to_sensor.translation() - start) / way.squaredNorm();
+    if (const double steepest = row.norm(); steepest > 1.0)
+    {
+        row /= steepest;
+        first = 0.5 + (first - 0.5) / steepest;
+    }
+    gradient.place = {float(row.x()), float(row.y()), float(first)};
+}
+
+void placeShape(Gradient & gradient, const model::RadialShape & shape, const Eigen::Vector2d & sensor, const Eigen::Affine2d & to_sensor)
+{
+    const Eigen::Vector2d centre = Eigen::Vector2d(shape.centre.x, shape.centre.y).cwiseProduct(sensor);
+    const double angle = shape.angle * std::numbers::pi / 180.0;
+    Eigen::Matrix2d to_unit;
+    to_unit << std::cos(angle) / shape.radius_x, std::sin(angle) / shape.radius_x, -std::sin(angle) / shape.radius_y, std::cos(angle) / shape.radius_y;
+    to_unit /= sensor.x();
+    Eigen::Matrix2d linear = to_unit * to_sensor.linear();
+    Eigen::Vector2d first = to_unit * (to_sensor.translation() - centre);
+    const double width = std::max(double(shape.feather), linear.colwise().norm().maxCoeff());
+    linear /= width;
+    first /= width;
+    gradient.kind = shape.outside ? Gradient::Outside : Gradient::Radial;
+    gradient.place = {float(linear(0, 0)), float(linear(0, 1)), float(first.x()), float(linear(1, 0)), float(linear(1, 1)), float(first.y())};
+    gradient.inner = float((1.0 - width) / width);
+}
+
+std::optional<LocalSetup> localOf(const model::EditState & state, const Eigen::Vector2i & sensor, const Matrix & output_to_sensor)
+{
+    LocalSetup local{.light = allLight(state), .stops = state.tone.exposure};
+    Eigen::Affine2d to_sensor;
+    to_sensor.matrix() = Eigen::Map<const Eigen::Matrix<float, 3, 3, Eigen::RowMajor>>(output_to_sensor.data()).cast<double>();
+    for (const model::LocalAdjustment & adjustment : state.local_adjustments)
+    {
+        const model::LocalSettings & settings = adjustment.settings;
+        if (settings == model::LocalSettings())
+            continue;
+        Gradient gradient;
+        std::visit([&](const auto & shape) { placeShape(gradient, shape, sensor.cast<double>(), to_sensor); }, adjustment.shape);
+        gradient.added = {settings.exposure, settings.contrast / 100.0f, settings.highlights / 100.0f, settings.shadows / 100.0f,
+            settings.saturation / 100.0f};
+        local.gradients.push_back(gradient);
+    }
+    return local.gradients.empty() ? std::nullopt : std::optional(std::move(local));
+}
+}
+
+bool LocalSetup::usesBase() const
+{
+    return light.usesBase() || std::ranges::any_of(gradients, [](const Gradient & gradient) {
+        return gradient.added.highlights != 0.0f || gradient.added.shadows != 0.0f;
+    });
+}
+
+bool LocalSetup::movesWhite() const
+{
+    return std::ranges::any_of(gradients, [](const Gradient & gradient) {
+        return gradient.added.exposure != 0.0f || gradient.added.highlights != 0.0f;
+    });
 }
 
 RenderSetup prepareRender(const model::RenderRequest & request, const model::PhotoInfo & photo)
@@ -141,6 +213,16 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
         setup.look_table = toTable(*profile.look_table);
 
     setup.light = lightOf(*request.state);
+    setup.local = localOf(*request.state, geometry.sensor_size, setup.output_to_sensor);
+    if (setup.local)
+    {
+        const auto black_at = [&](float stops) {
+            user.color_params.exposure = stops;
+            return user.black();
+        };
+        setup.local->black_of_user = black_at(-std::numeric_limits<float>::infinity());
+        setup.local->black_of_profile = black_at(0.0f) - setup.local->black_of_user;
+    }
     if (profile.look)
     {
         setup.look_curve = profile.look->curve;
@@ -148,7 +230,7 @@ RenderSetup prepareRender(const model::RenderRequest & request, const model::Pho
     }
     else
         setup.tone_curve = profile.is_natural ? straightCurve() : standardCurve();
-    setup.user_curve = userCurve(request.state->tone.curve, profile.look || setup.light);
+    setup.user_curve = userCurve(request.state->tone.curve, profile.look || setup.light || setup.local);
     setup.pro_photo_to_output = toRows(user.T_Final_RGB);
     if (request.colours != color::OutputSpace::Srgb)
     {
@@ -206,13 +288,33 @@ WhiteSetup whiteSetup(const RenderSetup & setup, const std::array<float, 3> & ph
 
 std::vector<float> lightNumbers(const RenderSetup & setup, float headroom)
 {
-    if (!setup.light)
+    if (!setup.light && !setup.local)
         return {};
-    const LightSetup & light = *setup.light;
+    const LightSetup light = setup.light.value_or(LightSetup());
     const float blown = std::clamp((setup.blown - setup.black) / (1.0f - setup.black), 1.0f / MAX_WHITES_GAIN, 1.0f);
     return {light.shadows * (light.shadows > 0.0f ? 1.2f : 0.7f), light.highlights * (light.highlights > 0.0f ? 1.2f : 1.86f),
         std::exp2(0.7f * light.contrast), light.whites * (light.whites > 0.0f ? 0.2f : 0.3f), light.saturation,
         light.vibrance, std::cbrt(headroom), std::cbrt(blown)};
+}
+
+std::vector<float> localNumbers(const RenderSetup & setup, const std::array<float, 3> & photo_scales, float limit)
+{
+    if (!setup.local)
+        return {};
+    const LocalSetup & local = *setup.local;
+    const LightSetup & light = local.light;
+    std::vector<float> numbers{float(local.gradients.size()), limit, setup.blown / std::exp2(local.stops), local.stops, local.black_of_user,
+        local.black_of_profile, photoHeadroom(setup, photo_scales), setup.keeps_hue ? 1.0f : 0.0f, light.contrast, light.highlights, light.shadows,
+        light.whites, light.saturation, setup.light ? 1.0f : 0.0f};
+    for (const Gradient & gradient : local.gradients)
+    {
+        const model::LocalSettings & added = gradient.added;
+        numbers.push_back(float(gradient.kind));
+        numbers.insert(numbers.end(), gradient.place.begin(), gradient.place.end());
+        for (const float value : {gradient.inner, added.exposure, added.contrast, added.highlights, added.shadows, added.saturation})
+            numbers.push_back(value);
+    }
+    return numbers;
 }
 
 std::array<float, 3> baseScales(const std::array<float, 3> & multipliers, const std::array<float, 3> & photo_scales)

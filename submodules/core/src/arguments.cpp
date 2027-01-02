@@ -1,6 +1,7 @@
 #include "arguments.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -8,6 +9,7 @@
 #include <limits>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -18,6 +20,8 @@ namespace core
 namespace
 {
 const size_t MAX_NAME_IN_MESSAGE = 50;
+const std::array LINEAR_FIELDS{"start_x", "start_y", "end_x", "end_y"};
+const std::array RADIAL_FIELDS{"x", "y", "radius_x", "radius_y", "angle", "feather"};
 const double LARGEST_WHOLE_NUMBER = 9007199254740992.0; // from here on a double skips whole numbers
 
 std::unexpected<model::Error> invalid(std::string message)
@@ -199,6 +203,52 @@ ArgumentInfo spotArgument()
     return spot;
 }
 
+/// A field that is missing or belongs to the other shape becomes a number that the rules reject.
+model::LocalAdjustments toLocalAdjustments(const Value & value)
+{
+    model::LocalAdjustments adjustments;
+    for (const Value & item : std::get<Value::List>(value.data))
+    {
+        const bool is_linear = std::get<std::string>(item.find("shape")->data) == "linear";
+        const auto has_any = [&](const auto & names) { return std::ranges::any_of(names, [&](const char * name) { return item.find(name); }); };
+        const bool is_mixed = is_linear ? has_any(RADIAL_FIELDS) || item.find("outside") : has_any(LINEAR_FIELDS);
+        const auto number = [&](std::string_view name) {
+            const Value * found = item.find(name);
+            return found && !is_mixed ? toFloat(*toNumber(*found)) : std::numeric_limits<float>::quiet_NaN();
+        };
+        model::LocalAdjustment adjustment;
+        if (is_linear)
+            adjustment.shape = model::LinearShape{{number("start_x"), number("start_y")}, {number("end_x"), number("end_y")}};
+        else
+        {
+            const Value * outside = item.find("outside");
+            adjustment.shape = model::RadialShape{{number("x"), number("y")}, number("radius_x"), number("radius_y"), number("angle"),
+                number("feather"), outside && std::get<bool>(outside->data)};
+        }
+        for (const LocalSetting & setting : localSettings())
+            if (const Value * found = item.find(findParam(setting.param)->name))
+                adjustment.settings.*setting.field = toFloat(*toNumber(*found));
+        adjustments.push_back(std::move(adjustment));
+    }
+    return adjustments;
+}
+
+ArgumentInfo localAdjustmentArgument()
+{
+    ArgumentInfo adjustment{"", "", ArgumentType::Object};
+    ArgumentInfo shape{"shape", "linear needs start_x, start_y, end_x and end_y, radial needs x, y, radius_x, radius_y, angle and feather"};
+    shape.allowed = {"linear", "radial"};
+    adjustment.content.push_back(std::move(shape));
+    for (const auto & names : {std::span<const char * const>(LINEAR_FIELDS), std::span<const char * const>(RADIAL_FIELDS)})
+        for (const char * name : names)
+            adjustment.content.push_back({name, "", ArgumentType::Number, false});
+    adjustment.content.push_back({"outside", "true works outside of the ellipse", ArgumentType::Boolean, false});
+    for (const LocalSetting & setting : localSettings())
+        adjustment.content.push_back({std::string(findParam(setting.param)->name), "", ArgumentType::Number, false, setting.range.min,
+            setting.range.max});
+    return adjustment;
+}
+
 model::ParamValue toParamValue(ParamType type, const Value & value)
 {
     switch (type)
@@ -210,6 +260,7 @@ model::ParamValue toParamValue(ParamType type, const Value & value)
     case ParamType::Crop: return toCrop(value);
     case ParamType::Switch: return std::get<bool>(value.data);
     case ParamType::Spots: return toSpots(value);
+    case ParamType::LocalAdjustments: return toLocalAdjustments(value);
     }
     std::unreachable();
 }
@@ -237,6 +288,10 @@ ArgumentInfo valueArgument(const ParamInfo & info)
     case ParamType::Spots:
         result.type = ArgumentType::List;
         result.content = {spotArgument()};
+        break;
+    case ParamType::LocalAdjustments:
+        result.type = ArgumentType::List;
+        result.content = {localAdjustmentArgument()};
         break;
     case ParamType::Crop:
         result.type = ArgumentType::Object;
@@ -387,6 +442,23 @@ ArgumentInfo patchArgument(std::string name, std::string description)
     return result;
 }
 
+Value::Object toValue(const model::LocalAdjustment & adjustment)
+{
+    Value::Object result;
+    if (const auto * linear = std::get_if<model::LinearShape>(&adjustment.shape))
+        result = {{"shape", "linear"}, {"start_x", linear->start.x}, {"start_y", linear->start.y}, {"end_x", linear->end.x},
+            {"end_y", linear->end.y}};
+    else
+    {
+        const auto & radial = std::get<model::RadialShape>(adjustment.shape);
+        result = {{"shape", "radial"}, {"x", radial.centre.x}, {"y", radial.centre.y}, {"radius_x", radial.radius_x},
+            {"radius_y", radial.radius_y}, {"angle", radial.angle}, {"feather", radial.feather}, {"outside", radial.outside}};
+    }
+    for (const LocalSetting & setting : localSettings())
+        result.push_back({std::string(findParam(setting.param)->name), adjustment.settings.*setting.field});
+    return result;
+}
+
 Value toValue(const model::ParamValue & value)
 {
     return std::visit([]<typename T>(const T & v) -> Value {
@@ -406,6 +478,13 @@ Value toValue(const model::ParamValue & value)
                 spots.push_back(Value::Object{{"x", spot.centre.x}, {"y", spot.centre.y}, {"radius", spot.radius},
                     {"source_x", spot.source.x}, {"source_y", spot.source.y}, {"own_source", spot.own_source}});
             return spots;
+        }
+        else if constexpr (std::is_same_v<T, model::LocalAdjustments>)
+        {
+            Value::List adjustments;
+            for (const model::LocalAdjustment & adjustment : v)
+                adjustments.push_back(toValue(adjustment));
+            return adjustments;
         }
         else
             return v;

@@ -53,6 +53,8 @@ public:
     bool isSameImage(uint64_t revision) const;
     /// False when a spot was added, changed or removed since, so their numbers are not valid now.
     bool hasSameSpots(uint64_t revision) const;
+    /// The same for the gradients.
+    bool hasSameLocalAdjustments(uint64_t revision) const;
     color::Geometry geometry() const;
     /// The part of the sensor that the photo shows without a crop.
     model::Size sensorSize() const;
@@ -115,6 +117,8 @@ private:
     color::Geometry m_geometry;
     uint64_t m_spots_revision; /// the first one with the current spots
     model::Spots m_spots;
+    uint64_t m_local_adjustments_revision; /// the first one with the current gradients
+    model::LocalAdjustments m_local_adjustments;
     size_t m_open_sessions = 0;
     bool m_read_only = false;
     std::function<void(DocumentChange)> m_listener;

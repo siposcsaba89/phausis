@@ -85,6 +85,8 @@ model::Result<void> checkRequest(const model::RenderRequest & request)
         return invalid("the crop, the angle or the turn is not usable");
     if (const auto spots = checkSpots(request.state->spots); !spots)
         return spots;
+    if (const auto adjustments = checkLocalAdjustments(request.state->local_adjustments); !adjustments)
+        return adjustments;
     if (!isSideOfImage(request.region.x, request.region.width) || !isSideOfImage(request.region.y, request.region.height))
         return invalid("the region must be inside the image, from 0 to 1, and not empty");
     const auto [width, height] = request.output_size;
@@ -106,6 +108,36 @@ model::Result<void> checkSpots(const model::Spots & spots)
                 spot.radius > 0.0f && spot.radius <= model::Spot::MAX_RADIUS;
         }))
         return invalid("a spot is not usable");
+    return {};
+}
+
+model::Result<void> checkLocalAdjustments(const model::LocalAdjustments & adjustments)
+{
+    if (adjustments.size() > model::LocalAdjustment::MAX_COUNT)
+        return invalid("there are too many gradients");
+    using model::LocalAdjustment;
+    const auto isFinite = [](auto... values) { return (std::isfinite(values) && ...); };
+    const auto isPosition = [](model::Point point) {
+        return point.x >= LocalAdjustment::MIN_POSITION && point.x <= LocalAdjustment::MAX_POSITION &&
+            point.y >= LocalAdjustment::MIN_POSITION && point.y <= LocalAdjustment::MAX_POSITION;
+    };
+    const auto isRadius = [](float radius) { return radius >= LocalAdjustment::MIN_RADIUS && radius <= LocalAdjustment::MAX_RADIUS; };
+    for (const model::LocalAdjustment & adjustment : adjustments)
+    {
+        const model::LocalSettings & settings = adjustment.settings;
+        bool is_usable = isFinite(settings.exposure, settings.contrast, settings.highlights, settings.shadows, settings.saturation);
+        if (const auto * linear = std::get_if<model::LinearShape>(&adjustment.shape))
+            is_usable &= isPosition(linear->start) && isPosition(linear->end) &&
+                std::hypot(linear->end.x - linear->start.x, linear->end.y - linear->start.y) >= LocalAdjustment::MIN_LENGTH;
+        else
+        {
+            const auto & radial = std::get<model::RadialShape>(adjustment.shape);
+            is_usable &= isPosition(radial.centre) && isRadius(radial.radius_x) && isRadius(radial.radius_y) &&
+                std::isfinite(radial.angle) && isShare(radial.feather);
+        }
+        if (!is_usable)
+            return invalid("a gradient is not usable");
+    }
     return {};
 }
 

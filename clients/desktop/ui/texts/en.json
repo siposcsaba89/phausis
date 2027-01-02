@@ -211,6 +211,7 @@
     "setting.angle": "Straighten",
     "setting.turn": "Turn",
     "setting.spots": "Spots",
+    "setting.local_adjustments": "Gradients",
     "choice.switch.on": "On",
     "choice.switch.off": "Off",
     "choice.white_balance_mode.as_shot": "As shot",
@@ -241,6 +242,9 @@
     "action.add_spot": "Repair spot",
     "action.change_spot": "Change spot",
     "action.remove_spot": "Remove circle",
+    "action.add_local_adjustment": "Add gradient",
+    "action.change_local_adjustment": "Change gradient",
+    "action.remove_local_adjustment": "Remove gradient",
     "action.external_change": "External change",
 
     "save.waiting": "Saving…",
