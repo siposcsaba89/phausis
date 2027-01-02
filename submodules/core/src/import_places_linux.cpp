@@ -9,9 +9,11 @@
 #include <functional>
 #include <linux/netlink.h>
 #include <memory>
+#include <network_camera.h>
 #include <optional>
 #include <poll.h>
 #include <set>
+#include <sockets.h>
 #include <spawn.h>
 #include <sstream>
 #include <string>
@@ -295,6 +297,6 @@ std::set<fs::path> camerasOnUsb(const fs::path & system)
 
 std::shared_ptr<ImportPlaces> systemImportPlaces()
 {
-    return std::make_shared<LinuxPlaces>();
+    return withNetworkCameras(std::make_shared<LinuxPlaces>(), net::computerName());
 }
 }

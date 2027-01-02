@@ -175,7 +175,7 @@ model::Result<ImportPlace> findCamera(const std::vector<ImportPlace> & places, s
         }
     if (cameras.empty())
         return std::unexpected(model::Error{model::ErrorCode::NotFound, "no camera is connected. It must be switched on. On the cable, Wi-Fi in "
-            "the camera must be off. Over Wi-Fi, which works on Windows with a Canon camera, it must be on the network of this computer "
+            "the camera must be off. Over Wi-Fi, which works with a Canon camera, it must be on the network of this computer "
             "with its function \"Remote control (EOS Utility)\""});
     if (name.empty() && cameras.size() == 1)
         return cameras.front();

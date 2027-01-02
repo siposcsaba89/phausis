@@ -5,8 +5,8 @@
 #include <Windows.h>
 #include <cfgmgr32.h>
 #include <format>
-#include <future>
 #include <network_camera.h>
+#include <sockets.h>
 #include <system_error>
 #include <utility>
 #include "camera_windows.h"
@@ -91,15 +91,12 @@ class WindowsPlaces final : public ImportPlaces
 public:
     model::Result<std::vector<ImportPlace>> list() override
     {
-        std::future<std::vector<ImportPlace>> search = std::async(std::launch::async, listNetworkCameras);
         auto places = listCameras();
         std::vector<ImportPlace> cards = listCards();
-        std::vector<ImportPlace> on_network = search.get();
-        if (!places && !(cards.empty() && on_network.empty()))
+        if (!places && !cards.empty())
             places.emplace();
         if (!places)
             return places;
-        model::append(*places, std::move(on_network));
         model::append(*places, std::move(cards));
         makeNamesDifferent(*places);
         return places;
@@ -107,28 +104,18 @@ public:
 
     std::shared_ptr<void> watch(std::function<void()> changed) override
     {
-        return std::make_shared<Watches>(std::move(changed));
+        return std::make_shared<Watch>(std::move(changed));
     }
 
     std::shared_ptr<CameraDevice> open(const ImportPlace & camera) override
     {
-        return isNetworkCamera(camera.camera) ? networkCamera(camera.camera) : cameraDevice(camera.camera);
+        return cameraDevice(camera.camera);
     }
-
-    std::chrono::seconds searchTime() const override { return networkSearchTime(); }
-private:
-    struct Watches
-    {
-        explicit Watches(std::function<void()> changed) : on_cable(changed), on_network(watchNetworkCameras(changed)) {}
-
-        Watch on_cable;
-        std::shared_ptr<void> on_network;
-    };
 };
 }
 
 std::shared_ptr<ImportPlaces> systemImportPlaces()
 {
-    return std::make_shared<WindowsPlaces>();
+    return withNetworkCameras(std::make_shared<WindowsPlaces>(), net::computerName());
 }
 }

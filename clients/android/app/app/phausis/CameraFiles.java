@@ -13,6 +13,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.provider.Settings;
 import android.system.OsConstants;
 import android.util.Base64;
 import android.util.Log;
@@ -45,6 +46,11 @@ public class CameraFiles {
     }
 
     public native void connect();
+
+    /** For a camera on Wi-Fi, which remembers the devices its owner allowed. */
+    public String deviceName() {
+        return Settings.Secure.getString(resolver, Settings.Secure.ANDROID_ID);
+    }
 
     /** The name for the user and the camera. */
     String pathOf(Uri tree) {

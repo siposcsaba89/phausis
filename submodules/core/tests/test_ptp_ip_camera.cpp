@@ -1,9 +1,7 @@
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <WinSock2.h>
-#include <WS2tcpip.h>
 #include <atomic>
 #include <cstring>
+#include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <regex>
@@ -12,10 +10,13 @@
 #include <thread>
 #include <vector>
 #include <gtest/gtest.h>
-#include <network_camera.h>
+#include <ptp_ip_camera.h>
+#include <sockets.h>
 
 namespace
 {
+using core::net::TcpConnection;
+
 const uint32_t CARD = 0x00020001, FOLDER = 0x10, PHOTO = 0x11, MISSING = 0x12;
 const size_t PIECE = 30000;
 
@@ -50,69 +51,47 @@ class AnsweringCamera
 public:
     AnsweringCamera()
     {
-        WSADATA data;
-        WSAStartup(MAKEWORD(2, 2), &data);
         for (size_t i = 0; i < 100'000; ++i)
             photo += char('a' + i % 23);
-        m_door = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        sockaddr_in address{};
-        address.sin_family = AF_INET;
-        inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);
-        bind(m_door, reinterpret_cast<const sockaddr *>(&address), sizeof(address));
-        listen(m_door, 4);
-        int size = sizeof(address);
-        getsockname(m_door, reinterpret_cast<sockaddr *>(&address), &size);
-        port = ntohs(address.sin_port);
         m_thread = std::thread([this] {
-            for (SOCKET command; (command = accept(m_door, nullptr, nullptr)) != INVALID_SOCKET; closesocket(command))
+            for (TcpConnection command; m_door.accept(command); command.close())
                 serve(command);
         });
     }
     ~AnsweringCamera()
     {
-        closesocket(m_door);
+        m_door.close();
         m_thread.join();
     }
 
-    uint16_t port = 0;
+    core::net::Address address() const { return m_door.address(); }
+
     std::string photo;
     std::atomic<int> connections = 0;
     std::atomic<int> descriptions = 0;
     std::atomic<int> refusals = 0; /// so many connections are closed at once
     std::atomic<int> closed_sessions = 0;
 private:
-    static bool receive(SOCKET from, std::string & data, size_t size)
+    static bool readPacket(TcpConnection & from, uint32_t & type, std::string & body)
     {
-        data.resize(size);
-        for (size_t got = 0; got < size;)
-        {
-            const int count = recv(from, data.data() + got, int(size - got), 0);
-            if (count <= 0)
-                return false;
-            got += size_t(count);
-        }
-        return true;
-    }
-
-    static bool readPacket(SOCKET from, uint32_t & type, std::string & body)
-    {
-        std::string head;
-        if (!receive(from, head, 8))
+        std::string head(8, '\0');
+        if (!from.receive(head))
             return false;
         type = numberAt<uint32_t>(head, 4);
-        return receive(from, body, numberAt<uint32_t>(head, 0) - 8);
+        body.resize(numberAt<uint32_t>(head, 0) - 8);
+        return from.receive(body);
     }
 
-    static void sendPacket(SOCKET to, uint32_t type, const std::string & body)
+    static void sendPacket(TcpConnection & to, uint32_t type, const std::string & body)
     {
         std::string packet;
         put(packet, uint32_t(body.size() + 8));
         put(packet, type);
         packet += body;
-        send(to, packet.data(), int(packet.size()), 0);
+        to.send(packet);
     }
 
-    void serve(SOCKET command)
+    void serve(TcpConnection & command)
     {
         if (refusals > 0)
         {
@@ -129,16 +108,15 @@ private:
         welcome += std::string(16, 'g') + text("EOS").substr(1);
         put(welcome, uint32_t(0x00010000));
         sendPacket(command, 2, welcome);
-        const SOCKET events = accept(m_door, nullptr, nullptr);
-        if (readPacket(events, type, body) && type == 3 && numberAt<uint32_t>(body, 0) == 7)
+        TcpConnection events;
+        if (m_door.accept(events) && readPacket(events, type, body) && type == 3 && numberAt<uint32_t>(body, 0) == 7)
             sendPacket(events, 4, {});
         while (readPacket(command, type, body) && type == 6)
             answer(command, numberAt<uint16_t>(body, 4), numberAt<uint32_t>(body, 6), numberAt<uint32_t>(body, 10),
                 numberAt<uint32_t>(body, 18));
-        closesocket(events);
     }
 
-    void answer(SOCKET command, uint16_t operation, uint32_t transaction, uint32_t first, uint32_t third)
+    void answer(TcpConnection & command, uint16_t operation, uint32_t transaction, uint32_t first, uint32_t third)
     {
         std::string data;
         uint16_t code = 0x2001;
@@ -189,7 +167,7 @@ private:
         sendPacket(command, 7, response);
     }
 
-    SOCKET m_door = INVALID_SOCKET;
+    core::net::TcpListener m_door;
     std::thread m_thread;
 };
 
@@ -207,12 +185,13 @@ std::string readAll(core::CameraDevice & device)
 }
 }
 
-TEST(NetworkCamera, ListsAndReadsAFileThatComesInPieces)
+TEST(PtpIpCamera, ListsAndReadsAFileThatComesInPieces)
 {
     AnsweringCamera camera;
+    std::vector<bool> told;
     const std::string card = "00020001", folder = "00020001/00000010", photo = "00020001/00000011";
     {
-        const auto device = core::networkCamera("127.0.0.1", camera.port);
+        const auto device = core::ptpIpCamera({.camera = camera.address(), .on_connection = [&](bool is_on) { told.push_back(is_on); }});
         ASSERT_EQ(device->open(), 0u);
         std::vector<std::string> ids;
         EXPECT_EQ(device->list({}, ids), 0u);
@@ -265,13 +244,15 @@ TEST(NetworkCamera, ListsAndReadsAFileThatComesInPieces)
         EXPECT_EQ(camera.closed_sessions, 0);
     }
     EXPECT_EQ(camera.closed_sessions, 1);
+    EXPECT_EQ(told, (std::vector<bool>{true, false, true, false})) << "one end for each start";
 }
 
-TEST(NetworkCamera, RemembersTheFilesUntilTheCardIsAnother)
+TEST(PtpIpCamera, RemembersTheFilesUntilTheCardIsAnother)
 {
     AnsweringCamera camera;
+    const auto memory = std::make_shared<core::CameraMemory>();
     const auto sizeOfPhoto = [&] {
-        const auto device = core::networkCamera("127.0.0.1", camera.port);
+        const auto device = core::ptpIpCamera({.camera = camera.address(), .memory = memory});
         EXPECT_EQ(device->open(), 0u);
         core::CameraObject folder, photo;
         for (int i = 0; i < 3; ++i)
@@ -292,9 +273,9 @@ TEST(NetworkCamera, RemembersTheFilesUntilTheCardIsAnother)
 }
 
 /// The photos on the camera are perhaps the only ones, so the code that talks to it must not even know an operation that changes them.
-TEST(NetworkCamera, KnowsOnlyOperationsThatRead)
+TEST(PtpIpCamera, KnowsOnlyOperationsThatRead)
 {
-    std::ifstream file(std::filesystem::path(CORE_SOURCES) / "network_camera.cpp", std::ios::binary);
+    std::ifstream file(std::filesystem::path(CORE_SOURCES) / "ptp_ip_camera.cpp", std::ios::binary);
     const std::string code(std::istreambuf_iterator<char>(file), {});
     ASSERT_FALSE(code.empty());
     const std::set<std::string> allowed = {"0x1002", "0x1003", "0x1004", "0x1005", "0x1007", "0x1008", "0x1009", "0x100A"};

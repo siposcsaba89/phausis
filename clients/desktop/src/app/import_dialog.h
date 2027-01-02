@@ -120,6 +120,7 @@ private:
     void openRow(size_t row);
     void choose(const ChooseFolder & dialog, const std::filesystem::path & start, std::function<void(std::filesystem::path)> chosen);
     bool canFindPlaces() const;
+    bool canFindAllPlaces() const;
     void mark(bool imported);
     void readCollection();
     void start();

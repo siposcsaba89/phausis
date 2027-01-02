@@ -77,6 +77,8 @@ add_library(${PROJECT_NAME} STATIC
     src/command_support.cpp
     src/command_support.h
     src/commands.cpp
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/device_search.cpp>
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/device_search.h>
     src/document.cpp
     src/drive_copy.cpp
     src/drive_copy.h
@@ -134,8 +136,8 @@ add_library(${PROJECT_NAME} STATIC
     src/looks.cpp
     src/main_queue.cpp
     src/main_queue.h
-    $<$<PLATFORM_ID:Windows>:src/network_camera.cpp>
-    $<$<PLATFORM_ID:Windows>:src/network_camera.h>
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/network_camera.cpp>
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/network_camera.h>
     src/parallel.cpp
     src/param_list.cpp
     src/photo_catalogue.cpp
@@ -153,6 +155,8 @@ add_library(${PROJECT_NAME} STATIC
     src/preset_commands.cpp
     src/preset_commands.h
     src/presets.cpp
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/ptp_ip_camera.cpp>
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/ptp_ip_camera.h>
     src/recycle_bin.h
     $<$<PLATFORM_ID:Windows>:src/recycle_bin_windows.cpp>
     $<$<PLATFORM_ID:Linux>:src/recycle_bin_linux.cpp>
@@ -161,6 +165,11 @@ add_library(${PROJECT_NAME} STATIC
     src/renaming.cpp
     src/search_commands.cpp
     src/search_commands.h
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/socket_calls.h>
+    $<$<PLATFORM_ID:Linux,Android>:src/socket_calls_posix.cpp>
+    $<$<PLATFORM_ID:Windows>:src/socket_calls_windows.cpp>
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/sockets.cpp>
+    $<$<PLATFORM_ID:Windows,Linux,Android>:src/sockets.h>
     src/source_thread.cpp
     src/source_thread.h
     src/spot_commands.cpp
@@ -226,6 +235,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_camera.cpp
         tests/test_command_list.cpp
         tests/test_commands.cpp
+        $<$<PLATFORM_ID:Windows,Linux,Android>:tests/test_device_search.cpp>
         tests/test_document.cpp
         tests/test_edit_files.cpp
         tests/test_edit_rules.cpp
@@ -241,7 +251,6 @@ if (BUILD_UNIT_TESTS)
         tests/test_jpeg_photos.cpp
         tests/test_local_time.cpp
         tests/test_looks.cpp
-        $<$<PLATFORM_ID:Windows>:tests/test_network_camera.cpp>
         tests/test_param_list.cpp
         tests/test_photo_changes.cpp
         tests/test_photo_names.cpp
@@ -249,6 +258,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_photo_search.cpp
         tests/test_picture_tools.cpp
         tests/test_presets.cpp
+        $<$<PLATFORM_ID:Windows,Linux,Android>:tests/test_ptp_ip_camera.cpp>
         tests/test_saving.cpp
         tests/test_spots.cpp
         tests/test_threads.cpp

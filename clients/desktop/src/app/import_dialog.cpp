@@ -262,11 +262,11 @@ void ImportDialog::takePlaces(const std::vector<core::ImportPlace> & places)
     const bool has_new = std::ranges::any_of(places, [&](const core::ImportPlace & place) { return !std::ranges::contains(m_places, place); });
     if (has_new && !m_notice.isShown() && m_ended && isPlain(*m_ended))
         m_ended.reset();
-    m_places = places;
+    const std::vector<core::ImportPlace> before = std::exchange(m_places, places);
     if (isAsking() && !m_question.is_answered)
     {
         const std::optional<core::ImportPlace> & chosen = m_question.place;
-        const bool is_gone = chosen && !chosen->camera.empty() && !std::ranges::contains(m_places, *chosen);
+        const bool is_gone = chosen && !chosen->camera.empty() && std::ranges::contains(before, *chosen) && !std::ranges::contains(m_places, *chosen);
         if (is_gone)
         {
             stopList();
@@ -290,7 +290,7 @@ void ImportDialog::choosePlace(core::ImportPlace place)
 void ImportDialog::useSource(const fs::path & folder)
 {
     const core::ImportPlace place = core::chosenPlace(m_workspace.services(), folder);
-    if (!canFindPlaces())
+    if (!canFindAllPlaces())
         m_last_chosen = place;
     choosePlace(place);
 }
@@ -299,6 +299,12 @@ bool ImportDialog::canFindPlaces() const
 {
     const auto & places = m_workspace.services().places;
     return places && places->canFind();
+}
+
+bool ImportDialog::canFindAllPlaces() const
+{
+    const auto & places = m_workspace.services().places;
+    return places && places->canFindAll();
 }
 
 void ImportDialog::stopList()
@@ -467,7 +473,7 @@ DialogField ImportDialog::describeSource(const Texts & texts)
         .list = [this, &texts] { return sources(texts); }};
     if (!m_question.place)
     {
-        field.note = texts(!canFindPlaces() ? "import.no_places_note" : m_search_end ? "import.searching" : "import.no_source_note");
+        field.note = texts(m_search_end ? "import.searching" : canFindAllPlaces() ? "import.no_source_note" : "import.no_places_note");
         if (canFindPlaces() && !m_search_end)
         {
             field.button = texts("import.search_again");
@@ -681,7 +687,7 @@ std::vector<MenuItem> ImportDialog::sources(const Texts & texts)
             .is_chosen = m_question.place == place});
     if (m_question.place && !std::ranges::contains(m_places, *m_question.place))
         items.push_back({.label = m_question.place->name, .action = [] {}, .is_chosen = true});
-    items.push_back({.label = texts(canFindPlaces() ? "import.choose_folder" : "import.choose_place"),
+    items.push_back({.label = texts(canFindAllPlaces() ? "import.choose_folder" : "import.choose_place"),
         .action = [this] {
             choose(m_shared.choose_source, m_question.place ? m_question.place->folder : fs::path(),
                 [this](const fs::path & folder) { useSource(folder); });

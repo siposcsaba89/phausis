@@ -91,7 +91,13 @@ Not tried yet: a camera that switches itself off, and the same card in a reader.
 
 ## The camera over Wi-Fi
 
-Asked for by the owner on 2027-01-02. Built for Windows in `network_camera.cpp`. The owner has imported with it from the 77D.
+Asked for by the owner on 2027-01-02. For Windows, Linux and Android. The owner has imported with it from the 77D on
+Windows, before the code was divided into these parts:
+
+- `sockets`: connections, the same on every system. `socket_calls` has what differs.
+- `device_search`: finds devices of any kind with SSDP.
+- `ptp_ip_camera`: a `CameraDevice` that speaks PTP/IP, of any maker, only with operations that read.
+- `network_camera`: what is special about Canon. `withNetworkCameras()` adds these cameras to the places of any system.
 
 Tried with the 77D on that day, through the hotspot of a phone, with a script outside the program:
 
@@ -115,7 +121,25 @@ Tried with the 77D on that day, through the hotspot of a phone, with a script ou
   the card can be another one: the camera makes the handles from the numbers of the files.
 
 Not measured yet: how fast the remembered list comes back with the real camera. Not tried yet: a network at home, a camera that was paired with another id, whether one operation of
-Canon gives the whole list faster. Linux is open.
+Canon gives the whole list faster, and Linux and Android with the real camera. The tests of the parts pass on Linux. For Android only our own
+code was compiled.
+
+On Android:
+
+- The app needs the permission `INTERNET`. Without `CHANGE_WIFI_MULTICAST_STATE` it does not hear a camera that announces itself or says
+  goodbye, only the answers to its own questions. This saves energy.
+- Android does not tell which devices are near, so only the group is asked until a camera is known.
+- An app for Android 17 (API 37) probably has to ask the user before it may use the local network. To check before the target is raised.
+
+Other makers, from what others have found out (2027-01-02), nothing tried:
+
+| Maker | Way | State |
+|---|---|---|
+| Panasonic | UPnP list and HTTP, also raw files of some models | Possible with reading only |
+| Olympus, OM System | HTTP at a fixed address in the own network of the camera | Possible. Raw files are not confirmed, and perhaps the mode of the camera has to be changed |
+| Sony | PTP/IP, announces itself | The camera accepts only an id that was set over the cable or by the program of Sony |
+| Fujifilm | Own form of PTP/IP | Needs settings written to the camera, and some models give no raw files |
+| Nikon | PTP/IP | How to find it and to pair with it is not known |
 
 ## Structure
 

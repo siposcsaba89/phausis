@@ -14,6 +14,7 @@
 #include <core/file_system.h>
 #include <core/local_time.h>
 #include <java_call.h>
+#include <network_camera.h>
 #include <unistd.h>
 
 namespace fs = std::filesystem;
@@ -41,6 +42,7 @@ struct Java
     jmethodID list = nullptr;
     jmethodID open = nullptr;
     jmethodID is_there = nullptr;
+    jmethodID device_name = nullptr;
 };
 Java java;
 
@@ -193,6 +195,16 @@ private:
     std::atomic<bool> m_is_cancelled = false;
 };
 
+/// The same until the device is set back. Another app gets another one.
+std::string deviceName()
+{
+    const Call call;
+    if (!call || !java.files)
+        return {};
+    const auto name = static_cast<jstring>(call->CallObjectMethod(java.files, java.device_name));
+    return call.failed() || !name ? std::string() : toText(call, name);
+}
+
 class CameraPlaces final : public core::ImportPlaces
 {
 public:
@@ -217,7 +229,7 @@ public:
 
 std::shared_ptr<core::ImportPlaces> cameraPlaces()
 {
-    return std::make_shared<CameraPlaces>();
+    return core::withNetworkCameras(std::make_shared<CameraPlaces>(), deviceName());
 }
 }
 
@@ -228,6 +240,7 @@ extern "C" JNIEXPORT void JNICALL Java_app_phausis_CameraFiles_connect(JNIEnv * 
     java.list = environment->GetMethodID(type, "list", "(Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/Object;");
     java.open = environment->GetMethodID(type, "open", "(Ljava/lang/String;Ljava/lang/String;Z)I");
     java.is_there = environment->GetMethodID(type, "isThere", "(Ljava/lang/String;)Z");
+    java.device_name = environment->GetMethodID(type, "deviceName", "()Ljava/lang/String;");
     environment->GetJavaVM(&picked::javaMachine());
     java.files = environment->NewGlobalRef(files);
 }
