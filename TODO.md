@@ -1,6 +1,6 @@
 # TODO
 
-State of the work on branch `devel`, December 2026. For a new computer read "Setting up another machine".
+State of the work on branch `devel`, January 2027. For a new computer read "Setting up another machine".
 
 ## Setting up another machine
 
@@ -38,12 +38,15 @@ State of the work on branch `devel`, December 2026. For a new computer read "Set
 The packages and their state are in `docs/work-packages.md`, those of Android in `docs/android-plan.md` (steps) and `docs/two-layouts-plan.md` (T and P).
 The list below has what is not in a plan.
 
-**Where the work stands (2026-12-30).** Beta 3 is released, and the source is open.
+**Where the work stands (2027-01-02).** Beta 4 is released, and the source is open.
+- Done for the next version, with its text in `release/notes/1.0.0-beta.5.md`: linear and radial gradients (`docs/local-adjustments-plan.md`), and the import from a Canon
+  camera over Wi-Fi.
+- To try with gradients: the handles on a tablet, the speed on the GTX 1080, and `export_start` with a gradient.
+- Ending the drag of a spot can undo a spot that was added or removed meanwhile, for example over MCP. `commitLocalAdjustment()` shows how to avoid it.
 - Tried by the owner on Android: the touch gallery and the large view on the tablet, an external monitor with the tablet and the Galaxy S25, sharing, and an export with
   the screen off (tablet, all photos were there). The backup was tried only on the emulator, not on a device yet.
 - Tried by the owner on Windows: the import, and the removal with "delete settings"; the edits stay. Beta 3 was installed and works.
-- Done for the next version: reading the folder again, exports in the background, and the import from a camera on Android, which still needs a try with
-  a real one. Next: a faster export on tablets. See "Longer term".
+- The import from a camera on Android still needs a try with a real one. Next: a faster export on tablets. See "Longer term".
 - After that, in this order: the curves of calibrated screens (M3 of `docs/colour-output-plan.md`), stars in XMP files, then K7, K8 and the rest of K5.
 - Less work for noise reduction on slow devices, and the gain of the smaller moving pictures on the S10e, are still open.
 - Learned demosaic and noise reduction: a small network was tried outside the program. State, faults and next steps: `docs/learned-demosaic-plan.md`.
@@ -108,7 +111,7 @@ The first three points are part of `docs/colour-correctness-plan.md` (K1, K4 and
   the stars given here. Change only the stars and keep everything else in the file. Decide what to do with both names, `IMG_1234.xmp` (Lightroom) and
   `IMG_1234.CR2.xmp` (darktable). It writes files of other programs, so it needs tests and a review. Ask the test photographers whether they need it.
   The edits stay in our own JSON file, because no other program could use them.
-- Merge the working branches of the submodules, `linear-noise` of CVLight and `older-phones` of napalm, into their main branches.
+- Merge the working branches of the submodules, `local-adjustments` of CVLight and `older-phones` of napalm, into their main branches.
 - Bring the fixes for Android from the branch `android` of `vcpkg_custom_ports` to `main`, after a build on Windows and Linux.
 
 ## Decisions to keep

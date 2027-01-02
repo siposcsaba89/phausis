@@ -1146,7 +1146,7 @@ For C6 and C7: the panel shows one photo. Histogram, curve and picker need a rul
 
 ### Tools
 
-`Tool` (none, picker, crop, spots) lives in `Application`, because a change of the language loads the document again. `Application::setTool` is the only
+`Tool` (none, picker, crop, spots, gradients) lives in `Application`, because a change of the language loads the document again. `Application::setTool` is the only
 way to change it: it ends the tool before, closes the help and the label, and leaves a text field.
 
 ### Crop tool
@@ -2302,6 +2302,26 @@ They are photos that can be viewed, rated, moved, renamed and recycled, but have
   the chip is reduced, and is then not sharp at 100 %.
 - Measured with 45 MP: 242 ms from Enter to the finished picture, no step of the window above 6 ms.
 - Profiles with tables (most of CMYK) are ignored: CMYK is converted without a profile. Everything is shown as sRGB, as for raw photos.
+
+## Linear and radial gradients (package C24)
+
+The plan with the decisions, the measurements and what differs from it is [local-adjustments-plan.md](local-adjustments-plan.md). In short: the settings of all gradients
+are added to the global ones for each pixel, then the picture is calculated once. A photo without gradients runs the same kernels as before.
+
+| Part | Content |
+|---|---|
+| `model/edit.h` | `LocalAdjustment`: a `LinearShape` or `RadialShape` and five settings. At most 16. Positions are shares of the sensor after the correction of the distortion |
+| `core/local_adjustments.h` | Adding, changing, removing, ending a drag, and the way between the sensor and the upright image |
+| `CVLight/src/kernels/local_steps.h` | The sum for each pixel, with `native_log2()` and `native_exp2()`, because the tables of clspv for `log2()` made exports slow |
+| `logic/gradient_tool.h` | The tool: draw, handles, cancel, and `marks()`, which says what to draw |
+| `logic/photo_on_canvas.h` | Between the canvas and the photo, shared with the tool for spots |
+| `app/gradient_element.h`, `app/drawn_element.h` | Draws the lines; the base class of the elements that draw a mesh of their own |
+| `dev/gradient_checks.cpp`, `dev/touch_tour.cpp` | `--check-gradients <photo>`, also part of `--check`; the tour for fingers |
+
+- An edit file with a gradient anywhere in its history has format version 2, which beta 4 opens without changing it. All others stay at version 1.
+- The sliders of a gradient have names such as `local.exposure` and go through the same code as the others, with a `SliderTarget`.
+- Ending a drag changes only its own gradient. When gradients were removed meanwhile, the drag is cancelled.
+- Copying settings leaves gradients out unless they are chosen, and presets refuse them.
 
 ## Dust and small spots (package C18)
 

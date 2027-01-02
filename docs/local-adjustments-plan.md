@@ -1,6 +1,8 @@
 # Plan: linear and radial gradients (packages G1 to G5)
 
-Written on 2026-12-31 from the code of `devel` (88c59dc). Nothing is built, and nothing was tried in a prototype.
+**State on 2027-01-02: G1 to G5 are built.** Not tried yet: a tablet, and the speed on the GTX 1080. What was built differently is under "State" in each part.
+
+Written on 2026-12-31 from the code of `devel` (88c59dc), before anything was built.
 Reviewed against the code the same day by a second model (Fable); its findings are worked in.
 
 ## Aim
@@ -196,7 +198,6 @@ G3 is built, with these differences from the list above, after a design review o
 - The row of tools has no icons any more, because four names did not fit in Hungarian.
 
 `phausis_dev --check-gradients PHOTO` runs its window checks, `--screenshots FOLDER --only-gradients PHOTO` takes its pictures.
-The manual has only the key (G5).
 
 **The largest piece is the sliders.** Everything between the panel and the edit goes through `core::findParam` and a `ParamId`:
 

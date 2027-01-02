@@ -70,7 +70,7 @@
 </div>
 <ol class="legend">
 <li>Hisztogram: balra a sötét, jobbra a világos részek</li>
-<li>Kidolgozás, vágás vagy foltok eltávolítása</li>
+<li>Kidolgozás, vágás, foltok eltávolítása, vagy a fotó egy részének módosítása átmenetekkel</li>
 <li>Fehéregyensúly</li>
 <li>Fény: expozíció, csúcsfények, árnyékok és a többi</li>
 <li>Csillagok és jelölések</li>
@@ -197,11 +197,20 @@
 <h3>Foltok</h3>
 <p>Az érzékelőre került por kis sötét foltként látszik, leginkább az égen. Nyomd meg a <kbd>Q</kbd> billentyűt, és kattints a foltokra. Mindegyiket egy közeli részlet takarja el. A kör méretét a görgő változtatja, és mindkét kör elhúzható. A <kbd>H</kbd> elrejti őket.</p>
 <p class="tip">Dolgozz 100%-on, és a kis áttekintő képpel (<kbd>M</kbd>) mozogj a fotón. Kis foltokhoz való, nem emberekhez vagy vezetékekhez.</p>
+<h3>Átmenetek</h3>
+<p>Egy átmenet csak a fotó egy részét módosítja, például a túl világos eget. Nyomd meg az <kbd>L</kbd> billentyűt, vagy kattints az <b>Átmenetek</b> gombra, majd válassz egy formát, és húzd végig a fotón:</p>
+<ul>
+<li><b>Lineáris:</b> húzz onnan, ahol a hatás teljes, odáig, ahol véget ér. Az égnél fentről lefelé, a horizontig.</li>
+<li><b>Ellipszis:</b> húzz a közepétől a széléig. Az ellipszisen belül hat, a <b>Kívül</b> kapcsolóval pedig körülötte. A <b>Lágyság</b> adja meg, mennyire lágy a széle.</li>
+</ul>
+<p>Ezután állítsd be ennek a résznek az expozícióját, kontrasztját, csúcsfényeit, árnyékait és telítettségét. A pontokkal áthelyezheted vagy átméretezheted az átmenetet, a karikával elforgathatod az ellipszist. Egy másik átmenet a pontjára kattintva módosítható. A <kbd>Delete</kbd> törli a kijelöltet, a <kbd>H</kbd> elrejti a vonalakat. Egy fotón 16 átmenet lehet, és ahol fedik egymást, a hatásuk összeadódik.</p>
+<figure><img src="pictures/hu/gradients.jpg" width="1600" height="1000" alt="Lineáris átmenet, amely sötétíti az eget a tenger felett, jobbra a csúszkáival"></figure>
+<p class="tip">A Phausis a béta 4-ig bezárólag az átmenetek nélkül mutatja az ilyen fotókat, és nem tudja módosítani őket. Használd minden eszközödön ugyanazt a verziót.</p>
 <h3>Előtte és utána</h3>
 <p>Az <kbd>Y</kbd> a módosítások előtti fotót mutatja. A <kbd>Shift+Y</kbd> mindkét oldalt egyszerre, elhúzható vonallal. Mindkettőnek van gombja a fotó alatt.</p>
 <figure><img src="pictures/hu/compare.jpg" width="1600" height="1000" alt="Ugyanaz a táj, balra a módosítások előtt, jobbra utánuk"></figure>
 <h3>Ugyanez más fotókra</h3>
-<p>Nyomd meg a <kbd>Ctrl+C</kbd> billentyűket a kész fotón, jelölj ki másokat a galériában, és nyomd meg a <kbd>Ctrl+V</kbd> billentyűket. A vágás, a forgatás és a foltok kimaradnak. A <kbd>Ctrl+Shift+V</kbd> után kiválaszthatod, mi kerüljön át.</p>
+<p>Nyomd meg a <kbd>Ctrl+C</kbd> billentyűket a kész fotón, jelölj ki másokat a galériában, és nyomd meg a <kbd>Ctrl+V</kbd> billentyűket. A vágás, a forgatás, a foltok és az átmenetek kimaradnak. A <kbd>Ctrl+Shift+V</kbd> után kiválaszthatod, mi kerüljön át.</p>
 <p>Ha később is kell ez a megjelenés, mentsd el <b>stílusként</b>: kattints fent a könyvjelzőre, és válaszd a <b>Mentés stílusként…</b> lehetőséget.</p>
 <p class="tip">A fehéregyensúlyt hagyd ki a stílusból, ahogy a Phausis is javasolja. Az az adott fotó fényéhez tartozik.</p>
 <h3>Visszavonás</h3>
@@ -242,7 +251,7 @@
 <li><b>Galéria:</b> koppintásra egy fotó nagyban jelenik meg. Ha hosszan nyomod, kijelölöd, a többit pedig egy-egy koppintással adhatod hozzá. Alul látod, mit tehetsz velük.</li>
 <li><b>Egy fotó nagyban:</b> húzd el oldalra a fotót a következőhöz. A filmszalagot az ujjaddal görgetheted, közben a nagy fotó nem változik, és koppintással választasz. A fölötte lévő csúszka állítja a méretét, külön az álló és a fekvő tablethez.</li>
 <li><b>Nagyítás:</b> két ujjal vagy dupla koppintással. A felső gomb mutatja a nagyítást, és visszavisz a teljes fotóhoz.</li>
-<li><b>Szerkesztés:</b> az eszközök nevei a képernyő szélén vannak. Egy koppintás megnyitja, egy második bezárja őket. A csúszkát a sorában bárhol húzhatod, dupla koppintásra visszaáll.</li>
+<li><b>Szerkesztés:</b> az eszközök nevei a képernyő szélén vannak. Egy koppintás megnyitja, egy második bezárja őket. A csúszkát a sorában bárhol húzhatod, dupla koppintásra visszaáll. Átmenethez koppints egy formára, és húzd végig az ujjad a fotón.</li>
 <li>A <b>Vissza</b> mindig egy lépést megy vissza, az Android kézmozdulatával is.</li>
 <li><b>Importálás:</b> csatlakoztasd a fényképezőgépet a kábellel, a <b>Mappa választása</b> menüponttal válaszd ki forrásnak, és engedélyezd a Phausisnak. Kártyaolvasóban lévő kártyával is így működik. Ha a gépet lehúztad, utána válaszd ki újra.</li>
 <li>A galéria <b>⋮</b> menüjében az <b>Újraolvasás</b> a közben odakerült fájlokat is megmutatja.</li>
@@ -278,7 +287,7 @@
 <tr data-actions="rate_0 rate_1 rate_2 rate_3 rate_4 rate_5"><td><kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>Nincs csillag, egy–öt csillag</td></tr>
 <tr data-actions="pick reject unflag"><td><kbd>P</kbd> <kbd>X</kbd> <kbd>U</kbd></td><td>Kiválasztott, elutasított, jelölés törlése</td></tr>
 <tr data-actions="rename"><td><kbd>F2</kbd></td><td>Átnevezés</td></tr>
-<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Áthelyezés a Lomtárba; a Foltok eszközben a kijelölt kör törlése; egymás mellett csak kivétel a nézetből</td></tr>
+<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Áthelyezés a Lomtárba; a Foltok és az Átmenetek eszközben a kijelölt törlése; egymás mellett csak kivétel a nézetből</td></tr>
 <tr data-actions="search"><td><kbd>Ctrl+F</kbd></td><td>Keresés fájlnévre</td></tr>
 <tr data-actions="new_folder"><td><kbd>Ctrl+Shift+N</kbd></td><td>Új mappa</td></tr>
 <tr data-actions="menu"><td><kbd>Menu</kbd> <kbd>Shift+F10</kbd></td><td>Menü, mint a jobb gombbal</td></tr>

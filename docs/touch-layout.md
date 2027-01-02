@@ -121,10 +121,11 @@ A closed burst is one tile with a number, a tap opens it in a frame with its own
 | `mark_clipping`, `count_visible` | Histogram; upright after a tap on it |
 | `show_before`, `compare` | Editor, bottom bar |
 | `pick_white_balance`, `auto_white_balance` | "Fehéregyensúly" |
-| `crop`, `toggle_crop`, `spots`, `toggle_spots` | Names of the tools |
+| `crop`, `toggle_crop`, `spots`, `toggle_spots`, `gradients`, `toggle_gradients` | Names of the tools |
 | `adjust` | Any other tool name, or closing the tool |
 | `turn_left`, `turn_right`, `swap_crop_sides`, `reset_crop`, `cancel_crop`, `finish_crop` | "Vágás" |
 | `toggle_circles`, `remove_spot` | "Foltok" |
+| `draw_linear_gradient`, `draw_radial_gradient`, `gradient_outside`, `remove_gradient`, `toggle_circles` | "Átmenetek" |
 
 Left out:
 

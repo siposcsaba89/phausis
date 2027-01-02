@@ -139,6 +139,17 @@ int takeManualPictures(Application & application, Script & script, const std::fi
     pictures.open("DSC_1561.NEF");
     pictures.set({{Id::exposure, 0.3f}, {Id::highlights, -45.0f}, {Id::shadows, 40.0f}, {Id::vibrance, 15.0f}});
     pictures.save("editor");
+    script.key(SDLK_L);
+    script.settle();
+    script.click(script.middleOf(script.find(".shapes button")));
+    script.settle();
+    script.drag(script.onPhoto(0.5f, 0.06f), script.onPhoto(0.5f, 0.4f));
+    script.drag(script.onThumb("local.exposure"), script.onRail("local.exposure", 0.35f));
+    script.move({});
+    pictures.save("gradients");
+    script.key(SDLK_DELETE);
+    script.settle();
+    script.key(SDLK_L);
     application.drawToImage(TALL_WINDOW, SCALE);
     script.settle();
     script.click(script.middleOf(script.find(".section[section=\"curve\"] .fold")));

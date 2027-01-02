@@ -70,7 +70,7 @@
 </div>
 <ol class="legend">
 <li>Histogram: dark parts on the left, bright ones on the right</li>
-<li>Adjust, crop, or remove spots</li>
+<li>Adjust, crop, remove spots, or change a part of the photo with gradients</li>
 <li>White balance</li>
 <li>Light: exposure, highlights, shadows and more</li>
 <li>Stars and flags</li>
@@ -197,11 +197,20 @@
 <h3>Spots</h3>
 <p>Dust on the sensor shows as small dark spots, mostly in the sky. Press <kbd>Q</kbd> and click them. Each is covered with an area beside it. The wheel changes the size of a circle, and you can drag both circles. <kbd>H</kbd> hides them.</p>
 <p class="tip">Do this at 100%, and use the small map (<kbd>M</kbd>) to move around. It is meant for small spots, not for people or cables.</p>
+<h3>Gradients</h3>
+<p>A gradient changes only a part of the photo, for example a sky that is too bright. Press <kbd>L</kbd> or click <b>Gradients</b>, then choose a shape and drag over the photo:</p>
+<ul>
+<li><b>Linear:</b> drag from where the effect is full to where it ends. For a sky, drag from the top down to the horizon.</li>
+<li><b>Radial:</b> drag from the middle to the edge. It works inside the ellipse, or around it with <b>Outside</b>. <b>Feather</b> sets how soft the edge is.</li>
+</ul>
+<p>Then set exposure, contrast, highlights, shadows and saturation for this part. Drag the dots to move the gradient or change its size, and the ring to turn an ellipse. Click the dot of another gradient to change that one. <kbd>Delete</kbd> removes the selected one, and <kbd>H</kbd> hides the lines. A photo can have 16 gradients, and where they overlap, their effects add up.</p>
+<figure><img src="pictures/en/gradients.jpg" width="1600" height="1000" alt="A linear gradient that darkens the sky above the sea, with its sliders on the right"></figure>
+<p class="tip">Phausis up to beta 4 can show photos that have gradients, without the gradients, but cannot change them. Use the same version on all your devices.</p>
 <h3>Before and after</h3>
 <p><kbd>Y</kbd> shows the photo before the edits. <kbd>Shift+Y</kbd> shows both sides with a line that you can drag. The buttons for both are below the photo.</p>
 <figure><img src="pictures/en/compare.jpg" width="1600" height="1000" alt="The same landscape before the edits on the left and after them on the right"></figure>
 <h3>The same look for other photos</h3>
-<p>Press <kbd>Ctrl+C</kbd> on the finished photo, select others in the gallery and press <kbd>Ctrl+V</kbd>. Crop, turn and spots are left out. <kbd>Ctrl+Shift+V</kbd> lets you choose what is pasted.</p>
+<p>Press <kbd>Ctrl+C</kbd> on the finished photo, select others in the gallery and press <kbd>Ctrl+V</kbd>. Crop, turn, spots and gradients are left out. <kbd>Ctrl+Shift+V</kbd> lets you choose what is pasted.</p>
 <p>To keep a look for later, save it as a <b>preset</b>: click the bookmark at the top and choose <b>Save as preset…</b> there.</p>
 <p class="tip">Leave the white balance out of a preset, as Phausis suggests. It belongs to the light of one photo.</p>
 <h3>Undo</h3>
@@ -242,7 +251,7 @@
 <li><b>Gallery:</b> a tap shows a photo large. Hold a finger on a photo to select it, then tap others to add them. What you can do with them is at the bottom.</li>
 <li><b>One photo large:</b> swipe over the photo to go to the next one. The filmstrip scrolls under your finger without changing the large photo, and a tap picks one. The slider above it sets its size, separately for the tablet held upright and sideways.</li>
 <li><b>Zoom:</b> use two fingers or a double tap. The button at the top shows the zoom and leads back to the whole photo.</li>
-<li><b>Edit:</b> the names of the tools are at the edge. A tap opens one, and a second tap closes it. Drag anywhere on the row of a slider to move it. A double tap sets it back.</li>
+<li><b>Edit:</b> the names of the tools are at the edge. A tap opens one, and a second tap closes it. Drag anywhere on the row of a slider to move it. A double tap sets it back. For a gradient, tap a shape and drag your finger over the photo.</li>
 <li><b>Back</b> always goes one step back, also with the gesture of Android.</li>
 <li><b>Import:</b> connect the camera with the cable, choose it as the source with <b>Choose a folder</b>, and allow Phausis to use it. A card in a reader works in the same way. After the camera has been disconnected, choose it again.</li>
 <li><b>Read again</b> in the menu <b>⋮</b> of the gallery shows files that were added meanwhile.</li>
@@ -278,7 +287,7 @@
 <tr data-actions="rate_0 rate_1 rate_2 rate_3 rate_4 rate_5"><td><kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>No stars, one to five stars</td></tr>
 <tr data-actions="pick reject unflag"><td><kbd>P</kbd> <kbd>X</kbd> <kbd>U</kbd></td><td>Flag as pick, flag as rejected, remove flag</td></tr>
 <tr data-actions="rename"><td><kbd>F2</kbd></td><td>Rename</td></tr>
-<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Move to the recycle bin; in the spots tool, remove the selected circle; side by side, only take the photo out of the view</td></tr>
+<tr data-actions="recycle"><td><kbd>Delete</kbd></td><td>Move to the recycle bin; in the tools for spots and gradients, remove the selected one; side by side, only take the photo out of the view</td></tr>
 <tr data-actions="search"><td><kbd>Ctrl+F</kbd></td><td>Search file names</td></tr>
 <tr data-actions="new_folder"><td><kbd>Ctrl+Shift+N</kbd></td><td>New folder</td></tr>
 <tr data-actions="menu"><td><kbd>Menu</kbd> <kbd>Shift+F10</kbd></td><td>Menu, as with a right-click</td></tr>

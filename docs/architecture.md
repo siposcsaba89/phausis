@@ -91,6 +91,7 @@ struct EditState {
     Detail detail; // noise reduction, sharpening
     Framing framing;
     Spots spots; // small round places that are repaired
+    LocalAdjustments local_adjustments; // linear and radial gradients with settings of their own
 };
 
 struct EditPatch {
@@ -108,8 +109,8 @@ In a patch, the profile is a string made of its name and version. White balance 
 calculated numbers. A patch that holds both `AsShot` and a temperature or tint is rejected.
 
 **Fixed sections, not a list of operations.** Raw development has one correct order, so settings are named and the renderer
-defines the order. Lens correction becomes a new section. Local adjustments will be one
-section that holds an ordered list. A general node graph is rejected: it makes copying, comparing and the AI interface harder.
+defines the order. Lens correction becomes a new section. Local adjustments are one
+section that holds a list. A general node graph is rejected: it makes copying, comparing and the AI interface harder.
 
 ### White balance
 
@@ -290,6 +291,7 @@ Slider ranges, command line options and MCP tool schemas are generated from thes
 | `set_white_balance_from_point`, `auto_white_balance` | Same as the picker and the button |
 | `set_crop` | Leaves a part of the image, given in positions of the last preview |
 | `list_spots`, `add_spot`, `change_spot`, `remove_spot` | Dust and small spots. The program finds the area a spot is repaired with |
+| `list_local_adjustments`, `add_linear_gradient`, `add_radial_gradient`, `change_local_adjustment`, `remove_local_adjustment` | Exposure, contrast, highlights, shadows and saturation of a part of the photo |
 | `undo`, `redo`, `get_history`, `go_to_history` | History. Each step has its action, empty when not known, and its label |
 | `copy_settings` | From one photo to another, with chosen sections |
 | `list_presets`, `save_preset`, `apply_preset`, `rename_preset`, `delete_preset` | Named settings of the user. Saving leaves out the framing and the white balance unless they are named |
