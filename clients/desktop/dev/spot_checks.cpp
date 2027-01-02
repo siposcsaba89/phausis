@@ -41,18 +41,24 @@ void checkSpots(Application & application, Script & script, Report & report)
     report.check("Q and a click repair a place, each as one step", application.tool() == Tool::Spots && added && count(2) &&
         history() == before + 2 && application.spots().selected() == 1);
 
-    const model::Spot second = spots()[1];
     const auto dragBy = [&](model::Point from, float right, float down) { script.drag(from, {from.x + right, from.y + down}); };
-    dragBy(script.onWindow(pictureOf(1).centre), 60.0f, 20.0f);
-    const model::Spot moved = spots()[1];
-    dragBy(script.onWindow(*pictureOf(1).source), -40.0f, 50.0f);
-    const model::Spot from_there = spots()[1];
-    script.wheel(3, script.onWindow(pictureOf(1).centre));
+    const auto hasMoved = [](model::Point from, model::Point to, float right, float down) {
+        return std::hypot(to.x - from.x - right, to.y - from.y - down) < 1.0f;
+    };
+    const SpotMark second = pictureOf(1);
+    dragBy(script.onWindow(second.centre), 60.0f, 20.0f);
+    const SpotMark moved = pictureOf(1);
+    dragBy(script.onWindow(*moved.source), -40.0f, 50.0f);
+    const SpotMark from_there = pictureOf(1);
+    const float radius = spots()[1].radius;
+    const bool own_source = spots()[1].own_source;
+    script.wheel(3, script.onWindow(from_there.centre));
     script.waitUntil([&] { return !editor.isChanging() && history() == before + 5; }, 3000.0);
     script.settle();
     report.check("dragging moves the spot or its source and the wheel changes the size, each as one step",
-        moved.centre.x > second.centre.x && from_there.centre == moved.centre && from_there.source != moved.source && from_there.own_source &&
-        spots()[1].radius > from_there.radius && history() == before + 5, std::format("{} steps", history() - before));
+        hasMoved(second.centre, moved.centre, 60.0f, 20.0f) && from_there.centre == moved.centre &&
+        hasMoved(*moved.source, *from_there.source, -40.0f, 50.0f) && own_source && spots()[1].radius > radius && history() == before + 5,
+        std::format("{} steps", history() - before));
 
     script.press(script.onWindow(pictureOf(0).centre));
     script.move(script.onPhoto(0.5f, 0.5f), true);

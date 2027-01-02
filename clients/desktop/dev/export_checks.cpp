@@ -1,6 +1,7 @@
 #include "dev/script.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 #include <fstream>
 #include <common/settings.h>
@@ -12,8 +13,6 @@ namespace desktop::dev
 namespace
 {
 namespace fs = std::filesystem;
-
-constexpr const char * QUALITY = ".setting[field=\"3\"] .number";
 
 class ExportWindow
 {
@@ -29,17 +28,30 @@ public:
         Rml::Element * element = find(selector);
         return element && element->IsVisible(true) ? element->GetInnerRML() : std::string();
     }
-    std::string choice(int field) const { return text(std::format(".setting[field=\"{}\"] .chosen", field)); }
-    std::string note(int field) const { return text(std::format(".setting[field=\"{}\"] .setting-note", field)); }
+    /// The row with this label, so that a new row does not change the others. Empty when it is not there.
+    std::string row(const char * label) const
+    {
+        for (int field = 0;; ++field)
+        {
+            const std::string selector = std::format(".setting[field=\"{}\"]", field);
+            if (!find(selector))
+                return {};
+            if (text(selector + " .setting-label") == m_application.texts()(label))
+                return selector;
+        }
+    }
+    std::string choice(const char * label) const { return text(row(label) + " .chosen"); }
+    std::string note(const char * label) const { return text(row(label) + " .setting-note"); }
+    std::string quality() const { return text(row("export.quality") + " .number"); }
     bool isAsking() const { return m_application.dialogs().isDialog() && find(".setting"); }
     void click(const std::string & selector)
     {
         m_script.click(m_script.middleOf(find(selector)));
         m_script.settle();
     }
-    void choose(int field, int item)
+    void choose(const char * label, int item)
     {
-        click(std::format(".setting[field=\"{}\"] .opener", field));
+        click(row(label) + " .opener");
         click(std::format("#menu > div:nth-child({}) button", item));
     }
     /// Starts the export and waits for the result.
@@ -100,29 +112,31 @@ void checkExport(Application & application, Script & script, Report & report, co
     report.check("Ctrl+E opens the export and keeps the unfinished crop as one step", window.isAsking() &&
         application.tool() == Tool::None && editor.document()->history().position() == before + 1 &&
         cropped.width < full.width, std::format("{} x {}", cropped.width, cropped.height));
-    report.check("a subfolder is suggested, beside the JPEG of the camera", window.note(0) ==
-        core::toUtf8(folder / "Export") && !fs::exists(folder / "Export"), window.note(0));
+    report.check("a subfolder is suggested, beside the JPEG of the camera", window.note("export.folder") ==
+        core::toUtf8(folder / "Export") && !fs::exists(folder / "Export"), window.note("export.folder"));
 
     const auto focused = [&] { return application.ui().context().GetFocusElement(); };
+    const std::string first_quality = window.quality();
     bool stays = true;
     bool reached_slider = false;
-    for (int i = 0; i < 9; ++i)
+    for (int i = 0; i < 12; ++i)
     {
         script.key(SDLK_TAB);
         script.settle();
         stays &= focused()->GetOwnerDocument() == &application.dialogs().document();
-        if (focused()->GetTagName() == "input")
+        if (!reached_slider && focused()->GetTagName() == "input")
         {
             reached_slider = true;
             script.key(SDLK_LEFT);
             script.settle();
         }
     }
+    const std::string lower_quality = window.quality();
     report.check("Tab stays in the dialog and the arrow keys move the quality", stays && reached_slider &&
-        window.text(QUALITY) == "98", window.text(QUALITY));
+        std::atoi(lower_quality.c_str()) == std::atoi(first_quality.c_str()) - 1, std::format("{} to {}", first_quality, lower_quality));
 
     const uint64_t number = application.dialogs().number();
-    window.find(".setting[field=\"1\"] .opener")->Focus(true);
+    window.find(window.row("export.size") + " .opener")->Focus(true);
     script.key(SDLK_RETURN);
     script.settle();
     const bool list = application.dialogs().isMenu();
@@ -162,8 +176,8 @@ void checkExport(Application & application, Script & script, Report & report, co
     editor.set(model::ParamId::exposure, 1.0f);
     script.click(script.middleOf(script.find("#export-button")));
     script.settle();
-    const bool remembered = window.isAsking() && window.find(".setting[field=\"1\"] input.text")->IsVisible(true) &&
-        window.text(QUALITY) == "98";
+    const bool remembered = window.isAsking() && window.find(window.row("export.size") + " input.text")->IsVisible(true) &&
+        window.quality() == lower_quality;
     window.run();
     const fs::path second = folder / "Export" / photo.stem().concat(" (2).jpg");
     const std::string second_content = contentOf(second);
@@ -177,7 +191,7 @@ void checkExport(Application & application, Script & script, Report & report, co
     script.settle();
     application.exporting().useFolder(folder);
     script.settle();
-    window.choose(4, 2);
+    window.choose("export.existing", 2);
     window.run();
     report.check("the JPEG of the camera is never replaced", contentOf(camera) == "of the camera" &&
         fs::exists(folder / photo.stem().concat(" (2).jpg")), window.text(".dialog-content p"));
@@ -185,10 +199,10 @@ void checkExport(Application & application, Script & script, Report & report, co
     script.settle();
     script.key(SDLK_E, SDL_KMOD_LCTRL);
     script.settle();
-    report.check("replacing has to be chosen each time", window.choice(4) == application.texts()("export.add_number") &&
-        window.note(0) == core::toUtf8(folder));
-    window.choose(0, 1);
-    window.choose(4, 2);
+    report.check("replacing has to be chosen each time", window.choice("export.existing") == application.texts()("export.add_number") &&
+        window.note("export.folder") == core::toUtf8(folder));
+    window.choose("export.folder", 1);
+    window.choose("export.existing", 2);
     window.run();
     report.check("then the newest edits replace the earlier export", !contentOf(first).empty() &&
         contentOf(first) != first_content && contentOf(second) == second_content);
@@ -197,8 +211,8 @@ void checkExport(Application & application, Script & script, Report & report, co
 
     script.key(SDLK_E, SDL_KMOD_LCTRL);
     script.settle();
-    window.choose(2, 2);
-    const bool has_quality = window.find(".setting[field=\"4\"]") || !window.text(".setting .number").empty();
+    window.choose("export.format", 2);
+    const bool has_quality = !window.row("export.quality").empty() || !window.text(".setting .number").empty();
     window.run();
     const std::string tiff = contentOf(folder / "Export" / photo.stem().concat(".tif"));
     report.check("a TIFF has no JPEG quality, and it is written beside the JPEG", !has_quality && tiff.starts_with("II*") &&
@@ -208,7 +222,7 @@ void checkExport(Application & application, Script & script, Report & report, co
 
     script.key(SDLK_E, SDL_KMOD_LCTRL);
     script.settle();
-    window.choose(2, 1);
+    window.choose("export.format", 1);
     application.exporting().useFolder(folder / "gone");
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !window.text(".dialog-problem").empty(); }, 3000.0);
@@ -235,7 +249,7 @@ void checkGalleryExport(Application & application, Script & script, Report & rep
     fs::remove_all(folder);
     fs::create_directories(folder);
     application.exporting().useFolder(folder);
-    window.choose(1, 5);
+    window.choose("export.size", 5);
     script.key(SDLK_RETURN);
     script.waitUntil([&] { return !fs::is_empty(folder); }, 30000.0);
     const bool has_progress = window.find(".dialog-progress") && !window.isAsking();
@@ -264,7 +278,7 @@ void showExport(Application & application, Script & script, const std::string & 
     ExportWindow window(application, script);
     script.key(SDLK_E, SDL_KMOD_LCTRL);
     save("export_" + name);
-    window.click(".setting[field=\"1\"] .opener");
+    window.click(window.row("export.size") + " .opener");
     save("export_list_" + name);
     script.key(SDLK_UP);
     script.key(SDLK_RETURN);
@@ -272,14 +286,14 @@ void showExport(Application & application, Script & script, const std::string & 
     script.type("5");
     script.key(SDLK_RETURN);
     save("export_size_" + name);
-    window.choose(1, 5);
-    window.choose(4, 2);
+    window.choose("export.size", 5);
+    window.choose("export.existing", 2);
     window.run();
     save("export_done_" + name);
     script.key(SDLK_RETURN);
     script.key(SDLK_E, SDL_KMOD_LCTRL);
     script.settle();
-    window.choose(1, 1);
+    window.choose("export.size", 1);
     script.key(SDLK_ESCAPE);
     script.settle();
 }

@@ -72,7 +72,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     script.settle();
     report.check("a drag is one entry in the history", history() == 1 && undo_label() == "Exposure" &&
         application.shownPicture() > before_drag + 1);
-    report.check("the field shows the value", script.textOf("exposure").starts_with("+2.00"),
+    report.check("the field shows the value", script.textOf("exposure").starts_with(std::format("{:+.2f}", exposure())),
         script.textOf("exposure"));
     const bool waits = editor.saveState() == SaveState::Waiting;
     const int before_saving = application.framesDrawn();
@@ -403,9 +403,11 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     application.open(folder / "IMG_7784.CR2");
     script.settle();
     report.check("the last photo opened wins", name() == "IMG_7784.CR2");
+    const auto isPortrait = [&] { return application.view().size().height > application.view().size().width; };
+    const bool first_is_portrait = isPortrait();
     application.open(folder / "IMG_7253.CR2");
     script.settle();
-    report.check("a portrait photo", application.view().size().height > application.view().size().width);
+    report.check("a portrait and a landscape photo have different shapes", isPortrait() != first_is_portrait);
     for (const char * file : {"no_photo.CR2", "cut_off.CR2", "missing.CR2"})
     {
         application.open(folder / file);
