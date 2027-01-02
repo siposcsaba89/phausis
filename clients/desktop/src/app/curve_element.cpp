@@ -8,7 +8,6 @@
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/MeshUtilities.h>
 #include <RmlUi/Core/PropertyIdSet.h>
-#include <RmlUi/Core/RenderManager.h>
 #include "app/shapes.h"
 #include "logic/curve_points.h"
 
@@ -33,7 +32,7 @@ void CurveElement::show(std::vector<float> line)
     if (m_line == line)
         return;
     m_line = std::move(line);
-    m_outdated = true;
+    redraw();
 }
 
 void CurveElement::showPoints(const std::vector<CurveHandle> & points)
@@ -64,31 +63,19 @@ void CurveElement::showTones(const std::optional<HistogramLine> & before, const 
         return;
     m_before = before;
     m_after = after;
-    m_outdated = true;
+    redraw();
 }
 
 void CurveElement::OnResize()
 {
-    m_outdated = true;
+    redraw();
 }
 
 void CurveElement::OnPropertyChange(const Rml::PropertyIdSet & changed)
 {
     Element::OnPropertyChange(changed);
     if (changed.Contains(Rml::PropertyId::Color) || changed.Contains(Rml::PropertyId::Opacity))
-        m_outdated = true;
-}
-
-void CurveElement::OnRender()
-{
-    if (m_outdated)
-    {
-        m_outdated = false;
-        Rml::Mesh mesh = m_geometry.Release(Rml::Geometry::ReleaseMode::ClearMesh);
-        build(mesh);
-        m_geometry = GetRenderManager()->MakeGeometry(std::move(mesh));
-    }
-    m_geometry.Render(GetAbsoluteOffset(Rml::BoxArea::Content).Round());
+        redraw();
 }
 
 void CurveElement::build(Rml::Mesh & mesh)

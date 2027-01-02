@@ -19,6 +19,7 @@
 #include "app/photo_element.h"
 #include "app/resources.h"
 #include "app/spot_element.h"
+#include <app/gradient_element.h>
 #include "logic/actions.h"
 #include "logic/popup.h"
 #include "logic/texts.h"
@@ -154,6 +155,7 @@ public:
     /// While the pointer is on the photo. Null changes nothing.
     void showToolCursor(const char * cursor);
     void showSpots(std::vector<SpotMark> marks);
+    void showGradients(std::vector<GradientMark> marks);
     /// In pixels of the window.
     void showZoomFrame(const std::optional<PixelRect> & frame);
     /// Of the slider that was pressed last.
@@ -230,6 +232,7 @@ private:
     CurveElement * m_curve = nullptr;
     CropElement * m_crop = nullptr;
     SpotElement * m_spots = nullptr;
+    GradientElement * m_gradients = nullptr;
     Rml::Element * m_canvas = nullptr;
     std::optional<Split> m_split;
     Rml::Element * m_label = nullptr;

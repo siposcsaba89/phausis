@@ -123,6 +123,29 @@ void Script::startDrag(model::Point from, model::Point to, SDL_Keymod modifiers)
     settle();
 }
 
+void Script::drag(model::Point from, model::Point to)
+{
+    press(from);
+    move({(from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f}, true);
+    runFor(30);
+    move(to, true);
+    runFor(30);
+    release(to);
+    settle();
+}
+
+model::Point Script::onWindow(model::Point on_canvas)
+{
+    const Rml::Vector2f start = find("#photo")->GetAbsoluteOffset(Rml::BoxArea::Content);
+    return {start.x + on_canvas.x, start.y + on_canvas.y};
+}
+
+model::Point Script::onPhoto(float x, float y)
+{
+    const PixelRect image = m_application.view().place({});
+    return onWindow({image.x + x * image.width, image.y + y * image.height});
+}
+
 void Script::doubleClick(model::Point point)
 {
     click(point);

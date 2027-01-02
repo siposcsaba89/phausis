@@ -125,6 +125,10 @@ add_library(desktop_logic STATIC
     src/logic/section_order.h
     src/logic/side_by_side.cpp
     src/logic/side_by_side.h
+    src/logic/gradient_tool.cpp
+    src/logic/gradient_tool.h
+    src/logic/photo_on_canvas.cpp
+    src/logic/photo_on_canvas.h
     src/logic/spot_tool.cpp
     src/logic/spot_tool.h
     src/logic/texts.cpp
@@ -357,6 +361,10 @@ add_library(desktop_app STATIC
     src/app/side_by_side_view.h
     src/app/start.cpp
     src/app/start.h
+    src/app/drawn_element.cpp
+    src/app/drawn_element.h
+    src/app/gradient_element.cpp
+    src/app/gradient_element.h
     src/app/spot_element.cpp
     src/app/spot_element.h
     src/app/stars_element.cpp
@@ -478,6 +486,7 @@ if (BUILD_DESKTOP_DEV)
         dev/screenshots.cpp
         dev/settings_checks.cpp
         dev/side_by_side_checks.cpp
+        dev/gradient_checks.cpp
         dev/spot_checks.cpp
         dev/script.cpp
         dev/script.h
@@ -524,6 +533,7 @@ if (BUILD_UNIT_TESTS)
         tests/test_folder_reading.cpp
         tests/test_folders.cpp
         tests/test_gallery.cpp
+        tests/test_gradients.cpp
         tests/test_grid_sections.cpp
         tests/test_histogram.cpp
         tests/test_history_list.cpp

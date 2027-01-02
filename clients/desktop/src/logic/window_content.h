@@ -10,6 +10,7 @@
 #include "logic/curve_tool.h"
 #include "logic/editor.h"
 #include "logic/gallery.h"
+#include <logic/gradient_tool.h>
 #include "logic/view.h"
 
 namespace desktop
@@ -20,7 +21,8 @@ enum class Tool
     None, /// moves the photo
     Picker, /// sets the white balance
     Crop,
-    Spots
+    Spots,
+    Gradients
 };
 
 std::optional<CropRatio> findCropRatio(std::string_view name);
@@ -74,6 +76,8 @@ struct WindowContent
     Tool tool = Tool::None;
     std::vector<ControlChoice> crop_ratios;
     std::string spot_count;
+    std::string gradient_count;
+    ControlSection gradient; /// the selected one: "linear", "radial" or without an id
     Control angle;
     ControlSection group; /// the section that is open alone, or without an id
     bool profile_changed = false;
@@ -204,6 +208,8 @@ void forEachField(Visitor visit)
     visit("tool", &WindowContent::tool);
     visit("crop_ratios", &WindowContent::crop_ratios);
     visit("spot_count", &WindowContent::spot_count);
+    visit("gradient_count", &WindowContent::gradient_count);
+    visit("gradient", &WindowContent::gradient);
     visit("angle", &WindowContent::angle);
     visit("group", &WindowContent::group);
     visit("profile_changed", &WindowContent::profile_changed);
@@ -303,6 +309,7 @@ void describeCurve(WindowContent & content, const Texts & texts, const CurveTool
 void describeClipping(WindowContent & content, const Texts & texts, const model::RenderStatistics & statistics);
 /// The steps of the crop tool replace those of the photo while it is open.
 void describeCrop(WindowContent & content, const Texts & texts, const Editor & editor, const CropTool & tool);
+void describeGradients(WindowContent & content, const Texts & texts, const Editor & editor, const GradientTool & tool);
 /// Of the upright photo.
 model::Size photoSize(const core::Document & document);
 }

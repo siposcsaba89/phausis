@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <model/geometry.h>
 
 namespace desktop
 {
@@ -12,19 +11,13 @@ namespace
 constexpr float WHEEL_SIZE = 1.1f;
 constexpr auto WHEEL_REST = std::chrono::milliseconds(400);
 constexpr auto DOUBLE_CLICK = std::chrono::milliseconds(500);
-constexpr float SMALLEST_DRAG = 0.2f; /// of the reach
 constexpr float INNER_EDGE = 0.4f;
 constexpr float OUTER_EDGE = 0.8f;
 constexpr float SMALLEST_INSIDE = 0.7f;
-
-float distance(model::Point a, model::Point b)
-{
-    return std::hypot(a.x - b.x, a.y - b.y);
-}
 }
 
 SpotTool::SpotTool(Editor & editor) :
-    m_editor(editor)
+    m_editor(editor), m_canvas(editor)
 {
 }
 
@@ -39,8 +32,7 @@ bool SpotTool::start()
 
 void SpotTool::setCanvas(const PixelRect & image, float reach)
 {
-    m_image = image;
-    m_reach = reach;
+    m_canvas.set(image, reach);
 }
 
 const model::Spots & SpotTool::spots() const
@@ -50,23 +42,16 @@ const model::Spots & SpotTool::spots() const
     return state ? state->spots : none;
 }
 
-float SpotTool::scale() const
-{
-    const core::Document & document = *m_editor.document();
-    const float image_width = model::geometryOf(document.info(), *m_editor.shownState()).imageSize().cast<float>().x();
-    return m_image.width / image_width * float(document.sensorSize().width);
-}
-
 model::Point SpotTool::onCanvas(model::Point on_sensor) const
 {
-    const Eigen::Vector2f place = model::geometryOf(m_editor.document()->info(), *m_editor.shownState()).sensorToImage({on_sensor.x, on_sensor.y});
-    return {m_image.x + place.x() * m_image.width, m_image.y + place.y() * m_image.height};
+    const Eigen::Vector2f place = m_canvas.geometry().sensorToImage({on_sensor.x, on_sensor.y});
+    return m_canvas.toCanvas({place.x(), place.y()});
 }
 
 model::Point SpotTool::onSensor(model::Point on_canvas) const
 {
-    const Eigen::Vector2f place = model::geometryOf(m_editor.document()->info(), *m_editor.shownState()).imageToSensor(
-        {(on_canvas.x - m_image.x) / m_image.width, (on_canvas.y - m_image.y) / m_image.height});
+    const model::Point on_image = m_canvas.toImage(on_canvas);
+    const Eigen::Vector2f place = m_canvas.geometry().imageToSensor({on_image.x, on_image.y});
     return {place.x(), place.y()};
 }
 
@@ -80,24 +65,24 @@ std::optional<SpotTool::Found> SpotTool::find(model::Point point) const
     const model::Spots & spots = this->spots();
     if (spots.empty())
         return std::nullopt;
-    const float scale = this->scale();
+    const float scale = m_canvas.scale();
     if (const auto index = selected(); index && m_shows_circles)
     {
         const model::Spot & spot = spots[*index];
         const float radius = spot.radius * scale, away = distance(point, onCanvas(spot.centre));
-        const float inside = std::max(radius - INNER_EDGE * m_reach, SMALLEST_INSIDE * m_reach);
+        const float inside = std::max(radius - INNER_EDGE * m_canvas.reach(), SMALLEST_INSIDE * m_canvas.reach());
         if (away < inside)
             return Found{*index, Part::Target};
-        if (distance(point, onCanvas(spot.source)) < std::max(radius, SMALLEST_INSIDE * m_reach))
+        if (distance(point, onCanvas(spot.source)) < std::max(radius, SMALLEST_INSIDE * m_canvas.reach()))
             return Found{*index, Part::Source};
-        if (away < std::max(radius, inside) + OUTER_EDGE * m_reach)
+        if (away < std::max(radius, inside) + OUTER_EDGE * m_canvas.reach())
             return Found{*index, Part::Edge};
     }
     std::optional<Found> found;
     float nearest = 0.0f;
     for (size_t i = 0; i < spots.size(); ++i)
         if (const float away = distance(point, onCanvas(spots[i].centre));
-            away < std::max(spots[i].radius * scale, SMALLEST_INSIDE * m_reach) && (!found || away < nearest))
+            away < std::max(spots[i].radius * scale, SMALLEST_INSIDE * m_canvas.reach()) && (!found || away < nearest))
         {
             found = Found{i, Part::Target};
             nearest = away;
@@ -121,7 +106,7 @@ bool SpotTool::press(model::Point point)
     const model::Spot & spot = spots()[found->index];
     const model::Point centre = onCanvas(found->part == Part::Source ? spot.source : spot.centre);
     m_radius = spot.radius;
-    m_drag = Drag{found->part, point, {centre.x - point.x, centre.y - point.y}, SMALLEST_DRAG * m_reach};
+    m_drag = Drag{found->part, point, {centre.x - point.x, centre.y - point.y}, m_canvas.slack()};
     return true;
 }
 
@@ -154,8 +139,8 @@ void SpotTool::move(model::Point point)
     if (m_drag->part == Part::Edge)
     {
         const model::Point centre = onCanvas(spot.centre);
-        const float start = distance(m_drag->start, centre) / scale();
-        return resize(m_radius + distance(point, centre) / scale() - start);
+        const float start = distance(m_drag->start, centre) / m_canvas.scale();
+        return resize(m_radius + distance(point, centre) / m_canvas.scale() - start);
     }
     const model::Point place = onSensor({point.x + m_drag->grab.x, point.y + m_drag->grab.y});
     if (m_drag->part == Part::Target)
@@ -209,11 +194,11 @@ bool SpotTool::takesClicks() const
 void SpotTool::click(model::Point point)
 {
     const core::Document * document = m_editor.document();
-    const model::Point place{(point.x - m_image.x) / m_image.width, (point.y - m_image.y) / m_image.height};
+    const model::Point place = m_canvas.toImage(point);
     if (!document || place.x < 0.0f || place.y < 0.0f || place.x > 1.0f || place.y > 1.0f)
         return;
     const core::Time now = std::chrono::steady_clock::now();
-    if (m_clicked && now - *m_clicked < DOUBLE_CLICK && distance(point, m_click) < m_reach)
+    if (m_clicked && now - *m_clicked < DOUBLE_CLICK && distance(point, m_click) < m_canvas.reach())
         return;
     m_clicked = now;
     m_click = point;
@@ -295,7 +280,7 @@ std::vector<SpotMark> SpotTool::marks() const
     std::vector<SpotMark> marks;
     if (!m_shows_circles || spots().empty())
         return marks;
-    const float scale = this->scale();
+    const float scale = m_canvas.scale();
     const model::Spots & spots = this->spots();
     for (size_t i = 0; i < spots.size(); ++i)
         marks.push_back({onCanvas(spots[i].centre), spots[i].radius * scale,

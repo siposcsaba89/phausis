@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <deque>
 #include <format>
 #include <core/edit_rules.h>
 #include <model/append.h>
@@ -99,6 +100,16 @@ void addProfiles(Control & control, const Texts & texts, const core::Document & 
                 profile.provisional ? texts("profile.provisional") : ""});
     }
 }
+
+void showNumber(Control & control, const Texts & texts, const core::ParamInfo & info, float value, float standard)
+{
+    const core::NumberRange & range = *rangeOf(info);
+    control.text = formatNumber(texts, info, value);
+    control.position = positionOf(range, value);
+    const float start = positionOf(range, standard);
+    control.fill_start = std::min(start, control.position);
+    control.fill_size = std::abs(control.position - start);
+}
 }
 
 Control describeControl(const Texts & texts, const core::ParamInfo & info, const core::Document * document,
@@ -136,19 +147,72 @@ Control describeControl(const Texts & texts, const core::ParamInfo & info, const
         control.choices = {{std::string(SWITCH_OFF), texts("choice.switch.off"), value && !std::get<bool>(*value)},
             {std::string(SWITCH_ON), texts("choice.switch.on"), value && std::get<bool>(*value)}};
     else if (range && value)
-    {
-        const float number = std::get<float>(*value);
-        control.text = formatNumber(texts, info, number);
-        control.position = positionOf(*range, number);
-        const float start = positionOf(*range, std::get<float>(*standard));
-        control.fill_start = std::min(start, control.position);
-        control.fill_size = std::abs(control.position - start);
-    }
+        showNumber(control, texts, info, std::get<float>(*value), std::get<float>(*standard));
     else if (value)
         control.text = textOf(texts, *document, *value);
     if (control.kind == ControlKind::Menu && value)
         addProfiles(control, texts, *document, std::get<std::string>(*value));
     return control;
+}
+
+std::optional<float> LocalControl::valueOf(const model::LocalAdjustment & adjustment) const
+{
+    if (field)
+        return adjustment.settings.*field;
+    const auto * radial = std::get_if<model::RadialShape>(&adjustment.shape);
+    return radial ? std::optional(radial->feather * 100.0f) : std::nullopt;
+}
+
+float LocalControl::standard() const
+{
+    return field ? model::LocalSettings().*field : model::RadialShape().feather * 100.0f;
+}
+
+void LocalControl::set(model::LocalAdjustment & adjustment, float value) const
+{
+    if (field)
+        adjustment.settings.*field = value;
+    else if (auto * radial = std::get_if<model::RadialShape>(&adjustment.shape))
+        radial->feather = value / 100.0f;
+}
+
+const std::vector<LocalControl> & localControls()
+{
+    static const std::vector<LocalControl> controls = [] {
+        static std::deque<std::string> names;
+        std::vector<LocalControl> list;
+        for (const core::LocalSetting & setting : core::localSettings())
+        {
+            core::ParamInfo info = *core::findParam(setting.param);
+            info.name = names.emplace_back(std::format("{}{}", LOCAL_PREFIX, info.name));
+            info.limits = setting.range;
+            list.push_back({std::move(info), setting.field});
+        }
+        list.push_back({{.id = model::ParamId::local_adjustments, .name = "local.feather", .label = "Feather", .unit = "%",
+            .type = core::ParamType::Number, .limits = core::NumberRange{0.0f, 100.0f, 0}, .default_rule = core::DefaultRule::Fixed}});
+        return list;
+    }();
+    return controls;
+}
+
+const LocalControl * findLocalControl(std::string_view name)
+{
+    const auto it = std::ranges::find(localControls(), name, [](const LocalControl & control) { return control.info.name; });
+    return it == localControls().end() ? nullptr : &*it;
+}
+
+std::vector<Control> describeLocalControls(const Texts & texts, const model::LocalAdjustment & adjustment)
+{
+    std::vector<Control> controls;
+    for (const LocalControl & local : localControls())
+        if (const std::optional<float> value = local.valueOf(adjustment))
+        {
+            Control control{.name = std::string(local.info.name), .label = settingLabel(texts, local.info), .kind = ControlKind::Slider,
+                .changed = *value != local.standard()};
+            showNumber(control, texts, local.info, *value, local.standard());
+            controls.push_back(std::move(control));
+        }
+    return controls;
 }
 
 SectionOrder standardOrder()

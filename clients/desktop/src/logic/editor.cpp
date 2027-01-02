@@ -27,6 +27,13 @@ void noteOpened(const core::Document & document, std::chrono::steady_clock::time
         size.width, size.height,
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
 }
+
+/// Null for what is not a number.
+const core::NumberRange * rangeOf(const SliderTarget & target)
+{
+    const core::ParamInfo * info = target.local ? &target.local->info : core::findParam(target.id);
+    return info ? desktop::rangeOf(*info) : nullptr;
+}
 }
 
 struct Editor::Link
@@ -168,14 +175,40 @@ std::shared_ptr<const model::EditState> Editor::shownState() const
     return photo ? photo->state() : nullptr;
 }
 
-void Editor::pressSlider(model::ParamId id, float pointer, float half_thumb)
+std::optional<float> Editor::valueOf(const SliderTarget & target) const
 {
-    const core::ParamInfo * info = core::findParam(id);
-    const core::NumberRange * range = info ? rangeOf(*info) : nullptr;
-    if (!range || !begin(id, false))
+    const auto state = shownState();
+    if (!state)
+        return std::nullopt;
+    if (!target.local)
+        return std::get<float>(core::currentValue(*state, target.id, document()->profiles()));
+    return target.gradient < state->local_adjustments.size() ? target.local->valueOf(state->local_adjustments[target.gradient]) : std::nullopt;
+}
+
+void Editor::setInChange(const SliderTarget & target, float value)
+{
+    if (!target.local)
+        return setInChange(target.id, model::ParamValue(value));
+    model::LocalAdjustments gradients = shownState()->local_adjustments;
+    target.local->set(gradients[target.gradient], value);
+    setInChange(target.id, model::ParamValue(std::move(gradients)));
+}
+
+bool Editor::beginSlider(const SliderTarget & target, bool by_key)
+{
+    if (!(target.local ? beginGradient(target.gradient, by_key) : begin(target.id, by_key)))
+        return false;
+    m_change->target = target;
+    return true;
+}
+
+void Editor::pressSlider(SliderTarget target, float pointer, float half_thumb)
+{
+    const core::NumberRange * range = rangeOf(target);
+    const std::optional<float> value = range ? valueOf(target) : std::nullopt;
+    if (!value || !beginSlider(target, false))
         return;
-    const float value = std::get<float>(core::currentValue(*shownState(), id, document()->profiles()));
-    const float grab = positionOf(*range, value) - pointer;
+    const float grab = positionOf(*range, *value) - pointer;
     if (std::abs(grab) <= half_thumb)
         m_change->grab = grab;
     else
@@ -186,12 +219,13 @@ void Editor::moveSlider(float pointer)
 {
     if (!isChanging() || m_change->by_key)
         return;
-    const core::NumberRange * range = rangeOf(*core::findParam(*m_change->id));
-    if (!range)
+    const SliderTarget target = *m_change->target;
+    const core::NumberRange * range = rangeOf(target);
+    const std::optional<float> old = range ? valueOf(target) : std::nullopt;
+    if (!old)
         return;
-    const float value = valueAt(*range, pointer + m_change->grab);
-    if (value != std::get<float>(core::currentValue(*shownState(), *m_change->id, document()->profiles())))
-        setInChange(*m_change->id, value);
+    if (const float value = valueAt(*range, pointer + m_change->grab); value != *old)
+        setInChange(target, value);
 }
 
 void Editor::releaseSlider()
@@ -200,20 +234,19 @@ void Editor::releaseSlider()
         commitChange();
 }
 
-void Editor::stepByKey(model::ParamId id, int direction)
+void Editor::stepByKey(SliderTarget target, int direction)
 {
-    const core::ParamInfo * info = core::findParam(id);
-    const core::NumberRange * range = info ? rangeOf(*info) : nullptr;
-    if (!range)
+    const core::NumberRange * range = rangeOf(target);
+    if (!range || !valueOf(target))
         return;
-    if (isChanging() && m_change->by_key && m_change->id != id)
+    if (isChanging() && m_change->by_key && m_change->target != target)
         commitChange();
-    if (!isChanging() && !begin(id, true))
+    if (!isChanging() && !beginSlider(target, true))
         return;
     if (!m_change->by_key)
         return;
-    const float value = std::get<float>(core::currentValue(*shownState(), id, document()->profiles()));
-    setInChange(id, nextValue(*range, value, direction));
+    if (const std::optional<float> value = valueOf(target))
+        setInChange(target, nextValue(*range, *value, direction));
 }
 
 void Editor::finishKeys()
@@ -227,7 +260,7 @@ void Editor::cancelChange()
     if (!isChanging())
         return;
     if (m_change->tool)
-        m_change->id.reset();
+        m_change->target.reset();
     else
         m_change.reset();
     m_on_change();
@@ -235,7 +268,7 @@ void Editor::cancelChange()
 
 bool Editor::isChanging() const
 {
-    return m_change && m_change->id;
+    return m_change && m_change->target;
 }
 
 bool Editor::beginTool(core::Operation operation, std::vector<model::ParamId> settings)
@@ -270,7 +303,7 @@ void Editor::setToolPatch(const model::EditPatch & patch)
     auto session = beginSession(m_change->tool->operation);
     if (!session)
         return;
-    m_change->id.reset();
+    m_change->target.reset();
     m_change->session = std::move(session);
     for (const auto & [id, value] : patch.values)
         setInChange(id, value);
@@ -501,7 +534,7 @@ bool Editor::begin(model::ParamId id, bool by_key)
     {
         if (!isInTool(id))
             return false;
-        m_change->id = id;
+        m_change->target = id;
         m_change->by_key = by_key;
         m_change->grab = 0.0f;
         return true;
@@ -509,7 +542,7 @@ bool Editor::begin(model::ParamId id, bool by_key)
     m_change.reset();
     auto session = beginSession(id);
     if (session)
-        m_change = Change{.session = std::move(session), .id = id, .by_key = by_key};
+        m_change = Change{.session = std::move(session), .target = id, .by_key = by_key};
     return m_change.has_value();
 }
 
@@ -535,25 +568,54 @@ void Editor::commitChange()
 {
     if (m_change->tool)
     {
-        m_change->id.reset();
+        m_change->target.reset();
         return;
     }
     const std::shared_ptr<core::EditSession> session = std::move(m_change->session);
-    const std::optional<size_t> spot = m_change->spot;
+    const std::optional<Item> item = m_change->item;
     m_change.reset();
-    commit(session, report(couldNotChange), spot);
+    commit(session, report(couldNotChange), item);
+}
+
+bool Editor::beginItem(model::ParamId list, core::Operation operation, Item item, bool by_key)
+{
+    const std::shared_ptr<const model::EditState> shown = shownState();
+    m_change.reset();
+    auto session = beginSession(operation);
+    if (!session)
+        return false;
+    m_change = Change{.session = std::move(session), .target = list, .by_key = by_key, .item = item};
+    setInChange(list, *core::storedValue(*shown, list)); // also a change that is still ending
+    return true;
 }
 
 bool Editor::beginSpot(size_t index, bool by_key)
 {
-    const std::shared_ptr<const model::EditState> shown = shownState();
-    m_change.reset();
-    auto session = beginSession(core::Operation::ChangeSpot);
-    if (!session)
-        return false;
-    m_change = Change{.session = std::move(session), .id = model::ParamId::spots, .by_key = by_key, .spot = index};
-    setInChange(model::ParamId::spots, shown->spots); // also a change that is still ending
-    return true;
+    return beginItem(model::ParamId::spots, core::Operation::ChangeSpot, {core::commitSpot, index}, by_key);
+}
+
+bool Editor::beginGradient(size_t index, bool by_key)
+{
+    return beginItem(model::ParamId::local_adjustments, core::Operation::ChangeLocalAdjustment, {core::commitLocalAdjustment, index}, by_key);
+}
+
+void Editor::addGradient(uint64_t revision, model::LocalAdjustment gradient)
+{
+    if (m_photo)
+        core::addLocalAdjustment(m_workspace, *m_photo, revision, std::move(gradient), core::Actor::User, report(couldNotChange));
+}
+
+void Editor::changeGradient(size_t index, core::LocalAdjustmentChange change)
+{
+    cancelChange();
+    if (m_photo)
+        core::changeLocalAdjustment(m_workspace, *m_photo, std::nullopt, index, std::move(change), core::Actor::User, report(couldNotChange));
+}
+
+void Editor::removeGradient(size_t index)
+{
+    if (m_photo)
+        core::removeLocalAdjustment(m_workspace, *m_photo, std::nullopt, index, core::Actor::User, report(couldNotChange));
 }
 
 void Editor::addSpot(uint64_t revision, model::Point place, float radius)
@@ -568,7 +630,7 @@ void Editor::removeSpot(size_t index)
         core::removeSpot(m_workspace, *m_photo, std::nullopt, index, core::Actor::User, report(couldNotChange));
 }
 
-void Editor::commit(std::shared_ptr<core::EditSession> session, core::CommandDone done, std::optional<size_t> spot)
+void Editor::commit(std::shared_ptr<core::EditSession> session, core::CommandDone done, std::optional<Item> item)
 {
     if (session->patch().values.empty())
         return session->cancel();
@@ -578,8 +640,8 @@ void Editor::commit(std::shared_ptr<core::EditSession> session, core::CommandDon
             link->editor->m_committing.reset();
         done(result);
     };
-    if (spot)
-        core::commitSpot(m_workspace, session, *spot, std::move(finish));
+    if (item)
+        item->commit(m_workspace, session, item->index, std::move(finish));
     else
         core::commit(m_workspace, session, std::move(finish));
 }

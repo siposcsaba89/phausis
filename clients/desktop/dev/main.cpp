@@ -28,6 +28,7 @@ struct DevOptions
     bool measure = false;
     bool compare = false;
     bool spots = false;
+    bool gradients = false;
     bool browse = false;
     bool next = false;
     bool slider = false;
@@ -76,6 +77,10 @@ DevOptions readOptions(int count, char ** arguments)
             options.compare = true;
         else if (argument == "--measure-spots")
             options.spots = true;
+        else if (argument == "--check-gradients")
+            options.gradients = true;
+        else if (argument == "--only-gradients")
+            options.show_only = dev::showGradients;
         else if (argument == "--measure-slider")
             options.slider = true;
         else if (argument == "--measure-large-view")
@@ -259,6 +264,7 @@ int runScript(DevOptions options, CreateRenderer create_renderer, dev::PreviewRe
         options.measure ? dev::runMeasurements(application, script) :
         options.compare ? dev::measureComparison(application, script) :
         options.spots ? dev::measureSpots(application, script) :
+        options.gradients ? dev::runGradientChecks(application, script) :
         options.slider ? dev::measureSlider(application, script) :
         options.browse ? dev::measureBrowsing(application, script) :
         options.next ? dev::measureNextPhoto(application, script) :
@@ -312,7 +318,7 @@ int main(int count, char ** arguments)
             std::chrono::milliseconds(options.delay));
         create_renderer = [test_renderer](gpu::Graphics &, const auto &) { return test_renderer; };
     }
-    if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.browse || options.next || options.large || options.side_by_side || options.slider ||
+    if (options.checks || options.panel || options.catalogue || options.folder || options.measure || options.compare || options.spots || options.gradients || options.browse || options.next || options.large || options.side_by_side || options.slider ||
         options.gallery || options.touch || options.touch_tour || options.report || options.updates || options.backup || options.chip || options.scroll || options.screenshots || options.manual_pictures || options.page_pictures || options.screen_colours)
         return finished(runScript(std::move(options), std::move(create_renderer), test_renderer.get()));
     return finished(runDesktop(std::move(options.start), std::move(create_renderer)));

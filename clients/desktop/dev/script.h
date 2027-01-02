@@ -28,6 +28,8 @@ public:
     void release(model::Point point);
     void click(model::Point point, SDL_Keymod modifiers = SDL_KMOD_NONE);
     void startDrag(model::Point from, model::Point to, SDL_Keymod modifiers = SDL_KMOD_NONE);
+    /// In two steps, with the release.
+    void drag(model::Point from, model::Point to);
     void doubleClick(model::Point point);
     void rightClick(model::Point point);
     void wheel(float steps, model::Point point, float to_the_right = 0.0f);
@@ -54,6 +56,9 @@ public:
     model::Point onCurve(float x, float y);
     /// 0 to 1 of the frame of the crop tool, from the upper left corner.
     model::Point onCrop(float x, float y);
+    /// 0 to 1 of the image.
+    model::Point onPhoto(float x, float y);
+    model::Point onWindow(model::Point on_canvas);
     std::string textOf(const std::string & param);
     /// Selects the text of the field and types another one.
     void enter(const std::string & param, const char * text);
@@ -84,6 +89,9 @@ void checkCrop(Application & application, Script & script, class Report & report
 /// Needs an open photo.
 void checkSpots(Application & application, Script & script, class Report & report);
 void showSpots(Application & application, Script & script, const std::function<void(const std::string &)> & save);
+void checkGradients(Application & application, Script & script, class Report & report);
+int runGradientChecks(Application & application, Script & script);
+void showGradients(Application & application, Script & script, const std::string & name, const std::function<void(const std::string &)> & save);
 int measureSpots(Application & application, Script & script);
 /// Both need an open photo.
 void checkBefore(Application & application, Script & script, class Report & report);

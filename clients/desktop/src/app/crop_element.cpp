@@ -6,7 +6,6 @@
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/Mesh.h>
 #include <RmlUi/Core/MeshUtilities.h>
-#include <RmlUi/Core/RenderManager.h>
 
 namespace desktop
 {
@@ -29,24 +28,12 @@ void CropElement::show(const PixelRect & frame, bool with_grid)
         return;
     m_frame = frame;
     m_with_grid = with_grid;
-    m_outdated = true;
+    redraw();
 }
 
 void CropElement::OnResize()
 {
-    m_outdated = true;
-}
-
-void CropElement::OnRender()
-{
-    if (m_outdated)
-    {
-        m_outdated = false;
-        Rml::Mesh mesh = m_geometry.Release(Rml::Geometry::ReleaseMode::ClearMesh);
-        build(mesh);
-        m_geometry = GetRenderManager()->MakeGeometry(std::move(mesh));
-    }
-    m_geometry.Render(GetAbsoluteOffset(Rml::BoxArea::Content).Round());
+    redraw();
 }
 
 void CropElement::build(Rml::Mesh & mesh)

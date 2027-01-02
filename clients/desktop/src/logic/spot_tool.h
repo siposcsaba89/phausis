@@ -5,7 +5,7 @@
 #include <core/spots.h>
 #include "logic/editor.h"
 #include "logic/photo_tool.h"
-#include "logic/view.h"
+#include <logic/photo_on_canvas.h>
 
 namespace desktop
 {
@@ -77,7 +77,6 @@ private:
 
     const model::Spots & spots() const;
     std::optional<Found> find(model::Point point) const;
-    float scale() const; /// pixels of the canvas for the width of the sensor
     model::Point onCanvas(model::Point on_sensor) const;
     model::Point onSensor(model::Point on_canvas) const;
     void set(const model::Spot & spot);
@@ -85,8 +84,7 @@ private:
     void resizeBy(size_t index, float steps);
 
     Editor & m_editor;
-    PixelRect m_image;
-    float m_reach = 1.0f;
+    PhotoOnCanvas m_canvas;
     float m_radius = model::Spot().radius; /// of the next spot
     std::optional<size_t> m_selected; /// can be a spot that is not there yet
     std::optional<Drag> m_drag;

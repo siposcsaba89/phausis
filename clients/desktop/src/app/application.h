@@ -129,6 +129,7 @@ public:
     CurveTool & curve() { return *m_curve; }
     CropTool & crop() { return *m_crop; }
     SpotTool & spots() { return *m_spots; }
+    GradientTool & gradients() { return *m_gradients; }
     const Comparison & comparison() const { return m_flow->comparison(); }
     Gallery & gallery() { return *m_gallery; }
     Explorer & explorer() { return *m_explorer; }
@@ -297,6 +298,9 @@ private:
     void leaveCrop();
     /// The open one.
     PhotoTool & photoTool();
+    /// Empty when there is no such slider, or no gradient is selected for it.
+    std::optional<SliderTarget> targetOf(const std::string & param) const;
+    void setGradientNumber(const LocalControl & control, float value);
     /// From pixels of the window to those of the photo area that is visible.
     model::Point pointOnPhoto(model::Point point) const;
     void turn(int quarters);
@@ -352,7 +356,8 @@ private:
     std::unique_ptr<PickerTool> m_picker;
     std::unique_ptr<CropTool> m_crop;
     std::unique_ptr<SpotTool> m_spots;
-    std::array<PhotoTool *, 5> m_photo_tools{}; /// in the order of Tool, and the map
+    std::unique_ptr<GradientTool> m_gradients;
+    std::array<PhotoTool *, 6> m_photo_tools{}; /// in the order of Tool, and the map
     std::unique_ptr<Gallery> m_gallery;
     std::unique_ptr<PhotoData> m_photo_data;
     std::unique_ptr<Dialogs> m_dialogs;

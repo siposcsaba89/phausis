@@ -505,6 +505,7 @@ int runChecks(Application & application, Script & script, PreviewRenderer * test
     checkMap(application, script, report);
     checkComparison(application, script, report);
     checkSpots(application, script, report);
+    checkGradients(application, script, report);
     checkPresets(application, script, report);
     checkHistory(application, script, report);
     checkExport(application, script, report, folder / "IMG_7784.CR2");

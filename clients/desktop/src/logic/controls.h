@@ -84,6 +84,24 @@ std::vector<ControlSection> describeControls(const Texts & texts, const core::Do
 Control describeControl(const Texts & texts, const core::ParamInfo & info, const core::Document * document,
     const model::EditState * shown);
 
+inline constexpr std::string_view LOCAL_PREFIX = "local.";
+
+/// A number of one gradient. Its name begins with "local.", so it is no setting of the core.
+struct LocalControl
+{
+    core::ParamInfo info; /// the id is that of the global setting
+    float model::LocalSettings::* field = nullptr; /// null for the feather, in percent
+
+    /// Empty when this shape does not have it.
+    std::optional<float> valueOf(const model::LocalAdjustment & adjustment) const;
+    float standard() const;
+    void set(model::LocalAdjustment & adjustment, float value) const;
+};
+const std::vector<LocalControl> & localControls();
+/// Null when there is no such control.
+const LocalControl * findLocalControl(std::string_view name);
+std::vector<Control> describeLocalControls(const Texts & texts, const model::LocalAdjustment & adjustment);
+
 /// Shows this text in place of the choices, for a setting that can do nothing for the photo.
 void showAsMissing(std::vector<ControlSection> & sections, model::ParamId id, std::string text);
 

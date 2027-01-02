@@ -233,6 +233,12 @@ inline constexpr ActionInfo ACTIONS[] = {
     {.name = "toggle_spots", .key = {'q'}, .scope = Scope::Editor, .area = Area::Editor},
     {.name = "toggle_circles", .key = {'h'}, .scope = Scope::Editor, .area = Area::Editor},
     {.name = "remove_spot"}, /// also with the key of "recycle" while the tool is open
+    {.name = "gradients"},
+    {.name = "toggle_gradients", .key = {'l'}, .scope = Scope::Editor, .area = Area::Editor},
+    {.name = "draw_linear_gradient"},
+    {.name = "draw_radial_gradient"},
+    {.name = "gradient_outside"},
+    {.name = "remove_gradient"}, /// as remove_spot
     {.name = "swap_crop_sides"},
     {.name = "reset_crop"},
     {.name = "cancel_crop"},

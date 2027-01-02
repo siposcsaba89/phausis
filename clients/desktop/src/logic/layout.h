@@ -34,6 +34,7 @@ inline constexpr std::string_view BY_KEY = "only for the keyboard";
 inline constexpr std::string_view SWITCHED = "one button opens and closes it";
 inline constexpr std::string_view FOR_FINGERS = "for a layout with one open section and fingers";
 inline constexpr std::string_view SWIPE = "a swipe";
+inline constexpr std::string_view LATER = "the tool for fingers is not built yet";
 inline constexpr std::string_view NO_LABEL = "fingers do not show labels";
 
 inline constexpr LeftOut LEFT_OUT_EVERYWHERE[] = {
@@ -53,7 +54,7 @@ inline constexpr LeftOut LEFT_OUT_EVERYWHERE[] = {
 };
 
 inline constexpr LeftOut LEFT_OUT_ON_COMPUTER[] = {
-    {"toggle_crop", "the button has crop"}, {"toggle_spots", "the button has spots"},
+    {"toggle_crop", "the button has crop"}, {"toggle_spots", "the button has spots"}, {"toggle_gradients", "the button has gradients"},
     {"toggle_zoom", "the buttons have zoom_fit and zoom_full"},
     {"group", FOR_FINGERS}, {"open_group", FOR_FINGERS}, {"reset_group", FOR_FINGERS},
     {"profile_changed", FOR_FINGERS}, {"crop_changed", FOR_FINGERS}, {"spots_changed", FOR_FINGERS},
@@ -82,6 +83,8 @@ inline constexpr LeftOut LEFT_OUT_FOR_FINGERS[] = {
     {"beside_previous", "press_beside"}, {"beside_next", "press_beside"},
     {"sort_name", "sort_order"}, {"sorts_by_sharpness", "sort_order"}, {"cell_size", "picture_size"},
     {"title_bar_hovered", "nothing hovers"},
+    {"gradients", LATER}, {"toggle_gradients", LATER}, {"draw_linear_gradient", LATER}, {"draw_radial_gradient", LATER},
+    {"gradient_outside", LATER}, {"remove_gradient", LATER}, {"gradient", LATER}, {"gradient_count", LATER},
 };
 
 /// The first one is used where no other fits.
@@ -93,7 +96,7 @@ inline constexpr Layout LAYOUTS[] = {
 /// What C++ looks for. Every document must have all of them.
 inline constexpr const char * ELEMENTS[] = {
     "#topbar", "#history-button", "#search", "#zoom-frame", "#label", "#help",
-    ".canvas photo#photo", "photo#behind", "crop#crop", "spots#spots", "histogram#histogram", ".settings curve#curve",
+    ".canvas photo#photo", "photo#behind", "crop#crop", "spots#spots", "gradients#gradients", "histogram#histogram", ".settings curve#curve",
     "#map .visible", "#map photo", "#compare-line", "#side-before", "#side-after",
     "#gallery .cells", "#folders", "#tree .rows", "#folders-edge", "#folder-tip",
     "#large-top", "#large-photo .overview", "#filmstrip", "#beside-top", "#beside-photos .overview",

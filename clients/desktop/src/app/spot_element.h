@@ -1,29 +1,24 @@
 #pragma once
 
 #include <vector>
-#include <RmlUi/Core/Element.h>
-#include <RmlUi/Core/Geometry.h>
+#include <app/drawn_element.h>
 #include "logic/spot_tool.h"
 
 namespace desktop
 {
 /// <spots/>: the circles of the spot tool. The pointer goes through to the photo.
-class SpotElement final : public Rml::Element
+class SpotElement final : public DrawnElement
 {
 public:
-    RMLUI_RTTI_DeclareWithParent(SpotElement, Rml::Element)
+    RMLUI_RTTI_DeclareWithParent(SpotElement, DrawnElement)
 
-    using Rml::Element::Element;
+    using DrawnElement::DrawnElement;
 
     /// Relative to the element.
     void show(std::vector<SpotMark> marks);
 protected:
-    void OnRender() override;
+    void build(Rml::Mesh & mesh) override;
 private:
-    void build(Rml::Mesh & mesh);
-
     std::vector<SpotMark> m_marks;
-    Rml::Geometry m_geometry;
-    bool m_outdated = true;
 };
 }

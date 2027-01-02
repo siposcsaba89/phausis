@@ -205,7 +205,7 @@ histogram .area.on { color: var(--accent); }
 .tool-row { display: flex; margin-top: 8dp; padding: 2dp; border-radius: 8dp; background-color: #0f0f10; }
 .tool-row button {
     flex: 1 1 auto;
-    padding: 0 6dp;
+    padding: 0 4dp;
     height: 24dp;
     line-height: 24dp;
     border-radius: 6dp;
@@ -214,10 +214,15 @@ histogram .area.on { color: var(--accent); }
 }
 .tool-row button:hover { color: var(--text); }
 .tool-row button.on { background-color: var(--raised); color: var(--text); }
-.tool-row icon { width: 14dp; height: 14dp; margin-right: 7dp; position: relative; top: -1dp; }
 
-.crop-panel h2, .spot-panel h2 { flex: 1 1 0; }
-.spot-panel p { margin-bottom: 6dp; color: var(--text-dim); }
+.crop-panel h2, .spot-panel h2, .gradient-panel h2 { flex: 1 1 0; }
+.spot-panel p, .gradient-panel p { margin-bottom: 6dp; color: var(--text-dim); }
+.gradient-panel p { min-height: 36dp; margin-bottom: 8dp; }
+.shapes { display: flex; gap: 8dp; margin-bottom: 10dp; }
+.shapes .tool { flex: 1 1 0; padding: 0; text-align: center; }
+.shapes .tool.on { color: var(--accent); }
+.gradient-panel.chosen { padding-bottom: 0; border-bottom-width: 0; }
+.gradient-panel.chosen .heading { margin-bottom: 0; }
 .choices.ratios { flex-wrap: wrap; }
 .ratios button { width: 33.3%; height: 22dp; line-height: 22dp; padding: 0; box-sizing: border-box; text-align: center; }
 .turns .actions { margin-right: -8dp; }

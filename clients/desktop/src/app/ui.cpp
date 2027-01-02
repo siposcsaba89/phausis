@@ -93,6 +93,7 @@ const char * nameOf(Tool tool)
     case Tool::Picker: return "picker";
     case Tool::Crop: return "crop";
     case Tool::Spots: return "spots";
+    case Tool::Gradients: return "gradients";
     }
     return "none";
 }
@@ -181,6 +182,8 @@ model::Result<void> Ui::start(gpu::UiRenderer & renderer)
     Rml::Factory::RegisterElementInstancer("crop", &crops);
     static Rml::ElementInstancerGeneric<SpotElement> spots;
     Rml::Factory::RegisterElementInstancer("spots", &spots);
+    static Rml::ElementInstancerGeneric<GradientElement> gradients;
+    Rml::Factory::RegisterElementInstancer("gradients", &gradients);
     Rml::Factory::RegisterElementInstancer("thumbnail", &thumbnail_elements);
     if (!loadFonts())
         return failed("the folder \"fonts\" is missing or damaged");
@@ -519,6 +522,7 @@ bool Ui::findElements(Rml::ElementDocument & document)
     m_curve = rmlui_dynamic_cast<CurveElement *>(document.GetElementById("curve"));
     m_crop = rmlui_dynamic_cast<CropElement *>(document.GetElementById("crop"));
     m_spots = rmlui_dynamic_cast<SpotElement *>(document.GetElementById("spots"));
+    m_gradients = rmlui_dynamic_cast<GradientElement *>(document.GetElementById("gradients"));
     m_label = document.GetElementById("label");
     return true;
 }
@@ -681,6 +685,7 @@ void Ui::refreshTextFields()
         };
         refresh(m_content.angle);
         refresh(m_content.fine);
+        std::ranges::for_each(m_content.gradient.controls, refresh);
         for (const auto * sections : {&m_content.sections, &m_content.sections_below})
             for (const ControlSection & section : *sections)
                 std::ranges::for_each(section.controls, refresh);
@@ -828,6 +833,11 @@ void Ui::showSpots(std::vector<SpotMark> marks)
     m_spots->show(std::move(marks));
 }
 
+void Ui::showGradients(std::vector<GradientMark> marks)
+{
+    m_gradients->show(std::move(marks));
+}
+
 void Ui::showZoomFrame(const std::optional<PixelRect> & frame)
 {
     Rml::Element * element = m_document->GetElementById("zoom-frame");
@@ -909,7 +919,7 @@ void Ui::leaveTextField()
 void Ui::leavePanel()
 {
     leaveTextField();
-    if (Rml::Element * focus = m_context->GetFocusElement(); isWithin(focus, ".settings, .crop-panel"))
+    if (Rml::Element * focus = m_context->GetFocusElement(); isWithin(focus, ".settings, .crop-panel, .gradient-settings"))
         focus->Blur();
 }
 

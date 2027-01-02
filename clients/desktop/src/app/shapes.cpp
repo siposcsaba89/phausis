@@ -6,6 +6,13 @@
 
 namespace desktop
 {
+namespace
+{
+const Rml::Colourb SHADOW(0, 0, 0, 130);
+constexpr float LINE_WIDTH = 1.5f; /// dp
+constexpr float SHADOW_WIDTH = 3.5f; /// dp
+}
+
 void addLine(Rml::Mesh & mesh, std::span<const Rml::Vector2f> points, bool closed, float width,
     Rml::ColourbPremultiplied colour)
 {
@@ -53,6 +60,23 @@ void addShape(Rml::Mesh & mesh, std::span<const Rml::Vector2f> outline, Rml::Vec
         mesh.vertices.push_back({outline[size_t(i)], colour, {}});
         mesh.indices.insert(mesh.indices.end(), {base, base + 1 + i, base + 1 + (i + 1) % count});
     }
+}
+
+void addLineOnPhoto(Rml::Mesh & mesh, std::span<const Rml::Vector2f> points, bool closed, float dp, Rml::Colourb colour)
+{
+    addLine(mesh, points, closed, SHADOW_WIDTH * dp, SHADOW.ToPremultiplied());
+    addLine(mesh, points, closed, LINE_WIDTH * dp, colour.ToPremultiplied());
+}
+
+std::vector<Rml::Vector2f> circlePoints(Rml::Vector2f centre, float radius)
+{
+    std::vector<Rml::Vector2f> points(size_t(std::clamp(radius * 1.5f, 24.0f, 160.0f)));
+    for (size_t i = 0; i < points.size(); ++i)
+    {
+        const float angle = 2.0f * std::numbers::pi_v<float> * float(i) / float(points.size());
+        points[i] = centre + Rml::Vector2f(std::cos(angle), std::sin(angle)) * radius;
+    }
+    return points;
 }
 
 std::vector<Rml::Vector2f> starPoints(Rml::Vector2f centre, float outer, float inner)

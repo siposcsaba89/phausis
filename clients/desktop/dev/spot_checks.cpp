@@ -16,31 +16,6 @@ double now()
 {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
-
-/// Of the image, 0 to 1.
-model::Point onImage(Application & application, Script & script, float x, float y)
-{
-    const Rml::Vector2f start = script.find("#spots")->GetAbsoluteOffset(Rml::BoxArea::Content);
-    const PixelRect image = application.view().place({});
-    return {start.x + image.x + x * image.width, start.y + image.y + y * image.height};
-}
-
-model::Point onWindow(Script & script, model::Point on_canvas)
-{
-    const Rml::Vector2f start = script.find("#spots")->GetAbsoluteOffset(Rml::BoxArea::Content);
-    return {start.x + on_canvas.x, start.y + on_canvas.y};
-}
-
-void drag(Script & script, model::Point from, float right, float down)
-{
-    script.press(from);
-    script.move({from.x + right * 0.5f, from.y + down * 0.5f}, true);
-    script.runFor(30);
-    script.move({from.x + right, from.y + down}, true);
-    script.runFor(30);
-    script.release({from.x + right, from.y + down});
-    script.settle();
-}
 }
 
 void checkSpots(Application & application, Script & script, Report & report)
@@ -60,29 +35,30 @@ void checkSpots(Application & application, Script & script, Report & report)
 
     script.key(SDLK_Q);
     script.settle();
-    script.click(onImage(application, script, 0.4f, 0.15f));
+    script.click(script.onPhoto(0.4f, 0.15f));
     const bool added = count(1) && !spots()[0].own_source;
-    script.click(onImage(application, script, 0.7f, 0.2f));
+    script.click(script.onPhoto(0.7f, 0.2f));
     report.check("Q and a click repair a place, each as one step", application.tool() == Tool::Spots && added && count(2) &&
         history() == before + 2 && application.spots().selected() == 1);
 
     const model::Spot second = spots()[1];
-    drag(script, onWindow(script, pictureOf(1).centre), 60.0f, 20.0f);
+    const auto dragBy = [&](model::Point from, float right, float down) { script.drag(from, {from.x + right, from.y + down}); };
+    dragBy(script.onWindow(pictureOf(1).centre), 60.0f, 20.0f);
     const model::Spot moved = spots()[1];
-    drag(script, onWindow(script, *pictureOf(1).source), -40.0f, 50.0f);
+    dragBy(script.onWindow(*pictureOf(1).source), -40.0f, 50.0f);
     const model::Spot from_there = spots()[1];
-    script.wheel(3, onWindow(script, pictureOf(1).centre));
+    script.wheel(3, script.onWindow(pictureOf(1).centre));
     script.waitUntil([&] { return !editor.isChanging() && history() == before + 5; }, 3000.0);
     script.settle();
     report.check("dragging moves the spot or its source and the wheel changes the size, each as one step",
         moved.centre.x > second.centre.x && from_there.centre == moved.centre && from_there.source != moved.source && from_there.own_source &&
         spots()[1].radius > from_there.radius && history() == before + 5, std::format("{} steps", history() - before));
 
-    script.press(onWindow(script, pictureOf(0).centre));
-    script.move(onImage(application, script, 0.5f, 0.5f), true);
+    script.press(script.onWindow(pictureOf(0).centre));
+    script.move(script.onPhoto(0.5f, 0.5f), true);
     script.runFor(30);
     script.key(SDLK_ESCAPE);
-    script.release(onImage(application, script, 0.5f, 0.5f));
+    script.release(script.onPhoto(0.5f, 0.5f));
     script.settle();
     const bool stays = application.tool() == Tool::Spots && history() == before + 5;
     script.key(SDLK_DELETE);
@@ -115,12 +91,12 @@ void showSpots(Application & application, Script & script, const std::function<v
     for (const model::Point place : {model::Point{0.2f, 0.12f}, model::Point{0.62f, 0.2f}, model::Point{0.47f, 0.45f}})
     {
         const size_t old = application.editor().shownState()->spots.size();
-        script.click(onImage(application, script, place.x, place.y));
+        script.click(script.onPhoto(place.x, place.y));
         script.waitUntil([&] { return application.editor().shownState()->spots.size() > old; });
         script.settle();
     }
     save("spots");
-    script.move(onImage(application, script, 0.47f, 0.45f));
+    script.move(script.onPhoto(0.47f, 0.45f));
     script.runFor(800);
     script.key(SDLK_1, SDL_KMOD_LCTRL);
     script.settle();
@@ -171,7 +147,7 @@ int measureSpots(Application & application, Script & script)
             {
                 const uint64_t picture = application.shownPicture();
                 const double start = now();
-                script.click(onImage(application, script, 0.5f, 0.17f));
+                script.click(script.onPhoto(0.5f, 0.17f));
                 script.waitUntil([&] { return application.shownPicture() > picture; });
                 finishFrame();
                 times.push_back(now() - start);
@@ -184,7 +160,7 @@ int measureSpots(Application & application, Script & script)
             std::ranges::sort(times);
             std::printf("  click until the repaired picture, spot %zu: median %.1f ms, longest %.1f ms\n", wanted, times[2], times.back());
 
-            const model::Point start_point = onWindow(script, application.spots().marks().at(wanted - 1).centre);
+            const model::Point start_point = script.onWindow(application.spots().marks().at(wanted - 1).centre);
             script.press(start_point);
             script.move({start_point.x + 8.0f, start_point.y}, true);
             script.settle();

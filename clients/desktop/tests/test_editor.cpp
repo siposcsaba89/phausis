@@ -6,7 +6,7 @@
 #include <logic/messages.h>
 #include <logic/window_content.h>
 #include "text_support.h"
-#include "workspace_support.h"
+#include <editor_support.h>
 
 using namespace desktop;
 
@@ -14,31 +14,15 @@ namespace
 {
 constexpr float HALF_THUMB = 0.02f;
 
-class EditorTest : public WorkspaceTest
+class EditorTest : public EditorFolderTest
 {
 protected:
     EditorTest()
     {
-        folder = fs::canonical(fs::temp_directory_path()) / std::format("phausis_editor_{}",
-            std::chrono::steady_clock::now().time_since_epoch().count());
-        fs::create_directories(folder);
         first = makePhoto("first.CR2");
         second = makePhoto("second.CR2");
-        editor = std::make_unique<Editor>(*workspace, workers, [this] { ++changes; });
-    }
-    ~EditorTest() override
-    {
-        editor.reset();
-        fs::remove_all(folder);
     }
 
-    model::PhotoId makePhoto(const char * name)
-    {
-        std::ofstream(folder / name) << "pixels";
-        const model::PhotoId photo{fs::canonical(folder / name)};
-        addPhoto(photo);
-        return photo;
-    }
     void openFirst()
     {
         editor->open(folder / "first.CR2");
@@ -65,10 +49,7 @@ protected:
             editor->moveSlider(position);
     }
 
-    fs::path folder;
     model::PhotoId first, second;
-    int changes = 0;
-    std::unique_ptr<Editor> editor;
 };
 }
 

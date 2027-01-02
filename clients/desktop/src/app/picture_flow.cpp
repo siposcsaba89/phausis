@@ -18,7 +18,7 @@ constexpr float LINE_MARGIN = 17.0f; /// the handle of the comparison stays on t
 
 PictureFlow::PictureFlow(Parts parts, Callbacks callbacks) :
     m_graphics(parts.graphics), m_ui(parts.ui), m_editor(parts.editor), m_view(parts.view), m_crop(parts.crop),
-    m_spots(parts.spots), m_curve(parts.curve), m_counts(parts.counts), m_map(parts.map),
+    m_spots(parts.spots), m_gradients(parts.gradients), m_curve(parts.curve), m_counts(parts.counts), m_map(parts.map),
     m_callbacks(std::move(callbacks)),
     m_pictures(parts.renderer, m_callbacks.on_ready),
     m_jpegs(m_graphics.device(), std::move(parts.source), m_pictures.answers()),
@@ -102,6 +102,8 @@ bool PictureFlow::requestPicture(Tool tool, bool is_dragged)
         m_view.setPhotoSize(document->imageSize(*state));
     m_spots.setCanvas(m_view.place({}), m_ui.length("spot_reach", REACH));
     m_ui.showSpots(tool == Tool::Spots ? m_spots.marks() : std::vector<SpotMark>());
+    m_gradients.setCanvas(m_view.place({}), m_ui.length("gradient_reach", REACH));
+    m_ui.showGradients(tool == Tool::Gradients ? m_gradients.marks() : std::vector<GradientMark>());
     model::RenderRequest request = document->renderRequest(state);
     request.region = m_crop_view ? model::Rect() : m_view.region();
     const bool is_moving = m_editor.isChanging() || m_view.isMoving() || is_dragged;

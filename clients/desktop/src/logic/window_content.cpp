@@ -108,6 +108,8 @@ Control controlNamed(const WindowContent & content, std::string_view name)
         for (const ControlSection & section : *sections)
             if (const auto control = std::ranges::find(section.controls, name, &Control::name); control != section.controls.end())
                 return *control;
+    if (const auto control = std::ranges::find(content.gradient.controls, name, &Control::name); control != content.gradient.controls.end())
+        return *control;
     return {};
 }
 
@@ -141,6 +143,15 @@ void describeCrop(WindowContent & content, const Texts & texts, const Editor & e
     };
     content.undo_hint = texts("history.undo", {{"step", label(tool.undoSetting())}});
     content.redo_hint = texts("history.redo", {{"step", label(tool.redoSetting())}});
+}
+
+void describeGradients(WindowContent & content, const Texts & texts, const Editor & editor, const GradientTool & tool)
+{
+    content.gradient_count = texts.counted("gradients.count", editor.shownState()->local_adjustments.size());
+    const model::LocalAdjustment * selected = content.tool == Tool::Gradients ? tool.selectedGradient() : nullptr;
+    if (selected)
+        content.gradient = {.id = std::holds_alternative<model::LinearShape>(selected->shape) ? "linear" : "radial",
+            .controls = describeLocalControls(texts, *selected)};
 }
 
 std::optional<CropRatio> findCropRatio(std::string_view name)

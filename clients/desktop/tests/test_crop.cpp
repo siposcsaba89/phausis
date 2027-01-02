@@ -1,9 +1,7 @@
 #include <cmath>
-#include <format>
-#include <fstream>
+#include <editor_support.h>
 #include <gtest/gtest.h>
 #include <logic/crop_tool.h>
-#include "workspace_support.h"
 
 using namespace desktop;
 
@@ -28,32 +26,18 @@ void expectInside(const color::Geometry & geometry, const Frame & frame)
     }
 }
 
-class CropToolTest : public WorkspaceTest
+class CropToolTest : public EditorFolderTest
 {
 protected:
     CropToolTest()
     {
-        folder = fs::canonical(fs::temp_directory_path()) / std::format("phausis_crop_{}",
-            std::chrono::steady_clock::now().time_since_epoch().count());
-        fs::create_directories(folder);
-        for (const char * name : {"first.CR2", "second.CR2"})
-        {
-            std::ofstream(folder / name) << "pixels";
-            addPhoto({fs::canonical(folder / name)});
-        }
-        editor = std::make_unique<Editor>(*workspace, workers, [] {});
+        first = makePhoto("first.CR2");
+        makePhoto("second.CR2");
         tool = std::make_unique<CropTool>(*editor);
         tool->setCanvas(CANVAS, 10.0f, 10.0f);
         editor->open(folder / "first.CR2");
         settle();
-        first = editor->document()->photo();
         tool->start();
-    }
-    ~CropToolTest() override
-    {
-        tool.reset();
-        editor.reset();
-        fs::remove_all(folder);
     }
 
     void drag(FramePart part, float x, float y)
@@ -74,9 +58,7 @@ protected:
         return workspace->find(first)->history().position();
     }
 
-    fs::path folder;
     model::PhotoId first;
-    std::unique_ptr<Editor> editor;
     std::unique_ptr<CropTool> tool;
 };
 }

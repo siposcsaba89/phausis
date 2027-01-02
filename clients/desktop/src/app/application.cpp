@@ -126,6 +126,7 @@ Application::~Application()
     m_gallery.reset();
     m_curve.reset();
     m_crop.reset();
+    m_gradients.reset();
     m_spots.reset();
     m_editor.reset();
     m_program.reset();
@@ -272,7 +273,7 @@ model::Result<void> Application::start()
 void Application::startPictures()
 {
     m_flow = std::make_unique<PictureFlow>(PictureFlow::Parts{m_renderer, m_workspace->services().source, *m_graphics, *m_ui,
-        *m_editor, m_view, *m_crop, *m_spots, *m_curve, m_counts, m_map},
+        *m_editor, m_view, *m_crop, *m_spots, *m_gradients, *m_curve, m_counts, m_map},
         PictureFlow::Callbacks{.on_ready = m_wake_up.signal(),
             .on_change = [this](DrawReason reason) { m_reasons.add(reason); },
             .on_shown = [this] { m_ui->show(content()); },
@@ -314,7 +315,8 @@ void Application::startCore(common::DataLock lock)
     m_picker = std::make_unique<PickerTool>([this](model::Point point) { pickWhiteBalance(point); });
     m_crop = std::make_unique<CropTool>(*m_editor);
     m_spots = std::make_unique<SpotTool>(*m_editor);
-    m_photo_tools = {&m_no_tool, m_picker.get(), m_crop.get(), m_spots.get(), &m_map};
+    m_gradients = std::make_unique<GradientTool>(*m_editor);
+    m_photo_tools = {&m_no_tool, m_picker.get(), m_crop.get(), m_spots.get(), m_gradients.get(), &m_map};
     const auto jpegs = std::make_shared<rawio::JpegFiles>(core::saver(m_options.files));
     m_gallery = std::make_unique<Gallery>(*m_workspace, ThumbnailServices{
         .source = m_workspace->services().source,
@@ -1022,6 +1024,7 @@ WindowContent Application::content() const
         const auto state = m_editor->shownState();
         content.spot_count = m_texts.counted("spots.count", state->spots.size());
         content.spots_changed = !state->spots.empty();
+        describeGradients(content, m_texts, *m_editor, *m_gradients);
         content.crop_changed = content.angle.changed ||
             describeControl(m_texts, *core::findParam(model::ParamId::crop), document, state.get()).changed;
     }
@@ -1389,6 +1392,8 @@ std::optional<Action> Application::actionFor(const SDL_KeyboardEvent & event) co
         return std::nullopt;
     if (*action == "recycle" && m_tool == Tool::Spots)
         return Action("remove_spot");
+    if (*action == "recycle" && m_tool == Tool::Gradients)
+        return Action("remove_gradient");
     if (*action == "recycle" && isSideBySide())
         return Action("take_out");
     return action;
@@ -1596,7 +1601,7 @@ void Application::setTool(Tool tool, bool keep)
     m_pick.reset();
     if (tool == m_tool)
         return;
-    const bool changes_panel = tool == Tool::Crop || m_tool == Tool::Crop;
+    const bool changes_panel = std::ranges::any_of(std::array{tool, m_tool}, [](Tool one) { return one == Tool::Crop || one == Tool::Gradients; });
     if (changes_panel)
         stopPointer();
     leaveControls();
@@ -1607,7 +1612,7 @@ void Application::setTool(Tool tool, bool keep)
     m_tool = tool;
     if (!photoTool().start())
         m_tool = Tool::None;
-    if (m_tool == Tool::Crop || m_tool == Tool::Spots)
+    if (m_tool == Tool::Crop || m_tool == Tool::Spots || m_tool == Tool::Gradients)
         m_panel->closeGroup();
 }
 
@@ -1736,10 +1741,27 @@ void Application::addActions()
     m_actions.add("toggle_circles", {.run = [this] {
             if (m_tool == Tool::Spots)
                 m_spots->toggleCircles();
+            else if (m_tool == Tool::Gradients)
+                m_gradients->toggleLines();
         },
-        .is_on = [this] { return m_spots->showsCircles(); }});
+        .is_on = [this] { return m_tool == Tool::Gradients ? m_gradients->showsLines() : m_spots->showsCircles(); }});
     m_actions.add("remove_spot", {.run = [this] { m_spots->removeSelected(); },
         .is_enabled = [this] { return m_spots->selected().has_value(); }});
+    m_actions.add("gradients", {.run = [this] { setTool(Tool::Gradients); },
+        .is_on = [this] { return m_tool == Tool::Gradients; },
+        .is_enabled = can_change});
+    m_actions.add("toggle_gradients", {[this] { setTool(m_tool == Tool::Gradients ? Tool::None : Tool::Gradients); }});
+    const auto addShape = [this](Action action, GradientShape shape) {
+        m_actions.add(action, {.run = [this, shape] { m_gradients->chooseShape(shape); },
+            .is_on = [this, shape] { return m_gradients->chosenShape() == shape; },
+            .is_enabled = [this] { return m_gradients->canAdd(); }});
+    };
+    addShape("draw_linear_gradient", GradientShape::Linear);
+    addShape("draw_radial_gradient", GradientShape::Radial);
+    m_actions.add("gradient_outside", {.run = [this] { m_gradients->turnInsideOut(); },
+        .is_on = [this] { return m_gradients->worksOutside(); }});
+    m_actions.add("remove_gradient", {.run = [this] { m_gradients->removeSelected(); },
+        .is_enabled = [this] { return m_gradients->selected().has_value(); }});
     m_actions.add("swap_crop_sides", {.run = [this] { m_crop->swapSides(); },
         .is_enabled = [this] { return m_crop->isOpen() && m_crop->ratio() != CropRatio::Square; }});
     m_actions.add("reset_crop", {.run = [this] { m_crop->reset(); }, .is_enabled = [this] { return m_crop->canReset(); }});
@@ -1811,7 +1833,7 @@ bool Application::closeView()
 
 bool Application::endStep(bool keeps_crop)
 {
-    if (std::ranges::any_of(m_photo_tools, &PhotoTool::cancelDrag))
+    if (std::ranges::any_of(m_photo_tools, &PhotoTool::cancelDrag) || m_gradients->dropShape())
         return true;
     if (m_editor->isChanging())
         m_editor->cancelChange();
@@ -2005,11 +2027,33 @@ void Application::act(Action action)
     m_actions.run(action);
 }
 
-void Application::pressSlider(const std::string & param, float pointer, float half_thumb)
+std::optional<SliderTarget> Application::targetOf(const std::string & param) const
 {
     if (const auto id = idOf(param))
+        return *id;
+    const LocalControl * local = findLocalControl(param);
+    const std::optional<size_t> gradient = m_gradients->selected();
+    return local && gradient && m_tool == Tool::Gradients ? std::optional<SliderTarget>({*local, *gradient}) : std::nullopt;
+}
+
+void Application::setGradientNumber(const LocalControl & control, float value)
+{
+    const std::optional<size_t> index = m_gradients->selected();
+    if (!index || m_tool != Tool::Gradients)
+        return;
+    core::LocalAdjustmentChange change;
+    if (control.field)
+        change.settings = {{control.info.id, value}};
+    else
+        change.feather = value / 100.0f;
+    m_editor->changeGradient(*index, std::move(change));
+}
+
+void Application::pressSlider(const std::string & param, float pointer, float half_thumb)
+{
+    if (const auto target = targetOf(param))
     {
-        m_editor->pressSlider(*id, pointer, half_thumb);
+        m_editor->pressSlider(*target, pointer, half_thumb);
         m_slider = m_editor->isChanging() ? param : std::string();
     }
 }
@@ -2018,6 +2062,8 @@ void Application::resetControl(const std::string & param)
 {
     if (const auto id = idOf(param))
         m_editor->reset(*id);
+    else if (const LocalControl * local = findLocalControl(param))
+        setGradientNumber(*local, local->standard());
     m_crop->remember();
 }
 
@@ -2108,7 +2154,8 @@ void Application::openList(const std::string & name, Rml::Element & button)
 
 void Application::enterText(const std::string & param, const std::string & text)
 {
-    const core::ParamInfo * info = core::findParam(param);
+    const LocalControl * local = findLocalControl(param);
+    const core::ParamInfo * info = local ? &local->info : core::findParam(param);
     if (!info)
         return;
     const std::optional<float> value = parseNumber(*info, text);
@@ -2117,6 +2164,8 @@ void Application::enterText(const std::string & param, const std::string & text)
         m_editor->showNotice(notANumber(text));
     else if (range && (*value < range->min || *value > range->max))
         m_editor->showNotice(outOfRange(*info));
+    else if (local)
+        setGradientNumber(*local, *value);
     else
     {
         m_editor->set(info->id, *value);
@@ -2126,8 +2175,8 @@ void Application::enterText(const std::string & param, const std::string & text)
 
 void Application::stepByKey(const std::string & param, int direction)
 {
-    if (const auto id = idOf(param))
-        m_editor->stepByKey(*id, direction);
+    if (const auto target = targetOf(param))
+        m_editor->stepByKey(*target, direction);
 }
 
 void Application::finishKeys()

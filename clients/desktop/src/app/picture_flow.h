@@ -43,6 +43,7 @@ public:
         View & view;
         CropTool & crop;
         SpotTool & spots;
+        GradientTool & gradients;
         CurveTool & curve;
         PhotoCounts & counts;
         OverviewMap & map;
@@ -148,6 +149,7 @@ private:
     View & m_view;
     CropTool & m_crop;
     SpotTool & m_spots;
+    GradientTool & m_gradients;
     CurveTool & m_curve;
     PhotoCounts & m_counts;
     OverviewMap & m_map;

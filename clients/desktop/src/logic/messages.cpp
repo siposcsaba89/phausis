@@ -292,7 +292,10 @@ Message describe(const core::Event & event)
 
 std::string settingLabel(const Texts & texts, const core::ParamInfo & info)
 {
-    return texts.find("setting." + std::string(info.name)).value_or(std::string(info.label));
+    std::string_view name = info.name;
+    if (name.starts_with(LOCAL_PREFIX))
+        name.remove_prefix(LOCAL_PREFIX.size());
+    return texts.find("setting." + std::string(name)).value_or(std::string(info.label));
 }
 
 std::string stepLabel(const Texts & texts, const core::HistoryEntry * step)

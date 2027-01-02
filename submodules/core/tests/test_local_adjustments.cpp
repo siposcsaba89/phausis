@@ -155,25 +155,7 @@ TEST_F(LocalAdjustments, CopiesKeepTheirPlaceInTheUprightPicture)
     EXPECT_FALSE(core::usualPresetSettings().contains(param::local_adjustments));
 }
 
-TEST_F(LocalAdjustments, AFinishedDragChangesOnlyItsOwnGradient)
-{
-    EXPECT_FALSE(add({LINE, {}}));
-    EXPECT_FALSE(add({ELLIPSE, {}}));
-    const auto session = std::make_shared<core::EditSession>(
-        workspace->begin(A, Operation::ChangeLocalAdjustment, Actor::User).value());
-    model::LocalAdjustments dragged = adjustments();
-    dragged[0].settings.exposure = -2.0f;
-    ASSERT_TRUE(session->set(param::local_adjustments, dragged));
-    EXPECT_FALSE(change(1, {.feather = 0.9f}));
-    Outcome outcome;
-    core::commitLocalAdjustment(*workspace, session, 0, outcome.done());
-    settle();
-    EXPECT_TRUE(outcome.succeeded());
-    EXPECT_EQ(adjustments()[0].settings.exposure, -2.0f);
-    EXPECT_EQ(std::get<model::RadialShape>(adjustments()[1].shape).feather, 0.9f);
-}
-
-TEST_F(LocalAdjustments, AFinishedDragKeepsWhatWasAddedOrRemovedMeanwhile)
+TEST_F(LocalAdjustments, AFinishedDragKeepsWhatChangedMeanwhile)
 {
     EXPECT_FALSE(add({LINE, {}}));
     const auto drag = [&] {
@@ -185,12 +167,14 @@ TEST_F(LocalAdjustments, AFinishedDragKeepsWhatWasAddedOrRemovedMeanwhile)
     };
     const auto first = drag();
     EXPECT_FALSE(add({ELLIPSE, {}}));
+    EXPECT_FALSE(change(1, {.feather = 0.9f}));
     Outcome added;
     core::commitLocalAdjustment(*workspace, first, 0, added.done());
     settle();
     EXPECT_TRUE(added.succeeded());
     ASSERT_EQ(adjustments().size(), 2u);
     EXPECT_EQ(adjustments()[0].settings.exposure, -1.0f);
+    EXPECT_EQ(std::get<model::RadialShape>(adjustments()[1].shape).feather, 0.9f);
 
     const auto second = drag();
     Outcome removed, late;

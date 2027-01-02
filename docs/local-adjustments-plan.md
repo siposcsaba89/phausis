@@ -185,6 +185,19 @@ measured: little for each gradient, and a fixed amount inside of them for the po
 - Lines are drawn by a new element like `spot_element.h`: start, middle and end, or the ellipse and the inner edge of the transition. Unselected ones show only a dot.
 - A new gradient has all settings at 0 and changes nothing. The lines show where it is.
 
+### State
+
+G3 is built, with these differences from the list above, after a design review of the first version:
+
+- The sliders of the whole photo are hidden while the tool is open, so that there are never two sliders called Exposure.
+- The line where the effect is full is bright and the line where it ends is faint, also after "Outside" swaps them. A linear gradient has no line in the middle, only its dot.
+- The dot of the selected gradient has the accent colour. The handle that turns is a ring.
+- Choosing a shape deselects. Escape takes back the shape first and closes the tool after that.
+- The row of tools has no icons any more, because four names did not fit in Hungarian.
+
+`phausis_dev --check-gradients PHOTO` runs its window checks, `--screenshots FOLDER --only-gradients PHOTO` takes its pictures. The touch layout does not have the tool yet (G4).
+The manual has only the key (G5).
+
 **The largest piece is the sliders.** Everything between the panel and the edit goes through `core::findParam` and a `ParamId`:
 
 - `Editor`: `pressSlider`, `moveSlider`, `stepByKey`, `reset`, `set`, and `Change`, which has a special case for a spot. These get a target that is a `ParamId` or a setting of the selected gradient.

@@ -8,6 +8,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <core/local_adjustments.h>
 #include <core/workspace.h>
 #include "logic/texts.h"
 
@@ -20,6 +21,22 @@ enum class SaveState
     Saved,
     Failed,
     ViewOnly
+};
+
+struct LocalControl;
+
+/// What a slider changes: a setting of the photo, or a number of one of its gradients.
+struct SliderTarget
+{
+    SliderTarget(model::ParamId id) : id(id) {}
+    SliderTarget(const LocalControl & control, size_t gradient) :
+        id(model::ParamId::local_adjustments), local(&control), gradient(gradient) {}
+
+    model::ParamId id;
+    const LocalControl * local = nullptr;
+    size_t gradient = 0;
+
+    bool operator==(const SliderTarget &) const = default;
 };
 
 /// The photo of the window and the change in progress. It holds no values of its own: they are in the core, or in an
@@ -47,11 +64,11 @@ public:
     std::shared_ptr<const model::EditState> shownState() const;
 
     /// The pointer is 0 to 1 of the rail. Pressing the thumb does not move it, pressing the rail does.
-    void pressSlider(model::ParamId id, float pointer, float half_thumb);
+    void pressSlider(SliderTarget target, float pointer, float half_thumb);
     void moveSlider(float pointer);
     void releaseSlider();
     /// A held arrow key is one change, which ends with finishKeys().
-    void stepByKey(model::ParamId id, int direction);
+    void stepByKey(SliderTarget target, int direction);
     void finishKeys();
     void cancelChange();
     bool isChanging() const;
@@ -66,6 +83,13 @@ public:
     /// The place is 0 to 1 of the picture with this revision, the radius a share of the width of the sensor.
     void addSpot(uint64_t revision, model::Point place, float radius);
     void removeSpot(size_t index);
+
+    /// As begin() for one of the gradients.
+    bool beginGradient(size_t index, bool by_key);
+    /// The shape is on the picture with this revision.
+    void addGradient(uint64_t revision, model::LocalAdjustment gradient);
+    void changeGradient(size_t index, core::LocalAdjustmentChange change);
+    void removeGradient(size_t index);
 
     /// A tool collects changes of its settings in one step of the history. Sliders, set() and reset() of these settings
     /// work inside it. Other photos and the end of the window commit it.
@@ -112,14 +136,20 @@ private:
         core::Operation operation;
         std::vector<model::ParamId> settings;
     };
+    /// Changes only one of a list in the photo.
+    struct Item
+    {
+        void (*commit)(core::Workspace &, std::shared_ptr<core::EditSession>, size_t, core::CommandDone);
+        size_t index;
+    };
     struct Change
     {
         std::shared_ptr<core::EditSession> session;
-        std::optional<model::ParamId> id; /// of the control that moves. A tool stays open without one
+        std::optional<SliderTarget> target; /// of the control that moves. A tool stays open without one
         bool by_key = false;
         float grab = 0.0f;
         std::optional<Tool> tool;
-        std::optional<size_t> spot; /// the one that changes
+        std::optional<Item> item;
     };
 
     void load(uint64_t number, const model::PhotoId & photo);
@@ -133,7 +163,12 @@ private:
     void followFile(const core::Event & event);
     std::shared_ptr<core::EditSession> beginSession(core::Action action);
     bool isInTool(model::ParamId id) const;
-    void commit(std::shared_ptr<core::EditSession> session, core::CommandDone done, std::optional<size_t> spot = {});
+    void commit(std::shared_ptr<core::EditSession> session, core::CommandDone done, std::optional<Item> item = {});
+    bool beginSlider(const SliderTarget & target, bool by_key);
+    bool beginItem(model::ParamId list, core::Operation operation, Item item, bool by_key);
+    /// Empty when the gradient or its number does not exist.
+    std::optional<float> valueOf(const SliderTarget & target) const;
+    void setInChange(const SliderTarget & target, float value);
     /// Reports errors only, and those of a photo that is not shown any more only when they must not be missed.
     core::CommandDone report(Message (*describe_error)(const model::Error &), bool for_every_photo = false);
 
